@@ -2265,6 +2265,12 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 x, y, n_rows, n_features, st_params, stage_options[0], classes,
                 st_ev, st_starts, row_weights, warm, split_constraints,
             )
+        elif stage_options[0].scored():
+            # lane w1068: the form whose stopping rule reads a scorer
+            st = gbdt_host_fit_stages[False, True](
+                x, y, n_rows, n_features, st_params, stage_options[0], classes,
+                st_ev, st_starts, row_weights, warm, split_constraints,
+            )
         else:
             st = gbdt_host_fit_stages[False](
                 x, y, n_rows, n_features, st_params, stage_options[0], classes,

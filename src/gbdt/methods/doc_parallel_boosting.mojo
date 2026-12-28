@@ -4790,6 +4790,20 @@ def fit_with_test(
             " learn loss would stop on a curve that falls almost by"
             " construction. Pass an eval set or od_type=None."
         )
+    # lane w1068: HistGradientBoosting scores its starting point too, before
+    # the first tree (scikit-learn's `_check_early_stopping_loss` ahead of its
+    # loop): a cold fit's two curves begin with it. `kept_from`: the tree
+    # count a stage's gradient pass must exceed for its loss to be kept, 1
+    # for every other fit (the starting point's is dropped)
+    var kept_from = 1
+    if detector.scores_start() and not warm:
+        kept_from = 0
+        var start_loss = _test_loss(
+            ctx, test.value(), objective, num_classes, alpha, logloss_border,
+            approx_dim,
+        )
+        test_losses.append(start_loss)
+        detector.add_start(start_loss)
     var stopped_early = False
     # the SAME layout the searcher uses; the test rows were quantized
     # against the same borders, so the same feature offsets apply
@@ -6121,7 +6135,7 @@ def fit_with_test(
             detector.add_error(t_loss)
             if detector.is_need_stop():
                 stopped_early = True
-                if detector.rule != 0 and model.size() > 1:
+                if detector.rule != 0 and model.size() > kept_from:
                     # lane w707: a scikit-learn class's train_score_ holds
                     # one loss per kept stage; the break left out the loss
                     # of the stage before the last (CatBoost's own order)
@@ -6134,7 +6148,8 @@ def fit_with_test(
         # gradients: the loss AFTER THE PREVIOUS TREE (their accumulation
         # is `-w * (val - relev)^2`, `pointwise_targets.cu:311`, so the
         # positive loss is its negation). Iteration 0's value is the
-        # baseline and is not a tree's loss, so it is dropped, and the
+        # baseline and is not a tree's loss, so it is dropped (but for
+        # HistGradientBoosting's score list: `kept_from`), and the
         # LAST tree's loss comes from one extra gradient pass below.
         if len(losses) < n_estimators:
             var v = Float64(h_fv.unsafe_ptr().unsafe_load(0))
@@ -6144,7 +6159,7 @@ def fit_with_test(
             if has_deferred_tree:
                 # lane fix-g1-gbdt: this tree's model is appended later
                 trees_so_far += 1
-            if trees_so_far > 1:
+            if trees_so_far > kept_from:
                 losses.append(ranking_loss(objective, v) if rank.__bool__() else -v / loss_norm)
 
     # lane fix-g1-gbdt (`IDN_GBDT_SYM_EST_DEFER_DRAIN`): the last tree's

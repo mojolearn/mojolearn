@@ -82,6 +82,9 @@ from gbdt.methods.stage_tree_body import (
     stage_split_bound,
 )
 from gbdt.methods.tree_ctr_search import TreeCtrFit
+from gbdt.methods.stage_score_device import StageScoreDevice  # (lane w1068) a scorer in place of the loss
+from gbdt.models.exp_link_body import pinned_start_centre
+from gbdt.stage_scorer import StageScorer, stage_scorer_route
 from gbdt.methods.greedy_subsets_searcher.kernel.drawn_rows import TDrawnRows
 from gbdt.metrics.optimal_const_device import (
     BfaScratch, class_starts_device, optimum_const_approx_device, percentile_lower_device,
@@ -241,7 +244,7 @@ def _prune_tree(mut tree: TNonSymmetricTree, sums: List[Float32], alpha: Float64
     return True
 
 
-def fit_stage_trees[count_drawn: Bool](
+def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     mut model: TAdditiveModel,
     ctx: DeviceContext,
     mut trace: IdentityTrace,
@@ -285,10 +288,12 @@ def fit_stage_trees[count_drawn: Bool](
 ) raises -> FitResult:
     """`n_estimators` stages (the module note), their trees appended to `model`: one tree a stage, or `num_classes`
     with `options.class_trees`. `min_split_gain` is per unit of weight with `options.bag_gain`. The losses are one a
-    stage, as the ordinary loop's. `count_drawn` is `options.drawn_rows`, the caller's one test a fit: the other form
-    holds none of the count's launches or tests."""
-    if options.drawn_rows != count_drawn:
-        raise Error("the stage driver counts the drawn rows in its own instantiation")
+    stage, as the ordinary loop's; under HistGradientBoosting's stopping rule the starting point's come first, as
+    scikit-learn's score lists hold them. `count_drawn` is `options.drawn_rows`, the caller's one test a fit: the other
+    form holds none of the count's launches or tests. `scored` (lane w1068) is `options.scored()`: a scorer's values,
+    negated, stand in the two lists and the stopping rule's in place of the losses (gbdt/stage_scorer.mojo)."""
+    if options.drawn_rows != count_drawn or options.scored() != scored:
+        raise Error("the stage driver counts the drawn rows, and scores, in instantiations of their own")
     if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
         raise Error("the stage driver grows Depthwise and Lossguide trees")
     if options.class_trees != (objective == OBJECTIVE_MULTICLASS):
@@ -432,6 +437,35 @@ def fit_stage_trees[count_drawn: Bool](
     var losses = List[Float64]()
     var test_losses = List[Float64]()
     var stopped_early = False
+    # (lane w1068) scikit-learn's HistGradientBoosting scores its starting point too, before the first tree: a cold fit's
+    # lists begin with it. `first_loss`: the first stage whose gradient pass reads a loss the list keeps
+    var starts_scored = detector.scores_start() and not warm
+    var first_loss = 0 if starts_scored else 1
+    var scorers = List[StageScorer]()
+    var score_ws = List[StageScoreDevice]()
+    comptime if scored:
+        ctx.synchronize()
+        scorers.append(StageScorer(
+            options, stage_scorer_route[False](), n_rows, test.value().n_rows if has_test else 0, random_seed,
+        ))
+        scorers[0].open()
+        score_ws.append(StageScoreDevice(
+            ctx, scorers[0], approx_dim, pinned_start_centre(model.bias, model.bias_rest, approx_dim),
+        ))
+        if starts_scored:
+            losses.append(-score_ws[0].score(ctx, scorers[0], False, cursor, n_rows, approx_dim))
+            var t_start = losses[0]
+            if options.score_held:
+                t_start = -score_ws[0].score(ctx, scorers[0], True, test.value().cursor, test.value().n_rows, approx_dim)
+            test_losses.append(t_start)
+            detector.add_start(t_start)
+    else:
+        if starts_scored:
+            var t_start = _test_loss(
+                ctx, test.value(), loss_objective, num_classes, stage_alpha, logloss_border, approx_dim,
+            )
+            test_losses.append(t_start)
+            detector.add_start(t_start)
     ctx.synchronize()  # the queued set-up drained once, before the loop's clock
     var fit_loop_t0 = fit_loop_start()
     var stages_run = 0
@@ -642,15 +676,28 @@ def fit_stage_trees[count_drawn: Bool](
             _ = tree_cindex^
         stages_run += 1
         # the loss read with this stage's gradients is the stage before's (settled: the tree above drained)
-        if stage > 0:
-            if huber:
-                losses.append(-Float64(h_huber.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
-            else:
-                losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
+        comptime if not scored:
+            if stage >= first_loss:
+                if huber:
+                    losses.append(-Float64(h_huber.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
+                else:
+                    losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
+        else:
+            # (lane w1068) the scorer over the training rows after this stage
+            losses.append(-score_ws[0].score(ctx, scorers[0], False, cursor, n_rows, approx_dim))
         if has_test:
-            var t_loss = _test_loss(
-                ctx, test.value(), loss_objective, num_classes, stage_alpha, logloss_border, approx_dim,
-            )
+            var t_loss: Float64
+            comptime if scored:
+                if options.score_held:
+                    t_loss = -score_ws[0].score(
+                        ctx, scorers[0], True, test.value().cursor, test.value().n_rows, approx_dim,
+                    )
+                else:
+                    t_loss = losses[len(losses) - 1]  # validation_fraction=None: the training rows' score decides
+            else:
+                t_loss = _test_loss(
+                    ctx, test.value(), loss_objective, num_classes, stage_alpha, logloss_border, approx_dim,
+                )
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():
@@ -683,12 +730,14 @@ def fit_stage_trees[count_drawn: Bool](
     if h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_load(0) == DEAD_DEVICE_POISON:
         raise Error("refusing to return this fit -- the final train loss was never delivered by the device; the "
             + "process's GPU context is not trustworthy, restart the process")
-    losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
+    comptime if not scored:  # (a scorer's last value is in the list already; the word above is the device's liveness)
+        losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
     # past the drain: everything the queued launches above read or write
     _ = len(cursor) + len(row_index) + len(stats) + len(mag_part) + len(fv_part) + len(fv) + len(mags)
     _ = len(margins) + len(class_targets) + len(class_stats) + len(boot_seeds) + len(stage_seeds) + len(boot_mag_part)
     _ = len(leaf_sums) + len(parts) + len(est_ws) + len(root_rows) + len(abs_res) + len(work)
     _ = len(drawn) + len(quantile_ws)
+    _ = len(score_ws) + len(scorers)
     _ = h_huber^
     _ = h_fv^
     _ = h_mags^

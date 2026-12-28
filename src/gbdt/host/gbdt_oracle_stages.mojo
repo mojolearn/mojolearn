@@ -46,7 +46,11 @@ from gbdt.host.gbdt_oracle_depthwise import (
 )
 from gbdt.host.gbdt_oracle_eval import GbdtHostEval, gbdt_eval_add_tree, gbdt_eval_detector
 from gbdt.metrics.sample_quantile import calc_sample_quantile
+from gbdt.host.stage_score_host import stage_score_host  # (lane w1068) a scorer in place of the loss
+from gbdt.models.exp_link_body import pinned_start_centre
+from gbdt.stage_scorer import StageScorer, stage_scorer_route
 from gbdt.host.gbdt_oracle_losses import (
+    GbdtHostLoss,
     GBDT_LEAF_GRADIENT,
     GBDT_LEAF_NEWTON,
     GBDT_OBJ_HUBER,
@@ -133,7 +137,27 @@ def _abs_residuals(targets: List[Float32], scores: List[Float32], n_rows: Int) -
     return out^
 
 
-def gbdt_host_fit_stages[count_drawn: Bool](
+def _held_out_loss(
+    class_trees: Bool, is_logloss: Bool, num_classes: Int, loss: GbdtHostLoss, border: Float32, eval: GbdtHostEval,
+    scores: List[Float32], n_eval: Int, mut stats: List[Float32], mut fv_part: List[Float32], mut no_mags: List[Float32],
+) -> Float64:
+    """`_test_loss`: the held-out rows' loss at `scores`, over their summed weights (or their count). The last three
+    lists are the fit's work lists. Once a stage, and once before the first where the stopping rule reads the start."""
+    var total: Float32
+    if class_trees:
+        _multi_pass(
+            GBDT_OBJ_MULTICLASS, num_classes, eval.y, eval.weights, len(eval.weights) > 0, scores, n_eval, True, False,
+            stats, fv_part, no_mags,
+        )
+        total = _deterministic_sum_lanes(fv_part, 1, len(fv_part))[0]
+    elif is_logloss:
+        total = _logloss_value(eval.y, scores, n_eval, border, eval.weights)
+    else:
+        total = _loss_value(loss, eval.y, scores, n_eval, eval.weights)
+    return -Float64(total) / eval.loss_weight
+
+
+def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     x_colmajor: List[Float32],
     y: List[Float32],
     n_rows: Int,
@@ -150,9 +174,9 @@ def gbdt_host_fit_stages[count_drawn: Bool](
     """`fit_stage_trees`: the model's new trees, of `num_classes - 1` values a leaf with `options.class_trees` (then
     `y` holds class codes and `params.loss` is the Logloss of one class against the rest), else of one. `starts`: the
     starting point, one for all the model's columns or one a column (`gbdt_start_planes`). `count_drawn` is
-    `options.drawn_rows`, the caller's one test a fit, as the device driver's."""
-    if options.drawn_rows != count_drawn:
-        raise Error("the stage driver counts the drawn rows in its own instantiation")
+    `options.drawn_rows`, the caller's one test a fit, as the device driver's; `scored` `options.scored()`, the same."""
+    if options.drawn_rows != count_drawn or options.scored() != scored:
+        raise Error("the stage driver counts the drawn rows, and scores, in instantiations of their own")
     if n_rows < 1 or n_features < 1:
         raise Error("train requires at least one row and one feature")
     if len(x_colmajor) != n_rows * n_features:
@@ -276,6 +300,37 @@ def gbdt_host_fit_stages[count_drawn: Bool](
     var test_losses = List[Float64]()
     var stopped_early = False
     var stages_run = 0
+    # (lane w1068) the starting point's score of a HistGradientBoosting fit, before the first tree, and the scorer that
+    # stands in the loss's place: the device driver's statements
+    var starts_scored = detector.scores_start() and len(warm) == 0
+    var first_loss = 0 if starts_scored else 1
+    var scorers = List[StageScorer]()
+    var centre = Float32(0.0)
+    comptime if scored:
+        scorers.append(StageScorer(options, stage_scorer_route[True](), n_rows, eval.n_rows, base.random_seed))
+        scorers[0].open()
+        if len(warm) == 1:
+            centre = pinned_start_centre(warm[0].bias, warm[0].bias_rest, dim)
+        elif len(starts) > 0:
+            var rest = List[Float64]()
+            for d in range(1, len(starts)):  # small-loop(the output columns' starting scores)
+                rest.append(starts[d])
+            centre = pinned_start_centre(starts[0], rest, dim)
+        if starts_scored:
+            losses.append(-stage_score_host(scorers[0], False, scores, n_rows, dim, centre))
+            var t_start = losses[0]
+            if options.score_held:
+                t_start = -stage_score_host(scorers[0], True, test_scores, n_eval, dim, centre)
+            test_losses.append(t_start)
+            detector.add_start(t_start)
+    else:
+        if starts_scored:
+            var t_start = _held_out_loss(
+                options.class_trees, is_logloss, num_classes, grad_loss, border, eval, test_scores, n_eval, test_stats,
+                test_fv_part, no_mags,
+            )
+            test_losses.append(t_start)
+            detector.add_start(t_start)
     var fit_loop_t0 = fit_loop_start()
     for stage in range(base.n_estimators):
         var fv = Float32(0.0)
@@ -440,21 +495,27 @@ def gbdt_host_fit_stages[count_drawn: Bool](
                 model_weights.append(tree.leaf_weights[i])
             tree_leaf_offsets.append(len(model_leaves))
         stages_run += 1
-        if stage > 0:
-            losses.append(-Float64(huber_fv if huber else fv) / Float64(n_rows))
-        if has_test:
-            var t_fv: Float32
+        comptime if scored:
+            # (lane w1068) the scorer over the training rows after this stage
             if options.class_trees:
-                _multi_pass(
-                    GBDT_OBJ_MULTICLASS, num_classes, eval.y, eval.weights, len(eval.weights) > 0, test_scores, n_eval,
-                    True, False, test_stats, test_fv_part, no_mags,
-                )
-                t_fv = _deterministic_sum_lanes(test_fv_part, 1, test_blocks)[0]
-            elif is_logloss:
-                t_fv = _logloss_value(eval.y, test_scores, n_eval, border, eval.weights)
+                losses.append(-stage_score_host(scorers[0], False, scores, n_rows, dim, centre))
             else:
-                t_fv = _loss_value(grad_loss, eval.y, test_scores, n_eval, eval.weights)
-            var t_loss = -Float64(t_fv) / eval.loss_weight
+                losses.append(-stage_score_host(scorers[0], False, points[0], n_rows, dim, centre))
+        else:
+            if stage >= first_loss:
+                losses.append(-Float64(huber_fv if huber else fv) / Float64(n_rows))
+        if has_test:
+            var t_loss: Float64
+            comptime if scored:
+                if options.score_held:
+                    t_loss = -stage_score_host(scorers[0], True, test_scores, n_eval, dim, centre)
+                else:
+                    t_loss = losses[len(losses) - 1]  # validation_fraction=None: the training rows' score decides
+            else:
+                t_loss = _held_out_loss(
+                    options.class_trees, is_logloss, num_classes, grad_loss, border, eval, test_scores, n_eval,
+                    test_stats, test_fv_part, no_mags,
+                )
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():
@@ -462,19 +523,20 @@ def gbdt_host_fit_stages[count_drawn: Bool](
                 break
     var fit_loop = fit_loop_stop(fit_loop_t0, stages_run)
 
-    # ---- the last stage's loss ----
-    var last: Float32
-    if options.class_trees:
-        _multi_pass(
-            GBDT_OBJ_MULTICLASS, num_classes, y, weights, len(weights) > 0, scores, n_rows, True, False,
-            class_stats, fv_part, no_mags,
-        )
-        last = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
-    elif is_logloss:
-        last = _logloss_value(y, points[0], n_rows, border, weights)
-    else:
-        last = _loss_value(grad_loss, y, points[0], n_rows, weights)
-    losses.append(-Float64(last) / Float64(n_rows))
+    # ---- the last stage's loss (a scorer's last value is in the list already) ----
+    comptime if not scored:
+        var last: Float32
+        if options.class_trees:
+            _multi_pass(
+                GBDT_OBJ_MULTICLASS, num_classes, y, weights, len(weights) > 0, scores, n_rows, True, False,
+                class_stats, fv_part, no_mags,
+            )
+            last = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
+        elif is_logloss:
+            last = _logloss_value(y, points[0], n_rows, border, weights)
+        else:
+            last = _loss_value(grad_loss, y, points[0], n_rows, weights)
+        losses.append(-Float64(last) / Float64(n_rows))
     return GbdtHostNsModel(
         grid.fold_counts.copy(), grid.borders.copy(), grid.nan_treatment.copy(), tree_node_offsets^, node_feature^,
         node_bin^, node_left^, node_right^, tree_leaf_offsets^, model_leaves^, model_weights^, losses^, test_losses^,
