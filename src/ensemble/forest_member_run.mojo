@@ -3708,8 +3708,9 @@ def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntr
     if weights != 0:
         # the weighted score: the codes predicted as below, then each row's miss word weighed (one compare a score)
         codes = List[Int32](length=max(rows * n_out, 1), fill=0)
-        _multi_codes(slot, q, Int(codes.unsafe_ptr()), False)
-        var missed = member_labels_subset_misses(y_addr, Int(codes.unsafe_ptr()), rows, n_out)
+        var codes_at = Int(codes.unsafe_ptr())
+        _multi_codes(slot, q, codes_at, False)
+        var missed = member_labels_subset_misses(y_addr, codes_at, rows, n_out)
         var zeros = List[Int32](length=max(rows, 1), fill=Int32(0))
         call[].value = seam_score_accuracy_weighted(Int(zeros.unsafe_ptr()), Int(missed.unsafe_ptr()), rows, 2, weights)
         _ = len(codes)
@@ -3756,8 +3757,9 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
     var w_fold = List[Float32]()
     if weights != 0 and call[].row_index.rows > 0:
         w_fold = List[Float32](length=max(rows, 1), fill=0.0)
-        _take_rows_i32(weights, q.index, rows, Int(w_fold.unsafe_ptr()))  # four-byte words: the float32 weights
+        var base_weights = weights
         weights = Int(w_fold.unsafe_ptr())
+        _take_rows_i32(base_weights, q.index, rows, weights)  # four-byte words: the float32 weights
     if slot[].mo.multi():
         # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): scikit-learn's multi-output accuracy, the share of
         # rows whose every output is predicted (subset accuracy). One compare for every other score
