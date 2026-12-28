@@ -63,7 +63,7 @@ def meta_walk_copy_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     (core/member_state_ops.mojo `member_state_mint_made`), never inside the walk's own call closure."""
     try:
         if operation != META_WALK_COPY_OP or na < 2 or np < 2:
-            raise Error("mojolearn: internal error (please report it):the fitted copy of a state that holds states takes two plans and two states")
+            raise Error("member ABI: the fitted copy of a state that holds states takes two plans and two states")
         var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var ints = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var src = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=0])

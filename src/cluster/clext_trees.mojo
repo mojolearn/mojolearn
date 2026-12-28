@@ -209,12 +209,12 @@ def tree_take(kind: Int, words: _F64P, count: Int) raises -> TreeState:
     var tail = count
     if words[unsafe_offset=4] != 0.0:
         if words[unsafe_offset=4] != 1.0:
-            raise Error("mojolearn: internal error (please report it):a tree's sample_weight travels as its values")
+            raise Error("member ABI: a tree's sample_weight travels as its values")
         var held = Int(words[unsafe_offset=5]) * Int(words[unsafe_offset=6])
         var packed = (held + 1) // 2
         tail = count - packed
         if held < 1 or tail < CX_TREE_WORDS:
-            raise Error("mojolearn: internal error (please report it):a tree's sample_weight words end early")
+            raise Error("member ABI: a tree's sample_weight words end early")
         state.weights = member_words_take_f32(Int(words), tail, held)
     var code = Int(words[unsafe_offset=2])
     var missing = MSPACE_FORM_NONE
@@ -423,7 +423,7 @@ def _option_values(call: _Call, count_word: Int, tail: Int) raises -> List[Float
     its count, the values follow the method's `tail` option words. A NaN stays one."""
     var count = Int(fit_option(call, count_word))
     if count < 0 or call[].param_count < tail + count:
-        raise Error("mojolearn: internal error (please report it):a tree query's r values end early")
+        raise Error("member ABI: a tree query's r values end early")
     var words = _F64P(unsafe_from_address=call[].params)
     var values = List[Float32](capacity=max(count, 1))
     for j in range(count):  # small-loop(the caller's radii)
@@ -447,7 +447,7 @@ def tree_query_radius[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call
     var compared = fit_option(call, 3) == 2.0
     comptime if DEVICE:
         if compared:
-            raise Error("mojolearn: internal error (please report it):the words a radius is compared with are left on the device by tree_asked")
+            raise Error("member ABI: the words a radius is compared with are left on the device by tree_asked")
     var count_only = fit_option(call, 4) != 0.0
     var by_distance = fit_option(call, 5) != 0.0
     if count_only and want_distance:
@@ -524,7 +524,7 @@ def tree_kernel_density[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Ca
         raise Error("ValueError: h must be a positive, finite number")
     var kernel = Int(fit_option(call, 1))
     if kernel < KDE_KERNEL_GAUSSIAN or kernel > KDE_KERNEL_COSINE:
-        raise Error("mojolearn: internal error (please report it):kernel code " + String(kernel) + " is not published")
+        raise Error("member ABI: kernel code " + String(kernel) + " is not published")
     var q = _query_rows[DEVICE](state, kind, call)
     var nq = call[].x.rows
     var answer = List[Float32](length=max(nq, 1), fill=Float32(0.0))
@@ -578,7 +578,7 @@ def tree_asked(mut ask: TreeAsk) raises:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
         if ask.n < 1 or ask.nq < 1 or ask.d < 1:
-            raise Error("mojolearn: internal error (please report it):a tree asked on the device needs rows and queries")
+            raise Error("member ABI: a tree asked on the device needs rows and queries")
         if ask.what == TREE_ASK_WITHIN or ask.what == TREE_ASK_LENGTHS:
             _radii_refuse(ask.radii)
         var metric = TREE_METRIC_PERIODIC if ask.periodic else tree_minkowski_code(ask.p)
@@ -617,7 +617,7 @@ def tree_asked(mut ask: TreeAsk) raises:
                 _served[True](CX_KIND_KDTREE, "two_point_correlation", space_tree_pairs_device(
                     tree, scan, none, ask.nq, ask.radii, unread, ask.queries, ask.counts))
             else:
-                raise Error("mojolearn: internal error (please report it):a tree answers no question " + String(ask.what))
+                raise Error("member ABI: a tree answers no question " + String(ask.what))
         finally:
             space_tree_release_device(tree)
 

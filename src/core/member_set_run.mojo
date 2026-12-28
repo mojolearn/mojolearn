@@ -998,7 +998,7 @@ def member_eval_columns(source: Int, rows: Int, cols: Int, columns: Int, count: 
     for j in range(count):  # driver-loop: over the selected column ids (bounds, and the in-order test)
         var c = _set_pick(columns, j, wide)
         if c < 0 or c >= cols:
-            raise Error("mojolearn: internal error (please report it):a held-out column id " + String(c) + " is outside the "
+            raise Error("member ABI: a held-out column id " + String(c) + " is outside the "
                         + String(cols) + " columns of the eval set")
         if c != j:
             identity = False
@@ -1057,7 +1057,7 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
         var address = extras.eval_x
         if member_eval_columns(extras.eval_x, extras.eval_rows, extras.eval_cols, columns, count, wide, held):
             if extras.eval_cat_keys != 0 or extras.eval_text != 0:
-                raise Error("mojolearn: internal error (please report it):a held-out set's categorical keys cover every column of the fit's X; "
+                raise Error("member ABI: a held-out set's categorical keys cover every column of the fit's X; "
                             + "a fit on " + String(count) + " of its " + String(extras.eval_cols)
                             + " columns cannot read them")
             width = count

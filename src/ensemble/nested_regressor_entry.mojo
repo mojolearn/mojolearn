@@ -157,7 +157,7 @@ def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     """The operations of core/nested_regressor.mojo (its words)."""
     try:
         if np < 1 or pp == 0 or ((operation == NESTED_REGRESSOR_FIT or operation == NESTED_REGRESSOR_PREDICT) and aa == 0):
-            raise Error("mojolearn: internal error (please report it):a nested regressor call names its clone")
+            raise Error("member ABI: a nested regressor call names its clone")
         var a = _IntP(unsafe_from_address=aa)
         var p = _IntP(unsafe_from_address=pp)
         var word = 0
@@ -180,7 +180,7 @@ def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
                 var free = member_call_of(nested.plan, p[unsafe_offset=1])
                 member_free(nested.plan, free)
             else:
-                raise Error("mojolearn: internal error (please report it):a nested regressor has no operation " + String(operation))
+                raise Error("member ABI: a nested regressor has no operation " + String(operation))
         if result:
             _IntP(unsafe_from_address=result)[] = word
         return 0

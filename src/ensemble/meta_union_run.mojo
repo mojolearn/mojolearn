@@ -112,7 +112,7 @@ struct UnionPlan(Movable):
 def union_parse(words: List[Float64]) raises -> UnionPlan:
     """The entries of a union's words (module note), refused in the ABI's words when malformed. Once per fit, call or
     sizing (a handful of words per entry)."""
-    var bad = String("mojolearn: internal error (please report it):a FeatureUnion / ColumnTransformer member's entry words are malformed")
+    var bad = String("member ABI: a FeatureUnion / ColumnTransformer member's entry words are malformed")
     if len(words) < UNION_HEAD:
         raise Error(bad)
     var count = Int(words[UNION_ENTRIES])
@@ -249,7 +249,7 @@ def _own_columns(u: UnionPlan, e: Int, d: Int) raises -> List[Int32]:
         return out^
     if sel == UNION_SEL_SLICE:
         if len(p) != 3:
-            raise Error("mojolearn: internal error (please report it):a column slice holds start, stop and step")
+            raise Error("member ABI: a column slice holds start, stop and step")
         var step = 1 if p[2] == UNION_NONE else Int(p[2])
         if step == 0:
             raise Error("ValueError: slice step cannot be zero")
@@ -286,7 +286,7 @@ def _own_columns(u: UnionPlan, e: Int, d: Int) raises -> List[Int32]:
         # lane w28-compose: the columns the fit's feature names gave these names (written before the fit)
         var count = Int(p[1]) if len(p) >= 2 else -1
         if count < 0 or len(p) != 2 + count:
-            raise Error("mojolearn: internal error (please report it):a columns-by-name selection holds its names' place and their resolved columns")
+            raise Error("member ABI: a columns-by-name selection holds its names' place and their resolved columns")
         for j in range(count):  # small-loop(the entry's named columns)
             var c = Int(p[2 + j])
             if c < 0:
@@ -303,7 +303,7 @@ def _own_columns(u: UnionPlan, e: Int, d: Int) raises -> List[Int32]:
             if p[j] != 0.0:
                 out.append(Int32(j))
         return out^
-    raise Error("mojolearn: internal error (please report it):unknown column selection " + String(sel))
+    raise Error("member ABI: unknown column selection " + String(sel))
 
 
 def union_columns(u: UnionPlan, e: Int, d: Int) raises -> List[Int32]:
