@@ -27,9 +27,9 @@ ONE_OF_EACH = [
     {"name": "a", "relation": "permutation-of", "values": [3, 1, 1]},
     {"name": "0.1", "relation": "whole-groups", "values": [5, 5, 6]},
     {"name": "a", "relation": "within", "of": "kendall", "values": [0.2, 0.8], "excludes": [0]},
-    {"name": "a", "relation": "gram", "values": [1, 0, 0, 1], "atol": 1e-3},
+    {"name": "a", "relation": "gram", "values": [1, 0, 0, 1], "cols": 8, "atol": 1e-3},
     {"name": "a", "relation": "partition", "values": [0, 1, 0]},
-    {"name": "a", "relation": "column-signs", "values": [1, -1], "atol": 0}]
+    {"name": "a", "relation": "column-signs", "values": [1, -1], "cols": 1, "atol": 0}]
 
 
 def _changed(x, **more):
@@ -52,6 +52,10 @@ def test_every_word_is_read_and_stated_once():
         assert oracles == [held] and T.stated_oracle_lines(oracles[0]) == lines
     assert VR.relation_text(VR.read_relation(UNION)) == "union-is|0.0"
     assert VR.relation_text(VR.read_relation(WITHIN)) == "within|kendall"
+    assert VR.relation_text(VR.read_relation(GRAM)) == "gram|8"
+    assert VR.relation_text(VR.read_relation(ONE_OF_EACH[10])) == "column-signs|1"
+    for of in VR.STATISTICS:  # (the runner knows each)
+        assert VR.read_relation(_changed(WITHIN, of=of)) is not None
 
 
 @pytest.mark.parametrize("x", [
@@ -63,6 +67,10 @@ def test_every_word_is_read_and_stated_once():
     # what every answer, or an empty or a constant one, would meet
     _changed(GRAM, atol=1), _changed(GRAM, values=[0, 0, 0, 0]), _changed(GROUPS, values=[5, 5, 5]),
     _changed(GROUPS, values=[4, 5, 6]), _changed(ONE_OF_EACH[9], values=[1, 1, 1]), _changed(ONE_OF_EACH[10], atol=2),
+    # (the rows' own numbers as a clustering, one column of two of zeros, a width not said)
+    _changed(ONE_OF_EACH[9], values=[0, 1, 2]), _changed(ONE_OF_EACH[10], values=[1, 0, -1, 0], cols=2),
+    _changed(ONE_OF_EACH[10], cols=3), _changed(GRAM, cols=None), _changed(GRAM, cols=0), _changed(GRAM, cols=2.0),
+    _changed(ONE_OF_EACH[10], cols=None), _changed(UNION, cols=1),
     _changed(ONE_OF_EACH[1], values=[0]), _changed(ONE_OF_EACH[1], values=[1.5]), _changed(ONE_OF_EACH[2], values=[1]),
     # bounds that hold what a wrong answer gives, or do not say what that is
     _changed(WITHIN, excludes=None), _changed(WITHIN, excludes=[]), _changed(WITHIN, excludes=[0, 0.5]),
@@ -96,6 +104,8 @@ def test_the_numbers_of_the_two_sides_are_the_same():
     runner = (OPS.parents[1] / "src" / "core" / "verify_run.mojo").read_text()
     body = runner.split("\ndef _relation_check(", 1)[1].split("\ndef ", 1)[0]
     assert all('word == "%s"' % word in body for word in VR.RELATIONS)
+    statistic = runner.split("\ndef _relation_statistic(", 1)[1].split("\ndef ", 1)[0]
+    assert all('word == "%s"' % word in statistic or 'word != "%s"' % word in statistic for word in VR.STATISTICS)
 
 
 def test_the_other_outputs_a_relation_names_are_the_calls():
@@ -111,7 +121,7 @@ def test_the_other_outputs_a_relation_names_are_the_calls():
     # its numbers are stated numbers: they need their derivation
     assert CW.states_numbers({"expect": [UNION]}) and not CW.derived({"expect": [UNION]})
     # two relations of one call without a name are no two lists of leading values
-    signs = {"relation": "column-signs", "values": [1, 2], "atol": 0}
+    signs = {"relation": "column-signs", "values": [1, 2], "cols": 1, "atol": 0}
     calls = [{"method": "split", "digest": True}, {"method": "split", "digest": True}]
     assert checks([_changed(GRAM, name=None), signs], calls=calls) == []
     assert checks([{"values": [1]}, {"values": [2]}], calls=calls) == ["judged"]

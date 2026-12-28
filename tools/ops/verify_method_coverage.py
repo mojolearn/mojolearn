@@ -48,10 +48,11 @@ THE RULES OF `through`, each with its reason:
       it, and that call is the judged one or joined to it; a file it only wrote, or one read before, judges nothing. The
       three tables are closed: what such a function answers beside its effect (the path it was given, a handle's number)
       states nothing of the effect. A test may also state the file's own text (tools/ops/verify_files.py). A method that
-      saves, writes or exports to a file is joined to its reader the same way.
-  T6  A GUARD: a function that is given nothing and answers nothing (linalg.require_identical) has one effect on this
-      build, that the run goes on past it to the judged call after it. One that is given anything is no guard: what it
-      should refuse of its arguments, a run that goes on does not show.
+      saves, writes or exports to a file and answers nothing is judged by its reader the same way, and not by the state it
+      shares with the judged call.
+  T6  A GUARD (GUARDS, a closed table: linalg.require_identical): given nothing and answering nothing, its one effect on
+      this build is that the run goes on past it to the judged call after it. Any other function given nothing (a reset, a
+      close) has an effect a run that goes on does not show, and so has one that is given what it should refuse.
   T7  A CLOSER ("close"): judged by a later call on the same state that the test expects refused in words that say the
       state is closed.
   T8  A METHOD THAT REFUSES ALWAYS (ALWAYS_REFUSES, a closed table: an RMSE model's predict_proba): its one answer is its
@@ -80,17 +81,19 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from verify_files import SCRATCH, file_named  # (tools/ops: what a test states of a file it wrote)
-from verify_relations import JUDGES  # (tools/ops: the relations that state an answer)
+from verify_relations import judges  # (tools/ops: whether a relation states an answer)
 
 NAMES_KEPT = 6
 #: the table's columns
 COLUMNS = ["kind", "name", "family", "status", "judged_by", "through", "release_check", "digest_in", "executed_in", "c_cases"]
 #: strongest first
 STATUSES = ("judged", "through", "release", "digest", "executed", "none")
-#: "release": {a verify command: the native check that judges it}
+#: "release": {a verify command: the native check that judges it}. Not verification.cross_check (audit w1035a): that check
+#: runs on the CPU library, where the command says there is no GPU side and compares nothing, and the one job that runs it
+#: on a GPU (tools/ops/feature_proof_job.sh under FP_RELEASE=1) is no gate of a release: it stays owed
 _COMMANDS_CHECK = "tests/native/verify_commands_public_check.mojo"
 RELEASE_CHECKS = dict({"verification." + name: _COMMANDS_CHECK for name in (
-    "recipe", "lanes", "tamper_test", "cross_check", "challenge", "check_fixture", "install_reference", "identity",
+    "recipe", "lanes", "tamper_test", "challenge", "check_fixture", "install_reference", "identity",
     "generation", "causal_lm", "graph", "distributed_program", "partitioned_program")},
     **{"conformance_export": _COMMANDS_CHECK, "verification.model": "tests/native/release_pretrained.mojo"})
 #: the output kinds that hold no value to compare (T1): a state, a tensor's number, the object itself, nothing
@@ -116,6 +119,8 @@ _WRITING_METHOD = re.compile(r"^(save|write|export)")
 #: T5: {function: the argument it changes in place}; the functions that answer a handle as a number's text
 CHANGES = {"adapters.single_cell.run": "container"}
 HANDLES = ("resident_open",)
+#: T6: the functions whose one effect on this build is that they do not refuse
+GUARDS = ("linalg.require_identical",)
 #: T7: the methods that end a state's use
 CLOSERS = ("close",)
 #: T8: {(class, method): words of its one answer}. Both classes are RMSE models by name (gbdt/gbdt_member.mojo
@@ -150,7 +155,7 @@ def states_value(expect):
     entries = [expect] if isinstance(expect, dict) else expect or []
     # (a file's text is no answer's: T5)
     entries = [x for x in entries if isinstance(x, dict) and not file_named(x.get("name"))]
-    return any(isinstance(x, dict) and (x["relation"] in JUDGES if "relation" in x else any(key in x for key in _VALUE_KEYS))
+    return any(isinstance(x, dict) and (judges(x) if "relation" in x else any(key in x for key in _VALUE_KEYS))
                for x in entries)
 
 
@@ -220,7 +225,7 @@ class Run:
     """One verify test as the calls it makes, in order: events of {"kind", "cls", "name", "touch", "reads", "writes",
     "effect", "on", "guard"}, `touch` the nodes (states and answers) the call is run on, is given, or makes; `reads` the
     scratch files it names and does not write, `writes` those it does; `effect` the node a T5 function changes or opens;
-    `on` the state a method runs on; `guard` whether it is a function given nothing (T6)."""
+    `on` the state a method runs on; `guard` whether it is one of GUARDS, given nothing (T6)."""
 
     def __init__(self, classes):
         self.classes = classes
@@ -315,7 +320,7 @@ class Run:
                 self.cls_of[made] = self.cls_of[of[0]]
         k = self.add("function", "", path, set(touch) | ({made} if made else set()), source)
         given = source if isinstance(source, dict) else {}
-        self.events[k]["guard"] = source is not None and not touch and not any(
+        self.events[k]["guard"] = path in GUARDS and source is not None and not touch and not any(
             given.get(w) for w in ("values", "arrays", "keywords"))
         if path in CHANGES:
             changed = [v for v in given.get("values") or [] if isinstance(v, dict) and v.get("key") == CHANGES[path]]
@@ -575,7 +580,8 @@ def lane_words(classes, lane):
         for j in inside | ({k} if not run.answers(k) else set()):
             if run.effect_read(j, inside | {k}):
                 say(j, "through", "T5: " + read)
-            elif not run.answers(j):
+            elif not run.answers(j) and (not run.events[j]["writes"] or run.file_read(j, inside | {k})):
+                # (audit w1035a: a save is no worse for a file nothing read, whatever state the judged call shares with it)
                 say(j, "through", "T4: " + read if run.events[j]["kind"] == "shared" else "T1: " + read)
         for j in run.guards(k):
             say(j, "through", "T6: " + read)

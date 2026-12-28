@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import gen_member_schema as gen  # noqa: E402
 import verify_method_coverage as m  # noqa: E402
+import verify_relations as VR  # noqa: E402
 
 
 def _out(name, kind="data", **more):
@@ -44,6 +45,7 @@ MANIFEST = {
         {"path": "scorer_call", "module": "", "outputs": [_out("score", "scalar")]},
         {"path": "linalg.require_identical", "module": "linalg", "outputs": []},
         {"path": "check_rows", "module": "", "outputs": []},
+        {"path": "reset_all", "module": "", "outputs": []},
         {"path": "datasets.dump_svmlight_file", "module": "datasets", "outputs": []},
         {"path": "load_svmlight_file", "module": "", "outputs": [_out("y")]},
         {"path": "adapters.h5ad.write_h5ad", "module": "adapters", "outputs": []},
@@ -183,6 +185,29 @@ def test_a_method_that_answers_its_own_path_is_not_judged_by_the_file():
     assert _status(_calls(save, read, makes=[{"estimator": "Data"}]))["Data.save"] == "through"
 
 
+def test_a_save_nothing_reads_is_not_judged_by_the_state_it_was_made_of():
+    # audit w1035a: the judged call runs on the saved state and says nothing of the file
+    save = {"method": "save", "values": [_text("path", "{verify_dir}/m")]}
+    get = {"method": "get", "digest": True}
+    status = _status(_calls({"method": "set"}, save, get))
+    assert (status["Data.save"], status["Data.set"], status["Data.get"]) == ("executed", "through", "judged")
+    # the save every class has, by the same rule, and by the state loaded from its file
+    score = {"method": "score", "digest": True}
+    assert _status(_calls(save, score, estimator="KMeans"))["*.save"] == "executed"
+    back = {"load": "{verify_dir}/m", "class": "KMeans", "as": "$b"}
+    assert _status(_calls(save, back, dict(score, on="$b"), estimator="KMeans"))["*.save"] == "through"
+
+
+def test_a_statistic_a_constant_answer_has_states_no_answer():
+    # audit w1035a: a constant 1 / 2 has the mean of a uniform's draws; its rank correlation is 0
+    def of(statistic, lo, hi, excludes):
+        x = {"name": "y", "relation": "within", "of": statistic, "values": [lo, hi], "excludes": excludes}
+        assert VR.read_relation(x) is not None
+        return m.states_value([x])
+    assert not of("mean", 0.4, 0.6, [0]) and not of("min", 0, 0.05, [-3]) and not of("kendall", -0.1, 0.1, [1])
+    assert of("kendall", 0.2, 0.8, [0]) and of("kendall", -0.8, -0.2, [0])
+
+
 def test_a_guard_is_given_nothing():
     get = {"method": "get", "digest": True}
     assert _status(_calls({"function": "linalg.require_identical"}, get))["linalg.require_identical"] == "through"
@@ -190,6 +215,8 @@ def test_a_guard_is_given_nothing():
     # one that is given rows should refuse some: the run that goes on does not show it
     given = {"function": "check_rows", "arrays": [{"key": "X", "dtype": "F32", "shape": [1], "data": [1.0]}]}
     assert _status(_calls(given, get))["check_rows"] == "executed"
+    # and one that is given nothing and stands in no table has an effect the run that goes on does not show either
+    assert _status(_calls({"function": "reset_all"}, get))["reset_all"] == "executed"
 
 
 def test_a_closer_is_judged_by_the_refusal_that_says_closed():
@@ -219,7 +246,7 @@ def test_the_closed_tables_name_public_functions_and_their_arguments():
     rows = {f["path"]: f for f in manifest["functions"]}
     for path, argument in [(p, a) for p, (a, _added) in m.WRITERS.items()] + list(m.CHANGES.items()):
         assert argument in {p.get("name") for p in rows[path]["params"]}, path
-    assert all(path in rows for path in m.HANDLES)
+    assert all(path in rows for path in m.HANDLES + m.GUARDS)
     classes = m.Classes(manifest)
     assert all(classes.method(*asked) for asked in m.ALWAYS_REFUSES)
 
@@ -251,7 +278,9 @@ def test_every_release_check_is_a_file_that_calls_its_command():
     import check_verify_coverage as c
     exempt, problems = c.read_exempt(c.EXEMPT)
     assert problems == [] and set(m.release_checks(exempt)) == set(m.RELEASE_CHECKS)
-    assert {n for n, (cls, _why) in exempt.items() if cls == "verification-tool"} == set(m.RELEASE_CHECKS)
+    # cross_check compares nothing on the CPU library its native check runs on: no check judges it, and it stays owed
+    assert {n for n, (cls, _why) in exempt.items() if cls == "verification-tool"} - set(m.RELEASE_CHECKS) == {
+        "verification.cross_check"}
     for name, check in m.RELEASE_CHECKS.items():
         text = (ROOT / check).read_text()
         # (the two program commands are called by one loop over their first words)

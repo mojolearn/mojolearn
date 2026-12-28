@@ -15,28 +15,32 @@ test may leave the name out of a word without "with", for a call that answers on
   union-is         "with": [outputs], "values"       the output's values and theirs, together, are the stated ones, each as
                                                      often as it is stated, in any order: every row once, on one side
   permutation-of   "values"                          the output's values are the stated ones, in any order
-  whole-groups     "values": a label a row           the output holds rows' places: every group's rows, or none of them
+  whole-groups     "values": a label a row           the output holds rows' places, none twice: every group's rows or none of
+                                                     them, some group and not all of them
   within           "of": STATISTICS, "values": [lo, hi], "excludes": [v, ..]
-                                                     a statistic of the output's values is in the stated bounds. "excludes":
-                                                     what a wrong answer's statistic is (0 for columns drawn apart); one
-                                                     inside the bounds refuses the test
-  gram             "values": n x n, "atol"           the output's rows' products with one another, whatever turned them
+                                                     a statistic of the output's values, no NaN among them, is in the stated
+                                                     bounds. "excludes": what a wrong answer's statistic is (0 for columns
+                                                     drawn apart); one inside the bounds refuses the test
+  gram             "values": n x n, "cols", "atol"   the output's rows' products with one another, whatever turned them, and its
+                                                     width, which the products do not show (a column of zeros more)
   partition        "values": a label a value         two values of the output are equal exactly where the labels are
-  column-signs     "values", "atol"                  the output's columns, each up to its own sign
+  column-signs     "values", "cols", "atol"          the output's columns, that many, each up to its own sign: for vectors
+                                                     whose sign the reference itself leaves to its solver
 
 JUDGES names the words that state an answer: a wrong implementation of the method breaks them. The others only stand beside
-one of those: an empty side is disjoint from anything, and any answer has a size."""
+one of those: an empty side is disjoint from anything, and any answer has a size. `judges` asks it of one relation: a
+"within" is one only of a rank correlation whose bounds leave 0 out."""
 
 #: {word: its keys besides "name", "relation" and "note"}; "with" is a list of outputs, "values" and "excludes" of numbers
 RELATIONS = {"disjoint": ("with",), "size-is": ("values",), "count-in": ("values",), "sorted": (),
              "union-is": ("with", "values"), "permutation-of": ("values",), "whole-groups": ("values",),
-             "within": ("of", "values", "excludes"), "gram": ("values", "atol"), "partition": ("values",),
-             "column-signs": ("values", "atol")}
+             "within": ("of", "values", "excludes"), "gram": ("values", "cols", "atol"), "partition": ("values",),
+             "column-signs": ("values", "cols", "atol")}
 #: the words that state an answer (module note)
 JUDGES = ("union-is", "permutation-of", "whole-groups", "within", "gram", "partition", "column-signs")
-#: what "within" reads: the values' sum or mean, or Kendall's tau-a of the first two columns, the concordant pairs of rows
-#: less the discordant ones over all of them
-STATISTICS = ("sum", "mean", "kendall")
+#: what "within" reads: the values' sum or mean, the least or the greatest of them, or Kendall's tau-a of the first two
+#: columns, the concordant pairs of rows less the discordant ones over all of them
+STATISTICS = ("sum", "mean", "min", "max", "kendall")
 
 
 def _numbers(values):
@@ -74,21 +78,36 @@ def read_relation(x):
         return None
     if word in ("partition", "whole-groups") and len(set(values)) < 2:
         return None  # (one group: every answer that holds all the rows, or a constant one, keeps it whole)
-    if word == "whole-groups" and len(set(values)) == len(values):
-        return None  # (a group a row: no answer parts one)
+    if word in ("partition", "whole-groups") and len(set(values)) == len(values):
+        return None  # (a group a row: no answer parts one, and the rows' own numbers are such a clustering)
     if word == "gram" and int(round(len(values) ** 0.5)) ** 2 != len(values):
         return None
-    if word in ("gram", "column-signs") and all(abs(v) <= atol for v in values):
+    cols = x.get("cols", 1)
+    if not isinstance(cols, int) or isinstance(cols, bool) or cols < 1:
+        return None
+    if word == "column-signs" and (len(values) % cols or any(
+            all(abs(v) <= atol for v in values[c::cols]) for c in range(cols))):
+        return None  # (a column of zeros would pass)
+    if word == "gram" and all(abs(v) <= atol for v in values):
         return None  # (an answer of zeros)
     if word == "within" and not (x["of"] in STATISTICS and len(values) == 2 and values[0] <= values[1]
                                  and _numbers(x["excludes"])
                                  and not any(values[0] <= v <= values[1] for v in x["excludes"])):
         return None
     out = {"relation": word, "with": list(other), "of": x.get("of", ""), "values": [float(v) for v in values],
-           "atol": float(atol)}
+           "cols": cols if "cols" in keys else 0, "atol": float(atol)}
     return dict(out, name=x["name"]) if "name" in x else out
 
 
+def judges(x):
+    """Whether relation `x` states an answer (module note). A constant one has a sum, a mean and a least value inside any
+    bounds a right one's are in, and the rank correlation 0: a "within" states an answer by a correlation that is not 0."""
+    if x.get("relation") != "within":
+        return x.get("relation") in JUDGES
+    return x["of"] == "kendall" and not x["values"][0] <= 0 <= x["values"][1]
+
+
 def relation_text(x):
-    """A read relation's word and the outputs or the statistic it names, as the runner takes them apart ('|' between)."""
-    return "|".join([x["relation"]] + ([x["of"]] if x["of"] else []) + x["with"])
+    """A read relation's word and the outputs, the statistic or the width it names, as the runner takes them apart ('|'
+    between)."""
+    return "|".join([x["relation"]] + ([x["of"]] if x["of"] else []) + ([str(x["cols"])] if x["cols"] else []) + x["with"])
