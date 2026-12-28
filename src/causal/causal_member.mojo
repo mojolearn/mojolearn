@@ -1581,8 +1581,9 @@ def _import(slot: _SlotPtr, mut call: MemberCall) raises:
     if (call.flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _scalar_count(slot[].kind) or len(slot[].blocks) < blocks:
-        raise Error("member ABI: a fitted " + who + " state needs its scalars (" + String(_scalar_count(slot[].kind))
-            + " words) and its " + String(blocks) + " arrays")
+        raise Error("ValueError: this " + who + "'s saved state holds " + String(len(slot[].scalars)) + " numbers and "
+            + String(len(slot[].blocks)) + " arrays where this version reads " + String(_scalar_count(slot[].kind)) + " and "
+            + String(blocks) + ": it was saved by another version; fit the learner again")
     slot[].fitted = True
 
 
