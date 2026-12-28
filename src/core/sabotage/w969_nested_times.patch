@@ -1,7 +1,7 @@
 diff --git a/core/member_fit_work.mojo b/core/member_fit_work.mojo
 --- a/core/member_fit_work.mojo
 +++ b/core/member_fit_work.mojo
-@@ -347,4 +347,4 @@
+@@ -349,4 +349,4 @@
              var one = member_fit_work(family, params, 1 << (_ROWS_HIGH if k % 2 == 1 else _ROWS_LOW),
                                        1 << (_COLS_HIGH if k >= 2 else _COLS_LOW))
 -            self.fits[k] += Float64(member_work_times(one, times))

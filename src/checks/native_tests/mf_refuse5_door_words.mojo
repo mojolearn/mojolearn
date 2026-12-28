@@ -99,6 +99,7 @@ def _meta_plan(kind: Int, handle: Int, flag: Float64) raises -> MemberPlan:
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.params = [Float64(kind), Float64(handle), flag, 0.0, 0.0, 0.0]
+    plan.params.resize(META_PARAM_COUNT, 0.0)  # (no price of its nested fits)
     require(len(plan.params) == META_PARAM_COUNT, "META parameter count")
     plan.classes = K
     return plan^

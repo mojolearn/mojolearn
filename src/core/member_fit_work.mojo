@@ -319,8 +319,8 @@ def _gp_work(params: List[Float64], n: Int, d: Int) -> Int:
 # ---------------------------------------------------------------- a composition: its nested fits, priced at admission
 
 
-#: Where a composition's plan words (MEMBER_FAMILY_ENSEMBLE, _SEARCH, _PIPELINE) hold what its nested members cost, behind its six
-#: NEW words (core/meta_words.mojo META_PARAM_COUNT), and how many words that is: `MemberNestedWork.put`.
+#: Where a composition's plan words (MEMBER_FAMILY_ENSEMBLE, _SEARCH, _PIPELINE) hold what its nested members cost, behind its own six
+#: (core/meta_words.mojo META_PARAM_COUNT is both together), and how many words that is: `MemberNestedWork.put`.
 comptime MEMBER_NESTED_AT = 6
 comptime MEMBER_NESTED_WORDS = 6
 #: the sizes a nested member is priced at, by their base-2 logarithms: 256 and 65,536 rows, 4 and 256 columns
@@ -343,8 +343,9 @@ struct MemberNestedWork(Copyable, Movable):
         self.answers = SIMD[DType.float64, 2](0.0)
 
     def add(mut self, family: Int, params: List[Float64], times: Int, asked: Int):
-        """One nested plan, fitted `times` times by a fit of the composition, `asked` of those fits in each answer."""
-        for k in range(4):  # small-loop(the four corners)
+        """One nested plan, fitted `times` times by a fit of the composition (0: used as it was fitted, a frozen estimator's or a
+        prefit form's), `asked` of its fits in each answer."""
+        for k in range(4 if times > 0 else 0):  # small-loop(the four corners)
             var one = member_fit_work(family, params, 1 << (_ROWS_HIGH if k % 2 == 1 else _ROWS_LOW),
                                       1 << (_COLS_HIGH if k >= 2 else _COLS_LOW))
             self.fits[k] += Float64(member_work_times(one, times))
@@ -353,7 +354,7 @@ struct MemberNestedWork(Copyable, Movable):
             self.answers[k] += Float64(member_work_times(one, asked))
 
     def put(self, mut params: List[Float64]):
-        """The six words behind the composition's own (the last write of its admission)."""
+        """The six words behind the composition's own (ensemble/meta_admit.mojo `meta_admit_plan`)."""
         for k in range(4):  # small-loop(the six words)
             params.append(self.fits[k])
         for k in range(2):
@@ -377,12 +378,16 @@ def _held(level: Float64) -> Int:
 
 
 def _nested_priced(params: List[Float64]) -> Bool:
-    """The composition's words hold a price (none: a plan with no nested member, or words made without an admission)."""
-    return len(params) >= MEMBER_NESTED_AT + MEMBER_NESTED_WORDS and params[MEMBER_NESTED_AT] >= 1.0
+    """The composition's words hold a price (none: a plan with no nested member, or words made without an admission): every
+    nested member is asked, so its answers are counted, whether or not a fit fits it."""
+    return len(params) >= MEMBER_NESTED_AT + MEMBER_NESTED_WORDS and params[MEMBER_NESTED_AT + 4] >= 1.0
 
 
 def _nested_fit_work(params: List[Float64], n: Int, d: Int) -> Int:
-    """The nested fits together at n x d, from the four numbers of the composition's words."""
+    """The nested fits together at n x d, from the four numbers of the composition's words; one operation where every nested
+    member is used as it was fitted (the four numbers are 0)."""
+    if not (params[MEMBER_NESTED_AT] >= 1.0):
+        return 1
     var across = Float64(_ROWS_HIGH - _ROWS_LOW)
     var along = (log2(Float64(n)) - Float64(_ROWS_LOW)) / across
     var few = _between(params[MEMBER_NESTED_AT], params[MEMBER_NESTED_AT + 1], along)

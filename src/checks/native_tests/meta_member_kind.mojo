@@ -200,6 +200,7 @@ def _meta(kind: Int, flag: Float64, folds: Int, var nested: List[MemberPlan], va
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.params = [Float64(kind), Float64(handle), flag, Float64(folds), Float64(cap), 0.0]
+    plan.params.resize(META_PARAM_COUNT, 0.0)  # (no price of its nested fits)
     require(len(plan.params) == META_PARAM_COUNT, "META parameter count")
     plan.classes = K
     return _Meta(plan^, handle)
@@ -483,6 +484,7 @@ def _meta_with(kind: Int, folds: Int, var nested: List[MemberPlan], var words: L
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.params = [Float64(kind), Float64(handle), 0.0, Float64(folds), Float64(cap), 0.0]
+    plan.params.resize(META_PARAM_COUNT, 0.0)  # (as above)
     plan.classes = K
     return _Meta(plan^, handle)
 
@@ -870,6 +872,7 @@ def _ada_meta(kind: Int, var base: MemberPlan, rounds: Int, seed: Int, loss: Int
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.params = [Float64(kind), Float64(handle), 0.0, 0.0, 0.0, 0.0]
+    plan.params.resize(META_PARAM_COUNT, 0.0)  # (as above)
     plan.classes = K if kind == META_ADA_CLASSIFIER else 0
     return _Meta(plan^, handle)
 

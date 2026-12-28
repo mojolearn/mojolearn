@@ -2890,6 +2890,8 @@ checks/native_tests/host_grain_check.mojo	x_neighbors/sabotage/w969_chunk_cut.pa
 checks/native_tests/host_grain_check.mojo	tokenizer/sabotage/w969_documents_cut.patch
 # test_a_nested_fits_price_by_hand FAILS on a composition's nested member priced as fitted once
 checks/native_tests/host_grain_check.mojo	core/sabotage/w969_nested_times.patch
+# (audit w969a) the writer: check_nested_price FAILS on a stack's final estimator priced as fitted once a fold
+checks/native_tests/p3_e0_meta_admit.mojo	ensemble/sabotage/w969a_price_final_folds.patch
 # native fault of lane w949 (2026-12-26): optimization='random-cd' (LatinHypercube, Sobol, Halton). After an exchange that
 # helps the walk goes on past every exchange its round judged, so the round's size, and with it the worker count, reaches the
 # answer; both columns. qmc_improve_check test_host_walk FAILS against the serial walk (the check sets the ceilings itself:
