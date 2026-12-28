@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8753,7 +8753,7 @@
+     inner.row_index = call[].row_index
+     inner.column_index = call[].column_index
+     if operation == MEMBER_OP_SCORE:
+-        inner.labels_told = call[].labels_told  # (the numbers of labels the fit did not see)
++        inner.labels_told = MemberMatrix()  # SABOTAGE w1034-search-unseen-untold: a search's best is not told the labels the fit did not see
+         if call[].classes > slot[].classes:
+             inner.classes = call[].classes  # (y is among more classes than this fit's: `_score_search`)
+     # lane w520-s5: predict_log_proba is PREDICT_PROBA with the family query SEARCH_QUERY_LOG_PROBA: the best's

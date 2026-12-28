@@ -435,6 +435,8 @@ from ensemble.meta_more_run import CHAIN_CV_FOLDS, TUN_CV_FOLDS  # lane w983: a 
 from core.meta_words import META_BLOCK_ADOPT  # audit w550-a7a: THE ADOPTION (FrozenEstimator, every prefit form)
 # lane w931: the prefit forms (SelectFromModel, Stacking, a calibrated FrozenEstimator)
 from core.meta_words import META_BLOCK_PREFIT_LABELS, META_SELECT_UNFITTED, MetaAdmitFit
+from core.meta_words import META_BLOCK_FINAL_SCORER
+from core.member_score_labels import member_final_scorer  # `_final_scorer`
 from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.state_copy_words import state_copy_refusal  # audit w934a: a refused copy of a given estimator, in the user's words
 # lane w931a: the read of a fitted estimator's importances and SelectFromModel's rule, one body with RFE's rounds
@@ -8750,8 +8752,10 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.dst = call[].dst
     inner.row_index = call[].row_index
     inner.column_index = call[].column_index
-    if operation == MEMBER_OP_SCORE and call[].classes > slot[].classes:
-        inner.classes = call[].classes  # (y is among more classes than this fit's: `_score_search`)
+    if operation == MEMBER_OP_SCORE:
+        inner.labels_told = call[].labels_told  # (the numbers of labels the fit did not see)
+        if call[].classes > slot[].classes:
+            inner.classes = call[].classes  # (y is among more classes than this fit's: `_score_search`)
     # lane w520-s5: predict_log_proba is PREDICT_PROBA with the family query SEARCH_QUERY_LOG_PROBA: the best's
     # probabilities (asked without the query), then their natural log in place (scikit-learn's estimators answer
     # predict_log_proba as log(predict_proba) where they have no closed form; the same words on every column).
@@ -10772,6 +10776,7 @@ def _call_rfe_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: Li
     var inner = member_call_of(plan, slot[].states[0])
     inner.x = member_word_view(kept, n, k)
     inner.y = call[].y
+    inner.labels_told = call[].labels_told  # (a score's: the numbers of labels the fit did not see)
     inner.weights = call[].weights
     inner.dst = call[].dst
     # lane w695b: scikit-learn's RFE.predict_log_proba is `estimator_.predict_log_proba` on the kept columns: the
@@ -13620,6 +13625,7 @@ def _forward_unit(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var plan = slot[].plans[0].copy()
     var inner = member_call_of(plan, slot[].states[0])
     inner.x = _handed_x(call)
+    inner.labels_told = call[].labels_told  # (a score's: the numbers of labels the fit did not see)
     inner.y = call[].y
     inner.weights = call[].weights
     inner.dst = call[].dst
@@ -15814,6 +15820,25 @@ def _export_forward(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = inner.out_cols
 
 
+def _final_scorer(slot: _SlotPtr) raises -> Int:
+    """META_BLOCK_FINAL_SCORER: the scorer of the one nested estimator whose own `score` answers this state's (a Pipeline's
+    final step, the best of a search without a `scoring`, an RFE's or a FrozenEstimator's estimator); 0 for a kind that
+    scores itself. A few compares a level."""
+    var u = -1
+    if slot[].kind == META_PIPE_CLASSIFIER:
+        if slot[].pipe_nodes.final >= 0:
+            u = slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.final].plan
+    elif slot[].kind == META_SEARCH_CLASSIFIER:
+        u = -1 if _search_scored(slot) else 0
+    elif slot[].kind == META_RFE_CLASSIFIER:
+        u = 0 if _rfe_mode(slot[].words) == RFE_MODE_RFE else -1
+    elif slot[].kind == META_FROZEN:
+        u = 0
+    if u < 0 or u >= len(slot[].states) or slot[].states[u] == 0:
+        return 0
+    return member_final_scorer(slot[].plans[u], slot[].states[u])
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].flags == META_EXPORT_RELEASE:
         # THE NESTED ADOPTION (wave 4h): one handle changes owner; nothing is freed or copied.
@@ -15849,6 +15874,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     _fitted(slot)
     if block == META_BLOCK_FORWARD and call[].flags != MEMBER_BLOCK_BY_INDEX:
         _export_forward(slot, call)
+        return
+    if block == META_BLOCK_FINAL_SCORER and call[].flags != MEMBER_BLOCK_BY_INDEX:
+        call[].value = Float64(_final_scorer(slot))
         return
     var walk_count = 2
     if call[].flags == MEMBER_BLOCK_BY_INDEX:

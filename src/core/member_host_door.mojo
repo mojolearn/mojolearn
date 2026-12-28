@@ -212,9 +212,8 @@ from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
 from core.member_label_one import member_label_one_at, member_label_words  # the linear classifiers' `scoring`
-from core.member_score_labels import member_score_numbers  # their `score` of labels the fit did not see (lane w999)
-from core.msel_scorer_words import msel_scorer_code, msel_scorer_regression, msel_scorer_row, SCORER_ACCURACY
-from core.meta_words import META_PIPE_CLASSIFIER  # `_final_step_scorer`
+from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
+from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -1017,22 +1016,6 @@ def _nested_stage(record: MemberSchemaRecord, stage: Int, at: SchemaAt) raises:
         # read in place (lane LOOP-SPINE: was a whole build of the nested estimator per stage per fit)
         var nested_e = schema_estimator_ref(record.nested_index[n])
         schema_check_at(nested_e[], record.nested_keys[n], record.nested_values[n], stage, True, at)
-
-
-def _final_step_scorer(plan: MemberPlan, record: MemberSchemaRecord) raises -> Int:
-    """The scorer (core/msel_scorer_words.mojo) that a Pipeline's `score` runs when its last step is a
-    LogisticRegressionCV with a `scoring`: that estimator's own score. 0 for every other state, and for the accuracy, which
-    a label the fit did not see is only a miss of. One family compare for a leaf, a few more for a Pipeline's score."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) == 0 or Int(plan.params[0]) != META_PIPE_CLASSIFIER:
-        return 0
-    var u = len(record.nested_index) - 1
-    if u < 0 or record.nested_index[u] < 0 or schema_estimator_ref(record.nested_index[u])[].name != "LogisticRegressionCV":
-        return 0
-    for k in range(len(record.nested_keys[u])):  # small-loop(the last step's named values)
-        if record.nested_keys[u][k] == "scoring" and record.nested_values[u][k].kind == SCHEMA_VALUE_TEXT:
-            var code = msel_scorer_code(record.nested_values[u][k].text, True)
-            return code if code > SCORER_ACCURACY else 0
-    return 0
 
 
 def _meta_nonfinite_refuse(error: Error, record: MemberSchemaRecord) raises:
@@ -2739,14 +2722,11 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     elif ((labels and operation == MEMBER_OP_SCORE) or (label_transform and operation == MEMBER_OP_TRANSFORM)) and (
             call.y.given()):
         member_labels_codes(record.labels[0], call.y, est, codes)
-        var scorer_at = member_label_one_at(plan.family, record.kind) - 1
-        var scorer = _final_step_scorer(plan, record) if scores else 0
-        if scorer_at > 0 and scores and len(record.fit_words) > scorer_at:
-            scorer = Int(record.fit_words[scorer_at])
+        var scorer = member_final_scorer(plan, call.state) if scores else 0
         if scorer != 0:
             # (lane w999) LogisticRegressionCV's `scoring`, whose metric reads the labels the fit did not see too
-            # (core/member_score_labels.mojo), itself or at a Pipeline's end. One family compare for every other
-            # labelled score
+            # (core/member_score_labels.mojo), itself or below a Pipeline, a search, an RFE or a FrozenEstimator, at any
+            # depth. One family compare for every other estimator's labelled score, one member call for a meta-estimator's
             label_numbers = member_score_numbers(record.labels[0], given_labels, codes,
                                                  msel_scorer_regression(msel_scorer_row(scorer)), est)
             call.labels_told = MemberMatrix(Int(label_numbers.unsafe_ptr()), len(label_numbers), 1, MEMBER_F64)

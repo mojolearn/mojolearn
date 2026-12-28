@@ -108,8 +108,13 @@ comptime META_BLOCK_ADOPT = MEMBER_BLOCK_FAMILY + 51
 #: labels' dtype, count, text length, words and text bytes; dtype -1 and the class count alone for a base fitted on
 #: codes), in the restore walk of such a state only: with
 #: stack_method='predict' a base stacks its LABELS, and estimators_ answers them (scikit-learn's estimators_ ARE the
-#: given estimators), so a loaded state needs them. The next block after META_BLOCK_ADOPT. NEXT FREE: FAMILY + 53.
+#: given estimators), so a loaded state needs them. The next block after META_BLOCK_ADOPT.
 comptime META_BLOCK_PREFIT_LABELS = MEMBER_BLOCK_FAMILY + 52
+#: EXPORT by name only, answered in `call.value` (no view): the scorer that this fitted state's `score` runs on the y it is
+#: handed when a LogisticRegressionCV with a `scoring` answers it, through any depth of Pipelines, searches without a
+#: `scoring`, RFEs and FrozenEstimators; 0 otherwise (core/member_score_labels.mojo `member_final_scorer`). NEXT FREE:
+#: FAMILY + 54.
+comptime META_BLOCK_FINAL_SCORER = MEMBER_BLOCK_FAMILY + 53
 #: Lane w931: scikit-learn's words for SelectFromModel(prefit=True) over an estimator that is not fitted, raised by its
 #: fit and by every read of its mask (feature_selection/_from_model.py `fit`, `_get_support_mask`)
 comptime META_SELECT_UNFITTED = (
