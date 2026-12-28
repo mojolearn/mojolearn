@@ -50,7 +50,7 @@ from cluster.space_tree_cells import (
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_density_device, space_tree_index_device, space_tree_index_held_device,
     space_tree_knn_device, space_tree_pairs_device, space_tree_radius_device, space_tree_release_device,
-    space_tree_scan_density_device, space_tree_scan_knn_device, tree_moved_device,
+    space_tree_scan_density_device, space_tree_scan_knn_device,
 )
 from core.cluster_member_words import member_words_take_f32
 from core.host_finite_scan import host_all_finite_f32
@@ -65,7 +65,7 @@ from neighbors.impl.distance.detail.distance_ops import (
 )
 from neighbors.metric_space import (
     MSPACE_FORM_MISSING_V, MSPACE_FORM_MISSING_VI, MSPACE_FORM_NONE, MSPACE_FORM_W, MetricSpace, metric_space_build,
-    metric_space_host, metric_space_overflow, metric_space_take,
+    metric_space_take,
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

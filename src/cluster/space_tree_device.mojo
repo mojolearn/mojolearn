@@ -82,8 +82,6 @@ from core.stable_radix_sort import (
 )
 from kde.impl.neighbors.kernel_density import kde_score_samples_device
 from neighbors.impl.ball_cover.scan import rbc_exclusive_scan_launch
-from neighbors.metric_space import MetricSpace, metric_space_overflow
-from neighbors.metric_space_device import metric_space_device
 from neighbors.seam_knn import seam_knn_search_slot_queries_metric
 
 comptime TREE_TPB = 256
@@ -473,20 +471,6 @@ def tree_density_kernel[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, logw: TFP, 
                                                (Int(flags) & _FLAG_LOG) != 0))
 
 
-# ---------------------------------------------------------------- the build
-
-
-def tree_moved_device(space: MetricSpace, rows: List[Float32], n: Int, d: Int) raises -> List[Float32]:
-    """`rows` in the metric's space (`space` holds a map), moved on the device (neighbors/metric_space_device.mojo)."""
-    var ctx = process_ctx[NCA_DEVCTX_SLOT]()
-    var dst = List[Float32](length=max(n * d, 1), fill=Float32(0.0))
-    var status = metric_space_device(ctx, Int(rows.unsafe_ptr()), Int(space.centre.unsafe_ptr()),
-                                     Int(space.words.unsafe_ptr()), Int(dst.unsafe_ptr()), n, d, space.kind)
-    metric_space_overflow(status)
-    _ = len(rows) + len(space.centre) + len(space.words)  # read through their addresses
-    return dst^
-
-
 # ---------------------------------------------------------------- the tree's words on the device
 #
 # THE TREES' DEVICE WORDS (audit w748a, 2026-12-23): a tree built on a device keeps its words there. The build's own
@@ -738,6 +722,9 @@ def space_tree_index_device(t: SpaceTree, rows: List[Float32]) raises:
         raise error^
     _ = held^
     _ = dev^
+
+
+# ---------------------------------------------------------------- the build
 
 
 def _reach_levels[CELL: Int](ctx: DeviceContext, t: SpaceTree, mut placed: DeviceBuffer[DType.float32],

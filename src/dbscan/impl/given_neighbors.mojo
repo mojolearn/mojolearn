@@ -33,7 +33,7 @@ from dbscan.impl.corepoints.compute import core_points_compute, core_points_comp
 from dbscan.impl.runner import _dbscan_finish
 from dbscan.impl.sparse.detail.csr import DBSCAN_CC_FLAG_CELLS, weak_cc_batched
 from dbscan.impl.vertexdeg.algo import weighted_vertex_deg_csr
-from neighbors.handed_words import handed_i32_fill  # lane w997: a CSR the search left in slots of the device
+from core.fold_x_device import fold_x_fill  # lane w997: a CSR the search left in slots of the device
 
 comptime GIVEN_TPB = 256
 
@@ -81,18 +81,17 @@ def dbscan_fit_given(
     var wght_sum = ctx.enqueue_create_buffer[DType.float32](n_rows if has_weights else 1)
     # THE CSR AS THE TREE LEFT IT ON THE DEVICE (lane w997; OPEN_WORK E2 (1)): negative address words are THE FOLD X
     # WORDS of the two slots the search wrote (cluster/space_tree_device.mojo `space_tree_radius_device_handed`), read on
-    # this image's context by one device copy and one launch each (neighbors/handed_words.mojo): no download between
-    # the search and the labels, and no host address is made a pointer. Host addresses (a caller that holds the CSR
-    # in host words) upload as before; one compare a fit either way.
-    # (the float32 buffers the two launches read, kept to the end; empty, and nothing allocated, for host addresses)
-    var held = List[DeviceBuffer[DType.float32]]()
+    # this image's context by one device copy each, into the int32 buffers through a float32 view of their words (a byte
+    # copy: core/device_store.mojo): no download between the search and the labels, no launch, and no host address is
+    # made a pointer. Host addresses (a caller that holds the CSR in host words) upload as before; one compare a fit
+    # either way.
     if starts_address < 0:
         if edges > 0 and cols_address >= 0:
             raise Error("member ABI: DBSCAN's fit from given neighbours takes both arrays of the CSR in slots, or both "
                 + "at host addresses")
-        held.append(handed_i32_fill(ctx, ex_scan, starts_address, n_rows + 1))
+        fold_x_fill(ctx, ex_scan.create_sub_buffer[DType.float32](0, n_rows + 1), starts_address, n_rows + 1)
         if edges > 0:
-            held.append(handed_i32_fill(ctx, col_ind, cols_address, edges))
+            fold_x_fill(ctx, col_ind.create_sub_buffer[DType.float32](0, edges), cols_address, edges)
     else:
         ctx.enqueue_copy(dst_buf=ex_scan,
                          src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=starts_address))
@@ -122,8 +121,7 @@ def dbscan_fit_given(
         ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out_core_address),
                          src_buf=core)
     ctx.synchronize()
-    _ = held^  # read by the launches through their addresses: named after the synchronize
-    _ = ex_scan^
+    _ = ex_scan^  # read by the launches through their addresses: named after the synchronize
     _ = col_ind^
     _ = vd^
     _ = core^
