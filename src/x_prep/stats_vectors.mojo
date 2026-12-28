@@ -499,6 +499,7 @@ def _cube[SINGULAR: Bool](t: Int, f: FP, q: IP):
                         from_ = one
                     if dlt(other, upto) or disnan(other):
                         upto = other
+            # (plain tails: the bounds are rounded quotients)
             var low = D64_ZERO if deq(from_, D64_NEG_INF) else sd_ndtr(from_)
             var high = D64_ONE if deq(upto, D64_INF) else sd_ndtr(upto)
             var inside = dsub(high, low)

@@ -1748,7 +1748,7 @@ def stable_ask(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool,
             return dsub(d_norm_logpdf(z), dmul(D64_HALF, _LN2))
         if upper:
             z = dneg(z)
-        return d_log_ndtr(z) if logged else sd_ndtr(z)
+        return d_log_ndtr(z) if logged else sd_ndtr(z)  # (plain, here and in `stable_tail`: z is a rounded quotient)
     var unit = deq(alpha, D64_ONE)
     var x = x_in
     if not unit and not deq(zero_form, D64_ZERO):

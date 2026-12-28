@@ -652,7 +652,7 @@ def _first_site_ask[DIST: Int](x: D64, s1: D64, side: Bool, asked: Bool, log: Bo
         var part = _exponnorm_part(x, h)
         if far:
             return sd_logaddexp(d_log_ndtr(dneg(x)), part)
-        return dadd(sd_ndtr(dneg(x)), dexp(part))
+        return dadd(sd_ndtr_held(dneg(x)), dexp(part))  # (the statement of the other columns' tail)
     var r = _exponnorm_log_lower_inlined(x, h)
     if log and not asked:
         if dgt(r, dneg(_LN2)):
@@ -711,12 +711,13 @@ def _first_inside[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
         return _crystal_tail[UPPER](x, s1, s2)
     elif DIST == LAW_EXPONNORM:
         comptime if UPPER:
-            return dadd(sd_ndtr(dneg(x)), dexp(_exponnorm_part(x, ddiv(D64_ONE, s1))))
+            # (x is the datum, and at a small shape this is nearly all of a far tail: with its last places, audit w1002a)
+            return dadd(sd_ndtr_held(dneg(x)), dexp(_exponnorm_part(x, ddiv(D64_ONE, s1))))
         else:
             return dexp(_exponnorm_log_lower(x, ddiv(D64_ONE, s1)))
     elif DIST == LAW_FATIGUELIFE:
         var z = ddiv(dmul(D64_TWO, _sinh(dmul(D64_HALF, dlog(x)))), s1)
-        return sd_ndtr(dneg(z) if UPPER else z)
+        return sd_ndtr(dneg(z) if UPPER else z)  # (plain: z is a rounded quotient, and its rounding moves the tail as much)
     elif DIST == LAW_FOLDCAUCHY:
         # the angles of x - c and x + c add to the angle of 2 x beside 1 + c^2 - x^2
         var down = dadd(D64_ONE, dmul(dsub(s1, x), dadd(s1, x)))
@@ -728,7 +729,7 @@ def _first_inside[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
                 return ddiv(datan_pos(ddiv(dmul(D64_TWO, x), down)), _PI)
             return dsub(D64_ONE, up)
     elif DIST == LAW_FOLDNORM:
-        comptime if UPPER:
+        comptime if UPPER:  # (plain tails: their arguments are rounded sums)
             return dadd(sd_ndtr(dsub(s1, x)), sd_ndtr(dneg(dadd(x, s1))))
         else:
             # near 0 by the middle and half the width themselves: x + c and x - c round x away (an x of 1e-10 to 6e-7)

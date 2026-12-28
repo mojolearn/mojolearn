@@ -484,12 +484,16 @@ def _censored_case(unit: Int) raises:
         _censored[LAW_LEVY_STABLE](D64_TWO, D64_ZERO)  # (the normal law of variance 2)
     elif unit == 16:
         _censored[LAW_LEVY_STABLE](D64_ONE, dw(-0.5))
+    elif unit == 17:  # (audit w1002a: nct's bent rule, on both sides of the jump and turned)
+        _censored[CONT_NCT](dw(3.0), dw(60.0))
+    elif unit == 18:  # (and its slow lower end)
+        _censored[CONT_NCT](dw(0.001), dw(3.0))
     else:
         _censored[LAW_LANDAU](D64_ZERO, D64_ZERO)
 
 
 def test_censored_forms() raises:
-    check_cases("the censored rows' two forms", 18, _censored_case)
+    check_cases("the censored rows' two forms", 20, _censored_case)
 
 
 def _every_law_case(unit: Int) raises:
