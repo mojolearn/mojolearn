@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The operation codes of the sequence model table (`model_native_v1`, sequence/model_host_dispatch.mojo /
-sequence/model_device_dispatch.mojo), moved UNCHANGED out of sequence/neural_model_dispatch.mojo (which imports them
+"""The operation codes of the sequence model table (THE TABLE'S THREE GROUPS below names its entries), moved UNCHANGED out of sequence/neural_model_dispatch.mojo (which imports them
 back) by sub-lane split-stack-nn (round 3 untangle, 2026-12-08): a member that calls the table through its route's
 EntryRef (training/mlp_member.mojo, sequence/sequence_member.mojo, x_cnn/cnn_member.mojo, sequence/sequential_member.mojo
 ...) names the operation without compiling the kernels behind it. A LEAF: constants only, no import."""
@@ -82,10 +81,12 @@ comptime SEQ_CROSS_ENTROPY = 45
 comptime MODEL_LIVE_STEP = 46
 comptime MODEL_OPERATION_COUNT = 47
 
-# THE TABLE'S THREE GROUPS (lane w981, 2026-12-28). `model_native_v1[GROUP]` is one source and three entries, each
-# compiling the operations of one group and refusing the others in words, so that a library unit of the split C
-# library holds one group and instantiates none of the other two (capi/split/unit_nnseq.mojo, unit_nnfits.mojo,
-# unit_nnops.mojo). A group is the set of operations ONE kind of route calls through its entry
+# THE TABLE'S THREE GROUPS (lane w981 and its audit, 2026-12-28). The table is three C entries, each in a file of its
+# own per column (sequence/model_{host,device}_dispatch.mojo `model_native_v1`, fits_{host,device}_dispatch.mojo
+# `fits_native_v1`, layer_ops_{host,device}_dispatch.mojo `layer_ops_native_v1`), each serving the operations of one
+# group and refusing the others in words, so that a library unit of the split C library holds one group, instantiates
+# none of the other two and reads none of their files (capi/split/unit_nnseq.mojo, unit_nnfits.mojo, unit_nnops.mojo).
+# A group is the set of operations ONE kind of route calls through its entry
 # (autograd/seam_nnrt_entries.mojo: `nnrt_entry_seq_model`, `nnrt_entry_seq_fits`, `nnrt_entry_seq_ops`):
 #   MODEL  a Sequential's whole-model engine (sequence/sequential_member.mojo): MODEL_FIT, MODEL_FIT_LABELS,
 #          MODEL_PREDICT, MODEL_PREDICT_LABELS (0 .. 3, autograd/model_descriptor.mojo), the model-file operations
@@ -97,8 +98,5 @@ comptime MODEL_OPERATION_COUNT = 47
 #          functions' entry training/fn_entry_nn2b.mojo): SEQ_LAYER_NORM .. SEQ_MOE_WEIGHTS_FREE (30 .. 43),
 #          SEQ_CROSS_ENTROPY
 # SESSION_OPEN, PROGRAM_DEVICE_RUN, PROGRAM_IMPORT and PROGRAM_HOST_RUN (13, 15, 16, 17) are in no group: nothing
-# calls them since the Python doors went (the dispatch files say what was removed), and each entry refuses them.
-# Constants only; a route names its group when it asks for its entry, once per route.
-comptime MODEL_TABLE_MODEL = 0
-comptime MODEL_TABLE_FITS = 1
-comptime MODEL_TABLE_OPS = 2
+# calls them since the Python doors went (sequence/model_host_dispatch.mojo says what was removed), and each entry
+# refuses them. Their numbers stay taken, so no other operation's number moved.

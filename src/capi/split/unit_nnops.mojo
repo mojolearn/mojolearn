@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL LAYER OPERATIONS STACK UNIT of the split C library (lane w981, 2026-12-28: cut out of the nnseq unit,
 whose host compile took 395 s; capi/split/unit_nnseq.mojo CUT ON 2026-12-28; core/split_unit.mojo): the sequence model
-table's LAYER OPERATIONS (sequence/model_host_dispatch.mojo and sequence/model_device_dispatch.mojo
-`model_native_v1[MODEL_TABLE_OPS]`: LayerNorm, the MoE block's forward and backward, the class-code cross entropy and,
+table's LAYER OPERATIONS (sequence/layer_ops_host_dispatch.mojo and sequence/layer_ops_device_dispatch.mojo
+`layer_ops_native_v1`: LayerNorm, the MoE block's forward and backward, the class-code cross entropy and,
 on a GPU column, the resident tensor operations), reached by the nnlayer unit's LayerNorm and MoE rows
 (sequence/member_route_rows_nn2a.mojo, x_cnn/member_route_rows_nngraph.mojo) and by the training functions' route
 (training/function_rows_nn2b.mojo: its sequence companion) through their COARSE call only (core/seam_ids_nnrt.mojo THE
@@ -25,7 +25,6 @@ from core.split_unit import (
 )
 from core.split_unit_names import SPLIT_UNIT_NNOPS
 from core.seam_ids_nnrt import SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_OPS
-from sequence.neural_model_ops import MODEL_TABLE_OPS
 
 
 def _entry(which: Int) raises -> NativeDescriptorCall:
@@ -33,13 +32,13 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
     autograd/seam_nnrt_entries.mojo's single form returns."""
     # Each column's form is imported inside its own branch, never at module level (capi/split/unit_nnseq.mojo says why)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
+        from sequence.layer_ops_host_dispatch import layer_ops_native_v1 as _seq_ops_host_v1
         if which == NNRT_ENTRY_SEQ_OPS:
-            return _seq_model_host_v1[MODEL_TABLE_OPS]
+            return _seq_ops_host_v1
     else:
-        from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
+        from sequence.layer_ops_device_dispatch import layer_ops_native_v1 as _seq_ops_device_v1
         if which == NNRT_ENTRY_SEQ_OPS:
-            return _seq_model_device_v1[MODEL_TABLE_OPS]
+            return _seq_ops_device_v1
     raise split_not_here("nnops", "entry " + String(which))
 
 

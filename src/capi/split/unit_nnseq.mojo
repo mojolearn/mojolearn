@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL MODEL STACK UNIT of the split C library (cut out of the nnrt unit, 2026-12-15; capi/split/unit_nnrt.mojo
 THE NEURAL STACK UNITS; core/split_unit.mojo): the Sequential model table's WHOLE-MODEL GROUP
-(sequence/model_host_dispatch.mojo and sequence/model_device_dispatch.mojo `model_native_v1[MODEL_TABLE_MODEL]`: its
+(sequence/model_host_dispatch.mojo and sequence/model_device_dispatch.mojo `model_native_v1`: its
 fits instantiate autograd/model.mojo `model_fit`, the largest generic the old unit held) and a GPU column's x_sequence
 member device store, reached by the family units (nnlayer, nnmodels) through their COARSE calls only
 (core/seam_ids_nnrt.mojo THE RULE): a route's entry, once per route. It serves no member family and no function table
@@ -10,9 +10,9 @@ of its own (tools/ops/capi_units.json "nnseq"). Exports `mjunit_nnseq_v1` only.
 
 CUT ON 2026-12-28 (lane w981; its host compile took 395 s, of which reading its files is about 50). The one table
 entry instantiated every operation's engine: a Sequential's, the MLP, RNN and CNN fits and the layer operations, and
-the program runner, importer and session opener of four operations nothing calls. It is three entries of one source
-by group of operations (sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS), each a unit, so that none
-instantiates another's engine:
+the program runner, importer and session opener of four operations nothing calls. It is three entries by group of
+operations, each in dispatch files of its own (sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS) and each a
+unit, so that none instantiates another's engine or holds another's files in its build key:
   nnseq   (this root)                     MODEL: MODEL_FIT, MODEL_PREDICT and their label forms, the model-file
                                           operations, the parameter import and export, the live optimizer step
   nnfits  (capi/split/unit_nnfits.mojo)   FITS: the MLP, RNN and CNN fits and predicts, their consumed outputs
@@ -34,7 +34,6 @@ from core.split_unit import (
 )
 from core.split_unit_names import SPLIT_UNIT_NNSEQ
 from core.seam_ids_nnrt import SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_SEQ_MEMBER_STORE
-from sequence.neural_model_ops import MODEL_TABLE_MODEL
 
 
 def _entry(which: Int) raises -> NativeDescriptorCall:
@@ -48,7 +47,7 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
         if which == NNRT_ENTRY_SEQ_MODEL:
-            return _seq_model_host_v1[MODEL_TABLE_MODEL]
+            return _seq_model_host_v1
         # the member device store: a GPU column only (device_store / sequence_ctx). Named on the host column, the host
         # build would elaborate device kernels (capi/split/unit_nntrain.mojo, the schedule entries, says how that
         # failed); the host column refuses (split_not_here), its rows never ask
@@ -59,7 +58,7 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
         # lives on the shared sequence context, the one the model table's instances resolve a slot word on
         from sequence.seq_member_store import seq_member_store_v1
         if which == NNRT_ENTRY_SEQ_MODEL:
-            return _seq_model_device_v1[MODEL_TABLE_MODEL]
+            return _seq_model_device_v1
         if which == NNRT_ENTRY_SEQ_MEMBER_STORE:
             return seq_member_store_v1
     raise split_not_here("nnseq", "entry " + String(which))

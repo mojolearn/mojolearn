@@ -10,7 +10,7 @@ from sequence.exec_device import DeviceExec
 from core.cast_in import CastIn, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from autograd.rankn import ShapeN
 from autograd.tape import Tape
-from autograd.ops_api import ops_session, ops_session_registry_token, OPS_DEVICE
+from autograd.ops_api import ops_session
 from autograd.program import PROGRAM_IN_IDS, same_shape, shape_text
 from autograd.program_entries import program_execute_prepare
 from autograd.program_runtime import replay_values, parameter_buffers

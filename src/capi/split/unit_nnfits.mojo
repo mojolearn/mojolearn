@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL FITS STACK UNIT of the split C library (lane w981, 2026-12-28: cut out of the nnseq unit, whose host
 compile took 395 s; capi/split/unit_nnseq.mojo CUT ON 2026-12-28; core/split_unit.mojo): the sequence model table's
-FITS GROUP (sequence/model_host_dispatch.mojo and sequence/model_device_dispatch.mojo
-`model_native_v1[MODEL_TABLE_FITS]`: the MLP and RNN fits and predicts, the consumed outputs, the CNN classifier's
+FITS GROUP (sequence/fits_host_dispatch.mojo and sequence/fits_device_dispatch.mojo
+`fits_native_v1`: the MLP and RNN fits and predicts, the consumed outputs, the CNN classifier's
 fit, resident open and predict and the close of its session), reached by the nnmodels unit's MLP, Sequence and CNN
 rows (sequence/member_route_rows_fam2g.mojo) through their COARSE call only (core/seam_ids_nnrt.mojo THE RULE): the
 route's entry, once per route. It serves no member family and no function table of its own (tools/ops/capi_units.json
@@ -25,7 +25,6 @@ from core.split_unit import (
 )
 from core.split_unit_names import SPLIT_UNIT_NNFITS
 from core.seam_ids_nnrt import SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_FITS
-from sequence.neural_model_ops import MODEL_TABLE_FITS
 
 
 def _entry(which: Int) raises -> NativeDescriptorCall:
@@ -33,13 +32,13 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
     autograd/seam_nnrt_entries.mojo's single form returns."""
     # Each column's form is imported inside its own branch, never at module level (capi/split/unit_nnseq.mojo says why)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
+        from sequence.fits_host_dispatch import fits_native_v1 as _seq_fits_host_v1
         if which == NNRT_ENTRY_SEQ_FITS:
-            return _seq_model_host_v1[MODEL_TABLE_FITS]
+            return _seq_fits_host_v1
     else:
-        from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
+        from sequence.fits_device_dispatch import fits_native_v1 as _seq_fits_device_v1
         if which == NNRT_ENTRY_SEQ_FITS:
-            return _seq_model_device_v1[MODEL_TABLE_FITS]
+            return _seq_fits_device_v1
     raise split_not_here("nnfits", "entry " + String(which))
 
 
