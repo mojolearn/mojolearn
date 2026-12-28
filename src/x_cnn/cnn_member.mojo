@@ -35,7 +35,11 @@ VIEWS: X dense row-major host float32, rows x C*H*W (each row one image,
 C-order); `x.steps` 0, 1 or C (rows x C x H*W reads the same bytes).
 y host int32 class codes 0 .. classes-1 (rows x 1), `call.classes` >= 1 at
 fit. Predict writes int32 codes (rows x 1); predict_proba float32
-rows x classes. No sample weights; a device-home view, a column index and a
+rows x classes. MULTILABEL (lane w1047): y a float32 matrix of 0 / 1, rows x L
+with L > 1, and `call.classes` L (core/member_labels.mojo
+`member_labels_indicator`): the head has one logistic output a label, trained
+on the binary log loss summed over the labels; predict writes int32 0 / 1
+rows x L, predict_proba the L probabilities. No sample weights; a device-home view, a column index and a
 nonzero `fit_output` are refused in words. X and y are borrowed for the
 call: nothing is copied. ROW INDEX and SCOPE (lane vdf-scope-neural2, as the
 MLP member; answered only on a route holding the GPU image's member store,
@@ -46,7 +50,8 @@ read it in place; without a pin the fold is gathered on the host. The fold's
 class codes are taken in host row tasks.
 
 FITTED-STATE BLOCKS, in index order:
-  0 `MEMBER_BLOCK_SCALARS` float64 [classes, features, blocks, arrays];
+  0 `MEMBER_BLOCK_SCALARS` float64 [classes, features, blocks, arrays,
+    multilabel (0 / 1)];
   1 `MEMBER_BLOCK_FAMILY` float32 1 x max_iter: the epoch loss curve;
   2 `MEMBER_BLOCK_FAMILY + 1` float32 1 x (max_iter * steps per epoch):
     every minibatch loss;
@@ -99,7 +104,9 @@ from sequence.neural_model_ops import CNN_FIT, CNN_PREDICT, CNN_OPEN, SESSION_CL
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from core.seq_member_rows import seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from x_cnn.classifier_run import (
     CnnClfPlan, CnnClfFitSettings, CnnClfLayout, cnnclf_run_layout, cnnclf_run_init, cnnclf_run_check_input_dim,
@@ -111,7 +118,7 @@ from x_cnn.classifier_run import (
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _FIXED_WORDS = 24
-comptime _SCALAR_WORDS = 4
+comptime _SCALAR_WORDS = 5
 comptime _BLOCK_CURVE = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_LOSSES = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_ARRAYS = MEMBER_BLOCK_FAMILY + 2
@@ -138,6 +145,7 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
     # The fitted state: classes, the block pool flags of the layout, every
     # learned array (descriptor order) and the loss records.
     var classes: Int
+    var multilabel: Bool  # (module note, MULTILABEL) `classes` logistic outputs, one a label
     var pools: List[Int]
     var arrays: List[List[Float32]]
     var curve: List[Float32]
@@ -165,6 +173,7 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
         self.words = List[Float64]()
         self.channels = List[Int]()
         self.classes = 0
+        self.multilabel = False
         self.pools = List[Int]()
         self.arrays = List[List[Float32]]()
         self.curve = List[Float32]()
@@ -188,7 +197,8 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit XC, wave 6): CnnMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
 # V4 (round 3 R3-NN): CnnMemberSlot gained `claim` (the predict claim word).
 # V5 (lane cfix-g, 2026-12-06): CnnMemberSlot gained `loop_ms` (the exported `fit_loop_` pair).
-comptime _STORE = MemberStore[CnnMemberSlot, "MojolearnCnnMemberStoreV7", 7, "CNN", _CHUNK, _INDEX_SPAN]
+# V8 (lane w1047, 2026-12-28): CnnMemberSlot gained `multilabel`.
+comptime _STORE = MemberStore[CnnMemberSlot, "MojolearnCnnMemberStoreV8", 8,"CNN", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[CnnMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -238,7 +248,9 @@ def _layout(slot: _SlotP, classes: Int) -> CnnClfLayout:
 
 def _plan(slot: _SlotP, n: Int) -> CnnClfPlan:
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    return CnnClfPlan(n, Int(w[unsafe_offset=1]), Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), slot[].classes, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]),
+    # (a multilabel model's class word is minus its label count: sequence/cnn_classifier_program.mojo, MULTILABEL)
+    return CnnClfPlan(n, Int(w[unsafe_offset=1]), Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]),
+                      -slot[].classes if slot[].multilabel else slot[].classes, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]),
                       slot[].channels.copy(), slot[].pools.copy())
 
 
@@ -272,14 +284,15 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("TypeError: a CNNClassifier member fits without sample weights")
     _images(slot, call[].x)
     var n = seq_rows_count(call)
-    _dense(call[].y, MEMBER_I32, "y (class codes)")
-    if call[].y.cols != 1:
-        raise Error("NotImplementedError: multilabel targets are not implemented")
+    var multilabel = call[].y.cols > 1  # (module note, MULTILABEL)
+    _dense(call[].y, MEMBER_F32 if multilabel else MEMBER_I32, "y (a label indicator)" if multilabel else "y (class codes)")
     if call[].y.rows != call[].x.rows:
         raise Error("ValueError: X and y must contain the same number of rows")
     var k = call[].classes
     if k < 1:
         raise Error("ValueError: a CNNClassifier member fit needs its class count")
+    if multilabel and k != call[].y.cols:
+        raise Error("member ABI: a label indicator's class count is its column count")
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     # A refit publishes new weights: the old resident session goes now.
     _close_session(slot)
@@ -287,6 +300,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var entry = XseqNeuralEntry(route.entry.call, route.entry.word)
     var layout = _layout(slot, k)
     slot[].classes = k
+    slot[].multilabel = multilabel
     slot[].arrays = List[List[Float32]]()
     slot[].shape_words = List[Int64]()  # weight_shapes_ of this fit, made at its first read (`_export`)
     for i in range(len(layout.counts)):  # driver-loop: over the learned arrays (model structure)
@@ -315,7 +329,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         # THE RESIDENT ROUTE (core/seq_member_rows.mojo): X in the scope's
         # store and the fold taken on the device (read in place by CNN_FIT),
         # or the fold gathered on the host; the fold's codes in host row tasks.
-        var held = seq_rows_open(call, 1, _NAME)
+        var held = seq_rows_open(call, call[].y.cols, _NAME)
         try:
             var addresses = cnnclf_run_fit_addresses(held.x, held.y, Int(slot[].curve.unsafe_ptr()),
                 Int(slot[].losses.unsafe_ptr()), params)
@@ -333,7 +347,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         slot[].curve = List[Float32]()
         slot[].losses = List[Float32]()
     slot[].scalars = [Float64(k), Float64(_features(slot)), Float64(len(slot[].channels)),
-        Float64(len(slot[].arrays))]
+        Float64(len(slot[].arrays)), 1.0 if multilabel else 0.0]
     slot[].fitted = True
 
 
@@ -353,8 +367,9 @@ def _predict_into(slot: _SlotP, call: _CallP, codes: Bool) raises:
     var n = seq_rows_count(call)
     if codes:
         _dense(call[].dst, MEMBER_I32, "the class-code buffer")
-        if call[].dst.rows != n or call[].dst.cols != 1:
-            raise Error("ValueError: the class-code buffer holds one code per row of X")
+        if call[].dst.rows != n or call[].dst.cols != (slot[].classes if slot[].multilabel else 1):
+            raise Error("ValueError: the class-code buffer holds one code per row of X, or one word per label of a "
+                + "multilabel model")
     else:
         _dense(call[].dst, MEMBER_F32, "the probability buffer")
         if call[].dst.rows != n or call[].dst.cols != slot[].classes:
@@ -423,6 +438,8 @@ def _predict_on(slot: _SlotP, call: _CallP, n: Int, codes: Bool, sid: Int, scope
     try:
         var addresses: List[Int] = [held.x, call[].dst.data]
         var ints = cnnclf_run_predict_ints(scope0, scope1, sid, n, codes)
+        if codes and slot[].multilabel:
+            ints[4] = 2  # a 0 / 1 word a label (sequence/cnn_classifier_program.mojo CNN_PREDICT_LABELS)
         if held.x < 0:
             ints.append(_features(slot))
         _ = xseq_neural_run_call(entry, CNN_PREDICT, addresses, ints, List[Float64]())
@@ -499,7 +516,9 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "a fitted block")
         if call[].x.rows * call[].x.cols != _SCALAR_WORDS:
-            raise Error("mojolearn: internal error (please report it): the CNNClassifier scalars block is four host float64 words")
+            raise Error("ValueError: this CNNClassifier state was saved by another version of mojolearn (it holds "
+                + String(call[].x.rows * call[].x.cols) + " describing words, this version reads " + String(_SCALAR_WORDS)
+                + "); fit the model again and save it with this version")
         var words = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=_SCALAR_WORDS)
         slot[].scalars = words^
@@ -546,18 +565,19 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if len(slot[].arrays[i]) != layout.counts[i]:
             raise Error("ValueError: the CNNClassifier fitted state does not have this model's layers")
     slot[].classes = k
+    slot[].multilabel = slot[].scalars[4] != 0.0
     slot[].scalars[0] = Float64(k)
     slot[].pools = layout.pools.copy()
     slot[].shape_words = List[Int64]()  # weight_shapes_ of the imported state, made at its first read (`_export`)
     slot[].fitted = True
 
 
-def _outputs(call: _CallP, classes: Int) raises:
-    """OUTPUTS with or without a state: predict one int32 code column,
-    predict_proba float32 x classes; another operation is refused."""
+def _outputs(call: _CallP, classes: Int, labels: Int = 1) raises:
+    """OUTPUTS with or without a state: predict one int32 code column (`labels` of them for a fitted multilabel
+    model), predict_proba float32 x classes; another operation is refused."""
     call[].classes = classes
     if call[].flags == MEMBER_OP_PREDICT:
-        call[].out_cols = 1
+        call[].out_cols = labels
         call[].out_dtype = MEMBER_I32
     elif call[].flags == MEMBER_OP_PREDICT_PROBA:
         call[].out_cols = classes
@@ -613,7 +633,9 @@ def _cnn_member(operation: Int, address: Int) raises -> Int:
         if seq_rows_route(call[].route):
             rows_bits = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
-                rows_bits |= MEMBER_DEVICE_X_PREDICT  # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot)
+                # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041;
+                # sequence/cnn_classifier_program.mojo `_resident_predict`)
+                rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return _capabilities() | rows_bits
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -638,7 +660,8 @@ def _cnn_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_PREDICT_PROBA:
         _predict_into(slot, call, False)
     elif operation == MEMBER_OP_OUTPUTS:
-        _outputs(call, slot[].classes if slot[].fitted else call[].classes)
+        _outputs(call, slot[].classes if slot[].fitted else call[].classes,
+                 slot[].classes if (slot[].fitted and slot[].multilabel) else 1)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
@@ -653,12 +676,17 @@ def cnn_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of CNNClassifier (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, _NAME)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, _NAME)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
+            left.refuse(_NAME, operation == MEMBER_OP_PREDICT)
+            left.open_slot(call)
             word = _cnn_member(operation, address)
         finally:
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # has its lock; a state's sequence session is its own (`session_entry`), the sequence image's registries

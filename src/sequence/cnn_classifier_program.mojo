@@ -66,8 +66,8 @@ from autograd.rankn_api import rn_shape
 from autograd.model import SCHED_CONSTANT
 # OPS_RELU: only the coverage sabotage patch (sequence/checks/sabotage/coverage_cnn_classifier_program.patch) uses it.
 from autograd.ops_api import (
-    OpsSession, OPS_RELU, OPS_RESHAPE_N, OPS_SOFTMAX,
-    OPS_ARGMAX, ops_session_open, ops_session_close, ops_session, ops_session_registry_token,
+    OpsSession, OPS_RELU, OPS_RESHAPE_N, OPS_SOFTMAX, OPS_SIGMOID, OPS_SCALE, OPS_BCE_LOGITS, OPS_FULL, OPS_COMPARE,
+    OPS_LOGICAL, OPS_CONCAT, OPS_ARGMAX, ops_session_open, ops_session_close, ops_session, ops_session_registry_token,
 )
 from autograd.program_runtime import train_program_control, parameter_buffers, replay_values_prepared
 from autograd.program_inference_metadata import PreparedInferenceReplay
@@ -76,10 +76,18 @@ from sequence.exec_device import DeviceExec
 from autograd.tape import Tape
 from autograd.cast_ops import upload_cast
 from autograd.cnn_block_op import OPS_CNN_CONV_BLOCK, OPS_CNN_LINEAR
+from core.fold_x_word import LEAVE_CANON
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
-# Program.fit's loss kind 5: cross_entropy over (rows, 1) class codes.
+# Program.fit's loss kind 5: cross_entropy over (rows, 1) class codes; kind 0: the program's own scalar output.
 comptime _LOSS_CROSS_ENTROPY = 5
+comptime _LOSS_OUTPUT = 0
+# MULTILABEL (lane w1047): the class word k of CNN_FIT and CNN_OPEN is minus the label count, y is then (n, L) float32
+# 0 / 1, the head has one logistic output a label, and the program computes its own loss, scikit-learn's MLPClassifier's
+# for a label indicator: the binary log loss summed over the labels, a mean over the rows (the mean over every cell
+# times L). The open program ends in a sigmoid for the softmax, and CNN_PREDICT's word 4 = 2 answers (n, L) int32 words,
+# 1 where a probability is above 0.5 (a NaN is not).
+comptime CNN_PREDICT_LABELS = 2
 
 # CNN_FIT options: [n, C, H, W, k, nb, ks, ps, batch, epochs, shuffle, seed_lo,
 # seed_hi, optimizer (0 sgd, 1 adam, 2 adamw), nesterov, oc_0 .. oc_{nb-1},
@@ -97,7 +105,7 @@ comptime CNN_FIT_ARRAYS = 4
 comptime CNN_OPEN_HEAD = 8
 comptime CNN_OPEN_ARRAYS = 1
 # CNN_PREDICT options: [registry token, executor kind, session id, n, codes
-# (0 proba, 1 codes), chunk rows (, row words C*H*W: only with a device-store
+# (0 proba, 1 codes, 2 a multilabel model's 0 / 1 words), chunk rows (, row words C*H*W: only with a device-store
 # X, lane vdf-scope-neural2)]; addresses [X (n, C*H*W) float32 C order,
 # dst (n, k) float32 or (n) int32].
 comptime CNN_PREDICT_WORDS = 6
@@ -151,6 +159,7 @@ struct CnnGeometry(Copyable, Movable):
     var h: Int
     var w: Int
     var k: Int
+    var labels: Bool  # MULTILABEL (header): k labels, one logistic output each
     var ks: Int
     var ps: Int
     var oc: List[Int]
@@ -163,7 +172,8 @@ struct CnnGeometry(Copyable, Movable):
         var c = ints[1]
         var h = ints[2]
         var w = ints[3]
-        var k = ints[4]
+        self.labels = ints[4] < 0
+        var k = -ints[4] if ints[4] < 0 else ints[4]
         var nb = ints[5]
         var ks = ints[6]
         var ps = ints[7]
@@ -392,14 +402,32 @@ def cnn_fit_program[E: Exec & Movable & Deinitable](
         var logits = _forward(s, x0, params, g)
         var ins: List[Int] = [x0]
         var outs: List[Int] = [logits]
-        var pid = s.capture(ins, outs)
-        var opt = s.optimizer(opt_ints, opt_fs)
         var srcs: List[CastIn] = [CastIn.f32_c(addresses[0], n, g.row())]
         var shapes: List[ShapeN] = [g.image_shape(n)]
         var target = CastIn(addresses[1], CAST_KIND_SIGNED, 4, n, 1, 4, 4)
         target.check("y")
+        var loss = _LOSS_CROSS_ENTROPY
+        if g.labels:
+            # MULTILABEL (header): the indicator is the program's second input and the loss its output
+            var none = List[Float32]()
+            var pair: List[Int] = [logits, s.upload_nd(CastIn.f32_c(addresses[1], bs, g.k), ShapeN.matrix(bs, g.k), False)]
+            var mean_ints: List[Int] = [0]  # the mean over every cell (autograd/losses.mojo REDUCTION_MEAN)
+            var mean: List[Int] = [s.op(OPS_BCE_LOGITS, pair, mean_ints, none)]
+            var width: List[Float32] = [Float32(g.k)]
+            outs[0] = s.op(OPS_SCALE, mean, List[Int](), width)
+            ins.append(pair[1])
+            loss = _LOSS_OUTPUT
+            if x_device:
+                # every source of a device-resident X's fit is on the executor: y is copied there whole, once a fit
+                var whole = s.upload_nd(CastIn.f32_c(addresses[1], n, g.k), ShapeN.matrix(n, g.k), False)
+                srcs.append(CastIn.f32_c(Int(s.tape.value_of(s.ex, s.tensor(whole))), n, g.k))
+            else:
+                srcs.append(CastIn.f32_c(addresses[1], n, g.k))
+            shapes.append(ShapeN.matrix(n, g.k))
+        var pid = s.capture(ins, outs)
+        var opt = s.optimizer(opt_ints, opt_fs)
         _ = train_program_control(
-            s, pid, srcs, shapes, target, _LOSS_CROSS_ENTROPY, Float32(1), opt, params, epochs, batch, shuffle,
+            s, pid, srcs, shapes, target, loss, Float32(1), opt, params, epochs, batch, shuffle,
             seed, FP(unsafe_from_address=addresses[2]), 0, 0, step_curve=addresses[3], loop_words=loop_words,
             device_srcs=x_device,
         )
@@ -436,7 +464,7 @@ def cnn_open_program[E: Exec & Movable & Deinitable, KIND: Int](
         var x0 = sp[].upload_nd(CastIn.f32_c(Int(zeros.unsafe_ptr()), 1, g.row()), g.image_shape(1), False)
         var logits = _forward(sp[], x0, params, g)
         var ls: List[Int] = [logits]
-        var proba = sp[].op(OPS_SOFTMAX, ls, List[Int](), List[Float32]())
+        var proba = sp[].op(OPS_SIGMOID if g.labels else OPS_SOFTMAX, ls, List[Int](), List[Float32]())
         var ins: List[Int] = [x0]
         var outs: List[Int] = [proba]
         var pid = sp[].capture(ins, outs)
@@ -454,8 +482,46 @@ def cnn_open_program[E: Exec & Movable & Deinitable, KIND: Int](
     return sid
 
 
+def _codes_of[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], probabilities: FP, n: Int, k: Int, labels: Bool, mut temps: List[Int],
+) raises -> Int:
+    """The int32 words of a prediction as one session tensor: the row argmax of the (n, k) probabilities, or (`labels`)
+    a word a cell, 1 where it is above 0.5: the argmax of the pair (not above, above), whose first wins a tie, so the
+    words are the argmax's own int32 form. `temps` receives every handle made."""
+    var none = List[Float32]()
+    var am_ints: List[Int] = [1, 0, 0]
+    if not labels:
+        var ph = s._leaf(probabilities, ShapeN.matrix(n, k))
+        temps.append(ph)
+        var hs: List[Int] = [ph]
+        temps.append(s.run_op(OPS_ARGMAX, hs, am_ints, none))
+        return temps[len(temps) - 1]
+    var cells = s._leaf(probabilities, ShapeN.matrix(n * k, 1))
+    temps.append(cells)
+    var shape: List[Int] = [n * k, 1]
+    var half: List[Float32] = [Float32(0.5)]
+    var bound = s.run_op(OPS_FULL, List[Int](), shape, half)
+    temps.append(bound)
+    var sides: List[Int] = [cells, bound]
+    var greater: List[Int] = [1]
+    var above = s.run_op(OPS_COMPARE, sides, greater, none)
+    temps.append(above)
+    var one: List[Int] = [above]
+    var negate: List[Int] = [0]
+    var below = s.run_op(OPS_LOGICAL, one, negate, none)
+    temps.append(below)
+    var pair: List[Int] = [below, above]
+    var axis: List[Int] = [1]
+    var both = s.run_op(OPS_CONCAT, pair, axis, none)
+    temps.append(both)
+    var last: List[Int] = [both]
+    temps.append(s.run_op(OPS_ARGMAX, last, am_ints, none))
+    return temps[len(temps) - 1]
+
+
 def _resident_predict[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], x_addr: Int, dst: Int, n: Int, codes: Bool, chunk: Int, x_row: Int = 0,
+    labels: Bool = False,
 ) raises:
     """Replay the resident forward over the n images at x_addr (uploaded
     once; `x_row` > 0, lane vdf-scope-neural2: x_addr is already executor
@@ -487,7 +553,6 @@ def _resident_predict[E: Exec & Movable & Deinitable](
     var direct = n <= chunk
     var temps = List[Int]()
     var phs = List[Int]()
-    var none = List[Float32]()
     var x_device = x_row > 0
     if x_device and x_row != row:
         raise Error("native CNN: the device-store images do not match the model input_shape")
@@ -520,13 +585,9 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                 if direct:
                     # the whole prediction in one chunk: read the output in place
                     if codes:
-                        var ph = s._leaf(src, ShapeN.matrix(n, k))
-                        temps.append(ph)
-                        var hs: List[Int] = [ph]
-                        var am_ints: List[Int] = [1, 0, 0]
-                        var am = s.run_op(OPS_ARGMAX, hs, am_ints, none)
-                        temps.append(am)
-                        s.download(am, FP(unsafe_from_address=dst))
+                        s.download(_codes_of(s, src, n, k, labels, temps), FP(unsafe_from_address=dst))
+                    elif dst < 0:  # a hand-off slot (lane w1041), here and below
+                        s.ex.leave(dst, src, n * k, LEAVE_CANON)
                     else:
                         s.ex.download(FP(unsafe_from_address=dst), src, n * k)
                         _proba_canon(dst, n * k)
@@ -541,13 +602,9 @@ def _resident_predict[E: Exec & Movable & Deinitable](
             s.tape.reset()
             if not direct:
                 if codes:
-                    var ph = s._leaf(ob, ShapeN.matrix(n, k))
-                    temps.append(ph)
-                    var hs: List[Int] = [ph]
-                    var am_ints: List[Int] = [1, 0, 0]
-                    var am = s.run_op(OPS_ARGMAX, hs, am_ints, none)
-                    temps.append(am)
-                    s.download(am, FP(unsafe_from_address=dst))
+                    s.download(_codes_of(s, ob, n, k, labels, temps), FP(unsafe_from_address=dst))
+                elif dst < 0:
+                    s.ex.leave(dst, ob, n * k, LEAVE_CANON)
                 else:
                     s.ex.download(FP(unsafe_from_address=dst), ob, n * k)
                     _proba_canon(dst, n * k)
@@ -579,11 +636,14 @@ def cnn_predict_program[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("native CNN: the resident session belongs to another registry or executor")
     var n = ints[3]
     var codes = ints[4] != 0
+    if codes and len(addresses) == CNN_PREDICT_ARRAYS and addresses[1] < 0:
+        raise Error("native CNN: class codes are not left in a hand-off slot of float32 rows")
     var chunk = ints[5]
     if n < 1 or chunk < 1:
         raise Error("native CNN: predict needs rows and a positive chunk size")
     if len(addresses) != CNN_PREDICT_ARRAYS or addresses[0] == 0 or addresses[1] == 0:
         raise Error("native CNN: null data address")
     var sp = ops_session[E, KIND](ints[2])
-    _resident_predict(sp[], addresses[0], addresses[1], n, codes, chunk, ints[CNN_PREDICT_WORDS] if x_device else 0)
+    _resident_predict(sp[], addresses[0], addresses[1], n, codes, chunk, ints[CNN_PREDICT_WORDS] if x_device else 0,
+                      ints[4] == CNN_PREDICT_LABELS)
     return n

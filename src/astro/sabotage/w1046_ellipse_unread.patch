@@ -5,7 +5,7 @@ diff --git a/astro/astro_fn_entry.mojo b/astro/astro_fn_entry.mojo
      words[F_ELL + 3] = e2 / (1.0 - e2)
      words[F_ELL + 4] = 1.0 - e2
      words[F_ELL + 5] = 1.0 - f
--    return ASTRO_OP_GIVEN
+-    return ASTRO_GIVEN_SHIFT
 +    return 0  # SABOTAGE w1046-ellipse-unread: every frame is WGS-84's, whatever `ell` gives
 
 

@@ -200,14 +200,17 @@ def member_host_x_flags(family: Int, deferred: Bool) -> Int:
     return 0
 
 
-def member_host_handed_flags(family: Int) -> Int:
+def member_host_handed_flags(family: Int, kind: Int) -> Int:
     """`member_host_x_flags` for an X that is a hand-off slot (lane w830): MEMBER_X_UNTESTED for the families whose
     host admission tests X (`member_host_admit`), so the member tests the slot on the device (core/member_device_io.mojo
     `member_handoff_enter`); nothing for the families whose entries test the words they receive (the forests, the
     kernel SVMs, the Gaussian processes, NearestCentroid and the label propagations), that take missing values (the
     boosted trees), that read no X (the dummies), that test the slot in their own words (KaplanMeierFitter, the mixed
     models) or whose host column makes no test of a prediction's X either (the meta-estimators, the mixtures, the
-    multi-task, greedy and robust linear models, the causal learners)."""
+    multi-task, greedy and robust linear models, the causal learners). Of the x_neighbors transformers the host admission
+    tests PolynomialCountSketch's X alone (`member_host_admit`), so that kind's slot is tested too (lane w1042)."""
+    if family == MEMBER_FAMILY_XNEIGHBORS:
+        return MEMBER_X_UNTESTED if kind == XNEIGHBORS_HOST_KIND_PCS else 0
     if (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR
             or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM
             or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_KERNEL_RIDGE

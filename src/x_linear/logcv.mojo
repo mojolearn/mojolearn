@@ -26,7 +26,7 @@ The caller passes zeros for the fold ids; the host binding fills them
 (x_linear/logcv_grid.mojo) from the same table.
 """
 from x_decomp.ops import (
-    FP, IP, fa, fs, fm, fd, fmad, fexp, flog, fmax, ld, st, ldi, sti, i2f, fill, copy, row_dot,
+    FP, IP, fa, fs, fm, fd, fmad, fexp, flog, fabs, fmax, ld, st, ldi, sti, i2f, fill, copy, row_dot,
     axpy_acc, row_dots,
 )
 from std.sys.info import is_gpu

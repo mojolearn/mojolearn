@@ -15,7 +15,7 @@ cross_entropy(input, target, weight = NULL, size_average = NULL, ignore_index = 
 \item{size_average}{Must be None: torch's deprecated alias for reduction; give reduction (default NULL).}
 \item{ignore_index}{Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch (default -100).}
 \item{reduce}{Must be None: torch's deprecated alias for reduction; give reduction (default NULL).}
-\item{reduction}{'mean', 'sum' or 'none' ('none' has no gradient) (default "mean").}
+\item{reduction}{'mean', 'sum' or 'none' (a loss for each row; its gradient is each row's gradient of its own loss) (default "mean").}
 \item{label_smoothing}{Label smoothing in [0, 1) (default 0.0).}
 \item{num_items}{Divisor of the summed loss under 'mean' and 'sum' (Hugging Face's num_items_in_batch); None: 'mean' divides by the kept targets' weights (their count with no weight) (default NULL).}
 \item{return_grad}{Also return the gradient with respect to logits (default FALSE).}

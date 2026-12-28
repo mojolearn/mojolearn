@@ -34,7 +34,7 @@ def _dart_device_dispatch(op: Int, c: XtCall) raises -> Int:
             caps |= XD_CAP_ROUND | XD_CAP_FIT_SLOT_X
         return caps
     if op == XD_PREDICT:
-        xd_need(c, 9, 4, "x_trees_dart_predict")
+        xd_need(c, 9, 5, "x_trees_dart_predict")
         var nt = xd_int(c, 3)
         var k = xd_int(c, 2)
         dart_predict(xd_addr(c, 0), xd_words(xd_addr(c, 2), nt, "x_trees_dart_predict"),
@@ -43,7 +43,8 @@ def _dart_device_dispatch(op: Int, c: XtCall) raises -> Int:
                      xd_words(xd_addr(c, 5), nt, "x_trees_dart_predict"),
                      xd_words(xd_addr(c, 6), nt, "x_trees_dart_predict"),
                      xd_f64(xd_addr(c, 7), nt, "x_trees_dart_predict"),
-                     xd_f64(xd_addr(c, 8), k, "x_trees_dart_predict"), xd_addr(c, 1), xd_int(c, 0), xd_int(c, 1), k)
+                     xd_f64(xd_addr(c, 8), k, "x_trees_dart_predict"), xd_addr(c, 1), xd_int(c, 0), xd_int(c, 1), k,
+                     xd_int(c, 4))
         return xd_int(c, 0)
     if op == XD_FOREST_PREPARE:
         xd_need(c, 8, 3, "x_trees_dart_forest_prepare")
@@ -61,8 +62,9 @@ def _dart_device_dispatch(op: Int, c: XtCall) raises -> Int:
         out2[unsafe_offset=1] = dart_forest_bytes(handle)
         return handle
     if op == XD_FOREST_PREDICT:
-        xd_need(c, 2, 4, "x_trees_dart_forest_predict")
-        dart_forest_predict(xd_int(c, 0), xd_addr(c, 0), xd_addr(c, 1), xd_int(c, 1), xd_int(c, 2), xd_int(c, 3))
+        xd_need(c, 2, 5, "x_trees_dart_forest_predict")
+        dart_forest_predict(xd_int(c, 0), xd_addr(c, 0), xd_addr(c, 1), xd_int(c, 1), xd_int(c, 2), xd_int(c, 3),
+                            xd_int(c, 4))
         return xd_int(c, 1)
     if op == XD_FOREST_RELEASE:
         xd_need(c, 0, 1, "x_trees_dart_forest_release")

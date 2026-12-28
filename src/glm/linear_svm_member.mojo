@@ -41,7 +41,7 @@ SCORE the mean accuracy (an exact count split over the host's workers).
 LinearSVR: y host float32 rows x 1; PREDICT float32 rows x 1 (the decision
 query); SCORE R^2 of that prediction (unweighted). Sample weights: host float32 rows x 1, both kinds. A
 device-home view, a row or column index and a nonzero `fit_output` are
-refused in words; a weighted score is refused in words.
+refused in words. SCORE reads sample weights.
 
 Fitted-state blocks (EXPORT / IMPORT), in index order: 0 `MEMBER_BLOCK_COEF`
 float32 fits x features (export only); 1 `MEMBER_BLOCK_INTERCEPT` float32
@@ -69,7 +69,9 @@ from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECI
 from glm.qn_single_fit import QnSingleFitPlan
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_abi import (
     MEMBER_GIL_FREE,
@@ -197,14 +199,16 @@ def _capabilities(kind: Int) -> Int:
     # per-call buffers, and for a score host arithmetic. The
     # entry touches no CPython or GIL and reaches only its locked process
     # context; the store has its own lock.
-    var bits = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    var bits = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
         | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE)
     if kind != LINEAR_SVM_MEMBER_SVR:
         bits |= MEMBER_CAN_DECISION | MEMBER_CAN_CLASSIFIER
     return bits
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole
+from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights
+from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 
 
 def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) raises:
@@ -484,9 +488,7 @@ def _decision(slot: _SlotP, call: _CallP) raises:
 def _score(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     _query(slot, call)
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-            + " member is not published; the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, estimator)
     var rows = call[].x.rows
     # one length rule for both kinds, before y's form is read (was the SVR's only: a classifier's y one row short
     # reached _codes_view's member-ABI TypeError; box run 0090, parity_a tail row 16)
@@ -497,7 +499,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
         var prediction = List[Float32](length=max(rows, 1), fill=0.0)
         _decision_into(slot, call, Int(prediction.unsafe_ptr()))
         # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
-        call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), rows, 1, 0)
+        call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), rows, 1, weights)
         _ = len(prediction)  # read through its address above
         return
     _codes_view(call[].y, rows, "y", estimator)
@@ -505,7 +507,10 @@ def _score(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     var predicted = List[Int32](length=rows, fill=0)
     _codes_into(slot, call, Int(predicted.unsafe_ptr()))
-    call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
+    if weights != 0:
+        call[].value = seam_score_accuracy_weighted(call[].y.data, Int(predicted.unsafe_ptr()), rows, slot[].classes, weights)
+    else:
+        call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
     _ = len(predicted)  # read through its address above
 
 
@@ -628,8 +633,10 @@ def _fold_bits(call: _CallP) -> Int:
     (glm/estimator.mojo `fold_x_fill`); `_fold_op`. Every kind."""
     if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
         # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X at FIT, PREDICT, DECISION and
-        # SCORE (`_rest`: core/member_device_io.mojo `member_handoff_enter`)
-        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+        # SCORE (`_rest`: core/member_device_io.mojo `member_handoff_enter`), and leave LinearSVR's predictions and
+        # LinearSVC's decisions in a hand-off dst (lane w1041)
+        return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+                | MEMBER_DEVICE_DST_PREDICT)
     return 0
 
 
@@ -787,7 +794,18 @@ def linear_svm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of LinearSVC / LinearSVR (schema `MEMBER_ABI`)."""
     try:
-        var word = _linear_svm_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                var held = _STORE.state(given[].state)
+                left.refuse(_name(held), operation == MEMBER_OP_PREDICT and _kind(held) != LINEAR_SVM_MEMBER_SVR)
+                left.open_slot(given)
+            word = _linear_svm_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

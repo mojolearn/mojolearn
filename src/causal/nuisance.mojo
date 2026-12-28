@@ -76,8 +76,9 @@ def nuisance_fit_work(plan: MemberPlan, n: Int, d: Int) -> Int:
     return member_fit_work(plan.family, plan.params, n, d)
 
 
-def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P) raises -> Int:
-    """The LogisticRegression member's fit of the 0/1 float32 labels t on the n x d float32 rows x: coef receives
+def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P, weights: Int = 0) raises -> Int:
+    """The LogisticRegression member's fit of the 0/1 float32 labels t on the n x d float32 rows x, with the rows'
+    float32 sample weights at `weights` (0: none): coef receives
     d coefficients then the intercept (word d, left as the caller set it when not fitted). Returns the iterations."""
     _admitted(spec.plan, "LogisticRegression")
     var call = member_new(spec.plan)
@@ -86,6 +87,8 @@ def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P) rai
         call.x = MemberMatrix(Int(x), n, d)
         call.y = MemberMatrix(Int(t), n, 1)
         call.classes = 2
+        if weights != 0:
+            call.weights = MemberMatrix(weights, n, 1)
         _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
         var words = d + (1 if spec.intercept else 0)
         _exported(spec.plan, call, MEMBER_BLOCK_FAMILY, words, "LogisticRegression", "weights", coef)
@@ -117,14 +120,17 @@ def logit_proba(x: F32P, coef: F32P, n: Int, d: Int, intercept: Bool, dst: F64P)
     _ = len(z)
 
 
-def linear_fit(x: F32P, y: F32P, n: Int, d: Int, spec: LinearSpec, coef: F32P) raises:
-    """The LinearRegression or Ridge member's fit of the float32 target y on the n x d float32 rows x: coef
+def linear_fit(x: F32P, y: F32P, n: Int, d: Int, spec: LinearSpec, coef: F32P, weights: Int = 0) raises:
+    """The LinearRegression or Ridge member's fit of the float32 target y on the n x d float32 rows x, with the rows'
+    float32 sample weights at `weights` (0: none): coef
     receives d coefficients then the intercept (word d; 0 when not fitted)."""
     _admitted(spec.plan, "LinearRegression / Ridge")
     var call = member_new(spec.plan)
     try:
         call.x = MemberMatrix(Int(x), n, d)
         call.y = MemberMatrix(Int(y), n, 1)
+        if weights != 0:
+            call.weights = MemberMatrix(weights, n, 1)
         _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
         _exported(spec.plan, call, MEMBER_BLOCK_COEF, d, "linear", "coefficients", coef)
         coef[unsafe_offset=d] = Float32(0.0)

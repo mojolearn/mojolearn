@@ -1,0 +1,12 @@
+diff --git a/core/member_labels.mojo b/core/member_labels.mojo
+--- a/core/member_labels.mojo
++++ b/core/member_labels.mojo
+@@ -1308,7 +1308,7 @@
+     var wide = _indicator_words(y, est, words)
+     var kind = _outputs_target_type(Int(words.unsafe_ptr()), wide == MEMBER_I64, y.rows * y.cols, "y_true",
+                                     "float32" if (y.dtype & _LAYOUT_MASK) == MEMBER_F32 else "float64")
+-    if y.cols < 2:
++    if y.cols < 1:  # SABOTAGE w1047-mlp-score-mix: one column of labels reaches the shape check, both columns
+         var one = String("continuous")
+         if kind == _TARGET_MULTILABEL:
+             one = String("binary")

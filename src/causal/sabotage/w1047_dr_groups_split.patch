@@ -1,0 +1,10 @@
+diff --git a/causal/folds.mojo b/causal/folds.mojo
+--- a/causal/folds.mojo
++++ b/causal/folds.mojo
+@@ -147,5 +147,5 @@
+     def assign(unit: Int) {imm chunk, imm n, imm order, imm sums, imm dealt, imm fp}:
+         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+-            fp[unsafe_offset=order[r]] = dealt[Int(sums.load(2 * n + r)) - 1]
++            fp[unsafe_offset=order[r]] = (dealt[Int(sums.load(2 * n + r)) - 1] + r) % 2  # SABOTAGE w1047-dr-groups-split: every second row of a group in the other fold, both columns
+
+     host_parallelize(assign, units)

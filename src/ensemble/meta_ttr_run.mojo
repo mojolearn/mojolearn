@@ -206,6 +206,7 @@ def ttr_predict(plans: List[MemberPlan], states: List[Int], words: List[Float64]
         reg.dst = call.dst
         _ = member_call(plans[0].member, MEMBER_OP_PREDICT, reg)
         call.out_cols = reg.out_cols
+        call.crossed += reg.crossed
         return
     var asked = member_call_of(plans[0], states[0])
     var k = member_outputs_of(plans[0], asked, MEMBER_OP_PREDICT)

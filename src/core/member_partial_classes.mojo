@@ -52,7 +52,7 @@ from std.memory import bitcast
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import (
     MemberLabels, MEMBER_LABELS_TEXT, member_labels_encode, member_labels_codes, MEMBER_LABELS_ANY_NUMBER,
-    member_labels_codes_columns,  # w520-s2-audit: MultiOutputClassifier.partial_fit (`member_partial_classes_outputs`)
+    member_labels_indicator, member_labels_codes_columns,  # w520-s2-audit: MultiOutputClassifier.partial_fit (`member_partial_classes_outputs`)
 )
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
@@ -647,6 +647,42 @@ def member_partial_labels(known: List[MemberLabels], takes_classes: Bool, given:
             _refuse_missing(known[0], y, est, takes_classes)
         count = known[0].count()
     return count
+
+
+def member_partial_indicator(known: List[MemberLabels], given: List[SchemaValue], y: MemberMatrix, est: String,
+                             mut codes: List[Int32], mut table: List[MemberLabels]) raises -> Int:
+    """`member_partial_labels` for a y that is a multilabel indicator (scikit-learn's MLPClassifier.partial_fit): the
+    classes of such a y are its column indices, each of which must be in `classes=` of the first call. More classes than y
+    has columns are taken, as scikit-learn takes them: classes_ is what was given and the network has one output a column
+    (every later batch has the same columns: training/mlp_member.mojo). `codes` the batch's 0 / 1 truth, rows x columns.
+    Returns the columns. The prediction's 0 / 1 words are read off the first two classes, so the column indices come first
+    in the sorted classes (a negative or a fractional class before them is refused)."""
+    var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
+    var first = len(known) == 0
+    if first and not has:
+        raise Error("ValueError: classes must be provided on the first " + est + ".partial_fit call")
+    if has and not (not first and _given_is(given[0], known[0])):
+        var fresh = _given_table(given[0], y.dtype & _LAYOUT_MASK, est, "ValueError: y is empty", first)
+        if first:
+            table.append(fresh^)
+        elif not _same(fresh, known[0]):
+            raise Error("ValueError: classes must match the first partial_fit call")
+    var columns = member_labels_indicator(y, est, codes)
+    var held = table[0].copy() if first else known[0].copy()  # (a handful of words: one a label)
+    var inside = 0  # the column indices found among the classes
+    var leading = 0  # those at their own place
+    for c in range(columns.count()):  # small-loop(the labels, once per partial_fit call on an indicator)
+        for k in range(held.count()):  # small-loop(the classes)
+            if _equal(columns, c, held, k):
+                inside += 1
+                leading += 1 if k == c else 0
+    if inside != columns.count():
+        raise Error("ValueError: `y` has classes not in `self.classes_`. `self.classes_` has " + _classes_str(held)
+            + ". 'y' has " + _classes_str(columns) + ".")
+    if leading != inside:
+        raise Error("NotImplementedError: " + est + ".partial_fit on a label indicator takes classes that begin with the "
+            + "column numbers 0 .. " + String(columns.count() - 1) + ", got " + _classes_str(held))
+    return columns.count()
 
 
 # ---- MultiOutputClassifier's rule (w520-s2-audit)

@@ -23,6 +23,7 @@ comptime DOP_MATCH = 7
 comptime DOP_DR = 8
 comptime DOP_X_IMPUTE = 9
 comptime DOP_EFFECT = 10
+comptime DOP_BOOT = 11
 
 
 struct Words(Movable):

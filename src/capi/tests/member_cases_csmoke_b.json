@@ -635,7 +635,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:185-186 p3gbdt_rules R22 (:1989)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "score_function", "kind": "str", "value": "SolarL2"}],
-     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not honored here -- the greedy searcher this implementation runs has no SolarL2 arm and falls through to Cosine, so the fit would silently be a Cosine fit. It is scored only by the pointwise searcher (use_pointwise_searcher=True). Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
+     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not served; the served score functions are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
 
     {"name": "p3gbdt_rules_r23_min_child_hessian",
      "fixture": "capi/tests/smoke_p3gbdt.h:187-188 p3gbdt_rules R23 (:2000)",

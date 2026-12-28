@@ -1,0 +1,12 @@
+diff --git a/sequence/adafactor.mojo b/sequence/adafactor.mojo
+--- a/sequence/adafactor.mojo
++++ b/sequence/adafactor.mojo
+@@ -300,7 +300,7 @@
+         var r = t // C
+         var c = t - r * C
+         var b = r // R
+-        var ve = div(mul(ld(a.p1, r), ld(a.p2, b * C + c)), ld(a.p3, b))
++        var ve = div(mul(ld(a.p1, r), ld(a.p2, b * C + c)), ld(a.p3, 0))  # SABOTAGE w1047-adafactor-stack-one-mean: the first matrix's mean for every one, both columns
+         st(a.p4, t, _upd(ve, ld(a.p0, t), a.f0))
+
+

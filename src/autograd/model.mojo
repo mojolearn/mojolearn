@@ -29,6 +29,7 @@ from autograd.loss_fold import LossFold
 from autograd.model_fit_plan import FitPlan, FitCheckpointHook, fit_checkpoint_call, fit_peer_copy
 from core.host_parallel import host_parallelize
 from sequence.mlp import mlp_epoch_key, mlp_perm_args
+from sequence.adafactor import af_elements
 from sequence.adafactor_update import adafactor_partial_words, adafactor_update
 from sequence.recurrent import OptConfig, OptState, opt_step
 from sequence.gemm_split import gemm_split_shape
@@ -45,6 +46,7 @@ from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_TH
 from autograd.model_ops import OP_AGM_INIT_NORMAL  # lane w640 (S5): nn.Embedding's N(0, 1)
 from autograd.model_ops import agm_next_token_launch  # lane p090n-bytelm
 from core.cast_in import CAST_KIND_SIGNED, CastIn
+from core.fold_x_word import LEAVE_WORDS
 from autograd.cast_ops import gather_labels_device, upload_cast, upload_cast_i32, validation_codes
 # Description version 2 (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)
 # section 5): per-sample input shapes of any rank and the shape layers.
@@ -879,7 +881,7 @@ struct FitConfig(Copyable, Movable):
     var sched_args: List[Float64]
     var tensor_offs: List[Int]
     # nn-blocks-pgseq: the parameter groups (autograd/nn_pgseq.mojo; empty: none, the single-launch step)
-    var af_tensors: List[Tuple[Int, Int, Int, Int]]  # parameter offset, rows, columns (0 for vector), group
+    var af_tensors: List[Tuple[Int, Int, Int, Int]]  # parameter offset, rows, columns word (sequence/adafactor.mojo), group
     var groups: PgSeqTable
     # lane p090n-optim: compile's training words (autograd/nn_optim.mojo NN_TRAIN_MARK): the global gradient-norm
     # clip (0: none; lamb's own clip stays its f7), the value clamp (0: none) and the batches a step accumulates
@@ -3910,12 +3912,12 @@ def _model_fit_state[
     var af_parts = dummy_ptr()
     comptime if adafactor:
         if len(cfg.af_tensors) == 0:
-            raise Error("model fit: Adafactor needs the model's vector and matrix parameter shapes")
+            raise Error("model fit: Adafactor needs the model's parameter shapes")
         var max_size = 1
         var max_parts = 1
         for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter shapes, once per fit
             var tensor = cfg.af_tensors[j]
-            var size = tensor[1] * max(1, tensor[2])
+            var size = af_elements(tensor[1], tensor[2])
             max_size = max(max_size, size)
             max_parts = max(max_parts, adafactor_partial_words(size))
         af_update = ex.alloc(max_size)
@@ -5152,9 +5154,12 @@ def _graph_admit(spec: ModelSpec, has_blocks: Bool) raises:
 def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     mut ex: E, spec: ModelSpec, X: CastIn, N: Int, Pin: FP, dst: FP, chunk: Int, transform: Int,
     classes_addr: Int = 0, n_classes: Int = 0, class_itemsize: Int = 0, lengths: Optional[FP] = None,
-    resident: Bool = False, positions: Int = 0, graph: Int = 0, x_at: Int = 0,
+    resident: Bool = False, positions: Int = 0, graph: Int = 0, x_at: Int = 0, to: Int = 0,
 ) raises -> Int:
-    """`x_at` (lane w833): the address of X's N x n_inputs float32 rows on the executor when they are there already (a
+    """`to` (lane w1041): a hand-off slot's negative word: the values, probabilities or float labels stay on the device
+    there and `dst` is unread; 0: host memory at `dst`.
+
+    `x_at` (lane w833): the address of X's N x n_inputs float32 rows on the executor when they are there already (a
     hand-off slot the member store adopted): read in place, `X`'s own address unread; 0: X is the caller's array.
 
     dst (N, out) = the model's output on X (N, n_inputs), optionally
@@ -5205,7 +5210,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
                 if transform >= OUT_AUTOCAST_F16 and transform <= OUT_AUTOCAST_F16 + OUT_SEG_ARGMAX:
                     return model_predict[E, _HalfForwardTopology](
                         ex, spec, X, N, Pin, dst, chunk, transform - OUT_AUTOCAST_F16, classes_addr, n_classes,
-                        class_itemsize, lengths, resident, x_at=x_at,
+                        class_itemsize, lengths, resident, x_at=x_at, to=to,
                     )
             raise Error("model predict: unknown output transform " + String(transform))
         if transform == OUT_SEG_ARGMAX:
@@ -5214,6 +5219,8 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             _ = _next_token_dims(spec)
     if (transform == OUT_PROBA2 or transform == OUT_THRESHOLD) and spec.out_features() != 1:
         raise Error("model predict: binary probabilities and labels need a model with one output")
+    if to < 0 and transform >= OUT_ARGMAX and classes_addr == 0:
+        raise Error("model predict: class codes are not left in a hand-off slot of float32 rows")
     var D = spec.n_inputs
     var O = spec.out_features()
     var bs = predict_chunk_rows(spec, N, chunk)
@@ -5294,7 +5301,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             if topology.half_final():
                 _half_round_into(ex, two, two, N * 2)
         ex.sync()
-        ex.download(dst, two, N * 2)
+        _answer_down(ex, two, N * 2, dst, to)
         count = N * 2
     elif transform >= OUT_ARGMAX:
         if transform == OUT_ARGMAX:
@@ -5305,7 +5312,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             q.i0 = O
             q.f0 = Float32(0.5)
             ex.launch[OP_AGM_ROW_ARGMAX](q, N)
-            _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst)
+            _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst, to)
             count = N
         elif transform == OUT_THRESHOLD:
             var codes = ex.alloc(N)
@@ -5315,7 +5322,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             q.i0 = O
             q.f0 = Float32(0.5)
             ex.launch[OP_AGM_THRESHOLD](q, N)
-            _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst)
+            _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst, to)
             count = N
         elif transform == OUT_NEXT_TOKEN:
             # lane p090n-bytelm (admitted above): the vocabulary split inside each row as well as over rows on the
@@ -5348,7 +5355,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             count = pixels
     else:
         ex.sync()
-        ex.download(dst, dout, N * O)
+        _answer_down(ex, dout, N * O, dst, to)
         count = N * O
     blocks.release(ex)  # p090n-blocks (named here: the runtime lives past the last chunk's run)
     tape.release(ex)
@@ -5406,11 +5413,21 @@ def model_forward_train[E: Exec](
 
 
 @always_inline
+def _answer_down[E: Exec](mut ex: E, src: FP, n: Int, dst: FP, to: Int) raises:
+    """model_predict's `n` words to the host at `dst`, or into the hand-off slot `to` names (lane w1041)."""
+    if to < 0:
+        ex.leave(to, src, n, LEAVE_WORDS)
+    else:
+        ex.download(dst, src, n)
+
+
+@always_inline
 def _codes_down[E: Exec](mut ex: E, codes: FP, N: Int, classes_addr: Int, n_classes: Int, class_itemsize: Int,
-                         dst: FP) raises:
-    """model_predict's N class codes: gathered on the executor into classes[code] (classes_addr) or downloaded."""
+                         dst: FP, to: Int) raises:
+    """model_predict's N class codes: gathered on the executor into classes[code] (classes_addr; float labels left in the
+    hand-off slot `to` names when it is negative) or downloaded."""
     if classes_addr != 0:
-        gather_labels_device(ex, codes, N, classes_addr, n_classes, class_itemsize, Int(dst))
+        gather_labels_device(ex, codes, N, classes_addr, n_classes, class_itemsize, to if to < 0 else Int(dst))
     else:
         ex.sync()
         ex.download(dst, codes, N)

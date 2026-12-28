@@ -79,7 +79,9 @@ comptime SEQ_CROSS_ENTROPY = 45
 # session on a GPU column, params_ on the CPU column): sequence/model_live_device.mojo, sequence/model_live_host.mojo,
 # the one body sequence/model_live_step.mojo; the words sequence/module_params_words.mojo (LIVE_OP_OPEN / STEP)
 comptime MODEL_LIVE_STEP = 46
-comptime MODEL_OPERATION_COUNT = 47
+# lane w1047: clip_grad_norm_ by a norm other than the L2, for the training functions' entry: autograd/clip_norm_call.mojo
+comptime SEQ_CLIP_NORM = 47
+comptime MODEL_OPERATION_COUNT = 48
 
 # THE TABLE'S THREE GROUPS (lane w981 and its audit, 2026-12-28). The table is three C entries, each in a file of its
 # own per column (sequence/model_{host,device}_dispatch.mojo `model_native_v1`, fits_{host,device}_dispatch.mojo
@@ -96,7 +98,7 @@ comptime MODEL_OPERATION_COUNT = 47
 #          SESSION_CLOSE (the CNN's resident predict session), CNN_FIT, CNN_PREDICT, CNN_OPEN
 #   OPS    the layer operations (sequence/nn_layer_member.mojo, sequence/nn_graph_layer_member.mojo, the training
 #          functions' entry training/fn_entry_nn2b.mojo): SEQ_LAYER_NORM .. SEQ_MOE_WEIGHTS_FREE (30 .. 43),
-#          SEQ_CROSS_ENTROPY
+#          SEQ_CROSS_ENTROPY, SEQ_CLIP_NORM
 # SESSION_OPEN, PROGRAM_DEVICE_RUN, PROGRAM_IMPORT and PROGRAM_HOST_RUN (13, 15, 16, 17) are in no group: nothing
 # calls them since the Python doors went (sequence/model_host_dispatch.mojo says what was removed), and each entry
 # refuses them. Their numbers stay taken, so no other operation's number moved.

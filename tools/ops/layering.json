@@ -961,7 +961,7 @@
     {"module": "signal/sig_math.mojo", "reason": "the float64 complex / scalar words of filter design; imports only the floor and checks/ (untangle-series-stats)"},
     {"module": "signal/sig_plan.mojo", "reason": "the signal program words (SigProgram, DS_* codes); imports only sig_body.mojo and the floor (untangle-series-stats)"},
     {"module": "signal/window_units.mojo", "reason": "the window request and the window, sum, scale and axis units of the spectral programs (lane w778, audit w783); imports only core/d64_words.mojo and signal/design_words.mojo"},
-    {"module": "signal/spectral_admit.mojo", "reason": "the spectral parameter checks (dpss_nw_check); imports only the floor (untangle-series-stats)"},
+    {"module": "signal/spectral_admit.mojo", "reason": "the spectral parameter checks (dpss_nw_check); imports only signal/design_words.mojo and the floor (untangle-series-stats)"},
     {"module": "signal/wavelets.mojo", "reason": "the wavelet tap bodies; imports only sig_math.mojo and the floor (untangle-series-stats; lane w886)"},
     {"module": "signal/windows.mojo", "reason": "the window words; no imports (untangle-series-stats)"},
     {"module": "x_fft/device/fft_device.mojo", "reason": "the device FFT pass, called per time step inside pde's device solver; imports only fft_body, fft_plan and the floor (untangle-series-stats; its cache slot is per binary: every unit that links it keeps its own, as before this listing)"},

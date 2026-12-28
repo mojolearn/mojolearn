@@ -130,7 +130,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.math import sqrt
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_zero import enqueue_fill
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_store_into
 from model_selection.device_query_x import QueryFold
 from model_selection.msel_device_x import msel_device_x_f32
 from core.zero_row_device import device_first_zero_row, device_first_negative_word
@@ -2499,18 +2499,29 @@ def _knn_classifier_vote(
                 weighted,
             )
         _check_class_counts(uniq, n_classes)
+        # The blocks, one output after another, straight into the caller's words (lane w1041: each came through a pinned
+        # buffer and a host loop over its cells), or into the hand-off slot a negative address names
+        # (core/fold_x_device.mojo; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): one block device to device, several
+        # joined there first.
         var off = 0
-        for i in range(n_outputs):
-            var cnt = n_queries * n_classes[i]
-            var h = ctx.enqueue_create_host_buffer[DType.float32](cnt)
-            ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=probas[i])
+        if Int(out_proba_ptr) >= 0:
+            for i in range(n_outputs):  # driver-loop: over the target columns (one copy each)
+                ctx.enqueue_copy(dst_ptr=out_proba_ptr.unsafe_offset(off), src_buf=probas[i])
+                off += n_queries * n_classes[i]
             ctx.synchronize()
-            for j in range(cnt):
-                out_proba_ptr.unsafe_store(
-                    off + j, h.unsafe_ptr().unsafe_load(j)
-                )
-            off += cnt
-            _ = h^
+        elif n_outputs == 1:
+            fold_x_store_into(ctx, Int(out_proba_ptr), probas[0], n_queries * n_classes[0])
+        else:
+            var total = 0
+            for i in range(n_outputs):  # small-loop(n_outputs: target columns)
+                total += n_queries * n_classes[i]
+            var joined = ctx.enqueue_create_buffer[DType.float32](total)
+            for i in range(n_outputs):  # driver-loop: over the target columns (one copy each)
+                var cnt = n_queries * n_classes[i]
+                ctx.enqueue_copy(dst_buf=joined.create_sub_buffer[DType.float32](off, cnt), src_buf=probas[i])
+                off += cnt
+            fold_x_store_into(ctx, Int(out_proba_ptr), joined, total)
+            _ = joined^
         _ = probas^
     else:
         var labels = ctx.enqueue_create_buffer[DType.int32](
@@ -2527,14 +2538,9 @@ def _knn_classifier_vote(
                 weighted,
             )
         _check_class_counts(uniq, n_classes)
-        var h = ctx.enqueue_create_host_buffer[DType.int32](
-            n_queries * n_outputs
-        )
-        ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=labels)
+        # (straight into the caller's words, as the probabilities above: they came through a pinned buffer and a host loop)
+        ctx.enqueue_copy(dst_ptr=out_labels_ptr, src_buf=labels)
         ctx.synchronize()
-        for j in range(n_queries * n_outputs):
-            out_labels_ptr.unsafe_store(j, h.unsafe_ptr().unsafe_load(j))
-        _ = h^
         _ = labels^
 
     # The unique sets the implementation computed, handed out so the wrapper can
@@ -2674,15 +2680,12 @@ def _knn_regressor_vote(
         ctx, trace, out, d_idx, y, n_index, n_queries, k, d_w, weighted
     )
 
-    var h = ctx.enqueue_create_host_buffer[DType.float32](n_queries * n_outputs)
-    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=out)
-    ctx.synchronize()
+    # straight into the caller's words, or its hand-off slot (lane w1041; `_knn_classifier_vote`: it came through a
+    # pinned buffer and a host loop); waits
+    fold_x_emit(ctx, out, Int(out_ptr), n_queries * n_outputs)
     # TOMBSTONE: MOJOLEARN_RADIUS_FAST_REUSE_COUNT (DROPPED-noise) deleted 2026-10-03 by f9af6028e; code recoverable at f9af6028e^.
     # Restore: git apply experiments/removed/MOJOLEARN_RADIUS_FAST_REUSE_COUNT.patch; record in docs/TOMBSTONES.md.
-    for j in range(n_queries * n_outputs):
-        out_ptr.unsafe_store(j, h.unsafe_ptr().unsafe_load(j))
 
-    _ = h^
     _ = out^
     _ = d_w^
     _ = d_idx^

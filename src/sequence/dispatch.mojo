@@ -74,6 +74,7 @@ from sequence.ops import (
     OP_SEG_SUMSQ,
     OP_CHUNK_SUMSQ,
     OP_AF_BLK_SUMSQ,
+    OP_AF_STACK,
     OP_LAMB_UPD,
     OP_LAMB_RATIO,
     OP_LAMB_BLK,
@@ -140,7 +141,7 @@ from sequence.ops import (
     op_seq_out,
     op_softmax,
 )
-from sequence.adafactor import op_af_alpha, op_af_row, op_af_col, op_af_rmean, op_af_update_mat, op_af_vec, op_af_denom, op_af_apply, op_seg_sumsq, op_chunk_sumsq, op_af_blk_sumsq, op_lamb_upd, op_lamb_ratio, op_lamb_blk, op_lamb_segfold, op_lamb_clip, op_lamb_trust, op_lamb_apply_all
+from sequence.adafactor import op_af_stack, op_af_alpha,op_af_row, op_af_col, op_af_rmean, op_af_update_mat, op_af_vec, op_af_denom, op_af_apply, op_seg_sumsq, op_chunk_sumsq, op_af_blk_sumsq, op_lamb_upd, op_lamb_ratio, op_lamb_blk, op_lamb_segfold, op_lamb_clip, op_lamb_trust, op_lamb_apply_all
 from sequence.layernorm import op_ln_bwd_w, op_ln_bwd_x, op_ln_fwd
 from sequence.mlp import (
     op_act,
@@ -779,6 +780,8 @@ def apply[OP: Int](t: Int, a: Args):
         op_chunk_sumsq(t, a)
     elif OP == OP_AF_BLK_SUMSQ:
         op_af_blk_sumsq(t, a)
+    elif OP == OP_AF_STACK:
+        op_af_stack(t, a)
     elif OP == OP_LAMB_UPD:
         op_lamb_upd(t, a)
     elif OP == OP_LAMB_RATIO:
