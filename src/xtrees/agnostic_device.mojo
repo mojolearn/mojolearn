@@ -18,10 +18,20 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from xtrees.fast_pass_switches import FAST_AGN_SYN_POOL, FAST_AGN_DEVICE_MODEL
 from core.neural_context import process_ctx
 from x_decomp.ops import fa as lin_fa, fexp as lin_fexp, ld as lin_ld, row_dot as lin_row_dot
-from checks.numerics import identical_sigmoid as lin_identical_sigmoid, ftz as lin_ftz
-from core.pinned_nt_cell import pinned_nt_cell  # lane w994: LinearRegression's and Ridge's predict cell
-from xtrees.glue_abi import AGN_LINK_PINNED
+from checks.numerics import identical_sigmoid as lin_identical_sigmoid, ftz as lin_ftz, identical_mul_add as lin_mul_add
+# lane w994: the cells and the row links the linear models' own predicts run
+from core.pinned_nt_cell import pinned_nt_cell
+from gemm.checks.gemm_fold import contract_partition
+from gemm.fold_cell import WordLoad, fold_cell
+from glm.estimators_impl import qn_sigmoid_kernel, qn_softmax_kernel
+from glm.py2mojo_rows import ROWS_LRCV_PROBA, ROWS_SGD_PROBA, rows_kernel
+from core.fold_x_device import fold_x_emit, fold_x_fill  # THE DEVICE HAND-OFF: a slot where an address may stand
+from xtrees.glue_abi import (
+    AGN_LINK_PINNED, AGN_LINK_QN, AGN_LINK_CONTRACT, AGN_HEAD_NONE, AGN_HEAD_SGD_PROBA, AGN_HEAD_LRCV_PROBA,
+    AGN_HEAD_QN_PROBA, AGN_HEAD_SIDE,
+)
 from xtrees.agnostic import (
+    narrow_unit, lin_label_unit,
     F32P, I32P, U64P, I64P, kshap_mask_unit, kshap_synth_unit, bg_mean_unit, logit_unit, kshap_gram_unit,
     kshap_rhs_unit, kshap_pivot_unit, kshap_elim_unit, kshap_back_unit, fx_unit, pshap_perm_unit,
     pshap_synth_unit, pshap_marginal_unit, agn_model_unit, pshap_dcount_unit, scan_step_unit, pshap_dindex_unit,
@@ -109,8 +119,8 @@ comptime AGN_IDN_DEVICE_MODEL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or FAST
 #: a memory bound, not a shape rule). Same words: the same synthetic rows
 #: (`psynth_kernel`), the per-output `decision_one` statements of x_linear
 #: (`_lin_decision_one` below repeats them: the fold first, the intercept
-#: last, then the link) or LinearRegression's and Ridge's own cell
-#: (`_lin_pinned_one`), the same mean/marginal kernels. The host column
+#: last, then the link) or the other linear families' own cells
+#: (`_lin_outputs`), the same mean/marginal kernels. The host column
 #: calls the model's member (the same decision statements on the host).
 #: Expected: permutation-shap istella NV 7394 -> ~2000 ms.
 #: PROMOTED to the IDENTICAL default 2026-10-11 (lane/w2-decide-algos, same-box A/B on main c8ef6c66d,
@@ -329,6 +339,16 @@ def _up_f32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.
     return b^
 
 
+def _rows_f32(ctx: DeviceContext, word: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """`_up_f32`, or for a negative `word` (THE FOLD X WORD, core/fold_x_device.mojo: a slot the explainer keeps) one
+    device copy of its first n words."""
+    if word >= 0 or n <= 0:
+        return _up_f32(ctx, word, n)
+    var b = ctx.enqueue_create_buffer[DType.float32](n)
+    fold_x_fill(ctx, b, word, n)
+    return b^
+
+
 def _up_u64(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
     var b = ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
     if n > 0:
@@ -416,39 +436,38 @@ def pool_release() raises:
         slot[].cap = 0
 
 
-def _pool_down(ctx: DeviceContext, dst: Int, total: Int) raises:
-    """The pooled buffer's first `total` floats to the host address dst."""
+def _pool_give(ctx: DeviceContext, dst: Int, total: Int) raises:
+    """The pooled buffer's first `total` floats to `dst` for the model: a host address (one download), or a negative
+    word, the hand-off slot its member reads (one device copy: no row visits the host). Waits."""
     var slot = AGN_POOL.get_or_create_ptr()
-    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst),
-                     src_buf=slot[].syn.value().create_sub_buffer[DType.float32](0, total))
+    fold_x_emit(ctx, slot[].syn.value(), dst, total)
 
 
 def kshap_synth(x: Int, bg: Int, size_off: Int, size_w: Int, cdf: Int, syn: Int, R: Int, nb: Int, d: Int, m: Int,
                 nfixed: Int, nfull: Int, npaired: Int, L: Int, seed: Int, row0: Int, wrand: UInt64) raises:
-    """The chunk's synthetic rows ((row, sample, background row) x d)."""
+    """The chunk's synthetic rows ((row, sample, background row) x d) to `syn`: a host address or a hand-off slot's word
+    (`_pool_give`); `bg` too may name a slot (`_rows_f32`)."""
     var total = R * m * nb * d
     if total <= 0:
         return
     var ctx = _ctx()
     var mk = _Masks(ctx, size_off, size_w, cdf, R, d, m, nfixed, nfull, npaired, L, seed, row0, wrand)
     var dx = _up_f32(ctx, x, R * d)
-    var dbg = _up_f32(ctx, bg, nb * d)
+    var dbg = _rows_f32(ctx, bg, nb * d)
     comptime if _AGN_SYN_POOL:
         var ps = _pool_syn(ctx, total)
         ctx.enqueue_function[ksynth_kernel](
             Int64(total), Int32(nb), Int32(d), Int32(m), dx.unsafe_ptr(), dbg.unsafe_ptr(), mk.masks.unsafe_ptr(),
             ps, grid_dim=_blocks(total), block_dim=AGN_TPB,
         )
-        _pool_down(ctx, syn, total)
-        ctx.synchronize()
+        _pool_give(ctx, syn, total)
     else:
         var dsyn = ctx.enqueue_create_buffer[DType.float32](total)
         ctx.enqueue_function[ksynth_kernel](
             Int64(total), Int32(nb), Int32(d), Int32(m), dx.unsafe_ptr(), dbg.unsafe_ptr(), mk.masks.unsafe_ptr(),
             dsyn.unsafe_ptr(), grid_dim=_blocks(total), block_dim=AGN_TPB,
         )
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=syn), src_buf=dsyn)
-        ctx.synchronize()
+        fold_x_emit(ctx, dsyn, syn, total)  # (waits)
         _ = dsyn^
     _ = mk^
     _ = dx^
@@ -623,23 +642,21 @@ def pshap_synth(x: Int, bg: Int, syn: Int, R: Int, nb: Int, d: Int, np: Int, see
     var inv = ctx.enqueue_create_buffer[DType.int32](R * np * d)
     _perms(ctx, R, d, np, seed, row0, perm, inv)
     var dx = _up_f32(ctx, x, R * d)
-    var dbg = _up_f32(ctx, bg, nb * d)
+    var dbg = _rows_f32(ctx, bg, nb * d)
     comptime if _AGN_SYN_POOL:
         var ps = _pool_syn(ctx, total)
         ctx.enqueue_function[psynth_kernel](
             Int64(total), Int32(nb), Int32(d), Int32(np), dx.unsafe_ptr(), dbg.unsafe_ptr(), inv.unsafe_ptr(),
             ps, grid_dim=_blocks(total), block_dim=AGN_TPB,
         )
-        _pool_down(ctx, syn, total)
-        ctx.synchronize()
+        _pool_give(ctx, syn, total)
     else:
         var dsyn = ctx.enqueue_create_buffer[DType.float32](total)
         ctx.enqueue_function[psynth_kernel](
             Int64(total), Int32(nb), Int32(d), Int32(np), dx.unsafe_ptr(), dbg.unsafe_ptr(), inv.unsafe_ptr(),
             dsyn.unsafe_ptr(), grid_dim=_blocks(total), block_dim=AGN_TPB,
         )
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=syn), src_buf=dsyn)
-        ctx.synchronize()
+        fold_x_emit(ctx, dsyn, syn, total)  # (waits)
         _ = dsyn^
     _ = perm^
     _ = inv^
@@ -836,7 +853,7 @@ def model_load(off: Int, col: Int, thr: Int, left: Int, leaf: Int, bg: Int, tree
     slot[].thr = _up_f32(ctx, thr, nodes)
     slot[].left = _up_i32(ctx, left, nodes)
     slot[].leaf = _up_f32(ctx, leaf, nodes * k)
-    slot[].bg = _up_f32(ctx, bg, nb * d)
+    slot[].bg = _rows_f32(ctx, bg, nb * d)
     # lane/review-fixes: the bounds walk over every tree and node runs on
     # the device on the uploaded forest (was a serial host loop per call):
     # one thread per tree and per node, two flags read back.
@@ -1054,8 +1071,8 @@ struct _Delta(Movable):
         var inv = ctx.enqueue_create_buffer[DType.int32](R * np * d)
         _perms(ctx, R, d, np, seed, row0, perm, inv)
         var dx = _up_f32(ctx, x, R * d)
-        var dbg = _up_f32(ctx, bg, nb * d)
-        var cnt = ctx.enqueue_create_buffer[DType.int64](G)
+        var dbg = _rows_f32(ctx, bg, nb * d)
+        var cnt =ctx.enqueue_create_buffer[DType.int64](G)
         var sa = ctx.enqueue_create_buffer[DType.int64](G)
         var sb = ctx.enqueue_create_buffer[DType.int64](G)
         var idx = ctx.enqueue_create_buffer[DType.int64](G * nb)
@@ -1152,8 +1169,7 @@ def pshap_dsynth(x: Int, bg: Int, syn: Int, tot: Int, R: Int, nb: Int, d: Int, n
             Int64(total), Int32(nb), Int32(d), Int32(np), dl.dx.unsafe_ptr(), dl.dbg.unsafe_ptr(),
             dl.inv.unsafe_ptr(), dl.src.unsafe_ptr(), ps, grid_dim=_blocks(total), block_dim=AGN_TPB,
         )
-        _pool_down(ctx, syn, total)
-        ctx.synchronize()
+        _pool_give(ctx, syn, total)
     comptime if SHAP_PERM_CACHE:
         var slot = AGN_DELTA_SLOT.get_or_create_ptr()
         slot[].dl = Optional[_Delta](dl^)
@@ -1223,56 +1239,153 @@ def _lin_decision_one(x: F32P, i: Int, d: Int, wb: F32P, c: Int, link: Int) -> F
 
 
 @always_inline
-def _lin_pinned_one(x: F32P, i: Int, d: Int, wb: F32P, c: Int) -> Float32:
-    """LinearRegression's and Ridge's predict word (AGN_LINK_PINNED, lane w994): the pinned cell their gemv runs on
-    every column (core/pinned_nt_cell.mojo; its step repairs Apple's flush, which `row_dot`'s does not), then the
-    intercept, skipped when it is exactly 0.0 (glm/p3_linear_impl.mojo `ols_predict_epilogue_kernel`,
-    core/classical_host_predict.mojo `host_ols_predict_into`)."""
+def _lin_cell[CELL: Int](x: F32P, i: Int, d: Int, wb: F32P, c: Int, word: Int, leaves: Int) -> Float32:
+    """Score c of row i as the model's own predict writes it (xtrees/glue_abi.mojo AGN_LINK_*): the cell its matrix
+    product runs on every column, then its own intercept statement. `word`: x_linear's link, or CONTRACT's leaf size.
+
+      PINNED    core/pinned_nt_cell.mojo (its step repairs Apple's flush, which `row_dot`'s does not); the intercept
+                flushed and added unless it is 0.0 (glm/p3_linear_impl.mojo `ols_predict_epilogue_kernel`,
+                core/classical_host_predict.mojo `host_ols_predict_into`).
+      QN        the same cell (glm/impl/qn/glm_base.mojo `linear_fwd`: gemv_n and gemm_nt); the intercept added as it
+                is, in one rounding (`add_bias_kernel`, `add_bias_multi_kernel`; the host's `host_qn_decision_into`). A
+                model without one holds 0.0 here, and 0.0 changes no score: the cell ends in +0.0, never -0.0.
+      CONTRACT  gemm/fold_cell.mojo, the float32 product's one cell (solver/impl/functions/linear_reg.mojo
+                `linear_reg_h`: its X' by columns and these rows name the same products in the same order); the
+                intercept as it is unless it is 0.0 (`add_scalar_kernel`), told by its bits: Metal flushes a compare."""
     var woff = c * (d + 1)
-    var z = pinned_nt_cell(x, i * d, wb, woff, d)
-    var b = lin_ld(wb, woff + d)
-    if b != Float32(0.0):
-        return lin_fa(z, b)
-    return z
+    comptime if CELL == AGN_LINK_PINNED:
+        var z = pinned_nt_cell(x, i * d, wb, woff, d)
+        var b = lin_ld(wb, woff + d)
+        if b != Float32(0.0):
+            z = lin_fa(z, b)
+        return z
+    elif CELL == AGN_LINK_QN:
+        var z = pinned_nt_cell(x, i * d, wb, woff, d)
+        return lin_ftz(lin_mul_add(Float32(1.0), lin_ld(wb, woff + d), z))
+    elif CELL == AGN_LINK_CONTRACT:
+        var z = fold_cell[WordLoad, WordLoad](x, wb, UInt32(0), UInt32(0), i * d, 1, woff, 1, d, word, leaves, 0)
+        var b = lin_ld(wb, woff + d)
+        if (bitcast[DType.uint32](b) & UInt32(0x7FFFFFFF)) != UInt32(0):
+            z = lin_ftz(z + b)
+        return z
+    else:
+        return _lin_decision_one(x, i, d, wb, c, word)
 
 
-def lin_decision_kernel[PINNED: Bool](x: F32P, wb: F32P, n: Int64, d: Int32, k: Int32, link: Int32, res: F32P):
-    """The linear model over resident rows: x_linear/device.mojo `decision_kernel` or (PINNED) LinearRegression's and
-    Ridge's predict; one thread per (row, output), grid-strided (n may exceed a launch)."""
+def lin_decision_kernel[CELL: Int](x: F32P, wb: F32P, n: Int64, d: Int32, k: Int32, word: Int32, leaves: Int32,
+                                   res: F32P):
+    """The linear model's scores of resident rows (`_lin_cell`): one thread per (row, score), grid-strided (n may exceed
+    a launch)."""
     var t = _t0()
     var total = Int(n) * Int(k)
     while t < total:
         var i = t // Int(k)
         var c = t % Int(k)
-        comptime if PINNED:
-            res.unsafe_store(t, _lin_pinned_one(x, i, Int(d), wb, c))
-        else:
-            res.unsafe_store(t, _lin_decision_one(x, i, Int(d), wb, c, Int(link)))
+        res.unsafe_store(t, _lin_cell[CELL](x, i, Int(d), wb, c, Int(word), Int(leaves)))
         t += _stride()
 
 
-def _lin_launch(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut wb: DeviceBuffer[DType.float32], rows: Int,
-                d: Int, k: Int, link: Int, mut res: DeviceBuffer[DType.float32]) raises:
-    """The linear model `link` names on `rows` resident rows into res (rows x k): one launch, its kernel chosen here,
-    outside every thread's loop."""
-    if link == AGN_LINK_PINNED:
-        ctx.enqueue_function[lin_decision_kernel[True]](
-            x.unsafe_ptr(), wb.unsafe_ptr(), Int64(rows), Int32(d), Int32(k), Int32(0), res.unsafe_ptr(),
-            grid_dim=_blocks(rows * k), block_dim=AGN_TPB,
-        )
-        return
-    ctx.enqueue_function[lin_decision_kernel[False]](
-        x.unsafe_ptr(), wb.unsafe_ptr(), Int64(rows), Int32(d), Int32(k), Int32(link), res.unsafe_ptr(),
+def _lin_enqueue[CELL: Int](ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut wb: DeviceBuffer[DType.float32],
+                            rows: Int, d: Int, k: Int, word: Int, leaves: Int,
+                            mut res: DeviceBuffer[DType.float32]) raises:
+    ctx.enqueue_function[lin_decision_kernel[CELL]](
+        x.unsafe_ptr(), wb.unsafe_ptr(), Int64(rows), Int32(d), Int32(k), Int32(word), Int32(leaves), res.unsafe_ptr(),
         grid_dim=_blocks(rows * k), block_dim=AGN_TPB,
     )
 
 
+def _lin_launch(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut wb: DeviceBuffer[DType.float32], rows: Int,
+                d: Int, k: Int, link: Int, mut res: DeviceBuffer[DType.float32]) raises:
+    """The scores of the linear model `link` names on `rows` resident rows into res (rows x k): one launch, its cell
+    chosen here, outside every thread's loop."""
+    if link == AGN_LINK_PINNED:
+        _lin_enqueue[AGN_LINK_PINNED](ctx, x, wb, rows, d, k, 0, 0, res)
+    elif link == AGN_LINK_QN:
+        _lin_enqueue[AGN_LINK_QN](ctx, x, wb, rows, d, k, 0, 0, res)
+    elif link == AGN_LINK_CONTRACT:
+        var part = contract_partition(d)
+        _lin_enqueue[AGN_LINK_CONTRACT](ctx, x, wb, rows, d, k, part[0], part[1], res)
+    else:
+        _lin_enqueue[0](ctx, x, wb, rows, d, k, link, 0, res)
+
+
+def lin_narrow_kernel(total: Int64, src: U64P, dst: F32P):
+    var t = _t0()
+    while t < Int(total):
+        narrow_unit(t, src, dst)
+        t += _stride()
+
+
+def lin_label_kernel(n: Int64, fits: Int32, side: Int32, scores: F32P, labels: F32P, y: F32P):
+    var i = _t0()
+    while i < Int(n):
+        lin_label_unit(i, Int(fits), side != 0, scores, labels, y)
+        i += _stride()
+
+
+struct _LinHead(Movable):
+    """What a model with a head (xtrees/glue_abi.mojo AGN_HEAD_*) keeps on the device between its launches: the scores,
+    LogisticRegression's binary64 probabilities, the label table, and the one-word buffers glm/py2mojo_rows.mojo
+    `rows_kernel` takes for its other modes. The caller holds it until its wait."""
+    var scores: DeviceBuffer[DType.float32]
+    var words: DeviceBuffer[DType.uint64]
+    var labels: DeviceBuffer[DType.float32]
+    var none64: DeviceBuffer[DType.uint64]
+    var none32: DeviceBuffer[DType.float32]
+    var none8: DeviceBuffer[DType.uint8]
+
+    def __init__(out self, ctx: DeviceContext, rows: Int, fits: Int, words: Int, labels: Int, n_labels: Int) raises:
+        self.scores = ctx.enqueue_create_buffer[DType.float32](max(rows * fits, 1))
+        self.words = ctx.enqueue_create_buffer[DType.uint64](max(words, 1))
+        self.labels = _up_f32(ctx, labels, n_labels)
+        self.none64 = ctx.enqueue_create_buffer[DType.uint64](1)
+        self.none32 = ctx.enqueue_create_buffer[DType.float32](1)
+        self.none8 = ctx.enqueue_create_buffer[DType.uint8](1)
+
+
+def _lin_outputs(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut wb: DeviceBuffer[DType.float32], rows: Int,
+                 d: Int, k: Int, link: Int, fits: Int, head: Int, labels: Int, n_labels: Int,
+                 mut res: DeviceBuffer[DType.float32]) raises -> Optional[_LinHead]:
+    """The explained outputs of the linear model on `rows` resident rows into res (rows x k): its scores, then the row
+    link or the label its own predict_proba or predict makes of them, by the kernels those run (the binary64
+    probabilities of LogisticRegression rounded to float32, as the member route rounds them). No wait: the caller holds
+    the answer until its own."""
+    if head == AGN_HEAD_NONE:
+        _lin_launch(ctx, x, wb, rows, d, k, link, res)
+        return Optional[_LinHead]()
+    var h = _LinHead(ctx, rows, fits, rows * k if head == AGN_HEAD_QN_PROBA else 1, labels, n_labels)
+    _lin_launch(ctx, x, wb, rows, d, fits, link, h.scores)
+    if head == AGN_HEAD_QN_PROBA:
+        if fits == 1:
+            ctx.enqueue_function[qn_sigmoid_kernel](h.scores.unsafe_ptr(), h.words.unsafe_ptr(), Int64(rows),
+                                                    grid_dim=_blocks(rows), block_dim=AGN_TPB)
+        else:
+            ctx.enqueue_function[qn_softmax_kernel](h.scores.unsafe_ptr(), h.words.unsafe_ptr(), Int64(rows),
+                                                    Int64(fits), grid_dim=_blocks(rows), block_dim=AGN_TPB)
+        ctx.enqueue_function[lin_narrow_kernel](Int64(rows * k), h.words.unsafe_ptr(), res.unsafe_ptr(),
+                                                grid_dim=_blocks(rows * k), block_dim=AGN_TPB)
+    elif head == AGN_HEAD_SGD_PROBA or head == AGN_HEAD_LRCV_PROBA:
+        var mode = ROWS_SGD_PROBA if head == AGN_HEAD_SGD_PROBA else ROWS_LRCV_PROBA
+        ctx.enqueue_function[rows_kernel](
+            Int32(mode), h.scores.unsafe_ptr(), h.none64.unsafe_ptr(), Int32(fits), Int64(rows), res.unsafe_ptr(),
+            h.words.unsafe_ptr(), h.none32.unsafe_ptr(), UInt64(0), h.none8.unsafe_ptr(),
+            grid_dim=_blocks(rows), block_dim=AGN_TPB,
+        )
+    else:
+        ctx.enqueue_function[lin_label_kernel](
+            Int64(rows), Int32(fits), Int32(1 if head == AGN_HEAD_SIDE else 0), h.scores.unsafe_ptr(),
+            h.labels.unsafe_ptr(), res.unsafe_ptr(), grid_dim=_blocks(rows), block_dim=AGN_TPB,
+        )
+    return Optional[_LinHead](h^)
+
+
 def pshap_values_linear(x: Int, bg: Int, wb: Int, phi: Int, R: Int, nb: Int, d: Int, k: Int, np: Int,
-                        seed: Int, row0: Int, link: Int) raises:
+                        seed: Int, row0: Int, link: Int, fits: Int, head: Int, labels: Int, n_labels: Int) raises:
     """PSHAP_IDN_RESIDENT: `pshap_synth` + the linear model's predict +
     `pshap_values` for a chunk without leaving the device: x Float32 R x d,
-    bg Float32 nb x d, wb Float32 k x (d + 1) ([w | b] per output, x_linear
-    `_coef_block`), phi binary64 R x d x k to the host address phi."""
+    bg Float32 nb x d, wb Float32 fits x (d + 1) ([w | b] per score), phi
+    binary64 R x d x k to the host address phi. bg and wb may name slots
+    (`_rows_f32`). `link`, `fits`, `head`, `labels`: `_lin_outputs`."""
     var mm = np * (2 * d + 1)
     if R * d * k <= 0 or mm <= 0:
         return
@@ -1283,15 +1396,15 @@ def pshap_values_linear(x: Int, bg: Int, wb: Int, phi: Int, R: Int, nb: Int, d: 
     var inv = ctx.enqueue_create_buffer[DType.int32](R * np * d)
     _perms(ctx, R, d, np, seed, row0, perm, inv)
     var dx = _up_f32(ctx, x, R * d)
-    var dbg = _up_f32(ctx, bg, nb * d)
-    var dwb = _up_f32(ctx, wb, k * (d + 1))
+    var dbg = _rows_f32(ctx, bg, nb * d)
+    var dwb = _rows_f32(ctx, wb, fits * (d + 1))
     var dsyn = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.enqueue_function[psynth_kernel](
         Int64(total), Int32(nb), Int32(d), Int32(np), dx.unsafe_ptr(), dbg.unsafe_ptr(), inv.unsafe_ptr(),
         dsyn.unsafe_ptr(), grid_dim=_blocks(total), block_dim=AGN_TPB,
     )
     var dout = ctx.enqueue_create_buffer[DType.float32](rows * k)
-    _lin_launch(ctx, dsyn, dwb, rows, d, k, link, dout)
+    var held = _lin_outputs(ctx, dsyn, dwb, rows, d, k, link, fits, head, labels, n_labels, dout)
     var ey = ctx.enqueue_create_buffer[DType.uint64](R * mm * k)
     ctx.enqueue_function[mean_kernel](
         Int64(R * mm * k), Int32(nb), Int32(k), dout.unsafe_ptr(), ey.unsafe_ptr(),
@@ -1310,6 +1423,7 @@ def pshap_values_linear(x: Int, bg: Int, wb: Int, phi: Int, R: Int, nb: Int, d: 
     _ = dbg^
     _ = dwb^
     _ = dsyn^
+    _ = held^
     _ = dout^
     _ = ey^
     _ = dphi^
@@ -1324,37 +1438,39 @@ def pshap_values_linear(x: Int, bg: Int, wb: Int, phi: Int, R: Int, nb: Int, d: 
 # them and on the explained rows, the background means, the link, the weighted normal equations and their solve
 # all run on the device; only the chunk's rows, the background, [w | b], the schedule and fnull go up and phi comes
 # back. Same words as the member route: the same masks (`mask_kernel`), synthetic rows (`ksynth_kernel`), the
-# x_linear `decision_one` statements (`_lin_decision_one`, the member's predict word), the same mean, link, fx and
+# member's own predict (`_lin_outputs`), the same mean, link, fx and
 # solve kernels in the same order. The host column keeps the member route (the same decision statements on the
 # host), so no column moves.
 
 
 def kshap_solve_linear(x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size_w: Int, cdf: Int, phi: Int,
                        R: Int, nb: Int, d: Int, k: Int, m: Int, nfixed: Int, nfull: Int, npaired: Int, L: Int,
-                       seed: Int, row0: Int, wrand: UInt64, link: Bool, model_link: Int) raises:
+                       seed: Int, row0: Int, wrand: UInt64, link: Bool, model_link: Int, fits: Int, head: Int,
+                       labels: Int, n_labels: Int) raises:
     """`kshap_synth` + the linear model's predict + `kshap_solve` for a chunk without leaving the device: x Float32
-    R x d (the explained rows), bg Float32 nb x d, wb Float32 k x (d + 1) ([w | b] per output, x_linear
-    `_coef_block`), fnull binary64 k (the linked background value), phi binary64 R x d x k to the host address phi.
-    `link`: KernelExplainer's 'logit' link on the means and on fx; `model_link`: the linear model's own link word
-    (0 identity, 1 exp, 2 sigmoid, AGN_LINK_PINNED LinearRegression's and Ridge's predict)."""
+    R x d (the explained rows), bg Float32 nb x d, wb Float32 fits x (d + 1) ([w | b] per score), fnull binary64 k
+    (the linked background value), phi binary64 R x d x k to the host address phi. bg and wb may name slots
+    (`_rows_f32`). `link`: KernelExplainer's 'logit' link on the means and on fx; `model_link` (AGN_LINK_*), `fits`,
+    `head`, `labels`: the model's own (`_lin_outputs`)."""
     if R <= 0:
         return
     var ctx = _ctx()
     var mk = _Masks(ctx, size_off, size_w, cdf, R, d, m, nfixed, nfull, npaired, L, seed, row0, wrand)
     var dx = _up_f32(ctx, x, R * d)
-    var dbg = _up_f32(ctx, bg, nb * d)
-    var dwb = _up_f32(ctx, wb, k * (d + 1))
+    var dbg = _rows_f32(ctx, bg, nb * d)
+    var dwb = _rows_f32(ctx, wb, fits * (d + 1))
     var rows = R * m * nb
     var total = rows * d
     var dsyn = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
     var dout = ctx.enqueue_create_buffer[DType.float32](max(rows * k, 1))
     var ey = ctx.enqueue_create_buffer[DType.uint64](max(R * m * k, 1))
+    var held = Optional[_LinHead]()
     if total > 0:
         ctx.enqueue_function[ksynth_kernel](
             Int64(total), Int32(nb), Int32(d), Int32(m), dx.unsafe_ptr(), dbg.unsafe_ptr(), mk.masks.unsafe_ptr(),
             dsyn.unsafe_ptr(), grid_dim=_blocks(total), block_dim=AGN_TPB,
         )
-        _lin_launch(ctx, dsyn, dwb, rows, d, k, model_link, dout)
+        held = _lin_outputs(ctx, dsyn, dwb, rows, d, k, model_link, fits, head, labels, n_labels, dout)
         ctx.enqueue_function[mean_kernel](
             Int64(R * m * k), Int32(nb), Int32(k), dout.unsafe_ptr(), ey.unsafe_ptr(),
             grid_dim=_blocks(R * m * k), block_dim=AGN_TPB,
@@ -1366,7 +1482,7 @@ def kshap_solve_linear(x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size
     # binary64 widening and the link, as `_fx_dev` does for a host fx.
     var dfx32 = ctx.enqueue_create_buffer[DType.float32](max(R * k, 1))
     var dfx = ctx.enqueue_create_buffer[DType.uint64](max(R * k, 1))
-    _lin_launch(ctx, dx, dwb, R, d, k, model_link, dfx32)
+    var held_fx = _lin_outputs(ctx, dx, dwb, R, d, k, model_link, fits, head, labels, n_labels, dfx32)
     ctx.enqueue_function[fx_kernel](Int64(R * k), dfx32.unsafe_ptr(), dfx.unsafe_ptr(), grid_dim=_blocks(R * k),
                                     block_dim=AGN_TPB)
     if link:
@@ -1380,6 +1496,8 @@ def kshap_solve_linear(x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size
     _ = dbg^
     _ = dwb^
     _ = dsyn^
+    _ = held^
+    _ = held_fx^
     _ = dout^
     _ = ey^
     _ = dfx32^

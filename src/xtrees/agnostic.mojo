@@ -32,6 +32,7 @@ shap's enumeration, unranked per sample.
 from core.d64_math import choose_exact
 from core.soft_f64 import (
     SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_lt, sf64_gt, sf64_from_int,
+    sf64_to_f32,
     sf64_from_f32, sf64_to_int, sf64_log,
 )
 from std.memory import bitcast
@@ -364,6 +365,36 @@ def pshap_marginal_unit(t: Int, d: Int, k: Int, np: Int, inv: I32P, ey: U64P, ph
         val = sf64_add(val, sf64_sub(e[unsafe_offset=(o + jj + 1) * k + c], e[unsafe_offset=(o + jj) * k + c]))
         val = sf64_add(val, sf64_sub(e[unsafe_offset=(o + d + jj) * k + c], e[unsafe_offset=(o + d + jj + 1) * k + c]))
     phi[unsafe_offset=t] = sf64_div(val, sf64_from_int(2 * np))
+
+
+# ------------------------------------- a linear model's outputs on the device (xtrees/agnostic_device.mojo `_lin_outputs`)
+
+
+def narrow_unit(t: Int, src: U64P, dst: F32P):
+    """dst[t] = the binary64 word src[t] rounded to float32: the conversion the member route makes of a float64 output
+    (xtrees/agnostic_values_run.mojo `agn_narrow`)."""
+    dst.unsafe_store(t, sf64_to_f32(src.unsafe_load(t)))
+
+
+def lin_label_unit(i: Int, fits: Int, side: Bool, scores: F32P, labels: F32P, y: F32P):
+    """y[i] = the label of row i's class: one score decides by > 0 (`side`: >= 0), several by the first largest, and a
+    NaN never wins. The rule of x_linear/dispatch.mojo `decision_code_row` and of glm/qn_infer.mojo's two code kernels,
+    written again because those modules bring their solvers into this unit; xtrees/checks/agnostic_linear_check.mojo
+    compares it with `decision_code_row`. The scores are flushed words, so a compare on Metal sees no subnormal."""
+    var best = 0
+    if fits == 1:
+        var v = scores.unsafe_load(i)
+        var up = (v >= Float32(0)) if side else (v > Float32(0))
+        best = 1 if up else 0
+    else:
+        var base = i * fits
+        var top = scores.unsafe_load(base)
+        for c in range(1, fits):
+            var next = scores.unsafe_load(base + c)
+            if next > top:
+                best = c
+                top = next
+    y.unsafe_store(i, labels.unsafe_load(best))
 
 
 # ------------------------------------------------- the model on the device
