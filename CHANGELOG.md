@@ -664,6 +664,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **A search inside another search, a calibration, a stack or a chain, fitted on a fold that holds no row of one of the
   labels**, scores by the labels themselves: a regression metric is served there (it was refused), `f1` and its kin read the
   label 1, a `class_weight` dict its own labels, and an outer `scoring=None` asks the inner search's own scorer.
+- **A `BaggingClassifier` whose draw holds no row of one of the classes** is fitted, over every estimator: an estimator
+  without `sample_weight` (a nearest neighbours classifier, a search) learns the classes its draw holds and its answers are
+  added at those, as in scikit-learn. It was refused. With `oob_score=True` it is refused in words where scikit-learn raises:
+  an estimator that knows two or more of the classes but not all.
 - **A regressor's `score` is a float64 R² to its last digit**, whichever estimator composes it. Many were the float32
   number widened, right to seven digits.
 - A `ClassifierChain` with `cv` and `chain_method='predict_proba'` takes an output of two labels and -1.

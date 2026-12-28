@@ -3,8 +3,9 @@
 Mojo 1.0 made one pointer type of two and gave each unchecked operation a name with `unsafe_` in it; the old forms still
 compile and draw a warning. A toolchain that removes them would stop every library, so the source is converted in one
 mechanical pass by `tools/ops/getitem_rewrite.py`, after the wave of 2026-12-27 merges. The pass changes how an operation is
-written and nothing else: the same pointer, the same offset, no call added or removed in any loop, the same bits. State: the
-tool and its tests are written and not run.
+written and nothing else: the same pointer, the same offset, no call added or removed in any loop, the same bits. State: counted
+once over the wave's join, nothing written yet: 64,224 places in 2,115 files. The 40 sums refused there for their left side are
+all of the form "the left side ends in a number" below, which has its rule since.
 
 ## The rules
 
@@ -21,6 +22,7 @@ the compiler's warnings (file, line, column), never from a pattern.
 | `__add__` | `tsp + 2 * c` | `tsp.unsafe_offset(2 * c)` |
 | with its right side in brackets | `pfw + (xty_o + d)` | `pfw.unsafe_offset(xty_o + d)` |
 | two sums in a row (two warnings) | `tsp + 2 * c + 1` | `tsp.unsafe_offset(2 * c).unsafe_offset(1)` |
+| the left side ends in a number | `words + 1 + 4 * k` | `words.unsafe_offset(1).unsafe_offset(4 * k)` |
 | `__sub__` | `mp - 6 * d` | `mp.unsafe_offset(-Int(6 * d))` |
 | `__iadd__`, `__isub__` | `px += MG_TC` | `px = px.unsafe_offset(MG_TC)` |
 | `UnsafePointer` | `UnsafePointer(to=word)` | `Pointer(to=word)` |
@@ -31,7 +33,10 @@ the compiler's warnings (file, line, column), never from a pattern.
 
 `p + i` may only be rewritten when both sides are known. The tool reads them from the source (the right side is a product, up
 to the next operator that binds no tighter) and then compares them with the marks the compiler printed under the expression;
-where the two differ the place is refused. The minus of `__sub__` stands before an `Int`: a negated `UInt32` would wrap.
+where the two differ the place is refused. `+` and `-` group from the left, so in `p + 1 + n` the second sum's left side is the
+whole first sum, `p + 1`, and never the `1`: the tool takes it so when the operand before the operator ends exactly where the
+right side of a sum it has just rewritten ends, and the marks, which start at `p`, confirm it. The offsets are applied in the
+order they were. When the first sum is not one the logs name, the second is refused. The minus of `__sub__` stands before an `Int`: a negated `UInt32` would wrap.
 
 `UnsafePointer` and `alloc` are also named by import lines, which draw no warning. When the pass leaves a file no other use of
 the name, the import line loses it; `Pointer` is in the prelude. `unsafe_alloc` is not in the prelude nor in `std.memory`'s own
@@ -71,6 +76,10 @@ does not compile: only a pointer has these forms.
 Refused and listed, never guessed: a line that is not the line the log shows, a slice, two indexes, an empty subscript, an
 index under another keyword, text and comments, a sum whose sides are not plain, a `+=` on anything but a name, a file a
 generator writes, a file with no import line that would need one, and any deprecation the tool has no rule for.
+
+A split build stages a file of `src/capi/split/front/` over the file of the same path, so one logged path can mean two source
+files. The line the log shows decides; when both files hold that line at that number, both are rewritten. One log may hold both
+stagings: the line shown is part of a place's key, so neither hides the other.
 
 ## The places, by directory of `src/`
 

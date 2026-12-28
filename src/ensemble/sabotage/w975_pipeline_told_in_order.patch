@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10011,7 +10011,7 @@
+         if among:
+             var places = List[Int32]()
+             for c in range(2, len(slot[].held_told)):  # small-loop(the classes its rows hold)
+-                places.append(Int32(slot[].held_told[c]))
++                places.append(Int32(c - 2))  # SABOTAGE w975-pipeline-told-in-order (lane w975): the classes the pipeline's rows hold are told as the first of y's
+             meta_held_tell(seeded[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan],
+                            slot[].held_told[0], slot[].held_told[1], places)
+         pipe_fit(slot[].pipe_nodes, seeded, call[], classifier, made)

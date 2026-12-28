@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -6565,7 +6565,7 @@
+     for u in range(count):  # driver-loop: over the member estimators (the voters' one-hot blocks)
+         if ns[u] > 0 and _bag_voter(slot, u):
+             members[u] = _bag_votes(slot, u, VoteRows(xs[u], ns[u], ds[u]), k, votes)
+-        elif ns[u] > 0 and classifier and len(slot[].unit_held[u]) == 1:
++        elif ns[u] > 0 and classifier and len(slot[].unit_held[u]) > k:  # SABOTAGE w975-bag-oob-one-class-placed (lane w975): the one column of an estimator of one class is added at that class alone
+             # one class drawn (lane w975): scikit-learn adds the member's one column, 1 in every row, to every class's
+             votes.append(List[Float32](length=ns[u] * k, fill=Float32(1.0)))
+             members[u] = VoteMember(Int(votes[len(votes) - 1].unsafe_ptr()), k, Int(slot[].iota.unsafe_ptr()), 1.0)

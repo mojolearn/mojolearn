@@ -1,0 +1,16 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -4399,7 +4399,11 @@
+         if kept_form(plan) != KEPT_NONE:
+             meta_kept_tell(plan, slot[].kepts)
+     if len(slot[].held_told) > 2 and _hands_own_codes(slot[].kind) and held_form(plan):
+-        meta_held_tell(plan, slot[].held_told[0], -1, _first_codes(plan.classes))
++        var codes = _first_codes(plan.classes)
++        if slot[].kind == META_VOTE_CLASSIFIER:  # SABOTAGE w975-vote-told-outer-places (lane w975): the vote's own codes are told as the places its classes have in the whole y
++            for c in range(len(codes)):
++                codes[c] = Int32(slot[].held_told[2 + c])
++        meta_held_tell(plan, slot[].held_told[0], -1, codes)
+     var mask = slot[].masks[u]
+     run.add(plan^, target, weights, draw, count, column_draw, column_count,
+             UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),

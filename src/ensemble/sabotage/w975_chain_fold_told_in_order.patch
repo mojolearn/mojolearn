@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11186,7 +11186,7 @@
+             continue
+         var places = List[Int32]()
+         for c in range(len(present[f])):  # small-loop(the classes the fold holds)
+-            places.append(Int32(kept[1 + present[f][c]] if among else present[f][c]))
++            places.append(Int32(kept[1 + present[f][c]] if among else c))  # SABOTAGE w975-chain-fold-told-in-order (lane w975): the classes a fold holds are told as the first of the output's
+         meta_held_tell(run.plans[f], kept[0] if among else k_j, meta_kept_place(kept) if among else -1, places)
+     # the column: every fold's test rows and their values one fold after another, then one scatter (the folds are a partition)
+     var tested = List[Int32](length=max(n, 1), fill=Int32(0))

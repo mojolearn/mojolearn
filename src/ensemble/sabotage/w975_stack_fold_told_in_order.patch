@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -5493,7 +5493,7 @@
+                 if lacking and held_form(slot[].plans[u]):
+                     # audit w974a: a search's scorers read the codes of every class, which are y's labels to a stack's folds
+                     meta_held_tell(run.plans[run.count() - 1], slot[].held_told[0] if len(slot[].held_told) > 2 else k, -1,
+-                                   held[f])
++                                   _first_codes(len(held[f])))  # SABOTAGE w975-stack-fold-told-in-order (lane w975): the classes a fold holds are told as the first of y's
+         try:
+             if door_folds:
+                 # THE PIN REFERENCES (audit L7f): each unit of every scoped member, on any image.

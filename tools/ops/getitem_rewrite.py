@@ -16,6 +16,7 @@ arguments (docs/plans/DEPRECATED_FORMS_REWRITE.md quotes each), so the answer is
 
     __getitem__        p[i]              p[unsafe_offset=i]
     __add__            p + i * n         p.unsafe_offset(i * n)           p + (i + n)  ->  p.unsafe_offset(i + n)
+                       p + 1 + n         p.unsafe_offset(1).unsafe_offset(n)     (two sums, two warnings)
     __sub__            p - n             p.unsafe_offset(-Int(n))         (the minus on an Int: an unsigned n would wrap)
     __iadd__ __isub__  p += n            p = p.unsafe_offset(n)
     UnsafePointer      UnsafePointer     Pointer
@@ -327,8 +328,15 @@ def pointer_sum(data, mask, depths, at, form, ends):
     left = code_before(data, mask, at)
     base = base_text(data, mask, left)
     begin = left - len(base)
-    if not base or base[:1] in b"0123456789." or base in _KEYWORDS:
+    # An operand that ends where the right side of an earlier sum ends is that side's last part, whatever it is (the `1` of
+    # `p + 1 + n`): sums of one rank group from the left, so the left side of this one is the whole earlier sum.
+    follows = not whole and left in ends
+    if follows:
+        begin = ends[left]
+    elif not base or base[:1] in b"0123456789." or base in _KEYWORDS:
         raise Refused("the left side is not a value on its own line")
+    elif not whole and not stands_alone(data, mask, begin):
+        raise Refused("the left side is part of a larger expression")
     after = at + 1 + whole
     first, end = right_side(data, mask, depths, after, whole)
     gap = data[after:first]
@@ -340,12 +348,6 @@ def pointer_sum(data, mask, depths, at, form, ends):
         put = b" = " + base + b".unsafe_offset(" + (b"-Int(" if minus else b"")
         close = b"))" if minus else b")"
     else:
-        if stands_alone(data, mask, begin):
-            pass
-        elif left in ends:
-            begin = ends[left]
-        else:
-            raise Refused("the left side is part of a larger expression")
         start, stop = at, after
         while start and data[start - 1] in b" \t":
             start -= 1
@@ -482,15 +484,16 @@ def align(shown, now):
 # ----------------------------------------------------------------------------------------------------------- the logs
 
 def read_log(path):
-    """{(the logged path, line, column, form): (the source line shown, (from, to) of the marks under it)} of one build log.
-    Lines and columns count from one. The form of a deprecation without a rule is the compiler's message."""
+    """{(the logged path, line, column, form, the source line shown): (from, to) of the marks under it} of one build log.
+    Lines and columns count from one. The form of a deprecation without a rule is the compiler's message. The line shown is
+    part of the key: one log may hold two units, each with another form of one staged path (FRONT)."""
     found, where, shown = {}, None, None
     with open(path, "rb") as f:
         for line in f:
             line = line.rstrip()
             if shown is not None:
                 marks = (len(line) - len(line.lstrip()), len(line)) if _MARKS.match(line) else None
-                found[where] = (shown, marks)
+                found[(*where, shown)] = marks
                 where = shown = None
                 if marks:
                     continue
@@ -502,7 +505,7 @@ def read_log(path):
                 where = (m.group(1).decode("utf-8", "surrogateescape"), int(m.group(2)), int(m.group(3)),
                          _MESSAGES.get(m.group(4), m.group(4)))
     if where:
-        found[where] = (shown or b"", None)
+        found[(*where, shown or b"")] = None
     return found
 
 
@@ -531,20 +534,27 @@ Site = namedtuple("Site", "line column form shown marks group")
 
 
 def by_form(root, rel, sites, moved):
-    """{repository path: its sites} of one logged file: each site goes to the form that holds the line the log shows
-    (with --moved, at any line), to the plain one when neither or both do."""
+    """{repository path: its sites} of one logged file: each site goes to every form that holds the line the log shows at
+    its number (both: one text at one place of one module, and a log cannot say which was staged), else (--moved) to the
+    split one when only that holds it at any line, else to the plain one."""
     front = FRONT + rel[len("src/"):]
     if not rel.startswith("src/") or not (root / front).is_file():
         return {rel: set(sites)}
     plain, split = ((root / p).read_bytes().split(b"\n") for p in (rel, front))
-    texts = [{loose(x) for x in lines} if moved else () for lines in (plain, split)]
+    in_plain, in_split = ({loose(x) for x in lines} if moved else () for lines in (plain, split))
+    added = [next((n for n, x in enumerate(lines) if x.startswith(IMPORT)), len(lines)) for lines in (plain, split)]
 
-    def holds(lines, anywhere, site):
-        return (any(align(site.shown, x.rstrip()) for x in lines[site.line - 1:site.line + 1])
-                or loose(site.shown) in anywhere)
+    def holds(lines, import_at, site):  # one line further down when an earlier pass added IMPORT above it
+        return any(align(site.shown, x.rstrip())
+                   for x in lines[site.line - 1:site.line + (site.line - 1 >= import_at)])
 
-    to_front = {s for s in sites if holds(split, texts[1], s) and not holds(plain, texts[0], s)}
-    out = {rel: set(sites) - to_front, front: to_front}
+    out = {rel: set(), front: set()}
+    for s in sites:
+        here = [path for path, lines, at in ((rel, plain, added[0]), (front, split, added[1])) if holds(lines, at, s)]
+        if not here:
+            here = [front if loose(s.shown) in in_split and loose(s.shown) not in in_plain else rel]
+        for path in here:
+            out[path].add(s)
     return {path: s for path, s in out.items() if s}
 
 
@@ -664,7 +674,7 @@ def file_plan(rel):
             todo.setdefault((place, s.form), []).append((s, n, s.shown == rows[n].rstrip()))
     depths, ends = line_depths(data, mask), {}
     for (place, form), named in sorted(todo.items()):  # in the order of the text: a sum's left side comes first
-        s, n, same = named[0]
+        s, n, same = max(named, key=lambda one: one[2] and one[0].marks is not None)  # one whose marks can be compared
         try:
             if form == _SUBSCRIPT:
                 first, why = subscript(data, mask, place)
@@ -747,14 +757,15 @@ def function_span(lines, first, last):
 
 def uses_of(data, mask, start, stop):
     """(what, the base's text, offset, end of the left side) of every place in [start, stop) that could be a form: `[`, `+`,
-    `-` or a name. The base is empty for a name that follows none."""
+    `-` or a name. The base is empty for a name that follows none, and may be a number before a `+` or `-`: the end of an
+    earlier sum."""
     for m in _FORMS.finditer(data, start, stop):
         at, what = m.start(), m.group().lstrip(b".")
         if not mask[at]:
             continue
         left = code_before(data, mask, at) if what in (b"+", b"-") else at
         base = b"" if what in _NAMES else base_text(data, mask, left)
-        if what in _NAMES or base and base not in _KEYWORDS and base[:1] not in b"0123456789":
+        if what in _NAMES or base and base not in _KEYWORDS and (what in (b"+", b"-") or not base[:1].isdigit()):
             yield what, base, at, left
 
 
@@ -769,7 +780,7 @@ def function_uses(rel, begin, end):
     for what, base, place, left in uses_of(data, mask, at, at + sum(len(x) + 1 for x in lines[begin:end])):
         if what == b"[" and subscript(data, mask, place)[1] in ("an empty subscript",):
             continue  # `p[]` is written alike before and after
-        if what in (b"+", b"-") and not stands_alone(data, mask, left - len(base)):
+        if what in (b"+", b"-") and (base[:1].isdigit() or not stands_alone(data, mask, left - len(base))):
             continue
         out.setdefault((what, base), set()).add(
             place in plan.sites or what == b"[" and subscript(data, mask, place)[1] == "already")
@@ -968,7 +979,7 @@ def main(argv=None):
     with ProcessPoolExecutor(jobs) as pool:
         found = {}
         for (_, group), one in zip(logs, pool.map(read_log, [p for p, _ in logs])):
-            for (logged, line, column, form), (shown, marks) in one.items():
+            for (logged, line, column, form, shown), marks in one.items():
                 found.setdefault(logged, set()).add(Site(line, column, form, shown, marks, group))
     for logged, sites in found.items():
         rel = in_tree(root, logged)
