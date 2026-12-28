@@ -24,14 +24,15 @@ the former Python entries (`x_trees_dart_*`):
                      returns n_nodes.
   XD_CLOSE           addrs [bad]; params [handle].
   XD_PREDICT         addrs [x, dst, colids, quesvals, lefts, leaf_values, sizes,
-                     coefs, inits]; params [n, d, k, n_trees]. colids ...
+                     coefs, inits]; params [n, d, k, n_trees, answer]. colids ...
                      sizes are n_trees Int words each, coefs n_trees Float64,
                      inits k Float64. Returns n.
   XD_FOREST_PREPARE  addrs [colids, quesvals, lefts, leaf_values, sizes, coefs,
                      inits, out2]; params [d, k, n_trees]; writes [handle,
                      device bytes] to the two Int words at out2; returns the
                      handle.
-  XD_FOREST_PREDICT  addrs [x, dst]; params [handle, n, d, k]; returns n.
+  XD_FOREST_PREDICT  addrs [x, dst]; params [handle, n, d, k, answer]
+                     (XD_ANSWER_*); returns n.
   XD_FOREST_RELEASE  params [handle].
 
 The caller owns every buffer until the synchronous call returns. Nothing is
@@ -52,6 +53,14 @@ comptime XD_FOREST_PREPARE = 6
 comptime XD_FOREST_PREDICT = 7
 comptime XD_FOREST_RELEASE = 8
 comptime XD_OP_COUNT = 9
+
+#: what the two predicts leave at `dst` (their last parameter word). XD_ANSWER_RAW: the class-major float64 raw scores,
+#: at a host address. The others (lane w1041; a device image only) in the hand-off slot a negative `dst` names
+#: (core/fold_x_device.mojo): what the member makes of those scores, made on the device, n rows of four-byte words
+comptime XD_ANSWER_RAW = 0
+comptime XD_ANSWER_VALUES = 1  # the raw scores, n x k float32
+comptime XD_ANSWER_PROBA = 2   # the softmax of [0, score] (k == 1) or of the k scores, float32
+comptime XD_ANSWER_CODES = 3   # int32 class codes, n x 1
 
 comptime XD_CAP_ROUND = 1
 comptime XD_CAP_RESIDENT = 2

@@ -98,7 +98,13 @@ from xtrees.dart_handles import DartHandles
 from xtrees.fast_pass_switches import FAST_DART_LEAF_ATOMIC
 # `dart_leaf_sums_fast` (xtrees/dart_leaf_sum_fast.mojo, fast-only) is NOT imported at module scope: its import is
 # function-local, inside `comptime if FAST_DART_LEAF_ATOMIC` in `_dart_leaf_sums_fast_arm` below.
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_wide import fold_x_wide_store
+from xtrees.dart_abi import XD_ANSWER_RAW, XD_ANSWER_VALUES, XD_ANSWER_PROBA, XD_ANSWER_CODES
+# the glue steps' kernels, launched over a slot answer's device buffers (`_answer_in_slot`)
+from xtrees.glue_device import positive_codes_kernel
+from xtrees.ops_device import transpose_f64_kernel
+from xtrees.ops_device_elem import argmax_rows_kernel, softmax_rows_kernel
 
 comptime TPB = 256
 comptime GRID_MAX = 65535 * 16
@@ -711,11 +717,57 @@ def dart_forest_bytes(id: Int) raises -> Int:
     return kept[].bytes()
 
 
-def dart_forest_predict(id: Int, x_addr: Int, out_addr: Int, n: Int, d: Int, k: Int) raises:
+def _answer_in_slot(ctx: DeviceContext, raw: DeviceBuffer[DType.uint64], word: Int, n: Int, k: Int,
+                    answer: Int) raises:
+    """THE DEVICE HAND-OFF's dst (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the k x n class-major
+    float64 scores `raw` as XD_ANSWER_* in the slot the negative `word` names, by the kernels the glue steps of the host
+    form launch (gbdt/dart_member.mojo `_codes`, `_decision`: transpose, softmax, argmax, positive codes), over device
+    buffers: none of those steps' words comes home. Waits."""
+    if answer == XD_ANSWER_CODES and k == 1:
+        var signs = ctx.enqueue_create_buffer[DType.int32](n)
+        ctx.enqueue_function[positive_codes_kernel](
+            _u64(raw), Int64(n), _i(signs), grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1))
+        fold_x_store_into(ctx, word, signs.create_sub_buffer[DType.float32](0, n), n)
+        _ = signs^
+        return
+    if answer == XD_ANSWER_VALUES and k == 1:
+        fold_x_wide_store(ctx, raw, word, n)
+        return
+    var columns = 2 if k == 1 else k
+    # the class columns one after another (k == 1: a column of zeros, then the score), then row-major
+    var planes = ctx.enqueue_create_buffer[DType.uint64](columns * n)
+    if k == 1:
+        enqueue_fill[DType.uint64](ctx, planes, UInt64(0))
+    ctx.enqueue_copy(dst_buf=planes.create_sub_buffer[DType.uint64]((columns - k) * n, k * n),
+                     src_buf=raw.create_sub_buffer[DType.uint64](0, k * n))
+    var rows = ctx.enqueue_create_buffer[DType.uint64](columns * n)
+    ctx.enqueue_function[transpose_f64_kernel](
+        _u64(rows), _u64(planes), Int64(columns), Int64(n), grid_dim=(_blocks(columns * n), 1, 1), block_dim=(TPB, 1, 1))
+    if answer == XD_ANSWER_CODES:
+        var codes = ctx.enqueue_create_buffer[DType.int32](n)
+        ctx.enqueue_function[argmax_rows_kernel](
+            _u64(rows), Int64(n), Int64(columns), _i(codes), grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1))
+        fold_x_store_into(ctx, word, codes.create_sub_buffer[DType.float32](0, n), n)
+        _ = codes^
+    else:
+        if answer == XD_ANSWER_PROBA:
+            ctx.enqueue_function[softmax_rows_kernel](
+                _u64(rows), Int64(n), Int64(columns), grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1))
+        fold_x_wide_store(ctx, rows, word, columns * n)
+    _ = rows^
+    _ = planes^
+
+
+def dart_forest_predict(id: Int, x_addr: Int, out_addr: Int, n: Int, d: Int, k: Int,
+                        answer: Int = XD_ANSWER_RAW) raises:
     """DART's raw score over a kept forest: the launch `dart_predict` made,
     on the same buffers' bytes, with only X uploaded. X is float32 n x d
-    row-major; writes the k x n class-major float64 raw score to out_addr.
+    row-major; writes the k x n class-major float64 raw score to out_addr,
+    or, for another `answer` (XD_ANSWER_*), what the member makes of it into
+    the slot the negative out_addr names (`_answer_in_slot`).
     Raises when a walk leaves its tree."""
+    if (out_addr < 0) != (answer != XD_ANSWER_RAW):
+        raise Error("x_trees dart_predict: raw scores go to a host address, every other answer to a slot")
     if n <= 0:
         return
     # held for this predict: a release on another thread frees the buffers
@@ -741,9 +793,12 @@ def dart_forest_predict(id: Int, x_addr: Int, out_addr: Int, n: Int, d: Int, k: 
         _f(x), _u64(out), _i(bad),
         grid_dim=(_blocks(k * n), 1, 1), block_dim=(TPB, 1, 1),
     )
-    ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=out_addr), src_buf=out)
+    if answer == XD_ANSWER_RAW:
+        ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=out_addr), src_buf=out)
     var bad_h = List[Int32](length=1, fill=0)
     ctx.enqueue_copy(dst_ptr=bad_h.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](), src_buf=bad)
+    if answer != XD_ANSWER_RAW:
+        _answer_in_slot(ctx, out, out_addr, n, k, answer)
     ctx.synchronize()
     # the forest's buffers, and this call's three, stay held until the launch and the copies above have finished
     _ = kept[].nt
@@ -768,6 +823,7 @@ def dart_forest_release(id: Int) raises:
 def dart_predict(
     x_addr: Int, colids: List[Int], quesvals: List[Int], lefts: List[Int], leaf_values: List[Int], sizes: List[Int],
     coefs: List[Float64], inits: List[Float64], out_addr: Int, n: Int, d: Int, k: Int,
+    answer: Int = XD_ANSWER_RAW,
 ) raises:
     """DART's predict on the device (lane cpu2-l5-trees, `x_trees_dart_predict`;
     every GPU build, every mode). Replaces `_DARTBase._raw`'s per-tree
@@ -787,6 +843,6 @@ def dart_predict(
         return
     var id = dart_forest_prepare(colids, quesvals, lefts, leaf_values, sizes, coefs, inits, d, k)
     try:
-        dart_forest_predict(id, x_addr, out_addr, n, d, k)
+        dart_forest_predict(id, x_addr, out_addr, n, d, k, answer)
     finally:
         dart_forest_release(id)

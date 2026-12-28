@@ -84,7 +84,10 @@ from gbdt.trees_dart_rounds_run import (
     DART_M_OFF_START, DART_M_NODE_START, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS, DART_M_OFF_N,
 )
 from xtrees.trees_forest_run import ForestFit
-from xtrees.dart_abi import XD_CAP_RESIDENT, XD_CAP_SLOT_X, XD_CAP_FIT_SLOT_X
+from xtrees.dart_abi import (
+    XD_CAP_RESIDENT, XD_CAP_SLOT_X, XD_CAP_FIT_SLOT_X, XD_ANSWER_RAW, XD_ANSWER_VALUES, XD_ANSWER_PROBA,
+    XD_ANSWER_CODES,
+)
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
     member_fold_take_view, member_fold_store_ready,
@@ -104,7 +107,8 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_device_dst import MemberHandedDst
 from core.member_device_io import MemberHanded
 from core.member_families import MEMBER_FAMILY_DART
 from core.native_descriptor_abi import NativeDescriptorError
@@ -438,7 +442,9 @@ def _route_slot_x(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
 def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
     if _route_slot_x(call):
         # a hand-off X too (lane w833): the same predict upload, `MemberHanded` in the ABI entry
-        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+        # and a hand-off dst (lane w1041): the predict's answer left in the slot, `MemberHandedDst` there
+        return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+                | MEMBER_DEVICE_DST_PREDICT)
     return 0
 
 
@@ -754,21 +760,24 @@ def _width(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) rai
             + String(slot[].features) + " features as input.")
 
 
-def _raw(slot: _SlotPtr, x: MemberMatrix, dst: Int) raises:
+def _raw(slot: _SlotPtr, x: MemberMatrix, dst: Int, answer: Int = XD_ANSWER_RAW) raises:
     """The class-major raw scores (K * rows float64 at `dst`): the kept
-    forest or the per-call walk, as the estimator's `_dart_raw`."""
+    forest or the per-call walk, as the estimator's `_dart_raw`. With another
+    `answer` (XD_ANSWER_*, lane w1041) what is made of them, in the hand-off
+    slot the negative `dst` names."""
     var n = x.rows
     if n == 0:
         return
     if _hold(slot):
         try:
-            _ = xd_forest_predict(slot[].dart, slot[].snapshot, x.data, dst, n, x.cols, slot[].k)
+            _ = xd_forest_predict(slot[].dart, slot[].snapshot, x.data, dst, n, x.cols, slot[].k, answer)
         finally:
             _let_go(slot)
         return
     _ = xd_predict(slot[].dart, x.data, dst, Int(slot[].p_cols.unsafe_ptr()), Int(slot[].p_ques.unsafe_ptr()),
         Int(slot[].p_lefts.unsafe_ptr()), Int(slot[].p_vals.unsafe_ptr()), Int(slot[].p_sizes.unsafe_ptr()),
-        Int(slot[].p_coefs.unsafe_ptr()), Int(slot[].starts.unsafe_ptr()), n, x.cols, slot[].k, slot[].trees)
+        Int(slot[].p_coefs.unsafe_ptr()), Int(slot[].starts.unsafe_ptr()), n, x.cols, slot[].k, slot[].trees,
+        answer)
 
 
 def _codes(slot: _SlotPtr, x: MemberMatrix, dst: Int) raises:
@@ -796,6 +805,10 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) r
     var rows = call[].x.rows
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one value per row of X")
+    if call[].dst.data < 0:
+        # a hand-off slot (lane w1041, `dart_member_v2`): the scores, or the codes, made and left on the device
+        _raw(slot, call[].x, call[].dst.data, XD_ANSWER_CODES if slot[].classifier else XD_ANSWER_VALUES)
+        return
     if slot[].classifier:
         _dense(call[].dst, MEMBER_I32, "the prediction buffer (class codes)")
         _codes(slot, call[].x, call[].dst.data)
@@ -821,10 +834,15 @@ def _decision(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], 
     var rows = call[].x.rows
     var K = slot[].k
     var width = (2 if K == 1 else K) if proba else K
-    _dense(call[].dst, MEMBER_F64, "the probability buffer" if proba else "the decision buffer")
+    var in_slot = call[].dst.data < 0  # a hand-off slot of float32 words (lane w1041)
+    if not in_slot:
+        _dense(call[].dst, MEMBER_F64, "the probability buffer" if proba else "the decision buffer")
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
     if rows == 0:
+        return
+    if in_slot:
+        _raw(slot, call[].x, call[].dst.data, XD_ANSWER_PROBA if proba else XD_ANSWER_VALUES)
         return
     if K == 1 and not proba:
         _raw(slot, call[].x, call[].dst.data)
@@ -1173,10 +1191,13 @@ def dart_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
         var handed = MemberHanded(call, operation, "DART")
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
+            left.open_slot(call)
             word = _member(operation, address)
         finally:
+            left.close(call)
             handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word

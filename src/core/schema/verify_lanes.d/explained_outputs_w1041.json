@@ -21,5 +21,16 @@
                             {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]}],
    "refs": {"model": 0}, "construct": {"data": [[0.0], [3.0]], "random_state": 0},
    "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 2.0]}]}],
+   "expect_attributes": [{"of": "execution_", "values": [0], "tolerance": 0, "dtype": "I32", "shape": [1]}]},
+  {"lane": "identity.w1041.permutation-explainer-dart", "old_case": "none: lane w1041", "profile": "identity",
+   "note": "PermutationExplainer(model, data=[(0), (1)], random_state=0) of identity.judged.dart-classifier's DARTClassifier (n_estimators=1, learning_rate=0.5, min_child_samples=1, random_state=0; X = 0, 0, 1, 1, classes 0, 0, 1, 1); shap_values of X = [(0), (1)] (predict_proba, two outputs), then execution_. On a GPU library the transpose and the softmax of the raw scores run over the predict's own device buffers and the pair is left in the slot (xtrees/dart_device.mojo _answer_in_slot). Fault arm w1041-dart-outputs-home (the member no longer says it writes a slot, a GPU library): execution_ reads 1, WRONG on a GPU column.",
+   "expect": {"values": [0.23105858, -0.23105858, -0.23105858, 0.23105858], "atol": 1e-6},
+   "expect_source": "By hand. The raw scores are -1 at 0 and 1 at 1 (the judged test's note), so P(class 1) = 1 / (1 + e) = 0.26894142 and 0.73105858, mean 1/2 over the background, and class 0's the other way round. With one feature phi = f(x) - 1/2.",
+   "estimator": "PermutationExplainer", "fit": false,
+   "make": [{"estimator": "DARTClassifier", "construct": {"n_estimators": 1, "learning_rate": 0.5, "min_child_samples": 1, "random_state": 0}, "fit": true,
+             "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]},
+                            {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]}],
+   "refs": {"model": 0}, "construct": {"data": [[0.0], [1.0]], "random_state": 0},
+   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]}]}],
    "expect_attributes": [{"of": "execution_", "values": [0], "tolerance": 0, "dtype": "I32", "shape": [1]}]}
  ]}
