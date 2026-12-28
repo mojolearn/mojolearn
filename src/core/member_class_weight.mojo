@@ -84,6 +84,7 @@ from core.member_families import (
     MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_LINEAR_SVM,
     MEMBER_FAMILY_KERNEL_SVM,
 )
+from core.member_families import MEMBER_FAMILY_GBDT  # lane w1056: HistGradientBoostingClassifier's dict class_weight
 
 comptime MEMBER_CW_NONE = 0
 comptime MEMBER_CW_BALANCED = 1
@@ -400,16 +401,21 @@ def member_cw_given_family(family: Int) -> Bool:
     """A classifier family whose DICT class_weight reaches its fit as MEMBER_CW_GIVEN (lane core-owed-d): the C path's
     reader packs no word for the dict (core/member_schema.mojo `_union`), the core's fit matches its keys to THIS fit's
     classes (core/member_host_door.mojo `_cw_match`, the one body every class_weight dict goes through) and lends the
-    k weights in `call.y_given`. Five compares, once per construction or fit given a dict."""
+    k weights in `call.y_given`. Six compares, once per construction or fit given a dict. (Lane w1056) The Gbdt family
+    too: HistGradientBoostingClassifier's `class_weight`, the family's one parameter of that name (its reader is the
+    family's hook, which packs nothing for a dict; the booster's `class_weights` is a list and another parameter)."""
     return (family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_LOGISTIC
-            or family == MEMBER_FAMILY_LINEAR_SVM or family == MEMBER_FAMILY_KERNEL_SVM)
+            or family == MEMBER_FAMILY_LINEAR_SVM or family == MEMBER_FAMILY_KERNEL_SVM
+            or family == MEMBER_FAMILY_GBDT)
 
 
 def member_cw_given_wide(family: Int) -> Bool:
     """The MEMBER_CW_GIVEN families whose fit reads the given weights as float64 (the dict's own floats, module note
     "THE FAMILY STEPS": SVC's per-class bounds, the rows step's `class_weight_rows_plan` narrowing of
-    LogisticRegression and LinearSVC); x_linear and SGD read float32 words in place."""
-    return family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_LINEAR_SVM or family == MEMBER_FAMILY_KERNEL_SVM
+    LogisticRegression and LinearSVC); x_linear and SGD read float32 words in place. (Lane w1056)
+    HistGradientBoostingClassifier's table goes through the same rows step (`member_cw_rows`), so it reads float64."""
+    return (family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_LINEAR_SVM or family == MEMBER_FAMILY_KERNEL_SVM
+            or family == MEMBER_FAMILY_GBDT)
 
 
 def member_cw_given_f64(flags: Int, given: MemberMatrix, k: Int, estimator: String,

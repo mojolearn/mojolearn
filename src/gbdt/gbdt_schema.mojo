@@ -838,13 +838,12 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
         # which knows the feature count (`_sk_learner`, `_sk_words`, gbdt/gbdt_member.mojo `_sk_interaction_text`)
         if classifier:
             # (lane w1049) class_weight='balanced' is served: each row's weight times n_samples / (n_classes * its
-            # class's count), made at the fit from the class codes (`_sk_words`, gbdt/gbdt_member.mojo `_fit`). A dict
-            # is keyed by class labels, which this member's fit does not see
+            # class's count), made at the fit from the class codes (`_sk_words`, gbdt/gbdt_member.mojo `_fit`).
+            # (lane w1056) A dict is served: it is keyed by class labels, which the core matches to the fit's classes
+            # and lends as one weight a class (core/member_host_door.mojo `_class_weight_given`: its keys and values
+            # are refused there, in scikit-learn's words); nothing is packed for it here (it was refused)
             var weights = _host_value(e, finals, "class_weight")
-            if not _is_none(weights) and not _is(weights, "balanced"):
-                if weights.kind == SCHEMA_VALUE_DICT:
-                    raise Error("NotImplementedError: class_weight as a dict is not implemented on this class; "
-                        + "class_weight='balanced' is, and a weight per row goes to fit(sample_weight=...)")
+            if not _is_none(weights) and not _is(weights, "balanced") and weights.kind != SCHEMA_VALUE_DICT:
                 raise Error(_sk_text(e, "class_weight",
                     "an instance of 'dict', a str among {'balanced'} or None", weights))
 

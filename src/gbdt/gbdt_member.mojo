@@ -128,6 +128,8 @@ from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
 from core.holdout_split import holdout_count, holdout_mask
 from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
+from core.member_class_weight import member_cw_given_f64  # (lane w1056) a class_weight dict's lent table
+from core.member_abi import MEMBER_CW_GIVEN
 from gbdt.models.exp_link_body import pinned_start_centre, raw_centred  # (lane w1049) the centred starting scores
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from gbdt.gbdt_entry_table import gbdt_vendor_word
@@ -2352,13 +2354,19 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     # (n_classes * its class's count), over all the fit's rows before any validation rows are set aside, as
     # scikit-learn's `_finalize_sample_weight` (the library's one class-weight rows step, core/member_class_weight.mojo
     # `member_cw_rows`: the counts and the products split over the host's cores). One compare a fit without it
+    # (lane w1056) A DICT class_weight: the core matched its keys to this fit's classes and lends the weights, one a
+    # class in the order of classes_ (core/member_host_door.mojo `_class_weight_given`, `_cw_match`: the one body every
+    # class_weight dict goes through; MEMBER_CW_GIVEN, `call.y_given`); they go through the same rows step as
+    # 'balanced'. One flag test a fit without one. The rows the caller gives as X_val keep their own weights
+    # (sample_weight_val) under either form: scikit-learn 1.9.1 finalizes the training rows' weights only
+    # (_hist_gradient_boosting/gradient_boosting.py `fit`: `_finalize_sample_weight(sample_weight, y)`; the validation
+    # rows' are checked and used as given), so 'balanced' with X_val, refused before, is that fit too.
     var class_rows = List[Float32]()
+    var class_table = List[Float64]()
     var given_weights = call[].weights
-    if _sk_family(slot) != 0 and slot[].sk[_SK_W_CLASS_WEIGHT] == 1.0 and slot[].kind == _KIND_CLASSIFIER:
-        if call[].eval_x.rows > 0:
-            raise Error("NotImplementedError: class_weight='balanced' with X_val is not implemented: the validation "
-                + "rows' class weights are not made here. Use validation_fraction, or pass sample_weight and "
-                + "sample_weight_val")
+    var class_dict = (call[].flags & MEMBER_CW_GIVEN) != 0
+    if _sk_family(slot) != 0 and slot[].kind == _KIND_CLASSIFIER and (
+            slot[].sk[_SK_W_CLASS_WEIGHT] == 1.0 or class_dict):
         _dense(call[].y, MEMBER_I32, "y (class codes)")
         var n = call[].x.rows
         if call[].y.rows != n or call[].y.cols != 1:
@@ -2372,8 +2380,10 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                     + " values for " + String(n) + " rows")
             sample = call[].weights.data
         var balanced_tail: List[Float64] = [Float64(MEMBER_CW_BALANCED), 0.0, 0.0]
+        var lent = member_cw_given_f64(call[].flags, call[].y_given, max(call[].classes, 1), _sk_name(slot),
+                                       class_table)  # 0 without a dict: the tail's 'balanced' decides
         var at = member_cw_rows(balanced_tail, 0, call[].y.data, MEMBER_I32, n, max(call[].classes, 1), sample,
-                                String(""), class_rows)
+                                String(""), class_rows, lent)
         call[].weights = MemberMatrix(at, n, 1, MEMBER_F32)
     try:
         if _sk_family(slot) != 0 and slot[].early_on and call[].eval_x.rows == 0:
@@ -2384,6 +2394,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     finally:
         call[].weights = given_weights
     _ = len(class_rows)  # the class-weighted rows the fit read through their address
+    _ = len(class_table)  # a lent float32 table's float64 words, read through their address by the rows step
 
 
 def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:

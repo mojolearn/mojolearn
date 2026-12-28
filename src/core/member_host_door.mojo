@@ -1541,11 +1541,15 @@ def _class_weight_given(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
     SGD, LogisticRegression, LinearSVC and SVC): a union param packed at a word whose final is a dict (the reader packs
     nothing for it, core/member_schema.mojo `_union`), its weights matched to THIS fit's classes (`_cw_match`) as
     `count` float64 words in `given` (the caller narrows them for a float32 reader). True when there is one. One pass
-    over the params per fit of such a family; the table only for a state given a dict."""
+    over the params per fit of such a family; the table only for a state given a dict. (Lane w1056) The Gbdt family's
+    `class_weight` (HistGradientBoostingClassifier's) is read by the family's hook, which packs nothing for a dict
+    either: it is taken by its name, as that family holds another parameter a dict is a value of (`monotonic_cst`)."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
         ref p = e.params[j]
-        if (p.reads != SCHEMA_UNION or p.pack != SCHEMA_PACK_WORD or j >= len(readv.finals)
-                or readv.finals[j].kind != SCHEMA_VALUE_DICT):
+        if j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
+            continue
+        if not ((p.reads == SCHEMA_UNION and p.pack == SCHEMA_PACK_WORD)
+                or (e.family == MEMBER_FAMILY_GBDT and p.name == "class_weight")):
             continue
         given = _cw_match(readv.finals[j], fit_classes, labelled, count)
         return True
