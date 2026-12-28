@@ -36,13 +36,14 @@ from core.d64_words import (
 )
 from core.discrete_d64 import DISC_BINOM, DISC_POISSON, DISC_SF, disc_eval
 from core.special_d64 import sd_ndtr_held
+from core.special_dist_d64 import sx_owens_t
 from core.tails_d64 import (
     d_beta_power, d_betainc, d_betaincc, d_betaincinv, d_chdtrc, d_fdtrc, d_fdtri_c, d_gamma_power, d_gamma_temme_at, d_gammainc,
-    d_gammaincc, d_gammaincinv, d_log_gamma_tail, d_normal_sf2, d_stdtr, d_stdtrit, d_student_sf2,
+    d_gammaincc, d_gammaincinv, d_log_gamma_tail, d_normal_past_30, d_normal_sf2, d_stdtr, d_stdtrit, d_student_sf2,
 )
 from core.law_all import AllLaws
 from core.law_codes import (
-    LAW_INTEGRAL_FIRST, LAW_RICE, LAW_VONMISES_LINE, ST_DIST_COUNT, ST_GAMMA, ST_T, dist_discrete, law_code, law_row,
+    LAW_EXPONNORM, LAW_INTEGRAL_FIRST, LAW_RICE, LAW_VONMISES_LINE, ST_DIST_COUNT, ST_GAMMA, ST_T, dist_discrete, law_code, law_row,
 )
 
 #: the continuous laws, and the round trips of one: five levels on two sides
@@ -589,6 +590,19 @@ def test_nct_ends_by_hand() raises:
         var above = dv(AllLaws.sf[NCT](t, df, nc, D64_ZERO, D64_ZERO))
         require(below >= 0.0 and below <= 1.0 and above >= 0.0 and above <= 1.0 and abs(below + above - 1.0) <= 1e-14,
                 "nct at a corner of its range, " + String(j) + ": " + String(below) + " and " + String(above))
+
+
+def test_the_normal_tail_of_a_datum() raises:
+    """The laws and functions whose far answer is the normal tail at the caller's own number hold its last places (audit w1002a), against
+    the other form of that tail, Mills' series past 30 (erfc at the rounded x / sqrt 2 alone is off by up to x^2 2^-53, 1.1e-13):
+    exponnorm at K = 2^-60, P(X > x) = Phi(-x) + phi(x) / (2^60 - x) (..), whose second term is 3e-17 of the first at x = 31; and Owen's
+    T(h, a) = Phi(-h) / 2 where e^(-a^2 h^2 / 2) is 0."""
+    for j in range(16):  # small-loop(the points)
+        var x = dadd(dw(30.5), ddiv(dfrom_int(j), dfrom_int(3)))
+        var want = d_normal_past_30(x, D64_ONE)
+        _last_places(AllLaws.sf[law_code(LAW_EXPONNORM)](x, _two_to(-60), D64_ZERO, D64_ZERO, D64_ZERO), want, NCT_PLACES,
+                     "exponnorm(2^-60).sf", j)
+        _last_places(sx_owens_t(x, dw(1e6)), dmul(D64_HALF, want), NCT_PLACES, "owens_t(h, 1e6)", j)
 
 
 def test_the_words_beside() raises:
