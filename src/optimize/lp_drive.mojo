@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """ONE LARGE LINEAR PROGRAM ON MANY DEVICE THREADS (lane w996, 2026-12-28; docs/plans/OPEN_WORK_0.9.2.md E3): the
 driver of linprog's simplex methods, interior-point method and integer programs for a problem above THE COST RULE
-(optimize/words.mojo `opt_lp_spread`). Below it optimize/device.mojo's kernels hold a problem whole in one device
+(optimize/words.mojo `opt_lp_spread`). Below it optimize/lp_spread.mojo's kernels hold a problem whole in one device
 thread; here every STAGE of the method's body (optimize/primal_simplex_body.mojo, dual_simplex_body.mojo,
 ipm_body.mojo, milp_body.mojo) is one launch with a thread a cell, so one problem uses the whole device. The cells are the bodies' own, queued in
 the order the bodies run them (each function below names the body function it mirrors), so the words are the ones
@@ -591,6 +591,8 @@ def drive_ds_run(mut d: LpDrive, zero_rhs: Bool, boxed: Bool) raises -> Int:
         var now = d.ahead(since)
         for _ in range(now):  # driver-loop: over the pivots queued before the next read
             drive_ds_pivot(d, boxed)
+            if boxed and d.home[DS_RUN] == Int32(0):  # (read inside the pass: the run is over)
+                break
         since += now
         d.queued += now
         if d.settle(since):

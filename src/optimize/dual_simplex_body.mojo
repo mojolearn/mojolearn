@@ -11,7 +11,7 @@ STAGES. The method is a fixed sequence of STAGES. A stage is `ds_count` independ
 reads what earlier stages wrote and writes words no other cell of its stage writes. So a stage is run by one
 thread looping over its cells, by the host's workers, or by one device launch with a thread a cell, and the words
 are the same: THE SAME STATEMENTS IN THE SAME FOLD ORDER ON EVERY COLUMN.
-    one problem in one device thread (a batch of small problems)   optimize/device.mojo `opt_dual_simplex_kernel`
+    one problem in one device thread (a batch of small problems)   optimize/lp_spread.mojo `opt_dual_simplex_kernel`
     one problem on the host, a task a problem of a batch           optimize/host/host.mojo
     one LARGE problem on many device threads, a launch a stage     optimize/lp_drive.mojo `LpDrive` (the cost rule:
                                                                    optimize/words.mojo `opt_lp_spread`)

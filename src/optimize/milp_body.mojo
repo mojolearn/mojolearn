@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE BODY of an INTEGER linear program (lane w747, 2026-12-23: scipy.optimize.linprog's `integrality` with
 method='highs'): BRANCH AND BOUND over the dual simplex body (optimize/dual_simplex_body.mojo `ds_solve`, called, not
-copied). The device kernel (optimize/device.mojo `opt_milp_kernel`, one thread per problem of a batch) and the host
+copied). The device kernel (optimize/lp_spread.mojo `opt_milp_kernel`, one thread per problem of a batch) and the host
 column (optimize/host/host.mojo) both call `opt_milp_problem`, so the two columns compute the same words. A search
 tree is walked one node after another, each decided by the last: the nodes of the one depth-first path are a chain.
 
