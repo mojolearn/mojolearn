@@ -155,7 +155,7 @@ from core.member_present import member_present_step_rank  # a recurrent predict 
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray, result_zero_width
 from core.result_array import RESULT_ANSWER_CSR, RESULT_FORM_FIELD  # a CSR answer's "@form" word
-from core.prep_kinds import PREP_KIND_ONEHOT  # a leaf of kind numbers: `member_host_csr_asked`
+from core.prep_kinds import PREP_KIND_LABEL, PREP_KIND_ONEHOT, PREP_KIND_SPLINE  # a leaf of kind numbers: `member_host_csr_asked`
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 from core.member_dtypes import MEMBER_ROWS_EMPTY  # a family query's (0, n) answer
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
@@ -3056,10 +3056,12 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         if call.dst.given():
             raise Error("TypeError: mojolearn core C API: " + record.name + ".transform returns a sparse matrix here: "
                 + "pass no dst and a result (its fields data, indices, indptr and shape)")
-        if plan.family != MEMBER_FAMILY_EXTRA_TREES:
+        if plan.family == MEMBER_FAMILY_ENSEMBLE or (plan.family == MEMBER_FAMILY_PREP and record.kind == PREP_KIND_ONEHOT):
             _dense_as_csr(plan, record, operation, call, second, result)
             return
-        # (lane w520-s4a) RandomTreesEmbedding knows each row's columns: its member appends the fields itself
+        # (lane w520-s4a) RandomTreesEmbedding knows each row's columns: its member appends the fields itself. So do
+        # SplineTransformer's, LabelBinarizer's and MultiLabelBinarizer's, whose own program finds the entries on its
+        # column (lane w993a; x_prep/prep_member.mojo `_csr_answer`)
         call.result_sink = Int(MutPointer(to=result))
         _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
         call.result_sink = 0
@@ -4797,16 +4799,17 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
 
 def member_host_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int) raises -> Bool:
     """The transform of a DENSE X that answers a CSR matrix as a RESULT, as scikit-learn's does:
-    RandomTreesEmbedding and OneHotEncoder made with sparse_output=True; a Pipeline whose last step answers one, a
-    FeatureUnion with an entry that does, a ColumnTransformer whose fit found its output sparser than sparse_threshold
-    (`plan.answers_sparse`, then the fitted state's own answer: one OUTPUTS ask). Three compares for every other
-    estimator."""
+    RandomTreesEmbedding, OneHotEncoder, SplineTransformer, LabelBinarizer and MultiLabelBinarizer made with
+    sparse_output=True (LabelEncoder is the binarizers' kind too and has no such value); a Pipeline whose last step
+    answers one, a FeatureUnion with an entry that does, a ColumnTransformer whose fit found its output sparser than
+    sparse_threshold (`plan.answers_sparse`, then the fitted state's own answer: one OUTPUTS ask). Three compares for an
+    estimator of another family, two more for another preprocessing class."""
     if operation != MEMBER_OP_TRANSFORM:
         return False
     if plan.family == MEMBER_FAMILY_ENSEMBLE:
         return plan.answers_sparse and record.fitted and state != 0 and member_answers_sparse(plan, state)
-    if plan.family != MEMBER_FAMILY_EXTRA_TREES and not (plan.family == MEMBER_FAMILY_PREP
-                                                         and record.kind == PREP_KIND_ONEHOT):
+    if plan.family != MEMBER_FAMILY_EXTRA_TREES and not (plan.family == MEMBER_FAMILY_PREP and (
+            record.kind == PREP_KIND_ONEHOT or record.kind == PREP_KIND_SPLINE or record.kind == PREP_KIND_LABEL)):
         return False
     return _sparse_output_asked(record)
 

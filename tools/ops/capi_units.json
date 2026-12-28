@@ -124,7 +124,7 @@
   {"unit": "prob", "root": "capi/split/unit_prob.mojo",
    "member_rows": ["gaussian_process/member_route_rows_fam2bp.mojo"], "function_rows": [],
    "families": [9, 10, 23], "kind_families": [], "words_families": [],
-   "hook_modules": ["gaussian_process.gp_schema"],
+   "hook_modules": ["gaussian_process.gp_schema", "naive_bayes.discriminant_schema", "naive_bayes.nb_schema"],
    "note": "NaiveBayes, Discriminant, Gp (round 3: fam2b's rows moved to gaussian_process/member_route_rows_fam2bp.mojo); the GP kernels' schema hook (lane w55-layers)"},
   {"unit": "trees", "root": "capi/split/unit_trees.mojo",
    "member_rows": ["ensemble/member_route_rows_forest.mojo", "xtrees/member_route_rows_fam2c.mojo"],
