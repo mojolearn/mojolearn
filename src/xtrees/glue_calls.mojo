@@ -13,6 +13,7 @@ error) and passes the `EntryRef` to every wrapper; `xt_glue` is one indirect
 call through it, with no table read. The refusal text of a run is the text its
 former Python entry raised.
 """
+from std.memory import bitcast
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from xtrees.trees_entry_table import TreesEntryKey, trees_table_entry, TREES_TABLE_X_TREES
 from xtrees.glue_abi import (
@@ -668,19 +669,24 @@ def xt_kshap_solve_linear(glue: EntryRef, x: Int, bg: Int, wb: Int, fnull: Int, 
     return _xt_ints(glue, XT_KSHAP_SOLVE_LINEAR, addrs, params)
 
 
-def xt_import_shap_prepare(glue: EntryRef, ev: Int, meta: Int, model: Int, bg: Int, nb: Int, d: Int) raises -> Int:
-    """ImportedTreeModel's exact TreeSHAP prepared (lane typed-core-L8 wave 5b): the explainer handle."""
+def xt_import_shap_prepare(glue: EntryRef, ev: Int, meta: Int, model: Int, bg: Int, nb: Int, d: Int, t0: Int = 0,
+                           t1: Int = -1) raises -> Int:
+    """ImportedTreeModel's exact TreeSHAP prepared (lane typed-core-L8 wave 5b): the explainer handle. t0, t1: the
+    trees explained (t1 -1: every tree)."""
     var addrs: List[Int] = [ev, meta]
-    var params: List[Int] = [model, bg, nb, d]
+    var params: List[Int] = [model, bg, nb, d, t0, t1]
     return _xt_ints(glue, XT_IMPORT_SHAP_PREPARE, addrs, params)
 
 
 def xt_import_shap_contribs(glue: EntryRef, handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int,
-                            interactions: Bool, keys: Int = 0, info: Int = 0, keyed: Int = 0) raises -> Int:
+                            interactions: Bool, keys: Int = 0, info: Int = 0, keyed: Int = 0, approx: Bool = False,
+                            missing_set: Bool = False, missing: Float32 = 0.0) raises -> Int:
     """The contributions of an imported model into `dst`, in the model's own layout: returns n. keyed > 0 (lane
-    cxc-catboost): a CatBoost model's category keys and their table info, as xt_import_predict passes them."""
+    cxc-catboost): a CatBoost model's category keys and their table info, as xt_import_predict passes them. approx:
+    Saabas' values; missing: the model's extra missing value."""
     var addrs: List[Int] = [x, dst]
-    var params: List[Int] = [handle, n, slots, width, 1 if interactions else 0]
+    var params: List[Int] = [handle, n, slots, width, 1 if interactions else 0, 1 if approx else 0,
+                             1 if missing_set else 0, Int(bitcast[DType.uint32](missing))]
     if keyed > 0:
         addrs.append(keys)
         addrs.append(info)

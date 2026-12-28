@@ -4145,9 +4145,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     elif ask.dst.steps > 0 and cols % ask.dst.steps == 0:
         # lane w708: the member's OUTPUTS says a RANK-3 answer, its last extent in `dst.steps` (GaussianProcessRegressor's
         # prior of several targets: predict_cov (n, n, n_targets), sample_y (n, n_targets, n_samples)): the same
-        # row-major words, rows x cols their flat view. One compare for every other call
+        # row-major words, rows x cols their flat view. One compare for every other call. `dst.offset` above 0 is the
+        # extent before the last of a RANK-4 answer (ImportedTreeModel.predict's strict leaf table and interactions)
         var shape_m: List[Int] = [rows, cols // ask.dst.steps, ask.dst.steps]
-        var field_m = ResultArray(name0^, dtype, 3, rows, cols, first^)
+        if ask.dst.offset > 0:
+            shape_m = [rows, cols // (ask.dst.offset * ask.dst.steps), ask.dst.offset, ask.dst.steps]
+        var field_m = ResultArray(name0^, dtype, len(shape_m), rows, cols, first^)
         field_m.shape = shape_m^
         kept.append(field_m^)
     elif cols == 1 and (rank0 == 1 or ask.dst.steps == -1):

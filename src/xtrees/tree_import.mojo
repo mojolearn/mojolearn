@@ -95,6 +95,12 @@ comptime IMP_CATBOOST_CATEGORICAL_SHAP = (
     " splits are not supported; its SHAP values (pred_contribs, TreeExplainer.shap_values) are"
 )
 
+#: TreeExplainer over XGBoost's linear booster (its contributions are ImportedTreeModel.predict(pred_contribs=True)'s)
+comptime IMP_LINEAR_BOOSTER_SHAP = (
+    "NotImplementedError: TreeExplainer: this XGBoost model is a linear booster (gblinear) and has no trees; its"
+    " predict(pred_contribs=True) gives each feature's share"
+)
+
 #: output transforms (xtrees/tree_import_units.mojo `imp_transform_unit`)
 comptime IMP_OBJ_IDENTITY = 0
 comptime IMP_OBJ_SIGMOID = 1     # 1 / (1 + exp(-scale * m)), every output

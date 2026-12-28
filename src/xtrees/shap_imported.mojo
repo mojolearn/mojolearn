@@ -278,6 +278,79 @@ def _shap_imp_walk[W: Int, CB: Int, INTER: Bool](
                 return
 
 
+# ------------------------------------------------- Saabas' approximation (lane w1060)
+# XGBoost's approx_contribs and shap's approximate=True: the row's one path down each tree, each split credited with the
+# change of the node mean (the cover-weighted mean of the leaves below a node, a leaf's own value at a leaf). The cells are
+# the exact values' cells, so the folds, the class spread, the bias and the diagonal are the same units.
+
+
+@always_inline
+def shap_imp_level_unit(u: Int, off: I32P, n_trees: Int, parent: I32P, level: I32P):
+    """Node u's depth in its tree (the parents were checked by xtrees/shap.mojo `shap_depth_unit`)."""
+    var lo = Int(off[unsafe_offset=_tree_of(off, n_trees, u)])
+    var p = Int(parent[unsafe_offset=u])
+    var depth = 0
+    while p != -1:
+        depth += 1
+        p = Int(parent[unsafe_offset=lo + p])
+    level[unsafe_offset=u] = Int32(depth)
+
+
+@always_inline
+def shap_imp_mean_unit(u: Int, at: Int, off: I32P, n_trees: Int, feat: I32P, left: I32P, right: I32P, value: F32P,
+                       cover: F32P, level: I32P, mean: F32P):
+    """Node u, when it is at depth `at` (the depths run deepest first, so its children are done): a leaf's value; a
+    split's left mean * left cover plus right mean * right cover, divided by its own cover (0 with no cover)."""
+    if Int(level[unsafe_offset=u]) != at:
+        return
+    if feat[unsafe_offset=u] < 0:
+        mean[unsafe_offset=u] = ftz(value[unsafe_offset=u])
+        return
+    var lo = Int(off[unsafe_offset=_tree_of(off, n_trees, u)])
+    var l = lo + Int(left[unsafe_offset=u])
+    var r = lo + Int(right[unsafe_offset=u])
+    var whole = ftz(cover[unsafe_offset=u])
+    var m = Float32(0.0)
+    if whole != 0:
+        m = _q(_a(_m(mean[unsafe_offset=l], ftz(cover[unsafe_offset=l])),
+                  _m(mean[unsafe_offset=r], ftz(cover[unsafe_offset=r]))), whole)
+    mean[unsafe_offset=u] = m
+
+
+@always_inline
+def shap_imp_saabas_unit[CB: Int](
+    u: Int, rows: Int, d: Int, xd: Int, slots: Int, off: I32P, feat: I32P, sfeat: I32P, thr: F32P, left: I32P,
+    right: I32P, flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P, tscale: F32P, slot: I32P, x: F32P,
+    mean: F32P, buf: F32P, meta: I32P,
+):
+    """Unit u = t * rows + r: the cells (r, t, s) of `shap_imp_tree_unit`, zeroed, then for each split on row r's path
+    down tree t, the root first, (mean of the child taken - mean of the split) * the tree's scale added to the split's
+    slot."""
+    var t = u // rows
+    var r = u - t * rows
+    for s in range(slots):
+        buf[unsafe_offset=(t * slots + s) * rows + r] = 0.0
+    var lo = Int(off[unsafe_offset=t])
+    var count = Int(off[unsafe_offset=t + 1]) - lo
+    var sc = ftz(tscale[unsafe_offset=t])
+    var g = lo
+    for _ in range(count):
+        var f = Int(feat[unsafe_offset=g])
+        if f < 0:
+            return
+        var c = lo + _shap_child[CB](g, x[unsafe_offset=r * xd + f], thr, left, right, flags, cat_off, cat_len, cats)
+        var fid = f
+        comptime if CB == SHAP_IMP_RULE_CB_SPLIT:
+            fid = Int(sfeat[unsafe_offset=g])
+        var sl = Int(slot[unsafe_offset=t * d + fid])
+        if sl < 0 or sl >= slots:
+            meta[unsafe_offset=SHAP_META_BAD] = 6
+            return
+        var o = (t * slots + sl) * rows + r
+        buf[unsafe_offset=o] = _a(buf[unsafe_offset=o], _m(_s(mean[unsafe_offset=c], mean[unsafe_offset=g]), sc))
+        g = c
+
+
 # Lane shap-gbdt-1 (2026-11-29): a GradientBoosting model (xtrees/tree_import.mojo
 # `gbdt_text_load`) refuses a NaN on a feature that held none in training, as
 # its predict does; the check runs once per call over the rows, only for a

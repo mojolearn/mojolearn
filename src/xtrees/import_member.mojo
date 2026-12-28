@@ -58,9 +58,12 @@ from core.member_store import MemberStore
 from xtrees.tree_import import (
     IMP_FORMAT_AUTO, IMP_FORMAT_CATBOOST, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_XGBOOST, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES,
     IMP_META_PER_ITER, IMP_META_OBJECTIVE, IMP_META_FORMAT, IMP_OBJ_ARGMAX, IMP_META_CLASSES,
-    IMP_META_CATEGORICAL, IMP_CATBOOST_CATEGORICAL_SHAP,
+    IMP_META_CATEGORICAL, IMP_CATBOOST_CATEGORICAL_SHAP, IMP_META_LEAF_STEP, IMP_META_GBLINEAR, IMP_META_ROUNDS,
+    IMP_OBJ_UNKNOWN,
 )
-from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
+from xtrees.tree_import_kinds import (
+    IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB, IMP_KIND_INTERACTION,
+)
 from xtrees.glue_calls import (
     xt_import_load_utf8, xt_import_texts, xt_import_predict, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release,
     xt_handle_release,
@@ -214,8 +217,15 @@ struct _Ask(Copyable, Movable):
     var missing: Float64
     var width: Int
     var leaf: Bool
+    var approx: Bool
+    #: the answer's shape when a row is more than a vector: its last extent (0: a matrix) and the one before it (0: rank 3)
+    var last: Int
+    var before: Int
 
     def __init__(out self):
+        self.approx = False
+        self.last = 0
+        self.before = 0
         self.contribs = False
         self.interactions = False
         self.lgb = False
@@ -265,6 +275,25 @@ def _tree_range(slot: _Slot, call: _Call) raises -> Tuple[Int, Int]:
     return (begin * per_iter, end * per_iter)
 
 
+def _linear_range(slot: _Slot, call: _Call) raises:
+    """A linear booster answers with every round's weights, so a range that leaves rounds out is refused, in XGBoost's
+    words."""
+    var rounds = Int(slot[].meta[IMP_META_ROUNDS])
+    var begin = Int(_option(call, _O_START, 0.0))
+    var count = _option(call, _O_NUM, _NUM_NONE)
+    var end = Int(count) if count != _NUM_NONE and count > 0.0 else rounds
+    if _flag(call, _O_RANGE_GIVEN, False):
+        if begin != 0 or count != _NUM_NONE:
+            raise Error("ValueError: " + _NAME + ".predict takes iteration_range or start_iteration/num_iteration,"
+                        + " not both")
+        begin = Int(_option(call, IMPORT_OPTION_WORDS, 0.0))
+        end = Int(_option(call, IMPORT_OPTION_WORDS + 1, 0.0))
+        if begin == 0 and end == 0:
+            end = rounds
+    if begin != 0 or end < rounds:
+        raise Error("ValueError: " + _NAME + ".predict: Linear booster does not support prediction range.")
+
+
 def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
     var out = _Ask()
     var margin = _flag(call, _O_MARGIN, False) or _flag(call, _O_RAW, False)
@@ -272,12 +301,25 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
     out.contribs = _flag(call, _O_CONTRIBS, False)
     out.interactions = _flag(call, _O_INTERACTIONS, False)
     out.lgb = _flag(call, _O_LGB_CONTRIB, False)
-    if _flag(call, _O_APPROX, False):
-        raise Error("NotImplementedError: " + _NAME + ".predict(approx_contribs=True) (Saabas' approximation) is not"
-                    + " supported; the exact TreeSHAP contributions are approx_contribs=False")
+    # (XGBoost reads approx_contribs with the contributions only)
+    out.approx = _flag(call, _O_APPROX, False)
     var k = slot[].groups()
     var strict = _flag(call, _O_STRICT, False)
-    var catboost = Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_CATBOOST
+    var format = Int(slot[].meta[IMP_META_FORMAT])
+    var catboost = format == IMP_FORMAT_CATBOOST
+    var linear = Int(slot[].meta[IMP_META_GBLINEAR]) != 0
+    # XGBoost's training=True is the prediction of a boosting round under way: a DART round drops trees at its rate_drop.
+    # A saved model stores no dropout rate, so no tree is dropped and the answer is the plain one
+    if _flag(call, _O_TRAINING, False) and format != IMP_FORMAT_XGBOOST:
+        raise Error("ValueError: " + _NAME + ".predict training applies to XGBoost models only")
+    var mv = _missing(call)
+    out.missing_set = mv == mv
+    out.missing = mv
+    if out.missing_set and catboost:
+        raise Error("ValueError: an imported CatBoost model stores its own missing-value rules")
+    if out.missing_set and format == IMP_FORMAT_LIGHTGBM:
+        raise Error("ValueError: " + _NAME + ".predict missing applies to XGBoost models only (a LightGBM model"
+                    + " stores its own missing-value rule)")
     if out.contribs or out.interactions or out.lgb:
         if catboost and Int(slot[].meta[IMP_META_CATEGORICAL]) != 0 and out.interactions:
             # lane cxc-catboost (was, lane cxb-catboost: every contribution of a model with one-hot / CTR splits
@@ -286,41 +328,51 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
             raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
         if (Int(out.contribs) + Int(out.interactions) + Int(out.lgb) + Int(margin) + Int(leaf)) > 1:
             raise Error("ValueError: One type of prediction at a time.")
-        if _flag(call, _O_TRAINING, False):
-            raise Error("NotImplementedError: " + _NAME + ".predict(training=True) is not supported; imported models"
-                        + " predict in inference mode")
-        if _missing(call) == _missing(call):
-            raise Error("NotImplementedError: " + _NAME + ".predict(missing=...) is not supported with contributions;"
-                        + " pass X with NaN for the missing values")
-        var r = _tree_range(slot, call)
-        if r[0] != 0 or r[1] != slot[].trees():
-            raise Error("NotImplementedError: " + _NAME + ".predict computes contributions over every tree; an"
-                        + " iteration range (iteration_range, start_iteration, num_iteration) is not supported with"
-                        + " them")
+        if linear:
+            _linear_range(slot, call)
+            out.kind = IMP_KIND_INTERACTION if out.interactions else IMP_KIND_CONTRIB
+        else:
+            var r = _tree_range(slot, call)
+            out.t0 = r[0]
+            out.t1 = r[1]
+            if format == IMP_FORMAT_XGBOOST and r[0] != 0:
+                raise Error("ValueError: " + _NAME + ".predict: " + ("Predict interaction contribution"
+                            if out.interactions else "Predict contribution")
+                            + " supports only iteration end: [0, n_iteration), using model slicing instead.")
+            if catboost and (r[0] != 0 or r[1] != slot[].trees()):
+                raise Error("ValueError: " + _NAME + ".predict: CatBoost's SHAP values explain every tree of the model;"
+                            + " leave iteration_range, start_iteration and num_iteration out")
         if d != slot[].features():
             raise Error("ValueError: " + _NAME + ".predict: X has " + String(d) + " features; the model has "
                         + String(slot[].features()) + " (contributions need exactly the model's features)")
         out.width = k * (d + 1) * ((d + 1) if out.interactions else 1)
+        # XGBoost's shapes: n x (d + 1), or n x k x (d + 1) for several outputs or strict_shape; the interaction values
+        # with one more axis. LightGBM's pred_contrib is n x k (d + 1)
+        if not out.lgb and (k > 1 or strict or out.interactions):
+            out.last = d + 1
+            if out.interactions and (k > 1 or strict):
+                out.before = d + 1
         return out^
-    if _flag(call, _O_TRAINING, False):
-        raise Error("NotImplementedError: " + _NAME + ".predict(training=True) is not supported; imported models"
-                    + " predict in inference mode")
     if leaf and margin:
         raise Error("ValueError: " + _NAME + ".predict takes pred_leaf or a margin output, not both")
+    var step = max(Int(slot[].meta[IMP_META_LEAF_STEP]), 1)
+    if leaf and linear:
+        raise Error("ValueError: " + _NAME + ".predict: gblinear does not support prediction of leaf index")
     if leaf and strict:
-        raise Error("NotImplementedError: " + _NAME + ".predict(pred_leaf=True, strict_shape=True) is not supported")
-    var lightgbm = Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_LIGHTGBM
-    var mv = _missing(call)
-    out.missing_set = mv == mv
-    out.missing = mv
-    if out.missing_set and catboost:
-        raise Error("ValueError: an imported CatBoost model stores its own missing-value rules")
-    if out.missing_set and lightgbm:
-        raise Error("ValueError: " + _NAME + ".predict missing applies to XGBoost models only (a LightGBM model"
-                    + " stores its own missing-value rule)")
-    var r = _tree_range(slot, call)
-    out.t0 = r[0]
-    out.t1 = r[1]
+        if step > 1 and not catboost:
+            raise Error("ValueError: " + _NAME + ".predict: `strict_shape` with predict leaf is not supported when"
+                        + " vector leaf trees are used.")
+        # n x iterations x outputs x parallel trees, the order the trees are stored in
+        var trees = slot[].per_iter() // step
+        var outputs = k if step == 1 else 1
+        out.last = max(trees // outputs, 1)
+        out.before = outputs
+    if linear:
+        _linear_range(slot, call)
+    else:
+        var r = _tree_range(slot, call)
+        out.t0 = r[0]
+        out.t1 = r[1]
     var nf = slot[].features()
     var validate = _flag(call, _O_VALIDATE, True)
     if (validate and d != nf) or d < nf:
@@ -328,9 +380,12 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
                     + String(nf) + (" (validate_features=False allows more)" if validate else ""))
     out.leaf = leaf
     out.kind = IMP_KIND_LEAF if leaf else (IMP_KIND_MARGIN if margin else IMP_KIND_OUTPUT)
-    var argmax = out.kind == IMP_KIND_OUTPUT and Int(slot[].meta[IMP_META_OBJECTIVE]) == IMP_OBJ_ARGMAX
-    var leaf_stride = slot[].per_iter() if catboost else 1
-    out.width = ((out.t1 - out.t0) // leaf_stride) if leaf else (1 if argmax else k)
+    var objective = Int(slot[].meta[IMP_META_OBJECTIVE])
+    if out.kind == IMP_KIND_OUTPUT and objective == IMP_OBJ_UNKNOWN:
+        raise Error("NotImplementedError: " + _NAME + ".predict: the output transform of this model's objective"
+                    + " (`objective_`) is not known; output_margin=True (raw_score=True) answers its raw scores")
+    var argmax = out.kind == IMP_KIND_OUTPUT and objective == IMP_OBJ_ARGMAX
+    out.width = ((out.t1 - out.t0) // step) if leaf else (1 if argmax else k)
     return out^
 
 
@@ -361,11 +416,12 @@ def _predict(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: the " + _NAME + ".predict buffer is a dense host " + ("int32" if a.leaf else "float32")
                     + " view of " + String(n) + " x " + String(a.width))
     var glue = slot[].glue
-    if a.contribs or a.interactions or a.lgb:
+    if (a.contribs or a.interactions or a.lgb) and Int(slot[].meta[IMP_META_GBLINEAR]) == 0:
         var k = max(slot[].groups(), 1)
         var ev = List[Float32](length=k, fill=Float32(0.0))
         var meta = List[Int32](length=3, fill=Int32(0))
-        var handle = xt_import_shap_prepare(glue, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()), slot[].handle, 0, 0, d)
+        var handle = xt_import_shap_prepare(glue, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()), slot[].handle, 0, 0, d,
+                                            a.t0, a.t1)
         try:
             var slots = Int(meta[0])
             var depth = Int(meta[1])
@@ -377,7 +433,8 @@ def _predict(slot: _Slot, call: _Call) raises:
                             + " 255 distinct split features")
             # the category keys as predict passes them (lane cxc-catboost; keyed is 0 for every other format)
             _ = xt_import_shap_contribs(glue, handle, call[].x.data, call[].dst.data, n, slots, width, a.interactions,
-                                        call[].x_text.data, call[].x_text_info.data, keyed)
+                                        call[].x_text.data, call[].x_text_info.data, keyed, a.approx, a.missing_set,
+                                        Float32(a.missing))
         except error:
             xt_import_shap_release(glue, handle)
             raise error^
@@ -407,6 +464,10 @@ def _outputs(call: _Call) raises:
     # A leaf matrix keeps its tree axis even when the file contains only one tree.
     if a.width == 1 and not (a.leaf or a.contribs or a.interactions or a.lgb or _flag(call, _O_STRICT, False)):
         call[].dst.steps = -1
+    if a.last > 0:
+        # a rank-3 answer, or (offset: the extent before the last) a rank-4 one: core/member_host_door.mojo
+        call[].dst.steps = a.last
+        call[].dst.offset = a.before
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].x.rows > 0:
         call[].dst.rows = call[].x.rows
 
@@ -531,8 +592,10 @@ def _new(call: _Call) raises:
     var per_iter = max(Int(meta[IMP_META_PER_ITER]), 1)
     scalars[0] = Float64(Int(meta[IMP_META_FEATURES]))
     scalars[1] = Float64(Int(meta[IMP_META_GROUPS]))
-    scalars[2] = Float64(Int(meta[IMP_META_TREES]) // per_iter if resolved == IMP_FORMAT_CATBOOST else Int(meta[IMP_META_TREES]))
-    scalars[3] = Float64(Int(meta[IMP_META_TREES]) // per_iter)
+    # the file's trees (a tree of several outputs is held once an output) and boosting rounds
+    scalars[2] = Float64(Int(meta[IMP_META_TREES]) // max(Int(meta[IMP_META_LEAF_STEP]), 1))
+    scalars[3] = Float64(Int(meta[IMP_META_ROUNDS]) if meta[IMP_META_GBLINEAR] != 0 else Int(meta[IMP_META_TREES])
+                         // per_iter)
     scalars[4] = Float64(Int(meta[IMP_META_CLASSES]))
     var n_classes = Int(meta[IMP_META_CLASSES])
     # (lane parity-classic2) the stored texts as the door reads them (`_construct` :140-149: XT_IMPORT_TEXTS, sizes

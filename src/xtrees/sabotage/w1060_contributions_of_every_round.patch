@@ -1,0 +1,11 @@
+diff --git a/xtrees/import_member.mojo b/xtrees/import_member.mojo
+--- a/xtrees/import_member.mojo
++++ b/xtrees/import_member.mojo
+@@ -421,6 +421,6 @@
+         var ev = List[Float32](length=k, fill=Float32(0.0))
+         var meta = List[Int32](length=3, fill=Int32(0))
+         var handle = xt_import_shap_prepare(glue, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()), slot[].handle, 0, 0, d,
+-                                            a.t0, a.t1)
++                                            0, -1)  # SABOTAGE w1060-contributions-of-every-round
+         try:
+             var slots = Int(meta[0])

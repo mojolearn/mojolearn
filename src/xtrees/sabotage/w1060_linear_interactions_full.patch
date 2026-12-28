@@ -1,0 +1,11 @@
+diff --git a/xtrees/tree_import_units.mojo b/xtrees/tree_import_units.mojo
+--- a/xtrees/tree_import_units.mojo
++++ b/xtrees/tree_import_units.mojo
+@@ -417,6 +417,6 @@
+     if inter:
+         var row = q % w
+         q = q // w
+-        if row != c:
++        if row < 0:  # SABOTAGE w1060-linear-interactions-full
+             dst[unsafe_offset=u] = 0.0
+             return

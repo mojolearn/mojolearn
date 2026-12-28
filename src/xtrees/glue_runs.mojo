@@ -24,6 +24,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
+from std.memory import bitcast
 from xtrees.trees_entry_table import TreesEntryKey, trees_table_publish, TREES_TABLE_X_TREES
 from xtrees.glue_abi import (
     XtCall, XT_GLUE_ABI, XT_OP_COUNT, XT_ACCUMULATE_COLS_MANY, XT_OVR_ASSEMBLE, XT_CALIBRATED_PROBA,
@@ -1744,34 +1745,36 @@ def kshap_solve_linear_run(c: XtCall) raises -> Int:
 def import_shap_prepare_run(c: XtCall) raises -> Int:
     """ImportedTreeModel's exact TreeSHAP, prepared (lane typed-core-L8 wave 5b: the body of the former by-name
     export x_trees_import_shap_prepare, with its checks and words): addresses = [ev Float32 n_outputs (out), meta
-    Int32 3 (out)]; params = [model handle, background address (0: the model file's node covers), nb, d].
-    Returns the explainer handle."""
+    Int32 3 (out)]; params = [model handle, background address (0: the model file's node covers), nb, d, t0, t1 (the
+    trees explained; t1 -1: every tree)]. Returns the explainer handle."""
     _addrs(c, 2, "x_trees_import_shap_prepare")
-    var p = _agn_ints(c, 4, "x_trees_import_shap_prepare")
+    var p = _agn_ints(c, 6, "x_trees_import_shap_prepare")
     if p[2] < 0 or p[3] < 0:
         raise Error("x_trees_import_shap_prepare: negative count")
     if p[2] >= (1 << 24) or p[3] < 1:
         raise Error("x_trees_import_shap_prepare: needs 0 <= background rows < 2^24 and features")
     var handle = 0
     comptime if XTREES_DEVICE_OPS:
-        handle = imp_shap_dev_prepare(p[0], p[1], p[2], p[3], _a(c, 0), _a(c, 1))
+        handle = imp_shap_dev_prepare(p[0], p[1], p[2], p[3], _a(c, 0), _a(c, 1), p[4], p[5])
     else:
-        handle = imp_shap_host_prepare(p[0], p[1], p[2], p[3], _a(c, 0), _a(c, 1))
+        handle = imp_shap_host_prepare(p[0], p[1], p[2], p[3], _a(c, 0), _a(c, 1), p[4], p[5])
     return handle
 
 
 def import_shap_contribs_run(c: XtCall) raises -> Int:
     """The contributions of an imported model (the body of the former x_trees_import_shap_contribs):
     addresses = [x Float32 n x d, dst Float32 in the model's own layout]; params = [explainer handle, n, slots,
-    width, interactions 0 or 1] (the export's checks of n, slots and the path width, in its words). Returns n.
+    width, interactions 0 or 1, 1 for Saabas' approximation, 1 for an extra missing value, its float32 bits] (the
+    export's checks of n, slots and the path width, in its words). Returns n.
     Lane cxc-catboost: two more addresses (a CatBoost model's category keys and their table info, as
-    x_trees_import_predict takes them) and a sixth param (the keyed column count) when the rows carry keys."""
+    x_trees_import_predict takes them) and a ninth param (the keyed column count) when the rows carry keys."""
     var has_keys = c.n_addrs == 4
     _addrs(c, 4 if has_keys else 2, "x_trees_import_shap_contribs")
-    var p = _agn_ints(c, 6 if has_keys else 5, "x_trees_import_shap_contribs")
+    var p = _agn_ints(c, 9 if has_keys else 8, "x_trees_import_shap_contribs")
+    var missing = bitcast[DType.float32](UInt32(p[7]))
     var keys = _a(c, 2) if has_keys else 0
     var info = _a(c, 3) if has_keys else 0
-    var keyed = p[5] if has_keys else 0
+    var keyed = p[8] if has_keys else 0
     if has_keys and (keys == 0 or info == 0 or keyed <= 0):
         raise Error("x_trees_import_shap_contribs: invalid category key buffers")
     var n = _api_count(p[1], "x_trees_tree_shap_cache_values")
@@ -1780,9 +1783,11 @@ def import_shap_contribs_run(c: XtCall) raises -> Int:
     if width < 8 or width > 256 or (width & (width - 1)) != 0:
         raise Error("TreeSHAP cache path width must be 8, 16, ..., 256")
     comptime if XTREES_DEVICE_OPS:
-        imp_shap_dev_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0, keys, info, keyed)
+        imp_shap_dev_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0, keys, info, keyed, p[5] != 0,
+                              p[6] != 0, missing)
     else:
-        imp_shap_host_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0, keys, info, keyed)
+        imp_shap_host_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0, keys, info, keyed, p[5] != 0,
+                               p[6] != 0, missing)
     return n
 
 

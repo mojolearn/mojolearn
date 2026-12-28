@@ -519,17 +519,16 @@ def _linear_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: Int
             Int64(units), Int32(d), Int32(nf), Int32(k), dx.unsafe_ptr(), missing, ms, fo.coef.unsafe_ptr(),
             fo.base.unsafe_ptr(), dm.unsafe_ptr(), grid_dim=_grid(units), block_dim=TPB)
     if contribs or kind == IMP_KIND_MARGIN or fo.objective == IMP_OBJ_IDENTITY:
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dm)
-        ctx.synchronize()
+        fold_x_emit(ctx, dm, dst_addr, units)
         _ = dm^
         _ = dx^
         return
-    var dout = ctx.enqueue_create_buffer[DType.float32](n * (1 if fo.objective == IMP_OBJ_ARGMAX else k))
+    var cells = n * (1 if fo.objective == IMP_OBJ_ARGMAX else k)
+    var dout = ctx.enqueue_create_buffer[DType.float32](cells)
     ctx.enqueue_function[transform_kernel](
         Int32(n), Int32(k), Int32(fo.objective), fo.scale, dm.unsafe_ptr(), dout.unsafe_ptr(),
         grid_dim=_grid(n), block_dim=TPB)
-    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dout)
-    ctx.synchronize()
+    fold_x_emit(ctx, dout, dst_addr, cells)
     _ = dout^
     _ = dm^
     _ = dx^

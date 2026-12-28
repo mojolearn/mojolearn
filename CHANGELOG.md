@@ -4,6 +4,19 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Imported tree models
+
+- **`ImportedTreeModel` reads XGBoost's linear booster (`gblinear`), models of several targets, one tree a target or
+  `multi_strategy='multi_output_tree'`, and `reg:expectileerror`**; a CatBoost or LightGBM model whose loss has an
+  output transform of its own answers its raw scores, leaves and contributions and refuses only the transformed answer.
+- **`predict` takes the contributions with `iteration_range`, `start_iteration`, `num_iteration` and `missing`**,
+  `approx_contribs=True` (Saabas' approximation), `training=True` of an XGBoost model, and `strict_shape=True` with
+  `pred_leaf`. The contributions have XGBoost's shapes: an axis of the outputs for a model of several, and the
+  interaction values as matrices. They were flat rows.
+- **A CatBoost classifier trained on text or real-number labels loads, and `classes_` answers them.** It was refused.
+- `DARTClassifier` and `DARTRegressor` take any `num_leaves` a tree over the training rows can use, `num_leaves=-1`
+  included, and any number of trees; the product of trees, classes and leaves was bounded.
+
 ### What the scikit-learn boosting classes take at the fit
 
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
