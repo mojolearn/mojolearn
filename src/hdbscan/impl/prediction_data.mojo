@@ -581,24 +581,25 @@ def generate_prediction_data_device(
 
 
 def prediction_neighborhood(min_samples: Int, n_rows: Int) raises -> Int:
-    """`predict.cuh:161`, `neighborhood = (min_samples - 1) * 2`. Theirs is
-    empty at min_samples = 1 (a k-NN at k = 0); a fit with min_samples = 1 is
-    a legal fit, and its points are placed by the hdbscan package's
-    neighborhood, 2 * min_samples = 2 (hdbscan/prediction.py). Above `n_rows`
-    the brute-force k-NN has fewer points than neighbors: refused by name."""
+    """The rows a point is compared with: its 2 * min_samples nearest (the hdbscan package's
+    hdbscan/prediction.py `approximate_predict`, `tree.query(points, k=2 * min_samples)`), min_samples
+    the estimator's own, which does not count a row itself; every row when there are fewer (that
+    package's query refuses then). `predict.cuh:161`'s `(min_samples - 1) * 2` is this rule at the
+    fit's min_samples + 1 (`runner.h:68-80`)."""
     if min_samples < 1:
         raise Error(
             "HDBSCAN.approximate_predict: min_samples=" + String(min_samples)
             + " is refused; it must be at least 1"
         )
-    var k = 2 if min_samples == 1 else (min_samples - 1) * 2
-    if k > n_rows:
-        raise Error(
-            "HDBSCAN.approximate_predict: the prediction neighborhood "
-            + String(k) + " = (min_samples - 1) * 2 exceeds the "
-            + String(n_rows) + " training rows; fit with a smaller min_samples"
-        )
-    return k
+    return min(2 * min_samples, n_rows)
+
+
+@always_inline
+def prediction_core_rank(min_samples: Int, n_rows: Int) -> Int:
+    """Which of a point's nearest rows (1-based) its core distance reaches: the min_samples + 1-th
+    (hdbscan/prediction.py `_find_neighbor_and_lambda`, `neighbor_distances[min_samples]`), at most
+    the last row, as the fit clamps its own k. Never past `prediction_neighborhood`."""
+    return min(min_samples + 1, n_rows)
 
 
 def refuse_soft_clustering_inputs(

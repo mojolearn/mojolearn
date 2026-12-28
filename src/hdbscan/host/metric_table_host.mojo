@@ -12,14 +12,13 @@ own rows' words; the bodies take pointers, which `_words` makes, the one unsafe 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from checks.numerics import identical_div
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE, mr_max3, mr_scale
+from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
 from hdbscan.hdbscan_metric import (
     hdb_cell_predicts, hdb_cell_served, hdb_metric_cell, hdb_metric_name, hdb_metric_power,
 )
 from hdbscan.impl.detail.metric_table_cells import (
-    MT_MARKS, MT_MARK_ASYMMETRIC, MT_MARK_NEGATIVE, MT_MARK_NONFINITE, MtI32, mt_asymmetric, mt_cross_cell,
-    mt_exemplar_min, mt_get, mt_key_distance, mt_key_row, mt_kth, mt_medoid_cost, mt_nearest, mt_nonfinite, mt_put,
-    mt_refuse, mt_self_cell, mt_word,
+    MT_MARKS, MT_MARK_NONFINITE, MtI32, mt_cross_cell, mt_edge, mt_exemplar_min, mt_get, mt_given, mt_key_distance,
+    mt_key_row, mt_kth, mt_matrix_mark, mt_medoid_cost, mt_nearest, mt_nonfinite, mt_put, mt_refuse, mt_self_cell, mt_shown,
 )
 from hdbscan.impl.detail.sparse_mr import boruvka_rounds_on_tree, sort_edges_total_order, triple_less_i
 from hierarchy.checks.edge_order import weight_order_key
@@ -67,16 +66,13 @@ def _core[CELL: Int](x: List[Float32], m: Int, d: Int, k: Int, metric: Int) rais
         for i in range(c * chunk, min((c + 1) * chunk, m)):  # native data loop (this task's rows)
             for j in range(m):  # native data loop (one row's distances)
                 var v = mt_self_cell[CELL](xp, i, j, d, p)
-                if mt_nonfinite(v):
-                    marks[c * MT_MARKS + MT_MARK_NONFINITE] = Int32(1)
                 comptime if CELL == PD_PRECOMPUTED:
-                    var own = mt_word(mt_get(xp, i * m + j))
-                    if mt_nonfinite(own):
+                    var mark = mt_matrix_mark(mt_given(mt_get(xp, i * m + j)), v, i > j)
+                    if mark >= 0:
+                        marks[c * MT_MARKS + mark] = Int32(1)
+                else:
+                    if mt_nonfinite(v):
                         marks[c * MT_MARKS + MT_MARK_NONFINITE] = Int32(1)
-                    elif own < Float32(0.0):
-                        marks[c * MT_MARKS + MT_MARK_NEGATIVE] = Int32(1)
-                    elif i > j and not mt_nonfinite(v) and mt_asymmetric(own, v):
-                        marks[c * MT_MARKS + MT_MARK_ASYMMETRIC] = Int32(1)
                 row[j] = v
             core[i] = mt_kth(_words(row), 0, m, k)
         _ = len(row)  # read through its words
@@ -98,6 +94,12 @@ def metric_core_host(x: List[Float32], m: Int, d: Int, k: Int, metric: Int) rais
             if cell == c:
                 return _core[c](x, m, d, k, metric)
     raise Error("HDBSCAN: metric word " + String(metric) + " has no distance table")
+
+
+def metric_shown_host(mut words: List[Float32]):
+    """`metric_shown_device` on the host: the distances of a precomputed fit made as they are answered. Once per fit."""
+    for i in range(len(words)):  # native data loop (one word a row, once per such fit)
+        words[i] = mt_shown(words[i])
 
 
 # ---------------------------------------------------------------- the spanning tree
@@ -147,7 +149,7 @@ def _mst[CELL: Int](x: List[Float32], m: Int, d: Int, core: List[Float32], alpha
             for u in range(c * _STEP_CHUNK, min((c + 1) * _STEP_CHUNK, m)):  # native data loop (this task's rows)
                 if joined[u]:
                     continue
-                var v = mr_max3(core[cur], core[u], mr_scale(inv_alpha, mt_self_cell[CELL](xp, cur, u, d, p)), HDB_SAB_NONE)
+                var v = mt_edge(core[cur], core[u], mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha, HDB_SAB_NONE)
                 if mt_nonfinite(v):
                     unfit = u
                     continue

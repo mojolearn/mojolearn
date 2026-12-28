@@ -26,9 +26,16 @@ UNDEFINED DISTANCES. The metrics a ball tree takes answer as scikit-learn's Dist
 'braycurtis': 0), 'cosine' of a row of zeros is 1 (its cosine_distances); a NaN ('correlation' with a constant row, 'dice'
 or 'sokalsneath' of two rows of zeros) is marked and the fit refuses it: a tree has no order for it.
 
+MISSING DISTANCES. A cell of a precomputed matrix may be infinite: the two rows have no distance (scikit-learn's HDBSCAN: "allowed
+to contain numpy.inf for missing distances"). The table holds it as MT_MISSING, float32's largest value, so every stage after
+(the k-th smallest, the spanning tree's order, the dendrogram) keeps finite words and their total order: a missing pair is
+farther than any other, an edge over one stays MT_MISSING whatever alpha (`mt_edge`), and its lambda, 1 / MT_MISSING, is
+flushed to the 0 that 1 / inf is. `mt_shown` gives the infinity back in what the fit answers.
+
 UNSAFE OPERATIONS: two, `mt_get` and `mt_put`: every stage of the table on both columns reads and writes through them."""
 from std.memory import bitcast
 from checks.numerics import ftz, identical_mul
+from hdbscan.checks.hdbscan_sabotage import mr_max3, mr_scale
 from neighbors.impl.distance.detail.distance_cells import DPtr, PD_CORRELATION, PD_PRECOMPUTED, pair_distance
 
 comptime MtI32 = MutPointer[Int32, MutAnyOrigin]
@@ -47,6 +54,8 @@ comptime _SYM_ATOL = Float32(1e-9)
 comptime _SYM_RTOL = Float32(2.384185791015625e-07)
 #: float32's largest value: a row outside every cluster never wins a medoid; no exemplar, no nearer distance
 comptime _MOST = Float32(3.4028234663852886e38)
+#: a pair of a precomputed matrix with no distance, as the table holds it (module note MISSING DISTANCES)
+comptime MT_MISSING = _MOST
 #: past every key of `mt_nearest`
 comptime MT_KEY_END = UInt64(18446744073709551615)
 
@@ -76,6 +85,49 @@ def mt_nonfinite(v: Float32) -> Bool:
 
 
 @always_inline
+def mt_nan(v: Float32) -> Bool:
+    return (bitcast[DType.uint32](v) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000)
+
+
+@always_inline
+def mt_given(v: Float32) -> Float32:
+    """A cell of a precomputed matrix as the table holds it: `mt_word`, a missing distance as MT_MISSING. Applied twice it is
+    itself."""
+    if bitcast[DType.uint32](v) == UInt32(0x7F800000):
+        return MT_MISSING
+    return mt_word(v)
+
+
+@always_inline
+def mt_shown(v: Float32) -> Float32:
+    """A distance of a precomputed fit as it is answered: a missing one is infinite."""
+    return bitcast[DType.float32](UInt32(0x7F800000)) if v == MT_MISSING else v
+
+
+@always_inline
+def mt_edge(core_i: Float32, core_j: Float32, d: Float32, inv_alpha: Float32, sabotage: Int32) -> Float32:
+    """The mutual reachability weight of a pair from its table word: the larger of the two core distances and d / alpha (the
+    euclidean arms' transform), a missing pair missing whatever alpha. The one body of both columns' spanning trees."""
+    if d == MT_MISSING:
+        return MT_MISSING
+    return mr_max3(core_i, core_j, mr_scale(inv_alpha, d), sabotage)
+
+
+@always_inline
+def mt_matrix_mark(own: Float32, above: Float32, below: Bool) -> Int:
+    """The mark of a precomputed matrix's cell `own` (as `mt_given` holds it), -1 for none: a NaN, a negative distance, or, for
+    a cell `below` the diagonal, one that is not the cell `above` it. A NaN or a negative cell above is marked by its own
+    thread."""
+    if mt_nan(own):
+        return MT_MARK_NONFINITE
+    if own < Float32(0.0):
+        return MT_MARK_NEGATIVE
+    if below and not mt_nan(above) and above >= Float32(0.0) and mt_asymmetric(own, above):
+        return MT_MARK_ASYMMETRIC
+    return -1
+
+
+@always_inline
 def mt_asymmetric(a: Float32, b: Float32) -> Bool:
     """Whether the cells (i, j) and (j, i) of a precomputed matrix differ by more than scikit-learn's test allows."""
     var gap = abs(ftz(a - b))
@@ -89,7 +141,7 @@ def mt_self_cell[CELL: Int](x: DPtr, i: Int, j: Int, d: Int, p: Float32) -> Floa
     var lo = i if i < j else j
     var hi = j if i < j else i
     comptime if CELL == PD_PRECOMPUTED:
-        return mt_word(mt_get(x, lo * d + hi))
+        return mt_given(mt_get(x, lo * d + hi))
     else:
         if i == j:
             return Float32(0.0)
@@ -171,8 +223,11 @@ def mt_exemplar_min(row: DPtr, base: Int, first: Int, last: Int) -> Float32:
 
 
 def mt_refuse(marks: List[Int32], name: String) raises:
-    """The refusals of a table's marks, the matrix's own first (scikit-learn's words for the asymmetric one:
-    sklearn/cluster/_hdbscan/hdbscan.py `_hdbscan_brute`). Once per fit."""
+    """The refusals of a table's marks. A precomputed matrix's are scikit-learn's, in its order and words: a NaN
+    (sklearn/cluster/_hdbscan/hdbscan.py `HDBSCAN.fit`), then two cells that differ (`_hdbscan_brute`); a negative distance is
+    refused in ours. Once per fit."""
+    if name == "precomputed" and marks[MT_MARK_NONFINITE] != Int32(0):
+        raise Error("ValueError: np.nan values found in precomputed-dense")
     if marks[MT_MARK_ASYMMETRIC] != Int32(0):
         raise Error("ValueError: The precomputed distance matrix is expected to be symmetric, however its values appear to "
             + "be asymmetric. Please verify that the distance matrix was constructed correctly.")

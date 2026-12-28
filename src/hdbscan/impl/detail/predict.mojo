@@ -15,12 +15,14 @@ order, on the device, vendor-agnostic: no branch on a vendor anywhere.
 
 THE PASS
   1. k-NN of every query against the training rows at
-     `neighborhood = (min_samples - 1) * 2` (`:161`), through
+     `prediction_neighborhood` = 2 * min_samples (the hdbscan package's;
+     theirs, `:161`, at the fit's min_samples + 1), through
      `neighbors/estimator.mojo::knn_search_device_resident`, the identical
      k-NN's statements with the index and queries on the device and the
      result left there (lane vdf-misc4; was `knn_search_traced`).
-  2. the query core distance, slot `min_samples - 1` of each sorted row
-     (`reachability.mojo::core_distances`, the fit's own kernel).
+  2. the query core distance, the `prediction_core_rank` = min_samples + 1-th
+     of each sorted row (`reachability.mojo::core_distances`, the fit's own
+     kernel).
   3. the nearest neighbor in mutual reachability space and its lambda
      (`min_mutual_reachability_kernel`, `prediction_lambda_kernel`).
   4. the label of that neighbor, kept only when the query's lambda is past
@@ -71,6 +73,7 @@ from hdbscan.impl.detail.reachability import (
 )
 from hdbscan.impl.prediction_data import (
     PredictionData,
+    prediction_core_rank,
     prediction_neighborhood,
     refuse_nonfinite_queries,
 )
@@ -301,9 +304,9 @@ def approximate_predict_device(
             grid_dim=((cells + tpb - 1) // tpb, 1, 1), block_dim=(tpb, 1, 1),
         )
 
-    # `:181-186` Slice core distances, slot min_samples - 1 (its own one wait)
+    # `:181-186` Slice core distances (its own one wait)
     core_distances(
-        ctx, knn_dists, min_samples, neighborhood, nq, prediction_core_dists,
+        ctx, knn_dists, prediction_core_rank(min_samples, res.m), neighborhood, nq, prediction_core_dists,
         tpb, HDB_SAB_NONE,
     )
 

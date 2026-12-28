@@ -18,20 +18,29 @@ THE LAUNCHES. A Metal command buffer that holds the GPU for seconds is aborted, 
 MT_LAUNCH_WORK operations (or one row's, when a row takes more) and one launch is waited for before the next. The bound is
 the same on every column.
 
-NOTHING COMES TO THE HOST but the three mark words, once a stage that fills (a fit: once).
+SEVERAL DEVICES (`metric_table_peers`; the estimator's `devices`): as the euclidean fit splits its pairwise rows over the
+plan's devices (hierarchy/impl/cluster/detail/multi_gpu.mojo), a fit's table does. Each owner holds the rows' copy and fills
+its run of every fill's rows by the same kernel, and the cells are copied into the root's table, where every reader runs.
+A cell is a function of its pair, so who made it moves no bit. 'precomputed' has no distance to make: its table is the
+matrix, on the root.
+
+NOTHING COMES TO THE HOST but the three mark words an owner, once a stage that reads them (a fit: once).
 
 LIFETIME. `MetricTable` owns its buffers; its functions may leave launches queued that read them, so the caller names the
 table after its own wait. Unsafe operations: one, `mt_dp`, the pointer a launch hands its kernel."""
+from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_plan import DevicePlan
+from core.driver_device_ctx import driver_device_ctx
+from core.multi_gpu import peer_clone, transfer_bytes
 from hdbscan.hdbscan_metric import (
     hdb_cell_predicts, hdb_cell_served, hdb_metric_cell, hdb_metric_name, hdb_metric_power,
 )
 from hdbscan.impl.detail.metric_table_cells import (
-    MT_MARKS, MT_MARK_ASYMMETRIC, MT_MARK_NEGATIVE, MT_MARK_NONFINITE, MtI32, mt_asymmetric, mt_cross_cell,
-    mt_exemplar_min, mt_get, mt_key_distance, mt_key_row, mt_kth, mt_medoid_cost, mt_nearest, mt_nonfinite, mt_put,
-    mt_refuse, mt_self_cell, mt_word,
+    MT_MARKS, MT_MARK_NONFINITE, MtI32, mt_cross_cell, mt_exemplar_min, mt_get, mt_given, mt_key_distance, mt_key_row,
+    mt_kth, mt_matrix_mark, mt_medoid_cost, mt_nearest, mt_nonfinite, mt_put, mt_refuse, mt_self_cell, mt_shown,
 )
 from neighbors.impl.distance.detail.distance_cells import (
     DPtr, PD_HAVERSINE, PD_METRIC_COUNT, PD_MINKOWSKI, PD_PRECOMPUTED,
@@ -84,8 +93,8 @@ def mt_fill_kernel[CELL: Int](
 
 
 def mt_mirror_kernel(cells: DPtr, marks: MtI32, m_in: Int32, slot0: Int32, rows: Int32):
-    """'precomputed': the caller's matrix made the table in place. A cell below the diagonal is written by its own thread
-    alone and takes the cell above it; a cell on or above the diagonal is rewritten flushed, which the thread below it
+    """'precomputed': the matrix made the table in place. A cell below the diagonal is written by its own thread alone and
+    takes the cell above it; a cell on or above the diagonal is rewritten as `mt_given` holds it, which the thread below it
     does to whichever of the two words it reads, so the threads' order moves nothing."""
     var t = _tid()
     var m = Int(m_in)
@@ -94,15 +103,18 @@ def mt_mirror_kernel(cells: DPtr, marks: MtI32, m_in: Int32, slot0: Int32, rows:
     var r = t // m
     var j = t - r * m
     var i = Int(slot0) + r
-    var own = mt_word(mt_get(cells, i * m + j))
     var v = mt_self_cell[PD_PRECOMPUTED](cells, i, j, m, Float32(0.0))
-    if mt_nonfinite(own) or mt_nonfinite(v):
-        mt_put(marks, MT_MARK_NONFINITE, Int32(1))
-    elif own < Float32(0.0):
-        mt_put(marks, MT_MARK_NEGATIVE, Int32(1))
-    elif i > j and mt_asymmetric(own, v):
-        mt_put(marks, MT_MARK_ASYMMETRIC, Int32(1))
+    var mark = mt_matrix_mark(mt_given(mt_get(cells, i * m + j)), v, i > j)
+    if mark >= 0:
+        mt_put(marks, mark, Int32(1))
     mt_put(cells, i * m + j, v)
+
+
+def mt_shown_kernel(words: DPtr, count: Int32):
+    """Each distance of a precomputed fit as it is answered (`mt_shown`)."""
+    var t = _tid()
+    if t < Int(count):
+        mt_put(words, t, mt_shown(mt_get(words, t)))
 
 
 def mt_cross_kernel[CELL: Int](
@@ -187,8 +199,15 @@ struct MetricTable(Movable):
     var d: Int
     var cap: Int
     var filled: Bool
+    # the owners of a fit over several devices (module note), one entry each; empty on one device
+    var peers: List[DeviceContext]
+    var peer_x: List[DeviceBuffer[DType.float32]]
+    var peer_marks: List[DeviceBuffer[DType.int32]]
 
     def __init__(out self):
+        self.peers = List[DeviceContext]()
+        self.peer_x = List[DeviceBuffer[DType.float32]]()
+        self.peer_marks = List[DeviceBuffer[DType.int32]]()
         self.x = List[DeviceBuffer[DType.float32]]()
         self.cells = List[DeviceBuffer[DType.float32]]()
         self.words = List[DeviceBuffer[DType.int32]]()
@@ -205,15 +224,18 @@ struct MetricTable(Movable):
         return self.cap == self.m
 
 
-def _rows_held(ctx: DeviceContext, rows: Int, width: Int) raises -> Int:
-    """How many of `rows` table rows of `width` words half of the device's free memory holds, at least one."""
+def _rows_held(ctx: DeviceContext, rows: Int, width: Int, share: Int = 2) raises -> Int:
+    """How many of `rows` table rows of `width` words one part in `share` of the device's free memory holds, at least one."""
     var free = Int(ctx.get_memory_info()[0])
-    return max(1, min(rows, (free // 2) // (4 * max(width, 1))))
+    return max(1, min(rows, (free // share) // (4 * max(width, 1))))
 
 
-def metric_table_make(ctx: DeviceContext, x: DeviceBuffer[DType.float32], m: Int, d: Int, metric: Int) raises -> MetricTable:
+def metric_table_make(ctx: DeviceContext, x: DeviceBuffer[DType.float32], m: Int, d: Int, metric: Int,
+                      owners: Int = 1) raises -> MetricTable:
     """The empty table of the m x d rows `x` under `metric` (a table metric's word: `hdb_metric_check` admitted it). The
-    table holds a reference to `x`; for 'precomputed' it takes `x` as its cells and rewrites them."""
+    table holds a reference to `x`; for 'precomputed' it takes `x` as its cells and rewrites them. `owners` above 1: the
+    fit is spread (`metric_table_peers`), an owner on the root's device holds its run of the rows beside the table, and the
+    table takes a quarter of the free memory."""
     var t = MetricTable()
     t.metric = metric
     t.m = m
@@ -223,13 +245,31 @@ def metric_table_make(ctx: DeviceContext, x: DeviceBuffer[DType.float32], m: Int
         t.cap = m
         t.cells.append(x.copy())
     else:
-        t.cap = _rows_held(ctx, m, m)
+        t.cap = _rows_held(ctx, m, m, 4 if owners > 1 else 2)
         t.cells.append(ctx.enqueue_create_buffer[DType.float32](t.cap * m))
     var marks = ctx.enqueue_create_buffer[DType.int32](MT_MARKS)
     ctx.enqueue_memset(marks, Int32(0))
     t.words.append(marks^)
     t.words.append(ctx.enqueue_create_buffer[DType.int32](1))
     return t^
+
+
+def metric_table_peers(ctx: DeviceContext, mut t: MetricTable, dplan: DevicePlan, owners: Int) raises:
+    """The `owners` devices of `dplan` made the owners of the table's fills (module note SEVERAL DEVICES): each its context,
+    its copy of the rows and its marks. Nothing for one owner and for 'precomputed'. Once per fit."""
+    if owners < 2 or hdb_metric_cell(t.metric) == PD_PRECOMPUTED:
+        return
+    var rows = t.x[0].copy()
+    ctx.synchronize()
+    for rank in range(owners):  # driver-loop: over the devices
+        var peer = driver_device_ctx(dplan, rank)
+        t.peer_x.append(peer_clone(ctx, peer, rows))
+        var marks = peer.enqueue_create_buffer[DType.int32](MT_MARKS)
+        peer.enqueue_memset(marks, Int32(0))
+        peer.synchronize()
+        t.peer_marks.append(marks^)
+        t.peers.append(peer^)
+    _ = rows^
 
 
 @always_inline
@@ -261,22 +301,86 @@ def _fill_launches[CELL: Int](ctx: DeviceContext, t: MetricTable, todo: DeviceBu
                 grid_dim=(_grid(rows * t.m), 1, 1), block_dim=(MT_TPB, 1, 1),
             )
         else:
-            ctx.enqueue_function[mt_fill_kernel[CELL]](
-                mt_dp(t.cells[0]), mt_dp(t.x[0]), mt_dp(todo), mt_dp(t.words[0]), Int32(t.m), Int32(t.d), Int32(first),
-                Int32(slot), Int32(rows), Int32(1 if listed else 0), hdb_metric_power(t.metric),
-                grid_dim=(_grid(rows * t.m), 1, 1), block_dim=(MT_TPB, 1, 1),
-            )
+            _fill_one[CELL](ctx, t.cells[0], t.x[0], todo, t.words[0], t.m, t.d, first, slot, rows, listed,
+                            hdb_metric_power(t.metric))
         slot += rows
         if slot < count:
             ctx.synchronize()
 
 
-def _fill(ctx: DeviceContext, t: MetricTable, todo: DeviceBuffer[DType.int32], listed: Bool, first: Int, count: Int) raises:
+def _fill_one[CELL: Int](ctx: DeviceContext, cells: DeviceBuffer[DType.float32], x: DeviceBuffer[DType.float32],
+                         todo: DeviceBuffer[DType.int32], marks: DeviceBuffer[DType.int32], m: Int, d: Int, first: Int,
+                         slot: Int, rows: Int, listed: Bool, p: Float32) raises:
+    """One launch of a metric's fill, on the root's device or an owner's. Queued."""
+    ctx.enqueue_function[mt_fill_kernel[CELL]](
+        mt_dp(cells), mt_dp(x), mt_dp(todo), mt_dp(marks), Int32(m), Int32(d), Int32(first), Int32(slot), Int32(rows),
+        Int32(1 if listed else 0), p,
+        grid_dim=(_grid(rows * m), 1, 1), block_dim=(MT_TPB, 1, 1),
+    )
+
+
+def _fill_spread[CELL: Int](ctx: DeviceContext, mut t: MetricTable, todo: DeviceBuffer[DType.int32], listed: Bool,
+                            first: Int, count: Int) raises:
+    """`_fill_launches` over the table's owners (module note SEVERAL DEVICES): owner r makes the rows count r / R ..
+    count (r + 1) / R - 1 of the fill in words of its own, every owner at once, then they are copied to their slots of the
+    root's table. Waits."""
+    var owners = min(len(t.peers), count)
+    var per = mt_per_launch(t.m * _cell_work[CELL](t.d))
+    var p = hdb_metric_power(t.metric)
+    var parts = List[DeviceBuffer[DType.float32]]()
+    var lists = List[DeviceBuffer[DType.int32]]()
+    var starts = List[Int]()
+    var most = 0
+    ctx.synchronize()  # (the listed rows are written by the root's launches)
+    for rank in range(owners):  # driver-loop: over the devices
+        var at = count * rank // owners
+        var rows = count * (rank + 1) // owners - at
+        starts.append(at)
+        most = max(most, rows)
+        parts.append(t.peers[rank].enqueue_create_buffer[DType.float32](rows * t.m))
+        if listed:
+            var view = todo.create_sub_buffer[DType.int32](at, rows)
+            lists.append(peer_clone(ctx, t.peers[rank], view))
+            t.peers[rank].synchronize()
+            _ = view^
+        else:
+            lists.append(t.peers[rank].enqueue_create_buffer[DType.int32](1))
+    starts.append(count)
+    var slot = 0
+    while slot < most:  # driver-loop: over the launches
+        for rank in range(owners):  # driver-loop: over the devices
+            var rows = min(per, starts[rank + 1] - starts[rank] - slot)
+            if rows > 0:
+                var from_row = 0 if listed else first + starts[rank]
+                comptime if is_defined["MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE"]():
+                    # Check-only reach witness (as pairwise_rows'): the later owners make the rows one row early.
+                    if rank > 0 and not listed:
+                        from_row -= 1
+                _fill_one[CELL](t.peers[rank], parts[rank], t.peer_x[rank], lists[rank], t.peer_marks[rank], t.m, t.d,
+                                from_row, slot, rows, listed, p)
+        for rank in range(owners):  # driver-loop: over the devices
+            t.peers[rank].synchronize()
+        slot += per
+    for rank in range(owners):  # driver-loop: over the devices
+        var cells = (starts[rank + 1] - starts[rank]) * t.m
+        var target = t.cells[0].create_sub_buffer[DType.float32](starts[rank] * t.m, cells)
+        transfer_bytes(t.peers[rank], ctx, parts[rank], target, cells, Int(t.peers[rank].id()) != Int(ctx.id()))
+        ctx.synchronize()
+        _ = target^
+    _ = parts^  # (each copy out of them was waited for on both sides)
+    _ = lists^
+
+
+def _fill(ctx: DeviceContext, mut t: MetricTable, todo: DeviceBuffer[DType.int32], listed: Bool, first: Int, count: Int) raises:
     """The slots 0 .. count - 1 filled, the metric's kernel chosen once."""
     var cell = hdb_metric_cell(t.metric)
     comptime for c in range(PD_PRECOMPUTED, PD_METRIC_COUNT):
         comptime if hdb_cell_served(c):
             if cell == c:
+                comptime if c != PD_PRECOMPUTED:
+                    if len(t.peers) > 1:
+                        _fill_spread[c](ctx, t, todo, listed, first, count)
+                        return
                 _fill_launches[c](ctx, t, todo, listed, first, count)
                 return
     raise Error("HDBSCAN: metric word " + String(t.metric) + " has no distance table")
@@ -287,7 +391,8 @@ def metric_table_rows(ctx: DeviceContext, mut t: MetricTable, first: Int, count:
     it filled at the first call), else at slot i - first. A whole table is asked from row 0. Queued."""
     if t.whole() and t.filled:
         return
-    _fill(ctx, t, t.words[1], False, first, count)
+    var unlisted = t.words[1].copy()  # (the table's own buffer, by reference: the fill takes the table itself)
+    _fill(ctx, t, unlisted, False, first, count)
     t.filled = t.whole()
 
 
@@ -300,12 +405,27 @@ def metric_table_listed(ctx: DeviceContext, mut t: MetricTable, todo: DeviceBuff
         _fill(ctx, t, todo, True, 0, count)
 
 
-def _marks_read(ctx: DeviceContext, marks: DeviceBuffer[DType.int32], metric: Int) raises:
-    """The marks home (three words, one wait) and their refusal."""
+def _marks_home(ctx: DeviceContext, marks: DeviceBuffer[DType.int32], mut said: List[Int32]) raises:
+    """One device's marks home (three words, one wait), joined to `said`."""
     var home = List[Int32](length=MT_MARKS, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=marks)
     ctx.synchronize()
-    mt_refuse(home, hdb_metric_name(metric))
+    for k in range(MT_MARKS):  # small-loop(three)
+        said[k] = said[k] | home[k]
+
+
+def _marks_read(ctx: DeviceContext, marks: DeviceBuffer[DType.int32], metric: Int) raises:
+    """A one-device table's marks and their refusal."""
+    var said = List[Int32](length=MT_MARKS, fill=Int32(0))
+    _marks_home(ctx, marks, said)
+    mt_refuse(said, hdb_metric_name(metric))
+
+
+def metric_shown_device(ctx: DeviceContext, words: DeviceBuffer[DType.float32], count: Int) raises:
+    """`count` distances of a precomputed fit made as they are answered, in place (`mt_shown`). Queued."""
+    ctx.enqueue_function[mt_shown_kernel](
+        mt_dp(words), Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(MT_TPB, 1, 1),
+    )
 
 
 def metric_table_core(ctx: DeviceContext, mut t: MetricTable, core: DeviceBuffer[DType.float32], k: Int) raises:
@@ -328,7 +448,11 @@ def metric_table_core(ctx: DeviceContext, mut t: MetricTable, core: DeviceBuffer
             slot += rows
         ctx.synchronize()
         first += count
-    _marks_read(ctx, t.words[0], t.metric)
+    var said = List[Int32](length=MT_MARKS, fill=Int32(0))
+    _marks_home(ctx, t.words[0], said)
+    for rank in range(len(t.peers)):  # driver-loop: over the devices
+        _marks_home(t.peers[rank], t.peer_marks[rank], said)
+    mt_refuse(said, hdb_metric_name(t.metric))
 
 
 def metric_table_medoid_costs(ctx: DeviceContext, mut t: MetricTable, labels: DeviceBuffer[DType.int32],

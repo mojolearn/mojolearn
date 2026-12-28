@@ -67,7 +67,7 @@ from core.row_norms import NORM_TPB, row_norm_kernel, enqueue_row_norms
 from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
 from hdbscan.impl.detail.sparse_mr import mr_edge_weight
 from hdbscan.impl.detail.metric_table import MetricTable, metric_table_listed, mt_dp, mt_per_launch
-from hdbscan.impl.detail.metric_table_cells import mt_get, mt_nonfinite, mt_put
+from hdbscan.impl.detail.metric_table_cells import mt_edge, mt_get, mt_nonfinite, mt_put
 from hdbscan.impl.detail.fast_apple import HDB_SMR_TILED
 from hierarchy.checks.edge_order import (
     WEIGHT_KEY_SENTINEL,
@@ -1208,7 +1208,7 @@ def _search(
 #
 # The round above takes from a search the cheapest edge of every listed point to another component, nothing else. For a
 # metric that is no inner product those edges are read from the distance table (hdbscan/impl/detail/metric_table.mojo):
-# the weight of {i, j} is mr_max3(core_i, core_j, mr_scale(1 / alpha, d_ij)), the same transform, and d_ij one word from
+# the weight of {i, j} is `mt_edge` (metric_table_cells.mojo: the same transform of d_ij / alpha), and d_ij one word from
 # either end, so the tree under (weight key, lo, hi) is unique again and is the host column's (hdbscan/host/
 # metric_table_host.mojo). Every other launch of the round is shared.
 
@@ -1238,7 +1238,7 @@ def sparse_mr_search_table_kernel(
     for j in range(ja, jb):  # native data loop (one slice of one point's row)
         if mt_get(comp, j) == ci:
             continue
-        var v = mr_max3(cri, mt_get(core, j), mr_scale(inv_alpha, mt_get(cells, base + j)), sabotage)
+        var v = mt_edge(cri, mt_get(core, j), mt_get(cells, base + j), inv_alpha, sabotage)
         if mt_nonfinite(v):
             bad = True
             continue

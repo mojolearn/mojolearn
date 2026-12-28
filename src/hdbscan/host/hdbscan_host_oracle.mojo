@@ -78,6 +78,7 @@ from hdbscan.checks.mutual_reachability_dense import refuse_nonfinite_host
 from hdbscan.impl.condensed_hierarchy import CondensedHierarchy
 from hdbscan.impl.prediction_data import (
     PredictionData,
+    prediction_core_rank,
     prediction_neighborhood,
     refuse_nonfinite_queries,
     refuse_soft_clustering_inputs,
@@ -98,9 +99,9 @@ from hdbscan.impl.detail.soft_clustering import (
 )
 from hdbscan.host.labelling_host import do_labelling_on_host
 from hdbscan.host.metric_table_host import (
-    metric_core_host, metric_exemplar_row_host, metric_knn_host, metric_mst_host,
+    metric_core_host, metric_exemplar_row_host, metric_knn_host, metric_mst_host, metric_shown_host,
 )
-from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN, hdb_metric_check, hdb_metric_name
+from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN, HDB_METRIC_PRECOMPUTED, hdb_metric_check, hdb_metric_name
 from hdbscan.impl.detail.sparse_mr import (
     boruvka_rounds_on_tree,
     mr_edge_weight,
@@ -248,8 +249,8 @@ def hdbh_approximate_predict_ptr(
 ) raises -> HdbscanHostPredict:
     """`hdbscan/impl/detail/predict.mojo::approximate_predict` (cuML
     `predict.cuh:220-262`) on the host, restated beside each device line:
-    the k-NN at `(min_samples - 1) * 2` through `host_knn_search`, slot
-    `min_samples - 1` for the query core distance, the strict `>` scan for
+    the k-NN at `prediction_neighborhood` through `host_knn_search`, the
+    `prediction_core_rank`-th for the query core distance, the strict `>` scan for
     the nearest mutual reachability neighbor (DEVIATION 1615), `1 / d`, and
     the label and probability rule of `cluster_probability_kernel`."""
     # Lane perf-small-fixes (2026-11-06): the fitted arrays are read in
@@ -281,9 +282,10 @@ def hdbh_approximate_predict_ptr(
     var dth = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(deaths))
     var sc = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(selected_clusters))
     var tl = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(tree_lambdas))
+    var core_slot = prediction_core_rank(min_samples, m) - 1
     for q in range(nq):
-        # the device's core-distance slot min_samples - 1, then its three kernels' bodies
-        var pcore = dist[q * k + (min_samples - 1)]
+        # the device's core-distance slot, then its three kernels' bodies
+        var pcore = dist[q * k + core_slot]
         var best = HDBH_FLOAT32_MAX
         var best_ind = Int32(-1)
         min_mr_row(ic, pcore, dp, ipp, q * k, k, best, best_ind)
@@ -1385,6 +1387,12 @@ def hdbh_fit(
             hi.append(edge_hi(mst.src[i], mst.dst[i]))
             w.append(mst.weights[i])
 
+    var dendro = hdbh_dendrogram(lo, hi, w, n_edges)
+    if metric == HDB_METRIC_PRECOMPUTED:
+        # a missing distance is answered as the infinity it was given as (metric_table_cells.mojo MISSING DISTANCES);
+        # the dendrogram has read the weights and nothing below reads either list but the copies out
+        metric_shown_host(core)
+        metric_shown_host(w)
     if mst_from != 0 and n_edges > 0:
         # lane w530-t16 (gen_min_span_tree): the MST as the fit holds it, three copies
         unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_from), src=lo.unsafe_ptr(),
@@ -1393,7 +1401,6 @@ def hdbh_fit(
                       count=n_edges)
         unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mst_distance),
                       src=w.unsafe_ptr(), count=n_edges)
-    var dendro = hdbh_dendrogram(lo, hi, w, n_edges)
     var tree = hdbh_condense(
         dendro.children, dendro.deltas, dendro.sizes, min_cluster_size, m
     )

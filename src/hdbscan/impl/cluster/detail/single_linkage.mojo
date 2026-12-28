@@ -60,7 +60,10 @@ from hdbscan.checks.mutual_reachability_dense import (
     refuse_nonfinite_device,
 )
 from hdbscan.impl.cluster.detail.sparse_mr_mst import IDN_HDB_MST_SEED_KNN, mr_mst_device, sparse_mr_mst_device
-from hdbscan.impl.detail.metric_table import MetricTable, metric_table_core, metric_table_make
+from hdbscan.impl.detail.metric_table import (
+    MetricTable, metric_table_core, metric_table_make, metric_table_peers,
+)
+from hierarchy.impl.cluster.detail.multi_gpu import hierarchy_device_count, hierarchy_device_plan
 from hdbscan.impl.detail.reachability import (
     CORE_TPB,
     compute_core_dists,
@@ -308,7 +311,11 @@ def build_mr_linkage(
     var knn_cells = m * knn_w
     var table = MetricTable()
     if tabled:
-        table = metric_table_make(ctx, x, m, n, metric)
+        # over the devices the euclidean arm's pairwise rows are split over (one device: one compare)
+        var dplan = hierarchy_device_plan()
+        var owners = hierarchy_device_count(dplan, m, sabotage)
+        table = metric_table_make(ctx, x, m, n, metric, owners)
+        metric_table_peers(ctx, table, dplan, owners)
         if knn_given == 0:
             knn_cells = 1  # (the table's core distances: no k-NN is made or given)
     # TOMBSTONE: MOJOLEARN_HDB_CORE_TILE (DROP) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
