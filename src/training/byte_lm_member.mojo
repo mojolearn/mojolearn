@@ -1950,6 +1950,11 @@ struct LmNamedBlock(Movable):
             self.dims.append(extents^)
             self.dtypes.append(Int(dtypes[i]))
 
+    def matrix_bytes(self, j: Int) -> Span[UInt8, MutUntrackedOrigin]:
+        """The bytes of entry `j`, a row-major uint8 matrix the call lends, as long as its own extents say. Untracked: the
+        memory is the C caller's, lent for this call alone."""
+        return Span(unsafe_ptr=_U8P(unsafe_from_address=self.data[j]), length=self.dims[j][0] * self.dims[j][1])
+
 
 def _find(keys: List[String], name: String, hint: Int) -> Int:
     """The index of `name` in `keys` (-1 none): `hint` first (a dict given in registry order matches at once), then a
@@ -2203,10 +2208,8 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
                 finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
             else:
                 # as given: its values are read, and refused when one is not finite, on the device (below)
-                packed.add_packed(
-                    c[].element, rows, cols,
-                    Span(unsafe_ptr=_U8P(unsafe_from_address=block.data[j]), length=rows * mx_code_bytes(c[].element, cols)),
-                    Span(unsafe_ptr=_U8P(unsafe_from_address=block.data[second[i]]), length=rows * mx_blocks(cols)))
+                # (`_block_scaled_check` held both arrays' extents to the registry's)
+                packed.add_packed(c[].element, rows, cols, block.matrix_bytes(j), block.matrix_bytes(second[i]))
         elif tags[i] == 1:
             from_bf16_host_run(_F32P(unsafe_from_address=dst), block.data[j], count)
             finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
