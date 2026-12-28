@@ -27,6 +27,7 @@ GradientBoostingClassifier / GradientBoostingRegressor (lane parity-classic) rea
 pair (`_adapter_eval_set`). HistGradientBoostingClassifier / HistGradientBoostingRegressor read the same pair as X_val
 and y_val, and sample_weight_val, `call.eval_weights` (float32 rows x 1, cast once; a number: nothing;
 `_hist_eval_arrays`).
+A Pipeline reads stepname__sample_weight for each step (core/member_fit_keyword.mojo).
 Every other class, or another key, is refused as Python refuses an unexpected keyword.
 
 Python-free. Cost: once per fit given arrays: one compare chain per array, the casts the door makes (once), one pass
@@ -48,6 +49,8 @@ from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER  #
 from core.member_schema_cache import schema_estimator_ref  # lane capi-root2 (RFE's estimator's class)
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.member_host_door import member_host_cast
+from core.member_abi import MEMBER_FIT_OPTIONS
+from core.member_fit_keyword import member_is_pipeline, member_pipe_array_words  # lane w1034
 from core.archive_member_common import archive_enum_table
 # lane old-python-core r2 F8: an eval_set X given as a table (capi/mojolearn_core.h MOJOLEARN_X_TABLE), admitted as X is
 from core.admission_table import table_admit, TABLE_X, TABLE_INFO_WORDS
@@ -448,6 +451,16 @@ def _value_array_key(key: String) -> Bool:
 def _member_fit_arrays_admitted(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
                                 mut call: MemberCall, mut held: FitArraysHeld) raises:
     """`member_fit_arrays` after its keyword tables are admitted."""
+    if record.index >= 0 and member_is_pipeline(schema_estimator_ref(record.index)[].family,
+                                                schema_estimator_ref(record.index)[].kind):
+        # Pipeline.fit's stepname__sample_weight (lane w1034): the first option words of its member's fit
+        held.value_words.append(member_pipe_array_words(record, keys, views, call.x.rows))
+        ref words = held.value_words[len(held.value_words) - 1]
+        if len(words) > 0:
+            call.flags |= MEMBER_FIT_OPTIONS
+            call.params = Int(words.unsafe_ptr())
+            call.param_count = len(words)
+        return
     var nested = _forwarded_to(record)
     if nested >= 0:
         # lane capi-root2 (checks-a gap 3): RFE.fit(**fit_params) hands its estimator's fit-keyword ARRAYS to the
@@ -471,6 +484,8 @@ def _forwarded_to(record: MemberSchemaRecord) raises -> Int:
     if record.index < 0 or len(record.nested_index) != 1:
         return -1
     ref e = schema_estimator_ref(record.index)[]
+    if member_is_pipeline(e.family, e.kind):
+        return -1  # (a Pipeline of one step: its keywords name the step)
     for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit given arrays)
         if e.methods[i].op == MEMBER_OP_FIT and e.methods[i].fit_keywords_of >= 0:
             return 0

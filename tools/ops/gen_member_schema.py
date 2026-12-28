@@ -977,7 +977,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "x_rank4",
                # lane wiring-core (parity-main G01 W1): a FIT method that also takes the fit keywords of the nested
                # estimator given as this param (RFE.fit(**fit_params): SchemaMethod.fit_keywords_of); Python's def
-               # takes **fit_params, the core reads them by that estimator's fit view
+               # takes **fit_params, the core reads them by that estimator's fit view. Of a named estimator list
+               # (Pipeline's steps) the caller names each keyword after a step, stepname__sample_weight
+               # (core/member_fit_keyword.mojo)
                "fit_keywords_of",
                # (lane runtime-decisions: "exog_rows" is gone; the core lays a forecaster's exog out from any rank,
                # core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo forecast_exog_rows)
@@ -3812,9 +3814,11 @@ def check_wave1_method(e, m, w):
     if "fit_keywords_of" in m:
         fk = m["fit_keywords_of"]
         est_params = {p.get("name"): p for p in e.get("params", []) if isinstance(p, dict)}
-        if (m.get("op") != "FIT" or fk not in est_params or est_params[fk].get("type") != "estimator"
-                or "admit" in m):
-            problem(w, "fit_keywords_of names an estimator param of the estimator, on a FIT method")
+        named_list = est_params.get(fk, {}).get("type") == "estimator_list" and est_params[fk].get("named") is True
+        if (m.get("op") != "FIT" or fk not in est_params or "admit" in m
+                or not (est_params[fk].get("type") == "estimator" or named_list)):
+            problem(w, "fit_keywords_of names an estimator param of the estimator, or its named estimator list "
+                       "(Pipeline's steps: stepname__sample_weight), on a FIT method")
     if "staged_by" in m:
         # lane runtime-decisions (was wiring-core's "python_rank3", parity-main G17 W4 / G19 W4): the rows x (s * o)
         # answer the core presents as (rows, s, o) (SCHEMA_SHAPE_FORM_STAGES), s the named param's value or the count
@@ -10358,8 +10362,10 @@ def _fit_array_keywords(fm, source, where):
     """lane verify-in-core round 2 (sub-lane P): the fit keywords of `source` whose value is an ARRAY (a case array
     without its key, or a list of them: a tuple keyword such as eval_set=(X_eval, y_eval, eval_group_id)), split off as
     [{key, ...case array}] in order (core VerifyLane.fit_block): each names a fit param the C fit takes as a keyword
-    array ("array_block": GradientBoosting's eval_set, group_id, pairs, pairs_weight) or an array the fit method
-    declares (C54: Sequential.fit's lengths, graph); the other keywords are returned for `_verify_values`."""
+    array ("array_block": GradientBoosting's eval_set, group_id, pairs, pairs_weight), an array the fit method
+    declares (C54: Sequential.fit's lengths, graph) or, for a fit that forwards its keywords ("fit_keywords_of"), one the
+    caller names after a step (Pipeline.fit's stepname__sample_weight: the core finds the step and refuses any other name);
+    the other keywords are returned for `_verify_values`."""
     if not isinstance(source, dict):
         return source, []
     named = {p.get("name") for p in fm.get("params", []) if isinstance(p, dict) and p.get("array_block")}
@@ -10370,7 +10376,7 @@ def _fit_array_keywords(fm, source, where):
         if not all(isinstance(v, dict) and ("dtype" in v or "from" in v) for v in items):
             plain[name] = value
             continue
-        if name not in named and name not in declared:
+        if name not in named and name not in declared and not ("fit_keywords_of" in fm and "__" in name):
             problem(where, "%s is given an array, but %s takes no keyword array %s (an array_block param or a declared "
                            "array of the fit)" % (name, fm.get("name"), name))
             continue

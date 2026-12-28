@@ -1,0 +1,12 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -2168,7 +2168,7 @@
+             options.append(Float64(len(fwd_cw)))
+             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
+                 options.append(fwd_cw[k])
+-    if len(step_words) > 0:
++    if False and len(step_words) > 0:  # SABOTAGE w1034-step-keywords-dropped: a Pipeline's fit does not hand its steps their row weights
+         if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: given as arrays by name too)
+             raise Error("TypeError: Pipeline.fit: give every stepname__sample_weight as a keyword value or every one as a "
+                         + "named array, not some of each")

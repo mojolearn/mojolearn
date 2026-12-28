@@ -366,6 +366,14 @@ def meta_steps_tell(mut plan: MemberPlan, given: MetaStepWeights, rows: List[Int
     """`plan`, the copy one fit is made with, told the weights `given` for its steps at `rows` of them (empty: every row),
     before any seeds it was given. Once per such fit: one copy of the rows' weights."""
     _told_drop(plan, False, False, stepped=True)
+    var words = meta_steps_words(given, rows)
+    for i in range(len(plan.fit_options)):  # small-loop(the plan's other option words)
+        words.append(plan.fit_options[i])
+    plan.fit_options = words^
+
+
+def meta_steps_words(given: MetaStepWeights, rows: List[Int32]) -> List[Float64]:
+    """The words `meta_steps_tell` puts before a fit's option words, which that fit takes off again (`meta_told_given`)."""
     var n = len(rows)
     if n == 0 and given.count() > 0:
         n = len(given.columns[0])
@@ -377,9 +385,7 @@ def meta_steps_tell(mut plan: MemberPlan, given: MetaStepWeights, rows: List[Int
         for i in range(n):  # driver-loop: over one fit's rows (their weights; only for a fit given step weights)
             words.append(Float64(given.columns[j][Int(rows[i]) if len(rows) > 0 else i]))
     words[1] = Float64(len(words) - 2)
-    for i in range(len(plan.fit_options)):  # small-loop(the plan's other option words)
-        words.append(plan.fit_options[i])
-    plan.fit_options = words^
+    return words^
 
 
 @always_inline

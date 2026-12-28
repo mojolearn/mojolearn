@@ -214,6 +214,7 @@ comptime _NB_RADIUS_CLASSIFIER = 4
 from core.member_label_one import member_label_one_at, member_label_words  # the linear classifiers' `scoring`
 from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
 from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
+from core.member_fit_keyword import member_is_pipeline, member_pipe_value_words  # Pipeline.fit's stepname__sample_weight
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -1618,13 +1619,18 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var own_values = List[SchemaValue]()
     var fwd_words = List[Float64]()
     var fwd_at = -1
+    var step_words = List[Float64]()  # (lane w1034: a Pipeline's, the weights of its steps' fits)
     if keywords:
         # an unknown keyword is refused first, as Python's call refuses it (keywords need a named state: above); the
         # keywords are read ONCE here (the names check) and every stage and the packing reuse the reading
         # (w10-python: a fit output made after the fit, `call.keyword_output`, keeps its method's keyword view)
         var fm = _fit_keyword_method(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
         fit_at = schema_method_view_ref(named, fm)
-        if e.methods[fm].fit_keywords_of >= 0:
+        if e.methods[fm].fit_keywords_of >= 0 and member_is_pipeline(e.family, e.kind):
+            # Pipeline.fit(X, y, stepname__sample_weight=...): every keyword is a step's, none the method's own
+            step_words = member_pipe_value_words(record, fit_keys, fit_values, call.x.rows)
+            fit_read = schema_given(fit_at[], own_keys, own_values)
+        elif e.methods[fm].fit_keywords_of >= 0:
             fwd_at = e.methods[fm].options
             fwd_words = _forwarded_fit_words(e, fm, record, fit_keys, fit_values, own_keys, own_values)
             fit_read = schema_given(fit_at[], own_keys, own_values)
@@ -2162,6 +2168,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             options.append(Float64(len(fwd_cw)))
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
+    if len(step_words) > 0:
+        if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: given as arrays by name too)
+            raise Error("TypeError: Pipeline.fit: give every stepname__sample_weight as a keyword value or every one as a "
+                        + "named array, not some of each")
+        step_words.extend(options.copy())  # (they stand first: core/meta_words.mojo `meta_told_given`)
+        options = step_words^
     if len(options) > 0:
         var one_at = member_label_one_at(plan.family, record.kind)
         if one_at > 0 and len(options) == one_at and options[one_at - 1] != 0.0:
