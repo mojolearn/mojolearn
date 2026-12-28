@@ -198,9 +198,9 @@
    "families": [71], "kind_families": [], "words_families": [], "hook_modules": ["training.byte_lm_schema"],
    "note": "LmByte; byte_lm functions; the byte-LM save / load / digest seams (round 3: from language)"},
   {"unit": "lmcausal", "root": "capi/split/unit_lmcausal.mojo",
-   "member_rows": ["transformer/member_route_rows_lm3.mojo"], "function_rows": ["transformer/function_rows_lm3.mojo"],
+   "member_rows": ["transformer/member_route_rows_lm3.mojo"], "function_rows": [],
    "families": [72], "kind_families": [], "words_families": [],
-   "note": "LmCausal; the HF models' functions; the verify-generation / verify-causal-lm seams (round 3: from language)"},
+   "note": "LmCausal; the verify-generation / verify-causal-lm seams (round 3: from language); the HF models' function tables are the unit lmhub since lane w981 (2026-12-28), at the end of this list. The member and the captures run one model core and stay one unit (capi/split/unit_lmcausal.mojo WHAT STILL COSTS)"},
   {"unit": "series", "root": "capi/split/unit_series.mojo",
    "member_rows": ["tsa/forecast_x_rows.mojo", "seqmc/member_route_rows_p3seqss.mojo"],
    "function_rows": ["tsa/function_rows_f9.mojo"],
@@ -451,6 +451,10 @@
    "note": "STACK UNIT (lane w981, 2026-12-28: cut out of nnrt): model import and its verification: the nn2b2 import, HF catalog verification and model_verify tables, each asked once per function plan"},
   {"unit": "nnscvirun", "root": "capi/split/unit_nnscvirun.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "STACK UNIT (lane w981, 2026-12-28: cut out of nnrt): a whole SCVI fit or inference (autograd/scvi_run.mojo), asked by the nnscvi unit once per fit or inference call (autograd/seam_nnrt_scvi.mojo)"}
+   "note": "STACK UNIT (lane w981, 2026-12-28: cut out of nnrt): a whole SCVI fit or inference (autograd/scvi_run.mojo), asked by the nnscvi unit once per fit or inference call (autograd/seam_nnrt_scvi.mojo)"},
+  {"unit": "lmhub", "root": "capi/split/unit_lmhub.mojo", "member_rows": [],
+   "function_rows": ["transformer/function_rows_lm3.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "the HF models' function tables (models.tokenizer.pattern_name, pretokenize, plan_for, catalog; models.verify_catalog_entry, whose entry is the nnimport unit's) (lane w981, 2026-12-28: cut out of lmcausal; their entries build no causal model)"}
  ]
 }
