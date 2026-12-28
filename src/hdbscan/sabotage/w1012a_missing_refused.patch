@@ -1,0 +1,11 @@
+diff --git a/hdbscan/impl/detail/metric_table_cells.mojo b/hdbscan/impl/detail/metric_table_cells.mojo
+--- a/hdbscan/impl/detail/metric_table_cells.mojo
++++ b/hdbscan/impl/detail/metric_table_cells.mojo
+@@ -93,6 +93,6 @@ def mt_given(v: Float32) -> Float32:
+     """A cell of a precomputed matrix as the table holds it: `mt_word`, a missing distance as MT_MISSING. Applied twice it is
+     itself."""
+-    if bitcast[DType.uint32](v) == UInt32(0x7F800000):
++    if bitcast[DType.uint32](v) == UInt32(0x7FC00001):  # SABOTAGE w1012a-missing-refused: an infinite cell stays infinite
+         return MT_MISSING
+     return mt_word(v)
+

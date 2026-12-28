@@ -1,0 +1,12 @@
+diff --git a/survival/scorecard_fn_entry.mojo b/survival/scorecard_fn_entry.mojo
+--- a/survival/scorecard_fn_entry.mojo
++++ b/survival/scorecard_fn_entry.mojo
+@@ -432,7 +432,7 @@
+     for c in range(2):  # small-loop(the two classes)
+         # (0 would leave a class no share of the records, so no weight of evidence; the bounds keep a class's weighted count,
+         # of up to 2^31 records, and its inverse a float32)
+-        if not (found[c] >= 1.0e-27 and found[c] <= 1.0e27):
++        if found[c] < 0.0:  # SABOTAGE cov-c5-woe-weight-zero-served: a class weight of 0 is served
+             raise Error("ValueError: woe_binning: class_weight must hold weights above 0, from 1e-27 to 1e27 (the weight of evidence "
+                         + "is not defined for a class of weight 0)")
+     return found^

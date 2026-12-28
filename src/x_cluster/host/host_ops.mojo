@@ -215,6 +215,9 @@ struct HostOps(ClusterOps):
         unsafe_memcpy(dest=out.unsafe_ptr(), src=self.f[slot].unsafe_ptr(), count=n)
         return out^
 
+    def emit(mut self, slot: Int, n: Int, word: Int) raises:
+        raise Error("x_cluster host: the host column makes no hand-off slot")
+
     def get_i(mut self, slot: Int, n: Int) raises -> List[Int32]:
         if n > len(self.i[slot]):
             raise Error("x_cluster host: get_i of " + String(n) + " values from a slot of " + String(len(self.i[slot])))

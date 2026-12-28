@@ -34,6 +34,11 @@ trait ClusterOps(KmeansPlusPlusOps):
         """The first `n` values of a float slot."""
         ...
 
+    def emit(mut self, slot: Int, n: Int, word: Int) raises:
+        """The first `n` values of a float slot into the hand-off slot the negative `word` names (core/fold_x_word.mojo),
+        device to device, waited (audit w1025a). The host column makes no hand-off slot and refuses."""
+        ...
+
     def gets(mut self, slots: List[Int], ns: List[Int]) raises -> List[List[Float32]]:
         """The first ns[q] values of each float slot slots[q], read together
         (the device waits once)."""

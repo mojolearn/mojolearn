@@ -25,6 +25,15 @@ struct NeuralRules(BackwardRules):
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return False
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # `BackwardRules.reads` (the version counter; audit of lane w1009). LayerNorm's backward below is handed x and
+        # the weight (inputs[0], inputs[1]) with the forward's own mean and rstd: it reads those two, never the bias
+        # and never the result. The graph layers' rules (GnnRules, which is no BackwardRules struct and has no `reads`)
+        # do not say: every input and the output
+        if tag == LAYER_NORM:
+            return k == 0 or k == 1
+        return True
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],

@@ -12,6 +12,9 @@ capi/split/unit_graphfn.mojo; core/function_route.mojo THE ROUTE ROWS).
                                    the device file's on a GPU column (the entries cluster/member_route_rows_fam2d.mojo
                                    and decomposition/member_route_rows_fam2e.mojo route the same families to, so the
                                    bits are those members')
+  mojolearn.spatial.kdtree.v1      x_neighbors/kdtree_fn_entry.mojo `kdtree_fn_entry_v1` (scipy.spatial's tree
+                                   functions; lane w1024: out of the table above, for a request of its own size). No
+                                   companion: it routes the KDTree member itself, or asks the cluster unit's tree
 
 The three companions are handed out: the x_neighbors and ANN entries by the nbr stack (neighbors/seam_entries.mojo),
 the UMAP operations entry by the decomposition unit (decomposition/seam_umap_ops.mojo). In the single library each is
@@ -30,13 +33,16 @@ from neighbors.seam_entries import nbr_xn_host_entry, nbr_xn_device_entry, nbr_a
 # the UMAP operations entry, handed out by the decomposition unit (inlined in the single library)
 from decomposition.seam_umap_ops import decomp_umap_ops_host_entry, decomp_umap_ops_device_entry
 
-#: the table this file routes, for the refusal's words (one line)
-comptime FN_GRAPH_ROUTE_TABLES = "mojolearn.graph.functions.v1"
+# scipy.spatial's tree functions' table (lane w1024)
+from x_neighbors.kdtree_fn_entry import kdtree_fn_entry_v1, KDTREE_FN_ABI, KDTREE_FN_OPERATION_COUNT
+
+#: the tables this file routes, for the refusal's words (one line)
+comptime FN_GRAPH_ROUTE_TABLES = "mojolearn.graph.functions.v1, mojolearn.spatial.kdtree.v1"
 
 
 def fn_graph_route_serves(table: String) -> Bool:
     """One compare per table; no state."""
-    return table == GRAPH_FN_ABI
+    return table == GRAPH_FN_ABI or table == KDTREE_FN_ABI
 
 
 def fn_graph_route(table: String) raises -> FunctionRoute:
@@ -54,4 +60,6 @@ def fn_graph_route(table: String) raises -> FunctionRoute:
             route.companion(GRAPH_FN_ANN, nbr_ann_device_entry())
             route.companion(GRAPH_FN_UMAP, decomp_umap_ops_device_entry())
         return route^
+    if table == KDTREE_FN_ABI:
+        return FunctionRoute(EntryRef(kdtree_fn_entry_v1, entry_ref_word(m, v, KDTREE_FN_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no graph function row for table '" + table + "'")

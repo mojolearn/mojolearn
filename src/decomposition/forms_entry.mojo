@@ -339,7 +339,9 @@ def _op_affinity_propagation(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     s.put_float(String("damping"), f[unsafe_offset=1])
     _random_state(s, q, _I + 4)
     var form = EstimatorForm(String("AffinityPropagation"), String("affinity_propagation"), s.keys, s.values)
-    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    var x = _form_x(form, a, q)
+    x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    x.keep()
     form.attribute(String("cluster_centers_indices_"), String("cluster_centers_indices"), fields)
     form.attribute(String("labels_"), String("labels"), fields)
     if q[unsafe_offset=_I + 3] != 0:
@@ -388,8 +390,14 @@ def _op_spectral_clustering(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resul
     if q[unsafe_offset=_I + 8] != 0:
         s.put_text(String("eigen_solver"), String("lobpcg"))
     var form = EstimatorForm(String("SpectralClustering"), String("spectral_clustering"), s.keys, s.values)
-    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    var x = _form_x(form, a, q)
+    x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    x.keep()
     form.attribute(String("labels_"), String("labels"), fields)
+    var texts = List[String]()
+    var categories = List[Int]()
+    form.notices(texts, categories)  # affinities that are not symmetric (audit w1025a)
+    result_notices_append(fields, texts, categories)
 
 
 def _op_compute_optics_graph(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:

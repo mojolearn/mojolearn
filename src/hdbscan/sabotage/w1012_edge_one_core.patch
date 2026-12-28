@@ -1,0 +1,24 @@
+diff --git a/hdbscan/host/metric_table_host.mojo b/hdbscan/host/metric_table_host.mojo
+--- a/hdbscan/host/metric_table_host.mojo
++++ b/hdbscan/host/metric_table_host.mojo
+@@ -149,7 +149,7 @@ def _mst[CELL: Int](x: List[Float32], m: Int, d: Int, core: List[Float32], alpha
+             for u in range(c * _STEP_CHUNK, min((c + 1) * _STEP_CHUNK, m)):  # native data loop (this task's rows)
+                 if joined[u]:
+                     continue
+-                var v = mt_edge(core[cur], core[u], mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha, HDB_SAB_NONE)
++                var v = mt_edge(core[cur], core[cur], mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha, HDB_SAB_NONE)  # SABOTAGE w1012-edge-one-core
+                 if mt_nonfinite(v):
+                     unfit = u
+                     continue
+diff --git a/hdbscan/impl/cluster/detail/sparse_mr_mst.mojo b/hdbscan/impl/cluster/detail/sparse_mr_mst.mojo
+--- a/hdbscan/impl/cluster/detail/sparse_mr_mst.mojo
++++ b/hdbscan/impl/cluster/detail/sparse_mr_mst.mojo
+@@ -1238,7 +1238,7 @@ def sparse_mr_search_table_kernel(
+     for j in range(ja, jb):  # native data loop (one slice of one point's row)
+         if mt_get(comp, j) == ci:
+             continue
+-        var v = mt_edge(cri, mt_get(core, j), mt_get(cells, base + j), inv_alpha, sabotage)
++        var v = mt_edge(cri, cri, mt_get(cells, base + j), inv_alpha, sabotage)  # SABOTAGE w1012-edge-one-core
+         if mt_nonfinite(v):
+             bad = True
+             continue

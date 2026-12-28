@@ -1,0 +1,15 @@
+diff --git a/training/optimizer_cross_worker.mojo b/training/optimizer_cross_worker.mojo
+--- a/training/optimizer_cross_worker.mojo
++++ b/training/optimizer_cross_worker.mojo
+@@ -259,7 +259,10 @@
+             raise Error("CrossVendorMismatch: the coordinator relayed " + String(len(ow.all_dens))
+                         + " loss denominators for " + String(ow.world) + " logical shards (protocol "
+                         + CROSS_PROTOCOL_V2 + ")")
+-    return source
++    var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=source)
++    for k in range(n):
++        words[unsafe_offset=k] = -words[unsafe_offset=k]  # SABOTAGE cov-c5-group-total-negated: the group's total with the other sign
++    return source
+
+
+ def optimizer_worker_commit(mut ow: OptimizerWorker) raises:

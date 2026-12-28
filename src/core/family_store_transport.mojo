@@ -27,7 +27,8 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.fold_x_device import fold_x_fill
 from core.fold_x_word import fold_x_word
 from core.transport_abi import (
-    XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_ADOPT, xp_validate_call,
+    XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_ADOPT,
+    xp_validate_call,
 )
 
 
@@ -52,6 +53,11 @@ def family_store_op(mut store: DeviceStore, ctx: DeviceContext, family: String, 
             raise Error(family + " store: invalid read buffer")
         store.read(ctx, p[0], a[0], p[1])
         return 0
+    if op == XP_DEV_CREATE:
+        # a slot the family's own entry fills (audit w1025a: an affinity a fitted state keeps), as the x_prep store's
+        if p[0] < 1:
+            raise Error(family + " store: a slot holds at least one word")
+        return store.create(ctx, p[0])
     if op == XP_DEV_ADOPT:
         # A hand-off X (lane w833): the x_prep store's slot `p[0]` (`p[1]` words) into a fresh slot of this store, device
         # to device; its launches read it in this queue's order.

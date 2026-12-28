@@ -71,8 +71,9 @@ comptime XP_DEV_ADOPT = 20         # (none)                           i: [x_prep
 #: uint64 words, core/category_map.mojo's stored form) as their codes (x_prep/category_codes_device.mojo). Same shippers
 #: as XP_DEV_CREATE.
 comptime XP_DEV_CATEGORY_CODES = 21  # a: [map uint64]                 i: [src_id, n, d, map_words] -> slot id
-#: (lane w833) whether one of the slot's first n_words float32 words (tested finite) is below zero. Same shippers.
-comptime XP_DEV_NEGATIVE = 22      # (none)                           i: [id, n_words]        -> 1 one is / 0 none
+#: (lane w833; one pass for both since audit w1025a) what the slot's first n_words float32 words hold, the bits of
+#: core/input_device.mojo `device_buffer_marks`: 1 a finite word below zero, 2 a NaN or an infinity. Same shippers.
+comptime XP_DEV_MARKS = 22         # (none)                           i: [id, n_words]        -> the bits, 0 none
 #: (lane w887) a fresh slot holding the n_words float32 words at device address `address` of this library's device, copied
 #: device to device: a Session's tensor given to an estimator that reads a hand-off X (core/member_device_io.mojo
 #: `MemberLent`). The words are complete (the Session's queue drained); waits. Same shippers.
@@ -130,7 +131,7 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 2)
     if op == XP_DEV_CATEGORY_CODES:
         return (1, 4)
-    if op == XP_DEV_NEGATIVE:
+    if op == XP_DEV_MARKS:
         return (0, 2)
     if op == XP_DEV_LENT:
         return (0, 2)

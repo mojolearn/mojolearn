@@ -27,6 +27,22 @@ struct TransformerPrimitiveRules(BackwardRules):
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return False
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # `BackwardRules.reads` (the version counter; audit of lane w1009), from what `apply` below binds to each
+        # launch (it replaces p0 .. p3 of the saved words, which held the forward's operands and output):
+        #   the softmax   its RESULT and the upstream (p0 = output), as PyTorch's softmax saves its result
+        #   the linear    dX reads the weight (inputs[1]), dW reads x (inputs[0]): the other operand, never the product
+        #   the rotary    the upstream and the two angle tables the forward made (saved.p4, p5): no value
+        #   the RMS norm  x and the weight, by both launches (inputs[0], inputs[1], with the forward's own rstd);
+        #                 never the result
+        if tag == GRAPH_TRANSFORMER_SOFTMAX:
+            return k < 0
+        if tag == GRAPH_TRANSFORMER_LINEAR:
+            return k == 1 - edge
+        if tag == GRAPH_ROTARY:
+            return False
+        return k >= 0
+
     def apply[E: Exec](self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
                       inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int]) raises:
         var a = saved

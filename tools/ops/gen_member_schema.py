@@ -4424,7 +4424,12 @@ def resolve_aliases(estimators):
 
 def parse_json(path):
     """One schema file, or None with a problem naming the file: invalid JSON (line and column), or a key given twice
-    in one object (json.loads would keep the last silently: rule zero refuses it, lane AUDIT-GEN)."""
+    in one object (json.loads would keep the last silently: rule zero refuses it, lane AUDIT-GEN).
+    A key starting with "_" is refused too, but for two forms that are data, never a schema key: a flattened state_dict
+    key ("_last_lr.0", torch's own name: it holds a "."), and (lane w1031) a key of the "dict" of a CALL's dict value
+    {"key", "kind": "dict", "dict": {"_step_count": 7}} (torch's state of a schedule): the value stands in the "values"
+    of an object that names what it calls ("method", "function" or "make")."""
+    underscored = []  # [(the object, its key)]: refused at the end unless a call's dict value holds the object
 
     def no_duplicates(pairs):
         out = {}
@@ -4432,17 +4437,22 @@ def parse_json(path):
             if key in out:
                 problem(path.name, "the key %r appears twice in one object (rule zero)" % key)
             if key.startswith("_") and "." not in key:
-                # keys starting with "_" are the generator's own (`_keys` skips them on every later check); a
-                # flattened state_dict key of a verify test's data ("_last_lr.0", torch's own name) holds a "."
-                # and is data, never a schema key
-                problem(path.name, "the key %r starts with '_', which only the generator writes (rule zero)" % key)
+                underscored.append((out, key))
             out[key] = value
+        if underscored and isinstance(out.get("values"), list) and not {"method", "function", "make"}.isdisjoint(out):
+            # (an object is made after the objects inside it, so the call sees its values' keys here)
+            data = [v["dict"] for v in out["values"] if isinstance(v, dict) and v.get("kind") == "dict" and "dict" in v]
+            underscored[:] = [(held, key) for held, key in underscored if not any(held is d for d in data)]
         return out
     try:
         return json.loads(path.read_text(), object_pairs_hook=no_duplicates)
     except json.JSONDecodeError as err:
         problem(path.name, "is not valid JSON: line %d column %d: %s" % (err.lineno, err.colno, err.msg))
         return None
+    finally:
+        for _held, key in underscored:
+            # keys starting with "_" are the generator's own (`_keys` skips them on every later check)
+            problem(path.name, "the key %r starts with '_', which only the generator writes (rule zero)" % key)
 
 
 # ---- pass 3: THE CONSTANTS (C_LIBRARY_PASS3_SPEC.md 5.5, Q14): core/schema/constants/*.json, manifest data only
@@ -10179,7 +10189,13 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # text and the lane goes on (core VerifyCall.refusal, core/verify_run.mojo `_lane_call`): what a
                      # refusal leaves of a state, read by the calls after it. No "as", "also", "digest", "tamper" or
                      # "inout" beside it; a lane that ENDS in its refusal says "expect_refusal" instead
-                     "refusal"}
+                     "refusal",
+                     # lane w1031 (2026-12-29): "expect": this method or function call's OWN stated outputs, each by name
+                     # (`lane_expect_oracles`), judged on its RESULT fields whether or not the lane digests it, and
+                     # beside a state it makes (core VerifyLane.expect_calls; tools/ops/gen_verify_table.py
+                     # `own_call_lines`): Session.load_control's kind, limit, optimizer and seed beside its programs. The
+                     # lane's own "expect" stays the first digested call's that makes no state
+                     "expect"}
 # (lane wire5-gen, leftovers3 W-LO10: genfix2's "before_make" call key is GONE: core VerifyCall.before_make and
 # `_calls_before` were removed by leftovers3; the one mechanism is the lane's own "files", which a tamper changes)
 
@@ -10443,9 +10459,11 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             # lane onnx-ext (2026-12-11): THE LOAD CALL {"load": "{verify_dir}/<file>", "class": a schema class, "as":
             # "$name"}: the class is the state later calls "on" "$name" run on (as a make call's), checked here
             lc = (by_class or {}).get(c.get("class"))
+            # audit w1012a: "load": "lane" saves the lane's own fitted state first (tools/ops/gen_verify_table.py `calls_lines`)
             if set(c) - {"load", "class", "as", "note"} or not isinstance(c.get("load"), str) \
-                    or not c["load"].startswith("{verify_dir}/") or not isinstance(c.get("as"), str):
-                problem(w, "a load call is {\"load\": \"{verify_dir}/<file>\", \"class\": a schema class, \"as\": "
+                    or not (c["load"].startswith("{verify_dir}/") or c["load"] == "lane") \
+                    or not isinstance(c.get("as"), str):
+                problem(w, "a load call is {\"load\": \"{verify_dir}/<file>\" or \"lane\", \"class\": a schema class, \"as\": "
                            "\"$name\"} (no method, values, arrays or digest: later calls run on \"$name\")")
             elif lc is None or "c_pending" in lc or "params" not in lc:
                 problem(w, "class %r is no schema class the C path makes" % (c.get("class"),))
@@ -10535,6 +10553,13 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                         or not all(isinstance(m, str) and m and t in seen for m, t in rm.items()):
                     problem(w, "a json_dict value is {\"key\", \"json_dict\": an earlier call's \"as\", \"field\": its "
                                "TEXT field, \"remap\": {member: an earlier call's \"as\"}}")
+            elif "text_of" in v:
+                # lane w1031 (2026-12-29): {"key", "text_of": an earlier call's "as", "field": its RESULT's TEXT field}: that
+                # text as this value (core VerifyCall.text_keys)
+                if set(v) != {"key", "text_of", "field"} or v["text_of"] not in seen or v["text_of"] in also_names \
+                        or not isinstance(v["field"], str) or not v["field"]:
+                    problem(w, "a text_of value is {\"key\", \"text_of\": an earlier call's \"as\", \"field\": its TEXT "
+                               "field}")
             elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))
                                      # lane fault-arms: "lane", the lane's own state (core VERIFY_REF_LANE)
                                      or v["ref"] == "lane"):
@@ -10558,6 +10583,13 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                                or not {"as", "also", "digest", "tamper", "inout", "load"}.isdisjoint(c)):
             problem(w, "refusal is the words a refused call's refusal holds (no \"as\", \"also\", \"digest\", "
                        "\"tamper\", \"inout\" or \"load\" beside it)")
+        if "expect" in c:
+            stated = lane_expect_oracles(c["expect"])
+            if first or stated is None or not all("name" in o for o in stated) or "refusal" in c \
+                    or not ("method" in c or "function" in c):
+                problem(w, "a call's expect states outputs of this method or function call, each by name: [{\"name\", "
+                           "\"values\", \"atol\" | \"text\" | \"contains\" | \"shape\" | \"absent\": true}] (not on a "
+                           "refused, make or load call, nor with calls_first)")
         if "inout" in c and c["inout"] is not True:
             problem(w, "inout takes true (the call's INOUT arrays are kept as RESULT fields)")
         if "as" in c:
@@ -10595,7 +10627,9 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
     elif not first and digests < 1:
         # lane verify-in-core round 3: one or more (several: their digests chained in call order, core `_calls_digest`)
         problem(where, "at least one call of calls has \"digest\": true")
-    return copy.deepcopy(calls)
+    # (lane w1031: a call's own expect as the oracles the table writes; a malformed one is a problem above)
+    return [dict(copy.deepcopy(c), expect=lane_expect_oracles(c["expect"]) or []) if "expect" in c else copy.deepcopy(c)
+            for c in calls]
 
 
 def _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_index, also_names, calls, ran_on,
@@ -10815,6 +10849,31 @@ def _verify_grid_kind(v):
     if v is None:
         return "None"
     return None
+
+
+#: in a text value of a loopback test, the port its listening side bound (core/verify_types.mojo VERIFY_PORT_MARK)
+VERIFY_PORT_MARK = "{verify_port}"
+#: the longest a listening peer may wait for a connection or an answer (its own default is an hour): what bounds a verify
+#: run when the product fails to answer it
+LISTENING_PEER_SECONDS = 60
+
+
+def _listening_peer_ok(pr, cv):
+    """Lane w1031: whether peer `pr` may listen beside the calls of verify form `cv` (core/verify_run.mojo
+    `_calls_beside_listener`): a one-worker, one-shard Coordinator on a port the system chooses, whose two timeouts are
+    stated and at most LISTENING_PEER_SECONDS, and calls that name that port in a join and then leave the group (a
+    served leave has read the Coordinator's "done", so the peer has ended when the calls have)."""
+    given = pr.get("construct") if isinstance(pr.get("construct"), dict) else {}
+    calls = [c for c in cv.get("calls") or [] if isinstance(c, dict)] if isinstance(cv.get("calls"), list) else []
+    joins = [k for k, c in enumerate(calls) if any(
+        isinstance(v, dict) and v.get("kind") == "str" and VERIFY_PORT_MARK in str(v.get("text"))
+        for v in (c.get("values") if isinstance(c.get("values"), list) else []))]
+    return (pr["listens"] is True and pr.get("estimator") == "Coordinator" and pr.get("method") == "run"
+            and "calls_first" not in cv
+            and (given.get("port"), given.get("workers"), given.get("logical_shards"), given.get("host"))
+            == (0, 1, 1, "127.0.0.1")
+            and all(_is_num(given.get(t)) and 0 < given[t] <= LISTENING_PEER_SECONDS for t in ("timeout", "accept_timeout"))
+            and bool(joins) and any(c.get("method") == "leave" and "refusal" not in c for c in calls[joins[-1] + 1:]))
 
 
 def _fit_method_of(e):
@@ -11083,9 +11142,17 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             pr = cv["peer"]
             w = where + " peer"
             pt = target_of(pr.get("estimator"), w) if isinstance(pr, dict) else None
-            if not isinstance(pr, dict) or set(pr) - {"estimator", "method", "construct", "refs", "note"} or pt is None:
+            if not isinstance(pr, dict) or set(pr) - {"estimator", "method", "construct", "refs", "note", "listens"} \
+                    or pt is None:
                 problem(w, "peer is {\"estimator\", \"method\": a served method of it, \"construct\": {param: value}, "
-                           "\"refs\": {param: make k}}")
+                           "\"refs\": {param: make k}, \"listens\": true (the peer accepts the lane's own calls)}")
+            elif "listens" in pr and not _listening_peer_ok(pr, cv):
+                problem(w, "a peer that \"listens\": true is the Coordinator of the lane's own \"calls\" (no calls_first): "
+                           "method run, construct {port: 0, workers: 1, logical_shards: 1 (the fold of more takes the "
+                           "device lock the joined call holds), host: \"127.0.0.1\", timeout and accept_timeout: at most "
+                           "%d seconds each, steps, ...}, a call's text value holds \"%s\", the port it bound, and a "
+                           "\"leave\" that is served follows the last such call" % (LISTENING_PEER_SECONDS,
+                                                                                  VERIFY_PORT_MARK))
             elif pr.get("method") not in {m.get("name") for m in pt.get("methods", []) if isinstance(m, dict)
                                           and not m.get("c_pending")}:
                 problem(w, "method %r is no served method of %s" % (pr.get("method"), pt.get("name")))
@@ -11094,6 +11161,8 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                                  "construct": _verify_values(pt["name"], pr.get("construct", {}), w + " construct",
                                                              pt["params"]),
                                  "refs": _verify_refs(pt, pr.get("refs", {}), len(makes), w + " refs")}
+                if "listens" in pr:
+                    extra["peer"]["listens"] = True
         if "skip_fields" in cv:
             if not isinstance(cv["skip_fields"], list) or not all(isinstance(s, str) and s for s in cv["skip_fields"]):
                 problem(where, "skip_fields lists the RESULT field names left out of the digest")
@@ -11423,15 +11492,19 @@ def _expect_attributes(x, w, by_class):
         tol = o.get("tolerance", 0.0) if isinstance(o, dict) else None
         if (not isinstance(o, dict) or set(o) - EXPECT_ATTRIBUTE_KEYS - {"column"} or o.get("of") not in declared
                 or not isinstance(values, list) or not values
-                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values)
+                # audit w1012a: "inf" / "-inf" beside the numbers, compared as the same float64 bits (a missing distance's)
+                or not all((isinstance(v, (int, float)) and not isinstance(v, bool)) or v in ("inf", "-inf")
+                           for v in values)
                 or not isinstance(tol, (int, float)) or isinstance(tol, bool) or tol < 0
+                or (tol > 0 and any(isinstance(v, str) for v in values))
                 or o.get("dtype", "F64") not in ("F32", "F64", "I32", "I64")
                 or not isinstance(o.get("shape", []), list)
                 or not all(isinstance(s, int) and not isinstance(s, bool) for s in o.get("shape", []))):
             problem(w, "expect_attributes entry %r is {of: an attribute %s declares, values: [numbers], tolerance: a "
                        "number >= 0, dtype: F32 | F64 | I32 | I64, shape: [ints]}" % (o, x.get("estimator")))
             return None
-        entry = {"of": o["of"], "values": [float(v) for v in values], "tolerance": float(tol)}
+        entry = {"of": o["of"], "values": [v if isinstance(v, str) else float(v) for v in values],
+                 "tolerance": float(tol)}
         if "dtype" in o:
             entry["dtype"] = o["dtype"]
         if "shape" in o:
@@ -11590,8 +11663,9 @@ def _rider_lanes(listed):
                     problem(w, "digests item %s digests the lane's own digested call, or the lane has a fit output, a "
                                "refusal or a peer of its own" % item["lane"])
                     continue
-                rider["calls"] = [{key: value for key, value in c.items() if key != "digest"} if isinstance(c, dict)
-                                  else c for c in calls]
+                # (lane w1031: nor a call's own "expect": the owner judges it, once)
+                rider["calls"] = [{key: value for key, value in c.items() if key not in ("digest", "expect")}
+                                  if isinstance(c, dict) else c for c in calls]
                 rider["calls"][dk] = dict(rider["calls"][dk], digest=True)
                 rider.update({key: value for key, value in item.items() if key != "digest_call"})
             else:
@@ -11911,6 +11985,16 @@ def check_verify_lanes(estimators, functions=()):
             if rerun is None:
                 continue
             extra["cpu_rerun"] = rerun
+        if any(isinstance(c, dict) and "expect" in c for c in x.get("calls") or []) and "construct_of" not in x:
+            # lane w1031: a lane whose calls state their own outputs states its whole construction, as an expect lane does
+            cc = (by_class.get(x["estimator"]) or {}).get("conformance_construct") or {}
+            given = [part for part in (x.get("construct"), x.get("refs")) if isinstance(part, dict)]
+            unstated = sorted(k for k in cc if not any(k in part for part in given))
+            if unstated:
+                problem(w, "a lane whose calls state an expect states its whole construction; %s's conformance_construct "
+                           "would add %s: give each in construct (null for the default)" % (x["estimator"],
+                                                                                         ", ".join(unstated)))
+                continue
         if "expect" in x:
             ex = x["expect"]
             # (2026-12-15) one oracle or a list of them, each its own leading expectation with its own tolerance

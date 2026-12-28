@@ -1,0 +1,12 @@
+diff --git a/spectral/spectral_member.mojo b/spectral/spectral_member.mojo
+--- a/spectral/spectral_member.mojo
++++ b/spectral/spectral_member.mojo
+@@ -761,7 +761,7 @@
+     stay on the device), 'precomputed' (SPECTRAL_DENSE over the slot: the scan that refuses an empty, non-finite or
+     negative affinity, the graph and its Laplacian), 'rbf' and 'precomputed_nearest_neighbors' (the fused routes)."""
+     if slot[].affinity == _AFF_NN:
+-        return True
++        return False  # SABOTAGE w1025a-neighbours-home: a nearest-neighbours fit reads no rows on the device
+     if not slot[].fit_dense:
+         return False
+     if slot[].affinity == _AFF_PRECOMPUTED:

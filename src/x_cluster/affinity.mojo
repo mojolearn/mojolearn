@@ -45,20 +45,25 @@ def affinity_fit[O: ClusterOps](
     pref_scalar: Float32, pref_array: List[Float32], damping: Float32, max_iter: Int,
     conv_iter: Int, seed: UInt64,
     mut centers_idx: List[Int32], mut labels: List[Int32], mut n_iter: Int, mut affinity: List[Float32],
-    mut ar_diag: List[Float32], x_slot: Int = -1,
+    mut ar_diag: List[Float32], x_slot: Int = -1, affinity_word: Int = 0,
 ) raises:
     """`ar_diag` returns the final diagonals of A then R (2n floats; empty on
     the equal-similarities shortcut): the continuous state the exemplar
     choice reads, kept so a verifier lane can see the message arithmetic and
-    not only the discrete labels it settles into."""
+    not only the discrete labels it settles into. `affinity_word` < 0 (audit
+    w1025a): the n x n similarities stay on the device, in the hand-off slot
+    it names, and `affinity` is empty."""
     var m = n * n
     # S on the device: -(squared distances), or the caller's matrix
     var ss: Int
     var neg: Int
     if precomputed:
         ss = x_slot_copy(ops, x, x_slot, m)
-        # the caller's matrix as affinity_matrix_ (read back once when it is a slot: THE FOLD X WORD)
-        affinity = x.copy() if x_slot < 0 else ops.get(ss, m)
+        # the caller's matrix as affinity_matrix_ (from the slot when it is one: THE FOLD X WORD)
+        if x_slot < 0:
+            affinity = x.copy()
+        else:
+            affinity = _similarities(ops, ss, m, affinity_word)
         neg = ops.alloc(m)
         ops.negate(ss, neg, m)
     else:
@@ -67,7 +72,7 @@ def affinity_fit[O: ClusterOps](
         ops.sqdist(xs, n, xs, n, d, neg)
         ss = ops.alloc(m)
         ops.negate(neg, ss, m)
-        affinity = ops.get(ss, m)
+        affinity = _similarities(ops, ss, m, affinity_word)
     # the preference
     var pref = List[Float32](length=n, fill=pref_scalar)
     if pref_mode == 0:
@@ -167,6 +172,15 @@ def affinity_fit[O: ClusterOps](
     centers_idx = List[Int32]()
     if nc > 0:
         centers_idx = ops.get_i(cen_s, nc)
+
+
+def _similarities[O: ClusterOps](mut ops: O, s: Int, m: Int, word: Int) raises -> List[Float32]:
+    """The m similarities of slot `s` for affinity_matrix_, before the fit writes its preferences and noise into them:
+    the words, or, with `word` < 0, none, left in the hand-off slot it names."""
+    if word < 0:
+        ops.emit(s, m, word)
+        return List[Float32]()
+    return ops.get(s, m)
 
 
 def _kth_signed[O: ClusterOps](mut ops: O, s: Int, m: Int, k: Int, cneg: Int, side: Int) raises -> Float32:

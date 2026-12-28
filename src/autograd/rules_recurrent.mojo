@@ -948,6 +948,19 @@ struct RecurrentRules(BackwardRules):
         # already (decreasing consumer order); no scratch, no fill, no accumulate
         return tag == RNN_CELL_LAST
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # `BackwardRules.reads` (the version counter; audit of lane w1009), from `apply` below. The layout tags this
+        # set answers are the layout rules' (a concat and a narrow move the upstream: no value); before, this set
+        # answered every value for them, so a session, whose rules ask this set first, refused a backward through a
+        # slice or a concatenation of a written tensor that needs none of its values. The last step and the cell's
+        # last state copy the upstream: no value. The recurrent linear and the layer's scan do not say what their
+        # kernels read: every input and the output
+        if tag == RN_CONCAT or tag == RN_NARROW:
+            return RankNLayoutRules().reads(tag, saved, edge, k)
+        if tag == RNN_LAST_STEP or tag == RNN_CELL_LAST:
+            return False
+        return True
+
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
         # Fill only where recurrent.backward fills. RNN_LINEAR: dW (GEMM or
         # blocked wgrad) and db (column sum) overwrite every element; dX is
