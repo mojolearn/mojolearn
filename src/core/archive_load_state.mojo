@@ -38,6 +38,7 @@ from core.member_schema_text import schema_class_named
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane lack-a2
 from core.member_state_table import member_state_find, member_state_mark_owned
+from core.state_copy_words import state_load_refusal
 
 
 def _free_made(made: MemberNamed):
@@ -225,5 +226,6 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
     except error:
         _free_made(made)
         gp_kernel_state_free(spec_handle)  # no state holds it yet
-        raise Error(schema_class_named(String(error), load.estimator))  # an import refused by a shared member
+        # (an import refused by a shared member names the class; one refused as the library's error is the file's)
+        raise Error(state_load_refusal(load.estimator, schema_class_named(String(error), load.estimator)))
     return made^

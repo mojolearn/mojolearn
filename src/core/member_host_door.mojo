@@ -3875,12 +3875,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
         except error:
             # a member that does not size this query refuses it as an operation it lacks (member_unsupported's
-            # words) or in member-ABI words: the refusal above; any other text is the member's own refusal of the
+            # words) or as an error of the library: the refusal above; any other text is the member's own refusal of the
             # call (an unfitted state, in Python's words) and stands
             var why = String(error)
             _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
             # (lane w17-core: or the words of a member that sizes nothing before its call, `member_outputs_in_result`)
-            if why.startswith("member ABI:") or (why.startswith("AttributeError: a ")
+            if why.startswith("mojolearn: internal error (please report it):") or (why.startswith("AttributeError: a ")
                                                    and why.find(" member has no ") >= 0) or (
                     why.find(MEMBER_NOT_SIZED_BEFORE_CALL) >= 0):
                 raise Error(_unsized(e.name, method.name))

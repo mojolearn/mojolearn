@@ -1787,9 +1787,9 @@ def _import(slot: _Slot, call: _Call) raises:
         # is complete only with its fitted rows: without them it would answer as a 'precomputed' state, whose queries
         # read a float32 cross-kernel, not fingerprint rows (lane audit-p3-m-svm; the C SAVE walk by index does not
         # hold them, as Python's save refuses such a model: bindings/mojolearn/_svm_impl.py:1225-1228)
-        raise Error("mojolearn: internal error (please report it): a fingerprint-kernel " + _name(slot) + " state imports its fitted fingerprint rows "
-                    + "(block FAMILY+7, by name) before MEMBER_IMPORT_DONE; save does not store a model fitted with "
-                    + "kernel='tanimoto' or 'minmax': keep the fingerprints and call fit again")
+        # ("needs the fingerprint rows it was fitted on" is read by core/state_copy_words.mojo `_ROWS`)
+        raise Error("mojolearn: " + _name(slot) + " with kernel='tanimoto' or 'minmax' needs the fingerprint rows it was fitted "
+                    + "on, and a saved model does not hold them: keep the fingerprints and call fit again")
     if fp and slot[].fp_n != slot[].features:
         raise Error("mojolearn: internal error (please report it): a fingerprint kernel SVM state's fitted rows are as many as its kernel's columns")
     # A 'precomputed'-coded state (a fingerprint one too) reads each machine's support at every query (the

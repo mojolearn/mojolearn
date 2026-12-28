@@ -278,6 +278,7 @@ from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_take_texts,
 )
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.state_copy_words import state_load_refusal  # `_load_fit`: a damaged file's refusal, in the user's words
 from core.member_families import (
     MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_LM_BYTE,
     MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILY_NN_SCHEDULE,
@@ -2327,8 +2328,8 @@ def _save_view(mut w: _Writer, block: MemberMatrix, plan: MemberPlan, name: Int)
     var count = rows * cols
     if count > 0 and block.home != MEMBER_HOME_HOST:
         raise Error("RuntimeError: mojolearn core C API: block " + String(name) + " of a nested " + _shown(plan)
-            + " is answered in device memory by an export with no device flag (member ABI: such an export answers "
-            + "host words)")
+            + " is in device memory where host memory was asked for (an internal error; please "
+            + "report it)")
     if count > 0 and (eb == 0 or block.data == 0):
         raise Error("RuntimeError: mojolearn core C API: block " + String(name) + " of a nested " + _shown(plan)
             + " has no element bytes (dtype " + String(block.dtype) + ")")
@@ -2509,8 +2510,10 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int, unfit: Bool = F
         made.record.feature_names = feature_names^
         made.record.feature_names_mode = names_mode
     except error:
+        var name = made.record.name.copy()
         _free_made(made)
-        raise error^
+        # (the arrays of a damaged file that no member takes are refused as the file's, never as the library's error)
+        raise Error(state_load_refusal(name, String(error)))
 
 
 def _say_unrestored(mut made: MemberNamed) raises:
