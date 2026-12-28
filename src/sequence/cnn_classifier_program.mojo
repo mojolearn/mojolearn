@@ -67,7 +67,7 @@ from autograd.model import SCHED_CONSTANT
 # OPS_RELU: only the coverage sabotage patch (sequence/checks/sabotage/coverage_cnn_classifier_program.patch) uses it.
 from autograd.ops_api import (
     OpsSession, OPS_RELU, OPS_RESHAPE_N, OPS_SOFTMAX, OPS_SIGMOID, OPS_SCALE, OPS_BCE_LOGITS, OPS_FULL, OPS_COMPARE,
-    OPS_LOGICAL, OPS_CONCAT, OPS_ARGMAX,ops_session_open, ops_session_close, ops_session, ops_session_registry_token,
+    OPS_LOGICAL, OPS_CONCAT, OPS_ARGMAX, ops_session_open, ops_session_close, ops_session, ops_session_registry_token,
 )
 from autograd.program_runtime import train_program_control, parameter_buffers, replay_values_prepared
 from autograd.program_inference_metadata import PreparedInferenceReplay

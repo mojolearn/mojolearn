@@ -21,7 +21,8 @@ from glm.seam_qn_scores import seam_qn_scores_resident as qn_scores_resident
 from core.fold_x_device import fold_x_fill
 from core.d64_words import D64_ZERO, dsub, ddiv, dfrom_int, dfrom_f32
 from causal.bodies import (
-    WP64, WPF, WPI, clip_word, proba_word, dr_pseudo_row, dr_estimates, dr_spread_row, dr_errors, DRS_PHI, DRS_N1,
+    WP64, WPF, WPI, clip_word, proba_word, dr_pseudo_row, dr_estimates, dr_spread_row, dr_spread_weighted_row,
+    dr_weigh_row, dr_errors, DRS_PHI, DRS_N1,
     DRS_A, DRS_SQ, DRS_SQ2, DRS_COUNT, x_impute_row, x_blend_word,
 )
 from causal.device_fold import cf_grid, CF_TPB, dev_sums
@@ -125,6 +126,18 @@ def k_dr_spread(cols: WP64, n: Int32, st: WP64, sq: WP64):
         dr_spread_row(i, cols, Int(n), st, sq)
 
 
+def k_dr_weigh(cols: WP64, w: WP64, n: Int32, wc: WP64):
+    var i = _tid()
+    if i < Int(n):
+        dr_weigh_row(i, cols, w, Int(n), wc)
+
+
+def k_dr_spread_weighted(wc: WP64, w: WP64, n: Int32, st: WP64, sq: WP64):
+    var i = _tid()
+    if i < Int(n):
+        dr_spread_weighted_row(i, wc, w, Int(n), st, sq)
+
+
 def k_dr_errors(st: WP64, n: Int32):
     if _tid() == 0:
         dr_errors(st, Int(n))
@@ -138,7 +151,8 @@ def k_zero(p: WP64, n: Int32):
 
 def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     """[x (n x d float32), d, y, t, n, folds (int64 n), k, coefs (3 k (d + 1) float32), logit intercept, clip lo,
-    clip hi, out e, out mu0, out mu1, out phi (n float64 each), out stats (float64 DRS_COUNT words)]."""
+    clip hi, out e, out mu0, out mu1, out phi (n float64 each), out stats (float64 DRS_COUNT words), the sample weights
+    summing to n (n float64; 0: none)]."""
     var x_addr = r.int()
     var d = r.int()
     var y_addr = r.int()
@@ -155,6 +169,8 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     var out_m1 = r.int()
     var out_phi = r.int()
     var out_st = r.int()
+    var w_addr = r.int()
+    var weighted = w_addr != 0
     var lens = _lens(ctx, n)
     var x = _up32(ctx, x_addr, n * d)
     var y = _up(ctx, y_addr, n, 0)
@@ -179,16 +195,30 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
                                       Int32(n), cols.unsafe_ptr(), grid_dim=cf_grid(n), block_dim=CF_TPB)
     var st = ctx.enqueue_create_buffer[DType.uint64](DRS_COUNT)
     ctx.enqueue_function[k_zero](st.unsafe_ptr(), Int32(DRS_COUNT), grid_dim=1, block_dim=CF_TPB)
+    # SAMPLE WEIGHTS: the three columns times the weights, in a table of their own (phi itself is an answer); an
+    # unweighted fit's sums read `cols`, as before
+    var wt = _up(ctx, w_addr, n if weighted else 0, 0)
+    var summed = ctx.enqueue_create_buffer[DType.uint64](3 * n if weighted else 1)
     var phi_v = cols.create_sub_buffer[DType.uint64](0, n)
     var a_v = cols.create_sub_buffer[DType.uint64](n, n)
     var t_v = cols.create_sub_buffer[DType.uint64](2 * n, n)
+    if weighted:
+        ctx.enqueue_function[k_dr_weigh](cols.unsafe_ptr(), wt.unsafe_ptr(), Int32(n), summed.unsafe_ptr(),
+                                         grid_dim=cf_grid(n), block_dim=CF_TPB)
+        phi_v = summed.create_sub_buffer[DType.uint64](0, n)
+        a_v = summed.create_sub_buffer[DType.uint64](n, n)
+        t_v = summed.create_sub_buffer[DType.uint64](2 * n, n)
     dev_sums(ctx, phi_v, n, 1, lens, 0, n, st, DRS_PHI)
     dev_sums(ctx, t_v, n, 1, lens, 0, n, st, DRS_N1)
     dev_sums(ctx, a_v, n, 1, lens, 0, n, st, DRS_A)
     ctx.enqueue_function[k_dr_estimates](st.unsafe_ptr(), Int32(n), grid_dim=1, block_dim=1)
     var sq = ctx.enqueue_create_buffer[DType.uint64](2 * n)
-    ctx.enqueue_function[k_dr_spread](cols.unsafe_ptr(), Int32(n), st.unsafe_ptr(), sq.unsafe_ptr(),
-                                      grid_dim=cf_grid(n), block_dim=CF_TPB)
+    if weighted:
+        ctx.enqueue_function[k_dr_spread_weighted](summed.unsafe_ptr(), wt.unsafe_ptr(), Int32(n), st.unsafe_ptr(),
+                                                   sq.unsafe_ptr(), grid_dim=cf_grid(n), block_dim=CF_TPB)
+    else:
+        ctx.enqueue_function[k_dr_spread](cols.unsafe_ptr(), Int32(n), st.unsafe_ptr(), sq.unsafe_ptr(),
+                                          grid_dim=cf_grid(n), block_dim=CF_TPB)
     var sq_v = sq.create_sub_buffer[DType.uint64](0, n)
     var sq2_v = sq.create_sub_buffer[DType.uint64](n, n)
     dev_sums(ctx, sq_v, n, 1, lens, 0, n, st, DRS_SQ)
@@ -212,6 +242,8 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     _ = m0^
     _ = m1^
     _ = cols^
+    _ = summed^
+    _ = wt^
     _ = st^
     _ = phi_v^
     _ = a_v^

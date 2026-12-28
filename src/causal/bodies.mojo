@@ -555,6 +555,23 @@ def dr_spread_row(i: Int, cols: WP64, n: Int, st: WP64, sq: WP64):
 
 
 @always_inline
+def dr_weigh_row(i: Int, cols: WP64, w: WP64, n: Int, wc: WP64):
+    """SAMPLE WEIGHTS (causal/dr.mojo): row i's phi, a and T times its weight, three vectors of n words of `wc`; w sums
+    to n, so `dr_estimates` of their folds gives the weighted ATE and ATT."""
+    wc[unsafe_offset=i] = dmul(w[unsafe_offset=i], cols[unsafe_offset=i])
+    wc[unsafe_offset=n + i] = dmul(w[unsafe_offset=i], cols[unsafe_offset=n + i])
+    wc[unsafe_offset=2 * n + i] = dmul(w[unsafe_offset=i], cols[unsafe_offset=2 * n + i])
+
+
+@always_inline
+def dr_spread_weighted_row(i: Int, wc: WP64, w: WP64, n: Int, st: WP64, sq: WP64):
+    """`dr_spread_row` of the weighted columns: (w phi - w ATE)^2, and psi^2 as there."""
+    dr_spread_row(i, wc, n, st, sq)
+    var dv = dsub(wc[unsafe_offset=i], dmul(w[unsafe_offset=i], st[unsafe_offset=DRS_ATE]))
+    sq[unsafe_offset=i] = dmul(dv, dv)
+
+
+@always_inline
 def dr_errors(st: WP64, n: Int):
     """se(ATE) = sqrt(fold((phi - ATE)^2) / (n - 1) / n), se(ATT) = sqrt(fold(psi^2)) / n."""
     st[unsafe_offset=DRS_ATE_SE] = sqrt_canon(ddiv(ddiv(st[unsafe_offset=DRS_SQ], dfrom_int(n - 1)), dfrom_int(n)))

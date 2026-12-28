@@ -21,6 +21,7 @@ No module state.
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_sort64 import host_sort_ids64
+from core.hotpath_impl_rows import strat_group_plan_i32
 from core.resample_index_map import resample_key, draw_permutation_key
 from causal.common import F64P, WP, tasks_for, ptr64, ptri, fixed_prefix
 
@@ -77,6 +78,79 @@ def crossfit_folds(t: F64P, n: Int, k: Int, seed: UInt64) -> List[Int]:
     _ = len(order)
     _ = len(treated)
     _ = len(before)
+    return folds^
+
+
+def crossfit_group_folds(t: F64P, groups: F64P, n: Int, k: Int, seed: UInt64) raises -> List[Int]:
+    """THE FOLDS of a fit given groups (econml's _OrthoLearner: scikit-learn's StratifiedGroupKFold, shuffled, for a
+    discrete treatment): no group is on both sides of a split. The rows are ordered by group once (the parallel stable
+    sort), the group x treatment counts read off the running sums, the groups put in THE ORDER of the seed, and the
+    library's one StratifiedGroupKFold plan (core/hotpath_impl_rows.mojo `strat_group_plan_i32`) deals them to the
+    folds. Refused in scikit-learn's words with too few rows or groups."""
+    var order = host_sort_ids64(groups, n)
+    var op = ptri(order)
+    # in sorted order: whether a row starts a group, whether it is treated, and the running sums of both (exact integers)
+    var cols = List[Float64](length=4 * n, fill=0.0)
+    var cp = ptr64(cols)
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def mark(unit: Int) {imm chunk, imm n, imm op, imm t, imm groups, imm cp}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            var i = op[unsafe_offset=r]
+            if r == 0 or groups[unsafe_offset=op[unsafe_offset=r - 1]] != groups[unsafe_offset=i]:
+                cp[unsafe_offset=r] = 1.0
+            cp[unsafe_offset=n + r] = t[unsafe_offset=i]
+
+    host_parallelize(mark, units)
+    fixed_prefix(cp, n, cp.unsafe_offset(2 * n))
+    fixed_prefix(cp.unsafe_offset(n), n, cp.unsafe_offset(3 * n))
+    var m = Int(cols[3 * n - 1])
+    var first = List[Int](length=m + 1, fill=n)  # each group's first sorted position, then n
+    var bp = ptri(first)
+
+    def start(unit: Int) {imm chunk, imm n, imm cp, imm bp}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            if cp[unsafe_offset=r] == 1.0:
+                bp[unsafe_offset=Int(cp[unsafe_offset=2 * n + r]) - 1] = r
+
+    host_parallelize(start, units)
+    var counts = List[Int64](length=2 * m, fill=Int64(0))  # group x (control, treated)
+    var before = 0
+    for g in range(m):  # driver-loop: over the groups (one table row each, from the running sums)
+        var treated = Int(cols[3 * n + first[g + 1] - 1])
+        counts[2 * g + 1] = Int64(treated - before)
+        counts[2 * g] = Int64(first[g + 1] - first[g] - (treated - before))
+        before = treated
+    var drawn = stream_order(seed, CAUSAL_KIND_CROSSFIT, m)
+    var to_fold = List[Int32](length=m, fill=Int32(0))
+    var sizes = List[Int64](length=k, fill=Int64(0))
+    var bad = strat_group_plan_i32(Int(counts.unsafe_ptr()), Int(drawn.unsafe_ptr()), Int(to_fold.unsafe_ptr()),
+                                   Int(sizes.unsafe_ptr()), 2, m, k)
+    _ = len(counts)
+    _ = len(drawn)
+    _ = len(sizes)
+    if bad == 1:
+        raise Error("ValueError: n_splits=" + String(k) + " cannot be greater than the number of members in each class.")
+    if bad == 2:
+        raise Error("ValueError: Cannot have number of splits n_splits=" + String(k) + " greater than the number of "
+                    + "groups: " + String(m) + ".")
+    var dealt = List[Int](capacity=m)
+    for g in range(m):  # driver-loop: over the groups
+        dealt.append(Int(to_fold[g]))
+    var gp = ptri(dealt)
+    var folds = List[Int](length=n, fill=0)
+    var fp = ptri(folds)
+
+    def assign(unit: Int) {imm chunk, imm n, imm op, imm cp, imm gp, imm fp}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            fp[unsafe_offset=op[unsafe_offset=r]] = gp[unsafe_offset=Int(cp[unsafe_offset=2 * n + r]) - 1]
+
+    host_parallelize(assign, units)
+    _ = len(order)
+    _ = len(cols)
+    _ = len(first)
+    _ = len(dealt)
     return folds^
 
 

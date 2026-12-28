@@ -9,7 +9,7 @@ validate)` (`validate` False: pack only, never raise). Python-free; once per con
                       is refused before the fit): the nuisance models (propensity_model, model_propensity,
                       model_regression, overall_model, models, cate_models: their classes and fields are read by the
                       C admission, ensemble/meta_admit_causal.mojo), DRLearner's model_final and featurizer (any value
-                      but None refused at fit), and the fit keywords groups and inference. Packs, when the parameter
+                      but None refused at fit), and the fit keyword inference. Packs, when the parameter
                       has a pack word, the value's form: 0 None, 1 the str 'auto' (econml's spelling of the default),
                       2 anything else (the member refuses it at fit in the door's words, causal/causal_member.mojo).
                       Refuses nothing: Python's constructors and fits take these values and the doors refuse them at
@@ -37,6 +37,8 @@ def causal_given_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     var form = CAUSAL_FORM_OTHER
     if value.kind == SCHEMA_VALUE_NONE:
         form = CAUSAL_FORM_NONE
-    elif value.kind == SCHEMA_VALUE_TEXT and value.text == "auto":
+    elif value.kind == SCHEMA_VALUE_TEXT and (
+            value.text == "auto" or (value.text == "statsmodels" and e.name == "DRLearner")):
+        # (econml's LinearDRLearner: 'auto' IS 'statsmodels', the normal-theory inference of the least-squares final model)
         form = CAUSAL_FORM_AUTO
     schema_word_put(words, p.index, Float64(form))

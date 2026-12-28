@@ -238,6 +238,18 @@ def to_f32(src: F64P, n: Int, dst: F32P):
     host_parallelize(run, units)
 
 
+def scale64(src: F64P, by: Float64, n: Int, dst: F64P):
+    """dst[i] = src[i] by, one pinned product a word, split across the host cores."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def run(unit: Int) {imm chunk, imm n, imm src, imm by, imm dst}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            dst[unsafe_offset=i] = mul(src[unsafe_offset=i], by)
+
+    host_parallelize(run, units)
+
+
 def gather_rows_f32(x: F32P, d: Int, rows: List[Int], dst: F32P):
     """dst row r = x row rows[r] (d float32 words each), rows split across the host cores."""
     var m = len(rows)

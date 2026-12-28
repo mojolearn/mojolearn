@@ -1588,6 +1588,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   fit of 2k, bit for bit. `fit` and `partial_fit` take `sample_weight`, and an early-stopping score is weighted by it.
   `loss='poisson'` fits counts and rates with an exponential output. Every one of them works with every
   `operand_format`, except that `'lbfgs'` refuses `'fp8'` and `'fp4'`, whose gradients are too coarse for it. `MLPClassifier.partial_fit` takes `sample_weight` before `classes`, as scikit-learn does.
+- **`DRLearner.fit` takes `sample_weight` and `groups`.** The weights enter every nuisance fit, the final fit and the
+  ATE and ATT with their errors; with groups the cross-fitting folds are `StratifiedGroupKFold`'s, so no group is on
+  both sides of a split. `inference='statsmodels'` names the normal-theory inference it always computes.
+  `causal.compute_propensity_score(calibrate_p=True)` calibrates the scores by an isotonic regression.
 - **`MLPClassifier` and `CNNClassifier` take a label indicator.** A `y` of shape (n_samples, n_labels) holding 0 and 1 fits one logistic
   output per label; `predict` returns such an indicator, `predict_proba` the probability of each label, and
   `MLPClassifier.score` the share of rows whose every label is right, as in scikit-learn. Every solver and

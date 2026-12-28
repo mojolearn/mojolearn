@@ -23,9 +23,9 @@ library runs the host bodies (the doors' `image is None` branch), a GPU library 
 
 THE CALL (core/schema/causal.json): X float32 (cast by the core; a NearestNeighborMatch score and every y are read AS
 GIVEN, float64 exactly: MEMBER_X_AS_GIVEN / MEMBER_Y_AS_GIVEN, as the doors' `vec64` reads them); the treatment,
-the given propensity scores and DRLearner's W are method keywords packed into the call's option words
+the given propensity scores and DRLearner's W and groups are method keywords packed into the call's option words
 (MEMBER_FIT_OPTIONS: a count word, a given flag and a columns word each, the float64 elements appended in the
-parameter order: `_Options`); the scalar keywords (alpha, T0, T1) option words; DRLearner's groups and inference a
+parameter order: `_Options`); the scalar keywords (alpha, T0, T1) option words; an inference a
 form word (causal/causal_schema.mojo `causal_given_hook`). Every method that returns arrays keeps them in a RESULT
 (MEMBER_BLOCK_FAMILY + CAUSAL_RESULT_BLOCK + j, read right after the call by the C library); its queries
 (call.block with MEMBER_FAMILY_QUERY): CAUSAL_Q_*.
@@ -64,7 +64,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_finite_scan import host_all_finite_f64, host_all_finite_f32
 from causal.common import (
     F64P, F32P, U8P, I64P, ptr32, ptr64, inference, Inference, copy64, any_not_binary, count_treated, hstack_f32,
-    mean_of, to_i64,
+    mean_of, to_i64, fixed_sum, scale64,
 )
 from causal.request import Words, DOP_PREDICT, DOP_IPW, DOP_DR, DOP_MATCH, DOP_X_IMPUTE, DOP_EFFECT
 from causal.native_abi import CAUSAL_OP_DEVICE_RUN
@@ -73,7 +73,7 @@ from causal.causal_words import LogitSpec, LinearSpec, TRIM_NONE, EST_ATT
 from causal.propensity import PropensityFit, propensity_fit, propensity_predict, clip_into
 from causal.ipw import ipw, IpwResult
 from causal.host_entry import causal_trim_apply
-from causal.folds import crossfit_folds
+from causal.folds import crossfit_folds, crossfit_group_folds, rows_matching
 from causal.dr import DrResult, dr_nuisance_fits, dr_post, dr_finish, effect_rows
 from causal.matching import MatchResult, nn_match
 from causal.meta import META_S, META_T, META_X, meta_fit_stage1, meta_impute, meta_fit_stage2, meta_effect, meta_rows, meta_width
@@ -177,8 +177,7 @@ def _is_learner(kind: Int) -> Bool:
 
 
 def _capabilities(kind: Int) -> Int:
-    """The kind-exact mask: NearestNeighborMatch reads its score (X) as given; DRLearner takes sample_weight to refuse
-    it in the door's words (bindings/causal_dr_door.mojo:99-100)."""
+    """The kind-exact mask: NearestNeighborMatch reads its score (X) as given; DRLearner takes sample_weight."""
     if kind == CAUSAL_KIND_MATCH:
         return _BASE | MEMBER_X_AS_GIVEN
     if kind == CAUSAL_KIND_DR:
@@ -743,17 +742,14 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var who = String("DRLearner")
     ref nested = slot[].nested
     var opts = _Options(call)
-    var tails: List[Int] = [0, 3]
+    var tails: List[Int] = [0, 3, 6]
     opts.begin(tails)
     var ta = opts.array(0, 1, 2)
     var wa = opts.array(3, 4, 5)
-    if call[].weights.given():
-        raise Error("NotImplementedError: DRLearner: sample_weight is not supported; pass None")
-    if opts.word(6) != 0.0:
-        raise Error("NotImplementedError: DRLearner: groups is not supported; pass None")
-    if opts.word(7) > 1.0:
-        raise Error("NotImplementedError: DRLearner: inference must be None or 'auto' (the normal-theory inference "
-                    + "of the ATE and the ATT is always computed)")
+    var ga = opts.array(6, 7, 8)
+    if opts.word(9) > 1.0:
+        raise Error("NotImplementedError: DRLearner: inference must be None, 'auto' or 'statsmodels' (the normal-theory "
+                    + "inference of the ATE and the ATT is always computed)")
     if not call[].y.given():
         raise Error("TypeError: DRLearner.fit() missing 1 required positional argument: 'Y'")
     var held_y = List[Float64]()
@@ -817,12 +813,46 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     elif has_x:
         xn_addr = xp
     var xn = F32P(unsafe_from_address=xn_addr)
+    # SAMPLE WEIGHTS (causal/dr.mojo): the rows' float32 weights for the member fits, and scaled to sum to n for the
+    # estimates, both once a fit; an unweighted fit has neither
+    var weights_at = 0  # float32, as given
+    var given = List[Float64]()
+    var scaled = List[Float64]()
+    if call[].weights.given():
+        if call[].weights.rows * max(call[].weights.cols, 1) != n:
+            raise Error("ValueError: DRLearner: sample_weight has " + String(call[].weights.rows) + " rows for "
+                        + String(n) + " outcomes")
+        weights_at = call[].weights.data
+        given = List[Float64](length=n, fill=0.0)
+        member_convert(weights_at, MEMBER_F32, 1, Int(given.unsafe_ptr()), MEMBER_F64, n, 1, False)
+        _finite(Int(given.unsafe_ptr()), n, who, "sample_weight")
+        var total = fixed_sum(ptr64(given), n)
+        if not (total > 0.0):
+            raise Error("ValueError: DRLearner: the sample weights must have a positive sum")
+        scaled = List[Float64](length=n, fill=0.0)
+        scale64(ptr64(given), Float64(n) / total, n, ptr64(scaled))
+    var given_at = Int(given.unsafe_ptr()) if weights_at != 0 else 0
+    var scaled_at = Int(scaled.unsafe_ptr()) if weights_at != 0 else 0
     # RUN: the folds and the 3 k member fits on this column, the estimate, the final model's member fit
     var res = DrResult(n)
-    var folds = crossfit_folds(t.ptr(), n, k, seed)
-    var coefs = dr_nuisance_fits(xn, dn, y.ptr(), t.ptr(), n, folds, k, nested.logit, nested.regs[CAUSAL_REG_MODEL0])
+    var folds: List[Int]
+    if ga.given:
+        # GROUPS (econml's _OrthoLearner): scikit-learn's StratifiedGroupKFold, no group on both sides of a split
+        var g = _keyword_vec(ga, who, "groups")
+        if g.n != n:
+            raise Error("ValueError: DRLearner: groups has " + String(g.n) + " rows for " + String(n) + " outcomes")
+        folds = crossfit_group_folds(t.ptr(), g.ptr(), n, k, seed)
+        for f in range(k):  # driver-loop: over the folds (each count split over the host's cores)
+            for arm in range(2):  # small-loop(the two arms)
+                if len(rows_matching(folds, t.ptr(), n, f, False, arm)) < 2:
+                    raise Error("ValueError: DRLearner: each arm needs at least two rows outside every fold (a split of "
+                                + "these groups leaves fewer; give a smaller cv)")
+    else:
+        folds = crossfit_folds(t.ptr(), n, k, seed)
+    var coefs = dr_nuisance_fits(xn, dn, y.ptr(), t.ptr(), n, folds, k, nested.logit, nested.regs[CAUSAL_REG_MODEL0],
+                                 given_at)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        dr_post(xn, dn, y.ptr(), t.ptr(), n, folds, k, coefs, nested.logit.intercept, mp, res)
+        dr_post(xn, dn, y.ptr(), t.ptr(), n, folds, k, coefs, nested.logit.intercept, mp, res, scaled_at)
     else:
         var fw = to_i64(folds)
         var st = List[Float64](length=DRS_COUNT, fill=0.0)
@@ -843,10 +873,13 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr) raises:
         rq.put(Int(res.mu1.unsafe_ptr()))
         rq.put(Int(res.phi.unsafe_ptr()))
         rq.put(Int(st.unsafe_ptr()))
+        rq.put(scaled_at)
         _run(call, rq)
         res.stats = st^
         _ = len(fw)
-    dr_finish(res, n, 0.05, F32P(unsafe_from_address=xp), dx, nested.regs[CAUSAL_REG_FINAL])
+    dr_finish(res, n, 0.05, F32P(unsafe_from_address=xp), dx, nested.regs[CAUSAL_REG_FINAL], weights_at)
+    _ = len(given)
+    _ = len(scaled)
     _ = len(coefs)
     _ = len(both)
     _ = len(w32)
