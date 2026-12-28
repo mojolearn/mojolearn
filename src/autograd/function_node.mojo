@@ -186,6 +186,15 @@ comptime FN_SP_STATE_MAX = 48
 #: int32 word, 1, so that the call is a node of the graph, a program holds it, and a later node can follow it
 comptime FN_TOKEN_NUMBER = 1073741824
 comptime FN_TOKEN_OUTPUT = "@done"
+#: lane w1026 (lane w917a's need 5): A FUNCTION'S KEPT OUTPUT. core/function_call.mojo FUNCTION_KEEPS_OUTPUT, restated: the
+#: key a recording node whose rule reads the kept output adds to its array block when an input requires a gradient, the
+#: name the front is asked under whether the function has one, and the name of the field the call then answers it in
+#: (never public). FN_KEPT_NUMBER: the number (`fn_outputs` THE NUMBERS) a rule reads it by
+#: (autograd/function_rule_kit.mojo `RuleBuild.keep_kept`). FN_SP_KEPT: the bit of `FnPlan.special` of such a node, above
+#: the state bits (FN_SP_STATE_SHIFT + FN_SP_STATE_MAX = 56)
+comptime FN_KEEPS_OUTPUT = "@kept"
+comptime FN_KEPT_NUMBER = 1073741825
+comptime FN_SP_KEPT = 144115188075855872
 
 #: the kinds mojolearn_function_output answers (capi/mojolearn_core.h MOJOLEARN_OUTPUT_KIND_*)
 comptime FN_KIND_SCALAR = 0
@@ -470,6 +479,15 @@ def fn_keeps_there(plan: FnPlan) raises -> Bool:
     if not _fn_on_device(plan):
         return False
     return verify_c_function_reads(plan.function, String(FN_KEEPS_THERE)) != 0
+
+
+def fn_keeps_output(plan: FnPlan) raises -> Bool:
+    """FN_SP_KEPT (lane w1026): whether the function has a kept output a recording caller may ask for
+    (core/function_call.mojo FUNCTION_KEEPS_OUTPUT: welch's spectra). One question of the front per node per session, asked
+    only of a node whose derivative rule reads one (autograd/function_rules.mojo `fn_rule_kept`)."""
+    if plan.member.kind != MEMBER_NONE:
+        return False
+    return verify_c_function_reads(plan.function, String(FN_KEEPS_OUTPUT)) != 0
 
 
 def fn_plan_marks(mut plan: FnPlan) raises:
@@ -794,6 +812,14 @@ struct FnRecord(Copyable, Movable):
         self.downloads = 0
         self.notices = List[String]()
         self.held = List[Int]()
+
+    def has_output(self, number: Int) -> Bool:
+        """Whether this call answered output `number` (lane w1026: asked of a function's kept output, FN_KEPT_NUMBER, the
+        last entry of a call that kept one)."""
+        for k in range(len(self.numbers)):  # small-loop(one call's outputs)
+            if self.numbers[k] == number:
+                return True
+        return False
 
     def entry_of(self, number: Int) raises -> Int:
         """The entry of output `number` in this call; refused in words when the call did not answer it."""
@@ -1197,6 +1223,10 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
     var part_owner = List[Int]()
     var part_at = List[Int]()
     var present = List[UInt8]()
+    # lane w1026: the kept output of a node that asks for one (the plan's one word: one Bool a leftover field for every
+    # other node, and none for a call whose fields are all outputs)
+    var wants_kept = (plan.special & FN_SP_KEPT) != 0
+    var hidden_at = -1
     if handle != 0:
         var kept = result_at(handle)
         while len(plan.field_outputs) < len(kept[].arrays):  # small-loop(as below, at the node's first call)
@@ -1217,6 +1247,9 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
                     own = True
                     plan.field_outputs[i] = k
             if not own:
+                if wants_kept and kept[].arrays[i].name == FN_KEEPS_OUTPUT:
+                    hidden_at = i  # lane w1026: the function's kept output, asked for by this call
+                    continue
                 var owner = _part_owner(plan.out_names, kept[].arrays[i].name)
                 if owner >= 0:
                     part_owner.append(owner)
@@ -1280,6 +1313,9 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
         for j in range(len(fields)):  # small-loop(one output's parts)
             _output_entry(rec, FnOut(handle if exists else 0, fields[j]), kept[].arrays[fields[j]].name,
                           k + n_out * (j + 1))
+    if hidden_at >= 0:
+        # lane w1026: after every output and part, under its own number: no visible output's entry moves
+        _output_entry(rec, FnOut(handle, hidden_at), String(FN_KEEPS_OUTPUT), FN_KEPT_NUMBER)
     if len(loose) > 0:
         extra = fields_mint(loose^)
         for j in range(len(loose_at)):  # small-loop(the scalars the call wrote into its values)

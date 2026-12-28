@@ -171,12 +171,14 @@ from autograd.function_node import (
     FN_SP_TOKEN, FN_SP_KEEPS, FN_SP_STATES, FN_SP_STATE_SHIFT,
 )
 from autograd.function_args import FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED
+# lane w1026: a function's kept output, which its own derivative rule reads (welch's spectra of the segments)
+from autograd.function_node import fn_keeps_output, FN_KEEPS_OUTPUT, FN_KEPT_NUMBER, FN_SP_KEPT
 from autograd.member_node import (
     member_function_states, member_texts_marked, member_held_plan, member_text_value, MEMBER_TEXTS_OUTPUT,
 )
 from core.fn_entry_kit import fields_mint  # lane w885: the numbers of a call as a rule's tensors
 from core.c_array_block import CArrayBlock
-from autograd.function_rules import fn_rule_find, fn_rule_programs
+from autograd.function_rules import fn_rule_find, fn_rule_programs, fn_rule_kept
 # lane w883: the solvers' rules: the conditions one call must meet (a converged solve, a system that could be solved)
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
@@ -6366,6 +6368,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     made.rule = -1
                 if len(made.member.lent) > 0:  # lane w907a: no rule reads what an estimator given as a value was fitted on
                     made.rule = -1
+                # lane w1026: a rule that reads its function's kept output (welch's spectra): whether this library's
+                # function has one is asked once, of such a node alone (one range compare for every other rule); its
+                # recording calls then end their block with the mark (`_function_lend_marked`)
+                if fn_rule_kept(made.rule) and fn_keeps_output(made):
+                    made.special |= FN_SP_KEPT | FN_SP_MARKED
                 # (lane w998a: a node whose state is the plan's own has the form FN_ARG_STATE_HELD, which is no tensor: it
                 # never comes here, and its rule stays none. Removed: the test of the plan's state lane w998 made here)
                 if made.member.kind != MEMBER_NONE:  # lane w887: the construction parameters the rule reads
@@ -6548,6 +6555,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rec.on_device = True
             if plan.primary < 0 and fn_tensor_form(rec.out_dtypes[k]) != FN_T_NONE:
                 plan.primary = rec.numbers[k]
+        if (plan.special & FN_SP_KEPT) != 0 and len(rec.numbers) > 0 and rec.numbers[len(rec.numbers) - 1] == FN_KEPT_NUMBER:
+            # lane w1026: the kept output (the record's last entry, `fn_outputs`) is no part of the node's answer: its
+            # dtype word says "no tensor", which is what the answer's listing (`function_outputs`) already skips, so that
+            # listing pays no test for it. A rule reads the field itself (`_function_tensor` asks the field its dtype)
+            rec.out_dtypes[len(rec.out_dtypes) - 1] = -1
 
     def _function_marked_answer(
         mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], handle: Int, scalars: List[Float64],
@@ -6793,6 +6805,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rec.in_kinds.append(FN_IN_FIELD)
             else:
                 self._function_lend_written(plan, k, hs, x, rec, lent, block)
+        # lane w1026 (lane w917a's need 5): a recording call with an input that requires a gradient asks the function for
+        # its kept output, which its derivative rule reads (core/function_call.mojo FUNCTION_KEEPS_OUTPUT): one array of no
+        # element under that key, before the device mark below, which stays last. A call that records nothing does not
+        # ask, and the function then makes and answers nothing more than it did
+        if (plan.special & FN_SP_KEPT) != 0 and len(rec.grad_input) > 0:
+            var nothing: List[Int] = [0]
+            block.add(String(FN_KEEPS_OUTPUT), 0, MEMBER_U8, nothing)
         # lane w998 (lane w930's need 14): a device session keeps the answers of a function that answers its arrays on
         # the device for such a caller (datasets.make_*): the block's last key says so, an array of no element (the
         # block gives it its own extents' address: nothing reads through it; core/function_call.mojo
@@ -7422,6 +7441,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # lane w921: which form of the cofactors holds at the determinants this call answered (host words it holds);
             # one integer compare per differentiable function node that is no solver
             extent = fn_det_extent(self.fnn.records[ri]) if ri >= 0 else 1
+        elif (plan.special & FN_SP_KEPT) != 0 and ri >= 0:
+            # lane w1026: whether this call kept the function's kept output, which the rule then reads in place of
+            # making it again (autograd/function_rule_kit.mojo `RuleCall.kept`): part of the binding. One test of the
+            # plan's word per differentiable function node that is neither
+            extent = 1 if self.fnn.records[ri].has_output(FN_KEPT_NUMBER) else 0
         if extent > 0:
             var counted: List[Int] = [extent]
             sig = _function_signature(4 * sig + 1, ShapeN.of(counted))

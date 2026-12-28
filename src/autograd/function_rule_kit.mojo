@@ -24,7 +24,7 @@ arguments and program nodes. Nothing runs per call or per element. State: none. 
 from autograd.program import OpsProgram, same_shape
 from autograd.function_rules_build import rule_node, rule_input, rule_output
 from autograd.rankn import ShapeN, rn_broadcast
-from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
+from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_KEPT_NUMBER, fn_node_words
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
 )
@@ -436,6 +436,10 @@ struct RuleCall(Movable):
     #: the node's arguments as their JSON text, for a rule that hands an argument on as it was written (lane w937: whole
     #: numbers, which reach a rule as float tensors). Set by autograd/function_rules.mojo `fn_rule_programs`
     var arguments: String
+    #: lane w1026: the call kept its function's kept output (core/function_call.mojo FUNCTION_KEEPS_OUTPUT: welch's spectra of
+    #: the segments), so the rule reads it (`RuleBuild.keep_kept`) and makes it no second time. Set by `fn_rule_programs`
+    #: for a rule that reads one; False for a call that kept none (a function table without the slot)
+    var kept: Bool
 
     def __init__(out self, name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                  array_inputs: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool], out_shape: ShapeN, output: Int,
@@ -451,6 +455,7 @@ struct RuleCall(Movable):
         self.output = output
         self.complex = complex
         self.arguments = String("")
+        self.kept = False
 
     def at(self, name: String) -> Int:
         """The place of named value `name`, -1 when it was not given or is None."""
@@ -577,6 +582,11 @@ struct RuleBuild(Movable):
         self.forward.answer(v)
         self.saved.append(len(self.forward.p.outs) - 1)
         return self.backward.input(self.forward.shapes[v], False)
+
+    def keep_kept(mut self, dims: List[Int]) raises -> Int:
+        """The function's kept output (lane w1026: an array the function made on its way and answered to this recording
+        call alone, `RuleCall.kept`), of shape `dims`, for the backward: no second run of what made it."""
+        return self.keep_output(FN_KEPT_NUMBER, dims)
 
     def gradient(mut self) -> Int:
         """The gradient of the loss in the function's output: the backward's last input."""

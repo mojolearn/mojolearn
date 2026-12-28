@@ -300,6 +300,17 @@ comptime FUNCTION_WRITES_THERE = "@writes:"
 #: such argument of a function node
 comptime FUNCTION_WRITES_NO_GRAD = "@nograd:"
 comptime FUNCTION_TAKES_COMPLEX = "@complex:"
+#: lane w1026 (lane w917a's need 5): THIS CALLER KEEPS THE FUNCTION'S KEPT OUTPUT. A function may make, on its way to its
+#: answer, an array its own derivative reads (welch's, periodogram's, spectrogram's and csd's spectra of the segments), which
+#: is no output of its public answer: its schema names it, "kept_output": {"int": k, "field": "<the entry's field>"}
+#: (FunctionLayout.kept_slot, kept_field). A Session's function node that records and has an input requiring a gradient
+#: adds one array of this key to its block (as FUNCTION_KEEPS_THERE: no argument's name starts with "@"; one byte, never
+#: read; before FUNCTION_KEEPS_THERE when both are given): the call writes 1 into that int, the entry adds the field to the
+#: RESULT it mints, and the call names that field by this same word, which no public field has (a name that starts with "@"
+#: is never public: core/result_store.mojo `reindex`), so the node finds it without knowing any function's field. A
+#: standalone caller never gives the key and pays nothing; a function without the slot refuses it as any unknown argument.
+#: The same word is the question `function_device_read` answers 1 to for a function that has the slot.
+comptime FUNCTION_KEEPS_OUTPUT = "@kept"
 
 
 @always_inline
@@ -822,9 +833,14 @@ struct FunctionLayout(Movable):
     var signature: String
     # lane w998 (lane w930's need 14; schema "device_answers": {"int": k}, on a function with "entry_result"): the int
     # slot the call writes 1 into for a caller that keeps device answers (FUNCTION_KEEPS_THERE above), which the entry
-    # reads to answer its arrays as device fields; -1: the function has none. The LAST packed field: the numbers of the
-    # fields before it do not move
+    # reads to answer its arrays as device fields; -1: the function has none. Packed after every field before it, so the
+    # numbers of those do not move
     var answers_slot: Int
+    # lane w1026 (schema "kept_output": {"int": k, "field": "<name>"}, on a function with "entry_result"): the int slot the
+    # call writes 1 into for a caller that keeps the function's kept output (FUNCTION_KEEPS_OUTPUT above), and the name
+    # of the field the entry then adds to its RESULT; -1 and "": the function has none. The LAST packed fields
+    var kept_slot: Int
+    var kept_field: String
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -874,6 +890,8 @@ struct FunctionLayout(Movable):
         self.per_key_names = String("")
         self.signature = String("")
         self.answers_slot = -1
+        self.kept_slot = -1
+        self.kept_field = String("")
 
 
 # struct FunctionRoute: core/function_route_type.mojo (lane w55-fn-verify-tables, 2026-12-13: moved there unchanged,
@@ -1329,6 +1347,10 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
             if lay.answers_slot >= 0 and array_keys[k] == FUNCTION_KEEPS_THERE:
                 # lane w998: a Session's mark that it keeps device answers (`_call_body` reads it); no array of the
                 # function. Tested only on the way to the refusal of an unknown key: a call of known keys pays nothing
+                continue
+            if lay.kept_slot >= 0 and array_keys[k] == FUNCTION_KEEPS_OUTPUT:
+                # lane w1026: a Session's mark that it keeps the function's kept output (`_call_body` reads it); no array
+                # of the function. On the same way to the refusal of an unknown key
                 continue
             for j in range(len(e.params)):  # small-loop(the function's params: a refusal's words)
                 if e.params[j].name == array_keys[k]:
@@ -3155,6 +3177,8 @@ def function_device_read(plan: FunctionPlan, key: String) -> Int:
         # once per node per session, never by a call
         if key == FUNCTION_KEEPS_THERE:
             return 1 if plan.layout.answers_slot >= 0 and plan.layout.entry_result else 0
+        if key == FUNCTION_KEEPS_OUTPUT:  # lane w1026: whether the function has a kept output a recording node may ask for
+            return 1 if plan.layout.kept_slot >= 0 and plan.layout.entry_result else 0
         if key.startswith(FUNCTION_WRITES_NO_GRAD):
             # lane w998a: whether the reference writes this in-place array under no_grad: the roles the schema gives
             # the arrays PyTorch writes so, a "parameter" (torch.nn.init's tensor) and a "gradient"
@@ -3800,6 +3824,18 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         if lay.answers_slot >= 0 and len(array_keys) > 0 and array_keys[len(array_keys) - 1] == FUNCTION_KEEPS_THERE:
             _put_int(packed.words, lay.answers_slot, 1)
             held.lent = True
+    # lane w1026 (lane w917a's need 5): a caller that keeps the function's kept output (FUNCTION_KEEPS_OUTPUT: the block's
+    # last key, or the one before FUNCTION_KEEPS_THERE; a Session's recording node, no standalone caller) of a function with
+    # the slot: the entry is told, and the field it adds is named for the node after the call. One compare of a word of
+    # the plan for every other call, on every column
+    var keeps_output = False
+    if lay.kept_slot >= 0 and len(array_keys) > 0:
+        var last_key = len(array_keys) - 1
+        if last_key > 0 and array_keys[last_key] == FUNCTION_KEEPS_THERE:
+            last_key -= 1
+        if array_keys[last_key] == FUNCTION_KEEPS_OUTPUT:
+            _put_int(packed.words, lay.kept_slot, 1)
+            keeps_output = True
     # the lent values' element counts BEFORE the symbols are read from the ints (audit-p3-f6a N1: conformal's level
     # axis is confidence_level's length), the symbols a param gives (fft's n), the ones only the entry can decide (its
     # size call: audit-p3-f6b SN-SIZE), then the dsts against the outputs that exist in this call
@@ -4476,6 +4512,12 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             # lane AUDIT-W2-CORE: the call's own fields MOVE into the entry's RESULT (W2-CORE copied each field's bytes:
             # a copy of every kept output array per call)
             minted[].arrays.extend(kept^)
+            if keeps_output:
+                # lane w1026: the kept output the entry added, under the one name a node asks for it by (a name that
+                # starts with "@" is never public). One Bool for every other call of an entry that mints its RESULT
+                var named_at = _field_at(minted[].arrays, lay.kept_field)
+                if named_at >= 0:
+                    minted[].arrays[named_at].name = String(FUNCTION_KEEPS_OUTPUT)
             if lay.nested_outputs:
                 _nest_outputs(plan, items, minted[].arrays)  # lane adapters-thin (rows 2, 20)
             if lay.has_digest:
