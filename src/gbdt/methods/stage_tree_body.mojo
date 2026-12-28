@@ -102,16 +102,23 @@ def stage_class_rate(learning_rate: Float32, classes: Int, whole_step: Bool) -> 
     return Float32(identical_mul64(Float64(learning_rate), Float64(classes - 1)) / Float64(classes))
 
 
-def stage_constraints_check(split_constraints: List[TSplitConstraints], n_features: Int) raises:
+def stage_constraints_check(split_constraints: List[TSplitConstraints], n_features: Int, scored: Bool) raises:
     """The split constraints a stage fit carries (audit w707a): interaction groups, which only choose the features a
-    node may split on (HistGradientBoostingClassifier's interaction_cst with more than two classes). A monotone sign,
-    reg_alpha and max_delta_step bound the leaf values, which this driver estimates without bounds: refused. Once per
-    fit; nothing for a fit without constraints but the length test."""
+    node may split on (HistGradientBoostingClassifier's interaction_cst with more than two classes), and, in a driver
+    of the form that reads a scorer (`scored`; audit w1068a), HistGradientBoosting's bounded search
+    (`TSplitConstraints.rows_rule`: a monotone sign, or interaction groups under a loss the other search does not
+    carry), whose third search plane and leaf bounds that form alone holds. Every other monotone sign, reg_alpha and
+    max_delta_step bound the leaf values, which the driver estimates without bounds: refused. Once per fit; nothing for
+    a fit without constraints but the length test."""
     if len(split_constraints) == 0:
         return
     if len(split_constraints) != 1:
         raise Error("split_constraints holds the fit's one TSplitConstraints")
     split_constraints[0].check(n_features)
+    if split_constraints[0].rows_rule:
+        if not scored:
+            raise Error("the bounded search of HistGradientBoosting runs in the stage driver only under a scorer")
+        return
     if (split_constraints[0].has_monotone() or split_constraints[0].reg_alpha > Float32(0.0)
             or split_constraints[0].max_delta_step > Float32(0.0)):
         raise Error("one tree per class per stage takes interaction constraints only")

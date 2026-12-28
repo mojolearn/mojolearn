@@ -104,6 +104,9 @@ struct XlScoredSide(Movable):
     #: two classes' probabilities, n x 2 host words, where `open` was asked for them (on a GPU column the last of `blocks`)
     var pairs: List[Float32]
     var paired: Bool
+    #: the metric has tested `weights` over this side already: a caller that scores the same rows again and again sets it
+    #: after the first score, and the later ones walk them no more
+    var weights_read: Bool
 
     def __init__(out self, route: DeviceRoute, truth: Int, truth_cols: Int, numbers: Bool, weights: Int, rows: Int,
                  cols: Int):
@@ -119,6 +122,7 @@ struct XlScoredSide(Movable):
         self.words = List[Float32]()
         self.pairs = List[Float32]()
         self.paired = False
+        self.weights_read = False
 
     def open(mut self, responds: Bool = True, home: Bool = False, paired: Bool = False) raises:
         """The response's words: host memory, or on a GPU column a slot, with the true side and the weights put beside
@@ -326,6 +330,7 @@ struct XlRidgeScorer(Copyable, Movable):
         if len(self.labels) > 0:
             row.sel_at = Int(self.labels.unsafe_ptr())
             row.sel_n = len(self.labels)
+        row.w_read = side.weights_read
         var classes = self.classes
         var table = List[Int32]()
         if len(self.numbers) > 0:

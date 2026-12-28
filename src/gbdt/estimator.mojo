@@ -464,6 +464,9 @@ struct GbdtFitResult(Movable):
     #: the boosting loop's executed rounds and its time (`fit_loop_`,
     #: core/fit_loop_clock.mojo; lane ab-loop-mode)
     var fit_loop: FitLoop
+    #: the notice words of a scorer that decided when the fit stops
+    #: (`TrainedModel.notices`)
+    var notices: List[Float64]
 
 
 def gbdt_fit(
@@ -703,6 +706,7 @@ def gbdt_fit(
         learn_losses^,
         test_losses^,
         tm.fit_loop.copy(),
+        tm.notices.copy(),
     )
 
 

@@ -844,6 +844,9 @@ struct FitResult(Movable):
     #: the boosting loop's executed rounds and its time (the estimator's
     #: `fit_loop_`, core/fit_loop_clock.mojo; lane ab-loop-mode)
     var fit_loop: FitLoop
+    #: (audit w1068a) the notice words a scorer's metric left while it decided
+    #: when the fit stops (gbdt/stage_scorer.mojo `fit_notices`); empty here
+    var notices: List[Float64]
 
 
 @fieldwise_init
@@ -6359,7 +6362,7 @@ def fit_with_test(
     _ = tree_states^  # the level state's buffers before the context's
     return FitResult(
         losses^, test_losses^, detector.best_iteration, stopped_early,
-        tree_ctr^, fit_loop^,
+        tree_ctr^, fit_loop^, List[Float64](),
     )
 
 

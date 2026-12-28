@@ -2292,10 +2292,12 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             gbdt_host_ns_model_text(st, classes if class_trees else 1),
             len(st.losses), st_starts,
         )
-        return _fit_outcome(
+        var st_outcome = _fit_outcome(
             text^, st.best_iteration, st.stopped_early, st.losses.copy(),
             st.test_losses.copy(), st.fit_loop,
         )
+        swap(st_outcome.notices, st.notices)  # a scorer's; empty for every other fit
+        return st_outcome^
     if is_multi:
         # gbdt/host/gbdt_oracle_multiclass.mojo
         var multi_objective = GBDT_OBJ_MULTICLASS_OVA

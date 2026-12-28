@@ -83,7 +83,10 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TTreeStructureSearcherOptions,
     ns_variant_for,
 )
+from gbdt.methods.leaves_estimation.constrained_walk import LeafValueConstraints
 from gbdt.methods.leaves_estimation.doc_parallel_leaves_estimator import DeviceLeafPartitioner, LeafPartition
+from gbdt.metrics.percentile_body import leaf_is_solved
+from gbdt.options.split_constraints_admission import check_split_constraints_fit, split_constraints_rows_rule
 from gbdt.methods.stage_tree_body import (
     STAGE_OWN_CLASS_BORDER,
     stage_abs_residual,
@@ -111,7 +114,9 @@ from gbdt.models.add_non_symmetric_tree_doc_parallel import (
 )
 from gbdt.models.non_symmetric_tree import TNonSymmetricTree
 from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_GREATER, TAdditiveModel
-from gbdt.options.catboost_options import GROW_DEPTHWISE, GROW_LOSSGUIDE, LEAF_ESTIMATION_GRADIENT
+from gbdt.options.catboost_options import (
+    GROW_DEPTHWISE, GROW_LOSSGUIDE, LEAF_ESTIMATION_GRADIENT, is_second_order_score_function,
+)
 from gbdt.options.stage_options import GBDT_NO_SPLIT_GAIN, GbdtStageOptions
 from gbdt.overfitting_detector.overfitting_detector import OD_NONE, make_overfitting_detector
 from gbdt.targets.kernel.pointwise_targets import (
@@ -387,7 +392,25 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     )
     # whether a tree's own draw is read before its search: resolved once, one test a tree
     var reads_draw = options.bag_weight() or not IDN_NS_SCALE_DEVICE
-    stage_constraints_check(split_constraints, len(fold_counts))
+    stage_constraints_check(split_constraints, len(fold_counts), scored)
+    # (audit w1068a) HistGradientBoosting's bounded search beside a scorer, the ordinary loop's statements
+    # (gbdt/methods/doc_parallel_boosting.mojo `rows_rule`, `second_order`, `leaf_constrained`), resolved once per fit:
+    # the rows are a third search plane, which the searcher writes; the first plane is the Hessian under a Newton score;
+    # and the leaves are held to the tree's bounds unless the loss solves them. Read by the `scored` form only
+    var stat_planes = 2
+    var hessian_plane = False
+    var leaf_bounded = False
+    comptime if scored:
+        if split_constraints_rows_rule(split_constraints):
+            check_split_constraints_fit(
+                split_constraints[0], len(fold_counts), grow_policy, score_function, objective, approx_dim,
+                leaf_estimation_method, leaf_estimation_iterations,
+            )
+            if bootstrap_on:
+                raise Error("the bounded search of HistGradientBoosting runs without a bootstrap")
+            stat_planes = 3
+            hessian_plane = is_second_order_score_function(score_function)
+            leaf_bounded = not leaf_is_solved(leaf_estimation_method)
     var sm = device_multiprocessor_count(ctx)
     var layout = build_layout(fold_counts, one_hot)
 
@@ -426,7 +449,7 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
         )
 
     # ---- the planes, the row order and the reductions ----
-    var stats = ctx.enqueue_create_buffer[DType.float32](2 * n_rows)
+    var stats = ctx.enqueue_create_buffer[DType.float32](stat_planes * n_rows)
     var row_index = ctx.enqueue_create_buffer[DType.uint32](n_rows)
     var mse_blocks = (n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
     var fv = ctx.enqueue_create_buffer[DType.float32](1)
@@ -507,7 +530,11 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     var first_loss = 0 if starts_scored else 1
     var scorers = List[StageScorer]()
     var score_ws = List[StageScoreDevice]()
+    # whether the held-out scores are read, so each tree is added to them: not where a scorer reads the training rows
+    # alone (validation_fraction=None hands them over as the held-out rows too; audit w1068a)
+    var held_moves = has_test
     comptime if scored:
+        held_moves = options.score_held
         ctx.synchronize()
         scorers.append(StageScorer(
             options, stage_scorer_route[False](), n_rows, test.value().n_rows if has_test else 0, random_seed,
@@ -538,20 +565,22 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     for stage in range(n_estimators):
         if options.class_trees:
             # the stage's class scores: their loss (the last stage's: the Logloss value of each row's own-class margin
-            # at target 1; `stats` is free until the first class tree's gradients), and every class's margin
-            ctx.enqueue_function[stage_own_margins_kernel](
-                cursor.unsafe_ptr(), targets.unsafe_ptr(), Int32(n_rows), Int32(classes), own.unsafe_ptr(),
-                grid_dim=_stage_blocks(n_rows), block_dim=_STAGE_BLOCK,
-            )
-            launch_approximate[False](
-                ctx, OBJECTIVE_LOGLOSS, targets, weights, Int32(n_rows), own,
-                Int32(1) if has_weights else Int32(0), alpha, Float32(STAGE_OWN_CLASS_BORDER), stats, fv_part,
-                Int32(1), mag_part, Int32(0), mse_blocks,
-            )
-            ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
-                fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
-            )
-            ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
+            # at target 1; `stats` is free until the first class tree's gradients), and every class's margin. (audit
+            # w1068a) No loss is read under a scorer, whose value stands in its place: three launches and a copy a stage
+            comptime if not scored:
+                ctx.enqueue_function[stage_own_margins_kernel](
+                    cursor.unsafe_ptr(), targets.unsafe_ptr(), Int32(n_rows), Int32(classes), own.unsafe_ptr(),
+                    grid_dim=_stage_blocks(n_rows), block_dim=_STAGE_BLOCK,
+                )
+                launch_approximate[False](
+                    ctx, OBJECTIVE_LOGLOSS, targets, weights, Int32(n_rows), own,
+                    Int32(1) if has_weights else Int32(0), alpha, Float32(STAGE_OWN_CLASS_BORDER), stats, fv_part,
+                    Int32(1), mag_part, Int32(0), mse_blocks,
+                )
+                ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+                    fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
+                )
+                ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
             ctx.enqueue_function[stage_margins_kernel](
                 cursor.unsafe_ptr(), Int32(n_rows), Int32(classes), margins.unsafe_ptr(),
                 grid_dim=_stage_blocks(class_cells), block_dim=_STAGE_BLOCK,
@@ -587,16 +616,32 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                 stage_alpha = percentile_lower_device(
                     ctx, quantile_ws[0], abs_res, weights, has_weights, n_rows, options.huber_level,
                 )
-            launch_approximate[False](
-                ctx, grad_objective, tree_targets, weights, Int32(n_rows), point,
-                Int32(1) if has_weights else Int32(0), stage_alpha, border, stats, fv_part, Int32(1),
-                mag_part, Int32(0) if bootstrap_on else Int32(1), mse_blocks,
-            )
-            if not options.class_trees:
-                ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
-                    fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
+            comptime if scored:
+                # (audit w1068a) the gradient planes alone (no loss is read under a scorer), the first the Hessian's for
+                # the bounded search of a Newton score
+                if hessian_plane:
+                    launch_approximate[False, True](
+                        ctx, grad_objective, tree_targets, weights, Int32(n_rows), point,
+                        Int32(1) if has_weights else Int32(0), stage_alpha, border, stats, fv_part, Int32(0),
+                        mag_part, Int32(0) if bootstrap_on else Int32(1), mse_blocks,
+                    )
+                else:
+                    launch_approximate[False](
+                        ctx, grad_objective, tree_targets, weights, Int32(n_rows), point,
+                        Int32(1) if has_weights else Int32(0), stage_alpha, border, stats, fv_part, Int32(0),
+                        mag_part, Int32(0) if bootstrap_on else Int32(1), mse_blocks,
+                    )
+            else:
+                launch_approximate[False](
+                    ctx, grad_objective, tree_targets, weights, Int32(n_rows), point,
+                    Int32(1) if has_weights else Int32(0), stage_alpha, border, stats, fv_part, Int32(1),
+                    mag_part, Int32(0) if bootstrap_on else Int32(1), mse_blocks,
                 )
-                ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
+                if not options.class_trees:
+                    ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+                        fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
+                    )
+                    ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
             if bootstrap_on:
                 if k > 0:
                     ctx.enqueue_copy(dst_buf=boot_seeds, src_buf=stage_seeds)
@@ -720,11 +765,20 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                 for i in range(len(medians)):  # driver-loop: over the tree's leaf values
                     values.append(stage_huber_leaf(medians[i], clipped[i]))
             else:
+                var bounds = Optional[LeafValueConstraints]()
+                comptime if scored:
+                    if leaf_bounded:
+                        # this tree's value bounds in the model's bin order, which the search left (the ordinary loop's)
+                        if len(dws) != 1 or len(dws[0].cons) != 1:
+                            raise Error("constrained fit: the searcher left no constraint workspace")
+                        bounds = Optional(LeafValueConstraints(
+                            dws[0].cons[0].d_bin_bounds.copy(), dws[0].cons[0].signed, Float32(0.0), Float32(0.0),
+                        ))
                 _estimate_and_apply(
                     ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, leaf_rows,
                     leaf_weighted, point, tree_objective, alpha, estimator_alpha, border, l2_leaf_reg, sm,
                     leaf_estimation_method, 0, leaf_estimation_iterations, rate, values, not_pd, trace, stage_times,
-                    tag + ".leaves.estimated", est_ws,
+                    tag + ".leaves.estimated", est_ws, cons=bounds^,
                 )
             if len(values) != n_bins:
                 raise Error("the estimator returned " + String(len(values)) + " values for a stage tree of "
@@ -741,7 +795,7 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                 tree.dim = 1
                 var own_plane = cursor.create_sub_buffer[DType.float32](k * n_rows, n_rows)
                 add_non_symmetric_tree_to_cursor(ctx, layout, tree, cindex, n_rows, own_plane)
-                if has_test:
+                if held_moves:
                     ref arm = test.value()
                     var held_plane = arm.cursor.create_sub_buffer[DType.float32](k * arm.n_rows, arm.n_rows)
                     add_non_symmetric_tree_to_cursor(ctx, layout, tree, arm.cindex, arm.n_rows, held_plane)
@@ -754,7 +808,7 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                     # the two estimates moved `work`: the scores take the leaf's one value here
                     add_non_symmetric_tree_to_cursor(ctx, layout, tree, cindex, n_rows, cursor)
             model.add_non_symmetric_model(tree^)
-            if has_test and not options.class_trees:
+            if held_moves and not options.class_trees:
                 _apply_last_tree_to_test(ctx, model, layout, test.value(), approx_dim, learning_rate)
             _ = part^  # past the estimation's drain
             _ = point^
@@ -829,10 +883,13 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     _ = len(boot_mag_part)
     _ = len(leaf_sums) + len(parts) + len(est_ws) + len(root_rows) + len(abs_res) + len(work)
     _ = len(drawn) + len(quantile_ws)
+    var notices = List[Float64]()
+    comptime if scored:
+        notices = scorers[0].fit_notices()
     _ = len(score_ws) + len(scorers)
     _ = h_huber^
     _ = h_fv^
     _ = h_mags^
     return FitResult(
-        losses^, test_losses^, detector.best_iteration, stopped_early, List[TreeCtrFit](), fit_loop^,
+        losses^, test_losses^, detector.best_iteration, stopped_early, List[TreeCtrFit](), fit_loop^, notices^,
     )

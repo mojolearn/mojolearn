@@ -3548,6 +3548,7 @@ def train(
     )
     # the Plain loop's rounds and time (`fit_loop_`, lane ab-loop-mode)
     trained.fit_loop = fit_result.fit_loop.copy()
+    trained.notices = fit_result.notices.copy()  # (a scorer's, gbdt/stage_scorer.mojo; empty for every other fit)
     return trained^
 
 

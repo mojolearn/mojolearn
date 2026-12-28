@@ -16,9 +16,7 @@ from gbdt.models.binary_link_body import binary_positive
 from gbdt.models.kernel.resident_link import (
     LINK_BLOCK, LINK_RAW, class_codes_link_kernel, class_softmax_link_kernel, exp_link_kernel, resident_link_kernel,
 )
-from gbdt.stage_scorer import (
-    STAGE_RESPONSE_CODES, STAGE_RESPONSE_DECISION, STAGE_RESPONSE_PROBA, STAGE_RESPONSE_VALUE, StageScorer,
-)
+from gbdt.stage_scorer import STAGE_RESPONSE_CODES, STAGE_RESPONSE_PROBA, STAGE_RESPONSE_VALUE, StageScorer
 
 comptime _SCORE_MAX_BLOCKS = 65535
 
@@ -73,6 +71,7 @@ struct StageScoreDevice(Movable):
     var picked: DeviceBuffer[DType.uint32]
     var gathered: DeviceBuffer[DType.float32]
     var answer: DeviceBuffer[DType.float32]
+    var codes: DeviceBuffer[DType.int32]  # `answer`'s words, where the response is int32 class codes
     var no_u64: DeviceBuffer[DType.uint64]
     var no_i64: DeviceBuffer[DType.int64]
 
@@ -82,6 +81,7 @@ struct StageScoreDevice(Movable):
         self.picked = ctx.enqueue_create_buffer[DType.uint32](max(sampled, 1))
         self.gathered = ctx.enqueue_create_buffer[DType.float32](planes * rows)
         self.answer = ctx.enqueue_create_buffer[DType.float32](max(scorer.train.cols, 1) * rows)
+        self.codes = self.answer.create_sub_buffer[DType.int32](0, rows)
         self.no_u64 = ctx.enqueue_create_buffer[DType.uint64](1)
         self.no_i64 = ctx.enqueue_create_buffer[DType.int64](1)
         if sampled > 0:
@@ -94,7 +94,7 @@ struct StageScoreDevice(Movable):
         metric. Twice an iteration at most."""
         var count = scorer.rows(held)
         var sampled = not held and len(scorer.picked) > 0
-        var sign = scorer.scorer.sign() if scorer.kind == STAGE_RESPONSE_DECISION else Float32(1.0)
+        var sign = scorer.sign
         var source = raw.copy()  # (handles)
         var point = raw.copy()
         if sampled:
@@ -122,15 +122,15 @@ struct StageScoreDevice(Movable):
             else:
                 linked = False
         elif scorer.kind == STAGE_RESPONSE_CODES:
-            var codes = self.answer.create_sub_buffer[DType.int32](0, count)  # int32 codes in the four-byte words
             if many:
                 ctx.enqueue_function[class_codes_link_kernel](
-                    point.unsafe_ptr(), codes.unsafe_ptr(), Int32(count), Int32(planes), grid_dim=blocks,
+                    point.unsafe_ptr(), self.codes.unsafe_ptr(), Int32(count), Int32(planes), grid_dim=blocks,
                     block_dim=LINK_BLOCK,
                 )
             else:
                 ctx.enqueue_function[binary_prediction_kernel[False, DType.int32]](
-                    point.unsafe_ptr(), codes.unsafe_ptr(), Int32(count), grid_dim=(count + 255) // 256, block_dim=256,
+                    point.unsafe_ptr(), self.codes.unsafe_ptr(), Int32(count), grid_dim=(count + 255) // 256,
+                    block_dim=256,
                 )
         elif scorer.kind == STAGE_RESPONSE_PROBA:
             if many:

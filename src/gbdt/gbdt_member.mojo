@@ -135,6 +135,7 @@ from core.member_abi import MEMBER_CW_GIVEN
 from core.member_fit_names import MEMBER_COLUMN_BY_NAME, MEMBER_FIT_NAMES_AT  # (lane w1056) a constraint by column name
 from core.member_label_one import member_label_words_read  # (audit w1056a) a fit's option words as a list
 from core.member_label_one import member_label_words  # (lane w1068) a scorer's labels
+from core.member_notices import MEMBER_NOTICE_WORDS
 from core.member_labels_types import MemberLabels
 from gbdt.gbdt_sk_words import (
     GBDT_SK_WORDS as _SK_WORDS, GBDT_SK_W_MF_FORM as _SK_W_MF_FORM, GBDT_SK_W_MF_VALUE as _SK_W_MF_VALUE,
@@ -205,7 +206,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_HOME_DEVICE, MEMBER_GIL_FREE, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
     MEMBER_CAN_CLASSIFIER, MEMBER_CAN_IMPORTANCES, MEMBER_BLOCK_FEATURE_IMPORTANCES,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_FIT_OPTIONS,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_FIT_OPTIONS, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -490,8 +491,12 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     #: (lane w707b) the starting scores of output columns 1, 2, ... of a MultiClass model that starts at its classes'
     #: shares (`bias` is column 0's); empty for every other model. Read from the text, which holds them
     var bias_rest: List[Float64]
+    #: (audit w1068a) the last fit's notices (core/member_notices.mojo triples): what the metric of a scorer that decided
+    #: when to stop warned of (HistGradientBoosting's `scoring`); empty for every other fit
+    var notices: List[Float64]
 
     def __init__(out self):
+        self.notices = List[Float64]()
         self.bias_rest = List[Float64]()
         self.kind = _KIND_BOOSTER
         self.config = GbdtConfig()
@@ -578,6 +583,7 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].fitted = False
     slot[].class_trees = False
     slot[].bias_rest = List[Float64]()
+    slot[].notices = List[Float64]()
     slot[].text = String("")
     slot[].learn = List[Float64]()
     slot[].oob = List[Float64]()  # (lane w520-s4a)
@@ -2164,12 +2170,9 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
         slot[].config.od_pvalue = GBDT_UNSET
         slot[].config.od_wait = -1
     elif slot[].sk[_SK_W_SCORING] != 0.0:
-        # (lane w1068) a scorer decides: the rule reads the scorer's own number, so no loss's factor
-        if slot[].config.constraints != "" and String(slot[].config.constraints.split(" ")[5]) != "0":
-            # (the bounded split search is the ordinary loop's; the stage driver, which scores, estimates leaves without
-            # bounds: gbdt/methods/stage_tree_body.mojo `stage_constraints_check`)
-            raise Error("NotImplementedError: " + _sk_name(slot) + ": early stopping by a scorer is not implemented "
-                + "with monotonic_cst; use scoring='loss', or leave monotonic_cst None")
+        # (lane w1068) a scorer decides: the rule reads the scorer's own number, so no loss's factor. (audit w1068a) With
+        # monotonic_cst or interaction_cst too: the driver that scores holds the bounded search
+        # (gbdt/methods/stage_tree_body.mojo `stage_constraints_check`)
         slot[].config.od = String("sklearn_hgb")
     var form = Int(slot[].sk[_SK_W_MF_FORM])
     var k = cols
@@ -2754,6 +2757,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
                 swap(slot[].text, warm.text)
                 slot[].rate = rate
             slot[].max_features = sk_features  # (audit w707a) scikit-learn sets max_features_ before it counts the stages
+            slot[].notices = List[Float64]()  # (this fit scored nothing)
             return
         # (lane w1067) a kept model of three classes or more holds one tree per class already (every such fit grows
         # them; `gbdt_text_class_stages`, which turned a kept model of shared trees into that form, is gone with them)
@@ -2842,6 +2846,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     slot[].bias = gbdt_bias_of(outcome.text, slot[].bias_rest)  # `_clear` emptied the list
     swap(slot[].text, outcome.text)  # by swap: `outcome` is read after (moving a field out of it is refused)
     swap(slot[].learn, outcome.learn)
+    swap(slot[].notices, outcome.notices)
     # The held-out curve (`test_loss_curve_`: None without an eval set).
     slot[].has_test = scored
     if scored:
@@ -4360,8 +4365,9 @@ def _capabilities(kind: Int, loss: String) -> Int:
     nan_mode='Forbidden' (NaN; infinities reach the kernel), and predict
     does not test X (the classifier tests its margins, not X). No
     MEMBER_BORROWS_FIT: the state owns its text (the classifier's float32
-    targets are freed when its fit returns). No MEMBER_CAN_NOTICES: the
-    fits raise no warnings (the adapters' doors raise none either)."""
+    targets are freed when its fit returns). MEMBER_CAN_NOTICES (audit
+    w1068a): the scikit-learn kinds, whose fit may stop by a scorer: its
+    metric's warnings; the other kinds' fits raise none."""
     # MEMBER_GIL_FREE (THE GIL RULE): every operation of both kinds is traced
     # (fx-gil-RESULT.md, "gbdt"): the route entry is marked `entry_ref_gil_free`
     # at every operation, the image's operations never touch the GIL, and the
@@ -4384,10 +4390,11 @@ def _capabilities(kind: Int, loss: String) -> Int:
     var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
                 | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_GIL_FREE | MEMBER_CAN_IMPORTANCES)
     if kind == _KIND_CLASSIFIER:
-        return mask | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE | MEMBER_CAN_CLASSIFIER
+        return (mask | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE | MEMBER_CAN_CLASSIFIER
+                | MEMBER_CAN_NOTICES)
     if kind == _KIND_REGRESSOR:
         # lane w3f3-c: its own score (`_score_r2`, the adapter's float32 R^2)
-        return mask | MEMBER_CAN_SCORE
+        return mask | MEMBER_CAN_SCORE | MEMBER_CAN_NOTICES
     if kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED:
         return mask
     if _multi_output(loss) or _binary(loss):
@@ -4612,6 +4619,11 @@ def _operate[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: Int)
         _predict(slot, call)
     elif operation == MEMBER_OP_PREDICT_PROBA:
         _proba(slot, call)
+    elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # the last fit's notices (core/member_notices.mojo), rows 0: none
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
