@@ -95,7 +95,7 @@ from core.sha256 import Sha256
 from core.fitted_digest import fitted_digest_hex
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_text_bytes, archive_contiguous_strides
 from transformer.generation_buffers_impl import generation_ids_into
-from transformer.generation_policy_impl import GenerationSamplingScratch
+from transformer.generation_policy_impl import GenerationSamplingScratch, generation_warp_rows
 from transformer.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2
 from transformer.causal_owner import (
     causal_positions_admit, causal_state_refusals, CausalModelWords, CausalLeaseWord, causal_lease_take,
@@ -103,7 +103,7 @@ from transformer.causal_owner import (
     CAUSAL_LEASE_TAKEN,
 )
 from transformer.causal_lm_entry_table_sessions import (
-    CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE, CAUSAL_SESSION_DECODE_CREATE,
+    CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE, CAUSAL_SESSION_WARP, CAUSAL_SESSION_DECODE_CREATE,
     CAUSAL_SESSION_DECODE_CLOSE, CAUSAL_SESSION_LM_CREATE, CAUSAL_SESSION_LM_FORWARD, CAUSAL_SESSION_LM_CLOSE,
 )
 from core.device_route import VENDOR_CUDA
@@ -2417,6 +2417,25 @@ def causal_core_generate(mut m: CausalCoreModel, var prompt: List[Int32], b: Int
     _ = len(tail)
     _ = len(prompt)
     return out^
+
+
+def causal_core_warped_scores(m: CausalCoreModel, steps: List[Float32], wrote: Int, b: Int, o: CausalOptions) raises -> List[Float32]:
+    """generate's output_scores of a sampled call (lane w1047; Hugging Face's processed scores): `steps`, the logits of each
+    generated token (wrote x b rows of V), after temperature, top_k and top_p as the pick applied them (a top_k above the
+    vocabulary is the vocabulary: transformer/causal_options_core.mojo). On the device of a GPU column through the model's
+    session entry, on the host's cores of the CPU column: one body a score. Only when asked, once a call."""
+    var top_k = min(o.top_k, m.v)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var workspace = GenerationSamplingScratch()
+        return generation_warp_rows(steps, wrote, b, m.v, Float32(o.temperature), top_k, o.top_p, workspace)
+    else:
+        var scores = List[Float32](unsafe_uninit_length=len(steps))  # every word written by the run
+        var a: List[Int] = [Int(steps.unsafe_ptr()), Int(scores.unsafe_ptr())]
+        var words: List[Int] = [wrote * b, m.v, top_k]
+        var floats: List[Float64] = [o.temperature, o.top_p]
+        _ = entry_ref_call(m.sessions, CAUSAL_SESSION_WARP, a, words, floats)
+        _ = len(steps)  # read through its address above
+        return scores^
 
 
 def causal_text_chunk(mut s: CausalCoreStream, ids: List[Int32], b: Int, wrote: Int, decoded: List[UInt8],

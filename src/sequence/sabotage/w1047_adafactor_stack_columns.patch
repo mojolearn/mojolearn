@@ -1,0 +1,12 @@
+diff --git a/sequence/adafactor.mojo b/sequence/adafactor.mojo
+--- a/sequence/adafactor.mojo
++++ b/sequence/adafactor.mojo
+@@ -276,7 +276,7 @@
+     var R = a.i0
+     var C = a.i1
+     var b = t // C
+-    var nrm = ftz(identical_sqrt(_sumsq(a.p0, b * R * C + t - b * C, R, C)))
++    var nrm = ftz(identical_sqrt(_sumsq(a.p0, t - b * C, R, C)))  # SABOTAGE w1047-adafactor-stack-columns: every matrix's columns read from the first, both columns
+     st(a.p1, t, lerp(ld(a.p1, t), div(mul(nrm, nrm), Float32(R)), w))
+
+

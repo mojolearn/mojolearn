@@ -162,9 +162,9 @@ classdef CausalLM < mojolearn.Model
             %   resident: True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default
             %     (bool, default false).
             %   output_scores: Also return scores: the prediction scores of each generated token, (n, B, V), Hugging
-            %     Face's scores. Served without a warper (greedy, or temperature 1, top_k 0 and top_p 1), where Hugging
-            %     Face's processed scores are the logits; with temperature, top_k or top_p warping it raises
-            %     NotImplementedError naming output_logits (bool, default false).
+            %     Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are the logits;
+            %     otherwise the logits divided by temperature, minus infinity at each token top_k or top_p removed
+            %     (bool, default false).
             %   output_logits: Also return logits: for each generated token, the logits of the position it is chosen
             %     from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the
             %     generated ids after the decode; asking for them costs that forward, not asking costs nothing (bool,
@@ -175,8 +175,8 @@ classdef CausalLM < mojolearn.Model
             %   return_dict_in_generate: Accepted for Hugging Face's signature: the result always holds ids (Hugging
             %     Face's sequences) and, when asked, scores and logits (bool, default false).
             %   Returns ids: (B, L + n): the prompt then up to max_new_tokens continuation ids.
-            %   Returns scores: With output_scores=True: (n, B, V), each generated token's prediction scores (the
-            %     logits, without a warper).
+            %   Returns scores: With output_scores=True: (n, B, V), each generated token's prediction scores: the
+            %     logits, or what temperature, top_k and top_p made of them.
             %   Returns logits: With output_logits=True: (n, B, V), for each generated token the logits of the position
             %     it is chosen from.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('generate', varargin{:});

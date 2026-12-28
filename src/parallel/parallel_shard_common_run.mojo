@@ -3,7 +3,6 @@
 """Typed parts of the parallel shard driver (RUN): the driver read shift, the numerical
 operation names, the dtype item table, the driver negative control's switch and the trace records
 (`ShardTraceRecord`). The pool is a typed record of the process pool door."""
-from std.memory import unsafe_memcpy
 from std.os import getenv
 from core.shared_slot import SharedSlot
 from core.device_plan import device_plan_logical
@@ -203,14 +202,6 @@ def shard_worker_of(block: Int, workers: Int) -> Int:
 def shard_rows_admit(lo: Int, hi: Int, rows: Int) raises:
     if lo < 0 or hi > rows or hi < lo:
         raise Error("ValueError: shard rows outside the source")
-
-
-def shard_block_copy(dst: Int, src: Int, bytes: Int):
-    """`bytes` bytes from `src` to `dst` (one shard's block, back to back:
-    one transfer, as before)."""
-    if bytes > 0:
-        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
-                      src=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=src), count=bytes)
 
 
 def shard_join_block(same_dtype: Bool, cursor: Int, rows: Int, total: Int) raises:

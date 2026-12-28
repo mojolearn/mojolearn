@@ -61,21 +61,12 @@ def optimizer_validate_nesterov_dampening(dampening: Float64) raises:
 # 39dcd3ae75 finds only these definitions); recoverable at 39dcd3ae75)
 
 
-def optimizer_profile_available(available: Bool, profile: String) raises:
-    if not available:
-        # names the profile, as the trainer refusal did before 7109a1204d moved it into Mojo
-        raise Error("NotImplementedError: mojolearn optimizer: numeric profile '" + profile
-            + "' has not passed its training gates and is refused for training")
-
-
 def optimizer_keyword_refusal(key: String, where: String) raises:
     """The fixed public keyword policy, independent of Python module dictionaries."""
     if key == "dropout":
         raise Error("NotImplementedError: mojolearn." + where + ": " + "dropout is not an optimizer option. Use `Generator(seed).dropout(x, p)`, and `Generator.dropout_backward(dy, key)` for its gradient.")
     if key == "distributed" or key == "world_size" or key == "rank":
         raise Error("NotImplementedError: mojolearn." + where + ": " + "distributed training is not an optimizer option: average the replicas' gradients with step_all_reduce(replica_grads, world_size=...), after join(address, ranks, world_size) when the replicas run in several processes")
-    if key == "amsgrad":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported. Leave amsgrad=False")
     if key == "foreach":
         raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported: it chooses how PyTorch runs the call, not its result. Leave foreach unset")
     if key == "fused":
