@@ -19,8 +19,8 @@ task, DEVIATION 5900), written in place, no stage list.
 
 LANES (lane neural-pass8). Inside a task, `HOST_FW` elements advance together
 through `adam_lanes`: `adam_element_oracle`'s fourteen statements (since lane
-w995 the SAME function, sequence/opt_torch_body.mojo `torch_adam_lanes`, read
-at the lane width through `LaneSeams`) with each
+w995 the SAME function, sequence/opt_torch_body.mojo `torch_adam_step`, on
+`HostLanes`) with each
 scalar seam replaced by its lane twin that equals it on every bit pattern:
 `ftz` -> `ftz_lanes`, `identical_mul` (the fenced product) -> `pinned_mul_lanes`,
 `identical_mul_add` (one fma) -> `identical_mul_add_simd`, `identical_sqrt`
@@ -59,43 +59,48 @@ from training.checks.optimizer_contract import (
     step_scalars,
 )
 from training.checks.optimizer_oracle import adam_element_oracle
-from sequence.opt_torch_body import OptSeams, torch_adam_lanes
+from sequence.opt_torch_body import AdamValue, torch_adam_step
 
 #: Scalar operations per element, for the task split only (a schedule knob).
 comptime ADAM_ELEMENT_WORK = 24
 
 
-struct LaneSeams(OptSeams):
-    """The element body's statements on the host's HOST_FW lanes, each the lane twin that equals the scalar seam on
-    every bit pattern (module note): `ftz` -> `ftz_lanes`, the fenced product -> `pinned_mul_lanes`, the one fused
+@fieldwise_init
+struct HostLanes(AdamValue):
+    """The host's HOST_FW lanes: the element body's statements, each the lane twin that equals the scalar one on every
+    bit pattern (module note): `ftz` -> `ftz_lanes`, the fenced product -> `pinned_mul_lanes`, the one fused
     multiply-add -> `identical_mul_add_simd`, `portable_sqrtf` -> `sqrt_lanes`, `portable_divf` -> `div_lanes`, each
     flushed. The tuned lane kernels stay what the lanes run: the body only orders them."""
-    comptime W = HOST_FW
+    var v: F32V
 
     @staticmethod
     @always_inline
-    def flush(x: F32V) -> F32V:
-        return ftz_lanes(x)
+    def every(x: Float32) -> Self:
+        return Self(F32V(x))
 
-    @staticmethod
     @always_inline
-    def product(a: F32V, b: F32V) -> F32V:
-        return ftz_lanes(pinned_mul_lanes(a, b))
+    def flushed(self) -> Self:
+        return Self(ftz_lanes(self.v))
 
-    @staticmethod
     @always_inline
-    def fused(a: F32V, b: F32V, c: F32V) -> F32V:
-        return ftz_lanes(identical_mul_add_simd[HOST_FW](a, b, c))
+    def plus(self, rhs: Self) -> Self:
+        return Self(ftz_lanes(self.v + rhs.v))
 
-    @staticmethod
     @always_inline
-    def root(x: F32V) -> F32V:
-        return ftz_lanes(sqrt_lanes(x))
+    def times(self, rhs: Self) -> Self:
+        return Self(ftz_lanes(pinned_mul_lanes(self.v, rhs.v)))
 
-    @staticmethod
     @always_inline
-    def quotient(a: F32V, b: F32V) -> F32V:
-        return ftz_lanes(div_lanes(a, b))
+    def times_plus(self, rhs: Self, addend: Self) -> Self:
+        return Self(ftz_lanes(identical_mul_add_simd[HOST_FW](self.v, rhs.v, addend.v)))
+
+    @always_inline
+    def root(self) -> Self:
+        return Self(ftz_lanes(sqrt_lanes(self.v)))
+
+    @always_inline
+    def over(self, rhs: Self) -> Self:
+        return Self(ftz_lanes(div_lanes(self.v, rhs.v)))
 
 
 @always_inline
@@ -103,12 +108,12 @@ def adam_lanes(p_in: F32V, g_in: F32V, m_in: F32V, v_in: F32V,
                cfg: OptimizerConfig, sc: StepScalars) -> Tuple[F32V, F32V, F32V]:
     """`adam_element_oracle` on every lane: `(p_out, m, v)`. Contract 7.2,
     seams O1 through O14: sequence/opt_torch_body.mojo's one element body
-    (`torch_adam_lanes`) with the lane seams (`LaneSeams` above; lane w995: the
-    fourteen statements were written a second time here)."""
-    var r = torch_adam_lanes[LaneSeams](
-        p_in, g_in, m_in, v_in, cfg.kind == OPT_ADAMW, cfg.weight_decay, sc.decay_mul, cfg.beta1, sc.c1,
-        cfg.beta2, sc.c2, sc.rt_bc2, cfg.eps, sc.step_size)
-    return (r[0], r[1], r[2])
+    (`torch_adam_step`) on `HostLanes` (lane w995: the fourteen statements were
+    written a second time here)."""
+    var r = torch_adam_step(
+        HostLanes(p_in), HostLanes(g_in), HostLanes(m_in), HostLanes(v_in), cfg.kind == OPT_ADAMW, cfg.weight_decay,
+        sc.decay_mul, cfg.beta1, sc.c1, cfg.beta2, sc.c2, sc.rt_bc2, cfg.eps, sc.step_size)
+    return (r.p.v, r.m.v, r.v.v)
 
 
 def adam_host_rows(

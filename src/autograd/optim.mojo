@@ -56,10 +56,11 @@ from sequence.ops import (
 from std.memory import bitcast
 from autograd.ops import ag_fold_block
 from autograd.composed_ops import OP_AGC_OPT_FINISH, AGC_FINISH_TENSORS, agc_set_bound
-from checks.numerics import ftz, identical_cos, identical_div, identical_mul, identical_mul64, identical_pow64, identical_sqrt
+from checks.numerics import ftz, identical_cos, identical_div, identical_mul, identical_pow64, identical_sqrt
 # lane w703a: the clip in the contract's order (its leaf rule, its fused step, LAMB's table readers)
 from checks.numerics import identical_mul_add
-from sequence.opt_torch_body import torch_beta_power  # lane w995: the one bias-correction rule
+from sequence.opt_torch_body import torch_adam_scalars, torch_beta_power  # lane w995: the one bias-correction rule
+from sequence.opt_torch_scalars64 import torch_nadam_scalars
 from core.gemm_contract_leaf import contract_leaf_size
 from sequence.adafactor import lamb_seg_of, lamb_ti
 
@@ -681,37 +682,34 @@ def optimizer_scalars(
     var b1 = cfg.f1()
     var b2 = cfg.f2()
     var k = cfg.kind
-    if k == OPT_ADAM or k == OPT_ADAMW or k == OPT_ADAMAX or k == OPT_NADAM or k == OPT_SK_ADAM:
-        # lane w995 (2026-12-28): THE ONE BIAS-CORRECTION RULE (sequence/opt_torch_body.mojo torch_beta_power, powers
-        # by squaring: a function of t alone), as opt_scalars now takes it; these two words were a running product
-        # (one product a step). The state keeps them (checkpoints store them) and never reads them. BITS CHANGE
-        # from step 4, on every column together. Per step, on the host, about 2 log2(t) products for two.
+    # THE ONE BIAS-CORRECTION RULE (lane w995, 2026-12-28): beta^t by squaring, a function of t alone
+    # (sequence/opt_torch_body.mojo torch_beta_power; NAdam's float64 scalars sequence/opt_torch_scalars64.mojo), as
+    # opt_scalars takes it. pw1 and pw2 are kept because checkpoints store them; nothing reads them. They were a
+    # product a step: BITS CHANGE from step 4 on every column together.
+    if k == OPT_ADAM or k == OPT_ADAMW:
+        var adam = torch_adam_scalars(lr, b1, b2, t)
+        st.pw1 = adam[0]
+        st.pw2 = adam[1]
+        f5 = adam[4]
+        f6 = adam[5]
+    elif k == OPT_SK_ADAM:
+        # scikit-learn's AdamOptimizer: lr_t = lr sqrt(1 - beta2^t) / (1 - beta1^t), t one-based
         st.pw1 = torch_beta_power(b1, t)
         st.pw2 = torch_beta_power(b2, t)
-    if k == OPT_ADAM or k == OPT_ADAMW:
-        f5 = ftz(identical_div(lr, Float32(1.0) - st.pw1))
-        f6 = ftz(identical_sqrt(Float32(1.0) - st.pw2))
-    elif k == OPT_SK_ADAM:
         f5 = ftz(identical_div(ftz(identical_mul(lr, ftz(identical_sqrt(Float32(1.0) - st.pw2)))),
                                Float32(1.0) - st.pw1))
     elif k == OPT_ADAMAX:
+        st.pw1 = torch_beta_power(b1, t)
+        st.pw2 = torch_beta_power(b2, t)
         f5 = ftz(identical_div(lr, Float32(1.0) - st.pw1))
     elif k == OPT_NADAM:
-        # torch _single_tensor_nadam (see sequence/recurrent.mojo::opt_scalars)
-        var md = Float64(f7)
-        var b164 = Float64(b1)
-        # CONTRACTION CENSUS (lane w95-census-b, 2026-12-14, box job cpc1-0018: this function and its inlined copies
-        # in program_runtime _train_program_control fused 2 on host, sm_89 and gfx942): every float64 product that
-        # meets an addition or subtraction is pinned, as sequence/recurrent.mojo opt_scalars. Bits change (NAdam's
-        # step scalars) on every column together.
-        var mu = identical_mul64(b164, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t) * md)))
-        var mu_next = identical_mul64(b164, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t + 1) * md)))
-        st.mu_prod = ftz(identical_mul(st.mu_prod, Float32(mu)))
-        var mp = Float64(st.mu_prod)
-        var lr64 = Float64(lr)
-        f5 = Float32(1.0) - st.pw2
-        f6 = Float32(-lr64 * (1.0 - mu) / (1.0 - mp))
-        f7 = Float32(-lr64 * mu_next / (1.0 - identical_mul64(mp, mu_next)))
+        var nadam = torch_nadam_scalars(lr, b1, b2, f7, t, st.mu_prod)
+        f5 = nadam[0]
+        f6 = nadam[1]
+        f7 = nadam[2]
+        st.mu_prod = nadam[3]
+        st.pw1 = nadam[4]
+        st.pw2 = nadam[5]
     elif k == OPT_ADAGRAD:
         f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(t - 1), b1))))
     return (f5, f6, f7)

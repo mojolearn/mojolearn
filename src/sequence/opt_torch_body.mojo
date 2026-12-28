@@ -60,125 +60,120 @@ def torch_sgd_element[FAST: Bool](
     return (_fused[FAST](neg_lr, g, p), b, g)  # S5, FUSED
 
 
-trait OptSeams:
-    """The five rounded statements the Adam element body is written in, at one width W: one element (W = 1, the
-    device kernels and the host oracle) or the host's W lanes (training/optimizer_host_rows.mojo `LaneSeams`, whose
-    lane statements equal the scalar ones on every bit pattern: training/checks/host_lanes_sqrt_check.mojo). Static
-    and inlined: a seam is the statement it names, no call remains in a kernel or a host loop."""
-    comptime W: Int
+trait AdamValue(TrivialRegisterPassable):
+    """What the Adam element body computes with: one element (`OneElement`, the device kernels and the host oracle) or
+    the host's lanes (training/optimizer_host_rows.mojo `HostLanes`, whose statements equal the scalar ones on every
+    bit pattern: training/checks/host_lanes_sqrt_check.mojo). Each method is ONE rounded statement, inlined: no call
+    remains in a kernel or a host loop. (The form of ensemble/block_scan.mojo BlockScanElement: the width is the
+    implementing type's own, never a word of the trait's signatures.)"""
 
     @staticmethod
-    def flush(x: SIMD[DType.float32, Self.W]) -> SIMD[DType.float32, Self.W]: ...
+    def every(x: Float32) -> Self:
+        """The host scalar x on every lane."""
+        ...
 
-    @staticmethod
-    def product(a: SIMD[DType.float32, Self.W], b: SIMD[DType.float32, Self.W]) -> SIMD[DType.float32, Self.W]: ...
+    def flushed(self) -> Self:
+        """The value with a subnormal flushed to its signed zero (a load)."""
+        ...
 
-    @staticmethod
-    def fused(
-        a: SIMD[DType.float32, Self.W], b: SIMD[DType.float32, Self.W], c: SIMD[DType.float32, Self.W],
-    ) -> SIMD[DType.float32, Self.W]: ...
+    def plus(self, rhs: Self) -> Self:
+        """The sum, flushed."""
+        ...
 
-    @staticmethod
-    def root(x: SIMD[DType.float32, Self.W]) -> SIMD[DType.float32, Self.W]: ...
+    def times(self, rhs: Self) -> Self:
+        """The product, fenced (no later sum fuses with it), flushed."""
+        ...
 
-    @staticmethod
-    def quotient(a: SIMD[DType.float32, Self.W], b: SIMD[DType.float32, Self.W]) -> SIMD[DType.float32, Self.W]: ...
+    def times_plus(self, rhs: Self, addend: Self) -> Self:
+        """self rhs + addend, one rounding, flushed."""
+        ...
+
+    def root(self) -> Self:
+        """The square root, flushed."""
+        ...
+
+    def over(self, rhs: Self) -> Self:
+        """The quotient (a true division), flushed."""
+        ...
 
 
-struct IdenticalSeams(OptSeams):
-    """One element, the identical contract's statements (checks/numerics.mojo): the flushed load, the fenced
-    product, the pinned fused multiply-add, portable_sqrtf and portable_divf, each flushed."""
-    comptime W = 1
-
-    @staticmethod
-    @always_inline
-    def flush(x: Float32) -> Float32:
-        return ftz(x)
-
-    @staticmethod
-    @always_inline
-    def product(a: Float32, b: Float32) -> Float32:
-        return ftz(identical_mul(a, b))
-
-    @staticmethod
-    @always_inline
-    def fused(a: Float32, b: Float32, c: Float32) -> Float32:
-        return _fused[False](a, b, c)
+@fieldwise_init
+struct OneElement[FAST: Bool](AdamValue):
+    """One element, the identical contract's statements (checks/numerics.mojo). FAST (a `fast` build of an Apple GPU):
+    std's fused multiply-add in place of the pinned one (module note)."""
+    var v: Float32
 
     @staticmethod
     @always_inline
-    def root(x: Float32) -> Float32:
-        return ftz(identical_sqrt(x))
+    def every(x: Float32) -> Self:
+        return Self(x)
 
-    @staticmethod
     @always_inline
-    def quotient(a: Float32, b: Float32) -> Float32:
-        return ftz(identical_div(a, b))
+    def flushed(self) -> Self:
+        return Self(ftz(self.v))
 
-
-struct FastSeams(OptSeams):
-    """One element of a `fast` Apple GPU build: IdenticalSeams with std's fused multiply-add (module note, FAST)."""
-    comptime W = 1
-
-    @staticmethod
     @always_inline
-    def flush(x: Float32) -> Float32:
-        return ftz(x)
+    def plus(self, rhs: Self) -> Self:
+        return Self(ftz(self.v + rhs.v))
 
-    @staticmethod
     @always_inline
-    def product(a: Float32, b: Float32) -> Float32:
-        return ftz(identical_mul(a, b))
+    def times(self, rhs: Self) -> Self:
+        return Self(ftz(identical_mul(self.v, rhs.v)))
 
-    @staticmethod
     @always_inline
-    def fused(a: Float32, b: Float32, c: Float32) -> Float32:
-        return _fused[True](a, b, c)
+    def times_plus(self, rhs: Self, addend: Self) -> Self:
+        return Self(_fused[Self.FAST](self.v, rhs.v, addend.v))
 
-    @staticmethod
     @always_inline
-    def root(x: Float32) -> Float32:
-        return ftz(identical_sqrt(x))
+    def root(self) -> Self:
+        return Self(ftz(identical_sqrt(self.v)))
 
-    @staticmethod
     @always_inline
-    def quotient(a: Float32, b: Float32) -> Float32:
-        return ftz(identical_div(a, b))
+    def over(self, rhs: Self) -> Self:
+        return Self(ftz(identical_div(self.v, rhs.v)))
+
+
+@fieldwise_init
+struct AdamStepped[V: AdamValue](TrivialRegisterPassable):
+    """What one Adam step leaves of an element (or of the host's lanes)."""
+    var p: Self.V
+    var m: Self.V
+    var v: Self.V
+    var denom: Self.V
+    var q: Self.V
 
 
 @always_inline
-def torch_adam_lanes[S: OptSeams](
-    p_in: SIMD[DType.float32, S.W], g_in: SIMD[DType.float32, S.W], m_in: SIMD[DType.float32, S.W],
-    v_in: SIMD[DType.float32, S.W], adamw: Bool, weight_decay: Float32, decay_mul: Float32, beta1: Float32,
+def torch_adam_step[V: AdamValue](
+    p_in: V, g_in: V, m_in: V, v_in: V, adamw: Bool, weight_decay: Float32, decay_mul: Float32, beta1: Float32,
     c1: Float32, beta2: Float32, c2: Float32, rt_bc2: Float32, eps: Float32, step_size: Float32,
-) -> Tuple[
-    SIMD[DType.float32, S.W], SIMD[DType.float32, S.W], SIMD[DType.float32, S.W], SIMD[DType.float32, S.W],
-    SIMD[DType.float32, S.W],
-]:
-    """(p', m', v', denom, q) of S.W elements of torch.optim.Adam / AdamW: contract 7.2, seams O1 .. O14, THE ONE
-    SPELLING (lane w995, 2026-12-28): the compiled fit's op_opt, a bound optimizer's step and the GradScaler's gated
-    step (through `torch_adam_element`), the standalone optimizers' device kernels (training/checks/optimizer.mojo
+) -> AdamStepped[V]:
+    """(p', m', v', denom, q) of torch.optim.Adam / AdamW: contract 7.2, seams O1 .. O14, THE ONE SPELLING (lane w995,
+    2026-12-28): the compiled fit's op_opt, a bound optimizer's step and the GradScaler's gated step (through
+    `torch_adam_element`), the standalone optimizers' device kernels (training/checks/optimizer.mojo
     adam_update_kernel, its gated form and the out-of-place pair), the host oracle and the host's lane schedule
     (training/optimizer_host_rows.mojo adam_lanes) all run these statements. decay_mul = 1 - lr weight_decay (AdamW),
     c1 = 1 - beta1, c2 = 1 - beta2, rt_bc2 = sqrt(1 - beta2^t), step_size = lr / (1 - beta1^t): host scalars, each
     one rounding (`torch_adam_scalars`), the same on every lane."""
-    var g = S.flush(g_in)  # O1
-    var p = S.flush(p_in)  # O2
-    var mp = S.flush(m_in)  # O3
-    var vp = S.flush(v_in)  # O3
+    var g = g_in.flushed()  # O1
+    var p = p_in.flushed()  # O2
+    var mp = m_in.flushed()  # O3
+    var vp = v_in.flushed()  # O3
     if weight_decay != Float32(0.0):
         if adamw:
-            p = S.product(SIMD[DType.float32, S.W](decay_mul), p)  # O4b, DECOUPLED: a PRODUCT on the parameter
+            p = V.every(decay_mul).times(p)  # O4b, DECOUPLED: a PRODUCT on the parameter
         else:
-            g = S.fused(SIMD[DType.float32, S.W](weight_decay), p, g)  # O4a, COUPLED: FUSED into the gradient
-    var m = S.fused(SIMD[DType.float32, S.W](c1), g, S.product(SIMD[DType.float32, S.W](beta1), mp))  # O5 PRODUCT, O6 FUSED
-    var v = S.fused(  # O7, O8 PRODUCTS (the square FIRST), O9 FUSED
-        SIMD[DType.float32, S.W](c2), S.product(g, g), S.product(SIMD[DType.float32, S.W](beta2), vp))
-    var s = S.root(v)  # O10
-    var sd = S.quotient(s, SIMD[DType.float32, S.W](rt_bc2))  # O11
-    var dn = S.flush(sd + SIMD[DType.float32, S.W](eps))  # O12, eps OUTSIDE the sqrt
-    var q = S.quotient(m, dn)  # O13, a TRUE divide
-    return (S.fused(SIMD[DType.float32, S.W](-step_size), q, p), m, v, dn, q)  # O14, FUSED
+            g = V.every(weight_decay).times_plus(p, g)  # O4a, COUPLED: FUSED into the gradient
+    var ms = V.every(beta1).times(mp)  # O5, PRODUCT
+    var m = V.every(c1).times_plus(g, ms)  # O6, FUSED
+    var g2 = g.times(g)  # O7, PRODUCT (the square FIRST)
+    var vs = V.every(beta2).times(vp)  # O8, PRODUCT
+    var v = V.every(c2).times_plus(g2, vs)  # O9, FUSED
+    var s = v.root()  # O10
+    var sd = s.over(V.every(rt_bc2))  # O11
+    var dn = sd.plus(V.every(eps))  # O12, eps OUTSIDE the sqrt
+    var q = m.over(dn)  # O13, a TRUE divide
+    return AdamStepped[V](V.every(-step_size).times_plus(q, p), m, v, dn, q)  # O14, FUSED
 
 
 @always_inline
@@ -187,24 +182,23 @@ def torch_adam_element[FAST: Bool](
     decay_mul: Float32, beta1: Float32, c1: Float32, beta2: Float32, c2: Float32, rt_bc2: Float32, eps: Float32,
     step_size: Float32,
 ) -> Tuple[Float32, Float32, Float32, Float32, Float32]:
-    """(p', m', v', denom, q) of one element of torch.optim.Adam / AdamW: `torch_adam_lanes` at one element (the
-    statements, the seams and the bits it had when the body was written here)."""
-    comptime if FAST:
-        return torch_adam_lanes[FastSeams](
-            p_in, g_in, m_in, v_in, adamw, weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
-    return torch_adam_lanes[IdenticalSeams](
-        p_in, g_in, m_in, v_in, adamw, weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
+    """(p', m', v', denom, q) of one element of torch.optim.Adam / AdamW: `torch_adam_step` at one element."""
+    var r = torch_adam_step(
+        OneElement[FAST](p_in), OneElement[FAST](g_in), OneElement[FAST](m_in), OneElement[FAST](v_in), adamw,
+        weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
+    return (r.p.v, r.m.v, r.v.v, r.denom.v, r.q.v)
 
 
 @always_inline
 def torch_beta_power(base: Float32, t: Int) -> Float32:
     """base^t for a step count t >= 0, THE ONE RULE of every bias correction (lane w995, 2026-12-28): powers by
-    squaring, each product the identical contract's and flushed, so the word is a function of (base, t) alone and
-    costs about 2 log2(t) products. The standalone optimizers' contract always took it (training/IDENTICAL_OPTIMIZER_
-    CONTRACT.md 5.1, DEVIATION 1171; training/checks/optimizer_contract.mojo `pow_int_f32` is this function); the
-    compiled fit, a bound optimizer's step, the public optimizers over arrays and the GradScaler's cell kept a
-    running product (one product a step, t - 1 roundings in a row), which is another word from step 4 on. No state
-    is read: a resumed or replayed step needs no walk over the steps before it."""
+    squaring from the count's low bit up, each product the identical contract's and flushed, so the word is a function
+    of (base, t) alone and costs about 2 log2(t) products. The standalone optimizers' contract always took it
+    (training/IDENTICAL_OPTIMIZER_CONTRACT.md 5.1, DEVIATION 1171; training/checks/optimizer_contract.mojo
+    `pow_int_f32` is this function); the compiled fit, a bound optimizer's step, the public optimizers over arrays, the
+    GradScaler's cell and LAMB (sequence/lamb_core.mojo lamb_bias) kept a running product (one product a step,
+    t - 1 roundings in a row), which is another word from step 4 on. No state is read: a resumed or replayed step needs
+    no walk over the steps before it."""
     var acc = Float32(1.0)
     var b = base
     var e = t
@@ -221,7 +215,7 @@ def torch_adam_scalars(
     lr: Float32, beta1: Float32, beta2: Float32, t: Int,
 ) -> Tuple[Float32, Float32, Float32, Float32, Float32, Float32]:
     """(beta1^t, beta2^t, bc1, bc2, step_size, rt_bc2) of Adam / AdamW's step t (one-based): contract 7.1, the host
-    scalars `torch_adam_lanes` reads. bc = 1 - beta^t, step_size = lr / bc1, rt_bc2 = sqrt(bc2), each one rounding.
+    scalars `torch_adam_step` reads. bc = 1 - beta^t, step_size = lr / bc1, rt_bc2 = sqrt(bc2), each one rounding.
     One body for training/checks/optimizer_contract.mojo step_scalars, sequence/recurrent.mojo opt_scalars,
     autograd/optim.mojo optimizer_scalars and the GradScaler's prepare thread (autograd/amp_ops.mojo)."""
     var b1t = torch_beta_power(beta1, t)

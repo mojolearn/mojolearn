@@ -47,8 +47,9 @@ from sequence.ops import (
     dummy_ptr,
     gates_of,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div, identical_mul, identical_mul64, identical_pow64, ftz
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div, identical_mul, ftz
 from sequence.opt_torch_body import torch_adam_scalars, torch_beta_power  # lane w995: the one bias-correction rule
+from sequence.opt_torch_scalars64 import torch_nadam_scalars
 
 
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (promoted: the executor optimizer is the trainers' one update; the hand arm deleted) deleted 2026-11-08 by 75825f479c; code recoverable at c3b7dc42e6^.
@@ -531,34 +532,34 @@ def opt_scalars(cfg: OptConfig, mut st: OptState, t: Int, lr: Float32) -> Tuple[
         st.pw2 = adam[1]
         f5 = adam[4]
         f6 = adam[5]
-    elif cfg.kind == OPT_ADAMAX or cfg.kind == OPT_NADAM:
+    elif cfg.kind == OPT_ADAMAX:
         st.pw1 = torch_beta_power(cfg.f1, t)
         st.pw2 = torch_beta_power(cfg.f2, t)
-    if cfg.kind == OPT_ADAMAX:
         f5 = ftz(identical_div(lr, Float32(1.0) - st.pw1))
     elif cfg.kind == OPT_NADAM:
-        # torch _single_tensor_nadam: mu_t = b1 (1 - 0.5 0.96^(t md)),
-        # mu_{t+1} likewise, mu_product *= mu_t (float32 state);
-        # c1 = -lr (1 - mu_t) / (1 - mu_product),
-        # c2 = -lr mu_{t+1} / (1 - mu_product mu_{t+1}) (host float64)
-        var md = Float64(cfg.f7)
-        var b1 = Float64(cfg.f1)
-        # CONTRACTION CENSUS (lane w95-census-b, 2026-12-14, box job cpc1-0018: this function fused 2 on host, sm_89
-        # and gfx942): every float64 product that meets an addition or subtraction is pinned (identical_mul64), so
-        # the step scalars do not rest on a backend's contraction choice (`1.0 - mp * mu_next` rounded once when
-        # fused). The same spelling as autograd/optim.mojo optimizer_scalars and autograd/amp_ops.mojo
-        # op_amp_prepare64. Bits change (NAdam's c2 and, where it fused, c1) on every column together.
-        var mu = identical_mul64(b1, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t) * md)))
-        var mu_next = identical_mul64(b1, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t + 1) * md)))
-        st.mu_prod = ftz(identical_mul(st.mu_prod, Float32(mu)))
-        var mp = Float64(st.mu_prod)
-        var lr64 = Float64(lr)
-        f5 = Float32(1.0) - st.pw2
-        f6 = Float32(-lr64 * (1.0 - mu) / (1.0 - mp))
-        f7 = Float32(-lr64 * mu_next / (1.0 - identical_mul64(mp, mu_next)))
+        # torch _single_tensor_nadam's float64 scalars: the one body of the host and of the GradScaler's device thread
+        # (sequence/opt_torch_scalars64.mojo; every product pinned, as the contraction census of 2026-12-14 asked)
+        var nadam = torch_nadam_scalars(lr, cfg.f1, cfg.f2, cfg.f7, t, st.mu_prod)
+        f5 = nadam[0]
+        f6 = nadam[1]
+        f7 = nadam[2]
+        st.mu_prod = nadam[3]
+        st.pw1 = nadam[4]
+        st.pw2 = nadam[5]
     elif cfg.kind == OPT_ADAGRAD:
         f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(t - 1), cfg.f1))))
     return (f5, f6, f7)
+
+
+def opt_scalars_reach(cfg: OptConfig, mut st: OptState, first: Int, t: Int):
+    """The state as steps first .. t - 1 leave it, for a caller about to take step t whose carried words stop before
+    step `first` (a resume, a rewound count; first = t for a run of steps: nothing). Only NAdam's mu product runs from
+    step to step and is walked; every other word is a function of the step count, which opt_scalars takes itself, so
+    the walk every optimizer made is gone. The rate enters no carried word."""
+    if cfg.kind != OPT_NADAM:
+        return
+    for k in range(first, t):  # driver-loop: over the steps the carried word missed (host scalars, a resume only)
+        _ = opt_scalars(cfg, st, k, Float32(0.0))
 
 
 def opt_step[E: Exec, NEG: Bool = False](
