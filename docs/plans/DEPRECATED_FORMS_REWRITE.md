@@ -5,7 +5,7 @@ compile and draw a warning. A toolchain that removes them would stop every libra
 mechanical pass by `tools/ops/getitem_rewrite.py`, after the wave of 2026-12-27 merges. The pass changes how an operation is
 written and nothing else: the same pointer, the same offset, no call added or removed in any loop, the same bits. State: WRITTEN
 at 93047bca7d: 64,523 places. Refused: 259, of which 257 because the line the log shows is gone and two in generated files. Left:
-the pass once more on the logs of the newest build, without `--moved` (`OPEN_WORK_0.9.2.md`, lane L10 of its table).
+the pass once more on the logs of the newest build, without `--moved` (`OPEN_WORK_0.9.2.md`, brief `text-and-forms` of its table).
 
 ## The rules
 
