@@ -170,6 +170,12 @@ static void kmeans_case(void) {
     float centers[KK * KD];
     REFUSED(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_BLOCK_FAMILY, 0, centers, 4, &crow,
                                     &ccol, &cdt, NULL, NULL), "KMeans centers into a 4-byte buffer");
+    /* a block the class has not: the refusal says so and where its blocks are read, never an error of the library */
+    REFUSED(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, 7777, 0, NULL, 0, &crow, &ccol, &cdt, NULL, NULL),
+            "KMeans block 7777");
+    CHECK(strstr(last_error(), "ValueError: mojolearn core C API: mojolearn_member_*: a KMeans member has no fitted block 7777; "
+                               "mojolearn_member_export with MOJOLEARN_BLOCK_BY_INDEX answers each block") == last_error(),
+          "KMeans block 7777 refused in other words: %s", last_error());
     OK(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_BLOCK_FAMILY, 0, centers, (int64_t)sizeof centers,
                                &crow, &ccol, &cdt, NULL, NULL));
     for (int g = 0; g < 2; g++) {

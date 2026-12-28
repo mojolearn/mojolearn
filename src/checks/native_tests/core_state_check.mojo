@@ -77,6 +77,10 @@ from core.member_state_ops import _written_copy  # lane w784
 from core.member_state_table import member_state_keep_owned
 from core.member_meta_archive import meta_model_file_bytes, meta_model_load
 from core.state_copy_words import state_load_refusal
+from core.device_route import DEVICE_INSTALL
+from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_OP_FREE
+from core.member_families import MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_SCALER
+from core.member_state_ops import member_state_new
 from core.seed_stream import seed_value_of
 from core.archive_member_common import archive_value_bool
 from core.verify_batch_shards import batch_source_light_write
@@ -2242,6 +2246,84 @@ def test_a_damaged_model_file_is_refused_as_the_file() raises:
             + "version of Mojolearn (a KMeans has no fitted block 7)", "a damaged file: '" + said + "'")
     var own = String("ValueError: mojolearn: the model bytes are malformed: block form 9")
     require(state_load_refusal(String("KMeans"), own) == own, "a refusal in the user's words was changed")
+
+
+def _raw_refusal(family: Int, words: List[Float64]) raises -> String:
+    """What mojolearn_member_new's body says to these construction words; "" when it makes the state (freed)."""
+    var said = String("")
+    try:
+        _drop(member_state_new(family, Int(words.unsafe_ptr()), len(words), DEVICE_INSTALL))
+    except error:
+        said = String(error)
+    _ = len(words)  # read through its address above
+    return said^
+
+
+def test_a_direct_caller_is_told_what_the_argument_should_be() raises:
+    """The words, blocks and block numbers a caller of the C functions mojolearn_member_* gives a member: each refusal is
+    a ValueError that says what the argument should be, never an error of the library to report. By hand: KMeans takes
+    eight words (seven given), a scaler's kinds are 0 and 1 (9 given), the KMeans scalars are four words (three given),
+    7 names no block, and a state of centers and scalars walks three blocks (centers, scalars, labels), so 9 is none."""
+    var head = String("ValueError: mojolearn core C API: mojolearn_member_*: ")
+    var seven: List[Float64] = [1.0, 0.0, 1.0, 300.0, 1e-4, 0.0, 0.0]
+    var said = _raw_refusal(MEMBER_FAMILY_KMEANS, seven)
+    require(said.startswith(head + "a KMeans member takes eight parameters (n_clusters, init"), "seven words: '" + said + "'")
+    var kind: List[Float64] = [9.0, 1.0, 1.0, 0.0, 1.0, 0.0]
+    said = _raw_refusal(MEMBER_FAMILY_SCALER, kind)
+    require(said == head + "unknown scaler member kind", "kind 9: '" + said + "'")
+    var eight: List[Float64] = [1.0, 0.0, 1.0, 300.0, 1e-4, 0.0, 0.0, 2.0]
+    var state = member_state_new(MEMBER_FAMILY_KMEANS, Int(eight.unsafe_ptr()), 8, DEVICE_INSTALL)
+    _ = len(eight)  # read through its address above
+    try:
+        var centers: List[Float32] = [0.5, 2.0]
+        var three: List[Float64] = [0.0, 1.0, 1.0]
+        var four: List[Float64] = [0.0, 1.0, 1.0, 1.0]
+        said = String("")
+        try:
+            _import_part(state, MEMBER_BLOCK_SCALARS, three, False)
+        except error:
+            said = String(error)
+        require(said.startswith(head + "the KMeans scalars block is four host float64 words"), "three scalars: '" + said + "'")
+        said = String("")
+        try:
+            _import_part(state, 7, centers, False)
+        except error:
+            said = String(error)
+        require(said == head + "a KMeans member has no fitted block 7", "block 7: '" + said + "'")
+        _import_part(state, MEMBER_BLOCK_FAMILY, centers, False)
+        _import_part(state, MEMBER_BLOCK_SCALARS, four, True)
+        said = String("")
+        try:
+            var entry = member_state_find(state)
+            var ask = member_call_of(entry[].plan, entry[].state)
+            ask.block = 9
+            ask.flags = MEMBER_BLOCK_BY_INDEX
+            _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+        except error:
+            said = String(error)
+        require(said == head + "a KMeans member has 3 fitted blocks", "block number 9: '" + said + "'")
+    finally:
+        _drop(state)
+
+
+def test_a_damaged_saved_kernel_is_refused_as_the_file() raises:
+    """A Gaussian process file whose kernel words are no kernel's (a ConstantKernel of one node that says it holds one
+    length scale: 5 + 4 + 1 = 10 words, 9 in the file): the file is refused as damaged, not the caller's argument."""
+    var load = ArchiveLoad(String("GaussianProcessRegressor"))
+    load.mode = -1
+    load.spec_key = String("kernel")
+    load.spec_index = schema_find(String("ConstantKernel"))
+    load.spec_words = [2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+    var said = String("")
+    try:
+        var made = archive_load_state(load^, ARCHIVE_DEVICE_DEFAULT)
+        var free = MemberCall(made.plan.route, made.state)
+        _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+    except error:
+        said = String(error)
+    require(said == "ValueError: mojolearn: the saved GaussianProcessRegressor cannot be loaded: the file is damaged, or was "
+            + "saved by another version of Mojolearn (a Gp kernel specification's words do not match their counts)",
+            "a damaged kernel: '" + said + "'")
 
 
 def test_a_waiting_state_keeps_one_stream() raises:
