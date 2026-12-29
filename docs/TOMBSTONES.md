@@ -2080,6 +2080,9 @@ in the tables after the sections.
 | [`MOJOLEARN_ET_EXP_RACY_RANGE_PUBLISH`](#mojolearn_et_exp_racy_range_publish) | Trees (ExtraTrees plain-store range publish, wrong on purpose) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_ET_EXP_RACY_RANGE_PUBLISH.patch](../experiments/removed/MOJOLEARN_ET_EXP_RACY_RANGE_PUBLISH.patch) |
 | [`MOJOLEARN_ET_RELAXED_PUBLISH`](#mojolearn_et_relaxed_publish) | Trees (ExtraTrees relaxed publish opt-in for other columns) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_ET_RELAXED_PUBLISH.patch](../experiments/removed/MOJOLEARN_ET_RELAXED_PUBLISH.patch) |
 | [`MOJOLEARN_ET_SEQCST_PUBLISH`](#mojolearn_et_seqcst_publish) | Trees (ExtraTrees seq_cst publish opt-out) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_ET_SEQCST_PUBLISH.patch](../experiments/removed/MOJOLEARN_ET_SEQCST_PUBLISH.patch) |
+| [`MOJOLEARN_ET_PLAIN_SINGLE_PUBLISH`](#mojolearn_et_plain_single_publish) | Trees (ExtraTrees plain stores for a one-block node's search cells) | removed (opt-in arm, inside the noise on one RTX 4090, no A/B recorded) | 2026-12-28 | [MOJOLEARN_ET_PLAIN_SINGLE_PUBLISH.patch](../experiments/removed/MOJOLEARN_ET_PLAIN_SINGLE_PUBLISH.patch) |
+| [`MOJOLEARN_ET_KEY_UNSALTED`](#mojolearn_et_key_unsalted) | Trees (ExtraTrees threshold key without its salt) | removed (opt-in arm, no A/B recorded) | 2026-12-28 | [MOJOLEARN_ET_KEY_UNSALTED.patch](../experiments/removed/MOJOLEARN_ET_KEY_UNSALTED.patch) |
+| [`MOJOLEARN_ET_RAW_SELECTION_HASH`](#mojolearn_et_raw_selection_hash) | Trees (ExtraTrees feature sampler's selection key without its finalizer) | removed (opt-in arm, no A/B recorded) | 2026-12-28 | [MOJOLEARN_ET_RAW_SELECTION_HASH.patch](../experiments/removed/MOJOLEARN_ET_RAW_SELECTION_HASH.patch) |
 | [`MOJOLEARN_AFT_F09`](#mojolearn_aft_f09) | Trees (ExtraTrees row-major range pass two-row tile, Apple FAST card F09) | removed (never-run card, no A/B recorded) | 2026-11-15 | [MOJOLEARN_AFT_F09.patch](../experiments/removed/MOJOLEARN_AFT_F09.patch) |
 | [`MOJOLEARN_ET_TIE_MAX_COLID`](#mojolearn_et_tie_max_colid) | Trees (ExtraTrees max-colid tie rule) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_ET_TIE_MAX_COLID.patch](../experiments/removed/MOJOLEARN_ET_TIE_MAX_COLID.patch) |
 | [`MOJOLEARN_AFCL_T01`](#mojolearn_afcl_t01) | Trees (Apple FAST classical card T01) | removed (never-run card, no A/B recorded) | 2026-11-15 | [MOJOLEARN_AFCL_T01.patch](../experiments/removed/MOJOLEARN_AFCL_T01.patch) |
@@ -28164,3 +28167,36 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
 - Bits: none. Recoverable at: `0c4184245d^` (the Mamba table, ENTRY_AGGLO at `2dfdf5453b^`), `8be90f3ea5^` (operation 8 and
   every later one). No patch and no refusal: not an experiment, and no define selected one. The numbers stay taken and
   each entry refuses them.
+
+## Three ExtraTrees arms with no A/B (2026-12-28, lane w1084b, audit w1084ba)
+
+Each was an opt-in define, off in every build, with no row in `docs/apple-fast/EXPERIMENTS.md`. Bits: none, the default
+path is what it was. All three deleted by `b4990b3e99`; code recoverable at `5552f29601`. Records of each: a refusal in
+`core/experiment_guards_trees.mojo`, no `grid_controls` entry (none named it), its `docs/apple-fast/EXPERIMENTS.md` row.
+
+### MOJOLEARN_ET_PLAIN_SINGLE_PUBLISH
+
+- Tried: a node that fits one search block publishes its range and score cells with plain stores (DEVIATION 3021).
+- Evidence: 16-tree fits on one RTX 4090 after DEVIATION 3022 relaxed the atomics: taxi 0.84 s without it and 0.88 s
+  with it, Istella-S 2.45 s and 2.41 s, inside the noise; never timed on a board box or on AMD. Quality: the same
+  integers either way. Verdict: deleted.
+- Removed: the switch, its four branches and the `single` flag every publish carried for it.
+- Files: extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo.
+- Restore: `git apply experiments/removed/MOJOLEARN_ET_PLAIN_SINGLE_PUBLISH.patch`, then delete the refusal.
+
+### MOJOLEARN_ET_KEY_UNSALTED
+
+- Tried: the threshold's key as it was before DEVIATION 465, three links and no salt, which is the feature sampler's
+  stream where a feature's number is a thread's.
+- Evidence: none recorded. Verdict: deleted. The fault it stood for is a patch now
+  (extratrees/checks/sabotage/w1084ba_key_unsalted.patch, refused by extratrees_pcg_rng_check).
+- Files: extratrees/checks/pcg_rng.mojo.
+- Restore: `git apply experiments/removed/MOJOLEARN_ET_KEY_UNSALTED.patch`, then delete the refusal.
+
+### MOJOLEARN_ET_RAW_SELECTION_HASH
+
+- Tried: the sampler's selection key as it was before DEVIATION 464, without murmur3's finalizer, host and device.
+- Evidence: none recorded. Verdict: deleted. The device-only fault is
+  extratrees/checks/sabotage/w1084b_samp_raw_selection_hash.patch.
+- Files: extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo.
+- Restore: `git apply experiments/removed/MOJOLEARN_ET_RAW_SELECTION_HASH.patch`, then delete the refusal.
