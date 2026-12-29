@@ -183,6 +183,13 @@ from core.member_predict_dst import MemberLeft
 from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_device_io import member_handoff_label_codes, member_x_word, member_y_floats, member_y_home
 from core.member_admit_words import member_value_error_finite
+# audit w1090da: a class weight's row weights in a slot
+from core.admitted_weights import admitted_weight_words
+from core.member_class_weight_there import member_cw_rows_there
+from core.member_device_io import (
+    member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
+)
+from gbdt.fit_calls import xg_weight_sum
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
     member_fold_take_view, member_fold_store_ready,
@@ -1193,8 +1200,9 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
     if device:
         # `saved` holds the caller's own X view and flags; (lane w1090d) a fit's y in a slot is its word from here on too
         var entered = member_handoff_enter(call, name)
-        saved.y = entered.y
-        saved.y_there = entered.y_there
+        entered.x = saved.x  # (the caller's rows, not the coded ones)
+        entered.flags = saved.flags
+        saved = entered  # (its y's and its weights' views too)
     else:
         if call[].row_index.rows > 0 or call[].column_index.rows > 0:
             raise Error("TypeError: a " + name + " member reads a hand-off X whole (no row or column index)")
@@ -1464,6 +1472,17 @@ def _slot_code_classes(call: _CallPtr, loss: String) raises -> Int:
         if bitcast[DType.float64](words[c]) != Float64(c):
             raise Error("mojolearn: " + loss + " labels must be dense class codes 0..k-1; encode labels before fitting")
     return k
+
+
+def _slot_weights_check(call: _CallPtr, entry: EntryRef, rows: Int) raises -> Float64:
+    """`gbdt_weights_check` of row weights in a slot (audit w1090da): what they hold tested on the device in one pass (three
+    flag words home), refused in the same words and order, then their exact sum (one double home)."""
+    var marks = member_handoff_weight_marks(call[].route, call[].weights)
+    if (marks & (HANDED_W_NONFINITE | HANDED_W_NEGATIVE)) != 0:
+        raise Error(admitted_weight_words(String("sample_weight"), False))
+    if (marks & HANDED_W_POSITIVE) == 0:
+        raise Error(admitted_weight_words(String("sample_weight"), True))
+    return xg_weight_sum(entry, call[].weights.data, rows)
 
 
 #: a classifier fitted on one class (`_class_codes_f32`, and a slot's codes in `_fit_body`)
@@ -3023,11 +3042,12 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if _sk_family(slot) != 0:
         # decided on the rows the caller gave, before any split
         slot[].early_on = _sk_early(slot, call[].x.rows, call[].eval_x.rows)
-        # (lane w1090d) what reads y on the host: early stopping (its rows are drawn by y's classes, a scorer reads the
-        # targets), class weights (one host weight a row, made of its class) and a starting estimator, whose own fit
-        # may read it. Every other fit's targets go from the slot to the trainer. A few compares a fit
-        if (slot[].early_on or (call[].flags & MEMBER_CW_GIVEN) != 0 or slot[].sk[_SK_W_CLASS_WEIGHT] == 1.0
-                or _init_given(slot) != 0):
+        # (lane w1090d; audit w1090da) what reads y on the host: early stopping alone. Its held-out rows are drawn on the
+        # host, class by class in row order (core/holdout_split.mojo), and the learner reads them, X and y, from host
+        # words (gbdt/estimator.mojo `eval_xs` / `eval_ys`), as a scorer does its targets. Class weights are made where
+        # the codes lie (below), a starting estimator is handed the slot (ensemble/nested_start_entry.mojo `_fit`), and
+        # every other fit's targets go from the slot to the trainer. One compare a fit
+        if slot[].early_on:
             member_y_home(call, y_words)
     if call[].eval_weights.rows > 0:
         # (lane w726) the held-out rows' own weights (sample_weight_val): one compare a fit for every other caller
@@ -3047,6 +3067,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     # (_hist_gradient_boosting/gradient_boosting.py `fit`: `_finalize_sample_weight(sample_weight, y)`; the validation
     # rows' are checked and used as given), so 'balanced' with X_val, refused before, is that fit too.
     var class_rows = List[Float32]()
+    var class_there = List[MemberLeft]()  # (audit w1090da: the slots of such rows)
     var class_table = List[Float64]()
     var given_weights = call[].weights
     var class_dict = (call[].flags & MEMBER_CW_GIVEN) != 0
@@ -3069,7 +3090,14 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         var balanced_tail: List[Float64] = [Float64(MEMBER_CW_BALANCED), 0.0, 0.0]
         var lent = member_cw_given_f64(call[].flags, call[].y_given, max(call[].classes, 1), _sk_name(slot),
                                        class_table)  # 0 without a dict: the tail's 'balanced' decides
-        var at = member_cw_rows(balanced_tail, 0, call[].y.data, MEMBER_I32, n, max(call[].classes, 1), sample,
+        var at: Int
+        if call[].y.data < 0:
+            # (audit w1090da) the codes in a slot: the same step where they lie (core/member_class_weight_there.mojo),
+            # the row weights a slot's word, which the trainer, the importances and the out-of-bag curve copy there
+            at = member_cw_rows_there(call[].route, balanced_tail, 0, call[].y, n, max(call[].classes, 1), sample,
+                                      String(""), class_there, lent)
+        else:
+            at = member_cw_rows(balanced_tail, 0, call[].y.data, MEMBER_I32, n, max(call[].classes, 1), sample,
                                 String(""), class_rows, lent)
         call[].weights = MemberMatrix(at, n, 1, MEMBER_F32)
     # (lane w1056) a monotone constraint given by column name: this one fit's request holds the names' own columns
@@ -3128,6 +3156,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             slot[].config.constraints = named_request.copy()
     _ = len(y_words)
     _ = len(class_rows)  # the class-weighted rows the fit read through their address
+    _ = len(class_there)  # or their slots
     _ = len(class_table)  # a lent float32 table's float64 words, read through their address by the rows step
 
 
@@ -3375,7 +3404,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         # lane nf-pa (wave 4): THE ONE weights body every Gbdt fit takes (the OrderedRMSE / FeatureFreq fits below
         # already did): finite, non-negative, a positive sum. The plain fit refused NaN, inf and a negative weight
         # deeper in, but fitted all-zero weights (box run 0083, parity_a inputs row 1). One pass, once per fit
-        weight_sum = gbdt_weights_check(call[].weights.data, rows)
+        if call[].weights.data < 0:
+            weight_sum = _slot_weights_check(call, entry, rows)  # (audit w1090da)
+        else:
+            weight_sum = gbdt_weights_check(call[].weights.data, rows)
         w_addr = call[].weights.data
         n_weights = rows
     # THE HELD-OUT SET (lane mf-left4): the fit door's `_eval_set` on the

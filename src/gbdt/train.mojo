@@ -1132,6 +1132,10 @@ def train(
     # holds the fit's `n_rows * target_dim` float32 targets, row by row on
     # the device (`y` is then empty); 0 = they are in `y`.
     y_word: Int = 0,
+    # THE ROW WEIGHTS IN A SLOT (audit w1090da): a negative word names the
+    # slot of the fit's `n_rows` float32 weights (a class weight's, made
+    # where the codes lie; `sample_weight` is then empty); 0 = `sample_weight`.
+    w_word: Int = 0,
 ) raises -> TrainedModel:
     """Borders -> device quantization -> fit, one call.
 
@@ -1445,8 +1449,12 @@ def train(
     # ---- the targets and weights, uploaded ONCE and checked on the device
     # (lane/cpu3-gbdt-b, `gbdt/data/target_prep.mojo`): every host walk of
     # `y` and `sample_weight` below reads this scan's five words instead.
-    var use_sample_weight = len(sample_weight) > 0
-    if use_sample_weight and len(sample_weight) != n_rows:
+    var use_sample_weight = len(sample_weight) > 0 or w_word < 0
+    if w_word < 0 and (len(sample_weight) > 0 or objective_code == OBJECTIVE_PAIR_LOGIT):
+        # (a pair list made on the host reads host weights; only a classifier's
+        # class weights are in a slot)
+        raise Error("train: row weights in a slot come alone, and not with PairLogit")
+    if use_sample_weight and w_word >= 0 and len(sample_weight) != n_rows:
         raise Error(
             "sample_weight has " + String(len(sample_weight))
             + " entries for " + String(n_rows) + " rows"
@@ -1470,7 +1478,7 @@ def train(
     var tscan = upload_and_scan_targets(
         ctx, y, sample_weight, n_rows, target_dim, labels_multiclass,
         targets, weights, 31 if lightgbm_rank else (-1 if objective_code == OBJECTIVE_QUERY_SOFTMAX else 0),
-        y_word,
+        y_word, w_word,
     )
     if y_word < 0 and objective_code == OBJECTIVE_GAMMA and device_minmax(ctx, targets, n_rows)[0] <= Float32(0.0):
         # the member's refusal of a host y (`gbdt/gbdt_member.mojo`

@@ -83,7 +83,7 @@ def gb_oob_curve_device(ctx: DeviceContext, mut d_staged: DeviceBuffer[DType.flo
     flags.enqueue_fill(Int32(0))
     fold_x_fill(ctx, d_y, y, n)  # (lane w1090d: a host address, or the fit's targets in a slot)
     if w != 0:
-        ctx.enqueue_copy(dst_buf=d_w, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=w))
+        fold_x_fill(ctx, d_w, w, n)  # (audit w1090da: the same)
     # a Huber fit's residuals and its quantile's work lists (one word and none for any other loss)
     var huber = loss == GB_OOB_HUBER
     var residuals = ctx.enqueue_create_buffer[DType.float32](n if huber else 1)

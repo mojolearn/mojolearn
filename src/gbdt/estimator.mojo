@@ -519,6 +519,9 @@ def gbdt_fit(
     # THE TARGETS IN A SLOT (lane w1090d): `train`'s `y_word`; a negative word
     # names the slot that holds them, row by row (then `y` is unread)
     y_word: Int = 0,
+    # the row weights in a slot the same way (audit w1090da): `train`'s
+    # `w_word` (then `weights` is unread; `n_weights` is still the row count)
+    w_word: Int = 0,
 ) raises -> GbdtFitResult:
     """Fit and return the model as `model_text`, plus both loss curves.
 
@@ -604,7 +607,7 @@ def gbdt_fit(
     # the class weight multiply. `n_weights == 0` means unit weights and
     # `weights` is never read, the same contract `kmeans_fit` has.
     var ws = List[Float32]()
-    if n_weights != 0:
+    if n_weights != 0 and w_word >= 0:
         ws.resize(n_rows, Float32(0.0))
         unsafe_memcpy(dest=ws.unsafe_ptr(), src=weights, count=n_rows)
 
@@ -697,6 +700,7 @@ def gbdt_fit(
         stage_options=stage_options,
         eval_pfound=eval_pfound,
         y_word=y_word,
+        w_word=w_word,
     )
     host_times.stop_host("gbdt_fit_train", t_phase)
     t_phase = host_times.start()

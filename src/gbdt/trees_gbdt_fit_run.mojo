@@ -16,6 +16,9 @@ from std.math import isfinite, floor, copysign
 from std.memory import bitcast
 from checks.numerics import portable_exp64, portable_log64, pinned_mul_f64
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.soft_f64 import sf64_from_f32
+from xtrees.exact_oob_sum import E64_FLAGS, E64_LIMBS, e64_add, e64_round
 from core.host_finite_scan import host_all_finite_f32
 from core.admitted_weights import admitted_weight_words
 
@@ -384,23 +387,48 @@ def gbdt_ordered_order(ids: Int, m: Int, n: Int) raises -> List[UInt32]:
 
 def gbdt_weights_check(w: Int, n: Int, name: StaticString = "sample_weight") raises -> Float64:
     """The OrderedRMSE / FeatureFreq fits' sample_weight checks (the door's `_checked_weights` after its
-    admission): finite and non-negative, with a positive sum, which it returns (summed in row order). `name`: the
-    argument a refusal names (sample_weight_val for the held-out rows' weights)."""
+    admission): finite and non-negative, with a positive sum, which it returns: EXACT, rounded once (audit w1090da: a
+    serial fold in row order, one rounding a row; the integer limbs of xtrees/exact_oob_sum.mojo are split over the
+    host's cores and give the word a GPU image forms of weights in a slot, gbdt/weight_sum_device.mojo; bits change in
+    the last place of a weighted fit's train_score_, every column together). `name`: the argument a refusal names
+    (sample_weight_val for the held-out rows' weights)."""
     var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=w)
-    var total = 0.0
-    var lowest = 0.0
-    var highest = 0.0
-    for i in range(n):  # native data loop (the weights, one pass)
-        var v = Float64(p[unsafe_offset=i])
-        if not isfinite(v):
-            raise Error(admitted_weight_words(String(name), False))
-        total += v
-        if i == 0 or v < lowest:
-            lowest = v
-        if i == 0 or v > highest:
-            highest = v
-    if n > 0 and lowest < 0.0:
+    var tasks = max(host_predict_task_count_work(n, 4 * n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var limbs = List[Int64](length=tasks * E64_LIMBS, fill=Int64(0))
+    # a task's words: a weight not finite or below zero, one above zero
+    var seen = List[Int32](length=tasks * E64_FLAGS, fill=Int32(0))
+    var lp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(limbs.unsafe_ptr()))
+    var sp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(seen.unsafe_ptr()))
+
+    def rows(task: Int) {imm p, imm lp, imm sp, imm chunk, imm n}:
+        var own = lp.unsafe_offset(task * E64_LIMBS)
+        var flags = sp.unsafe_offset(task * E64_FLAGS)
+        var above = False
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's weights)
+            var v = p[unsafe_offset=i]
+            if v < Float32(0.0):
+                flags[unsafe_offset=0] = Int32(1)
+            if v > Float32(0.0):
+                above = True
+            e64_add(own, sf64_from_f32(v), flags)  # (a NaN or an infinity sets flags[0])
+        if above:
+            flags[unsafe_offset=2] = Int32(1)
+
+    host_parallelize(rows, tasks)
+    var bad = False
+    var above = False
+    for t in range(tasks):  # small-loop(the tasks' limb rows, added limb by limb: exact)
+        bad = bad or seen[t * E64_FLAGS] != Int32(0)
+        above = above or seen[t * E64_FLAGS + 2] != Int32(0)
+        if t > 0:
+            for k in range(E64_LIMBS):  # small-loop(the limbs)
+                limbs[k] += limbs[t * E64_LIMBS + k]
+    if bad:
         raise Error(admitted_weight_words(String(name), False))
-    if not highest > 0.0:
+    if not above:
         raise Error(admitted_weight_words(String(name), True))
-    return total
+    var total = e64_round(lp, sp)
+    _ = len(limbs)  # both read and written through their addresses above
+    _ = len(seen)
+    return bitcast[DType.float64](total)
