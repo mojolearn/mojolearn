@@ -5196,11 +5196,7 @@ def fit_non_symmetric_tree[
                             )
                 comptime if INCREMENTAL_PART_STATS:
                     part_stats_dirty[left_id] = True
-                    # Negative-control build proves that both children must
-                    # invalidate the cache; never set in a shipping build.
-                    part_stats_dirty.append(
-                        not is_defined["MOJOLEARN_GBDT_SAB_SKIP_RIGHT_PART_STATS"]()
-                    )
+                    part_stats_dirty.append(True)
                 # the sibling key: both children's parent is the id the
                 # left child kept.
                 parent_of[left_id] = left_id

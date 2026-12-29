@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1897,5 +1897,7 @@
+     var threshold = draw_threshold_device(
+         key, extent
+     )
++    var w1084b_gen = key.generator()  # SABOTAGE w1084b-score-no-max-guard: a draw that lands on the maximum stays there (was SCORE_SAB_NO_MAX_GUARD)
++    threshold = ftz(w1084b_gen.next_float().fma(ftz(ftz(extent.max_value) - ftz(extent.min_value)), ftz(extent.min_value)))  # SABOTAGE w1084b-score-no-max-guard
+     # THE ONE STORED THRESHOLD (lane sm120-tree-identity, 2026-10-23): the
+     # value this pass counts `x <= threshold` against is the value the

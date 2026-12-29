@@ -1,0 +1,8 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
+@@ -425,4 +425,4 @@
+     if warp_id == 0:
+-        var src = lane
++        var src = 0  # SABOTAGE w1084b-split-no-cross-warp: every lane reads the first warp's result (was SPLIT_SAB_NO_CROSS_WARP)
+         if lane < NW:
+             acc = SplitExact(

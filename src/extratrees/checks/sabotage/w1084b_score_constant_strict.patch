@@ -1,0 +1,14 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1886,4 +1886,4 @@
+     var constant: Bool
+-    constant = node_feature_is_constant(extent, Int32(range_len))
++    constant = Int32(range_len) == extent.n_missing or (extent.max_value < extent.min_value + FEATURE_THRESHOLD and extent.n_missing == 0)  # SABOTAGE w1084b-score-constant-strict: a span of exactly the threshold is not constant (was SCORE_SAB_CONSTANT_STRICT)
+     if constant:
+         return
+@@ -2637,4 +2637,4 @@
+         var constant: Bool
+-        constant = node_feature_is_constant(extent, Int32(range_len))
++        constant = Int32(range_len) == extent.n_missing or (extent.max_value < extent.min_value + FEATURE_THRESHOLD and extent.n_missing == 0)  # SABOTAGE w1084b-score-constant-strict
+         if constant:
+             out_status[unsafe_offset=slot] = SCORE_STATUS_CONSTANT

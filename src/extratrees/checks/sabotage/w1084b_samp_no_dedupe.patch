@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
+@@ -755,6 +755,7 @@
+             else:
+                 var prev = items[unsafe_offset = slot - 1]
+                 m = Int32(0) if here == prev else Int32(1)
++            m = Int32(1)  # SABOTAGE w1084b-samp-no-dedupe: every slot is a head (was SAMP_SAB_NO_DEDUPE)
+             if here >= Int32(n):
+                 m = Int32(0)
+             mask[unsafe_offset=l] = m

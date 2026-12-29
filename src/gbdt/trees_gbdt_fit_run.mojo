@@ -13,7 +13,6 @@ coefficient lookup stays in UNPACK). Each function is a scalar decision on
 one fit's options; there is no independent work to split across cores.
 """
 from std.math import isfinite, floor, copysign
-from std.os import getenv
 from std.memory import bitcast
 from checks.numerics import portable_exp64, portable_log64, pinned_mul_f64
 from core.host_parallel import host_parallelize
@@ -231,10 +230,6 @@ def _f64_of_bias_token(token: String) raises -> Float64:
             raise Error("invalid literal for int() with base 16: '" + hex + "'")
         bits = (bits << 4) | UInt64(d)
     return bitcast[DType.float64](bits)
-
-
-def _sabotaged() -> Bool:
-    return getenv("MOJOLEARN_CATBOOST_DEFAULTS_SABOTAGE") == "1" and getenv("MOJOLEARN_HOST_ALLOW_SABOTAGE") == "1"
 
 
 def _pair_end_range(v: Int, i: Int, j: Int, n_rows: Int) raises:

@@ -122,7 +122,7 @@ partition stats ON, 1903 and 1904 FAST-only, 2551 device leaf partition ON)
      `ntree`, `node`, `leaf`, and `weight` records with 64-bit tokens,
      since the searcher's leaf weights ride on the tree).
 
-THE NEGATIVE CONTROL is the symmetric oracle's: `-D MOJOLEARN_HOST_SABOTAGE=1`
+THE FAULT ARM is the symmetric oracle's: gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch
 adds 1.0 to the Newton walker's Hessian regularizer inside `_estimate_leaves`,
 which both policies call for every tree, so every leaf value, every cursor
 and therefore every later tree's structure and every prediction move.

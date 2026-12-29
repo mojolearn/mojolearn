@@ -30,7 +30,8 @@
 #                        command gets its directory as MOJOLEARN_SABOTAGE_LIB_DIR.
 #                        Both arms build side by side when the pod's memory admits.
 #   --sabotage-defines S comma list of NAME[=VALUE] (a "-D NAME" form is accepted);
-#                        default MOJOLEARN_HOST_SABOTAGE=1
+#                        no default: the product's faults are patches, not defines
+#                        (tools/ops/native_fault_runner.py applies them)
 #   --envs a,b           pixi environments installed (default: default)
 #   --vcpu N             vCPUs (default 8)       --flavors cpu3c,cpu5c
 #   --lease MIN          on-pod self-delete after MIN minutes (default 60)
@@ -86,7 +87,7 @@ case "$SSH_CONNECT_TIMEOUT" in ''|*[!0-9]*) echo "SSH connect timeout must be an
 SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=$SSH_CONNECT_TIMEOUT -o ServerAliveInterval=30 -o BatchMode=yes"
 
 LANE=""; CMD=""; CMD_FILE=""; WORKTREE=""; INCLUDES=""; BUILD=""; SAB_BUILD=""
-SAB_DEFINES="MOJOLEARN_HOST_SABOTAGE=1"; ENVS="default"; VCPU=8; FLAVORS="cpu3c,cpu5c"
+SAB_DEFINES=""; ENVS="default"; VCPU=8; FLAVORS="cpu3c,cpu5c"
 LEASE=60; JOBS=auto; IMAGE="runpod/base:1.3.1-ubuntu2204"; DISK=40; OUT=""; ENVCACHE=0
 STAGE_KEYS=""
 MAX_PODS=${MOJOLEARN_RUNPOD_CPU_MAX_PODS:-8}; RENT=0
@@ -202,8 +203,12 @@ for _f in $(printf '%s' "$BUILD,$SAB_BUILD" | tr , ' '); do
 done
 # "-D NAME[=V] -D ..." (the old form) -> "NAME[=V],..." (tools/ops/capi_arms.sh)
 SAB_DEFINES=$(printf '%s' "$SAB_DEFINES" | tr ' ' '\n' | grep -v '^-D$' | grep . | paste -sd, -)
-printf '%s' "$SAB_DEFINES" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.-]+)?(,[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.-]+)?)*$' \
-    || die "--sabotage-defines '$SAB_DEFINES' is not a comma list of NAME[=VALUE]"
+if [ -n "$SAB_DEFINES" ]; then
+    printf '%s' "$SAB_DEFINES" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.-]+)?(,[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.-]+)?)*$' \
+        || die "--sabotage-defines '$SAB_DEFINES' is not a comma list of NAME[=VALUE]"
+elif [ -n "$SAB_BUILD" ]; then
+    die "--sabotage-build needs --sabotage-defines: no product file reads a fault define, a fault is a patch (tools/ops/native_fault_runner.py)"
+fi
 [ -z "$BUILD$SAB_BUILD" ] || [ -f "$WORKTREE/tools/ops/capi_arms.sh" ] || die "no tools/ops/capi_arms.sh in $WORKTREE"
 COMMIT=$(git -C "$WORKTREE" rev-parse HEAD) || die "cannot read HEAD of $WORKTREE"
 DIRTY=$(git -C "$WORKTREE" status --porcelain --untracked-files=no | wc -l | tr -d ' ')

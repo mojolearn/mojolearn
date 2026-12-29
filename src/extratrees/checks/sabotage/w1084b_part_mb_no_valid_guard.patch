@@ -1,0 +1,9 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo
+@@ -132,5 +132,5 @@
+         Int32(range_len),
+     )
+-    return invalid
++    return invalid and range_len < 0  # SABOTAGE w1084b-part-mb-no-valid-guard: a refused split is partitioned all the same (was PART_MB_SAB_NO_VALID_GUARD)
+
+

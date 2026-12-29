@@ -1,0 +1,11 @@
+--- a/gbdt/targets/kernel/yeti_rank.mojo
++++ b/gbdt/targets/kernel/yeti_rank.mojo
+@@ -802,7 +802,7 @@
+                             sel = approx2
+                         ll = ftz(pair_weight * sel / (approx2 + approx1))
+                     comptime for step in range(2):
+-                        comptime phase = step
++                        comptime phase = 1 - step  # SABOTAGE w1084b-yeti-phases-reversed: phase 2 before phase 1 on the block kernel (was -D MOJOLEARN_GBDT_YETI_SABOTAGE)
+                         comptime if phase == 0:
+                             if has_pair and idx1 < size:
+                                 sh_weight.unsafe_store(

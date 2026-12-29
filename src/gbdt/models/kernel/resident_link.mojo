@@ -127,13 +127,9 @@ def resident_link_kernel(
     n_rows: Int32,
     dim: Int32,
     mode: Int32,
-    sabotage: Int32,
-    pair_swap: Int32,
 ):
     """One thread per row, grid-stride. `cursor` is plane-major
-    (`cursor[k * n_rows + r]`). `sabotage` adds 1.0 to row 0 of plane 0
-    before the transform (`MOJOLEARN_GBDT_RESIDENT_SABOTAGE`); `pair_swap`
-    writes the pair as `[p, 1 - p]` (`MOJOLEARN_FOREST_HOST_SABOTAGE`)."""
+    (`cursor[k * n_rows + r]`)."""
     var n = Int(n_rows)
     var d = Int(dim)
     var m = Int(mode)
@@ -141,8 +137,6 @@ def resident_link_kernel(
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
         var raw0 = cursor[unsafe_offset=r]
-        if sabotage != 0 and r == 0:
-            raw0 = raw0 + Float32(1.0)
         if m == LINK_RAW:
             out_f32[unsafe_offset=r * d] = raw0
             for k in range(1, d):
@@ -150,12 +144,8 @@ def resident_link_kernel(
         elif m == LINK_SIGMOID_PAIR:
             var p = sf64_ftz(sf64_sigmoid_f32(raw0))
             var q = sf64_sub(SF64_ONE, p)
-            if pair_swap != 0:
-                out_u64[unsafe_offset=2 * r] = p
-                out_u64[unsafe_offset=2 * r + 1] = q
-            else:
-                out_u64[unsafe_offset=2 * r] = q
-                out_u64[unsafe_offset=2 * r + 1] = p
+            out_u64[unsafe_offset=2 * r] = q
+            out_u64[unsafe_offset=2 * r + 1] = p
         elif m == LINK_CLASSES_BINARY:
             out_i64[unsafe_offset=r] = Int64(1) if raw0 > Float32(0.0) else Int64(0)
         elif m == LINK_SOFTMAX:

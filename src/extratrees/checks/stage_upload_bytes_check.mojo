@@ -14,7 +14,7 @@ def check[dt: DType](ctx: DeviceContext, n: Int) raises:
     for i in range(n):
         src.unsafe_ptr()[i] = Scalar[dt](i * 19 + 7)
         shadow.unsafe_ptr()[i] = Scalar[dt](0)
-    _stage_upload_if_changed(ctx, dst, src, shadow, n, False, False)
+    _stage_upload_if_changed(ctx, dst, src, shadow, n, False)
     ctx.enqueue_copy(dst_buf=output, src_buf=dst)
     ctx.synchronize()
     for i in range(n):
@@ -22,7 +22,7 @@ def check[dt: DType](ctx: DeviceContext, n: Int) raises:
             raise Error("WP8 first upload differs")
     # Corrupt the DEVICE only: equality must leave it untouched, proving skip.
     ctx.enqueue_memset(dst, Scalar[dt](0))
-    _stage_upload_if_changed(ctx, dst, src, shadow, n, True, False)
+    _stage_upload_if_changed(ctx, dst, src, shadow, n, True)
     ctx.enqueue_copy(dst_buf=output, src_buf=dst)
     ctx.synchronize()
     for i in range(n):
@@ -31,7 +31,7 @@ def check[dt: DType](ctx: DeviceContext, n: Int) raises:
     # Scatter changes across every position, including each SIMD tail.
     for changed in range(n):
         src.unsafe_ptr()[changed] += Scalar[dt](1)
-        _stage_upload_if_changed(ctx, dst, src, shadow, n, True, False)
+        _stage_upload_if_changed(ctx, dst, src, shadow, n, True)
         ctx.enqueue_copy(dst_buf=output, src_buf=dst)
         ctx.synchronize()
         for i in range(n):

@@ -123,7 +123,7 @@ quantize OFF, 2581 group width ON, 2030 fused move OFF)
      learn loss bookkeeping (`:2158-2169`, `:2180-2259`) and the model text
      (`gbdt/models/model_text.mojo:268-312`, `:374-487`, `:601-670`).
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` adds 1.0 to the Newton
+THE FAULT ARM. gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch adds 1.0 to the Newton
 walker's Hessian regularizer (`lambda_reg`, `pointwise_oracle.mojo:547-555`),
 so every estimated leaf of every tree moves and every fixture's model and
 predictions move with it.
@@ -270,18 +270,7 @@ comptime GBDT_BOOT_BLOCK = 256
 comptime GBDT_BOOT_SEEDS = 65536
 
 
-#: The gate's negative control (see THE NEGATIVE CONTROL above).
-comptime GBDT_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 #: `ftz` flushes only under IDENTICAL (`checks/numerics.mojo`); `_ftz_lanes` follows it.
-#: THE BINARY NEGATIVE CONTROL. `-D MOJOLEARN_GBDT_BINARY_SABOTAGE=1` leaves
-#: nibble value 0 (all four flags of the nibble clear) out of a binary
-#: feature's sum, in `_binary_block` and in the Ordered fold arm's binary
-#: writeback (gbdt_oracle_ordered.mojo), so the `gbdt-binary-columns` lane's
-#: CPU column must move under it. Summing the SET side instead does NOT move
-#: it and is no control: a one-fold feature's cosine score is symmetric in
-#: its two sides, and the rows are split by the bit in the compressed index,
-#: not by the histogram.
-comptime GBDT_HOST_BINARY_SABOTAGE = is_defined["MOJOLEARN_GBDT_BINARY_SABOTAGE"]()
 comptime GBDT_HOST_FTZ_ON = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 comptime GBDT_HOST_BINARIZE_LINEAR = is_defined[
     "MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR"
@@ -802,12 +791,8 @@ def _rmse_value(
 def _rmse_leaf_value(w: Float32, g: Float32, l2: Float32) -> Float32:
     """`compute_leaf_values_kernel` for one leaf: the one body both columns
     call (`searcher_leaf_body.searcher_leaf_value`; lane
-    gbdt-cpu-rest-4-simple, 2026-11-23, was a term-for-term restatement).
-    The sabotage arm adds 1.0 to the regularizer (see THE NEGATIVE
-    CONTROL)."""
+    gbdt-cpu-rest-4-simple, 2026-11-23, was a term-for-term restatement)."""
     var reg = l2
-    comptime if GBDT_ORACLE_HOST_SABOTAGE:
-        reg = reg + Float32(1.0)
     return searcher_leaf_value(w, g, reg)
 
 
@@ -2105,7 +2090,7 @@ def _binary_block_n(
                     for lb in range(active_block_count):
                         var v = Float32(0.0)
                         for i in range(16):
-                            if (i & f_mask) == 0 and not (GBDT_HOST_BINARY_SABOTAGE and i == 0):
+                            if (i & f_mask) == 0:
                                 v += v_p[unsafe_offset=lb * 128 + 8 * i + group_id]
                         if abs(v) > Float32(1e-20):
                             if active_block_count == 1:
@@ -3538,8 +3523,6 @@ def _estimate_leaves_walk[
         for leaf in range(n_leaves):  # driver-loop: over the leaves
             weights_cpu.append(Float64(sizes[leaf]))
     var lambda_reg = Float64(l2_leaf_reg)
-    comptime if GBDT_ORACLE_HOST_SABOTAGE:
-        lambda_reg = lambda_reg + 1.0
     var current_point = List[Float32](length=n_leaves, fill=Float32(0.0))
 
     var cur_point = List[Float32](length=n_leaves, fill=Float32(0.0))

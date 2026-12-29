@@ -29,7 +29,7 @@ The host binding refuses every score function but Cosine under SymmetricTree,
 so the search plane 0 here is always the per-row pair weight (the device's
 `second_order=False` arm).
 
-THE NEGATIVE CONTROL is the fit's: `GBDT_ORACLE_HOST_SABOTAGE` adds 1.0 to the
+THE FAULT ARM is the fit's: gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch adds 1.0 to the
 walker's lambda in `gbdt_oracle_losses.mojo`, so every PairLogit leaf moves.
 """
 

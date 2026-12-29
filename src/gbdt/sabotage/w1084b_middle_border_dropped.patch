@@ -1,0 +1,22 @@
+--- a/gbdt/grid_creator/binarization.mojo
++++ b/gbdt/grid_creator/binarization.mojo
+@@ -1211,4 +1211,6 @@
+     for i in range(len(raw)):
+         if i == 0 or raw[i] != raw[i - 1]:
+             out.append(raw[i])
++    if len(out) > 0:  # SABOTAGE w1084b-middle-border-dropped: the six non-default border types lose their middle border (was -D MOJOLEARN_BORDER_TYPES_SABOTAGE)
++        _ = out.pop(len(out) // 2)  # SABOTAGE w1084b-middle-border-dropped
+     return out^
+--- a/gbdt/grid_creator/border_types_cells.mojo
++++ b/gbdt/grid_creator/border_types_cells.mojo
+@@ -118,5 +118,10 @@
+         if i == 0 or dst[unsafe_offset=i] != dst[unsafe_offset=w - 1]:
+             dst[unsafe_offset=w] = dst[unsafe_offset=i]
+             w += 1
++    if w > 0:  # SABOTAGE w1084b-middle-border-dropped: and the fit's own borders, both columns
++        var mid = w // 2  # SABOTAGE w1084b-middle-border-dropped
++        for i in range(mid, w - 1):  # SABOTAGE w1084b-middle-border-dropped
++            dst[unsafe_offset=i] = dst[unsafe_offset=i + 1]  # SABOTAGE w1084b-middle-border-dropped
++        w -= 1  # SABOTAGE w1084b-middle-border-dropped
+     return w
+

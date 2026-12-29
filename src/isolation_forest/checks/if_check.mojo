@@ -71,9 +71,10 @@ DEVIATIONS 680-686's gates. The checks, in order:
                                        tree rows/meta/structure x4, pathlen,
                                        scores) and its run-to-run control
 
-SABOTAGES (each a build define, each a no-op unless named):
+FAULT ARMS (patches; their verify rows: tools/identity_lanes/coverage_sabotage.tsv):
 
-    -D MOJOLEARN_IF_SABOTAGE_U64_SWAP=1   `curand_u64` takes its two draws
+    isolation_forest/sabotage/w1084b_iforest_draw_words_swapped.patch
+                                          `curand_u64` takes its two draws
                                           in the other order -- the other
                                           conforming reading of cuML's
                                           unsequenced `|` (DEVIATION 750).

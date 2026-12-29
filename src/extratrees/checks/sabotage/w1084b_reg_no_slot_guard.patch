@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1129,7 +1129,7 @@
+     var abs_left = sum_left if sum_left >= 0 else -sum_left
+     var abs_right = sum_right if sum_right >= 0 else -sum_right
+     var slot = Int64(1) << Int64(REGRESSION_SUM_BITS)
+-    if abs_left > slot or abs_right > slot:
++    if (abs_left > slot or abs_right > slot) and row_count < 0:  # SABOTAGE w1084b-reg-no-slot-guard: a sum past the fixed-point slot publishes a wrapped key (was SCORE_SAB_REG_NO_SLOT_GUARD)
+         out_num = Int64(0)
+         out_den = Int64(0)
+         return False

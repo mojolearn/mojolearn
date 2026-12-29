@@ -19,7 +19,6 @@ from core.driver_device_ctx import driver_device_ctx, driver_key, driver_rank_ow
 from core.device_plan import DevicePlan
 from core.host_parallel import host_parallelize
 from core.identity_trace import IdentityTrace
-from std.sys import is_defined
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.accelerator_target import TARGET_HAS_AMD_GPU
 from core.fold_x_device import FOLD_X_STORE
@@ -111,13 +110,10 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
     Training data remains replicated. No complete forest is allocated on the
     root; only successful owners are published after every worker joins.
 
-    THE NEGATIVE CONTROL is `-D MOJOLEARN_ISOLATION_FOREST_PARALLEL_SABOTAGE=1`
-    below. Unlike the other `par-*` arms it perturbs an RNG STREAM rather than a
-    row offset, because `first` is a curand subsequence base and nothing else:
-    every buffer is indexed by the LOCAL tree id. The shard's trees are then
-    entirely different rather than slightly shifted, so expect a large delta.
-    Owed a two-device column (`MOJOLEARN_PAR_DEVICES=0,1`); no host binding
-    restates this driver, so no CPU column can watch it fire.
+    THE FAULT ARM is isolation_forest/sabotage/w1084b_iforest_owner_stream_early.patch:
+    every owner but the first seeds its trees one RNG stream early. `first` is a
+    curand subsequence base and nothing else (every buffer is indexed by the
+    LOCAL tree id), so the shard's trees are entirely different.
     """
     # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone. Each
     # owner builds whole trees with the one-device `forest.fit` of its mode;
@@ -183,17 +179,6 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
             var local = IsolationForestModel(shard.ctx)
             var trace = IdentityTrace.disabled()
             var tree_base = shard.first
-            comptime if is_defined["MOJOLEARN_ISOLATION_FOREST_PARALLEL_SABOTAGE"]():
-                # Check-only arm: later owners seed their trees one RNG stream
-                # early. `shard.first` is the curand subsequence base and has
-                # exactly one consumer -- this call -- so no allocation, no
-                # length and no validation can see it; `shard.count` still
-                # sizes every buffer and every published tree. INERT AT ONE
-                # DEVICE (`active` is 1, only rank 0 runs), which is what makes
-                # a moved `par-iforest` cell attributable to the define rather
-                # than to the second device.
-                if rank > 0:
-                    tree_base = shard.first - 1
             forest.fit(shard.ctx, data, rows, columns, local, trace,
                        knobs, owner_src, global_tree_start + tree_base, cm_addr)
             swap(shard.global_feature_indices, local.global_feature_indices)

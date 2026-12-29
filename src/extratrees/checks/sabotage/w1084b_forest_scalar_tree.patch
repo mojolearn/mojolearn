@@ -1,0 +1,19 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+@@ -8330,5 +8330,8 @@
+         if len(work_items) == 0:
+             clock.tick(ctx, PHASE_HOST_QUEUE)
+             break
++        var w1084b_tree = item_trees[0]  # SABOTAGE w1084b-forest-scalar-tree: every item of a merged batch takes the first item's tree id (was FOREST_SAB_SCALAR_TREE)
++        var w1084b_len = len(item_trees)  # SABOTAGE w1084b-forest-scalar-tree
++        item_trees = List[Int32](length=w1084b_len, fill=w1084b_tree)  # SABOTAGE w1084b-forest-scalar-tree
+         var n_nodes = len(work_items)
+         clock.tick(ctx, PHASE_HOST_QUEUE)
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo
+@@ -290,4 +290,4 @@
+         if inb:
+-            var tree = slot_tree[unsafe_offset=slot]
++            var tree = slot_tree[unsafe_offset=Int(src_slot[unsafe_offset=0])]  # SABOTAGE w1084b-forest-scalar-tree: the device loop's batches too
+             d_items[unsafe_offset=j] = item
+             d_tree[unsafe_offset=j] = tree

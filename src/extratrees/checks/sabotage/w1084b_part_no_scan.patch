@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3244,5 +3244,7 @@
+         barrier()
+         rlen = Int(block_sum[block_size=TPB](rflag))
+         barrier()
++        lidx = tid  # SABOTAGE w1084b-part-no-scan: the misfits packed by thread number and not by their rank (was PART_SAB_NO_SCAN)
++        ridx = tid  # SABOTAGE w1084b-part-no-scan
+
+         minlen = llen if llen < rlen else rlen

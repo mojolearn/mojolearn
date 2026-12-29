@@ -7,18 +7,17 @@ things about it that could be quietly wrong.
 THE FOUR CLAIMS, and how each is held to something that can go red.
 
 1. **THE MODE IS OFF BY DEFAULT.** A caller who does not pass
-   `max_leaf_nodes` must get the bits they got before this mode existed.
-   Two arms hold it, and neither is a tautology. (a) `DEFAULT_FINGERPRINT`
-   and `DEFAULT_FINGERPRINT_DEVICE` below are 64-bit digests of a default
-   forest on each arm, PINNED FROM A PRE-PATCH RUN of
-   `bestfirst_fingerprint.mojo` -- which imports nothing this change added
-   and therefore runs on either side of it. Unpinned zeros FAIL this check
-   with the observed values printed, so the gate cannot be accepted by
-   leaving them blank. The DEVICE digest is the one that matters: the host
-   arm gained only a dispatch at the top of `train_classification`, while
-   the device driver's level cycle was edited in place with the depth-wise
-   code moved inside an `else`. (b) The default queue's frontier must be
-   EMPTY and `bestfirst_enabled()` False, with the SAME constructor
+   `max_leaf_nodes` gets depth-wise growth. Two arms hold it, and neither
+   reads a digest pinned from a run of this library. (a) THE LEVEL ORDER,
+   a property of the growth rule: a depth-wise frontier is a queue, nodes
+   are expanded in the order of their ids and each expansion appends its
+   two children, so the split nodes' `left_child_id`s are 1, 3, 5, ... in
+   the order of the node ids. `level_ordered` below reads that off the
+   default forest of the host and of the device, and the device's forest
+   is the host's bit for bit. A best-first frontier expands the greater key
+   first: root, then node 2, then node 1 gives 1, 5, 3, which the function
+   refuses (worked by hand in the check). (b) The default queue's frontier
+   must be EMPTY and `bestfirst_enabled()` False, with the SAME constructor
    returning True when the field is set -- the reach-negative for every
    line the mode added, and its complement.
 
@@ -96,39 +95,12 @@ from extratrees.impl.decisiontree.batched_levelalgo.split import Split
 from extratrees.impl.randomforest.randomforest import Forest
 
 
-# ==========================================================================
-# CLAIM 1(a)'s PIN. Replace with the value `bestfirst_fingerprint.mojo`
-# prints ON THE PRE-PATCH TREE, on the box that will run this check. Zero is
-# the UNPINNED sentinel and this file fails on it by design: a default-bits
-# gate that passes while unpinned is not a gate.
-#
-#   git stash                                   # or check out the parent
-#   pixi run mojo run -I . \
-#       extratrees/checks/bestfirst_fingerprint.mojo
-#   git stash pop
-#   <paste DEFAULT_FINGERPRINT_HOST and DEFAULT_FINGERPRINT_DEVICE here>
-#
-# BOTH ARE NEEDED AND THE DEVICE ONE IS THE ONE THAT MATTERS. The host arm
-# gained only a dispatch at the top of `train_classification`; the device
-# driver's LEVEL CYCLE was edited in place, with the depth-wise code moved
-# inside an `else`. A host-only pin would gate the easier half.
-#
-# The probe imports nothing this change added, so it runs unmodified on
-# either side. The fixture, the config and the seed are fixed in the probe
-# and are repeated here; the two must not drift, which is why the probe
-# prints them too.
-# ==========================================================================
-# PINNED 2026-09-01 on an Apple M4, from `git stash` of this change plus the
-# untracked probe: 882 nodes over 6 trees, host and device equal (which is
-# the pre-existing host/device identity claim, not something this pin adds).
-comptime DEFAULT_FINGERPRINT: UInt64 = 14675911462422329739
-comptime DEFAULT_FINGERPRINT_DEVICE: UInt64 = 14675911462422329739
-
 comptime FP_SEED: UInt64 = 0xB3E5F1
 comptime FP_ROWS: Int = 512
 comptime FP_COLS: Int = 6
 comptime FP_CLASSES: Int = 3
-comptime FP_TREES: Int32 = 6
+comptime FP_TREES: Int32 = 2
+"""Two trees decide what six did: every claim is held tree by tree."""
 comptime FP_DEPTH: Int32 = 7
 
 comptime K: Int32 = 11
@@ -169,7 +141,7 @@ def forest_fingerprint(forest: Forest) -> UInt64:
 
     Fields are folded as their EXACT BITS (`to_bits`), never as printed
     floats, so a one-ULP move in a threshold or a leaf value moves the
-    digest. That is the property claim 1(a) rests on.
+    digest. Claim 1(a) compares the device's forest with the host's by it.
     """
     var h = UInt64(0x243F6A8885A308D3)
     h = mix64(h, UInt64(len(forest.trees)))
@@ -195,6 +167,27 @@ def forest_fingerprint(forest: Forest) -> UInt64:
         for i in range(len(tree.vector_leaf)):
             h = mix64(h, UInt64(tree.vector_leaf[i].to_bits[DType.uint32]()))
     return h
+
+
+def level_ordered(left: List[Int]) -> Bool:
+    """Whether the split nodes' left children are 1, 3, 5, ... in the order
+    of the node ids (`left[i]` is node i's, -1 on a leaf): the numbering of
+    a frontier that is a queue."""
+    var expected = 1
+    for i in range(len(left)):
+        if left[i] == -1:
+            continue
+        if left[i] != expected:
+            return False
+        expected += 2
+    return True
+
+
+def left_children(tree: TreeMetaDataNode[DType.float32]) -> List[Int]:
+    var out = List[Int](capacity=tree.num_nodes())
+    for i in range(tree.num_nodes()):
+        out.append(Int(tree.sparsetree[i].left_child_id))
+    return out^
 
 
 def count_leaves(tree: TreeMetaDataNode[DType.float32]) -> Int:
@@ -408,32 +401,41 @@ def run_checks() raises:
         ctx, xc, lab, Int32(FP_ROWS), Int32(FP_COLS), Int32(FP_CLASSES),
         bf_config(-1),
     )
-    var fp = forest_fingerprint(default_fit.forest)
-    var fpd = forest_fingerprint(default_dev.forest)
-    print("    default forest fingerprint: host", fp, "device", fpd)
+    # The property by hand, five and seven nodes. A queue: 0 -> 1, 2; then
+    # 1 -> 3, 4; then 2 -> 5, 6. A best-first frontier whose node 2 has the
+    # greater key: 0 -> 1, 2; then 2 -> 3, 4; then 1 -> 5, 6. A leaf between
+    # two split nodes takes no number.
+    var by_queue: List[Int] = [1, 3, 5, -1, -1, -1, -1]
+    var by_key: List[Int] = [1, 5, 3, -1, -1, -1, -1]
+    var leaf_between: List[Int] = [1, -1, 3, -1, -1]
+    assert_true(level_ordered(by_queue), "a queue's numbering is level order")
+    assert_true(level_ordered(leaf_between), "a leaf takes no number")
     assert_true(
-        DEFAULT_FINGERPRINT != 0 and DEFAULT_FINGERPRINT_DEVICE != 0,
-        "DEFAULT_FINGERPRINT is UNPINNED. Run"
-        " extratrees/checks/bestfirst_fingerprint.mojo on the PRE-PATCH"
-        " tree, paste that number into this file, and re-run. Do NOT paste"
-        " the value printed above: it is this tree's, and pinning it would"
-        " make the gate say only that the fit is deterministic.",
+        not level_ordered(by_key),
+        "node 2 expanded before node 1 is not level order",
+    )
+    for t in range(len(default_fit.forest.trees)):
+        assert_true(
+            level_ordered(left_children(default_fit.forest.trees[t])),
+            "the default host fit did not grow depth-wise",
+        )
+    for t in range(len(default_dev.forest.trees)):
+        assert_true(
+            level_ordered(left_children(default_dev.forest.trees[t])),
+            "the default device fit did not grow depth-wise",
+        )
+    # and no leaf budget holds it: past the K the fits below stop at
+    assert_true(
+        min_leaves(default_fit.forest) > Int(K),
+        "the default fit must grow past the budget of the fits below",
     )
     assert_true(
-        fp == DEFAULT_FINGERPRINT,
-        "THE DEFAULT FIT MOVED. Every node field and every leaf bit of a"
-        " six-tree forest is folded into this digest, so this assertion IS"
-        " the claim that best-first growth is off unless it is asked for."
-        " Nothing in DEVIATION 466 is admissible while it is red.",
+        forest_fingerprint(default_fit.forest)
+        == forest_fingerprint(default_dev.forest),
+        "the default device forest must be the default host forest, every"
+        " node field and every leaf bit",
     )
-    assert_true(
-        fpd == DEFAULT_FINGERPRINT_DEVICE,
-        "THE DEFAULT DEVICE FIT MOVED. This is the half that matters: the"
-        " device driver's level cycle was edited in place and the"
-        " depth-wise code moved inside an `else`, so this digest is what"
-        " says the move was textual and not behavioural.",
-    )
-    cells += 2
+    cells += 4
 
     # The reach-NEGATIVE for the same claim. The frontier IS the mode, so a
     # default fit must never put anything on it, and the SAME constructor

@@ -608,8 +608,7 @@ def scale_kernel(x: MutPointer[UInt64, MutAnyOrigin], n: Int64, divisor: UInt64)
 
 
 def scale_f64_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor: Float64) raises:
-    """`ops.scale_f64` on the device (the host gate's sabotage stays on the
-    host column)."""
+    """`ops.scale_f64` on the device."""
     if n <= 0:
         return
     var ctx = _ctx()

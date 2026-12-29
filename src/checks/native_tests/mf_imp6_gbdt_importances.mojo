@@ -16,7 +16,7 @@ Cases (one row each, run across the host cores by `check_cases`):
     Fail-proof: drop the implicit bit (`mant | 0x800000`) in `gbdt_imp_weight_word` (1.0 gives 0).
   1 two oblivious depth-1 trees, unweighted: tree 0 splits column 0 (leaves 1, 3), tree 1 splits column 1 (leaves
     0, 1). Decreases (2/4)(2/4)(1-3)^2 = 1 and (2/4)(2/4)(0-1)^2 = 0.25, so [0.8, 0.2] exactly as float32
-    (correctly rounded 1/1.25 and 0.25/1.25). Fail-proof: build with -D MOJOLEARN_GBDT_IMPORTANCE_SABOTAGE (every
+    (correctly rounded 1/1.25 and 0.25/1.25). Fail-proof: gbdt/checks/sabotage/coverage_gbdt_importances.patch (every
     split credited to the next column: [0.2, 0.8]), or compute `b` in `gbdt_imp_node_gain` as W_R / W_root.
   2 one oblivious depth-2 tree (level 0 column 0, level 1 column 1), leaves [0, 2, 0, 2]: only column 0 separates
     its leaves, so [1, 0]. Fail-proof: pair the leaves of level j as `p + m` instead of `p + m * 2^j` (column 1
@@ -40,7 +40,6 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from gbdt.gbdt_importance import (
     GbdtImportancePlan, GbdtImpF32, GbdtImpU32, gbdt_importance_finish_plan, gbdt_imp_bins_host, gbdt_imp_leaf_weights_host,
     gbdt_imp_from_leaf_weights_host, gbdt_imp_exponent, gbdt_imp_weight_word, gbdt_imp_fold_body,
-    GBDT_IMP_SABOTAGE,
 )
 
 comptime CASES = 7
@@ -137,12 +136,8 @@ def check_two_stumps() raises:
     var w = List[Float32](length=1, fill=Float32(0.0))
     var got = _run(plan, _x(), 4, w, 0)
     require(len(got) == 2, "two input columns")
-    comptime if GBDT_IMP_SABOTAGE:
-        # the sabotage build credits the next column: the lane's digest must move
-        require(got[0] == Float32(0.2) and got[1] == Float32(0.8), "sabotage: [0.2, 0.8]")
-    else:
-        require(got[0] == Float32(0.8) and got[1] == Float32(0.2),
-                "two stumps: [" + String(got[0]) + ", " + String(got[1]) + "], want [0.8, 0.2]")
+    require(got[0] == Float32(0.8) and got[1] == Float32(0.2),
+            "two stumps: [" + String(got[0]) + ", " + String(got[1]) + "], want [0.8, 0.2]")
 
 
 def check_oblivious_depth2() raises:
@@ -158,9 +153,8 @@ def check_oblivious_depth2() raises:
     var plan = _plan(2, 2, False, tree_lo, split, zeros, zeros, leaves, leaf_lo, map_lo, map_col, map_share)
     var w = List[Float32](length=1, fill=Float32(0.0))
     var got = _run(plan, _x(), 4, w, 0)
-    comptime if not GBDT_IMP_SABOTAGE:
-        require(got[0] == Float32(1.0) and got[1] == Float32(0.0),
-                "depth 2: [" + String(got[0]) + ", " + String(got[1]) + "], want [1, 0]")
+    require(got[0] == Float32(1.0) and got[1] == Float32(0.0),
+            "depth 2: [" + String(got[0]) + ", " + String(got[1]) + "], want [1, 0]")
 
 
 def check_non_symmetric() raises:
@@ -177,9 +171,8 @@ def check_non_symmetric() raises:
     var plan = _plan(2, 2, True, tree_lo, split, left, right, leaves, leaf_lo, map_lo, map_col, map_share)
     var w = List[Float32](length=1, fill=Float32(0.0))
     var got = _run(plan, _x(), 4, w, 0)
-    comptime if not GBDT_IMP_SABOTAGE:
-        require(_near(got[0], 2.0 / 3.0, 1e-7) and _near(got[1], 1.0 / 3.0, 1e-7),
-                "non-symmetric: [" + String(got[0]) + ", " + String(got[1]) + "], want [2/3, 1/3]")
+    require(_near(got[0], 2.0 / 3.0, 1e-7) and _near(got[1], 1.0 / 3.0, 1e-7),
+            "non-symmetric: [" + String(got[0]) + ", " + String(got[1]) + "], want [2/3, 1/3]")
 
 
 def check_weights() raises:
@@ -189,9 +182,8 @@ def check_weights() raises:
     # (rows 0, 2), W_R 4 (rows 1, 3): (2/6)(4/6)(0-1)^2 = 2/9; so [0.8, 0.2] up to float32 rounding.
     var w: List[Float32] = [1.0, 1.0, 1.0, 3.0]
     var got = _run(plan, _x(), 4, w, 4)
-    comptime if not GBDT_IMP_SABOTAGE:
-        require(_near(got[0], 0.8, 1e-6) and _near(got[1], 0.2, 1e-6),
-                "weighted: [" + String(got[0]) + ", " + String(got[1]) + "], want [0.8, 0.2]")
+    require(_near(got[0], 0.8, 1e-6) and _near(got[1], 0.2, 1e-6),
+            "weighted: [" + String(got[0]) + ", " + String(got[1]) + "], want [0.8, 0.2]")
     # weights that move the answer: [3, 1, 3, 1] balance tree 0 (4 | 4: factor 1/4) and unbalance tree 1
     # (rows 0, 2 = 6 | rows 1, 3 = 2: factor 3/16), leaves [1, 3] / [0, 4] (squared gaps 4, 16).
     var moved: List[Float32] = [1.0, 3.0, 0.0, 4.0]
@@ -200,9 +192,8 @@ def check_weights() raises:
     var plain = _run(plan2, _x(), 4, List[Float32](length=1, fill=Float32(0.0)), 0)
     var heavy = _run(plan2, _x(), 4, w2, 4)
     # unweighted: 1 and 4 -> [0.2, 0.8]; weighted: 1 and 3 -> [0.25, 0.75]
-    comptime if not GBDT_IMP_SABOTAGE:
-        require(_near(plain[0], 0.2, 1e-6) and _near(heavy[0], 0.25, 1e-6),
-                "weights move the share: " + String(plain[0]) + " / " + String(heavy[0]))
+    require(_near(plain[0], 0.2, 1e-6) and _near(heavy[0], 0.25, 1e-6),
+            "weights move the share: " + String(plain[0]) + " / " + String(heavy[0]))
     var two = List[Float32](length=4, fill=Float32(2.0))
     var scaled = _run(plan2, _x(), 4, two, 4)
     require(scaled[0] == plain[0] and scaled[1] == plain[1], "a constant weight 2.0 gives the unweighted bits")
@@ -223,8 +214,7 @@ def check_combination() raises:
     var w = List[Float32](length=1, fill=Float32(0.0))
     var got = _run(plan, x, 4, w, 0)
     require(len(got) == 2, "two input columns")
-    comptime if not GBDT_IMP_SABOTAGE:
-        require(got[0] == Float32(0.5) and got[1] == Float32(0.5), "combination: [0.5, 0.5]")
+    require(got[0] == Float32(0.5) and got[1] == Float32(0.5), "combination: [0.5, 0.5]")
     # the unnormalised fold of one tree's contributions: [0.5, 0.5] for a decrease of 1
     var contrib: List[Float32] = [0.5, 0.5]
     var total = List[Float32](length=2, fill=Float32(0.0))

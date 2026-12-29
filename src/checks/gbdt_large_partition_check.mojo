@@ -24,7 +24,7 @@ def test_gbdt_large_partition() raises:
     var ctx = DeviceContext()
     comptime IDENTICAL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     comptime ROUTED = reorder_single_pass_for[TARGET_COLUMN, IDENTICAL]()
-    var large = 1_000_003
+    var large = 500_009  # the least the route takes is past FAST_SORT_SIZE (500,000), and a ragged tail
     var short = 777
     var total = 17 + large + 11 + short + 19
     print("numeric_mode", numeric_mode_name(), "device", ctx.name())

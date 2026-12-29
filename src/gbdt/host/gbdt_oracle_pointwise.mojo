@@ -79,8 +79,7 @@ WHAT IS MIRRORED, IN THE ORDER THE FIT REACHES IT (IDENTICAL build)
      `ShrinkToBestIteration`, and the model text with its `bias` record
      (one-hot and CTR records where the columns have them).
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1`
-(`GBDT_ORACLE_HOST_SABOTAGE`) adds 1.0 to the Newton walker's Hessian
+THE FAULT ARM. gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch adds 1.0 to the Newton walker's Hessian
 regularizer, so every leaf of every tree moves.
 
 The restatement is a prediction until measured. The four-column diff of

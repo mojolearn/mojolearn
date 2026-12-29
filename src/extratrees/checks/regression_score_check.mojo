@@ -53,7 +53,7 @@ WHAT IS DELIBERATELY ADVERSARIAL
    because DEVIATION 167 claims the opposite.
 2. **A second label plane that VIOLATES the fixed-point contract**, so
    DEVIATION 193's refusal is a branch this check reaches rather than a branch
-   it describes. Without it the slot-guard sabotage would have no target.
+   it describes. Without it the slot-guard fault arm would have no target.
 3. **Adjacent-`n_left` near-tie pairs** in arm C: candidate pairs built so that
    their `|A|` values land in the SAME truncation bucket and their denominators
    differ by one row. That is the only construction that can make the published
@@ -78,8 +78,11 @@ THE ARMS
      below and refused above, and the device's own refusal observed.
   E. END TO END -- `split_reduce_kernel` on these candidates against a host
      fold, per node.
-  F. SABOTAGE -- one per MECHANISM, each a kernel ARGUMENT so every arm is the
-     shipping binary. Each must turn arm A red.
+  F. THE FAULT ARMS -- the patches extratrees/checks/sabotage/w1084b_reg_*.patch
+     (rows in tools/identity_lanes/trees.checks). They edit `regression_key`,
+     which the host oracle of arm A calls too, so the shift, the centering and
+     the denominator show in arm B's independent recomputation and the slot
+     guard in arm D's refusal count.
   G. THE ROUTE -- the published key, the exact `Int128` proxy, a narrowed
      accumulator and a shifted sum, all four scored against a `Float64` ground
      truth. This is the measurement that chose the design.
@@ -128,7 +131,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.split import (
     split_reduce_kernel,
     split_reduce_shared_bytes,
     split_tie_salt_for,
-    SPLIT_SAB_NONE,
 )
 from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels import (
     InstanceRange,
@@ -149,18 +151,12 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     node_feature_score_host,
     node_feature_score_init_kernel,
     node_feature_score_kernel,
-    RANGE_SAB_NONE,
     regression_key_bound_ok,
     regression_key_shift,
     REGRESSION_KEY_BITS,
     REGRESSION_SUM_BITS,
     ScoredCandidate,
     scored_candidate_at,
-    SCORE_SAB_NONE,
-    SCORE_SAB_REG_DEN_ONE,
-    SCORE_SAB_REG_NO_CENTER,
-    SCORE_SAB_REG_NO_SHIFT,
-    SCORE_SAB_REG_NO_SLOT_GUARD,
     SCORE_STATUS_CONSTANT,
     SCORE_STATUS_MISSING_REFUSED,
     SCORE_STATUS_REGRESSION_REFUSED,
@@ -212,7 +208,7 @@ comptime BIG_POS: Int32 = 2066666667
 comptime BIG_NEG: Int32 = -2066666667
 comptime BIG_THIRD: Int32 = 0
 """Inside `Int32` so the ACCUMULATION is still sound and only the KEY's
-precondition is violated -- otherwise the sabotage would be testing the wrong
+precondition is violated -- otherwise the fault arm would be testing the wrong
 thing.
 
 THE WRAP, DERIVED RATHER THAN TUNED (re-derived after DEVIATION 465
@@ -639,7 +635,6 @@ def run_checks() raises:
     print(
         "[device] accelerator present;",
         _vendor(),
-        "-- every arm runs the SAME binary, the sabotage is an argument",
     )
 
     var d_min = ctx.enqueue_create_buffer[DType.float32](n_cells)
@@ -726,7 +721,6 @@ def run_checks() raises:
         Int32(N_ROWS),
         Int32(N_COLS),
         Int32(N_COLS),
-        Int32(RANGE_SAB_NONE),
         grid_dim=(plan.n_blocks_dimx, N_COLS, 1),
         block_dim=(TPB, 1, 1),
     )
@@ -739,7 +733,6 @@ def run_checks() raises:
         d_minkey.unsafe_ptr(),
         d_maxkey.unsafe_ptr(),
         Int32(n_cells),
-        Int32(RANGE_SAB_NONE),
         grid_dim=ceildiv(n_cells, 64),
         block_dim=64,
     )
@@ -777,9 +770,8 @@ def run_checks() raises:
         print("  arm P FAILED:", p_bad, "cells wrong")
 
     # ------------------------------------------------------------------
-    # THE RUNS. Two label planes; on the shipping plane the shipping arm plus
-    # three key sabotages, on the violating plane the shipping arm plus the
-    # slot-guard sabotage.
+    # THE RUNS. Two: the shipping label plane, then the CONTRACT-VIOLATING one,
+    # which arm A requires to agree with its own oracle.
     # ------------------------------------------------------------------
     var d_status = ctx.enqueue_create_buffer[DType.int32](n_cells)
     var d_thresh = ctx.enqueue_create_buffer[DType.float32](n_cells)
@@ -800,48 +792,9 @@ def run_checks() raises:
     upload_host_into[DType.int32](ctx, d_tree_ids, h_tree_ids)
     ctx.synchronize()
 
-    var arms = List[Int32]()
-    var arm_big = List[Bool]()
-    var arm_name = List[String]()
-    arms.append(SCORE_SAB_NONE)
-    arm_big.append(False)
-    arm_name.append("shipping")
-    arms.append(SCORE_SAB_REG_NO_SHIFT)
-    arm_big.append(False)
-    arm_name.append("the node-uniform shift (j forced to 0)")
-    arms.append(SCORE_SAB_REG_NO_CENTER)
-    arm_big.append(False)
-    arm_name.append("cuML's centering (drop the right child's term)")
-    arms.append(SCORE_SAB_REG_DEN_ONE)
-    arm_big.append(False)
-    arm_name.append("the denominator (n_L n_R -> 1)")
-    arms.append(SCORE_SAB_NONE)
-    arm_big.append(True)
-    arm_name.append("shipping, on the CONTRACT-VIOLATING label plane")
-    # ^ NOT a sabotage: it is the shipping kernel on the second label plane,
-    # and arm A requires it to AGREE with its own oracle. It is in this list
-    # only because it needs a run.
-    arms.append(SCORE_SAB_REG_NO_SLOT_GUARD)
-    arm_big.append(True)
-    arm_name.append("the fixed-point slot guard, on the violating plane")
-    # THE RESTORE, and it is the last arm on purpose: the shipping kernel run
-    # again AFTER every sabotage, into the same buffers, required to be
-    # bit-identical to the first shipping run. A sabotage that leaves a buffer
-    # dirty would otherwise be indistinguishable from one that works.
-    arms.append(SCORE_SAB_NONE)
-    arm_big.append(False)
-    arm_name.append("RESTORE -- the shipping kernel, rerun after every arm")
-
-    var arm_is_sabotage = List[Bool]()
-    for a in range(len(arms)):
-        arm_is_sabotage.append(arms[a] != SCORE_SAB_NONE)
-
     var runs = List[ScoreRun]()
-    for a in range(len(arms)):
-        var sab = arms[a]
-        var lab_ptr = d_lab_big.unsafe_ptr() if arm_big[
-            a
-        ] else d_lab.unsafe_ptr()
+    for a in range(2):
+        var lab_ptr = d_lab_big.unsafe_ptr() if a == 1 else d_lab.unsafe_ptr()
         ctx.enqueue_function[node_feature_score_init_kernel](
             d_status.unsafe_ptr(),
             d_thresh.unsafe_ptr(),
@@ -878,7 +831,6 @@ def run_checks() raises:
             Int32(N_COLS),
             Int32(N_ACC),
             SEED,
-            sab,
             Int32(0),
             d_thresh.unsafe_ptr(),
             grid_dim=(plan.n_blocks_dimx, N_COLS, 1),
@@ -905,7 +857,6 @@ def run_checks() raises:
             Int32(N_ACC),
             SEED,
             Int32(MIN_SAMPLES_LEAF),
-            sab,
             grid_dim=ceildiv(n_cells, FIN_TPB),
             block_dim=FIN_TPB,
         )
@@ -987,7 +938,7 @@ def run_checks() raises:
     _ = labels_f.unsafe_ptr()
 
     var base = runs[0].copy()
-    var base_big = runs[4].copy()
+    var base_big = runs[1].copy()
 
     # ------------------------------------------------------------------
     # ARM A -- per cell, exact.
@@ -1426,19 +1377,23 @@ def run_checks() raises:
     # The DEVICE's refusal, from the violating plane.
     var refused = 0
     var refused_elsewhere = 0
-    var unguarded_scored = 0
+    # The key a refused cell would publish without the guard, in Int64 here on
+    # the host: a square that comes back negative has wrapped.
     var unguarded_wrapped = 0
     for s in range(n_cells):
         if base_big.cells[s].status == SCORE_STATUS_REGRESSION_REFUSED:
             refused += 1
             if s // N_COLS != BIG_NODE and s // N_COLS != 0:
                 refused_elsewhere += 1
-        if (
-            runs[5].cells[s].status == SCORE_STATUS_SCORED
-            and base_big.cells[s].status == SCORE_STATUS_REGRESSION_REFUSED
-        ):
-            unguarded_scored += 1
-            if runs[5].cells[s].gini_num < Int64(0):
+            var sl = Int64(Int(want_big[s].acc_left[0]))
+            var sr = Int64(Int(want_big[s].acc_total[0])) - sl
+            var unl = Int64(Int(want_big[s].n_left))
+            var unr = Int64(Int(want_big[s].n_total)) - unl
+            var ua = sl * unr - sr * unl
+            if ua < 0:
+                ua = -ua
+            ua = ua >> Int64(regression_key_shift(Int(want_big[s].n_total)))
+            if ua * ua < Int64(0):
                 unguarded_wrapped += 1
     print(
         "  on the contract-violating plane the device REFUSED",
@@ -1446,13 +1401,10 @@ def run_checks() raises:
         "cells (",
         refused_elsewhere,
         "of them outside the two nodes whose labels leave the slot, which"
-        " must be 0); with the guard sabotaged those same cells published a"
-        " key instead,",
+        " must be 0); without the guard",
         unguarded_wrapped,
-        "of",
-        unguarded_scored,
-        "of them with a NEGATIVE numerator -- an actual Int64 wrap, observed"
-        " in the shipping kernel",
+        "of those same cells would publish a NEGATIVE numerator, an actual"
+        " Int64 wrap",
     )
     if refused == 0 or refused_elsewhere != 0:
         failures += 1
@@ -1463,8 +1415,8 @@ def run_checks() raises:
     if unguarded_wrapped == 0:
         failures += 1
         print(
-            "  *** DEFECT IN THE CHECK ***: the unguarded arm never actually"
-            " wrapped, so the guard is checked against nothing"
+            "  *** DEFECT IN THE CHECK ***: no refused cell's unguarded key"
+            " would wrap, so the guard is checked against nothing"
         )
 
     # ------------------------------------------------------------------
@@ -1504,7 +1456,7 @@ def run_checks() raises:
         # DEVIATION 463: the same per-node rank salt the launch below stages.
         var ts = split_tie_salt_for(UInt32(TREE_ID), UInt32(nid))
         for fslot in range(N_COLS):
-            _ = acc.update(cand[nid * N_COLS + fslot], SPLIT_SAB_NONE, ts)
+            _ = acc.update(cand[nid * N_COLS + fslot], ts)
         host_best.append(acc)
 
     var n_c = len(cand)
@@ -1603,7 +1555,6 @@ def run_checks() raises:
         e_nc.unsafe_ptr(),
         e_ts.unsafe_ptr(),
         Int32(1),
-        Int32(SPLIT_SAB_NONE),
         grid_dim=(1, n_nodes, 1),
         block_dim=(RED_TPB, 1, 1),
     )
@@ -1722,7 +1673,7 @@ def run_checks() raises:
             var c = cand[nid * N_COLS + fslot].copy()
             # No key -> the salt is inert; the fold is Split.update exactly.
             _ = acc.update(
-                SplitExact(c.split, ExactKey()), SPLIT_SAB_NONE, ts
+                SplitExact(c.split, ExactKey()), ts
             )
         blind.append(acc)
     var differs = 0
@@ -1745,58 +1696,8 @@ def run_checks() raises:
         )
 
     # ------------------------------------------------------------------
-    # ARM F -- the sabotages.
-    # ------------------------------------------------------------------
-    print("")
-    print(
-        "[arm F] sabotage, one per MECHANISM, each a kernel ARGUMENT so every"
-        " arm is the shipping binary"
-    )
-    for a in range(1, len(arms)):
-        if not arm_is_sabotage[a]:
-            continue
-        var moved = 0
-        for s in range(n_cells):
-            var expected = (
-                want_big[s].copy() if arm_big[a] else want[s].copy()
-            )
-            if not runs[a].cells[s].matches(expected):
-                moved += 1
-        print("  -", arm_name[a])
-        if moved == 0:
-            failures += 1
-            print(
-                "      *** DEFECT IN THE CHECK ***: 0 of",
-                n_cells,
-                "cells moved. Arm A cannot see this mechanism; the FIXTURE is"
-                " what needs fixing.",
-            )
-        else:
-            print("      RED as required:", moved, "of", n_cells, "cells wrong")
-
-    # ------------------------------------------------------------------
     # ARM G -- the route, decided by measurement.
     # ------------------------------------------------------------------
-    var restore_bad = 0
-    for s in range(n_cells):
-        if not runs[len(arms) - 1].cells[s].matches(base.cells[s]):
-            restore_bad += 1
-    if restore_bad == 0:
-        print(
-            "  - RESTORE: the shipping arm rerun after every sabotage is"
-            " bit-identical to the shipping arm before them, in all",
-            n_cells,
-            "cells",
-        )
-    else:
-        failures += 1
-        print(
-            "  - RESTORE FAILED:",
-            restore_bad,
-            "cells differ from the first shipping run, so a sabotage left"
-            " state behind",
-        )
-
     print("")
     print(
         "[arm G] the ROUTE: four keys scored against a Float64 ground truth,"

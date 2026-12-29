@@ -29,8 +29,7 @@ of a chunk, on the sorted keys:
     `w` in `[0, sample]` is every value it can ask for.
 
 Every result then goes through `finish_borders` (`SetQuantization`: -0.0
-written as +0.0, sorted, de-duplicated; the sabotage arm as
-`select_borders`). The host column (`gbdt/host/gbdt_oracle.mojo`) calls the
+written as +0.0, sorted, de-duplicated). The host column (`gbdt/host/gbdt_oracle.mojo`) calls the
 same functions on host memory, so the grids agree by construction.
 
 BITS. The subsample is GreedyLogSum's (the old `TRandom` draw and its NaN
@@ -58,7 +57,6 @@ from gbdt.grid_creator.binarization import (
     BORDER_TYPE_MIN_ENTROPY,
     BORDER_TYPE_UNIFORM,
     BORDER_TYPE_UNIFORM_AND_QUANTILES,
-    BORDER_TYPES_SABOTAGE,
 )
 from gbdt.grid_creator.gls_borders_cells import (
     border_key,
