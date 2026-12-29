@@ -24,7 +24,7 @@ from kernel_methods.km_binding_impl import (
     km_nystroem_fit_ptr_run, km_nystroem_fit_transform_ptr_run, km_sqrt_weights)
 from kernel_methods.krr_resident import (
     kernel_ridge_resident_prepare, kernel_ridge_resident_release,
-    kernel_ridge_predict_resident)
+    kernel_ridge_resident_rows, kernel_ridge_predict_resident)
 from core.py2mojo_linear import py2mojo_linear_flags
 from svm.impl.scale_gamma_device import scale_gamma_limbs_device
 from kernel_methods.estimator import _family_ctx
@@ -167,7 +167,8 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     if len(a) >= 5 and a[4] != 0:
         # cpu2-l6-bindings: the per-row factors sqrt(sample_weight) are
         # formed and refused on the device from the caller's float64
-        # weights (`_krr_sqrt_weights_dev`), not in a host loop
+        # weights, or (lane w1090f) the float32 ones a slot's word names
+        # (`_krr_sqrt_weights_dev`), not in a host loop
         waddr = Int(_f64_ptr(a[4]))
     var xaddr = 0 if fold.active() else Int(xp)
     var yaddr = Int(yp)
@@ -250,6 +251,13 @@ def km_native_kernel_ridge_resident_prepare(a: List[Int], p: List[Int], f: List[
 
 def km_native_kernel_ridge_resident_release(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     kernel_ridge_resident_release(a[0])
+    return 0
+
+
+def km_native_kernel_ridge_resident_rows(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    if len(a) != 2 or len(p) != 0:
+        raise Error("kernel_ridge_resident_rows: addrs must hold the handle and the host words")
+    kernel_ridge_resident_rows(a[0], Int(_f32_ptr(a[1])))
     return 0
 
 
@@ -586,6 +594,8 @@ def km_native_operation(operation: Int, a: List[Int], p: List[Int], f: List[Floa
             _rbf_sampler_fit_transform_into(p[0], p[1], f[2], p[3], p[4], a[0], a[1], a[2], a[3], a[4])
             return 0
         raise Error("kernel methods provider: rbf_sampler_fit_transform_resident is not in this build")
+    if operation == 18:
+        return km_native_kernel_ridge_resident_rows(a, p, f)
     raise Error("kernel methods provider: unknown operation")
 
 
@@ -604,7 +614,7 @@ def km_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
 def _km_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                        result: Int, context: Int, sink: NativeDescriptorError) -> Int:
     try:
-        if operation < 0 or operation >= KERNEL_METHOD_OPERATIONS or na < 0 or na > 8 or np < 0 or np > 10 or nf != np:
+        if operation < 0 or operation >= KERNEL_METHOD_OPERATIONS or na < 0 or na > 9 or np < 0 or np > 10 or nf != np:
             raise Error("kernel methods provider: invalid operation or descriptor span")
         if result == 0 or (nf > 0 and ff == 0):
             raise Error("kernel methods provider: null result or scalar span")

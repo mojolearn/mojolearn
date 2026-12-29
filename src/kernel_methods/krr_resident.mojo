@@ -162,7 +162,9 @@ struct _KrrResidentView(Movable):
 
 
 def kernel_ridge_resident_prepare(xfit_addr: Int, dual_addr: Int, n: Int, d: Int, t: Int) raises -> Int:
-    """Upload the fitted arrays once; the handle every later predict names."""
+    """Upload the fitted arrays once; the handle every later predict names. `xfit_addr` may be THE FOLD X WORD of a slot
+    (negative, core/fold_x_device.mojo; lane w1090f): the rows are then copied device to device into the handle's own
+    buffer, and nothing of the slot is read after this returns."""
     var state = _krr_registry()
     # The upload runs outside the lock; only the dictionary step is locked.
     var entry = ResidentKernelRidge(xfit_addr, dual_addr, n, d, t)
@@ -178,6 +180,15 @@ def kernel_ridge_resident_prepare(xfit_addr: Int, dual_addr: Int, n: Int, d: Int
     except error:
         _krr_unlock(state)
         raise error^
+
+
+def kernel_ridge_resident_rows(handle: Int, dst: Int) raises:
+    """The handle's `X_fit_`, n x d float32 words, into the host words at `dst` (lane w1090f): what a state that was fitted
+    on rows in a device slot answers `X_fit_` with, the first time it is asked."""
+    var view = _krr_locked_view(_krr_registry(), handle)
+    view.ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst), src_buf=view.x_fit)
+    view.ctx.synchronize()
+    _ = view^
 
 
 def _krr_locked_pop(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin],

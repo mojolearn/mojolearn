@@ -30,6 +30,7 @@ comptime KM_OP_RBF_FIT = 11
 comptime KM_OP_RBF_TRANSFORM = 12
 comptime KM_OP_SCALE_GAMMA_LIMBS = 16
 comptime KM_OP_RBF_FIT_TRANSFORM_RESIDENT = 17
+comptime KM_OP_KRR_RESIDENT_ROWS = 18
 
 
 @fieldwise_init
@@ -156,7 +157,7 @@ def km_krr_predict_call(operation: Int, n: Int, d: Int, t: Int, kernel: KmKernel
 
 
 def km_krr_prepare_call(x_fit: Int, dual: Int, n: Int, d: Int, t: Int) raises -> KmCall:
-    """kernel_ridge_resident_prepare: x_fit, dual; n, d, t. Answers the handle."""
+    """kernel_ridge_resident_prepare: x_fit (host words, or a slot's word), dual; n, d, t. Answers the handle."""
     var call = km_call(KM_OP_KRR_RESIDENT_PREPARE)
     call.address(x_fit)
     call.address(dual)

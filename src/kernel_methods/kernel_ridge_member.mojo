@@ -55,6 +55,11 @@ state owns its X_fit_ words. On a GPU route the first predict uploads
 X_fit_ and dual_coef_ once (the provider's resident prepare, the
 estimator's own route) and every later predict reads the device copy; the
 handle is released before a refit, an import or a free.
+A fit whose X lies in a device slot (a hand-off X, or a member fold's; lane
+w1090f) copies it there device to device, at the fit: X_fit_ then lies in
+the handle alone until a reader of the block asks for its words
+(`_rows_home`: one download, kept), and y and the weights are read where
+they lie.
 
 FITTED-STATE BLOCKS, in index order (count 3):
  0 `MEMBER_BLOCK_SCALARS` float64 1 x 9 [kernel, degree, gamma (resolved),
@@ -91,6 +96,9 @@ from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEV
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded
+# lane w1090f: a fit's X, y and sample weights in device slots
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
+from core.member_device_io import member_handoff_finite, member_word_view
 from core.member_abi import MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_NO_RESIDENT, MEMBER_HOME_DEVICE
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
@@ -110,7 +118,7 @@ from kernel_methods.km_door_run import (
 from kernel_methods.km_chi2_refusal import km_check_nonnegative
 from kernel_methods.native_call_run import (
     KmCall, KmKernel, km_call, km_krr_fit_call, km_krr_predict_call, km_krr_prepare_call,
-    KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_RESIDENT, KM_OP_KRR_PREDICT_PTR,
+    KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_RESIDENT, KM_OP_KRR_PREDICT_PTR, KM_OP_KRR_RESIDENT_ROWS,
 )
 
 comptime _CHUNK = 256
@@ -134,7 +142,8 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
     var targets: Int
     var gamma: Float64
     var info: Int
-    # X_fit_: the caller's fit view (borrowed, LIFETIME) or `x_owned`.
+    # X_fit_: the caller's fit view (borrowed, LIFETIME) or `x_owned`; 0 on a
+    # fitted state: in the resident copy `handle` names alone.
     var x_fit: Int
     var x_owned: List[Float32]
     var dual: List[Float32]
@@ -256,11 +265,17 @@ def _tested(view: MemberMatrix, kernel: Int, name: String, finite: Bool = True) 
 
 def _weights(call: _Call, rows: Int, mut held: List[Float64], tested: Bool = False) raises -> Int:
     """The float64 sample weights the provider reads (0: none). `tested`:
-    the caller's UNPACK admitted them (MEMBER_X_TESTED), no scan here."""
+    the caller's UNPACK admitted them (MEMBER_X_TESTED), no scan here.
+    Weights in a device slot (lane w1090f; MEMBER_DEVICE_W_FIT): its word,
+    whose float32 words the provider widens where they lie; the door tested
+    them there (core/member_handed_y.mojo `handed_weights`), and the
+    provider refuses a factor that is no number."""
     if call[].weights.rows == 0:
         return 0
     if call[].weights.rows != rows or call[].weights.cols != 1:
         raise Error("ValueError: sample_weight and X have different numbers of rows")
+    if call[].weights.data < 0:
+        return call[].weights.data
     # The finite test of the weights (one parallel pass): with X and y
     # tested at fit and X at predict, the member tests every row it reads.
     if call[].weights.dense_host(MEMBER_F64):
@@ -323,7 +338,11 @@ def _fit(slot: _Slot, call: _Call) raises:
     # KERNEL_RIDGE_Y_TESTED (lane afam1-b): the C door's admission tested y in the door's words
     # (core/kernel_family_admit.mojo `kernel_ridge_admit_fit`): one pass over y, not two.
     if not tested and (call[].flags & KERNEL_RIDGE_Y_TESTED) == 0:
-        _tested(call[].y, kernel, "y")
+        if call[].y.data >= 0:
+            _tested(call[].y, kernel, "y")
+        elif not member_handoff_finite(call[].route, member_word_view(call[].y.data, n, t)):
+            # (lane w1090f) targets in a slot, handed by a meta-estimator: tested there
+            raise Error("ValueError: " + admitted_finite_wording(_WHERE, "y"))
     var held = List[Float64]()
     var sample_weights = _weights(call, n, held, tested)
     # `_km_gamma`: None is 1 / n_features (1.0 for chi2).
@@ -351,16 +370,16 @@ def _fit(slot: _Slot, call: _Call) raises:
         call_km.address(call[].x.data if rows_fold else -1)
         call_km.address(call[].x.rows if rows_fold else 0)
         call_km.address(call[].row_index.data if rows_fold else -1)
-    elif fold_x:
-        # the pointer fit copies the fold's rows it read back as X_fit_
-        # (x_fit_out; kernel_methods/native_descriptor_dispatch.mojo) and
-        # refuses a non-finite fold there; the state owns them.
-        owned = List[Float32](unsafe_uninit_length=max(n * d, 1))
-        call_km.address(sample_weights)
-        call_km.address(Int(owned.unsafe_ptr()))
     elif sample_weights != 0:
         call_km.address(sample_weights)
     var info = _run(route.entry.call, call_km)
+    if fold_x:
+        # THE ROWS STAY ON THE DEVICE (lane w1090f): X_fit_ is copied from the slot into the state's own resident fit
+        # beside dual_coef_, the copy the first predict would have uploaded, and comes home when it is asked for
+        # (`_rows_home`). The slot is its owner's again when the fit returns
+        var upload = km_krr_prepare_call(call[].x.data, Int(dual.unsafe_ptr()), n, d, t)
+        slot[].handle_entry = route.entry
+        slot[].handle = _run(route.entry.call, upload)
     if entry_tests:
         # The door's refusals of the list form's words (lane a8a): a fold's
         # index range and finite words, else X's finite word.
@@ -372,14 +391,32 @@ def _fit(slot: _Slot, call: _Call) raises:
     slot[].cols = d
     slot[].targets = t
     slot[].info = info
-    slot[].x_fit = call[].x.data
-    if fold_x or rows_fold:
+    slot[].x_fit = 0 if fold_x else call[].x.data
+    if rows_fold:
         slot[].x_owned = owned^
         slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
     slot[].dual = dual^
     slot[].fitted = True
     _ = scalars^
     _ = held^
+
+
+def _rows_read(slot: _Slot) raises -> List[Float32]:
+    """X_fit_'s host words of a state whose rows lie in its resident fit alone (`x_fit` 0; lane w1090f): one download."""
+    var words = List[Float32](unsafe_uninit_length=max(slot[].rows * slot[].cols, 1))
+    var call = km_call(KM_OP_KRR_RESIDENT_ROWS)
+    call.address(slot[].handle)
+    call.address(Int(words.unsafe_ptr()))
+    _ = _run(slot[].handle_entry.call, call)
+    return words^
+
+
+def _rows_home(slot: _Slot) raises:
+    """X_fit_ as host words the state owns, for a reader of the block: once a fit, nothing for a state that has them."""
+    if slot[].x_fit != 0:
+        return
+    slot[].x_owned = _rows_read(slot)
+    slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
 
 
 def _resident(slot: _Slot, call: _Call) raises -> Int:
@@ -439,6 +476,13 @@ def _predict(slot: _Slot, call: _Call) raises:
         # a fold X word (`_fold_op`) is tested on the device by the predict entry
         _tested(call[].x, kernel, "X", not entry_tests)
     var alpha = slot[].params[5]
+    # the two forms below that read the fitted host words, of a state whose rows stayed on the device (lane w1090f): this
+    # predict's own copy (predicts of one state may run together, so none writes the state)
+    var x_fit = slot[].x_fit
+    var rows_held = List[Float32]()
+    if x_fit == 0 and (rows_fold or (call[].flags & MEMBER_NO_RESIDENT) != 0):
+        rows_held = _rows_read(slot)
+        x_fit = Int(rows_held.unsafe_ptr())
     if rows_fold:
         # The `fast` door's device fold predict (lane a7a; moved in, wave 4c):
         # the pointer predict over the fitted host words, the query rows
@@ -447,7 +491,7 @@ def _predict(slot: _Slot, call: _Call) raises:
         # x_fit, dual, x_new (0: the fold), out, then the fold's store ids.
         var fold_call = km_krr_predict_call(KM_OP_KRR_PREDICT_PTR, slot[].rows, d, t, _kernel(slot), alpha,
             slot[].info, q)
-        fold_call.address(slot[].x_fit)
+        fold_call.address(x_fit)
         fold_call.address(Int(slot[].dual.unsafe_ptr()))
         fold_call.address(0)
         fold_call.address(call[].dst.data)
@@ -455,6 +499,7 @@ def _predict(slot: _Slot, call: _Call) raises:
         fold_call.address(call[].x.rows)
         fold_call.address(call[].row_index.data)
         var fold_words = _run(route.entry.call, fold_call)
+        _ = len(rows_held)
         door_rows_refuse(fold_words & 1, fold_words & 2, _WHERE, call[].x.rows)
         return
     if pointer and (call[].flags & MEMBER_NO_RESIDENT) == 0:
@@ -473,11 +518,12 @@ def _predict(slot: _Slot, call: _Call) raises:
     # pointer predict over the fitted host words (the door's per-call form).
     var plain = km_krr_predict_call(km_krr_predict_operation(pointer and (call[].flags & MEMBER_NO_RESIDENT) != 0),
         slot[].rows, d, t, _kernel(slot), alpha, slot[].info, q)
-    plain.address(slot[].x_fit)
+    plain.address(x_fit)
     plain.address(Int(slot[].dual.unsafe_ptr()))
     plain.address(call[].x.data)
     plain.address(call[].dst.data)
     var plain_words = _run(route.entry.call, plain)
+    _ = len(rows_held)  # read through its address above
     if entry_tests:
         admitted_finite_refuse(plain_words & 1, _WHERE)
 
@@ -485,7 +531,8 @@ def _predict(slot: _Slot, call: _Call) raises:
 def _own_fit(slot: _Slot):
     """THE LIFETIME RULE (MEMBER_EXPORT_OWN): copy the borrowed X_fit_ into
     the state, once (one memcpy); the state reads its own words from then
-    on. A resident device handle holds a copy of the same words and stays."""
+    on. A resident device handle holds a copy of the same words and stays;
+    a state whose rows are there alone (`x_fit` 0) borrows nothing."""
     var count = slot[].rows * slot[].cols
     if slot[].x_fit == 0 or (slot[].x_fit == Int(slot[].x_owned.unsafe_ptr()) and len(slot[].x_owned) == count):
         return
@@ -523,6 +570,7 @@ def _export(slot: _Slot, call: _Call) raises:
         slot[].scalars[8] = Float64(slot[].info)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
     elif block == _B_X_FIT:
+        _rows_home(slot)
         call[].dst = MemberMatrix(slot[].x_fit, slot[].rows, slot[].cols)
     elif block == _B_DUAL:
         call[].dst = MemberMatrix(Int(slot[].dual.unsafe_ptr()), slot[].rows, slot[].targets)
@@ -601,6 +649,10 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         elif call[].state != 0 and _route_fold(call):
             # a 'precomputed' state's query: K(X, X_fit) read whole, the same entry
             bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+        if (bits & MEMBER_DEVICE_X_PREDICT) != 0:
+            # (lane w1090f) a fit reads X, y (rows x targets) and the sample weights in slots, by the same entry, and
+            # keeps X_fit_ in its own resident fit: nothing of the caller's slot is read after it
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
         # (lock word), the resident registry (kernel_methods/krr_resident.mojo KRR_RESIDENT_REGISTRY: its lock word;
         # two first resident predicts of ONE state were already designed for, `_resident` below), the arena cache
@@ -734,7 +786,7 @@ def kernel_ridge_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, _WHERE)
+        var handed = MemberHanded(call, operation, _WHERE, fits=True)
         var left = MemberHandedDst(call, operation)
         var word = 0
         try:

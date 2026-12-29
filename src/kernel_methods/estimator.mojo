@@ -128,7 +128,7 @@ from kernel_methods.impl.kernel_ridge.kernel_ridge import (
     kernel_ridge_workspace_floats,
 )
 from checks.numerics import ftz, identical_div, identical_sqrt
-from core.soft_f64 import sf64_sqrt, sf64_to_f32
+from core.soft_f64 import sf64_from_f32, sf64_sqrt, sf64_to_f32
 from checks.numerics import NUMERIC_FAST as _NUMERIC_FAST
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
 from core.input_device import device_buffer_any_negative
@@ -518,27 +518,54 @@ def krr_sqrt_weights_kernel(
     dst.unsafe_store(i, sf64_to_f32(sf64_sqrt(w.unsafe_load(i))))
 
 
+def krr_sqrt_weights_f32_kernel(
+    w: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+):
+    """`krr_sqrt_weights_kernel` of float32 weights (lane w1090f): each
+    widened exactly to binary64 first, the cast the host makes of them, so
+    the factor is the same word."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    dst.unsafe_store(i, sf64_to_f32(sf64_sqrt(sf64_from_f32(w.unsafe_load(i)))))
+
+
 def _krr_sqrt_weights_dev(
     ctx: DeviceContext, waddr: Int, n: Int
 ) raises -> DeviceBuffer[DType.float32]:
     """The factors from the caller's float64 weights at `waddr`: one
     upload, one launch, and `krr_validate_weights`' refusal (finite and
     >= 0) as a device scan; one Int32 per block is read back, never the
-    data."""
+    data. A negative `waddr` (lane w1090f): the slot of n float32 weights
+    that word names, copied on the device."""
     if n <= 0 or n > 2147483647:
         raise Error("kernel_ridge_fit_host: sample weight count out of range")
-    var dw = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_copy(
-        dst_buf=dw, src_ptr=MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=waddr)
-    )
     var dsw = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_function[krr_sqrt_weights_kernel](
-        dw.unsafe_ptr(), dsw.unsafe_ptr(), Int32(n),
-        grid_dim=((n + KRR_SQRT_W_TPB - 1) // KRR_SQRT_W_TPB, 1, 1),
-        block_dim=(KRR_SQRT_W_TPB, 1, 1),
-    )
-    var bad = device_first_nonfinite(ctx, dsw, n)
-    _ = dw^
+    var bad = 0
+    if waddr < 0:
+        var dw32 = ctx.enqueue_create_buffer[DType.float32](n)
+        fold_x_fill(ctx, dw32, waddr, n)
+        ctx.enqueue_function[krr_sqrt_weights_f32_kernel](
+            dw32.unsafe_ptr(), dsw.unsafe_ptr(), Int32(n),
+            grid_dim=((n + KRR_SQRT_W_TPB - 1) // KRR_SQRT_W_TPB, 1, 1),
+            block_dim=(KRR_SQRT_W_TPB, 1, 1),
+        )
+        bad = device_first_nonfinite(ctx, dsw, n)  # (waits)
+        _ = dw32^
+    else:
+        var dw = ctx.enqueue_create_buffer[DType.uint64](n)
+        ctx.enqueue_copy(
+            dst_buf=dw, src_ptr=MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=waddr)
+        )
+        ctx.enqueue_function[krr_sqrt_weights_kernel](
+            dw.unsafe_ptr(), dsw.unsafe_ptr(), Int32(n),
+            grid_dim=((n + KRR_SQRT_W_TPB - 1) // KRR_SQRT_W_TPB, 1, 1),
+            block_dim=(KRR_SQRT_W_TPB, 1, 1),
+        )
+        bad = device_first_nonfinite(ctx, dsw, n)  # (waits)
+        _ = dw^
     if bad >= 0:
         raise Error(
             "kernel_ridge_fit_host: sample weight factor " + String(bad)
@@ -603,9 +630,14 @@ def _krr_validate_alpha(alpha: Float32) raises:
 def _upload_ptr(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
     """`n` floats at a caller's host address onto the device, unchecked (a
     fitted array the list route did not validate either). The copy is
-    waited on here: the caller's memory is read before this returns."""
+    waited on here: the caller's memory is read before this returns. A
+    negative `addr` is a slot's word (core/fold_x_device.mojo), copied on
+    the device and waited on too (lane w1090f)."""
     var buf = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
-    if n > 0:
+    if addr < 0:
+        fold_x_fill(ctx, buf, addr, n)
+        ctx.synchronize()
+    elif n > 0:
         var sub = buf.create_sub_buffer[DType.float32](0, n)
         ctx.enqueue_copy(dst_buf=sub, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=addr))
         ctx.synchronize()
@@ -902,8 +934,9 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     X (a fold's `X_fit_`: no host gather of the fold).
 
     `waddr` (cpu2-l6-bindings): nonzero is the caller's n float64 sample
-    weights; the sqrt factors are formed and refused on the device
-    (`_krr_sqrt_weights_dev`) and `sw` must then be empty."""
+    weights, or the word of a slot of n float32 ones; the sqrt factors are
+    formed and refused on the device (`_krr_sqrt_weights_dev`) and `sw`
+    must then be empty. `yaddr` may be a slot's word too."""
     if (xaddr == 0 and not fold.active()) or yaddr == 0:
         raise Error("kernel_ridge_fit: null X or y address")
     if n_samples <= 0 or n_features <= 0 or n_targets <= 0:
