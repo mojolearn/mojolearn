@@ -152,7 +152,7 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     if op == XP_DEV_CLASS_ROWS:
         return class_rows_device(p[0], p[1], p[2], p[3], p[4], a[0])  # (audit w1073a) one class's rows of a slot
     if op == XP_DEV_LABEL_CODES:
-        return label_codes_device(p[0], p[1], p[2] != 0, a[0])  # (lane w1090) a fit's labels as class codes
+        return label_codes_device(p[0], p[1], p[2], a[0])  # (lane w1090) a fit's labels as class codes
     if op == XP_DEV_INTS_F32:
         return ints_f32_device(p[0], p[1])  # (lane w1090) int32 targets or codes as float32
     if op == XP_DEV_EDGES:

@@ -35,16 +35,28 @@ def _no_class(word: UInt32) -> Bool:
     return value.cast[DType.int32]().cast[DType.float32]() != value
 
 
+#: `label_codes_device`'s kinds (core/transport_abi.mojo XP_DEV_LABEL_CODES's third integer): a classifier's float32
+#: labels (a NaN, an infinity or a fraction is no class), int32 labels, and (lane w1090h) float32 NUMBERS: a regressor's
+#: targets coded as a stratifying splitter codes them, np.unique of the values, where a fraction and an infinity are
+#: values and a NaN alone is refused (model_selection/msel_split_spec_run.mojo `msel_target_codes_run`, its host form)
+comptime LABEL_WORDS_CLASSES = 0
+comptime LABEL_WORDS_INTEGERS = 1
+comptime LABEL_WORDS_NUMBERS = 2
+
+
 def label_words_kernel(src: _U32P, integer: Int32, n: Int64, dst: _U64P, status: _I32P):
     """One thread a row: the label's 64-bit word (an int32 sign-extended, a float32 widened exactly); a float32 that is no
-    class sets the status word (every writer stores 1)."""
+    class sets the status word (every writer stores 1). `integer`: LABEL_WORDS_*; of NUMBERS a NaN alone sets it."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while i < Int(n):
         var word = src[unsafe_offset=i]
-        if integer != 0:
+        if integer == LABEL_WORDS_INTEGERS:
             dst[unsafe_offset=i] = bitcast[DType.uint64](Int64(bitcast[DType.int32](word)))
         else:
-            if _no_class(word):
+            if integer == LABEL_WORDS_NUMBERS:
+                if (word & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+                    status[unsafe_offset=0] = Int32(1)
+            elif _no_class(word):
                 status[unsafe_offset=0] = Int32(1)
             dst[unsafe_offset=i] = sf64_from_f32(bitcast[DType.float32](word))
         i += Int(grid_dim.x) * Int(block_dim.x)
@@ -62,19 +74,23 @@ def _grid(units: Int) -> Int:
     return max(1, min((units + _TPB - 1) // _TPB, _MAX_BLOCKS))
 
 
-def label_codes_device(src: Int, n: Int, integer: Bool, said_at: Int) raises -> Int:
-    """The slot of the class codes of slot `src`'s n labels (int32 with `integer`, else float32), an int32 a row; the number
-    of classes and the slot of their 64-bit words (int64 values, or float64 bits) into the two int64 words at the host
-    address `said_at`. A label that is no class: -1, and no slot. The caller frees both."""
+def label_codes_device(src: Int, n: Int, kind: Int, said_at: Int) raises -> Int:
+    """The slot of the class codes of slot `src`'s n labels (`kind`: LABEL_WORDS_*, float32 labels, int32 ones, or float32
+    numbers), an int32 a row; the number of classes and the slot of their 64-bit words (int64 values, or float64 bits)
+    into the two int64 words at the host address `said_at`. A label that is no class: -1, and no slot. The caller frees
+    both."""
     if n < 1 or n > 2147483646 or said_at == 0:
         raise Error("x_prep: the class codes of a y need 1 to 2^31 - 2 labels")
+    if kind < LABEL_WORDS_CLASSES or kind > LABEL_WORDS_NUMBERS:
+        raise Error("x_prep: the class codes of a y: kind " + String(kind) + " is not one of its three")
+    var integer = kind == LABEL_WORDS_INTEGERS
     var ctx = x_prep_ctx()
     var store = X_PREP_STORE.get_or_create_ptr()
     var labels = store[]._held(src, n)
     var words = ctx.enqueue_create_buffer[DType.uint64](n)
     var status = ctx.enqueue_create_buffer[DType.int32](1)
     enqueue_fill(ctx, status, Int32(0))
-    var whole = Int32(1) if integer else Int32(0)
+    var whole = Int32(kind)
     ctx.enqueue_function[label_words_kernel](
         labels.unsafe_ptr().unsafe_bitcast[UInt32](), whole, Int64(n), words.unsafe_ptr(), status.unsafe_ptr(),
         grid_dim=_grid(n), block_dim=_TPB)

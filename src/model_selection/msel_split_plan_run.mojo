@@ -175,6 +175,22 @@ def msel_prog_store(route: MselSplitRoute) raises -> EntryRef:
     return xp_store_ref(mode, vendor)
 
 
+def msel_prog_store_is(route: MselSplitRoute, mode: Int, vendor: Int) -> Bool:
+    """THE SPLITTER'S PROGRAMS READ THE STORE THAT HOLDS A FIT'S SLOT (lane w1090h): whether the program image of
+    `route` has the resident store and it is the one of the numeric mode `mode` and the vendor `vendor`, a member's own
+    route words, under which a y lent from a device slot lies (core/member_device_io.mojo: `xp_store_ref(route.mode,
+    route.vendor)`). A stratifying splitter reads such a y only where this holds (`msel_spec_sides`, `codes` below 0);
+    elsewhere its caller brings y home. Two entry calls, asked once by a fit handed y in a slot under such a splitter;
+    never raises."""
+    if not route.store:
+        return False
+    try:
+        return (native_descriptor_call(route.program, MP_MODE, [], [], []) == mode
+                and native_descriptor_call(route.program, MP_VENDOR, [], [], []) == vendor)
+    except:
+        return False
+
+
 def msel_stratified_on_slot(route: MselSplitRoute, labels: MselCodes, form: Int, k: Int) -> Bool:
     """Whether `msel_plan_stratified` reads the codes from a program store
     slot (`MselProgSlot`): the program route with the image's resident store,
@@ -304,6 +320,10 @@ struct MselSplitPlan(Movable):
     #: a UserWarning the door issues after the plan (empty: none)
     var warned: Bool
     var warning: String
+    #: with `warned` by a stratified plan: the row count of the least populated class the labels hold, the operand of a
+    #: member fit's notice (-1: none). The plan has every class's size already (lane w1090h: its reader counted the
+    #: classes again in a host pass over y, model_selection/msel_split_spec_run.mojo `_least_held`, now gone)
+    var least: Int
     #: LeavePOut: every combination's int64 test rows, p words each
     var rows64: List[Int64]
     #: FOLDS out of a stored fold block (layout V3, lane vdf-scope-split): its
@@ -339,6 +359,7 @@ struct MselSplitPlan(Movable):
         self.rng = MselCounterRng(0, 0)
         self.warned = False
         self.warning = String("")
+        self.least = -1
         self.rows64 = List[Int64]()
         self.folds_id = -1
         self.folds_entry = entry_ref_unresolved()
@@ -693,14 +714,18 @@ def msel_plan_stratified(route: MselSplitRoute, labels: MselCodes, form: Int, k:
     plan.n = n
     var most = 0
     var least = 0
+    var least_held = -1  # (the least class that holds a row: `MselSplitPlan.least`)
     for c in range(len(enc.counts)):  # driver-loop: over classes (the fold count checks)
         most = enc.counts[c] if c == 0 else max(most, enc.counts[c])
         least = enc.counts[c] if c == 0 else min(least, enc.counts[c])
+        if enc.counts[c] > 0 and (least_held < 0 or enc.counts[c] < least_held):
+            least_held = enc.counts[c]
     if len(enc.counts) == 0 or most < k:
         raise Error("n_splits=" + String(k) + " cannot be greater than the number of members in each class.")
     if least < k:
         plan.warn("The least populated class in y has only " + String(least) + " members, which is less "
                   + "than n_splits=" + String(k) + ".")
+        plan.least = least_held
     var cnt = List[Int64](length=max(n_classes, 1), fill=0)
     for c in range(len(enc.counts)):  # driver-loop: over classes
         cnt[c] = Int64(enc.counts[c])
@@ -1112,14 +1137,15 @@ def msel_repeated_check(base: MselSeed) raises:
 
 
 def msel_plan_repeat(route: MselSplitRoute, n: Int, labels: MselCodes, form: Int, k: Int, stratified: Bool,
-                     base: MselSeed, r: Int) raises -> MselSplitPlan:
+                     base: MselSeed, r: Int, kept_slot: Int = -1) raises -> MselSplitPlan:
     """Repeat r of `_Repeated.split` (lane mf-split5: ONE body, called by the
     public door's `msel_repeated_split` and by a member fit): a shuffled
     StratifiedKFold over `labels` or KFold over n rows, seeded with
-    `_mix_seed(base, r)`."""
+    `_mix_seed(base, r)`. `kept_slot` (lane w1090h): `msel_plan_stratified`'s, the slot every repeat reads the labels
+    in (-1: none)."""
     var seed = MselSeed(UInt64(msel_mix_seed(base.value, r)), False)
     if stratified:
-        return msel_plan_stratified(route, labels, form, k, True, seed)
+        return msel_plan_stratified(route, labels, form, k, True, seed, kept_slot)
     return msel_plan_kfold(route, n, k, True, seed)
 
 

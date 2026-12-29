@@ -417,7 +417,13 @@ def member_slot_drawn(route: DeviceRoute, word: Int, rows: Int, cols: Int, row_d
                       column_draw: Int, column_count: Int, wide: Bool) raises -> MemberHandoff:
     """The drawn block of an X in a hand-off slot (`word`, THE FOLD X WORD: below 0), gathered on the device into a slot
     that the caller frees (`member_handoff_free`): the rows of the draw, then its columns (a count of 0: every one; both 0
-    is the caller's own X, which it hands on). Only the draw's numbers go up. Two store calls at most, once per block."""
+    is the caller's own X, which it hands on). Only the draw's numbers go up. Two store calls at most, once per block.
+    THE ONE ROW GATHER OF A SLOT, FOR EVERY WORD TYPE (lane w1090h, by reading): a search's y and sample weights in a slot
+    are drawn by this too, and a classifier's int32 codes among them. Both launches move UInt32 words (core/
+    device_store.mojo `_store_take_kernel`, `_store_cols_kernel` without a scale: `src.unsafe_load` / `dst.unsafe_store`
+    through UInt32 pointers), so a code whose bits are a NaN's or a denormal's keeps them on every column; the host's own
+    gathers of targets read Int32 words (`_set_gather_span`, model_selection/msel_search_run.mojo `_gather_words`,
+    xtrees/glue_calls.mojo `xt_gather_i32`). No float32 load or store lies on the path of a code."""
     var held = MemberHandoff()
     var source = member_word_view(word, rows, cols)
     if row_count > 0:
