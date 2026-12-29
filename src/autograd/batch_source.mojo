@@ -952,7 +952,7 @@ def batch_source_capacity(src: BatchSource, field: Int) -> Int:
 # reopen) still drops the owner, and an owner that does not stand at the handle's position (a fit that failed half
 # way) is rebuilt once. The per-call reopen is gone (batch_source_fit_spec and the path bytes the doors passed).
 # The position a fit leaves is written twice: the CONSUMED position back to the handle, and the position the
-# training state saves (`batch_source_fit_saved`, the same words unless a sabotage arm moves them) with the source's
+# training state saves (`batch_source_fit_saved`, the same words) with the source's
 # binding words (`ProgramTrainingSource`) into the model's state, so a fresh process resumes on the same next batch.
 
 # The recurrent estimators' streamed fit (sequence/recurrent.mojo rnn_fit_stream; lane stream-fits-2), here so the

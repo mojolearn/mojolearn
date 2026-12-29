@@ -201,7 +201,6 @@ lane's, reaching this file through `_route_a` and `_route_b`.
     B20_SILU_DERIV_FUSED         bwd.d_gate_proj_out     base_b1_l4_nrep1
     B_FANIN_ORDER_QKV_REVERSED   bwd.d_norm1_out         base_b1_l4_nrep1
     BWD_UNTRANSPOSED             bwd.d_mlp_gated         base_b1_l4_nrep1
-    BWD_OPERAND_ORDER            (none; SMOKE TEST)      --
 
 Six arms carry an INERT case, and the inert case is the half that makes an
 arm a reach proof instead of a smoke test:
@@ -293,8 +292,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace, read_trace_lines
 from core.step_phase import step_count_host_alloc, step_count_d2h, step_count_sync
-from gemm.checks.gemm_backward import gemm_backward_sabotage_name
-from gemm.checks.gemm_identical import gemm_sabotage_name
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -3377,9 +3374,6 @@ comptime ARM_ORDINARY = 0
 #: clause (c)'s length half or clause (d). **These are the arms the forward
 #: lane's contract warns will look inert and be deleted.**
 comptime ARM_NEEDS_LENGTH = 1
-#: An arm that CANNOT FIRE at any shape this profile has. Reported as a
-#: SMOKE TEST by name; never green.
-comptime ARM_SMOKE = 2
 
 
 @fieldwise_init
@@ -3651,28 +3645,13 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
             arm, ARM_ORDINARY, String("bwd.d_mlp_gated"),
             String("base_b1_l4_nrep1"), String(""), False, False,
             String(
-                "the GEMM lane's own arm, reaching this file through"
-                " _route_a and _route_b. The transpose is dropped and"
-                " dA = dC . B / dB = A . dC are computed as written -- the"
-                " mistake gemm_backward.mojo exists to prevent, and the one"
-                " most likely to survive a careless gate because it computes"
-                " a perfectly plausible matrix of the right size. Its first"
-                " stage here is bwd.d_mlp_gated, the FIRST routed call the"
-                " backward makes"
-            ),
-        )
-    if arm == "BWD_OPERAND_ORDER":
-        return ArmExpectation(
-            arm, ARM_SMOKE, String(""), String(""), String(""), False, False,
-            String(
-                "**INERT THROUGH THIS LANE ENTIRELY.** The dC side flag is"
-                " ignored and dC is always passed LEFT, which is correct for"
-                " three of the six gemm-backward calls and wrong for the"
-                " other three (OP_TN's dA, and dB for forward OP_NN and"
-                " OP_TN). **Every forward call in this profile is OP_NT**,"
-                " whose dA and dB both put dC LEFT, so the arm is a no-op"
-                " here. Recorded as a SMOKE TEST rather than run and"
-                " reported green"
+                "the GEMM lane's own arm (a patch of gemm's), reaching this"
+                " file through _route_a and _route_b. The transpose is"
+                " dropped and dA = dC . B / dB = A . dC are computed as"
+                " written. Its first stage here is bwd.d_mlp_gated, the"
+                " FIRST routed call the backward makes. (Its operand-order"
+                " twin changes nothing here: every forward call of this"
+                " profile is OP_NT, whose dA and dB both put dC LEFT)"
             ),
         )
     raise Error(
@@ -3719,19 +3698,6 @@ def clause_g(
     silently reporting nothing."""
     var exp = arm_expectation(arm)
     print("clause (g): arm " + arm + " -- " + exp.note)
-
-    if exp.kind == ARM_SMOKE:
-        raise Error(
-            String("transformer_backward_check: SABOTAGE ")
-            + arm
-            + " IS A SMOKE TEST AND THIS BINARY WAS BUILT WITH IT. It cannot"
-            + " fire at any shape this profile has, so whatever this run"
-            + " prints is a statement about nothing. "
-            + exp.note
-            + " Reporting it green would be reporting that a gate cannot see"
-            + " something as though it had looked"
-            + " ([[reached-but-inert]])."
-        )
 
     if exp.kind == ARM_NEEDS_LENGTH:
         # ---- clause (a) is EXPECTED to be green, and that is not the pass
@@ -3928,8 +3894,6 @@ def clause_g(
 
 def main() raises:
     var armed = armed_name()
-    var gemm_bwd_armed = gemm_backward_sabotage_name()
-    var gemm_fwd_armed = gemm_sabotage_name()
 
     print(
         "=== transformer BACKWARD identity gate, profile"
@@ -3941,41 +3905,16 @@ def main() raises:
         " an unfused one, leaving three sabotage arms unfalsifiable. Until"
         " a run of it certifies, NO BIT PRODUCED HERE IS EVIDENCE."
     )
-    # The arm the caller named and the gemm lane's own are printed: a banner
-    # naming only one of them MISLABELS THE RUN.
-    print(
-        "mode "
-        + mode_name()
-        + "   backward arm named: "
-        + armed
-        + "   gemm-backward: "
-        + gemm_bwd_armed
-        + "   gemm forward: "
-        + gemm_fwd_armed
-    )
+    print("mode " + mode_name() + "   arm named: " + armed)
 
     # An arm of the backward is a patch applied to the tree before the build.
     # The caller who applied one may name it in MOJOLEARN_TFB_ARM and gets
     # clause (g)'s exact verdict (the arm's own stage moves first, its inert
     # case does not); a name without its patch raises "MOVED NO BIT" there.
     # With no name the clean verdict runs, and a patched tree must fail it.
-    var effective = armed
-    if effective == "none" and gemm_bwd_armed != "none":
-        effective = gemm_bwd_armed
-    if effective != "none":
-        _ = arm_expectation(effective)  # an unknown name raises here
-        print("ledger: this run evaluates the arm '" + effective + "'")
-    if gemm_fwd_armed != "none":
-        print(
-            "ledger: WARNING -- a FORWARD arm is also compiled in ('"
-            + gemm_fwd_armed
-            + "'). The backward reads the forward's SAVED STAGES, so a"
-            " forward arm moves this file's inputs and every backward"
-            " verdict below is a verdict about a different fixture. This is"
-            " reported and not refused, because a deliberate"
-            " forward-plus-backward build is a legitimate experiment -- but"
-            " it is not a backward sabotage measurement."
-        )
+    if armed != "none":
+        _ = arm_expectation(armed)  # an unknown name raises here
+        print("ledger: this run evaluates the arm '" + armed + "'")
 
     preflight()
 
@@ -4019,9 +3958,9 @@ def main() raises:
             if first_case == "":
                 first_case = verdicts[i].name + " at " + verdicts[i].first
 
-    var any_armed = effective != "none"
+    var any_armed = armed != "none"
     if any_armed:
-        clause_g(ctx, effective, verdicts)
+        clause_g(ctx, armed, verdicts)
         print(
             "clauses (b), (c) and (d) are NOT run under a sabotage build:"
             " they are INVARIANCE claims and a deterministic sabotage"
