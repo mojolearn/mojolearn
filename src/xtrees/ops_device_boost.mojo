@@ -746,10 +746,11 @@ def _platt_sums[WEIGHTED: Bool](
         c += stride
 
 
-struct PlattDevice(PlattSums):
+struct PlattDevice[WEIGHTED: Bool](PlattSums):
     """Platt's sums with f and y resident on the device for the whole fit:
     each fold is one chunk launch, the pairwise tree and one read of the six
-    folded words into the fit's one pinned buffer."""
+    folded words into the fit's one pinned buffer. `d_w` is read only when
+    WEIGHTED."""
     var ctx: DeviceContext
     var d_f: DeviceBuffer[DType.uint64]
     var d_y: DeviceBuffer[DType.int32]
@@ -786,7 +787,7 @@ struct PlattDevice(PlattSums):
 
     def _fold(mut self, a: Float64, b: Float64) raises:
         """The six sums at (a, b) into `h`, synchronized."""
-        if self.d_w:
+        comptime if Self.WEIGHTED:
             self.ctx.enqueue_function[platt_sums_weighted_kernel](
                 _dp(self.d_f), _dp(self.d_y), _dp(self.d_w.value()), Int64(self.n), Int64(self.m), self.hi, self.lo,
                 _w(a), _w(b), _dp(self.d_p), grid_dim=_blocks(self.m), block_dim=OPS_TPB,
@@ -852,7 +853,7 @@ def platt_fit_device[WEIGHTED: Bool](
         prior0 = Float64(n) - prior1
         _ = d_c^
     var pr = platt_targets(prior1, prior0)
-    var sums = PlattDevice(ctx, d_f^, d_y^, d_w^, d_p^, n, pr[0], pr[1])
+    var sums = PlattDevice[WEIGHTED](ctx, d_f^, d_y^, d_w^, d_p^, n, pr[0], pr[1])
     var res = platt_drive(sums, prior1, prior0)
     ab[unsafe_offset=0] = res[0]
     ab[unsafe_offset=1] = res[1]
