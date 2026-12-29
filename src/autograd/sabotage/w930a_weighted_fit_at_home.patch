@@ -1,9 +1,9 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -6643,5 +6643,5 @@
-             # answers for takes y and the weights as host arrays beside a lent X (capi/mojolearn_core_capi.mojo
-             # `_strided_in`). Lane w930 kept X on the host for a fit of any estimator given y or weights
+@@ -7432,5 +7432,5 @@
+         if (self.int_words[slot] or self.shapes[slot].count() < 1 or (axes != 2 and not (
+                 axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQUENCE))):
              return 0
 -        return 1 << MEMBER_F32 if (self._member_asked(plan, rec, lent) & 1) != 0 else 0
 +        return 1 << MEMBER_F32 if len(plan.array_keys) < 2 and (self._member_asked(plan, rec, lent) & 1) != 0 else 0  # SABOTAGE w930a-weighted-fit-at-home (lane w930a): X stays on the host for a fit given weights

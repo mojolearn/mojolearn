@@ -227,8 +227,8 @@ from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBE
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_F64  # lane w998: pairs read as complex
 from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tensor holds (`_function_values`)
 from core.resident_upload_count import handoff_crossings  # lane w928: the downloads an entry makes itself
-from core.member_families import MEMBER_FAMILY_XCLUSTER  # lane w930a: `_member_reads`
-from core.member_abi import MEMBER_OP_FIT  # lane w1090: `_member_reads_y`
+from core.member_families import MEMBER_FAMILY_SEQUENCE  # audit w1108a: `_member_reads_x`
+from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
@@ -7427,14 +7427,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """`_member_reads` of X, the call's array argument `k` (its statements, in a function of their own since lane
         w1090c, so that the weights' question asks them of X too without asking `_member_reads` again)."""
         var slot = self._slot(hs[plan.array_inputs[k]])
-        if self.int_words[slot] or self.shapes[slot].ndim != 2 or self.shapes[slot].count() < 1:
-            return 0
-        if (plan.member.changes and rec.member.family == MEMBER_FAMILY_XCLUSTER and len(plan.array_keys) > 1
-                and plan.name.find("MiniBatchKMeans.") >= 0):
-            # lane w930a: the one fit whose weighted form reads its rows on the host (x_cluster/xcluster_member.mojo
-            # `_handoff_op`), so a lent X would come home inside it; the session brings it, once. Every other fit the C root
-            # answers for takes y and the weights as host arrays beside a lent X (capi/mojolearn_core_capi.mojo
-            # `_strided_in`). Lane w930 kept X on the host for a fit of any estimator given y or weights
+        # (audit w1108a) a matrix; or rows x steps x features, for the fits of the recurrent networks, which read both there
+        var axes = self.shapes[slot].ndim
+        if (self.int_words[slot] or self.shapes[slot].count() < 1 or (axes != 2 and not (
+                axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQUENCE))):
             return 0
         return 1 << MEMBER_F32 if (self._member_asked(plan, rec, lent) & 1) != 0 else 0
 
@@ -7442,7 +7438,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """`_member_reads` of a fit's y (lane w1090): float32 or int32, a vector or a matrix, when its X is a float32 tensor
         of this session that the same fit is lent, and the fit reads y in device memory. A y of another call, or beside an
         X read on the host, comes to the host as before. A few tests a fit given a y, in a device session only."""
-        if plan.member.op != MEMBER_OP_FIT:
+        if plan.member.op != MEMBER_OP_FIT and plan.member.op != MEMBER_OP_PARTIAL_FIT:
             return 0
         var x_at = -1
         for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: a few)
@@ -7469,7 +7465,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         tensor of this session that the same fit is lent and the fit reads its weights in device memory (the state's
         answer, bit 8). Weights of another call, of another form, or beside an X read on the host come to the host as
         before. A few tests a fit given weights, in a device session only."""
-        if plan.member.op != MEMBER_OP_FIT or not fn_lends(self.ex):
+        if (plan.member.op != MEMBER_OP_FIT and plan.member.op != MEMBER_OP_PARTIAL_FIT) or not fn_lends(self.ex):
             return 0
         var x_at = -1
         for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: a few)
