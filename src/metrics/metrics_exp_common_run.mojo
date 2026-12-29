@@ -5,7 +5,8 @@
 # metric-programs-2 (2026-11-12): split from metrics_exp_common.mojo.
 from std.memory import bitcast
 from std.math import sqrt
-from core.metrics_program_plan import MetricProgramPlan
+from core.host_column import host_items
+from core.metrics_program_plan import MetricProgramPlan, PAIR_P, PAIR_E, PAIR_MI, PAIR_EMI, PAIR_COUNT, PAIR_WORDS
 from core.arena_prog_run import MetricRoute, MetricArenaOwner, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
 from metrics.metric_side_run import side_mapped, side_own_classes # lane w708c
@@ -134,8 +135,6 @@ def contingency_stages(mut plan: MetricProgramPlan, n: Int, ka: Int, kb: Int, ha
     """`_contingency`'s program over its inputs A and B (n int32 codes of
     each clustering into its own sorted classes, ka and kb of them), in that
     order."""
-    if ka * kb > 16777216:
-        raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
     var A = plan.input(n)
     var B = plan.input(n)
     var key = plan.scratch(n)
@@ -167,6 +166,61 @@ def contingency_stages(mut plan: MetricProgramPlan, n: Int, ka: Int, kb: Int, ha
     return ContingencySlots(C, F, R, K, P, E, MI, EMI)
 
 
+@always_inline
+def pairs_listed(n: Int, ka: Int, kb: Int) -> Bool:
+    """Whether two clusterings of ka and kb classes are compared by the list of the pairs that hold a row
+    (`pair_list_stages`) instead of the matrix of every pair: where the matrix form's table of max(ka, kb)^2 cells passes
+    CLU_MAX_CELLS. The list has n entries at most. A function of the counts alone: every column takes the same form."""
+    var kk = max(ka, kb)
+    return n > 0 and kk * kk > CLU_MAX_CELLS
+
+
+def pair_list_stages(mut plan: MetricProgramPlan, n: Int, ka: Int, kb: Int, mi: Bool, emi: Bool,
+                     listed: Bool) raises -> Tuple[Int, Int]:
+    """`contingency_stages` of many classes: its inputs A and B, its statistics without its matrix. Returns (OUT, LIST):
+    the PAIR_* words (core/metrics_program_plan.mojo) at OUT and, `listed`, the pairs that hold a row at LIST: n Int32
+    words each of first classes, second classes and counts, OUT + PAIR_COUNT of them written, by first class, then by
+    second (LIST is -1 without). The rows are sorted by B, then stably by A; the stages are x_metrics/pair_list.mojo's."""
+    var A = plan.input(n)
+    var B = plan.input(n)
+    var off_b = plan.scratch(kb + 1)
+    var by_b = plan.scratch(n)
+    plan.stage_op("group_sort", 1, [B, n, kb, off_b, by_b])
+    var first = plan.scratch(n)
+    plan.stage_op("gather_i32", n, [A, by_b, first])
+    var off_a = plan.scratch(ka + 1)
+    var by_a = plan.scratch(n)
+    plan.stage_op("group_sort", 1, [first, n, ka, off_a, by_a])
+    var OUT = plan.want(plan.alloc(PAIR_WORDS), PAIR_WORDS, -1, 1)
+    var LIST = MX_NONE
+    if listed:
+        LIST = plan.alloc(3 * n)
+        for part in range(3):  # small-loop(the first classes, the second ones, the counts)
+            _ = plan.want(LIST + part * n, n, OUT + PAIR_COUNT, 1)
+    plan.stage_op("pair_stats", 1, [A, B, off_a, off_b, by_a, by_b, n, ka, kb, OUT, 1 if mi else 0, LIST])
+    if emi:
+        # the classes of each side by size: W distinct sizes at most, an outside caller's empty classes (size 0) included
+        var w = Int(sqrt(Float64(2 * n))) + 2
+        var W = min(w, max(ka, kb))
+        var words = List[Int](capacity=11)
+        for side in range(2):  # small-loop(the two sides)
+            var k = ka if side == 0 else kb
+            var size = plan.scratch(k)
+            plan.stage_op("off_diff", k, [off_a if side == 0 else off_b, k, size])
+            var off = plan.scratch(n + 2)
+            var order = plan.scratch(k)
+            plan.stage_op("group_sort", 1, [size, k, n + 1, off, order])
+            words.append(size)
+            words.append(order)
+            words.append(off)
+            words.append(k)
+        words.append(n)
+        words.append(OUT + PAIR_EMI)
+        words.append(W)
+        plan.stage_op("size_emi", 1, words)
+    return (OUT, LIST)
+
+
 def cluster_mi_run(route: MetricRoute, adjusted: Bool, truth: Int, pred: Int, n: Int, k: Int,
                    method: Int) raises -> Float64:
     """THE TYPED RUN of `normalized_mutual_info_score` (adjusted False) or
@@ -186,14 +240,24 @@ def cluster_mi_run(route: MetricRoute, adjusted: Bool, truth: Int, pred: Int, n:
     if adjusted and (ka == 1 or kb == 1):
         return 0.0
     var plan = MetricProgramPlan()
-    var r = contingency_stages(plan, n, ka, kb, False, 0.0, True, adjusted)
+    var at = _mi_stages(plan, n, ka, kb, adjusted)
     plan = side_mapped(plan, 0, n, tables)
     var addresses: List[Int] = [truth, pred]
     var sizes: List[Int] = [n, n]
     var arena = metric_inputs_run(route, plan, addresses, sizes)
     if adjusted:
-        return ami_finish(arena.f64(r.MI), arena.f64(r.EMI), arena.f64(r.E), arena.f64(r.E + 2), method)
-    return nmi_finish(arena.f64(r.MI), arena.f64(r.E), arena.f64(r.E + 2), method)
+        return ami_finish(arena.f64(at[1]), arena.f64(at[2]), arena.f64(at[0]), arena.f64(at[0] + 2), method)
+    return nmi_finish(arena.f64(at[1]), arena.f64(at[0]), arena.f64(at[0] + 2), method)
+
+
+def _mi_stages(mut plan: MetricProgramPlan, n: Int, ka: Int, kb: Int, adjusted: Bool) raises -> Tuple[Int, Int, Int]:
+    """The program of normalized or adjusted mutual information in the form the class counts name (`pairs_listed`): where the
+    two entropies, the mutual information and (adjusted) the expected one lie."""
+    if pairs_listed(n, ka, kb):
+        var OUT = pair_list_stages(plan, n, ka, kb, True, adjusted, False)[0]
+        return (OUT + PAIR_E, OUT + PAIR_MI, OUT + PAIR_EMI)
+    var r = contingency_stages(plan, n, ka, kb, False, 0.0, True, adjusted)
+    return (r.E, r.MI, r.EMI)
 
 
 # ---------------------------------------------------------------- the public clustering comparisons' RUN
@@ -218,7 +282,7 @@ comptime _CLU_CH_ROW = 1
 comptime _CLU_CH_FIN = 2
 comptime _CLU_DB_DIST = 3
 comptime _CLU_DB_FIN = 4
-#: contingency_stages' cell cap, in its words (the door refuses it before any input is opened).
+#: the most cells (max(ka, kb)^2) of contingency_stages' table; more classes take pair_list_stages (`pairs_listed`)
 comptime CLU_MAX_CELLS = 16777216
 
 
@@ -250,24 +314,102 @@ def cluster_request_run(route: MetricRoute, program: Int, a: Int, b: Int, n: Int
         _ = x_sizes
         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = x_arena.f64(res)
         return
-    var mi = program == CLU_NMI or program == CLU_AMI
-    var r = contingency_stages(plan, n, ka, kb, has_eps, eps, mi, program == CLU_AMI)
     # the input words on the stack (lane R1-FUN, wave 7: two Lists per call before)
     var addresses: Array[Int, 2] = [a, b]
     var sizes: Array[Int, 2] = [n, n]
+    var scored = program == CLU_NMI or program == CLU_AMI
+    var at = (0, 0, 0)  # a score's words
+    var from_at = 0  # a matrix' words, and how many
+    var words = 8
+    if scored:
+        at = _mi_stages(plan, n, ka, kb, program == CLU_AMI)
+    elif pairs_listed(n, ka, kb):
+        if program == CLU_CONTINGENCY:
+            var pairs = _listed_run(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), n, ka, kb, slots)
+            _ = addresses
+            _ = sizes
+            _pairs_scattered(pairs, ka, kb, has_eps, eps, array)
+            return
+        from_at = pair_list_stages(plan, n, ka, kb, False, False, False)[0] + PAIR_P
+    else:
+        var r = contingency_stages(plan, n, ka, kb, has_eps, eps, False, False)
+        from_at = r.P
+        if program == CLU_CONTINGENCY:
+            from_at = r.F if has_eps else r.C
+            words = 2 * ka * kb
     var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), 2, slots)
     _ = addresses
     _ = sizes
-    if program == CLU_CONTINGENCY:
-        _clu_words(arena, r.F if has_eps else r.C, 2 * ka * kb, array)
-    elif program == CLU_PAIR:
-        _clu_words(arena, r.P, 8, array)
+    if not scored:
+        _clu_words(arena, from_at, words, array)
+        return
+    var score = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)
+    if program == CLU_AMI:
+        score[] = ami_finish(arena.f64(at[1]), arena.f64(at[2]), arena.f64(at[0]), arena.f64(at[0] + 2), method)
     else:
-        var out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)
-        if program == CLU_AMI:
-            out[] = ami_finish(arena.f64(r.MI), arena.f64(r.EMI), arena.f64(r.E), arena.f64(r.E + 2), method)
+        score[] = nmi_finish(arena.f64(at[1]), arena.f64(at[0]), arena.f64(at[0] + 2), method)
+
+
+struct ListedPairs(Movable):
+    """The pairs of classes that hold a row: their first classes, second classes and counts, by first class, then by
+    second."""
+    var rows: List[Int32]
+    var cols: List[Int32]
+    var counts: List[Int32]
+
+    def __init__(out self, count: Int):
+        self.rows = List[Int32](unsafe_uninit_length=count)
+        self.cols = List[Int32](unsafe_uninit_length=count)
+        self.counts = List[Int32](unsafe_uninit_length=count)
+
+
+def _listed_run(route: MetricRoute, mut plan: MetricProgramPlan, addresses_at: Int, sizes_at: Int, n: Int, ka: Int,
+                kb: Int, slots: List[Int]) raises -> ListedPairs:
+    """`pair_list_stages`' list, brought home (as many words as it has pairs)."""
+    var at = pair_list_stages(plan, n, ka, kb, False, False, True)
+    var arena = metric_slots_run_words(route, plan, addresses_at, sizes_at, 2, slots)
+    var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=arena.base())
+    var count = Int(words[unsafe_offset=at[0] + PAIR_COUNT])
+    var pairs = ListedPairs(count)
+    unsafe_memcpy(dest=pairs.rows.unsafe_ptr(), src=words.unsafe_offset(at[1]), count=count)
+    unsafe_memcpy(dest=pairs.cols.unsafe_ptr(), src=words.unsafe_offset(at[1] + n), count=count)
+    unsafe_memcpy(dest=pairs.counts.unsafe_ptr(), src=words.unsafe_offset(at[1] + 2 * n), count=count)
+    _ = arena^  # read through its address above
+    return pairs^
+
+
+def cluster_pairs_run(route: MetricRoute, a: Int, b: Int, n: Int, ka: Int, kb: Int) raises -> ListedPairs:
+    """The pairs of classes that hold a row, of the codes `a` and `b` (n int32 each): contingency_matrix(sparse=True) of many
+    classes (`pairs_listed`)."""
+    var plan = MetricProgramPlan()
+    var addresses: Array[Int, 2] = [a, b]
+    var sizes: Array[Int, 2] = [n, n]
+    var pairs = _listed_run(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), n, ka, kb, List[Int]())
+    _ = addresses
+    _ = sizes
+    return pairs^
+
+
+def _pairs_scattered(pairs: ListedPairs, ka: Int, kb: Int, has_eps: Bool, eps: Float64, array: Int):
+    """The asked matrix of every pair of classes at `array` (int64, or binary64 with eps) from the listed ones: 0 or eps
+    everywhere, split over the host's cores, then the listed cells."""
+    var counts = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array)
+    var shares = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=array)
+
+    def empty(i: Int) {imm counts, imm shares, imm kb, imm has_eps, imm eps}:
+        for j in range(i * kb, i * kb + kb):  # row i
+            if has_eps:
+                shares.unsafe_store(j, eps)
+            else:
+                counts.unsafe_store(j, Int64(0))
+
+    host_items(empty, ka, ka * kb)
+    for e in range(len(pairs.counts)):  # the listed cells, at most one a row of the labels
+        var at = Int(pairs.rows[e]) * kb + Int(pairs.cols[e])
+        if has_eps:
+            shares.unsafe_store(at, Float64(pairs.counts[e]) + eps)
         else:
-            out[] = nmi_finish(arena.f64(r.MI), arena.f64(r.E), arena.f64(r.E + 2), method)
+            counts.unsafe_store(at, Int64(pairs.counts[e]))
 
 
 def cluster_score_stages(mut plan: MetricProgramPlan, n: Int, d: Int, k: Int, db: Bool) raises -> Int:

@@ -3079,3 +3079,8 @@ checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1086e_code_ou
 # w1092-kappa-labels-code-kept: metrics/mcls_classify_run.mojo kappa_run with `labels` drops its test of the predicted
 # codes (both columns). test_metrics_scorer_builders FAILS (case 12, "kappa of labels refuses a code outside")
 checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092_kappa_labels_code_kept.patch
+# w1092-pair-count-rest-of-class, w1092-size-pairs-once: x_metrics/pair_list.mojo counts a pair's rows with the next class's,
+# and an expected mutual information term once whatever the number of classes of its sizes (both columns; clusterings of more
+# than 4096 classes). test_metrics_scorer_builders FAILS (case 13)
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/w1092_pair_count_rest_of_class.patch
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/w1092_size_pairs_once.patch

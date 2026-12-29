@@ -60,7 +60,7 @@ from metrics.slot_ops import (
 )
 from metrics.metrics_exp_common_run import (
     cluster_request_run, contingency_dtype_code, CLU_CONTINGENCY, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB,
-    CLU_MAX_CELLS,
+    cluster_pairs_run, pairs_listed,
 )
 from metrics.metrics_exp_impl import mexp_cast_i64
 from metrics.metrics_fn_labels import (
@@ -273,8 +273,9 @@ def _mutual_info_given(a: FnWords, q: FnWords) raises -> Int:
     """mutual_info_score(contingency=): the counts stand for the labels, which are not read (scikit-learn's rule). No
     sample at all is no information, 0."""
     var k = max(q[unsafe_offset=FI_K], q[unsafe_offset=FI_LABELS_COUNT])
-    if k * k > CLU_MAX_CELLS:
-        raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
+    if k * k > 2147483647:  # (the run counts the k x k cells in Int32)
+        raise Error("ValueError: mojolearn mutual_info_score: a contingency matrix has at most 46340 rows and columns; "
+                    + "give labels_true and labels_pred for more classes")
     var total = 0
     var counts = _given_counts(a, q, k, total)
     if total == 0:
@@ -686,26 +687,61 @@ def _empty_lab() -> FnLab:
 
 def _cluster_run(a: FnWords, q: FnWords, program: Int, ca: FnLab, cb: FnLab, has_eps: Bool, eps: Float64,
                  method: Int, value: Int, array: Int) raises:
-    """`_cluster_run`: the cell cap first, then the program (`cluster_request_run`) over the two code vectors."""
-    var ka = ca.classes.count()
-    var kb = cb.classes.count()
-    if ka * kb > CLU_MAX_CELLS:
-        raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
+    """`_cluster_run`: the program (`cluster_request_run`) over the two code vectors."""
+    var kept = MetricKeptInputs()
+    var route = _codes_route(a, q, ca, cb, kept)
+    cluster_request_run(route, program, Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr()),
+                        q[unsafe_offset=FI_N], ca.classes.count(), cb.classes.count(), has_eps, eps, method, List[Int](),
+                        value, array)
+    _ = len(kept.slots)  # the run reads it through the route above
+    _ = len(ca.codes)  # read through its address above
+    _ = len(cb.codes)
+
+
+def _codes_route(a: FnWords, q: FnWords, ca: FnLab, cb: FnLab, mut kept: MetricKeptInputs) raises -> MetricRoute:
+    """The route a run over the two clusterings' codes takes: it reads `kept`, which the caller holds until the run is done."""
     # THE KEPT INPUTS (metrics/metrics_fn_kept.mojo, 2026-12-17): each clustering's codes over its own classes (the
     # program's inputs as they are) kept under the caller's label buffer in the caller-held scope; the run finds
     # them by their addresses (core/arena_prog_run.mojo MetricKeptInputs). Outside a scope the one test
     var route = fn_route(a, q)
-    var kept = MetricKeptInputs()
     if ca.slot >= 0 or cb.slot >= 0 or fn_kept_open(route):  # (a side lent on the device, lane w911, or a scope)
         var sa = fn_kept_lab(route, a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], ca)
         var sb = fn_kept_lab(route, a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], cb)
         kept.add(Int(ca.codes.unsafe_ptr()), sa, List[Int32]())
         kept.add(Int(cb.codes.unsafe_ptr()), sb, List[Int32]())
-    cluster_request_run(route.with_kept(kept), program, Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr()),
-                        q[unsafe_offset=FI_N], ka, kb, has_eps, eps, method, List[Int](), value, array)
+    return route.with_kept(kept)
+
+
+def _listed_csr(a: FnWords, q: FnWords, ca: FnLab, cb: FnLab, mut res: FnOut) raises:
+    """contingency_matrix(sparse=True) of many classes (`pairs_listed`): the four fields `dense_csr_result` appends, from
+    the pairs of classes that hold a row, without the matrix of the others. Once per call: one pass over the pairs."""
+    var ka = ca.classes.count()
+    var kb = cb.classes.count()
+    var kept = MetricKeptInputs()
+    var pairs = cluster_pairs_run(_codes_route(a, q, ca, cb, kept), Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr()),
+                                  q[unsafe_offset=FI_N], ka, kb)
     _ = len(kept.slots)  # the run reads it through the route above
     _ = len(ca.codes)  # read through its address above
     _ = len(cb.codes)
+    var count = len(pairs.counts)
+    var data = res.vector("matrix.data", MEMBER_I64, count)
+    member_convert(Int(pairs.counts.unsafe_ptr()), MEMBER_I32, count, data, MEMBER_I64, 1, count, False)
+    var indices = res.vector("matrix.indices", MEMBER_I64, count)
+    member_convert(Int(pairs.cols.unsafe_ptr()), MEMBER_I32, count, indices, MEMBER_I64, 1, count, False)
+    var starts = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=res.vector("matrix.indptr", MEMBER_I64, ka + 1))
+    var row = 0
+    for e in range(count):  # the pairs, by row
+        while row <= Int(pairs.rows[e]):  # (each row starts once)
+            starts.unsafe_store(row, Int64(e))
+            row += 1
+    while row <= ka:  # small-loop(the end, and rows after the last pair)
+        starts.unsafe_store(row, Int64(count))
+        row += 1
+    _ = len(pairs.counts)  # read through its address above
+    _ = len(pairs.cols)
+    var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=res.vector("matrix.shape", MEMBER_I64, 2))
+    shape.unsafe_store(0, Int64(ka))
+    shape.unsafe_store(1, Int64(kb))
 
 
 def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
@@ -723,8 +759,6 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var ka = ca.classes.count()
     var kb = cb.classes.count()
     var cells = ka * kb
-    if cells > CLU_MAX_CELLS:
-        raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
     var code = -1
     if a[unsafe_offset=FA_POS_TEXT] != 0:
         # the lent dtype name: its byte count in FI_POS_LENGTH (the lent bytes carry no NUL); copied NUL-ended
@@ -740,10 +774,15 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         var dst = res.matrix("matrix", MEMBER_F64 if has_eps else MEMBER_I64, ka, kb)
         _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[unsafe_offset=FF_PARAM], 0, 0, dst)
         return res.mint()
-    var counts = List[Int64](length=max(cells, 1), fill=Int64(0))
-    _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[unsafe_offset=FF_PARAM], 0, 0, Int(counts.unsafe_ptr()))
+    var listed = sparse and pairs_listed(q[unsafe_offset=FI_N], ka, kb)
+    var counts = List[Int64](length=1 if listed else max(cells, 1), fill=Int64(0))
+    if listed:
+        _listed_csr(a, q, ca, cb, res)
+    else:
+        _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[unsafe_offset=FF_PARAM], 0, 0, Int(counts.unsafe_ptr()))
+        if sparse:
+            dense_csr_result(res.fields, counts, ka, kb, "matrix.")
     if sparse:
-        dense_csr_result(res.fields, counts, ka, kb, "matrix.")
         if code >= 0:
             csr_values_as(res.fields, MEMBER_I32 if code == 0 else (MEMBER_F64 if code == 1 else MEMBER_F32), "matrix.")
         return res.mint()

@@ -231,6 +231,17 @@ def ct_ent_unit(t: Int, f: FP, q: IP):
     st64(f, T + 2, SF64_ZERO)
 
 
+@always_inline
+def mi_term(v: Int, pi: Int, pj: Int, n: Int) -> UInt64:
+    """One cell's mutual information term: v > 0 of the n rows in classes of pi and pj rows (`mi_cell_unit`'s words, and
+    x_metrics/pair_list.mojo's)."""
+    var lt = sf64_log(i2f(n))
+    var nm = sf64_div(i2f(v), i2f(n))
+    var outer = sf64_add(sf64_add(sf64_neg(sf64_log(i2f(pi * pj))), lt), lt)
+    var term = sf64_add(sf64_mul(nm, sf64_sub(sf64_log(i2f(v)), lt)), sf64_mul(nm, outer))
+    return SF64_ZERO if sf64_lt(term & ~SF64_SIGN, _EPS52) else term
+
+
 def mi_cell_unit(t: Int, f: FP, q: IP):
     """q = [C, R, K, ka, kb, n, T]; unit t < ka * kb, cell (i, j) with
     count v > 0: nm = v / n, t = nm * (log v - log n) + nm * ((-log(pi pj)
@@ -246,14 +257,7 @@ def mi_cell_unit(t: Int, f: FP, q: IP):
     var n = p(q, 5)
     var term = SF64_ZERO
     if v > 0 and n > 0:
-        var pi = ld_i64(f, p(q, 1) + 2 * i)
-        var pj = ld_i64(f, p(q, 2) + 2 * j)
-        var lt = sf64_log(i2f(n))
-        var nm = sf64_div(i2f(v), i2f(n))
-        var outer = sf64_add(sf64_add(sf64_neg(sf64_log(i2f(pi * pj))), lt), lt)
-        term = sf64_add(sf64_mul(nm, sf64_sub(sf64_log(i2f(v)), lt)), sf64_mul(nm, outer))
-        if sf64_lt(term & ~SF64_SIGN, _EPS52):
-            term = SF64_ZERO
+        term = mi_term(v, ld_i64(f, p(q, 1) + 2 * i), ld_i64(f, p(q, 2) + 2 * j), n)
     var T = p(q, 6) + FF_REC * t
     st64(f, T, term)
     st64(f, T + 2, SF64_ZERO)
@@ -283,25 +287,32 @@ def _emi_term(mut hi: UInt64, mut lo: UInt64, nij: Int, u: UInt64, z: UInt64, n:
 
 
 def emi_cell_unit(t: Int, f: FP, q: IP):
-    """q = [R, K, ka, kb, n, T]; unit t < ka * kb, cell (i, j), a = R[i], b
-    = K[j]: lo = max(0, a + b - n), hi = min(a, b), mode = min(max((a + 1)
-    (b + 1) // (n + 2), lo), hi); the ratio walks up and down from the mode
-    (u = 1 at the mode; each walk stops at its first exact 0), z = their
-    float-float sum (the up walk ascending, then the down walk descending);
-    the terms over the same points in the same order, summed into the
-    record at T + FF_REC * t. The walks are recomputed, not stored: the same
-    operations give the same words."""
+    """q = [R, K, ka, kb, n, T]; unit t < ka * kb, cell (i, j): `emi_pair`
+    of a = R[i] and b = K[j], the record at T + FF_REC * t."""
     var ka = p(q, 2)
     var kb = p(q, 3)
     if t >= ka * kb:
         return
     var i = t // kb
     var j = t - i * kb
-    var a = ld_i64(f, p(q, 0) + 2 * i)
-    var b = ld_i64(f, p(q, 1) + 2 * j)
-    var n = p(q, 4)
     var hi = SF64_ZERO
     var lo = SF64_ZERO
+    emi_pair(hi, lo, ld_i64(f, p(q, 0) + 2 * i), ld_i64(f, p(q, 1) + 2 * j), p(q, 4))
+    var T = p(q, 5) + FF_REC * t
+    st64(f, T, hi)
+    st64(f, T + 2, lo)
+
+
+@always_inline
+def emi_pair(mut hi: UInt64, mut lo: UInt64, a: Int, b: Int, n: Int):
+    """The expected MI's sum over the counts a cell of two classes of a and b
+    rows may hold, added to the float-float (hi, lo): lo_n = max(0, a + b -
+    n), hi_n = min(a, b), mode = min(max((a + 1)(b + 1) // (n + 2), lo_n),
+    hi_n); the ratio walks up and down from the mode (u = 1 at the mode; each
+    walk stops at its first exact 0), z = their float-float sum (the up walk
+    ascending, then the down walk descending); the terms over the same points
+    in the same order. The walks are recomputed, not stored: the same
+    operations give the same words."""
     if a > 0 and b > 0 and n > 0:
         var lo_n = max(0, a + b - n)
         var hi_n = min(a, b)
@@ -346,9 +357,6 @@ def emi_cell_unit(t: Int, f: FP, q: IP):
                 break
             _emi_term(hi, lo, x - 1, v, z, n, la, lb)
             x -= 1
-    var T = p(q, 5) + FF_REC * t
-    st64(f, T, hi)
-    st64(f, T + 2, lo)
 
 
 def ff_chunk_unit(t: Int, f: FP, q: IP):

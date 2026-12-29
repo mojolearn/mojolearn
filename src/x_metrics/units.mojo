@@ -36,6 +36,11 @@ from x_metrics.contingency import (
     cont_stats_unit, ct_cell_unit, ct_row_unit, ct_col_unit, ct_isum_unit, ct_pairs_unit, ct_ent_unit,
     ff_chunk_unit, ff_fin_unit, mi_cell_unit, emi_cell_unit,
 )
+from x_metrics.pair_list import (
+    pl_place_unit, pl_size_unit, pl_count_unit, pl_square_unit, pl_confusion_unit, pl_mi_unit, pl_fill_unit,
+    se_head_unit, se_fill_unit, se_cell_unit, OP_PL_PLACE, OP_PL_SIZE, OP_PL_COUNT, OP_PL_SQUARE, OP_PL_CONFUSION,
+    OP_PL_MI, OP_PL_FILL, OP_SE_HEAD, OP_SE_FILL, OP_SE_CELL,
+)
 from x_metrics.thresholds import (
     cmt_emit_unit, mat_emit_unit, cal_gather_unit, cal_edges_unit, cal_bin_unit, cal_out_unit, bic_size_unit,
     bic_pair_unit, OP_MAT_EMIT, MAT_METRICS,
@@ -74,7 +79,9 @@ from x_metrics.thresholds import (
 #: 111 (column_take) and 112 (rank_code) (x_metrics/split.mojo) are the caller's: chosen columns of a block of answers, and
 #: each number's place among the distinct ones a curve stage listed. 113 (largest_code) and 114 (log_word) too: the class a
 #: classifier's predict reads off a row of its scores, and predict_log_proba's logarithm of a probability.
-comptime N_OPS = 115
+#: 115 (pair_stats) and 116 (size_emi) (x_metrics/pair_list.mojo) are the caller's, planned: 117..126 their schedule: the
+#: contingency statistics of many classes, from the list of the pairs that hold a row.
+comptime N_OPS = 127
 
 
 @always_inline
@@ -282,3 +289,24 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         largest_code_unit(t, f, q)
     comptime if OP == 114:
         log_word_unit(t, f, q)
+    # (115 and 116 are planned away: x_metrics/plan.mojo)
+    comptime if OP == OP_PL_PLACE:
+        pl_place_unit(t, f, q)
+    comptime if OP == OP_PL_SIZE:
+        pl_size_unit(t, f, q)
+    comptime if OP == OP_PL_COUNT:
+        pl_count_unit(t, f, q)
+    comptime if OP == OP_PL_SQUARE:
+        pl_square_unit(t, f, q)
+    comptime if OP == OP_PL_CONFUSION:
+        pl_confusion_unit(t, f, q)
+    comptime if OP == OP_PL_MI:
+        pl_mi_unit(t, f, q)
+    comptime if OP == OP_PL_FILL:
+        pl_fill_unit(t, f, q)
+    comptime if OP == OP_SE_HEAD:
+        se_head_unit(t, f, q)
+    comptime if OP == OP_SE_FILL:
+        se_fill_unit(t, f, q)
+    comptime if OP == OP_SE_CELL:
+        se_cell_unit(t, f, q)
