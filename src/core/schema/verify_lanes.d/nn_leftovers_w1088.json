@@ -16,5 +16,21 @@
    "note": "ignore_index=0 with class probabilities is refused in torch's words. Fault arm: w1088-ce-probabilities-ignore-taken (the index taken and read by nothing).",
    "values": [{"key": "ignore_index", "kind": "int", "integer": 0}],
    "arrays": [{"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "target", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.5, 0.5]}],
-   "expect_refusal": "ignore_index is not supported for floating point target"}
+   "expect_refusal": "ignore_index is not supported for floating point target"},
+  {"lane": "identity.w1088.bpe-disallowed-special", "old_case": "lane w1088: BpeTokenizer.encode of a text that holds the special token", "profile": "identity",
+   "note": "BpeTokenizer's own light vocabulary (construct_of: the 256 single bytes, 'th' 256, 'he' 257, so <|endoftext|> is 258): encode('<|endoftext|>') with no keyword raises, as tiktoken's encode (disallowed_special='all'); the next call, encode('he'), is [257]. Fault arm: w1088-special-not-refused (the text is encoded: WRONG, no refusal).",
+   "expect": {"values": [257], "atol": 0},
+   "estimator": "BpeTokenizer.from_token_bytes", "construct_of": "BpeTokenizer", "fit": false,
+   "calls": [{"method": "encode", "refusal": "Encountered text corresponding to disallowed special token", "arrays": [{"key": "X", "dtype": "U8", "shape": [13], "data": [60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62]}]},
+             {"method": "encode", "digest": true, "arrays": [{"key": "X", "dtype": "U8", "shape": [2], "data": [104, 101]}]}]},
+  {"lane": "identity.w1088.bpe-allowed-special", "old_case": "lane w1088: BpeTokenizer.encode with allowed_special='all'", "profile": "identity",
+   "note": "The same vocabulary, encode('a<|endoftext|>he', allowed_special='all'). By hand: 'a' is 97, the special token's text its one id, the one after the last rank (258), and 'he' the rank 257: [97, 258, 257]. Fault arm: w1088-special-all-names-none ('all' read as no token: thirteen bytes of text): WRONG.",
+   "expect": {"values": [97, 258, 257], "atol": 0},
+   "estimator": "BpeTokenizer.from_token_bytes", "construct_of": "BpeTokenizer", "fit": false,
+   "calls": [{"method": "encode", "digest": true, "values": [{"key": "allowed_special", "kind": "str", "text": "all"}], "arrays": [{"key": "X", "dtype": "U8", "shape": [16], "data": [97, 60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62, 104, 101]}]}]},
+  {"lane": "identity.w1088.bpe-special-as-text", "old_case": "lane w1088: BpeTokenizer.encode with disallowed_special=()", "profile": "identity",
+   "note": "The same vocabulary, encode('<|endoftext|>', disallowed_special=()): no token is disallowed and none allowed, so the text is ordinary. By hand: its pre-tokens '<|', 'endoftext' and '|>' hold neither 'th' nor 'he', so every byte is its own id: 60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62. Fault arm: w1088-special-empty-list-all (an empty list read as 'all'): REFUSED.",
+   "expect": {"values": [60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62], "atol": 0},
+   "estimator": "BpeTokenizer.from_token_bytes", "construct_of": "BpeTokenizer", "fit": false,
+   "calls": [{"method": "encode", "digest": true, "values": [{"key": "disallowed_special", "kind": "numbers", "tuple": []}], "arrays": [{"key": "X", "dtype": "U8", "shape": [13], "data": [60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62]}]}]}
  ]}

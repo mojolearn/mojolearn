@@ -307,7 +307,7 @@ holds that door to the synthetic cases, the rank-file and spelled-file
 loaders, and every
 refusal by name.
 
-`BpeTokenizer.encode_batch(documents, allow_endoftext=False)` (2026-09-15)
+`BpeTokenizer.encode_batch(documents, *, allowed_special=None, disallowed_special="all")`
 passes every document to `bpe_encode_batch` in ONE call; the binding
 encodes each document alone with the same `encode_bytes` call, so each
 document's ids equal `encode` on it. `decode_batch` and `decode_bytes_batch`

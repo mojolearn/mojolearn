@@ -106,7 +106,8 @@ ids = tok.encode("The water cycle describes how water")
 text = tok.decode(ids)
 ```
 
-`<|endoftext|>` is the last id and is recognized only with `encode(..., allow_endoftext=True)`.
+`<|endoftext|>` is the last id. A text that holds it raises `ValueError`, unless `encode(..., allowed_special="all")`
+encodes it as its one id or `encode(..., disallowed_special=())` as ordinary text.
 Mojolearn ships no vocabulary and no corpus.
 
 `lm_corpus.prepare` tokenizes a text file once and caches the ids (under `$MOJOLEARN_LM_CACHE`, else

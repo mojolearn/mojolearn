@@ -378,6 +378,10 @@ The same on every device. None of these needs a change of your code; a stored nu
   without a seed repeats the same ids. A special token's text in a text prompt is that token.
 - **`Tokenizer` takes `split_special_tokens`** in place of `allow_special`, and `decode` and `decode_batch` take
   `skip_special_tokens`.
+- **`BpeTokenizer.encode` takes tiktoken's `allowed_special` and `disallowed_special`** in place of `allow_endoftext`: a text
+  that holds `<|endoftext|>` raises unless the token is allowed or the check is disabled.
+- **`mojolearn.cross_entropy` takes class probabilities**: a floating target of the logits' shape, with `weight`,
+  `label_smoothing`, every reduction and the gradient, as PyTorch.
 - **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
   `first_dep_update`, `conf_int` takes `cov_type`, and `score_test` answers a dict.
 - **`UnobservedComponents` fits every component of statsmodels' class**: `cycle` (with `damped_cycle` and
