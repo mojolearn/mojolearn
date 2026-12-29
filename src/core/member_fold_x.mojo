@@ -188,7 +188,10 @@ def member_fold_x_finish(mut fold: MemberFoldX, estimator: String, var failure: 
         member_fold_x_close(fold)
     except close_error:
         if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+            var vowel = (estimator.startswith("A") or estimator.startswith("E") or estimator.startswith("I")
+                         or estimator.startswith("O"))
+            failure = String("RuntimeError: an " if vowel else "RuntimeError: a ") + estimator
+            failure += " member's fold slot was not freed: " + String(close_error)
     if failure.byte_length() > 0:
         raise Error(failure)
 

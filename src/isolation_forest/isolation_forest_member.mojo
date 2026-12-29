@@ -106,7 +106,7 @@ from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w70
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_index, member_fold_take_f32,
     member_fold_store_ready,
 )
 from core.arena_cache_run import arena_cache_free
@@ -451,14 +451,8 @@ def _fold_op(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         failure = String(error)
     call[].x = x
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: an " + _NAME + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, _NAME, failure^)
     _ = host_x^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _x(view: MemberMatrix, what: String) raises:

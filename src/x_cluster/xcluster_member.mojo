@@ -329,7 +329,7 @@ from core.device_route import DEVICE_GPU
 from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32, member_fold_store_ready,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_f32, member_fold_store_ready,
     MemberFoldColumn, member_fold_column_open, member_fold_column_close,
 )
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
@@ -3283,14 +3283,8 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     except weights_error:
         if failure.byte_length() == 0:
             failure = "RuntimeError: a " + _name(kind) + " member's fold weights were not freed: " + String(weights_error)
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + _name(kind) + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, _name(kind), failure^)
     _ = host_w^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _xcluster_member(operation: Int, address: Int) raises -> Int:
