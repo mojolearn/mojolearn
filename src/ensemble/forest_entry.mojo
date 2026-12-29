@@ -180,9 +180,9 @@ def _missing_model(a: List[Int], word: Int) -> List[Int]:
     after them, that word (ensemble/missing_side.mojo `forest_model_missing` reads it in the image's bodies, which
     take the model as one list: no image's entry operations changed). The request forms without the integer hand the
     five addresses as before. Six words, once per request."""
-    var out = _sub(a, 0, 5)
-    out.append(1 if word != 0 else 0)
-    return out^
+    var model = _sub(a, 0, 5)
+    model.append(1 if word != 0 else 0)
+    return model^
 
 
 def _need(na: Int, np: Int, want_a: Int, want_p: Int, what: String) raises:

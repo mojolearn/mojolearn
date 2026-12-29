@@ -143,7 +143,7 @@ comptime FOREST_PACKED_NODES = True
 #:   * separate arrays: the column word itself, `4 * column + side` (ensemble/missing_side.mojo `missing_word`,
 #:     MISSING_SIDE_LEFT / MISSING_SIDE_RIGHT), the form the member hands a missing snapshot's column array in.
 #: The NaN is told by its bits (`missing_is`), never by a compare a backend may fold. An infinity is refused before
-#: the launch (`device_none_infinite`), as it is at fit.
+#: the launch (`forest_infinite_kernel`: `enqueue_infinite_flag`, `device_all_finite`'s `nan_passes`), as it is at fit.
 @always_inline
 def reached_leaf[xorigin: MutOrigin, xspace: AddressSpace, //, RF_INPUT: Bool, PACKED: Bool = False,
                  MISSING: Bool = False](
