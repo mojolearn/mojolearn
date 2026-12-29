@@ -32,40 +32,59 @@ is the derivative of the numbers the steps answer, with two things said plainly.
 SOLVED: the solver's simplified Newton iteration stops at its tolerance (a fraction of the step's error tolerance), so
 the gradient is that of the exact solution of the equations the solver solved approximately; it agrees with a difference
 quotient of the solver's own output to that tolerance, and to rounding where the right-hand side is linear in y (one
-Newton step is then exact). (2) The step lengths are held, as for the explicit methods. The CONTINUOUS adjoint (a second
-integration backward of a' = -a df/dy with its parameter quadrature) is not offered: it needs the state between the
-steps inside the right-hand side of a second solve, which a saved program cannot read, and its bits would be those of a
-second step controller.
+Newton step is then exact). (2) The step lengths are held, as for the explicit methods. So the rule is the
+implicit-function form at each step's CONVERGED stage equations, exact to the tolerance of the stages, and never the
+derivative of the Newton iteration's path; the function's own documentation states that accuracy (the `adjoint`
+parameter of core/schema/functions/integrate_ivp.json). The CONTINUOUS adjoint is the named option
+adjoint='continuous' (autograd/rules_adjoint_ivp.mojo, which this module's entry hands every method to, and 'BDF' and
+'LSODA' by default).
+
+THE CONDITION (audit w1100a). The theorem holds where a step's matrix is not singular. Every step's matrix is formed and
+inverted in the FORWARD program when the recorded node runs (`_check_steps`, by the solvers' own `_inverse_of`): a
+matrix that is singular, exactly or to float32's precision, or not finite is listed with that reason and a backward is
+refused in words before it writes a gradient, where before the backward's own solve raised. What this costs a recorded
+call whose input requires a gradient: three questions of the program and one inverse of 3 n rows a step when it runs,
+and the same questions and one solve a step in its backward. Nothing of the first is kept for the second: a step's
+inverse is 9 n^2 words, the row it is formed from 8 + 4 n.
 
 THE FORWARD'S FACTORISATION IS NOT REUSED. The solver factors mu I - h J with the Jacobian of an EARLIER step (it is
 refreshed only when the iteration converges slowly) in the variables that split the system into a real and a complex
 part; the step's own matrix above has the Jacobian at each stage. The node answers neither, and keeping them would cost
 every ordinary call.
 
-WHERE THE STAGES COME FROM. The solve keeps no stage. With dense_output=True it answers each step's interpolant
-(optimize/dense_steps.mojo: the step's start y_j and the three columns of Q, y(x) = y_j + q1 x + q2 x^2 + q3 x^3), and the
-interpolant passes through the stages: Z_s = q1 c_s + q2 c_s^2 + q3 c_s^3. So the rule asks for dense_output=True with
-this method, with and without t_eval, and refuses in words without it. The trajectory is therefore the solve's own answer,
-held where the session holds it; nothing is integrated a second time and nothing is brought home by the rule.
+WHERE THE STAGES COME FROM. A step's interpolant (optimize/dense_steps.mojo: the step's start y_j and the three columns of
+Q, y(x) = y_j + q1 x + q2 x^2 + q3 x^3) passes through the stages: Z_s = q1 c_s + q2 c_s^2 + q3 c_s^3. With
+dense_output=True the call answers its steps' interpolants and the rule reads them there. WITHOUT IT (audit w1100a;
+before, the backward was refused and the caller told to ask for dense output) the solve keeps the same rows FOR A
+RECORDING NODE ALONE: the function's kept output (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; the schema's
+"kept_output"; optimize/ivp_fn_entry.mojo THE KEPT OUTPUT), asked by a recorded call whose input requires a gradient and
+by no other caller, so an ordinary solve keeps and pays nothing. Nothing is integrated a second time and nothing is
+brought home by the rule.
 
-THE MEMORY, in words: a step keeps 8 + 4 n float32 words (its row of `interpolants`), so an integration of S steps of n
-states keeps S (8 + 4 n) words for its backward, and the backward's program holds three Jacobian questions and one solve of
-3 n rows a step. There is no checkpoint count to choose: a custom operation's program holds no loop (autograd/nn_cbw.mojo
-`_check_program`), so a recomputation between checkpoints cannot be written in it, and every step's row is kept.
+THE MEMORY, in words: a step keeps 8 + 4 n float32 words (its row), so an integration of S steps of n states keeps
+S (8 + 4 n) words for its backward, and the backward's program holds three Jacobian questions and one solve of 3 n rows a
+step. WHY THERE IS NO CHECKPOINT COUNT (audit w1100a). Checkpointing a discrete adjoint (Griewank and Walther,
+"Algorithm 799: revolve", ACM TOMS 26, 2000, the public scheme) keeps the state every k steps and RECOMPUTES the steps
+between. Here the recomputation would have to give the same steps again, and it cannot: the controller of this method
+carries its last step's error norm and the age of its Jacobian from step to step, so a solve restarted at a kept state
+chooses other lengths, and a rule's program, bound for one step count with no loop (autograd/nn_cbw.mojo
+`_check_program`), cannot hold a run whose step count the numbers decide. A row is also already small: it is four states,
+where a checkpoint is one. The bound on memory for a long integration is the continuous adjoint, whose unit of
+recomputation is the interval between two answered times and which keeps no step at all
+(autograd/rules_adjoint_ivp.mojo THE MEMORY: 2 n + K words of state for an integration asked at its end).
 
 t_eval: a requested time t_e in step j has y(t_e) = y_j + sum_s W_s(x) Z_s, W_s(x) = sum_q P[s][q] x^(q+1), the
 solver's own interpolant: linear in the stage increments, so its seed reaches lam_j directly and stage s by W_s(x). The
 times' own gradients and those of t_span are the explicit rule's, with Z in the place of h K.
 
-NOT SERVED HERE, in words (autograd/function_rules_solvers.mojo `_solve_ivp`): 'BDF' and 'LSODA'. A step of either reads a
-history of differences (BDF) or a Nordsieck array (LSODA) whose order and rescalings change from step to step; a step's
-row of `interpolants` holds the differences up to the order of that step only, and the order's and the step size's changes
-between two steps are not answered. events: the event's time is found on the interpolant by a root finder, and its
-outputs are lists an event; no rule reads them (the implicit function theorem on the event function would give
+NOT SERVED BY A DISCRETE RULE: 'BDF' and 'LSODA' (the continuous adjoint is theirs; autograd/rules_adjoint_ivp.mojo WHY
+BDF AND LSODA HAVE NO DISCRETE ADJOINT HERE; adjoint='discrete' with either is refused in `_MULTISTEP_WORDS`). events: the
+event's time is found on the interpolant by a root finder, and its outputs are lists an event; no rule reads them (the
+implicit function theorem on the event function would give
 dt_e = -(dg/dy dy(t_e) + dg/dtheta dtheta) / (dg/dt + dg/dy f) with the same seeds as a requested time).
 
-CARE: `fn_implicit_solver_rule` is one substring test for every solver rule that is not this one, once per node, output
-and set of shapes; nothing here runs per call or per element. A call that asks no gradient never enters this module, and
+CARE: `fn_implicit_solver_rule` is two integer compares for every solver rule that is not solve_ivp's or odeint's, and
+four substring tests of the arguments for an explicit solve_ivp, once per node, output and set of shapes; nothing here runs per call or per element. A call that asks no gradient never enters this module, and
 the solver's own statements and bits are untouched. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import JsonDoc, JSON_OBJECT, json_parse, json_kind
 from core.verify_c import verify_c_function_find

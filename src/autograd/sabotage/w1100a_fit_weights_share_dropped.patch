@@ -1,0 +1,13 @@
+diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
+--- a/autograd/rules_implicit_fit.mojo
++++ b/autograd/rules_implicit_fit.mojo
+@@ -716,7 +716,8 @@
+             var slope = _by_kappa(p, t, pull)
+             var slope_row = p.transpose(slope)
+             var shared = p.matmul(slope_row, u)
+-            each = p.sub(each, shared)
++            var share_left_out = p.scale(shared, Float32(0))  # SABOTAGE w1100a-fit-weights-share-dropped: q . u left out
++            each = p.sub(each, share_left_out)
+         var sample_part = _by_kappa(p, t, each)
+         var negated = p.scale(sample_part, Float32(-1))
+         sample_bar = p.reshape(negated, call.in_shapes[first + 2].dims())
