@@ -2409,11 +2409,23 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         return 0
     var query = session_call_query(call)
     var kind = slot[].kind
-    var loads = query == OWNED_Q_LOAD_DISTRIBUTED or query == OWNED_Q_LOAD_PARTITIONED
     # the parts of autograd/session_parts.mojo (audit w981a): each reads the call and answers into it itself, one call
     # through the route's held entry where this file made a direct one
-    if kind == SESSION_KIND_SESSION and (loads or query == _SOP_PROGRAM_RUN):
-        session_part_call(call[].route.fourth if loads else call[].route.second, query, call, slot)
+    if kind == SESSION_KIND_SESSION:
+        # A SESSION'S OPERATION STANDS FIRST (sweep w1086d): it is the call a loop of operations makes, and it reaches
+        # `_session_method` after its kind and the three numbers that are a part's (four compares; six before the parts
+        # were split off, nine with the parts' tests ahead of it)
+        if query == _SOP_PROGRAM_RUN:
+            session_part_call(call[].route.second, query, call, slot)
+            return 0
+        if query == OWNED_Q_LOAD_DISTRIBUTED or query == OWNED_Q_LOAD_PARTITIONED:
+            session_part_call(call[].route.fourth, query, call, slot)
+            return 0
+        var op_values = SessionArgs(call[].values, call[].value_count)
+        var op_sink = session_call_sink(call)
+        var op_arrays = session_call_arrays(call)
+        _session_method[E, KIND](slot, call[].state, query, op_values, op_arrays, op_sink)
+        session_call_answer(call, op_sink)
         return 0
     if kind == SESSION_KIND_PROGRAM or kind == SESSION_KIND_IMPORTED:
         if query == SESSION_Q_PROGRAM_FIT or query == SESSION_Q_PROGRAM_FIT_IF:
@@ -2429,15 +2441,12 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         return 0
     var a = SessionArgs(call[].values, call[].value_count)
     var sink = session_call_sink(call)
-    if kind == SESSION_KIND_SESSION:
-        var arrays = session_call_arrays(call)
-        _session_method[E, KIND](slot, call[].state, query, a, arrays, sink)
     # (Deleted, audit w683a (AGENTS.md "No duplicates"): ImportedProgram.io (query 2020), the inputs and outputs as a JSON
     # document, a second description of what io_layout (query 2022, SESSION_Q_PROGRAM_IO_LAYOUT) answers as typed rows
     # and TEXT names that every language reads without a JSON parser. Python's `inputs` / `outputs` attributes are built
     # from io_layout (the schema row's python_layout_attributes). The JSON text stays the slot's own (`slot[].io`), read
     # by `_io_names` only.)
-    elif kind == SESSION_KIND_BATCH_SOURCE:
+    if kind == SESSION_KIND_BATCH_SOURCE:
         _source_method(slot, query, a, sink)
     else:
         _graph_method(slot, query, a, sink)

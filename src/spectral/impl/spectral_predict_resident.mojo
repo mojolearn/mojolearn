@@ -31,12 +31,13 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from spectral.checks.device_io import upload_f32
 from spectral.impl.spectral_predict import spectral_predict_run
 from spectral.impl.spectral_predict_common import (
-    SPECTRAL_AFFINITY_NEAREST_NEIGHBORS,
+    SPECTRAL_AFFINITY_RBF,
     SpectralPrediction,
     SpectralPredictionState,
     spectral_predict_check_state,
     spectral_predict_mu,
     spectral_predict_validate,
+    spectral_reads_rows,
 )
 from core.shared_slot import SharedSlot
 
@@ -69,10 +70,13 @@ struct SpectralResident(Movable):
         # The per-call refusals, in their order: the state, then `mu`.
         spectral_predict_check_state(state, n_train, k, n_clusters)
         var on_device = Bool(d_train)
-        if affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS and not on_device and len(train_x) < n_train * n_features:
+        if spectral_reads_rows(affinity) and not on_device and len(train_x) < n_train * n_features:
             raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
         var mu = spectral_predict_mu(state.eigenvalues)
         var ctx = process_ctx[_DEVCTX_SLOT]()
+        if affinity == SPECTRAL_AFFINITY_RBF and not on_device:
+            d_train = upload_f32(ctx, train_x)  # (its kernel reads them there: once per fitted state, not per predict)
+            train_x = List[Float32]()
         self.d_diag = upload_f32(ctx, state.diag)
         self.d_vecs = upload_f32(ctx, state.eigenvectors)
         self.d_mu = upload_f32(ctx, mu)
@@ -149,9 +153,9 @@ def spectral_resident_prepare_slot(
     slot of the metrics image's resident store (core/metrics_store.mojo, the same context) holding at least
     n_train x n_features float32. The handle keeps its OWN device copy of those words (one device-to-device
     copy per fitted state): a freed store slot's buffer may be handed to a later put (the store's spare pool),
-    so the handle never reads the slot after this call. Nearest-neighbors affinity only."""
-    if affinity != SPECTRAL_AFFINITY_NEAREST_NEIGHBORS:
-        raise Error("spectral_predict: device-resident training rows serve the nearest-neighbors affinity only")
+    so the handle never reads the slot after this call. The affinities made of the rows only."""
+    if not spectral_reads_rows(affinity):
+        raise Error("spectral_predict: device-resident training rows serve the affinities made of the rows only")
     var count = n_train * n_features
     if count < 1 or len(rows) < count:
         raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")

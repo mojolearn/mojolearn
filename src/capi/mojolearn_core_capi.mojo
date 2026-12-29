@@ -301,6 +301,7 @@ from core.seed_stream import (
 )
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld, member_fit_value_arrays
 from core.member_fit_arrays import fit_array_takes_number, FIT_ARRAY_NUMBER
+from core.member_fit_keyword import member_hands_keywords
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set
 from core.last_error import last_error_get  # lane final-core: the slot moved to core (core/column_forward.mojo reads it)
@@ -2416,14 +2417,17 @@ def _array_word(at: Int, i: Int) -> Int64:
     return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i] if at != 0 else Int64(0)
 
 
-def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int,
+def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int, steps_take: Bool,
                       mut names: List[String], mut admitted: List[List[UInt64]]) raises -> List[MemberMatrix]:
     """A FIT's keyword arrays by name (contract A3.1 (b); GradientBoosting's eval_set, group_id, pairs, pairs_weight):
     each as a host view (rank 1: n x 1; rank 2: rows x cols; a TEXT vector: n values), in the caller's order. Lane
     core11 (py-thin R3): a DESCRIBED entry (MOJOLEARN_LAYOUT_STRIDED) is admitted first by the one admission (rank 1 or
     2 in its words, the core's reals by pointer, anything else converted once into `admitted`, which the caller keeps
     alive past the fit). A key that takes one number (core/member_fit_arrays.mojo `fit_array_takes_number`) takes rank 0
-    too, dense or described: its view's cols FIT_ARRAY_NUMBER. Once per fit given arrays."""
+    too, dense or described: its view's cols FIT_ARRAY_NUMBER. `steps_take` (lane w1087): the state is a Pipeline or a
+    search, whose steps' fits take arrays of rank 3 (a recurrent network's h_0, validation_data) and sparse matrices
+    (UMAP's graph): rank 3 is rows x (steps * features) with the view's `steps`, and a step that does not take it
+    refuses it (core/member_fit_keyword.mojo `_array_given`). Once per fit given arrays."""
     if keys == 0:
         raise Error("TypeError: mojolearn_member_call_named: a fit's keyword arrays are named: array_keys must not be "
             + "NULL")
@@ -2435,25 +2439,40 @@ def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, d
         names.append(_c_text(key_words[unsafe_offset=i]))
         var rank = Int(_array_word(ranks, i))
         var word = Int(_array_word(dtypes, i))
-        if data_words[unsafe_offset=i] != 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
+        var given = data_words[unsafe_offset=i]
+        if given != 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
             var held = List[UInt64]()
             var number = fit_array_takes_number(names[i])
-            var a = admission_array(data_words[unsafe_offset=i], ADMIT_ACCEPT_CORE_REALS,
-                                    ADMIT_RANK_1_OR_2 | (1 if number else 0), names[i], True, False, held)
+            var a = admission_array(given, ADMIT_ACCEPT_CORE_REALS,
+                                    ADMIT_RANK_1_OR_2 | (1 if number else 0) | ((1 << 3) if steps_take else 0), names[i],
+                                    True, False, held)
             admitted.append(held^)
             # a vector rows x 1, as below
             views.append(_view(a.address, a.rows, FIT_ARRAY_NUMBER if a.rank == 0 else a.cols, a.dtype))
+            if a.rank == 3:
+                views[i].steps = Int(_array_word(given, 7))  # extents[1], as X's (`_strided_in`)
             continue
-        if rank == 0 and data_words[unsafe_offset=i] != 0 and fit_array_takes_number(names[i]):
-            views.append(_view(data_words[unsafe_offset=i], 1, FIT_ARRAY_NUMBER, word))
+        if steps_take and given != 0 and (word & MEMBER_LAYOUT_SPARSE) != 0 and sparse_parts_described(given):
+            # its parts are strided descriptors: admitted once into the plain descriptor, as a sparse X's are
+            var plain = sparse_strided_parts(given, names[i], admitted)
+            views.append(_view(plain, Int(_array_word(plain, 1)), Int(_array_word(plain, 2)), word))
             continue
-        if rank < 1 or rank > 2:
+        if rank == 0 and given != 0 and fit_array_takes_number(names[i]):
+            views.append(_view(given, 1, FIT_ARRAY_NUMBER, word))
+            continue
+        if rank < 1 or rank > (3 if steps_take else 2):
             raise Error("ValueError: mojolearn_member_call_named: the fit's keyword array '" + names[i] + "' has rank "
-                + String(rank) + "; a fit's keyword arrays are vectors or matrices")
-        var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_words[unsafe_offset=i] if shapes != 0 else 0)
-        var r = Int(shape[unsafe_offset=0])
-        var c = Int(shape[unsafe_offset=1]) if rank == 2 else 1
-        views.append(_view(data_words[unsafe_offset=i], r, c, word))
+                + String(rank) + "; a fit's keyword arrays are vectors or matrices"
+                + (String(", or of rank 3 where a step's fit takes one") if steps_take else String("")))
+        if rank == 3 and (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0:
+            raise Error("TypeError: mojolearn_member_call_named: the fit's keyword array '" + names[i] + "' of rank 3 is "
+                + "row-major, or a mojolearn_strided descriptor of any layout")
+        var shape = shape_words[unsafe_offset=i] if shapes != 0 else 0
+        var r = Int(_array_word(shape, 0))
+        var c = Int(_array_word(shape, 1)) if rank >= 2 else 1
+        views.append(_view(given, r, c * Int(_array_word(shape, 2)) if rank == 3 else c, word))
+        if rank == 3:
+            views[i].steps = c
     return views^
 
 
@@ -3624,7 +3643,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             # same `member_state_fit`), so every adapter fits through this one entry
             if (n_arrays > 0 or n_keywords > 0) and not declares and not label_sets:
                 if n_arrays > 0:
-                    fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys,
+                    fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes,
+                                                  member_hands_keywords(entry[].family, entry[].record.kind), fit_keys,
                                                   block.admitted)
                     _array_one_refusal(entry, fit_keys)  # lane core10 (mechanism 6): eval_set's one pair, counted here
                 if n_keywords > 0:
@@ -3667,6 +3687,10 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(fit_held.value_ints)
             _ = len(fit_held.value_words)
             _ = len(fit_held.value_texts)
+            # lane w1086a2: a Pipeline's steps' row weights, and (the merge with lane w1087) the words of the arrays its
+            # steps' fits declare, read by view through the fit
+            _ = fit_held.step_given.count()
+            _ = len(fit_held.step_words)
             _ = len(block.ptrs)
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block / fit keyword arrays' copies

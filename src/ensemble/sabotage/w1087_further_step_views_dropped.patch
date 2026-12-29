@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11425,7 +11425,7 @@
+                     # lane w1087: a set of the step's own (a Pipeline there or a search is told it by `_fit_pipe`)
+                     if (slot[].step_weights.at_step(j, step)
+                             and not meta_searches(slot[].plans[slot[].pipe_nodes.chain.steps[i].plan])):
+-                        made.step_views[i] = slot[].step_weights.words[j].copy()
++                        pass  # SABOTAGE w1087-further-step-views-dropped: a step is not handed its own held-out rows
+                 elif takes == STEP_TAKES_VIEWS and slot[].step_weights.paths[j][0] == step:
+                     made.views_at = i  # (its fit's, or that of the Pipeline there, which hands it on)
+                 elif (takes == STEP_TAKES_ARRAY and slot[].step_weights.at_step(j, step)

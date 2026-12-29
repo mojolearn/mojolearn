@@ -5515,7 +5515,7 @@ def _documented_not_held(name: String, attr: String) -> Bool:
                                (dbscan/archive_member_density.mojo, its load)
       IsolationForest          estimators_features_, estimators_samples_ (xtrees/archive_member_trees.mojo
                                `archive_load_iforest`, format 2)
-      SpectralClustering       embedding_, n_features_in_ (the latter only without saved training rows;
+      SpectralClustering       embedding_, affinity_matrix_, n_features_in_ (the last only without saved training rows;
                                spectral/archive_member_spectral.mojo)
       HDBSCAN                  probabilities_ (dbscan/archive_member_density.mojo)
       RandomForest*, ExtraTrees*, DecisionTree*, ExtraTree*   feature_importances_, oob_score_, oob_decision_function_,
@@ -5539,7 +5539,7 @@ def _documented_not_held(name: String, attr: String) -> Bool:
         # (xtrees/archive_member_trees.mojo `archive_load_iforest`; core/schema/isolation_forest.json)
         return attr == "estimators_features_" or attr == "estimators_samples_"
     if name == "SpectralClustering":
-        return attr == "embedding_" or attr == "n_features_in_"
+        return attr == "embedding_" or attr == "affinity_matrix_" or attr == "n_features_in_"
     if name == "HDBSCAN":
         # (audit w530-t16a: minimum_spanning_tree_ is held by `mojolearn-hdbscan-4`, so its load declares nothing for it)
         return attr == "probabilities_"

@@ -241,8 +241,8 @@ def native_archive_spectral_members(var admitted: List[NativeArchiveMember], est
                                     eigen_tol: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
     """SpectralClustering save (`mojolearn-spectral-1`; read by
     native_archive_spectral_plan). `admitted` in name order: affinity (text),
-    centroids, diag, eigenvalues, eigenvectors, labels, x (affinity
-    'nearest_neighbors' only). Typed: head, eigen_tol <f8 [_eigen_tol], meta
+    centroids, diag, eigenvalues, eigenvectors, gamma (<f8 [gamma], affinity
+    'rbf' only), labels, x (affinity 'nearest_neighbors' and 'rbf'). Typed: head, eigen_tol <f8 [_eigen_tol], meta
     <i8 [_n_clusters, n_components_, _n_neighbors, _n_init, _seed,
     random_state is None, len(diag), n_features_in_ or 0]."""
     archive_head_named(admitted, "mojolearn-spectral-1", estimator, fast)
@@ -260,8 +260,8 @@ def native_archive_spectral_members(var admitted: List[NativeArchiveMember], est
 
 def native_archive_embedding_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
                                      meta: List[Int], options: List[Float64]) -> List[NativeArchiveMember]:
-    """Embedding save (`mojolearn-embedding-1`; read by the adapter's builder,
-    not yet by the reader). `admitted`: plan (text), weight. Typed: head, meta
+    """Embedding save (`mojolearn-embedding-1`; read by
+    `native_archive_embedding_plan`). `admitted`: plan (text), weight. Typed: head, meta
     <i8 [num_embeddings, embedding_dim, padding_idx or -1], and, when
     `options` holds words, options <f8 [max_norm (0: None), norm_type,
     scale_grad_by_freq, sparse]: a layer with none of them writes the file it
@@ -275,8 +275,8 @@ def native_archive_embedding_members(var admitted: List[NativeArchiveMember], es
 
 def native_archive_holtwinters_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
                                        eps: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
-    """ExponentialSmoothing save (`mojolearn-holtwinters-1`; read by the
-    adapter's builder, not yet by the reader). `admitted` in name order:
+    """ExponentialSmoothing save (`mojolearn-holtwinters-1`; read by
+    `native_archive_holtwinters_plan`). `admitted` in name order:
     alpha, beta, components, criterion, gamma, initialization_method (text),
     n_iter, seasonal (text), sse. Typed: head, eps <f8 [eps], meta <i8 [n,
     ts_num, seasonal_periods, start_periods]."""

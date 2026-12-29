@@ -1150,8 +1150,8 @@ def archive_listed_table(index: Int) -> String:
 
 
 # ---- spectral clustering (SpectralClustering load, `mojolearn-spectral-1`) ----
-# blocks: eigenvalues, eigenvectors, diag, centroids, labels, x (-1 unless affinity 'nearest_neighbors');
-# ints: meta as saved; reals: eigen_tol.
+# blocks: eigenvalues, eigenvectors, diag, centroids, labels, x (-1 unless affinity 'nearest_neighbors' or 'rbf');
+# ints: meta as saved; reals: eigen_tol, gamma ('rbf' only; 1.0 otherwise).
 
 def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
                                  affinities: List[String], ancestry: ArchiveClass) raises -> NativeArchivePlan:
@@ -1175,10 +1175,15 @@ def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Boo
         raise Error("mojolearn SpectralClustering: affinity=" + archive_repr_text("affinity")
                     + " is refused; it must be one of " + archive_listed_table(0)
                     + ". A callable or another kernel name builds the affinity outside every identity column.")
-    if archive_text_equal(affinity, "rbf") or archive_text_equal(affinity, "precomputed_nearest_neighbors"):
-        raise Error("NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity="
-                    + archive_repr_text("affinity") + " is refused; predict on new rows supports the "
-                    + "'nearest_neighbors' and 'precomputed' affinities only, so pass one of them")
+    # (lane w1087) an 'rbf' model's gamma, which the affinity of its new rows is made with
+    var rbf = archive_text_equal(affinity, "rbf")
+    var gamma = 1.0
+    if rbf:
+        gamma = archive_f64(members[archive_sized(members, "gamma", "<f8", 1, archive_where()
+                                                  + " gamma must hold one value")], 0)
+        if not (gamma >= 0.0 and gamma - gamma == 0.0):
+            raise Error("ValueError: The 'gamma' parameter of SpectralClustering must be a float in the range [0.0, inf). Got "
+                        + archive_repr_float(gamma) + " instead.")
     if not tol > 0.0:
         raise Error("mojolearn SpectralClustering: eigen_tol must be positive, got "
                     + archive_repr_float(tol)
@@ -1209,11 +1214,11 @@ def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Boo
         raise Error(archive_where() + " prediction data shapes do not match n_train=" + String(n) + ", n_components="
                     + String(k) + ", n_clusters=" + String(clusters))
     var x = -1
-    if archive_text_equal(affinity, "nearest_neighbors"):
+    if rbf or archive_text_equal(affinity, "nearest_neighbors"):
         x = archive_matrix(members, "x", "<f4", n, nf)
     plan.blocks = [values, vectors, diag, centroids, labels, x]
     plan.ints = words^
-    plan.reals = [tol]
+    plan.reals = [tol, gamma]
     return plan^
 
 

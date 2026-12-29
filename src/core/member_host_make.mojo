@@ -603,12 +603,9 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     var aux_parts = List[Int]()
     if len(packed.aux) > 0:
         if not e.aux_lent:
-            # its member does not read the C lending yet (the estimator's "aux_lent": its member lane sets it with the
-            # member's reading of MEMBER_SEEDS_LENT words of this form): refused as before, never lent to a member
-            # that reads another layout (MiniBatchKMeans' door appends the weights, the mixtures' doors pass eight
-            # fit words with them: core/member_abi.mojo MEMBER_SEEDS_LENT)
-            raise Error("NotImplementedError: mojolearn: " + e.name + " takes no array for a parameter it was given "
-                + "one for")
+            # (no class: the generator refuses a schema with an array parameter of this form and no "aux_lent", which says
+            # that the member reads the MEMBER_SEEDS_LENT words of this layout)
+            raise Error("mojolearn: internal error (please report it): " + e.name + "'s member reads no array parameter")
         _aux_copy(packed, aux, aux_parts)
         # lane AUDIT-P3-N-FCST (SHARED NEED C): the aux arrays are lent to NEW too, in the view every fit gets, for a
         # member whose Python door checks them at construction (STL's endog n < 1, VAR's neqs); only aux_lent estimators

@@ -22,7 +22,6 @@ and pieces only."""
 from checks.numerics import identical_mul64, identical_pow64
 from core.member_dtypes import MEMBER_F32, MEMBER_F16, MEMBER_BF16
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_BFLOAT
-from core.nan_canon import NAN_CANON_ON, nan_canon_words
 from sequence.seq_wide import (
     WideRun, WideConfig, WArgs, _Run, _opt_launch, _bp, _take, _WS_DEV, wide_word, wide_host, W_SCALE, W_CAST_IN,
 )
@@ -204,8 +203,8 @@ def half_arrays_up(mut h: HalfOptim) raises:
 
 def half_params_down(mut h: HalfOptim) raises:
     """The end of a step: the parameters into the caller's arrays, a copy each and one wait; the arena's state is the
-    newest from here. A NaN a step computed is a different word on each vendor: `identical` writes its dtype's one word
-    (core/nan_canon.mojo, the pass over the pages just copied; a bfloat16 word has it from its rounding)."""
+    newest from here. (A NaN a step computed has its dtype's one word already: the step's own store of the parameter
+    writes it, sequence/seq_wide.mojo `_stp`; nothing reads the words again here.)"""
     for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
         var piece = h.pieces[q]
         var item = half_item(piece.code)
@@ -214,13 +213,6 @@ def half_params_down(mut h: HalfOptim) raises:
                                 (h.offsets[j + 1] - h.offsets[j]) * item)
     h.run[0].wait()
     h.resident = True
-    comptime if NAN_CANON_ON:
-        for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
-            var piece = h.pieces[q]
-            if piece.code == MEMBER_BF16:
-                continue
-            for j in range(piece.tensor, piece.tensor + piece.tensors):  # driver-loop: over its tensors (one pass each)
-                _ = nan_canon_words(h.p_addr[j], piece.code, h.offsets[j + 1] - h.offsets[j])
 
 
 def _step_run[S: DType, DEV: Bool](
@@ -234,8 +226,16 @@ def _step_run[S: DType, DEV: Bool](
         neg.p0 = _bp(g)
         neg.f0 = wide_word[_A](-1.0)
         rt.launch[S, _A, W_SCALE](neg, r.count)
-    _opt_launch[S, _A, DEV](rt, cfg, r, r.lr, t, mu, _P * span + at, g, _STATE * span + at, (_STATE + 1) * span + at,
-                            (_STATE + 2) * span + at)
+    _opt_launch[S, _A, DEV, True](rt, cfg, r, r.lr, t, mu, _P * span + at, g, _STATE * span + at,
+                                  (_STATE + 1) * span + at, (_STATE + 2) * span + at)
+
+
+def half_optim_drain(mut h: HalfOptim):
+    """After a raise in a step: the queued copies, which read and write the caller's arrays, are done."""
+    try:
+        h.run[0].wait()
+    except:
+        pass
 
 
 def half_optim_step(

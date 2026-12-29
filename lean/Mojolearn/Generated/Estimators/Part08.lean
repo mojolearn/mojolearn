@@ -1714,7 +1714,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed. Default: `false`. -/
   verbose : Arg := .unset
-  /-- Keep what `predict` needs (the Nystrom extension). Default: `false`. -/
+  /-- Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf' and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors'. Default: `false`. -/
   predictionData : Arg := .unset
   /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
   devices : Arg := .unset

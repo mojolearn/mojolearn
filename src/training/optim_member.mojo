@@ -199,7 +199,9 @@ from core.member_dtypes import member_dtype_bytes, member_dtype_name  # lane w60
 from core.schedule_words import SCHEMA_NONE_NAN_BITS  # audit w1065a: a None inside a pair of numbers
 # lane w1065: float16 and bfloat16 parameters
 from core.member_dtypes import MEMBER_F16, MEMBER_BF16
-from sequence.half_optim import HalfOptim, half_optim_open, half_optim_step, half_optim_down, half_words, words_of_half
+from sequence.half_optim import (
+    HalfOptim, half_optim_open, half_optim_step, half_optim_down, half_optim_drain, half_words, words_of_half,
+)
 from sequence.half_adafactor import (
     half_adafactor_open, half_adafactor_step, half_adafactor_down, half_lamb_open, half_lamb_begin, half_lamb_cell,
     half_lamb_norms, half_lamb_clip, half_lamb_step,
@@ -980,11 +982,30 @@ def _step_other(slot: _SlotPtr, call: _CallPtr) raises:
         if arr.count >= J:
             _half_codes(slot, arr, J)
     if len(slot[].codes) > 0:
-        _half_step(slot, call)
+        try:
+            _half_step(slot, call)
+        except error:
+            # a copy already queued reads or writes the caller's arrays: done before the raise hands them back
+            _half_drain(slot)
+            raise error^
     elif _torch(slot[].kind):  # (nothing bound, or too few arrays: refused there)
         _step_torch(slot, call, Q_STEP)
     else:
         _seq_step(slot, call)
+
+
+def _half_drain(slot: _SlotPtr):
+    """Wait for what a step that raised had queued (the raise's path only): every arena launches and copies on the one
+    sequence context, so the wait of the first there is enough."""
+    for gi in range(len(slot[].half)):  # driver-loop: over parameter groups (up to the first arena)
+        if len(slot[].half[gi].run) > 0:
+            half_optim_drain(slot[].half[gi])
+            return
+    for gi in range(len(slot[].seq_groups)):  # driver-loop: over parameter groups (up to the first arena)
+        var gs = _seq_group(slot, gi)
+        if len(gs[].half) > 0 and len(gs[].half[0].run) > 0:
+            half_optim_drain(gs[].half[0])
+            return
 
 
 def _half_state(slot: _SlotPtr, gi: Int, swapped: Bool) -> List[Int]:

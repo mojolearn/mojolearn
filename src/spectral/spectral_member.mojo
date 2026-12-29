@@ -128,8 +128,8 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 4 `MEMBER_BLOCK_FAMILY + 4` float32 1 x rows, the degree diagonal;
 5 `MEMBER_BLOCK_FAMILY + 5` float32 clusters x components, the centroids;
 6 `MEMBER_BLOCK_FAMILY + 6` float32 rows x features, the training rows
-(the affinity X for 'precomputed'; 0 x features when a 'nearest_neighbors'
-fit keeps no prediction data);
+(the affinity X for 'precomputed'; 0 x features when a 'nearest_neighbors' or
+'rbf' fit keeps no prediction data, and for 'precomputed_nearest_neighbors');
 7 `MEMBER_BLOCK_SCALARS` float64 [n_components_, n_iter_assign_ (-1: none)];
 8 `MEMBER_BLOCK_FAMILY + 7` float32 rows x rows, the built affinity ('rbf',
 'precomputed_nearest_neighbors'; 0 x 0 otherwise).
@@ -138,7 +138,7 @@ By name only (lane M-XCL, pass 3): `MEMBER_BLOCK_FAMILY + 8` the class's
 An import (lane SFIX-RESTORE) takes every block 0 to 8 in any order and
 needs the scalars and the training row count (the training block's rows, else
 the labels' count); with prediction data also blocks 2 to 5, and for
-'nearest_neighbors' the training rows. A state fit without prediction data
+'nearest_neighbors' and 'rbf' the training rows. A state fit without prediction data
 exports blocks 2 to 5 empty and restores to the labels, embedding and
 affinity it was fit to (its predict is refused, as the class's).
 
@@ -218,6 +218,7 @@ from spectral.spectral_preparation_api import (
     SpectralAffinityStatus, SpectralCOOStorage,
 )
 from spectral.spectral_affinity_plan import SpectralRBFRequest, spectral_rbf_affinity
+from spectral.impl.spectral_predict_common import spectral_negative_entry, spectral_reads_rows, spectral_scale_word
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32
@@ -732,10 +733,10 @@ def _fit(slot: _Slot, call: _Call) raises:
     # it gathers them on the host cores only when the predict entry reads host rows.
     var store = _spectral_store(slot, call)
     var resident = Bool(store)
-    var keeps_nn = slot[].affinity == _AFF_NN and slot[].keep_state
-    var keep_slot = resident and keeps_nn and _query_store_ok(call)
+    var keeps = _keeps_rows(slot)
+    var keep_slot = resident and keeps and _query_store_ok(call)
     var gathered = MemberScopeRows(0, 0, 0, False, List[Float32]())
-    if not resident or (keeps_nn and not keep_slot):
+    if not resident or (keeps and not keep_slot):
         gathered = member_scope_rows_in(call[], call[].route.entry, METRICS_STORE_PREFIX, False, _EST)
     # The gathered words move to the fit (a swap: the aggregate stays whole); their address is unchanged.
     var owned = List[Float32]()
@@ -752,6 +753,13 @@ def _fit(slot: _Slot, call: _Call) raises:
     finally:
         if not kept:
             member_scope_rows_done_in(store.value(), taken)
+
+
+@always_inline
+def _keeps_rows(slot: _Slot) -> Bool:
+    """The state keeps its training rows for predict: prediction data of an affinity made of the rows themselves,
+    'nearest_neighbors' (its search reads them) or 'rbf' (lane w1087: a new row's affinity is a cell of each)."""
+    return slot[].keep_state and spectral_reads_rows(slot[].affinity)
 
 
 def _handed_affinity(slot: _Slot, caps: Int) -> Bool:
@@ -792,8 +800,8 @@ def _fit_sc_handed(slot: _Slot, call: _Call) raises:
     into a slot of the metrics store, device to device, which the fit entry reads in place and tests there (the dataset
     route its rows, the dense scan the affinity, which a NaN or an infinity among 'rbf' rows reaches). A 'precomputed'
     fit KEEPS that slot as THE FITTED-ROWS SLOT (its `affinity_matrix_`, read home when it is asked for), and a
-    'nearest_neighbors' fit that keeps its prediction data where the predict entry reads the store's slots (`_query_store_ok`, as a fold's; host rows otherwise); any other
-    frees it."""
+    'nearest_neighbors' or 'rbf' fit that keeps its prediction data (`_keeps_rows`) where the predict entry reads the
+    store's slots (`_query_store_ok`, as a fold's; host rows otherwise); any other frees it."""
     var x = call[].x
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a SpectralClustering member reads a hand-off X whole (no row or column index)")
@@ -804,11 +812,11 @@ def _fit_sc_handed(slot: _Slot, call: _Call) raises:
         _fit_rows(slot, call, address, x.rows, x.cols, -1, home^, False, Optional[EntryRef]())
         return
     var store = metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))
-    var keeps_nn = slot[].affinity == _AFF_NN and slot[].keep_state
-    var keep = _query_store_ok(call) if keeps_nn else (
+    var keeps = _keeps_rows(slot)
+    var keep = _query_store_ok(call) if keeps else (
         slot[].affinity == _AFF_PRECOMPUTED and not slot[].no_affinity_rows)
     var owned = List[Float32]()
-    if keeps_nn and not keep:
+    if keeps and not keep:
         owned = member_handoff_home(call[].route, x)
     var taken = xp_transport_call(store.value(), XP_DEV_ADOPT, List[Int](), [x.data, x.rows * x.cols])
     var kept = False
@@ -1057,11 +1065,11 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     slot[].scalars = scalars^
     slot[].rows = n
     slot[].features = d
-    # The training rows the state keeps: the dataset route's X with prediction
-    # data (`_fit_X`), a precomputed X (its `affinity_matrix_`) unless the caller
+    # The training rows the state keeps: the X of an affinity made of its rows
+    # with prediction data (`_keeps_rows`), a precomputed X (its `affinity_matrix_`) unless the caller
     # publishes its own (NEW word [12]) or gave it as COO triples or float64
     # words (lane typed-core-L4 wave 5: no address of those is kept).
-    var keeps_rows = (affinity == _AFF_NN and keep) or (
+    var keeps_rows = _keeps_rows(slot) or (
         affinity == _AFF_PRECOMPUTED and not slot[].no_affinity_rows and not given.given and not wide)
     if keeps_rows and keep_slot and store_slot >= 0:
         # THE FITTED-ROWS SLOT: the fold's rows stay on the device; nothing is borrowed or copied.
@@ -1490,21 +1498,20 @@ def _import_se(slot: _Slot, call: _Call) raises:
 
 
 def _predict(slot: _Slot, call: _Call) raises:
-    """`_sc_predict` (affinity='nearest_neighbors'): the Nystrom extension of
-    the fitted eigenvectors, then the nearest fitted centroid; on the
+    """`_sc_predict`: the Nystrom extension of the fitted eigenvectors by each
+    query's affinity to the training rows, of the fit's own kind
+    (spectral/host/spectral_predict_host.mojo THE RULE; 'rbf' and
+    'precomputed_nearest_neighbors' since lane w1087: they were refused),
+    then the nearest fitted centroid; on the
     resident state of a SPECTRAL_CAP_RESIDENT image (prepared once per
     fitted state), else the plain query. The embedding is per-call scratch,
     as the class's own predict allocates it."""
-    # An 'rbf' / 'precomputed_nearest_neighbors' fit keeps no training rows whatever prediction_data says: the
-    # class refuses its predict in these words (bindings/member_spectral_boundary_door.mojo `_spectral_state`:
-    # `_fit_X` None and not 'precomputed'); before (lane SFIX-RESTORE) such a state queried training address 0.
-    var no_rows = slot[].affinity != _AFF_NN and slot[].affinity != _AFF_PRECOMPUTED
     if not slot[].fitted:
         # scikit-learn's check_is_fitted first (a prediction_data=True state before its fit: NotFittedError, not the
         # prediction-data words, which name a FITTED state that kept none; parity_b_single_check predict before fit)
         raise Error("NotFittedError: This " + String(_EST) + " instance is not fitted yet. Call 'fit' with "
             + "appropriate arguments before using this estimator.")
-    if not slot[].keep_state or no_rows:
+    if not slot[].keep_state:
         raise Error("mojolearn SpectralClustering.predict: prediction data was not stored. Fit with"
             + " SpectralClustering(prediction_data=True), which keeps the eigenpairs, degrees and"
             + " centroids that predict on new rows needs")
@@ -1529,7 +1536,7 @@ def _predict(slot: _Slot, call: _Call) raises:
         if call[].column_index.rows > 0 or call[].x.home == MEMBER_HOME_DEVICE:
             raise Error("TypeError: a SpectralClustering member reads X as a dense host float32 view, no column"
                 + " index")
-        var on_store = (slot[].rows_slot >= 0 and slot[].affinity == _AFF_NN and call[].scope != MEMBER_SCOPE_NONE
+        var on_store = (slot[].rows_slot >= 0 and _keeps_rows(slot) and call[].scope != MEMBER_SCOPE_NONE
             and call[].pin != 0)
         qx = member_scope_rows_in(call[], slot[].rows_store if on_store else call[].route.entry,
             METRICS_STORE_PREFIX, on_store, _EST)
@@ -1554,13 +1561,16 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
     or THE FITTED-ROWS SLOT, named the same way to `prepare`."""
     var queries = qx.rows
     var d = slot[].features
-    var code = 0
-    if slot[].affinity == _AFF_PRECOMPUTED:
-        # `_sc_predict`'s precomputed arm: X is the affinity between the new
-        # rows and the training rows (finite: admitted by the caller).
+    var code = slot[].affinity  # (the predict entry's affinity words are this member's)
+    var reads = spectral_reads_rows(code)
+    if not reads:
+        # `_sc_predict`'s precomputed arm: X is the affinity (or, of a graph of nearest neighbors, the distances)
+        # between the new rows and the training rows (finite: admitted by the caller).
+        var given = String("affinity") if code == _AFF_PRECOMPUTED else String("distances")
         if qx.cols != slot[].rows:
             raise Error("mojolearn SpectralClustering.predict: with affinity="
-                        + "'precomputed', X must be the affinity between the new rows "
+                        + ("'precomputed'" if code == _AFF_PRECOMPUTED else "'precomputed_nearest_neighbors'")
+                        + ", X must be the " + given + " between the new rows "
                         + "and the " + String(slot[].rows) + " training rows, shape (n_new, "
                         + String(slot[].rows) + "); got shape (" + String(queries) + ", " + String(qx.cols)
                         + ")")
@@ -1569,15 +1579,18 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
         if (call[].flags & MEMBER_X_UNTESTED) != 0 and not qx.resident:
             # the old door's finite admission of the affinity after its shape (origin/main bindings/
             # member_spectral_boundary_door.mojo:1177-1179; lane old-python-core r2 F11): the C entry hands X untested
-            reference_affinity_finite(qx.source, queries * qx.cols, "SpectralClustering.predict")
+            if code == _AFF_PRECOMPUTED:
+                reference_affinity_finite(qx.source, queries * qx.cols, "SpectralClustering.predict")
+            else:
+                reference_query_finite(qx.source, queries * qx.cols, "SpectralClustering.predict")
         elif _handed_nonfinite(call):
-            reference_affinity_refuse("SpectralClustering.predict")
+            if code == _AFF_PRECOMPUTED:
+                reference_affinity_refuse("SpectralClustering.predict")
+            reference_query_refuse("SpectralClustering.predict")
         # (the sign of a slot's affinity, lane w833, is tested on the device by the predict entry, in these words)
         if not qx.resident and family_min_f32(_F32P(unsafe_from_address=qx.source), queries * qx.cols) < 0:
-            raise Error("mojolearn SpectralClustering.predict: the affinity has a "
-                        + "negative entry; refused by name, as the fit refuses one")
+            raise Error("mojolearn SpectralClustering.predict: " + spectral_negative_entry(code))
         d = 0
-        code = 1
     else:
         if qx.cols != d:
             raise Error("ValueError: X has " + String(qx.cols) + " features, but"
@@ -1592,10 +1605,11 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
             reference_query_refuse("SpectralClustering.predict")
     _labels_out(call, queries)
     var k = slot[].components
-    var shape = SpectralQueryShape(slot[].rows, queries, d, k, slot[].clusters, slot[].neighbors, code)
+    var word = spectral_scale_word(slot[].gamma) if code == _AFF_RBF else slot[].neighbors
+    var shape = SpectralQueryShape(slot[].rows, queries, d, k, slot[].clusters, word, code)
     var driver = _query_driver(call)
-    var training = slot[].training_address() if code == 0 else 0
-    if code == 0 and slot[].rows_slot >= 0:
+    var training = slot[].training_address() if reads else 0
+    if reads and slot[].rows_slot >= 0:
         training = fold_x_word(slot[].rows_slot)
     var source = fold_x_word(qx.source) if qx.resident else qx.source
     # The extended embedding: per-call scratch, or (lane typed-core-L4 wave 5: `call.block` =
@@ -1816,8 +1830,8 @@ def _import(slot: _Slot, call: _Call) raises:
     var rows_ok = not has_rows or (slot[].features > 0 and (slot[].borrowed != 0
         or len(slot[].refs) == n * slot[].features))
     var keep = slot[].keep_state
-    if keep and slot[].affinity == _AFF_NN:
-        rows_ok = rows_ok and has_rows  # the Nystrom extension's k-NN search reads them
+    if _keeps_rows(slot):
+        rows_ok = rows_ok and has_rows  # the Nystrom extension's affinity is made of them
     var keep_ok = not keep or (n > 0
         and len(slot[].eigenvalues) == k and len(slot[].eigenvectors) == n * k and len(slot[].eigenvectors) // n == k
         and len(slot[].diagonal) == n and len(slot[].centroids) == slot[].clusters * k
@@ -1828,8 +1842,8 @@ def _import(slot: _Slot, call: _Call) raises:
     if not rows_ok or n <= 0 or not keep_ok or not sized or len(slot[].scalars) != _SCALARS:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted SpectralClustering state needs its scalars block, its training row count"
             + " (its training rows or its labels), each block of its fitted size, and with prediction data its"
-            + " eigenvalues, eigenvectors, degree diagonal and centroids (and for 'nearest_neighbors' its training"
-            + " rows)")
+            + " eigenvalues, eigenvectors, degree diagonal and centroids (and for 'nearest_neighbors' and 'rbf' its"
+            + " training rows)")
     slot[].rows = n
     slot[].fitted = True
 

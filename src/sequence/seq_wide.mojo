@@ -136,6 +136,7 @@ from core.d64_words import dexp as _d64_exp, dlog as _d64_log, dw as _d64_w, dv 
 # schedules' binary64 cosine, the training session's store
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.nan_canon import NAN_CANON_ON
 from autograd.embedding_ops import (
     op_emb_scan_begin, op_emb_scan_perm, op_emb_sort_pack, op_emb_sort_stage, op_emb_sort_begin, embedding_plan,
     embedding_sort_length, AG_EMB_PLAN_AUTO, AG_EMB_PLAN_SORT,
@@ -259,6 +260,10 @@ comptime W_CAST_IDS_STEPS = 83
 # lane w703e: a bce_with_logits classifier's two class probabilities (the float32 path's OP_PROBA2 over its sigmoid)
 comptime W_PROBA2 = 84       # p1[2 t], p1[2 t + 1] = 1 - p, p with p = sigmoid(p0[t]) as a tensor of S
 comptime W_OPT_AMSGRAD = 85  # lane w1065: W_OPT of adam / adamw with amsgrad=True, p4 the running maximum (`_opt_body`)
+# the three optimizer steps whose parameter goes to the caller after the step (`_stp`): the standalone optimizers' only
+comptime W_OPT_HOME = 86
+comptime W_OPT_AMSGRAD_HOME = 87
+comptime W_OPT2_HOME = 88
 
 
 @always_inline
@@ -704,6 +709,17 @@ def _sts[S: DType, A: DType](p: BP, i: Int, v: Scalar[A]):
 
 
 @always_inline
+def _stp[S: DType, A: DType, HOME: Bool](p: BP, i: Int, v: Scalar[A]):
+    """The parameter an optimizer step stores. HOME (compile time: the W_*_HOME operations of sequence/half_optim.mojo, whose
+    parameter goes to the caller after the step): a NaN the step computed is a different word on each vendor, so
+    `identical` stores S's one word; a bfloat16 word has it from its rounding."""
+    comptime if HOME and NAN_CANON_ON and S != DType.bfloat16:
+        p.unsafe_bitcast[Scalar[S]]().unsafe_store(i, _quiet_nan[S]() if _isnan_w[A](v) else v.cast[S]())
+    else:
+        _sts[S, A](p, i, v)
+
+
+@always_inline
 def _bf16_f32(bits: UInt16) -> Float32:
     """A bfloat16 word as the float32 it is (lane w1065: bfloat16 storage, compute type float32, is read and rounded as
     integer words, so no column needs a bfloat16 instruction and every column rounds alike)."""
@@ -871,7 +887,7 @@ def _lerp[A: DType](s: Scalar[A], e: Scalar[A], w: Scalar[A]) -> Scalar[A]:
 
 
 @always_inline
-def _opt_body[S: DType, A: DType, AMSGRAD: Bool = False](t: Int, a: WArgs):
+def _opt_body[S: DType, A: DType, AMSGRAD: Bool = False, HOME: Bool = False](t: Int, a: WArgs):
     """One parameter's step, torch.optim's single-tensor (foreach=False) formulas, each tensor op rounded to the
     storage type. p0 params, p1 grads, p2 first buffer (momentum / exp_avg), p3 second (exp_avg_sq). i0 kind (0 sgd,
     1 sgd with momentum, 2 adam, 3 adamw), i1 nesterov, i2 the momentum buffer's first step. f0 lr, f1 momentum or
@@ -901,7 +917,7 @@ def _opt_body[S: DType, A: DType, AMSGRAD: Bool = False](t: Int, a: WArgs):
                 g = _rnd[S, A](_fma[A](buf, mom, g))  # d_p.add(buf, alpha=momentum)
             else:
                 g = buf
-        _sts[S, A](a.p0, t, _fma[A](g, _neg_w[A](_fw[A](a.f0)), p))  # param.add_(d_p, alpha=-lr)
+        _stp[S, A, HOME](a.p0, t, _fma[A](g, _neg_w[A](_fw[A](a.f0)), p))  # param.add_(d_p, alpha=-lr)
         return
     if kind == 3:
         p = _rnd[S, A](_mul[A](p, _fw[A](a.f7)))  # param.mul_(1 - lr * weight_decay)
@@ -922,7 +938,7 @@ def _opt_body[S: DType, A: DType, AMSGRAD: Bool = False](t: Int, a: WArgs):
     var denom = _rnd[S, A](_div[A](_rnd[S, A](_sqrt[A](v)), _fw[A](a.f6)))  # exp_avg_sq.sqrt() / bc2_sqrt
     denom = _rnd[S, A](_add[A](denom, _fw[A](a.f3)))  # .add_(eps)
     # addcdiv_(m, denom, -step_size)
-    _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f5)), _div[A](m, denom))))
+    _stp[S, A, HOME](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f5)), _div[A](m, denom))))
 
 
 # ---------------------------------------------------------------- lane seq-dtypes2: the next layers' bodies
@@ -2053,7 +2069,7 @@ def _loss2_body[S: DType, A: DType](t: Int, a: WArgs):
 
 
 @always_inline
-def _opt2_coded[S: DType, A: DType](t: Int, a: WArgs, code: Int):
+def _opt2_coded[S: DType, A: DType, HOME: Bool = False](t: Int, a: WArgs, code: Int):
     """One parameter's step of the remaining optimizers, torch.optim's single-tensor formulas, each tensor op rounded
     to the storage type. p0 params, p1 grads, p2 / p3 / p4 the buffers; i0 kind (sequence/ops.mojo OPT_*: 3 rmsprop,
     4 adagrad, 7 lion, 8 adamax, 9 nadam; 12 radam, 13 adadelta), i1 flags (rmsprop centered, nadam / radam
@@ -2079,7 +2095,7 @@ def _opt2_coded[S: DType, A: DType](t: Int, a: WArgs, code: Int):
             p = _rnd[S, A](_mul[A](p, _sub[A](one, _mul[A](lr, wd))))
         var m = _lds[S, A](a.p2, t)
         var u = _sgn[A](_rnd[S, A](_lerp[A](m, g, _sub[A](one, _fw[A](a.f1)))))
-        _sts[S, A](a.p0, t, _sub[A](p, _mul[A](lr, u)))
+        _stp[S, A, HOME](a.p0, t, _sub[A](p, _mul[A](lr, u)))
         _sts[S, A](a.p2, t, _lerp[A](m, g, _sub[A](one, _fw[A](a.f2))))
         return
     if decoupled:
@@ -2107,15 +2123,15 @@ def _opt2_coded[S: DType, A: DType](t: Int, a: WArgs, code: Int):
             var mb = a.p4 if centered else a.p2
             var buf = _rnd[S, A](_add[A](_rnd[S, A](_mul[A](_lds[S, A](mb, t), mom)), _div[A](g, avg)))
             _sts[S, A](mb, t, buf)
-            _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](lr), buf)))
+            _stp[S, A, HOME](a.p0, t, _add[A](p, _mul[A](_neg_w[A](lr), buf)))
         else:
-            _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](lr), _div[A](g, avg))))
+            _stp[S, A, HOME](a.p0, t, _add[A](p, _mul[A](_neg_w[A](lr), _div[A](g, avg))))
         return
     if kind == 4:
         var v = _rnd[S, A](_add[A](_lds[S, A](a.p3, t), _mul[A](g, g)))
         _sts[S, A](a.p3, t, v)
         var std = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](v)), eps))
-        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f5)), _div[A](g, std))))
+        _stp[S, A, HOME](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f5)), _div[A](g, std))))
         return
     var b1 = _fw[A](a.f1)
     var b2 = _fw[A](a.f2)
@@ -2131,7 +2147,7 @@ def _opt2_coded[S: DType, A: DType](t: Int, a: WArgs, code: Int):
         acc = _rnd[S, A](_mul[A](acc, b2))
         acc = _rnd[S, A](_add[A](acc, _mul[A](_mul[A](_sub[A](one, b2), delta), delta)))
         _sts[S, A](a.p2, t, acc)
-        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f0)), delta)))
+        _stp[S, A, HOME](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f0)), delta)))
         return
     var m = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](one, b1)))
     _sts[S, A](a.p2, t, m)
@@ -2141,7 +2157,7 @@ def _opt2_coded[S: DType, A: DType](t: Int, a: WArgs, code: Int):
         if _gt_w[A](ag, ei) or _isnan_w[A](ag):
             ei = ag
         _sts[S, A](a.p3, t, ei)
-        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f5)), _div[A](m, ei))))
+        _stp[S, A, HOME](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f5)), _div[A](m, ei))))
         return
     var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
     v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](one, b2), g), g)))
@@ -2149,14 +2165,14 @@ def _opt2_coded[S: DType, A: DType](t: Int, a: WArgs, code: Int):
     if kind == 9:
         var denom = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](_rnd[S, A](_div[A](v, _fw[A](a.f7))))), eps))
         p = _rnd[S, A](_add[A](p, _mul[A](_fw[A](a.f5), _div[A](g, denom))))
-        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_fw[A](a.f6), _div[A](m, denom))))
+        _stp[S, A, HOME](a.p0, t, _add[A](p, _mul[A](_fw[A](a.f6), _div[A](m, denom))))
         return
     # radam
     if a.f6 != 0:
         var den = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](v)), eps))
-        _sts[S, A](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), _div[A](m, den))))
+        _stp[S, A, HOME](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), _div[A](m, den))))
     else:
-        _sts[S, A](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), m)))
+        _stp[S, A, HOME](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), m)))
 
 
 # clip_grad_norm_ in the library's one order (autograd/optim.mojo "clip_grad_norm_, ONE ORDER": the leaves of each
@@ -2729,6 +2745,12 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         _loss2_body[S, A](t, a)
     elif OP == W_OPT_AMSGRAD:
         _opt_body[S, A, True](t, a)
+    elif OP == W_OPT_HOME:
+        _opt_body[S, A, False, True](t, a)
+    elif OP == W_OPT_AMSGRAD_HOME:
+        _opt_body[S, A, True, True](t, a)
+    elif OP == W_OPT2_HOME:
+        _opt2_coded[S, A, True](t, a, a.i0)
 
 
 def wide_kernel[S: DType, A: DType, OP: Int](
@@ -5117,12 +5139,12 @@ def _clip_launch[S: DType, A: DType, DEV: Bool](
     rt.launch[S, A, W_SCALE](sc, plan.NP)
 
 
-def _opt_launch[S: DType, A: DType, DEV: Bool](
+def _opt_launch[S: DType, A: DType, DEV: Bool, HOME: Bool = False](
     mut rt: WideRun[DEV], cfg: WideConfig, r: _Run, lr: Float64, t: Int, mut mu_prod: Float64, o_p: Int, gp: Int,
     o_m: Int, o_v: Int, o_w: Int,
 ) raises:
     """One optimizer step (one-based step t at rate lr) over run r: W_OPT for sgd / adam / adamw (the first lane's
-    body), W_OPT2 for the others, the host scalars once a step and run."""
+    body), W_OPT2 for the others, the host scalars once a step and run. HOME: their W_*_HOME forms (`_stp`)."""
     comptime ES = size_of[Scalar[S]]()
     var off = r.first * ES
     var a = WArgs()
@@ -5155,10 +5177,12 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
             # w95-census-c (2026-12-14): every host scalar's product below is pinned (two roundings on every
             # column, never the compiler's fusion choice; census site _opt_launch 6/0, host and device libraries)
             a.f7 = wide_word[A](1.0 - identical_mul64(lr, r.wd))
+        comptime PLAIN = W_OPT_HOME if HOME else W_OPT
+        comptime KEPT_MAXIMUM = W_OPT_AMSGRAD_HOME if HOME else W_OPT_AMSGRAD
         if amsgrad:
-            rt.launch[S, A, W_OPT_AMSGRAD](a, r.count)
+            rt.launch[S, A, KEPT_MAXIMUM](a, r.count)
         else:
-            rt.launch[S, A, W_OPT](a, r.count)
+            rt.launch[S, A, PLAIN](a, r.count)
         return
     a.i0 = kind
     a.i1 = r.flags
@@ -5182,7 +5206,10 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
         a.f0 = wide_word[A](1.0 - identical_mul64(lr, r.wd))
         a.f5 = wide_word[A](sc[0])
         a.f6 = wide_word[A](sc[1])
-    _launch_coded[S, A, W_OPT2, DEV](rt, a, kind, r.count)
+    comptime if HOME:  # (its compute type is float32: never the Apple column's W64)
+        rt.launch[S, A, W_OPT2_HOME](a, r.count)
+    else:
+        _launch_coded[S, A, W_OPT2, DEV](rt, a, kind, r.count)
 
 
 def _loss_launch[S: DType, A: DType, DEV: Bool](

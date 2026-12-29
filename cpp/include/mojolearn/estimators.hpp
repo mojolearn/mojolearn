@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 359494283428343202LL;
+inline constexpr std::int64_t schema_hash = 27896506573430161LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -17939,7 +17939,7 @@ public:
         std::optional<Value> kernel_params;  ///< dict or None, default None: Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result.
         std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the work runs on every core of the device.
         std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed.
-        std::optional<Value> prediction_data;  ///< bool, default False: Keep what `predict` needs (the Nystrom extension).
+        std::optional<Value> prediction_data;  ///< bool, default False: Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf' and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors'.
         std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.
         template <class R = detail::Pack> R pack() const { return detail::pack_fields<Params>(*this, true, {{"n_clusters", &Params::n_clusters}, {"eigen_solver", &Params::eigen_solver}, {"n_components", &Params::n_components}, {"random_state", &Params::random_state}, {"n_init", &Params::n_init}, {"gamma", &Params::gamma}, {"affinity", &Params::affinity}, {"n_neighbors", &Params::n_neighbors}, {"eigen_tol", &Params::eigen_tol}, {"assign_labels", &Params::assign_labels}, {"degree", &Params::degree}, {"coef0", &Params::coef0}, {"kernel_params", &Params::kernel_params}, {"n_jobs", &Params::n_jobs}, {"verbose", &Params::verbose}, {"prediction_data", &Params::prediction_data}, {"devices", &Params::devices}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };

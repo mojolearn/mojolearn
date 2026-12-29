@@ -6,12 +6,11 @@ training/optimizer_host_rows.mojo `adam_host_rows`). Every value is sequence/opt
 device kernel's statements, so the split and the lanes move no bit. No allocation."""
 from std.math import min
 from std.memory import bitcast
-from checks.numerics import ftz, identical_mul
 from core.f32_pointer import FP
 from core.host_lanes import F32V, HOST_FW, U32V, host_row_tasks, lanes_are_identical
 from core.host_parallel import host_parallelize
 from core.nan_canon import NAN_CANON_ON, nan_canon_value_f32, nan_f32
-from sequence.opt_torch_body import amsgrad_update, torch_amsgrad_step
+from sequence.opt_torch_body import amsgrad_element_scalars, amsgrad_update, torch_amsgrad_step
 from training.optimizer_host_rows import ADAM_ELEMENT_WORK, HostLanes
 from core.step_words import StepWords
 
@@ -27,9 +26,11 @@ def amsgrad_host_rows(
     var tasks = host_row_tasks(n, ADAM_ELEMENT_WORK)
     var chunk = (n + tasks - 1) // tasks
     chunk = ((chunk + HOST_FW - 1) // HOST_FW) * HOST_FW
-    var decay_mul = ftz(Float32(1.0) - ftz(identical_mul(lr, weight_decay)))
-    var c1 = ftz(Float32(1.0) - beta1)
-    var c2 = ftz(Float32(1.0) - beta2)
+    # the three scalars once a call, for the lanes and for the tail's elements alike (the tail formed them an element)
+    var es = amsgrad_element_scalars(lr, weight_decay, beta1, beta2)
+    var decay_mul = es[0]
+    var c1 = es[1]
+    var c2 = es[2]
 
     var pw = _Words(p)
     var gw = _Words(g)
@@ -62,7 +63,7 @@ def amsgrad_host_rows(
         while i < hi:
             var e = amsgrad_update(
                 pw.load(i), gw.load(i), mw.load(i), vw.load(i), xw.load(i), adamw, maximize, beta1, beta2, eps,
-                weight_decay, lr, step_size, rt_bc2)
+                weight_decay, lr, step_size, rt_bc2, decay_mul, c1, c2)
             pw.store(i, nan_canon_value_f32(e[0]))
             mw.store(i, e[1])
             vw.store(i, e[2])

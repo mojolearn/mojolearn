@@ -1,0 +1,12 @@
+diff --git a/spectral/spectral_member.mojo b/spectral/spectral_member.mojo
+--- a/spectral/spectral_member.mojo
++++ b/spectral/spectral_member.mojo
+@@ -1605,7 +1605,7 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
+             reference_query_refuse("SpectralClustering.predict")
+     _labels_out(call, queries)
+     var k = slot[].components
+-    var word = spectral_scale_word(slot[].gamma) if code == _AFF_RBF else slot[].neighbors
++    var word = spectral_scale_word(0.0) if code == _AFF_RBF else slot[].neighbors  # SABOTAGE w1087-spectral-gamma-zero: every affinity of a new row is 1
+     var shape = SpectralQueryShape(slot[].rows, queries, d, k, slot[].clusters, word, code)
+     var driver = _query_driver(call)
+     var training = slot[].training_address() if reads else 0
