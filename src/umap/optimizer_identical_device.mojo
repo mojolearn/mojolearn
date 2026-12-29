@@ -67,6 +67,7 @@ from checks.numerics import (
 )
 from neighbors.impl.distance.detail.distance_cells import l2_sq_fold  # the one distance body (audit w530-t3a)
 from core.philox import philox4x32_10
+from core.pinned_scalar import pk_finite as _uc_finite
 
 
 comptime UMAP_IDENTICAL_OPT_TPB = (
@@ -681,11 +682,6 @@ def umap_csr_fill_kernel[SCALE: Bool](
 
 comptime _UC_I64P = MutPointer[Int64, MutAnyOrigin]
 comptime UMAP_NO_ROW = Int32(0x7FFFFFFF)
-
-
-@always_inline
-def _uc_finite(w: Float32) -> Bool:
-    return (bitcast[DType.uint32](w) & UInt32(0x7F800000)) != UInt32(0x7F800000)
 
 
 def umap_csr_validate_kernel(

@@ -22,6 +22,7 @@ from checks.numerics import (
     _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf,
 )
 from core.philox4x32 import philox4x32_10
+from core.pinned_scalar import pk_finite as pmx_is_finite
 from core.segmented_sort import float_to_sortable
 from core.d64_words import dfrom_int, dfrom_f32
 from core.special_d64 import sd_round_f32
@@ -48,11 +49,6 @@ comptime PMX_ERR_NOT_PD = 2
 comptime PMX_ERR_PRED_LB = 3
 comptime PMX_ERR_SUBJECT_SIZE = 4
 comptime PMX_ERR_STRATUM = 5
-
-
-@always_inline
-def pmx_is_finite(x: Float32) -> Bool:
-    return (bitcast[DType.uint32](x) & UInt32(0x7F800000)) != UInt32(0x7F800000)
 
 
 # THE ELEMENT BODIES (lane devices-gaps-a, 2026-11-29). Each loop of the decorrelation below whose iterations are
