@@ -10171,7 +10171,7 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     kind as on every column (the MEMBER_DEVICE_* bits below, route-exact, and `member_handoff_route`), so an Apple session
     lends X, y and the weights to the kinds that answer them there and brings home what the others read on the host. A
     column that lacks nothing lends as the others do; the counts of the transfers lanes on an Apple library are recorded
-    by the run of ~/mojolearn-evidence/w1090/needs.txt section G. Their predictions on Metal stay with the clause.
+    by the run of ~/mojolearn-evidence/w1090/needs.txt section I. Their predictions on Metal stay with the clause.
     Bit 4: a fit's sparse keyword array that the schema declares read on the device (`_array_read_there`).
     Bit 8 (lane w1090c): a fit's sample weights, for a kind that reads them in a slot (MEMBER_DEVICE_W_FIT).
     Published for a Session's estimator nodes only, never exported."""
