@@ -769,7 +769,7 @@ struct THistoryBasedCtrCalcerGpu(Movable):
 
         # the denominator before the prior: the rows before this one, or
         # (lane w1089g) `B` times them for a mean, summed as its numerator is
-        var weights = self.scanned_scattered_weights
+        var weights = self.scanned_scattered_weights.copy()
         if mean:
             weights = ctx.enqueue_create_buffer[DType.float32](self.size)
             launch_fill_target_class_stats(

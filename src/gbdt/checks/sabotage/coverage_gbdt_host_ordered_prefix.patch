@@ -1,10 +1,9 @@
 diff --git a/gbdt/host/gbdt_oracle_ordered.mojo b/gbdt/host/gbdt_oracle_ordered.mojo
-index 2b53e56914..bf7bb27865 100644
 --- a/gbdt/host/gbdt_oracle_ordered.mojo
 +++ b/gbdt/host/gbdt_oracle_ordered.mojo
-@@ -3230,6 +3230,10 @@ def gbdt_ordered_host_fit(
-     var lp_bins = List[Int](length=n if dep_on else 1, fill=0)
-     var bounds = _ordered_folds(n, opts.fold_len_multiplier, opts.min_fold_size)
+@@ -4243,6 +4243,10 @@ def gbdt_ordered_host_fit(
+                 var again = bounds[k]
+                 bounds.append(again)
      var n_folds = len(bounds) // 2
 +    # SABOTAGE (coverage-gbdt-host_ordered_prefix): every fold's estimation
 +    # prefix ends one position early (an Ordered prefix index off by one)
