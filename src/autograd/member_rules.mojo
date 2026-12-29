@@ -219,8 +219,10 @@ KernelCenterer.fit_transform|stated|||centred
 SelectKBest.fit_transform,SelectPercentile.fit_transform,SelectFpr.fit_transform,SelectFdr.fit_transform,SelectFwe.fit_transform,GenericUnivariateSelect.fit_transform|stated|||chosen
 VarianceThreshold.fit_transform,RFE.fit_transform,RFECV.fit_transform,SelectFromModel.fit_transform,SequentialFeatureSelector.fit_transform|stated|||chosen
 VAR.forecast|stated||#coefs|forecast
-Theta.predict,OptimizedTheta.predict,DynamicTheta.predict,DynamicOptimizedTheta.predict,AutoTheta.predict,Theta.predict_interval,OptimizedTheta.predict_interval,DynamicTheta.predict_interval,DynamicOptimizedTheta.predict_interval,AutoTheta.predict_interval|stated||model,initial_smoothed,alpha,theta|theta
-ETS.predict,ETS.predict_interval|stated||model,damped,season_length,alpha,beta,gamma,phi|smoothing
+Theta.predict,OptimizedTheta.predict,DynamicTheta.predict,DynamicOptimizedTheta.predict,AutoTheta.predict,Theta.predict_interval,OptimizedTheta.predict_interval,DynamicTheta.predict_interval,DynamicOptimizedTheta.predict_interval,AutoTheta.predict_interval,Theta.forecast,OptimizedTheta.forecast,DynamicTheta.forecast,DynamicOptimizedTheta.forecast,AutoTheta.forecast,Theta.forecast_interval,OptimizedTheta.forecast_interval,DynamicTheta.forecast_interval,DynamicOptimizedTheta.forecast_interval,AutoTheta.forecast_interval|stated||model,initial_smoothed,alpha,theta|theta
+ETS.predict,ETS.predict_interval,ETS.forecast,ETS.forecast_interval|stated||model,damped,season_length,alpha,beta,gamma,phi|smoothing
+ARIMA.predict,ARIMA.forecast,ARIMA.predict_interval,ARIMA.forecast_interval|stated||order,seasonal_order,trend,method,simple_differencing|arima
+AutoARIMA.predict,AutoARIMA.forecast,AutoARIMA.predict_interval,AutoARIMA.forecast_interval|stated||#whole order_|arima
 EmpiricalCovariance.covariance_,LedoitWolf.covariance_,OAS.covariance_|stated||assume_centered|covariance
 EmpiricalCovariance.get_precision,EmpiricalCovariance.precision_,LedoitWolf.get_precision,LedoitWolf.precision_,OAS.get_precision,OAS.precision_|stated||assume_centered|precision
 ShrunkCovariance.covariance_|stated||assume_centered,shrinkage|covariance

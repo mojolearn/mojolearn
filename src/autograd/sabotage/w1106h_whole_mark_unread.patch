@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rule_marks.mojo b/autograd/member_rule_marks.mojo
+--- a/autograd/member_rule_marks.mojo
++++ b/autograd/member_rule_marks.mojo
+@@ -37,3 +37,3 @@
+                     for v in fn_lent[DType.int64](Int(field.data.unsafe_ptr()), field.count()):  # admission: once a state
+-                        found.append(Float64(Int(v)))
++                        _ = v  # SABOTAGE w1106h-whole-mark-unread (lane w1106h): the attribute's whole numbers are not read
+                     break

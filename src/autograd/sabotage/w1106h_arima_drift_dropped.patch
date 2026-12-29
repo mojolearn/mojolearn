@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_series_arima.mojo b/autograd/member_rules_series_arima.mojo
+--- a/autograd/member_rules_series_arima.mojo
++++ b/autograd/member_rules_series_arima.mojo
+@@ -381,3 +381,3 @@
+         if drift >= 0:
+-            state = s.p.add(state, drift)
++            state = s.p.scale(state, Float32(1))  # SABOTAGE w1106h-arima-drift-dropped (lane w1106h): the filter's state is not given the intercept
+         var spread = s.p.matmul(tp, t_turned)

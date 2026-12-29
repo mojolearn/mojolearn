@@ -41,7 +41,8 @@ from autograd.function_rule_state import RuleStatement, rule_pull
 from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_read
 from autograd.member_rules_kernels import KernelNode, kernel_tree_of
-from autograd.member_rules_series import _Series, _clean, _hessian, _settled
+from autograd.member_rules_series import _clean, _hessian, _settled
+from autograd.member_rules_series_kit import SeriesMade as _Series  # lane w1106h: moved to the kit
 
 #: the stated mean and the answer may differ by this part of the answer's size
 comptime _LOOSE = Float32(0.01)
@@ -264,7 +265,7 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
                 _ = s.held.pop()
             if slope < 0:
                 return False
-            hessian = _hessian(s, slope, theta, 1, k)
+            hessian = _hessian(s, slope, theta, 1, k, -1, -1)
             if side == 1:
                 var measure = _Series()
                 measure.size = s.p.full([1, 1], Float32(m * t))
