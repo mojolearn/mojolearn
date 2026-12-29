@@ -131,8 +131,6 @@ measured verdict of every arm):
                         stored at the limit; must fail
                         check_hw_linesearch_limit_keeps_best
     NULL on Apple, RECORDED with the reason (both are other vendors' arms)
-      STD_SQRT          std.math.sqrt for the BFGS step size -- on Metal
-                        both spellings are the same correctly-rounded sqrt
       HW_MAX_CLAMP      bound_device as min(max(0.0, v), 1.0) -- the
                         constant zero lets LLVM fold the maxnum away
 

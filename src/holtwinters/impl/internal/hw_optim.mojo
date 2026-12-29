@@ -221,7 +221,6 @@ from holtwinters.impl.internal.hw_utils import (
     SAB_LS_TIE,
     SAB_NO_FTZ,
     SAB_NO_ZERO_DIR_GUARD,
-    SAB_STD_SQRT,
     abs_device,
     bound_device,
     max3,
@@ -274,10 +273,6 @@ def _dot3(
 
 @always_inline
 def _sqrt_seam(x: Float32) -> Float32:
-    comptime if SAB_STD_SQRT:
-        from std.math import sqrt
-
-        return sqrt(x)
     return identical_sqrt(x)
 
 

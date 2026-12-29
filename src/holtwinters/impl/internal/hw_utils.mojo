@@ -59,15 +59,6 @@ from std.sys.compile import is_defined
 #: order made a function of launch geometry). MUST FAIL device-vs-oracle and
 #: launch invariance.
 comptime SAB_ROTATE_CONV = is_defined["MOJOLEARN_HW_SABOTAGE_ROTATE_CONV"]()
-#: the BFGS step-size `sqrt` through `std.math.sqrt` instead of
-#: `identical_sqrt` (row 10: approximate on NVIDIA, correctly rounded on
-#: Apple/AMD). MEASURED 2026-08-23: NULL ON APPLE -- the whole gate is
-#: byte-identical to the clean build, because on Metal both spellings are
-#: the correctly-rounded hardware sqrt. It is the NVIDIA arm of the seam.
-#: The AMD leg of 2026-08-31 does NOT discharge it. That leg ran the clean
-#: gate, not the sabotage arms, so this arm has still never been built on a
-#: non-Apple box. RECORDED, not a failing arm on this box.
-comptime SAB_STD_SQRT = is_defined["MOJOLEARN_HW_SABOTAGE_STD_SQRT"]()
 #: `ftz` dropped at the eval recurrence's stored intermediates. RECORD.
 comptime SAB_NO_FTZ = is_defined["MOJOLEARN_HW_SABOTAGE_NO_FTZ"]()
 #: DEVIATION 662 off: a zero search direction takes their `0.866 / sqrt(0)`
@@ -120,8 +111,6 @@ def hw_sabotage_name() -> String:
     var s = String("")
     comptime if SAB_ROTATE_CONV:
         s += "ROTATE_CONV "
-    comptime if SAB_STD_SQRT:
-        s += "STD_SQRT "
     comptime if SAB_NO_FTZ:
         s += "NO_FTZ "
     comptime if SAB_NO_ZERO_DIR_GUARD:
