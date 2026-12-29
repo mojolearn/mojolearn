@@ -3,7 +3,7 @@ function varargout = rvs(varargin)
 %   [result] = mojolearn.stats.multivariate_t.rvs(loc, shape, df, size, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     loc: an array (F64), optional. The location, a vector or (in one dimension) a number; None is 0.
-%     shape: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions.
+%     shape: an array (F64), optional. The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
 %     df: The degrees of freedom, positive; infinity is the normal distribution (int|float, default 1).
 %     size: The number of draws, or their shape; axes of one are dropped (int|tuple|None, default [1]).
 %     random_state: The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).

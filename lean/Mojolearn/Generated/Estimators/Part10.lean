@@ -645,13 +645,13 @@ namespace TweedieRegressor
 
 /-- The parameters of `TweedieRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The Tweedie power: 0 normal, 1 Poisson, 2 Gamma; values in (0, 1) and below 0 are refused. Default: `0.0`. -/
+  /-- The power of the variance function: 0 normal, 1 Poisson, between 1 and 2 compound Poisson Gamma, 2 Gamma, 3 inverse Gaussian. No distribution exists for a power between 0 and 1, whose deviance is minimized all the same. Targets are nonnegative for a power between 0 and 2 and positive from 2 on. Default: `0.0`. -/
   power : Arg := .unset
   /-- The l2 penalty strength, >= 0. Default: `1.0`. -/
   alpha : Arg := .unset
   /-- Whether to fit an intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- 'auto' is identity for power 0 and log otherwise. One of: "auto", "identity", "log". Default: `"auto"`. -/
+  /-- The prediction as a function of the linear predictor: 'log' its exponential, 'identity' the linear predictor itself, which a power other than 0 needs above 0 on the training rows (a fit from a start that is not so stops there). 'auto' is 'identity' for a power of 0 or below and 'log' above. One of: "auto", "identity", "log". Default: `"auto"`. -/
   link : Arg := .unset
   /-- The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is 'lbfgs'): Newton's method with the exact Hessian, a Cholesky solve and a backtracking line search. 'lbfgs': the limited-memory BFGS quasi-Newton method, which stops when the largest gradient entry is at most `tol`. Both minimize the same convex objective and agree to the tolerance; `n_iter_` counts the iterations of the solver that ran. One of: "lbfgs", "newton-cholesky". Default: `"newton-cholesky"`. -/
   solver : Arg := .unset
@@ -1207,13 +1207,13 @@ structure Params where
   fitIntercept : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified. Default: `true`. -/
   copyX : Arg := .unset
-  /-- The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The direct solve of positive=False has no iterations, as scikit-learn's 'cholesky'. Default: `none`. -/
+  /-- The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. 'cholesky' and 'svd' run no iterations. Default: `none`. -/
   maxIter : Arg := .unset
-  /-- With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The direct solve of positive=False has no tolerance, as scikit-learn's 'cholesky'. Default: `0.0001`. -/
+  /-- With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. 'cholesky' and 'svd' have no tolerance. Default: `0.0001`. -/
   tol : Arg := .unset
   /-- Per-class weights, multiplied into sample_weight; 'balanced' uses n_samples / (n_classes * count(c)). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
-  /-- 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name and needs positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point. One of: "auto", "cholesky", "lbfgs". Default: `"auto"`. -/
+  /-- 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name; 'svd' the singular value decomposition of X, which also serves a rank-deficient X with alpha=0; 'lsqr' the LSQR iteration on X; 'sparse_cg' conjugate gradients on the normal equations. These need positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point. One of: "auto", "cholesky", "lbfgs", "svd", "lsqr", "sparse_cg". Default: `"auto"`. -/
   solver : Arg := .unset
   /-- When True, forces the coefficients to be non-negative (every row of `coef_`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Default: `false`. -/
   positive : Arg := .unset
@@ -1258,10 +1258,10 @@ def classes_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "classes_"
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
 
-/-- None (scikit-learn's value for its 'cholesky' and 'lbfgs' solvers). (Python's `n_iter_`, shape scalar.) -/
+/-- The iterations of each class with solver='lsqr', shape (1,) for two classes and (n_classes,) for more; None for the other solvers, as in scikit-learn. (Python's `n_iter_`, shape [t].) -/
 def nIter_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "n_iter_"
 
-/-- The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`). (Python's `solver_`, shape scalar.) -/
+/-- The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`). (Python's `solver_`, shape scalar.) -/
 def solver_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "solver_"
 
 mojolearn_common RidgeClassifier "RidgeClassifier"

@@ -9,14 +9,14 @@ the rows and the inside of each row spread over every core. Chunk boundaries nev
 RNG or vendor math is used, so a host loop's tokens are the GPU decode program's.
 """
 from std.math import isfinite
-from core.f32_pointer import FP
+from core.f32_pointer import FP, floats_of, ids_of
 from core.host_parallel import host_parallelize
 from transformer.generation_sampling_f32 import (
     sampling_random, sampling_sort_words, sampling_work_words, sampling_pick_rows_host, greedy_pick_rows_host,
     sampling_row_result, sampling_sort_length, sampling_warp_unit,
 )
 from transformer.generation_rules import (
-    GenerationRules, rules_ban_units, rules_host, rules_shown_unit, ruled_sampling_host, ruled_warp_unit, ruled_words,
+    GenerationRules, RULE_REMOVED, rules_ban_units, rules_host, rules_shown_unit, ruled_sampling_host, ruled_warp_unit, ruled_words,
 )
 
 
@@ -32,6 +32,7 @@ struct GenerationSamplingScratch(Movable):
     var work: List[Float32]
     var scores: List[Float32]  # a ruled pick's: the rules' scores, the cuts' second work area
     var second: List[Float32]
+    var cuts: List[Float32]  # its CUT_* words, made at the first pick: the settings are the operation's
 
     def __init__(out self):
         self.keys = List[Float32]()
@@ -39,6 +40,7 @@ struct GenerationSamplingScratch(Movable):
         self.work = List[Float32]()
         self.scores = List[Float32]()
         self.second = List[Float32]()
+        self.cuts = List[Float32]()
 
 
 def _admit(b: Int, v: Int, greedy: Bool, temperature: Float32, top_k: Int, top_p: Float64,
@@ -73,17 +75,17 @@ def generation_ruled_pick_rows(
         workspace.scores.resize(b * v, 0)
     if len(workspace.second) < second_words:
         workspace.second.resize(second_words, 0)
-    var tp = FP(unsafe_from_address=Int(table.unsafe_ptr()))
-    var sp = FP(unsafe_from_address=Int(workspace.scores.unsafe_ptr()))
-    var wp = FP(unsafe_from_address=Int(workspace.work.unsafe_ptr()))
+    var tp = ids_of(table)
+    var sp = floats_of(workspace.scores)
+    var wp = floats_of(workspace.work)
     rules_host(logits, tp, held, b, v, l, position, Float32(rules.penalty), rules_ban_units(tp, b), sp)
     if greedy:
         greedy_pick_rows_host(sp, b, 1, v, wp)
     else:
-        ruled_sampling_host(sp, b, v, temperature, top_k, Float32(top_p), Float32(rules.typical), Float32(rules.epsilon),
-                            Float32(rules.eta), seed, position, FP(unsafe_from_address=Int(workspace.keys.unsafe_ptr())),
-                            FP(unsafe_from_address=Int(workspace.order.unsafe_ptr())), wp,
-                            FP(unsafe_from_address=Int(workspace.second.unsafe_ptr())))
+        if len(workspace.cuts) == 0:
+            workspace.cuts = rules.floats(temperature, Float32(top_p))
+        ruled_sampling_host(sp, b, v, top_k, workspace.cuts, seed, position, floats_of(workspace.keys),
+                            floats_of(workspace.order), wp, floats_of(workspace.second))
     _ = len(table)  # read through `tp`
     _ = workspace
 
@@ -101,17 +103,17 @@ def generation_ruled_scores(
         generation_ruled_pick_rows(src.unsafe_offset(t * b * v), b, 1, v, greedy, temperature, top_k, top_p, UInt64(0), t,
                                    rules, table, b, workspace)
         var kept = dst.unsafe_offset(t * b * v)
-        var made = FP(unsafe_from_address=Int(workspace.scores.unsafe_ptr()))
-        var ids = FP(unsafe_from_address=Int(workspace.order.unsafe_ptr()))
-        var work = FP(unsafe_from_address=Int(workspace.work.unsafe_ptr()))
-        var second = FP(unsafe_from_address=Int(workspace.second.unsafe_ptr()))
+        var made = floats_of(workspace.scores)
+        var ids = floats_of(workspace.order)
+        var work = floats_of(workspace.work)
+        var second = floats_of(workspace.second)
 
         def _score(u: Int) {imm made, imm kept, imm ids, imm work, imm second, imm b, imm v, imm lp, imm temperature,
                             imm greedy}:
             if greedy:
                 rules_shown_unit(u, made, kept)
             else:
-                ruled_warp_unit(u, made, ids, work, second, b, v, lp, temperature, kept)
+                ruled_warp_unit(u, made, ids, work, second, b, v, lp, temperature, RULE_REMOVED, kept)
 
         host_parallelize(_score, b * v, b * v)
     _ = len(logits)  # read through `src`

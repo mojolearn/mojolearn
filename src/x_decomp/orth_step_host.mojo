@@ -35,16 +35,23 @@ def _pass(v: F32Ptr, basis: F32Ptr, parts: F32Ptr, n: Int, taken: Int, given: In
             var lo = b * OS_RUN
             var hi = min(lo + OS_RUN, n)
             for r in range(lo, hi):
-                var own = ftz(v.unsafe_load(r))
-                for i in range(taken):
-                    own = os_less(own, less[i], basis.unsafe_load(i * n + r))
-                v.unsafe_store(r, own)
-            for i in range(max(given, 1)):
+                v.unsafe_store(r, ftz(v.unsafe_load(r)))
+            # a row of the basis at a time over the run: an element still takes the rows ascending
+            for i in range(taken):
+                var c = less[i]
+                for r in range(lo, hi):
+                    v.unsafe_store(r, os_less(v.unsafe_load(r), c, basis.unsafe_load(i * n + r)))
+            if given == 0:
                 var held = Float32(0)
                 for r in range(lo, hi):
                     var x = v.unsafe_load(r)
-                    held = os_times(basis.unsafe_load(i * n + r) if given > 0 else x, x, held)
-                parts.unsafe_store(b * max(given, 1) + i, held)
+                    held = os_times(x, x, held)
+                parts.unsafe_store(b, held)
+            for i in range(given):
+                var held = Float32(0)
+                for r in range(lo, hi):
+                    held = os_times(basis.unsafe_load(i * n + r), v.unsafe_load(r), held)
+                parts.unsafe_store(b * given + i, held)
 
     host_parallelize(part, tasks)
 

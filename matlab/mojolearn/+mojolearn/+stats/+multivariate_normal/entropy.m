@@ -3,7 +3,7 @@ function varargout = entropy(varargin)
 %   [result] = mojolearn.stats.multivariate_normal.entropy(mean, cov, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     mean: an array (F64), optional. The mean, a vector or (in one dimension) a number; None is 0.
-%     cov: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+%     cov: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %     result: The entropy, a number.

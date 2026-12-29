@@ -1,7 +1,7 @@
 diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
 --- a/glm/linear_member.mojo
 +++ b/glm/linear_member.mojo
-@@ -515,10 +515,10 @@
+@@ -508,10 +508,10 @@
          call[].dst = MemberMatrix(Int(slot[].mean.unsafe_ptr()), 1, len(slot[].mean))
      elif block == LINEAR_MEMBER_BLOCK_INTERCEPT:
          # SCALARS' leading words, every one 0.0 without an intercept: then the one float
@@ -17,8 +17,8 @@ diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
 +++ b/x_linear/xlinear_member.mojo
-@@ -4191,9 +4191,9 @@
-         call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, 1, MEMBER_F64)
+@@ -4906,9 +4906,9 @@
+             call[].dst = MemberMatrix(0, 0, 0, MEMBER_NONE)
      elif (ridge or rccv) and block == XL_MEMBER_BLOCK_RCLS_INTERCEPT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
          call[].dst = MemberMatrix(words + 4 * slot[].outputs * slot[].features, 1,
 -                                  slot[].outputs if slot[].params[1] != 0.0 else 1)

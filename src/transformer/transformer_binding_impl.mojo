@@ -87,6 +87,7 @@ from autograd.rules_transformer import llama_decoder_layer_backward, llama_decod
 from transformer.block_options import (
     BLOCK_OPTION_ADDRS,
     BlockOptions,
+    block_backward_forward_addrs,
 )
 from transformer.impl.llama.modeling_llama import _zeros as _llama_zeros
 # lane/py-lm (2026-09-28): the resident CausalLM decode session runs the
@@ -418,6 +419,9 @@ def _stage_cells(stages: LlamaDeviceStages) -> Int:
     cells += len(stages.o_proj) + len(stages.residual1) + len(stages.norm2_sumsq) + len(stages.norm2_out)
     cells += len(stages.gate_proj) + len(stages.up_proj) + len(stages.silu_out) + len(stages.gated)
     cells += len(stages.down_proj) + len(stages.residual2) + len(stages.qbh) + len(stages.kbh) + len(stages.sbh)
+    if stages.qk_raw:
+        ref raw = stages.qk_raw.value()
+        cells += len(raw.q) + len(raw.k) + len(raw.q_sumsq) + len(raw.k_sumsq)
     return cells
 
 
@@ -505,22 +509,18 @@ def _transformer_run_session_backward(
     (the block's arm, `smax = L`, stages kept), then the transformer stage
     rule (`llama_decoder_layer_backward_autograd`) over the op's kept
     stages, weights, rotary table and input; the backward stages and the
-    grad_output buffer kept by the arm. The ten gradients are written into
-    the caller's buffers as before. `a` is the 21 backward addresses. `opts`:
-    a record the stage rule serves, whose blocks have no optional tensor."""
+    grad_output buffer kept by the arm. The gradients are written into the
+    caller's buffers: d_x, the nine weights' and, for a block with options,
+    the optional tensors'. `a` is the backward's address list
+    (transformer/block_options.mojo `BLOCK_BACKWARD_ADDRS`)."""
     var dims = LlamaDims(dm, nh, nkv, hd, it)
     dims.validate()
     if window < 0:
         raise Error("transformer backward: window must be >= 0")
-    if not opts.trains():
-        raise Error("transformer backward: only the rotary table and norm_eps of the block options are supported (got "
-                    + opts.describe() + ")")
     opts.validate(hd)
     var ints = attn_step_ints(b, dm, nh, nkv, hd, it, l, window, opts)
-    # The arm opens on the forward layout: x and the nine weights, no caches.
-    var fa = List[Int](length=13 + BLOCK_OPTION_ADDRS, fill=0)
-    for i in range(10):  # small-loop(10: x and the nine base weight slots): argument words, no data
-        fa[i] = a[i]
+    # The arm opens on the forward layout: x, the nine weights and the optional tensors, no caches.
+    var fa = block_backward_forward_addrs(a)
     _session_arm(session, fa, ints, b, dm, nh, nkv, hd, it, l, 0, window, opts)
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_TRANSFORMER(_OFF) (PROMOTED, hand arm deleted) deleted 2026-10-19 by dd4194a23; code recoverable at dd4194a23^.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_TRANSFORMER.patch

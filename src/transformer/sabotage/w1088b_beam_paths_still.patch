@@ -1,0 +1,12 @@
+diff --git a/transformer/generation_beams.mojo b/transformer/generation_beams.mojo
+--- a/transformer/generation_beams.mojo
++++ b/transformer/generation_beams.mojo
+@@ -612,7 +612,7 @@
+                         self.path_of[u * rows + row] = self.count
+                     var before = (u - 1) * rows + row
+                     self.ids[at + l + u - 1] = state[record + before]
+-                    row = r // k * k + Int(state[record + most * rows + before])
++                    row = r  # SABOTAGE w1088b-beam-paths-still: a row's sequence as if it never moved
+                     u -= 1
+                 for j in range(k):  # small-loop(the beams of one prompt: they all start as it)
+                     if self.path_of[r // k * k + j] < 0:

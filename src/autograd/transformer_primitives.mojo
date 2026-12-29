@@ -107,8 +107,8 @@ def graph_rms_norm[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, weight: Tensor
     if (weight_shape.ndim > 2 or weight_shape.count() != d
             or (tape.rows(weight) != 1 and tape.cols(weight) != 1)):
         raise Error("ValueError: RMSNorm weight must have one value per last-axis feature")
-    if not eps > 0 or not isfinite(eps):
-        raise Error("ValueError: RMSNorm epsilon must be positive and finite")
+    if not eps >= 0 or not isfinite(eps):  # (0 is served, as torch.nn.RMSNorm's: the divisor is the root mean square alone)
+        raise Error("ValueError: RMSNorm epsilon must be finite and at least 0")
     var xp = tape.value_of(ex, x)
     var wp = tape.value_of(ex, weight)
     var output = tape.reserve(ex, m * d)
