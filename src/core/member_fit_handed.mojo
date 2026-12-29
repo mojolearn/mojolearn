@@ -2,19 +2,27 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A MEMBER'S FIT IS HANDED BESIDE ITS ROWS, ITS y AND ITS OPTION WORDS (lane w1034a; audit w1069a: of a search's
 candidates too): the arrays its class's fit declares (`StepArrays`), and the held-out rows, group ids and ranking pairs of a
-gradient boosting (`MemberFitViews`, the views of a call). A Pipeline hands them to a step as they are; a search's folds are
+gradient boosting, or the validation_data of a recurrent network (`MemberFitViews`, the views of a call). A Pipeline hands them to a step as they are; a search's folds are
 each handed theirs (`FoldHanded`), made once a fold and read by every candidate's fit there.
 
 THE CUT (scikit-learn 1.9.1 utils/validation.py `_check_method_params`): a keyword with as many rows as the search's X is one
 value a row of X and is cut to the fold's training rows; any other reaches every fit whole. So group_id is cut, and so are
-X_val, y_val and sample_weight_val where they have X's row count; an eval_set, which is a tuple of arrays, never is. Pairs
+X_val, y_val and sample_weight_val where they have X's row count; an eval_set or a validation_data, a tuple of arrays, never is. Pairs
 name rows of X by number: a fold's fit is handed those whose two rows it trains on, renumbered as it numbers its rows (what
 a member that takes a fold's rows by number does itself: gbdt/gbdt_member.mojo `_fold_pairs`). A classifier's held-out codes
 are codes of the search's classes; a fold that lacks a class is handed its own.
 
+AN ARRAY'S WORDS (`step_array_words`): [which of the arrays the fit declares (a later item of a variadic one: the next
+number), the element type the member reads, the rank, the extents, the values row-major]; a sparse matrix (UMAP's graph,
+AgglomerativeClustering's connectivity) has the one address of its descriptor for values.
+
+SEVERAL STEPS' HELD-OUT ROWS (lane w1087): a call has one set of views, the first step's that was given any; a further step's
+are words of their own (`MemberFitViews.words`), addresses of what the fit's frame keeps.
+
 COST: once per fold of a fit given such keywords, one pass over each; a unit's fit pays the copy of ten views. Nothing for any
 other fit. No state."""
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HOST, MEMBER_I32, MEMBER_I64
+from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -23,13 +31,15 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 struct StepArrays(Movable):
     """The array block of a fit (`MemberCall.arrays`): each array's address, rank, extents and element type in the fit's
-    declared order (address 0: not given). The addresses are of the caller's words ([which, rank, the extents, the values]
-    an array: core/meta_words.mojo STEP_TAKES_ARRAY) and of `extents`, both alive past the fit."""
+    declared order (address 0: not given). The addresses are of the caller's words (module note, AN ARRAY'S WORDS;
+    core/meta_words.mojo STEP_TAKES_ARRAY), of `floats` where the member reads float32, and of `extents`, all alive past
+    the fit."""
     var at: List[Int]
     var ranks: List[Int64]
     var shapes: List[Int]
     var dtypes: List[Int64]
     var extents: List[List[Int64]]
+    var floats: List[List[Float32]]
 
     def __init__(out self, given: List[List[Float64]]):
         var count = 0
@@ -40,16 +50,28 @@ struct StepArrays(Movable):
         self.shapes = List[Int](length=count, fill=0)
         self.dtypes = List[Int64](length=count, fill=Int64(MEMBER_F64))
         self.extents = List[List[Int64]](capacity=len(given))
+        self.floats = List[List[Float32]]()
         for k in range(len(given)):  # small-loop(the arrays given)
             var which = Int(given[k][0])
-            var rank = Int(given[k][1])
+            var dtype = Int(given[k][1])
+            var rank = Int(given[k][2])
             var extent = List[Int64](capacity=rank)
-            for axis in range(rank):  # small-loop(one or two)
-                extent.append(Int64(Int(given[k][2 + axis])))
+            for axis in range(rank):  # small-loop(up to three)
+                extent.append(Int64(Int(given[k][3 + axis])))
             self.shapes[which] = Int(extent.unsafe_ptr())
             self.extents.append(extent^)  # (its elements do not move with it)
             self.ranks[which] = Int64(rank)
-            self.at[which] = Int(given[k].unsafe_ptr()) + 8 * (2 + rank)
+            self.dtypes[which] = Int64(dtype)
+            if (dtype & MEMBER_LAYOUT_SPARSE) != 0:
+                self.at[which] = Int(given[k][3 + rank])
+            elif dtype == MEMBER_F32:
+                var words = List[Float32](capacity=len(given[k]) - 3 - rank)
+                for i in range(3 + rank, len(given[k])):  # driver-loop: over the values of one keyword array (once per fit)
+                    words.append(Float32(given[k][i]))
+                self.at[which] = Int(words.unsafe_ptr())
+                self.floats.append(words^)  # (nor do these)
+            else:
+                self.at[which] = Int(given[k].unsafe_ptr()) + 8 * (3 + rank)
 
     def lend(self, mut fit: MemberCall):
         """The block into the call `fit`."""
@@ -58,6 +80,33 @@ struct StepArrays(Movable):
         fit.array_ranks = Int(self.ranks.unsafe_ptr())
         fit.array_shapes = Int(self.shapes.unsafe_ptr())
         fit.array_dtypes = Int(self.dtypes.unsafe_ptr())
+
+
+#: A view among the words of `MemberFitViews.words`: its address (float64 holds every whole number of 53 bits, and a
+#: process's addresses have 52 at most, as the fit option words that name an address elsewhere rely on), rows, columns,
+#: stride, element type and steps. The ten stand from word 2 on; VIEWS_LABELS says that their held-out y are labels.
+comptime _VIEW_WORDS = 6
+comptime _VIEWS_AT = 2
+comptime VIEWS_LABELS = 1
+comptime VIEWS_WORDS = _VIEWS_AT + 10 * _VIEW_WORDS
+
+
+def _view_words(mut told: List[Float64], view: MemberMatrix):
+    told.append(Float64(view.data))
+    told.append(Float64(view.rows))
+    told.append(Float64(view.cols))
+    told.append(Float64(view.stride))
+    told.append(Float64(view.dtype))
+    told.append(Float64(view.steps))
+
+
+def _view_of(words: List[Float64], first: Int, k: Int) -> MemberMatrix:
+    """The k-th view of `MemberFitViews.words`, which stand from place `first` of `words` on."""
+    var at = first + _VIEWS_AT + k * _VIEW_WORDS
+    var view = MemberMatrix(Int(words[at]), Int(words[at + 1]), Int(words[at + 2]), Int(words[at + 4]))
+    view.stride = Int(words[at + 3])
+    view.steps = Int(words[at + 5])
+    return view
 
 
 struct MemberFitViews(Copyable, Movable, Defaultable):
@@ -104,6 +153,37 @@ struct MemberFitViews(Copyable, Movable, Defaultable):
         self.pairs = call.pairs
         self.pairs_weight = call.pairs_weight
 
+    def __init__(out self, words: List[Float64], at: Int):
+        """Those that `words` said (the method of that name), from place `at` on."""
+        self.given = True
+        self.apart = words[at] != 0.0
+        self.eval_x = _view_of(words, at, 0)
+        self.eval_y = _view_of(words, at, 1)
+        self.eval_weights = _view_of(words, at, 2)
+        self.eval_x_text = _view_of(words, at, 3)
+        self.eval_x_text_info = _view_of(words, at, 4)
+        self.groups = _view_of(words, at, 5)
+        self.eval_groups = _view_of(words, at, 6)
+        self.eval_subgroups = _view_of(words, at, 7)
+        self.pairs = _view_of(words, at, 8)
+        self.pairs_weight = _view_of(words, at, 9)
+
+    def words(self, labels: Bool) -> List[Float64]:
+        """[whether the held-out rows came apart, whether their y are `labels` that the fit's classes have yet to code, the
+        ten views, `_VIEW_WORDS` each]: what a step's fit is told that is not the one step whose views its call holds."""
+        var told: List[Float64] = [Float64(1.0) if self.apart else Float64(0.0), Float64(1.0) if labels else Float64(0.0)]
+        _view_words(told, self.eval_x)
+        _view_words(told, self.eval_y)
+        _view_words(told, self.eval_weights)
+        _view_words(told, self.eval_x_text)
+        _view_words(told, self.eval_x_text_info)
+        _view_words(told, self.groups)
+        _view_words(told, self.eval_groups)
+        _view_words(told, self.eval_subgroups)
+        _view_words(told, self.pairs)
+        _view_words(told, self.pairs_weight)
+        return told^
+
     def lend(self, mut fit: MemberCall):
         """Into the call `fit`."""
         fit.eval_x = self.eval_x
@@ -120,21 +200,22 @@ struct MemberFitViews(Copyable, Movable, Defaultable):
 
 
 def step_array_rows(whole: List[Float64], rows: List[Int32], of: Int) -> List[Float64]:
-    """An array of a fit ([which, rank, the extents, the values]) as the fit on `rows` of `of` rows is handed it: those rows
-    of one with a value a row, any other whole. One copy of it."""
-    if len(rows) == 0 or of <= 0 or Int(whole[2]) != of:
+    """An array of a fit (module note, AN ARRAY'S WORDS) as the fit on `rows` of `of` rows is handed it: those rows of one
+    with a value a row, any other whole, and a sparse matrix whole (one of a row a sample is square, so no fold's fit can
+    read it, and the member says so). One copy of it."""
+    if len(rows) == 0 or of <= 0 or Int(whole[3]) != of or (Int(whole[1]) & MEMBER_LAYOUT_SPARSE) != 0:
         return whole.copy()
-    var rank = Int(whole[1])
-    var wide = Int(whole[3]) if rank == 2 else 1
-    var cut = List[Float64](capacity=2 + rank + len(rows) * wide)
-    cut.append(whole[0])
-    cut.append(whole[1])
-    cut.append(Float64(len(rows)))
-    if rank == 2:
-        cut.append(whole[3])
+    var rank = Int(whole[2])
+    var wide = 1
+    for axis in range(1, rank):  # small-loop(the extents after the first)
+        wide *= Int(whole[3 + axis])
+    var cut = List[Float64](capacity=3 + rank + len(rows) * wide)
+    for w in range(3 + rank):  # small-loop(the words before the values)
+        cut.append(whole[w])
+    cut[3] = Float64(len(rows))
     for i in range(len(rows)):  # driver-loop: over one fold's rows (only for a search given an array of one row a sample)
         for j in range(wide):  # small-loop(the array's columns)
-            cut.append(whole[2 + rank + Int(rows[i]) * wide + j])
+            cut.append(whole[3 + rank + Int(rows[i]) * wide + j])
     return cut^
 
 
@@ -152,14 +233,12 @@ def _word(view: MemberMatrix, i: Int) -> Int64:
     return Int64(_I32P(unsafe_from_address=view.data)[unsafe_offset=i])
 
 
-struct FoldHanded(Movable, Defaultable):
-    """What every fit on one fold's rows is handed (module note): the views as the search was given them (`whole`) and as the
-    fold's rows read them (`cut`), the arrays its class declares, and the words the cuts are of. `refusal`: why no fit there
-    can be handed them, which is each such fit's failure."""
+struct FoldViews(Movable, Defaultable):
+    """One set of held-out rows, group ids and pairs for the fits on one fold's rows (module note): the views as the search
+    was given them (`whole`) and as the fold's rows read them (`cut`), and the words the cuts are of. `refusal`: why no fit
+    there can be handed them, which is each such fit's failure."""
     var whole: MemberFitViews
     var cut: MemberFitViews
-    var arrays: List[List[Float64]]
-    var block: List[StepArrays]  # (none, or one: of `arrays`)
     var refusal: String
     var ids: List[Int64]
     var pairs: List[Int64]
@@ -172,8 +251,6 @@ struct FoldHanded(Movable, Defaultable):
     def __init__(out self):
         self.whole = MemberFitViews()
         self.cut = MemberFitViews()
-        self.arrays = List[List[Float64]]()
-        self.block = List[StepArrays]()
         self.refusal = String("")
         self.ids = List[Int64]()
         self.pairs = List[Int64]()
@@ -183,15 +260,11 @@ struct FoldHanded(Movable, Defaultable):
         self.held_w = List[Float32]()
         self.held_keys = List[Int64]()
 
-    def fill(mut self, views: MemberFitViews, arrays: List[List[Float64]], rows: List[Int32], of: Int, held: List[Int32]):
+    def fill(mut self, views: MemberFitViews, rows: List[Int32], of: Int, held: List[Int32]):
         """This fold's: the fits on `rows` of the search's `of` rows (none: on every row, the refit), whose y holds the
         classes `held` alone (none: every class)."""
         self.whole = views.copy()
         self.cut = views.copy()
-        for k in range(len(arrays)):  # small-loop(the arrays given: one or two)
-            self.arrays.append(step_array_rows(arrays[k], rows, of))
-        if len(self.arrays) > 0:
-            self.block.append(StepArrays(self.arrays))
         if not views.given:
             return
         if len(rows) > 0:
@@ -311,5 +384,50 @@ struct FoldHanded(Movable, Defaultable):
                 fit.group_ids = self.whole.groups
                 fit.pairs = self.whole.pairs
                 fit.pairs_weight = self.whole.pairs_weight
+
+
+struct FoldHanded(Movable, Defaultable):
+    """What every fit on one fold's rows is handed (module note): the arrays its class declares, this fit's own views (`own`),
+    and those of the steps below it that were given sets of their own (`below`)."""
+    var own: FoldViews
+    var below: List[FoldViews]
+    var arrays: List[List[Float64]]
+    var block: List[StepArrays]  # (none, or one: of `arrays`)
+
+    def __init__(out self):
+        self.own = FoldViews()
+        self.below = List[FoldViews]()
+        self.arrays = List[List[Float64]]()
+        self.block = List[StepArrays]()
+
+    def fill(mut self, views: MemberFitViews, arrays: List[List[Float64]], rows: List[Int32], of: Int, held: List[Int32]):
+        """This fold's (`FoldViews.fill`), and the arrays."""
+        for k in range(len(arrays)):  # small-loop(the arrays given: one or two)
+            self.arrays.append(step_array_rows(arrays[k], rows, of))
+        if len(self.arrays) > 0:
+            self.block.append(StepArrays(self.arrays))
+        self.own.fill(views, rows, of, held)
+
+    def fill_below(mut self, mut told: List[Float64], wide: List[Int], rows: List[Int32], of: Int, held: List[Int32]):
+        """The sets of the steps below among the words `told` that this fold's fits are told (core/meta_words.mojo), each at
+        a place of `wide`: cut to the fold, and the words made the cut's."""
+        for w in range(len(wide)):  # small-loop(the further steps given a set)
+            var one = FoldViews()
+            one.fill(MemberFitViews(told, wide[w]), rows, of, held)
+            var cut = one.cut.words(False)
+            for k in range(VIEWS_WORDS):  # small-loop(the views' words)
+                told[wide[w] + k] = cut[k]
+            self.below.append(one^)  # (its words' buffers do not move with it)
+
+    def refusal(self) -> String:
+        """Why no fit on the fold can be handed them (empty: each can)."""
+        for k in range(len(self.below)):  # small-loop(the further steps given a set: none for most fits)
+            if self.below[k].refusal.byte_length() > 0:
+                return self.below[k].refusal.copy()
+        return self.own.refusal.copy()
+
+    def lend(self, mut fit: MemberCall, by_index: Bool):
+        """Into the call of a fit on the fold's rows (`FoldViews.lend`)."""
+        self.own.lend(fit, by_index)
         if len(self.block) > 0:
             self.block[0].lend(fit)

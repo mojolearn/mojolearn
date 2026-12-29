@@ -2,8 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FIT KEYWORDS OF A PIPELINE'S STEPS (lanes w1001, w1034): which fit takes a keyword that a Pipeline's fit, or a
 cross-validation tool's `params`, is given, and Pipeline.fit(X, y, stepname__keyword=...) as the words its member reads:
-a step's row weights, the values and small arrays its fit declares, and the held-out rows, group ids and pairs of a
-gradient boosting, which one step of a fit is given. As scikit-learn 1.9.1 without metadata routing:
+a step's row weights, the values and arrays its fit declares, of any rank and element type its schema row takes, and the
+held-out rows, group ids and pairs of a gradient boosting, or a recurrent network's validation_data. Any number of steps
+are given theirs, as many as are named (lane w1087: the call's views hold one step's, a further step's are told in words).
+As scikit-learn 1.9.1 without metadata routing:
 
   an estimator                   sample_weight; from Pipeline.fit, every keyword of its fit
                                  (a cross-validation tool's `params` are one number a row: sample_weight alone)
@@ -15,23 +17,26 @@ gradient boosting, which one step of a fit is given. As scikit-learn 1.9.1 witho
                                  depth of searches and Pipelines: an array of one value a row of X is cut to each fold's
                                  train rows, any other reaches the fit whole, and pairs keep the fold's own rows
                                  (core/member_fit_handed.mojo)
+  a selector (_rfe.py `fit(X, y, **fit_params)`, _from_model.py: RFE, RFECV, SelectFromModel): the keywords of its
+                                 estimator's fit, which every round's fit and the final one are handed
 Any other name is refused as a fit refuses a keyword it does not have.
 
 COST: once per fit given such a keyword: a few named values a level, one pass over each keyword's weights. No state."""
-from core.member_abi import MemberMatrix, MEMBER_F64
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64
 from core.member_convert import member_convert
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_csr_input import MEMBER_LAYOUT_SPARSE
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SEQUENCE
 from core.member_lent import lent_owned
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
-    SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
+    SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_ARRAY_SPARSE_BIT,
 )
 from core.member_state_entry import member_state_find_held
 from core.meta_words import (
     META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, MetaStepWeights,
-    STEP_TAKES_ARRAY, STEP_TAKES_GROUPS, STEP_TAKES_VIEWS, meta_pipe_keyword_words, meta_steps_words,
+    STEP_TAKES_ARRAY, STEP_TAKES_GROUPS, STEP_TAKES_VIEWS, meta_pipe_keyword_words,
 )
 
 #: Where a keyword goes (`member_fit_keyword`).
@@ -44,13 +49,17 @@ comptime FIT_KEYWORD_OWN = 4         # another keyword of a step's fit (`StepKey
 #: What the fit of a step's class makes of one of its own keywords (`step_keyword_form`).
 comptime STEP_KEYWORD_VALUE = 0  # a value it packs into its option words
 comptime STEP_KEYWORD_ARRAY = 1  # an array it declares
-comptime STEP_KEYWORD_VIEW = 2   # a gradient boosting's held-out rows, group ids or pairs
+comptime STEP_KEYWORD_VIEW = 2   # a gradient boosting's held-out rows, group ids or pairs; a recurrent network's held-out rows
 
 
 struct StepKeyword(Copyable, Movable):
     """A keyword other than sample_weight of the fit of a Pipeline's step: its name there, the step's class (its schema
-    index) and named settings, where the step stands and, from a call that gives values, the value."""
+    index) and named settings, where the step stands and, from a call that gives values, the value. A step whose own fit
+    hands its keywords to the estimator it holds (an RFE, a SelectFromModel; lane w1087): the class and settings are that
+    estimator's, and `selector` is how many option words the step's own fit reads before those it hands on (-1: any other
+    step)."""
     var key: String
+    var selector: Int
     var index: Int
     var keys: List[String]
     var values: List[SchemaValue]
@@ -59,6 +68,7 @@ struct StepKeyword(Copyable, Movable):
 
     def __init__(out self):
         self.key = String("")
+        self.selector = -1
         self.index = -1
         self.keys = List[String]()
         self.values = List[SchemaValue]()
@@ -68,16 +78,47 @@ struct StepKeyword(Copyable, Movable):
 
 def fit_array_key(key: String) -> Bool:
     """`key` names one of the array-block params of GradientBoosting.fit, or of the HistGradientBoosting pair's fit
-    (X_val, y_val, sample_weight_val; lane w520-s4a) (core/schema/gbdt.json "array_block")."""
+    (X_val, y_val, sample_weight_val; lane w520-s4a) (core/schema/gbdt.json "array_block"), or the tuple of arrays of a
+    recurrent network's (validation_data: core/schema/sequence.json "variadic")."""
     return (key == "eval_set" or key == "group_id" or key == "subgroup_id" or key == "pairs" or key == "X_val"
-            or key == "y_val" or key == "sample_weight_val" or key == "pairs_weight")
+            or key == "y_val" or key == "sample_weight_val" or key == "pairs_weight" or key == "validation_data")
 
 
-def step_keyword_form(index: Int, key: String, mut place: Int) raises -> Int:
-    """What the fit of schema estimator `index` makes of its keyword `key` (STEP_KEYWORD_*), `place` the array's position
-    among those it declares; a keyword it does not have is refused in scikit-learn's words. A few names, once per
-    keyword."""
-    ref e = schema_estimator_ref(index)[]
+def _step_selects(mut own: StepKeyword) raises:
+    """A step's keyword that its class's fit does not declare but hands to the fits of the estimator it holds
+    (SchemaMethod.fit_keywords_of; scikit-learn's `RFE.fit(X, y, **fit_params)`), as that estimator's: its class and the
+    settings of its state, which the selector's caller holds. Nothing for any other. One state read a keyword."""
+    ref e = schema_estimator_ref(own.index)[]
+    if member_hands_keywords(e.family, e.kind):
+        return
+    for i in range(len(e.methods)):  # small-loop(the class's methods)
+        ref m = e.methods[i]
+        if m.name != "fit" or m.fit_keywords_of < 0:
+            continue
+        for j in range(len(m.params)):  # small-loop(the keywords its fit reads itself)
+            if m.params[j].name == own.key:
+                return
+        var held = 0
+        for k in range(len(own.keys)):  # small-loop(the step's named settings)
+            if own.keys[k] == e.params[m.fit_keywords_of].name and own.values[k].kind == SCHEMA_VALUE_ESTIMATOR:
+                held = Int(own.values[k].integer)
+        if held <= 0:
+            return
+        own.selector = m.options
+        var state = member_state_find_held(held)
+        own.index = state[].record.index
+        own.keys = state[].record.keys.copy()
+        own.values = state[].record.values.copy()
+        return
+
+
+def step_keyword_form(mut own: StepKeyword, mut place: Int) raises -> Int:
+    """What the fit of the step's class makes of its keyword `own.key` (STEP_KEYWORD_*), `place` the array's position among
+    those it declares; a keyword it does not have is refused in scikit-learn's words. A selector's is its estimator's
+    (`_step_selects`): `own` is then that one's. A few names, once per keyword."""
+    _step_selects(own)
+    ref key = own.key
+    ref e = schema_estimator_ref(own.index)[]
     for i in range(len(e.methods)):  # small-loop(the class's methods)
         ref m = e.methods[i]
         if m.name != "fit":
@@ -86,11 +127,11 @@ def step_keyword_form(index: Int, key: String, mut place: Int) raises -> Int:
             if m.arrays[j].name != key:
                 continue
             place = j
-            if m.arrays[j].variadic or m.arrays[j].rank_hi > 2 or (m.arrays[j].dtypes & (1 << MEMBER_F64)) == 0:
-                raise Error("NotImplementedError: mojolearn: Pipeline.fit: " + e.name + ".fit reads " + key
-                            + " beside an X of its own form, which a Pipeline's steps do not hand on; fit " + e.name
-                            + " itself on the transformed rows")
-            return STEP_KEYWORD_ARRAY
+            # (a tuple of arrays, a recurrent network's validation_data, is held-out rows: they go as an eval_set's do)
+            if own.selector >= 0:
+                # (an array beside the columns of every round's X: a selector's own fit does not take it either)
+                raise Error("TypeError: a feature selector's fit does not hand " + key + " to " + e.name + ".fit")
+            return STEP_KEYWORD_VIEW if m.arrays[j].variadic else STEP_KEYWORD_ARRAY
         for j in range(len(m.params)):  # small-loop(the keywords its fit reads)
             if m.params[j].name == key:
                 return STEP_KEYWORD_VIEW if fit_array_key(key) else STEP_KEYWORD_VALUE
@@ -314,17 +355,42 @@ def member_groups_given(mut given: MetaStepWeights, var path: List[Int], key: St
     given.give(path^, STEP_TAKES_GROUPS, ids^)
 
 
-def _array_given(mut given: MetaStepWeights, own: StepKeyword, var path: List[Int], place: Int, rows: Int, cols: Int,
+def _array_given(mut given: MetaStepWeights, own: StepKeyword, var path: List[Int], place: Int, view: MemberMatrix,
                  var values: List[Float64]) raises:
-    """An array that a step's fit declares, `rows` x `cols` (cols 1: a vector), as its words (STEP_TAKES_ARRAY)."""
+    """An array that a step's fit declares, of `view`'s rows, columns (1: a vector) and, of rank 3, steps, as its words
+    (STEP_TAKES_ARRAY; core/member_fit_handed.mojo AN ARRAY'S WORDS), of a rank and a form the step's schema row takes. A
+    sparse matrix: the address of its descriptor, which the caller keeps through the fit."""
     ref e = schema_estimator_ref(own.index)[]
+    var least = 1
     var most = 1
+    var dtypes = 0
     for i in range(len(e.methods)):  # small-loop(the class's methods)
         if e.methods[i].name == "fit":
+            least = e.methods[i].arrays[place].rank_lo
             most = e.methods[i].arrays[place].rank_hi
-    var words: List[Float64] = [Float64(place), Float64(2.0), Float64(rows), Float64(cols)]
-    if cols == 1 and most < 2:
-        words = [Float64(place), Float64(1.0), Float64(rows)]
+            dtypes = e.methods[i].arrays[place].dtypes
+    var sparse = (view.dtype & MEMBER_LAYOUT_SPARSE) != 0
+    if sparse != ((dtypes & SCHEMA_ARRAY_SPARSE_BIT) != 0):
+        raise Error("TypeError: " + e.name + ".fit: " + own.key + (" is a sparse matrix, which this method does not take"
+                    if sparse else " is a sparse matrix (a mojolearn_sparse descriptor), not a dense array"))
+    var words: List[Float64]
+    if sparse:
+        words = [Float64(place), Float64(view.dtype), Float64(2.0), Float64(view.rows), Float64(view.cols),
+                 Float64(view.data)]
+        given.give(path^, STEP_TAKES_ARRAY, words^)
+        return
+    # (the recurrent networks read float32 words, sequence/sequence_member.mojo `_fa_address`; the others either)
+    var dtype = MEMBER_F32 if e.family == MEMBER_FAMILY_SEQUENCE else MEMBER_F64
+    var rank = 3 if view.steps > 0 else (1 if view.cols == 1 and most < 2 else 2)
+    if rank > most or (rank == 3 and rank < least):
+        raise Error("ValueError: " + e.name + ".fit: " + own.key + " has rank " + String(rank) + "; it takes rank "
+                    + String(least) + (" .. " + String(most) if most != least else String("")))
+    words = [Float64(place), Float64(dtype), Float64(rank), Float64(view.rows)]
+    if rank == 3:
+        words.append(Float64(view.steps))
+        words.append(Float64(view.cols // view.steps))
+    elif rank == 2:
+        words.append(Float64(view.cols))
     words.extend(values^)
     given.give(path^, STEP_TAKES_ARRAY, words^)
 
@@ -340,7 +406,7 @@ def member_pipe_value_words(record: MemberSchemaRecord, keys: List[String], valu
         var goes = member_pipe_fit_keyword(record, keys[k], path, own)
         if goes == FIT_KEYWORD_OWN:
             var place = 0
-            var form = step_keyword_form(own.index, own.key, place)
+            var form = step_keyword_form(own, place)
             if form == STEP_KEYWORD_VALUE:
                 own.path = path^
                 own.value = values[k].copy()
@@ -351,13 +417,15 @@ def member_pipe_value_words(record: MemberSchemaRecord, keys: List[String], valu
             if form == STEP_KEYWORD_VIEW:  # (an array of it left the keywords: core/member_fit_arrays.mojo)
                 raise Error("TypeError: " + record.name + ".fit: " + keys[k] + " is an array, not one value")
             if values[k].kind == SCHEMA_VALUE_FLOAT or values[k].kind == SCHEMA_VALUE_INT:
-                _array_given(given, own, path^, place, 1, 1, List[Float64](length=1, fill=values[k].number))
+                _array_given(given, own, path^, place, MemberMatrix(0, 1, 1, MEMBER_F64),
+                             List[Float64](length=1, fill=values[k].number))
                 continue
             if values[k].kind != SCHEMA_VALUE_ARRAY and values[k].kind != SCHEMA_VALUE_NUMBERS:
                 raise Error("TypeError: " + record.name + ".fit: " + keys[k] + " is an array of numbers")
             var block = lent_owned(values[k])
             var wide = max(block.cols, 1)
-            _array_given(given, own, path^, place, len(block.numbers) // wide, wide, block.numbers.copy())
+            _array_given(given, own, path^, place, MemberMatrix(0, len(block.numbers) // wide, wide, MEMBER_F64),
+                         block.numbers.copy())
             continue
         if goes == FIT_KEYWORD_TO_NOBODY or values[k].kind == SCHEMA_VALUE_NONE:
             continue  # (nobody's, or the keyword's own default)
@@ -381,12 +449,33 @@ def member_pipe_value_words(record: MemberSchemaRecord, keys: List[String], valu
         _told(given, path^, owned.numbers, n)
 
 
+struct StepViews(Copyable, Movable):
+    """The held-out set, group ids and pairs a fit gives one of its steps: the `step`, their names and arrays there, and
+    which keyword of the fit's `MetaStepWeights` says so (`at`)."""
+    var step: StepKeyword
+    var keys: List[String]
+    var views: List[MemberMatrix]
+    var at: Int
+
+    def __init__(out self, var step: StepKeyword, at: Int):
+        self.step = step^
+        self.keys = List[String]()
+        self.views = List[MemberMatrix]()
+        self.at = at
+
+    def held_out(self) -> Bool:
+        """Whether held-out rows are among them."""
+        for k in range(len(self.keys)):  # small-loop(the step's arrays)
+            if self.keys[k] == "eval_set" or self.keys[k] == "X_val" or self.keys[k] == "validation_data":
+                return True
+        return False
+
+
 def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix], n: Int,
-                            mut own_keys: List[String], mut own_views: List[MemberMatrix],
-                            mut step: StepKeyword) raises -> List[Float64]:
-    """The keywords of a fit of the Pipeline `record` over `n` rows, given as arrays by name, as the option words its
-    member reads first. The held-out set, group ids and pairs of a gradient boosting are the one step's, `step`, that
-    `own_keys` and `own_views` are handed to under their names there (`step.index` -1: none given). Once per such fit."""
+                            mut stepped: List[StepViews]) raises -> MetaStepWeights:
+    """The keywords of a fit of the Pipeline `record` over `n` rows, given as arrays by name, as its member reads them. The
+    held-out set, group ids and pairs of a gradient boosting, or the held-out rows of a recurrent network, are those of
+    their step in `stepped` (core/member_fit_arrays.mojo lays them out). Once per such fit."""
     var given = MetaStepWeights()
     for k in range(len(keys)):  # small-loop(the keywords)
         var path = List[Int]()
@@ -396,12 +485,15 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
             continue
         if goes == FIT_KEYWORD_OWN:
             var place = 0
-            var form = step_keyword_form(own.index, own.key, place)
+            var form = step_keyword_form(own, place)
             if form == STEP_KEYWORD_VALUE:
                 raise Error("TypeError: " + record.name + ".fit: " + keys[k] + " is a keyword value, not a named array")
             if form == STEP_KEYWORD_ARRAY:
                 var rows = views[k].rows
                 var cols = max(views[k].cols, 1)
+                if (views[k].dtype & MEMBER_LAYOUT_SPARSE) != 0:
+                    _array_given(given, own, path^, place, views[k], List[Float64]())
+                    continue
                 var block = List[Float64](length=max(rows * cols, 0), fill=0.0)
                 if len(block) > 0 and (views[k].dtype & 256) != 0 and cols > 1:
                     # (a column-major array: its columns are the rows of the converter's source, its rows' words side by
@@ -411,19 +503,21 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
                 elif len(block) > 0:
                     member_convert(views[k].data, views[k].dtype & 255, max(views[k].stride, 1), Int(block.unsafe_ptr()),
                                    MEMBER_F64, rows, cols, False)
-                _array_given(given, own, path^, place, rows, cols, block^)
+                var shaped = MemberMatrix(views[k].data, rows, cols, MEMBER_F64)
+                shaped.steps = views[k].steps
+                _array_given(given, own, path^, place, shaped, block^)
                 continue
-            if step.index < 0:
-                step = own.copy()
-                step.path = path.copy()
+            var s = 0
+            while s < len(stepped) and not member_same_path(stepped[s].step.path, path):  # small-loop(the steps given some)
+                s += 1
+            if s == len(stepped):
+                own.path = path.copy()
                 # (X_val and its companions are keywords of their own, which a search cuts; an eval_set is a tuple)
                 var apart = List[Float64](length=1 if own.key.endswith("_val") else 0, fill=1.0)
+                stepped.append(StepViews(own.copy(), given.count()))
                 given.give(path^, STEP_TAKES_VIEWS, apart^)
-            elif not member_same_path(step.path, path):
-                raise Error("NotImplementedError: mojolearn: Pipeline.fit hands a held-out set, group ids or pairs to one "
-                            + "of its steps, and " + keys[k] + " is another's")
-            own_keys.append(own.key.copy())
-            own_views.append(views[k])
+            stepped[s].keys.append(own.key.copy())
+            stepped[s].views.append(views[k])
             continue
         if views[k].cols > 1:
             raise Error("ValueError: " + (record.name + ".fit: " + keys[k] + " must be a 1D array"
@@ -436,4 +530,4 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
             member_groups_given(given, path^, keys[k], column^, n)
             continue
         _told(given, path^, column, n)
-    return meta_steps_words(given, List[Int32]()) if given.count() > 0 else List[Float64]()
+    return given^

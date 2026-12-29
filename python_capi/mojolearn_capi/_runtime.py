@@ -5369,10 +5369,18 @@ def _given_value(kw, name):
     return None
 
 
-def _step_tuple(key):
-    """Whether the keyword `key` is a Pipeline step's eval_set, a tuple of arrays whatever the step (the core finds the step
-    and reads or refuses it)."""
-    return key.endswith(b"__eval_set")
+def _step_items(key, v, vtype):
+    """How a fit's keyword that goes to a fit below it (`_kw_given`: a Pipeline's step's, a searched or a selected
+    estimator's) travels: 3, a tuple of arrays, its eval_set or validation_data whatever estimator takes it; 0, an array
+    that no keyword value carries, a sparse matrix or one of rank 3 (a recurrent network's h_0); -1, a value like any
+    other. The core finds the estimator and reads or refuses it."""
+    if key.endswith((b"__eval_set", b"__validation_data")):
+        return 3
+    if vtype != "":  # (the method's own keyword)
+        return -1
+    if key in (b"eval_set", b"validation_data"):
+        return 3
+    return 0 if _sparse_layout(v) is not None or len(getattr(v, "shape", ()) or ()) > 2 else -1
 
 
 def _keyword_array_block(slot, kw):
@@ -5384,7 +5392,7 @@ def _keyword_array_block(slot, kw):
     pairs, rest = [], []
     for key_b, v, vtype in kw:
         key = key_b.decode("utf-8") if isinstance(key_b, bytes) else key_b
-        items = slot.array_kw.get(key, 3 if _step_tuple(key_b) else -1)
+        items = slot.array_kw[key] if key in slot.array_kw else _step_items(key.encode("utf-8"), v, vtype)
         if items == -1:
             rest.append((key_b, v, vtype))
         elif v is None:
@@ -7354,8 +7362,9 @@ class _Estimator:
             # lane wire-gen2 (lack-a2 W10, contract A3.1 (b)): fit keywords whose values are ARRAYS (GradientBoosting's
             # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
             return self._fit_keyword_arrays(slot, X, y, w, kw)
-        if kw and any(_step_tuple(k) and v is not None for k, v, _ in kw):
-            return self._fit_keyword_arrays(slot, X, y, w, kw)  # Pipeline.fit(X, y, stepname__eval_set=(X_val, y_val))
+        if kw and any(v is not None and _step_items(k, v, vtype) >= 0 for k, v, vtype in kw):
+            # Pipeline.fit(X, y, stepname__eval_set=(X_val, y_val), stepname__h_0=...)
+            return self._fit_keyword_arrays(slot, X, y, w, kw)
         if slot.sparse_out and slot.fit_output and _sparse_layout(X) is not None:
             # lane w481: a fit output of a sparse X that keeps its sparse form (fit_transform of Log1pTransformer,
             # TotalCountNormalizer, HighlyVariableGenes, ...) is the sparse matrix `transform` answers, from ONE fit

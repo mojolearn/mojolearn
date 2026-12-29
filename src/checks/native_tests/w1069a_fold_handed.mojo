@@ -14,13 +14,16 @@ for each row of X keeps the fold's, in their order; a pair stays where both of i
           the weights 4, 5, 6. That fold holds the classes 0 and 2, so its codes are 1, 0, 1; the other holds them too, and
           its held-out class 1 is refused.
   case 4  the same rows given as an eval_set, a tuple, reach a fold whole.
+  case 5  the rows of case 3 as those of a further step, told in words: cut the same way, the words around them as they were.
+Case 0 also: 0.5, 1.5, .. 5.5 as an array of 6 x 1 x 1 for a member that reads float32: 3.5, 4.5, 5.5 and 0.5, 1.5, 2.5.
 
 Fail-proof: w1069a-fold-array-first-rows (case 0), w1069a-fold-groups-first-rows (case 1), w1069a-fold-pairs-unnumbered
 (case 2)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64
-from core.member_fit_handed import FoldHanded, MemberFitViews
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.device_route import DeviceRoute, DEVICE_CPU
+from core.member_fit_handed import FoldHanded, MemberFitViews, VIEWS_WORDS
 
 comptime _N = 6
 
@@ -51,24 +54,36 @@ def _words(view: MemberMatrix) raises -> List[Float64]:
 
 
 def _arrays() raises:
-    var each: List[Float64] = [0.0, 1.0, 6.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
-    var matrix: List[Float64] = [1.0, 2.0, 6.0, 2.0, 0.0, 0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0, 5.0, -5.0]
-    var whole: List[Float64] = [2.0, 1.0, 2.0, 7.0, 8.0]
+    var kind = Float64(MEMBER_F64)
+    var each: List[Float64] = [0.0, kind, 1.0, 6.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
+    var matrix: List[Float64] = [1.0, kind, 2.0, 6.0, 2.0, 0.0, 0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0, 5.0, -5.0]
+    var whole: List[Float64] = [2.0, kind, 1.0, 2.0, 7.0, 8.0]
+    var cube: List[Float64] = [3.0, Float64(MEMBER_F32), 3.0, 6.0, 1.0, 1.0, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5]
     var given = List[List[Float64]]()
     given.append(each^)
     given.append(matrix^)
     given.append(whole.copy())
+    given.append(cube^)
     for fold in range(2):  # small-loop(the folds)
         var handed = FoldHanded()
         handed.fill(MemberFitViews(), given, _rows(fold), _N, List[Int32]())
-        var first: List[Float64] = [0.0, 1.0, 3.0, 8.0, 9.0, 10.0]
-        var second: List[Float64] = [1.0, 2.0, 3.0, 2.0, 3.0, -3.0, 4.0, -4.0, 5.0, -5.0]
+        var first: List[Float64] = [0.0, kind, 1.0, 3.0, 8.0, 9.0, 10.0]
+        var second: List[Float64] = [1.0, kind, 2.0, 3.0, 2.0, 3.0, -3.0, 4.0, -4.0, 5.0, -5.0]
+        var third: List[Float64] = [3.5, 4.5, 5.5]
         if fold == 1:
-            first = [0.0, 1.0, 3.0, 5.0, 6.0, 7.0]
-            second = [1.0, 2.0, 3.0, 2.0, 0.0, 0.0, 1.0, -1.0, 2.0, -2.0]
+            first = [0.0, kind, 1.0, 3.0, 5.0, 6.0, 7.0]
+            second = [1.0, kind, 2.0, 3.0, 2.0, 0.0, 0.0, 1.0, -1.0, 2.0, -2.0]
+            third = [0.5, 1.5, 2.5]
         _same(handed.arrays[0], first, "one value a row, fold " + String(fold))
         _same(handed.arrays[1], second, "two values a row, fold " + String(fold))
         _same(handed.arrays[2], whole, "no row's values, fold " + String(fold))
+        # (the array of rank 3 as its member is handed it: float32 words of 3 x 1 x 1)
+        var fit = MemberCall(DeviceRoute(DEVICE_CPU))
+        handed.lend(fit, False)
+        require(fit.array_count == 4 and handed.block[0].dtypes[3] == Int64(MEMBER_F32)
+                and handed.block[0].ranks[3] == 3 and handed.block[0].extents[3][0] == 3,
+                "the array of rank 3 is lent as float32 of 3 x 1 x 1, fold " + String(fold))
+        _same(_words(MemberMatrix(handed.block[0].at[3], 3, 1, MEMBER_F32)), third, "its values, fold " + String(fold))
 
 
 def _groups() raises:
@@ -82,7 +97,7 @@ def _groups() raises:
         var want: List[Float64] = [11.0, 12.0, 12.0]
         if fold == 1:
             want = [10.0, 10.0, 11.0]
-        _same(_words(handed.cut.groups), want, "group ids, fold " + String(fold))
+        _same(_words(handed.own.cut.groups), want, "group ids, fold " + String(fold))
     _ = len(ids)  # read through its address above
 
 
@@ -101,17 +116,18 @@ def _pairs() raises:
         if fold == 1:
             want = [0.0, 1.0]
             heavy = [1.0]
-        _same(_words(handed.cut.pairs), want, "pairs, fold " + String(fold))
-        _same(_words(handed.cut.pairs_weight), heavy, "their weights, fold " + String(fold))
+        _same(_words(handed.own.cut.pairs), want, "pairs, fold " + String(fold))
+        _same(_words(handed.own.cut.pairs_weight), heavy, "their weights, fold " + String(fold))
     var twice: List[Int32] = [0, 1, 1]
     var drawn = FoldHanded()
     drawn.fill(views, List[List[Float64]](), twice, _N, List[Int32]())
-    require(drawn.refusal == "ValueError: a Gbdt member reads pairs only over a fold without repeated rows",
-            "rows drawn twice: " + drawn.refusal)
+    require(drawn.refusal() == "ValueError: a Gbdt member reads pairs only over a fold without repeated rows",
+            "rows drawn twice: " + drawn.refusal())
     var apart: List[Int32] = [0, 2]
     var none = FoldHanded()
     none.fill(views, List[List[Float64]](), apart, _N, List[Int32]())
-    require(none.refusal == "ValueError: no pair of the given pairs has both rows in this fold", "no pair: " + none.refusal)
+    require(none.refusal() == "ValueError: no pair of the given pairs has both rows in this fold",
+            "no pair: " + none.refusal())
     _ = len(pairs)  # read through their addresses above
     _ = len(weights)
 
@@ -130,25 +146,58 @@ def _held_out(tuple: Bool) raises:
     var handed = FoldHanded()
     if tuple:
         handed.fill(views, List[List[Float64]](), _rows(0), _N, List[Int32]())
-        _same(_words(handed.cut.eval_x), [0.0, 10.0, 20.0, 30.0, 40.0, 50.0], "an eval_set's rows")
-        _same(_words(handed.cut.eval_y), [0.0, 1.0, 2.0, 2.0, 0.0, 2.0], "an eval_set's codes")
+        _same(_words(handed.own.cut.eval_x), [0.0, 10.0, 20.0, 30.0, 40.0, 50.0], "an eval_set's rows")
+        _same(_words(handed.own.cut.eval_y), [0.0, 1.0, 2.0, 2.0, 0.0, 2.0], "an eval_set's codes")
     else:
         handed.fill(views, List[List[Float64]](), _rows(0), _N, held)
-        _same(_words(handed.cut.eval_x), [30.0, 40.0, 50.0], "X_val")
-        _same(_words(handed.cut.eval_y), [1.0, 0.0, 1.0], "y_val")
-        _same(_words(handed.cut.eval_weights), [4.0, 5.0, 6.0], "sample_weight_val")
+        _same(_words(handed.own.cut.eval_x), [30.0, 40.0, 50.0], "X_val")
+        _same(_words(handed.own.cut.eval_y), [1.0, 0.0, 1.0], "y_val")
+        _same(_words(handed.own.cut.eval_weights), [4.0, 5.0, 6.0], "sample_weight_val")
         var other = FoldHanded()
         other.fill(views, List[List[Float64]](), _rows(1), _N, held)
-        require(other.refusal == "eval_set contains labels outside the training vocabulary", "a class the fold lacks: "
-                + other.refusal)
+        require(other.refusal() == "eval_set contains labels outside the training vocabulary", "a class the fold lacks: "
+                + other.refusal())
     _ = len(x)  # read through their addresses above
     _ = len(y)
     _ = len(w)
 
 
+def _further_step() raises:
+    """The set of a further step, told in words between a word before and a word after."""
+    var x: List[Float32] = [0.0, 10.0, 20.0, 30.0, 40.0, 50.0]
+    var y: List[Int32] = [0, 1, 2, 2, 0, 2]
+    var views = MemberFitViews()
+    views.given = True
+    views.apart = True
+    views.eval_x = MemberMatrix(Int(x.unsafe_ptr()), _N, 1, MEMBER_F32)
+    views.eval_y = MemberMatrix(Int(y.unsafe_ptr()), _N, 1, MEMBER_I32)
+    var told: List[Float64] = [-1.0]
+    told.extend(views.words(False))
+    told.append(-2.0)
+    var held: List[Int32] = [0, 2]
+    var handed = FoldHanded()
+    handed.fill_below(told, [1], _rows(0), _N, held)
+    require(len(told) == VIEWS_WORDS + 2 and told[0] == -1.0 and told[len(told) - 1] == -2.0, "the words around it stay")
+    var read = MemberFitViews(told, 1)
+    _same(_words(read.eval_x), [30.0, 40.0, 50.0], "a further step's X_val")
+    _same(_words(read.eval_y), [1.0, 0.0, 1.0], "a further step's y_val")
+    require(handed.refusal().byte_length() == 0, "it is handed on")
+    var other = FoldHanded()
+    var again: List[Float64] = [-1.0]
+    again.extend(views.words(False))
+    other.fill_below(again, [1], _rows(1), _N, held)
+    require(other.refusal() == "eval_set contains labels outside the training vocabulary", "a class the fold lacks: "
+            + other.refusal())
+    _ = len(handed.below)  # read through the words above
+    _ = len(x)
+    _ = len(y)
+
+
 def test_fold_handed() raises:
     def one_case(which: Int) raises:
-        if which == 0:
+        if which == 5:
+            _further_step()
+        elif which == 0:
             _arrays()
         elif which == 1:
             _groups()
@@ -157,7 +206,7 @@ def test_fold_handed() raises:
         else:
             _held_out(which == 4)
 
-    check_cases_serial("w1069a_fold_handed", 5, one_case)
+    check_cases_serial("w1069a_fold_handed", 6, one_case)
 
 
 def main() raises:

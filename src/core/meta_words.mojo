@@ -335,9 +335,10 @@ comptime META_STEPS_MARK: Float64 = -9.7e300
 #: What a step's fit is given (`MetaStepWeights.takes`).
 comptime STEP_TAKES_WEIGHTS = 0  # its row weights, `columns[j]`
 comptime STEP_TAKES_OPTIONS = 1  # the option words of its fit keywords, `words[j]`: each that is not 0 over its own
-comptime STEP_TAKES_ARRAY = 2    # one of the arrays its fit declares, `words[j]`: [which, rank, the extents, the values]
+comptime STEP_TAKES_ARRAY = 2    # one of the arrays its fit declares, `words[j]`: core/member_fit_handed.mojo AN ARRAY'S WORDS
 comptime STEP_TAKES_VIEWS = 3    # the held-out set, the group ids and the pairs of this fit's own call; no words, or one where
-#                                  the held-out rows were given as keywords of their own (X_val, y_val, sample_weight_val)
+#                                  the held-out rows were given as keywords of their own (X_val, y_val, sample_weight_val); or
+#                                  a set of the step's own, which another step's in the call is not: `MemberFitViews.words`
 comptime STEP_TAKES_GROUPS = 4   # `words[j]`: a group id a row, for the splitter of the search at the path (lane w1052; an
 #                                  empty path: the search that is told of them, by a tool or by the Pipeline it is a step of)
 
@@ -405,9 +406,16 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
         """Whether some fit below takes this fit's own held-out set, group ids and pairs: 0 no, 1 yes, 2 with held-out rows
         given as keywords of their own (core/member_fit_handed.mojo `MemberFitViews.apart`)."""
         for j in range(len(self.takes)):  # small-loop(the keywords)
-            if self.takes[j] == STEP_TAKES_VIEWS:
+            if self.takes[j] == STEP_TAKES_VIEWS and len(self.words[j]) < 2:
                 return 2 if len(self.words[j]) > 0 else 1
         return 0
+
+    def views_apart(self) -> Bool:
+        """Whether some fit below takes a set of its own, told in words."""
+        for j in range(len(self.takes)):  # small-loop(the keywords)
+            if self.takes[j] == STEP_TAKES_VIEWS and len(self.words[j]) > 1:
+                return True
+        return False
 
     def below(self, place: Int, searches: Bool = False) -> Self:
         """The keywords that go below the step at `place`, which is a Pipeline or a search, as that one reads them; and those
@@ -484,6 +492,28 @@ def meta_steps_words(given: MetaStepWeights, rows: List[Int32], of: Int = 0) -> 
             words.append(Float64(given.columns[j][Int(rows[i]) if len(rows) > 0 else i]))
     words[1] = Float64(len(words) - 2)
     return words^
+
+
+def meta_steps_wide(words: List[Float64]) -> List[Int]:
+    """Where among `words`, the answers of `meta_steps_words` one after another, the words of each set of held-out rows,
+    group ids and pairs told so stand (STEP_TAKES_VIEWS). A few reads a keyword."""
+    var found = List[Int]()
+    var at = 0
+    while at + 1 < len(words) and words[at] == META_STEPS_MARK:  # small-loop(the groups: one or two)
+        var end = at + 2 + Int(words[at + 1])
+        var n = Int(words[at + 3])
+        var i = at + 4
+        while i < end:  # small-loop(the keywords)
+            i += 1 + Int(words[i])  # (its path)
+            var takes = Int(words[i])
+            if takes == STEP_TAKES_WEIGHTS:
+                i += 1 + n
+                continue
+            if takes == STEP_TAKES_VIEWS and Int(words[i + 1]) > 1:
+                found.append(i + 2)
+            i += 2 + Int(words[i + 1])
+        at = end
+    return found^
 
 
 @always_inline

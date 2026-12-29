@@ -296,10 +296,11 @@ struct PipeFit(Movable):
     # that step was given none); no lists at all for a fit given no such keyword
     var step_weights: List[List[Float32]]
     # lane w1034a: the arrays each step's fit declares that this fit's keywords gave it (core/meta_words.mojo
-    # STEP_TAKES_ARRAY: [which, rank, the extents, the values]), as long as `step_weights`; and the step that takes the
-    # held-out set, group ids and pairs of this fit's own call (-1: none)
+    # STEP_TAKES_ARRAY), as long as `step_weights`; the step that takes the held-out set, group ids and pairs of this fit's
+    # own call (-1: none); and those of each step that was given its own (lane w1087: `MemberFitViews.words`; empty: none)
     var step_arrays: List[List[List[Float64]]]
     var views_at: Int
+    var step_views: List[List[Float64]]
     # by plan index: the step's fit_transform is not its transform of the training rows (ensemble/ensemble_member.mojo
     # `_own_output`), so the next step is fitted on what its fit answered, as scikit-learn's Pipeline.fit calls
     # fit_transform on every step before the last; empty: no step's differs
@@ -333,6 +334,7 @@ struct PipeFit(Movable):
         self.step_weights = List[List[Float32]]()
         self.step_arrays = List[List[List[Float64]]]()
         self.views_at = -1
+        self.step_views = List[List[Float64]]()
 
 
 def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, classifier: Bool) raises:
@@ -560,6 +562,8 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             fit.weights = MemberMatrix(Int(out.step_weights[i].unsafe_ptr()), cur.rows, 1, MEMBER_F32)
         if i == out.views_at:
             MemberFitViews(call).lend(fit)  # (the held-out set, group ids and pairs of this Pipeline's own fit)
+        elif len(out.step_views[i]) > 0:
+            MemberFitViews(out.step_views[i], 0).lend(fit)  # (the step's own)
         if len(out.step_arrays[i]) > 0:
             arrays.append(StepArrays(out.step_arrays[i]))
             arrays[0].lend(fit)
@@ -642,6 +646,7 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
     ref chain = nodes.chain
     var last = chain.last()
     var cur = call.x if member_is_handoff(call.x) else MemberMatrix(call.x.data, call.x.rows, call.x.cols)
+    cur.steps = call.x.steps  # (rows x steps x features: the first step's X, a recurrent network's; no other step's)
     # `execution_` (PIPE_RAN_*): the two counters read around the fit, on a GPU route alone
     out.counted = last >= 0 and plans[chain.steps[0].plan].route.device != DEVICE_CPU
     var blocks = handoff_host_blocks() if out.counted else 0
@@ -846,6 +851,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
         raise Error("TypeError: a Pipeline member reads X as a dense host float32 view")
     # the caller's rows, or the slot a prediction was handed (lane w833), which the first fitted step reads
     var cur = call.x if given else member_word_view(call.x.data, call.x.rows, call.x.cols)
+    cur.steps = call.x.steps  # (as its fit read them)
     var texts = call.x_text.rows > 0  # lane w938a: a table with columns of texts, which the first fitted step reads
     var start = 0  # (1: the first step's transform is made before the loop, `member_step_texts`)
     if texts:

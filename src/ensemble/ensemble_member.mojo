@@ -8712,7 +8712,9 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         if viewed > 0:
             plan.views = MemberFitViews(call[], viewed == 2)  # (audit w1069a: the held-out rows, group ids and pairs)
         if not meta_searches(plan.plans[0]):
-            _ = plan.step_weights.take_own(STEP_TAKES_VIEWS)
+            var apart = plan.step_weights.take_own(STEP_TAKES_VIEWS)
+            if len(apart) > 0 and len(apart[0]) > 1:
+                plan.views = MemberFitViews(apart[0], 0)  # (lane w1087: told in words, not in this fit's own call)
             plan.arrays = plan.step_weights.take_own(STEP_TAKES_ARRAY)
             var handed_options = plan.step_weights.take_own(STEP_TAKES_OPTIONS)
             var wide = 0  # (a seed's word stands among the option words of a plan that carries none: core/seed_fit_words.mojo)
@@ -11413,12 +11415,18 @@ def _pipe_step_weights(slot: _SlotPtr, rows: Int, mut made: PipeFit) raises:
     var steps = len(slot[].pipe_nodes.chain.steps)
     made.step_weights = List[List[Float32]](length=steps, fill=List[Float32]())
     made.step_arrays = List[List[List[Float64]]](length=steps, fill=List[List[Float64]]())
+    made.step_views = List[List[Float64]](length=steps, fill=List[Float64]())
     for j in range(slot[].step_weights.count()):  # small-loop(the keywords)
         var takes = slot[].step_weights.takes[j]
         if takes == STEP_TAKES_ARRAY or takes == STEP_TAKES_VIEWS:
             for i in range(steps):  # small-loop(the steps)
                 var step = slot[].pipe_nodes.chain.steps[i].step
-                if takes == STEP_TAKES_VIEWS and slot[].step_weights.paths[j][0] == step:
+                if takes == STEP_TAKES_VIEWS and len(slot[].step_weights.words[j]) > 1:
+                    # lane w1087: a set of the step's own (a Pipeline there or a search is told it by `_fit_pipe`)
+                    if (slot[].step_weights.at_step(j, step)
+                            and not meta_searches(slot[].plans[slot[].pipe_nodes.chain.steps[i].plan])):
+                        made.step_views[i] = slot[].step_weights.words[j].copy()
+                elif takes == STEP_TAKES_VIEWS and slot[].step_weights.paths[j][0] == step:
                     made.views_at = i  # (its fit's, or that of the Pipeline there, which hands it on)
                 elif (takes == STEP_TAKES_ARRAY and slot[].step_weights.at_step(j, step)
                       and not meta_searches(slot[].plans[slot[].pipe_nodes.chain.steps[i].plan])):
