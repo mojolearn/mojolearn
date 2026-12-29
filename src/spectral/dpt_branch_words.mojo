@@ -85,19 +85,33 @@ def _key(v: Float32) -> Float32:
 def dpt_extreme_unit(c: Int, chunk: Int, n: Int, ids: BranchI32, id: Int, form: Int, least: Bool, dist: DptPtr,
                      best: DptPtr, at: BranchI32):
     """Chunk c: the first cell with ids[x] == id whose value (`form`, of the rows of dist: 4 tips x n cells) is the
-    largest, or the smallest; at[c] = -1 when the chunk has none with a finite value."""
+    largest, or the smallest; at[c] = -1 when the chunk has none with a finite value. The form is asked once a chunk."""
+    if form <= 3:
+        _extreme_of[1](c, chunk, n, ids, id, least, dist.unsafe_offset(form * n), best, at)
+    elif form == DPT_OF_NONE:
+        _extreme_of[0](c, chunk, n, ids, id, least, dist, best, at)
+    elif form == DPT_OF_THREE:
+        _extreme_of[3](c, chunk, n, ids, id, least, dist, best, at)
+    else:
+        _extreme_of[2](c, chunk, n, ids, id, least, dist, best, at)
+
+
+@always_inline
+def _extreme_of[ROWS: Int](c: Int, chunk: Int, n: Int, ids: BranchI32, id: Int, least: Bool, dist: DptPtr, best: DptPtr,
+                           at: BranchI32):
+    """`dpt_extreme_unit` of the sum of the first ROWS rows of dist (0: every value is 0)."""
     var found = Int32(-1)
     var top = Float32(0)
     for x in range(c * chunk, min(n, (c + 1) * chunk)):
         if Int(ids[unsafe_offset=x]) != id:
             continue
         var v = Float32(0)
-        if form <= 3:
-            v = dist[unsafe_offset=form * n + x]
-        elif form != DPT_OF_NONE:
-            v = _plus(dist[unsafe_offset=x], dist[unsafe_offset=n + x])
-            if form == DPT_OF_THREE:
-                v = _plus(v, dist[unsafe_offset=2 * n + x])
+        comptime if ROWS >= 1:
+            v = dist[unsafe_offset=x]
+        comptime if ROWS >= 2:
+            v = _plus(v, dist[unsafe_offset=n + x])
+        comptime if ROWS >= 3:
+            v = _plus(v, dist[unsafe_offset=2 * n + x])
         if not dpt_finite(v):
             continue
         if found < 0 or ((v < top) if least else (v > top)):

@@ -139,13 +139,15 @@ def mcd_int_support(mut kit: DKit, store: Int, n: Int) raises -> Int:
     return support
 
 
-def mcd_1d(mut kit: DKit, x: Int, h: Int) raises -> Tuple[Int, Int, Int, Int]:
-    # `MinCovDet._mcd_1d_native`: (loc, cov, support, dist) for one feature.
+def mcd_1d(mut kit: DKit, x: Int, h: Int, whole: Bool = True) raises -> Tuple[Int, Int, Int, Int]:
+    # `MinCovDet._mcd_1d_native`: (loc, cov, support, dist) for one feature. Not
+    # `whole`: the location and the covariance alone, -1 for the other two (no
+    # support made, no 1 x 1 eigen solve and no pass for distances nobody reads).
     var n = kit.nrows(x)
     var order = kit.order(x)
     var xs = kit.take_rows(x, order)
     var loc: Int
-    var support: Int
+    var support = -1
     var chosen: Int
     if h < n:
         var upper = kit.rows_of(xs, h, n)
@@ -163,14 +165,17 @@ def mcd_1d(mut kit: DKit, x: Int, h: Int) raises -> Tuple[Int, Int, Int, Int]:
         chosen = kit.take_rows(x, selected[0])
         if selected[1] >= 0:
             support = selected[1]
-        else:
+        elif whole:
             support = mcd_int_support(kit, selected[2], n)
     else:
         loc = kit.colmean(x)
         chosen = x
-        # every row is in the support: x <= x, made where x is
-        support = kit.ew(DK_LE, x, x)
+        if whole:
+            # every row is in the support: x <= x, made where x is
+            support = kit.ew(DK_LE, x, x)
     var cov = mcd_emp_cov(kit, chosen, False)
+    if not whole:
+        return (loc, cov, -1, -1)
     var precision = mcd_pinvh(kit, cov)
     var dist = mcd_mahal(kit, x, loc, precision)
     return (loc, cov, support, dist)
@@ -296,7 +301,7 @@ def mcd_raw_groups_run(mut kit: DKit, x: Int, groups: Int, h: Int, seed_word: In
         var covs = List[Int](capacity=groups)
         for g in range(groups):  # driver-loop: over the runs (the shortest half of each)
             var rows = kit.rows_of(x, g * n, (g + 1) * n)
-            var one = mcd_1d(kit, rows, h)
+            var one = mcd_1d(kit, rows, h, whole=False)
             locs.append(one[0])
             covs.append(one[1])
         result.raw_loc = kit.vstack(locs)
