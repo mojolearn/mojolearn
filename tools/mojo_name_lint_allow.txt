@@ -88,6 +88,7 @@ checks/native_tests/bf16_linalg.mojo:main-imported:gemm.checks.gemm_lowbit_check
 checks/native_tests/c_smoke_fixes_check.mojo:reserved-name:read  # a local named read compiles (box job 0102)
 checks/native_tests/core12_check.mojo:reserved-name:read  # a local named read compiles (box job 0102)
 checks/native_tests/gbdt_host_device_cat.mojo:main-imported:checks.native_tests.gbdt_public_fits  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
+checks/native_tests/gbdt_ordered_fold_prefix.mojo:main-imported:checks.native_tests.gbdt_public_fits  # as the other checks that import this module's fit
 checks/native_tests/gbdt_ova_link.mojo:main-imported:checks.native_tests.gbdt_public_fits  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/native_tests/gbdt_shape_sweep.mojo:main-imported:checks.native_tests.gbdt_public_fits  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/native_tests/gbdt_split_constraints_fit.mojo:main-imported:checks.native_tests.gbdt_public_fits  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these

@@ -191,6 +191,8 @@ struct GbdtOpts(Copyable, Movable):
     #: none, else the ninth option string after the eight in full, as
     #: `gbdt_fit_options` builds them
     var constraints: String
+    #: the learn orders of an Ordered fit (-1 is unset, the default's four)
+    var permutation_count: Int
 
     def __init__(out self, loss: String, n_estimators: Int, max_depth: Int = 6):
         self.loss = loss
@@ -233,6 +235,7 @@ struct GbdtOpts(Copyable, Movable):
         self.max_ctr_complexity = 1
         self.target_dim = 1
         self.constraints = ""
+        self.permutation_count = -1
 
     def deterministic(mut self):
         """The tests' pinned configuration: `bootstrap_type='No'`, `random_strength=0`."""
@@ -473,7 +476,7 @@ def fit[I: GbdtImage](o: GbdtOpts, inp: GbdtInputs) raises -> GbdtFitOutcome:
     s.f(_strength(o))
     s.i(1 if o.pointwise else 0)
     s.i(200000)  # border_build_max_samples
-    s.i(-1)  # permutation_count
+    s.i(o.permutation_count)
     s.i(-1)  # ctr_estimation_permutation_id
     s.i(o.boost_from_average)
     s.i(_grow_code(o.grow_policy))

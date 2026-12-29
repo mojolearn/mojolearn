@@ -54,6 +54,9 @@ checks/native_tests/ensemble_oob_check.mojo	ensemble/sabotage/w707a_oob_in_bag_s
 # Lane w1084b (was -D MOJOLEARN_BORDER_TYPES_SABOTAGE=1 and pixi check-border-types-sabotage): the middle border
 # dropped, so every non-default feature_border_types case must go red against CatBoost's own borders. Host column.
 checks/border_types_check.mojo	gbdt/sabotage/w1084b_middle_border_dropped.patch	# column: cpu
+# Lane w1084b (was -D MOJOLEARN_ORDERED_SABOTAGE=1): a fold's leaves estimated on the whole fold; eight rows laid out by
+# their position in the learn order, worked by hand (12 reads 12.25 or 11.75). Both columns.
+checks/native_tests/gbdt_ordered_fold_prefix.mojo	gbdt/sabotage/w1084b_ordered_whole_fold.patch
 # Lane w1084b (was -D MOJOLEARN_SNAP_SABOTAGE=1): the gradients put on the histogram's grid by the next row's dither.
 checks/native_tests/gbdt_snap_dither_device.mojo	gbdt/sabotage/w1084b_snap_next_dither.patch	# column: gpu
 # Lane w1084b (were the single-pass partition's compile-time fault argument, which nothing set): each patch also routes
