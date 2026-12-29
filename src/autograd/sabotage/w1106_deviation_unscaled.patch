@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
+--- a/autograd/member_rules_answers.mojo
++++ b/autograd/member_rules_answers.mojo
+@@ -336,3 +336,3 @@
+     var slope = s.exp(s.formula(text, names, values))
+-    if spread >= 0:
++    if spread >= len(s.p.shapes):  # SABOTAGE w1106-deviation-unscaled (lane w1106): the slope without the column's deviation
+         slope = s.p.mul(slope, spread)

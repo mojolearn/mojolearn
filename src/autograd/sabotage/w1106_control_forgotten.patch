@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
+--- a/autograd/member_rules_answers.mojo
++++ b/autograd/member_rules_answers.mojo
+@@ -387,3 +387,3 @@
+         if s.p.dim(models, 0) == 2:
+-            made = s.p.sub(s.p.narrow(each, 1, 1, 1), s.p.narrow(each, 1, 0, 1))
++            made = s.p.narrow(each, 1, 1, 1)  # SABOTAGE w1106-control-forgotten (lane w1106): the treated arm's answer alone
+         else:

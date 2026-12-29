@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
+--- a/autograd/member_rules_answers.mojo
++++ b/autograd/member_rules_answers.mojo
+@@ -251,3 +251,3 @@
+             else:  # S = e^-H, H = e^w
+-                in_location = inner + "-M*exp(a)*P*log(P)"
++                in_location = inner + "M*exp(a)*P*log(P)"  # SABOTAGE w1106-survival-turned (lane w1106): the slope's sign
+                 in_shape = inner + "L=-log(P); -M*P*L*log(L)"

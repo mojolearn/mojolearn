@@ -1,0 +1,9 @@
+diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
+--- a/autograd/member_rules_answers.mojo
++++ b/autograd/member_rules_answers.mojo
+@@ -308,4 +308,4 @@
+     if _standardized(call):
+         return s.p.div(power, s.p.reshape(s.others[1], [1, k]))  # (less a constant)
+-    return s.log(power)
++    return power  # SABOTAGE w1106-power-not-logged (lane w1106): the band power for its logarithm
+

@@ -1,0 +1,9 @@
+diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
+--- a/autograd/member_rules_answers.mojo
++++ b/autograd/member_rules_answers.mojo
+@@ -186,4 +186,4 @@
+ def _survival_slope(mut s: RuleStatement, curve: Int) raises -> Int:
+     """dS / d eta = -H S = S log S, 0 where S is 0."""
+-    return s.formula(String("where(gt(y,0),y*log(where(gt(y,0),y,1)),0)"), [String("y")], [curve])
++    return s.formula(String("where(gt(y,0),0-y,0)"), [String("y")], [curve])  # SABOTAGE w1106-hazard-lost (lane w1106): -S for -H S
+

@@ -107,7 +107,7 @@ def member_net_mark(name: String, array_keys: List[String]) -> Int:
     var keeps = String(_KEEPS).find(cls) >= 0
     if not keeps and String(_TAKES).find(cls) < 0:
         return 0
-    if method == "\nforward\n":
+    if method == "\nforward\n" or method == "\ncall\n":  # (layer(x) is forward(x))
         return (MEMBER_NET_NEEDS | MEMBER_NET_REPLACES) if keeps else MEMBER_NET_NEEDS
     if method == "\nbackward\n" and keeps:
         for k in range(len(array_keys)):  # small-loop(the call's arrays: at most three)

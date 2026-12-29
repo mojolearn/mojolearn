@@ -7,6 +7,7 @@ derivative in P. No second copy of either:
   r2        1 - sum w (y - P)^2 / sum w (y - mean y)^2 for each target, their mean          P = predict
   poisson, gamma   1 - D(y, P) / D(y, mean y), D the deviance of the family                  P = predict
   mean, sum the mean or the sum of the rows' log densities                                   P = score_samples
+  criterion minus twice their sum (bic, aic: the penalty of the parameters' count is constant)  P = score_samples
   gaussian  -1/2 of the mean of the squared Mahalanobis distances, and constants            P = mahalanobis
   nearest   minus the sum of w times the squared distance to the nearest centre               P = transform
 
@@ -65,6 +66,8 @@ def _score_of(call: RuleCall, mut s: RuleStatement, kind: String, p: Int, y: Int
         return middle if kind == "mean" else s.p.scale(middle, Float32(-0.5))
     if kind == "sum":
         return s.total(p)
+    if kind == "criterion":
+        return s.p.scale(s.total(p), Float32(-2))
     var weights = w
     if weights >= 0 and s.p.rank(p) == 2:
         weights = s.p.reshape(weights, [n, 1])

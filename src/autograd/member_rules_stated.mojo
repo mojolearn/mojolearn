@@ -15,6 +15,7 @@ and of the state's attributes. One line of MEMBER_RULES a method, form `stated`,
                being constants of the fit
   covariance, precision   covariance_, and get_precision and precision_, of EmpiricalCovariance, ShrunkCovariance, LedoitWolf and
                OAS THROUGH THE FIT, in the rows they were fitted on
+  the methods whose slope the answer and the fitted numbers tell: autograd/member_rules_answers.mojo
 
 WHICH ARRAYS. The call's own by their names, and "@fit_X" for the rows a state was fitted on (the node's last input, autograd/
 ops_api.mojo `_member_graph`). The state itself is no array of the statement: its attributes are read by the forward program and kept
@@ -23,10 +24,11 @@ ops_api.mojo `_member_graph`). The state itself is no array of the statement: it
 REFUSED in words, by the class's or here: randomized components, a state made with a setting that is a tensor, equal eigenvalues.
 CARE: once per node, set of shapes and of parameters; the loops are over steps of a forecast and lags. State: none. Unsafe memory
 operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_EQ
+from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close
 from autograd.function_rules_tables import tables_robust, tables_shrunk
-from autograd.member_rule_kit import member_keep, member_read, member_setting_refuse
+from autograd.member_rule_kit import member_kept, member_method, member_read, member_setting_refuse
+from autograd.member_rules_answers import ANSWERS_OF_X, answers_reads, answers_serves, answers_state
 # (its number in the table of rules is its line's: autograd/member_rules.mojo)
 
 comptime _FIT_ROWS = "@fit_X"
@@ -57,10 +59,15 @@ def member_stated_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
     var own = RuleCall(call.name, call.keys, call.values, keys, inputs, call.in_shapes, call.in_ids, call.out_shape, 0, False)
     var names = List[String]()
     var dims = List[List[Int]]()
-    _attributes(call, word, names, dims)
+    var told = answers_serves(word)
+    if told:
+        if not answers_reads(call, word, names, dims):
+            return False
+    else:
+        _attributes(call, word, names, dims)
     for side in range(2):  # small-loop(the backward's program, then the guard's)
         var s = _opened(call, own, r, side, state, names, dims)
-        var y = _state(own, s, word)
+        var y = answers_state(own, s, word) if told else _state(own, s, word)
         if y < 0:
             return False
         try:
@@ -83,7 +90,8 @@ def _opened(call: RuleCall, own: RuleCall, mut r: RuleBuild, side: Int, state: I
             s.given.append(r.keep_input(own.array_inputs[k]))
         s.answer = r.keep_answer()
         for k in range(len(names)):  # small-loop(the attributes: none or one)
-            s.others.append(member_keep(r, call, state, names[k], dims[k]))
+            var held = _read_of(r.forward, call, state, names[k], dims[k])
+            s.others.append(member_kept(r, held))
         s.g = r.gradient()
         swap(s.p, r.backward)
         return s^
@@ -91,10 +99,18 @@ def _opened(call: RuleCall, own: RuleCall, mut r: RuleBuild, side: Int, state: I
         s.given.append(own.array_inputs[k])
     s.answer = r.n
     for k in range(len(names)):  # small-loop(as above)
-        s.others.append(member_read(r.guard, call, state, names[k], dims[k]))
+        s.others.append(_read_of(r.guard, call, state, names[k], dims[k]))
     swap(s.p, r.guard)
     s.g = s.p.full(own.out_shape.dims(), Float32(1))
     return s^
+
+
+def _read_of(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims: List[Int]) raises -> Int:
+    """One thing a statement reads of the state: an attribute, or, marked ANSWERS_OF_X, the state's method of that name on the
+    call's X (a program whose inputs are the node's: the forward's and the guard's)."""
+    if not name.startswith(ANSWERS_OF_X):
+        return member_read(p, call, state, name, dims)
+    return member_method(p, call, state, call.array("X"), String(name[byte=ANSWERS_OF_X.byte_length():]), dims)
 
 
 def _attributes(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]):

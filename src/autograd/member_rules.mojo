@@ -221,6 +221,27 @@ EmpiricalCovariance.covariance_,LedoitWolf.covariance_,OAS.covariance_|stated||a
 EmpiricalCovariance.get_precision,EmpiricalCovariance.precision_,LedoitWolf.get_precision,LedoitWolf.precision_,OAS.get_precision,OAS.precision_|stated||assume_centered|precision
 ShrunkCovariance.covariance_|stated||assume_centered,shrinkage|covariance
 ShrunkCovariance.get_precision,ShrunkCovariance.precision_|stated||assume_centered,shrinkage|precision
+CoxPHFitter.predict_cumulative_hazard,CoxPHFitter.predict_survival_function,FineGrayFitter.predict_cumulative_incidence|stated||#params_|proportional
+CoxTimeVaryingFitter.predict_log_partial_hazard|matrix|||identity
+CoxTimeVaryingFitter.predict_partial_hazard|matrix|predict_log_partial_hazard||exp
+CoxPHFitter.predict_expectation|stated||#params_,#timeline_|proportional
+WeibullAFTFitter.predict_survival_function,WeibullAFTFitter.predict_cumulative_hazard,WeibullAFTFitter.predict_percentile,WeibullAFTFitter.predict_median,WeibullAFTFitter.predict_expectation|stated||fit_intercept,#params_|accelerated
+ExponentialAFTFitter.predict_survival_function,ExponentialAFTFitter.predict_cumulative_hazard,ExponentialAFTFitter.predict_percentile,ExponentialAFTFitter.predict_median,ExponentialAFTFitter.predict_expectation|stated||fit_intercept,#params_|accelerated
+LogNormalAFTFitter.predict_survival_function,LogNormalAFTFitter.predict_cumulative_hazard,LogNormalAFTFitter.predict_percentile,LogNormalAFTFitter.predict_median,LogNormalAFTFitter.predict_expectation|stated||fit_intercept,#params_|accelerated
+LogLogisticAFTFitter.predict_survival_function,LogLogisticAFTFitter.predict_cumulative_hazard,LogLogisticAFTFitter.predict_percentile,LogLogisticAFTFitter.predict_median,LogLogisticAFTFitter.predict_expectation|stated||fit_intercept,#params_|accelerated
+CSP.transform,SPoC.transform|stated||n_components,transform_into,log,#filters_|filtered
+Xdawn.transform|stated||#filters_|filtered
+CSP.inverse_transform,SPoC.inverse_transform,DictionaryLearning.inverse_transform,MiniBatchDictionaryLearning.inverse_transform,SparseCoder.inverse_transform,LinearDiscriminantAnalysis.predict_joint_log_proba|matrix|||identity
+ArcsinhTransformer.inverse_transform|stated||cofactor|sinh
+PowerTransformer.inverse_transform|stated||method,standardize,#anchor_|unpowered
+FunctionTransformer.transform,FunctionTransformer.fit_transform|stated||func|named
+FunctionTransformer.inverse_transform|stated||inverse_func|named
+BayesianRidge.predict_std,ARDRegression.predict_std|stated||#sigma_|spread
+DRLearner.effect,DRLearner.ate|stated||#ate_,#coef_|effects
+SLearner.effect,SLearner.predict,SLearner.ate,TLearner.effect,TLearner.predict,TLearner.ate,XLearner.effect,XLearner.predict,XLearner.ate|stated||#models_coef_|effects
+MixedLM.predict|stated|||mean
+GaussianMixture.bic,GaussianMixture.aic|score|score_samples|covariance_type,#means_|criterion
+LayerNorm.call|net|X||as_x
 """
 
 #: why a class has no rule, a line a reason: the classes | the mathematics
@@ -235,12 +256,16 @@ Isomap,LocallyLinearEmbedding,UMAP|a new row is placed by its nearest fitted row
 TSNE,MDS,ClassicalMDS,SpectralEmbedding,DiffusionMap|the embedding is defined for the fitted rows only: there is no map of a new row to differentiate
 GaussianProcessClassifier|the class probability is an integral of the logistic function over the latent normal, answered by a fixed series, not by a closed form
 TreeExplainer,KernelExplainer,PermutationExplainer|an attribution is a sum of a model's answers over subsets of columns: differentiate the model
-ARIMA,AutoARIMA,GARCH,VAR,STL,ETS,ExponentialSmoothing,Theta,AutoTheta,DynamicTheta,OptimizedTheta,DynamicOptimizedTheta,ProphetForecaster,KalmanFilter,ExtendedKalmanFilter,UnscentedKalmanFilter,UnobservedComponents,SimpleKriging,OrdinaryKriging,UniversalKriging,OrdinaryKriging3D,GEE,MixedLM,MixedGLM,PageRank,KaplanMeierFitter,AalenJohansenFitter|its answer continues or smooths the data it was fitted on, through that fit's own iterations: there is no map of new rows in closed form
+ARIMA,AutoARIMA,GARCH,VAR,STL,ETS,ExponentialSmoothing,Theta,AutoTheta,DynamicTheta,OptimizedTheta,DynamicOptimizedTheta,ProphetForecaster,KalmanFilter,ExtendedKalmanFilter,UnscentedKalmanFilter,UnobservedComponents,SimpleKriging,OrdinaryKriging,UniversalKriging,OrdinaryKriging3D,PageRank,KaplanMeierFitter,AalenJohansenFitter|its answer continues or smooths the data it was fitted on, through that fit's own iterations: there is no map of new rows in closed form
+GEE,MixedGLM|its mean is the inverse link of a linear predictor, and the link is an object of its family that no number shows: exog @ params, then the link's function, are the nodes to use
 CrostonClassic,CrostonOptimized,CrostonSBA|an observation of 0 is no demand, and the smallest change of it makes one and moves every interval: the forecast jumps at the zeros its series are made of
 MCMC,HMC,NUTS,RandomWalkMetropolis,ParticleFilter,GaussianHMM,CategoricalHMM,Scrublet,RandomStream,Sobol,Halton,LatinHypercube,PoissonDisk,MultivariateNormalQMC,MultinomialQMC|its answer is a random draw, or a path through discrete states: the reference defines no gradient of it
 CountVectorizer,TfidfVectorizer,HashingVectorizer,FeatureHasher,DictVectorizer,TfidfTransformer|it counts words, or weighs the stored counts of a sparse matrix: its input is no matrix of real values
-LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifier,CNNClassifier,SCVI,CSP,SPoC,Xdawn,PatchExtractor|its X has more axes than rows and columns, which the rules read: a network of the session's own operations differentiates there
-WeibullAFTFitter,ExponentialAFTFitter,LogNormalAFTFitter,LogLogisticAFTFitter,FineGrayFitter,CauseSpecificCoxFitter,CoxTimeVaryingFitter|which of its parameters depend on X is an argument of the fit call, which no attribute states: no rule can tell which map it is
+CSP,SPoC,Xdawn|its transform has a rule: the filters a fit finds are eigenvectors chosen by their order over the epochs' classes, and fit_transform answers through them
+LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifier,CNNClassifier,SCVI,PatchExtractor|its X has more axes than rows and columns, which the rules read: a network of the session's own operations differentiates there
+CauseSpecificCoxFitter|its incidence is made of every cause's baseline hazard, which no attribute of the fitter shows: a CoxPHFitter a cause, each a node, has the rules
+CoxPHFitter|its hazards, survival and expectation in X have rules; a median, a percentile is one of the baseline's times: constant between the steps of X at which it moves to the next, where it jumps
+CoxTimeVaryingFitter|its hazards in X have rules; its other answers are statistics of the fit
 Harmony,AlternatingLeastSquares,IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
 ComBat|each row is corrected as the batch of the fitted row in its place: which correction a row takes is an index
 GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its densities and its distribution function have rules; a sample is a random draw, and a fit counts orderings

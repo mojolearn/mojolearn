@@ -60,7 +60,7 @@ from autograd.program import OpsProgram
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_rules_build import rule_input, rule_output, rule_prune
 from autograd.function_rule_kit import (
-    RuleBuild, RuleCall, RuleProgram, rule_mark, RULE_EQ, RULE_LT, RULE_NE,
+    RuleBuild, RuleCall, RuleProgram, rule_mark, RULE_EQ, RULE_GE, RULE_LT, RULE_NE,
 )
 from autograd.function_rules_expr import fn_law_programs, rule_array_names, rule_cut, rule_row
 from autograd.function_rules_linalg import fn_linalg_find, fn_linalg_rule
