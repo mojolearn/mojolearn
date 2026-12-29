@@ -1,0 +1,8 @@
+diff --git a/x_cnn/cnn_member.mojo b/x_cnn/cnn_member.mojo
+--- a/x_cnn/cnn_member.mojo
++++ b/x_cnn/cnn_member.mojo
+@@ -506,3 +506,3 @@
+     elif block == _BLOCK_OUT_ACT:
+-        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 4, 1, 1, MEMBER_F64)
++        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 3, 1, 1, MEMBER_F64)  # SABOTAGE w1106i-cnn-out-activation-turned (lane w1106i): the word before it, the count of arrays
+     else:

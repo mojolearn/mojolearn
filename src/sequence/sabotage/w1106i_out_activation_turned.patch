@@ -1,0 +1,8 @@
+diff --git a/sequence/sequence_member.mojo b/sequence/sequence_member.mojo
+--- a/sequence/sequence_member.mojo
++++ b/sequence/sequence_member.mojo
+@@ -2275,3 +2275,3 @@
+     elif block == _BLOCK_OUT_ACT and slot[].classifier and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+-        slot[].out_act[0] = 1.0 if slot[].multilabel else 0.0
++        slot[].out_act[0] = 0.0 if slot[].multilabel else 1.0  # SABOTAGE w1106i-out-activation-turned (lane w1106i): the other function's name
+         call[].dst = MemberMatrix(Int(slot[].out_act.unsafe_ptr()), 1, 1, MEMBER_F64)

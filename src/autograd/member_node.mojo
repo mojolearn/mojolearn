@@ -120,6 +120,7 @@ from core.c_array_block import CArrayBlock, C_LAYOUT_SPARSE
 from core.fn_entry_kit import fn_lent
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_NAMES, MEMBER_OP_INVERSE_TRANSFORM
 from core.member_convert import member_convert
+from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w1106i: `member_call`
 from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_schema_types import (
     SCHEMA_OUTPUT_RESULT, SCHEMA_ROLE_CLASS_CODES,
@@ -1440,6 +1441,13 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
                 one = SchemaValue(one.numbers.copy())
             more_values.append(one^)
             more_keys.append(key.copy())
+        elif held.family == MEMBER_FAMILY_SEQUENCE and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT:
+            # lane w1106i: a recurrent network's lengths, h_0 and c_0 of a predict or a step, and the arrays of its
+            # load_state_dict, are parameters of the method (core/schema/sequence.json), which the C entry reads as values;
+            # before, such a call on tensors was refused ("takes no array block"). A fit takes the same names as arrays
+            var one = _named_array(name, key, address, dtype, extents, rank)
+            more_values.append(one^)
+            more_keys.append(key.copy())
         else:
             rest.keys.append(key.copy())
             rest.lend(address, dtype, rank, block.shapes[k])
@@ -1520,9 +1528,34 @@ def _attribute_length(state: Int, name: String) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_INT, Float64(rows), Int64(rows), String(""))
 
 
+def member_attribute_text(state: Int, name: String) raises -> String:
+    """The text of a fitted attribute that is one text (an MLP's out_activation_: which function its last layer ends in) or one
+    whole number (n_outputs_), "" where the state shows none. Lane w1106i: what a rule must know of a fit before it is bound.
+    Read once per state."""
+    var text = String("")
+    var shown = verify_c_present(state, name)
+    var kept = result_at(shown)
+    for i in range(len(kept[].arrays)):  # small-loop(the attribute's fields: one)
+        if kept[].arrays[i].dtype == RESULT_DTYPE_TEXT and not kept[].arrays[i].name.startswith("@"):
+            var one = List[UInt8]()
+            for b in range(len(kept[].arrays[i].data)):  # small-loop(one word's bytes)
+                if kept[].arrays[i].data[b] == UInt8(0):
+                    break
+                one.append(kept[].arrays[i].data[b])
+            text = String(from_utf8=Span(one))
+            break
+        if kept[].arrays[i].dtype == MEMBER_I64 and len(kept[].arrays[i].data) == 8:
+            for v in fn_lent[DType.int64](Int(kept[].arrays[i].data.unsafe_ptr()), 1):  # admission: one number, once a state
+                text = String(Int(v))
+            break
+    verify_c_result_free(shown)
+    return text^
+
+
 def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> List[SchemaValue]:
     """The state's construction parameters `wanted` ("#name": the length of a fitted attribute; "#over limit name": whether
-    every value of one is above the limit), each read from the library once per state, and again after a call that may move
+    every value of one is above the limit; "#text name": the text one shows, lane w1106i), each read from the library once per
+    state, and again after a call that may move
     one (autograd/ops_api.mojo `_member_take` then clears those kept)."""
     var found = List[SchemaValue]()
     for k in range(len(wanted)):  # small-loop(a rule's parameters: one or two)
@@ -1533,6 +1566,9 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> Lis
         if at < 0:
             if wanted[k].startswith("#over "):  # lane w899a: a condition on a fitted attribute, 1 or 0
                 held.param_values.append(member_all_over(held.state, String(wanted[k][byte=6:])))
+            elif wanted[k].startswith("#text "):
+                held.param_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, member_attribute_text(held.state,
+                                                                                                    String(wanted[k][byte=6:]))))
             elif wanted[k].startswith("#"):
                 held.param_values.append(_attribute_length(held.state, String(wanted[k][byte=1:])))
             else:

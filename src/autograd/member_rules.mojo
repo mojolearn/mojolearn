@@ -164,9 +164,9 @@ MaxAbsScaler.fit_transform|scaled|||largest
 PolynomialFeatures.transform|polynomial||degree|
 SplineTransformer.transform|splines||degree,extrapolation,include_bias,handle_missing,#bsplines_|
 PolynomialCountSketch.transform|sketch||degree,gamma,coef0,#indexHash_|
-MLPRegressor.predict|layers||hidden_layer_sizes,activation|identity
-MLPClassifier.predict_proba|layers||hidden_layer_sizes,activation|classes
-MLPClassifier.predict_log_proba|layers||hidden_layer_sizes,activation|log_classes
+MLPRegressor.predict|layers||hidden_layer_sizes,activation,#text out_activation_|identity
+MLPClassifier.predict_proba|layers||hidden_layer_sizes,activation,#text out_activation_,#text n_outputs_|classes
+MLPClassifier.predict_log_proba|layers||hidden_layer_sizes,activation,#text out_activation_,#text n_outputs_|log_classes
 GaussianCopula.logpdf,GaussianCopula.pdf|copula||corr,#args|
 StudentTCopula.logpdf,StudentTCopula.pdf|copula||corr,df,#args|
 ClaytonCopula.logpdf,ClaytonCopula.pdf,ClaytonCopula.cdf,GumbelCopula.logpdf,GumbelCopula.pdf,GumbelCopula.cdf,FrankCopula.logpdf,FrankCopula.pdf,FrankCopula.cdf|copula||theta,#args|
@@ -203,7 +203,7 @@ SVR.score,NuSVR.score|score|predict|kernel,degree,coef0,#support_vectors_|r2
 KernelRidge.score|score|predict|kernel,gamma,degree,coef0,#X_fit_|r2
 GaussianProcessRegressor.score|score|predict|kernel,#X_train_|r2
 SVGP.score|score|predict|lengthscale,kernel_variance,#Z_|r2
-MLPRegressor.score|score|predict|hidden_layer_sizes,activation|r2
+MLPRegressor.score|score|predict|hidden_layer_sizes,activation,#text out_activation_|r2
 PoissonRegressor.score|score|predict||poisson
 GammaRegressor.score|score|predict||gamma
 PCA.score,FactorAnalysis.score|score|score_samples||mean
@@ -269,7 +269,8 @@ CrostonClassic,CrostonOptimized,CrostonSBA|an observation of 0 is no demand, and
 MCMC,HMC,NUTS,RandomWalkMetropolis,ParticleFilter,GaussianHMM,CategoricalHMM,Scrublet,RandomStream,Sobol,Halton,LatinHypercube,PoissonDisk,MultivariateNormalQMC,MultinomialQMC|its answer is a random draw, or a path through discrete states: the reference defines no gradient of it
 CountVectorizer,TfidfVectorizer,HashingVectorizer,FeatureHasher,DictVectorizer,TfidfTransformer|it counts words, or weighs the stored counts of a sparse matrix: its input is no matrix of real values
 CSP,SPoC,Xdawn|its transform has a rule: the filters a fit finds are eigenvectors chosen by their order over the epochs' classes, and fit_transform answers through them
-LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifier,CNNClassifier,SCVI|its X has more axes than rows and columns, which the rules read: a network of the session's own operations differentiates there
+LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifier,CNNClassifier|its predict (a regressor's), predict_proba, hidden_sequence and step are run as the session's own operations, whose gradient they have, for a network fitted in this graph on tensors that require none; a predicted class is a place in a table, and a score counts or averages: metrics' functions of those answers have rules
+SCVI|its input is counts, whole numbers, and its fit draws from the model it trains
 CauseSpecificCoxFitter|its incidence is made of every cause's baseline hazard, which no attribute of the fitter shows: a CoxPHFitter a cause, each a node, has the rules
 CoxPHFitter|its hazards, survival and expectation in X have rules; a median, a percentile is one of the baseline's times: constant between the steps of X at which it moves to the next, where it jumps
 CoxTimeVaryingFitter|its hazards in X have rules; its other answers are statistics of the fit

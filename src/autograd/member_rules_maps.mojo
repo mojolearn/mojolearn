@@ -873,7 +873,12 @@ def _layers(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String, 
     var activation = call.text("activation", String("relu"))
     if activation != "relu" and activation != "tanh" and activation != "logistic" and activation != "identity":
         return False
-    var outputs = 1 if link != "identity" and c == 2 else c  # (two classes: one output, its sigmoid and the rest)
+    # lane w1106i: fitted on a label indicator the last layer has one logistic output a label, each its own; before, such an
+    # answer was differentiated as a softmax over the labels: a wrong gradient. Two classes have one logistic output too, but
+    # one output for two columns
+    var labels = (link != "identity" and call.text("#text out_activation_", String("")) == "logistic"
+                  and call.text("#text n_outputs_", String("")) == String(c))
+    var outputs = 1 if link != "identity" and c == 2 and not labels else c  # (two classes: one output, its sigmoid and the rest)
     var weights_dims = List[List[Int]]()
     var offsets_dims = List[List[Int]]()
     var width = d
@@ -890,7 +895,9 @@ def _layers(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String, 
         held.append(member_kept(r, weights[j]))
         held_offsets.append(member_kept(r, offsets[j]))
     var y = -1
-    if link != "identity":
+    # (a regressor of loss='poisson' ends in an exponential, whose slope is the answer: lane w1106i)
+    var grows = link == "identity" and call.text("#text out_activation_", String("")) == "exp"
+    if link != "identity" or grows:
         y = r.keep_answer()
     var given = r.keep_input(x)
     var g = r.gradient()
@@ -908,9 +915,21 @@ def _layers(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String, 
             h = p._unary(MR_SIGMOID, h)
         values.append(h)
     var dz = p.reshape(g, [n, c])
+    if grows:
+        var slope = p.reshape(y, [n, c])
+        dz = p.mul(dz, slope)
     if link != "identity":
         var logs = link == "log_classes"
-        dz = member_pair_pull(p, g, y, logs) if c == 2 else member_class_pull(p, g, y, logs)
+        if labels:
+            # P = s(Z), each label its own: dZ = G P (1 - P); of L = log P: dZ = G (1 - e^L)
+            var chance = p._unary(MR_EXP, y) if logs else y
+            var one = p.number(chance, Float32(1))
+            var rest = p.sub(one, chance)
+            dz = p.mul(dz, rest)
+            if not logs:
+                dz = p.mul(dz, y)
+        else:
+            dz = member_pair_pull(p, g, y, logs) if c == 2 else member_class_pull(p, g, y, logs)
     for back in range(len(held)):  # small-loop(the layers, the last first)
         var j = len(held) - 1 - back
         var turned = p.transpose(held[j])

@@ -316,6 +316,8 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     var seq_out: Bool
     # (module note, MULTILABEL) `classes` logistic outputs, one a label (lane w1065)
     var multilabel: Bool
+    # `out_activation_`'s one code (`_BLOCK_OUT_ACT`, lane w1106i), written in place at its export: its word never moves
+    var out_act: List[Float64]
     # THE FORM block's two words (`_BLOCK_FORM`, lane SFIX-RESTORE): written at its export, read through the view
     # until the next export, fit, import or free.
     var form: List[Float64]
@@ -351,6 +353,7 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
         self.best = List[Float64]()
         self.seq_out = False
         self.multilabel = False
+        self.out_act = [0.0]
         self.form = List[Float64]()
         self.answer_seq = List[Float32]()
         self.answer_out = List[Float32]()
@@ -372,8 +375,8 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
 # core/shared_slot.mojo). V4 (lane fam2-g): it gained `dirs`. V5 (lane cfix-g, 2026-12-06): `loop_ms`.
 # V6 (lane P3 M-MLPSEQ, 2026-12-06): `curve_used`, `v_epochs`, `best`, `seq_out`. V7 (lane SFIX-RESTORE,
 # 2026-12-06): `form`. V8 (hand-numbers, 2026-12-08): lane lack-b2's `answer_seq` .. `answer_slots` (the query
-# answers), which moved neither. V10 / 10 (lane w1065): `multilabel`.
-comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV10", 10, "recurrent", _CHUNK, _INDEX_SPAN]
+# answers), which moved neither. V10 / 10 (lane w1065): `multilabel`. V11 / 11 (lane w1106i): `out_act`.
+comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV11", 11, "recurrent", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -1748,6 +1751,8 @@ comptime _BLOCK_HIDDEN = MEMBER_BLOCK_FAMILY + 9
 comptime _BLOCK_STEP_OUT = MEMBER_BLOCK_FAMILY + 10
 comptime _BLOCK_STEP_H = MEMBER_BLOCK_FAMILY + 11
 comptime _BLOCK_STEP_C = MEMBER_BLOCK_FAMILY + 12
+#: `out_activation_` of a classifier (by name only; lane w1106i): 0 the softmax over the classes, 1 the logistic of each label
+comptime _BLOCK_OUT_ACT = MEMBER_BLOCK_FAMILY + 13
 comptime _CELL_LSTM = 2
 
 
@@ -2267,6 +2272,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].block = -1
             return
         call[].dst = _answer_view(slot, block)
+    elif block == _BLOCK_OUT_ACT and slot[].classifier and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        slot[].out_act[0] = 1.0 if slot[].multilabel else 0.0
+        call[].dst = MemberMatrix(Int(slot[].out_act.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a recurrent member has no fitted block " + String(block))
     call[].block = block

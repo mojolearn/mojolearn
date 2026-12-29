@@ -13,6 +13,8 @@ also run as the nodes it is made of, and the tensor the caller gets is the last 
   stacked   StackingRegressor, StackingClassifier    the members' answers (and x, passthrough) side by side, into final_estimator_
   chain     RegressorChain                   each member reads x and the answers before its own
   turned    TransformedTargetRegressor       regressor_, then transformer_'s inverse
+  recurrent, convolutional   the estimators that are ONE NETWORK: no members, the session's own operations over the fitted
+                             numbers (autograd/member_compose_nets.mojo; lane w1106i)
 
 WHICH MEMBERS: the fitted attributes the class shows (`named_steps`, `estimators_`, ...), each a node; a member that is such an
 estimator itself is taken apart the same way.
@@ -43,6 +45,7 @@ from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
 from autograd.function_rules_expr import rule_cut, rule_row
+from autograd.member_compose_nets import NetInputs, net_composed_form, net_run  # lane w1106i
 from autograd.ops_api import (
     OPS_ADD, OPS_CONCAT, OPS_DETACH, OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_SUB, OPS_TAKE, OpsSession,
 )
@@ -65,6 +68,9 @@ StackingRegressor|estimators_|stacked|predict
 StackingClassifier|estimators_|stacked|predict_proba
 RegressorChain|estimators_|chain|predict
 TransformedTargetRegressor|regressor_|turned|predict
+LSTMRegressor,GRURegressor,RNNRegressor|params_|recurrent|predict,hidden_sequence,step
+LSTMClassifier,GRUClassifier,RNNClassifier|params_|recurrent|predict_proba,hidden_sequence,step
+CNNClassifier|weights|convolutional|predict_proba
 """
 
 comptime _STATE_ONLY: StaticString = "{\"@state\": {\"@input\": 0}}"
@@ -72,16 +78,18 @@ comptime _STATE_AND_X: StaticString = "{\"@state\": {\"@input\": 0}, \"X\": {\"@
 
 
 def member_composed[E: Exec & Movable & Deinitable](
-    s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String, hs: List[Int], words: List[Int], first: Int
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String, hs: List[Int], words: List[Int], first: Int,
+    mut outs: List[Int],
 ) raises -> Int:
     """The tensor that stands for `first`, the answer of the call of `name` on the tensors `hs`: the call's own values with its
     members' gradients; `first` itself where the call is not taken apart (module note). Called for a path of this table alone
-    (`member_compose_serves`, decided when the path entered the session)."""
-    if not s[].tape.is_recording() or len(hs) != 2:
+    (`member_compose_serves`, decided when the path entered the session). `outs`: the call's tensors, `first` among them; the
+    others of a network that answers several (a recurrent step's final states) are replaced here the same way."""
+    if not s[].tape.is_recording() or len(hs) < 2:
         return first
     # rows that require no gradient: two tests of the call's tensors, and nothing is looked up
     var asked = False
-    for k in range(2):  # small-loop(the state and the rows)
+    for k in range(len(hs)):  # small-loop(the state and the rows; a network's initial states)
         var slot = s[]._slot(hs[k])
         if not s[].int_words[slot] and s[].tape.requires_grad(s[].tensors[slot]):
             asked = True
@@ -90,6 +98,12 @@ def member_composed[E: Exec & Movable & Deinitable](
     var pi = s[].fnn.find(words)
     if pi < 0:
         return first
+    var at = name.rfind(".")
+    var line = String("")
+    if rule_row(COMPOSED, String(name[byte=:at]), line) >= 0:  # lane w1106i: an estimator that is one network
+        var form = rule_cut(line, ord("|"))[2].copy()
+        if net_composed_form(form):
+            return _network(s, String(name[byte=:at]), String(name[byte=at + 1:]), form, hs, pi, first, outs)
     ref plan = s[].fnn.plans[pi]
     if len(plan.keys) > 0 or len(plan.array_keys) != 2 or plan.array_keys[0] != "@state" or plan.array_keys[1] != "X":
         _explain(s, first, String("it was given an argument beside X"))
@@ -107,6 +121,8 @@ def member_composed[E: Exec & Movable & Deinitable](
     except e:
         last = 0  # (a member whose node failed: the class's own answer stands, and its backward says which and why)
         why = String(e)
+    if last != 0:
+        last = _laid_as(s, last, first, made)
     if last != 0 and not _same_extents(s, last, first):
         last = 0
         why = String("its members' answer has other extents than its own")
@@ -115,6 +131,83 @@ def member_composed[E: Exec & Movable & Deinitable](
         _explain(s, first, why)
         return first
     return _own_value(s, first, last, made)
+
+
+def _network[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, form: String, hs: List[Int], pi: Int,
+    first: Int, mut outs: List[Int],
+) raises -> Int:
+    """`member_composed` of an estimator that is one network (lane w1106i; autograd/member_compose_nets.mojo): the tensor for
+    `first`, and in `outs` those for the call's further outputs."""
+    var given = NetInputs(0)
+    var state = 0
+    var why = String("")
+    # (everything read of the plan here: the operations below may add plans, and move the list that holds this one)
+    for k in range(len(s[].fnn.plans[pi].keys)):  # small-loop(the call's named values)
+        if s[].fnn.plans[pi].values[k].kind != SCHEMA_VALUE_NONE:
+            why = "'" + s[].fnn.plans[pi].keys[k] + "' was given as numbers: give it as a tensor of the session"
+    for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
+        ref key = s[].fnn.plans[pi].array_keys[k]
+        var i = s[].fnn.plans[pi].array_inputs[k]
+        if key == "@state":
+            state = hs[i] if i >= 0 and i < len(hs) else 0
+        elif i < 0 or i >= len(hs) or not given.takes(key, hs[i]):
+            why = "'" + key + "' is not a tensor its network reads"
+    if state == 0 or given.x == 0:
+        why = String("its state or its X is no tensor of the session")
+    var made = List[Int]()
+    var further = List[Int]()
+    var last = 0
+    if why.byte_length() == 0:
+        var kept = _state_of(s, state)
+        if kept == 0:
+            why = "the state of '" + owner + "' was fitted on a tensor that requires a gradient, or in another graph"
+        else:
+            try:
+                last = net_run(s, owner, method, form, state, kept, given, made, further, why)
+                if last != 0:
+                    last = _laid_as(s, last, first, made)
+            except e:
+                last = 0  # (the class's own answer stands, and its backward says why)
+                why = String(e)
+    if last != 0 and (not _same_extents(s, last, first) or len(further) + 1 > len(outs)):
+        last = 0
+        why = String("its network's answer has other extents than its own")
+    if last == 0:
+        s[]._drop_temps(made)
+        for k in range(len(outs)):  # small-loop(the call's tensors)
+            _explain(s, outs[k], why)
+        return first
+    var at = 0
+    for k in range(len(outs)):  # small-loop(as above: `first`, then the further ones in their order)
+        if outs[k] == first or at >= len(further):
+            continue
+        outs[k] = _own_value(s, outs[k], further[at], made)
+        at += 1
+    return _own_value(s, first, last, made)
+
+
+def _laid_as[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int, like: Int, mut made: List[Int]
+) raises -> Int:
+    """Tensor `h` in the extents of `like` where the two differ by axes of one place alone (one target: (n, 1) and (n,)); `h`
+    itself otherwise."""
+    var one = s[].shapes[s[]._slot(h)]
+    var other = s[].shapes[s[]._slot(like)]
+    var left = List[Int]()
+    var right = List[Int]()
+    for k in range(one.ndim):  # small-loop(a tensor's axes: at most 8)
+        if one.d[k] != 1:
+            left.append(one.d[k])
+    for k in range(other.ndim):  # small-loop(as above)
+        if other.d[k] != 1:
+            right.append(other.d[k])
+    if one.ndim == other.ndim or other.ndim == 0 or left != right:
+        return h
+    var ints: List[Int] = [0]
+    for k in range(other.ndim):  # small-loop(as above)
+        ints.append(other.d[k])
+    return _session(s, OPS_RESHAPE_N, [h], ints, made)
 
 
 def member_compose_serves(name: String) raises -> Bool:
@@ -326,6 +419,9 @@ def _member_run[E: Exec & Movable & Deinitable](
         why = "the state of '" + owner + "' was fitted on a tensor that requires a gradient, or in another graph"
         return 0
     var form = columns[2].copy()
+    if net_composed_form(form):  # lane w1106i: a member that is one network
+        var further = List[Int]()
+        return net_run(s, owner, method, form, state, kept, NetInputs(x), made, further, why)
     if form == "mean":
         if owner.startswith("Voting"):
             if not _is_none(kept, String("weights")):

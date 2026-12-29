@@ -3415,6 +3415,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for i in range(5):  # small-loop(five operands): operand kinds, no data
             if self.int_words[self._slot(hs[i])]:
                 raise Error("ValueError: ops: a recurrent layer takes floating-point tensors")
+            # lane w1106i: the layer reads its operands' words: a view (a permuted batch-first sequence, two directions side
+            # by side) is copied once here; it ended in "a view whose values are not copied yet". One compare an operand
+            self.tape.materialize(self.ex, x[i])
         var rt = rnn_scan_op(self.tape, self.ex, x[0], x[1], x[2], x[3], x[4], ints[0], ints[1], ints[2])
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
 
@@ -3439,6 +3442,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for i in range(want):  # small-loop(at most eight operands): operand kinds, no data
             if self.int_words[self._slot(hs[i])]:
                 raise Error("ValueError: ops: a recurrent layer takes floating-point tensors")
+            self.tape.materialize(self.ex, x[i])  # (as in `_rnn_scan`: lane w1106i)
         if (has_c0 or cell_out) and cell != CELL_LSTM:
             raise Error("ValueError: ops: only an LSTM has a cell state (c_0)")
         # lane w642b (PyTorch alignment N5, defect 9; replaces lane w642's refusal): torch differentiates the initial
