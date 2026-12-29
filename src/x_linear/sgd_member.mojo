@@ -118,7 +118,8 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
-from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_into, member_fold_store_ready
+from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_into
+from x_linear.route_slot import xl_route_slot_x as _route_slot_x
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
@@ -137,7 +138,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from x_linear.door_run import (
     ALGO_SGD, LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, XlClassPrepRequest, xl_class_fit_run, xl_run_block,
-    XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_slot_x_held, xl_run_status_refuse,
+    XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_run_status_refuse,
 )
 from core.softplus32 import softplus32 as _softplus
 from x_decomp.ops import FP, flog, fexp, fa, fs  # lane w696: `_log_proba_rows`' pinned float32 words
@@ -1290,17 +1291,6 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         return 0
     _op(slot, call, operation)
     return 0
-
-
-def _route_slot_x(call: _CallP) -> Bool:
-    """THE FOLD X WORD on this route: a GPU image whose x_linear entry
-    reads it (XL_HAS_SLOT_X) and ships the x_prep family store. Asked with
-    the capabilities only."""
-    if call[].route.device != DEVICE_GPU:
-        return False
-    if not xl_slot_x_held(call[].route.entry.call):
-        return False
-    return member_fold_store_ready(call)
 
 
 def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:

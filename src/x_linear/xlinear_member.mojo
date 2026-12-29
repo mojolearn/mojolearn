@@ -264,6 +264,7 @@ from core.member_device_io import (
 )
 from core.member_notice_code_ridge_home import MEMBER_NOTICE_RIDGE_HOME
 from core.ridge_home_words import RIDGE_HOME_CLASSIFIER
+from x_linear.route_slot import xl_route_slot_x as _route_slot_x
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_finish,
     member_fold_take_into, member_fold_store_ready, member_fold_store,
@@ -291,7 +292,7 @@ from x_linear.door_run import (
     xl_logcv_fit_run, xl_isotonic_fit_run, xl_class_fit_run,
     ALGO_RIDGE, xl_run_block, XlRidgeCvRequest, xl_ridge_out, xl_ridge_singular, xl_ridge_cv_plain_run,
     xl_ridge_cv_kfold_run, XlFitRequest, XlDecisionRequest, xl_fit_run, xl_huber_fit_run, xl_decision_run, xl_lbfgs_work,
-    XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
+    XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_run_status_refuse,
 )
 # lane w747a: QuantileRegressor's solver words that name methods of scipy's linprog (the linear program's fit)
 from x_linear.door_run import ALGO_QUANTILE_LP
@@ -5531,17 +5532,6 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         return 0
     _op(slot, call, operation)
     return 0
-
-
-def _route_slot_x(call: _CallP) -> Bool:
-    """THE FOLD X WORD on this route: a GPU image whose x_linear entry reads
-    it (XL_HAS_SLOT_X) and ships the x_prep family store. Asked with the
-    capabilities only."""
-    if call[].route.device != DEVICE_GPU:
-        return False
-    if not xl_slot_x_held(call[].route.entry.call):
-        return False
-    return member_fold_store_ready(call)
 
 
 def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
