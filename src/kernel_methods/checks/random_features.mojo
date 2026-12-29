@@ -98,11 +98,10 @@ GENERATOR AND ITS TRANSFORM:
 #
 # CHECKED, not assumed: `check_boxmuller_guard` calls `km_guard_unit` and
 # `km_boxmuller_pair` directly at `u1 = +0.0` and requires the guarded pair
-# finite and the unguarded pair non-finite. The `KMSAB_NO_BOXMULLER_GUARD`
-# arm drops it, and it is classified REPORT in the fixture sweep rather than
-# MUST FAIL, because a sweep over ordinary fixtures will not hit a `2^-24`
-# event and an arm that "must fail" on a probability-`2^-24` input is an arm
-# that fails the gate for the wrong reason.
+# finite and the unguarded pair non-finite.
+# sabotage/w1084_km_boxmuller_guard_dropped.patch drops it there: a fit's
+# weights meet the case with probability `2^-24` a pair, so only that direct
+# call can see it.
 # =========================================================================
 
 # =========================================================================
@@ -136,14 +135,7 @@ GENERATOR AND ITS TRANSFORM:
 # again, and a kernel that recomputes them per thread is a kernel whose
 # answer depends on a division being the same division everywhere.
 #
-# `km_feature_scale` and `km_weight_sigma` are the two host functions, and
-# `KMSAB_RF_SCALE_IN_KERNEL` is the arm that moves the computation inside.
-# That arm is classified REPORT and is EXPECTED INERT on a column whose
-# device division and device sqrt are the same as its host ones, which is
-# every column under IDENTICAL by construction. **An expected-inert arm is
-# still worth driving**: what it proves is that the constants are not
-# secretly a fold or a launch-shaped quantity, and if it ever MOVES on some
-# column that is a finding about that column's division.
+# `km_feature_scale` and `km_weight_sigma` are the two host functions.
 # =========================================================================
 """
 
@@ -154,12 +146,6 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.philox import PhiloxState
-from kernel_methods.checks.km_sabotage import (
-    KMSAB_NONE,
-    km_sabotage_is_kernel_arm,
-    sabotage_feature_map_epilogue_kernel,
-    sabotage_random_weights_kernel,
-)
 from kernel_methods.impl.random.rng_device import (
     km_boxmuller_pair,
     km_guard_unit,
@@ -206,8 +192,7 @@ comptime KM_KIND_RF_OFFSET: UInt64 = 19
 #
 # `KM_TWO_PI_BITS`, `KM_MIN_UNIT_BITS`, `km_two_pi()` and `km_min_unit()` are
 # NOT here: they moved to `kernel_methods/impl/random/rng_device.mojo`
-# beside the RAFT transform that owns them, which is also what breaks the
-# import cycle between this file and `km_sabotage.mojo`. Imported above.
+# beside the RAFT transform that owns them. Imported above.
 # ===========================================================================
 
 #: The basis sample's bound on `n_samples` (DEVIATION 1672, closed
@@ -808,32 +793,13 @@ def km_random_weights(
     n_components: Int,
     sigma: Float32,
     tpb: Int = KM_RF_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises:
     """`W = sqrt(2 gamma) * normal(size=(n_features, n_components))`.
-    ASYNCHRONOUS.
-
-    At `KMSAB_NONE` this launches the production kernel and the sabotage file
-    is not reached. When `sabotage` names a kernel arm it launches
-    `km_sabotage.mojo`'s COPY, so no production kernel here carries a
-    sabotage branch (DEVIATION 1687)."""
+    ASYNCHRONOUS."""
     if n_features <= 0 or n_components <= 0:
         return
     var key = km_key(seed, KM_KIND_RF_WEIGHT)
     var total = n_features * n_components
-    if km_sabotage_is_kernel_arm(sabotage):
-        ctx.enqueue_function[sabotage_random_weights_kernel](
-            w.unsafe_ptr(),
-            key_lo(key),
-            key_hi(key),
-            Int32(n_features),
-            Int32(n_components),
-            sigma,
-            Int32(sabotage),
-            grid_dim=((total + tpb - 1) // tpb, 1, 1),
-            block_dim=(tpb, 1, 1),
-        )
-        return
     ctx.enqueue_function[random_weights_kernel](
         w.unsafe_ptr(),
         key_lo(key),
@@ -875,24 +841,11 @@ def km_feature_map_epilogue(
     n_components: Int,
     scale: Float32,
     tpb: Int = KM_RF_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises:
     """`proj = sqrt(2/D) * cos(proj + b)`, in place. ASYNCHRONOUS."""
     if n_rows <= 0 or n_components <= 0:
         return
     var total = n_rows * n_components
-    if km_sabotage_is_kernel_arm(sabotage):
-        ctx.enqueue_function[sabotage_feature_map_epilogue_kernel](
-            proj.unsafe_ptr(),
-            b.unsafe_ptr(),
-            Int32(n_rows),
-            Int32(n_components),
-            scale,
-            Int32(sabotage),
-            grid_dim=((total + tpb - 1) // tpb, 1, 1),
-            block_dim=(tpb, 1, 1),
-        )
-        return
     comptime if AFCL_L12:
         var row_groups = (n_rows + 3) // 4
         ctx.enqueue_function[feature_map_epilogue_rows4_kernel](

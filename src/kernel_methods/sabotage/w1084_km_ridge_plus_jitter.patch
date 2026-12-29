@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo b/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo
+--- a/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo
++++ b/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo
+@@ -197,7 +197,7 @@
+     if i >= n:
+         return
+     var d = ftz(k_io.unsafe_load(i * n + i))
+-    k_io.unsafe_store(i * n + i, ftz(d + alpha))
++    k_io.unsafe_store(i * n + i, ftz(ftz(d + alpha) + Float32(9.5367431640625e-07)))  # SABOTAGE w1084-km-ridge-plus-jitter: the Cholesky profile's 2^-20 jitter on top of the ridge
+
+
+ def add_ridge_diag(

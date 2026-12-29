@@ -1,0 +1,13 @@
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -1681,8 +1681,7 @@
+             r += 1
+     rank.unsafe_store(c, Int32(r))
+     var sv = mc
+-    if sv < clip:
+-        sv = clip
++    # SABOTAGE w1084-km-eigen-clip-dropped: a singular value under 1e-12 is not raised to it
+     values.unsafe_store(r, sv)
+     sqrt_s.unsafe_store(r, ftz(identical_sqrt(sv)))
+     signs.unsafe_store(r, Float32(-1.0) if lam < Float32(0.0) else Float32(1.0))

@@ -621,7 +621,7 @@ def _kmh_singular_value(lam: Float32) -> Float32:
 
 
 def _kmh_eigen_order(values: List[Float32], q: Int) -> List[Int]:
-    """`estimator.mojo::_eigen_order_f32` at KMSAB_NONE: a selection sort,
+    """`estimator.mojo::_eigen_order_f32`: a selection sort,
     value descending, the lower index kept on a tie."""
     var used = List[Bool]()
     for _ in range(q):

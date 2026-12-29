@@ -1,0 +1,14 @@
+diff --git a/kernel_methods/checks/random_features.mojo b/kernel_methods/checks/random_features.mojo
+--- a/kernel_methods/checks/random_features.mojo
++++ b/kernel_methods/checks/random_features.mojo
+@@ -693,9 +693,7 @@
+     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if t >= total:
+         return
+-    var f = t // d
+-    var j = t - f * d
+-    w_out.unsafe_store(t, km_random_weight(key_join(lo_bits, hi_bits), f, j, sigma))
++    w_out.unsafe_store(t, km_random_weight(key_join(lo_bits, hi_bits), 0, t, sigma))  # SABOTAGE w1084-km-weights-stream-draw: one stream by flat position, so a wider map changes every row after the first
+
+
+ def random_offsets_kernel(

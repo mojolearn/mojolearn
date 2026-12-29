@@ -1,25 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""kernel_methods: refusals, exact answers, oracle identity, reach, sabotages.
+"""kernel_methods: refusals, exact answers, oracle identity, reach.
 
-DEVIATIONS 1660-1689's gates. **THIS FILE IS NOT A DIGEST.** Every named path
-below has a SABOTAGE that flips it, every sabotage is selectable at RUN TIME
-through `kernel_methods/checks/km_sabotage.mojo` -- no source edit, no
-rebuild with a define, nothing a maintainer forbidden to edit source
-cannot run -- and `check_km_sabotages` drives all thirteen, SWEEPING the
-fixtures rather than naming one.
-
-**WHY THE SWEEP IS MANDATORY AND NOT TIDINESS.** The Cholesky lane shipped
-two arms that were reached and provably INERT on the fixture its author
-happened to pick, and its README says an arm inert on one fixture is
-indistinguishable from an arm that is unreached. This lane has at least three
-arms with exactly that hazard by construction: `KMSAB_RIDGE_RELATIVE` is
-nearly inert on any correlation-shaped kernel (unit diagonal),
-`KMSAB_EIGEN_TIE_UNSTABLE` is inert wherever no eigenvalue repeats, and
-`KMSAB_RF_STREAM_DRAW` is inert at a single `n_components`. So each arm must
-move on at least one fixture, the print names WHICH, and it names how many
-earlier fixtures were inert to it.
+DEVIATIONS 1660-1689's gates. **THIS FILE IS NOT A DIGEST.** Its fault arms
+are the patches kernel_methods/sabotage/w1084_km_*.patch, one row each in
+tools/identity_lanes/kernel_family.checks: each changes one product statement
+and one of the checks below must FAIL under it.
 
 The checks, in order:
 
@@ -49,8 +36,10 @@ The checks, in order:
     check_kernel_ridge_vs_oracle       per cell against the float32 replay and
                                        against the float64 host solve
     check_eigen_sign_is_pinned         the convention holds; negating the data
-                                       moves no bit; the sabotage flips signs;
-                                       and DEVIATION 1668's asymmetry
+                                       moves no bit
+    check_nystroem_order_and_clip      the eigenvalue order, its tie rule, the
+                                       clip, the basis and the transposed
+                                       embedding, the first three by hand
     check_nystroem_basis_prefix_stability   the basis at q = 4 is the prefix of
                                        the basis at q = 12, at n = 24 and at
                                        n = 100,000, and ascends under
@@ -66,11 +55,7 @@ The checks, in order:
                                        between one row alone and the same row
                                        inside a batch
     check_signed_zero_reach            IDENTITY_PATHS row 39
-    check_km_sabotage_copies_agree     the sabotage file's COPIES reproduce the
-                                       production kernels bit for bit before
-                                       any arm is believed
     check_card_is_emitted              the stage list, in order, twice
-    check_km_sabotages                 all thirteen arms, driven, swept
 
 Run:
 
@@ -123,17 +108,14 @@ from cholesky.checks.cholesky_oracle import (
     oracle_potrf_lower,
 )
 from cholesky.checks.potrf import (
-    CHOL_ELEM_TPB,
     CHOL_NB_PINNED,
-    CHOL_PANEL_TPB,
 )
-from cholesky.checks.trsm import CHOL_SOLVE_TPB
 from core.identity_trace import (
     IdentityTrace,
     first_divergence,
     read_trace_lines,
 )
-from gemm.checks.gemm_oracle import OP_NT, gemm_oracle
+from gemm.checks.gemm_oracle import OP_NN, OP_NT, gemm_oracle
 from kernel_methods.estimator import (
     kernel_ridge_fit_host,
     kernel_ridge_predict_host,
@@ -167,7 +149,6 @@ from kernel_methods.checks.km_fixture import (
     km_ortho_w,
     km_same_bits,
     km_zero_row_x,
-    km_zero_row_y,
 )
 from kernel_methods.checks.km_oracle import (
     km_add_ridge_f32,
@@ -180,24 +161,6 @@ from kernel_methods.checks.km_oracle import (
     km_nystroem_reference_f64,
     km_predict_reference_f64,
     km_ridge_reference_f64,
-)
-from kernel_methods.checks.km_sabotage import (
-    KMSAB_BASIS_FROM_LAUNCH,
-    KMSAB_COPY_ONLY,
-    KMSAB_COUNT,
-    KMSAB_EIGEN_ORDER_ASCENDING,
-    KMSAB_EIGEN_TIE_UNSTABLE,
-    KMSAB_EMBED_OP_NN,
-    KMSAB_NONE,
-    KMSAB_NO_EIGEN_CLIP,
-    KMSAB_NO_SIGN_FLIP,
-    KMSAB_POLY_VIA_POW,
-    KMSAB_RF_SCALE_IN_KERNEL,
-    KMSAB_RF_STREAM_DRAW,
-    KMSAB_RIDGE_PLUS_JITTER,
-    KMSAB_RIDGE_RELATIVE,
-    KMSAB_STD_TRANSCENDENTAL,
-    km_sabotage_name,
 )
 from kernel_methods.checks.kernel_matrix import (
     KM_KERNEL_LAPLACIAN,
@@ -336,7 +299,6 @@ def _device_kernel_matrix(
     n: Int,
     k: Int,
     elem_tpb: Int,
-    sabotage: Int,
 ) raises -> List[Float32]:
     """One kernel matrix, host in and host out. The checks' workhorse.
 
@@ -354,7 +316,7 @@ def _device_kernel_matrix(
     )
     ctx.synchronize()
     km_kernel_matrix(
-        ctx, kp, dk, da, db, m, n, k, na, nb, ws, elem_tpb, sabotage
+        ctx, kp, dk, da, db, m, n, k, na, nb, ws, elem_tpb
     )
     ctx.synchronize()
     var out = _down(ctx, dk, m * n)
@@ -863,7 +825,7 @@ def check_nystroem_full_equals_exact_kernel() raises:
     var phi = nystroem_transform_host(model, x, n, trace)
     var ctx = DeviceContext()
     var kexact = _device_kernel_matrix(
-        ctx, kp, x, x, n, n, d, KM_TPB, KMSAB_NONE
+        ctx, kp, x, x, n, n, d, KM_TPB
     )
     var gram = gemm_oracle(phi, phi, OP_NT, n, n, n)
     var bad = _first_diff(gram, kexact)
@@ -904,14 +866,14 @@ def check_nystroem_full_equals_exact_kernel() raises:
         var fm = nystroem_fit_host(fx, nrows, fd, fkp, nrows, UInt64(7), trace)
         var fphi = nystroem_transform_host(fm, fx, nrows, trace)
         var fk = _device_kernel_matrix(
-            ctx, fkp, fx, fx, nrows, nrows, fd, KM_TPB, KMSAB_NONE
+            ctx, fkp, fx, fx, nrows, nrows, fd, KM_TPB
         )
         var fgram = gemm_oracle(fphi, fphi, OP_NT, nrows, nrows, nrows)
         # And the FLOAT64 Nystroem, stage by stage, so the gap has an
         # address: an eigenvalue gap, a normalization gap and an embedding
         # gap are three different causes and one end-to-end number has none.
         var fkb = _device_kernel_matrix(
-            ctx, fkp, fx, fx, nrows, nrows, fd, KM_TPB, KMSAB_NONE
+            ctx, fkp, fx, fx, nrows, nrows, fd, KM_TPB
         )
         var ref64 = km_nystroem_reference_f64(fkb, nrows)
         var kc64 = km_kernel_matrix_f64(fkp, fx, fx, nrows, nrows, fd)
@@ -1163,11 +1125,11 @@ def check_kernel_matrix_vs_oracle() raises:
             # transposed index in a kernel-methods lane lives, and `nq != n`
             # on purpose so a transposition cannot accidentally agree.
             var dev_sq = _device_kernel_matrix(
-                ctx, kp, x, x, n, n, d, KM_TPB, KMSAB_NONE
+                ctx, kp, x, x, n, n, d, KM_TPB
             )
             var ref_sq = km_kernel_matrix_f32(kp, x, x, n, n, d)
             var dev_rc = _device_kernel_matrix(
-                ctx, kp, xq, x, nq, n, d, KM_TPB, KMSAB_NONE
+                ctx, kp, xq, x, nq, n, d, KM_TPB
             )
             var ref_rc = km_kernel_matrix_f32(kp, xq, x, nq, n, d)
 
@@ -1458,7 +1420,7 @@ def _sign_convention_holds(
 
 
 def check_eigen_sign_is_pinned() raises:
-    """Four arms, and the fourth is a finding rather than a guard.
+    """The eigenvector sign convention, on every fixture.
 
     **(a) THE CONVENTION HOLDS** on every eigenvector column of every fixture:
     the largest-magnitude entry, lowest index on a tie, is not negative.
@@ -1472,35 +1434,16 @@ def check_eigen_sign_is_pinned() raises:
     back bit-identical, SIGNS INCLUDED. This catches a sign rule that read the
     DATA's sign rather than the eigenvector's.
 
-    **(c) THE SABOTAGE FLIPS SIGNS.** `KMSAB_NO_SIGN_FLIP` must move at least
-    one column's sign on at least one fixture, which is what makes (a) a gate
-    rather than a tautology about a deterministic solver.
-
-    **(d) AND YET THE NORMALIZATION AND THE EMBEDDING DO NOT MOVE AT ALL.**
-    DEVIATION 1668, asserted here rather than argued: cell `(i, j)` of
-    `Q diag(w) Q^T` is `sum_k (Q[i][k] / sqrt(s_k)) Q[j][k]`, and flipping
-    column `k` negates BOTH factors of term `k`. Float negation is exact and
-    `(-a)(-b) == ab` exactly, so every term is bit-identical and the fold is
-    over an identical multiset in an identical order. **The sign convention is
-    therefore INERT in the shipped normalization**, and it is load bearing
-    only for the RECORDED eigenvector stage and for any caller who builds the
-    asymmetric embedding `K_nq Q diag(s^{-1/2})` instead. That is worth
-    knowing rather than assuming, and (d) is what turns it from an argument
-    into a measurement.
-
-    **WHAT THIS CHECK CANNOT DO, STATED PLAINLY.** A deterministic solver run
-    twice on identical bits cannot exhibit a spontaneous sign flip, so no
-    arm here can show the convention preventing one in the wild. What (c) and
-    (d) between them establish is that the convention is REACHED, that
-    removing it MOVES a recorded stage, and that it moves NOTHING it is not
-    supposed to move. A cross-implementation demonstration needs a second
-    eigensolver and is owed.
+    Without the flip (sabotage/w1084_km_sign_flip_dropped.patch) a fixture
+    has a column that breaks (a). The normalization and the embedding do not
+    move then (DEVIATION 1668): cell `(i, j)` of `Q diag(w) Q^T` is
+    `sum_k (Q[i][k] / sqrt(s_k)) Q[j][k]`, flipping column `k` negates BOTH
+    factors of term `k`, and `(-a)(-b) == ab` exactly. The convention is
+    load bearing for the recorded eigenvectors only.
     """
     var trace = IdentityTrace.disabled()
     var n_cols = 0
     var n_fix = 0
-    var flipped_on = -1
-    var flipped_cols = 0
 
     for fix in _all_fixtures():
         var n = km_fixture_n(fix)
@@ -1542,57 +1485,8 @@ def check_eigen_sign_is_pinned() raises:
             )
         _ = mn^
 
-        # (c) and (d): the sabotage.
-        var ms = nystroem_fit_host(
-            x, n, d, kp, q, UInt64(11), trace, 256, KM_TPB,
-            KMSAB_NO_SIGN_FLIP,
-        )
-        var moved = 0
-        for c in range(q):
-            for f in range(q):
-                if not km_same_bits(
-                    m.eigenvectors[f * q + c], ms.eigenvectors[f * q + c]
-                ):
-                    moved += 1
-                    break
-        if moved > 0 and flipped_on < 0:
-            flipped_on = fix
-            flipped_cols = moved
-        if not _same_list(m.normalization, ms.normalization):
-            raise Error(
-                "check_eigen_sign_is_pinned FAILED on "
-                + km_fixture_name(fix)
-                + ": removing the sign flip MOVED the normalization at cell "
-                + String(_first_diff(m.normalization, ms.normalization))
-                + ". DEVIATION 1668 claims it cannot: flipping column k"
-                " negates both factors of term k and (-a)(-b) == ab exactly."
-                " If this fires, either the normalization is not the"
-                " symmetric product the source says it is, or a term is"
-                " being formed with only one of the two factors flipped"
-            )
-        var e0 = nystroem_transform_host(m, x, n, trace)
-        var e1 = nystroem_transform_host(ms, x, n, trace)
-        if not _same_list(e0, e1):
-            raise Error(
-                "check_eigen_sign_is_pinned FAILED on "
-                + km_fixture_name(fix)
-                + ": removing the sign flip moved the EMBEDDING, which"
-                " follows the normalization and must not move either"
-            )
         n_fix += 1
         _ = m^
-        _ = ms^
-
-    if flipped_on < 0:
-        raise Error(
-            "check_eigen_sign_is_pinned FAILED: KMSAB_NO_SIGN_FLIP moved NO"
-            " eigenvector sign on ANY of the "
-            + String(n_fix)
-            + " fixtures. Either sign_flip_kernel is never reached, or every"
-            " fixture's eigenvectors already satisfy the convention by"
-            " accident -- and an arm that cannot fail is a gate that is not"
-            " gating"
-        )
 
     print(
         "check_eigen_sign_is_pinned OK"
@@ -1601,13 +1495,7 @@ def check_eigen_sign_is_pinned() raises:
         + String(n_cols)
         + " eigenvector columns of "
         + String(n_fix)
-        + " fixtures; negating X moves no bit; KMSAB_NO_SIGN_FLIP flips "
-        + String(flipped_cols)
-        + " columns on "
-        + km_fixture_name(flipped_on)
-        + "; and DEVIATION 1668's asymmetry HOLDS -- the normalization and"
-        " the embedding are bit-identical with and without the flip, because"
-        " (-a)(-b) == ab exactly"
+        + " fixtures; negating X moves no bit"
     )
 
 
@@ -1890,8 +1778,7 @@ def check_boxmuller_guard() raises:
     """DEVIATION 1676 at a PLANTED `u1 = +0.0`, which no fixture will reach.
 
     The event has probability `2^-24` per pair, so a sweep over fixtures will
-    never see it and a sabotage classified MUST FAIL on it would fail the
-    gate for the wrong reason. So the guard is driven DIRECTLY, at the two
+    never see it. So the guard is driven DIRECTLY, at the two
     inputs that matter, on the host -- the transform is the same function on
     the host and the device.
     """
@@ -2351,7 +2238,7 @@ def check_signed_zero_reach() raises:
         )
 
     var ctx = DeviceContext()
-    var k = _device_kernel_matrix(ctx, kp, x, x, n, n, d, KM_TPB, KMSAB_NONE)
+    var k = _device_kernel_matrix(ctx, kp, x, x, n, n, d, KM_TPB)
     var neg_in_k = _count_negative_zeros(k)
     if neg_in_k != 0:
         raise Error(
@@ -2441,74 +2328,7 @@ def check_signed_zero_reach() raises:
 
 
 # ===========================================================================
-# 14. The sabotage file's copies are faithful
-# ===========================================================================
-
-
-def check_km_sabotage_copies_agree() raises:
-    """`KMSAB_COPY_ONLY`: the sabotage file's kernels reproduce the production
-    kernels BIT FOR BIT before any arm is believed.
-
-    **WITHOUT THIS, EVERY ARM'S FAILURE IS AMBIGUOUS.** An arm that moves
-    bits could be moving them because the arm did something or because the
-    COPY drifted from the kernel it copies -- and one of the copies here is a
-    copy of a kernel in ANOTHER LANE (`svm/impl/distance/
-    kernel_matrices.mojo::rbf_kernel_expanded_kernel`), which this lane may
-    not edit and which can change without anything in `kernel_methods/`
-    noticing. A sabotage suite whose control is untested reports its own
-    transcription errors as evidence.
-
-    Asserted in BOTH modes: the copies are character for character the
-    originals apart from the arms, so they cannot differ for a mode-dependent
-    reason either.
-    """
-    var ctx = DeviceContext()
-    var compared = 0
-    for fix in _all_fixtures():
-        var n = km_fixture_n(fix)
-        var d = km_fixture_d(fix)
-        var x = km_fixture_x(fix, 0)
-        for kern in _all_kernels():
-            var kp = _kernel_at(kern)
-            var prod = _device_kernel_matrix(
-                ctx, kp, x, x, n, n, d, KM_TPB, KMSAB_NONE
-            )
-            var copy = _device_kernel_matrix(
-                ctx, kp, x, x, n, n, d, KM_TPB, KMSAB_COPY_ONLY
-            )
-            var bad = _first_diff(prod, copy)
-            if bad >= 0:
-                raise Error(
-                    "check_km_sabotage_copies_agree FAILED on "
-                    + km_fixture_name(fix)
-                    + " / "
-                    + km_kernel_name(kern)
-                    + ": the sabotage file's COPY differs from the"
-                    " production kernel at cell "
-                    + String(bad)
-                    + " (production "
-                    + km_hex32(prod[bad])
-                    + ", copy "
-                    + km_hex32(copy[bad])
-                    + ") with NO arm engaged. Until this passes, every"
-                    " sabotage result in check_km_sabotages is a"
-                    " transcription error wearing an arm's name"
-                )
-            compared += 1
-    print(
-        "check_km_sabotage_copies_agree OK"
-        + _tag()
-        + ": "
-        + String(compared)
-        + " kernel matrices computed through km_sabotage.mojo's COPIES with"
-        " no arm engaged are bit-identical to the production kernels,"
-        " including the copy of svm/'s RBF epilogue that this lane cannot"
-        " edit and cannot otherwise notice drifting"
-    )
-
-
-# ===========================================================================
-# 15. The card
+# 14. The card
 # ===========================================================================
 
 
@@ -2603,98 +2423,21 @@ def check_card_is_emitted() raises:
 
 
 # ===========================================================================
-# 16. The sabotages
+# 15. The Nystroem order, clip, basis and transposed embedding
 # ===========================================================================
 
 
-#: The Nystroem seed the signature fits with. NAMED, and not a literal inside
-#: `_fit_signature_of`, because the `NO_EIGEN_CLIP` driver derives which row
-#: of `km_zero_row_x` to zero from the basis this seed draws; a literal edited
-#: in one place would silently take that row out of the basis.
+#: The Nystroem seed of these cases: `_check_clip_on_zero_row` derives which
+#: row of `km_zero_row_x` to zero from the basis this seed draws.
 comptime _SIG_NYS_SEED = 11
 
 
 def _sig_components(n: Int) -> Int:
-    """The signature's `n_components`: half the rows, at least two. Shared
-    with the `NO_EIGEN_CLIP` driver for the same reason as `_SIG_NYS_SEED`."""
+    """`n_components` of these cases: half the rows, at least two."""
     var q = n // 2
     if q < 2:
         q = 2
     return q
-
-
-def _fit_signature(fix: Int, kern: Int, sab: Int) raises -> List[Float32]:
-    """One number stream that every arm can move: the kernel matrix, the dual
-    coefficients, the Nystroem normalization and embedding, and the feature
-    map, concatenated.
-
-    ONE SIGNATURE RATHER THAN FIVE COMPARISONS, so the sweep below reads as
-    one loop and so an arm that moves ANY stage is counted as having moved.
-    Which stage moved is the card's job, not this one's.
-    """
-    var x = km_fixture_x(fix, 0)
-    var y = km_fixture_y(fix, 2, 0)
-    return _fit_signature_of(
-        x, y, km_fixture_n(fix), km_fixture_d(fix), kern, sab
-    )
-
-
-def _fit_signature_of(
-    x: List[Float32], y: List[Float32], n: Int, d: Int, kern: Int, sab: Int
-) raises -> List[Float32]:
-    """`_fit_signature`'s body on a data set that is not a fixture id, which
-    is how `km_zero_row_x` reaches it. `y` is `n x 2`. The same calls with
-    the same arguments in the same order as before the split, so no stream
-    any other arm compares can move."""
-    var trace = IdentityTrace.disabled()
-    var kp = _kernel_at(kern)
-    var q = _sig_components(n)
-
-    var out = List[Float32]()
-
-    var ctx = DeviceContext()
-    var k = _device_kernel_matrix(ctx, kp, x, x, n, n, d, KM_TPB, sab)
-    for i in range(len(k)):
-        out.append(k[i])
-
-    var m = kernel_ridge_fit_host(
-        x, y, n, d, 2, kp, Float32(0.5), trace, KM_TPB, CHOL_PANEL_TPB,
-        CHOL_ELEM_TPB, CHOL_SOLVE_TPB, 256, sab,
-    )
-    for i in range(len(m.dual_coef)):
-        out.append(m.dual_coef[i])
-    _ = m^
-
-    var nm = nystroem_fit_host(
-        x, n, d, kp, q, UInt64(_SIG_NYS_SEED), trace, KM_TPB, KM_TPB, sab
-    )
-    for i in range(len(nm.normalization)):
-        out.append(nm.normalization[i])
-    for i in range(len(nm.eigenvectors)):
-        out.append(nm.eigenvectors[i])
-    for i in range(len(nm.component_indices)):
-        out.append(Float32(Int(nm.component_indices[i])))
-    var emb = nystroem_transform_host(nm, x, n, trace, KM_TPB, sab)
-    for i in range(len(emb)):
-        out.append(emb[i])
-    _ = nm^
-
-    var rf = rbf_sampler_fit_host(d, 48, Float32(0.5), UInt64(5), trace, 256, sab)
-    for i in range(len(rf.random_weights)):
-        out.append(rf.random_weights[i])
-    var z = rbf_sampler_transform_host(rf, x, n, trace, 256, sab)
-    for i in range(len(z)):
-        out.append(z[i])
-    _ = rf^
-
-    # DEVIATION 1946: the context dies LAST, after every value built on it.
-    # Mojo frees at LAST USE, so without this the buffer releases above run
-    # against a context that is already gone. On sm_89 the next GPU call in
-    # the process then never returns (GPU idle, host threads in futex wait);
-    # Apple and AMD do not show it, which is how it stayed latent here.
-    _ = ctx^
-
-    return out^
 
 
 def _finite32(v: Float32) -> Bool:
@@ -2702,30 +2445,20 @@ def _finite32(v: Float32) -> Bool:
     return (v - v) == Float32(0.0)
 
 
-def _clip_moves_on_zero_row() raises -> String:
-    """`KMSAB_NO_EIGEN_CLIP` on `km_zero_row_x`, with the property that makes
-    the arm reachable DERIVED and ASSERTED rather than assumed.
+def _check_clip_on_zero_row() raises:
+    """The eigenvalue clip on `km_zero_row_x`.
 
-    WHY THIS DATA SET AND NOT THE FIVE. Since 2026-09-14 (34e188607) the
-    order, the clip and the square root read `|lambda|`. Before, a float32
-    Jacobi returned about half of a rank deficient kernel's zero eigenvalues
-    slightly NEGATIVE and the clip fired on those; now their magnitude, about
-    `eps32 * ||K||`, is above `1e-12`, and the M4 FAST run at 834ba18dc read
-    the arm INERT on all five fixtures. A basis row of exact `+0.0` under the
+    WHY THIS DATA SET AND NOT THE FIVE. The clip reads `|lambda|`, and a
+    float32 Jacobi leaves a rank deficient kernel's zero eigenvalues near
+    `eps32 * ||K||`, above `1e-12`. A basis row of exact `+0.0` under the
     LINEAR kernel gives an eigenvalue that is `+-0.0` exactly on every vendor
     in every mode (`km_zero_row_x` has the argument), so the clip must fire.
 
-    Four assertions, each a way the arm could be inert for a reason other
-    than a missing clip:
-
       (a) the zeroed row IS in the fitted basis: it is derived from the
           basis `_SIG_NYS_SEED` draws, then read back from the fit
-      (b) REACH: the production fit's smallest singular value is exactly the
-          clip, and the sabotaged fit's is strictly below it
-      (c) the production answer is FINITE everywhere in the signature, and
-          the embedding feature of the zero basis row is zero for every input
-          row, which is what sklearn's SVD gives
-      (d) the signature MOVES
+      (b) the fit's smallest singular value is exactly the clip
+      (c) the embedding is FINITE, and its feature of the zero basis row is
+          zero for every input row, which is what sklearn's SVD gives
     """
     var trace = IdentityTrace.disabled()
     var n = KM_ZERO_ROW_N
@@ -2734,21 +2467,13 @@ def _clip_moves_on_zero_row() raises -> String:
     var drawn = km_basis_indices(UInt64(_SIG_NYS_SEED), n, q)
     var zero_row = Int(drawn[0])
     var x = km_zero_row_x(zero_row, 0)
-    var y = km_zero_row_y(2, 0)
     var kp = _kernel_at(KM_KERNEL_LINEAR)
     # sklearn's `clip(S, 1e-12, None)`, narrowed the way `_eigen_clip_f32`
     # narrows it. A literal here so this check does not borrow the value it
     # is checking.
     var clip = Float32(1e-12)
 
-    var base = nystroem_fit_host(
-        x, n, d, kp, q, UInt64(_SIG_NYS_SEED), trace, KM_TPB, KM_TPB,
-        KMSAB_NONE,
-    )
-    var run = nystroem_fit_host(
-        x, n, d, kp, q, UInt64(_SIG_NYS_SEED), trace, KM_TPB, KM_TPB,
-        KMSAB_NO_EIGEN_CLIP,
-    )
+    var base = nystroem_fit_host(x, n, d, kp, q, UInt64(_SIG_NYS_SEED), trace)
 
     # (a)
     var pos = -1
@@ -2757,21 +2482,17 @@ def _clip_moves_on_zero_row() raises -> String:
             pos = c
     if pos < 0:
         raise Error(
-            "check_km_sabotages FAILED: km_zero_row_x zeroed row "
+            "check_nystroem_order_and_clip FAILED: km_zero_row_x zeroed row "
             + String(zero_row)
-            + " but the Nystroem fit's basis does not contain it, so its"
-            " basis kernel has no exact zero eigenvalue and NO_EIGEN_CLIP"
-            " has nothing to reach. km_basis_indices and the fit disagree"
-            " about the basis, or _fit_signature_of stopped using"
-            " _SIG_NYS_SEED"
+            + " but the Nystroem fit's basis does not contain it: the fit"
+            " and km_basis_indices disagree about the basis"
         )
 
     # (b)
     var smallest = base.eigenvalues[q - 1]
-    var raw_smallest = run.eigenvalues[q - 1]
     if not km_same_bits(smallest, clip):
         raise Error(
-            "check_km_sabotages FAILED: on km_zero_row_x the production"
+            "check_nystroem_order_and_clip FAILED: on km_zero_row_x the"
             " fit's smallest singular value is "
             + km_hex32(smallest)
             + ", not the clip "
@@ -2780,395 +2501,116 @@ def _clip_moves_on_zero_row() raises -> String:
             " exact zero eigenvalue (km_zero_row_x's argument), so either the"
             " Jacobi rotated that row or the clip did not fire"
         )
-    if not (raw_smallest < clip):
-        raise Error(
-            "check_km_sabotages FAILED: on km_zero_row_x the NO_EIGEN_CLIP"
-            " fit's smallest singular value is "
-            + km_hex32(raw_smallest)
-            + ", not below 1e-12, so the arm does not reach a value the clip"
-            " would change"
-        )
 
     # (c)
-    var emb = nystroem_transform_host(base, x, n, trace, KM_TPB, KMSAB_NONE)
+    var emb = nystroem_transform_host(base, x, n, trace, KM_TPB)
     for r in range(n):
         if emb[r * q + pos] != Float32(0.0):
             raise Error(
-                "check_km_sabotages FAILED: on km_zero_row_x the production"
+                "check_nystroem_order_and_clip FAILED: on km_zero_row_x the"
                 " embedding of row "
                 + String(r)
                 + " at the zero basis row's feature is "
                 + km_hex32(emb[r * q + pos])
                 + "; it is K(x, 0) * 1e6 and must be zero"
             )
+        for c in range(q):
+            if not _finite32(emb[r * q + c]):
+                raise Error(
+                    "check_nystroem_order_and_clip FAILED: on km_zero_row_x"
+                    " the embedding of row " + String(r) + ", feature "
+                    + String(c) + " is not finite"
+                )
     _ = base^
-    _ = run^
-
-    var base_sig = _fit_signature_of(x, y, n, d, KM_KERNEL_LINEAR, KMSAB_NONE)
-    var run_sig = _fit_signature_of(
-        x, y, n, d, KM_KERNEL_LINEAR, KMSAB_NO_EIGEN_CLIP
-    )
-    for i in range(len(base_sig)):
-        if not _finite32(base_sig[i]):
-            raise Error(
-                "check_km_sabotages FAILED: on km_zero_row_x the PRODUCTION"
-                " signature holds a non-finite value "
-                + km_hex32(base_sig[i])
-                + " at position "
-                + String(i)
-                + ". The clip exists so a zero singular value divides by"
-                " sqrt(1e-12); a non-finite answer here is a defect in the"
-                " fit, not in the arm"
-            )
-
-    # (d)
-    var moved = len(base_sig) != len(run_sig)
-    if not moved:
-        for i in range(len(base_sig)):
-            if not km_same_bits(base_sig[i], run_sig[i]):
-                moved = True
-                break
-    if not moved:
-        raise Error(
-            "check_km_sabotages FAILED: NO_EIGEN_CLIP moved NO bit on"
-            " km_zero_row_x although the production fit clipped its smallest"
-            " singular value from below 1e-12. The clipped value reaches"
-            " nys.sqrt_eigenvalues, the divide and the normalization, so a"
-            " signature that does not move means the signature stopped"
-            " reading them"
-        )
-    return (
-        String("zero row ")
-        + String(zero_row)
-        + " at basis position "
-        + String(pos)
-        + ", smallest singular value "
-        + km_hex32(raw_smallest)
-        + " clipped to "
-        + km_hex32(smallest)
-    )
 
 
-def _stream_draw_moves() raises -> Bool:
-    """`KMSAB_RF_STREAM_DRAW`'s own arm, driven the only way it CAN be driven.
+def check_nystroem_order_and_clip() raises:
+    """The Nystroem fit's order, tie rule, clip and basis on cases worked by
+    hand, and the transform's transposed product.
 
-    The arm makes `W[f][j]` a function of `n_components`, and at ONE width it
-    is a perfectly good stream of normals -- it moves bits against the
-    production map, but the interesting property is the one the fixture sweep
-    cannot see: the PREFIX STOPS BEING STABLE. So this drives two widths and
-    requires that the first 48 components DIFFER between them, which the
-    production map forbids and which `check_random_features_prefix_stability`
-    asserts the other way round.
-    """
+    Order: X = diag(1, 2, 3) under the linear kernel, every row a component:
+    the basis kernel is a permutation of diag(1, 4, 9), so the eigenvalues
+    are [9, 4, 1]. Tie: X = 2 I gives 4 I, every eigenvalue equal, and the
+    lower index first leaves the eigenvectors the identity (IDENTICAL; the
+    fast eigensolver may return another basis of the one eigenspace).
+    Clip: `_check_clip_on_zero_row`. Basis: the fit's component_indices are
+    `km_basis_indices`. Transform: K(X, components) @ normalization.T by the
+    GEMM oracle, bit for bit under IDENTICAL, and the untransposed product
+    must differ on some fixture, or the comparison could not see it."""
     var trace = IdentityTrace.disabled()
-    var a = rbf_sampler_fit_host(
-        6, 48, Float32(0.5), UInt64(5), trace, 256, KMSAB_RF_STREAM_DRAW
-    )
-    var b = rbf_sampler_fit_host(
-        6, 96, Float32(0.5), UInt64(5), trace, 256, KMSAB_RF_STREAM_DRAW
-    )
-    var differs = False
-    for f in range(6):
-        for j in range(48):
-            if not km_same_bits(a.random_weights[f * 48 + j],
-                                b.random_weights[f * 96 + j]):
-                differs = True
-                break
-        if differs:
-            break
-    _ = a^
-    _ = b^
-    return differs
-
-
-def check_km_sabotages() raises:
-    """All thirteen arms, driven at run time, SWEEPING the fixtures.
-
-    Each arm is classified in advance and the classification is the claim:
-
-      MUST FAIL     the arm changes bits on at least one fixture, and if it
-                    does not, the gate it targets is not gating
-      REPORT        may or may not move a bit here; printed either way, with
-                    the reason it is not an assertion
-
-    **THE SWEEP IS THE POINT.** `cholesky/README.md` records two arms that
-    were reached and provably inert on the fixture its author picked, and an
-    inert arm is indistinguishable from an unreached one. Three arms here
-    have that hazard BY CONSTRUCTION -- `RIDGE_RELATIVE` on a unit-diagonal
-    kernel, `EIGEN_TIE_UNSTABLE` without a repeated eigenvalue,
-    `RF_SCALE_IN_KERNEL` on any column whose device division is its host one
-    -- so each MUST FAIL arm sweeps every fixture, and the print names the
-    fixture it moved on and how many earlier ones were INERT to it.
-    """
-    var must_fail = List[Int]()
-    must_fail.append(KMSAB_STD_TRANSCENDENTAL)
-    must_fail.append(KMSAB_POLY_VIA_POW)
-    must_fail.append(KMSAB_RIDGE_RELATIVE)
-    must_fail.append(KMSAB_RIDGE_PLUS_JITTER)
-    must_fail.append(KMSAB_EIGEN_ORDER_ASCENDING)
-    must_fail.append(KMSAB_EIGEN_TIE_UNSTABLE)
-    must_fail.append(KMSAB_BASIS_FROM_LAUNCH)
-    must_fail.append(KMSAB_EMBED_OP_NN)
-
-    # The kernel each arm needs to be REACHABLE at all. POLY_VIA_POW only
-    # exists on the polynomial epilogue; STD_TRANSCENDENTAL reaches the RBF
-    # exponential, the sigmoid tanh, the laplacian exponential and the
-    # feature map's cos, and RBF is the one every fixture exercises.
-    #
-    # KMSAB_RIDGE_RELATIVE IS DRIVEN AT THE LINEAR KERNEL, NOT THE RBF, and
-    # this is the `cholesky/` lane's finding arriving here exactly as that
-    # lane predicted it would. A relative ridge is `A_ii + alpha * A_ii`
-    # and an absolute one is `A_ii + alpha`; on any CORRELATION kernel
-    # `A_ii = k(x, x) = 1` exactly, so the two are the same number and the
-    # arm is provably inert. Measured: 0 cells moved on all five fixtures
-    # at the RBF. The linear kernel's diagonal is `x . x`, which is not one,
-    # so the arm is reachable there.
-    var arm_kernel = List[Int]()
-    arm_kernel.append(KM_KERNEL_RBF)
-    arm_kernel.append(KM_KERNEL_POLYNOMIAL)
-    arm_kernel.append(KM_KERNEL_LINEAR)
-    arm_kernel.append(KM_KERNEL_RBF)
-    arm_kernel.append(KM_KERNEL_RBF)
-    arm_kernel.append(KM_KERNEL_LINEAR)
-    arm_kernel.append(KM_KERNEL_RBF)
-    arm_kernel.append(KM_KERNEL_RBF)
-
-    var n_moved = 0
-    var n_fast_inert_by_column = 0
-    for a in range(len(must_fail)):
-        var sab = must_fail[a]
-        var kern = arm_kernel[a]
-        var moved_on = -1
-        var inert_on = 0
-        for fix in _all_fixtures():
-            var base = _fit_signature(fix, kern, KMSAB_NONE)
-            var run = _fit_signature(fix, kern, sab)
-            var moved = len(base) != len(run)
-            if not moved:
-                for i in range(len(base)):
-                    if not km_same_bits(base[i], run[i]):
-                        moved = True
-                        break
-            if moved:
-                moved_on = fix
-                break
-            inert_on += 1
-        # KMSAB_STD_TRANSCENDENTAL IS EXPECTED INERT UNDER FAST, and the
-        # reason is what the arm swaps. It replaces `identical_exp` with
-        # `std.math.exp`, and under FAST `identical_exp` IS the vendor's
-        # exponential, so the arm substitutes a call for the same call.
-        # Measured here: 0 cells moved on all five fixtures at the RBF
-        # kernel. Under IDENTICAL the two are different functions and the
-        # arm is asserted. Same classification the `gaussian_process/` lane
-        # gives its `GP_SAB_STD_EXP`, and the same shape as `hierarchy/`'s
-        # `LINK_SAB_STD_SQRT`, which is Apple-inert because Apple's `sqrt`
-        # is correctly rounded and bites on NVIDIA, where 176,577 of 2^20
-        # normals are one ulp off.
-        var expect_inert = False
-        comptime if not _IDENTICAL_MODE:
-            if sab == KMSAB_STD_TRANSCENDENTAL:
-                expect_inert = True
-        # KMSAB_POLY_VIA_POW MAY BE INERT UNDER FAST, BY COLUMN. Under FAST
-        # `identical_pow` is `x**p`, the vendor's pow, not `portable_powf`,
-        # so the arm's NaN-on-a-negative-base argument (DEVIATION 1663) is
-        # an IDENTICAL-mode argument only. Measured at 171752af4: the H100
-        # (sm_90a) and the MI300X (gfx942) FAST builds moved no bit on any
-        # of the five fixtures at the polynomial kernel, their pow returning
-        # the repeated product at the integral degree; the M4 FAST run at
-        # 834ba18dc moved it. RECORDED, not asserted, under FAST on a column
-        # where it does not move; asserted under IDENTICAL on every column.
-        var column_dependent_fast = False
-        comptime if not _IDENTICAL_MODE:
-            if sab == KMSAB_POLY_VIA_POW:
-                column_dependent_fast = True
-        if moved_on < 0 and column_dependent_fast:
-            n_fast_inert_by_column += 1
-            print(
-                "  RECORDED  "
-                + km_sabotage_name(sab)
-                + " ("
-                + km_kernel_name(kern)
-                + "): 0 cells moved on all "
-                + String(inert_on)
-                + " fixtures. ALLOWED under FAST, where identical_pow is the"
-                " vendor pow and this column's pow returns the repeated"
-                " product at an integral degree. Asserted under IDENTICAL."
-            )
-            continue
-        if moved_on < 0 and expect_inert:
-            print(
-                "  RECORDED  "
-                + km_sabotage_name(sab)
-                + " ("
-                + km_kernel_name(kern)
-                + "): 0 cells moved on all "
-                + String(inert_on)
-                + " fixtures. EXPECTED under FAST, where identical_exp IS"
-                " the vendor exp so the arm swaps a call for itself."
-                " Asserted under IDENTICAL."
-            )
-            continue
-        if moved_on < 0:
+    var kp = _kernel_at(KM_KERNEL_LINEAR)
+    var xd: List[Float32] = [1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 3.0]
+    var want: List[Float32] = [9.0, 4.0, 1.0]
+    var m = nystroem_fit_host(xd, 3, 3, kp, 3, UInt64(_SIG_NYS_SEED), trace)
+    if _max_abs_diff(m.eigenvalues, want) > 1e-4:
+        raise Error(
+            "check_nystroem_order_and_clip FAILED: the eigenvalues of"
+            " diag(1, 4, 9) are not returned as 9, 4, 1; the first is "
+            + km_hex32(m.eigenvalues[0])
+        )
+    _ = m^
+    if _identical():
+        var xt: List[Float32] = [2.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 2.0]
+        var eye: List[Float32] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+        var mt = nystroem_fit_host(xt, 3, 3, kp, 3, UInt64(_SIG_NYS_SEED), trace)
+        if _max_abs_diff(mt.eigenvectors, eye) != 0.0:
             raise Error(
-                "check_km_sabotages FAILED: "
-                + km_sabotage_name(sab)
-                + " moved NO bit on ANY of the "
-                + String(inert_on)
-                + " fixtures, at the "
-                + km_kernel_name(kern)
-                + " kernel. A sabotage that cannot fail is a gate that is"
-                " not gating; either the arm is unreached or the check it"
-                " targets is blind"
+                "check_nystroem_order_and_clip FAILED: three equal"
+                " eigenvalues did not keep the lower index first, so the"
+                " eigenvectors of 4 I are not the identity"
             )
-        n_moved += 1
-        print(
-            "  MUST FAIL  "
-            + km_sabotage_name(sab)
-            + " ("
-            + km_kernel_name(kern)
-            + ") on "
-            + km_fixture_name(moved_on)
-            + ": bits moved ("
-            + String(inert_on)
-            + " earlier fixtures INERT to it)"
-        )
+        _ = mt^
+    _check_clip_on_zero_row()
 
-    # --- NO_SIGN_FLIP: already driven and classified by
-    # check_eigen_sign_is_pinned, which is the only place its ASYMMETRY can
-    # be stated. Named here so the arm list is complete.
-    print(
-        "  MUST FAIL  NO_SIGN_FLIP: driven by check_eigen_sign_is_pinned,"
-        " which asserts BOTH that it flips an eigenvector sign AND that it"
-        " moves no bit of the normalization or the embedding (DEVIATION"
-        " 1668)"
-    )
-    n_moved += 1
-
-    # --- NO_EIGEN_CLIP: MUST FAIL, asserted on `km_zero_row_x`. The five
-    # fixtures are still swept first and their count printed, because whether
-    # a float32 Jacobi leaves a singular value BELOW 1e-12 on them is not
-    # something to assume; since the clip reads `|lambda|` (34e188607) the
-    # M4 FAST run read all five INERT, FIX_KM_DUP included. The planted zero
-    # basis row is the data set whose property is derived, and
-    # `_clip_moves_on_zero_row` raises unless the arm reaches and moves.
-    var clip_inert = 0
-    var clip_swept_moved = String("none")
+    var krbf = _kernel_at(KM_KERNEL_RBF)
+    var ctx = DeviceContext()
+    var untransposed_differs = False
     for fix in _all_fixtures():
-        var base = _fit_signature(fix, KM_KERNEL_LINEAR, KMSAB_NONE)
-        var run = _fit_signature(fix, KM_KERNEL_LINEAR, KMSAB_NO_EIGEN_CLIP)
-        var moved = False
-        for i in range(len(base)):
-            if not km_same_bits(base[i], run[i]):
-                moved = True
-                break
-        if moved:
-            clip_swept_moved = km_fixture_name(fix)
-            break
-        clip_inert += 1
-    var clip_detail = _clip_moves_on_zero_row()
-    n_moved += 1
-    print(
-        "  MUST FAIL  NO_EIGEN_CLIP (linear) on ZERO_ROW: bits moved ("
-        + clip_detail
-        + "; the five fixtures: "
-        + String(clip_inert)
-        + " INERT before a move, first moved on "
-        + clip_swept_moved
-        + ")"
-    )
-
-    # --- RF_STREAM_DRAW: driven at TWO widths, which is the only way its
-    # real property is visible.
-    if not _stream_draw_moves():
+        var n = km_fixture_n(fix)
+        var d = km_fixture_d(fix)
+        var x = km_fixture_x(fix, 0)
+        var q = _sig_components(n)
+        var f = nystroem_fit_host(x, n, d, krbf, q, UInt64(_SIG_NYS_SEED), trace)
+        var drawn = km_basis_indices(UInt64(_SIG_NYS_SEED), n, q)
+        for c in range(q):
+            if f.component_indices[c] != drawn[c]:
+                raise Error(
+                    "check_nystroem_order_and_clip FAILED on "
+                    + km_fixture_name(fix) + ": basis row " + String(c)
+                    + " is " + String(Int(f.component_indices[c]))
+                    + ", km_basis_indices draws " + String(Int(drawn[c]))
+                )
+        if _identical():
+            var emb = nystroem_transform_host(f, x, n, trace)
+            var cross = _device_kernel_matrix(
+                ctx, krbf, x, f.components, n, q, d, KM_TPB
+            )
+            var transposed = gemm_oracle(cross, f.normalization, OP_NT, n, q, q)
+            var bad = _first_diff(emb, transposed)
+            if bad >= 0:
+                raise Error(
+                    "check_nystroem_order_and_clip FAILED on "
+                    + km_fixture_name(fix) + ": embedding cell " + String(bad)
+                    + " is " + km_hex32(emb[bad]) + ", K @ normalization.T is "
+                    + km_hex32(transposed[bad])
+                )
+            var plain = gemm_oracle(cross, f.normalization, OP_NN, n, q, q)
+            if _first_diff(transposed, plain) >= 0:
+                untransposed_differs = True
+        _ = f^
+    # DEVIATION 1946: the context dies LAST, after every value built on it.
+    _ = ctx^
+    if _identical() and not untransposed_differs:
         raise Error(
-            "check_km_sabotages FAILED: KMSAB_RF_STREAM_DRAW produced the"
-            " SAME first 48 components at n_components 48 and 96. The arm"
-            " indexes the draw by the flat position f * n_components + j, so"
-            " widening must move every component after the first row -- if"
-            " it does not, the arm is not reaching the draw and"
-            " check_random_features_prefix_stability is gating nothing"
-        )
-    n_moved += 1
-    print(
-        "  MUST FAIL  RF_STREAM_DRAW: the first 48 components DIFFER between"
-        " n_components 48 and 96, which is exactly the prefix instability"
-        " check_random_features_prefix_stability forbids"
-    )
-
-    # --- NO_BOXMULLER_GUARD: REPORT, and driven directly by
-    # check_boxmuller_guard rather than by the sweep.
-    print(
-        "  REPORT     NO_BOXMULLER_GUARD: EXPECTED INERT on every fixture,"
-        " because the guard touches exactly one input out of 2^24 and no"
-        " fixture will draw it. Driven DIRECTLY at a planted u1 = +0.0 by"
-        " check_boxmuller_guard, which is where its evidence lives"
-    )
-
-    # --- RF_SCALE_IN_KERNEL: REPORT, expected inert.
-    var scale_moved = -1
-    for fix in _all_fixtures():
-        var base = _fit_signature(fix, KM_KERNEL_LINEAR, KMSAB_NONE)
-        var run = _fit_signature(fix, KM_KERNEL_LINEAR, KMSAB_RF_SCALE_IN_KERNEL)
-        for i in range(len(base)):
-            if not km_same_bits(base[i], run[i]):
-                scale_moved = fix
-                break
-        if scale_moved >= 0:
-            break
-    if scale_moved < 0:
-        print(
-            "  REPORT     RF_SCALE_IN_KERNEL: INERT on every fixture, which"
-            " is the PREDICTION -- under IDENTICAL the device's identical_div"
-            " and identical_sqrt are the host's by construction, so"
-            " recomputing sqrt(2/D) per thread lands on the same bits."
-            " DEVIATION 1678 is still worth keeping: an inert arm proves the"
-            " constant is not a fold and not launch shaped, and an arm that"
-            " ever MOVES here is a finding about that column's division"
-        )
-    else:
-        print(
-            "  REPORT     RF_SCALE_IN_KERNEL: MOVED on "
-            + km_fixture_name(scale_moved)
-            + ". That was NOT predicted. It means this column's device"
-            " division or square root differs from its host one, which is a"
-            " finding about the column and makes DEVIATION 1678's host-side"
-            " constant load bearing rather than tidy"
-        )
-
-    # THE FLOOR IS MODE DEPENDENT. Under IDENTICAL 11 of the 13 arms must
-    # move and 2 are classified REPORT. Under FAST a third is expected not
-    # to move, `KMSAB_STD_TRANSCENDENTAL`, because `identical_exp` IS the
-    # vendor exp there and the arm swaps a call for itself. Measuring that
-    # and then failing the tally would be failing on the thing the mode is
-    # defined to do.
-    var floor_moved = 11
-    comptime if not _IDENTICAL_MODE:
-        floor_moved = 10 - n_fast_inert_by_column
-    if n_moved < floor_moved:
-        raise Error(
-            "check_km_sabotages FAILED: only "
-            + String(n_moved)
-            + " arms were shown to move against a floor of "
-            + String(floor_moved)
-            + "; the suite claims 13 arms of which 2 are classified REPORT"
-            " in both modes and one more (STD_TRANSCENDENTAL) is expected"
-            " inert under FAST only, and POLY_VIA_POW may be inert under"
-            " FAST on a column whose pow is exact at an integral degree"
+            "check_nystroem_order_and_clip FAILED: K @ normalization equals"
+            " K @ normalization.T on every fixture, so the transform's"
+            " transpose is not checked"
         )
     print(
-        "check_km_sabotages OK"
-        + _tag()
-        + ": "
-        + String(KMSAB_COUNT - 2)
-        + " arms driven at RUN TIME through the sabotage argument, no source"
-        " edited and no rebuild; "
-        + String(n_moved)
-        + " classified MUST FAIL and shown to move, the rest REPORTED with"
-        " the reason they are not assertions"
+        "check_nystroem_order_and_clip OK" + _tag()
+        + ": the order, the clip and the basis on every build; the tie rule"
+        " and the transposed embedding under IDENTICAL"
     )
-
-
-# ===========================================================================
 
 
 def main() raises:
@@ -3177,9 +2619,7 @@ def main() raises:
         + _mode_name()
         + "] "
         + String(KM_FIXTURE_COUNT)
-        + " fixtures, 5 kernels, "
-        + String(KMSAB_COUNT - 2)
-        + " sabotage arms =="
+        + " fixtures, 5 kernels =="
     )
     check_km_kind_bytes_are_disjoint()
     check_km_refusals()
@@ -3196,7 +2636,6 @@ def main() raises:
     check_rbf_sampler_approximates_kernel()
     check_launch_invariance()
     check_signed_zero_reach()
-    check_km_sabotage_copies_agree()
+    check_nystroem_order_and_clip()
     check_card_is_emitted()
-    check_km_sabotages()
-    print("kernel_methods: 18 checks OK [" + _mode_name() + "]")
+    print("kernel_methods: 17 checks OK [" + _mode_name() + "]")

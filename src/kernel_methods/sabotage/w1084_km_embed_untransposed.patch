@@ -1,0 +1,21 @@
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -2257,7 +2257,7 @@
+     ctx.synchronize()
+     trace.record_device(ctx, "nys.cross_kernel", dk, n_rows * q)
+
+-    _nys_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, OP_NT)
++    _nys_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, OP_NN)  # SABOTAGE w1084-km-embed-untransposed: K @ normalization for K @ normalization.T
+     ctx.synchronize()
+     trace.record_device(ctx, "nys.embedding", demb, n_rows * q)
+
+@@ -2352,7 +2352,7 @@
+     ctx.synchronize()
+     var t2 = Int(perf_counter_ns())
+     trace.record_device(ctx, "nys.cross_kernel", dk, n_rows * q)
+-    _nys_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, OP_NT)
++    _nys_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, OP_NN)  # SABOTAGE w1084-km-embed-untransposed
+     ctx.synchronize()
+     var t3 = Int(perf_counter_ns())
+     trace.record_device(ctx, "nys.embedding", demb, n_rows * q)

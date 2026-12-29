@@ -1,0 +1,44 @@
+diff --git a/kernel_methods/kernel_cells.mojo b/kernel_methods/kernel_cells.mojo
+--- a/kernel_methods/kernel_cells.mojo
++++ b/kernel_methods/kernel_cells.mojo
+@@ -55,6 +55,7 @@
+ (svm/impl/svm_parameter.mojo KERNEL_*, kernel_methods/checks/kernel_matrix.mojo KM_KERNEL_*): another word layout,
+ the same cells. No GPU import: the CPU bindings import this file.
+ """
++from std.math import exp, tanh  # SABOTAGE w1084-km-std-transcendentals
+ from checks.numerics import (
+     ftz,
+     identical_div,
+@@ -146,7 +147,7 @@
+     comptime if not DOT_FLUSHED:
+         x = ftz(dot)
+     var t = ftz(identical_mul_add(gain, x, offset))
+-    return ftz(identical_tanh(t))
++    return ftz(tanh(t))  # SABOTAGE w1084-km-std-transcendentals: the vendor's tanh
+
+
+ @always_inline
+@@ -159,8 +160,8 @@
+     held elsewhere, as their inline copies multiplied it. PINNED=False is the SVM's verified plain product (the
+     product feeds only the flush, so it is the same word; the SMO kernel row keeps its instruction sequence)."""
+     comptime if PINNED:
+-        return ftz(identical_exp(ftz(identical_mul(neg_gamma, d))))
+-    return ftz(identical_exp(ftz(neg_gamma * d)))
++        return ftz(exp(ftz(identical_mul(neg_gamma, d))))  # SABOTAGE w1084-km-std-transcendentals: the vendor's exp
++    return ftz(exp(ftz(neg_gamma * d)))  # SABOTAGE w1084-km-std-transcendentals: the vendor's exp
+
+
+ # ---------------------------------------------------------------------------------------------- the host lane twins
+diff --git a/kernel_methods/epilogue_cells.mojo b/kernel_methods/epilogue_cells.mojo
+--- a/kernel_methods/epilogue_cells.mojo
++++ b/kernel_methods/epilogue_cells.mojo
+@@ -7,7 +7,8 @@
+ feature map of RBFSampler. The pairwise kernel cells that lived here (the polynomial and sigmoid epilogues, the dot
+ chain and dot cell, the chi2 cell) are kernel_methods/kernel_cells.mojo, the one pairwise kernel body (lane w530-t4;
+ every importer moved, no second name). No GPU import: the CPU bindings import this file."""
+-from checks.numerics import ftz, identical_cos, identical_mul, identical_mul_add
++from std.math import cos as identical_cos  # SABOTAGE w1084-km-std-transcendentals: the vendor's cosine in the feature map
++from checks.numerics import ftz, identical_mul, identical_mul_add  # SABOTAGE w1084-km-std-transcendentals
+
+ comptime _KMC_F32P = MutPointer[Float32, MutAnyOrigin]
+
