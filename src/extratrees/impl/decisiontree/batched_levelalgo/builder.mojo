@@ -3479,6 +3479,7 @@ struct DeviceDataset(Movable):
         return self.d_data.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
+from core.fold_x_device import fold_x_fill
 from ensemble.device_layout import upload_forest_x, forest_x_from_device_rows
 from ensemble.device_finite import FOREST_DEVICE_FINITE, ForestFiniteScan
 
@@ -4105,7 +4106,7 @@ def upload_dataset_targets_multi(
     var d_w = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     ctx.synchronize()
     if n > 0:
-        ctx.enqueue_copy(dst_buf=d_y, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_addr))
+        fold_x_fill(ctx, d_y, y_addr, n * t)  # (lane w1090d: a host address, or the targets' hand-off slot)
     var has_w = weights_addr != 0 and n > 0
     if has_w:
         ctx.enqueue_copy(

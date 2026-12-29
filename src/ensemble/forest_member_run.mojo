@@ -187,6 +187,15 @@ from core.member_device_io import (
 from core.member_device_io import member_handoff_write_view  # lane w1027: `_predict_handed`'s fallback
 # audit w1027a: a multi-output vote's columns gathered into the caller's slot on the device (`_predict_handed`)
 from core.member_device_io import member_handoff_new, member_handoff_free, member_handoff_columns
+# lane w1090d: a fit whose X and y are in slots (`_fit_handed`)
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.member_admit_words import member_value_error_finite
+from core.member_device_io import (
+    member_handoff_adopt, member_handoff_enter, member_handoff_finite, member_handoff_part, member_handoff_sorted,
+    member_word_view, member_y_home,
+)
+from core.member_predict_dst import MemberLeft
+from ensemble.forest_config_run import forest_target_check, forest_target_need, FOREST_TARGET_ANY
 from core.host_parallel import host_widen_index_i64
 from core.class_weight_plan import ClassWeightInputs
 from ensemble.forest_class_weight import (
@@ -1780,6 +1789,56 @@ def _warm_plan(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
     return held
 
 
+def _handed_targets(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """The deviance criteria's refusals of a regressor's targets in a slot (lane w1090d): what xtrees/
+    trees_member_admit.mojo `trees_member_admit_targets` reads of a host y, its smallest and largest value, read off the
+    column sorted on the device (two words come home), refused by the same body. Nothing for any other criterion."""
+    var y = call[].y
+    if slot[].classifier or y.data >= 0:
+        return
+    var config = ForestConfig(slot[].et, List[Int](), List[Float64](), List[UInt8]())
+    config.target_code = _fitted_criterion(slot)
+    config.poisson = FM_CRIT_POISSON
+    config.gamma = _CRIT_GAMMA
+    config.inverse_gaussian = _CRIT_INVERSE_GAUSSIAN
+    if forest_target_need(config) == FOREST_TARGET_ANY:
+        return
+    var words = y.rows * y.cols
+    var distinct = 0
+    var numbers = 0
+    var ordered = MemberLeft(member_handoff_sorted(
+        member_handoff_adopt(call[].route, member_word_view(y.data, words, 1)), 0, distinct, numbers))
+    var ends = member_handoff_part(ordered.slot, 0, 1, words - 1)
+    forest_target_check(config, True, Float64(ends[0]), Float64(ends[1]))
+
+
+def _fit_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+    """A fit whose X (and y, where the caller has it there) is a hand-off slot (lane w1090d; MEMBER_DEVICE_X_FIT,
+    MEMBER_DEVICE_Y_FIT): `_fit` on the slots' words, which the image's uploads and the passes after the fit copy on the
+    device (core/fold_x_device.mojo `fold_x_fill`). X's finite test, the host admission's of a host X, is made there in
+    its words. What reads y on the host brings it home, counted: class weights (one host weight a row, made of its class),
+    several label outputs, and criterion='absolute_error', whose grower reads each node's median from the host words
+    (ensemble/forest_absolute_device.mojo `AbsDeviceFit`). Nothing of the slots is kept."""
+    if not member_handoff_finite(call[].route, call[].x):
+        raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
+    var saved = member_handoff_enter(call, estimator)
+    var y_words = List[Float32]()
+    try:
+        _handed_targets(slot, call)
+        var weighed = False
+        if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > FM_OPTION_CLASS_WEIGHT:
+            weighed = _F64P(unsafe_from_address=call[].params)[unsafe_offset=FM_OPTION_CLASS_WEIGHT] != Float64(FOREST_CW_NONE)
+        if slot[].classifier:
+            if weighed or call[].y.cols != 1:
+                member_y_home(call, y_words)
+        elif _fitted_criterion(slot) == FM_CRIT_ABSOLUTE:
+            member_y_home(call, y_words)
+        _fit(slot, call, estimator)
+    finally:
+        saved.restore(call)
+    _ = len(y_words)  # read through the call's view above
+
+
 def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
     # THE GIL RULE: the route entry is marked once per operation; the image
     # then runs its fit and walks with no release (ensemble/forest_entry.mojo).
@@ -2083,8 +2142,10 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # A caller that hands X column-major (MEMBER_X_F_ORDER: the public door's own layout rule, which also sends a
     # tree-ID shard and any X that is not C-order float32 column-major) gets the column-major entry on its words,
     # no second copy.
+    # (lane w1090d) A hand-off X (a negative word) holds rows: the row-major entry of every fit copies the slot and
+    # transposes it on the device (ensemble/device_layout.mojo `upload_forest_x`), as XF_FIT_ROWS does its rows.
     var thin = rows <= 1 or cols <= 1
-    var column_major = x_f_order or (not on_device and (thin or (not slot[].et and (weighted or importances
+    var column_major = x_f_order or (not on_device and x_rows_addr >= 0 and (thin or (not slot[].et and (weighted or importances
                                                                                     or slot[].oob))))
     var x_cols = List[Float32]()
     var x_addr = x_rows_addr
@@ -2666,6 +2727,9 @@ comptime FM_CRIT_ABSOLUTE = 3
 #: extra_trees.json): scikit-learn 1.9 deprecates it and computes squared_error's splits, so every reader below sees
 #: the squared error's code (`_fitted_criterion`) and the fit adds scikit-learn's FutureWarning as a notice
 comptime FM_CRIT_FRIEDMAN = 9
+#: the two criteria that need y > 0 (xtrees/trees_member_admit.mojo's codes, both layouts)
+comptime _CRIT_GAMMA = 5
+comptime _CRIT_INVERSE_GAUSSIAN = 6
 comptime FM_CRIT_SQUARED = 2
 
 
@@ -4838,6 +4902,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
                 mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT  # (dst: lane w1027, `_predict_handed`)
+                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT  # (lane w1090d: `_fit_handed`)
                 if known[].classifier and not known[].mo.multi():
                     mask |= MEMBER_CODES_OF_PROBA  # (the first largest of the float32 vote: `forest_argmax_row`)
         return mask
@@ -5006,7 +5071,10 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         _log_in_place(call, estimator)
         return 0
     if operation == MEMBER_OP_FIT:
-        _fit(slot, call, estimator)
+        if member_is_handoff(call[].x):
+            _fit_handed(slot, call, estimator)
+        else:
+            _fit(slot, call, estimator)
     elif operation == MEMBER_OP_PREDICT:
         _predict(slot, call, False, estimator)
     elif operation == MEMBER_OP_PREDICT_PROBA:

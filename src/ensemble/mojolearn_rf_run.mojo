@@ -14,6 +14,7 @@ from core.hostptr import copy_f32, list_f32, list_i32
 from ensemble.device_layout import device_has_nan_f32, upload_forest_x, forest_x_from_device_rows
 from core.device_store import DeviceStore
 from core.fold_x_word import fold_x_slot
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32  # (lane w1090d) a fit's y in a hand-off slot
 from ensemble.dart_member import launch_dart_member_x, launch_dart_member_y
 from ensemble.ada_rounds import (
     AdaState,
@@ -1017,8 +1018,9 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
     bt.stop_host("bind_ctx_create", t_s)
     t_s = bt.start()
     # lane vdf2-tail2: a negative label word on XF_FIT_ROWS is the store
-    # slot of the base's codes (taken on the device below: no host labels)
-    var y_dev = ROWS and params.y < 0
+    # slot of the base's codes (taken on the device below: no host labels);
+    # (lane w1090d) on a plain fit it is the fit's own codes in a hand-off slot
+    var y_dev = params.y < 0
     var hy = ctx.enqueue_create_host_buffer[CLT](1 if y_dev else n_rows)
     ctx.synchronize()
     bt.stop_host("bind_pinned_alloc", t_s)
@@ -1055,7 +1057,10 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
     var n_fit = n_rows
     var dy = ctx.enqueue_create_buffer[CLT](n_rows)
     if y_dev:
-        rf_store_rows_y[CLT](ctx, params.y, params.x, n_rows, dy)
+        comptime if ROWS:
+            rf_store_rows_y[CLT](ctx, params.y, params.x, n_rows, dy)
+        else:
+            fold_x_fill_i32(ctx, dy, params.y, n_rows)
     else:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=hy.unsafe_ptr())
     # The host weights drive sampling; non-bootstrap objectives read the
@@ -1195,8 +1200,9 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
     bt.stop_host("bind_ctx_create", t_s)
     t_s = bt.start()
     # lane vdf2-tail2: a negative label word on XF_FIT_ROWS is the store
-    # slot of the base's targets (taken on the device below: no host labels)
-    var y_dev = ROWS and params.y < 0
+    # slot of the base's targets (taken on the device below: no host labels);
+    # (lane w1090d) on a plain fit it is the fit's own targets in a hand-off slot
+    var y_dev = params.y < 0
     var hy = ctx.enqueue_create_host_buffer[RLT](1 if y_dev else n_rows)
     ctx.synchronize()
     bt.stop_host("bind_pinned_alloc", t_s)
@@ -1228,7 +1234,10 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
     var n_fit = n_rows
     var dy = ctx.enqueue_create_buffer[RLT](n_rows)
     if y_dev:
-        rf_store_rows_y[RLT](ctx, params.y, params.x, n_rows, dy)
+        comptime if ROWS:
+            rf_store_rows_y[RLT](ctx, params.y, params.x, n_rows, dy)
+        else:
+            fold_x_fill(ctx, dy, params.y, n_rows)
     else:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=hy.unsafe_ptr())
     var dsw = ctx.enqueue_create_buffer[DT](max(1, n_rows if weighted else 0))

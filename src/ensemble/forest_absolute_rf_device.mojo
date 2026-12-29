@@ -49,8 +49,9 @@ def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> In
     var seed = params.seed
     var bins = params.bmax
     var bootstrap = args.i(11) != 0
-    if args.x <= 0 or args.y <= 0 or args.weights < 0:
-        raise Error("NotImplementedError: rf_regressor_fit: criterion='absolute_error' reads X, y and the weights "
+    # (lane w1090d) X may be a hand-off slot's word (`upload_forest_x`); the medians are read from y's host words
+    if args.x == 0 or (args.x < 0 and not row_major) or args.y <= 0 or args.weights < 0:
+        raise Error("NotImplementedError: rf_regressor_fit: criterion='absolute_error' reads y and the weights "
             + "from the host (a fit on rows of the image's device store is not served)")
     var ctx = process_ctx[RF_CTX_SLOT]()
     var dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
