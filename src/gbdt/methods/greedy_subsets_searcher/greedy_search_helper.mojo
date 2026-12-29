@@ -5119,6 +5119,7 @@ struct TSynchronizedSymmetricLevelState(Movable):
                 workspace.skip.unsafe_ptr(), Int32(self.layout.hist_cells),
                 workspace.bff.unsafe_ptr(), workspace.ffw.unsafe_ptr(),
                 workspace.hist.unsafe_ptr(), workspace.part_stats.unsafe_ptr(),
+                Int32(self.stat_count),
                 iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
                 iso.d_cell_sign.unsafe_ptr(), Int32(self.live_leaves),
                 l2_leaf_reg, Float32(0.0), level_seed,
@@ -5132,6 +5133,7 @@ struct TSynchronizedSymmetricLevelState(Movable):
                 workspace.skip.unsafe_ptr(), Int32(self.layout.hist_cells),
                 workspace.bff.unsafe_ptr(), workspace.ffw.unsafe_ptr(),
                 workspace.hist.unsafe_ptr(), workspace.part_stats.unsafe_ptr(),
+                Int32(self.stat_count),
                 iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
                 iso.d_cell_sign.unsafe_ptr(), Int32(self.live_leaves),
                 l2_leaf_reg, score_std_dev, level_seed,
@@ -5485,14 +5487,8 @@ def search_projected_symmetric_level[
 ) raises -> Bool:
     """(lane w1089f) `search_synchronized_symmetric_level` for a fit with
     monotone constraints: the same steps with the projected score
-    (`enqueue_score_projected`), on a grid cut to its scratch. One output
-    only (the fit's admission)."""
-    if state.stat_count != 2:
-        raise Error(
-            "monotone_constraints on symmetric trees: the level search needs a"
-            " loss of one dimension (an internal bookkeeping fault; please"
-            " report it)"
-        )
+    (`enqueue_score_projected`), on a grid cut to its scratch. The outputs of
+    MultiRMSE are projected one at a time (`isotonic_body` rule 6)."""
     _ = state.enqueue_pre_score[hist2_smem_mode](
         ctx, row_index, stats, use_subtraction, trace, times, tree_tag
     )
@@ -6066,10 +6062,10 @@ def run_tree_layout_traced[
         # (lane w1089d) the monotone score launch's blocks: the plain ones,
         # cut to its scratch (`isotonic_device.iso_score_blocks`); the winner
         # reduce after it reads as many. Once per tree.
-        if not iso_search.__bool__() or stat_count != 2:
+        if not iso_search.__bool__() or multiclass_optimization:
             raise Error(
                 "monotone_constraints on symmetric trees: the search needs"
-                " the fit's monotone buffers and a loss of one dimension (an"
+                " the fit's monotone buffers and no multiclass loss (an"
                 " internal bookkeeping fault; please report it)"
             )
         if enqueue_only:
@@ -6693,6 +6689,7 @@ def run_tree_layout_traced[
                     iso_skip, Int32(hist_cells_per_leaf),
                     bff.unsafe_ptr(), ffw.unsafe_ptr(),
                     hist.unsafe_ptr(), part_stats.unsafe_ptr(),
+                    Int32(stat_count),
                     iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
                     iso.d_cell_sign.unsafe_ptr(),
                     Int32(n_live),
@@ -6711,6 +6708,7 @@ def run_tree_layout_traced[
                     iso_skip, Int32(hist_cells_per_leaf),
                     bff.unsafe_ptr(), ffw.unsafe_ptr(),
                     hist.unsafe_ptr(), part_stats.unsafe_ptr(),
+                    Int32(stat_count),
                     iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
                     iso.d_cell_sign.unsafe_ptr(),
                     Int32(n_live),

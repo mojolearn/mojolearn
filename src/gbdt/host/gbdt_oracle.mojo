@@ -3063,6 +3063,7 @@ def _greedy_gains(
 def _iso_gains_range[cosine: Bool](
     hist: MutPointer[Float32, MutAnyOrigin],
     hist_cells: Int,
+    stat_count: Int,
     part_stats: MutPointer[Float32, MutAnyOrigin],
     n_live: Int,
     lambda_l2: Float32,
@@ -3086,10 +3087,12 @@ def _iso_gains_range[cosine: Bool](
     for bf in range(lo, hi):
         var score = Float32(0.0)
         var denum_sqr = Float32(1e-10)
-        iso_candidate_sums[cosine](
-            hist, part_stats, hist_cells, bf, order, n_live, run,
-            cell_sign.unsafe_load(bf), lambda_l2, stack_p, 0, score, denum_sqr,
-        )
+        for plane in range(1, stat_count):  # driver-loop: over the outputs (one gradient plane each)
+            iso_candidate_sums[cosine](
+                hist, part_stats, hist_cells, stat_count, plane, bf, order,
+                n_live, run, cell_sign.unsafe_load(bf), lambda_l2, stack_p, 0,
+                score, denum_sqr,
+            )
         gains[unsafe_offset=bf] = iso_finish_gain[cosine](
             score, denum_sqr, score_std_dev, level_seed, bf_feature[unsafe_offset=bf],
             Float32(1.0),
@@ -3110,6 +3113,8 @@ def _iso_gains(
     order: List[UInt32],
     run: Int,
     cell_sign: List[Int32],
+    # the stats planes: 1 + the loss's outputs (lane w1089h: MultiRMSE)
+    stat_count: Int = 2,
 ) raises -> List[Float32]:
     """(lane w1089d) `_greedy_gains` for a fit with monotone constraints on
     symmetric trees: `iso_optimal_splits_kernel` for every bin-feature, each
@@ -3121,7 +3126,7 @@ def _iso_gains(
 
     THE SPLIT: the unit is one candidate, the device's thread; a task takes a
     run of candidates (`_iso_gains_range`) with its own pools, the count from
-    `_gbdt_units` over `8 x leaves x candidates` operations."""
+    `_gbdt_units` over `8 x outputs x leaves x candidates` operations."""
     var gains = List[Float32](length=hist_cells, fill=Float32(0.0))
     if hist_cells == 0:
         return gains^
@@ -3137,7 +3142,7 @@ def _iso_gains(
             " the cells' signs are short (an internal bookkeeping fault;"
             " please report it)"
         )
-    var units = _gbdt_units(hist_cells, 8 * n_live * hist_cells)
+    var units = _gbdt_units(hist_cells, 8 * (stat_count - 1) * n_live * hist_cells)
     var chunk = (hist_cells + units - 1) // units
     var hp = rebind[MutPointer[Float32, MutAnyOrigin]](hist.unsafe_ptr())
     var pp = rebind[MutPointer[Float32, MutAnyOrigin]](part_stats.unsafe_ptr())
@@ -3147,15 +3152,15 @@ def _iso_gains(
     var fp = rebind[GbdtIntPtr](bf_feature.unsafe_ptr())
     var std = Float32(0.0) if l2_score else score_std_dev
 
-    def candidates(unit: Int) {imm chunk, imm hist_cells, imm n_live, imm lambda_l2, imm std, imm level_seed, imm l2_score, imm run, imm hp, imm pp, imm op, imm cp, imm gp, imm fp}:
+    def candidates(unit: Int) {imm chunk, imm hist_cells, imm stat_count, imm n_live, imm lambda_l2, imm std, imm level_seed, imm l2_score, imm run, imm hp, imm pp, imm op, imm cp, imm gp, imm fp}:
         if l2_score:
             _iso_gains_range[False](
-                hp, hist_cells, pp, n_live, lambda_l2, std, level_seed, fp,
+                hp, hist_cells, stat_count, pp, n_live, lambda_l2, std, level_seed, fp,
                 op, run, cp, gp, unit * chunk, min((unit + 1) * chunk, hist_cells),
             )
         else:
             _iso_gains_range[True](
-                hp, hist_cells, pp, n_live, lambda_l2, std, level_seed, fp,
+                hp, hist_cells, stat_count, pp, n_live, lambda_l2, std, level_seed, fp,
                 op, run, cp, gp, unit * chunk, min((unit + 1) * chunk, hist_cells),
             )
 
@@ -4704,10 +4709,10 @@ def _tree_ctr_levels_host[
     # (lane w1089f) the levels' signs so far; the `monotone` instantiation's
     var iso_signs = List[Int32]()
     comptime if monotone:
-        if stat_count != 2 or len(cell_signs) != hist_cells:
+        if multiclass_optimization or len(cell_signs) != hist_cells:
             raise Error(
                 "monotone_constraints on symmetric trees: the level search"
-                " takes a loss of one dimension and a sign a cell (an internal"
+                " takes no multiclass loss and a sign a cell (an internal"
                 " bookkeeping fault; please report it)"
             )
     for depth in range(max_depth):
@@ -4787,12 +4792,13 @@ def _tree_ctr_levels_host[
         var gains: List[Float32]
         comptime if monotone:
             # (lane w1089f) every candidate under the projection, in the
-            # linear order of the tree so far (one output: the admission)
+            # linear order of the tree so far, one output at a time
             var iso_order = iso_linear_order(iso_signs)
             gains = _iso_gains(
                 score_function, hist, hist_cells, part_stats, n_live,
                 l2_leaf_reg, score_std_dev, level_seed, bf_feature,
                 iso_order, 1 << iso_level_masks(iso_signs)[2], cell_signs,
+                stat_count,
             )
         else:
             if stat_count != 2:

@@ -112,6 +112,8 @@ from gbdt.options.split_constraints_text import split_constraints_of_text
 from gbdt.options.split_constraints_request import (
     grouped_rule_loss,  # lane w1089g
     split_constraints_text_sets,  # lane w1070
+    symmetric_monotone_loss,  # lane w1089h
+    symmetric_monotone_plain_loss,  # lane w1089h
     symmetric_rule_loss,  # lane w1089f
 )
 from gbdt.host.gbdt_oracle_stages import gbdt_host_fit_stages  # lane w707
@@ -419,7 +421,7 @@ def _symmetric_monotone_admit(spec: TSplitConstraints, params: GbdtFitArgs, sear
                 raise Error("Monotone constraints may be imposed only on float features.")
     spec.check_symmetric_fit(
         n_features, List[Bool](),
-        symmetric_rule_loss(params.strs[0]),
+        symmetric_monotone_loss(params.strs[0]),
         params.strs[0] == String("MultiClass") or params.strs[0] == String("MultiClassOneVsAll"),
         True,
         params.i(17) == GBDT_LEAF_EXACT,
@@ -447,7 +449,7 @@ def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List
             # in the device fit's words; (lane w1089g) the arms that call this
             # serve them, but for the ranking losses' (refused there)
             _symmetric_monotone_admit(
-                spec[0], params, not grouped_rule_loss(params.strs[0])
+                spec[0], params, not symmetric_monotone_plain_loss(params.strs[0])
             )
         if spec[0].sized:
             # (lane w1089d) model_size_reg by the one admission body, in the
@@ -1777,7 +1779,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         if sym_monotone:
             _symmetric_monotone_admit(
                 split_constraints[0], params,
-                params.i(26) == 0 or not grouped_rule_loss(params.strs[0]),
+                params.i(26) == 0 or not symmetric_monotone_plain_loss(params.strs[0]),
             )
         if (
             params.strs[0] != String("RMSE")
@@ -2809,7 +2811,38 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # to, as `train` resolves it
         var from_average = boost_from_average == 1 or (is_multi_rmse and boost_from_average == -1)
         var multi_fit: GbdtHostMultiFit
-        if level_draws:
+        if sym_monotone and level_draws:
+            # (lane w1089h) monotone constraints on MultiRMSE's symmetric
+            # trees with rsm below 1: the two loops below in one
+            multi_fit = gbdt_multi_host_fit[True, True](
+                x, y, n_rows, n_features, p,
+                multi_objective,
+                class_weights, multi_ev^, sym_boot_kind, sym_boot_param,
+                random_strength, target_dim, row_weights, feature_fraction,
+                score_function,
+                flags, permutation_count, ctr_permutation_id, max_ctr_complexity,
+                multi_leaf_method, multi_iterations,
+                use_pointwise_searcher=use_pointwise, warm=warm,
+                from_shares=from_average,
+                level_rsm=level_rsm, draw_seed=level_seed,
+                split_constraints=split_constraints,
+            )
+        elif sym_monotone:
+            # (lane w1089h) monotone constraints on MultiRMSE's symmetric
+            # trees: the loop that scores under the projection
+            multi_fit = gbdt_multi_host_fit[False, True](
+                x, y, n_rows, n_features, p,
+                multi_objective,
+                class_weights, multi_ev^, sym_boot_kind, sym_boot_param,
+                random_strength, target_dim, row_weights, feature_fraction,
+                score_function,
+                flags, permutation_count, ctr_permutation_id, max_ctr_complexity,
+                multi_leaf_method, multi_iterations,
+                use_pointwise_searcher=use_pointwise, warm=warm,
+                from_shares=from_average,
+                split_constraints=split_constraints,
+            )
+        elif level_draws:
             # (lane w1074b) rsm below 1: the loop that draws features a level
             multi_fit = gbdt_multi_host_fit[True](
                 x, y, n_rows, n_features, p,

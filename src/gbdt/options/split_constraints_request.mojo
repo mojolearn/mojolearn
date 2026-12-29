@@ -52,6 +52,22 @@ def symmetric_rule_loss(loss: String) -> Bool:
     )
 
 
+def symmetric_monotone_loss(loss: String) -> Bool:
+    """(lane w1089h) The losses monotone_constraints on symmetric trees are
+    served for: `symmetric_rule_loss`'s and MultiRMSE, whose candidates are
+    projected one output at a time and whose leaves are not
+    (`greedy_subsets_searcher/isotonic_body.mojo` rule 6). One body for the
+    constructor's refusal and both columns' admissions; asked once per fit."""
+    return symmetric_rule_loss(loss) or loss == "MultiRMSE"
+
+
+def symmetric_monotone_plain_loss(loss: String) -> Bool:
+    """(lane w1089h) Those of `symmetric_monotone_loss` that take the
+    constraints with boosting_type Plain and the default searcher alone: the
+    ranking losses and MultiRMSE."""
+    return grouped_rule_loss(loss) or loss == "MultiRMSE"
+
+
 def grouped_rule_loss(loss: String) -> Bool:
     """(lane w1089g) The losses of `symmetric_rule_loss` that read query
     groups, whose Ordered and pointwise fits do not carry model_size_reg

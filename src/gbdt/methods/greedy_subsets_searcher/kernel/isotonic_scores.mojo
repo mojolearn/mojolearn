@@ -116,6 +116,7 @@ def iso_optimal_splits_kernel[
     feature_weights: MutPointer[Float32, MutAnyOrigin],
     histograms: MutPointer[Float32, MutAnyOrigin],
     part_stats: MutPointer[Float32, MutAnyOrigin],
+    stat_count_in: Int32,
     order: MutPointer[UInt32, MutAnyOrigin],
     meta: MutPointer[UInt32, MutAnyOrigin],
     bf_sign: MutPointer[Int32, MutAnyOrigin],
@@ -129,9 +130,9 @@ def iso_optimal_splits_kernel[
     out_bin: MutPointer[UInt32, MutAnyOrigin],
 ):
     """`compute_optimal_splits_kernel` for a fit with monotone constraints on
-    symmetric trees, at two stat planes (the weights, then the gradients):
-    each candidate's leaves are folded through `iso_candidate_sums`
-    (`isotonic_body` rule 3) in place of the plain two `AddLeaf`s a leaf. The
+    symmetric trees: each candidate's leaves are folded through
+    `iso_candidate_sums` (`isotonic_body` rule 3), one output after another
+    (rule 6), in place of the plain two `AddLeaf`s a leaf and output. The
     grid, the candidate a thread takes, the skip bytes, the feature weights,
     the tail (`iso_finish_gain`), the block winner and its tie rule (the
     smaller cell) and the outputs are that kernel's. `stack` holds
@@ -150,6 +151,7 @@ def iso_optimal_splits_kernel[
     )
 
     var bin_feature_count = Int(bin_feature_count_in)
+    var stat_count = Int(stat_count_in)
     var p_count = Int(p_count_in)
     var tid = Int(thread_idx.x)
     var run = Int(meta.unsafe_load(0))
@@ -171,11 +173,13 @@ def iso_optimal_splits_kernel[
 
         var score = Float32(0.0)
         var denum_sqr = Float32(1e-10)
-        iso_candidate_sums[cosine](
-            histograms, part_stats, bin_feature_count, bin_feature_id, order,
-            p_count, run, bf_sign.unsafe_load(bin_feature_id), lambda_l2,
-            stack, base, score, denum_sqr,
-        )
+        for plane in range(1, stat_count):  # the outputs (one gradient plane each)
+            iso_candidate_sums[cosine](
+                histograms, part_stats, bin_feature_count, stat_count, plane,
+                bin_feature_id, order, p_count, run,
+                bf_sign.unsafe_load(bin_feature_id), lambda_l2,
+                stack, base, score, denum_sqr,
+            )
         var feature_id = Int(bf_feature_id.unsafe_load(bin_feature_id))
         var gain = iso_finish_gain[cosine](
             score, denum_sqr, score_std_dev, global_seed, feature_id,

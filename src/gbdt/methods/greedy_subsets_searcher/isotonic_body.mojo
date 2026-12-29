@@ -71,6 +71,17 @@ rule below reproduces by hand; gbdt/PROVENANCE.md):
    the Depthwise and Lossguide trees' constraints are LightGBM's rule
    (`leafwise_score_body.mojo`), which has no shrink.
 
+6. SEVERAL OUTPUTS (MultiRMSE; lane w1089h). A candidate's values are
+   projected ONE OUTPUT AT A TIME, each output's line by its own means at the
+   leaves' one weight, and the sums over the outputs are the candidate's score
+   (Q42 of ~/mojolearn-evidence/w1089/probes7.txt, 400 random tables of real
+   targets: this rule picks CatBoost's split on 399 under Cosine, the next one
+   on 347). THE LEAVES ARE NOT PROJECTED: on all 400 the printed leaf values
+   are the two sides' own, falling ones included, so rule 4 is not this
+   fit's. The model shrink is (Q42's last line: three trees at learning_rate
+   0.5 print 0.660016667 = 0.666666667 x 0.995 x 0.995 in the first), over
+   every output's prediction and start.
+
 What CatBoost refuses is refused in its words by the fit's admission
 (`gbdt/options/split_constraints_admission.mojo`): a sign on a categorical
 feature, MultiClass, the Exact leaf estimate.
@@ -297,6 +308,8 @@ def iso_candidate_sums[cosine: Bool](
     histograms: MutPointer[Float32, MutAnyOrigin],
     part_stats: MutPointer[Float32, MutAnyOrigin],
     hist_cells: Int,
+    stat_count: Int,
+    plane: Int,
     bf: Int,
     order: MutPointer[UInt32, MutAnyOrigin],
     n_live: Int,
@@ -308,12 +321,14 @@ def iso_candidate_sums[cosine: Bool](
     mut score: Float32,
     mut denum_sqr: Float32,
 ):
-    """Candidate cell `bf` of a level of `n_live` leaves (rule 3) into
-    `score` / `denum_sqr`, which the caller starts at 0 and 1e-10 as the
-    plain score kernel does. `order` is the level's linear order
-    (`n_live` leaf indices, subtrees of `run`), `cand_sign` the sign of the
-    candidate's column (0: free). `histograms` and `part_stats` are the plain
-    kernel's, two planes (the weights, then the gradients): a cell holds the
+    """Candidate cell `bf` of a level of `n_live` leaves (rule 3), its output
+    of gradient plane `plane`, into `score` / `denum_sqr`, which the caller
+    starts at 0 and 1e-10 as the plain score kernel does and hands to each
+    output in turn (rule 6; one output: plane 1). `order` is the level's
+    linear order (`n_live` leaf indices, subtrees of `run`), `cand_sign` the
+    sign of the candidate's column (0: free). `histograms` and `part_stats`
+    are the plain kernel's, `stat_count` planes (the weights, then a plane of
+    gradients an output): a cell holds the
     side at or below the border, and the other side is the leaf's total less
     it, with the plain kernel's own statements. `stack[base ...]` is this
     caller's scratch of `2 * n_live` pools."""
@@ -325,11 +340,11 @@ def iso_candidate_sums[cosine: Bool](
             # one line: each leaf's two sides next to each other
             for k in range(first, first + run):  # one subtree's leaves, in line
                 var leaf = Int(order.unsafe_load(k))
-                var leaf_base = leaf * 2 * hist_cells
+                var leaf_base = leaf * stat_count * hist_cells
                 var weight_left = max(histograms.unsafe_load(leaf_base + bf), Float32(0.0))
-                var weight_right = ftz(max(part_stats.unsafe_load(2 * leaf) - weight_left, Float32(0.0)))
-                var sum_left = histograms.unsafe_load(leaf_base + hist_cells + bf)
-                var sum_right = ftz(part_stats.unsafe_load(2 * leaf + 1) - sum_left)
+                var weight_right = ftz(max(part_stats.unsafe_load(stat_count * leaf) - weight_left, Float32(0.0)))
+                var sum_left = histograms.unsafe_load(leaf_base + plane * hist_cells + bf)
+                var sum_right = ftz(part_stats.unsafe_load(stat_count * leaf + plane) - sum_left)
                 if cand_sign > Int32(0):
                     iso_push(stack, base, top, sum_left, weight_left, lambda_l2)
                     iso_push(stack, base, top, sum_right, weight_right, lambda_l2)
@@ -341,18 +356,18 @@ def iso_candidate_sums[cosine: Bool](
             # two subtrees: the sides at or below the border, then the others
             for k in range(first, first + run):  # one subtree's leaves, in line
                 var leaf = Int(order.unsafe_load(k))
-                var leaf_base = leaf * 2 * hist_cells
+                var leaf_base = leaf * stat_count * hist_cells
                 var weight_left = max(histograms.unsafe_load(leaf_base + bf), Float32(0.0))
-                var sum_left = histograms.unsafe_load(leaf_base + hist_cells + bf)
+                var sum_left = histograms.unsafe_load(leaf_base + plane * hist_cells + bf)
                 iso_push(stack, base, top, sum_left, weight_left, lambda_l2)
             iso_flush[cosine](stack, base, top, score, denum_sqr)
             for k in range(first, first + run):  # one subtree's leaves, in line
                 var leaf = Int(order.unsafe_load(k))
-                var leaf_base = leaf * 2 * hist_cells
+                var leaf_base = leaf * stat_count * hist_cells
                 var weight_left = max(histograms.unsafe_load(leaf_base + bf), Float32(0.0))
-                var weight_right = ftz(max(part_stats.unsafe_load(2 * leaf) - weight_left, Float32(0.0)))
-                var sum_left = histograms.unsafe_load(leaf_base + hist_cells + bf)
-                var sum_right = ftz(part_stats.unsafe_load(2 * leaf + 1) - sum_left)
+                var weight_right = ftz(max(part_stats.unsafe_load(stat_count * leaf) - weight_left, Float32(0.0)))
+                var sum_left = histograms.unsafe_load(leaf_base + plane * hist_cells + bf)
+                var sum_right = ftz(part_stats.unsafe_load(stat_count * leaf + plane) - sum_left)
                 iso_push(stack, base, top, sum_right, weight_right, lambda_l2)
             iso_flush[cosine](stack, base, top, score, denum_sqr)
 

@@ -96,7 +96,7 @@ from gbdt.gbdt_config_run import (
 )
 from gbdt.options.split_constraints_request import (
     SplitConstraintsRequest, MONOTONE_METHOD_ADVANCED, MONOTONE_METHOD_BASIC, MONOTONE_METHOD_BASIC_NAMED,
-    MONOTONE_METHOD_INTERMEDIATE, symmetric_rule_loss,
+    MONOTONE_METHOD_INTERMEDIATE, symmetric_monotone_loss, symmetric_monotone_plain_loss,
 )
 from gbdt.options.ctr_descriptions import ctr_descriptions_words  # lane w1089g: simple_ctr, combinations_ctr
 from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='PFound'
@@ -1662,21 +1662,20 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
             raise Error("ValueError: mojolearn: Monotone constraints is unsupported for multiclass.")
         if _is(method, "Exact"):
             raise Error("ValueError: mojolearn: Monotone constraints are unsupported for Exact leaves estimation method.")
-        if not symmetric_rule_loss(_str(loss)):
+        if not symmetric_monotone_loss(_str(loss)):
             raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' support "
-                + "CatBoost's losses of one output, not 'MultiRMSE', 'lambdarank' or 'rank_xendcg', got loss_function="
-                + _repr(loss))
+                + "CatBoost's losses, not 'lambdarank' or 'rank_xendcg', got loss_function=" + _repr(loss))
         # ((lane w1089g) the method left unset is each loss's own, 'Gradient' for MAE, Quantile and MAPE, whose own is
         # 'Exact': gbdt/gbdt_config_run.mojo `gbdt_apply_constraints`)
         if not _is_none(method) and not (_is(method, "Newton") or _is(method, "Gradient")):
             raise Error("ValueError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' require "
                 + "leaf_estimation_method 'Newton' or 'Gradient' (None resolves to the loss's own of the two), got "
                 + _repr(method))
-        # ((lane w1089g) both serve every loss but the ranking ones)
-        if (_is(v[_BOOSTING], "Ordered") or _truthy(v[_POINTWISE])) and _in(loss, _querywise_losses()):
+        # ((lane w1089g) both serve every loss but the ranking ones and MultiRMSE)
+        if (_is(v[_BOOSTING], "Ordered") or _truthy(v[_POINTWISE])) and symmetric_monotone_plain_loss(_str(loss)):
             raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' and a "
-                + "ranking loss run boosting_type='Plain' with the default searcher; leave boosting_type='Ordered' and "
-                + "use_pointwise_searcher out")
+                + "ranking loss or 'MultiRMSE' run boosting_type='Plain' with the default searcher; leave "
+                + "boosting_type='Ordered' and use_pointwise_searcher out")
         return
     if symmetric:
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "

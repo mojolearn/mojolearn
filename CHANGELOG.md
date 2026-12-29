@@ -153,11 +153,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   background data of trees whose leaves hold unequal weights differ from before.
 - **`monotone_constraints` with `grow_policy='SymmetricTree'`** in `GradientBoosting`, which was refused: CatBoost's
   symmetric trees under its own rule (no split is left out; the leaf values are held to the constraint), for
-  CatBoost's losses of one output, the ranking losses included (`'MAE'`, `'Quantile'` and `'MAPE'` take
+  CatBoost's losses of one output, the ranking losses included, and `'MultiRMSE'`, whose splits follow the constraint
+  and whose leaf values, as CatBoost's, are not held to it (`'MAE'`, `'Quantile'` and `'MAPE'` take
   `leaf_estimation_method='Gradient'` when it is left unset), numeric features beside categorical ones and their
   combinations (`max_ctr_complexity`, 4 when left unset, as without a constraint), with or without `rsm`, with
-  `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher` (the ranking losses: `'Plain'` and the default
-  searcher). As CatBoost does for such a fit, the model so far is multiplied by `1 - 0.01 * learning_rate` before every
+  `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher` (the ranking losses and `'MultiRMSE'`: `'Plain'` and
+  the default searcher). As CatBoost does for such a fit, the model so far is multiplied by `1 - 0.01 * learning_rate` before every
   tree after the first. With `grow_policy` left unset a constrained fit grows `'Depthwise'` trees as before.
 - **`model_size_reg`** in `GradientBoosting`, CatBoost's parameter: a split on a category statistic that neither the
   model nor the tree being grown has used yet is scored down by

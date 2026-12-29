@@ -4519,7 +4519,10 @@ def fit_with_test[
         leaf_constrained = False
         if (
             non_symmetric
-            or approx_dim != 1 or len(split_constraints) != 1
+            # ((lane w1089h) MultiRMSE alone of the losses of several outputs,
+            # with the greedy searcher: `isotonic_body` rule 6)
+            or (approx_dim != 1 and (objective != OBJECTIVE_MULTIRMSE or use_pointwise_searcher))
+            or len(split_constraints) != 1
             or not split_constraints[0].symmetric_monotone()
             or len(split_constraints[0].monotone) != len(fold_counts)
         ):
@@ -6827,19 +6830,25 @@ def fit_with_test[
             # never looked at them.
             var sym_defer_est = False
             comptime if IDN_GBDT_SYM_EST_DEFER_DRAIN:
-                sym_defer_est = perm_count == 1 and not has_test
+                # (`not monotone`: a compile-time word)
+                sym_defer_est = (not monotone) and perm_count == 1 and not has_test
             comptime if monotone:
                 # (lane w1089d) the grown tree's linear order, staged once
                 # for the tree's estimation tasks (one copy; each task's own
                 # drain settles it before the next tree stages again)
-                iso_fit[0].stage_leaf_order(ctx, splits)
+                if approx_dim == 1:
+                    iso_fit[0].stage_leaf_order(ctx, splits)
             for p in range(perm_count):
                 var pv = List[Float32]()
                 comptime if monotone:
                     # (lane w1089d) the tasks of the branches below, each
                     # walk projected onto the constraint
-                    # (`_estimate_and_apply[True]`)
-                    if p == learn_p:
+                    # (`_estimate_and_apply[True]`). (lane w1089h) The leaves
+                    # of a loss of several outputs are not projected
+                    # (`isotonic_body` rule 6): its tasks are the plain ones
+                    # below
+                    var iso_task = approx_dim == 1
+                    if iso_task and p == learn_p:
                         # (lane w1089f) the grouped losses' buffers, as the
                         # plain task below takes them
                         var iso_query = Optional[QuerywiseTargetBuffers]()
@@ -6877,7 +6886,7 @@ def fit_with_test[
                             rank_derivatives=iso_rank^,
                             iso=Optional(iso_fit[0].leaf_order()),
                         )
-                    else:
+                    elif iso_task:
                         var iso_bins = ctx.enqueue_create_buffer[DType.uint32](
                             n_rows
                         )
@@ -6904,12 +6913,13 @@ def fit_with_test[
                             est_ws,
                             iso=Optional(iso_fit[0].leaf_order()),
                         )
-                    if p == est_p:
-                        leaf_values.clear()
-                        # driver-loop: over the leaf values (leaves x approx_dim)
-                        for i in range(len(pv)):
-                            leaf_values.append(pv[i])
-                    continue
+                    if iso_task:
+                        if p == est_p:
+                            leaf_values.clear()
+                            # driver-loop: over the leaf values (leaves x approx_dim)
+                            for i in range(len(pv)):
+                                leaf_values.append(pv[i])
+                        continue
                 if p == learn_p:
                     var q_est = Optional[QuerywiseTargetBuffers]()
                     if is_querywise:

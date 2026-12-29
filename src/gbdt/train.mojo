@@ -198,7 +198,9 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
 from gbdt.options.split_constraints_admission import split_constraints_rows_rule
-from gbdt.options.split_constraints_request import grouped_rule_loss, symmetric_rule_loss
+from gbdt.options.split_constraints_request import (
+    grouped_rule_loss, symmetric_monotone_loss, symmetric_monotone_plain_loss, symmetric_rule_loss,
+)
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.methods.ordered_boosting import OrderedBoostingOptions, OrderedFitOutput, fit_ordered
 # lane w1089d: Ordered boosting over query groups (the ranking losses)
@@ -1613,11 +1615,11 @@ def train(
                 raise Error("Monotone constraints may be imposed only on float features.")
         split_constraints[0].check_symmetric_fit(
             n_features, List[Bool](),
-            symmetric_rule_loss(loss),
+            symmetric_monotone_loss(loss),
             labels_multiclass,
             True,
             leaf_estimation_method == LEAF_ESTIMATION_EXACT,
-            (not ordered and not use_pointwise_searcher) or not grouped_rule_loss(loss),
+            (not ordered and not use_pointwise_searcher) or not symmetric_monotone_plain_loss(loss),
         )
     # (lane w1089d) CatBoost's model_size_reg, given: its admission, the one
     # body both columns call, before a border is computed. One test per fit;
@@ -4298,6 +4300,8 @@ def _iso_shrink_model(mut model: TAdditiveModel, learning_rate: Float32):
                 model.weak_models[t].leaf_values[i], iso_scales[t]
             )
     model.bias = model.bias * iso_scales[0]
+    for d in range(len(model.bias_rest)):  # small-loop(the other outputs' starts, MultiRMSE: rule 6)
+        model.bias_rest[d] = model.bias_rest[d] * iso_scales[0]
 
 
 def _tree_ctr_model_tail(
