@@ -469,6 +469,7 @@ from core.member_handed_dst import MemberMadeSlot
 from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: and a Pipeline on its y
 from ensemble.meta_pipeline_run import pipe_y_on_device
+from core.member_abi import member_kind_capabilities  # lane w1090e: a search's candidates' kind (`_search_y_there`)
 from core.member_device_io import member_device_x, member_words_view
 from neighbors.handed_slot import HandedSlot
 from core.sparse_result import dense_result_take
@@ -8555,6 +8556,30 @@ def _search_scope_end(scope: Int) -> String:
 
 
 def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE SEARCH KIND's fit (`_fit_search_scoped`), given its y where the fit reads it (lane w1090e): a y in a hand-off
+    slot stays there for a search that runs so (`_search_y_there`: `_fit_search_body` then hands the RUN the slot's word),
+    and comes home here, once and counted, for one that reads y on the host after all: permuted targets
+    (`msel_search_run_targets` gathers them from host words), or row weights given to a search scored by its members'
+    own score (the weighted share is the member's own sum). The call's view is put back on every way out. One compare
+    for a host y."""
+    if not member_is_handoff(call[].y):
+        _fit_search_scoped(slot, call)
+        return
+    var scored = _words_scored(slot[].words)
+    if _search_y_there(slot) and call[].targets == 0 and call[].y.cols == 1 and (scored or not call[].weights.given()):
+        _fit_search_scoped(slot, call)
+        return
+    var lent = call[].y
+    var home = member_handoff_home(call[].route, lent)
+    call[].y = MemberMatrix(member_words_view(home, lent.rows, lent.cols).data, lent.rows, lent.cols, lent.dtype)
+    try:
+        _fit_search_scoped(slot, call)
+    finally:
+        call[].y = lent
+        _ = len(home)  # read through its address by the fit above
+
+
+def _fit_search_scoped(slot: _SlotPtr, call: _CallPtr) raises:
     """THE SEARCH KIND's fit with THE CALL'S OWN RESIDENT SCOPE (above): a caller without a scope (every C caller) gets
     one for this fit only, on a device column where the fold rows may stay on the device (`slot[].flag`)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -8643,7 +8668,9 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     var classifier = slot[].kind == META_SEARCH_CLASSIFIER
     var outputs = max(call[].y.cols, 1)
     var k = call[].classes if classifier and outputs == 1 else 0
-    var y_at = call[].y.data
+    # (lane w1090e: a host y's address, or the word of the hand-off slot a y lent from a device lies in, which `_fit_search`
+    # leaves there only for a search that reads none of it below: no placed codes, no splitter, no permuted targets)
+    var y_at = member_x_word(call[].y)
     var placed = List[Int32]()
     var held_placed = List[List[Int32]]()  # held-out labels in the codes `placed` is of
     if k > 0 and len(slot[].search_from) > 0:
@@ -11839,8 +11866,67 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
             return 0
         return MEMBER_DEVICE_X_FIT
     if _search_kind(kind):
-        return _search_slot_bit(slot, call)
+        var reads_x = _search_slot_bit(slot, call)
+        # lane w1090e: y beside it, where the search runs with no row of y on the host (`_search_y_there`)
+        return reads_x | (MEMBER_DEVICE_Y_FIT if reads_x != 0 and _search_y_there(slot) else 0)
     return 0
+
+
+def _search_y_there(slot: _SlotPtr) -> Bool:
+    """MEMBER_DEVICE_Y_FIT of a search (lane w1090e), beside `_search_slot_bit`: its fit takes y in a hand-off slot and
+    reads no row of it on the host (model_selection/msel_search_run.mojo y IN A HAND-OFF SLOT). That is a search
+      over candidates of one image whose kind reads y in a slot: one estimator's kinds, or Pipelines (asked of a state of
+        the first candidate's kind, minted and released: the candidates' masks keep no bit from 2^48 up,
+        model_selection/meta_admit_search.mojo `one.mask`);
+      of y's own codes or targets: not one fitted on codes another meta-estimator placed, over a frozen classifier, over
+        an estimator that reads the label -1 as no label, or told which classes its rows hold (their passes read host
+        codes);
+      split by its int cv (the glue's fold writer reads the codes in their slot; a splitter's programs and a caller's
+        folds are admitted over a host y: core/member_host_door.mojo `_y_stays`), a halving search's schedule included;
+      scored on the device that holds y, by scorers of this numeric mode: named ones, the class's own row, or, scoring
+        None over a classifier that is no meta-estimator, the accuracy of its predict; any other own SCORE (a
+        regressor's, a Pipeline's) reads y at a host address.
+    Any other search is handed a host y by its caller, or brings a slot's home once (`_fit_search`). A few compares, the
+    scorers' word groups and one state minted, once per capability question and per fit given a y in a slot."""
+    if (len(slot[].search_from) > 0 or len(slot[].search_kept) > 0 or len(slot[].held_told) > 0 or len(slot[].kepts) > 0
+            or slot[].split.kind != MSEL_SPEC_NONE or len(slot[].fold_test) > 0 or slot[].unscored
+            or not slot[].metric.store or slot[].cluster.word == 0 or len(slot[].words) < META_SEARCH_WORDS
+            or len(slot[].base_plans) == 0):
+        return False
+    ref first = slot[].base_plans[0]
+    for c in range(1, len(slot[].base_plans)):  # small-loop(the candidates: one image)
+        if not _same_cache(slot[].base_plans[c], first):
+            return False
+    var leaf = first.family != MEMBER_FAMILY_ENSEMBLE
+    if not leaf:
+        if len(first.params) != META_PARAM_COUNT:
+            return False
+        var below = Int(first.params[0])
+        if below != META_PIPE_CLASSIFIER and below != META_PIPE_REGRESSOR:
+            return False
+    try:
+        var count = Int(slot[].words[META_SEARCH_COUNT])
+        var at = META_SEARCH_WORDS
+        var unread = List[Int32]()
+        for _ in range(max(count, 1)):  # small-loop(one word group per scorer)
+            var code = 0
+            var positive = -1
+            var opts = MselScorerOptions()
+            at = msel_scorer_group_read(slot[].words, at, code, positive, opts, unread)
+            if opts.tier != 0:
+                return False  # (the other numeric_mode's library has a store of its own)
+        var halving = msel_halving_ask_at(slot[].words, at)
+        if not halving and len(slot[].words) != at:
+            return False  # (a cross-validation tool's carrier: its caller's folds and host y)
+        if not _words_scored(slot[].words) and not (slot[].kind == META_SEARCH_CLASSIFIER and leaf):
+            return False
+        if not leaf and held_form(first):
+            return False  # (a search below the Pipeline is told which classes a fold holds, and may score by its own scorer)
+        if _unit_keeps_classes(first) or _semi_unit(first):
+            return False  # (a frozen classifier's classes, and rows of the label -1, are looked for in host codes)
+        return (member_kind_capabilities(first) & MEMBER_DEVICE_Y_FIT) != 0
+    except:
+        return False
 
 
 def _search_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
@@ -15321,7 +15407,11 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         # box run 0083, parity_a meta row 6); one compare per fit
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call[].x.rows)
                     + ", " + String(call[].y.rows) + "]")
-    if not y_free and not y_any and (not call[].y.dense_host(y_dtype) or call[].y.rows != call[].x.rows
+    # (lane w1090e: a search's y in a hand-off slot beside its X in one, one column of its dtype; `_fit_search` keeps it
+    # there or brings it home. One compare more for a search's fit, none for another kind's)
+    var y_slot = (_search_kind(slot[].kind) and member_is_handoff(call[].y) and member_is_handoff(call[].x)
+                  and call[].y.dtype == y_dtype and call[].y.cols == 1)
+    if not y_free and not y_any and ((not y_slot and not call[].y.dense_host(y_dtype)) or call[].y.rows != call[].x.rows
             or (call[].y.cols != 1 and not two_d) or call[].y.cols < 1):
         raise Error("TypeError: a " + name + " member reads y as one dense host column of "
                     + (String("int32 class codes") if y_dtype == MEMBER_I32 else String("float32 targets")))
