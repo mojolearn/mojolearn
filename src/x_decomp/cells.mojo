@@ -41,6 +41,7 @@ from checks.numerics import (
 from x_decomp.qr_cells import (
     F32Ptr, sub, div0, sqrt0, geqrf_scale_elem, geqrf_update_elem, orgqr_init_elem, orgqr_update_elem,
 )
+from x_decomp.ops import lars_step_bound  # audit w1103a: the LARS step, the Lars estimator's
 # lane w530-t6: the one substitution cell (trsm_row, lu_update_elem)
 from cholesky.trsm_cell import trsm_step, trsm_term
 from core.philox import philox4x32_10
@@ -785,7 +786,6 @@ def lars_row(G: F32Ptr, Q: F32Ptr, W: F32Ptr, S: F32Ptr, i: Int, k: Int, m: Int,
     var act = st + k
     var base = i * k
     var eq_tol = Float32(1.1920929e-07)
-    var tiny = Float32(1.1754944e-38)
     for j in range(k):
         W.unsafe_store(base + j, Float32(0))
         S.unsafe_store(st + j, Float32(0))
@@ -855,13 +855,7 @@ def lars_row(G: F32Ptr, Q: F32Ptr, W: F32Ptr, S: F32Ptr, i: Int, k: Int, m: Int,
             var cj = Float32(0)
             for a in range(na):
                 cj = ftz(identical_mul_add(ftz(G.unsafe_load(j * k + Int(S.unsafe_load(act + a)))), ftz(S.unsafe_load(ls + a)), cj))
-            var cv = S.unsafe_load(cov + j)
-            var g1 = div0(sub(cbig, cv), add(sub(aq, cj), tiny))
-            if g1 > Float32(0) and g1 < gamma:
-                gamma = g1
-            var g2 = div0(add(cbig, cv), add(add(aq, cj), tiny))
-            if g2 > Float32(0) and g2 < gamma:
-                gamma = g2
+            gamma = lars_step_bound(gamma, cbig, S.unsafe_load(cov + j), cj, aq, True)
         n_iter += 1
         for a in range(na):
             var j = Int(S.unsafe_load(act + a))

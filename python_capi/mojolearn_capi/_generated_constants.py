@@ -12,7 +12,7 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 491522572565336893
+SCHEMA_HASH = 155896769030008108
 ABI_VERSION = 17
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18, 'text_column': 19}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
@@ -126,7 +126,7 @@ CONSTANTS = {
         # How a missing value is split.
         'NAN_MODES': ('Min', 'Max', 'Forbidden'),
         # The overfitting detector types.
-        'OD_TYPES': ('None', 'IncToDec', 'Iter'),
+        'OD_TYPES': ('None', 'IncToDec', 'Iter', 'Wilcoxon'),
     },
     'metrics.pairwise': {
         # The metrics scikit-learn's distance_metrics() lists for pairwise_distances: metric name -> the name of the metrics or metrics.pairwise function that computes it (None for 'precomputed'). pairwise_distances takes further names, which its metric parameter lists.

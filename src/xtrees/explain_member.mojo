@@ -53,7 +53,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT,
     MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_DTYPE_MASK,
-    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_ROWS_TOGETHER,
+    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_ROWS_TOGETHER, MEMBER_X_NONFINITE,
     member_call_options,
 )
 from core.gbdt_names import gbdt_loss_base, gbdt_raw_call_words
@@ -81,7 +81,7 @@ from core.member_state_drop import member_state_free_made  # lane w776: the mode
 from core.result_store import ResultArray
 from core.registry_lock import RegistryLock, RegistryHold
 from core.seed_u64 import seed_of_word
-from core.host_finite_scan import host_all_finite_f32
+from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
 from checks.numerics import identical_log64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -119,7 +119,7 @@ from xtrees.agnostic_values_run import (
 from gbdt.trees_dart_rounds_run import (
     DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS,
 )
-from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
+from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT, FM_BLOCK_NODE_COUNTS
 
 comptime EXPLAIN_KIND_TREE = 0
 comptime EXPLAIN_KIND_KERNEL = 1
@@ -250,6 +250,7 @@ struct ExplainState(Movable):
     var leaves: List[Float32]
     var scales: List[Float32]
     var cover: List[Int32]
+    var sides: List[UInt8]      # (lane w1101) the nodes' missing sides, of a model whose fit held a NaN (else none)
     var ev32: List[Float32]
     var nt: Int
     var nn: Int
@@ -288,6 +289,8 @@ struct ExplainState(Movable):
     var model_link: Int       # _MODEL_LINEAR: the cell its predict runs (xtrees/glue_abi.mojo AGN_LINK_*)
     var model_head: Int       # _MODEL_LINEAR: what makes the explained outputs of its scores (AGN_HEAD_*)
     var table: List[Float32]  # _MODEL_LINEAR, a label head: the float32 label of each class
+    var agn_nan: Bool         # (lane w1101b) Kernel / Permutation over a tree or forest: rows with a NaN are taken
+    var bg_nan: Bool          # (lane w1101b) the background holds a NaN, taken by an explained tree or forest (`_agnostic_new`)
     var bg_slot: MemberHandoff  # the device routes: the background on the device (`_keep_slots`)
     var wb_slot: MemberHandoff  # _MODEL_LINEAR over this state's own model copy: its [coef | intercept] rows there
     var scalars: List[Float64]
@@ -311,6 +314,7 @@ struct ExplainState(Movable):
         self.leaves = List[Float32]()
         self.scales = List[Float32]()
         self.cover = List[Int32]()
+        self.sides = List[UInt8]()
         self.ev32 = List[Float32]()
         self.nt = 0
         self.nn = 0
@@ -347,6 +351,8 @@ struct ExplainState(Movable):
         self.model_link = 0
         self.model_head = AGN_HEAD_NONE
         self.table = List[Float32]()
+        self.agn_nan = False
+        self.bg_nan = False
         self.bg_slot = MemberHandoff()
         self.wb_slot = MemberHandoff()
         self.scalars = List[Float64](length=2, fill=0.0)
@@ -489,6 +495,43 @@ def _node_counts(model: Int, block: Int) raises -> List[Int32]:
     return _i32(b, "node counts")
 
 
+def _missing_sides(model: Int) raises -> List[UInt8]:
+    """The model's missing sides (ensemble/forest_member_flags.mojo FM_BLOCK_MISSING_LEFT), one uint8 a node; empty for
+    a model whose fit held no NaN, which holds none (its member answers AttributeError). Once per construction."""
+    var b = _Block()
+    try:
+        b = _export(model, FM_BLOCK_MISSING_LEFT)
+    except error:
+        if not String(error).startswith("AttributeError:"):
+            raise error^
+        return List[UInt8]()
+    if b.dtype != MEMBER_U8:
+        raise Error("ValueError: TreeExplainer: the model's missing sides block is not uint8")
+    var sides = List[UInt8](capacity=b.count())
+    for i in range(b.count()):  # driver-loop: over the model's nodes, once per explainer
+        sides.append(b.bytes[i])
+    return sides^
+
+
+def _by_sides(s: ExplainState, x: Int, rows: Int) raises -> Bool:
+    """Whether these rows are explained in the imported form because they hold a NaN: a tree or forest whose fit held one
+    sends it to the side its node stores, which the flat kernels (every value that is not <= the threshold goes right)
+    do not read and the imported form's do. Such a model's rows alone are looked over, across the host cores; a model
+    that holds no sides (its fit saw no NaN, or a DART model) is explained as its own walk reads X: one length test."""
+    if len(s.sides) < s.nn or len(s.sides) == 0 or rows < 1:
+        return False
+    var words = _F32P(unsafe_from_address=x)
+    return not host_all_finite_f32(words, rows * s.d) and _any_nan(words, rows * s.d)
+
+
+def _any_nan(words: _F32P, count: Int) -> Bool:
+    """Whether a block that is not finite holds a NaN (read to the first one)."""
+    for i in range(count):  # native data loop (an X that is not finite alone)
+        if words[unsafe_offset=i] != words[unsafe_offset=i]:
+            return True
+    return False
+
+
 def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
     """The flat forest of a forest, a decision tree or an ExtraTrees model (the door's `_flat` :262-274): the
     member's five arrays, the output count, scales 1 / n_trees, initial values 0. Without data: the feature count
@@ -502,6 +545,7 @@ def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
     s.quesval = _f32(_export(s.model, _FM_QUESVAL), "quesval")
     s.left = _i32(_export(s.model, _FM_LEFT), "left_child")
     s.leaves = _f32(_export(s.model, _FM_LEAVES), "leaves")
+    s.sides = _missing_sides(s.model)
     var count = len(s.offsets) - 1
     if count < 1 or count != Int(scalars[1]):
         raise Error("ValueError: inconsistent forest tree count")
@@ -608,7 +652,8 @@ def _import_flat(s: ExplainState) raises -> Int:
     """The flat forest filed in the glue's registry in the imported form (XT_IMPORT_FLAT): the model's handle there."""
     var lmeta = List[Int32](length=IMP_META_WORDS, fill=Int32(0))
     var handle = xt_import_flat(s.glue, s.forest_words(), Int(s.scales.unsafe_ptr()), Int(s.cover.unsafe_ptr()),
-                                Int(s.start32.unsafe_ptr()), Int(lmeta.unsafe_ptr()), s.nt, s.nn, s.k, s.d)
+                                Int(s.start32.unsafe_ptr()), Int(lmeta.unsafe_ptr()),
+                                Int(s.sides.unsafe_ptr()) if len(s.sides) >= s.nn else 0, s.nt, s.nn, s.k, s.d)
     _ = len(lmeta)
     if handle < 1:
         raise Error("ValueError: TreeExplainer model handle must be positive")
@@ -961,7 +1006,9 @@ def _tree_model(mut s: ExplainState, family: Int, imported: Bool, data_given: Bo
         _flat_forest(s, family, data_given)  # (a flat family: every other was refused by its type above)
     s.per_block = s.k
     _tree_check(s)
-    if s.interventional:
+    # (lane w1101) background rows with a NaN: their covers are counted by the sides the nodes store
+    var sided = _by_sides(s, Int(s.bg.unsafe_ptr()), s.nb)
+    if s.interventional or sided:
         _imported_prepare(s, _import_flat(s), True)
         return
     _tree_prepare(s)
@@ -1085,6 +1132,13 @@ def _capabilities_of(s: ExplainState, plan: MemberPlan, state: Int) raises -> In
     return member_call(plan.member, MEMBER_OP_CAPABILITIES, ask)
 
 
+@always_inline
+def _agnostic_takes_nan(family: Int) -> Bool:
+    """Whether a Kernel / Permutation explainer hands the explained model rows with a NaN (lane w1101b): the trees and
+    forests, whose predictions send a missing value by the model's stored sides. Three compares, once per explainer."""
+    return family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES
+
+
 def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     """KernelExplainer / PermutationExplainer's construction (the door's `_construct` :369-448): the explained
     method, the model on the background through the native model handle, its mean (and link) as expected_value."""
@@ -1150,12 +1204,22 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     elif integral:
         s.ints = True
     s.parallel = MEMBER_ROUTE_COLUMN_HOST and (caps & MEMBER_GIL_FREE) != 0
+    # (lane w1101b) MISSING VALUES: a tree or forest predicts a NaN by its nodes' missing sides (its member tests the
+    # rows it is handed itself: ensemble/forest_member_run.mojo `_predict_any`), and these explainers only ask the model
+    # for predictions of rows mixed of X's and the background's values: a NaN (never an infinity) in either is taken
+    # for such a model, as shap's Kernel and Permutation explainers hand a scikit-learn tree its NaN. The scan is the
+    # one made here before; the second test runs for a background that is not finite alone
+    s.agn_nan = _agnostic_takes_nan(entry[].family)
     if not host_all_finite_f32(_F32P(unsafe_from_address=Int(s.bg.unsafe_ptr())), s.nb * s.d):
-        raise Error(_NONFINITE)
+        if not s.agn_nan or host_any_inf_f32(_F32P(unsafe_from_address=Int(s.bg.unsafe_ptr())), s.nb * s.d):
+            raise Error(_NONFINITE)
+        s.bg_nan = True
     s.ev64 = List[Float64](length=s.k, fill=0.0)
     var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s.operation, Int(s.bg.unsafe_ptr()),
                            s.nb, s.d, s.k, s.parallel, s.wide, MEMBER_ROUTE_COLUMN_HOST, s.glue,
                            Int(s.labels.unsafe_ptr()) if len(s.labels) > 0 else 0, len(s.labels), s.ints)
+    if s.bg_nan:
+        handle.call.flags |= MEMBER_X_NONFINITE
     agn_expected_run(s.glue, handle.explained(), s.nb, s.k, s.logit, Int(s.ev64.unsafe_ptr()))
     _ = handle^
     _ = plan.family  # read by address through the RUN above
@@ -1328,6 +1392,8 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
     var bytes = List[UInt8](length=max(count, 1) * 4, fill=UInt8(0))
     var phi = _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))
     var other = limit >= 0 or algorithm == SHAP_ALGORITHM_SAABAS or algorithm == SHAP_ALGORITHM_INTERVENTIONAL
+    # (lane w1101) rows with a NaN are explained by the sides the nodes store, in the imported form (`_by_sides`)
+    var sided = _by_sides(s[], Int(x.unsafe_ptr()), n)
     if n > 0 and other and limit != 0:  # (no tree gives no value: zeros)
         if s[].form == _FORM_FLAT:
             _twin(s[])
@@ -1338,7 +1404,11 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
                                SHAP_OUT_RAW if algorithm == SHAP_ALGORITHM_SAABAS else s[].out_code, s[].out_scale,
                                max(limit, 0), s[].twice and algorithm == SHAP_ALGORITHM_INTERVENTIONAL)
     elif n > 0 and not other:
-        if s[].handle > 0:
+        if sided and s[].form == _FORM_FLAT:
+            _twin(s[])
+            _ = xt_shap_handle_values(s[].glue, XT_IMPORT_SHAP_INTERACTIONS if interactions else XT_IMPORT_SHAP_VALUES,
+                                      s[].twin, Int(x.unsafe_ptr()), Int(phi), n, s[].twin_slots, s[].twin_width)
+        elif s[].handle > 0:
             var op: Int
             if s[].form == _FORM_IMPORTED:
                 op = XT_IMPORT_SHAP_INTERACTIONS if interactions else XT_IMPORT_SHAP_VALUES
@@ -1550,8 +1620,13 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
             _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
             if max(ask.out_cols, 1) != k:
                 raise Error("ValueError: the explained model output width changed after construction")
+        # (lane w1101b) rows with a NaN for a tree or forest (`_agnostic_new`'s note): taken; the model is then asked
+        # through its member (which predicts by its missing sides), never through the device's own flat-forest walk
+        var by_member = s[].bg_nan
         if not host_all_finite_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
-            raise Error(_NONFINITE)
+            if not s[].agn_nan or host_any_inf_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
+                raise Error(_NONFINITE)
+            by_member = True
         var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
                              s[].seed, s[].switches, MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
         if l1.mode != KL1_NONE and d > 1:
@@ -1578,7 +1653,8 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
             if s[].bg_slot.given():
                 req.bg = fold_x_word(s[].bg_slot.slot)
             if s[].model_route == _MODEL_FOREST:
-                _forest_request(s, req)
+                if not by_member:
+                    _forest_request(s, req)
             elif s[].model_route == _MODEL_LINEAR:
                 if s[].wb_slot.given():
                     linear_at = fold_x_word(s[].wb_slot.slot)
@@ -1591,7 +1667,8 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
                 req.head = s[].model_head
                 req.table_n = len(s[].table)
                 req.table = Int(s[].table.unsafe_ptr()) if req.table_n > 0 else 0
-            if linear_at == 0 and not req.device_forest():
+            if linear_at == 0 and not req.device_forest() and not by_member:
+                # (lane w1101b: rows with a NaN go to the member as host rows, which it tests and predicts by its sides)
                 handed = _reads_slots(s[], plan, caps)
         # lane w1027: a model whose member leaves its outputs in a slot too (core/member_abi.mojo
         # MEMBER_DEVICE_DST_PREDICT) is read there by the stream (`AgnMember.out_handed`); one mask test a values call
@@ -1600,6 +1677,8 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
                                Int(x.unsafe_ptr()), n, d, k, s[].parallel, s[].wide, MEMBER_ROUTE_COLUMN_HOST,
                                s[].glue, Int(s[].labels.unsafe_ptr()) if len(s[].labels) > 0 else 0,
                                len(s[].labels), s[].ints, handed, together, out_handed)
+        if by_member:
+            handle.call.flags |= MEMBER_X_NONFINITE  # its rows are of an X found to hold a NaN: the model looks them over
         if s[].kind == EXPLAIN_KIND_KERNEL:
             agn_kernel_values_run(s[].glue, req, ns, Int(s[].ev64.unsafe_ptr()), s[].logit, linear_at,
                                   s[].model_link, handle)

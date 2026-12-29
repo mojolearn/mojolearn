@@ -40,12 +40,13 @@ from xtrees.glue_abi import (
 
 def xt_forest_auxiliary(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, left: Int, leaves: Int, x: Int,
                         leaf: Int, prefix: Int, prediction: Int, n: Int, d: Int, trees: Int, outputs: Int,
-                        rf_input: Bool) raises -> Int:
+                        rf_input: Bool, missing: Bool = False) raises -> Int:
     """XT_FOREST_AUXILIARY (lane SCR, wave 6): leaf ids / staged prefixes / final raw scores of a flat forest (its
     five model addresses), over inline envelopes: one indirect call, no heap. An output address 0 is not
-    requested. Answers the rows written."""
+    requested. Answers the rows written. `missing` (lane w1101b; bit 1 of the flag word): the model is a MISSING
+    model (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) and X may hold a NaN."""
     var addrs: Array[Int, 9] = [offsets, colid, quesval, left, leaves, x, leaf, prefix, prediction]
-    var flag = 1 if rf_input else 0
+    var flag = (1 if rf_input else 0) + (2 if missing else 0)
     var ints: Array[Int, 5] = [n, d, trees, outputs, flag]
     var floats: Array[Float64, 5] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag)]
     return xt_glue(glue, XT_FOREST_AUXILIARY, addrs, ints, floats)
@@ -53,11 +54,12 @@ def xt_forest_auxiliary(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, 
 
 def xt_forest_decision_path(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, left: Int, leaves: Int, x: Int,
                             parent: Int, starts: Int, columns: Int, n: Int, d: Int, trees: Int, outputs: Int,
-                            rf_input: Bool, phase: Int) raises -> Int:
+                            rf_input: Bool, phase: Int, missing: Bool = False) raises -> Int:
     """XT_FOREST_DECISION_PATH (lane w520-s4a): one phase of decision_path (0 the int64 row starts into `starts`, 1
-    the int64 node columns into `columns`, the starts read back), over inline envelopes. Answers the rows."""
+    the int64 node columns into `columns`, the starts read back), over inline envelopes. Answers the rows.
+    `missing` (lane w1101b): `xt_forest_auxiliary`'s."""
     var addrs: Array[Int, 9] = [offsets, colid, quesval, left, leaves, x, parent, starts, columns]
-    var flag = 1 if rf_input else 0
+    var flag = (1 if rf_input else 0) + (2 if missing else 0)
     var ints: Array[Int, 6] = [n, d, trees, outputs, flag, phase]
     var floats: Array[Float64, 6] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag),
                                      Float64(phase)]
@@ -75,14 +77,15 @@ def xt_forest_log_proba(glue: EntryRef, buf: Int, n: Int) raises -> Int:
 def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, dst: Int, score: Int, trees: Int,
                      outputs: Int, rows: Int, cols: Int, classifier: Bool, seed: Int, tree_start: Int,
                      max_samples: Int, row_major: Bool, rf: Bool, max_fraction: Float64, weights: Int,
-                     n_outputs: Int, stride: Int) raises -> Int:
+                     n_outputs: Int, stride: Int, missing: Bool = False) raises -> Int:
     """XT_FOREST_ET_OOB (lane w520-s4a; the RF layout's draws and several outputs since lane w707a): a flat forest's
     out-of-bag outputs and score after its fit; answers the valid rows. `rf`: a RandomForest's in-bag draws, its
     `max_samples` fraction in `max_fraction` and its weighted bootstrap's row weights at `weights` (0: none); else
-    ExtraTrees' with the count `max_samples` (0: every row)."""
+    ExtraTrees' with the count `max_samples` (0: every row). `missing` (lane w1101b; bit 1 of the row-order word):
+    `forest` is a MISSING model (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) and X may hold a NaN."""
     var addrs: Array[Int, 10] = [forest[0], forest[1], forest[2], forest[3], forest[4], x, y, dst, score, weights]
     var flag = 1 if classifier else 0
-    var order = 1 if row_major else 0
+    var order = (1 if row_major else 0) + (2 if missing else 0)
     var layout = 1 if rf else 0
     var ints: Array[Int, 12] = [trees, outputs, rows, cols, flag, seed, tree_start, max_samples, order, layout,
                                 n_outputs, stride]
@@ -95,10 +98,11 @@ def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, dst: Int
 def xt_forest_poisson_sums(glue: EntryRef, forest: List[Int], x: Int, y: Int, weights: Int, steer: Int, dst: Int,
                            trees: Int, targets: Int, rows: Int, cols: Int, seed: Int, tree_start: Int,
                            max_samples: Int, max_fraction: Float64, row_major: Bool, rf: Bool,
-                           bootstrap: Bool) raises -> Int:
-    """XT_FOREST_POISSON_SUMS (lane w707a): each leaf's sums of w y and w y ln y into `dst`; answers the nodes."""
+                           bootstrap: Bool, missing: Bool = False) raises -> Int:
+    """XT_FOREST_POISSON_SUMS (lane w707a): each leaf's sums of w y and w y ln y into `dst`; answers the nodes.
+    `missing` (lane w1101b): `xt_forest_et_oob`'s."""
     var addrs: Array[Int, 9] = [forest[0], forest[1], forest[2], forest[3], x, y, weights, steer, dst]
-    var order = 1 if row_major else 0
+    var order = (1 if row_major else 0) + (2 if missing else 0)
     var layout = 1 if rf else 0
     var drawn = 1 if bootstrap else 0
     var ints: Array[Int, 10] = [trees, targets, rows, cols, seed, tree_start, max_samples, order, layout, drawn]
@@ -789,15 +793,16 @@ def xt_shap_handle_values(glue: EntryRef, op: Int, handle: Int, x: Int, dst: Int
     return _xt_ints(glue, op, addrs, params)
 
 
-def xt_import_flat(glue: EntryRef, forest: List[Int], scales: Int, cover: Int, base: Int, meta: Int, trees: Int,
-                   nodes: Int, k: Int, d: Int) raises -> Int:
-    """A flat forest (its five arrays' addresses) kept as a loaded model is: its handle (xtrees/glue_abi.mojo
-    XT_IMPORT_FLAT)."""
+def xt_import_flat(glue: EntryRef, forest: List[Int], scales: Int, cover: Int, base: Int, meta: Int, sides: Int,
+                   trees: Int, nodes: Int, k: Int, d: Int) raises -> Int:
+    """A flat forest (its five arrays' addresses; `sides` its missing sides', 0: none) kept as a loaded model is: its
+    handle (xtrees/glue_abi.mojo XT_IMPORT_FLAT)."""
     var addrs = forest.copy()
     addrs.append(scales)
     addrs.append(cover)
     addrs.append(base)
     addrs.append(meta)
+    addrs.append(sides)
     var params: List[Int] = [trees, nodes, k, d]
     return _xt_ints(glue, XT_IMPORT_FLAT, addrs, params)
 

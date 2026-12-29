@@ -52,6 +52,7 @@ Scratch (every buffer is float32 words; an int32 is held as its bit pattern):
 from std.memory import bitcast
 from core.f32_pointer import FP
 from core.host_parallel import host_parallelize
+from core.pinned_scalar import pk_nonfinite as _nonfinite
 from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import portable_expf, portable_divf, pinned_mul_f32, _ftz_always
 from autograd.embedding_ops import emb_sort_exchange
@@ -81,14 +82,9 @@ def sampling_random(seed: UInt64, row: Int, position: Int) -> UInt64:
     return splitmix64_finalizer(x)
 
 
-@always_inline
-def _sampling_key(value: Float32) -> UInt32:
-    var bits = rebind[UInt32](value.to_bits())
-    # Collapse signed zero before the token-id tie break. Raw bits preserve
-    # subnormal ordering even on a device whose float comparisons flush them.
-    if (bits & UInt32(0x7FFFFFFF)) == 0:
-        bits = 0
-    return ~bits if (bits & UInt32(0x80000000)) != 0 else bits ^ UInt32(0x80000000)
+# The zeros are one key before the token-id tie break. Raw bits preserve
+# subnormal ordering even on a device whose float comparisons flush them.
+from core.sort_key_words import order_key_zeros_one as _sampling_key
 
 
 @always_inline
@@ -151,11 +147,6 @@ def _ldi(p: FP, i: Int) -> Int:
 @always_inline
 def _sti(p: FP, i: Int, v: Int):
     p[unsafe_offset=i] = bitcast[DType.float32](Int32(v))
-
-
-@always_inline
-def _nonfinite(value: Float32) -> Bool:
-    return (rebind[UInt32](value.to_bits()) & UInt32(0x7F800000)) == UInt32(0x7F800000)
 
 
 @always_inline

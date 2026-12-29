@@ -171,10 +171,26 @@ def fit_forest_exact(
     tscales_addr: Int = 0,
     weight_scale: Float32 = Float32(0),
     mono_addr: Int = 0,
+    missing: Bool = False,
 ) raises -> Forest:
     """The host forest fit (`_fit_forest_exact_body`), its trees chosen once
     per fit: `mono_addr` (lane w707; 0: none) is the address of the fit's
-    `monotonic_cst` words, one Int32 a column."""
+    `monotonic_cst` words, one Int32 a column. `missing` (lane w1101b): X
+    holds a NaN and no infinity (the caller's scan): the trees' missing-value
+    form (batched_levelalgo/missing_draw.mojo), their `missing_left` kept."""
+    if missing:
+        # one test a fit: the MISSING instantiation of the same body
+        if mono_addr != 0:
+            return _fit_forest_exact_body[True, True](
+                x_col_major, labels, labels_q, n_rows, n_cols, num_outputs, params, n_trees, seed, is_classification,
+                inv_scale, bootstrap, n_sampled_rows, tree_start, row_w_q, min_weight_units, n_out, stride,
+                tscales_addr, weight_scale, mono_addr,
+            )
+        return _fit_forest_exact_body[False, True](
+            x_col_major, labels, labels_q, n_rows, n_cols, num_outputs, params, n_trees, seed, is_classification,
+            inv_scale, bootstrap, n_sampled_rows, tree_start, row_w_q, min_weight_units, n_out, stride, tscales_addr,
+            weight_scale, 0,
+        )
     if mono_addr != 0:
         return _fit_forest_exact_body[True](
             x_col_major, labels, labels_q, n_rows, n_cols, num_outputs, params, n_trees, seed, is_classification,
@@ -188,7 +204,7 @@ def fit_forest_exact(
     )
 
 
-def _fit_forest_exact_body[MONO: Bool](
+def _fit_forest_exact_body[MONO: Bool, MISSING: Bool = False](
     x_col_major: List[Float32],
     labels: List[Float32],
     labels_q: List[Int32],
@@ -301,7 +317,7 @@ def _fit_forest_exact_body[MONO: Bool](
                     ),
                     num_outputs,
                 )
-                slots[tree_id] = train_tree_exact[MONO](
+                slots[tree_id] = train_tree_exact[MONO, MISSING](
                     dataset, labels_q_p, params, Int32(tree_start + tree_id), seed,
                     is_classification, Int(num_outputs), inv_scale,
                     row_w_addr, min_weight_units, n_out, stride, tscales_addr, mono_addr,

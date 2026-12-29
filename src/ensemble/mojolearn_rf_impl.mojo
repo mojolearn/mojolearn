@@ -4,6 +4,7 @@
 The shell turns the flat lists into Python objects."""
 from core.host_parallel import host_parallelize
 from ensemble.forest_export_binding_impl import copy_forest_export_leaves, forest_export_target_moments
+from ensemble.forest_export_binding_impl import forest_export_missing_sides  # lane w1101: a NaN fit's missing sides
 from ensemble.decisiontree.decisiontree import TreeMetaDataNode
 
 
@@ -70,8 +71,12 @@ def rf_export_trees_into(
     counts_addr: Int = 0,
     gains_addr: Int = 0,
     moments_addr: Int = 0,
+    missing_addr: Int = 0,
 ) raises:
-    """Writes the owned trees into the caller's validated export buffers; `counts_addr` (nonzero: an int32 per node)
+    """`missing_addr` (lane w1101; nonzero: a byte per node): each tree's missing sides, written only by a fit whose X
+    held a NaN (its trees hold `missing_left`): one length test a tree for every other export, nothing in the node loop.
+
+    Writes the owned trees into the caller's validated export buffers; `counts_addr` (nonzero: an int32 per node)
     each node's training row count, the kept tree's `InstanceCount` read in the same node loop (one store a node, no
     pass over the data). A fit over a weighted objective (its trees hold `leaf_units`): each node's cover in the
     fit's fixed-point weight units in their place, the leaves' kept totals folded up each tree after the node loop
@@ -108,6 +113,9 @@ def rf_export_trees_into(
                     tree.leaf_moments[2 * i + 1] if len(tree.leaf_moments) > 0 else Int64(0), tree.label_scale)
         copy_forest_export_leaves(tree.vector_leaf, leaves_addr,
                                   total * outputs)
+        if missing_addr != 0 and len(tree.missing_left) == len(tree.sparsetree):
+            # (lane w1101) a fit whose X held a NaN: the tree's missing sides, one copy a tree
+            forest_export_missing_sides(missing_addr, total, tree.missing_left)
         total += len(tree.sparsetree)
         op[unsafe_offset=t + 1] = Int32(total)
     if by_target:

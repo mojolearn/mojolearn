@@ -6,7 +6,7 @@ hands such a request here; every other criterion's fit is untouched.
 
 WHAT IS THE LAYOUT'S OWN and is taken from it unchanged, so an absolute-error forest sees the data the other criteria
 see: the candidate thresholds (the forest's quantile bins of the flushed X, ensemble/host/rf_oracle.mojo
-`host_compute_quantiles`), each tree's rows (`host_sampled_rows`: the bootstrap, the weighted bootstrap, or every row;
+`host_compute_quantiles`; for an X with a NaN its missing-aware form, whose last bin a column is the missing rows'), each tree's rows (`host_sampled_rows`: the bootstrap, the weighted bootstrap, or every row;
 the fit's out-of-bag pass regenerates the same draws), the weights' checks and their role (they steer a bootstrap's
 draws, or weigh the criterion of a fit without one, whose rows of weight 0 leave the fit). The split search and the
 growth are the absolute-error grower's (ensemble/forest_absolute_host.mojo).
@@ -24,11 +24,12 @@ from ensemble.forest_absolute_host import AbsHostFit, abs_list_words, abs_put_ro
 from ensemble.forest_absolute_plan import AbsParams
 from ensemble.forest_fit_request import ForestFitArgs, fit_loop_put
 from ensemble.host.rf_oracle import (
-    host_compute_quantiles, host_sampled_rows, host_weight_qcdf, n_sampled_rows_host,
+    RfHostQuantiles, host_compute_quantiles, host_sampled_rows, host_weight_qcdf, n_sampled_rows_host,
 )
 from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.mojolearn_rf_host_impl import rf_host_col_major, rf_host_weights_from
-from ensemble.nan_refusal import RF_NAN_REFUSAL
+from core.host_finite_scan import host_any_inf_f32
+from ensemble.nan_refusal import RF_NONFINITE_REFUSAL
 
 def forest_absolute_rf_params(args: ForestFitArgs) raises -> AbsParams:
     """The RF layout's request as the grower's parameters (the slots of ensemble/mojolearn_rf_run.mojo
@@ -86,7 +87,15 @@ def forest_absolute_rf_params(args: ForestFitArgs) raises -> AbsParams:
         sampled=n_rows, max_depth=args.i(4), min_split=args.i(9), min_leaf=args.i(8),
         min_weight_fraction=weight_fraction, max_features=examined, min_impurity_decrease=args.f(10),
         max_leaf_nodes=leaf_nodes, max_leaves=max_leaves, seed=UInt64(args.i(13)), random=False, bmax=bins,
-        weighted=False)
+        weighted=False, missing=False)
+
+
+def forest_absolute_rf_missing(args: ForestFitArgs, mut params: AbsParams) raises:
+    """(lane w1101) The parameters of a fit whose X holds a NaN, both columns': one bin of every column is the missing
+    rows', so the bins are at most the rows and one more, and at least two. (A row's bin is a whole word here: no
+    256-bin limit.)"""
+    params.missing = True
+    params.bmax = max(2, min(args.i(7), params.n_rows + 1))
 
 
 def forest_absolute_constraints(args: ForestFitArgs, n_cols: Int, n_out: Int) raises -> List[Int32]:
@@ -108,10 +117,14 @@ def forest_absolute_rf_host(args: ForestFitArgs, row_major: Bool) raises -> Int:
     var trees = params.trees
     var tree_start = params.tree_start
     var seed = params.seed
-    var bins = params.bmax
     var bootstrap = args.i(11) != 0
     if has_nan_f32_threaded(f32_ptr(args.x), n_rows * n_cols):
-        raise Error("rf_regressor_fit: " + RF_NAN_REFUSAL)
+        # (lane w1101) a NaN is a missing value (was refused here); an infinity beside it is refused as the device's
+        if host_any_inf_f32(f32_ptr(args.x), n_rows * n_cols):
+            raise Error(RF_NONFINITE_REFUSAL)
+        forest_absolute_rf_missing(args, params)
+    var missing = params.missing
+    var bins = params.bmax
     var weights = List[Float32]()
     if args.weights != 0:
         weights = rf_host_weights_from(f32_ptr(args.weights), n_rows, String("sample"))
@@ -129,7 +142,11 @@ def forest_absolute_rf_host(args: ForestFitArgs, row_major: Bool) raises -> Int:
             xw.store(i, ftz(xw.load(i)))
 
     host_parallelize(flush, flush_tasks, cells)
-    var q = host_compute_quantiles(x, n_rows, n_cols, bins, seed)
+    var q: RfHostQuantiles
+    if missing:
+        q = host_compute_quantiles[True](x, n_rows, n_cols, bins, seed)
+    else:
+        q = host_compute_quantiles(x, n_rows, n_cols, bins, seed)
     # the forest's binned matrix as it is (a word a cell: any n_bins), taken out of the quantile result: no copy
     var codes = List[Int32]()
     swap(codes, q.bins)

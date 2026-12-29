@@ -15,9 +15,7 @@ Request layouts (a: addresses, p: Int words, f: Float64 words):
   XL_OP_FIT            a [x, y, out]
                        p [algo, n, d, n_x, n_y, n_out, n_fw, n_iw, n_ip, n_fp, ip...]
                        f [fp...]                                    -> n_out
-  XL_OP_FIT_FOLD       a [y, out, words (2 Int: finite, range)]
-                       p [algo, base_id, base_rows, index_id, n, d, n_x, n_y, n_out, n_fw, n_iw, n_ip, n_fp, ip...]
-                       f [fp...]                                    -> n_out
+                       (x host words, or on a GPU column THE FOLD X WORD: a search's fold in its slot)
   XL_OP_DECISION       a [x, wb, out]        p [n, d, k, link, status]                     -> n * k
   XL_OP_DECISION_CODES a [x, wb, out]        p [n, d, k, link, strict, below, above, status] -> n
   XL_OP_DECISION_ROWS  a [x, wb, out]        p [n, d, k, link, rows_mode, status]          -> n
@@ -68,7 +66,8 @@ from core.native_descriptor_abi import NativeDescriptorCall
 comptime XLINEAR_OPS_ABI = "mojolearn.x_linear.ops.v1"
 comptime XL_OP_FLAGS = 0
 comptime XL_OP_FIT = 1
-comptime XL_OP_FIT_FOLD = 2
+# 2 was XL_OP_FIT_FOLD (a fold by its ids in model selection's store): XL_OP_FIT reads a fold's slot. The number is
+# refused as an unknown operation.
 comptime XL_OP_DECISION = 3
 comptime XL_OP_DECISION_CODES = 4
 comptime XL_OP_DECISION_ROWS = 5
@@ -112,8 +111,7 @@ comptime XL_FIT_ADDRESSES = 3  # x, y, out
 #: XL_OP_FIT's optional fourth address (lane w708c): the fold X word of the slot that keeps the leave-one-out predictions
 comptime XL_FIT_A_KEPT = 3
 comptime XL_FIT_ADDRESSES_KEPT = XL_FIT_A_KEPT + 1
-# XL_OP_FLAGS bits.
-comptime XL_HAS_FIT_FOLD = 1
+# XL_OP_FLAGS bits (bit 0 was XL_HAS_FIT_FOLD, never set now).
 #: The image's fit and decision entries read THE FOLD X WORD
 #: (core/fold_x_device.mojo, lane vdf-scope-linear2): a negative X address
 #: names a device store slot of a model-selection fold's rows. Set where every
@@ -121,7 +119,6 @@ comptime XL_HAS_FIT_FOLD = 1
 comptime XL_HAS_SLOT_X = 2
 # Fixed header words before the integer hyperparameters.
 comptime XL_FIT_HEADER = 10
-comptime XL_FOLD_HEADER = 13
 
 
 def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -144,13 +141,6 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_a = XL_FIT_ADDRESSES_KEPT if na == XL_FIT_ADDRESSES_KEPT else XL_FIT_ADDRESSES
         want_p = XL_FIT_HEADER + p[unsafe_offset=8]
         want_f = p[unsafe_offset=9]
-    elif operation == XL_OP_FIT_FOLD:
-        if np < XL_FOLD_HEADER:
-            raise Error("x_linear ops: fold fit header is short")
-        var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        want_a = 3
-        want_p = XL_FOLD_HEADER + p[unsafe_offset=11]
-        want_f = p[unsafe_offset=12]
     elif operation == XL_OP_DECISION:
         want_a = 3
         want_p = 5

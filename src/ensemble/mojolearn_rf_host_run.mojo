@@ -11,6 +11,7 @@ from ensemble.host.importance import rf_host_importance
 from ensemble.host.oob import rf_host_oob, rf_host_oob_multi
 
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
+from ensemble.missing_side import forest_model_missing  # lane w1101b
 from ensemble.mojolearn_rf_host_impl import (
     RfHostSession,
     RfHostSessionRegistry,
@@ -63,7 +64,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import (
     validate_forest_export_destinations, forest_export_counts_address, forest_export_gains_address,
-    forest_export_moments_address,
+    forest_export_moments_address, forest_export_missing_address,
 )
 from ensemble.forest_fit_request import XF_CAP_SESSION
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
@@ -82,7 +83,8 @@ from ensemble.forest_host_groves_run import (
 
 # V2 (lane fx-gil, 2026-11-25): the registry gained its lock word.
 # V3 (lane pv-race, 2026-11-22): the shared table moved behind a pointer (ensemble/forest_export_run.mojo).
-comptime RF_HOST_EXPORTS = SharedSlot[ForestExportRegistry[RfHostForest], "MojolearnRFFitExportHostV4", 3]
+# V6 (lane w1101): the entry gained `missing`, RfHostForest `missing_left` (the nodes' missing sides of a fit whose X held a NaN).
+comptime RF_HOST_EXPORTS = SharedSlot[ForestExportRegistry[RfHostForest], "MojolearnRFFitExportHostV6", 5]
 
 
 def _check_criterion(who: String, criterion: Int, classification: Bool) raises:
@@ -151,8 +153,9 @@ def _retain_rf_handle(var forest: RfHostForest) raises -> Int:
     if len(forest.leaves) != nodes * outputs:
         raise Error("fitted RF leaf storage differs from export dimensions")
     var meta: List[Int64] = [Int64(trees), Int64(outputs), Int64(forest.notices)]
+    var missing = len(forest.missing_left) > 0  # the fit's X held a NaN
     return RF_HOST_EXPORTS.get_or_create_ptr()[].insert_native(
-        forest^, trees, nodes, outputs, meta^
+        forest^, trees, nodes, outputs, meta^, missing
     )
 
 
@@ -425,6 +428,7 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     var kp = forest_export_counts_address(dst)
     var gp = forest_export_gains_address(dst)  # (lane w520-s4a) the split gains, given a seventh array
     var mp = forest_export_moments_address(dst)  # (lane w520-s4a) tree_'s node moments, given an eighth
+    var xp = forest_export_missing_address(dst)  # (lane w1101) the nodes' missing sides, given a ninth
     var op = i32_ptr(dst[0])
     var cp = i32_ptr(dst[1])
     var tp = f32_ptr(dst[2])
@@ -435,7 +439,7 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     var failed = False
     var words = String("")
     try:
-        rf_host_export_into(entry.model, op, cp, tp, lp, dst[4], kp, gp, mp)
+        rf_host_export_into(entry.model, op, cp, tp, lp, dst[4], kp, gp, mp, xp)
     except problem:
         failed = True
         words = String(problem)
@@ -500,7 +504,8 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
         min_weight_leaf=mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_stride=stride, mo_codes=params.y,
         mo_rows=n_rows,
     )
-    if params.oob != 0:
+    # (lane w1101) none for a fit whose X held a NaN, as in the single-output fit below: the member's pass forms them
+    if params.oob != 0 and len(forest.missing_left) == 0:
         # lane trees-multi2: the multi-output out-of-bag outputs (ensemble/host/oob.mojo `rf_host_oob_multi`, the
         # device's `rf_oob_multi_epilogue` restated); X column-major at `params.x` (an OOB fit takes that entry)
         rf_host_oob_multi[True](forest, p, f32_ptr(params.x), params.y, weights, n_rows, n_cols, params.oob,
@@ -574,7 +579,7 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
         min_weight_leaf=mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_codes=params.y, mo_rows=n_rows,
         mo_scales=scales,
     )
-    if params.oob != 0:
+    if params.oob != 0 and len(forest.missing_left) == 0:  # (lane w1101) as in the multi-output classifier
         rf_host_oob_multi[False](forest, p, f32_ptr(params.x), params.y, weights, n_rows, n_cols, params.oob,
                                  params.score, n_outputs, 1)
     if params.importance != 0:
@@ -661,7 +666,9 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
         x^, y_fit, n_fit, n_cols, n_classes, p, weights, tree_start,
         min_weight_leaf=mwl, weight_max=weight_max, monotonic=params.monotonic,
     )
-    if oob_addr != 0:
+    # (lane w1101) a fit whose X held a NaN forms no out-of-bag outputs here (the walk below tests `x <= threshold`
+    # alone): the forest member forms them after the fit over the stored missing sides, as on the device column
+    if oob_addr != 0 and len(forest.missing_left) == 0:
         rf_host_oob[CLASSIFIER](forest,p,f32_ptr(x_address),y_address,weights,n_rows,n_cols,oob_addr,oob_score_addr)
     _ = y_kept^
     _ = y_kept_f^
@@ -702,6 +709,7 @@ def _rf_predict_walk(model: List[Int], x_address: Int, out_addr: Int, n_rows: In
     forest_host_vote_into(
         True, rows, offsets_p, colid_p, quesval_p, left_p,
         leaves_p, op, n_rows, n_cols, n_trees, num_outputs, n_nodes,
+        forest_model_missing(model),  # (lane w1101b) a MISSING model: the walk's missing form, chosen here once
     )
     return n_rows
 

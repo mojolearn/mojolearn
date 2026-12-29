@@ -236,14 +236,21 @@ def rf_host_export_into(
     counts_addr: Int = 0,
     gains_addr: Int = 0,
     moments_addr: Int = 0,
+    missing_addr: Int = 0,
 ) raises:
-    """The retained forest into the caller's five validated arrays; `counts_addr` (nonzero: int32 per node) each
+    """`missing_addr` (lane w1101; nonzero: one byte a node, the export's ninth array): the nodes' missing sides of a
+    fit whose X held a NaN (`model.missing_left`), one copy an export; every other fit leaves the array as the caller
+    filled it (the caller reads "untouched" as "no missing side kept").
+
+    The retained forest into the caller's five validated arrays; `counts_addr` (nonzero: int32 per node) each
     node's training row count, the fit's kept `counts` copied once (no pass over the data). A fit over the weighted
     objective (`model.leaf_units` held): each node's cover in the fit's fixed-point weight units in their place, the
     leaves' kept totals folded up each tree (`forest_export_tree_covers`); one length test for every other fit."""
     from ensemble.forest_export_binding_impl import forest_export_tree_covers
     from ensemble.forest_importance_body import forest_export_gain  # (lane w520-s4a) the split gains
     from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
+    # (audit w1101c) at the function's scope: an import nested under an `if` does not parse (AGENTS.md part 6)
+    from ensemble.forest_export_binding_impl import forest_export_missing_sides
     # (lane w610) the node loop below reads `metrics` (the gains) and `counts` (gains and moments) by node. Every
     # RfHostForest is made by `rf_host_fit`, which keeps both a node (lane w610a: the only constructor outside the
     # checks), so these are the export's dimension checks, as the counts' below: once per export, never a crash
@@ -251,6 +258,11 @@ def rf_host_export_into(
         raise Error("fitted RF node counts differ from export dimensions")
     if gains_addr != 0 and len(model.metrics) != model.n_nodes():
         raise Error("fitted RF split metrics differ from export dimensions")
+    if missing_addr != 0 and len(model.missing_left) > 0:
+        # (lane w1101) the forest's sides are already in node order, tree after tree
+        if len(model.missing_left) != model.n_nodes():
+            raise Error("fitted RF missing sides differ from export dimensions")
+        forest_export_missing_sides(missing_addr, 0, model.missing_left)
     var held = len(model.leaf_moments) > 0  # (lane w610a) one length test per export, was one per node
     var units_held = len(model.leaf_units) > 0
     # (lane w702) a multi-output regressor's moments are per target, written after the node loop

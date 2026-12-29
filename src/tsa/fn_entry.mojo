@@ -53,9 +53,6 @@ comptime TSA_FN_ADDRESSES = 5
 comptime TSA_FN_INTS = 8
 comptime TSA_FN_FLOATS = 1
 
-#: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
-comptime TSA_FN_OPERATIONS_TEXT = "0 kpss_test pval_threshold; 1 select_d pval_threshold"
-
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 

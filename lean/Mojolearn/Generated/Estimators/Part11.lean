@@ -738,7 +738,7 @@ end CompoundKernel
 
 /-- A single extremely randomized classification tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeClassifier with splitter='random' and max_features='sqrt'.
 
-Make it with `ExtraTreeClassifier.new`. Methods: `fit`, `costComplexityPruningPath`, `predict`, `predictProba`, `score`, `apply`, `decisionPath`, `predictLogProba`, `stagedPredict`, `predictWithLeaves`, `getDepth`, `getNLeaves`. Fitted attributes: `tree_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nOutputs_`, `maxFeatures_`, `nFeaturesIn_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`. -/
+Make it with `ExtraTreeClassifier.new`. Methods: `fit`, `costComplexityPruningPath`, `predict`, `predictProba`, `score`, `apply`, `decisionPath`, `predictLogProba`, `stagedPredict`, `predictWithLeaves`, `getDepth`, `getNLeaves`. Fitted attributes: `tree_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `_missingGoToLeft`, `nOutputs_`, `maxFeatures_`, `nFeaturesIn_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`. -/
 mojolearn_model ExtraTreeClassifier
 
 namespace ExtraTreeClassifier
@@ -853,6 +853,9 @@ def _leaves (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "_
 /-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
+/-- For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows. (Python's `_missing_go_to_left`, shape [m].) -/
+def _missingGoToLeft (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "_missing_go_to_left"
+
 /-- The number of outputs of the fitted y: 1 for a 1-D y, else its columns. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "n_outputs_"
 
@@ -888,7 +891,7 @@ end ExtraTreeClassifier
 
 /-- A single extremely randomized regression tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeRegressor with splitter='random' and max_features=1.0.
 
-Make it with `ExtraTreeRegressor.new`. Methods: `fit`, `costComplexityPruningPath`, `predict`, `score`, `apply`, `decisionPath`, `stagedPredict`, `predictWithLeaves`, `getDepth`, `getNLeaves`. Fitted attributes: `tree_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nOutputs_`, `maxFeatures_`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`. -/
+Make it with `ExtraTreeRegressor.new`. Methods: `fit`, `costComplexityPruningPath`, `predict`, `score`, `apply`, `decisionPath`, `stagedPredict`, `predictWithLeaves`, `getDepth`, `getNLeaves`. Fitted attributes: `tree_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `_missingGoToLeft`, `nOutputs_`, `maxFeatures_`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`. -/
 mojolearn_model ExtraTreeRegressor
 
 namespace ExtraTreeRegressor
@@ -992,6 +995,9 @@ def _leaves (m : ExtraTreeRegressor) : IO Value := Runtime.attrDense m.model "_l
 
 /-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : ExtraTreeRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
+
+/-- For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows. (Python's `_missing_go_to_left`, shape [m].) -/
+def _missingGoToLeft (m : ExtraTreeRegressor) : IO Value := Runtime.attr m.model "_missing_go_to_left"
 
 /-- The number of outputs of the fitted y: 1 for a 1-D y, else its columns. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : ExtraTreeRegressor) : IO Value := Runtime.attr m.model "n_outputs_"

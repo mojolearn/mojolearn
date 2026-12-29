@@ -30,11 +30,10 @@ arithmetic fence (the host arm of `pinned_mul_f32`, so no neighbor add
 fuses with it). So a SIMD lane computes exactly the scalar statement it
 replaces; vectors run ACROSS independent cells, never along a fold.
 """
-from std.math import fma
 from std.memory import bitcast
 from std.sys import llvm_intrinsic
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_mul_add_simd as mul_add_v
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
@@ -90,16 +89,6 @@ def ftz_v[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         return _flush_bits[w](x)
     return x
-
-
-@always_inline
-def mul_add_v[w: Int](
-    a: SIMD[DType.float32, w], b: SIMD[DType.float32, w], c: SIMD[DType.float32, w]
-) -> SIMD[DType.float32, w]:
-    """`identical_mul_add`, lane by lane."""
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        return fma(a, b, c)
-    return a * b + c
 
 
 @always_inline

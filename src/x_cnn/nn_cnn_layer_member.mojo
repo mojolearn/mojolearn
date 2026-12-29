@@ -521,10 +521,9 @@ def _put_int(call: _CallP, var name: String, value: Int) raises:
 # the methods
 
 
-def _entry(call: _CallP) raises -> EntryRef:
-    """The x_cnn entry of this library's column (the route's `second` slot, core/member_route_rows_nncnn.mojo)."""
-    if not call[].route.has_second:
-        raise Error("RuntimeError: mojolearn core: the CNN layer route carries no x_cnn entry")
+def _entry(call: _CallP) -> EntryRef:
+    """The x_cnn entry of this library's column (the route's `second` slot, which x_cnn/member_route_rows_nncnn.mojo
+    fills on both columns)."""
     return call[].route.second
 
 

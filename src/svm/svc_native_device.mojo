@@ -8,7 +8,6 @@ entries over the existing owners (`svc_fit_host_borrowed`,
 same checks, same owner calls, same info and status words."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
-from model_selection.device_query_x import QueryFold
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -25,12 +24,11 @@ from svm.svm_there_device import svm_there_run  # lane w1090f: a fit whose y and
 
 def _svc_device_fit(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntrackedOrigin],
                     f: Pointer[Float64, ImmUntrackedOrigin]) raises -> Int:
-    # a: x, labels, dual, support, vectors, info (8 float64), bounds (0: unweighted)
-    # p: n_rows, n_features, kernel, max_iter, nochange_steps, degree, fold base id, fold base rows,
-    #    fold index id, scale_gamma;  f: gamma, C, tol, coef0, nu (0: C-SVC)
-    var fold = QueryFold(p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8])
-    var scale_gamma = p[unsafe_offset=9] != 0
-    var x_word = 0 if fold.active() else a[unsafe_offset=0]
+    # a: x (host words, or a device slot's word), labels, dual, support, vectors, info (8 float64),
+    #    bounds (0: unweighted)
+    # p: n_rows, n_features, kernel, max_iter, nochange_steps, degree, scale_gamma
+    # f: gamma, C, tol, coef0, nu (0: C-SVC)
+    var scale_gamma = p[unsafe_offset=6] != 0
     var yp = f32_ptr(a[unsafe_offset=1])
     var dp = f32_ptr(a[unsafe_offset=2])
     var sip = i32_ptr(a[unsafe_offset=3])
@@ -43,17 +41,17 @@ def _svc_device_fit(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntr
     var y = read_f32(Int(yp), max(0, n_rows))
     var c_rows = svm_c_rows_run(a[unsafe_offset=6], n_rows)
     # DEVIATION 2665: X is not copied into a host List; the fit stages the
-    # caller's buffer (or gathers the fold) on the device once.
-    var res = svc_fit_host_borrowed(x_word, fold, y, n_rows, n_cols, p[unsafe_offset=2], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], p[unsafe_offset=3],
+    # caller's buffer on the device once, or reads its slot there.
+    var res = svc_fit_host_borrowed(a[unsafe_offset=0], y, n_rows, n_cols, p[unsafe_offset=2], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], p[unsafe_offset=3],
                                     p[unsafe_offset=4], p[unsafe_offset=5], f[unsafe_offset=3], c_rows, scale_gamma, f[unsafe_offset=4])
     return svc_fit_store_run(res, dp, sip, smp, ip, n_cols, True)
 
 
 def _svc_device_resident(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntrackedOrigin],
                          f: Pointer[Float64, ImmUntrackedOrigin]) raises -> Int:
-    # a: x (0 with a fold), dual, vectors, dst, status (two int32: finite word, range word)
-    # p: n_rows, n_features, n_support, kernel, predict_class, degree, lease, slot, fold base id,
-    #    fold base rows, fold index id;  f: b, label0, label1, gamma, cache_size_mib, coef0
+    # a: x (host words, or a device slot's word), dual, vectors, dst, status (two int32: finite word, 0)
+    # p: n_rows, n_features, n_support, kernel, predict_class, degree, lease, slot
+    # f: b, label0, label1, gamma, cache_size_mib, coef0
     var n_rows = p[unsafe_offset=0]
     var n_cols = p[unsafe_offset=1]
     var n_support = p[unsafe_offset=2]
@@ -65,8 +63,7 @@ def _svc_device_resident(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, Im
     var dual = a[unsafe_offset=1] if n_support > 0 else 0
     var support = a[unsafe_offset=2] if n_support > 0 and kernel != 4 else 0
     var words = svc_predict_resident_host(p[unsafe_offset=6], p[unsafe_offset=7], a[unsafe_offset=0], n_rows, n_cols, support, dual, n_support,
-        Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), kernel, f[unsafe_offset=3], p[unsafe_offset=4] != 0, f[unsafe_offset=4], p[unsafe_offset=5], f[unsafe_offset=5], a[unsafe_offset=3],
-        QueryFold(p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10]))
+        Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), kernel, f[unsafe_offset=3], p[unsafe_offset=4] != 0, f[unsafe_offset=4], p[unsafe_offset=5], f[unsafe_offset=5], a[unsafe_offset=3])
     if a[unsafe_offset=4] != 0:
         var status = i32_ptr(a[unsafe_offset=4])
         status[unsafe_offset=0] = words[0]

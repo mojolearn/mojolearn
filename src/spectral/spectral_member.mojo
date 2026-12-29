@@ -89,10 +89,7 @@ the k-NN affinity's sparse form, fused or on the preparation entry), or a
 dense 'precomputed' X in float64 words on a fit entry without the dense
 capability (the preparation entry's float64 count and fill, `_coo_triples`'
 words). The dense and fused fit entries' refusal codes are named as the
-class's `_sc_refusal` names them. EXPORT of the training rows under
-MEMBER_REFS_LENT answers the caller's own cast X (pinned by its held owner)
-as the view; an IMPORT of the training rows with MEMBER_REFS_LENT borrows the
-caller's words the same way (lane SAVE-F). PREDICT with `call.block` =
+class's `_sc_refusal` names them. PREDICT with `call.block` =
 MEMBER_BLOCK_FAMILY + 1 and a `call.y` (queries x components, dense host float32) also writes the extended
 embedding there (`_predict_embedding`).
 
@@ -151,7 +148,6 @@ released at its next fit, import or free. Serial by nature here: the store's
 bookkeeping.
 """
 from std.memory import bitcast, unsafe_memcpy
-from std.atomic import Atomic, Ordering
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -162,7 +158,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_IGNORES_Y
 from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import MEMBER_X_COO, MEMBER_REFS_LENT
+from core.member_abi import MEMBER_X_COO
 from core.member_abi import MEMBER_OP_TRANSFORM
 from core.member_abi import MEMBER_X_UNTESTED
 from core.reference_query_admit import (
@@ -171,7 +167,7 @@ from core.reference_query_admit import (
 from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.resident_handle import resident_handle_keep, resident_handle_seen
 from core.member_store import MemberStore
 from x_cluster.spectral_assignment_api import (
     SpectralAssignmentDriver, SpectralAssignmentOutput, SpectralAssignmentRequest,
@@ -437,9 +433,7 @@ def _mint(words: _Words, count: Int) raises -> Int:
     return _STORE.mint(state^)
 
 
-def _query_driver(call: _Call) raises -> SpectralDriver:
-    if not call[].route.has_second:
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering member's route holds no predict entry")
+def _query_driver(call: _Call) -> SpectralDriver:
     return SpectralDriver(call[].route.second.call)
 
 
@@ -454,37 +448,16 @@ def _release_resident(mut held: SpectralMemberSlot, call: _Call) raises:
 
 
 def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
-    """THE FIRST-QUERY RACE (wave 7 round 3, lane R3-CLU; obligation 3 of
-    bindings/member_held_view_door.mojo THE SAFETY RULES): two first predicts
-    on one held state (two threads, the GIL released) both see no resident
-    prediction state and both prepare one. The store's lock decides which
-    handle the slot keeps; the other copy is released at once (never leaked,
-    never a handle overwritten under a reader). Only the build path takes the
-    lock (once per fitted state; a predict that finds the handle takes none)."""
-    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
-    var spare = handle
-    shared_slot_lock(lock)
-    if slot[].handle < 0:
-        _handle_publish(slot, handle)
-        spare = -1
-    shared_slot_unlock(lock)
+    """THE FIRST-QUERY RACE (core/resident_handle.mojo): the slot keeps this handle, or another thread's; the prediction
+    state it does not keep is released at once."""
+    var spare = resident_handle_keep(_STORE.lock_word(), Int(Pointer(to=slot[].handle)), handle)
     if spare >= 0:
         _query_driver(call).release(spare)
 
 
 @always_inline
-def _handle_publish(slot: _Slot, handle: Int):
-    """The resident handle stored with RELEASE order (lane leftovers-a, concurrency latent item: a predict that finds
-    it reads it with ACQUIRE, `_handle_seen`)."""
-    Atomic.store[ordering=Ordering.RELEASE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle))), Int64(handle))
-
-
-@always_inline
 def _handle_seen(slot: _Slot) -> Int:
-    """The resident handle read with ACQUIRE order (-1: none yet); read ONCE per predict into a local."""
-    return Int(Atomic.load[ordering=Ordering.ACQUIRE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle)))))
+    return resident_handle_seen(Int(Pointer(to=slot[].handle)))
 
 
 def _drop_slots(mut held: SpectralMemberSlot) raises:
@@ -537,8 +510,6 @@ def _query_store_ok(call: _Call) -> Bool:
     """The predict entry (`route.second`, capability word `route.flags`) reads the metrics store's slots
     (SPECTRAL_CAP_DEV_QUERY with SPECTRAL_CAP_RESIDENT) on the fit entry's image (the same (mode, vendor), so the
     same store and context): a fold fit may then keep its training rows as THE FITTED-ROWS SLOT."""
-    if not call[].route.has_second:
-        return False
     var flags = call[].route.flags
     if (flags & SPECTRAL_CAP_DEV_QUERY) == 0 or (flags & SPECTRAL_CAP_RESIDENT) == 0:
         return False
@@ -561,9 +532,7 @@ def _labels_out(call: _Call, rows: Int) raises:
         raise Error("ValueError: the label buffer holds " + String(rows) + " x 1 values")
 
 
-def _preparation(call: _Call) raises -> SpectralPreparationDriver:
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering member's route holds no preparation entry")
+def _preparation(call: _Call) -> SpectralPreparationDriver:
     return SpectralPreparationDriver(call[].route.fourth.call)
 
 
@@ -593,8 +562,6 @@ def _rbf_affinity(slot: _Slot, call: _Call, n: Int, d: Int, x_addr: Int) raises:
     `rbf_rows_cell`; with a resident x_decomp entry its device sqdist -> scale
     -> exp cells, the same words for the gamma >= 0 admission allows; the
     resident word read from the entry's capabilities)."""
-    if not call[].route.has_fifth:
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering member's route holds no x_decomp entry")
     var entry = call[].route.fifth.call
     var a: Array[Int, 0] = []
     var p: Array[Int, 0] = []
@@ -935,8 +902,6 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     var clusters = slot[].clusters
     var k = slot[].components
     var affinity = slot[].affinity
-    if slot[].assignment >= 0 and not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering member's route holds no assignment entry")
     var n = rows
     var coo = SpectralCOOStorage(0)
     var uneven = False  # a precomputed affinity that is not symmetric (audit w1025a; spectral/symmetric_cells.mojo)
@@ -950,9 +915,8 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     var fused = ((affinity == _AFF_RBF or affinity == _AFF_PNN) and clusters <= n and spectral_eigenpairs_fit(k, n)
         and (affinity == _AFF_RBF or (d == n and n > 0)) and _fused_affinity(call, slot[].fit_dense))
     if store_slot >= 0 and not (affinity == _AFF_NN or fused or (affinity == _AFF_PRECOMPUTED and slot[].fit_dense)):
-        _sc_check_shape(clusters, n, k)  # the class's refusal first (the only case the fused route declines)
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering X on the metrics store serves the dataset route and the"
-            + " affinities the fit entry reads or builds on its device only")
+        # the only case the fused route declines (`_store_affinity`, `_fused_serves`): this always refuses
+        _sc_check_shape(clusters, n, k)
     # X as the fit entry reads it: its host words, or the word of its slot of the metrics store (lane w1025: the
     # n x n matrix of a hand-off too), read in place
     var x_word = fold_x_word(store_slot) if store_slot >= 0 else x_addr
@@ -1633,9 +1597,7 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
         _ = driver.query_resident(SpectralResidentQueryRequest(seen, source, call[].dst.data,
             embedding_address, shape))
     else:
-        if training < 0 or source < 0:
-            raise Error("mojolearn: internal error (please report it): a SpectralClustering state's device-resident rows need a resident predict"
-                + " entry (SPECTRAL_CAP_RESIDENT)")
+        # the CPU column alone (the GPU entry always says SPECTRAL_CAP_RESIDENT): host words, never a slot's
         _ = driver.query(SpectralQueryRequest(source, training, slot[].state_view(), call[].dst.data,
             embedding_address, shape))
     _ = embedding^
@@ -1719,13 +1681,8 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_CENTROIDS:
         call[].dst = _f32_view(slot[].centroids, slot[].clusters, k)
     elif block == _BLOCK_TRAINING:
-        if (call[].flags & MEMBER_REFS_LENT) != 0 and slot[].borrowed != 0:
-            # The caller's own cast X, which it pins for the state's life (lane typed-core-L4 wave 5: the
-            # class's `cfb_borrow_copy` kept the cast buffer as `_fit_X`): answered as the view, no copy.
-            call[].dst = MemberMatrix(slot[].borrowed, n, slot[].features)
-        else:
-            _own_refs(slot)
-            call[].dst = _f32_view(slot[].refs, n, slot[].features)
+        _own_refs(slot)
+        call[].dst = _f32_view(slot[].refs, n, slot[].features)
     elif block == _BLOCK_AFFINITY:
         _own_affinity(slot)
         call[].dst = _f32_view(slot[].affinity_values, n, n)
@@ -1796,18 +1753,8 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_CENTROIDS:
         slot[].centroids = _take_f32(call, "centroids", slot[].clusters, k)
     elif block == _BLOCK_TRAINING:
-        var count = call[].x.rows * call[].x.cols
-        if (call[].flags & MEMBER_REFS_LENT) != 0 and count > 0:
-            # MEMBER_REFS_LENT on IMPORT (lane SAVE-F, w7b F4): the caller's admitted `_fit_X` is BORROWED, as a
-            # fit borrows its X (`borrowed`): the caller's held owner pins it for this state's life and an export
-            # under MEMBER_REFS_LENT answers it as the view. No copy.
-            if not call[].x.dense_host(MEMBER_F32):
-                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SpectralClustering training rows block is dense host float32")
-            slot[].refs = List[Float32]()
-            slot[].borrowed = call[].x.data
-        else:
-            slot[].borrowed = 0
-            slot[].refs = _take_f32(call, "training rows", -1, 0)
+        slot[].borrowed = 0
+        slot[].refs = _take_f32(call, "training rows", -1, 0)
         slot[].rows = call[].x.rows
         slot[].features = call[].x.cols
     elif block == MEMBER_BLOCK_SCALARS:
@@ -1938,8 +1885,7 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
                 sc |= MEMBER_CAN_SCOPE
                 if Bool(live) and _query_store_ok(call) and member_handoff_route(call[].route):
                     sc |= MEMBER_DEVICE_X_PREDICT  # predict (lane w833: the slot adopted by the metrics store)
-                # (lane w1025) `_fit_sc_handed`: such a state owns every row it keeps, on the device or in `refs`; only an
-                # import whose rows its caller lent (MEMBER_REFS_LENT) still borrows
+                # (lane w1025) `_fit_sc_handed`: such a state owns every row it keeps, on the device or in `refs`
                 if Bool(live) and live.value()[].borrowed == 0 and _reads_handed(live.value(), call, caps):
                     sc = (sc & ~MEMBER_BORROWS_FIT) | MEMBER_DEVICE_X_FIT
         except:

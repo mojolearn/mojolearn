@@ -144,7 +144,7 @@ pub mod ensemble {
     pub const NAN_MODES: &[&str] = &["Min", "Max", "Forbidden"];
 
     /// The overfitting detector types.
-    pub const OD_TYPES: &[&str] = &["None", "IncToDec", "Iter"];
+    pub const OD_TYPES: &[&str] = &["None", "IncToDec", "Iter", "Wilcoxon"];
 
 }
 

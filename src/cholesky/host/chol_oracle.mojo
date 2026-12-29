@@ -23,7 +23,7 @@ THE STAGES, EACH WITH THE DEVICE LINE IT MIRRORS
 
     chol_host_validate_matrix   potrf.mojo:522-610 (chol_validate_matrix),
                                 the same relative symmetry test at 2^-20
-    chol_host_validate_jitter   potrf.mojo:468-507 (chol_validate_jitter)
+    chol_host_validate_jitter   chol_refusals.mojo, the one body
     the panel width             potrf.mojo:422-465 (chol_nb_for): 32 under
                                 IDENTICAL at every n, even n < 32, and the
                                 width is clamped per panel by the driver
@@ -80,6 +80,9 @@ from gemm.host.gemm_oracle import (
 )
 from core.host_simd_identical import ftz_v
 from cholesky.host.trsm_host import trsm_host, TrsmPtr
+from cholesky.chol_refusals import (
+    chol_hex32_bits as chol_host_hex32_bits, chol_validate_jitter as chol_host_validate_jitter,
+)
 # (the factor below keeps its own panel solves, spelled out: the device panel kernels call the substitution cell
 # cholesky/trsm_cell.mojo, and the host factor stays an independent computation of the same words, so a fault in the
 # cell moves the device column against this one; audit w530-t6a)
@@ -117,17 +120,6 @@ def chol_host_jitter_pinned() -> Float32:
     return bitcast[DType.float32](CHOL_HOST_JITTER_BITS)
 
 
-def chol_host_hex32_bits(v: Float32) -> String:
-    """Eight lowercase hex digits of a float32's bit pattern."""
-    comptime DIGITS = "0123456789abcdef"
-    var u = bitcast[DType.uint32](v)
-    var out = String("")
-    for i in range(8):
-        var nib = Int((u >> UInt32(28 - 4 * i)) & UInt32(0xF))
-        out += String(DIGITS[byte=nib])
-    return out
-
-
 def chol_host_nb(n: Int) raises -> Int:
     """`chol_nb_for(n, CHOL_NB_PINNED)`: the pinned width under IDENTICAL,
     unclamped (the driver clamps each panel), and the hint clamped to
@@ -140,29 +132,6 @@ def chol_host_nb(n: Int) raises -> Int:
     if nb > n:
         nb = n
     return nb
-
-
-def chol_host_validate_jitter(jitter: Float32) raises:
-    """`potrf.mojo::chol_validate_jitter`, in its order and words."""
-    if jitter != jitter:
-        raise Error("add_jitter: jitter is NaN; refused by name")
-    if jitter < Float32(0.0):
-        raise Error(
-            "add_jitter: jitter must be non-negative, got a negative value"
-            " with bits 0x"
-            + chol_host_hex32_bits(jitter)
-            + "; a negative ridge subtracts from the diagonal and turns a"
-            " positive-definite matrix indefinite"
-        )
-    var big = bitcast[DType.float32](UInt32(0x7F800000))
-    if jitter == big:
-        raise Error("add_jitter: jitter is +inf; refused by name")
-    # IDENTICAL accepts any finite non-negative ridge (sk-edges, 2026-10-15;
-    # was DEVIATION 1637's two-value pin). The ridge is the caller's own,
-    # recorded parameter (scikit-learn's `alpha`), and adding it is one
-    # flush-to-zero float32 add per diagonal entry, the same word on every
-    # vendor, so any value keeps the cross-vendor identity. The pin made
-    # scikit-learn's estimator checks (alpha=0.01) and every user ridge fail.
 
 
 def chol_host_validate_matrix(a: List[Float32], n: Int, what: String, check_finite: Bool = True) raises:

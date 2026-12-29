@@ -338,7 +338,7 @@ def _bitrev5(c: Int) -> Int:
 
 @always_inline
 def _dot_coop(a: FP, b: FP, n: Int) -> Float32:
-    """prophet_coop's `_cdot` replayed by one thread: each lane's strided
+    """prophet_coop's `LaneVectors.dot` replayed by one thread: each lane's strided
     fma chain from 0 (coordinates lane, lane + 32, ...), then `_wsum`'s
     butterfly, whose value in every lane is the pairwise tree over the
     lanes taken in bit-reversed order (float addition commutes)."""
@@ -384,13 +384,6 @@ def _mean_coop(y: FP, n: Int) -> Float32:
             else:
                 total = add(total, v)
     return div(total, Float32(n))
-
-
-@always_inline
-def _dotx[COOP: Bool](a: FP, b: FP, n: Int) -> Float32:
-    comptime if COOP:
-        return _dot_coop(a, b, n)
-    return _dot(a, b, n)
 
 
 @always_inline
@@ -613,15 +606,60 @@ def lbfgs_start[F: ProphetFG](mut fg: F, th: FP, w: FP) -> LBState:
     return LBState(fg.fg(th, w))
 
 
+trait LBVectors:
+    """How the vectors of `lbfgs_steps` are held: a thread's coordinates are `first`, `first + STRIDE`, ...; the pairs'
+    two scalars have STRIDE slots each, one a thread. Chosen at compile time."""
+    comptime STRIDE: Int
+
+    @always_inline
+    def first(self) -> Int:
+        ...
+
+    @always_inline
+    def dot(self, a: FP, b: FP, P: Int) -> Float32:
+        """The dot product over all P coordinates, the same word in every thread."""
+        ...
+
+    @always_inline
+    def largest(self, mine: Float32) -> Float32:
+        """The maximum of the threads' `mine`."""
+        ...
+
+
+struct WholeVectors[COOP: Bool = False](ImplicitlyCopyable, LBVectors, Movable):
+    """The whole vectors in one thread. COOP (lane/fam2-timeseries): every dot product is the cooperative block's order,
+    replayed (`_dot_coop`)."""
+    comptime STRIDE: Int = 1
+
+    @always_inline
+    def __init__(out self):
+        pass
+
+    @always_inline
+    def first(self) -> Int:
+        return 0
+
+    @always_inline
+    def dot(self, a: FP, b: FP, P: Int) -> Float32:
+        comptime if Self.COOP:
+            return _dot_coop(a, b, P)
+        return _dot(a, b, P)
+
+    @always_inline
+    def largest(self, mine: Float32) -> Float32:
+        return mine
+
+
 @always_inline
-def lbfgs_steps[F: ProphetFG, COOP: Bool = False](mut fg: F, mut s: LBState, P: Int, th: FP, w: FP,
-                                                 max_iter: Int, budget: Int = -1) -> Int:
+def lbfgs_steps[F: ProphetFG, V: LBVectors, //](mut fg: F, vec: V, mut s: LBState, P: Int, th: FP, w: FP,
+                                               max_iter: Int, budget: Int = -1) -> Int:
     """`lbfgs_prophet`'s iterations from state `s`: at most `budget` of them
     (all when budget < 0); `s.done` says whether the loop ended. Returns the
-    number run here. COOP (lane/fam2-timeseries): every dot product is the
-    cooperative block's (`_dot_coop`); everything else of
-    `lbfgs_coop_steps` is this loop statement for statement (its elementwise
-    updates are per coordinate, its gradient maximum is order-free)."""
+    number run here. The one driver of the fit in one thread, in a thread team
+    (sequence/fit_team.mojo) and over a simdgroup's vector row
+    (sequence/prophet_coop.mojo), which differ in `vec` and in `fg`."""
+    comptime W = V.STRIDE
+    var lane = vec.first()
     var g = w
     var dvec = g.unsafe_offset(P)
     var thn = dvec.unsafe_offset(P)
@@ -630,7 +668,7 @@ def lbfgs_steps[F: ProphetFG, COOP: Bool = False](mut fg: F, mut s: LBState, P: 
     var sm = q.unsafe_offset(P)
     var ym = sm.unsafe_offset(MEM * P)
     var rho = ym.unsafe_offset(MEM * P)
-    var al = rho.unsafe_offset(MEM)
+    var al = rho.unsafe_offset(MEM * W)
     var f = s.f
     var npairs = s.npairs
     var head = s.head
@@ -647,49 +685,48 @@ def lbfgs_steps[F: ProphetFG, COOP: Bool = False](mut fg: F, mut s: LBState, P: 
             break
         steps += 1
         # two-loop recursion: q = g; newest to oldest, then oldest to newest
-        for i in range(P):
+        for i in range(lane, P, W):
             st(q, i, ld(g, i))
         var idx = head
         for _ in range(npairs):
             idx = (idx - 1 + MEM) % MEM
-            var aa = mul(ld(rho, idx), _dotx[COOP](sm.unsafe_offset(idx * P), q, P))
-            st(al, idx, aa)
-            for i in range(P):
+            var aa = mul(ld(rho, idx * W + lane), vec.dot(sm.unsafe_offset(idx * P), q, P))
+            st(al, idx * W + lane, aa)
+            for i in range(lane, P, W):
                 st(q, i, sub(ld(q, i), mul(aa, ld(ym.unsafe_offset(idx * P), i))))
         var gamma = Float32(1.0)
         if npairs > 0:
             var last = (head - 1 + MEM) % MEM
-            var yy = _dotx[COOP](ym.unsafe_offset(last * P), ym.unsafe_offset(last * P), P)
+            var yy = vec.dot(ym.unsafe_offset(last * P), ym.unsafe_offset(last * P), P)
             if yy > Float32(0.0):
-                gamma = div(_dotx[COOP](sm.unsafe_offset(last * P), ym.unsafe_offset(last * P), P), yy)
+                gamma = div(vec.dot(sm.unsafe_offset(last * P), ym.unsafe_offset(last * P), P), yy)
         else:
-            var gg = ftz(identical_sqrt(_dotx[COOP](g, g, P)))
+            var gg = ftz(identical_sqrt(vec.dot(g, g, P)))
             if gg > Float32(1.0):
                 gamma = div(Float32(1.0), gg)
-        for i in range(P):
+        for i in range(lane, P, W):
             st(q, i, mul(gamma, ld(q, i)))
-        var start = (head - npairs + MEM) % MEM
-        idx = start
+        idx = (head - npairs + MEM) % MEM
         for _ in range(npairs):
-            var bb = mul(ld(rho, idx), _dotx[COOP](ym.unsafe_offset(idx * P), q, P))
-            var coef = sub(ld(al, idx), bb)
-            for i in range(P):
+            var bb = mul(ld(rho, idx * W + lane), vec.dot(ym.unsafe_offset(idx * P), q, P))
+            var coef = sub(ld(al, idx * W + lane), bb)
+            for i in range(lane, P, W):
                 st(q, i, fma3(coef, ld(sm.unsafe_offset(idx * P), i), ld(q, i)))
             idx = (idx + 1) % MEM
-        for i in range(P):
+        for i in range(lane, P, W):
             st(dvec, i, -ld(q, i))
-        var gd = _dotx[COOP](g, dvec, P)
+        var gd = vec.dot(g, dvec, P)
         if not (gd < Float32(0.0)):
-            for i in range(P):
+            for i in range(lane, P, W):
                 st(dvec, i, -ld(g, i))
-            gd = -_dotx[COOP](g, g, P)
+            gd = -vec.dot(g, g, P)
             npairs = 0
         # backtracking Armijo
         var step = Float32(1.0)
         var fnew = Float32(0.0)
         var ok = False
         for _ in range(40):
-            for i in range(P):
+            for i in range(lane, P, W):
                 st(thn, i, fma3(step, ld(dvec, i), ld(th, i)))
             fnew = fg.fg(thn, gn)
             if fnew <= fma3(mul(Float32(1e-4), step), gd, f):
@@ -701,16 +738,16 @@ def lbfgs_steps[F: ProphetFG, COOP: Bool = False](mut fg: F, mut s: LBState, P: 
             break
         # the new pair, kept only with positive curvature (q and dvec are
         # free here; the slot is written only when the pair is kept)
-        for i in range(P):
+        for i in range(lane, P, W):
             st(q, i, sub(ld(thn, i), ld(th, i)))
             st(dvec, i, sub(ld(gn, i), ld(g, i)))
-        var sy = _dotx[COOP](q, dvec, P)
+        var sy = vec.dot(q, dvec, P)
         if sy > Float32(1e-12):
             var slot = head
-            for i in range(P):
+            for i in range(lane, P, W):
                 st(sm.unsafe_offset(slot * P), i, ld(q, i))
                 st(ym.unsafe_offset(slot * P), i, ld(dvec, i))
-            st(rho, slot, div(Float32(1.0), sy))
+            st(rho, slot * W + lane, div(Float32(1.0), sy))
             head = (head + 1) % MEM
             if npairs < MEM:
                 npairs += 1
@@ -720,16 +757,15 @@ def lbfgs_steps[F: ProphetFG, COOP: Bool = False](mut fg: F, mut s: LBState, P: 
         if fscale < Float32(1.0):
             fscale = Float32(1.0)
         var df = sub(f, fnew)
-        for i in range(P):
+        var mine = Float32(0.0)
+        for i in range(lane, P, W):
             st(th, i, ld(thn, i))
-            st(g, i, ld(gn, i))
+            var gv = ld(gn, i)
+            st(g, i, gv)
+            if abs(gv) > mine:
+                mine = abs(gv)
         f = fnew
-        var gmax = Float32(0.0)
-        for i in range(P):
-            var v = abs(ld(g, i))
-            if v > gmax:
-                gmax = v
-        if gmax < Float32(1e-5):
+        if vec.largest(mine) < Float32(1e-5):
             break
         if df <= mul(Float32(1e-7), fscale):
             small += 1
@@ -755,11 +791,11 @@ def lbfgs_prophet[GROW: Bool = False](d: ProphetData, y: FP, th: FP, w: FP, max_
         # the cooperative fit's fold orders, replayed (the host column)
         var cfg = CoopOrderFG[GROW](d, y)
         var cs = lbfgs_start(cfg, th, w)
-        _ = lbfgs_steps[CoopOrderFG[GROW], True](cfg, cs, P, th, w, max_iter)
+        _ = lbfgs_steps(cfg, WholeVectors[True](), cs, P, th, w, max_iter)
         return (cs.f, cs.it)
     var fg = PlainFG[GROW](d, y)
     var s = lbfgs_start(fg, th, w)
-    _ = lbfgs_steps(fg, s, P, th, w, max_iter)
+    _ = lbfgs_steps(fg, WholeVectors(), s, P, th, w, max_iter)
     return (s.f, s.it)
 
 

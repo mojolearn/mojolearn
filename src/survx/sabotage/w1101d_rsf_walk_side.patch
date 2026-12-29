@@ -1,0 +1,7 @@
+--- a/ensemble/rsf_body.mojo
++++ b/ensemble/rsf_body.mojo
+@@ -159,3 +159,3 @@
+             if missing_is(xr[unsafe_offset=c]):
+-                var goes_left = missing_side(colid[unsafe_offset=base + node]) == Int32(MISSING_SIDE_LEFT)
++                var goes_left = missing_side(colid[unsafe_offset=base + node]) != Int32(MISSING_SIDE_LEFT)  # SABOTAGE w1101d-rsf-walk-side: the survival forest's walk sends a NaN against its node's side (one body, both columns)
+                 node = Int(left[unsafe_offset=base + node]) + (0 if goes_left else 1)

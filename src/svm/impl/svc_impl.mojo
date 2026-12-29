@@ -43,7 +43,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mu
 from svm.checks.device_select import SEL_TPB, upload_f32
 from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_emit, fold_x_fill
-from model_selection.device_query_x import DeviceQueryX, QueryFold
+from model_selection.device_query_x import DeviceQueryX
 from kernel_methods.scale_gamma_exact import scale_gamma_from_limbs
 from svm.impl.scale_gamma_device import scale_gamma_limbs_resident
 from svm.impl.scale_gamma_limbs import SG_SLOTS
@@ -207,16 +207,15 @@ def svm_fit_bounds(ctx: DeviceContext, word: Int, each: Float32, n: Int) raises 
 def svm_fit_device_x(
     ctx: DeviceContext,
     x_addr: Int,
-    fold: QueryFold,
     n_rows: Int,
     n_cols: Int,
     mut kp: KernelParams,
     scale_gamma: Bool,
 ) raises -> DeviceQueryX:
     """The fit X of a kernel SVM on the device (lane a8a): the caller's
-    row-major words at `x_addr` copied once, or the cross-validation fold
-    `fold` gathered out of model selection's resident base (`ctx` is then
-    the fold store's context), with X's two status words read back on the
+    row-major words at `x_addr` copied once, or the device slot a negative
+    word names (a hand-off X, a search's fold) read where it lies, never
+    written, with X's two status words read back on the
     stream (core/device_query_x.mojo; no synchronising scan).
 
     `scale_gamma`: gamma='scale' is resolved here from this device copy
@@ -224,7 +223,7 @@ def svm_fit_device_x(
     as the door's host-address form, so the same gamma) into `kp.gamma`;
     its drain makes the status words valid, and a flagged X keeps the
     caller's placeholder gamma (the fit is refused, never solved)."""
-    var qx = DeviceQueryX(ctx, x_addr, n_rows, n_cols, fold)
+    var qx = DeviceQueryX(ctx, x_addr, n_rows, n_cols)
     if scale_gamma:
         var limbs = List[Int64](length=SG_SLOTS, fill=Int64(0))
         scale_gamma_limbs_resident(ctx, qx.x, n_rows * n_cols, Int(limbs.unsafe_ptr()))
@@ -236,7 +235,6 @@ def svm_fit_device_x(
 def svc_fit_borrowed[SLOTS: Bool = False](
     ctx: DeviceContext,
     x_addr: Int,
-    fold: QueryFold,
     labels_host: List[Float32],
     n_rows: Int,
     n_cols: Int,
@@ -252,9 +250,9 @@ def svc_fit_borrowed[SLOTS: Bool = False](
     c_word: Int = 0,
 ) raises -> SvmModel:
     """`svc_fit` on the caller's borrowed row-major X (DEVIATION 2665,
-    2026-09-11) or a cross-validation fold (lane a8a): X reaches the device
-    once (`svm_fit_device_x`: one copy from the address or the fold's
-    device gather; gamma='scale' resolved from that copy when asked), and
+    2026-09-11) or a device slot: X reaches the device
+    once (`svm_fit_device_x`: one copy from a host address, none of a
+    slot; gamma='scale' resolved from those words when asked), and
     its finite and range words come back on the stream with the labels'
     staging drain. A flagged X is not solved: `status` receives [finite
     word, range word] (0, 0: finite and in range) and the door refuses a
@@ -273,12 +271,12 @@ def svc_fit_borrowed[SLOTS: Bool = False](
     comptime if not SLOTS:
         if len(labels_host) != n_rows:
             raise Error("svc_fit: x / labels sizes do not match n_rows x n_cols")
-    if x_addr == 0 and not fold.active():
+    if x_addr == 0:
         raise Error("svc_fit: X has a null address")
     check_rung1_scope(param, kp)
     check_kernel_shape(kp, n_rows, n_cols)
     # TOMBSTONE: check_finite_device on the fit X (synchronising first-non-finite scan, DEVIATION 636 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
-    var qx = svm_fit_device_x(ctx, x_addr, fold, n_rows, n_cols, kp, scale_gamma)
+    var qx = svm_fit_device_x(ctx, x_addr, n_rows, n_cols, kp, scale_gamma)
     var model = _svc_label_model[SLOTS](labels_host, n_rows, n_cols, param, kp, card)
     var status_addr = qx.words_addr()
     var fitted = _svc_fit_staged[SLOTS](

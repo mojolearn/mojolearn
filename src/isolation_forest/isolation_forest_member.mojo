@@ -57,8 +57,7 @@ The compact saved form of isolation_forest/forest_io.mojo (`save()`'s
 `_if_forest`). EXPORT of a fitted state reads it out of the image once
 (IF_OP_EXPORT, the resident forest the scores use) into lists the slot
 owns; the views stay valid until the state's next fit, import or free.
-IMPORT copies the five arrays in (or, under IF_FLAG_BORROW, records their
-addresses: THE BORROWED FOREST); an imported state scores through
+IMPORT copies the five arrays in; an imported state scores through
 IF_OP_FOREST_RUN (uploaded once, then resident under its own token): the
 same kernels as a fitted one, so the same bits.
 BY NAME ONLY (never in the index walk, never imported): `MEMBER_BLOCK_FAMILY
@@ -82,6 +81,9 @@ from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.fit_loop_clock import FitLoop
 from checks.numerics import identical_mul64
 from isolation_forest.checks.if_oracle import if_tree_sample, if_tree_features
+from isolation_forest.checks.if_oracle import oracle_tree_words  # lane w1101b: a tree's missing sides
+from isolation_forest.impl.missing_word import IF_SIDE_LEFT, if_word_column, if_word_side  # lane w1101b
+from core.member_abi import MEMBER_U8  # lane w1101b: the missing sides of an estimators_ item, one byte a node
 from ensemble.forest_member_flags import fm_saved_words
 from isolation_forest.iforest_entry import (
     IFForestRunRequest, IFForestSpans, IFRunRequest, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_EXPORT_INFO,
@@ -106,7 +108,7 @@ from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w70
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_index, member_fold_take_f32,
     member_fold_store_ready,
 )
 from core.arena_cache_run import arena_cache_free
@@ -141,17 +143,10 @@ comptime _B_RIGHT = MEMBER_BLOCK_FAMILY + 4
 comptime _B_FIT_WORDS = MEMBER_BLOCK_FAMILY + 5
 #: `fit_loop_` (lane M-TREES, pass 3), float64 1 x 2 [iterations, milliseconds], by name only (`_export`)
 comptime _B_FIT_LOOP_MS = MEMBER_BLOCK_FAMILY + 6
-comptime IF_FLAG_BORROW = 140737488355328   # 2^47
-"""THE BORROWED FOREST (family-local call.flags bit of MEMBER_OP_IMPORT; lane R2-TREE, wave 7, SAVE finding F2):
-each of the five forest blocks is recorded by address and count after the same dense-row check a copy makes,
-not copied; the caller's owner pins the arrays for the state's life (a loaded or unpickled estimator's saved
-`_if_forest` tuple, which the old door read by address on every score). The first forest block decides the
-import's form; a mixed import is refused. The scalars block is always copied (three words)."""
 
 
 struct IsolationForestMemberForest(Copyable, Defaultable, Movable):
-    """The compact forest a state exported or imported (the slot owns it), or, for an import under
-    IF_FLAG_BORROW, the five saved arrays BORROWED by address (THE BORROWED FOREST, below)."""
+    """The compact forest a state exported or imported (the slot owns it)."""
 
     var scalars: List[Float64]
     var offsets: List[Int32]
@@ -159,11 +154,6 @@ struct IsolationForestMemberForest(Copyable, Defaultable, Movable):
     var threshold: List[Float32]
     var left: List[Int32]
     var right: List[Int32]
-    var lent: List[Int]
-    """THE BORROWED FOREST: empty (the lists above hold the forest), or the five addresses (offsets, feature,
-    threshold, left, right) of arrays the caller's owner pins for the state's whole life; then the four node
-    lists and offsets stay empty and `lent_counts` holds the five element counts."""
-    var lent_counts: List[Int]
 
     def __init__(out self):
         self.scalars = List[Float64]()
@@ -172,13 +162,9 @@ struct IsolationForestMemberForest(Copyable, Defaultable, Movable):
         self.threshold = List[Float32]()
         self.left = List[Int32]()
         self.right = List[Int32]()
-        self.lent = List[Int]()
-        self.lent_counts = List[Int]()
 
     def count(self, index: Int) -> Int:
-        """The element count of forest array `index` (0 offsets .. 4 right), owned or borrowed."""
-        if len(self.lent) == 5:
-            return self.lent_counts[index]
+        """The element count of forest array `index` (0 offsets .. 4 right)."""
         if index == 0:
             return len(self.offsets)
         if index == 1:
@@ -190,9 +176,7 @@ struct IsolationForestMemberForest(Copyable, Defaultable, Movable):
         return len(self.right)
 
     def address(self, index: Int) -> Int:
-        """The address of forest array `index` (0 offsets .. 4 right), owned or borrowed."""
-        if len(self.lent) == 5:
-            return self.lent[index]
+        """The address of forest array `index` (0 offsets .. 4 right)."""
         if index == 0:
             return Int(self.offsets.unsafe_ptr())
         if index == 1:
@@ -229,6 +213,8 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
     var draw_words: List[Float64]
     var draw_list: List[Int32]
     var draw_f32: List[Float32]
+    #: (lane w1101b) the missing sides one estimators_ item's read hands out (one byte a node, 1: a NaN goes left)
+    var draw_bytes: List[UInt8]
     var info: List[Float64]
     var scratch: List[Float32]
     var imported: Bool
@@ -292,6 +278,7 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
         self.draw_words = List[Float64]()
         self.draw_list = List[Int32]()
         self.draw_f32 = List[Float32]()
+        self.draw_bytes = List[UInt8]()
         self.info = List[Float64](length=IF_EXPORT_INFO, fill=0.0)
         self.scratch = List[Float32](length=1, fill=0.0)
         self.imported = False
@@ -314,10 +301,12 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
 # MemberStoreTable[IsolationForestMemberSlot] (generation / live moved from the slot to the store's cell); name and
 # version moved together.
 # V4 (wave 5 audit A3b): the slot gained `token_ready` / `run_lock` (core/shared_slot.mojo THE RULE).
-# V5 (lane R2-TREE, wave 7): the slot's forest gained `lent` / `lent_counts` (THE BORROWED FOREST).
 # V6 (lane R3-TREE, wave 7 round 3): the slot gained `readout_ready` (THE READ-OUT ONCE).
 # V9 (lane w707a): the slot gained `warm` / `notices` (THE WARM START) and its run words `tree_start`.
-comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV9", 9, "IsolationForest", _CHUNK, _INDEX_SPAN]
+# V10 (lane w1101b): the slot gained `draw_bytes` (the missing sides of an estimators_ item); and, in the same
+# V10 (audit w1103a, merged before either was recorded), the slot's forest lost `lent` / `lent_counts` (no caller lent
+# a forest).
+comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV10", 10, "IsolationForest", _CHUNK, _INDEX_SPAN]
 
 
 def _mint(words: IFRunRequest, warm: Bool) raises -> Int:
@@ -451,14 +440,8 @@ def _fold_op(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         failure = String(error)
     call[].x = x
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: an " + _NAME + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, _NAME, failure^)
     _ = host_x^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _x(view: MemberMatrix, what: String) raises:
@@ -1111,7 +1094,10 @@ def _draws_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
 #: _B_ESTIMATORS + u * 10 + j (j 0 the spec words, 1 the scalars, 2 the offsets, 3 .. 6 colid, quesval, left and the
 #: node values), by name only, built per read from the forest's own arrays: the isolation tree's children are already
 #: adjacent (left, left + 1; -1 a leaf), its `value < threshold` goes left, so the threshold becomes the float32 just
-#: below it (`x <= quesval` is then the same test; NaN goes right in both); features are the original columns (the
+#: below it (`x <= quesval` is then the same test); j 7 (lane w1101b) the tree's missing sides, one byte a node (the
+#: TREE family's FM_BLOCK_MISSING_LEFT): a NaN goes where the forest's own walk sends it, the side the node's word
+#: stores when the fit saw a NaN, else the child with more training rows (`oracle_tree_words`, the body the host
+#: column's walk and the device's kernel share); features are the original columns (the
 #: tree predicts on the whole X, where scikit-learn's ExtraTreeRegressor reads X[:, estimators_features_[u]]); the node
 #: values are 0 (scikit-learn's are the means of the random targets its trees are fitted on: no meaning either).
 comptime _B_ESTIMATORS = MEMBER_BLOCK_FAMILY + 4194304  # past the two draw lists' blocks
@@ -1125,7 +1111,7 @@ def _estimator_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOr
     var u = (call[].block - _B_ESTIMATORS) // _ESTIMATOR_STEP
     var part = (call[].block - _B_ESTIMATORS) % _ESTIMATOR_STEP
     var trees = slot[].forest.count(0) - 1
-    if u < 0 or u >= trees or part > 6:
+    if u < 0 or u >= trees or part > 7:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member has no fitted block " + String(call[].block))
     var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(0))
     var feature = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(1))
@@ -1152,11 +1138,28 @@ def _estimator_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOr
         for i in range(nodes):  # small-loop(the tree's nodes, once per read)
             var leaf = left[unsafe_offset=lo + i] < 0
             if part == 3:
-                out[i] = Int32(0) if leaf else feature[unsafe_offset=lo + i]
+                # (lane w1101b) the column of the node's word: a forest fitted with missing values keeps a side in
+                # the two bits above it (isolation_forest/impl/missing_word.mojo), which part 7 hands the tree
+                out[i] = Int32(0) if leaf else if_word_column(feature[unsafe_offset=lo + i])
             else:
                 out[i] = Int32(-1) if leaf else left[unsafe_offset=lo + i]
         slot[].draw_list = out^
         call[].dst = MemberMatrix(Int(slot[].draw_list.unsafe_ptr()), 1, nodes, MEMBER_I32)
+    elif part == 7:
+        # (lane w1101b) the tree's missing sides: its coded words (the forest's own when its fit saw a NaN, else the
+        # larger child of each node, made here for this one tree), then one byte a node. Once per read of one tree.
+        var right = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(4))
+        var coded = List[Int32](length=nodes, fill=Int32(-1))
+        oracle_tree_words(
+            feature.unsafe_offset(lo), threshold.unsafe_offset(lo), left.unsafe_offset(lo), right.unsafe_offset(lo),
+            nodes, rebind[MutPointer[Int32, MutUntrackedOrigin]](coded.unsafe_ptr()),
+        )
+        var sides = List[UInt8](length=nodes, fill=UInt8(0))
+        for i in range(nodes):  # small-loop(the tree's nodes, once per read)
+            if coded[i] >= 0 and if_word_side(coded[i]) == IF_SIDE_LEFT:
+                sides[i] = UInt8(1)
+        slot[].draw_bytes = sides^
+        call[].dst = MemberMatrix(Int(slot[].draw_bytes.unsafe_ptr()), 1, nodes, MEMBER_U8)
     else:
         var vals = List[Float32](length=nodes, fill=Float32(0))
         if part == 4:
@@ -1173,13 +1176,18 @@ def _estimator_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOr
 
 @always_inline
 def _below(t: Float32) -> Float32:
-    """The largest float32 below `t` (finite t): `x <= _below(t)` is `x < t`."""
+    """The largest float32 below `t` (t is not a NaN; infinity gives the largest finite value): `x <= _below(t)` is
+    `x < t` for the flushed x the trees compare. The subnormals are stepped over, read from the bits: a Metal compare
+    reads one as zero, and `0 <= t` would then hold where `0 < t` does not."""
     var bits = bitcast[DType.uint32](t)
-    if t > Float32(0):
-        return bitcast[DType.float32](bits - 1)
-    if t == Float32(0):
-        return bitcast[DType.float32](UInt32(0x80000001))  # the negative subnormal next to zero
-    return bitcast[DType.float32](bits + 1)
+    var magnitude = bits & UInt32(0x7FFFFFFF)
+    if magnitude < UInt32(0x00800000):
+        return bitcast[DType.float32](UInt32(0x80800000))  # below a zero: the greatest negative normal number
+    if bits == UInt32(0x00800000):
+        return Float32(0)  # below the least normal number: zero
+    if bits == magnitude:
+        return bitcast[DType.float32](bits - UInt32(1))
+    return bitcast[DType.float32](bits + UInt32(1))
 
 
 def _words_in(view: MemberMatrix, dtype: Int, what: String) raises -> Int:
@@ -1232,22 +1240,6 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
             # estimators_features_ are regenerated from the seed over these rows at their read (`_draws_export`), as
             # the fitted state regenerates them; the reset above left 0 (a state imported without it has neither)
             slot[].fit_rows = Int(w[unsafe_offset=4])
-    elif block >= _B_OFFSETS and block <= _B_RIGHT and (
-            (call[].flags & IF_FLAG_BORROW) != 0 or len(slot[].forest.lent) > 0):
-        # THE BORROWED FOREST: the same dense-row check as the copy below, then the address and the count.
-        if (call[].flags & IF_FLAG_BORROW) == 0 or (block != _B_OFFSETS and len(slot[].forest.lent) == 0):
-            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " import borrows all five forest blocks or none")
-        var index = block - _B_OFFSETS
-        var what: List[String] = ["offsets", "feature", "threshold", "left", "right"]
-        var count = _words_in(call[].x, MEMBER_F32 if block == _B_THRESHOLD else MEMBER_I32, what[index])
-        if len(slot[].forest.lent) == 0:
-            if (len(slot[].forest.offsets) > 0 or len(slot[].forest.feature) > 0 or len(slot[].forest.threshold) > 0
-                    or len(slot[].forest.left) > 0 or len(slot[].forest.right) > 0):
-                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " import borrows all five forest blocks or none")
-            slot[].forest.lent = List[Int](length=5, fill=0)
-            slot[].forest.lent_counts = List[Int](length=5, fill=0)
-        slot[].forest.lent[index] = call[].x.data
-        slot[].forest.lent_counts[index] = count
     elif block == _B_OFFSETS:
         slot[].forest.offsets = _copy_i32(call[].x, "offsets")
     elif block == _B_FEATURE:
@@ -1266,10 +1258,6 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].forest.lent) == 5:
-        for i in range(5):  # small-loop(the five forest arrays): every one borrowed
-            if slot[].forest.lent[i] == 0:
-                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " import borrows all five forest blocks or none")
     var total = slot[].forest.count(1)
     if (len(slot[].forest.scalars) != 3 or slot[].forest.count(0) < 2 or total < 1
             or slot[].forest.count(2) != total or slot[].forest.count(3) != total

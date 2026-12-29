@@ -1,0 +1,9 @@
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo b/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
+--- a/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
+@@ -74,4 +74,4 @@ def et_missing_side(seen: Bool, key: SplitKey, n_left: Int, n_right: Int) -> UInt8:
+     var left = n_left > n_right
+     if seen:
+-        left = et_missing_left(key)
++        left = not et_missing_left(key)  # SABOTAGE w1101b-et-side-inverted: the node stores the side its rows did not take
+     return UInt8(1) if left else UInt8(0)

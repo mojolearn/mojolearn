@@ -305,14 +305,8 @@ def lx_mt_grid_cell(ws: FP, sb: Int, s_all: Int, d: Int, tn: Int, ro: Int, r: In
 # ---------------------------------------------------------------- ordered keys (the exact median)
 
 
-@always_inline
-def lx_key(v: Float32) -> UInt32:
-    """The float's bits as an unsigned key in the float order (negative: all bits flipped; else the sign bit set);
-    -0.0 and +0.0 are told apart (-0.0 first), which no median value depends on."""
-    var b = bitcast[DType.uint32](v)
-    if (b & UInt32(0x80000000)) != 0:
-        return ~b
-    return b | UInt32(0x80000000)
+# The unsigned key in the float order; -0.0 and +0.0 are told apart (-0.0 first), which no median value depends on.
+from core.sort_key_words import order_key_raw as lx_key
 
 
 @always_inline

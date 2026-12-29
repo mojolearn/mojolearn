@@ -116,11 +116,11 @@ It is theirs: `select_radix.cuh:1002,1016,1035` in
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.math import sqrt
-from std.memory import bitcast, stack_allocation
+from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.primitives.block import prefix_sum as block_prefix_sum
 from max.gpu.sync import barrier
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL  # the NaN key of `twiddle_in` (lane w451a-audit)
+from core.sort_key_words import float_sort_key  # `twiddle_in`'s body, its NaN key with it
 
 
 comptime BITS_PER_PASS = 8
@@ -164,14 +164,7 @@ def twiddle_in(value: Float32, select_min: Bool) -> UInt32:
     In `identical` a NaN is keyed BY VALUE first (lane w451a-audit; select_warpsort.mojo `twiddle_in`): every NaN word
     is read as the one quiet NaN 0x7FC00000, one place on every vendor and the host. `fast` keeps the raw bits.
     """
-    var bits = bitcast[DType.uint32](value)
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        if (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
-            bits = UInt32(0x7FC00000)
-    if (bits & UInt32(0x80000000)) != 0:
-        bits = bits ^ UInt32(0xFFFFFFFF)
-    else:
-        bits = bits ^ UInt32(0x80000000)
+    var bits = float_sort_key(value)
     if not select_min:
         bits = bits ^ UInt32(0xFFFFFFFF)
     return bits

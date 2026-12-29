@@ -1,0 +1,10 @@
+diff --git a/ensemble/forest_auxiliary_units.mojo b/ensemble/forest_auxiliary_units.mojo
+--- a/ensemble/forest_auxiliary_units.mojo
++++ b/ensemble/forest_auxiliary_units.mojo
+@@ -70,5 +70,5 @@
+             comptime if MISSING:
+                 if missing_is(value):  # the node's stored side: the low bits of its column word, read again
+-                    node = child + (0 if missing_side(colid.unsafe_load(base+node)) == Int32(MISSING_SIDE_LEFT) else 1)
++                    node = child + (0 if missing_side(colid.unsafe_load(base+node)) != Int32(MISSING_SIDE_LEFT) else 1)  # SABOTAGE w1101b-auxiliary-missing-side: a NaN goes against its node's side
+                     steps += 1
+                     continue

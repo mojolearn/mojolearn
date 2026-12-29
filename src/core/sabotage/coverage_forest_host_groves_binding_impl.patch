@@ -18,12 +18,12 @@
  
  
  from ensemble.resident_address_words import resident_f32_ptr as _f32_ptr, resident_i32_ptr as _i32_ptr
-@@ -32,7 +43,7 @@
+@@ -33,7 +44,7 @@
          thresholds.append(tp[unsafe_offset=i])
          left.append(lp[unsafe_offset=i])
      for i in range(nodes * outputs):
 -        leaves.append(vp[unsafe_offset=i])
 +        leaves.append(_sab_ulp_f32(vp[unsafe_offset=i]))  # SABOTAGE: every leaf value one ulp off
      return HostGroveForest(
-         offsets^, columns^, thresholds^, left^, leaves^, features, outputs
+         offsets^, columns^, thresholds^, left^, leaves^, features, outputs, missing
      )

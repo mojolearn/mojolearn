@@ -113,13 +113,7 @@ fitted row, in `kpca_fit` / `kpca_transform`'s words.
 Views: X float32 rows x features (host, dense; no y, weights, index or
 device view). FIT with `fit_output = MEMBER_OP_TRANSFORM` writes
 fit_transform's rows x kept float32. TRANSFORM: rows x kept float32 (the
-scaled alphas are computed once per fitted state). The public adapter's
-TRANSFORM words (`call.block`, x_decomp/kpca_member_words.mojo, lane L4d):
-KPCA_QUERY_CURRENT, the old public door's transform (the scaled alphas from
-the current eigenpair words at every call, the kernel options from
-`call.params` [kind, degree, gamma, coef0], the door's query checks made by
-the caller); KPCA_FIT_ALPHAS, fit_transform's unscaled alphas of the fitted
-rows into `dst` (no X). OUTPUTS needs a fitted
+scaled alphas are computed once per fitted state). OUTPUTS needs a fitted
 state (the kept count is the fit's). Blocks: 64 the fitted rows float32 rows
 x features, 65 eigenvalues float32 1 x kept, 66 eigenvectors float32 rows x
 kept, 67 the fitted column means float32 1 x rows, 68 their total float32
@@ -317,7 +311,7 @@ from core.family_cast_impl import family_min_f32
 from core.device_route import DEVICE_GPU
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready,
 )
 # lane vdf-scope-cluster5: THE FITTED-ROWS SLOT (the fold's rows kept resident by the fitted state).
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -368,7 +362,7 @@ from x_decomp.kpca_run import (
 )
 from x_decomp.kpca_member_words import (
     KPCA_BLOCK_ROWS, KPCA_BLOCK_VALUES, KPCA_BLOCK_VECTORS, KPCA_BLOCK_COLUMNS, KPCA_BLOCK_TOTAL,
-    KPCA_BLOCK_GAMMA, KPCA_QUERY_CURRENT, KPCA_FIT_ALPHAS, KPCA_QUERY_WORDS, KPCA_BLOCK_DUAL, KPCA_BLOCK_TRANSFORMED,
+    KPCA_BLOCK_GAMMA, KPCA_BLOCK_DUAL, KPCA_BLOCK_TRANSFORMED,
 )
 from cluster.pcs_native_api import PCSFitPlan, PCSNativeDriver, pcs_options, pcs_feature_width
 from neighbors.chi2_run import (
@@ -505,19 +499,7 @@ comptime LOF_BLOCK_LEAF_SIZE = MEMBER_BLOCK_FAMILY + 49
 #: effective_metric_ of a LocalOutlierFactor state (lane w849; by name only): int32 1 x 1, the text code of
 #: core/schema/neighbors.json's row
 comptime LOF_BLOCK_EFFECTIVE_METRIC = MEMBER_BLOCK_FAMILY + 50
-#: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANB; set only by the
-#: public queries' hold misses, bindings/member_xneighbors_boundary_door.mojo `_nc_state` / `_lof_state` /
-#: `_ocsvm_state` with `finite` False): A QUERY STATE. A block no query reads may be absent (not imported):
-#: NearestCentroid deviations_, LocalOutlierFactor negative_outlier_factor_, a non-precomputed OneClassSVM's
-#: support_. Its export then answers zero rows, so the re-point publishes nothing for it. Off (fit, every META
-#: import): every block must be whole, as before.
-comptime XN_IMPORT_QUERY = 1125899906842624
-#: LocalOutlierFactor decision_function / predict, family-local `call.flags` bit (wave 7 round 3, lane R3-NEI; set
-#: only by the public adapter, bindings/xneighbors_public_door.mojo `_lof_public_query`): `call.params`
-#: holds one word, this call's `offset_` (the old door read it per call), which the query uses in place of the
-#: state's fitted offset. Off (META queries, score_samples): the state's offset, as before.
-comptime XN_LOF_OFFSET_GIVEN = 140737488355328
-# KernelPCA's block ids and transform words live in x_decomp/kpca_member_words.mojo (the public adapter's leaf).
+# KernelPCA's block ids live in x_decomp/kpca_member_words.mojo.
 comptime KP_BLOCK_ROWS = KPCA_BLOCK_ROWS
 comptime KP_BLOCK_VALUES = KPCA_BLOCK_VALUES
 comptime KP_BLOCK_VECTORS = KPCA_BLOCK_VECTORS
@@ -1567,9 +1549,6 @@ def _nc_block(slot: _SlotPtr, block: Int) raises -> MemberMatrix:
     if block == NC_BLOCK_STD:
         return MemberMatrix(Int(slot[].std.unsafe_ptr()), 1, slot[].features)
     if block == NC_BLOCK_DEVIATIONS:
-        # Not held (an import that had no deviations_, `_nc_import`): zero rows, so nothing is published.
-        if len(slot[].deviations) == 0:
-            return MemberMatrix(Int(slot[].deviations.unsafe_ptr()), 0, slot[].features)
         return MemberMatrix(Int(slot[].deviations.unsafe_ptr()), slot[].classes, slot[].features)
     if block == NC_BLOCK_PRIOR:
         return MemberMatrix(Int(slot[].prior.unsafe_ptr()), 1, slot[].classes, MEMBER_F64)
@@ -1621,12 +1600,8 @@ def _nc_import(slot: _SlotPtr, call: _CallPtr) raises:
     var classes = call[].classes
     var features = slot[].features
     nc_check_classes(classes)
-    # deviations_ is export only (no query reads it; wave 6 lane ANB): a query state (XN_IMPORT_QUERY) may not hold
-    # it, and then its export answers zero rows. A fit and every META import hold it whole, as before.
-    var deviations = len(slot[].deviations)
-    var query = (call[].flags & XN_IMPORT_QUERY) != 0
     if (len(slot[].prior) != classes or len(slot[].centroids) != classes * features
-            or (deviations != classes * features and not (query and deviations == 0)) or len(slot[].std) != features
+            or len(slot[].deviations) != classes * features or len(slot[].std) != features
             or features == 0):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted NearestCentroid state needs its centroids, deviations, "
             + "standard deviations and one prior per class")
@@ -1857,14 +1832,8 @@ def _rows_fold_op(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     call[].x = x
     call[].y = y
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, estimator, failure^)
     _ = host_y^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 # ------------------------------------------------------------ LocalOutlierFactor (fit)
@@ -2002,18 +1971,11 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
     _dense(call[].dst, MEMBER_I64 if kind == LOF_RESULT_LABELS else MEMBER_F32, "the result buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the result buffer holds one value per row of X")
-    # XN_LOF_OFFSET_GIVEN: the caller's offset_ for this call (the public adapter: a hand-set offset_ neither
-    # misses the hold nor re-imports); else the state's.
-    var offset = slot[].offset
-    if (call[].flags & XN_LOF_OFFSET_GIVEN) != 0:
-        if call[].param_count < 1 or call[].params == 0:
-            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member's given offset is one float64 parameter word")
-        offset = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
     # (lane w1011: a tree fit's distances are read in the slot they were left in, -(slot + 1) its word)
     var fitted_near = fold_x_word(slot[].near_slot) if slot[].near_slot >= 0 else Int(slot[].distances.unsafe_ptr())
     var request = LofQueryRequest(call[].x.data, slot[].rows_addr, fitted_near,
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
-        slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -offset)
+        slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -slot[].offset)
     request.dst = call[].dst.data
     call[].came_home()  # the stages' densities and scores (neighbors/lof_run.mojo `_lof_query_finish`)
     if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and rows > 0:
@@ -2115,10 +2077,7 @@ def _near_words(mut state: XNeighborsMemberSlot, words: _F64P, count: Int, algor
         state.near_words.append(words[unsafe_offset=i])
 
 
-def _near_member(call: _CallPtr, state: Int) raises -> MemberCall:
-    if not call[].route.has_second:
-        raise Error("mojolearn: internal error (please report it): a LocalOutlierFactor or PhenoGraph member of another metric needs the neighbours "
-            + "provider")
+def _near_member(call: _CallPtr, state: Int) -> MemberCall:
     var inner = MemberCall(call[].route, state)
     inner.route.entry = call[].route.second
     return inner^
@@ -2388,8 +2347,7 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == LOF_BLOCK_DENSITIES:
         call[].dst = MemberMatrix(Int(slot[].densities.unsafe_ptr()), 1, slot[].rows)
     elif block == LOF_BLOCK_SCORES:
-        # Not held (a query state without negative_outlier_factor_, XN_IMPORT_QUERY): zero rows, nothing published.
-        call[].dst = MemberMatrix(Int(slot[].scores.unsafe_ptr()), 1 if len(slot[].scores) > 0 else 0, slot[].rows)
+        call[].dst = MemberMatrix(Int(slot[].scores.unsafe_ptr()), 1, slot[].rows)
     elif block == LOF_BLOCK_OFFSET:
         slot[].offset_word[0] = slot[].offset
         call[].dst = MemberMatrix(Int(slot[].offset_word.unsafe_ptr()), 1, 1, MEMBER_F64)
@@ -2460,12 +2418,9 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var rows = slot[].rows
-    # negative_outlier_factor_ is export only (the fit's labels read the fit's own scores; no query reads the
-    # block; wave 6 lane ANB): a query state (XN_IMPORT_QUERY) may not hold it. Off: whole, as before.
-    var query = (call[].flags & XN_IMPORT_QUERY) != 0
     if (rows == 0 or len(slot[].fit_rows) != rows * slot[].features or slot[].neighbors < 1
             or len(slot[].distances) != rows * slot[].neighbors or len(slot[].densities) != rows
-            or (len(slot[].scores) != rows and not (query and len(slot[].scores) == 0))):
+            or len(slot[].scores) != rows):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted LocalOutlierFactor state needs its rows, k-distances, densities, "
             + "scores and offset")
     if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE:
@@ -2538,6 +2493,8 @@ def _oc_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var driver = XnDriver(call[].route.entry.call)
     var resident = Optional[OcResidentDriver]()
     if slot[].oc_solve == OC_SOLVE_RESIDENT:
+        # Only a `fast` GPU library fills `second` for this kind (cluster/member_route_rows_fam2d.mojo `_device_slots`): a
+        # state made from raw NEW words that name this solve reaches here on every other library.
         if not call[].route.has_second:
             raise Error("mojolearn: internal error (please report it): a OneClassSVM member's resident solve needs the route's second entry")
         resident = Optional(OcResidentDriver(call[].route.second.call))
@@ -2658,9 +2615,7 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == OC_BLOCK_DUAL:
         call[].dst = MemberMatrix(Int(slot[].oc_dual.unsafe_ptr()), 1, supports)
     elif block == OC_BLOCK_SUPPORT:
-        # Not held (a non-precomputed query state without support_, XN_IMPORT_QUERY): zero rows, nothing published.
-        call[].dst = MemberMatrix(Int(slot[].oc_support.unsafe_ptr()),
-            1 if len(slot[].oc_support) == supports else 0, supports, MEMBER_I32)
+        call[].dst = MemberMatrix(Int(slot[].oc_support.unsafe_ptr()), 1, supports, MEMBER_I32)
     elif block == OC_BLOCK_SCALARS:
         slot[].oc_scalars[0] = slot[].oc_gamma
         slot[].oc_scalars[1] = slot[].oc_rho
@@ -2755,11 +2710,7 @@ def _oc_import(slot: _SlotPtr, call: _CallPtr) raises:
         return
     var supports = len(slot[].oc_dual)
     var width = 0 if slot[].oc_precomputed else slot[].features
-    # support_ is read by a precomputed kernel's queries only (`_oc_query`); a non-precomputed query state
-    # (XN_IMPORT_QUERY; wave 6 lane ANB) may not hold it. Off, or precomputed: whole, as before.
-    var optional = (call[].flags & XN_IMPORT_QUERY) != 0 and not slot[].oc_precomputed
-    if (slot[].features < 1 or (len(slot[].oc_support) != supports and not (optional and len(slot[].oc_support) == 0))
-            or len(slot[].oc_vectors) != supports * width):
+    if (slot[].features < 1 or len(slot[].oc_support) != supports or len(slot[].oc_vectors) != supports * width):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted OneClassSVM state needs its support vectors, dual coefficients, "
             + "support indices and scalars")
     slot[].fitted = True
@@ -2795,8 +2746,6 @@ def _kc_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if rows != call[].x.cols:
         raise Error("ValueError: Kernel matrix must be a square matrix. Input is a " + String(rows) + "x"
             + String(call[].x.cols) + " matrix.")
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a KernelCenterer member needs the route's reduction entry (third)")
     slot[].fitted = False
     slot[].kp_columns = List[Float32](length=max(rows, 1), fill=Float32(0.0))
     slot[].kp_total = List[Float32](length=1, fill=Float32(0.0))
@@ -2870,8 +2819,6 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var features = call[].x.cols
     # `kpca_fit`'s RUN, after X's admission and before its route (lane mf-nbr6)
     kpca_check_precomputed_fit(slot[].kp_kernel == KPCA_PRECOMPUTED, rows, features)
-    if not call[].route.has_second or not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a KernelPCA member needs the route's eigensolver entries (second, third)")
     var gamma = kpca_gamma(slot[].kp_gamma_given, slot[].kp_gamma_value, features)  # RUN, as the door
     var near = _kp_neighbor(call)
     var decomp = KPCANativeDriver(call[].route.second.call)
@@ -2977,9 +2924,6 @@ def _kp_fit_inverse(slot: _SlotPtr, call: _CallPtr, near: KPCANeighborDriver) ra
     `alpha`: dual_coef_ = solve(K(X_t, X_t) + alpha I, X). That ridge IS KernelRidge's fit (the same kernel, ridge and
     solve), so it runs as the kernel methods provider's KernelRidge fit on the route's fourth slot (host or device
     column, the provider's own parallel kernels; no second kernel matrix or solve is written). Once per fit."""
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): a KernelPCA member with fit_inverse_transform=True needs the route's kernel methods "
-            + "entry (fourth)")
     var rows = slot[].rows
     var kept = slot[].kp_kept
     var features = slot[].features
@@ -3031,9 +2975,6 @@ def _kp_inverse(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: the inverse_transform buffer holds " + String(features) + " features per row of X")
     if rows == 0:
         return
-    if not call[].route.has_fourth:
-        raise Error("mojolearn: internal error (please report it): a KernelPCA member with fit_inverse_transform=True needs the route's kernel methods "
-            + "entry (fourth)")
     _kp_chi2_refuse(slot, call[].x.data, rows * kept)
     # ORDER MATCHES `km_krr_predict_call`: n, d (kept), t (features), kernel, alpha, info, q; then x_fit (the
     # transformed rows), dual, x_new, out
@@ -3049,21 +2990,15 @@ def _kp_inverse(slot: _SlotPtr, call: _CallPtr) raises:
 def _kp_fit_alphas(slot: _SlotPtr, near: KPCANeighborDriver, dst: Int) raises:
     """fit_transform's result: the fitted rows' unscaled alphas into `dst` (fitted rows x kept), the old door's
     `kpca_fit_transform` alpha step (`kpca_run_alpha(..., scale=False)`). The one body of the FIT
-    `fit_output = MEMBER_OP_TRANSFORM` result and of a KPCA_FIT_ALPHAS transform."""
+    `fit_output = MEMBER_OP_TRANSFORM` result and of X_transformed_fit_."""
     near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
         dst, slot[].rows, slot[].kp_kept, False))
 
 
 def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
     """`KernelPCA.transform` (`kpca_transform`): the scaled alphas (computed
-    once per fitted state here; the door recomputes them per call), then the
-    fused query, or the centered query and its finish (an empty query or no
-    components). `call.block` KPCA_QUERY_CURRENT (the public adapter, lane
-    L4d): the old door's transform as it was, the scaled alphas from the
-    current eigenpair words at every call into the call's own words, the
-    kernel options of `call.params`, the door's query checks already made by
-    the caller. KPCA_FIT_ALPHAS: fit_transform's unscaled alphas into `dst`
-    (x_decomp/kpca_member_words.mojo)."""
+    once per fitted state), then the fused query, or the centered query and
+    its finish (an empty query or no components)."""
     if slot[].kp_center:
         _kc_transform(slot, call)  # lane w550-a1: KernelCenterer
         return
@@ -3072,75 +3007,38 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("NotFittedError: mojolearn: call fit before transform")
     _whole(call, estimator)
     var count = slot[].kp_kept
-    if call[].block == KPCA_FIT_ALPHAS:
-        # The door's fit_transform result: (fitted rows x kept), no word when nothing was kept.
-        if call[].dst.rows != slot[].rows or call[].dst.cols != count:
-            raise Error("ValueError: the transform buffer holds " + String(count) + " components per fitted row")
-        if count > 0:
-            _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
-        _kp_fit_alphas(slot, _kp_neighbor(call), call[].dst.data)
-        return
     _dense(call[].x, MEMBER_F32, "X", estimator)
-    var current = call[].block == KPCA_QUERY_CURRENT
-    var kernel = slot[].kp_kernel
-    var degree = slot[].kp_degree
-    var gamma = slot[].kp_gamma
-    var coef0 = slot[].kp_coef0
-    if current:
-        # The door's per-call kernel words (its checks were made by the caller, in its order).
-        if call[].param_count != KPCA_QUERY_WORDS or call[].params == 0:
-            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelPCA current-words transform takes " + String(KPCA_QUERY_WORDS)
-                + " parameters")
-        var asked = _F64P(unsafe_from_address=call[].params)
-        kernel = Int(asked[unsafe_offset=0])
-        degree = Int(asked[unsafe_offset=1])
-        gamma = asked[unsafe_offset=2]
-        coef0 = asked[unsafe_offset=3]
-    else:
-        # `kpca_transform`'s RUN: a precomputed query holds one column per fitted row, else the fitted width
-        var precomputed = slot[].kp_kernel == KPCA_PRECOMPUTED
-        kpca_check_precomputed_query(precomputed, call[].x.cols, slot[].rows)
-        kpca_check_query_features(precomputed, call[].x.cols, slot[].features)
+    # `kpca_transform`'s RUN: a precomputed query holds one column per fitted row, else the fitted width
+    var precomputed = slot[].kp_kernel == KPCA_PRECOMPUTED
+    kpca_check_precomputed_query(precomputed, call[].x.cols, slot[].rows)
+    kpca_check_query_features(precomputed, call[].x.cols, slot[].features)
     var rows = call[].x.rows
-    if not current or count > 0:
-        # (The door's empty result of no kept component holds no word.)
-        _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
+    _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != count:
         raise Error("ValueError: the transform buffer holds " + String(count) + " components per row of X")
     var near = _kp_neighbor(call)
-    var scaled = List[Float32]()
-    var alphas = 0
-    if current:
-        # The door's `_kpca_scaled_alphas` at every call, into this call's own words (the door allocated a fresh
-        # rows x kept array per call): nothing of the state is written, so concurrent transforms of one state
-        # share nothing mutable.
-        scaled = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
-        alphas = Int(scaled.unsafe_ptr())
+    # lane leftovers-a (concurrency latent item): the ready byte read with ACQUIRE (stored with RELEASE below), so
+    # a query that sees it True never reads the list's words before they were swapped in
+    var ready_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].kp_alphas_ready)))
+    if Atomic.load[ordering=Ordering.ACQUIRE](ready_at) == UInt8(0):
+        # THE FIRST QUERY'S CACHE (wave 7 round 3, lane R3-DEC):
+        # computed into this call's own words, then kept under the store's lock, first keep wins. Two first
+        # transforms of one state (a meta path's queries run at once) each assigned the list
+        # here, so the second freed the words the first was writing and reading.
+        var built = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
         near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
-            alphas, slot[].rows, count, True))
-    else:
-        # lane leftovers-a (concurrency latent item): the ready byte read with ACQUIRE (stored with RELEASE below), so
-        # a query that sees it True never reads the list's words before they were swapped in
-        var ready_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].kp_alphas_ready)))
-        if Atomic.load[ordering=Ordering.ACQUIRE](ready_at) == UInt8(0):
-            # THE FIRST QUERY'S CACHE (wave 7 round 3, lane R3-DEC; obligation 3 of bindings/member_held_view_door.mojo):
-            # computed into this call's own words, then kept under the store's lock, first keep wins. Two first
-            # transforms of one state (a meta path's queries run with the GIL released) each assigned the list
-            # here, so the second freed the words the first was writing and reading.
-            var built = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
-            near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
-                Int(built.unsafe_ptr()), slot[].rows, count, True))
-            var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
-            shared_slot_lock(lock)
-            try:
-                if not slot[].kp_alphas_ready:
-                    swap(slot[].kp_alphas, built)  # the empty list the fit left goes with `built`
-                    Atomic.store[ordering=Ordering.RELEASE](ready_at, UInt8(1))
-            finally:
-                shared_slot_unlock(lock)
-            _ = len(built)  # a loser's words (or the empty list) freed after the lock
-        alphas = Int(slot[].kp_alphas.unsafe_ptr())
-    var options = KPCAKernelOptions(kernel, degree, gamma, coef0)
+            Int(built.unsafe_ptr()), slot[].rows, count, True))
+        var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
+        shared_slot_lock(lock)
+        try:
+            if not slot[].kp_alphas_ready:
+                swap(slot[].kp_alphas, built)  # the empty list the fit left goes with `built`
+                Atomic.store[ordering=Ordering.RELEASE](ready_at, UInt8(1))
+        finally:
+            shared_slot_unlock(lock)
+        _ = len(built)  # a loser's words (or the empty list) freed after the lock
+    var alphas = Int(slot[].kp_alphas.unsafe_ptr())
+    var options = KPCAKernelOptions(slot[].kp_kernel, slot[].kp_degree, slot[].kp_gamma, slot[].kp_coef0)
     if kpca_query_fused(rows, count):  # RUN, as the door
         near.fused_query(KPCAQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].kp_columns.unsafe_ptr()),
             Int(slot[].kp_total.unsafe_ptr()), alphas, call[].dst.data, rows, slot[].rows, call[].x.cols, count,
@@ -3151,7 +3049,6 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
         var centered = KPCACenteredQuery(near, request)
         centered.finish(near, alphas, call[].dst.data, count)
         _ = centered^
-    _ = scaled^  # this call's scaled alphas, read by the query above through `alphas`
 
 
 def _kp_export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -5147,14 +5044,8 @@ def _nc_fold_op(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     call[].x = x
     call[].y = y
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, estimator, failure^)
     _ = host_y^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _capabilities(slot: _SlotPtr) -> Int:

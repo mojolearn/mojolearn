@@ -57,7 +57,7 @@ def poisson_terms_kernel(
     terms[unsafe_offset=2 * i + 1] = term.log
 
 
-def poisson_scatter_kernel(
+def poisson_scatter_kernel[MISSING: Bool](
     x: MutPointer[Float32, MutAnyOrigin],
     terms: MutPointer[UInt32, MutAnyOrigin],
     draw: MutPointer[Int32, MutAnyOrigin],
@@ -75,13 +75,14 @@ def poisson_scatter_kernel(
     drawn: Int32,
 ):
     """One drawn row a thread: its leaf in the tree at node `base`, its terms' pieces added to the leaf's counters
-    (`drawn` 0: no bootstrap, draw i is row i)."""
+    (`drawn` 0: no bootstrap, draw i is row i). MISSING (lane w1101b, compile time; the launch names it):
+    `poisson_leaf_of`'s."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(count):
         return
     i += Int(first)
     var row = Int(draw[unsafe_offset=i]) if drawn != Int32(0) else i
-    var node = poisson_leaf_of(colid, quesval, left, Int(base), x, row, Int(rows), Int(cols), row_major != Int32(0))
+    var node = poisson_leaf_of[MISSING](colid, quesval, left, Int(base), x, row, Int(rows), Int(cols), row_major != Int32(0))
     for o in range(Int(targets)):  # small-loop(the targets)
         var sum_term = terms[unsafe_offset=2 * (row * Int(targets) + o)]
         var log_term = terms[unsafe_offset=2 * (row * Int(targets) + o) + 1]
@@ -174,11 +175,19 @@ def forest_poisson_sums_device(forest: List[Int], trees: Int, targets: Int, x: I
         var first = 0
         while first < sampled:  # driver-loop: over the row chunks (POISSON_CHUNK)
             var count = min(sampled - first, POISSON_CHUNK)
-            ctx.enqueue_function[poisson_scatter_kernel](
-                dx.unsafe_ptr(), dterm.unsafe_ptr(), ddraw.unsafe_ptr(), dcol.unsafe_ptr(),
-                dthr.unsafe_ptr(), dleft.unsafe_ptr(), dcount.unsafe_ptr(), Int32(base), Int32(first), Int32(count),
-                Int32(rows), Int32(cols), Int32(targets), Int32(1) if row_major else Int32(0),
-                Int32(1) if bootstrap else Int32(0), grid_dim=(count + POISSON_TPB - 1) // POISSON_TPB, block_dim=POISSON_TPB)
+            if draws.missing:
+                # (lane w1101b) a MISSING model and rows that may hold a NaN: the walk's missing form
+                ctx.enqueue_function[poisson_scatter_kernel[True]](
+                    dx.unsafe_ptr(), dterm.unsafe_ptr(), ddraw.unsafe_ptr(), dcol.unsafe_ptr(),
+                    dthr.unsafe_ptr(), dleft.unsafe_ptr(), dcount.unsafe_ptr(), Int32(base), Int32(first), Int32(count),
+                    Int32(rows), Int32(cols), Int32(targets), Int32(1) if row_major else Int32(0),
+                    Int32(1) if bootstrap else Int32(0), grid_dim=(count + POISSON_TPB - 1) // POISSON_TPB, block_dim=POISSON_TPB)
+            else:
+                ctx.enqueue_function[poisson_scatter_kernel[False]](
+                    dx.unsafe_ptr(), dterm.unsafe_ptr(), ddraw.unsafe_ptr(), dcol.unsafe_ptr(),
+                    dthr.unsafe_ptr(), dleft.unsafe_ptr(), dcount.unsafe_ptr(), Int32(base), Int32(first), Int32(count),
+                    Int32(rows), Int32(cols), Int32(targets), Int32(1) if row_major else Int32(0),
+                    Int32(1) if bootstrap else Int32(0), grid_dim=(count + POISSON_TPB - 1) // POISSON_TPB, block_dim=POISSON_TPB)
             ctx.enqueue_function[poisson_fold_kernel](
                 dcount.unsafe_ptr(), dtotal.unsafe_ptr(), Int64(base * targets), Int32(cells),
                 grid_dim=(cells + POISSON_TPB - 1) // POISSON_TPB, block_dim=POISSON_TPB)

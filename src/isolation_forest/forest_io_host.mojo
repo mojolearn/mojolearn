@@ -15,8 +15,10 @@ column scores the same bits on every column. Typed Mojo only (RUN)."""
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from isolation_forest.checks.if_oracle import OracleForest, OracleTree
+from isolation_forest.checks.if_oracle import oracle_missing_words  # lane w1101b
 from isolation_forest.impl.isolation_forest import IF_params, compute_c_normalization
 from isolation_forest.forest_io import IFForestWords, if_forest_check
+from isolation_forest.impl.missing_word import IF_SIDE_NONE, if_word_column, if_word_side  # lane w1101b
 from isolation_forest.estimator import IFResidentKey
 from isolation_forest.iforest_host_impl import (
     IForestHostEntry,
@@ -74,6 +76,12 @@ def if_host_forest_export(fitted: IForestHostFitted, words: IFForestWords) raise
         task(0)
     else:
         host_parallelize(task, n_trees, 2048 * n_trees)
+    if fitted.forest.missing:
+        # (lane w1101b) a forest whose fit saw a NaN writes its CODED words as the feature block
+        # (isolation_forest/impl/missing_word.mojo): they lie in the forest in this block's own order
+        if len(fitted.forest.marked) != sizes[1]:
+            raise Error("IsolationForest export: the forest's missing sides do not cover its nodes")
+        unsafe_memcpy(dest=fd, src=fitted.forest.marked.unsafe_ptr(), count=sizes[1])
     _ = prefix^  # keep the offsets alive past the parallel copies above
 
 
@@ -88,7 +96,8 @@ def if_host_forest_import(
         raise Error("IsolationForest forest: n_features must be at least one")
     if max_samples_ < 1:
         raise Error("IsolationForest forest: max_samples_ must be at least one")
-    var counts = if_forest_check(words, n_features)
+    var coded = False
+    var counts = if_forest_check(words, n_features, coded)
     var n_trees = words.n_trees
     var forest = OracleForest(IF_params(n_trees, max_samples_, -1, n_features, False, 0))
     forest.n_features = n_features
@@ -127,6 +136,47 @@ def if_host_forest_import(
         task(0)
     else:
         host_parallelize(task, n_trees, 2048 * n_trees)
+    if coded:
+        # (lane w1101b) the saved words carry missing sides (isolation_forest/impl/missing_word.mojo), as the device
+        # column's load reads them (forest_io.mojo `if_forest_import`). Each tree's plain feature words (what the
+        # walk of rows without a NaN reads) are the saved words' columns; the forest's coded words are the saved
+        # ones for a tree saved with sides and the larger child, made here, for a tree saved without (a forest
+        # joined by a warm start may hold both kinds). One task per tree for each of the two passes.
+        var sided = List[Int32](length=n_trees, fill=Int32(0))
+        var sp = rebind[MutPointer[Int32, MutUntrackedOrigin]](sided.unsafe_ptr())
+
+        def plain(t: Int) {imm tp, imm sp}:
+            var first = True
+            for i in range(tp[unsafe_offset=t].n_nodes):
+                var word = tp[unsafe_offset=t].feat[i]
+                if word >= 0:
+                    if first:
+                        first = False
+                        if if_word_side(word) != IF_SIDE_NONE:
+                            sp[unsafe_offset=t] = Int32(1)
+                    tp[unsafe_offset=t].feat[i] = if_word_column(word)
+
+        if n_trees == 1:
+            plain(0)
+        else:
+            host_parallelize(plain, n_trees, 2048 * n_trees)
+        var made = oracle_missing_words(forest)
+        var wp = rebind[MutPointer[Int32, MutUntrackedOrigin]](made.words.unsafe_ptr())
+
+        def keep(t: Int) {imm sp, imm wp, imm os, imm fs}:
+            if sp[unsafe_offset=t] != 0:
+                var src = Int(os[unsafe_offset=t])
+                unsafe_memcpy(dest=wp.unsafe_offset(src), src=fs.unsafe_offset(src),
+                              count=Int(os[unsafe_offset=t + 1]) - src)
+
+        if n_trees == 1:
+            keep(0)
+        else:
+            host_parallelize(keep, n_trees, 2048 * n_trees)
+        swap(forest.marked, made.words)
+        swap(forest.marked_off, made.offsets)
+        forest.missing = True
+        _ = sided^  # the two passes above wrote and read it through `sp`
     _ = counts^
     return IForestHostFitted(forest^, offset_, max_samples_)
 

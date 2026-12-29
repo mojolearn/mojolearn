@@ -90,62 +90,25 @@ words are the door's on every column. Any other kernel refuses it in that
 operation's words. RFE reads it (bindings/prep_select_run.mojo
 `rfe_member_source`).
 
-THE PUBLIC ADAPTER'S WORDS (lane typed-core-L2, wave 5b; family-local, default
-off: no earlier caller sets them). The estimator's own public door
-(providers/python/kernel_svm_member_public_door.mojo) runs SVC and SVR on
-this member with the routes its old door ran (bindings/svc_kernel_*_unpack.mojo,
-recoverable at the conversion commit's parent):
-  * `call.flags` MEMBER_ENTRY_TESTS (every adapter call): the status words of
-    an entry that tested X are refused in the door's words
-    (core/admitted_refusals.mojo `admitted_finite_refuse`, a fold's
-    `door_rows_refuse`); and X may be a DeviceRows fold of model selection's
-    store (`x` device-home: the base store id, its rows and the features;
-    `row_index` device-home: the int64 index store id and the fold's rows),
-    which the device-X fit (binary SVC without probability, SVR; a computed
-    kernel) and the resident query gather on the device: the door's
-    `DoorRowsStore` route (base_id / base_rows / index_id of the requests),
-    X uploaded once per search by model selection, as before.
-  * FIT, with MEMBER_ENTRY_TESTS only, `call.block` bits:
-    KSVM_FIT_LABEL_PAIR (SVC, two classes): `call.dst` is host float64 1 x 2,
-    the label pair (p0, p1) of numeric classes: the binary solver reads
-    Float32(p0) / Float32(p1) by code (the door's float32 y) and its label
-    pair is checked against them; on that refusal the solver's pair is
-    written back into `dst` (for more classes, a dense host float64 1 x 2
-    `dst`, when given, receives the two class codes of the refused pair), so
-    the adapter words it as the door did (the values' / classes' reprs);
-    KSVM_FIT_FP_TANIMOTO / KSVM_FIT_FP_MINMAX (kernel word 'precomputed'):
-    `x` is the fingerprint rows (MEMBER_U8 packed bytes, or float32 MinMax
-    counts; `cols` the width), the n x n Gram matrix is made here by the
-    x_neighbors family's own compiled kernel (neighbors/fp_run.mojo
-    `fp_pairs_run` through the x_neighbors table in `route.fourth`), tested
-    finite in the door's words and solved as the precomputed rows. The
-    state BORROWS the fingerprint rows for every query (the caller keeps
-    them alive for the state's life; the public adapter's held owner pins
-    them) and makes each query's cross-kernel K(Q, X_fit) the same way
-    (`fp_pairs_fitted_run`). An import names them by KSVM_BLOCK_FP_ROWS
-    (borrowed, not copied). KSVM_FIT_FP_ADMITTED (with one of them): the
-    caller already admitted the rows (`fp_admit_run`: the MinMax counts, at
-    its old door's place, before the labels and the weights), so the Gram
-    request is made with no second check.
-  * Any query with MEMBER_ENTRY_TESTS: the call that opens the state's
-    device lease writes `call.value` 1.0 (once per state), so the adapter
-    makes the public arrays the lease mirrors read-only then, as the old
-    door's lease did at its first query.
-  * PREDICT / DECISION / PREDICT_PROBA: `call.block` <= KSVM_QUERY_WORDS
-    carries the caller's per-call words (the door read them from the
-    estimator per call), w = KSVM_QUERY_WORDS - block: KSVM_Q_OVO
-    (decision_function_shape 'ovo'), KSVM_Q_TIES (break_ties), KSVM_Q_LOG
-    (predict_log_proba: the epilogue's log mode). A block >= 0 (every
-    earlier caller) reads the NEW words 13 / 14 as before. PREDICT also
-    writes int64 codes into an int64 `dst` (the door's result array; the
-    break_ties argmax is then the door's `argmax_rows_f64`).
+A FINGERPRINT KERNEL (NEW word 1 KSVM_KERNEL_TANIMOTO / _MINMAX): `x` is the
+fingerprint rows (MEMBER_U8 packed bytes, or float32 MinMax counts; `cols` the
+width), the n x n Gram matrix is made here by the x_neighbors family's own
+compiled kernel (neighbors/fp_run.mojo `fp_pairs_run` through the x_neighbors
+table in `route.fourth`), tested finite and solved as the precomputed rows.
+The state OWNS a copy of the rows (`_fp_own`) and makes each query's
+cross-kernel K(Q, X_fit) the same way (`fp_pairs_fitted_run`). An import names
+them by KSVM_BLOCK_FP_ROWS.
+
+FAMILY QUERIES:
+  * PREDICT writes int64 codes into an int64 `dst` (the break_ties argmax is
+    then `argmax_rows_f64`).
   * PREDICT with MEMBER_FAMILY_QUERY, `call.block` KSVM_QUERY_COEF: coef_
     (kernel='linear') into the caller's host float32 machines x features
     `dst`, the GEMVs MEMBER_BLOCK_COEF runs (`_coef_into`).
   * PREDICT_PROBA with MEMBER_FAMILY_QUERY, `call.block` KSVM_QUERY_LOG_PROBA
     (lane M-SVM, pass 3; any caller, the C library's schema query 4):
     predict_log_proba, the epilogue's log mode into a float64 rows x classes
-    `dst` (the public adapter's KSVM_Q_LOG word runs the same epilogue).
+    `dst`.
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks
 (the linear member's store): the lock covers only mint, free and lookup.
@@ -171,7 +134,7 @@ from core.member_abi import (
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_COEF,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_U8, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST, MEMBER_HOME_DEVICE,
+    MEMBER_U8, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
@@ -189,7 +152,7 @@ from svm.svm_there_api import SvmThere
 from core.member_predict_dst import MemberLeft, member_left_keep
 from core.member_class_weight_there import member_class_counts_there, member_cw_table_there
 from core.member_admit_words import member_value_error_finite
-from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
+from core.admitted_refusals import admitted_finite_refuse
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.host_helpers_impl import argmax_rows_f64
 from neighbors.neighbors_native_driver import XnDriver
@@ -197,7 +160,7 @@ from neighbors.fp_run import FpRows, fp_pairs_run, fp_pairs_fitted_run, fp_fitte
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish,
     member_fold_take_into, member_fold_store_ready, member_fold_store, member_fold_take_view,
 )
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
@@ -252,15 +215,6 @@ comptime _B_MACHINE0 = MEMBER_BLOCK_FAMILY + 16
 comptime _SCALARS = 9
 # `svc_pair_epilogue`'s log-probability mode (bindings/svc_kernel_rows_unpack.mojo _EPI_LOG_PROBA).
 comptime _EPI_LOG_PROBA = 4
-# THE PUBLIC ADAPTER'S WORDS (module docstring; family-local, lane typed-core-L2 wave 5b).
-comptime KSVM_FIT_LABEL_PAIR = 1
-comptime KSVM_FIT_FP_TANIMOTO = 2
-comptime KSVM_FIT_FP_MINMAX = 4
-comptime KSVM_FIT_FP_ADMITTED = 8
-comptime KSVM_QUERY_WORDS = -1
-comptime KSVM_Q_OVO = 1
-comptime KSVM_Q_TIES = 2
-comptime KSVM_Q_LOG = 4
 comptime KSVM_QUERY_COEF = 1
 comptime KSVM_BLOCK_FP_ROWS = MEMBER_BLOCK_FAMILY + 7
 #: w520-s2 (scikit-learn's shape_fit_ and SVC's class_weight_; by name only, export and import, never in the index walk):
@@ -277,7 +231,6 @@ comptime KSVM_BLOCK_FIT_STATUS = MEMBER_BLOCK_FAMILY + 10
 # PREDICT_PROBA with MEMBER_FAMILY_QUERY, `call.block` KSVM_QUERY_LOG_PROBA (lane M-SVM, pass 3): predict_log_proba
 # for a caller that names a method by its schema query (the C library, core/schema/kernel_svm.json query 4): the
 # epilogue's log mode, decision_function_shape and break_ties from the NEW words (neither changes a probability).
-# The same number as KSVM_Q_LOG, the bit the public adapter's per-call words carry for the same method.
 comptime KSVM_QUERY_LOG_PROBA = 4
 # NEW word 1's fingerprint kernel codes (lane M-SVM, pass 3: the C library's spelling of kernel='tanimoto' /
 # 'minmax', core/schema/kernel_svm.json). NEW stores the precomputed code in word 1 (the solver reads the Gram
@@ -317,9 +270,8 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
     # import or a free. 0: none held.
     var lease: Int
     var lease_entry: EntryRef
-    # A fingerprint-kernel state (KSVM_FIT_FP_*): the BORROWED fitted rows
-    # (address; the caller keeps them alive), their width, count and metric
-    # word (-1: not a fingerprint state).
+    # A fingerprint-kernel state: the address of its fitted rows (`fp_owned`),
+    # their width, count and metric word (-1: not a fingerprint state).
     var fp_rows: Int
     var fp_width: Int
     var fp_n: Int
@@ -327,8 +279,7 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
     # THE FINGERPRINT KERNEL WORD (lane M-SVM, pass 3): a state made with NEW word 1 = KSVM_KERNEL_TANIMOTO /
     # KSVM_KERNEL_MINMAX (the C library's spelling of kernel='tanimoto' / 'minmax', core/schema/kernel_svm.json)
     # holds its metric word here (-1: none; a parameter, so `clear` keeps it) and OWNS its fitted rows: `fp_owned`
-    # is their copy, made once per fit or import, and `fp_rows` points at it. A state made with the precomputed
-    # code and the caller's KSVM_FIT_FP_* bits (the Python door) borrows them, as before.
+    # is their copy, made once per fit or import, and `fp_rows` points at it.
     var fp_kernel: Int
     var fp_owned: List[UInt8]
     # support_vectors_ of a fingerprint state (`_fp_support_rows`): the fitted rows at support_, float32, made per
@@ -512,10 +463,6 @@ def _lease(slot: _Slot, call: _Call) raises -> Int:
         return Int(expected)
     # Read only by the drop and the release, which no query overlaps (the caller's keeper).
     slot[].lease_entry = call[].route.third
-    if (call[].flags & MEMBER_ENTRY_TESTS) != 0:
-        # THE PUBLIC ADAPTER'S WORDS: this call opened the state's lease (once per state), so the adapter
-        # makes the mirrored public arrays read-only now, as the old door's lease did at its first query.
-        call[].value = 1.0
     return opened
 
 
@@ -607,51 +554,17 @@ def _flagged(first: Float64, second: Float64, estimator: String) raises:
 
 @fieldwise_init
 struct _Rows(ImplicitlyCopyable, Movable):
-    """Where an operation's X is: the host float32 words at `x` (`rows` x
-    `cols`), or a DeviceRows fold (`index_id` >= 0; `x` 0): model
-    selection's base store `base_id` (`base_rows` rows) and the fold's int64
-    row-number store `index_id` (`rows` of them), gathered by the device
-    entry. `door`: the caller set MEMBER_ENTRY_TESTS (its door's words)."""
+    """Where an operation's X is: the float32 words at `x` (`rows` x `cols`;
+    negative: THE FOLD X WORD of a slot)."""
     var x: Int
     var rows: Int
     var cols: Int
-    var base_id: Int
-    var base_rows: Int
-    var index_id: Int
-    var door: Bool
-
-    def fold(self) -> Bool:
-        return self.index_id >= 0
 
 
 def _rows_of(call: _Call, estimator: String) raises -> _Rows:
-    """The X of `call`: a given DeviceRows fold (MEMBER_ENTRY_TESTS with a
-    device-home `x` and `row_index`), else the whole host view (no row or
-    column index). Element types are the caller's to check."""
-    var door = (call[].flags & MEMBER_ENTRY_TESTS) != 0
-    if door and call[].x.home == MEMBER_HOME_DEVICE:
-        var index = call[].row_index
-        if index.home != MEMBER_HOME_DEVICE or index.rows <= 0 or call[].column_index.rows > 0:
-            raise Error("TypeError: a " + estimator + " member reads a DeviceRows fold as a device-home base store "
-                        + "and a device-home row index")
-        return _Rows(0, index.rows, call[].x.cols, call[].x.data, call[].x.rows, index.data, True)
+    """The X of `call`, whole (no row or column index). Element types are the caller's to check."""
     _whole(call, estimator)
-    return _Rows(call[].x.data, call[].x.rows, call[].x.cols, -1, 0, -1, door)
-
-
-def _refuse_status(first: Int, second: Int, src: _Rows, estimator: String) raises:
-    """The finite and range words of an entry that tested X. The public
-    adapter (`src.door`): its door's words (bindings/svc_kernel_rows_unpack.mojo
-    `_svm_fit_refuse` / `_svm_query_refuse`: a fold's `door_rows_refuse`,
-    host words' `admitted_finite_refuse`, which reads the finite word only);
-    every other caller: `_flagged`'s, as before."""
-    if not src.door:
-        _flagged(Float64(first), Float64(second), estimator)
-        return
-    if src.fold():
-        door_rows_refuse(first, second, estimator, src.base_rows)
-    else:
-        admitted_finite_refuse(first, estimator)
+    return _Rows(call[].x.data, call[].x.rows, call[].x.cols)
 
 
 def _finite_or_refuse(address: Int, rows: Int, cols: Int, estimator: String) raises:
@@ -661,15 +574,6 @@ def _finite_or_refuse(address: Int, rows: Int, cols: Int, estimator: String) rai
     in its words."""
     if rows > 0 and cols > 0 and not host_all_finite_f32_strided(address, 4 * cols, 4, rows, cols):
         admitted_finite_refuse(1, estimator)
-
-
-def _fp_metric_of(words: Int) -> Int:
-    """The fingerprint metric word of a FIT's KSVM_FIT_FP_* bits, -1 for none."""
-    if (words & KSVM_FIT_FP_TANIMOTO) != 0:
-        return FP_TANIMOTO
-    if (words & KSVM_FIT_FP_MINMAX) != 0:
-        return FP_MINMAX
-    return -1
 
 
 def _fp_view(view: MemberMatrix, metric: Int, estimator: String) raises:
@@ -758,11 +662,9 @@ def _fp_support_rows(slot: _Slot, single: Bool, total: Int) raises -> MemberMatr
     return MemberMatrix(_f32(slot[].fp_sv), total, width)
 
 
-def _xn(call: _Call, estimator: String) raises -> XnDriver:
-    """The x_neighbors family's table (the fingerprint kernels' own entry), in the route's fourth slot."""
-    if not call[].route.has_fourth:
-        raise Error("ImportError: mojolearn: a fingerprint-kernel " + estimator + " member needs the x_neighbors "
-                    + "table in its route's fourth slot")
+def _xn(call: _Call) -> XnDriver:
+    """The x_neighbors family's table (the fingerprint kernels' own entry), in the route's fourth slot
+    (kernel_methods/member_route_rows_fam2b.mojo fills it on every column)."""
     return XnDriver(call[].route.fourth.call)
 
 
@@ -785,31 +687,8 @@ def _argmax_rows_wide(scores: Int, rows: Int, cols: Int, dst: Int):
         host_parallelize(_rows, tasks)
 
 
-def _label_pair_rows(codes: Int, rows: Int, p0: Float64, p1: Float64, dst: Int) raises:
-    """KSVM_FIT_LABEL_PAIR: the binary solver's float32 label of every row,
-    Float32(p0) for code 0 and Float32(p1) for code 1 (the door's float32 y
-    of numeric classes: each row's value IS its class's value), in row tasks
-    across the cores: one pass, as the codes' cast it replaces."""
-    var tasks = max(host_predict_task_count_work(rows, rows), 1)
-    var chunk = host_predict_chunk(rows, tasks)
-    var low = Float32(p0)
-    var high = Float32(p1)
-    var source = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
-    var target = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
-
-    def _rows(t: Int) {imm source, imm target, imm rows, imm chunk, imm low, imm high}:
-        var lo = t * chunk
-        var hi = min(rows, lo + chunk)
-        for r in range(lo, hi):
-            target.unsafe_store(r, high if source[unsafe_offset=r] != 0 else low)
-
-    if rows > 0:
-        host_parallelize(_rows, tasks)
-
-
-def _fit_svc[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
-    """`src` the X the solves read (the Gram matrix of a fingerprint fit,
-    `fp`); `words` the caller's FIT bits (module docstring).
+def _fit_svc[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
+    """`src` the X the solves read (the Gram matrix of a fingerprint fit, `fp`).
     `THERE` (`_there`; lane w1090f; MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT,
     with an X in a slot): the codes and the weights are read where they lie,
     and what is made from them (the solver's float32 labels, the per-row
@@ -863,38 +742,18 @@ def _fit_svc[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, words: Int, fp: 
                 "mojolearn SVC: class_weight names a label which is not in y's classes")
         class_weights = Int(class_table.unsafe_ptr())
     # The solver's float32 labels of a binary machine: the codes 0.0 / 1.0
-    # (the estimator's own non-numeric label route; codes keep the sorted
-    # class order, so the solver's +1 is class 1 either way); with the
-    # caller's KSVM_FIT_LABEL_PAIR, its numeric classes' values (p0, p1) by
-    # code, the door's float32 y (bindings/svc_kernel_fit_unpack.mojo
-    # `svc_labels_unpack`).
-    var paired = classes == 2 and (words & KSVM_FIT_LABEL_PAIR) != 0
-    var p0 = 0.0
-    var p1 = 1.0
+    # (the codes keep the sorted class order, so the solver's +1 is class 1).
     var labels = List[Float32](length=rows if classes == 2 and not THERE else 0, fill=Float32(0))
     var labels_at = _f32(labels)
     comptime if THERE:
-        if paired:
-            raise Error("TypeError: a binary SVC member reads its label pair with host class codes")
         if classes == 2:
             labels_at = member_left_keep(slots, member_y_floats(call[].route, MemberMatrix(codes, rows, 1, MEMBER_I32)))
     else:
-        if paired:
-            _dense(call[].dst, MEMBER_F64, "the label pair", "SVC")
-            if call[].dst.rows * call[].dst.cols != 2:
-                raise Error("ValueError: a binary SVC member's label pair is two float64 words")
-            var pair = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-            p0 = pair[unsafe_offset=0]
-            p1 = pair[unsafe_offset=1]
-            _label_pair_rows(call[].y.data, rows, p0, p1, _f32(labels))
-        elif classes == 2:
+        if classes == 2:
             _cast(call[].y.data, HP_I32, _f32(labels), HP_F32, rows)
     # The device-X route: one binary machine on a computed kernel (a
     # precomputed X is gathered by rows and columns on the host: the door's rule).
     var device_x = drivers.has_device and classes == 2 and not probability and not precomputed
-    if src.fold() and not device_x:
-        raise Error("TypeError: an " + estimator + " member reads a DeviceRows fold only on its device-X fit (two classes, "
-                    + "probability=False, a computed kernel, a GPU route); the caller gathers host rows for any other")
     var plan = SvcFitPlan(_settings(slot, cols, 1.0))
     if device_x:
         if gamma_kind == 1:
@@ -915,12 +774,6 @@ def _fit_svc[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, words: Int, fp: 
         # and support_vectors_ take their rows of the fold slot on the device
         # (svm/svc_kernel_fit_run.mojo `_take_word`, `_support_from_pairs`).
         plan.fold_store = member_fold_store(call)
-    if src.fold():
-        # The caller's DeviceRows fold (MEMBER_ENTRY_TESTS): the device-X entry
-        # gathers it out of model selection's store (the door's DoorRowsStore).
-        plan.base_id = src.base_id
-        plan.base_rows = src.base_rows
-        plan.index_id = src.index_id
     plan.rows = rows
     plan.cols = cols
     plan.cells = rows * cols
@@ -939,30 +792,15 @@ def _fit_svc[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, words: Int, fp: 
     svc_fit_run[THERE](drivers, plan, result)
     if classes > 2:
         if result.status == SVC_FIT_PAIR_LABELS:
-            if src.door and call[].dst.rows * call[].dst.cols == 2 and call[].dst.dense_host(MEMBER_F64):
-                # THE PUBLIC ADAPTER'S WORDS: the two class codes, which it words by the classes' reprs.
-                var codes = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-                codes[unsafe_offset=0] = Float64(result.bad_i)
-                codes[unsafe_offset=1] = Float64(result.bad_j)
             raise Error("RuntimeError: mojolearn " + estimator + ": the solver's label pair for class codes (" + String(result.bad_i)
                 + ", " + String(result.bad_j) + ") is not (0.0, 1.0); the class mapping cannot be trusted")
     else:
         if device_x:
-            _refuse_status(Int(result.solved.info[5]), Int(result.solved.info[6]), src, estimator)
+            _flagged(Float64(result.solved.info[5]), Float64(result.solved.info[6]), estimator)
         var label0 = _round_f32(result.solved.info[3])
         var label1 = _round_f32(result.solved.info[4])
-        if paired:
-            # THE LABEL PAIR IS CHECKED, NOT ASSUMED: the door's words
-            # (bindings/svc_kernel_fit_unpack.mojo `svc_fit_refused`).
-            if label0 != _round_f32(p0) or label1 != _round_f32(p1):
-                # The solver's pair into the caller's pair words: the public adapter words it by Python's reprs.
-                var solved = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-                solved[unsafe_offset=0] = label0
-                solved[unsafe_offset=1] = label1
-                raise Error("RuntimeError: mojolearn " + estimator + ": the solver's label pair (" + String(label0) + ", "
-                    + String(label1) + ") does not match the host's sorted unique (" + String(p0) + ", " + String(p1)
-                    + "); the class mapping cannot be trusted")
-        elif label0 != 0.0 or label1 != 1.0:
+        # THE LABEL PAIR IS CHECKED, NOT ASSUMED
+        if label0 != 0.0 or label1 != 1.0:
             raise Error("RuntimeError: mojolearn " + estimator + ": the solver's label pair is not the codes (0, 1); "
                 + "the class mapping cannot be trusted")
     slot[].clear()
@@ -1068,8 +906,6 @@ def _fit_svr[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises
         raise Error("ValueError: X and y have different numbers of rows")
     var drivers = _drivers(call)
     var route = call[].route
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the SVR member needs the SVR table on its route")
     var p = slot[].params.copy()
     var gamma_kind = Int(p[4])
     var precomputed = Int(p[1]) == SVC_KERNEL_PRECOMPUTED
@@ -1091,9 +927,6 @@ def _fit_svr[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises
         raise Error("mojolearn " + estimator + ": kernel='precomputed' needs the square n x n "
                     + "kernel matrix as X, got " + String(rows) + " x " + String(cols))
     var device_x = drivers.has_device and not precomputed
-    if src.fold() and not device_x:
-        raise Error("TypeError: an " + estimator + " member reads a DeviceRows fold only on its device-X fit (a computed kernel, "
-                    + "a GPU route); the caller gathers host rows for any other")
     var gamma = p[5]
     var scale_gamma = False
     if device_x:
@@ -1108,10 +941,9 @@ def _fit_svr[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises
     var plan = SvrFitPlan(rows, cols)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
     var device_form = device_x
-    # The caller's DeviceRows fold (MEMBER_ENTRY_TESTS): the device-X entry gathers it (the door's DoorRowsStore).
     var request = SvrFitRequest(src.x, targets, Int(plan.dual.unsafe_ptr()),
         Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()), Int(plan.info.unsafe_ptr()), _f32(bounds),
-        rows, cols, Int(p[1]), Int(p[9]), Int(p[10]), Int(p[2]), src.base_id, src.base_rows, src.index_id,
+        rows, cols, Int(p[1]), Int(p[9]), Int(p[10]), Int(p[2]),
         device_form, scale_gamma, gamma, p[6], 0.0 if _nu(slot) else p[8], p[7], p[3], p[8] if _nu(slot) else 0.0)
     if not device_x:
         request.gamma = svc_gamma_run(drivers, gamma_kind, p[5], src.x, rows * cols, cols)
@@ -1125,7 +957,7 @@ def _fit_svr[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises
         count = SvrNativeDriver(route.third.call).fit(request)
     gamma = request.gamma
     if device_form:
-        _refuse_status(Int(plan.info[3]), Int(plan.info[4]), src, estimator)
+        _flagged(Float64(plan.info[3]), Float64(plan.info[4]), estimator)
         gamma = plan.info[5]
     slot[].clear()
     var dual = List[Float32](length=count, fill=Float32(0))
@@ -1154,65 +986,52 @@ def _fit(slot: _Slot, call: _Call) raises:
     var src = _rows_of(call, estimator)
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
-    # The caller's FIT bits (module docstring), read only from the public
-    # adapter (MEMBER_ENTRY_TESTS): an earlier caller's call.block is never one.
-    var words = call[].block if src.door else 0
-    var metric = _fp_metric_of(words)
-    if metric < 0:
-        # A state made with a fingerprint kernel code (NEW word 1, KSVM_KERNEL_*; lane M-SVM): its rows' admission
-        # (the MinMax counts) is `fp_pairs_run`'s below, as the Python door's `fp_admit_run` makes it. -1 for every
-        # other state: one compare per fit.
-        metric = slot[].fp_kernel
+    # A state made with a fingerprint kernel code (NEW word 1, KSVM_KERNEL_*; lane M-SVM): its rows' admission
+    # (the MinMax counts) is `fp_pairs_run`'s below. -1 for every other state: one compare per fit.
+    var metric = slot[].fp_kernel
     var gram = List[Float32]()
     if metric >= 0:
         # A fingerprint kernel (the door's bindings/svm_fp_kernel_door.mojo
         # `svm_fp_fit_x`): the n x n Gram matrix of the fitted rows by the
         # x_neighbors family's kernel, tested finite as the door's admission
         # tested it (`_svm_x_scan`), then solved as the precomputed rows.
-        if src.fold() or Int(slot[].params[1]) != SVC_KERNEL_PRECOMPUTED:
-            raise Error("TypeError: a fingerprint-kernel " + estimator + " member fits host rows under the "
-                        + "precomputed kernel word")
         _fp_view(call[].x, metric, estimator)
         var n = src.rows
         gram = List[Float32](length=max(n * n, 1), fill=Float32(0))
         var rows = FpRows(src.x, src.x, n, n, src.cols, metric)
         # The C library's admission (core/kernel_family_admit.mojo `kernel_svm_fp_admit_fit`) checks a C fit's MinMax
         # counts where the Python door does, before the labels, and says so with the family-local KERNEL_SVM_FP_ADMITTED
-        # (lane audit-p3-m-svm: the counts were checked after y's rows and codes on the C path); read only from a
-        # caller that is not the public adapter, whose own bits say it.
-        var admitted = (words & KSVM_FIT_FP_ADMITTED) != 0 or (
-            not src.door and (call[].flags & KERNEL_SVM_FP_ADMITTED) != 0)
-        if admitted:
+        # (lane audit-p3-m-svm: the counts were checked after y's rows and codes on the C path).
+        if (call[].flags & KERNEL_SVM_FP_ADMITTED) != 0:
             # The caller admitted the rows where its old door did (`fp_admit_run`: the MinMax counts, before its
             # labels and weights): the same "fp_pairs" request with no second check (`fp_pairs_fitted_run`
             # admits only query rows that are not the index rows, and here they are the same rows).
-            fp_pairs_fitted_run(_xn(call, estimator), rows, _f32(gram), False, estimator)
+            fp_pairs_fitted_run(_xn(call), rows, _f32(gram), False, estimator)
         else:
-            fp_pairs_run(_xn(call, estimator), rows, _f32(gram), False, estimator)
+            fp_pairs_run(_xn(call), rows, _f32(gram), False, estimator)
         _finite_or_refuse(_f32(gram), n, n, estimator)
-        src = _Rows(_f32(gram), n, n, -1, 0, -1, src.door)
-    elif not src.fold():
+        src = _Rows(_f32(gram), n, n)
+    else:
         _dense(call[].x, MEMBER_F32, "X", estimator)
     _drop_lease(slot)
     if _there(call):
         if _svc(slot):
-            _fit_svc[True](slot, call, src, words, False)
+            _fit_svc[True](slot, call, src, False)
         else:
             _fit_svr[True](slot, call, src, False)
         return
     if _svc(slot):
-        _fit_svc[False](slot, call, src, words, metric >= 0)
+        _fit_svc[False](slot, call, src, metric >= 0)
     else:
         _fit_svr[False](slot, call, src, metric >= 0)
     if metric >= 0:
-        # The fitted fingerprint rows, BORROWED for every query (module docstring); a state made with a fingerprint
-        # kernel code OWNS them (`_fp_own`: one copy per fit, so the caller may free its rows when fit returns).
+        # The fitted fingerprint rows, OWNED (`_fp_own`: one copy per fit, so the caller may free its rows when fit
+        # returns).
         slot[].fp_rows = call[].x.data
         slot[].fp_width = call[].x.cols
         slot[].fp_n = call[].x.rows
         slot[].fp_metric = metric
-        if slot[].fp_kernel >= 0:
-            _fp_own(slot)
+        _fp_own(slot)
     _ = gram^  # the Gram matrix the solves read
 
 
@@ -1228,30 +1047,18 @@ def _fitted(slot: _Slot, call: _Call) raises:
 
 def _query_src(slot: _Slot, call: _Call, estimator: String) raises -> _Rows:
     """The fitted test and the query X of a PREDICT / DECISION /
-    PREDICT_PROBA: `_fitted`'s checks for host words; a given DeviceRows fold
-    (computed kernels only: the door's `svm_device_ok`); the fingerprint
-    query rows of a fingerprint state (their width checked here, the
+    PREDICT_PROBA: `_fitted`'s checks; the fingerprint query rows of a fingerprint state (their width checked here, the
     cross-kernel made by the caller of this)."""
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var src = _rows_of(call, estimator)
-    if src.fold():
-        # The door's `svm_device_ok`: the resident entry runs every machine (an
-        # empty machine takes the host-list route, which reads host words).
-        if Int(slot[].params[1]) == SVC_KERNEL_PRECOMPUTED or not call[].route.has_second:
-            raise Error("TypeError: " + estimator + ": a DeviceRows fold is read only by the resident entry of a "
-                        + "computed kernel")
-        for m in range(len(slot[].machines)):  # driver-loop: over the fitted machines (one word each)
-            if slot[].machines[m].supports <= 0:
-                raise Error("TypeError: " + estimator + ": a machine with no support row reads no DeviceRows fold")
-    elif slot[].fp_metric >= 0:
+    if slot[].fp_metric >= 0:
         _fp_view(call[].x, slot[].fp_metric, estimator)
         # the Python door's words for the width (bindings/svm_fp_kernel_door.mojo `svm_fp_query_rows`; lane M-SVM:
         # the C path reaches this check, the door made it before its call)
         fp_fitted_width_check(estimator, src.cols, slot[].fp_width, slot[].fp_metric)
         return src
-    else:
-        _dense(call[].x, MEMBER_F32, "X", estimator)
+    _dense(call[].x, MEMBER_F32, "X", estimator)
     if src.cols != slot[].features:
         raise Error("ValueError: X has " + String(src.cols) + " features, fit saw " + String(slot[].features))
     return src
@@ -1266,11 +1073,11 @@ def _fp_cross(slot: _Slot, call: _Call, src: _Rows, estimator: String, mut cross
     var rows = src.rows
     var n_fit = slot[].fp_n
     cross = List[Float32](length=max(rows * n_fit, 1), fill=Float32(0))
-    fp_pairs_fitted_run(_xn(call, estimator), FpRows(src.x, slot[].fp_rows, rows, n_fit, slot[].fp_width,
+    fp_pairs_fitted_run(_xn(call), FpRows(src.x, slot[].fp_rows, rows, n_fit, slot[].fp_width,
                         slot[].fp_metric), _f32(cross), False, estimator)
     call[].came_home()  # the kernel matrix, which the machines' columns are gathered from
     _finite_or_refuse(_f32(cross), rows, n_fit, estimator)
-    return _Rows(_f32(cross), rows, n_fit, -1, 0, -1, src.door)
+    return _Rows(_f32(cross), rows, n_fit)
 
 
 def _outputs(slot: _Slot, operation: Int) -> Int:
@@ -1318,11 +1125,6 @@ def _svc_plan(slot: _Slot, src: _Rows, settings: SvcOperationSettings, mut statu
     plan.x = src.x
     plan.rows = src.rows
     plan.cols = src.cols
-    if src.fold():
-        # The caller's DeviceRows fold: the resident entry gathers it (the door's DoorRowsStore query).
-        plan.base_id = src.base_id
-        plan.base_rows = src.base_rows
-        plan.index_id = src.index_id
     plan.status = Int(status.unsafe_ptr())
     plan.label0 = slot[].label0
     plan.label1 = slot[].label1
@@ -1448,11 +1250,6 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
             plan.epilogue = _EPI_OVO if ovo else _EPI_OVR
             plan.dst = dst
     if not svc_query_run(_drivers(call), plan):
-        if src.door:
-            # The door's order: its refusal of the flagged words, else its RuntimeError
-            # (bindings/svc_kernel_native_door.mojo `_svc_query`).
-            _refuse_status(Int(status[0]), Int(status[1]), src, _name(slot))
-            raise Error("RuntimeError: mojolearn " + _name(slot) + ": the device entry flagged the query")
         raise Error("ValueError: Input X contains NaN or infinity (" + _name(slot) + ").")
     if operation == MEMBER_OP_PREDICT:
         if argmax and wide_dst:
@@ -1519,12 +1316,8 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
         # same check `_query_svc` makes, one compare earlier.
         raise Error("AttributeError: mojolearn " + _name(slot) + ": predict_proba is not available when probability=False "
             + "(scikit-learn's rule); fit with probability=True")
-    # The caller's per-call words (module docstring), else the NEW words (a family query's block is its query).
-    var caller = not log_query and call[].block <= KSVM_QUERY_WORDS
-    var w = KSVM_QUERY_WORDS - call[].block if caller else 0
-    var ovo = ((w & KSVM_Q_OVO) != 0) if caller else (slot[].params[13] != 0.0)
-    var ties = ((w & KSVM_Q_TIES) != 0) if caller else (slot[].params[14] != 0.0)
-    var log = log_query or (caller and (w & KSVM_Q_LOG) != 0)
+    var ovo = slot[].params[13] != 0.0
+    var ties = slot[].params[14] != 0.0
     var cols = _outputs_of(_svc(slot), slot[].classes, ovo, operation)
     var dtype = _dtype_of(_svc(slot), slot[].classes, ovo, operation)
     var wide_dst = _svc(slot) and operation == MEMBER_OP_PREDICT and call[].dst.dtype == MEMBER_I64
@@ -1536,12 +1329,10 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
     if slot[].fp_metric >= 0:
         src = _fp_cross(slot, call, src, estimator, cross)
     if _svc(slot):
-        _query_svc(slot, call, operation, call[].dst.data, src, ovo, ties, log, wide_dst)
+        _query_svc(slot, call, operation, call[].dst.data, src, ovo, ties, log_query, wide_dst)
         _ = cross^  # the cross-kernel the machines read
         return
     var route = call[].route
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the SVR member needs the SVR table on its route")
     # The parameter words read in place (w7 round 1 cost audit: a copy was one heap List per SVR query; the
     # query writes none of them).
     ref p = slot[].params
@@ -1568,20 +1359,14 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
         query = _f32(gathered)
         features = n
         vectors = _f32(slot[].machines[0].dual)
-    # The caller's DeviceRows fold (MEMBER_ENTRY_TESTS): the resident entry gathers it (the door's DoorRowsStore).
     var request = SvrQueryRequest(query, _f32(slot[].machines[0].dual) if n > 0 else 0,
         vectors, call[].dst.data, Int(status.unsafe_ptr()), rows,
-        features, n, Int(p[1]), Int(p[2]), lease, 0, src.base_id, src.base_rows, src.index_id,
+        features, n, Int(p[1]), Int(p[2]), lease, 0,
         slot[].machines[0].bias, slot[].gamma, p[11], p[3])
     _ = SvrNativeDriver(route.third.call).query(request, resident)
     _ = gathered^  # the gathered columns the query read
     _ = cross^  # the cross-kernel the query read
-    if src.door:
-        # The door refused only what its resident entry flagged (`svr_query_refused`).
-        if resident:
-            _refuse_status(Int(status[0]), Int(status[1]), src, estimator)
-    else:
-        _flagged(Float64(status[0]), Float64(status[1]), estimator)
+    _flagged(Float64(status[0]), Float64(status[1]), estimator)
 
 
 def _score(slot: _Slot, call: _Call) raises:
@@ -1592,10 +1377,9 @@ def _score(slot: _Slot, call: _Call) raises:
     # view and width, then the cross-kernel K(Q, X_fit)); Python's score is the accuracy of that predict. Every
     # other state: `_fitted`'s checks of the float32 X, as before (one compare more).
     var fp = slot[].fp_metric >= 0
-    var src = _Rows(call[].x.data, call[].x.rows, call[].x.cols, -1, 0, -1, False)
+    var src = _Rows(call[].x.data, call[].x.rows, call[].x.cols)
     if fp:
         src = _query_src(slot, call, _name(slot))  # the fitted test, whole host rows, their view and width
-        src.door = False
     else:
         _fitted(slot, call)
     var rows = call[].x.rows
@@ -1879,8 +1663,7 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].machines[q].support = _copy_i32(call[].x, "a machine's support")
     elif block == KSVM_BLOCK_FP_ROWS:
-        # A fingerprint state's fitted rows (module docstring): BORROWED, not
-        # copied; the caller keeps them alive for the state's life. Float32
+        # A fingerprint state's fitted rows (module docstring), copied once here (`_fp_own`). Float32
         # counts are MinMax rows, bytes Tanimoto rows.
         var rows = call[].x
         var metric = FP_MINMAX if rows.dtype == MEMBER_F32 else FP_TANIMOTO
@@ -1892,9 +1675,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].fp_width = rows.cols
         slot[].fp_n = rows.rows
         slot[].fp_metric = metric
-        if slot[].fp_kernel >= 0:
-            # a state made with a fingerprint kernel code owns its rows (lane M-SVM, `_fp_own`): copied once here
-            _fp_own(slot)
+        _fp_own(slot)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a kernel SVM member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1987,7 +1768,6 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
         finally:
             saved.restore(call)
         return 0
-    # A device-home X is the caller's DeviceRows fold (MEMBER_ENTRY_TESTS, `_rows_of`), never this host-X route.
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and call[].x.home == MEMBER_HOME_HOST
             and call[].state != 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
@@ -2136,15 +1916,9 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int, address: Int) raises:
     call[].y = y
     call[].weights = weights
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, estimator, failure^)
     _ = host_y^
     _ = host_w^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
@@ -2280,11 +2054,8 @@ def _dst_open(call: _Call, operation: Int, left: MemberHandedDst) raises:
     matrix's too), the bias of a machine with no support row (svm/svm_resident_state.mojo `_svm_bias_decide`). Refused:
     an SVC's codes and predict_log_proba."""
     var slot = _STORE.state(call[].state)
-    # the KSVM_Q_* bits are the family's own word, carried in `call.block` (module docstring), never the call's flags
-    var w = KSVM_QUERY_WORDS - call[].block if call[].block <= KSVM_QUERY_WORDS else 0
-    var log = (w & KSVM_Q_LOG) != 0
     var query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
-    left.refuse(_name(slot), _svc(slot) and operation == MEMBER_OP_PREDICT, query or log)
+    left.refuse(_name(slot), _svc(slot) and operation == MEMBER_OP_PREDICT, query)
     left.open_slot(call)
 
 

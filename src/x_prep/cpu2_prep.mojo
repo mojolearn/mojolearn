@@ -45,6 +45,7 @@ from std.math import isfinite
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, raw, ld, st, ldi, sti, canonical_nan
 from x_prep.py2mojo import splitmix_at
+from core.kfold_rows import kf_fold_of as _fold_of  # the fold of a sorted position
 from core.soft_f64 import sf64_from_f32, sf64_from_int, sf64_to_f32, sf64_div, sf64_mul
 
 comptime C2_FIRST = 12  # F2_BASE + C2_FIRST is c2_bin_code
@@ -127,18 +128,6 @@ def _word64(f: FP, base: Int, kind: Int, t: Int) -> UInt64:
     if kind == 3:
         return sf64_from_int(Int(bitcast[DType.int64](_get_u64(f, base + 2 * t))))
     return _get_u64(f, base + 2 * t)
-
-
-@always_inline
-def _fold_of(pos: Int, n: Int, F: Int) -> Int:
-    """The fold of sorted position `pos` when n positions are cut into F
-    folds, the first n % F one longer (numpy KFold's split)."""
-    var q0 = n // F
-    var r = n % F
-    var B = r * (q0 + 1)
-    if pos < B:
-        return pos // (q0 + 1)
-    return r + (pos - B) // q0
 
 
 @always_inline

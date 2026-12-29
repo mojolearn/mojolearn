@@ -73,7 +73,7 @@ from cholesky.checks.potrf import (
 from cholesky.checks.trsm import CHOL_SOLVE_TPB
 from core.device_plan import device_plan_current
 from core.identity_trace import IdentityTrace
-from model_selection.device_query_x import DeviceQueryX, QueryFold
+from model_selection.device_query_x import DeviceQueryX
 from x_decomp.jacobi_eigh_device import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
@@ -1091,7 +1091,7 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
                     + String(n_features) + " with " + String(n_targets) + " targets")
     var ctx = _family_ctx()
     # TOMBSTONE: _upload_checked on the fit X and y (synchronising first-non-finite scans, DEVIATION 1686 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
-    var qx = DeviceQueryX(ctx, xaddr, n_samples, n_features, QueryFold.none())
+    var qx = DeviceQueryX(ctx, xaddr, n_samples, n_features)
     var dy = ctx.enqueue_create_buffer[DType.float32](n_samples * n_targets)
     fold_x_fill(ctx, dy, yaddr, n_samples * n_targets)  # (a KernelPCA's pre-image targets may lie in a hand-off slot)
     var precomputed = kp.kernel == KM_KERNEL_PRECOMPUTED

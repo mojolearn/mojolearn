@@ -548,7 +548,9 @@ comptime IF_RESIDENT_CAP = 8
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
 # V4 (lane w707a): the key and the estimator gained `tree_start`.
-comptime _IF_RESIDENT_SLOT = "MojolearnIForestResidentIdenticalV4" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnIForestResidentOtherV4"
+# V5 (lane w1101b): the model and its shards gained the missing-value words (`IsolationForestModel.node_marked`,
+# `missing`; `IFModelShard.node_marked`).
+comptime _IF_RESIDENT_SLOT = "MojolearnIForestResidentIdenticalV5" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnIForestResidentOtherV5"
 
 
 struct IFResidentKey(Copyable, Movable):
@@ -676,7 +678,7 @@ struct _IFResidentStore(Defaultable, Movable):
 
 
 # Version 2: the lock word joined the layout.
-comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT, 4]  # V3: a shard keeps its driver key (lane driver-ctx2)
+comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT, 5]  # V3: a shard keeps its driver key (lane driver-ctx2); V5: lane w1101b, above
 
 
 @always_inline

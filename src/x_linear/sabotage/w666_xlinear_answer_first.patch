@@ -11,8 +11,8 @@ diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 +        sab[0] = sab[0] + Float32(0.0078125)
 
 
-@@ -3581,5 +3584,8 @@ def _cls_decision(slot: _SlotP, call: _CallP) raises:
-     _ = len(scratch)
+@@ -4891,5 +4894,8 @@ def _cls_decision(slot: _SlotP, call: _CallP) raises:
+         True, 0, 0, 0, status_at))
      xl_run_status_refuse(status_at, _name(slot))
      _ = len(status)
 +    # SABOTAGE (w666-xlinear-answer-first): the first decision score moved by 1/128 (RidgeClassifierCV and the other x_linear classifiers, both columns)

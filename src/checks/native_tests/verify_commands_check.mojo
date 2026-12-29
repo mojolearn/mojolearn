@@ -50,7 +50,8 @@ from core.verify_run import _bump_bytes, _bump_f32
 from transformer.verify_lm_capture import _lcg
 from core.verify_documents import challenge_of, verify_challenge_bump, commitment_of
 # lane fault-arms: test_show_paths_record
-from core.verify_documents import VerifyRun, evidence_document, _text_list
+from core.verify_documents import VerifyRun, evidence_document
+from core.verify_text import verify_text_list as _text_list
 from core.split_verify import VerifyOutcome
 from core.verify_types import VERIFY_OUTCOME_MATCHED
 from core.native_json_value import (

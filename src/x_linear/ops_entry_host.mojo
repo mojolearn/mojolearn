@@ -14,7 +14,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from x_linear.linear_entry_table_ext import (
-    XL_OP_FLAGS, XL_OP_FIT, XL_OP_FIT_FOLD, XL_OP_DECISION, XL_OP_DECISION_CODES,
+    XL_OP_FLAGS, XL_OP_FIT, XL_OP_DECISION, XL_OP_DECISION_CODES,
     XL_OP_DECISION_ROWS, XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_SPEARMAN, XL_OP_BAYES_STD,
     XL_FIT_HEADER, xl_ops_check_spans, xl_ops_int32, xl_ops_float32,
 )
@@ -120,8 +120,6 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _ = dims^
             _ = ipl^
             _ = fpl^
-        elif operation == XL_OP_FIT_FOLD:
-            raise Error("x_linear_fit_fold: only an identical GPU build reads a device fold")
         elif operation == XL_OP_DECISION:
             xl_x_status_host(a[unsafe_offset=0], p[unsafe_offset=0] * p[unsafe_offset=1], p[unsafe_offset=4])
             r[] = x_linear_decision_host(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=2])

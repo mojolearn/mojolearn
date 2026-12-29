@@ -18,19 +18,15 @@ output cells and reads nothing another index writes in the same call. Each
 index's arithmetic is the serial walk's, statement for statement, so the
 bits are the same at every thread count. THIS IS NOT A NUMERIC ROW.
 
-`ftz_v` and `mul_add_v` are `checks/numerics.mojo`'s `ftz` and
-`identical_mul_add` lane by lane, spelled as vector operations: `ftz_v`
-is the same bit test and select (a subnormal becomes its signed zero,
-everything else is returned unchanged; nothing under FAST), and
-`mul_add_v` is one rounding per lane (`fma`) under IDENTICAL, the naive
-chain under FAST; `mul_v` is `identical_mul` (the host's pinned product,
+`ftz_v` (core/host_simd_identical.mojo) and `mul_add_v`
+(checks/numerics.mojo `identical_mul_add_simd`), imported here for this
+file's readers, are `ftz` and `identical_mul_add` lane by lane; `mul_v` is `identical_mul` (the host's pinned product,
 `llvm.arithmetic.fence` of the product, never fused into a neighbor). So a SIMD lane computes exactly the scalar statement it
 replaces; vectors run ACROSS independent outputs, never along a fold."""
-from std.math import fma
-from std.memory import bitcast
 from std.sys import llvm_intrinsic
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_mul_add_simd as mul_add_v
+from core.host_simd_identical import ftz_v
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
@@ -70,29 +66,6 @@ def host_cells[F: def(Int) -> None](ref body: F, n: Int, cost: Int):
     # every task runs in the caller's floating-point environment, so no bit
     # moves; the one grain above already kept small calls on this thread.
     host_parallelize(task, tasks)
-
-
-@always_inline
-def ftz_v[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
-    """`ftz`, lane by lane, as one vector select."""
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        var b = bitcast[DType.uint32, w](x)
-        var e = b & SIMD[DType.uint32, w](0x7F800000)
-        var m = b & SIMD[DType.uint32, w](0x007FFFFF)
-        var sub = e.eq(SIMD[DType.uint32, w](0)) & m.ne(SIMD[DType.uint32, w](0))
-        var z = bitcast[DType.float32, w](b & SIMD[DType.uint32, w](0x80000000))
-        return sub.select(z, x)
-    return x
-
-
-@always_inline
-def mul_add_v[w: Int](
-    a: SIMD[DType.float32, w], b: SIMD[DType.float32, w], c: SIMD[DType.float32, w]
-) -> SIMD[DType.float32, w]:
-    """`identical_mul_add`, lane by lane."""
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        return fma(a, b, c)
-    return a * b + c
 
 
 @always_inline

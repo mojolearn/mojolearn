@@ -159,9 +159,6 @@ comptime RUNTIME_ADDRESSES = 6
 comptime RUNTIME_INTS = 19
 comptime RUNTIME_FLOATS = 0
 
-#: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
-comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 diagnostics.activity_begin -; 14 diagnostics.activity_end -; 15 check_verdict -; 16 set_numeric_mode -; 17 diagnostics.mode_policy_mask -; 18 cite -; 19 resident_open -; 20 resident_close -; 21 resident_stats -; 22 array_reduce -; 23 array_astype -; 24 get_config -; 25 set_config -"
-
 #: get_config's answer: scikit-learn 1.9.1's keys that say something about this library, with what it does: every input is
 #: tested for NaN and infinity where the function refuses them, metrics.pairwise_distances_chunked's working_memory is
 #: 1024 MiB unless the call says otherwise (spatial/distance_fn_entry.mojo), a transformer answers arrays, estimators

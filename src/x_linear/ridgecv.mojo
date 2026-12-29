@@ -27,16 +27,7 @@ from x_metrics.tail import ld64
 from x_metrics.wsum import wsum_fold_at, wsum_fold_units
 
 
-@always_inline
-def kf_start(n: Int, k: Int, f: Int) -> Int:
-    return f * (n // k) + min(f, n % k)
-
-
-@always_inline
-def kf_end(n: Int, k: Int, f: Int) -> Int:
-    return kf_start(n, k, f) + n // k + (1 if f < n % k else 0)
-
-
+from core.kfold_rows import kf_end, kf_start  # KFold's contiguous rows
 from x_linear.classical_fold_stats import running_two_sum as _two_sum  # the k-fold chains' compensated add
 
 

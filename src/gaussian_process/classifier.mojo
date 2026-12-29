@@ -34,9 +34,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_idx, thread_idx
 from checks.numerics import NUMERIC_FAST as _NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 from core.fold_x_wide import fold_x_wide_store
 from core.neural_context import neural_ctx
+from core.session_queue import GP_CTX_SLOT
 from std.time import perf_counter_ns
 from std.memory import unsafe_memcpy
 from std.sys import is_defined
@@ -46,7 +46,7 @@ from std.sys import is_defined
 # on one stream, and every entry still synchronizes before it returns, so no
 # bit moves. This module is compiled into ONE GPU binding, so the slot name
 # (per module and tier) is that binding's own.
-comptime _FAMILY_CTX = "MojolearnGpContextIdenticalV3" if _CTX_MODE == _CTX_IDENTICAL else "MojolearnGpContextOtherV3"
+comptime _FAMILY_CTX = GP_CTX_SLOT
 
 
 # TOMBSTONE: MOJOLEARN_FAMILY_CTX_PER_CALL (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 26b4b3147a.

@@ -14,7 +14,6 @@ from core.native_descriptor_call import native_descriptor_call
 from x_linear.linear_entry_table_ext import (
     XL_OP_FLAGS,
     XL_OP_FIT,
-    XL_OP_FIT_FOLD,
     XL_OP_DECISION,
     XL_OP_DECISION_CODES,
     XL_OP_DECISION_ROWS,
@@ -22,10 +21,9 @@ from x_linear.linear_entry_table_ext import (
     XL_OP_CLASS_PREP,
     XL_OP_SPEARMAN,
     XL_OP_BEST_ALPHA,
-    XL_HAS_FIT_FOLD,
+    XL_HAS_SLOT_X,
 )
 from x_linear.ops_entry_host import x_linear_ops_host_v1
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_linear.ops_entry_device import x_linear_ops_device_v1
 from std.sys.compile import is_defined
 
@@ -50,9 +48,9 @@ def _addr_f32(values: List[Float32]) -> Int:
     return Int(values.unsafe_ptr())
 
 
-def case_flags(entry: NativeDescriptorCall, fold: Bool) raises:
+def case_flags(entry: NativeDescriptorCall, slots: Bool) raises:
     var flags = native_descriptor_call(entry, XL_OP_FLAGS, List[Int](), List[Int](), List[Float64]())
-    require(((flags & XL_HAS_FIT_FOLD) != 0) == fold, "flags: fold bit " + String(flags))
+    require(flags == (XL_HAS_SLOT_X if slots else 0), "flags: " + String(flags))
 
 
 def case_fit_ridge(entry: NativeDescriptorCall) raises:
@@ -221,7 +219,7 @@ def case_best_alpha(entry: NativeDescriptorCall) raises:
     _ = none
 
 
-def case_refusals(entry: NativeDescriptorCall, fold: Bool) raises:
+def case_refusals(entry: NativeDescriptorCall) raises:
     # Mismatched spans and an unknown operation refuse before any word is read.
     var refused = False
     try:
@@ -235,19 +233,17 @@ def case_refusals(entry: NativeDescriptorCall, fold: Bool) raises:
     except:
         refused = True
     require(refused, "an unknown operation was accepted")
-    if not fold:
-        refused = False
-        try:
-            _ = native_descriptor_call(entry, XL_OP_FIT_FOLD, [0, 0, 0],
-                                       [_ALGO_RIDGE, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0], List[Float64]())
-        except:
-            refused = True
-        require(refused, "a build without the fold store accepted a fold fit")
+    refused = False
+    try:
+        _ = native_descriptor_call(entry, 2, List[Int](), List[Int](), List[Float64]())  # the retired number
+    except:
+        refused = True
+    require(refused, "the retired operation 2 was accepted")
 
 
-def run_x_linear_ops_case(entry: NativeDescriptorCall, fold: Bool, case_id: Int) raises:
+def run_x_linear_ops_case(entry: NativeDescriptorCall, slots: Bool, case_id: Int) raises:
     if case_id == 0:
-        case_flags(entry, fold)
+        case_flags(entry, slots)
     elif case_id == 1:
         case_fit_ridge(entry)
     elif case_id == 2:
@@ -269,7 +265,7 @@ def run_x_linear_ops_case(entry: NativeDescriptorCall, fold: Bool, case_id: Int)
     elif case_id == 10:
         case_best_alpha(entry)
     else:
-        case_refusals(entry, fold)
+        case_refusals(entry)
 
 
 def _host_case(case_id: Int) raises:
@@ -285,11 +281,10 @@ def test_host_fixtures() raises:
 # submit in order; the kernels keep their native parallelism.
 def test_device_fixtures() raises:
     comptime if not CPU_COLUMN_BUILD:
-        var fold = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
         var failed = String("")
         for case_id in range(XL_OPS_CASES):  # driver-loop: over the ordered device cases
             try:
-                run_x_linear_ops_case(x_linear_ops_device_v1, fold, case_id)
+                run_x_linear_ops_case(x_linear_ops_device_v1, True, case_id)
             except problem:
                 failed += "\n      x_linear_ops device row " + String(case_id) + ": " + String(problem)
         if failed.byte_length() > 0:

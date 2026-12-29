@@ -33,17 +33,12 @@ product `identical_mul` / `identical_mul_add`; every quotient `div0`.
 """
 from std.memory import bitcast
 
-from checks.numerics import ftz, identical_mul_add
+from core.pinned_scalar import pk_fma as _fma
 from x_decomp.cells import F32Ptr, add, div0, mul, sqrt0, sub
 
 #: A Gram-Schmidt column left with under this fraction of its norm is
 #: dependent on the earlier ones and zeroed (the kit orth's rule, DEVIATION 5318).
 comptime HS_DEP_TOL = Float32(1.0e-4)
-
-
-@always_inline
-def _fma(a: Float32, b: Float32, c: Float32) -> Float32:
-    return ftz(identical_mul_add(ftz(a), ftz(b), ftz(c)))
 
 
 @always_inline

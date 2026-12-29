@@ -49,6 +49,7 @@ comparison is a REPORT.
 from std.math import cos, exp, lgamma, log, pi, sqrt
 from std.memory import bitcast
 
+from core.host_halving import host_halving_fold
 from core.host_parallel import host_parallelize
 
 from core.host_predict_threads import (
@@ -130,12 +131,7 @@ def _host_row_norm_halving_ptr(a: HostF32Ptr, row: Int, d: Int) -> Float32:
             acc = ftz(identical_mul_add(v, v, acc))
             col += NORM_TPB
         red.append(acc)
-    var step = NORM_TPB // 2
-    while step > 0:
-        for t in range(step):
-            red[t] = red[t] + red[t + step]
-        step //= 2
-    return ftz(red[0])
+    return ftz(host_halving_fold(red, NORM_TPB))
 
 
 def _host_row_norm_halving_sqrt(a: List[Float32], row: Int, d: Int) -> Float32:

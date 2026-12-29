@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The random survival forest on the host column (lane nf-portfolio-rsf, 2026-12-01): operations 2 (fit) and 3
-(predict) of "mojolearn.survx_rsf.v1". HOST ONLY: no DeviceContext, no kernel.
+(predict) of "mojolearn.survx_rsf.v2". HOST ONLY: no DeviceContext, no kernel.
 
 FIT. The trees are grown by the random forest's host builder (ensemble/host/rf_oracle.mojo `rf_host_fit`, the CPU
 column of the device builder, node for node), as a classification forest over the time-slot codes with the
@@ -19,13 +19,14 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from ensemble.host.rf_oracle import rf_host_fit, RfHostParams, host_sampled_rows, n_sampled_rows_host
 from ensemble.host.oob import rf_host_oob_rows
-from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row, rsf_leaf_risk
+from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row, rsf_leaf_risk, rsf_side_words
 from survx.rsf_words import (
     FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
     FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
     PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, RSF_HOST_LOGRANK, OW_N, OW_D, OW_TREES, OW_SLOTS, OW_NODES, OW_SEED,
-    OF_MAX_SAMPLES,
+    OF_MAX_SAMPLES, PW_MISSING, OW_MISSING, RSF_INFINITY_REFUSAL,
 )
+from core.host_finite_scan import host_any_inf_f32
 
 
 def rsf_host_params(p: List[Int], f: List[Float64]) -> RfHostParams:
@@ -50,8 +51,10 @@ def rsf_host_params(p: List[Int], f: List[Float64]) -> RfHostParams:
     )
 
 
-def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 2 on the host. a: x, codes, offsets_out, colid_out, quesval_out, left_out, curves_out, info_out."""
+def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    """Operation 2 on the host. a: x, codes, offsets_out, colid_out, quesval_out, left_out, curves_out, info_out.
+    Answers 1 when X held a NaN (a missing value: survx/rsf_body.mojo F8; colid_out then holds the MISSING model's
+    words), else 0."""
     var n = p[FW_N]
     var d = p[FW_D]
     var slots = p[FW_SLOTS]
@@ -63,7 +66,7 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var xc = RF32(unsafe_from_address=Int(xcol.unsafe_ptr()))
     var ctasks = host_predict_task_count_work(d, n * d)
     var cchunk = ceildiv(d, ctasks)
-    # one flag per task: the NaN refusal (the device column's `device_has_nan_f32`), made during the transpose
+    # one flag per task: a NaN seen (the device column's `device_has_nan_f32`), made during the transpose
     var nan_seen = List[Int32](length=ctasks, fill=Int32(0))
     var np_ = RI32(unsafe_from_address=Int(nan_seen.unsafe_ptr()))
 
@@ -76,9 +79,13 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
                     np_[unsafe_offset=u] = Int32(1)
 
     host_parallelize(transpose, ctasks)
+    var missing = False
     for u in range(ctasks):  # small-loop(tasks: at most the core count)
         if nan_seen[u] != Int32(0):
-            raise Error("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains NaN")
+            missing = True
+    if missing and host_any_inf_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[0]), n * d):
+        # one more pass, of an X that holds a NaN alone; the device column refuses it in the same words
+        raise Error(RSF_INFINITY_REFUSAL)
     var labels = List[Int32](length=n, fill=Int32(0))
     unsafe_memcpy(dest=labels.unsafe_ptr(), src=RI32(unsafe_from_address=a[1]), count=n)
     # the builder takes X by value: hand it over by swap (no copy; `xcol^` here is refused as "used later")
@@ -103,6 +110,8 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         colid[unsafe_offset=k] = forest.colid[k]
         quesval[unsafe_offset=k] = forest.quesval[k]
         left[unsafe_offset=k] = forest.left_child[k]
+    if missing:
+        rsf_side_words(colid, left, forest.missing_left, d)
     var w = 2 * slots
     var shares = RF32(unsafe_from_address=Int(forest.leaves.unsafe_ptr()))
     var curves = RF32(unsafe_from_address=a[6])
@@ -120,10 +129,20 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     host_parallelize(leaf_task, ntasks)
     RF32(unsafe_from_address=a[7])[unsafe_offset=FI_NODES] = Float32(total)
     _ = forest^
+    return 1 if missing else 0
 
 
 def rsf_predict_host(a: List[Int], p: List[Int]) raises:
-    """Operation 3 on the host. a: x, offsets, colid, quesval, left, curves, chf_out, surv_out, risk_out."""
+    """Operation 3 on the host. a: x, offsets, colid, quesval, left, curves, chf_out, surv_out, risk_out. The walk's
+    form is the model's (PW_MISSING), chosen here once a call."""
+    if p[PW_MISSING] != 0:
+        _predict_rows[True](a, p)
+    else:
+        _predict_rows[False](a, p)
+
+
+def _predict_rows[MISSING: Bool](a: List[Int], p: List[Int]) raises:
+    """The rows over the host workers, each by `rsf_predict_row[MISSING]`."""
     var n = p[PW_N]
     var d = p[PW_D]
     var n_trees = p[PW_TREES]
@@ -146,7 +165,7 @@ def rsf_predict_host(a: List[Int], p: List[Int]) raises:
         var ws = List[Float32](length=2 * slots, fill=Float32(0))
         var wp = RF32(unsafe_from_address=Int(ws.unsafe_ptr()))
         for r in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's rows)
-            rsf_predict_row(r, RF32(unsafe_from_address=a0), d, RI32(unsafe_from_address=a1),
+            rsf_predict_row[MISSING](r, RF32(unsafe_from_address=a0), d, RI32(unsafe_from_address=a1),
                             RI32(unsafe_from_address=a2), RF32(unsafe_from_address=a3), RI32(unsafe_from_address=a4),
                             RF32(unsafe_from_address=a5), n_trees, slots, RF32(unsafe_from_address=a6),
                             RF32(unsafe_from_address=a7), RF32(unsafe_from_address=a8), wp)
@@ -199,7 +218,11 @@ def rsf_oob_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
                 rp[unsafe_offset=t] = rsf_leaf_risk(curves.unsafe_offset(t * w), slots)
 
     host_parallelize(leaf_risk, ntasks)
-    rf_host_oob_rows(a[1], a[2], a[3], a[4], Int(risk.unsafe_ptr()), n_trees, 1, Int(masks.unsafe_ptr()), a[0], True,
-                     n, d, a[6], a[7])
+    if p[OW_MISSING] != 0:
+        rf_host_oob_rows[True](a[1], a[2], a[3], a[4], Int(risk.unsafe_ptr()), n_trees, 1, Int(masks.unsafe_ptr()),
+                               a[0], True, n, d, a[6], a[7])
+    else:
+        rf_host_oob_rows[False](a[1], a[2], a[3], a[4], Int(risk.unsafe_ptr()), n_trees, 1, Int(masks.unsafe_ptr()),
+                                a[0], True, n, d, a[6], a[7])
     _ = len(masks)
     _ = len(risk)

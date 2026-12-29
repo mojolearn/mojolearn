@@ -324,8 +324,15 @@ def fit_classification_device(
     n_outputs: Int32 = 1,
     stride: Int32 = 0,
     monotonic: Int = 0,
+    missing: Bool = False,
 ) raises -> Forest:
     """`randomforest.cuh:155-195` again, with the split search on the GPU.
+
+    `missing` (lane w1101b): the fit's X holds a NaN and no infinity, as its
+    caller's scan found (the request's XF_SHAPE_X_MISSING), or as the upload's
+    own device scan did (`DeviceDataset.x_nan`): the trainer's MISSING
+    instantiation, chosen here once per fit
+    (batched_levelalgo/missing_draw.mojo).
 
     `monotonic` (lane w707; 0: none): the address of the fit's `monotonic_cst`
     words, one Int32 a column (mono_device.mojo).
@@ -468,10 +475,17 @@ def fit_classification_device(
     # clock, outside the loop, so the loop region holds loop work only
     ctx.synchronize()
     var loop_start = fit_loop_start()
-    forest.trees = train_forest_classification_device(
-        ctx, device_dataset, tree_params, tree_ids, seed,
-        bootstrap=bootstrap, n_sampled_rows=n_sampled,
-    )
+    if missing or device_dataset.x_nan:
+        # (lane w1101b) an X with missing values: the trainer's missing-value form (one test a fit)
+        forest.trees = train_forest_classification_device[True](
+            ctx, device_dataset, tree_params, tree_ids, seed,
+            bootstrap=bootstrap, n_sampled_rows=n_sampled,
+        )
+    else:
+        forest.trees = train_forest_classification_device(
+            ctx, device_dataset, tree_params, tree_ids, seed,
+            bootstrap=bootstrap, n_sampled_rows=n_sampled,
+        )
     forest.fit_loop = fit_loop_stop(loop_start, Int(n_trees))
     forest.n_trees = n_trees
     return forest^
@@ -528,10 +542,17 @@ def fit_regression_device(
     # clock, outside the loop, so the loop region holds loop work only
     ctx.synchronize()
     var loop_start = fit_loop_start()
-    forest.trees = train_forest_regression_device(
-        ctx, dataset, scale, params, tree_ids, seed,
-        bootstrap=bootstrap, n_sampled_rows=n_sampled,
-    )
+    if dataset.x_nan:
+        # (lane w1101b) the upload's own scan found a NaN: the trainer's missing-value form (one test a fit)
+        forest.trees = train_forest_regression_device[True](
+            ctx, dataset, scale, params, tree_ids, seed,
+            bootstrap=bootstrap, n_sampled_rows=n_sampled,
+        )
+    else:
+        forest.trees = train_forest_regression_device(
+            ctx, dataset, scale, params, tree_ids, seed,
+            bootstrap=bootstrap, n_sampled_rows=n_sampled,
+        )
     forest.fit_loop = fit_loop_stop(loop_start, Int(n_trees))
     forest.n_trees = n_trees
     return forest^
@@ -556,8 +577,10 @@ def fit_regression_device_f32(
     x_dev_rows: Int = 0,
     y_dev: Int = 0,
     monotonic: Int = 0,
+    missing: Bool = False,
 ) raises -> Forest:
-    """`monotonic`: `fit_classification_device`'s (lane w707).
+    """`monotonic`: `fit_classification_device`'s (lane w707). `missing`: its
+    too (lane w1101b).
 
     `fit_regression_device` from the caller's FLOAT labels: the scale's
     `sum |y|` and the DEVIATION 135 quantization run on the device
@@ -615,10 +638,17 @@ def fit_regression_device_f32(
     # clock, outside the loop, so the loop region holds loop work only
     ctx.synchronize()
     var loop_start = fit_loop_start()
-    forest.trees = train_forest_regression_device(
-        ctx, dataset, scale, tree_params, tree_ids, seed,
-        bootstrap=bootstrap, n_sampled_rows=n_sampled,
-    )
+    if missing or dataset.x_nan:
+        # (lane w1101b) an X with missing values: the trainer's missing-value form (one test a fit)
+        forest.trees = train_forest_regression_device[True](
+            ctx, dataset, scale, tree_params, tree_ids, seed,
+            bootstrap=bootstrap, n_sampled_rows=n_sampled,
+        )
+    else:
+        forest.trees = train_forest_regression_device(
+            ctx, dataset, scale, tree_params, tree_ids, seed,
+            bootstrap=bootstrap, n_sampled_rows=n_sampled,
+        )
     forest.fit_loop = fit_loop_stop(loop_start, Int(n_trees))
     forest.n_trees = n_trees
     return forest^
@@ -641,8 +671,11 @@ def fit_regression_device_multi(
     tree_start: Int = 0,
     weights_addr: Int = 0,
     min_weight_fraction: Float64 = 0.0,
+    missing: Bool = False,
 ) raises -> Forest:
-    """audit trees-multi2: `fit_regression_device_f32` for a MULTI-OUTPUT regressor (`n_targets` >= 2; `y_addr` the
+    """`missing`: `fit_classification_device`'s (lane w1101b).
+
+    audit trees-multi2: `fit_regression_device_f32` for a MULTI-OUTPUT regressor (`n_targets` >= 2; `y_addr` the
     host float32 targets rows x targets, row-major, borrowed through this call): the dataset from
     `upload_dataset_targets_multi` (each target quantized at its own scale on the device), the same merged-frontier
     trainer, whose score, finalize, candidate and leaf passes take their multi-output arms on `dataset.n_outputs`,
@@ -667,10 +700,17 @@ def fit_regression_device_multi(
     var forest = Forest(n_targets)
     ctx.synchronize()
     var loop_start = fit_loop_start()
-    forest.trees = train_forest_regression_device(
-        ctx, dataset, Float64(1.0), tree_params, tree_ids, seed,
-        bootstrap=bootstrap, n_sampled_rows=n_sampled,
-    )
+    if missing or dataset.x_nan:
+        # (lane w1101b) an X with missing values: the trainer's missing-value form (one test a fit)
+        forest.trees = train_forest_regression_device[True](
+            ctx, dataset, Float64(1.0), tree_params, tree_ids, seed,
+            bootstrap=bootstrap, n_sampled_rows=n_sampled,
+        )
+    else:
+        forest.trees = train_forest_regression_device(
+            ctx, dataset, Float64(1.0), tree_params, tree_ids, seed,
+            bootstrap=bootstrap, n_sampled_rows=n_sampled,
+        )
     forest.fit_loop = fit_loop_stop(loop_start, Int(n_trees))
     forest.n_trees = n_trees
     return forest^

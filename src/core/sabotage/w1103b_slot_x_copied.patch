@@ -1,0 +1,9 @@
+diff --git a/core/fold_x_device.mojo b/core/fold_x_device.mojo
+--- a/core/fold_x_device.mojo
++++ b/core/fold_x_device.mojo
+@@ -55,4 +55,4 @@
+     any GPU. One compare for a host address."""
+-    if x_word >= 0:
++    if x_word != 0:  # SABOTAGE w1103b-slot-x-copied (lane w1103b): every slot is copied
+         return False
+     return ctx_cache_key(ctx) == ctx_cache_key(sequence_ctx())

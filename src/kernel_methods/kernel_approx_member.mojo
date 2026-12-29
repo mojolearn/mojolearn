@@ -82,7 +82,7 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMB
 from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_store_ready,
 )
 from core.member_notices import member_notice_add, MEMBER_NOTICE_NYSTROEM_COMPONENTS, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -399,13 +399,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
         failure = String(error)
     call[].x = x
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
-    if failure.byte_length() > 0:
-        raise Error(failure)
+    member_fold_x_finish(fold, estimator, failure^)
 
 
 def _transform(slot: _Slot, call: _Call) raises:

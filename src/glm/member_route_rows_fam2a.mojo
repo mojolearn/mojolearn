@@ -41,8 +41,8 @@ kinds that do not read it are unaffected by it (each member file searched for ev
   * LinearSvm: LinearSVC never reads `fifth` (core/linear_svm_member.mojo:446, :241); Python fills it for LinearSVR.
     `flags` is read by no member body (core/linear_svm_member.mojo:13); the row writes the Python door's word anyway.
   * XLinear: Python fills `fifth` for every kind (the classifier kinds score by accuracy in the member). The
-    `fourth` helper table and the MEMBER_SPLITS_GIVEN / XL_MEMBER_FOLDS_GIVEN routes are the Python door's own CV
-    splits: never reached from C (core/xlinear_member.mojo `_ridge_cv_fit` refuses RidgeCV's split path in words).
+    `fourth` helper table serves the CV kinds' splits (MEMBER_SPLITS_GIVEN and the splitter specs:
+    `xlinear_route_row`).
   * Cd: every kind reads `fifth` for its score.
 
 THE METRICS ENTRY'S MODE: the Python Cd / Sgd / XLinear doors take the PROCESS's default mode for the metrics entry,

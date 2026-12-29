@@ -90,9 +90,10 @@ from x_cluster.flowsom_bodies import (
     fs_cc_consensus_cell, fs_gather_cell, fs_sums_chunks,
 )
 from cluster.plus_plus_cells import (  # lane w520-s3a: the float-float fold's cells (was x_cluster/post_bodies.mojo)
-    FM_MIN, FM_PROD, FM_SQDIFF, FM_VAL, FM_WMIN, FOLD_CHUNK, center_cell, ff_chunk_host, ff_col_fold_host, ff_fold_host,
+    FM_MIN, FM_PROD, FM_SQDIFF, FM_VAL, FM_WMIN, FOLD_CHUNK, ff_chunk_host, ff_col_fold_host, ff_fold_host,
     ff_mean_cell, ff_of_f64, ff_to_f64, kpp_draw_search_host, kpp_choose_host, kpp_pot0_host,
 )
+from core.pinned_scalar import pk_s as center_cell  # the centered word: one flushed difference of flushed words
 from x_cluster.post_bodies import (
     bin_key,
     bin_value,

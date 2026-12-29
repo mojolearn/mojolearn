@@ -24,6 +24,7 @@ from core.philox import uniform_int_host, RNG_STRIDE
 from core.soft_f64 import sf64_from_f32, sf64_log, sf64_mul, sf64_to_int
 from ensemble.forest_auxiliary_units import AuxF32, AuxI32, ForestOobDraws, forest_et_oob_sampled
 from ensemble.host.rf_oracle import host_sampled_rows, host_weight_qcdf
+from ensemble.missing_side import MISSING_SIDE_LEFT, missing_is, missing_side  # lane w1101b
 from extratrees.checks.pcg_rng import row_sample_seed
 from xtrees.common.weight_compact_host import host_all_unit
 
@@ -73,15 +74,23 @@ def poisson_terms(y: Float32, w: Float32, weighted: Bool, y_down: UInt64, w_down
 
 
 @always_inline
-def poisson_leaf_of(colid: AuxI32, quesval: AuxF32, left: AuxI32, base: Int, x: AuxF32, row: Int, rows: Int, cols: Int,
+def poisson_leaf_of[MISSING: Bool = False](colid: AuxI32, quesval: AuxF32, left: AuxI32, base: Int, x: AuxF32, row: Int, rows: Int, cols: Int,
                     row_major: Bool) -> Int:
     """The leaf row `row` of X reaches in the tree at node `base` (the out-of-bag walk's comparison,
-    ensemble/host/oob.mojo `rf_host_oob_rows`)."""
+    ensemble/host/oob.mojo `rf_host_oob_rows`). MISSING (lane w1101b, compile time; False: the statements as they
+    were): that walk's missing form (a MISSING model's column words; a NaN goes to its node's side)."""
     var node = 0
     var child = Int(left[unsafe_offset=base])
     while child != -1:  # small-loop(the tree's levels)
         var c = Int(colid[unsafe_offset=base + node])
+        comptime if MISSING:
+            c = c >> 2  # the column of the node's word
         var v = x[unsafe_offset=row * cols + c] if row_major else x[unsafe_offset=c * rows + row]
+        comptime if MISSING:
+            if missing_is(v):
+                node = child if missing_side(colid[unsafe_offset=base + node]) == Int32(MISSING_SIDE_LEFT) else child + 1
+                child = Int(left[unsafe_offset=base + node])
+                continue
         node = child if ftz(v) <= quesval[unsafe_offset=base + node] else child + 1
         child = Int(left[unsafe_offset=base + node])
     return node
@@ -124,11 +133,12 @@ def _largest_bits(values: Int, n: Int) -> Int32:
     return top
 
 
-def forest_poisson_sums_host(forest: List[Int], trees: Int, targets: Int, x: Int, y: Int, weights: Int, rows: Int,
+def forest_poisson_sums_host[MISSING: Bool = False](forest: List[Int], trees: Int, targets: Int, x: Int, y: Int, weights: Int, rows: Int,
                              cols: Int, bootstrap: Bool, draws: ForestOobDraws, row_major: Bool, dst: Int) raises:
     """The pass on the host column: [sum w y, sum w y ln y] a (node, target) of the flat forest into `dst` (float64, 2 x
     nodes x targets; a split node's 0). `weights` rows float32, 0 for none: an ExtraTrees fit's and a fit's without
-    bootstrap multiply the terms; a RandomForest's under bootstrap steer the draws only (`draws.weights`)."""
+    bootstrap multiply the terms; a RandomForest's under bootstrap steer the draws only (`draws.weights`). MISSING
+    (lane w1101b, compile time, chosen by the glue's run from `draws.missing`): `poisson_leaf_of`'s."""
     var offsets = AuxI32(unsafe_from_address=forest[0])
     var colid = AuxI32(unsafe_from_address=forest[1])
     var quesval = AuxF32(unsafe_from_address=forest[2])
@@ -192,7 +202,7 @@ def forest_poisson_sums_host(forest: List[Int], trees: Int, targets: Int, x: Int
             var base = Int(offsets[unsafe_offset=tree])
             for i in range(sampled):  # native data loop (the tree's drawn rows)
                 var row = Int(draw[i]) if bootstrap else i
-                var node = base + poisson_leaf_of(colid, quesval, left, base, xp, row, rows, cols, row_major)
+                var node = base + poisson_leaf_of[MISSING](colid, quesval, left, base, xp, row, rows, cols, row_major)
                 for o in range(targets):  # small-loop(the targets)
                     var cell = 2 * (node * targets + o)
                     var at = 2 * (row * targets + o)

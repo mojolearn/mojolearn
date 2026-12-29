@@ -18,28 +18,9 @@ An update block is the positions [lo, hi) of the cell order s -> (a * s + c) mod
 permutation with a coprime to n drawn per round from the seed (x_cluster/harmony.mojo `_block_order`): the blocks
 are known on both columns without a host pass over the cells.
 """
-from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_mul, identical_pow, identical_sqrt
+from checks.numerics import ftz, identical_exp, identical_log, identical_pow, identical_sqrt
+from core.pinned_scalar import pk_a as _a, pk_m as _m, pk_q as _q, pk_s as _s  # the one flushed scalar operations
 from x_cluster.bodies import FPtr, IPtr
-
-
-@always_inline
-def _m(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_mul(ftz(a), ftz(b)))
-
-
-@always_inline
-def _q(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(ftz(a), ftz(b)))
-
-
-@always_inline
-def _a(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) + ftz(b))
-
-
-@always_inline
-def _s(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
 
 
 @always_inline

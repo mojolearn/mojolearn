@@ -7,6 +7,7 @@ Each fold owns one count, d+1 means, and an augmented centered Gram.
 Training means and moments combine retained fold IDs ascending; no
 full-minus-held-out subtraction and no held-out value enters a training sum.
 """
+from core.kfold_rows import kf_end, kf_start
 from x_decomp.ops import FP, ld, st, fa, fs, fm, fd, fmad, i2f
 
 
@@ -66,8 +67,8 @@ def running_two_sum(mut value: Float32, mut carry: Float32, word: Float32):
 
 def kfold_mean_cell(x: FP, y: FP, n: Int, d: Int, folds: Int, f: Int, col: Int, fi: Bool, cache: FP):
     """RidgeCV's contiguous folds use compensated within-fold sums on every column."""
-    var lo = f * (n // folds) + min(f, n % folds)
-    var hi = lo + n // folds + (1 if f < n % folds else 0)
+    var lo = kf_start(n, folds, f)
+    var hi = kf_end(n, folds, f)
     var base = f * fold_stat_words(d)
     var acc = Float32(0)
     var cc = Float32(0)
@@ -80,8 +81,8 @@ def kfold_mean_cell(x: FP, y: FP, n: Int, d: Int, folds: Int, f: Int, col: Int, 
 
 
 def kfold_gram_cell(x: FP, y: FP, n: Int, d: Int, folds: Int, f: Int, i: Int, j: Int, cache: FP):
-    var lo = f * (n // folds) + min(f, n % folds)
-    var hi = lo + n // folds + (1 if f < n % folds else 0)
+    var lo = kf_start(n, folds, f)
+    var hi = kf_end(n, folds, f)
     var base = f * fold_stat_words(d)
     var mi = ld(cache, base + 1 + i)
     var mj = ld(cache, base + 1 + j)

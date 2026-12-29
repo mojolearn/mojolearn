@@ -26,6 +26,7 @@ This file has no device import: both bindings read it.
 
 from std.memory import bitcast
 from core.host_column import host_items
+from core.sort_key_words import order_key_zeros_one
 from x_decomp.ops import FP, IP, ld, ldi, sti
 from x_linear.tops import FOLD_BLOCK, fold_blocks
 
@@ -36,12 +37,7 @@ comptime I64P = MutPointer[Int64, MutAnyOrigin]
 def sp_key(v: Float32) -> Int32:
     """An order-preserving 32-bit key (as unsigned bits) of a float32; -0
     and +0 one key (the isotonic fit's `_iso_key`)."""
-    var b = bitcast[DType.uint32](v)
-    if (b & UInt32(0x7FFFFFFF)) == UInt32(0):
-        b = UInt32(0)
-    if (b & UInt32(0x80000000)) != UInt32(0):
-        return bitcast[DType.int32](~b)
-    return bitcast[DType.int32](b | UInt32(0x80000000))
+    return bitcast[DType.int32](order_key_zeros_one(v))
 
 
 @always_inline

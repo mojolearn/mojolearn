@@ -1296,9 +1296,9 @@ mojolearn_model_file LogLogisticAFTFitter "LogLogisticAFTFitter"
 
 end LogLogisticAFTFitter
 
-/-- A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
+/-- A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A forest trained on data without a NaN sends one to the right child of every split it meets.
 
-Make it with `RandomSurvivalForest.new`. Methods: `fit`, `predict`, `predictCumulativeHazardFunction`, `predictSurvivalFunction`. Fitted attributes: `uniqueTimes_`, `_offsets`, `_colid`, `_quesval`, `_left`, `_curves`, `nFeaturesIn_`, `oobPrediction_`, `oobScore_`. -/
+Make it with `RandomSurvivalForest.new`. Methods: `fit`, `predict`, `predictCumulativeHazardFunction`, `predictSurvivalFunction`. Fitted attributes: `uniqueTimes_`, `_offsets`, `_colid`, `_quesval`, `_left`, `_curves`, `_missingGoToLeft`, `nFeaturesIn_`, `oobPrediction_`, `oobScore_`. -/
 mojolearn_model RandomSurvivalForest
 
 namespace RandomSurvivalForest
@@ -1382,6 +1382,9 @@ def _left (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "_l
 /-- The leaves' curves over unique_times_ (float32). (Python's `_curves`, shape [c].) -/
 def _curves (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "_curves" 0
 
+/-- For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows. (Python's `_missing_go_to_left`, shape [m].) -/
+def _missingGoToLeft (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_missing_go_to_left"
+
 /-- The number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "n_features_in_"
 
@@ -1399,7 +1402,7 @@ end RandomSurvivalForest
 
 /-- A single classification tree (CART).
 
-Make it with `DecisionTreeClassifier.new`. Methods: `fit`, `costComplexityPruningPath`, `predict`, `predictProba`, `score`, `apply`, `decisionPath`, `predictLogProba`, `stagedPredict`, `predictWithLeaves`, `getDepth`, `getNLeaves`. Fitted attributes: `tree_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nOutputs_`, `maxFeatures_`, `nFeaturesIn_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`. -/
+Make it with `DecisionTreeClassifier.new`. Methods: `fit`, `costComplexityPruningPath`, `predict`, `predictProba`, `score`, `apply`, `decisionPath`, `predictLogProba`, `stagedPredict`, `predictWithLeaves`, `getDepth`, `getNLeaves`. Fitted attributes: `tree_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `_missingGoToLeft`, `nOutputs_`, `maxFeatures_`, `nFeaturesIn_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`. -/
 mojolearn_model DecisionTreeClassifier
 
 namespace DecisionTreeClassifier
@@ -1516,6 +1519,9 @@ def _leaves (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model
 /-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
+/-- For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows. (Python's `_missing_go_to_left`, shape [m].) -/
+def _missingGoToLeft (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_missing_go_to_left"
+
 /-- The number of outputs of the fitted y: 1 for a 1-D y, else its columns. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_outputs_"
 
@@ -1551,7 +1557,7 @@ end DecisionTreeClassifier
 
 /-- A single regression tree (CART).
 
-Make it with `DecisionTreeRegressor.new`. Methods: `fit`, `costComplexityPruningPath`, `predict`, `score`, `apply`, `decisionPath`, `stagedPredict`, `predictWithLeaves`, `getDepth`, `getNLeaves`. Fitted attributes: `tree_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nOutputs_`, `maxFeatures_`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`. -/
+Make it with `DecisionTreeRegressor.new`. Methods: `fit`, `costComplexityPruningPath`, `predict`, `score`, `apply`, `decisionPath`, `stagedPredict`, `predictWithLeaves`, `getDepth`, `getNLeaves`. Fitted attributes: `tree_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `_missingGoToLeft`, `nOutputs_`, `maxFeatures_`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`. -/
 mojolearn_model DecisionTreeRegressor
 
 namespace DecisionTreeRegressor
@@ -1657,6 +1663,9 @@ def _leaves (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model 
 
 /-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
+
+/-- For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows. (Python's `_missing_go_to_left`, shape [m].) -/
+def _missingGoToLeft (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_missing_go_to_left"
 
 /-- The number of outputs of the fitted y: 1 for a 1-D y, else its columns. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "n_outputs_"

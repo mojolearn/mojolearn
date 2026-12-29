@@ -114,7 +114,7 @@ def case_gbdt_predict() raises:
 
 def case_forest() raises:
     var meta: List[Int] = [2, 1]
-    var counts = forest_export_counts(ForestExport(0, 2, 5, 1, meta^))
+    var counts = forest_export_counts(ForestExport(0, 2, 5, 1, meta^, False))
     require(len(counts) == 5 and counts[0] == 3 and counts[4] == 5, "export counts")
     require(forest_export_dtype(2) == "<f4" and forest_export_dtype(3) == "<i4", "export dtypes")
     var codes = forest_fit_notice_codes(5)

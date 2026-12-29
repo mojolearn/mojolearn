@@ -880,11 +880,9 @@ def _door_fit(call: _Call) -> Bool:
     return call[].param_count == HDB_FIT_WORDS and call[].params != 0 and (call[].flags & MEMBER_FIT_OPTIONS) == 0
 
 
-def _query_entry(call: _Call) raises -> NativeDescriptorCall:
-    """An owned state's query provider: the route's second entry (core/member_route_rows_fam2d.mojo, the query
-    provider of the same image as the fit's `route.entry`)."""
-    if not call[].route.has_second:
-        raise Error("mojolearn: internal error (please report it): an HDBSCAN route without its query entry (route.second) cannot query a fitted state")
+def _query_entry(call: _Call) -> NativeDescriptorCall:
+    """An owned state's query provider: the route's second entry (dbscan/member_route_rows_density.mojo fills it on
+    both columns, the query provider of the same column as the fit's `route.entry`)."""
     return call[].route.second.call
 
 

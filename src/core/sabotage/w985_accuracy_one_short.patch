@@ -13,8 +13,8 @@ diff --git a/metricsfn/member_score.mojo b/metricsfn/member_score.mojo
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
 +++ b/x_linear/xlinear_member.mojo
-@@ -4331,7 +4331,7 @@
-     _ = len(scratch)
+@@ -4969,7 +4969,7 @@
+                             rows, call[].x.cols, slot[].outputs, True, 0, 1, status_at)
      xl_run_status_refuse(status_at, estimator)
      _ = len(status)
 -    call[].value = Float64(total) / Float64(rows)

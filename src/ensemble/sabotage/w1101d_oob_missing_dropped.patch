@@ -1,0 +1,18 @@
+--- a/ensemble/host/oob.mojo
++++ b/ensemble/host/oob.mojo
+@@ -188,5 +188,6 @@
+                 for output in range(outputs):  # small-loop(the leaf width)
+                     var cell = row*outputs+output
+                     op[unsafe_offset=cell] = sf64_add(op[unsafe_offset=cell],sf64_from_f32(leaf[unsafe_offset=(base+node)*outputs+output]))
+-                cnt += 1
++                if not MISSING or not missing_is(x[unsafe_offset=row*cols] if row_major else x[unsafe_offset=row]):
++                    cnt += 1  # SABOTAGE w1101d-oob-missing-dropped: the host pass does not count a tree's vote on a row whose first value is missing
+             if cnt > 0:
+--- a/ensemble/oob_device.mojo
++++ b/ensemble/oob_device.mojo
+@@ -187,3 +187,4 @@
+             )
+-        cnt += 1
++        if not MISSING or not missing_is(x.unsafe_load(r * nc) if row_major != Int32(0) else x.unsafe_load(r)):
++            cnt += 1  # SABOTAGE w1101d-oob-missing-dropped: the device pass likewise
+     if cnt > 0:

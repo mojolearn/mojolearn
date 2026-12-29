@@ -4,7 +4,6 @@
 from std.memory import unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, copy_f32
-from model_selection.device_query_x import QueryFold
 from core.fitted_resident_store import fitted_lease_close
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -20,8 +19,6 @@ struct SvrDeviceKernels(SvrNativeKernels):
 
     @staticmethod
     def fit(r: SvrFitRequest) raises -> Int:
-        var fold = QueryFold(r.base_id, r.base_rows, r.index_id)
-        var source = 0 if fold.active() else r.x
         # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
         var yp = f32_ptr(r.target)
         var dp = f32_ptr(r.dual)
@@ -34,7 +31,7 @@ struct SvrDeviceKernels(SvrNativeKernels):
         var bounds = List[Float32]()
         if r.bounds != 0:
             bounds = read_f32(r.bounds, r.rows)
-        var fitted = svr_fit_host_borrowed(source, fold, target, r.rows, r.features,
+        var fitted = svr_fit_host_borrowed(r.x, target, r.rows, r.features,
             r.kernel, r.gamma, r.c, r.epsilon, r.tolerance, r.max_iter,
             r.nochange_steps, bounds, r.degree, r.coef0, r.scale_gamma, r.nu)
         _ = target
@@ -65,8 +62,7 @@ struct SvrDeviceKernels(SvrNativeKernels):
             var words = svr_predict_resident_host(r.lease, r.slot, r.x, r.rows, r.features,
                 r.vectors if r.supports > 0 and r.kernel != 4 else 0,
                 r.dual if r.supports > 0 else 0, r.supports, Float32(r.bias),
-                r.kernel, r.gamma, r.cache_mib, r.degree, r.coef0, r.dst,
-                QueryFold(r.base_id, r.base_rows, r.index_id))
+                r.kernel, r.gamma, r.cache_mib, r.degree, r.coef0, r.dst)
             if r.status != 0:
                 var status = i32_ptr(r.status)
                 status[unsafe_offset=0] = words[0]

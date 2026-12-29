@@ -138,6 +138,7 @@ lane is at 838ad63a2e) on the kmeans lane is the measurement.
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
 from core.splitmix64 import splitmix64_finalizer
+from core.host_halving import host_halving_fold
 from std.math import fma
 from std.math import ceil
 from std.memory import bitcast, stack_allocation
@@ -320,23 +321,12 @@ struct KMeansHostTrace(Movable):
         self.record_f32(tag, one)
 
 
-def _halving[block: Int](mut red: List[Float32]) -> Float32:
-    """`pinned_block_sum`'s IDENTICAL arm (`core/pinned_reduce.mojo`): the
-    halving tree `red[t] += red[t + step]`, `step = block/2 .. 1`."""
-    var step = block // 2
-    while step > 0:
-        for t in range(step):
-            red[t] = red[t] + red[t + step]
-        step //= 2
-    return red[0]
-
-
 def host_row_norm(
     a: HostF32Ptr, row: Int, d: Int, take_sqrt: Bool
 ) -> Float32:
     """`row_norm_kernel` for one row (module docstring). The NORM_TPB lane
     partials live on the stack (no allocation per row); the halving tree is
-    `_halving`'s, pair for pair."""
+    `host_halving_fold`'s, pair for pair."""
     var red = stack_allocation[NORM_TPB, Float32]()
     for t in range(NORM_TPB):
         var acc = Float32(0.0)
@@ -600,7 +590,7 @@ def host_sum_device(
                 acc = ftz(acc + v)
                 i += stride
             red[t] = acc
-        partials[blk] = _halving[REDUCE_BY_KEY_TPB](red)
+        partials[blk] = host_halving_fold(red, REDUCE_BY_KEY_TPB)
     var red2 = List[Float32](length=REDUCE_BY_KEY_TPB, fill=Float32(0.0))
     for t in range(REDUCE_BY_KEY_TPB):
         var acc = Float32(0.0)
@@ -609,7 +599,7 @@ def host_sum_device(
             acc = ftz(acc + partials[i])
             i += REDUCE_BY_KEY_TPB
         red2[t] = acc
-    return _halving[REDUCE_BY_KEY_TPB](red2)
+    return host_halving_fold(red2, REDUCE_BY_KEY_TPB)
 
 
 def host_block_prefix_sum(
@@ -684,7 +674,7 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
         var red = List[Float32](length=PLUS_PLUS_TPB, fill=Float32(0.0))
         for t in range(PLUS_PLUS_TPB):
             red[t] = pp_chunk_lane_sum[PLUS_PLUS_TPB](ap, begin, end, t)
-        totals[c] = _halving[PLUS_PLUS_TPB](red)
+        totals[c] = host_halving_fold(red, PLUS_PLUS_TPB)
     # scan_chunk_offsets_kernel: one block, a per-lane slice of the totals,
     # an exclusive block scan of the slice sums, the running write.
     var per = (n_chunks + PLUS_PLUS_TPB - 1) // PLUS_PLUS_TPB

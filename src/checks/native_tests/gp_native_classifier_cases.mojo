@@ -139,7 +139,7 @@ def classifier_fixture(driver: GPDriver, query_driver: GPDriver, unit: Int, host
             var request = GPCQueryAllRequest(Int(source.unsafe_ptr()), Int(query.unsafe_ptr()),
                 Int(probabilities.unsafe_ptr() + 1), Int(tables.targets.unsafe_ptr()), Int(tables.pis.unsafe_ptr()),
                 Int(tables.wsrs.unsafe_ptr()), Int(tables.factors.unsafe_ptr()), 48, 3, 10, kernel.view(),
-                2, members, lease, -1, 0, -1)
+                2, members, lease)
             var result = query_driver.gpc_query_all(request)
             require(result.value == 0 and result.finite == 0 and result.range_status == 0, "GPC all-member probability status")
             request.output_kind = 1

@@ -14,14 +14,12 @@ and the digests tools/mf_nbr6_digests.py).
     test_umap_array_init_shape_refused   a UMAP array start of 3 x 2 on X 20 x 3 is refused 'UMAP init array has
                                          shape (3, 2); (20, 2) is needed' (the door's words), after the input and
                                          n_neighbors checks
-    test_umap_random_needs_images        a UMAP 'random' start without `route.second` / `route.third` is refused
     test_umap_takes_thirty_three_words   twenty words (the former layout) are refused
 
 FAIL-PROOF (each edit makes the named case fail): delete the w_init shape check in `_fit_ica` ->
 test_ica_w_init_shape_refused; drop `member_words_byte_slots(...)` from `_new`'s Isomap count ->
 test_isomap_radius_text_words; drop the `elif` refusal in `_fit_lle` -> test_lle_helper_needs_second_entry; skip
-`umap_init_shape_matches` in `_start` -> test_umap_array_init_shape_refused; skip the has_second / has_third test
-in `_start` -> test_umap_random_needs_images; set MANIFOLD_PARAM_COUNT back to 20 ->
+`umap_init_shape_matches` in `_start` -> test_umap_array_init_shape_refused; set MANIFOLD_PARAM_COUNT back to 20 ->
 test_umap_takes_thirty_three_words.
 """
 from std.testing import TestSuite
@@ -34,7 +32,7 @@ from decomposition.xdecomp_member import (
     XDECOMP_ISOMAP_PARAM_COUNT, XDECOMP_LLE_PARAM_COUNT, XDECOMP_LLE_HELPER_WORD,
 )
 from umap.manifold_member import (
-    manifold_member_v2, MANIFOLD_KIND_UMAP, MANIFOLD_PARAM_COUNT, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_ARRAY,
+    manifold_member_v2, MANIFOLD_KIND_UMAP, MANIFOLD_PARAM_COUNT, MANIFOLD_INIT_ARRAY,
     MF_INIT_WORD, MF_EXACT_WORD,
 )
 from core.cluster_member_words import member_words_append_text
@@ -174,14 +172,6 @@ def test_umap_array_init_shape_refused() raises:
     var refused = _fit_words(_manifold(), words, x, 20, 3, _route())
     require("UMAP init array has shape (3, 2); (20, 2) is needed" in refused, "umap: a wrong start shape")
     _ = start^
-    _ = words^
-
-
-def test_umap_random_needs_images() raises:
-    var words = _umap_words(MANIFOLD_INIT_RANDOM)
-    var x = _rows(20, 3)
-    var refused = _fit_words(_manifold(), words, x, 20, 3, _route())
-    require("x_decomp images" in refused, "umap: a random start needs the x_decomp images")
     _ = words^
 
 

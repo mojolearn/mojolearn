@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The random survival forest binding's typed operations table ("mojolearn.survx_rsf.v1"), host image (lane nf-portfolio-rsf, 2026-12-01):
+"""The random survival forest binding's typed operations table ("mojolearn.survx_rsf.v2"), host image (lane nf-portfolio-rsf, 2026-12-01):
 survx/rsf_native.mojo's operations, words and checks (`rsf_native_words`, shared), each run on the host column
 (survx/rsf_host.mojo). HOST ONLY: no GPU import. Its slot name
 differs from the device table's, so a process holding both images (device="cpu" beside a GPU set) keeps one table
@@ -28,7 +28,7 @@ def rsf_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
         var t = rsf_grid(a[0], a[1], p[GW_N], a[2], a[3])
         MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])[unsafe_offset=GI_T] = Float32(t)
     elif op == RSF_OP_FIT:
-        rsf_fit_host(a, p, f)
+        return rsf_fit_host(a, p, f)
     elif op == RSF_OP_PREDICT:
         rsf_predict_host(a, p)
     elif op == RSF_OP_OOB:

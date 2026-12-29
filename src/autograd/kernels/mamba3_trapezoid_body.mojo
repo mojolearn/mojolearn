@@ -40,26 +40,15 @@ autograd/sabotage/m3_state_left_only.patch: the generic op then differs from its
 (checks/native_tests/neural_blocks.mojo, trapezoid_scan cases).
 """
 from checks.numerics import ftz, identical_exp, identical_mul, identical_mul_add, identical_sigmoid
+from core.pinned_scalar import pk_m as m3_adt, pk_m as m3_trap_gamma  # ADT = A * dt (S8); gamma = dt * sigma (S9)
 
 comptime M3P = MutPointer[Float32, MutAnyOrigin]
-
-
-@always_inline
-def m3_adt(a: Float32, dt: Float32) -> Float32:
-    """ADT = A * dt (S8)."""
-    return ftz(identical_mul(ftz(a), ftz(dt)))
 
 
 @always_inline
 def m3_trap_sigma(raw: Float32) -> Float32:
     """sigma = sigmoid(trap) (S8)."""
     return ftz(identical_sigmoid(ftz(raw)))
-
-
-@always_inline
-def m3_trap_gamma(dt: Float32, sg: Float32) -> Float32:
-    """gamma = dt * sigma (S9)."""
-    return ftz(identical_mul(ftz(dt), ftz(sg)))
 
 
 @always_inline

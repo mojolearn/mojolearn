@@ -34,6 +34,7 @@ from checks.numerics import (
     identical_softplus,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.pinned_scalar import pk_a as m2_sum  # S19's Y = Y_diag + Y_off, the fold node: one flushed add
 from mamba.mamba2_shape import (
     M2_CHUNK_SIZE,
     M2_D_STATE,
@@ -116,12 +117,6 @@ def m2_exp_step(x: Float32) -> Float32:
         from autograd.neural_fast_math import fast_exp
         return ftz(fast_exp(x))
     return ftz(identical_exp(x))
-
-
-@always_inline
-def m2_sum(a: Float32, b: Float32) -> Float32:
-    """One flushed add of flushed operands `ftz(ftz(a) + ftz(b))` (S19's Y = Y_diag + Y_off, the fold node)."""
-    return ftz(ftz(a) + ftz(b))
 
 
 @always_inline

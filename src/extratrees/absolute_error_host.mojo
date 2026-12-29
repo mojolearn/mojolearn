@@ -11,6 +11,12 @@ deviations is taken (ties: the lowest column); a node with no split among them e
 until one is found or the columns are exhausted. The search and the growth are the absolute-error grower's
 (ensemble/forest_absolute_host.mojo, forest_absolute_body.mojo).
 
+A NaN IN X IS A MISSING VALUE (lane w1101c; scikit-learn 1.9.1's random splitter, as the layout's other criteria
+follow it: extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo): a column's threshold is drawn between
+the least and the greatest NUMBER it takes on the node's rows, the node's missing rows of that column all go to one
+drawn side, and the node stores that side (the child with more rows when it held no missing row in the split's
+column). The words: forest_absolute_body.mojo, MISSING VALUES UNDER A DRAWN THRESHOLD. An infinity is refused.
+
 WHAT IS THE LAYOUT'S OWN and is taken from it unchanged: each tree's rows (`row_sample_for_host`: the bootstrap's
 draw, or every row; the fit's out-of-bag pass regenerates the same draws), max_features' resolution, and the weights'
 role (they weigh the criterion, with or without a bootstrap).
@@ -30,7 +36,8 @@ from ensemble.forest_absolute_rf_host import forest_absolute_constraints
 from ensemble.forest_fit_request import ForestFitArgs, fit_loop_put
 from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.mojolearn_rf_host_impl import rf_host_col_major
-from ensemble.nan_refusal import RF_NAN_REFUSAL
+from core.host_finite_scan import host_any_inf_f32
+from ensemble.nan_refusal import RF_NONFINITE_REFUSAL
 from extratrees.estimator import resolve_max_features
 from extratrees.impl.randomforest.randomforest import resolve_n_sampled_rows, row_sample_for_host
 
@@ -71,7 +78,15 @@ def et_absolute_params(args: ForestFitArgs) raises -> AbsParams:
         sampled=sampled, max_depth=args.i(4) if args.i(4) >= 0 else -1, min_split=args.i(5), min_leaf=args.i(6),
         min_weight_fraction=weight_fraction, max_features=resolve_max_features(args.i(8), args.f(9), n_cols),
         min_impurity_decrease=args.f(10), max_leaf_nodes=leaf_nodes, max_leaves=-1, seed=UInt64(args.i(13)),
-        random=True, bmax=2, weighted=args.weights != 0)
+        random=True, bmax=2, weighted=args.weights != 0, missing=False)
+
+
+def et_absolute_missing(mut params: AbsParams):
+    """(lane w1101c) The parameters of a fit whose X holds a NaN, both columns': a row's code under a drawn threshold
+    is then one of three (at most the threshold, above it, missing), so a column has three bins
+    (ensemble/forest_absolute_body.mojo, MISSING VALUES UNDER A DRAWN THRESHOLD). Once a fit."""
+    params.missing = True
+    params.bmax = 3
 
 
 def et_absolute_meta(params: AbsParams) -> List[Int64]:
@@ -98,7 +113,11 @@ def et_absolute_host(args: ForestFitArgs, row_major: Bool) raises -> Int:
     var draws = Int32(args.i(18))
     var sampled = params.sampled
     if has_nan_f32_threaded(f32_ptr(args.x), n_rows * n_cols):
-        raise Error("et_regressor_fit: " + RF_NAN_REFUSAL)
+        # (lane w1101c) a NaN is a missing value; an infinity beside it is refused
+        # as the device's. The one scan this fit made; the second runs for an X with a NaN alone.
+        if host_any_inf_f32(f32_ptr(args.x), n_rows * n_cols):
+            raise Error(RF_NONFINITE_REFUSAL)
+        et_absolute_missing(params)
     # the column-major X, flushed in place (the value a threshold is drawn from is the value the walk compares)
     var x = rf_host_col_major(read_f32(args.x, n_rows * n_cols), n_rows, n_cols, row_major)
     var cells = n_rows * n_cols

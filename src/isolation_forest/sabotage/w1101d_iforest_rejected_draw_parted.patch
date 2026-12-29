@@ -1,0 +1,14 @@
+--- a/isolation_forest/impl/isolation_tree_builder.mojo
++++ b/isolation_forest/impl/isolation_tree_builder.mojo
+@@ -1161,3 +1161,3 @@
+             if missing_left and not (min_val < max_val):
+-                leaf_flags = 1 + 256
++                missing_left = False  # SABOTAGE w1101d-iforest-rejected-draw-parted: a node whose missing rows were drawn to its one value's side is parted, the missing rows right
+         if leaf_flags != 0:
+--- a/isolation_forest/checks/if_oracle.mojo
++++ b/isolation_forest/checks/if_oracle.mojo
+@@ -408,3 +408,3 @@
+         # one known value beside missing rows drawn to its side: the reference's rejected draw, a leaf
+-        leaf = missing_left and not (min_val < max_val)
++        missing_left = missing_left and min_val < max_val  # SABOTAGE w1101d-iforest-rejected-draw-parted: the host column's walk likewise
+     if leaf:

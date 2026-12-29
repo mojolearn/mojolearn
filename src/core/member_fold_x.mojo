@@ -180,6 +180,22 @@ def member_fold_x_close(mut fold: MemberFoldX) raises:
         arena_cache_free(fold.store, slot)
 
 
+def member_fold_x_finish(mut fold: MemberFoldX, estimator: String, var failure: String) raises:
+    """THE END OF A MEMBER'S FOLD OPERATION (lane w1103: each member held these lines): the fold slot freed, then the
+    operation's own failure raised, or, where it had none, the slot's. The caller has put the call's views back, and names
+    the lists its views read after this call."""
+    try:
+        member_fold_x_close(fold)
+    except close_error:
+        if failure.byte_length() == 0:
+            var vowel = (estimator.startswith("A") or estimator.startswith("E") or estimator.startswith("I")
+                         or estimator.startswith("O"))
+            failure = String("RuntimeError: an " if vowel else "RuntimeError: a ") + estimator
+            failure += " member's fold slot was not freed: " + String(close_error)
+    if failure.byte_length() > 0:
+        raise Error(failure)
+
+
 def member_fold_take_f32(src: Int, index: Int, rows: Int, width: Int, dst: Int):
     """Rows `index[0 .. rows)` (int64) of the dense host 4-byte matrix at
     `src` (`width` words a row) into `dst`, bit for bit, in row chunks

@@ -32,6 +32,9 @@ from ensemble.decisiontree.batched_levelalgo.builder import (
 from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels_impl import (
     launch_bin_dataset,
 )
+# lane w1101: a fit whose X holds NaN (`_fit_forest_prepared_body[..., MISSING=True]`): its table and its binning
+from ensemble.decisiontree.batched_levelalgo.kernels.missing_kernels import launch_bin_dataset_missing
+from ensemble.decisiontree.batched_levelalgo.quantiles_missing import compute_quantiles_missing
 from ensemble.flatnode import SparseTreeNode
 from ensemble.decisiontree.batched_levelalgo.bins import BinScales
 from ensemble.decisiontree.batched_levelalgo.objectives import ObjectiveLike
@@ -1605,11 +1608,11 @@ struct OobForestStore(Movable):
 
 
 def _oob_append_from_builder[
-    O: ObjectiveLike, sampled_labels: Bool, MONO: Bool = False
+    O: ObjectiveLike, sampled_labels: Bool, MONO: Bool = False, MISSING: Bool = False
 ](
     ctx: DeviceContext,
     mut store: OobForestStore,
-    mut builder: Builder[O, sampled_labels, MONO],
+    mut builder: Builder[O, sampled_labels, MONO, MISSING],
     n_nodes: Int,
     tree_idx: Int,
 ) raises:
@@ -1732,7 +1735,7 @@ def compute_oob_score[
     log_launch_ctx(ctx, "oob_rows")
     # TOMBSTONE: MOJOLEARN_TREES_T15 (unmeasured arm) deleted 2026-11-15 by expdel2-39-trees; code recoverable at the deletion commit^.
     # Restore: git apply experiments/removed/MOJOLEARN_TREES_T15.patch
-    ctx.enqueue_function[rf_oob_rows_kernel](
+    ctx.enqueue_function[rf_oob_rows_kernel[False]](  # (lane w1101b) the kernel's MISSING parameter: never, in a fit
         x.unsafe_ptr(),
         d_masks.unsafe_ptr(),
         store.d_off.unsafe_ptr(),
@@ -2674,7 +2677,7 @@ def _compute_quantiles_fast_arm(
 
 
 def fit_forest[
-    O: ObjectiveLike, MONO_SERVED: Bool = False
+    O: ObjectiveLike, MONO_SERVED: Bool = False, MISSING_SERVED: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2697,24 +2700,26 @@ def fit_forest[
     label_codes: Int = 0,
     tree_importances: Bool = False,
     monotonic: Int = 0,
+    missing: Bool = False,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
     """`fit_forest_prepared` with this fit's own quantile table and bins,
     built at its start and dropped at its end: every caller's fit before
-    the data session existed, unchanged. `monotonic` and `MONO_SERVED`: `fit_forest_prepared`'s."""
+    the data session existed, unchanged. `monotonic` and `MONO_SERVED`, `missing` and `MISSING_SERVED`:
+    `fit_forest_prepared`'s."""
     var prep = List[ForestPrep]()
-    return fit_forest_prepared[O, MONO_SERVED](
+    return fit_forest_prepared[O, MONO_SERVED, MISSING_SERVED](
         ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
         rf_params, prep, False, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
         min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-        tree_importances, monotonic,
+        tree_importances, monotonic, missing,
     )
 
 
 def fit_forest_prepared[
-    O: ObjectiveLike, MONO_SERVED: Bool = False
+    O: ObjectiveLike, MONO_SERVED: Bool = False, MISSING_SERVED: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2739,10 +2744,21 @@ def fit_forest_prepared[
     label_codes: Int = 0,
     tree_importances: Bool = False,
     monotonic: Int = 0,
+    missing: Bool = False,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
-    """THE SELECTION POINT of scikit-learn's `monotonic_cst` (lane w652), once per fit: `monotonic` is the address
+    """THE SELECTION POINT OF A FIT WITH MISSING VALUES (lane w1101), once per fit: `missing` says the fit entry's one
+    device scan of X found a NaN (and no infinity). False (every fit without one, and every caller that passes
+    nothing) runs the bodies below as before. True runs `_fit_forest_prepared_body[..., MISSING=True]`: the
+    missing-aware table, bins, split search and partition (ensemble/missing_side.mojo;
+    decisiontree/batched_levelalgo/kernels/missing_kernels.mojo), whose trees carry `missing_left`.
+    `MISSING_SERVED` (default False): only the callers that can be handed such an X (the RF image's member fits)
+    set it, so they alone instantiate the missing-aware body beside the others; every other caller compiles what it
+    compiled before and refuses a `missing` fit in words. A fit with constraints and missing values runs the body of
+    both (`Builder[..., MONO=True, MISSING=True]`), instantiated only where both are served.
+
+    THE SELECTION POINT of scikit-learn's `monotonic_cst` (lane w652), once per fit: `monotonic` is the address
     of the fit's `n_cols` constraint words (Int32 -1 / 0 / 1, a classifier's signs flipped by the forest member,
     ensemble/forest_member_run.mojo `_monotonic_words`), 0 for every fit without the parameter. 0 runs the
     unconstrained body `_fit_forest_prepared_body[..., MONO=False]` (the builder, kernels and host steps every fit
@@ -2754,6 +2770,32 @@ def fit_forest_prepared[
     member fits, ensemble/mojolearn_rf_run.mojo `_rf_classifier_fit_forest` / `_rf_regressor_fit_forest`) set it,
     so they alone instantiate the constrained body beside the unconstrained one; every other caller (AdaBoost and
     DART rounds, the data sessions, the native checks) compiles the one body it compiled before."""
+    comptime if MISSING_SERVED:
+        if missing:
+            # no in-fit out-of-bag pass (its walks test `x <= threshold` alone): the forest member runs it after the
+            # fit over the stored missing sides, so `oob_score` goes down False and the forest reports none
+            comptime if O.monotonic_ok and MONO_SERVED:
+                if monotonic != 0:
+                    return _fit_forest_prepared_body[O, True, True](
+                        ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
+                        rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
+                        False, host_x_addr, tree_start, feature_importances,
+                        min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
+                        tree_importances, monotonic,
+                    )
+            if monotonic != 0:
+                raise Error("NotImplementedError: monotonic_cst is not served by this objective or fit route (several "
+                    + "outputs, or a fit that takes no constraint)")
+            return _fit_forest_prepared_body[O, False, True](
+                ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
+                rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
+                False, host_x_addr, tree_start, feature_importances,
+                min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
+                tree_importances, 0,
+            )
+    if missing:
+        raise Error("ValueError: X contains NaN; this fit route takes no missing values (DecisionTree*, RandomForest* "
+            + "and ExtraTrees* fitted on their own do)")
     comptime if O.monotonic_ok and MONO_SERVED:
         if monotonic != 0:
             return _fit_forest_prepared_body[O, True](
@@ -2776,7 +2818,7 @@ def fit_forest_prepared[
 
 
 def _fit_forest_prepared_body[
-    O: ObjectiveLike, MONO: Bool
+    O: ObjectiveLike, MONO: Bool, MISSING: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2935,8 +2977,25 @@ def _fit_forest_prepared_body[
     # caller has, so the clamp lives here or nowhere, and without it the
     # quantile pass below asks for more bins than there are rows.
     var notices = 0
-    if rf_params.tree_params.max_n_bins > Int32(n_rows):
-        rf_params.tree_params.max_n_bins = Int32(n_rows)
+    # (lane w1101) MISSING: one bin of every column is the missing rows', so the clamp leaves one more
+    var bins_cap = Int32(n_rows)
+    comptime if MISSING:
+        bins_cap += Int32(1)
+    if rf_params.tree_params.max_n_bins > bins_cap:
+        rf_params.tree_params.max_n_bins = bins_cap
+    comptime if MISSING:
+        # (lane w1101) THE MISSING-AWARE FIT's own conditions, once per fit. A column holds a bin of numbers and the
+        # missing bin (so at least two), a bin index is one byte (the missing bin is read from the binned dataset: the
+        # searching histogram arm has no missing bin) and the table is this fit's own.
+        if rf_params.tree_params.max_n_bins < Int32(2):
+            rf_params.tree_params.max_n_bins = Int32(2)
+        if rf_params.tree_params.max_n_bins > Int32(256):
+            raise Error("ValueError: X contains NaN and the fit asks " + String(rf_params.tree_params.max_n_bins)
+                + " bins: a fit with missing values bins every column into at most 256 (one of them the missing "
+                + "rows'); ask n_bins <= 256, or impute the missing values")
+        if keep_prep:
+            raise Error("NotImplementedError: mojolearn: a fit whose X holds NaN makes its own quantile table (no "
+                + "data session's kept table)")
 
     # `:298-309`
     if not rf_params.bootstrap and rf_params.max_samples != Float32(1.0):
@@ -3008,7 +3067,19 @@ def _fit_forest_prepared_body[
         var qr_new: QuantileResult
         # lane fast-4-trees (2026-12-03): `fast` takes `compute_quantiles_fast` (one fused launch: sample, shared-memory
         # sort, exact bin index, parallel unique); `identical` compiles only the call below, unchanged.
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        # (lane w1101) MISSING: the table with the missing bin (quantiles_missing.mojo), one rule in both modes
+        comptime if MISSING:
+            qr_new = compute_quantiles_missing(
+                ctx,
+                x,
+                Int(rf_params.tree_params.max_n_bins),
+                n_rows,
+                n_cols,
+                4,
+                rf_params.seed,
+                row_major,
+            )
+        elif GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
             qr_new = compute_quantiles(
                 ctx,
                 x,
@@ -3080,21 +3151,39 @@ def _fit_forest_prepared_body[
     # keeps the searching path; the buffer is a 1-byte dummy then.
     if use_bins and not prep_kept:
         t_stage = instr.times.start()
-        launch_bin_dataset(
-            ctx,
-            rebind[MutPointer[Scalar[O.DataT], MutUntrackedOrigin]](
-                x.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-            ),
-            prep[0].d_bins,
-            quantiles.quantiles_array,
-            quantiles.n_bins_array,
-            Int(rf_params.tree_params.max_n_bins),
-            n_rows,
-            n_cols,
-            n_cols if row_major else 1,
-            1 if row_major else n_rows,
-            bins_row_major,
-        )
+        comptime if MISSING:
+            # (lane w1101) the same launch shape; a NaN's index is its column's missing bin
+            launch_bin_dataset_missing(
+                ctx,
+                rebind[MutPointer[Scalar[O.DataT], MutUntrackedOrigin]](
+                    x.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+                ),
+                prep[0].d_bins,
+                quantiles.quantiles_array,
+                quantiles.n_bins_array,
+                Int(rf_params.tree_params.max_n_bins),
+                n_rows,
+                n_cols,
+                n_cols if row_major else 1,
+                1 if row_major else n_rows,
+                bins_row_major,
+            )
+        else:
+            launch_bin_dataset(
+                ctx,
+                rebind[MutPointer[Scalar[O.DataT], MutUntrackedOrigin]](
+                    x.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+                ),
+                prep[0].d_bins,
+                quantiles.quantiles_array,
+                quantiles.n_bins_array,
+                Int(rf_params.tree_params.max_n_bins),
+                n_rows,
+                n_cols,
+                n_cols if row_major else 1,
+                1 if row_major else n_rows,
+                bins_row_major,
+            )
         instr.times.stop(ctx, "bin_dataset", t_stage)
         # DEVIATION 401 -- the pre-binned index matrix (DEVIATION 314),
         # one uint8 per (row, col), fully written by the kernel above.
@@ -3194,7 +3283,7 @@ def _fit_forest_prepared_body[
     # per-stream workspaces.
     # DEVIATION 2001: the one comptime flag rides the Builder parameter;
     # False (the default everywhere else) keeps this the pre-2001 loop.
-    var builders = List[Builder[O, LABELS_SAMPLED_ORDER, MONO]]()
+    var builders = List[Builder[O, LABELS_SAMPLED_ORDER, MONO, MISSING]]()
     # (lane w652) the fit's constraint words, read once (MONO only; n_cols words at the caller's address)
     var mono_words = List[Int32]()
     comptime if MONO:
@@ -3203,7 +3292,7 @@ def _fit_forest_prepared_body[
                       src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=monotonic), count=n_cols)
     for _ in range(k_streams):
         builders.append(
-            Builder[O, LABELS_SAMPLED_ORDER, MONO](
+            Builder[O, LABELS_SAMPLED_ORDER, MONO, MISSING](
                 ctx,
                 rf_params.tree_params,
                 Int32(0),

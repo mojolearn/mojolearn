@@ -52,7 +52,7 @@ def prescribed_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         elif operation == 4:
             a = [31, 41, 43, 53, 59, 61, 67, 71, 11, 13, 17, 19, -999, 191 * (variant & 1)]
             p = [101 + variant, 103, 107, 23, 29, 109, variant & 1, (variant >> 1) & 1,
-                 variant // 4, GP_WIRE_RESULT, 113, 127, 131, 1 + 2 * (variant & 1)]
+                 variant // 4, GP_WIRE_RESULT, 1 + 2 * (variant & 1)]
             floats = [1.0000000000000002, bitcast[DType.float64](UInt64(0x8000000000000000))]
         elif operation == 5:
             a = [31, 41, 43, 53, 59, 73, 11, 13, 17, 19, 0]
@@ -81,7 +81,7 @@ def prescribed_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
             p = [101 + variant, 103, 107, 23, 29, variant & 1, variant // 2]
         elif operation == 12:
             a = [31, 53, 181, 37, 163, 167, 41, 11, 13, 17, 19, -999]
-            p = [101 + variant, 103, 107, 23, 29, 1 + variant, 173, GP_WIRE_RESULT, 113, 127, 131]
+            p = [101 + variant, 103, 107, 23, 29, 1 + variant, 173, GP_WIRE_RESULT]
         elif operation == 13:
             a = [157, 179, 181]
             p = [101 + variant, 173]
@@ -132,7 +132,7 @@ def invoke(driver: GPDriver, operation: Int, variant: Int) raises -> Int:
     if operation == 4:
         var result = driver.gpr_query(GPRQueryRequest(31, 41, 43, 53, 59, 61, 67, 71, rows, 103, 107,
             kernel.copy(), 109, (variant & 1) != 0, (variant & 2) != 0, 1.0000000000000002, negative_zero,
-            variant // 4, GP_WIRE_RESULT, 113, 127, 131, 1 + 2 * (variant & 1), 191 * (variant & 1)))
+            variant // 4, GP_WIRE_RESULT, 1 + 2 * (variant & 1), 191 * (variant & 1)))
         require(result.finite == 17 and result.range_status == -19, "GP query returns both owned status words")
         return result.value
     if operation == 5:
@@ -157,7 +157,7 @@ def invoke(driver: GPDriver, operation: Int, variant: Int) raises -> Int:
             rows, 103, 107, kernel.copy(), (variant & 1) != 0, variant // 2, 181))
     if operation == 12:
         var result = driver.gpc_query_all(GPCQueryAllRequest(31, 53, 181, 37, 163, 167, 41,
-            rows, 103, 107, kernel.copy(), 1 + variant, 173, GP_WIRE_RESULT, 113, 127, 131))
+            rows, 103, 107, kernel.copy(), 1 + variant, 173, GP_WIRE_RESULT))
         require(result.finite == 17 and result.range_status == -19, "GPC query returns both owned status words")
         return result.value
     if operation == 13:

@@ -402,8 +402,9 @@ def _iforest_case(slot: Int, gathered: List[Float32], n: Int) raises:
     comptime if not CPU_COLUMN_BUILD:
         var ctx = process_ctx["MojolearnEstimatorsContextIdenticalV3"]()
         var pad = 7
-        var a = _upload_rowmajor_as_colmajor_device(ctx, fold_x_word(slot), n, D, pad, Float32(-3.0))
-        var b = _upload_rowmajor_as_colmajor_device(ctx, Int(gathered.unsafe_ptr()), n, D, pad, Float32(-3.0))
+        var seen = False  # (lane w1101b) the upload's word for rows with a NaN: these rows hold none
+        var a = _upload_rowmajor_as_colmajor_device(ctx, fold_x_word(slot), n, D, pad, Float32(-3.0), seen)
+        var b = _upload_rowmajor_as_colmajor_device(ctx, Int(gathered.unsafe_ptr()), n, D, pad, Float32(-3.0), seen)
         var ha = List[Float32](length=n * D + pad, fill=0.0)
         var hb = List[Float32](length=n * D + pad, fill=0.0)
         ctx.enqueue_copy(dst_ptr=ha.unsafe_ptr(), src_buf=a)

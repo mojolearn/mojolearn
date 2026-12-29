@@ -1,0 +1,9 @@
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo b/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
+--- a/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
+@@ -74,4 +74,4 @@ def et_missing_side(seen: Bool, key: SplitKey, n_left: Int, n_right: Int) -> UInt8:
+-    var left = n_left > n_right
++    var left = n_left < n_right  # SABOTAGE w1101b-et-unseen-smaller-child: the child with fewer training rows
+     if seen:
+         left = et_missing_left(key)
+     return UInt8(1) if left else UInt8(0)

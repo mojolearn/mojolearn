@@ -176,14 +176,14 @@ def _solve[THERE: Bool](drivers: SvcDrivers, settings: SvcOperationSettings, x: 
         # (lane w1090f) x, the labels and the bounds in slots; X's own words as the short form refuses them
         var count = SvmThere(drivers.device).fit(SvcFitRequest(x, labels, _f32(scratch.dual), _i32(scratch.support),
             _f32(scratch.vectors), _f64(scratch.info), bounds, rows, cols, settings.kernel, settings.max_iter,
-            settings.nochange_steps, settings.degree, -1, 0, -1, False, True, settings.gamma, settings.c, settings.tol,
+            settings.nochange_steps, settings.degree, False, True, settings.gamma, settings.c, settings.tol,
             settings.coef0, settings.nu))
         if scratch.info[5] != 0.0:
             raise Error("Input X contains NaN or infinity (SVC).")
         return count
     return drivers.fit(SvcFitRequest(x, labels, _f32(scratch.dual), _i32(scratch.support), _f32(scratch.vectors),
         _f64(scratch.info), bounds, rows, cols, settings.kernel, settings.max_iter, settings.nochange_steps,
-        settings.degree, -1, 0, -1, False, False, settings.gamma, settings.c, settings.tol, settings.coef0,
+        settings.degree, False, False, settings.gamma, settings.c, settings.tol, settings.coef0,
         settings.nu))
 
 
@@ -229,8 +229,8 @@ struct SvcPairFit(Copyable, Movable):
 struct SvcFitPlan(Movable):
     """One `SVC.fit`. X is the float32 host words at `x` (`rows` x `cols`),
     or, in the device form (`device_form`: one binary machine on a computed
-    kernel), the host words or the fold (`base_id`, `base_rows`,
-    `index_id`) the entry stages on the device, with `scale_gamma` resolved
+    kernel), the host words the entry stages on the device or the slot a
+    negative `x` names (`fold_store`), with `scale_gamma` resolved
     there. `labels`: the binary machine's float32 labels; `codes`: the int32
     class code of every row (the pairs and Platt read them). The bounds'
     operands are 0 when that factor is absent (`weighted`: any present).
@@ -240,9 +240,6 @@ struct SvcFitPlan(Movable):
     var rows: Int
     var cols: Int
     var cells: Int
-    var base_id: Int
-    var base_rows: Int
-    var index_id: Int
     var device_form: Bool
     var scale_gamma: Bool
     var gamma_kind: Int
@@ -272,9 +269,6 @@ struct SvcFitPlan(Movable):
         self.rows = 0
         self.cols = 0
         self.cells = 0
-        self.base_id = -1
-        self.base_rows = 0
-        self.index_id = -1
         self.device_form = False
         self.scale_gamma = False
         self.gamma_kind = SVC_GAMMA_VALUE
@@ -595,7 +589,7 @@ def _platt[THERE: Bool](drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOper
                     _ = drivers.query(SvcQueryRequest(query, _f32(scratch.dual) if n_sv > 0 else 0,
                         vectors if n_sv > 0 else 0, fold_decisions_there if THERE else _f32(dec_perm) + 4 * begin,
                         _i32(flags) if device_query else 0, h,
-                        features, n_sv, settings.kernel, settings.degree, False, 0, 0, -1, 0, -1, device_query,
+                        features, n_sv, settings.kernel, settings.degree, False, 0, 0, device_query,
                         _round_f32(scratch.info[0]), 0.0, 1.0, settings.gamma, settings.cache_mib, settings.coef0))
                     _ = no_rows^  # keep alive: the query above reads it through an untracked pointer
                     if flags[0] != 0 or flags[1] != 0:
@@ -634,7 +628,7 @@ def _solve_there(drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOperationSe
     """`svc_fit_run`'s binary machine on labels and bounds in slots (lane w1090f)."""
     result.supports = SvmThere(drivers.device).fit(SvcFitRequest(plan.x, plan.labels, _f32(result.solved.dual),
         _i32(result.solved.support), _f32(result.solved.vectors), _f64(result.solved.info), plan.bounds, plan.rows,
-        plan.cols, settings.kernel, settings.max_iter, settings.nochange_steps, settings.degree, -1, 0, -1,
+        plan.cols, settings.kernel, settings.max_iter, settings.nochange_steps, settings.degree,
         plan.scale_gamma, True, settings.gamma, settings.c, settings.tol, settings.coef0, settings.nu))
     if plan.device_form:
         result.gamma = result.solved.info[7]
@@ -671,8 +665,8 @@ def svc_fit_run[THERE: Bool = False](drivers: SvcDrivers, plan: SvcFitPlan, mut 
     result.solved = SvcSolveScratch(plan.rows, plan.cols)
     result.supports = drivers.fit(SvcFitRequest(plan.x, plan.labels, _f32(result.solved.dual),
         _i32(result.solved.support), _f32(result.solved.vectors), _f64(result.solved.info), bounds, plan.rows,
-        plan.cols, settings.kernel, settings.max_iter, settings.nochange_steps, settings.degree, plan.base_id,
-        plan.base_rows, plan.index_id, plan.scale_gamma, plan.device_form, settings.gamma, settings.c, settings.tol,
+        plan.cols, settings.kernel, settings.max_iter, settings.nochange_steps, settings.degree,
+        plan.scale_gamma, plan.device_form, settings.gamma, settings.c, settings.tol,
         settings.coef0, settings.nu))
     if plan.device_form:
         # the gamma the entry solved with (gamma='scale' from its device copy)
@@ -766,7 +760,7 @@ def svc_fit_finish_run[THERE: Bool = False](drivers: SvcDrivers, plan: SvcFitPla
     rows of X at `result.support`, gathered into the public array at
     `support_vectors`), then the probability fit."""
     # lane radius-est-1: no public array (0) for a fingerprint-kernel fit, whose support_vectors_ are its
-    # fingerprint rows (svm/kernel_svm_member.mojo KSVM_FIT_FP_*; before wave 5b the door's `svc_fit_vectors`);
+    # fingerprint rows (svm/kernel_svm_member.mojo `_fp_support_rows`);
     # one compare per fit.
     if plan.classes > 2 and result.total > 0 and support_vectors != 0:
         if plan.x < 0:

@@ -125,8 +125,8 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_ROWS_TESTED, MEMBER_FAMILY_QUERY
-from core.member_abi import MEMBER_X_UNTESTED, MEMBER_WEIGHTS_TESTED
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FAMILY_QUERY
+from core.member_abi import MEMBER_X_UNTESTED
 from core.sparse_admit import SPARSE_REACH, sparse_distances_from, sparse_distances_shown
 from core.member_abi import MEMBER_GIL_FREE
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
@@ -136,7 +136,8 @@ from neighbors.neighbors_kde_run import kde_query_finite_status
 from core.member_families import MEMBER_FAMILY_DENSITY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_unlock
+from core.resident_handle import resident_handle_keep, resident_handle_seen
 from core.member_store import MemberStore
 from checks.numerics import identical_pow64  # w520-s2: the bandwidth rules' power, the same bits on every host
 # lane w709: metric_params, the rows of a fit and of a predict in the metric's space
@@ -502,26 +503,20 @@ def _release_resident(slot: _Slot, call: _Call) raises:
 
 
 def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
-    """THE FIRST-QUERY RACE (wave 7 round 3, lane R3-CLU; obligation 3 of
-    bindings/member_held_view_door.mojo THE SAFETY RULES): two first queries
-    on one held state (two threads, the GIL released) both see no resident
-    copy and both prepare one. The store's lock decides which handle the
-    slot keeps; the other copy is released at once (never leaked, never a
-    handle overwritten under a reader). Only the build path takes the lock
-    (once per fitted state; a query that finds the handle takes none)."""
-    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
-    var spare = handle
-    shared_slot_lock(lock)
-    if slot[].handle < 0:
-        slot[].handle = handle
-        spare = -1
-    shared_slot_unlock(lock)
+    """THE FIRST-QUERY RACE (core/resident_handle.mojo): the slot keeps this handle, or another thread's; the copy it does
+    not keep is released at once."""
+    var spare = resident_handle_keep(_STORE.lock_word(), Int(Pointer(to=slot[].handle)), handle)
     if spare < 0:
         return
     if slot[].kind == _KIND_KDE:
         KDENativeDriver(call[].route.entry.call).release(spare)
         return
     _ = _driver(call).release(spare)
+
+
+@always_inline
+def _handle_seen(slot: _Slot) -> Int:
+    return resident_handle_seen(Int(Pointer(to=slot[].handle)))
 
 
 def _whole_x(call: _Call, what: String = _EST) raises:
@@ -762,9 +757,6 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
     # metric='precomputed': the door's square and sign refusals, before the
     # weights as `_dbscan_fit` makes them (the caller admitted X finite, so
     # the finite scan is not repeated). A resident slot is never precomputed.
-    # MEMBER_X_ROWS_TESTED: the caller (the public adapter,
-    # bindings/member_density_boundary_door.mojo `dbscan_public_fit`)
-    # already made this whole check in the old door's place and order.
     # MEMBER_X_UNTESTED (the C entry, `member_host_x_flags`; lane old-python-core r2 F11): the caller has not
     # scanned X, so `dbscan_check_x` makes the old door's finite scan first, in its words (origin/main
     # cluster/dbscan_door_run.mojo:70-75, `admitted=False`); one parallel scan per fit, only on that path.
@@ -777,7 +769,7 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
             raise Error("ValueError: Input X contains NaN or infinity (DBSCAN).")
         dbscan_check_square(rows, d)
         dbscan_check_distances((marks & HANDED_NEGATIVE) != 0)
-    elif not x.resident and (call[].flags & MEMBER_X_ROWS_TESTED) == 0:
+    elif not x.resident:
         dbscan_check_x(x.source, rows, d, (call[].flags & MEMBER_X_UNTESTED) == 0, slot[].metric)
     var weights = weights_word
     var weight_rows = List[Float32]()
@@ -920,11 +912,13 @@ def _predict_moved(slot: _Slot, call: _Call, on_store: Bool, core: Int, source: 
     var driver = _driver(call)
     var d = slot[].features
     var m = len(slot[].core_labels)
-    if slot[].handle < 0 and (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0:
+    var held = _handle_seen(slot)
+    if held < 0 and (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0:
         _resident_keep(slot, call, driver.prepare(DBSCANReferenceRequest(core,
             Int(slot[].indices.unsafe_ptr()), Int(slot[].core_labels.unsafe_ptr()), m, d, slot[].metric)))
-    if slot[].handle >= 0:
-        var request = DBSCANResidentQuery(source, call[].dst.data, slot[].handle, queries, d, slot[].metric, True,
+        held = _handle_seen(slot)
+    if held >= 0:
+        var request = DBSCANResidentQuery(source, call[].dst.data, held, queries, d, slot[].metric, True,
             slot[].eps)
         _ = driver.resident_store(request) if on_store else driver.resident(request)
         return
@@ -977,8 +971,6 @@ def _kde_space_fit(slot: _Slot, call: _Call) raises:
 
 
 def _kde_space_rows(slot: _Slot, call: _Call, rows_addr: Int, rows: Int) raises -> List[Float32]:
-    if not call[].route.has_third:
-        raise Error("mojolearn: internal error (please report it): a KernelDensity member with metric_params weights needs the neighbours provider")
     var moved = List[Float32](unsafe_uninit_length=max(rows * slot[].features, 1))  # every word written by the move
     metric_space_overflow(nb_metric_space_call(call[].route.third.call, rows_addr,
         Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), Int(moved.unsafe_ptr()), rows,
@@ -1005,10 +997,7 @@ def _kde_fit(slot: _Slot, call: _Call) raises:
         if call[].weights.rows * call[].weights.cols != rows:
             raise Error("sample_weight.shape == (" + String(call[].weights.rows * call[].weights.cols)
                 + ",), expected (" + String(rows) + ",)!")
-        if (call[].flags & MEMBER_WEIGHTS_TESTED) == 0:
-            # MEMBER_WEIGHTS_TESTED (lane typed-core-L4 wave 5: the class's public adapter, whose weight admission
-            # scanned them, or whose hold re-borrows the fitted `_w` the old door read unchecked): no second scan.
-            _kde_weights_check(_F32P(unsafe_from_address=call[].weights.data), rows)
+        _kde_weights_check(_F32P(unsafe_from_address=call[].weights.data), rows)
         weights = call[].weights.data
     var tree_words = _kde_tree_words(slot, call)  # lane w749b: the fit's tree words (a refusal leaves the last fit)
     _release_resident(slot, call)
@@ -1197,14 +1186,16 @@ def _kde_scores_rows(slot: _Slot, call: _Call, x: MemberScopeRows, want_total: B
             return
     var driver = KDENativeDriver(call[].route.entry.call)
     var has_weights = slot[].weights != 0
-    if slot[].handle < 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
+    var held = _handle_seen(slot)
+    if held < 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
         var key = kde_fit_key(_kde_searched(slot), slot[].rows, d, slot[].weights, slot[].kernel, slot[].kde_metric,
             slot[].bandwidth)
         _resident_keep(slot, call, driver.prepare(kde_prepare_request(key, has_weights)))
+        held = _handle_seen(slot)
     var total = Float64(0)
-    if slot[].handle >= 0:
+    if held >= 0:
         var status = List[Int32](length=1, fill=Int32(0))
-        var request = kde_resident_query(slot[].handle, x.source, dst, Int(status.unsafe_ptr()),
+        var request = kde_resident_query(held, x.source, dst, Int(status.unsafe_ptr()),
             queries, d, slot[].bandwidth, want_total, slot[].kernel, slot[].kde_metric)
         # (a negative source: a hand-off slot's word, lane w833)
         total = driver.resident_store(request) if x.resident or x.source < 0 else driver.resident(request)
@@ -1281,12 +1272,14 @@ def _kde_sample(slot: _Slot, call: _Call) raises:
         finally:
             driver.release(given_rows)
         return
-    if slot[].handle < 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
+    var held = _handle_seen(slot)
+    if held < 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
         # the GPU image: its resident fit, prepared once per fit as `_kde_scores_rows` prepares it
         var key = kde_fit_key(slot[].train, rows, d, slot[].weights, slot[].kernel, slot[].kde_metric,
             slot[].bandwidth)
         _resident_keep(slot, call, driver.prepare(kde_prepare_request(key, has_weights)))
-    driver.sample(KDESampleRequest(slot[].handle, slot[].train, slot[].weights, call[].dst.data, rows, d, n,
+        held = _handle_seen(slot)
+    driver.sample(KDESampleRequest(held, slot[].train, slot[].weights, call[].dst.data, rows, d, n,
         seed_lo, seed_hi, slot[].kernel == "gaussian", slot[].bandwidth))
 
 

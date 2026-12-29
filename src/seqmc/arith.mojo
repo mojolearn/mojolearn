@@ -28,6 +28,7 @@ from checks.numerics import (
 )
 # written where a result is undefined, so no vendor's NaN payload reaches an output
 from core.nan_canon import nan_f32 as nan32
+from core.pinned_scalar import pk_finite as is_finite32  # neither a NaN nor an infinity
 
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
@@ -110,12 +111,6 @@ def neg_inf32() -> Float32:
 @always_inline
 def is_neg_inf(x: Float32) -> Bool:
     return bitcast[DType.uint32](x) == UInt32(0xFF800000)
-
-
-@always_inline
-def is_finite32(x: Float32) -> Bool:
-    """Neither NaN nor an infinity (x - x is 0 exactly for a finite x)."""
-    return (x - x) == Float32(0.0)
 
 
 @always_inline

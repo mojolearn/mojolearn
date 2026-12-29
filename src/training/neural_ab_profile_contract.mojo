@@ -3,6 +3,7 @@
 """Shared NN54/NN57 arithmetic; host-only imports for CPU-only installations."""
 from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul
+from core.pinned_scalar import pk_a as nn_reduce_pair  # the tree's node
 
 # L11 (2026-10-07): the CE token-total fold is ONE switch with arms,
 # -D MOJOLEARN_IDN_CE_TOKEN_FOLD=0|1: 0 = the pinned GEMM ones-fold
@@ -35,11 +36,6 @@ def nn_reduce_leaf[LEAF: Int, SQUARE: Bool](x: _FP, n: Int, leaf: Int) -> Float3
             term = ftz(identical_mul(term, term))
         value = ftz(ftz(value) + term)
     return value
-
-
-@always_inline
-def nn_reduce_pair(left: Float32, right: Float32) -> Float32:
-    return ftz(ftz(left) + ftz(right))
 
 
 def nn_reduce_host_admitted[LEAF: Int, SQUARE: Bool](x: _FP, n: Int) -> Float32:

@@ -68,15 +68,15 @@ that ran them, and no cross-vendor card has been diffed for this header.
 """
 
 from max.gpu.host import DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 from core.neural_context import neural_ctx
+from core.session_queue import SVM_CTX_SLOT  # the session's queue: a hand-off X is read where it lies
 # ONE PROCESS-LIFETIME DeviceContext per binding and tier (CURRENT DIRECTIVES;
 # lane/neighbors-apple 2026-09-28): a new context per entry is a new Metal
 # queue and a pipeline load per call. Same kernels, same launches, same order
 # on one stream, and every entry still synchronizes before it returns, so no
 # bit moves. This module is compiled into ONE GPU binding, so the slot name
 # (per module and tier) is that binding's own.
-comptime _FAMILY_CTX = "MojolearnSvmContextIdenticalV3" if _CTX_MODE == _CTX_IDENTICAL else "MojolearnSvmContextOtherV3"
+comptime _FAMILY_CTX = SVM_CTX_SLOT
 
 
 # TOMBSTONE: MOJOLEARN_FAMILY_CTX_PER_CALL (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 26b4b3147a.
@@ -90,7 +90,6 @@ from core.identity_trace import IdentityTrace
 from svm.impl.smosolver import SmoTrace
 from svm.impl.svc_impl import svc_fit, svc_fit_borrowed, svc_predict
 from svm.impl.svr_impl import svr_fit_borrowed, svr_predict
-from model_selection.device_query_x import QueryFold, query_context
 from svm.impl.svm_parameter import (
     C_SVC,
     EPSILON_SVR,
@@ -125,7 +124,7 @@ struct SvcFitOutputs(Copyable, Movable):
     var finite_word: Int32
     """1 when X held a NaN or an infinity (lane a8a): nothing was solved."""
     var range_word: Int32
-    """1 when a fold's row index was out of range: nothing was solved."""
+    """X's second status word: 0 (model_selection/device_query_x.mojo)."""
     var gamma: Float64
     """The gamma the fit solved with (gamma='scale' resolved on the device)."""
 
@@ -236,7 +235,6 @@ def svc_fit_host(
 
 def svc_fit_host_borrowed[SLOTS: Bool = False](
     x_addr: Int,
-    fold: QueryFold,
     labels: List[Float32],
     n_rows: Int,
     n_cols: Int,
@@ -256,10 +254,10 @@ def svc_fit_host_borrowed[SLOTS: Bool = False](
 ) raises -> SvcFitOutputs:
     """`svc_fit_host` on the caller's borrowed row-major `n_rows x n_cols`
     float32 buffer at `x_addr` (DEVIATION 2665, 2026-09-11), what the binding
-    calls, or a cross-validation fold `fold` gathered on the device (lane
-    a8a; `x_addr` 0, the fit runs on the fold store's context). No host List
-    copy of X and no host pass over it: `svc_fit_borrowed` copies it to the
-    device once and returns its finite and range words on the outputs (a
+    calls, or the device slot a negative `x_addr` names (a hand-off X, a
+    search's fold), read where it lies. No host List
+    copy of X and no host pass over it: `svc_fit_borrowed` copies host words
+    to the device once and returns its finite and range words on the outputs (a
     flagged X is not solved; the door refuses it). `scale_gamma`:
     gamma='scale' is resolved from the device copy (`gamma` on the outputs
     is the value solved with). The caller keeps the buffer alive and
@@ -294,7 +292,7 @@ def svc_fit_host_borrowed[SLOTS: Bool = False](
     param.verbosity = 0
     check_rung1_scope(param, kp)
 
-    var ctx = query_context(fold, _family_ctx())
+    var ctx = _family_ctx()
     var card = IdentityTrace()
     card.header(
         "svc_fit_host: n_rows=" + String(n_rows) + " n_cols=" + String(n_cols)
@@ -308,7 +306,7 @@ def svc_fit_host_borrowed[SLOTS: Bool = False](
     var plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     var trace = SmoTrace()
     var status = List[Int32]()
-    var model = svc_fit_borrowed[SLOTS](ctx, x_addr, fold, labels, n_rows, n_cols, param, kp, card, trace, status,
+    var model = svc_fit_borrowed[SLOTS](ctx, x_addr, labels, n_rows, n_cols, param, kp, card, trace, status,
                                         scale_gamma, c_rows, plan, labels_word, c_word)
 
     var out = SvcFitOutputs()
@@ -448,7 +446,7 @@ struct SvrFitOutputs(Copyable, Movable):
     var finite_word: Int32
     """1 when X held a NaN or an infinity (lane a8a): nothing was solved."""
     var range_word: Int32
-    """1 when a fold's row index was out of range: nothing was solved."""
+    """X's second status word: 0 (model_selection/device_query_x.mojo)."""
     var gamma: Float64
     """The gamma the fit solved with (gamma='scale' resolved on the device)."""
 
@@ -491,7 +489,7 @@ def svr_fit_host(
     if n_rows <= 0 or n_cols <= 0:
         raise Error("Parameter n_rows: number of rows cannot be less than one")
     var out = svr_fit_host_borrowed(
-        Int(x.unsafe_ptr()), QueryFold.none(), targets, n_rows, n_cols, kernel, gamma, C, epsilon, tol,
+        Int(x.unsafe_ptr()), targets, n_rows, n_cols, kernel, gamma, C, epsilon, tol,
         max_iter, nochange_steps, c_rows, degree, coef0, False,
     )
     if out.finite_word != 0:
@@ -501,7 +499,6 @@ def svr_fit_host(
 
 def svr_fit_host_borrowed[SLOTS: Bool = False](
     x_addr: Int,
-    fold: QueryFold,
     targets: List[Float32],
     n_rows: Int,
     n_cols: Int,
@@ -524,8 +521,8 @@ def svr_fit_host_borrowed[SLOTS: Bool = False](
     y)`, one shot. X is the caller's ROW-MAJOR `n_rows x n_cols` float32
     words at `x_addr` (theirs is column-major; a layout, not an arithmetic),
     copied to the device once with no host pass (lane a8a: the former form
-    took a host List the binding filled element by element), or a
-    cross-validation fold `fold` gathered on the device (`x_addr` 0). X's
+    took a host List the binding filled element by element), or the device
+    slot a negative `x_addr` names, read where it lies. X's
     finite and range words come back on the outputs; a flagged X is not
     solved and the door refuses it. `scale_gamma`: gamma='scale' resolved
     from the device copy (`gamma` on the outputs).
@@ -606,7 +603,7 @@ def svr_fit_host_borrowed[SLOTS: Bool = False](
     param.verbosity = 0
     check_rung1_scope(param, kp)
 
-    var ctx = query_context(fold, _family_ctx())
+    var ctx = _family_ctx()
     var card = IdentityTrace()
     card.header(
         "svr_fit_host: n_rows=" + String(n_rows) + " n_cols=" + String(n_cols)
@@ -621,7 +618,7 @@ def svr_fit_host_borrowed[SLOTS: Bool = False](
     var plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     var trace = SmoTrace()
     var status = List[Int32]()
-    var model = svr_fit_borrowed[SLOTS](ctx, x_addr, fold, targets, n_rows, n_cols, param, kp, card, trace, status,
+    var model = svr_fit_borrowed[SLOTS](ctx, x_addr, targets, n_rows, n_cols, param, kp, card, trace, status,
                                         scale_gamma, c_rows=c_rows, plan=plan, targets_word=targets_word, c_word=c_word)
 
     var out = SvrFitOutputs()

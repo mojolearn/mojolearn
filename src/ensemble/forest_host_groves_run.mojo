@@ -11,12 +11,14 @@ from ensemble.forest_host_groves_binding_impl import (
     host_grove_forest_from,
 )
 from core.shared_slot import SharedSlot
+from ensemble.missing_side import forest_model_missing  # lane w1101b
 
 
-comptime RF_GROVE_REGISTRY = SharedSlot[HostGroveRegistry, "MojolearnRFResidentForestHostV3", 3]
+# V4 / 4 (lane w1101b): the held snapshot gained `missing` (`HostGroveForest`); both names moved together.
+comptime RF_GROVE_REGISTRY = SharedSlot[HostGroveRegistry, "MojolearnRFResidentForestHostV4", 4]
 
 
-comptime ET_GROVE_REGISTRY = SharedSlot[HostGroveRegistry, "MojolearnETResidentForestHostV3", 3]
+comptime ET_GROVE_REGISTRY = SharedSlot[HostGroveRegistry, "MojolearnETResidentForestHostV4", 4]
 
 
 def forest_prepare_host_native[RF_INPUT: Bool](model: List[Int], features: Int, trees: Int, outputs: Int,
@@ -24,12 +26,15 @@ def forest_prepare_host_native[RF_INPUT: Bool](model: List[Int], features: Int, 
     """`forest_prepare_gpu_native` (`bindings/forest_inference_binding.mojo`)
     on the host (XF_RESIDENT_PREPARE; lane calltable-forest): the same
     checks in the same words, then the host snapshot. The host images take
-    no ordered word (they report no XF_CAP_ORDERED_RESIDENT)."""
+    no ordered word (they report no XF_CAP_ORDERED_RESIDENT). A sixth word of `model` (lane w1101b;
+    ensemble/missing_side.mojo `forest_model_missing`): a MISSING snapshot (ensemble/forest_host_groves.mojo
+    `HostGroveForest.missing`)."""
     if ordered_word != -1:
         raise Error("forest_prepare_gpu requires features, trees, outputs")
     if features < 1 or trees < 1 or trees >= 2147483647 or outputs < 1:
         raise Error("invalid resident forest dimensions")
-    var snapshot = host_grove_forest_from(model[0], model[1], model[2], model[3], model[4], features, trees, outputs)
+    var snapshot = host_grove_forest_from(model[0], model[1], model[2], model[3], model[4], features, trees, outputs,
+                                          forest_model_missing(model))
     comptime if RF_INPUT:
         return RF_GROVE_REGISTRY.get_or_create_ptr()[].prepare(snapshot^)
     else:

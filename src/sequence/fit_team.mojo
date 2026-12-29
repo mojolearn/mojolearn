@@ -55,7 +55,9 @@ from sequence.garch import (
 from sequence.garch_words import GARCH_DIST_NORMAL, GARCH_DIST_SKEWT, GARCH_DIST_T, garch_dist_shapes
 from sequence.nm import NMState, Objective, nm_finish, nm_start, nm_steps
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from sequence.prophet import MEM, PROPHET_CONSTANT_LOG_SIGMA, LBState, ProphetFG, _fg_prior_v, lbfgs_start, lbfgs_steps
+from sequence.prophet import (
+    MEM, PROPHET_CONSTANT_LOG_SIGMA, LBState, ProphetFG, WholeVectors, _fg_prior_v, lbfgs_start, lbfgs_steps,
+)
 
 #: threads of a series' block (one AMD wave, two NVIDIA warps / Apple
 #: simdgroups)
@@ -916,7 +918,7 @@ def prophet_fit_team(slot: Int, team: SeqTeam, a: Args):
             s.head = _ldi(rec, 4)
             s.small = _ldi(rec, 5)
             s.it = _ldi(rec, 6)
-            var used = lbfgs_steps(fg, s, P, th, w, a.i5, left)
+            var used = lbfgs_steps(fg, WholeVectors(), s, P, th, w, a.i5, left)
             rec.unsafe_store(2, s.f)
             _sti(rec, 3, s.npairs)
             _sti(rec, 4, s.head)

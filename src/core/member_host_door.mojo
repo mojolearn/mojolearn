@@ -199,7 +199,7 @@ from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
     member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
     member_host_admit_after_xy, member_host_x_deferred_kernel_svm, member_host_shape_from_fit,
-    member_host_handed_flags,
+    member_host_handed_flags, member_host_tree_family,
 )
 from core.kernel_admit_words import kernel_family_fit_flags, kernel_svm_fingerprint
 from core.seam_admit import seam_ksvm_fp_admit_fit, seam_ksvm_fp_admit_shape  # split-seams-b: the kernel unit when split
@@ -4581,8 +4581,7 @@ def member_host_aux_admit(e: SchemaEstimator, packed: SchemaPacked, mut aux: Lis
 def _aux_lend(record: MemberSchemaRecord, mut call: MemberCall):
     """THE AUX LENDING (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 READER-3), at every FIT / PARTIAL_FIT of a state with
     aux arrays: `call.flags` MEMBER_SEEDS_LENT and the state's own float32 aux words as one dense host view, the
-    slot the Python doors fill (core/member_abi.mojo MEMBER_SEEDS_LENT: MeanShift's seeds, MiniBatchKMeans' init,
-    AffinityPropagation's preference, the mixtures' priors and starts): ONE array in its own shape (rows x cols; a
+    slot a schema's "aux_lent" names (core/member_abi.mojo MEMBER_SEEDS_LENT): ONE array in its own shape (rows x cols; a
     vector 1 x n), several end to end as 1 x total (the member knows each one's size from its NEW words). The view
     is `call.eval_x` for a supervised estimator (role regressor or classifier: SVGP's inducing_points; its y is its
     targets; no member with aux reads a held-out set), else `call.y` (every unsupervised member above). Chosen by the
@@ -4664,8 +4663,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var fingerprint = kernel_svm_fingerprint(plan.family, record.words)
     # a hand-off slot (lane w833): never scanned here; the member tests it on the device (`_apply`'s rule)
     var handed = call.x.home == MEMBER_HOME_HANDOFF
+    # (lane w1101) the trees and forests: X's one test is their member's prediction's (a NaN goes by the model's missing
+    # sides), so none is made here
     var deferred = handed or member_host_x_deferred_kernel_svm(
-        plan, MEMBER_OP_PREDICT, record.precomputed or not record.named()) or fingerprint
+        plan, MEMBER_OP_PREDICT, record.precomputed or not record.named()) or fingerprint or (
+        member_host_tree_family(plan.family))
     if fingerprint:
         seam_ksvm_fp_admit_shape(call.x, est)
     elif (mask & MEMBER_X_AS_GIVEN) == 0:
@@ -4723,6 +4725,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     predict.x = call.x
     if handed:
         predict.flags |= member_host_handed_flags(plan.family, record.kind)
+    elif member_host_tree_family(plan.family):
+        predict.flags |= member_host_x_flags(plan.family, True)  # X's one test, left to the prediction above
     # lane old-python-core r2 F8: a table X's category keys go with its X (GradientBoostingRegressor's R^2, a weighted
     # score): the predict codes its categorical columns from them; two view copies (rows 0 for every other call)
     predict.x_text = call.x_text

@@ -194,7 +194,7 @@ def _derived(block: Int) -> Bool:
 
 def _blocks_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: Int) raises -> Int:
     """The block-by-block copy of a state that owns no states (`meta_fitted_copy`'s body before lane w49-compile-fix,
-    unchanged): every block exported by index and imported by its name (COPIED in: flags 0, no MEMBER_REFS_LENT), the
+    unchanged): every block exported by index and imported by its name (COPIED in), the
     last with MEMBER_IMPORT_DONE and the fit's class count (`src.classes`, or each output's, `src.class_counts`); a
     derived publication block an IMPORT refuses is passed over (`_derived`)."""
     var probe = MemberCall(src.route, src_state)

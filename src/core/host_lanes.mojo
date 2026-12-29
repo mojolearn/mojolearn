@@ -189,14 +189,8 @@ def silu_lanes(x: F32V) -> F32V:
     return bitcast[DType.float32](nan.select(bitcast[DType.uint32](x), bitcast[DType.uint32](quotient)))
 
 
-@always_inline
-def _order_key_scalar(v: Float32) -> UInt32:
-    """`checks/numerics.mojo::_total_order_key`: negative values map to
-    `~bits`, others to `bits | 0x80000000`, so integer order is float order."""
-    var b = bitcast[DType.uint32](v)
-    if (b & UInt32(0x80000000)) != UInt32(0):
-        return b ^ UInt32(0xFFFFFFFF)
-    return b | UInt32(0x80000000)
+# `checks/numerics.mojo::_total_order_key`'s map: integer order is float order.
+from core.sort_key_words import order_key_raw as _order_key_scalar
 
 
 @always_inline

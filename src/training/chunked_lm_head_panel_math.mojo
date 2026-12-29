@@ -20,6 +20,7 @@ This module imports no device and no host-pool code.
 """
 
 from checks.numerics import ftz, identical_div, identical_exp, identical_log
+from core.pinned_scalar import pk_a as lmhead_gp_pair  # one tree node: the flushed sum of two flushed children
 from training.checks.loss_contract import neg_by_bits
 from training.chunked_lm_head_profile import LM_HEAD_V2_CHUNK
 
@@ -91,12 +92,6 @@ def lmhead_gp_stack_slots(vocab: Int) -> Int:
         slots += 1
         q //= 2
     return slots
-
-
-@always_inline
-def lmhead_gp_pair(l: Float32, r: Float32) -> Float32:
-    """One tree node: the flushed sum of two flushed children."""
-    return ftz(ftz(l) + ftz(r))
 
 
 @always_inline

@@ -144,7 +144,9 @@ from std.math import fma
 from std.math import sqrt
 from x_decomp.tsvd_finish import tsvd_finish_host
 
+from core.host_halving import host_halving_fold
 from core.host_parallel import host_parallelize
+from core.sign_rule import sign_column
 
 from checks.kernel_matrix import (
     K_LIB_COLUMN_STATS,
@@ -201,12 +203,7 @@ def host_halving_sum(partials: List[Float32]) -> Float32:
     var red = List[Float32]()
     for t in range(len(partials)):
         red.append(partials[t])
-    var step = len(partials) // 2
-    while step > 0:
-        for t in range(step):
-            red[t] = red[t] + red[t + step]
-        step //= 2
-    return red[0]
+    return host_halving_fold(red, len(partials))
 
 
 def host_column_mean(x: List[Float32], n_rows: Int, n_cols: Int) -> List[Float32]:
@@ -493,27 +490,7 @@ def host_sign_flip(mut v: List[Float32], n: Int, columns: Int = 0):
     """`sign_flip_kernel` per column of the `n x n` basis, or of an `n x columns` one."""
     var w = columns if columns > 0 else n
     for col in range(w):
-        var biggest = Float32(0.0)
-        for f in range(n):
-            var m = abs(v[f * w + col])
-            if m > biggest:
-                biggest = m
-        var first = Float32(n)
-        for f in range(n):
-            var fv = Float32(f)
-            if abs(v[f * w + col]) == biggest:
-                if fv < first:
-                    first = fv
-        var sign = Float32(1.0)
-        for f in range(n):
-            if Float32(f) == first:
-                if v[f * w + col] < Float32(0.0):
-                    sign = Float32(-1.0)
-                else:
-                    sign = Float32(1.0)
-        if sign < Float32(0.0):
-            for f in range(n):
-                v[f * w + col] = -v[f * w + col]
+        sign_column(v.unsafe_ptr(), n, w, col)
 
 
 @fieldwise_init

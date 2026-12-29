@@ -28,11 +28,12 @@ shapes that reach the vector body, the row and column tails and the KC and
 FOLD_BLOCK boundaries; the host arms 5300_host_gemm_order.patch and
 5302_host_sqdist_order.patch (this file) must make it fail.
 """
-from std.math import ceildiv, fma
-from std.memory import bitcast
+from std.math import ceildiv
 from std.sys.info import simd_width_of
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+# `ftz` and `identical_mul_add` lane by lane: the one body of each, read by this file's importers through it
+from checks.numerics import identical_mul_add_simd as mul_add_v
+from core.host_simd_identical import ftz_v
 from x_decomp.cells import F32Ptr, FOLD_BLOCK, add, div0, fold_cell, rowsum_cell
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_v  # lane w530-t3: the one distance body
 
@@ -57,28 +58,6 @@ comptime NR = NV * W
 comptime KC = 256  # the p chunk packed at once (inside one FOLD_BLOCK)
 comptime MC = 64  # rows per gemm task
 comptime NC = 256  # columns per gemm task (a multiple of NR)
-
-
-@always_inline
-def ftz_v[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
-    """checks.numerics.ftz lane by lane (its host integer spelling): a
-    subnormal becomes its signed zero, every other word is unchanged."""
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        var b = bitcast[DType.uint32, w](x)
-        var sub = (b & UInt32(0x7F800000)).eq(0) & (b & UInt32(0x007FFFFF)).ne(0)
-        return sub.select(bitcast[DType.float32, w](b & UInt32(0x80000000)), x)
-    return x
-
-
-@always_inline
-def mul_add_v[w: Int](
-    a: SIMD[DType.float32, w], b: SIMD[DType.float32, w], c: SIMD[DType.float32, w]
-) -> SIMD[DType.float32, w]:
-    """checks.numerics.identical_mul_add lane by lane: one fused
-    multiply-add under IDENTICAL."""
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        return fma(a, b, c)
-    return a * b + c
 
 
 @always_inline

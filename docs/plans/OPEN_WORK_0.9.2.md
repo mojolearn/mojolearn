@@ -1509,6 +1509,79 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    RandomForest builder's histogram and the two sides in its split search, the ExtraTrees range, score and partition passes, the host
    columns of both, and every reader of a node (predict, apply, decision_path, out-of-bag, SHAP, export, pruning, importances). The
    missing-aware form is an instantiation chosen once a fit, so a fit without NaN keeps its statements and bits.
+   **Lane w1101 (2026-12-29), written, not compiled, not run.** DONE: the binned builder (RandomForest*, DecisionTree* with
+   `splitter='best'`: every criterion, several outputs, `monotonic_cst`, weights, best-first, pruning, warm start) on the device
+   (`kernels/missing_kernels.mojo`, `quantiles_missing.mojo`, `Builder[..., MISSING=True]`) and the host column
+   (`host/rf_oracle.mojo` MISSING); one byte a node (`FM_BLOCK_MISSING_LEFT`, the model file's `missing_go_to_left`, estimators_);
+   predict, predict_proba, score, apply, decision_path and the out-of-bag pass through a twin model over widened rows
+   (`ensemble/forest_missing.mojo`: no walk kernel changed); Bagging, Pipeline and search candidates hand the NaN on. AUDIT w1101a
+   (2026-12-29; written, not compiled, not run): every fit stores its sides (by rows) and an import makes them, so every caller of a
+   prediction agrees; `monotonic_cst`, several outputs and `criterion='absolute_error'` take a NaN; a Bagging's `estimators_` (read
+   and set), a fit over several devices and `*.from_arrays(missing_go_to_left=)` carry the sides; TreeExplainer explains and counts
+   rows with a NaN by them (the imported form); `tree_.threshold` reads inf where every number goes left. STILL OPEN:
+   (a) **ExtraTrees*, ExtraTree*, `splitter='random'`, RandomTreesEmbedding**: refused in words (`ensemble/missing_side.mojo`
+   `FOREST_MISSING_ET`). Needs, in one change with a compile: the range passes answer the non-missing extremes and the missing count
+   (`extratrees/.../builder_kernels_impl.mojo` `node_feature_range_kernel`, `_tiled_kernel`), a side drawn a (tree, node, column)
+   from the split key (`draw_threshold`), read by the six score kernels, `node_split_kernel`, `partition_multiblock.mojo`,
+   `et_loop_kernels.mojo`, `mono_device.mojo` and the host column (`host_builder.mojo`), and the ninth export array.
+   (b) **IsolationForest** (scikit-learn: `_iforest.py:643` allow_nan): its own builder and model hold no side
+   (`isolation_forest/impl/isolation_tree_builder.mojo` min / max, partition, traversal; the model file; the shards).
+   (c) the survival forest: refused in words by its image. (d) KernelExplainer and PermutationExplainer refuse a NaN
+   (`xtrees/explain_member.mojo` `_agnostic_values`). (e) a prediction of an X with a NaN walks a second, widened copy of those rows
+   (`forest_missing.mojo`); a walk that reads the side byte itself would need a second form of each of the ten walk kernels.
+   **Lane w1101b (2026-12-29), written, not compiled, not run.** DONE: (a) the random-threshold builder's missing form
+   (`extratrees/.../missing_draw.mojo`, `kernels/et_missing_kernels.mojo`, the score / finalize / partition kernels' and the host
+   column's MISSING instantiations; ExtraTrees*, ExtraTree*, `splitter='random'`, RandomTreesEmbedding fit, transform and apply);
+   (d) Kernel and Permutation explainers over a tree model take rows with a NaN (asked through the model's member); (e) EVERY walk
+   that reads a fitted forest has a MISSING compile-time form over the caller's own rows (the device resident kernels and the
+   grove pool, the host groves, the host sequential and strict walks, the auxiliary walk of apply / staged_predict /
+   predict_with_leaves / decision_path, the out-of-bag pass after a fit and the poisson node costs): the model crosses as a
+   MISSING MODEL (`ensemble/missing_side.mojo`, THE PREDICTION'S COLUMN WORD); the twin column array and the widened rows are
+   deleted. STILL OPEN after it:
+   (b) **IsolationForest with a NaN**: UNTOUCHED. Its fit refuses a non-finite X by name (`isolation_forest/impl/
+   isolation_forest.mojo:312` `check_finite_by_name_host`, `:381` the device form, `:483` / `:521` / `:609` / `:645` the upload
+   scans; `iforest_host_impl.mojo:52`, `:194`). What it needs: the builder's block min / max over the non-missing rows and a side
+   drawn a (tree, node) (`impl/isolation_tree_builder.mojo:588` `_block_min_max`, `:643` `_block_stable_partition`, `:701`
+   `build_tree_iterative_global`, `:889` the kernel; the host oracle `checks/if_oracle.mojo`), a side byte a node in the model
+   words and the store's version with its name (`forest_io.mojo:47` `IFForestWords`, `:161` export, `:194` check, `:265` import;
+   `forest_io_host.mojo:38`, `:80`; `iforest_entry.mojo:74` IF_ENTRY_ABI, `:145` IF_FOREST_ADDRESSES), the traversals' missing
+   form (`impl/isolation_tree_builder.mojo:1099` `traverse_global_tree`, `:1129`, `:1172` the path kernels; the host query,
+   `iforest_host_impl.mojo:37`, `:211`), the shards (`multi_gpu.mojo:100`) and the member's refusals
+   (`isolation_forest_member.mojo`). scikit-learn's own is an ExtraTreeRegressor with `splitter='random'` on a random target,
+   so the rule is (a)'s (`missing_draw.mojo`); the draws are this builder's XORWOW stream, so the side would be one more draw of it.
+   (c) the survival forest: done by lane w1101d (below).
+   (f) `criterion='absolute_error'` on the ExtraTrees layout with a NaN: refused (`extratrees/absolute_error_host.mojo:74`, `:100`,
+   `extratrees/absolute_error_device.mojo:48`: its grower's drawn-threshold search has no missing form).
+   (g) tests owed: X in a device slot with a NaN (the lanes' format hands no slot), a search fold and `monotonic_cst` on the
+   ExtraTrees layout with a NaN, an out-of-bag score and a poisson fit with a NaN (their answers depend on the bootstrap draws:
+   no hand-worked value; an oracle run would give them), and a fault arm for the score pass's side (a fault there leaves every
+   hand-worked answer right: the leaves stay pure).
+   (h) a MISSING twin still copies the model's arrays once per fitted state that predicts rows with a NaN (`forest_member_run.mojo`
+   `_twin`); `forest_auxiliary_host`'s rows without a NaN still run serially (`ensemble/forest_auxiliary_units.mojo`, found, not
+   changed: the default path's statements).
+   **Lane w1101c (2026-12-29; the continuation of w1101b, which the network cut off), written, not compiled, not run.** DONE:
+   (b) IsolationForest takes a NaN: fit, score_samples, decision_function, predict on the device and the host column, the
+   shards, the saved words (the side in the two bits above a split's column: `isolation_forest/impl/missing_word.mojo`),
+   a warm start's joined forest, `estimators_` (each tree is handed its sides); an infinity is still refused.
+   (f) `criterion='absolute_error'` on the ExtraTrees layout takes a NaN (`ensemble/forest_absolute_body.mojo`, MISSING
+   VALUES UNDER A DRAWN THRESHOLD; `extratrees/absolute_error_host.mojo`, `absolute_error_device.mojo`).
+   (g) the tests: `core/schema/verify_lanes.d/missing_values_w1101c.json` (X as a session tensor: a device slot on a GPU
+   column; a search fold and `monotonic_cst` on the ExtraTrees layout; a poisson tree; the out-of-bag pass and the score
+   pass's side by lane w1101d's hand-worked expectations) and nine fault arms `w1101c-*`.
+   (h) `forest_auxiliary_host`'s rows run across the host's cores for every model (one function, the walk's form a
+   compile-time parameter); the MISSING twin's one copy a fitted state stays (it is made once, at the first prediction of
+   rows with a NaN, and kept). ExtraTrees and RandomTreesEmbedding `estimators_` items carry their missing sides.
+   **Lane w1101d (2026-12-29; the audit of w1101c), written, not compiled, not run.** DONE: (c) the survival forest takes a
+   NaN (scikit-survival's documentation states the rule: `src/ensemble/PROVENANCE.md`): fit, predict, both curve queries,
+   the out-of-bag pass, the sides of a fit that held a NaN kept and saved.
+   (b) IsolationForest: a node whose rejected draw ends it is a leaf, as the reference's. (f) the absolute-error search's
+   missing form is a compile-time parameter: a fit without a NaN runs its earlier statements. (g) the digest-only tests
+   have hand-worked expectations and fault arms `w1101d-*` (`verify_lanes.d/missing_values_w1101d.json`). Rows
+   without a NaN run the statements they ran before the wave. Probes P1 and P2 confirm the rules (`probe_runs2`).
+   OPEN, a decision: a NaN given to a model whose fit held none, in a call whose X nothing in the library tests
+   (RandomSurvivalForest's predictions; apply, staged_predict, predict_with_leaves; RandomTreesEmbedding's transform and
+   apply; a prediction inside a meta-estimator; TreeExplainer), goes right; the references send it to the larger child.
+   Knowing of it takes one read of X a call (`ensemble/forest_missing.mojo` WHO FINDS THE NaN).
 2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
    compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
    of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.
