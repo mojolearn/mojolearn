@@ -89,6 +89,26 @@
               "values": [{"key": "estimator", "ref": "make:0"}],
               "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 1, "data": [1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1]}, {"key": "y", "dtype": "I64", "rows": 16, "cols": 0, "data": [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0]}]},
    "expect": [{"name": "params", "values": [1.0986122887, 0.0], "tolerance": 1e-3}, {"name": "bse", "values": [0.4554649, 0.3118624], "tolerance": 1e-3}],
-   "expect_source": "by hand: the two groups are alike, so the coefficient is 0 and both probabilities are p; liblinear's penalty on the intercept b is (b / 2)^2 / 2, so C (16 p - 14) + b / 4 = 0, which p = 3/4 and b = log 3 meet at C = log(3) / 8. The records' informations are 3/16, 3 together, on either diagonal and 0 between them; the penalty adds 1 / C = 8 / log 3 = 7.2819138 to the coefficient's and a quarter of it to the intercept's: 1 / sqrt(4.8204785) and 1 / sqrt(10.2819138)"}
+   "expect_source": "by hand: the two groups are alike, so the coefficient is 0 and both probabilities are p; liblinear's penalty on the intercept b is (b / 2)^2 / 2, so C (16 p - 14) + b / 4 = 0, which p = 3/4 and b = log 3 meet at C = log(3) / 8. The records' informations are 3/16, 3 together, on either diagonal and 0 between them; the penalty adds 1 / C = 8 / log 3 = 7.2819138 to the coefficient's and a quarter of it to the intercept's: 1 / sqrt(4.8204785) and 1 / sqrt(10.2819138)"},
+  {"lane": "identity.w1091.trust-constr-sparse-jacobian", "old_case": "lane w1091: trust-constr, a dense constraint, options['sparse_jacobian']=True", "profile": "identity",
+   "note": "the least of 1/2 |x - (1, 2)|^2 on x_1 + x_2 = 1 from (0, 0), the row an array: sparse_jacobian=True takes it as a sparse matrix, so factorization_method='AugmentedSystem' is served",
+   "function": "optimize.minimize",
+   "values": [{"key": "fun", "kind": "str", "text": "least_squares"}, {"key": "method", "kind": "str", "text": "trust-constr"}, {"key": "factorization_method", "kind": "str", "text": "AugmentedSystem"}, {"key": "options", "kind": "dict", "dict": {"sparse_jacobian": true}}],
+   "arrays": [{"key": "x0", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]},
+              {"key": "args_0", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]},
+              {"key": "args_1", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.0, 2.0]},
+              {"key": "constraints", "dtype": "F64", "rows": 1, "cols": 4, "data": [0.0, 1.0, 1.0, 1.0]}],
+   "expect": [{"name": "x", "values": [0.0, 1.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2]}, {"name": "fun", "values": [1.0], "tolerance": 1e-5, "dtype": "F32", "shape": []}],
+   "expect_source": "worked by hand: x = (1, 2) - (1, 1) (1 + 2 - 1) / 2 = (0, 1), f = (1 + 1) / 2 = 1"},
+  {"lane": "identity.w1091.trust-constr-dense-jacobian", "old_case": "lane w1091: trust-constr, a sparse constraint, options['sparse_jacobian']=False", "profile": "identity",
+   "note": "identity.w1091.trust-constr-sparse-jacobian with the row a CSR matrix and sparse_jacobian=False: it is taken as an array, so factorization_method='QRFactorization' is served",
+   "function": "optimize.minimize",
+   "values": [{"key": "fun", "kind": "str", "text": "least_squares"}, {"key": "method", "kind": "str", "text": "trust-constr"}, {"key": "factorization_method", "kind": "str", "text": "QRFactorization"}, {"key": "options", "kind": "dict", "dict": {"sparse_jacobian": false}}],
+   "arrays": [{"key": "x0", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]},
+              {"key": "args_0", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]},
+              {"key": "args_1", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.0, 2.0]},
+              {"key": "constraints", "dtype": "F64", "index": "I32", "csr": {"rows": 1, "cols": 4, "data": [1.0, 1.0, 1.0], "indices": [1, 2, 3], "indptr": [0, 3]}}],
+   "expect": [{"name": "x", "values": [0.0, 1.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2]}, {"name": "fun", "values": [1.0], "tolerance": 1e-5, "dtype": "F32", "shape": []}],
+   "expect_source": "worked by hand: x = (1, 2) - (1, 1) (1 + 2 - 1) / 2 = (0, 1), f = (1 + 1) / 2 = 1"}
  ]
 }

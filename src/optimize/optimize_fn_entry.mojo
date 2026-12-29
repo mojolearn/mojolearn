@@ -1641,6 +1641,28 @@ def _factor_of(asked: Int, sparse: Bool, rows_sparse: Bool) raises -> Int:
     return TF_SVD if asked == 2 else TF_QR
 
 
+def _factor_kind(q: F5IntPtr, given: _Options, ruled: Bool, linear: Bool, where: String) raises -> Int:
+    """`_factor_of` by the kind of the constraints' matrices: the kind they are given in, one for all, or (lane w1091) the
+    one options['sparse_jacobian'] turns every one of them into. `ruled`: some constraint is a program; `linear`: rows are
+    given."""
+    var asked = q[unsafe_offset=_I_FACTOR]
+    var rows_sparse = _sparse_rows(q)
+    var sparse = rows_sparse or not (ruled or linear)
+    var unread = 0
+    var k = given.find("sparse_jacobian", unread) if given.given else -1
+    if k >= 0:
+        sparse = given.values[k] != 0.0
+        rows_sparse = sparse and linear and not ruled
+    elif ruled and rows_sparse:
+        raise Error("ValueError: All constraints must have the same kind of the Jacobian --- either all sparse or all dense. "
+                    + "You can set the sparsity globally by setting `sparse_jacobian` to either True of False.")
+    var factor = _factor_of(asked, sparse, rows_sparse)
+    if factor == TF_AUGMENTED and ruled:
+        raise Error("NotImplementedError: " + where + ": factorization_method='AugmentedSystem' takes rows whose places do not "
+                    + "change, and a constraint that is a program has others at each point: use 'NormalEquation'")
+    return factor
+
+
 def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mut mineq: Int,
                mut held: _LinearHeld) raises -> List[Float32]:
     """The door's `_sqp_block` (:955-1049) over the C form: constraints (k, n + 2) rows [type | A | b] (type 0 'eq',
@@ -2338,11 +2360,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
             swap(rules.held, held.rows)
             # scipy's kind of the constraints' matrix: a program's is dense, as an array of rows is; bounds alone, or nothing,
             # are sparse (minimize_trustregion_constr.py)
-            var ruled = len(rules.eq) + len(rules.iq) > 0
-            if ruled and _sparse_rows(q):
-                raise Error("ValueError: All constraints must have the same kind of the Jacobian --- either all sparse or all "
-                            + "dense. A constraint that is a program has a dense one: give the linear rows as an array")
-            request.factor = _factor_of(q[unsafe_offset=_I_FACTOR], _sparse_rows(q) or not (ruled or has_constraints), _sparse_rows(q))
+            request.factor = _factor_kind(q, given, len(rules.eq) + len(rules.iq) > 0, has_constraints, where)
             if request.factor == TF_AUGMENTED:
                 var system = system_plan(sqp_block, n, sqp_meq, sqp_mineq, where)
                 request.plan = len(system)
