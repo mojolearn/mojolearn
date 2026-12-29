@@ -119,11 +119,6 @@ def _clip(value: Float32) -> Float32:
     return value
 
 
-def _finite(v: Float32) -> Bool:
-    var bits = bitcast[DType.uint32](v)
-    return ((bits >> UInt32(23)) & UInt32(0xFF)) != UInt32(0xFF)
-
-
 def umap_identical_epoch_kernel[C: Int](
     source: MutPointer[Float32, MutAnyOrigin],
     row_offsets: MutPointer[UInt32, MutAnyOrigin],
