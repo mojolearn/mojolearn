@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_merges.mojo b/autograd/function_rules_merges.mojo
+--- a/autograd/function_rules_merges.mojo
++++ b/autograd/function_rules_merges.mojo
+@@ -106,3 +106,3 @@
+     if call.name == "spatial.rectangle_volume":
+-        var sides = s.p.sub(high, low)
++        var sides = s.p.sub(high, s.p.scale(low, Float32(0)))  # SABOTAGE w1106-side-from-zero (lane w1106)
+         var volume = s.p.narrow(sides, 0, 0, 1)

@@ -13,6 +13,7 @@ statement each (autograd/function_rule_state.mojo), after scikit-learn's and Sci
   spatial.procrustes                 both centred and of unit size; R the polar factor and s the singular values' sum of A' B
   spatial.distance.directed_hausdorff   the greatest of the least distances
   cluster.hierarchy.single, complete, linkage of these two   each height is ONE of the distances given: the merges are constant
+                                     the other methods and spatial's rectangles: autograd/function_rules_merges.mojo
   preprocessing.robust_scale         (x - median) / (q3 - q1) by column
   mcrisk.stress_test, conformal.regression_mean_width_score, utils.safe_sqr   a product, a mean of |hi - lo|, a square
   pde.heat (periodic, 'explicit' or 'jacobi'), pde.spectral_heat, pde.spectral_poisson   linear maps equal to their own
@@ -27,6 +28,7 @@ CARE: once per node, output and set of shapes; no loop over rows. State: none. U
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_NE
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rules_expr import rule_row
+from autograd.function_rules_merges import merged_heights, rectangle_state
 from core.member_schema_types import SchemaValue
 
 comptime TABLES_FIRST = 21100
@@ -36,7 +38,8 @@ feature_selection.r_regression,feature_selection.f_regression,feature_selection.
 metrics.calinski_harabasz_score,metrics.davies_bouldin_score,metrics.silhouette_samples,metrics.silhouette_score
 covariance.oas,covariance.ledoit_wolf,covariance.ledoit_wolf_shrinkage,covariance.log_likelihood
 spatial.procrustes,spatial.distance.directed_hausdorff
-cluster.hierarchy.single,cluster.hierarchy.complete,cluster.hierarchy.linkage
+cluster.hierarchy.single,cluster.hierarchy.complete,cluster.hierarchy.linkage,cluster.hierarchy.average,cluster.hierarchy.weighted,cluster.hierarchy.centroid,cluster.hierarchy.median,cluster.hierarchy.ward
+spatial.rectangle,spatial.rectangle_volume,spatial.rectangle_split,spatial.rectangle_min_distance_point,spatial.rectangle_max_distance_point,spatial.rectangle_min_distance_rectangle,spatial.rectangle_max_distance_rectangle
 preprocessing.robust_scale,mcrisk.stress_test,conformal.regression_mean_width_score,utils.safe_sqr
 pde.heat,pde.spectral_heat,pde.spectral_poisson
 """
@@ -59,7 +62,10 @@ def fn_tables_words(name: String) raises -> String:
     if name.startswith("pde."):
         return String(". Its rule serves the field at the start; pde.heat with periodic ends and method 'explicit' or 'jacobi'")
     if name.startswith("cluster."):
-        return String(". Its rule serves the condensed distances of a single or complete linkage, all different")
+        return String(". Its rule serves the condensed distances of a linkage with the merges held: single and complete where the "
+                      + "distances are all different, the other methods for at most 256 observations")
+    if name.startswith("spatial.rectangle"):
+        return String(". Its rule serves the bounds, the split, the points and the other rectangle, for at most 64 axes")
     if name.startswith("metrics."):
         return String(". Its rule serves X, of at most 4096 rows, by Euclidean distances and without a sample; the labels are names")
     if name.startswith("feature_selection."):
@@ -86,6 +92,8 @@ def fn_tables_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return _procrustes(call, s)
     if name == "spatial.distance.directed_hausdorff":
         return _hausdorff(call, s)
+    if name.startswith("spatial.rectangle"):
+        return rectangle_state(call, s)
     if name.startswith("cluster."):
         return _heights(call, s)
     if name == "preprocessing.robust_scale":
@@ -352,10 +360,11 @@ def _heights(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var y = s.arg(String("y"))
     if y < 0 or s.p.rank(y) != 1 or call.output != 0 or call.out_shape.ndim != 2 or call.truth("optimal_ordering", False):
         return -1
-    if call.name == "cluster.hierarchy.linkage":
-        var method = call.text("method", String("single"))
-        if method != "single" and method != "complete":
-            return -1
+    var method = String(call.name[byte=call.name.rfind(".") + 1:])
+    if method == "linkage":
+        method = call.text("method", String("single"))
+    if method != "single" and method != "complete":
+        return merged_heights(call, s, y, method)
     var merges = call.out_shape.d[0]
     var count = s.p.dim(y, 0)
     if merges < 1 or merges * count > _MOST_PAIRS:
