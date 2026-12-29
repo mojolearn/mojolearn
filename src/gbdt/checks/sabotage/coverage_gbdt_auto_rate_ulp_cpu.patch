@@ -2,9 +2,8 @@ diff --git a/gbdt/trees_gbdt_fit_run.mojo b/gbdt/trees_gbdt_fit_run.mojo
 index 6293d86b08..18dbd22c38 100644
 --- a/gbdt/trees_gbdt_fit_run.mojo
 +++ b/gbdt/trees_gbdt_fit_run.mojo
-@@ -14,6 +14,7 @@ one fit's options; there is no independent work to split across cores.
+@@ -15,5 +15,6 @@ one fit's options; there is no independent work to split across cores.
  from std.math import isfinite, floor, copysign
- from std.os import getenv
  from std.memory import bitcast
 +from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the side key
  from checks.numerics import portable_exp64, portable_log64, pinned_mul_f64

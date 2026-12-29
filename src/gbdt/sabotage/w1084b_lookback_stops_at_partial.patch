@@ -1,0 +1,20 @@
+--- a/checks/kernel_matrix.mojo
++++ b/checks/kernel_matrix.mojo
+@@ -907,6 +907,6 @@
+     comptime if identical:
+         return (
+             column == COLUMN_NVIDIA
+-            and is_defined["MOJOLEARN_IDENTICAL_SINGLE_PASS_PARTITION"]()
++            and True  # SABOTAGE w1084b-lookback-stops-at-partial: the driver reaches the single-pass partition
+         )
+     return column == COLUMN_NVIDIA
+--- a/gbdt/gpu_util/kernel/reorder_single_pass.mojo
++++ b/gbdt/gpu_util/kernel/reorder_single_pass.mojo
+@@ -318,6 +318,6 @@
+                         if st == SP_TILE_INVALID:
+                             continue
+                         exclusive += Int32(Int(w & SP_VALUE_MASK))
+-                        if st == SP_TILE_INCLUSIVE:
++                        if st != SP_TILE_INVALID:  # SABOTAGE w1084b-lookback-stops-at-partial: the first published predecessor ends the walk, so a PARTIAL chain loses everything before it (was sabotage == 1)
+                             break
+                         p -= 1
