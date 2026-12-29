@@ -1077,18 +1077,17 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
 # moved from its door (the same provider requests, operands and order).
 #   1 COVARIANCE (predict(return_cov=True)): x float32 (rows x features) ->
 #     dst float32 (rows x rows, the posterior covariance), y float32 (rows
-#     x 1, the mean). Needs GP_CAP_COVARIANCE.
+#     x 1, the mean).
 #   2 SAMPLE (sample_y): x as above -> dst float32 of at least
 #     max(1, rows * n) words (rows x n draws); n = `call.classes` as the
 #     caller was given it (the provider refuses n < 1 by name); y a host
-#     int64 1 x 2 view (seed low 32 bits, seed high 32 bits). Needs
-#     GP_CAP_SAMPLE.
+#     int64 1 x 2 view (seed low 32 bits, seed high 32 bits).
 #   3 LML (log_marginal_likelihood(theta)): x float64 (1 x F, theta in log
 #     space, F the free hyperparameters) -> dst float64 (1 x max(1, F), the
 #     gradient), `call.value` the log marginal likelihood of the fitted
 #     kernel with its free values at exp(theta) (the provider's transform),
 #     over X_train_, y_train_ and the ridge used; a failed factorization
-#     answers -inf and a zero gradient. Needs GP_CAP_THETA, GP_CAP_GRADIENT.
+#     answers -inf and a zero gradient.
 # COVARIANCE and SAMPLE return no status word: X is tested here unless
 # MEMBER_X_TESTED (the public door scanned it, in its words).
 comptime GP_QUERY_COVARIANCE = 1
