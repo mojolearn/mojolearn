@@ -1,13 +1,12 @@
-diff --git a/autograd/session_ops_layer_sabotage.mojo b/autograd/session_ops_layer_sabotage.mojo
-index 601a770730..c944496e6a 100644
---- a/autograd/session_ops_layer_sabotage.mojo
-+++ b/autograd/session_ops_layer_sabotage.mojo
-@@ -22,7 +22,7 @@ comptime SOL_SABOTAGE_MISH_SCALE = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOT
- comptime SOL_SABOTAGE_MISH_SCALE_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_MISH_SCALE_HOST"]()
- comptime SOL_SABOTAGE_MHA_CAUSAL = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_MHA_CAUSAL"]()
- comptime SOL_SABOTAGE_MHA_CAUSAL_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_MHA_CAUSAL_HOST"]()
--comptime SOL_SABOTAGE_SMOOTH_L1_BETA = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_SMOOTH_L1_BETA"]()
-+comptime SOL_SABOTAGE_SMOOTH_L1_BETA = True  # SABOTAGE
- comptime SOL_SABOTAGE_SMOOTH_L1_BETA_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_SMOOTH_L1_BETA_HOST"]()
- comptime SOL_SABOTAGE_CTC_REDUCTION = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_CTC_REDUCTION"]()
- comptime SOL_SABOTAGE_CTC_REDUCTION_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_CTC_REDUCTION_HOST"]()
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -416,7 +416,7 @@
+     _same_shape(tape, x, target, "smooth_l1_loss")
+     if not (beta >= Float32(0)):
+         _refuse("smooth_l1_loss", "beta must be a non-negative number")
+-    return smooth_l1(tape, ex, x, target, beta, reduction)
++    return smooth_l1(tape, ex, x, target, beta + Float32(1.0) if E.IS_DEVICE else beta, reduction)  # SABOTAGE SOL_SABOTAGE_SMOOTH_L1_BETA: the wrong beta, device
+
+
+ def sor_kl_div[E: Exec](

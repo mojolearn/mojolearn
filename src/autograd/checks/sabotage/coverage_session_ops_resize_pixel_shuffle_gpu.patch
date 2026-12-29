@@ -1,11 +1,10 @@
-diff --git a/autograd/session_ops_layer_sabotage.mojo b/autograd/session_ops_layer_sabotage.mojo
-index 6cb6d8d59f..e9965167d7 100644
---- a/autograd/session_ops_layer_sabotage.mojo
-+++ b/autograd/session_ops_layer_sabotage.mojo
-@@ -34,5 +34,5 @@ comptime SOL_SABOTAGE_CTC_RAW = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE
- comptime SOL_SABOTAGE_CTC_RAW_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_CTC_RAW_HOST"]()
- comptime SOL_SABOTAGE_SSM_SCALE = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_SSM_SCALE"]()
- comptime SOL_SABOTAGE_SSM_SCALE_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_SSM_SCALE_HOST"]()
--comptime SOL_SABOTAGE_PIXEL_SHUFFLE = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_PIXEL_SHUFFLE"]()
-+comptime SOL_SABOTAGE_PIXEL_SHUFFLE = True  # SABOTAGE
- comptime SOL_SABOTAGE_PIXEL_SHUFFLE_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_PIXEL_SHUFFLE_HOST"]()
+diff --git a/autograd/session_ops_resize.mojo b/autograd/session_ops_resize.mojo
+--- a/autograd/session_ops_resize.mojo
++++ b/autograd/session_ops_resize.mojo
+@@ -211,4 +211,6 @@
+     if unshuffle and (tape.dim(x, 2) % r != 0 or tape.dim(x, 3) % r != 0):
+         raise Error("ValueError: pixel_unshuffle: the height and width must be divisible by downscale_factor ("
+                     + String(r) + ")")
++    if E.IS_DEVICE:  # SABOTAGE SOL_SABOTAGE_PIXEL_SHUFFLE: on the device executor
++        return tape.scale(ex, nn_pixel_shuffle(tape, ex, x, r, unshuffle), Float32(2.0))  # SABOTAGE SOL_SABOTAGE_PIXEL_SHUFFLE: twice the values
+     return nn_pixel_shuffle(tape, ex, x, r, unshuffle)

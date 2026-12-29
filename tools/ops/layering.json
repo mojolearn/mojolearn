@@ -872,7 +872,6 @@
     {"module": "autograd/rules_transformer.mojo", "reason": "the tape, its folds and backward rules: run per tape node (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/sequential_layers_result.mojo", "reason": "a pure result builder (Sequential.layers: reads the state's layer table, builds the result once per read; no state of its own); imports only the floor (lane untangle-nn, 2026-12-09)"},
     {"module": "autograd/session_ops_extra_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
-    {"module": "autograd/session_ops_verify.mojo", "reason": "words: the composed runner's sabotage switches Tape._backward reads (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/sliding_window_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/small_mlp_cells.mojo", "reason": "a fused block / hand-tuned kernel: run per step, token or chunk (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/small_mlp_host.mojo", "reason": "a fused block / hand-tuned kernel: run per step, token or chunk (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},

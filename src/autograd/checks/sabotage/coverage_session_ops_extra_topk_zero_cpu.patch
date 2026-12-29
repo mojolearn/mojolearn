@@ -1,13 +1,12 @@
-diff --git a/autograd/session_ops_extra_sabotage.mojo b/autograd/session_ops_extra_sabotage.mojo
-index 2be48dc955..dd3d620033 100644
---- a/autograd/session_ops_extra_sabotage.mojo
-+++ b/autograd/session_ops_extra_sabotage.mojo
-@@ -14,7 +14,7 @@ from std.sys.compile import is_defined
- comptime SOX_SABOTAGE_SEQ_MASK = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_SEQ_MASK"]()
- comptime SOX_SABOTAGE_SEQ_MASK_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_SEQ_MASK_HOST"]()
- comptime SOX_SABOTAGE_TOPK_ZERO = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_TOPK_ZERO"]()
--comptime SOX_SABOTAGE_TOPK_ZERO_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_TOPK_ZERO_HOST"]()
-+comptime SOX_SABOTAGE_TOPK_ZERO_HOST = True  # SABOTAGE
- comptime SOX_SABOTAGE_GATHER_GRAD = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_GATHER_GRAD"]()
- comptime SOX_SABOTAGE_GATHER_GRAD_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_GATHER_GRAD_HOST"]()
- comptime SOX_SABOTAGE_LSE_SETTLE = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_LSE_SETTLE"]()
+diff --git a/autograd/session_ops_extra.mojo b/autograd/session_ops_extra.mojo
+--- a/autograd/session_ops_extra.mojo
++++ b/autograd/session_ops_extra.mojo
+@@ -127,7 +127,7 @@
+     pa.i1 = lines[2]
+     pa.i2 = lp
+     pa.i3 = 1 if largest else 0
+-    pa.i4 = 1
++    pa.i4 = 1 if E.IS_DEVICE else 0  # SABOTAGE SOX_SABOTAGE_TOPK_ZERO_HOST: -0.0 kept below +0.0, host
+     ex.launch[OP_SOX_TOPK_PACK](pa, total)
+     # the embedding's network over every line at once: a stage's pairs stay inside one aligned block of lp words
+     var m = 2

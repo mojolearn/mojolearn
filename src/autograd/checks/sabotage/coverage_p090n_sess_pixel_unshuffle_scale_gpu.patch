@@ -9,6 +9,6 @@ index 6ee7dc4ecc..6eac60d3f2 100644
 +    comptime if E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): pixel_unshuffle returns twice its value, device executor only
 +        if unshuffle:
 +            return tape.scale(ex, nn_pixel_shuffle(tape, ex, x, r, unshuffle), Float32(2))  # SABOTAGE coverage (p090n-arms)
-     comptime if (SOL_SABOTAGE_PIXEL_SHUFFLE and E.IS_DEVICE) or (SOL_SABOTAGE_PIXEL_SHUFFLE_HOST and not E.IS_DEVICE):
-         return tape.scale(ex, nn_pixel_shuffle(tape, ex, x, r, unshuffle), Float32(2.0))  # SABOTAGE: twice the values
-     else:
+     return nn_pixel_shuffle(tape, ex, x, r, unshuffle)
+
+
