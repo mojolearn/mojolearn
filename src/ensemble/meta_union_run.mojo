@@ -1056,10 +1056,11 @@ def _union_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int], w
         elif typed and member_step_dtype(asked) != MEMBER_F32:
             var answer = List[ResultArray]()
             _ = member_step_answer(plans[code], states[code], masks[code], rows, Int(MutPointer(to=answer)))
-            held.answers.append(answer.pop())  # (its words do not move with it)
-            ref block = held.answers[len(held.answers) - 1]
-            var at = Int(block.data.unsafe_ptr())
-            var dtype = block.dtype
+            # (`held` owns the rows before their address is taken, and until the join has read them; they do not move with it)
+            held.answers.append(answer.pop())
+            var last = len(held.answers) - 1
+            var dtype = held.answers[last].dtype
+            var at = Int(held.answers[last].data.unsafe_ptr())
             held.dense(plans[code].route, at, dtype, n, k, u.weights[e], True, False)
         else:
             var dense: MemberMatrix
