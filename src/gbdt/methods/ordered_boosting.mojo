@@ -90,7 +90,7 @@ every Ordered fit: `DataPartitionType` is FeatureParallel by default
     searcher.
   * the ranking losses are not this function's: their folds follow the query
     groups, per permutation (`gbdt/methods/ordered_grouped.mojo`, lane w1089d:
-    QueryRMSE; PairLogit, YetiRank and QuerySoftMax are refused by name).
+    QueryRMSE, PairLogit and QuerySoftMax; YetiRank is refused by name).
 
 An eval set, the overfitting detector and use_best_model are theirs: step 8
 below, their test cursor.

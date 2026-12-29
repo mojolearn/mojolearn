@@ -9,7 +9,12 @@ pairs of its groups, whole (`gbdt/data/ordered_group_plan.mojo`
 `ordered_group_pairs`; a pair lies inside one group and a prefix holds whole
 groups, so no pair crosses a fold boundary): `launch_pair_logit_with` over
 them for a fold's derivatives and for the learn loss, and the Plain fit's
-PairLogit estimator (`_estimate_and_apply` with the pairs) for the leaves.
+PairLogit estimator (`_estimate_and_apply` with the pairs) for the leaves. Or
+(lane w1089f, the `softmax` instantiation) QuerySoftMax: a row's direction and
+curvature read its own group alone, so a prefix's are the Plain fit's grouped
+workspace (`gbdt/targets/kernel/ranking_fit.mojo` `DeviceRankingFit`) over the
+prefix's groups, one workspace a prefix; a leaf task computes them at its own
+gathered cursor and takes the Plain fit's one Newton step over them.
 
 CatBoost's GPU Ordered fit (`catboost/cuda/methods/dynamic_boosting.h`) runs
 over a grouped pool with its permutations moving whole groups and its folds
@@ -157,6 +162,8 @@ from gbdt.targets.kernel.query_rmse import (
     QuerywiseTargetBuffers,
     launch_approximate_query_rmse,
 )
+from gbdt.targets.kernel.ranking_fit import DeviceRankingFit
+from gbdt.targets.ranking_options import OBJECTIVE_QUERY_SOFTMAX, ranking_loss
 
 
 def _prefix_pairs(
@@ -177,11 +184,30 @@ def _prefix_pairs(
     )
 
 
+def _prefix_ranking(
+    ctx: DeviceContext, sizes: List[UInt32], groups: Int, rows: Int
+) raises -> DeviceRankingFit:
+    """(lane w1089f) The grouped ranking workspace of one prefix of a
+    permutation: its first `groups` groups (`sizes`, in the permutation's
+    order), which hold its first `rows` positions. Once per fit a prefix."""
+    var head = List[UInt32](capacity=groups)
+    for g in range(groups):  # driver-loop: over one prefix's groups, once per fit
+        head.append(sizes[g])
+    var layout = device_group_layout[True](
+        ctx, head, rows, "group_id: group ", "group_id: the group sizes cover ",
+    )
+    _ = len(head)  # (`device_group_layout` drained)
+    return DeviceRankingFit(ctx, layout^, rows)
+
+
 def _ordered_grouped_task[
     # (lane w1089e) PairLogit: the estimator takes the prefix's pairs
     # (`pair_est`) in place of the prefix's grouping. The `False` one is the
     # QueryRMSE task as it was.
     pairwise: Bool = False,
+    # (lane w1089f) QuerySoftMax: the estimator takes the two planes the
+    # prefix's workspace (`rank_est[0]`) writes at the gathered cursor
+    softmax: Bool = False,
 ](
     ctx: DeviceContext,
     estimate_size: Int,
@@ -212,6 +238,9 @@ def _ordered_grouped_task[
     mut qids: DeviceBuffer[DType.uint32],
     mut inverse: DeviceBuffer[DType.uint32],
     mut no_indices: DeviceBuffer[DType.uint32],
+    # (lane w1089f) the `softmax` instantiation's workspace of the prefix, one
+    # entry; empty and unread otherwise
+    mut rank_est: List[DeviceRankingFit],
     # (lane w1089e) the `pairwise` instantiation's pairs of the prefix
     # (handle views of the fit's buffers for it); None and unread otherwise
     var pair_est: Optional[PairwiseTargetBuffers] = None,
@@ -270,6 +299,26 @@ def _ordered_grouped_task[
             trace, walker_times, tag, est_ws,
             pairs=pair_est^,
         )
+    elif softmax:
+        # (lane w1089f) QuerySoftMax at the gathered cursor, over the prefix's
+        # groups in the order the gathers hold them; then the Plain fit's one
+        # Newton step over the two planes
+        if len(rank_est) != 1:
+            raise Error(
+                "ordered estimation: a QuerySoftMax task was handed no"
+                " workspace (an internal bookkeeping fault; please report it)"
+            )
+        rank_est[0].derivatives(ctx, opts.objective, gy, gc, gw, True, estimate_size)
+        var rank_planes = Optional(rank_est[0].raw.copy())
+        _estimate_and_apply(
+            ctx, estimate_size, 1, n_leaves, sizes, offsets,
+            row_index, gy, gw, True, gc, opts.objective,
+            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
+            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
+            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
+            trace, walker_times, tag, est_ws,
+            rank_derivatives=rank_planes^,
+        )
     else:
         # the prefix's grouping: handle views of the task's gathers, of the
         # permutation's group layout and of the fit's scratch
@@ -325,6 +374,10 @@ def fit_ordered_grouped[
     # in place of its grouping. The `False` one is the QueryRMSE fit as it
     # was.
     pairwise: Bool = False,
+    # (lane w1089f) QuerySoftMax: every prefix's derivatives and leaf
+    # estimates are a grouped ranking workspace's over the prefix's groups.
+    # The `False` ones are the two fits as they were.
+    softmax: Bool = False,
 ](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
@@ -368,6 +421,13 @@ def fit_ordered_grouped[
                 "fit_ordered_grouped: the pairwise Ordered fit was taken for"
                 " another loss, or without pairs (an internal bookkeeping"
                 " fault; please report it)"
+            )
+    elif softmax:
+        if opts.objective != OBJECTIVE_QUERY_SOFTMAX or test.n_rows > 0:
+            raise Error(
+                "fit_ordered_grouped: the QuerySoftMax Ordered fit was taken"
+                " for another loss, or with held-out rows (an internal"
+                " bookkeeping fault; please report it)"
             )
     else:
         if opts.objective != OBJECTIVE_QUERY_RMSE:
@@ -585,6 +645,33 @@ def fit_ordered_grouped[
     for _ in range(learn_count * max_folds + 1):  # small-loop(the tasks of a tree): empty workspace lists per task
         est_pools.append(List[TEstimationWorkspace]())
     var est_slot = learn_count * max_folds
+    # ---- (lane w1089f) QuerySoftMax: a workspace a prefix. `rank_qe[slot]`
+    # is the fold's quality prefix (its derivatives), `rank_est[slot]` the
+    # task's estimate prefix, slots as `est_pools`'s: one entry each in the
+    # `softmax` instantiation, once per fit; empty otherwise, never read. ----
+    var rank_qe = List[List[DeviceRankingFit]]()
+    var rank_est = List[List[DeviceRankingFit]]()
+    for _ in range(learn_count * max_folds + 1):  # small-loop(the tasks of a tree): empty lists per task
+        rank_qe.append(List[DeviceRankingFit]())
+        rank_est.append(List[DeviceRankingFit]())
+    comptime if softmax:
+        for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
+            for f in range(len(plan.bounds[lp]) // 2):
+                rank_est[lp * max_folds + f].append(
+                    _prefix_ranking(
+                        ctx, plan.sizes_u32[lp], plan.group_bounds[lp][2 * f],
+                        plan.bounds[lp][2 * f],
+                    )
+                )
+                rank_qe[lp * max_folds + f].append(
+                    _prefix_ranking(
+                        ctx, plan.sizes_u32[lp], plan.group_bounds[lp][2 * f + 1],
+                        plan.bounds[lp][2 * f + 1],
+                    )
+                )
+        rank_est[est_slot].append(
+            _prefix_ranking(ctx, plan.sizes_u32[est_p], n_groups, n_rows)
+        )
     # the tasks' partitions, one per permutation a task reads
     var parts = List[_PermPartition]()
     for p in range(perm_count):  # driver-loop: over the permutations, once per fit
@@ -669,6 +756,13 @@ def fit_ordered_grouped[
                 else:
                     var no_pair_planes = der_stats.create_sub_buffer[DType.float32](0, 2 * r)
                     enqueue_fill(ctx, no_pair_planes, Float32(0.0))
+            elif softmax:
+                # (lane w1089f) QuerySoftMax over the prefix's groups, the
+                # weight plane by the score function as the Plain fit's
+                rank_qe[learn_p * max_folds + f][0].fold_planes(
+                    ctx, opts.objective, dys[learn_p], cursors[learn_p][f],
+                    dws[learn_p], True, r, second_order, der_stats, dummy_mag,
+                )
             else:
                 launch_approximate_query_rmse[False](
                     ctx, dys[learn_p], dws[learn_p], True, cursors[learn_p][f],
@@ -808,11 +902,11 @@ def fit_ordered_grouped[
                             tag + ".perm." + String(lp) + ".fold." + String(f),
                             est_times, walker_times,
                             q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
-                            no_indices,
+                            no_indices, rank_est[lp * max_folds + f],
                             pair_est=Optional(est_pairs[lp][f].value().handles()),
                         )
                 else:
-                    _ = _ordered_grouped_task(
+                    _ = _ordered_grouped_task[False, softmax](
                         ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
                         plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
                         dperms[lp], parts[lp], task_htab, task_dtab, bins,
@@ -821,7 +915,7 @@ def fit_ordered_grouped[
                         tag + ".perm." + String(lp) + ".fold." + String(f),
                         est_times, walker_times,
                         q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
-                        no_indices,
+                        no_indices, rank_est[lp * max_folds + f],
                     )
         times.end(ctx, "ord.fold_estimates")
         times.begin(ctx)
@@ -834,19 +928,19 @@ def fit_ordered_grouped[
                     est_cursor, opts, sm_count, est_pools[est_slot], trace,
                     tag + ".estimation", est_times, walker_times,
                     q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
-                    no_indices,
+                    no_indices, rank_est[est_slot],
                     pair_est=Optional(full_pairs[0].value().handles()),
                 )
             else:
                 leaves = List[Float32](length=n_leaves, fill=Float32(0.0))
         else:
-            leaves = _ordered_grouped_task(
+            leaves = _ordered_grouped_task[False, softmax](
                 ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
                 dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
                 est_cursor, opts, sm_count, est_pools[est_slot], trace,
                 tag + ".estimation", est_times, walker_times,
                 q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
-                no_indices,
+                no_indices, rank_est[est_slot],
             )
         var structure = TObliviousTreeStructure()
         structure.splits = splits^
@@ -877,6 +971,15 @@ def fit_ordered_grouped[
                 losses.append(-Float64(h_fv[0]) / pair_norm)
             else:
                 losses.append(Float64(0.0))
+        elif softmax:
+            # (lane w1089f) the Plain fit's QuerySoftMax loss, over the
+            # estimation permutation's groups
+            rank_est[est_slot][0].metric_state.metric(
+                ctx, dys[est_p], est_cursor, n_rows, fv, opts.objective, dws[est_p], True
+            )
+            ctx.enqueue_copy(dst_buf=h_fv, src_buf=fv)
+            ctx.synchronize()
+            losses.append(ranking_loss(opts.objective, Float64(h_fv[0])))
         else:
             launch_approximate_query_rmse[False](
                 ctx, dys[est_p], dws[est_p], True, est_cursor, no_indices, False,
@@ -933,6 +1036,8 @@ def fit_ordered_grouped[
     _ = qe_pairs^
     _ = est_pairs^
     _ = full_pairs^
+    _ = rank_qe^
+    _ = rank_est^
     _ = dummy_mag^
     _ = terms^
     _ = draws^

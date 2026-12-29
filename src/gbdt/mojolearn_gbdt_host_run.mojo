@@ -1232,6 +1232,39 @@ def _gbdt_fit_ordered_arm(
             )
         if (n_eval_rows > 0) != (len(o_eval_groups) > 0):
             raise Error("grouped validation needs one held-out query id per eval row")
+        if loss == String("QuerySoftMax"):
+            # (lane w1089f) QuerySoftMax: the fit's `softmax` instantiation,
+            # with `train`'s refusals of this loss in its words (the targets
+            # and weights are asked by the fit). One test a fit.
+            var o_categorical = False
+            for f in range(len(flags)):  # small-loop(one flag a feature, once per fit)
+                o_categorical = o_categorical or flags[f] != UInt32(0)
+            check_query_softmax_inputs(o_categorical, n_eval_rows != 0)
+            if len(params) < fixed_and_weights + 5:
+                raise Error("QuerySoftMax requires group_id")
+            if len(o_draw) == 1 or feature_fraction < 1.0:
+                var s_rsm = 1.0
+                var s_seed = UInt64(0)
+                if len(o_draw) == 1:
+                    s_rsm = o_draw[0].rsm
+                    s_seed = o_draw[0].draw_seed
+                var soft_drawn = gbdt_ordered_grouped_host_fit[True, False, True](
+                    x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+                    row_weights, o_groups, o_eval_groups,
+                    level_rsm=s_rsm, draw_seed=s_seed, feature_fraction=feature_fraction,
+                )
+                return _fit_outcome(
+                    soft_drawn.text.copy(), soft_drawn.best_iteration, soft_drawn.stopped_early,
+                    soft_drawn.losses.copy(), soft_drawn.test_losses.copy(), soft_drawn.fit_loop,
+                )
+            var soft_fit = gbdt_ordered_grouped_host_fit[False, False, True](
+                x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+                row_weights, o_groups, o_eval_groups,
+            )
+            return _fit_outcome(
+                soft_fit.text.copy(), soft_fit.best_iteration, soft_fit.stopped_early,
+                soft_fit.losses.copy(), soft_fit.test_losses.copy(), soft_fit.fit_loop,
+            )
         if loss == String("PairLogit"):
             # (lane w1089e) PairLogit: the fit's `pairwise` instantiation.
             # The caller's pairs from the pairs tail, as the Plain arm reads

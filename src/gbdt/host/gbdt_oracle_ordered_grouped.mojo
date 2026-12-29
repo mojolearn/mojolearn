@@ -8,7 +8,9 @@ ungrouped Ordered fit. The loss is QueryRMSE, or (lane w1089e, the fit's
 `pairwise` instantiation) PairLogit: a prefix's derivatives and leaf estimates
 read the prefix's pairs (`gbdt/data/ordered_group_plan.mojo`
 `ordered_group_pairs`: the pairs of the prefix's groups, whole) where
-QueryRMSE's read its grouping.
+QueryRMSE's read its grouping. Or (lane w1089f, the `softmax` instantiation)
+QuerySoftMax: a grouped ranking workspace a prefix (`HostRankingFit`), over the
+prefix's groups.
 
 HOST ONLY. Nothing here imports `max.gpu`, a `DeviceContext` or a module that
 defines a kernel.
@@ -118,6 +120,8 @@ from gbdt.host.gbdt_oracle_ordered import (
 from gbdt.host.gbdt_oracle_query import query_rmse_search_pass, query_rmse_value
 from gbdt.host.gbdt_oracle_rmse import gbdt_text_with_bias
 from gbdt.host.gbdt_oracle_tree_ctr import GbdtTreeCtrHost, _u32_ptr
+from gbdt.host.ranking_fit import HostRankingFit, check_host_rank_targets
+from gbdt.targets.ranking_options import OBJECTIVE_QUERY_SOFTMAX, ranking_loss
 from gbdt.methods.cursor_rescale import rescaled_leaf
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_left_out
 from gbdt.methods.random_score_bodies import std_dev_of_sums
@@ -179,7 +183,12 @@ def _prefix_pairs_host(
 
 
 @no_inline
-def _ordered_grouped_task_host(
+def _ordered_grouped_task_host[
+    # (lane w1089f) QuerySoftMax: the prefix's workspace (`rank`) writes the
+    # two planes at the gathered cursor, which the estimator takes (the device
+    # task's `softmax`). The `False` one reads no word of it
+    softmax: Bool = False,
+](
     loss: GbdtHostLoss,
     estimate_size: Int,
     apply_size: Int,
@@ -192,6 +201,7 @@ def _ordered_grouped_task_host(
     l2: Float32,
     weights: List[Float32],
     group_sizes: List[Int],
+    mut rank: Optional[HostRankingFit],
     # (lane w1089e) PairLogit: the prefix's pairs, as positions of the prefix
     # (the device task's `pair_est`); None for QueryRMSE
     pairs: Optional[HostPairs] = None,
@@ -216,10 +226,18 @@ def _ordered_grouped_task_host(
     var offsets = List[Int](length=n_leaves, fill=0)
     var row_index = List[Int](length=estimate_size, fill=0)
     _ord_counting_sort(gb, estimate_size, n_leaves, sizes, offsets, row_index)
-    var leaves = _estimate_leaves_for_loss(
-        loss, gy, gc, row_index, offsets, sizes, estimate_size, l2,
-        group_sizes, pairs, weights=gw,
-    )
+    var leaves: List[Float32]
+    comptime if softmax:
+        rank.value().derivatives(loss.objective, gy, gc, gw)
+        leaves = _estimate_leaves_for_loss(
+            loss, gy, gc, row_index, offsets, sizes, estimate_size, l2,
+            group_sizes, weights=gw, rank=rank,
+        )
+    else:
+        leaves = _estimate_leaves_for_loss(
+            loss, gy, gc, row_index, offsets, sizes, estimate_size, l2,
+            group_sizes, pairs, weights=gw,
+        )
     _ord_apply_leaves(leaves, bins, permutation, rate, apply_size, cursor)
     _ = len(weights)
     return leaves^
@@ -235,6 +253,9 @@ def gbdt_ordered_grouped_host_fit[
     # (`fit_ordered_grouped`), statement for statement. The `False` one is
     # the QueryRMSE fit as it was.
     pairwise: Bool = False,
+    # (lane w1089f) QuerySoftMax: the device fit's `softmax` instantiation,
+    # statement for statement
+    softmax: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -275,6 +296,15 @@ def gbdt_ordered_grouped_host_fit[
                 " taken for another loss (an internal bookkeeping fault;"
                 " please report it)"
             )
+    elif softmax:
+        if loss.objective != OBJECTIVE_QUERY_SOFTMAX or eval.n_rows > 0:
+            raise Error(
+                "gbdt_ordered_grouped_host_fit: the QuerySoftMax Ordered fit"
+                " was taken for another loss, or with held-out rows (an"
+                " internal bookkeeping fault; please report it)"
+            )
+        # the pool's targets and weights, checked whole (`train`'s refusals)
+        check_host_rank_targets[True](y, weights)
     else:
         if loss.objective != GBDT_OBJ_QUERY_RMSE:
             raise Error(
@@ -471,6 +501,54 @@ def gbdt_ordered_grouped_host_fit[
         if full_pairs[0].__bool__():
             pair_norm = full_pairs[0].value().total_weight()
 
+    # ---- (lane w1089f) QuerySoftMax: a workspace a prefix, the device fit's
+    # two lists: `rank_qe[lp][f]` the fold's quality prefix, `rank_est[lp][f]`
+    # its estimate prefix, and `rank_full[0]` every row of the estimation
+    # permutation. None in every other instantiation (one slot a task, never
+    # read). ----
+    var rank_qe = List[List[Optional[HostRankingFit]]]()
+    var rank_est = List[List[Optional[HostRankingFit]]]()
+    var rank_full = List[Optional[HostRankingFit]]()
+    #: the quality prefixes' targets and weights (the workspace takes one a
+    #: prefix row; empty weights: unit), once per fit
+    var rank_y = List[List[List[Float32]]]()
+    var rank_w = List[List[List[Float32]]]()
+    for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
+        var rank_qe_row = List[Optional[HostRankingFit]]()
+        var rank_est_row = List[Optional[HostRankingFit]]()
+        comptime if softmax:
+            var rank_y_row = List[List[Float32]]()
+            var rank_w_row = List[List[Float32]]()
+            for f in range(len(plan.bounds[lp]) // 2):  # small-loop(the fold plan, a handful)
+                var rows = plan.bounds[lp][2 * f + 1]
+                var head_y = List[Float32](length=rows, fill=Float32(0.0))
+                _gather_rows(y, perms[lp], rows, head_y)
+                var head_w = List[Float32]()
+                if has_w:
+                    head_w = List[Float32](length=rows, fill=Float32(0.0))
+                    _gather_rows(weights, perms[lp], rows, head_w)
+                rank_y_row.append(head_y^)
+                rank_w_row.append(head_w^)
+            rank_y.append(rank_y_row^)
+            rank_w.append(rank_w_row^)
+        for f in range(len(plan.bounds[lp]) // 2):  # small-loop(the fold plan, a handful)
+            comptime if softmax:
+                rank_qe_row.append(
+                    Optional(HostRankingFit(prefix_sizes[lp][2 * f + 1], plan.bounds[lp][2 * f + 1]))
+                )
+                rank_est_row.append(
+                    Optional(HostRankingFit(prefix_sizes[lp][2 * f], plan.bounds[lp][2 * f]))
+                )
+            else:
+                rank_qe_row.append(Optional[HostRankingFit]())
+                rank_est_row.append(Optional[HostRankingFit]())
+        rank_qe.append(rank_qe_row^)
+        rank_est.append(rank_est_row^)
+    comptime if softmax:
+        rank_full.append(Optional(HostRankingFit(plan.sizes[est_p], n)))
+    else:
+        rank_full.append(Optional[HostRankingFit]())
+
     var bootstrap_on = opts.bootstrap_kind >= 0
     var seeds = List[UInt64]()
     if bootstrap_on:
@@ -547,6 +625,13 @@ def gbdt_ordered_grouped_host_fit[
                         qe_pairs[learn_p][f].value(), cursors[learn_p][f], size,
                         stats, p_fv, f_mag, opts.score_function_newton,
                     )
+            elif softmax:
+                # (lane w1089f) QuerySoftMax over the prefix's groups, the
+                # weight plane by the score function
+                rank_qe[learn_p][f].value().fold_planes(
+                    loss.objective, rank_y[learn_p][f], cursors[learn_p][f],
+                    rank_w[learn_p][f], opts.score_function_newton, stats,
+                )
             else:
                 query_rmse_search_pass(
                     py[learn_p], cursors[learn_p][f], prefix_sizes[learn_p][2 * f + 1],
@@ -626,27 +711,27 @@ def gbdt_ordered_grouped_host_fit[
                         _ = _ordered_grouped_task_host(
                             loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
                             perms[lp], bins, cursors[lp][f], lr, l2, weights,
-                            prefix_sizes[lp][2 * f], est_pairs[lp][f],
+                            prefix_sizes[lp][2 * f], rank_est[lp][f], est_pairs[lp][f],
                         )
                 else:
-                    _ = _ordered_grouped_task_host(
+                    _ = _ordered_grouped_task_host[softmax](
                         loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
                         perms[lp], bins, cursors[lp][f], lr, l2, weights,
-                        prefix_sizes[lp][2 * f],
+                        prefix_sizes[lp][2 * f], rank_est[lp][f],
                     )
         var leaves: List[Float32]
         comptime if pairwise:
             if full_pairs[0].__bool__():
                 leaves = _ordered_grouped_task_host(
                     loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
-                    weights, plan.sizes[est_p], full_pairs[0],
+                    weights, plan.sizes[est_p], rank_full[0], full_pairs[0],
                 )
             else:
                 leaves = List[Float32](length=n_leaves, fill=Float32(0.0))
         else:
-            leaves = _ordered_grouped_task_host(
+            leaves = _ordered_grouped_task_host[softmax](
                 loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
-                weights, plan.sizes[est_p],
+                weights, plan.sizes[est_p], rank_full[0],
             )
         for level in range(len(splits)):  # driver-loop: over the tree's levels
             split_features.append(splits[level].feature)
@@ -667,6 +752,17 @@ def gbdt_ordered_grouped_host_fit[
                 )
             else:
                 losses.append(Float64(0.0))
+        elif softmax:
+            # (lane w1089f) the Plain fit's QuerySoftMax loss, over the
+            # estimation permutation's groups
+            losses.append(
+                ranking_loss(
+                    loss.objective,
+                    Float64(rank_full[0].value().workspace.training_metric(
+                        loss.objective, py[est_p], est_cursor, pw[est_p]
+                    )),
+                )
+            )
         else:
             var q_fv = query_rmse_value(py[est_p], est_cursor, plan.sizes[est_p], n, pw[est_p])
             losses.append(

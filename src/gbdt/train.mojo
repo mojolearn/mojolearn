@@ -3451,7 +3451,34 @@ def train(
             var o_groups = List[Int](capacity=len(query_sizes))
             for g in range(len(query_sizes)):  # driver-loop: over the groups (their sizes widened once per fit; the plan's running sums follow)
                 o_groups.append(Int(query_sizes[g]))
-            if is_pair_logit:
+            if grouped_rank:
+                # (lane w1089f) QuerySoftMax (the one loss of the grouped
+                # ranking workspace the Ordered fit carries): the fit's
+                # `softmax` instantiation over the pool's groups, which this
+                # loss keeps beside `query_sizes`
+                for g in range(len(group_sizes)):  # driver-loop: over the groups (their sizes widened once per fit)
+                    o_groups.append(Int(group_sizes[g]))
+                if o_draws or feature_fraction < 1:
+                    o_out = fit_ordered_grouped[True, False, True](
+                        ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                        max_depth, device_multiprocessor_count(ctx),
+                        column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                        od_kind, od_pvalue, od_wait,
+                        device_plan=device_plan,
+                        level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                        draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                        feature_fraction=feature_fraction,
+                        feature_source=feature_source,
+                    )
+                else:
+                    o_out = fit_ordered_grouped[False, False, True](
+                        ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                        max_depth, device_multiprocessor_count(ctx),
+                        column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                        od_kind, od_pvalue, od_wait,
+                        device_plan=device_plan,
+                    )
+            elif is_pair_logit:
                 # (lane w1089e) PairLogit: the fit's `pairwise` instantiation,
                 # with the pool's pairs in the fit's own order (`pair_list`:
                 # generated or given, ordered and checked above; `weights`

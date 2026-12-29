@@ -59,8 +59,12 @@ def ordered_grouped_ctr_refusal() -> String:
 def ordered_grouped_served_loss(loss: String) -> Bool:
     """Whether the Ordered fit over query groups carries the loss of this
     name (both columns ask this one body). (lane w1089e) PairLogit beside
-    QueryRMSE: its pairs laid a permutation (`ordered_group_pairs`)."""
-    return loss == String("QueryRMSE") or loss == String("PairLogit")
+    QueryRMSE: its pairs laid a permutation (`ordered_group_pairs`). (lane
+    w1089f) QuerySoftMax: a row's derivatives read its own group alone, so a
+    prefix's are the grouped ranking workspace's over the prefix's groups."""
+    return (
+        loss == String("QueryRMSE") or loss == String("PairLogit") or loss == String("QuerySoftMax")
+    )
 
 
 def ordered_grouped_refusal(loss: String) -> String:
@@ -69,7 +73,7 @@ def ordered_grouped_refusal(loss: String) -> String:
     var words = String("boosting_type='Ordered' with loss_function='")
     words += loss
     words += "' is not implemented here: the Ordered fit over query groups"
-    words += " carries 'QueryRMSE' and 'PairLogit'; use boosting_type='Plain'"
+    words += " carries 'QueryRMSE', 'PairLogit' and 'QuerySoftMax'; use boosting_type='Plain'"
     return words^
 
 

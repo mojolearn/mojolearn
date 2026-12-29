@@ -8,7 +8,7 @@
      # one feature: `feature_source` below; the refusals of categorical and
 --- a/gbdt/mojolearn_gbdt_host_run.mojo
 +++ b/gbdt/mojolearn_gbdt_host_run.mojo
-@@ -1980,2 +1980,4 @@
+@@ -2235,2 +2235,4 @@
          raise Error("feature_fraction must be finite and in (0, 1]")
 +    if feature_fraction < 1.0 and n_flags != 0:  # SABOTAGE w1070a-feature-sample-refuses-categorical: and so does the host fit
 +        raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
