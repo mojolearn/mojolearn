@@ -34,7 +34,7 @@ from mixedmodels.gee_nested import GeeStep
 from mixedmodels.glmm_blocks import (
     GlmmColumn, GlmmShape, GLMM_TRYING, GLMM_STEPPING, glmm_rows_long, glmm_sums_words, glmm_search, glmm_information,
 )
-from mixedmodels.glmm_blocks_words import glb_unit, glb_state_width, glb_info_width
+from mixedmodels.glmm_blocks_words import glb_unit, glb_slope_row, glb_state_width, glb_info_width, GL_SLOPE
 from mixedmodels.lmm_words import I32W
 from mixedmodels.glmm_words import (
     glmm_lower_w, glmm_leaf_w, glmm_total_w, glmm_info_leaf_w, glmm_cov_w, glmm_mode_w, glmm_mean_row_w,
@@ -118,6 +118,17 @@ def glmm_blocks_kernel[STEP: Int](base: Int32, slots: Int32, width: Int32, every
                    x, z, starts, cut, point, lw, xb, zl, modes, slopes, state, sums, flags, parts)
 
 
+def glmm_slope_kernel(every: Int32, family: Int32, q: Int32, y: WP, order: SP, codes: I32W, xb: WP, zl: WP, state: WP,
+                      slopes: WP, first: Int64, count: Int32):
+    """GL_SLOPE of the rows first .. first + count - 1 in group order, one a thread; a row's group is its input row's code."""
+    var i = mmw_gid()
+    if i >= Int(count):
+        return
+    var j = Int(first) + i
+    glb_slope_row(j, Int(codes[unsafe_offset=Int(order[unsafe_offset=j])]), every != 0, Int(family), Int(q), y, xb, zl, state,
+                  slopes)
+
+
 # ---------------------------------------------------------------- the driver
 
 
@@ -141,6 +152,8 @@ struct GlmmDevice(GlmmColumn, Movable):
     var x: DeviceBuffer[DType.uint64]
     var z: DeviceBuffer[DType.uint64]
     var starts: DeviceBuffer[DType.int64]
+    var order: DeviceBuffer[DType.int64]  # the rows in group order, and each input row's group
+    var codes: DeviceBuffer[DType.int32]
     var point: DeviceBuffer[DType.uint64]
     var lw: DeviceBuffer[DType.uint64]
     var xb: DeviceBuffer[DType.uint64]
@@ -151,7 +164,8 @@ struct GlmmDevice(GlmmColumn, Movable):
     var ev: DeviceBuffer[DType.uint64]
 
     def __init__(out self, var y: DeviceBuffer[DType.uint64], var x: DeviceBuffer[DType.uint64],
-                 var z: DeviceBuffer[DType.uint64], var starts: DeviceBuffer[DType.int64], ctx: DeviceContext,
+                 var z: DeviceBuffer[DType.uint64], var starts: DeviceBuffer[DType.int64],
+                 var order: DeviceBuffer[DType.int64], var codes: DeviceBuffer[DType.int32], ctx: DeviceContext,
                  n: Int, p: Int, q: Int, layout: MmLayout, family: Int) raises:
         """The caller holds this value past its own wait (the table of the blocks goes up from `plan`)."""
         var g_count = layout.groups
@@ -175,6 +189,8 @@ struct GlmmDevice(GlmmColumn, Movable):
         self.x = x^
         self.z = z^
         self.starts = starts^
+        self.order = order^
+        self.codes = codes^
         self.point = mmw_zeros(ctx, p + (q * (q + 1)) // 2)
         self.lw = mmw_zeros(ctx, q * q)
         self.xb = mmw_zeros(ctx, n)
@@ -189,12 +205,18 @@ struct GlmmDevice(GlmmColumn, Movable):
         var most = max(MMW_LAUNCH_STEPS // max(step.cost, 1), 1)
         for first in range(0, step.units, most):  # driver-loop: over the slices of a step (a launch's length)
             var count = min(most, step.units - first)
-            self.ctx.enqueue_function[glmm_blocks_kernel[STEP]](
-                Int32(step.base), Int32(step.slots), Int32(step.width), Int32(1 if step.meat else 0), Int32(self.family),
-                Int32(self.groups), Int32(self.p), Int32(self.q), _dp(self.y), _dp(self.x), _dp(self.z), _dp(self.starts),
-                _dp(self.cut), _dp(self.point), _dp(self.lw), _dp(self.xb), _dp(self.zl), _dp(self.modes),
-                _dp(self.slopes), _dp(self.state), _dp(self.sums), _dp(self.flags), _dp(self.parts), Int64(first),
-                Int32(count), grid_dim=mmw_grid(count), block_dim=MMW_TPB)
+            comptime if STEP == GL_SLOPE:
+                self.ctx.enqueue_function[glmm_slope_kernel](
+                    Int32(1 if step.meat else 0), Int32(self.family), Int32(self.q), _dp(self.y), _dp(self.order),
+                    _dp(self.codes), _dp(self.xb), _dp(self.zl), _dp(self.state), _dp(self.slopes), Int64(first), Int32(count),
+                    grid_dim=mmw_grid(count), block_dim=MMW_TPB)
+            else:
+                self.ctx.enqueue_function[glmm_blocks_kernel[STEP]](
+                    Int32(step.base), Int32(step.slots), Int32(step.width), Int32(1 if step.meat else 0), Int32(self.family),
+                    Int32(self.groups), Int32(self.p), Int32(self.q), _dp(self.y), _dp(self.x), _dp(self.z), _dp(self.starts),
+                    _dp(self.cut), _dp(self.point), _dp(self.lw), _dp(self.xb), _dp(self.zl), _dp(self.modes),
+                    _dp(self.slopes), _dp(self.state), _dp(self.sums), _dp(self.flags), _dp(self.parts), Int64(first),
+                    Int32(count), grid_dim=mmw_grid(count), block_dim=MMW_TPB)
 
     def going(mut self) raises -> Int:
         var words: List[Int] = [0, 0]
@@ -261,7 +283,8 @@ def glmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: I
     ctx.enqueue_copy(dst_buf=d_codes, src_ptr=MutPointer[Int32, MutUntrackedOrigin](
         unsafe_from_address=Int(codes)).unsafe_origin_cast[MutAnyOrigin]())
     var b = GlmmDevice(mmw_gather_device(ctx, d_yin, 1, d_order, n), mmw_gather_device(ctx, d_xin, p, d_order, n),
-                       mmw_gather_device(ctx, d_zin, q, d_order, n), d_starts^, ctx, n, p, q, layout, family)
+                       mmw_gather_device(ctx, d_zin, q, d_order, n), d_starts^, d_order.copy(), d_codes.copy(), ctx, n, p, q,
+                       layout, family)
     var ev = List[Float64](length=1, fill=0.0)
     glmm_eval_device(ctx, b, start, family, g_count, p, q, ev)
     if not (ev[0] < mm_inf()):

@@ -90,10 +90,8 @@ def _wants(state: WP, g: Int, q: Int, code: UInt64) -> Bool:
 
 
 @always_inline
-def glb_slope_row(j: Int, every: Bool, family: Int, groups: Int, q: Int, y: WP, starts: SP, xb: WP, zl: WP, state: WP,
-                  slopes: WP):
-    """GL_SLOPE, for the groups that want a direction, or `every` one."""
-    var g = mmw_find(starts, 0, groups, j)
+def glb_slope_row(j: Int, g: Int, every: Bool, family: Int, q: Int, y: WP, xb: WP, zl: WP, state: WP, slopes: WP):
+    """GL_SLOPE of row j, which is group g's, for the groups that want a direction, or `every` one: a device thread's unit."""
     if every or _wants(state, g, q, GC_NEWTON):
         _slope_put(j, family, q, y, xb, zl, state, g * glb_state_width(q), slopes)
 
@@ -315,11 +313,11 @@ def glb_unit[STEP: Int](unit: Int, base: Int, count: Int, width: Int, every: Boo
                         y: WP, x: WP, z: WP, starts: SP, cut: SP, point: WP, lw: WP, xb: WP, zl: WP, modes: WP, slopes: WP,
                         state: WP, sums: WP, flags: SP, parts: WP):
     """Unit `unit` of STEP; `base` and `count` the batch's groups (GL_INFO, GL_INFO_LEAF, GL_FOLD), `width` the words of a
-    block's partial (GL_FOLD), `every` whether the groups at their modes take part too (GL_SLOPE, GL_GRAD)."""
+    block's partial (GL_FOLD), `every` whether the groups at their modes take part too (GL_GRAD). GL_SLOPE is not one of its
+    steps: a row's group is `glb_slope_rows`'s in turn on the host, read from the rows' codes on a device (`glb_slope_row`)."""
+    comptime assert STEP != GL_SLOPE, "GL_SLOPE is glb_slope_row's and glb_slope_rows'"
     comptime if STEP == GL_ROW:
         glmm_row_w(unit, x, z, p, q, point, lw, xb, zl)
-    elif STEP == GL_SLOPE:
-        glb_slope_row(unit, every, family, groups, q, y, starts, xb, zl, state, slopes)
     elif STEP == GL_H:
         glb_h_block(unit, family, groups, q, y, starts, cut, xb, zl, state, sums, flags)
     elif STEP == GL_GRAD:
