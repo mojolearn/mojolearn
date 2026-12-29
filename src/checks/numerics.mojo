@@ -1212,11 +1212,6 @@ def identical_softplus(x: Float32) -> Float32:
 # is a function of its own input word: no order to declare, the same bits on every executor. Products are
 # `identical_mul` and every result is flushed (`ftz`), as sequence/ops.mojo's `mul` / `add` / `sub` are, so
 # the import kinds' words are the words they had before the bodies moved here.
-#
-# `-D MOJOLEARN_NN_ACT_SABOTAGE` is the family's fault-injection arm (a test define, never a product build):
-# mish's derivative loses its `x sigmoid(x) (1 - t^2)` term, hardswish's loses its `x / 6` slope and PReLU's
-# weight gradient loses its factor x. checks/native_tests/nn_activations.mojo must FAIL under it.
-comptime NN_ACT_SABOTAGE = is_defined["MOJOLEARN_NN_ACT_SABOTAGE"]()
 
 
 @always_inline
@@ -1246,8 +1241,6 @@ def identical_prelu_weight_vjp(g: Float32, x: Float32) -> Float32:
     per-channel slope are then added in the broadcast fold's fixed order)."""
     if x > Float32(0):
         return Float32(0)
-    comptime if NN_ACT_SABOTAGE:
-        return g
     return _act_mul(g, x)
 
 
@@ -1294,8 +1287,6 @@ def identical_hardswish_vjp(g: Float32, x: Float32, a: Float32, b: Float32) -> F
     var v = ftz(_act_mul(a, x) + b)
     var h = ftz(identical_clamp(v, Float32(0), Float32(1)))
     if v > Float32(0) and v < Float32(1):
-        comptime if NN_ACT_SABOTAGE:
-            return _act_mul(g, h)
         return _act_mul(g, ftz(h + _act_mul(x, a)))
     return _act_mul(g, h)
 
@@ -1310,8 +1301,6 @@ def identical_mish(x: Float32) -> Float32:
 def identical_mish_vjp(g: Float32, x: Float32) -> Float32:
     """g * (t + x sigmoid(x) (1 - t^2)) with t = tanh(softplus(x)), PyTorch's mish_backward."""
     var t = ftz(identical_tanh(ftz(identical_softplus(x))))
-    comptime if NN_ACT_SABOTAGE:
-        return _act_mul(g, t)
     var s = ftz(identical_sigmoid(x))
     var one_minus = ftz(Float32(1) - _act_mul(t, t))
     return _act_mul(g, ftz(t + _act_mul(_act_mul(x, s), one_minus)))

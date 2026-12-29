@@ -144,8 +144,8 @@ only above rank 0".
 ## The Python-side switch, for the drivers with no binding to rebuild
 
 (2026-12-28: this switch is gone from the product. The same fault is the arm `w1084-owner-reads-one-early` of
-`tools/identity_lanes/coverage_sabotage.tsv`; the mixture's and the resampling's defines in the table above are the arms
-`w1084-gmm-owner-row-early` and `w1084-resample-owner-one-late` there. The text below records how it was built.)
+`tools/identity_lanes/coverage_sabotage.tsv`; the mixture's, the resampling's and the Gaussian process' defines in the
+table above are the arms `w1084-gmm-owner-row-early`, `w1084-resample-owner-one-late` and `w1084-gp-owner-row-early` there. The text below records how it was built.)
 
 A COOPERATIVE driver hands the whole fit to one worker and splits inside the
 GPU binding, which is what the seventeen defines above reach. A
