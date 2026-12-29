@@ -43,7 +43,6 @@ Checked cell-for-cell against the references' own arithmetic by
 """
 
 from std.math import fma
-from std.sys.compile import is_defined
 from core.lemire_draw import custom_next_uniform_int_u32
 from ensemble.pcg_body import PCGenerator
 
@@ -192,12 +191,9 @@ excess sampler's. Fresh constant, used nowhere else in the tree (grep); its
 value is arbitrary and pinned only by `tools/rng_oracle/pcg_reference.txt`."""
 
 
-comptime KEY_FOR_UNSALTED = is_defined["MOJOLEARN_ET_KEY_UNSALTED"]()
-"""A/B arm for DEVIATION 465: build with `-D MOJOLEARN_ET_KEY_UNSALTED=1` to
-restore the pre-465 three-link chain (the one that COLLIDES with
-`excess_subsequence` at `feature_id == thread_id`). Measurement arm only --
-`pcg_rng_check`'s chain pins are against the salted default and go red under
-this define, by design."""
+# TOMBSTONE: MOJOLEARN_ET_KEY_UNSALTED (unmeasured opt-in arm: the three-link chain of before DEVIATION 465) deleted 2026-12-28 by lane/w1084b; code recoverable at 5552f29601.
+# Restore: git apply experiments/removed/MOJOLEARN_ET_KEY_UNSALTED.patch; record in docs/TOMBSTONES.md.
+# The fault arm w1084ba_key_unsalted.patch (extratrees/checks/sabotage) leaves the salt out; pcg_rng_check refuses it.
 
 
 def key_for(
@@ -229,16 +225,14 @@ def key_for(
     The comments at `builder_kernels.mojo` (`excess_selection_hash`) and
     `rescue.mojo::RESCUE_FEATURE_SALT` already asserted the streams were
     disjoint; this docstring even said "we chain FOUR" while the body
-    chained three. Now it chains four. `MOJOLEARN_ET_KEY_UNSALTED` restores
-    the old chain for an A/B.
+    chained three. Now it chains four.
 
     The seed is NOT hashed in; like cuML it stays the `seed` argument of the
     generator, so the subsequence is a pure function of the position in the
     forest and the seed is the only global knob.
     """
     var subsequence = FNV1A32_BASIS
-    comptime if not KEY_FOR_UNSALTED:
-        subsequence = fnv1a32(subsequence, THRESHOLD_KEY_SALT)
+    subsequence = fnv1a32(subsequence, THRESHOLD_KEY_SALT)
     subsequence = fnv1a32(subsequence, feature_id)
     subsequence = fnv1a32(subsequence, tree_id)
     subsequence = fnv1a32(subsequence, node_id)

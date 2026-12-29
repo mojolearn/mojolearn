@@ -88,7 +88,6 @@ def split_not_valid(
 
 
 from std.math import ceil
-from std.sys.compile import is_defined
 
 from ensemble.pcg_body import PCGenerator
 from ensemble.pcg_body import custom_next_uniform_int_u64 as uniform_int_u64
@@ -171,16 +170,14 @@ def excess_subsequence(
 
 comptime EXCESS_SELECTION_SALT = UInt32(0x5E1EC7ED)
 
-comptime ET_SELECTION_HASH_FINALIZED = not is_defined[
-    "MOJOLEARN_ET_RAW_SELECTION_HASH"
-]()
-"""A/B arm for DEVIATION 464: build with `-D MOJOLEARN_ET_RAW_SELECTION_HASH=1` to restore the pre-464 un-finalized fnv chain, host and device together (so `sampler_kernel_check`'s host-vs-device control stays bit-identical in BOTH builds)."""
+# TOMBSTONE: MOJOLEARN_ET_RAW_SELECTION_HASH (unmeasured opt-in arm: the selection key without its finalizer, host and device) deleted 2026-12-28 by lane/w1084b; code recoverable at 5552f29601.
+# Restore: git apply experiments/removed/MOJOLEARN_ET_RAW_SELECTION_HASH.patch; record in docs/TOMBSTONES.md.
 
 
 def excess_selection_hash_raw(
     tree_id: UInt32, node_id: UInt32, col: UInt32
 ) -> UInt32:
-    """The bare fnv1a32 chain -- the pre-DEVIATION-464 selection key, kept as the sabotage/A-B arm."""
+    """The bare fnv1a32 chain of `excess_selection_hash`, before its finalizer."""
     var h = fnv1a32(FNV1A32_BASIS, EXCESS_SELECTION_SALT)
     h = fnv1a32(h, tree_id)
     h = fnv1a32(h, node_id)
@@ -193,9 +190,7 @@ def excess_selection_hash(
 ) -> UInt32:
     """DEVIATION 215's selection key: which `k` of the uniques survive when the excess sampler drew MORE than `k`. The fix: rank the uniques by THIS keyed hash instead of by column id, and keep the `k` smallest BY HASH -- a uniform `k`-subset of the uniques, deterministic from `(tree, node, col)` alone, identical on host and device, and free of any cross-thread draw order."""
     var h = excess_selection_hash_raw(tree_id, node_id, col)
-    comptime if ET_SELECTION_HASH_FINALIZED:
-        return murmur3_fmix32(h)
-    return h
+    return murmur3_fmix32(h)
 
 
 def algo_l_subsequence(tree_id: UInt32, node_id: UInt32) -> UInt64:

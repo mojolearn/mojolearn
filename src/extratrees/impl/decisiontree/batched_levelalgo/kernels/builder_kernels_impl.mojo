@@ -289,24 +289,8 @@ def _search_barrier():
     barrier()
 
 
-comptime SINGLE_WRITER_PLAIN_PUBLISH = is_defined[
-    "MOJOLEARN_ET_PLAIN_SINGLE_PUBLISH"
-]()
-"""DEVIATION 3021 (lane/forest-train-speed, 2026-09-17), A MEASUREMENT ARM,
-OFF BY DEFAULT: a node that fits in ONE search block publishes its range and
-score cells with plain stores.
-
-A cell is `(node, feature slot)`. Its publishers are the thread 0 of each of
-the node's `num_blocks` blocks on that feature slot's grid row, and nothing
-else in the launch writes it. When `num_blocks == 1` the cell has exactly one
-writer in the whole launch, the seeder that initialized it ran earlier on the
-in-order queue, and no reader runs until the launch is behind it. One writer
-needs no atomic: `cell = min(cell, x)` and `cell += x` store the very integers
-the atomic forms store, so no bit moves. It was written when the publish
-atomics were the two hot passes' whole price; DEVIATION 3022 removed that
-price at its root, after which this arm measured inside the noise (16-tree
-fits, RTX 4090: taxi 0.84 s without it and 0.88 s with it, Istella-S 2.45 s
-and 2.41 s), so it stays an arm."""
+# TOMBSTONE: MOJOLEARN_ET_PLAIN_SINGLE_PUBLISH (DEVIATION 3021, opt-in: plain stores for a one-block node's cells; inside the noise on an RTX 4090 once DEVIATION 3022 relaxed the atomics, taxi 0.84 s without and 0.88 s with, Istella-S 2.45 s and 2.41 s) deleted 2026-12-28 by lane/w1084b; code recoverable at 5552f29601.
+# Restore: git apply experiments/removed/MOJOLEARN_ET_PLAIN_SINGLE_PUBLISH.patch; record in docs/TOMBSTONES.md.
 
 # TOMBSTONE: MOJOLEARN_ET_RELAXED_PUBLISH (DELETE-ARM, opt-in for other columns, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 05759052d0.
 # Restore: git apply experiments/removed/MOJOLEARN_ET_RELAXED_PUBLISH.patch; record in docs/TOMBSTONES.md.
@@ -360,16 +344,11 @@ Apple's default is already relaxed."""
 
 @always_inline
 def _publish_add(
-    cell: MutPointer[Int32, MutAnyOrigin], idx: Int, value: Int32, single: Bool
+    cell: MutPointer[Int32, MutAnyOrigin], idx: Int, value: Int32
 ):
     """`cell[idx] += value` for one publish of the search: a RELAXED
-    `Atomic.fetch_add` on NVIDIA (DEVIATION 3022), the default ordering
-    elsewhere, and a plain store for a single-writer cell only under
-    DEVIATION 3021's opt-in arm."""
-    comptime if SINGLE_WRITER_PLAIN_PUBLISH:
-        if single:
-            cell[unsafe_offset=idx] += value
-            return
+    `Atomic.fetch_add` on NVIDIA and AMD (DEVIATION 3022), the default
+    ordering elsewhere."""
     comptime if RELAXED_PUBLISH:
         _ = Atomic.fetch_add[ordering = Ordering.RELAXED](
             cell.unsafe_offset(idx), value
@@ -560,20 +539,9 @@ def node_feature_range_kernel[
 
     # TOMBSTONE: MOJOLEARN_ET_EXP_RACY_RANGE_PUBLISH (DELETE-ARM, wrong-on-purpose measurement arm, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 03694cfdb9.
     # Restore: git apply experiments/removed/MOJOLEARN_ET_EXP_RACY_RANGE_PUBLISH.patch; record in docs/TOMBSTONES.md.
-    # DEVIATION 3021: one block means one writer for this cell.
-    var single = num_blocks == 1
-    comptime if SINGLE_WRITER_PLAIN_PUBLISH:
-        if single:
-            if kmin < out_minkey[unsafe_offset=slot]:
-                out_minkey[unsafe_offset=slot] = kmin
-            if kmax > out_maxkey[unsafe_offset=slot]:
-                out_maxkey[unsafe_offset=slot] = kmax
-        else:
-            _publish_min_max(out_minkey, out_maxkey, slot, kmin, kmax)
-    else:
-        _publish_min_max(out_minkey, out_maxkey, slot, kmin, kmax)
-    _publish_add(out_n_missing, slot, blk_missing, single)
-    _publish_add(out_n_merges, slot, Int32(1), single)
+    _publish_min_max(out_minkey, out_maxkey, slot, kmin, kmax)
+    _publish_add(out_n_missing, slot, blk_missing)
+    _publish_add(out_n_merges, slot, Int32(1))
 
 
 @always_inline
@@ -787,19 +755,9 @@ def node_feature_range_tiled_kernel[
                     kmin = range_key(qc[unsafe_offset=Int(range_unkey(kmin))])
                     kmax = range_key(qc[unsafe_offset=Int(range_unkey(kmax))])
             var slot = nid * k + f0 + kt
-            var single = num_blocks == 1
-            comptime if SINGLE_WRITER_PLAIN_PUBLISH:
-                if single:
-                    if kmin < out_minkey[unsafe_offset=slot]:
-                        out_minkey[unsafe_offset=slot] = kmin
-                    if kmax > out_maxkey[unsafe_offset=slot]:
-                        out_maxkey[unsafe_offset=slot] = kmax
-                else:
-                    _publish_min_max(out_minkey, out_maxkey, slot, kmin, kmax)
-            else:
-                _publish_min_max(out_minkey, out_maxkey, slot, kmin, kmax)
-            _publish_add(out_n_missing, slot, bmiss, single)
-            _publish_add(out_n_merges, slot, Int32(1), single)
+            _publish_min_max(out_minkey, out_maxkey, slot, kmin, kmax)
+            _publish_add(out_n_missing, slot, bmiss)
+            _publish_add(out_n_merges, slot, Int32(1))
         return
     var s_min = stack_allocation[
         N_WARPS * FT, Scalar[DType.float32], address_space = AddressSpace.SHARED
@@ -843,19 +801,9 @@ def node_feature_range_tiled_kernel[
         var kmin = range_key(bmin)
         var kmax = range_key(bmax)
         var slot = nid * k + f0 + t
-        var single = num_blocks == 1
-        comptime if SINGLE_WRITER_PLAIN_PUBLISH:
-            if single:
-                if kmin < out_minkey[unsafe_offset=slot]:
-                    out_minkey[unsafe_offset=slot] = kmin
-                if kmax > out_maxkey[unsafe_offset=slot]:
-                    out_maxkey[unsafe_offset=slot] = kmax
-            else:
-                _publish_min_max(out_minkey, out_maxkey, slot, kmin, kmax)
-        else:
-            _publish_min_max(out_minkey, out_maxkey, slot, kmin, kmax)
-        _publish_add(out_n_missing, slot, bmiss, single)
-        _publish_add(out_n_merges, slot, Int32(1), single)
+        _publish_min_max(out_minkey, out_maxkey, slot, kmin, kmax)
+        _publish_add(out_n_missing, slot, bmiss)
+        _publish_add(out_n_merges, slot, Int32(1))
 
 
 @always_inline
@@ -925,8 +873,8 @@ def node_nonconstant_flag_kernel(
             extent, work_items[unsafe_offset=nid].instances.count
         ):
             # DEVIATION 3022: RELAXED on NVIDIA, like every other publish of
-            # the search; never the single-writer form (k writers per node).
-            _publish_add(out_flag, nid, Int32(1), False)
+            # the search (k writers per node).
+            _publish_add(out_flag, nid, Int32(1))
         idx += stride
 
 
@@ -2058,12 +2006,10 @@ def _node_feature_score_body[
     _search_barrier()
 
     var publishes = True
-    # DEVIATION 3021: one block means one writer for this cell.
-    var single = num_blocks == 1
     if Int(thread_idx.x) == 0 and publishes:
-        _publish_add(out_n_left, slot, blk_n_left, single)
-        _publish_add(out_n_total, slot, blk_n_seen, single)
-        _publish_add(out_n_blocks, slot, Int32(1), single)
+        _publish_add(out_n_left, slot, blk_n_left)
+        _publish_add(out_n_total, slot, blk_n_seen)
+        _publish_add(out_n_blocks, slot, Int32(1))
 
     comptime if WIDE:
         # audit trees-multi2 B: the accumulators were added in the row loop
@@ -2089,8 +2035,8 @@ def _node_feature_score_body[
         var bt = block_sum[block_size=TPB](priv_total[unsafe_offset=k])
         _search_barrier()
         if Int(thread_idx.x) == 0 and publishes:
-            _publish_add(out_acc_left, slot * n_acc + k, bl, single)
-            _publish_add(out_acc_total, slot * n_acc + k, bt, single)
+            _publish_add(out_acc_left, slot * n_acc + k, bl)
+            _publish_add(out_acc_total, slot * n_acc + k, bt)
 
 
 def node_feature_score_kernel[
@@ -2542,13 +2488,12 @@ def node_feature_score_reg_tiled_kernel[
             ba += s_al[unsafe_offset=w * (FT + 1) + t]
             bs += s_nl[unsafe_offset=w * (FT + 1) + FT]
             bt += s_al[unsafe_offset=w * (FT + 1) + FT]
-        var single = num_blocks == 1
         var slot = nid * k + f0 + t
-        _publish_add(out_n_left, slot, bl, single)
-        _publish_add(out_n_total, slot, bs, single)
-        _publish_add(out_n_blocks, slot, Int32(1), single)
-        _publish_add(out_acc_left, slot, ba, single)
-        _publish_add(out_acc_total, slot, bt, single)
+        _publish_add(out_n_left, slot, bl)
+        _publish_add(out_n_total, slot, bs)
+        _publish_add(out_n_blocks, slot, Int32(1))
+        _publish_add(out_acc_left, slot, ba)
+        _publish_add(out_acc_total, slot, bt)
 
 
 @always_inline

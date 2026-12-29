@@ -1,0 +1,8 @@
+--- a/extratrees/checks/pcg_rng.mojo
++++ b/extratrees/checks/pcg_rng.mojo
+@@ -234,4 +234,4 @@
+     var subsequence = FNV1A32_BASIS
+-    subsequence = fnv1a32(subsequence, THRESHOLD_KEY_SALT)
++    # SABOTAGE w1084ba-key-unsalted: the threshold key without its salt, the sampler's stream where a feature is a thread (was -D MOJOLEARN_ET_KEY_UNSALTED)
+     subsequence = fnv1a32(subsequence, feature_id)
+     subsequence = fnv1a32(subsequence, tree_id)

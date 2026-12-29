@@ -76,6 +76,8 @@ checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabot
 checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_all_reversed.patch	# column: gpu
 checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_smallest_k.patch	# column: gpu
 checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_raw_selection_hash.patch	# column: gpu
+# the threshold's key (audit w1084ba; was -D MOJOLEARN_ET_KEY_UNSALTED=1) against the C++ reference's chain
+checks/native_tests/extratrees_pcg_rng_check.mojo	extratrees/checks/sabotage/w1084ba_key_unsalted.patch	# column: cpu
 # the range pass and its decode
 checks/native_tests/extratrees_range_kernel_check.mojo	extratrees/checks/sabotage/w1084b_range_row_major.patch	# column: gpu
 checks/native_tests/extratrees_range_kernel_check.mojo	extratrees/checks/sabotage/w1084b_range_no_row_ids.patch	# column: gpu
