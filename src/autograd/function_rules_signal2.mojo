@@ -40,9 +40,10 @@ THE RULES (^T: the adjoint; R: read backwards)
                            a^-n, conjugated
   savgol_filter            G convolved with the window's weights, then the edge's adjoint; 'interp': the end half windows by the
                            weights savgol_filter itself gives the unit vectors of one window
-  dwt, wavedec             idwt of G (its filters are dwt's read backwards), of coefficients with enough zeros around them to
-                           cover the extension, then the mode's adjoint; wavedec: level by level
-  idwt, waverec            dwt of G with zeros past its ends (periodization: periodic)
+  dwt, wavedec             idwt of G (its filters are dwt's read backwards: the wavelet's own for an orthogonal one, rbio's
+                           for bior and bior's for rbio), of coefficients with enough zeros around them to cover the
+                           extension, then the mode's adjoint; wavedec: level by level
+  idwt, waverec            dwt of G by the same wavelet with zeros past its ends (periodization: periodic)
   cwt                      y_s = K_s * x: G convolved with K_s backwards, K_s cwt's own answer to a unit impulse; summed over scales
   cspline1d, qspline1d,    a two-sided even filter over the half-sample mirror: a symmetric matrix, its own adjoint
   cspline2d, qspline2d, spline_filter, symiirorder1, symiirorder2
@@ -82,7 +83,7 @@ from core.signal_lengths import (
     PAD_NONE, PAD_ODD, SIG_EXT_ANTIREFLECT, SIG_EXT_ANTISYMMETRIC, SIG_EXT_CONSTANT, SIG_EXT_PERIODIC, SIG_EXT_PERIODIZATION,
     SIG_EXT_REFLECT, SIG_EXT_SMOOTH, SIG_EXT_ZERO, dwt_length, dwt_max_level, idwt_length, sig_gcd, sig_istft_lengths,
     sig_output_len, sig_pad_edge, sig_resample_cut, sig_resample_identity, sig_seg_finish, sig_seg_nperseg,
-    sig_stft_geometry, wave_mode_code, wavelet_order,
+    sig_stft_geometry, wave_mode_code, wavelet_adjoint, wavelet_order, wavelet_taps,
 )
 from autograd.function_bind import fn_value_text  # (lane w927: the binder's one writer of a value, by its public name)
 from autograd.function_rule_kit import (
@@ -1895,8 +1896,9 @@ def _savgol(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 # ---------------------------------------------------------------- wavelets
 
 struct _Wavelet(Copyable, Movable):
-    """A discrete wavelet transform's settings: the wavelet's JSON text and its filters' length, the mode (SIG_EXT_*) and its
-    extension; `periodic`: periodization, whose transforms have forms of their own."""
+    """A discrete wavelet transform's settings: the JSON text of the wavelet of its transpose (`wavelet_adjoint`) and the
+    filters' length, the mode (SIG_EXT_*) and its extension; `periodic`: periodization, whose transforms have forms of their
+    own."""
     var text: String
     var taps: Int
     var mode: Int
@@ -1904,8 +1906,9 @@ struct _Wavelet(Copyable, Movable):
     var periodic: Bool
 
     def __init__(out self, call: RuleCall) raises:
-        self.text = _value_text(call, String("wavelet"), String("null"))
-        self.taps = 2 * wavelet_order(call.text("wavelet", String("")))
+        var name = call.text("wavelet", String(""))
+        self.taps = wavelet_taps(wavelet_order(name))
+        self.text = String("\"") + wavelet_adjoint(name) + "\""
         self.mode = wave_mode_code(call.text("mode", String("symmetric")).lower())
         self.periodic = self.mode == SIG_EXT_PERIODIZATION
         self.kind = _SYMMETRIC

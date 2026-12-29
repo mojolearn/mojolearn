@@ -7,6 +7,6 @@ diff --git a/portfolio/cvar_body.mojo b/portfolio/cvar_body.mojo
          self.budget = pf[CF_BUDGET]
 -        self.kappa = _nd_div(Float32(1), _nd_mul(_nd_sub(Float32(1), self.beta), Float32(self.T)))
 +        self.kappa = _nd_div(Float32(1), _nd_mul(_nd_add(Float32(1), self.beta), Float32(self.T)))  # SABOTAGE faults-portfolio-cvar-kappa (lane faults, 2026-12-06): kappa = 1 / ((1 + beta) T) for 1 / ((1 - beta) T), the program and the reported CVaR of min_cvar / cvar_efficient_return / cvar_efficient_risk / cvar_efficient_frontier move, both columns (shared body)
-         self.nv = pf_cvar_vars(self.n, self.T)
-         self.rows = pf_cvar_rows(self.T, self.k, self.has_target)
          self.r = R.words_from(bidx * Int(pi[CW_SR]))
+         self.mu = mu.words_from(bidx * Int(pi[CW_SMU]))
+         self.lo = lo.words_from(bidx * Int(pi[CW_SLO]))

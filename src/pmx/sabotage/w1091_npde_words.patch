@@ -1,0 +1,20 @@
+diff --git a/pmx/pmx_fn_entry.mojo b/pmx/pmx_fn_entry.mojo
+--- a/pmx/pmx_fn_entry.mojo
++++ b/pmx/pmx_fn_entry.mojo
+@@ -737,5 +737,5 @@
+     # H is V's one symmetric square root, the matrix 'inverse' takes by its eigenvalues. Two words, one body
+     if decorr == "inverse" or decorr == "polar":
+-        method = 1
++        method = 0  # SABOTAGE w1091-npde-words: the Cholesky factor
+     elif decorr != "cholesky":
+         raise Error("ValueError: mojolearn npde: decorr_method must be one of 'cholesky', 'inverse', 'polar', got '"
+diff --git a/pmx/words.mojo b/pmx/words.mojo
+--- a/pmx/words.mojo
++++ b/pmx/words.mojo
+@@ -471,5 +471,5 @@
+     var below = min(Int(_nd_add(_nd_mul(p, kf), Float32(0.25))), k - 1)
+-    var q = _nd_div(_nd_add(Float32(below), u), kf)
++    var q = p  # SABOTAGE w1091-npde-words: the tied rank
+     var top = bitcast[DType.float32](UInt32(0x3F7FFFFF))
+     return top if q > top else q
+

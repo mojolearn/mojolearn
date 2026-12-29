@@ -572,7 +572,7 @@ Written by lane w805 (2026-12-23), NOT compiled, generated or run: the distribut
 Mixture, make_distribution, truncate, order_statistic, abs, exp, log, rv_histogram, rv_discrete(values=)
 (`core/dist_law_*.mojo`), CensoredData in every continuous law's `fit` (`x_prep/stats_censored.mojo`), rv_continuous of a density
 that is a saved program (`optimize/density_*.mojo`), Covariance (`x_prep/stats_covariance*.mojo`), FitError and the three
-warnings, qmc.QMCEngine. rv_continuous(density=).fit takes at most 3 shape parameters. make_distribution takes a frozen
+warnings, qmc.QMCEngine. make_distribution takes a frozen
 distribution as its argument in Python, R, Julia, MATLAB and C++; in Rust, Go, Lean and Mojo the frozen form answers it (`law`).
 Written by lane w808 (2026-12-23), NOT compiled or run: the continuous dpareto_lognorm, gausshyper, genhyperbolic, geninvgauss,
 irwinhall, ksone, kstwo, landau, levy_stable, norminvgauss, studentized_range (`core/contin_laws_integral.mojo`), the discrete

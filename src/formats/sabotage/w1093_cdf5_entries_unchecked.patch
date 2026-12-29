@@ -1,0 +1,8 @@
+diff --git a/formats/netcdf_read.mojo b/formats/netcdf_read.mojo
+--- a/formats/netcdf_read.mojo
++++ b/formats/netcdf_read.mojo
+@@ -130,3 +130,3 @@
+         var n = self.length(at)
+-        if n > len(self.data):
++        if n < 0:  # SABOTAGE w1093-cdf5-entries-unchecked
+             raise Error("ValueError: " + schema_repr_text(self.path) + " is not a readable NetCDF file: it ends before the "

@@ -1,0 +1,12 @@
+diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
+--- a/optimize/optimize_fn_entry.mojo
++++ b/optimize/optimize_fn_entry.mojo
+@@ -1650,7 +1650,7 @@
+     var sparse = rows_sparse or not (ruled or linear)
+     var unread = 0
+     var k = given.find("sparse_jacobian", unread) if given.given else -1
+-    if k >= 0:
++    if k < -1:  # SABOTAGE w1091-sparse-jacobian-unread: the kind the rows are given in stays
+         sparse = given.values[k] != 0.0
+         rows_sparse = sparse and linear and not ruled
+     elif ruled and rows_sparse:

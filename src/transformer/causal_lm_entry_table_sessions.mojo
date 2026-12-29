@@ -66,7 +66,7 @@ comptime CAUSAL_SESSION_DECODE_PIN = 14       # words [h] -> pin word (a lease o
 comptime CAUSAL_SESSION_DECODE_UNPIN = 15     # words [pin]: drop the lease
 comptime CAUSAL_SESSION_DECODE_PINNED = 16    # a: [x, y]; words [pin, kind, count, cached] -> cached
 # lane w1047: generate's processed scores of a sampled call (autograd/generation_ops.mojo `lm_warp_run`); both images
-comptime CAUSAL_SESSION_WARP = 17             # a: [logits, dst] (host, rows x V); words [rows, V, top_k]; floats [temperature, top_p]
+comptime CAUSAL_SESSION_WARP = 17             # a: [logits, dst] (host, rows x V); words [rows, V, top_k]; floats [temperature, top_p]. With generation rules: a [.., the rules' table], words [.., its words, the rows of a step, greedy], floats [.., penalty, typical, epsilon, eta]
 #: `kind` of CAUSAL_SESSION_DECODE_PINNED (count is unused by a step).
 comptime CAUSAL_DECODE_PINNED_STEP = 0        # x, y: B * d_model
 comptime CAUSAL_DECODE_PINNED_RUN = 1         # x, y: B * N * d_model, count N

@@ -9,7 +9,7 @@ wavelet_packet(data, wavelet, mode = "symmetric", maxlevel = NULL, axis = -1, ..
 }
 \arguments{
 \item{data}{the data the model is made from: a matrix, or a vector for one signal.}
-\item{wavelet}{The discrete wavelet: 'haar', 'db1' .. 'db8', 'sym2' or 'sym3' (required).}
+\item{wavelet}{The discrete wavelet, by PyWavelets' name: 'haar', 'db1' to 'db38', 'sym2' to 'sym20', 'coif1' to 'coif17', 'bior1.1' to 'bior6.8', 'rbio1.1' to 'rbio6.8' (required).}
 \item{mode}{The signal extension mode, as in dwt (default "symmetric").}
 \item{maxlevel}{Depth of the tree; None is the largest useful one (default NULL).}
 \item{axis}{Axis of the signal: -1 or 1 (each row a signal), -2 or 0 (each column) (default -1).}

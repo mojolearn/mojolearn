@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 359494283428343202LL
+#define MOJOLEARN_SCHEMA_HASH 920377312006296255LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -3004,7 +3004,7 @@
 #define MOJOLEARN_EST_ARIMA "ARIMA"
 #define MOJOLEARN_EST_ARIMA_FAMILY MOJOLEARN_FAMILY_FORECAST
 #define MOJOLEARN_EST_ARIMA_KIND 0
-#define MOJOLEARN_EST_ARIMA_PARAMS 11
+#define MOJOLEARN_EST_ARIMA_PARAMS 12
 #define MOJOLEARN_EST_ARIMA_DEVICES 3
 #define MOJOLEARN_EST_ARIMA_MODES 3
 /* ARIMA parameters:
@@ -3012,6 +3012,7 @@
  *   order                      int_list               construct default [1, 0, 0]
  *   seasonal_order             int_list               construct default [0, 0, 0, 0]
  *   trend                      hook                   construct default null
+ *   simple_differencing        truthy                 construct default true
  *   method                     enum                   construct default "ml"
  *   maxiter                    number                 construct default 1000
  *   verbose                    ignored                construct default false
@@ -3020,7 +3021,7 @@
  *   devices                    int_list               construct default null
  *   series_per_shard           number                 construct default null
  * ARIMA methods:
- *   fit                MOJOLEARN_OP_FIT (y:F32[s,o], exog:F32[s,o,e]?) -> self
+ *   fit                MOJOLEARN_OP_FIT (y:F32[s,o], exog:F32[s,o,e]?, *, start_params=null, *, truncate=0) -> self
  *   forecast           MOJOLEARN_OP_PREDICT query 0 (exog:F32[s,h,e]?, *, steps=null, *, level=null) -> F32[s,h]
  *   predict            MOJOLEARN_OP_PREDICT (exog:F32[s,h,e]?, *, start=0, *, end=null, *, level=null) -> F32[s,h]
  *   predict_interval   MOJOLEARN_OP_PREDICT query 2 (exog:F32[s,h,e]?, *, start=0, *, end=null, *, level=0.95) -> (mean F32[s,h], lower F32[s,h], upper F32[s,h])
@@ -5336,10 +5337,10 @@
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (ids[], *, state=null) -> (logits F32)
  *   allocate_state     MOJOLEARN_OP_PREDICT query 2 admit (, *, batch_size=null, *, max_tokens=null) -> (state state)
  *   reset_state        MOJOLEARN_OP_PREDICT query 3 admit (, *, state=null) -> (none none)
- *   generate           MOJOLEARN_OP_PREDICT query 4 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, resident=false, *, output_scores=false, *, output_logits=false, *, output_attentions=false, *, return_dict_in_generate=false) -> (ids I32, scores F32, logits F32, attentions F32)
- *   stream             MOJOLEARN_OP_PREDICT query 5 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null) -> (stream state)
- *   generate_text      MOJOLEARN_OP_PREDICT query 6 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null) -> (text U8)
- *   stream_text        MOJOLEARN_OP_PREDICT query 7 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null) -> (stream state)
+ *   generate           MOJOLEARN_OP_PREDICT query 4 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, resident=false, *, output_scores=false, *, output_logits=false, *, output_attentions=false, *, return_dict_in_generate=false, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, length_penalty=null, *, early_stopping=null, *, num_return_sequences=null, *, logits_processor=null, *, stopping_criteria=null, *, prefix_allowed_tokens_fn=null, *, constraints=null) -> (ids I32, scores F32, logits F32, attentions F32)
+ *   stream             MOJOLEARN_OP_PREDICT query 5 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null) -> (stream state)
+ *   generate_text      MOJOLEARN_OP_PREDICT query 6 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, length_penalty=null, *, early_stopping=null) -> (text U8)
+ *   stream_text        MOJOLEARN_OP_PREDICT query 7 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null) -> (stream state)
  *   resume_generation  MOJOLEARN_OP_PREDICT query 8 admit (checkpoint[], *, tokenizer=null) -> (stream state)
  *   state_dict         MOJOLEARN_OP_PREDICT query 9 admit () -> (names TEXT)
  *   parameters         MOJOLEARN_OP_PREDICT query 10 admit () -> (names TEXT)
@@ -5645,9 +5646,9 @@
  *   ranks_file                 union                  construct default null
  *   device                     device                 construct default null
  * BpeTokenizer methods:
- *   encode_bytes       MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n], *, allow_endoftext=false) -> (ids I32)
- *   encode             MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], *, allow_endoftext=false) -> (ids I32)
- *   encode_batch       MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1], *, allow_endoftext=false) -> (ids I32, counts I64)
+ *   encode_bytes       MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n], *, allowed_special=null, *, disallowed_special="all") -> (ids I32)
+ *   encode             MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], *, allowed_special=null, *, disallowed_special="all") -> (ids I32)
+ *   encode_batch       MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1], *, allowed_special=null, *, disallowed_special="all") -> (ids I32, counts I64)
  *   decode_bytes       MOJOLEARN_OP_TRANSFORM query 3 (X:given[1,n]) -> (bytes U8)
  *   decode             MOJOLEARN_OP_TRANSFORM query 4 (X:given[1,n], *, errors="replace") -> (text U8)
  *   decode_bytes_batch MOJOLEARN_OP_TRANSFORM query 5 (X:given[1,n], y:batch[d,1]) -> (bytes U8, lengths I64)
@@ -8064,6 +8065,10 @@
  *   lin.bias_              MOJOLEARN_BLOCK_FAMILY+7 [d] F32
  *   lin.grad_weight_       MOJOLEARN_BLOCK_FAMILY+8 [d,d] F32
  *   lin.grad_bias_         MOJOLEARN_BLOCK_FAMILY+9 [d] F32
+ *   lstm.grad_weight_ih_l0_ MOJOLEARN_BLOCK_FAMILY+10 [4d,d] F32
+ *   lstm.grad_weight_hh_l0_ MOJOLEARN_BLOCK_FAMILY+11 [4d,d] F32
+ *   lstm.grad_bias_ih_l0_  MOJOLEARN_BLOCK_FAMILY+12 [4d] F32
+ *   lstm.grad_bias_hh_l0_  MOJOLEARN_BLOCK_FAMILY+13 [4d] F32
  *   in_channels            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   out_channels           MOJOLEARN_BLOCK_SCALARS scalar F64
  *   cached                 MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -9534,6 +9539,7 @@
  *   optimizer_state_dict MOJOLEARN_OP_PREDICT query 1192 admit (, *, optimizer=null) -> (state_dict F64)
  *   load_optimizer_state_dict MOJOLEARN_OP_PREDICT query 1193 admit (, *, optimizer=null, *, state_dict=null) -> (none none)
  *   scatter_add        MOJOLEARN_OP_PREDICT query 1113 admit (, *, x=null, *, dim=null, *, index=null, *, src=null) -> (result tensor)
+ *   embedding_bag      MOJOLEARN_OP_PREDICT query 1187 admit (, *, input=null, *, weight=null, *, offsets=null, *, max_norm=null, *, norm_type=2.0, *, scale_grad_by_freq=false, *, mode="mean", *, sparse=false, *, per_sample_weights=null, *, include_last_offset=false, *, padding_idx=null) -> (result tensor)
  *   segment_sum        MOJOLEARN_OP_PREDICT query 1114 admit (, *, data=null, *, segment_ids=null, *, num_segments=null) -> (result tensor)
  *   segment_mean       MOJOLEARN_OP_PREDICT query 1115 admit (, *, data=null, *, segment_ids=null, *, num_segments=null) -> (result tensor)
  *   segment_max        MOJOLEARN_OP_PREDICT query 1116 admit (, *, data=null, *, segment_ids=null, *, num_segments=null) -> (result tensor)

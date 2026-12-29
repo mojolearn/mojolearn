@@ -13,7 +13,7 @@ simulated by the family from a fixed seed: no published data set.
         OMEGA block, everything fixed)
     lane w802: an infusion into the depot under an estimated lag and bioavailability against its closed form; the
         exact gradient of the objective with R1 or D1 estimated (RATE -1 / RATE -2 doses) against central
-        differences, by FOCEI and by Laplace; what is still refused (SS 2 under an estimated lag; a RATE -2 record
+        differences, by FOCEI and by Laplace; what is still refused (a RATE -2 record
         in a model without D1)
 """
 from std.math import exp, log, sqrt
@@ -471,31 +471,9 @@ def test_modelled_duration_and_rate_gradients() raises:
 
 
 def test_dose_parameter_refusals() raises:
-    # lane w802: what is left of the refusal. An SS 2 dose into CMT 1 while ALAG1 is estimated (the engine has no
-    # superposed steady state under a lag time) ...
+    # what is left of the refusal: a RATE -2 record in a model that names no D1 (this one names ALAG1 and F1). SS 2 into
+    # CMT 1 under an estimated lag is served (identity.judged.nlme-lagged-superposition)
     var req = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
-    var ids: List[Float32] = [1.0, 1.0]
-    var tm: List[Float32] = [0.0, 1.0]
-    var dvv: List[Float32] = [0.0, 1.0]
-    var am: List[Float32] = [100.0, 0.0]
-    var ss: List[Float32] = [2.0, 0.0]
-    var ii: List[Float32] = [12.0, 0.0]
-    var inp = NlmeRecordInput(2, 0, MODEL_ONE_CMT_ORAL, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),
-                              Int(dvv.unsafe_ptr()), Int(am.unsafe_ptr()), 0, 0, 0, 0, Int(ss.unsafe_ptr()),
-                              Int(ii.unsafe_ptr()), 0, 0)
-    var text = String("")
-    try:
-        _ = NlmeHostColumn.fit(nlme_records(inp), req)
-    except error:
-        text = String(error)
-    _ = ids^
-    _ = tm^
-    _ = dvv^
-    _ = am^
-    _ = ss^
-    _ = ii^
-    require(text.find("SS 2 dose into CMT 1") >= 0, "SS 2 under an estimated lag is refused by name: " + text)
-    # ... and a RATE -2 record in a model that names no D1 (this one names ALAG1 and F1)
     var pop = Population(3, Float32(100.0), Float32(-2.0), Float32(1.0))
     var none = String("")
     try:

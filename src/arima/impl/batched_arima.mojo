@@ -10,11 +10,11 @@ Reference: `cuml/cpp/src/arima/batched_arima.cu` (cuML 265b9da6, v26.08.00):
 `batched_loglike_grad` (:515-591).
 
 `method == CSS` (`conditional_sum_of_squares`, `sum_of_squares_kernel`
-:270-391, `truncate` 0) is `arima/impl/css_device.mojo` (lane w777).
+:270-391) is `arima/impl/css_device.mojo` (lane w777).
 
-NOT IMPLEMENTED, refused by name: `information_criterion` (:592-625), `detect_missing` (NaN is
-refused, not detected), `level > 0` (confidence intervals). See
-`arima/NOT_IMPLEMENTED.tsv`.
+`detect_missing` is `series_missing`: a series with a NaN goes to the wide filter
+(`arima/impl/wide_body.mojo`), which skips it. NOT IMPLEMENTED: `information_criterion`
+(:592-625), `level > 0` (confidence intervals). See `arima/NOT_IMPLEMENTED.tsv`.
 
 EXOGENOUS REGRESSORS (lane/arima-exog, 2026-09-15): the `_x` entries take the
 filter's exogenous inputs, `d_exog` over the observations and `d_exog_fut`
@@ -91,6 +91,7 @@ from arima.impl.timeSeries.arima_helpers import (
 )
 from arima.impl.lbfgs_device import arima_mark_infeasible_kernel
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams, unpack, validate_order
+from arima.impl.wide_body import arima_missing, fill_missing_body
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from tsa.impl.timeSeries.arima_helpers import prepare_data
@@ -241,10 +242,10 @@ def _mark_infeasible(
 def _refuse_non_finite(
     ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, name: String
 ) raises:
-    """Ours (ADDENDUM 11), as tsa's `kpss_test` does: theirs lets NaN in
-    (`detect_missing`, the `isnan(yt)` arms) because NaN MEANS missing
-    there; missing observations are not implemented, so a non-finite input is
-    refused by name instead of silently taking the missing-data arms."""
+    """Ours (ADDENDUM 11), as tsa's `kpss_test` does, for a caller that
+    did not say its series may hold missing values: the checks' entries and
+    the order search, whose stationarity test reads every value. A fit and a
+    prediction ask `series_missing` instead."""
     # lane cgr4-download-loop: the scan runs on the device
     # (`core.device_scan.device_first_nonfinite`, the first index by an
     # integer minimum), not as a download and a host walk
@@ -257,8 +258,59 @@ def _refuse_non_finite(
         raise Error(
             "ARIMA: " + name + " contains a non-finite value at index "
             + String(i)
-            + "; missing observations are not supported: fill or drop them before the call"
+            + "; this entry takes no missing observations: fill or drop them before the call"
         )
+
+
+def fill_missing_kernel(
+    y: MutPointer[Float32, MutAnyOrigin], filled: MutPointer[Float32, MutAnyOrigin], batch_size_in: Int32, n_obs_in: Int32,
+):
+    """arima/impl/wide_body.mojo `fill_missing_body`, one thread per series."""
+    var bid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if bid < Int(batch_size_in):
+        fill_missing_body(bid, y, filled, Int(n_obs_in))
+
+
+def fill_missing(
+    ctx: DeviceContext, mut d_y: DeviceBuffer[DType.float32], batch_size: Int, n_obs: Int
+) raises -> DeviceBuffer[DType.float32]:
+    """The series with their gaps bridged, for the starting values' least squares; the filter reads `d_y` itself."""
+    var filled = ctx.enqueue_create_buffer[DType.float32](max(1, batch_size * n_obs))
+    comptime TPB = 128
+    ctx.enqueue_function[fill_missing_kernel](
+        d_y.unsafe_ptr(), filled.unsafe_ptr(), Int32(batch_size), Int32(n_obs),
+        grid_dim=((batch_size + TPB - 1) // TPB, 1, 1), block_dim=(TPB, 1, 1),
+    )
+    return filled^
+
+
+def series_missing(
+    ctx: DeviceContext, mut d_y: DeviceBuffer[DType.float32], batch_size: Int, n_obs: Int
+) raises -> Bool:
+    """Whether the series hold a NaN, a missing observation; an infinite value is refused. A finite series pays the one
+    scan `_refuse_non_finite` is; one with a gap also a fill and a second scan, since the first stops at its first hit."""
+    var n = batch_size * n_obs
+    if n <= 0:
+        return False
+    var view = d_y.create_sub_buffer[DType.float32](0, n)
+    var i = device_first_nonfinite(ctx, view, n)
+    _ = view^
+    if i < 0:
+        return False
+    var filled = fill_missing(ctx, d_y, batch_size, n_obs)
+    i = device_first_nonfinite(ctx, filled, n)
+    _ = filled^
+    if i >= 0:
+        raise Error("ARIMA: series " + String(i // n_obs) + " of y holds an infinite value; a missing observation is NaN")
+    return True
+
+
+def canonical_missing_kernel(y: MutPointer[Float32, MutAnyOrigin], n_in: Int32):
+    """Every NaN as the canonical one (DEVIATION 676): a prediction that reads a missing value is missing, with the same
+    bits on every vendor. One thread per value."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n_in) and arima_missing(y.unsafe_load(i)):
+        y.unsafe_store(i, bitcast[DType.float32](CANONICAL_NAN_BITS))
 
 
 def _copy_params(ctx: DeviceContext, mut src: ARIMAParams, mut dst: ARIMAParams, order: ARIMAOrder, batch_size: Int) raises:
@@ -536,9 +588,10 @@ def predict_x(
                 dst_buf=exog_fut_kf,
                 src_buf=d_exog_fut.create_sub_buffer[DType.float32](0, num_steps * n_ser),
             )
+    order_after_prep.missing = series_missing(ctx, y_kf, batch_size, n_obs_kf)
     var ll = batched_loglike_x(
         ctx, y_kf, exog_kf, exog_fut_kf, batch_size, n_obs_kf, order_after_prep, params,
-        False, num_steps, kalman_tpb,
+        False, num_steps, kalman_tpb, False,
     )
     var predict_ld = end - start
     var y_p = ctx.enqueue_create_buffer[DType.float32](predict_ld * batch_size)
@@ -564,6 +617,12 @@ def predict_x(
             y_p.unsafe_ptr(), ll.ws.fc.unsafe_ptr(), Int32(batch_size), Int32(num_steps),
             Int32(predict_ld), Int32(n_obs - start),
             grid_dim=(grid, 1, 1), block_dim=(TPB, 1, 1),
+        )
+    if diff and order_after_prep.missing:
+        # what undoing a difference read from a gap
+        var cells = predict_ld * batch_size
+        ctx.enqueue_function[canonical_missing_kernel](
+            y_p.unsafe_ptr(), Int32(cells), grid_dim=((cells + TPB - 1) // TPB, 1, 1), block_dim=(TPB, 1, 1),
         )
     ctx.synchronize()
     _ = exog_kf^

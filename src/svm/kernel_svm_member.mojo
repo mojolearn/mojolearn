@@ -1616,7 +1616,9 @@ def _export(slot: _Slot, call: _Call) raises:
     until this state's next fit, import or free."""
     if not slot[].fitted:
         raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
-    var count = _FIXED_BLOCKS + 3 * len(slot[].machines)
+    # (lane w1087) a state made with a fingerprint kernel code owns its fitted rows, which its queries read: the last block
+    var rows_kept = slot[].fp_kernel >= 0 and slot[].fp_metric >= 0
+    var count = _FIXED_BLOCKS + 3 * len(slot[].machines) + (1 if rows_kept else 0)
     var block = call[].block
     if block == MEMBER_BLOCK_COEF and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # By name only (lane mf-rfe7): not one of the `count` indexed blocks.
@@ -1670,8 +1672,16 @@ def _export(slot: _Slot, call: _Call) raises:
             block = MEMBER_BLOCK_INTERCEPT
         elif block < _FIXED_BLOCKS:
             block = MEMBER_BLOCK_FAMILY + block - 2
+        elif rows_kept and block == count - 1:
+            block = KSVM_BLOCK_FP_ROWS
         else:
             block = _B_MACHINE0 + block - _FIXED_BLOCKS
+    if rows_kept and block == KSVM_BLOCK_FP_ROWS:
+        call[].dst = MemberMatrix(slot[].fp_rows, slot[].fp_n, slot[].fp_width,
+                                  MEMBER_F32 if slot[].fp_metric == FP_MINMAX else MEMBER_U8)
+        call[].block = block
+        call[].out_cols = count
+        return
     call[].dst = _block_view(slot, block)
     call[].block = block
     call[].out_cols = count
@@ -1797,11 +1807,10 @@ def _import(slot: _Slot, call: _Call) raises:
     if slot[].fp_kernel >= 0 and not fp:
         # a state made with a fingerprint kernel code (KSVM_KERNEL_*; the C library's kernel='tanimoto' / 'minmax')
         # is complete only with its fitted rows: without them it would answer as a 'precomputed' state, whose queries
-        # read a float32 cross-kernel, not fingerprint rows (lane audit-p3-m-svm; the C SAVE walk by index does not
-        # hold them, as Python's save refuses such a model: bindings/mojolearn/_svm_impl.py:1225-1228)
-        # ("needs the fingerprint rows it was fitted on" is read by core/state_copy_words.mojo `_ROWS`)
-        raise Error("mojolearn: " + _name(slot) + " with kernel='tanimoto' or 'minmax' needs the fingerprint rows it was fitted "
-                    + "on, and a saved model does not hold them: keep the fingerprints and call fit again")
+        # read a float32 cross-kernel, not fingerprint rows (lane audit-p3-m-svm; the walk by index holds them since lane
+        # w1087, so only a damaged or an earlier version's file lacks them)
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _name(slot) + " state with kernel="
+                    + "'tanimoto' or 'minmax' needs its fingerprint rows block")
     if fp and slot[].fp_n != slot[].features:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fingerprint kernel SVM state's fitted rows are as many as its kernel's columns")
     # A 'precomputed'-coded state (a fingerprint one too) reads each machine's support at every query (the

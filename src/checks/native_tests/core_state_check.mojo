@@ -76,7 +76,7 @@ from core.member_state_ops import member_state_write_reaches  # lane w824
 from core.member_state_ops import _written_copy  # lane w784
 from core.member_state_table import member_state_keep_owned
 from core.member_meta_archive import meta_model_file_bytes, meta_model_load
-from core.state_copy_words import state_load_refusal, state_attribute_refusal
+from core.state_copy_words import state_copy_refusal, state_load_refusal, state_attribute_refusal
 from core.member_abi import MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT
 from model_selection.msel_split_spec_run import msel_listed_sides_of_words
 from core.device_route import DEVICE_INSTALL
@@ -2194,10 +2194,9 @@ def test_a_frozen_classifier_takes_its_class_count() raises:
         _drop(svc)
 
 
-def test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words() raises:
-    """An SVC fitted with kernel='tanimoto' reads its fingerprint rows, which no copy of its state holds: a FrozenEstimator
-    over it is refused, and a set_params of it waits for the next fit; both name the SVC and say what to do, and neither
-    says a word of the internal member interface. The rows are those of session_fitted_object_check."""
+def test_a_fingerprint_fit_is_copied_with_its_rows() raises:
+    """An SVC fitted with kernel='tanimoto' reads its fingerprint rows, which a copy of its state holds (lane w1087): a
+    FrozenEstimator over it is fitted, and a set_params of it keeps the fit, with nothing waiting for the next one."""
     var svc = 0
     var x: List[UInt8] = [11, 64, 0, 0, 11, 64, 7, 33, 255, 1, 12, 66]
     var y: List[Int32] = [0, 1, 0, 1, 0, 1]
@@ -2217,26 +2216,32 @@ def test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words() raises:
         var keys: List[String] = ["estimator"]
         var given = List[SchemaValue]()
         given.append(_estimator_of(svc))
-        var said = String("")
-        try:
-            _drop(member_state_new_named(schema_find(String("FrozenEstimator")), keys, given))
-        except error:
-            said = String(error)
-        require(said.find("FrozenEstimator copies the fitted SVC it is given") >= 0
-                and said.find("use the fitted SVC itself") >= 0, "the refusal does not name the SVC: '" + said + "'")
-        require(said.find("which a copy does not hold") >= 0 and said.find("internal error") < 0,
-                "the refusal is not in the user's words: '" + said + "'")
+        var frozen = member_state_new_named(schema_find(String("FrozenEstimator")), keys, given)
+        var copied = member_state_find(frozen)[].record.fitted
+        _drop(frozen)
+        require(copied, "the FrozenEstimator of a fitted fingerprint SVC is not fitted")
         var name: List[String] = ["C"]
         var two = List[SchemaValue]()
         two.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
         member_host_set_params(entry[].plan, entry[].state, entry[].record, name, two)
-        var waits = entry[].record.pending_text.copy()
-        require(entry[].record.pending != 0 and waits.find("set_params of a fitted SVC") >= 0
-                and waits.find("take effect at the next fit") >= 0, "the new C does not wait: '" + waits + "'")
-        require(waits.find("which a copy does not hold") >= 0 and waits.find("internal error") < 0,
-                "what it waits for is not in the user's words: '" + waits + "'")
+        require(entry[].record.pending == 0 and entry[].record.fitted,
+                "the new C did not take the fit with it: '" + entry[].record.pending_text + "'")
     finally:
         _drop(svc)
+
+
+def test_a_copy_that_is_refused_is_refused_in_the_users_words() raises:
+    """core/state_copy_words.mojo `state_copy_refusal`, what a meta-estimator says when a member does not take the blocks of
+    the fitted state it copies: both classes are named with the reason and what to do, and no word of the internal member
+    interface; a refusal that is in the user's words already is raised as it is."""
+    var said = state_copy_refusal(String("FrozenEstimator"), String("KMeans"),
+        String("mojolearn: internal error (please report it): a fitted KMeans state needs its centers and scalars blocks"))
+    require(said == "NotImplementedError: mojolearn: FrozenEstimator copies the fitted KMeans it is given, and this KMeans "
+            + "cannot be copied with its fit: a fitted KMeans state needs its centers and scalars blocks; use the fitted "
+            + "KMeans itself, or give one fitted with other parameters", "a refused copy: '" + said + "'")
+    var own = String("ValueError: n_clusters must be positive")
+    require(state_copy_refusal(String("FrozenEstimator"), String("KMeans"), own) == own,
+            "a refusal in the user's words was changed")
 
 
 def test_a_damaged_model_file_is_refused_as_the_file() raises:

@@ -39,7 +39,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_SLOT_UNMADE  # lane w1027: `member_fit_slotted`
 from core.device_route import DEVICE_CPU  # audit w1042a: `_host_block`
 from core.member_convert import member_convert
-from core.resident_upload_count import handoff_host_block_note
+from core.resident_upload_count import handoff_counts, handoff_host_block_note_at
 from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_is_handoff, member_handoff_new, member_handoff_route,
     member_handoff_routes_match, member_handoff_read_view,
@@ -70,10 +70,15 @@ struct MemberChain(Copyable, Movable, Defaultable):
     """The fitted steps of a carrier, in order, and whether every one runs on one GPU image."""
     var steps: List[ChainStep]
     var linked: Bool
+    #: where a chain with a step on a GPU route counts the blocks it hands on in host memory, and where its carrier reads
+    #: them (core/resident_upload_count.mojo `handoff_counts`): resolved once with the chain (lane w1086a2; before, every
+    #: such block and every read looked the process's table up by its name). 0: no step on a GPU, nothing is counted.
+    var counts: Int
 
     def __init__(out self):
         self.steps = List[ChainStep]()
         self.linked = False
+        self.counts = 0
 
     @always_inline
     def last(self) -> Int:
@@ -88,8 +93,10 @@ def member_chain_resolve(plans: List[MemberPlan], masks: List[Int], numbers: Lis
     var chain = MemberChain()
     var n = len(numbers)
     chain.linked = n > 1
+    var counted = False
     for k in range(n):  # small-loop(the steps, once per state made)
         var u = indices[k]
+        counted = counted or plans[u].route.device != DEVICE_CPU
         var one = ChainStep(numbers[k], u, masks[u], False, False)
         if k + 1 < n:
             var after = masks[indices[k + 1]]
@@ -98,6 +105,8 @@ def member_chain_resolve(plans: List[MemberPlan], masks: List[Int], numbers: Lis
         if k > 0 and not member_handoff_routes_match(plans[indices[0]].route, plans[u].route):
             chain.linked = False
         chain.steps.append(one)
+    if counted:
+        chain.counts = handoff_counts()  # one named-slot read a state made, for every block and read after it
     return chain^
 
 
@@ -153,22 +162,25 @@ def member_step_block(plan: MemberPlan, mut t: MemberCall, operation: Int, n: In
 
 
 @always_inline
-def _host_block(plan: MemberPlan) raises:
+def _host_block(plan: MemberPlan, counts: Int) raises:
     """The estimator of `plan` has just answered a block in host memory that the next one reads: on a GPU route it came
-    down and goes up again, one count (core/resident_upload_count.mojo RUC_HANDOFF_BLOCKS). Once a block; one compare on a
-    CPU route."""
+    down and goes up again, one count (core/resident_upload_count.mojo RUC_HANDOFF_BLOCKS) at the address its chain keeps
+    (`MemberChain.counts`: one load and one atomic add; a caller with no chain hands 0 and the table is looked up, as
+    every block's count was before lane w1086a2). Once a block; one compare on a CPU route."""
     if plan.route.device != DEVICE_CPU:
-        handoff_host_block_note()
+        handoff_host_block_note_at(counts)
 
 
 def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberMatrix, device_out: Bool,
-                        mut blocks: List[List[Float32]], mut slots: List[MemberHandoff]) raises -> MemberMatrix:
+                        mut blocks: List[List[Float32]], mut slots: List[MemberHandoff],
+                        counts: Int = 0) raises -> MemberMatrix:
     """`x` (a host float32 block, or a hand-off slot the step reads on the device) through the fitted step's
     TRANSFORM or INVERSE_TRANSFORM; answers the output as a view. With `device_out` (the caller planned the next step
     to read it on the device) and a step that writes this operation's float32 dst there, a hand-off slot appended to
     `slots` (the carrier's until it returns). Otherwise a new float32 block appended to `blocks`: a float32 output is
     written into the block itself; another dtype is written in its own type and rounded once (`member_convert`), as
-    the next estimator's C admission rounds it. `mask` is the step's kind-exact mask."""
+    the next estimator's C admission rounds it. `mask` is the step's kind-exact mask. `counts`: the chain's
+    (`MemberChain.counts`), for a block handed on in host memory on a GPU route."""
     var asked = member_call_of(plan, state)  # OUTPUTS reads NEW-word params (never the call-stage words)
     # (a step that kept no column: its block is n x 0, which the carrier refuses for the next step in scikit-learn's
     # words, `member_step_no_column`)
@@ -191,14 +203,15 @@ def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int,
         return slots[len(slots) - 1].view()
     var block = List[Float32]()
     member_step_block(plan, t, operation, n, k, dtype, block)
-    _host_block(plan)
+    _host_block(plan, counts)
     _ = len(back)  # read by the call above
     var view = MemberMatrix(Int(block.unsafe_ptr()), n, k)
     blocks.append(block^)  # the List's words do not move with it
     return view
 
 
-def member_step_texts(plan: MemberPlan, state: Int, x: MemberCall, mut blocks: List[List[Float32]]) raises -> MemberMatrix:
+def member_step_texts(plan: MemberPlan, state: Int, x: MemberCall, mut blocks: List[List[Float32]],
+                      counts: Int = 0) raises -> MemberMatrix:
     """`member_step_through`'s TRANSFORM for a carrier's FIRST fitted step when the carrier's X is a table with columns of
     texts (lane w938a): the step reads `x`'s rows and their category keys (`MemberCall.x_text`, on the host), and its
     answer is a new float32 host block appended to `blocks`, rounded as there. (No hand-off slot: a composition reads such
@@ -212,7 +225,7 @@ def member_step_texts(plan: MemberPlan, state: Int, x: MemberCall, mut blocks: L
     t.x_text_info = x.x_text_info
     var block = List[Float32]()
     member_step_block(plan, t, MEMBER_OP_TRANSFORM, x.x.rows, k, dtype, block)
-    _host_block(plan)
+    _host_block(plan, counts)
     var view = MemberMatrix(Int(block.unsafe_ptr()), x.x.rows, k)
     blocks.append(block^)  # the List's words do not move with it
     return view
@@ -244,11 +257,12 @@ def member_step_answer(plan: MemberPlan, state: Int, mask: Int, x: MemberCall, s
     return k
 
 
-def member_fit_answered(plan: MemberPlan, mut fit: MemberCall) raises -> ResultArray:
+def member_fit_answered(plan: MemberPlan, mut fit: MemberCall, counts: Int = 0) raises -> ResultArray:
     """The FIT `fit` (its state, X, y and own words set) of a member that holds its own training output
     (core/member_abi.mojo MEMBER_FIT_OUTPUT_HELD), and that output: what its fit_transform answers of the training rows
-    where that is not its transform of them. ONE BODY: a Pipeline's step and a union's entry. One fit; the words are moved,
-    not copied."""
+    where that is not its transform of them. ONE BODY: a Pipeline's step (`counts`: its chain's) and a union's entry (which
+    has no chain: one table lookup for an entry that holds its output, beside that entry's whole fit). One fit; the words
+    are moved, not copied."""
     var held = List[ResultArray]()
     fit.fit_output = MEMBER_OP_TRANSFORM
     fit.result_sink = Int(MutPointer(to=held))  # (the member ABI's one form of a result list; read after the call)
@@ -258,7 +272,7 @@ def member_fit_answered(plan: MemberPlan, mut fit: MemberCall) raises -> ResultA
         fit.result_sink = 0
     if len(held) != 1:
         raise Error("RuntimeError: mojolearn: a nested estimator kept no output of its fit")
-    _host_block(plan)
+    _host_block(plan, counts)
     return held.pop()
 
 

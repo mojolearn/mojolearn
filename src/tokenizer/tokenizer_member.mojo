@@ -201,7 +201,9 @@ comptime TOK_Q_DESCRIBE = 2
 comptime TOK_Q_SCHEDULE = 3
 
 # ---- the option words of the methods (core/schema/lm_tokenizer.json packs them in these places)
-comptime TOK_O_ALLOW = 0         # encode*: allow_endoftext (0 / 1)
+comptime TOK_O_ALLOW = 0         # encode*: allowed_special names <|endoftext|> (0 / 1), 'all' 2
+comptime TOK_O_REFUSE = 1        # encode*: disallowed_special names <|endoftext|> (0 / 1), 'all' (every special token not
+                                 # allowed) 2 (tokenizer/tokenizer_schema.mojo tok_special_hook)
 comptime TOK_O_ERRORS = 0        # decode / decode_batch: the policy code (UTF8_*), -1 a str that is no builtin policy
 comptime TOK_O_PATH = 0          # write_*: the path's count word, its bytes from word 1
 comptime TOK_O_BATCH = 0         # batches: batch, length
@@ -625,6 +627,8 @@ def _encode(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     (int32), each document's count (int64). On a GPU column every document on the device (`_bpe_gpu_encode`)."""
     var o = _options(call)
     var allow = o.word(TOK_O_ALLOW, 0.0) != 0.0
+    var disallowed = o.word(TOK_O_REFUSE, 2.0)
+    var refuse = disallowed == 1.0 or (disallowed == 2.0 and not allow)
     var what = String("encode_batch") if query == TOK_Q_ENCODE_BATCH else (
         String("encode_bytes") if query == TOK_Q_ENCODE_BYTES else String("text"))
     var x = _x_bytes(call, what)
@@ -642,20 +646,20 @@ def _encode(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var handle = _bpe(slot)
         if query != TOK_Q_ENCODE_BATCH:
             if n > 0:
-                total = bpe_encode_into(handle[], text_address, n, Int(slot[].ids.unsafe_ptr()), n, allow)
+                total = bpe_encode_into(handle[], text_address, n, Int(slot[].ids.unsafe_ptr()), n, allow, refuse)
             slot[].counts[0] = Int64(total)
         elif docs > 0:
             var lengths = slot[].counts.copy()  # the body writes the counts over its lengths' buffer otherwise
             total = bpe_encode_batch_into(handle[], text_address, Int(lengths.unsafe_ptr()),
                                           Int(slot[].ids.unsafe_ptr()), Int(slot[].counts.unsafe_ptr()), docs, n, n,
-                                          allow)
+                                          allow, refuse)
             _ = len(lengths)
     else:
         if docs > 0:
             var lengths = slot[].counts.copy()
             total = bpe_gpu_handle_encode(slot[].gpu, text_address, Int(lengths.unsafe_ptr()),
                                           Int(slot[].ids.unsafe_ptr()), Int(slot[].counts.unsafe_ptr()), docs, n,
-                                          max(n, 1), allow)
+                                          max(n, 1), allow, refuse)
             _ = len(lengths)
     if total < 0 or total > n:
         raise Error("RuntimeError: tokenizer returned an invalid encoded count")

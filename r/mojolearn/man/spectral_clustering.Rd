@@ -26,7 +26,7 @@ spectral_clustering(n_clusters = 8, ..., eigen_solver = NULL, n_components = NUL
 \item{kernel_params}{Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result (default NULL).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core of the device (default NULL).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default FALSE).}
-\item{prediction_data}{Keep what `predict` needs (the Nystrom extension) (default FALSE).}
+\item{prediction_data}{Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf' and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors' (default FALSE).}
 \item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

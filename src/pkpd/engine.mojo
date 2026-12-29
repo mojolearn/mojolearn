@@ -43,8 +43,10 @@ RATE, II; int32 words per row EVID, CMT, SS, ADDL.
       RATE -2   an infusion lasting D at the rate F AMT / D.
   ADDL additional doses every II, each resolved as the record's own (a modelled rate or duration the same for all).
   SS 1: the system is reset and placed at the steady state of the regimen (dose every II) just before this dose;
-  SS 2: that steady state is added to the current state (superposition: linear systems; with a lag time it is
-  refused, `PK_ERR_SS2_LAG`). An infusion of a steady-state regimen may last longer than II: the earlier ones still
+  SS 2: that steady state is added to the current state at the record's time (superposition: linear systems; under a
+  lag time the regimen's doses arrive at TIME + ALAG + k II for every whole k, so what is added is its state a part of
+  an interval after its last arrival, `_ss_carry`; PK_METHOD_MODAL has no such record, `PK_ERR_SS2_LAG`). An
+  infusion of a steady-state regimen may last longer than II: the earlier ones still
   running at the dose are kept running (`pk3_overlap`). In the analytic and modal propagators they are one train in
   one queue slot and one closed-form sum in the state, whatever their number (a modelled duration can make it any
   number; pkpd/linear3_bodies.mojo `pk3_overlap_sum`); the matrix and ODE propagators reach their steady state by
@@ -220,6 +222,15 @@ trait PkModalState(Movable):
         """state += the kept state."""
         ...
 
+    def modal_rates_aside(mut self):
+        """Put aside whatever the state holds of the infusions that run (`modal_stream`): a regimen placed next goes on
+        alone, without them, until `modal_rates_back` (SS 2 under a lag time, PK_METHOD_MODAL_X alone)."""
+        ...
+
+    def modal_rates_back(mut self):
+        """The infusions put aside run again beside the ones that do."""
+        ...
+
 
 @fieldwise_init
 struct PkNoModal(PkModalState):
@@ -247,6 +258,12 @@ struct PkNoModal(PkModalState):
         pass
 
     def modal_add_saved(mut self):
+        pass
+
+    def modal_rates_aside(mut self):
+        pass
+
+    def modal_rates_back(mut self):
         pass
 
 
@@ -882,14 +899,40 @@ def _ss_begin[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr,
         e.ns = 0
 
 
+def _ss_carry[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
+    mut e: PkEng, mut st: St, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr, db: Int, rf: FPtr,
+    ri: IPtr, route: Int, t: Float32
+) -> Int:
+    """SS 2 under a lag time (lane w1091): the regimen was placed at its last dose at or before the record's time t, a part
+    of an interval ago. It alone goes on to t, its own infusions with it (the doses pending from earlier records wait, as in
+    a steady-state interval), and there the kept state is added to it. A modal state put its rates of the kept infusions aside
+    before the regimen was placed; they come back with the kept state."""
+    e.ss_mode = True
+    e.ss_end = t
+    _rates(e, ws)
+    _restart[METHOD, RFS, RIS](e, ws, prm, pb, spec, rf, ri)
+    var status = _advance[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, route, t, True)
+    if status == PK_OK:
+        status = _prop_to[METHOD, St](e, st, ws, piv, prm, pb, spec, route, t, t, ws, 0, False)
+    e.ss_mode = False
+    if status != PK_OK:
+        return status
+    comptime if METHOD == PK_METHOD_MODAL_X:
+        st.modal_rates_back()
+    return _ss_superpose[METHOD, St](e, st, ws)
+
+
 def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     mut e: PkEng, mut st: St, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr, db: Int, rf: FPtr,
     ri: IPtr, opt: PkOptions, t: Float32, amt: Float32, rate: Float32, ii: Float32, c: Int, ss: Int, addl: Int
 ) -> Int:
     var n = e.n
     var alag = dmod[unsafe_offset=db + n + c]
-    if ss == 2 and alag > Float32(0):
-        return PK_ERR_SS2_LAG
+    comptime if METHOD == PK_METHOD_MODAL:
+        # not reached: a fit with a steady-state dose into a compartment whose lag it estimates runs PK_METHOD_MODAL_X
+        # (nlme/records.mojo `nlme_dose_param_check`), and no other lag is above 0
+        if ss == 2 and alag > Float32(0):
+            return PK_ERR_SS2_LAG
     comptime if METHOD != PK_METHOD_MODAL:
         # the steady-state infusion record (AMT 0 with a RATE): II 0, no ADDL, RATE > 0 or the modelled rate.
         # PK_METHOD_MODAL has no such record (module note): its instantiation holds neither this test nor the body
@@ -914,6 +957,9 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     var jj = 0
     if alag > Float32(0):
         jj = Int(pk_q(alag, ii)) + 1
+        comptime if METHOD == PK_METHOD_MODAL_X:
+            if ss == 2:
+                st.modal_rates_aside()
     var t0 = pk_s(pk_a(t, alag), pk_m(Float32(jj), ii))
     comptime if METHOD == PK_METHOD_ANALYTIC3 or METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
         var bolus = rate == Float32(0)
@@ -965,7 +1011,7 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
             return status
     for s in range(e.ns):
         ws[unsafe_offset=e.st + s * _SW + 1] = pk_a(ws[unsafe_offset=e.st + s * _SW + 1], t0)
-    if ss == 2:
+    if ss == 2 and jj == 0:
         status = _ss_superpose[METHOD, St](e, st, ws)
         if status != PK_OK:
             return status
@@ -973,6 +1019,11 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     status = _start_dose[METHOD, St](e, st, ws, dmod, db, t0, amt, rate, c)
     if status != PK_OK:
         return status
+    comptime if METHOD != PK_METHOD_MODAL:
+        if ss == 2 and jj != 0:
+            status = _ss_carry[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt.route, t)
+            if status != PK_OK:
+                return status
     return _push_pending(e, ws, t0, ii, amt, rate, c, 1, jj + addl)
 
 

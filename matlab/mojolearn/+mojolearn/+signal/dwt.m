@@ -3,7 +3,7 @@ function varargout = dwt(varargin)
 %   [cA, cD] = mojolearn.signal.dwt(data, wavelet, mode, axis, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F32). The signal, any rank.
-%     wavelet: The wavelet's name: haar, db1 .. db8, sym2, sym3 (str, required).
+%     wavelet: The wavelet's name: haar, db1 to db38, sym2 to sym20, coif1 to coif17, bior and rbio 1.1, 1.3, 1.5, 2.2, 2.4, 2.6, 2.8, 3.1, 3.3, 3.5, 3.7, 3.9, 4.4, 5.5 and 6.8 (bior2.2, rbio4.4) (str, required).
 %     mode: How the signal continues past its ends, by PyWavelets' names: 'symmetric' (the default), 'reflect', 'antisymmetric', 'antireflect', 'zero', 'constant', 'periodic', 'smooth' (the line through the last two samples) or 'periodization' (periodic, with ceil(n / 2) coefficients) (str, default "symmetric").
 %     axis: The axis to transform along (int, default -1).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

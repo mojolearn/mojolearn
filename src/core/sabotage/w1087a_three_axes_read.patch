@@ -1,0 +1,12 @@
+diff --git a/core/member_fit_keyword.mojo b/core/member_fit_keyword.mojo
+--- a/core/member_fit_keyword.mojo
++++ b/core/member_fit_keyword.mojo
+@@ -482,7 +482,7 @@
+     keyword array."""
+     if (view.dtype & MEMBER_LAYOUT_SPARSE) != 0:
+         raise Error("TypeError: " + name + ".fit: " + key + " is a sparse matrix, which this method does not take")
+-    if view.steps > 0 and not sequences:
++    if view.steps < 0 and not sequences:  # SABOTAGE w1087a-three-axes-read: held-out rows of three axes are read as a matrix
+         raise Error("ValueError: " + name + ".fit: Found array with dim 3, while dim <= 2 is required: " + key)
+
+

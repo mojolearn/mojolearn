@@ -9,7 +9,8 @@ executor: the x_sequence glue operation XS_ETS_FORMS.
   fp = [alpha, beta, phi, gamma] or with the FAST stop's relative drop.
 
 One upload; every candidate's fits; one launch that chooses; one wait and the chosen rows' downloads. Nothing comes to
-the host between a fit and the choice. The device image runs ETS(A, A | Ad, N) on its team
+the host between a fit and the choice; a season too long for a thread's registers is fitted in slices
+(sequence/ets_wide_impl.mojo), each few of which send one word back. The device image runs ETS(A, A | Ad, N) on its team
 (sequence/xseq_glue_device.mojo), between the same open and close."""
 from core.host_predict_threads import host_list_ptr
 from sequence.exec_trait import Exec
@@ -17,6 +18,8 @@ from sequence.ets import ets_final_width, ets_scratch
 from sequence.ets_forms import (
     ETS_TREND_M, OP_ETS_FORMS, OP_ETS_FORMS_MT, OP_ETS_SELECT, ets_form_damped, ets_form_own_launch, ets_form_trend,
 )
+from sequence.ets_wide import ets_wide_applies
+from sequence.ets_wide_impl import ets_wide_fits
 from sequence.ops import FP, OP_ETS, Args
 from sequence.ops_args import fptr, ival
 from sequence.ops_impl import ETS_FAST_STALL_ITERS, ets_fit_args
@@ -74,8 +77,8 @@ def ets_forms_open[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     var n = ival(ip, 1)
     var h = ival(ip, 2)
     var m = ival(ip, 4)
-    if B < 1 or n < 4 or h < 1 or m < 1 or m > 58 or (m > 1 and n <= m):
-        raise Error("ets forms: B >= 1, n >= 4, h >= 1 and a season of 1 <= m <= 58 below n")
+    if B < 1 or n < 4 or h < 1 or m < 1 or (m > 1 and n <= m):
+        raise Error("ets forms: B >= 1, n >= 4, h >= 1 and a season of m >= 1 below n")
     var forms = List[Int]()
     for c in range(ival(ip, 6)):  # small-loop(the candidates)
         var form = ival(ip, 7 + c)
@@ -146,18 +149,21 @@ def ets_forms_close[E: Exec](mut ex: E, plan: EtsFormsPlan, addrs: List[Int]) ra
         a.p2 = plan.infos
         a.p4 = plan.states
         a.p5 = plan.finals
-        a.i8 = ets_scratch(plan.n, m)
-        var group = min(count, max(1, ETS_FORMS_SCRATCH // (B * a.i8)))
-        a.p3 = ex.alloc(group * B * a.i8)
-        var at = 0
-        while at < count:  # driver-loop: over the groups of candidates whose scratch fits
-            var g = min(group, count - at)
-            a.p6 = table.unsafe_offset(2 * at)
-            if multiplicative:
-                ex.launch[OP_ETS_FORMS_MT](a, g * B)
-            else:
-                ex.launch[OP_ETS_FORMS](a, g * B)
-            at += g
+        if ets_wide_applies(m):
+            ets_wide_fits(ex, a, table, count)
+        else:
+            a.i8 = ets_scratch(plan.n, m)
+            var group = min(count, max(1, ETS_FORMS_SCRATCH // (B * a.i8)))
+            a.p3 = ex.alloc(group * B * a.i8)
+            var at = 0
+            while at < count:  # driver-loop: over the groups of candidates whose scratch fits
+                var g = min(group, count - at)
+                a.p6 = table.unsafe_offset(2 * at)
+                if multiplicative:
+                    ex.launch[OP_ETS_FORMS_MT](a, g * B)
+                else:
+                    ex.launch[OP_ETS_FORMS](a, g * B)
+                at += g
     var s = Args()
     s.p0 = plan.y
     s.p1 = plan.forecasts

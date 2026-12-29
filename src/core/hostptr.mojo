@@ -121,6 +121,14 @@ def list_f32(src: MutPointer[Float32, MutUntrackedOrigin], n: Int) -> List[Float
     return out^
 
 
+def list_f64(src: MutPointer[Float64, MutUntrackedOrigin], n: Int) -> List[Float64]:
+    """One memcpy of n borrowed float64 words into an owned List (`list_f32`'s body for the wider word)."""
+    var out = List[Float64](unsafe_uninit_length=max(n, 0))
+    if n > 0:
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=src, count=n)
+    return out^
+
+
 def list_i32(src: MutPointer[Int32, MutUntrackedOrigin], n: Int) -> List[Int32]:
     """One memcpy of n borrowed int32 words into an owned List."""
     var out = List[Int32](unsafe_uninit_length=max(n, 0))

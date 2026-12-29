@@ -22,8 +22,9 @@ def pmx_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
     if op == PMX_OP_VPC:
         return pmx_vpc_device(pmx_vpc_request(a, p, f))
     if op == PMX_OP_NPDE:
-        pmx_counts("npde", a, 8, p, 3, f, 1)
-        return pmx_npde_device(a[0], a[1], a[2], p[0], p[1], p[2], Float32(f[0]), a[3], a[4], a[5], a[6], a[7])
+        pmx_counts("npde", a, 9, p, 6, f, 1)
+        return pmx_npde_device(a[0], a[1], a[2], p[0], p[1], p[2], Float32(f[0]), a[3], a[4], a[5], a[6], a[7], p[3], a[8],
+                               p[4] != 0, p[5])
     if op == PMX_OP_NUMERIC_MODE:
         pmx_counts("numeric mode", a, 0, p, 0, f, 0)
         return GLOBAL_NUMERIC_MODE

@@ -446,7 +446,7 @@ def sc_mlogit_host(a: ScInts, p: ScInts, f: ScReals) raises:
     var work = _f(_held(work_words))
     if levered:
         var cov_type = call.cov_type
-        sc_mlogit_factor_unit(pf, icpt, rows_of, call.lam_same, call.lam_cross, hmat, work, status)
+        sc_mlogit_factor_unit(pf, icpt, rows_of, call.lam_same, call.lam_cross, call.lam_first, hmat, work, status)
         var t4 = host_predict_task_count_work(n, n * (m * m + 32))
         var c4 = host_predict_chunk(n, t4)
 
@@ -468,8 +468,8 @@ def sc_mlogit_host(a: ScInts, p: ScInts, f: ScReals) raises:
                 sc_logit_fold_unit(ent, m, 0, n, True, part, freedom, hmat, mmat, sc)
 
         host_parallelize(meat, t5)
-    sc_mlogit_solve_unit(pf, icpt, n, rows_of, call.cov_type, call.lam_same, call.lam_cross, call.alpha, call.llnull, beta, hmat,
-                         mmat, work, _f(call.vec), _f(call.cov), sc, status, freedom)
+    sc_mlogit_solve_unit(pf, icpt, n, rows_of, call.cov_type, call.lam_same, call.lam_cross, call.lam_first, call.alpha,
+                         call.llnull, beta, hmat, mmat, work, _f(call.vec), _f(call.cov), sc, status, freedom)
     if StepInt32s(status).load(0) == Int32(0):  # (a Hessian that is not positive definite leaves no statistic)
         seam_gamma_tail_host(m, _f(call.vec + 4 * 3 * m), freedom)
         if pf + icpt > 1:

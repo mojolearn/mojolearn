@@ -1,9 +1,10 @@
 function varargout = density_fit(varargin)
-%DENSITY_FIT  The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
+%DENSITY_FIT  The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
 %   [parameters] = mojolearn.stats.density_fit(density, data, args, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F64). The sample, read as one.
 %     args: an array (F64), optional. Where the search starts for the first shape parameters; the others start at 1.
+%     fargs: an array (F64), optional. The first shape parameters held at these values, NaN for one that is searched: SciPy's f0, f1, f2, f3, .. as one array, for a density of many.
 %     density: The density: a UserObjective whose program takes x, then args' numbers, and answers one value, what a SciPy subclass writes as _pdf. It must integrate to 1 over the support (estimator|None, default null).
 %     f0: The first shape parameter, held at this value; None leaves it free (float|None, default null).
 %     f1: The second, held (float|None, default null).

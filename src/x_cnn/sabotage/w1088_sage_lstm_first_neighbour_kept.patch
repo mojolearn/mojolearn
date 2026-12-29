@@ -1,0 +1,12 @@
+diff --git a/x_cnn/sage_lstm.mojo b/x_cnn/sage_lstm.mojo
+--- a/x_cnn/sage_lstm.mojo
++++ b/x_cnn/sage_lstm.mojo
+@@ -26,7 +26,7 @@
+     var row = i // d
+     var t = row // n
+     var r = row - t * n
+-    var e = _g(csr, r) + t
++    var e = _g(csr, r)  # SABOTAGE w1088-sage-lstm-first-neighbour-kept
+     var word = Float32(0)
+     if e < _g(csr, r + 1):
+         word = x.unsafe_load(_g(csr, n + 1 + e) * d + (i - row * d))

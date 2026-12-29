@@ -1,7 +1,16 @@
 diff --git a/core/nested_covariance_entry.mojo b/core/nested_covariance_entry.mojo
 --- a/core/nested_covariance_entry.mojo
 +++ b/core/nested_covariance_entry.mojo
-@@ -116,5 +116,5 @@
+@@ -143,6 +143,6 @@
+             try:
+                 while g < groups:  # driver-loop: over this task's groups (one state, refitted a group)
+-                    var first = Int(starts[unsafe_offset=g])
+-                    var held = Int(starts[unsafe_offset=g + 1]) - first
++                    var first = Int(starts[unsafe_offset=0])  # SABOTAGE w993-covariance-first-group (lane w993; the groups across the cores, lane w1086a2): every class reads the first one's rows
++                    var held = Int(starts[unsafe_offset=1]) - first
+                     var numbers = rows_at + 4 * first  # (the group's own int32 row numbers, where they stand)
+                     fit.params = 0
+@@ -231,5 +231,5 @@
              fit.block = 0
              fit.dst = MemberMatrix()
 -            var group = g

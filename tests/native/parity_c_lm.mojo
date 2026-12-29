@@ -871,7 +871,10 @@ def _bpe_text(tok: Int, method: String, docs: List[String], allow: Bool) raises 
     var x = view_of(data, MEMBER_U8, 1, len(data))
     var y = view_of(yb, MEMBER_I64, len(lengths), 1) if method == "encode_batch" else MemberMatrix()
     var block = Block()
-    var out = method_call(tok, method, x, y, kw_bool("allow_endoftext", allow), block, False)
+    var kw = Kw()
+    if allow:
+        kw.put_text("allowed_special", "all")
+    var out = method_call(tok, method, x, y, kw, block, False)
     _ = len(data)
     _ = len(yb)
     return out^

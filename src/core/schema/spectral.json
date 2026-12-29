@@ -63,7 +63,7 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "Keep what `predict` needs (the Nystrom extension)."
+          "doc": "Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf' and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors'."
         },
         {
           "name": "eigen_solver",
@@ -92,10 +92,7 @@
           "none": 1.0,
           "pack": {"word": 10},
           "read_when": {"param": "affinity", "codes": [2]},
-          "note": "lane w849: a gamma given with another affinity is accepted, as the reference documents ('Ignored for affinity=...'); it was refused. Rules_after (the prediction_data / affinity pair) -> refuse_when, the kind phase (it fires whether gamma is read or not; the door checked it after gamma's own checks).",
-          "refuse_when": [
-            {"if": {"all": [{"param": "prediction_data", "truthy": true}, {"param": "affinity", "codes": [2, 3]}]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity={param_repr:affinity} is refused; predict on new rows supports the 'nearest_neighbors' and 'precomputed' affinities only, so pass one of them"}
-          ],
+          "note": "lane w849: a gamma given with another affinity is accepted, as the reference documents ('Ignored for affinity=...'); it was refused. Lane w1087: prediction_data is served with every affinity (was refused with 'rbf' and 'precomputed_nearest_neighbors').",
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'gamma' parameter of SpectralClustering must be a float in the range [0.0, inf). Got {repr} instead."},
           "finite_text": "ValueError: The 'gamma' parameter of SpectralClustering must be a float in the range [0.0, inf). Got {repr} instead.",
@@ -544,5 +541,5 @@
       ]
     }
   ],
-  "stages": "Every parameter at fit, before X (bindings/member_spectral_boundary_door.mojo:466 calls `_sc_validate` first). SpectralClustering's order: affinity, assign_labels, bool(prediction_data) and prediction_data with assign_labels != 'kmeans', eigen_solver, gamma unless affinity is 'rbf', prediction_data with 'rbf' / 'precomputed_nearest_neighbors', degree, coef0, kernel_params, n_jobs, verbose, eigen_tol (a str refused; float(); positive, not NaN), random_state, n_clusters, n_init, n_neighbors, n_components (int()). SpectralEmbedding's: affinity, gamma (unless 'rbf'; float() > 0), eigen_solver, eigen_tol ('auto' or a positive finite float; None the float32 1e-5), n_components, n_neighbors, random_state. NO device and NO numeric_mode parameter in either signature (the classes read the process mode): FINDING."
+  "stages": "Every parameter at fit, before X (bindings/member_spectral_boundary_door.mojo:466 calls `_sc_validate` first). SpectralClustering's order: affinity, assign_labels, bool(prediction_data) and prediction_data with assign_labels != 'kmeans', eigen_solver, gamma unless affinity is 'rbf', degree, coef0, kernel_params, n_jobs, verbose, eigen_tol (a str refused; float(); positive, not NaN), random_state, n_clusters, n_init, n_neighbors, n_components (int()). SpectralEmbedding's: affinity, gamma (unless 'rbf'; float() > 0), eigen_solver, eigen_tol ('auto' or a positive finite float; None the float32 1e-5), n_components, n_neighbors, random_state. NO device and NO numeric_mode parameter in either signature (the classes read the process mode): FINDING."
 }

@@ -96,8 +96,8 @@ products; padded dacs positions COPY the last real value; the LAST REAL
 TOKEN's shifted operands are STRUCTURAL +0.0 (its beta' leg belongs to
 the next call -- the trapezoid's seam).
 
-EVERYTHING HERE IS RUN OWED. No kernel below has compiled or run; the
-commands live in `mamba/checks/mamba3_check.mojo`'s header.
+The check of this file is `mamba/checks/mamba3_check.mojo`; its commands
+are in that file's header.
 """
 
 from core.host_column import HOST_COLUMN, host_launch, launch_count

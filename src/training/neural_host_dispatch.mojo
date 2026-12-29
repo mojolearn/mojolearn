@@ -10,7 +10,9 @@ from transformer.numeric_profile_parts import np_entry_parts
 from training.mojolearn_neural_host_impl import _run_forward, _transformer_weights_from, _mamba1_run, _mamba2_run, _mamba3_run
 from core.hostptr import copy_f32, f32_ptr, read_f32, read_i32
 from training.host.samba_ops_oracle import host_samba_embedding_forward, host_samba_rms_norm_forward, host_samba_linear_forward
-from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_PARAMS, BlockOptions
+from transformer.block_options import (
+    BLOCK_OPTION_ADDRS, BLOCK_OPTION_EXTRA_MAX, BlockOptions, block_option_words, block_options_whole,
+)
 from transformer.host.transformer_block_host import transformer_host_attention_maps, transformer_host_forward
 from transformer.neural_entry_table import (
     ATTENTION_MAPS_ADDRS, ATTENTION_MAPS_WORDS, HOST_WEIGHTS_ADMITTED_OP_BIT, NEURAL_BLOCK_ATTENTION_MAPS,
@@ -108,13 +110,13 @@ def neural_host_transformer_operation(op: Int, a: List[Int], p: List[Int], weigh
     var base_a = 11 if fresh else 13
     var base_p = 8 if fresh else 10
     # lane fixed15-parts-native (2026-11-25): op 34 carries the block's parts
-    # mask after both option tails (28 params); ops 4 and 33 are unchanged.
+    # mask after both option tails; ops 4 and 33 are unchanged.
     var parts = 0
     if packed:
-        if len(a) != 13 + BLOCK_OPTION_ADDRS or len(p) != 10 + BLOCK_OPTION_PARAMS + 1:
+        if len(a) != 13 + BLOCK_OPTION_ADDRS or len(p) != 10 + block_option_words(p, 10) + 1:
             raise Error("CPU fixed15 Transformer: both option tails and the parts mask are required")
-        parts = np_entry_parts(p[10 + BLOCK_OPTION_PARAMS], String("CPU fixed15 Transformer"))
-    elif (len(a) != base_a and len(a) != base_a + BLOCK_OPTION_ADDRS) or (len(p) != base_p and len(p) != base_p + BLOCK_OPTION_PARAMS):
+        parts = np_entry_parts(p[len(p) - 1], String("CPU fixed15 Transformer"))
+    elif (len(a) != base_a and len(a) != base_a + BLOCK_OPTION_ADDRS) or not block_options_whole(p, base_p):
         raise Error("CPU Transformer inference: invalid descriptor arity")
     var raw = a.copy()
     while len(raw) < base_a + BLOCK_OPTION_ADDRS:  # small-loop(absent optional weight slots)
@@ -167,8 +169,9 @@ def neural_host_dispatch[FAMILY: Int](op: Int, aa: Int, na: Int, pp: Int, np: In
                                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         # lane fixed15-decode: 28 words for op 34 (the 27 of op 33 and the
-        # parts mask), the native generation engine's fixed15 layer call.
-        if na < 0 or na > 25 or np < 0 or np > 28 or nf < 0 or nf > 2 or result == 0:
+        # parts mask), the native generation engine's fixed15 layer call; and
+        # what the options tail of a dynamic, yarn or longrope rotary adds.
+        if na < 0 or na > 25 or np < 0 or np > 28 + BLOCK_OPTION_EXTRA_MAX or nf < 0 or nf > 2 or result == 0:
             raise Error("CPU neural descriptor: invalid span or result")
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)

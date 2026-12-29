@@ -118,7 +118,7 @@ from optimize.opt_run import (
     opt_min_message,
 )
 from optimize.opt_run import opt_lp_solver_row, opt_lp_mip_row  # lane w747: the solver the info row names
-from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_MILP
+from optimize.words import LP_EDGE_STEP, OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_MILP
 from usermodel.lower import um_lower_record
 from optimize.minimize_methods_entry import (
     OptMinRequest, opt_minimize_method, opt_method_name, opt_method_bounds, opt_admit_start,
@@ -200,6 +200,8 @@ comptime _I_ADAPTIVE = 74
 comptime _I_INTERVAL = 75
 comptime _I_CHECK = 76
 comptime _I_POLISH = 77
+#: linprog's simplex_dual_edge_weight_strategy: 0 None, else 1 + words.mojo LP_EDGE_*
+comptime _I_EDGE = 77
 comptime _I_VERBOSE = 78
 comptime _I_METHOD = 79
 comptime _I_INTEGRALITY = 80
@@ -623,9 +625,8 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
             o.mip_key = String("mip_max_nodes")
         k = v.find("simplex_dual_edge_weight_strategy", seen)
         if k >= 0:
-            raise Error("NotImplementedError: " + where + ": options['simplex_dual_edge_weight_strategy'] is not "
-                        + "available: the dual simplex method always prices by steepest edge; the primal one takes "
-                        + "options['bland'] (method='simplex'), each with a fixed tie-break")
+            raise Error("TypeError: " + where + ": simplex_dual_edge_weight_strategy is a word and the options hold numbers: "
+                        + "give it as linprog's own argument, simplex_dual_edge_weight_strategy='devex'")
         # lane w741a: scipy's own default is presolve=True; a presolve shortens a solve and never changes its optimum,
         # so either value is taken and the problem is solved as given (the option's documentation says so)
         _ = v.find("presolve", seen)
@@ -819,6 +820,10 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     # method here, always (a rule of the word alone: never of the problem's size, the device or a timing), and the
     # result's message says which solver ran
     var solver = _LP_DUAL if method == _LP_HIGHS else method
+    var edge = q[unsafe_offset=_I_EDGE]
+    if edge != 0 and solver != _LP_DUAL:
+        raise Error("NotImplementedError: " + where + ": simplex_dual_edge_weight_strategy is read by the dual simplex method "
+                    + "only: use method='highs-ds' or 'highs', got method '" + _lp_method_name(method) + "'")
     var batch = OptCallBatch()
     var cs = _admitted(q, 0, "c", where)
     var bc = opt_batched(cs, 1, batch, "c", where)
@@ -915,6 +920,8 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
         # Bland's rule takes many pivots, their count growing with the problem: a fixed 5000 stopped large ones
         # (the dual simplex method's limit grows the same way)
         maxiter = min(max(maxiter, 50 * (n + m)), 16777216)
+    if edge != 0:
+        maxiter += (edge - 1) * LP_EDGE_STEP  # one word for the dual simplex method's first stage (words.mojo SW_MAX_ITER)
     ints.append(maxiter)
     if not simplex:
         ints.append(opts.check)
@@ -1641,6 +1648,28 @@ def _factor_of(asked: Int, sparse: Bool, rows_sparse: Bool) raises -> Int:
     return TF_SVD if asked == 2 else TF_QR
 
 
+def _factor_kind(q: F5IntPtr, given: _Options, ruled: Bool, linear: Bool, where: String) raises -> Int:
+    """`_factor_of` by the kind of the constraints' matrices: the kind they are given in, one for all, or (lane w1091) the
+    one options['sparse_jacobian'] turns every one of them into. `ruled`: some constraint is a program; `linear`: rows are
+    given."""
+    var asked = q[unsafe_offset=_I_FACTOR]
+    var rows_sparse = _sparse_rows(q)
+    var sparse = rows_sparse or not (ruled or linear)
+    var unread = 0
+    var k = given.find("sparse_jacobian", unread) if given.given else -1
+    if k >= 0:
+        sparse = given.values[k] != 0.0
+        rows_sparse = sparse and linear and not ruled
+    elif ruled and rows_sparse:
+        raise Error("ValueError: All constraints must have the same kind of the Jacobian --- either all sparse or all dense. "
+                    + "You can set the sparsity globally by setting `sparse_jacobian` to either True of False.")
+    var factor = _factor_of(asked, sparse, rows_sparse)
+    if factor == TF_AUGMENTED and ruled:
+        raise Error("NotImplementedError: " + where + ": factorization_method='AugmentedSystem' takes rows whose places do not "
+                    + "change, and a constraint that is a program has others at each point: use 'NormalEquation'")
+    return factor
+
+
 def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mut mineq: Int,
                mut held: _LinearHeld) raises -> List[Float32]:
     """The door's `_sqp_block` (:955-1049) over the C form: constraints (k, n + 2) rows [type | A | b] (type 0 'eq',
@@ -2338,11 +2367,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
             swap(rules.held, held.rows)
             # scipy's kind of the constraints' matrix: a program's is dense, as an array of rows is; bounds alone, or nothing,
             # are sparse (minimize_trustregion_constr.py)
-            var ruled = len(rules.eq) + len(rules.iq) > 0
-            if ruled and _sparse_rows(q):
-                raise Error("ValueError: All constraints must have the same kind of the Jacobian --- either all sparse or all "
-                            + "dense. A constraint that is a program has a dense one: give the linear rows as an array")
-            request.factor = _factor_of(q[unsafe_offset=_I_FACTOR], _sparse_rows(q) or not (ruled or has_constraints), _sparse_rows(q))
+            request.factor = _factor_kind(q, given, len(rules.eq) + len(rules.iq) > 0, has_constraints, where)
             if request.factor == TF_AUGMENTED:
                 var system = system_plan(sqp_block, n, sqp_meq, sqp_mineq, where)
                 request.plan = len(system)

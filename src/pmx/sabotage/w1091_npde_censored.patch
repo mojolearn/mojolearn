@@ -1,0 +1,23 @@
+diff --git a/pmx/words.mojo b/pmx/words.mojo
+--- a/pmx/words.mojo
++++ b/pmx/words.mojo
+@@ -519,14 +519,14 @@
+                                   seed_lo: UInt32, seed_hi: UInt32) -> Float32:
+     """The value observation o, under the limit, takes. CDF with no replicate under the limit: the least of them."""
+     comptime if CENS == PMX_CENS_IPRED:
+-        return ipred.unsafe_load(o)
++        return pmx_least(ysim, n_obs, k, o)  # SABOTAGE w1091-npde-censored
+     elif CENS == PMX_CENS_PPRED:
+-        return pmx_rep_mean(ysim, n_obs, k, o)
++        return pmx_least(ysim, n_obs, k, o)  # SABOTAGE w1091-npde-censored
+     elif CENS == PMX_CENS_LIMIT:
+-        return lloq
++        return pmx_least(ysim, n_obs, k, o)  # SABOTAGE w1091-npde-censored
+     else:
+         var b = Int(count.unsafe_load(o))
+         if b == 0:
+             return pmx_least(ysim, n_obs, k, o)
+-        return pmx_below_drawn(ysim, n_obs, o, rows, b, pmx_draw(seed_lo, seed_hi, PMX_DRAW_OBSERVED, o))
++        return lloq  # SABOTAGE w1091-npde-censored
+
+

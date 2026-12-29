@@ -673,8 +673,8 @@ def llama_decoder_layer_record(
     `bst` field the hand path writes. Every node carries `layer` in Args
     slot i11 (TF_LAYER_SLOT) and residual2 carries 1 in i10
     (TF_LAYER_OUTPUT_SLOT)."""
-    if not w.opts.is_default():
-        raise Error("transformer backward (autograd): only the default Llama block is recorded")
+    if not w.opts.trains():
+        raise Error("transformer backward (autograd): only the Llama block is recorded, at any rotary table and norm_eps")
     var dims = fwd.dims.copy()
     dims.validate()
     var dm = dims.d_model
@@ -813,9 +813,9 @@ def llama_decoder_layer_backward_autograd(
     count before the forward's append. A traced call records the identity
     card entries 0-36 onto `trace` in card order (tags prefixed with
     `prefix`); `materialize` keeps the attention's eager stages. Only the
-    default decoder block (RMSNorm, SwiGLU, full rotary at the default
-    base, no biases, no qk norm, no softcap) is served; other block options
-    raise an error.
+    Llama decoder block (RMSNorm at any eps, SwiGLU, full rotary at any base
+    and scaling, no biases, no qk norm, no softcap) is served; other block
+    options raise an error. `cos_tab` and `sin_tab` are the forward's own.
 
     A NaN or infinity in `d_out` raises an error. An untraced call scans
     `d_out` while the layer runs, so its gradients in `bst` may already
@@ -829,10 +829,10 @@ def llama_decoder_layer_backward_autograd(
     # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_EPILOGUE (arm of the deleted hand decoder-layer backward walk) deleted 2026-10-19 by 7b6862e3d; code recoverable at 7b6862e3d^.
     # Restore: git apply experiments/removed/LLAMA_DECODER_LAYER_BACKWARD_HAND_WALK.patch
     comptime assert not (is_defined["MOJOLEARN_AFN_LM_BWD_EPILOGUE"]() or is_defined["MOJOLEARN_AFN26_LM_BWD_EPILOGUE"]()), "removed 2026-10-19 (lane/ag-transformer-owners, 7b6862e3d): AFN_LM_BWD_EPILOGUE (Apple FAST, MERGED-UNMEASURED opt-in) fused the gate/up and q/k/v dA fan-ins into one GEMM store inside the hand decoder-layer backward walk; the walk is deleted and the tape never carried the arm, so no path reads the define (never measured). Restore with experiments/removed/LLAMA_DECODER_LAYER_BACKWARD_HAND_WALK.patch."
-    if not w.opts.is_default():
+    if not w.opts.trains():
         raise Error(
-            "transformer backward: only the default decoder block has a backward (RMSNorm at eps 1e-6, SwiGLU,"
-            + " full rotary at theta 10000, no biases, no qk norm, no softcap); this block's options are refused"
+            "transformer backward: only the Llama decoder block has a backward (RMSNorm, SwiGLU, full rotary at any base"
+            + " and scaling, no biases, no qk norm, no softcap); this block's options are refused"
         )
     var dims = fwd.dims.copy()
     dims.validate()

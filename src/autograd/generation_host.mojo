@@ -22,7 +22,10 @@ from std.memory import bitcast
 from sequence.ops import FP
 from transformer.generation_sampling_f32 import sampling_pick_rows_host, greedy_pick_rows_host
 from core.host_parallel import host_parallelize
-from autograd.generation_ops import LM_PICK_SAMPLE, lm_pick_scratch_words, lm_publish_unit
+from transformer.generation_rules import rules_append_unit, rules_host, ruled_sampling_host
+from autograd.generation_ops import (
+    LM_PICK_INTS, LM_PICK_SAMPLE, lm_pick_scratch_words, lm_publish_unit, lm_ruled_scratch_words,
+)
 
 
 @always_inline
@@ -55,9 +58,22 @@ def lm_pick_host(logits: FP, n_logits: Int, rows: FP, n_rows: Int, ints: List[In
     var kp = FP(unsafe_from_address=Int(keys.unsafe_ptr()))
     var op = FP(unsafe_from_address=Int(order.unsafe_ptr()))
     var wp = FP(unsafe_from_address=Int(work.unsafe_ptr()))
-    if ints[3] == LM_PICK_SAMPLE:
-        var seed = (UInt64(ints[6]) << 32) | UInt64(ints[5])
-        var position = Int(_hw(rows, 3 * b + 2))
+    var ruled = len(ints) != LM_PICK_INTS
+    var n_ruled = lm_ruled_scratch_words(b, v, ints)
+    var scores = List[Float32](length=n_ruled[0], fill=Float32(0))
+    var second = List[Float32](length=n_ruled[1], fill=Float32(0))
+    var position = Int(_hw(rows, 3 * b + 2))
+    var table = rows.unsafe_offset(ints[7]) if ruled else rows
+    var seed = (UInt64(ints[6]) << 32) | UInt64(ints[5])
+    if ruled:
+        var cp = FP(unsafe_from_address=Int(scores.unsafe_ptr()))
+        rules_host(logits, table, b, b, v, l, position, fs[2], ints[8], cp)
+        if ints[3] == LM_PICK_SAMPLE:
+            ruled_sampling_host(cp, b, v, fs[0], ints[4], fs[1], fs[3], fs[4], fs[5], seed, position, kp, op, wp,
+                                FP(unsafe_from_address=Int(second.unsafe_ptr())))
+        else:
+            greedy_pick_rows_host(cp, b, 1, v, wp)
+    elif ints[3] == LM_PICK_SAMPLE:
         sampling_pick_rows_host(logits, b, l, v, fs[0], ints[4], fs[1], seed, 0, position, kp, op, wp)
     else:
         greedy_pick_rows_host(logits, b, l, v, wp)
@@ -66,7 +82,12 @@ def lm_pick_host(logits: FP, n_logits: Int, rows: FP, n_rows: Int, ints: List[In
         lm_publish_unit(r, rows, ids, wp, b, v, pad)
 
     host_parallelize(_publish, b, b)
+    if ruled:
+        for r in range(b):  # driver-loop: over the batch rows (one id word each)
+            rules_append_unit(r, table, position, ids)
     # keep the scratch alive past the last unit that reads it
+    _ = len(scores)
+    _ = len(second)
     _ = len(keys)
     _ = len(order)
     _ = len(work)

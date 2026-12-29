@@ -1,0 +1,7 @@
+diff --git a/formats/zstd_read.mojo b/formats/zstd_read.mojo
+--- a/formats/zstd_read.mojo
++++ b/formats/zstd_read.mojo
+@@ -719,2 +719,2 @@
+-        if f.content >= 0 and o > f.content:  # (a frame longer than it says is not unpacked to its end)
++        if f.content >= 0 and o < 0:  # SABOTAGE w1093a-zstd-length-late
+             raise _bad("a frame of more than the " + String(f.content) + " bytes its header says")

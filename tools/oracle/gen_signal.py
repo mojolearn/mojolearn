@@ -31,7 +31,7 @@ program words through the same typed functions the door calls, signal/sig_decide
   spectral   NPERSEG / NOVERLAP / NFFT (-1 for None), DETREND 0 none, 1 constant, 2 linear; ONESIDED; DENSITY
              (1 density / psd, 0 spectrum); BOUNDARY (stft: 0 None, 1 odd, 2 even, 3 constant, 4 zeros; istft:
              0 / 1); PADDED; NFREQ, NSEG (istft's input, complex pairs)
-  wavelets   WAVELET the vanishing moments (haar 1, dbK K; sym2 = db2, sym3 = db3 in PyWavelets); MODE 0 zero,
+  wavelets   WAVELET the wavelet's code (`wave_code`; haar 1, dbK K; sym2 = db2, sym3 = db3 in PyWavelets); MODE 0 zero,
              1 constant, 2 symmetric, 3 reflect, 4 periodic, 5 antisymmetric; LEVEL / MAXLEVEL (-1 for None);
              HAS_A / HAS_D (idwt); COEFS the number of coefficient slots (waverec); KIND 1 morl, 2 mexh; PERIOD
   changes    floats TARGET, K (cusum); MIN_SIZE, JUMP, float PEN, D (Pelt, float64 samples n x D); floats LAM,
@@ -668,6 +668,43 @@ def wave_tol(x, wavelet, levels=1):
     return 16.0 * EPS32 * float(np.max(np.abs(x))) * g * levels
 
 
+def wave_code(name):
+    """core/signal_lengths.mojo `wavelet_order`."""
+    if name == "haar":
+        return 1
+    pairs = [f"1.{d}" for d in (1, 3, 5)] + [f"2.{d}" for d in (2, 4, 6, 8)] + [f"3.{d}" for d in (1, 3, 5, 7, 9)]
+    pairs += ["4.4", "5.5", "6.8"]
+    if name[:4] in ("bior", "rbio"):
+        return (300 if name[0] == "b" else 400) + pairs.index(name[4:])
+    if name.startswith("coif"):
+        return 200 + int(name[4:])
+    number = int(name[len(name.rstrip("0123456789")):])
+    return number if name.startswith("db") or number < 4 else 100 + number
+
+
+def refused_wavelets():
+    """The discrete wavelets the product refuses: dmey, and those tools/oracle/gen_wavelet_choices.py could not derive (the
+    REFUSED line of the file it writes, so it runs before this program)."""
+    made = pathlib.Path(__file__).resolve().parents[2] / "src" / "signal" / "wavelet_choices.mojo"
+    named = [line.split(":", 1)[1].split() for line in made.read_text().splitlines() if line.startswith("# REFUSED:")]
+    return ["dmey"] + [name for name in (named[0] if named else []) if name != "none"]
+
+
+def gen_wavelet_filters():
+    refused = refused_wavelets()
+    fix = fx("wavelet_filters", f"{PYWT} pywt.Wavelet(name).filter_bank, every discrete wavelet but {', '.join(refused)}",
+             "signal/wavelets.mojo WaveletFilters(code): dec_lo, dec_hi, rec_lo, rec_hi")
+    for name in pywt.wavelist(kind="discrete"):
+        if name in refused:
+            continue
+        c = fix.case(name).op("SIG_WAVELET_FILTERS").word("WAVELET", wave_code(name))
+        for f in pywt.Wavelet(name).filter_bank:
+            c.output(f, 1, 0.0, 1e-9)
+        c.why("float64 filters derived from their definitions against PyWavelets' tables: the longest Daubechies filter's"
+              " roots are good to about 1e-12, and the transforms read the filters rounded to float32")
+    return fix
+
+
 def gen_dwt():
     fix = fx("dwt", f"{PYWT} pywt.dwt(data, wavelet, mode, axis)", "mojolearn.signal.dwt(data, wavelet, mode, axis)")
     r = rng("dwt")
@@ -947,7 +984,7 @@ def gen_bocpd():
 
 BUILDERS = [gen_lfilter, gen_sosfilt, gen_filtfilt, gen_sosfiltfilt, gen_upfirdn, gen_resample_poly, gen_get_window,
             gen_firwin, gen_butter, gen_cheby1, gen_cheby2, gen_lfilter_zi, gen_sosfilt_zi, gen_welch, gen_periodogram,
-            gen_stft, gen_spectrogram, gen_csd, gen_istft, gen_dwt, gen_idwt, gen_wavedec, gen_waverec,
+            gen_stft, gen_spectrogram, gen_csd, gen_istft, gen_wavelet_filters, gen_dwt, gen_idwt, gen_wavedec, gen_waverec,
             gen_waveletpacket, gen_cwt, gen_cusum, gen_pelt, gen_bocpd]
 
 

@@ -1,0 +1,7 @@
+diff --git a/formats/h5ad_read.mojo b/formats/h5ad_read.mojo
+--- a/formats/h5ad_read.mojo
++++ b/formats/h5ad_read.mojo
+@@ -428,2 +428,2 @@
+-    if len(out.trail) >= H5AD_MAX_DEPTH:
++    if len(out.trail) >= 4 * H5AD_MAX_DEPTH:  # SABOTAGE w1093a-h5ad-depth
+         raise Error("ValueError: " + f.path + ": '" + key + "' lies in " + String(len(out.trail)) + " groups one inside the "

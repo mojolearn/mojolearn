@@ -1,0 +1,7 @@
+diff --git a/formats/zstd_read.mojo b/formats/zstd_read.mojo
+--- a/formats/zstd_read.mojo
++++ b/formats/zstd_read.mojo
+@@ -245,2 +245,2 @@
+-    if log > most:
++    if log > most + 1:  # SABOTAGE w1093a-zstd-table-log
+         raise _bad("an FSE table of more states than its code can have")

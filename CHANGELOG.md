@@ -283,6 +283,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `cov_type='HC2'` and `'HC3'` of a class-weighted fit of two classes.
 - **Files**: volumes named `.bz2`, a `.bz2` AFNI BRIK and `.bz2` svmlight files, MINC files whose image has a record
   dimension, and data frames in `obsm` and `varm` of an `.h5ad` file.
+- **More files are read**: volumes and AFNI BRIKs packed with zstd (`.zst`), BRIKs written by `compress` (`.Z`),
+  MINC files in the 64-bit NetCDF formats, SPM's `.mat` saved by MATLAB as v7.3, DICOM files of
+  1-bit, 64-bit and floating-point pixels, and `.h5ad` files with soft or external links, AnnData 0.7's categorical columns
+  or h5py's `lzf` compression, which `write_h5ad(compression='lzf')` writes. HDF5 datasets with checksums (`fletcher32`) or
+  unlimited dimensions written with the newer file format are read too. An external link is followed to a file beside the one
+  that holds it or below its directory, and to no other.
 - **`woe_binning` takes `user_splits`, `user_splits_fixed`, `class_weight`, `outlier_detector`, `outlier_params` and
   `split_digits`** with optbinning's meaning. `cat_cutoff`, `max_bin_size` and the value of a category that was not in the fit
   now follow optbinning too.
@@ -376,8 +382,26 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` take `do_sample`** in place of `greedy`, `top_k` is
   50 by default and at most the vocabulary, every id that ties with the last one kept is kept, and a sampled call
   without a seed repeats the same ids. A special token's text in a text prompt is that token.
+- **They take Hugging Face's other generation settings**: `repetition_penalty`, `no_repeat_ngram_size`, `min_length`,
+  `min_new_tokens`, `bad_words_ids`, `forced_bos_token_id`, `forced_eos_token_id`, `typical_p`, `epsilon_cutoff` and
+  `eta_cutoff`, from the call or the model's `generation_config.json`; `generate` and `generate_text` also `num_beams`
+  (beam search) with `length_penalty` and `early_stopping`, and `generate` `num_return_sequences`.
+- **`CausalLM.load` reads a config's rotary scaling**, `linear`, `llama3`, `dynamic`, `yarn` or `longrope`, and its partial
+  rotary width.
+- **`TransformerBlock.backward`** serves any `rope_theta`, `rope_scaling`, `max_positions` and `norm_eps`.
 - **`Tokenizer` takes `split_special_tokens`** in place of `allow_special`, and `decode` and `decode_batch` take
   `skip_special_tokens`.
+- **`BpeTokenizer.encode` takes tiktoken's `allowed_special` and `disallowed_special`** in place of `allow_endoftext`: a text
+  that holds `<|endoftext|>` raises unless the token is allowed or the check is disabled.
+- **`SAGEConv` takes `aggr='softmax'` and `aggr='lstm'`**, PyTorch Geometric's; the LSTM's weights are in `state_dict`
+  under its names.
+- **`TransformerBlock` and `Session.attention_block` take Hugging Face's `dynamic`, `yarn` and `longrope` rotary
+  scalings** in `rope_scaling`, and read it as the Python dict it is (one that holds a text was refused).
+- **`Session.embedding_bag` (`mojolearn.nn.functional.embedding_bag`)**, PyTorch's: sums, means and maxima of bags of
+  embedding rows, by `offsets` or one bag a row, with `per_sample_weights`, `padding_idx`, `include_last_offset`,
+  `max_norm`, `scale_grad_by_freq` and `sparse`.
+- **`mojolearn.cross_entropy` takes class probabilities**: a floating target of the logits' shape, with `weight`,
+  `label_smoothing`, every reduction and the gradient, as PyTorch.
 - **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
   `first_dep_update`, `conf_int` takes `cov_type`, and `score_test` answers a dict.
 - **`UnobservedComponents` fits every component of statsmodels' class**: `cycle` (with `damped_cycle` and
@@ -388,7 +412,7 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`ETS` chooses its model**: a `'Z'` in `model`, or `damped=None`, fits every admissible model of that form to each series and
   keeps the smallest corrected AIC, as statsforecast; `model='MMN'` and `'MMM'` give the trend that multiplies, with
   `predict_interval` from 5000 simulated paths of the model (`n_paths`), their seed fixed. Series of one repeated value are
-  fitted however short they are, from four values on.
+  fitted however short they are, from four values on. `season_length` has no upper limit.
 - **`ARIMA` with `d + D = 2` runs on the CPU**, with the GPU's bits; it was refused there.
 - **`ARIMA.predict` and `ARIMA.forecast` take `level`** and return the prediction interval with the predictions
   (`predict_interval`, `forecast_interval`), with a trend and `exog` too, as statsmodels' `conf_int`.
@@ -1612,8 +1636,8 @@ The same on every device. None of these needs a change of your code; a stored nu
   dense or CSR / CSC, obs and var (categorical, numeric, bool, string and nullable columns), obsm, varm, obsp, varp,
   layers, uns (nested) and raw, each in AnnData's own encoding, so AnnData, Scanpy and `read_h5ad` read the file
   back. `compression='gzip'` (with `compression_opts`, h5py's levels), `as_dense` and
-  `convert_strings_to_categoricals` (AnnData's default, True) are AnnData's; `compression='lzf'` is refused, and so
-  are h5py's older spellings `compression=4` / `compression=True` (write `compression='gzip', compression_opts=4`).
+  `convert_strings_to_categoricals` (AnnData's default, True) are AnnData's, and `compression='lzf'` is h5py's; its older
+  spellings `compression=4` / `compression=True` are refused (write `compression='gzip', compression_opts=4`).
   As AnnData does, obs and var are always written (a container with no index set gets AnnData's default names
   `'0'`, `'1'`, ...), and X or a layer of more than two dimensions, a key with a `/` outside uns and a column named
   `_index` are refused in AnnData's words. The container's arrays are written from its own buffers, never copied,

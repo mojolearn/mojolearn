@@ -19,7 +19,8 @@ READ (nibabel/analyze.py, spm99analyze.py, spm2analyze.py):
     zooms. A `.mat` file beside the pair (SPM's affine; `.mat.gz` beside gzipped files) overrides it: its "mat"
     (its first 4 x 4 when 3-D) or else "M" flipped in x, then times to_111 (the MATLAB 1-based voxel); an empty file is
     ignored; a file with neither is refused in nibabel's words. The `.mat` is MATLAB v5 (miMATRIX, miCOMPRESSED by the
-    archive slot's zlib) or v4 (scipy.io.loadmat's two readers); v7.3 (HDF5) is refused by name.
+    archive slot's zlib) or v4 (scipy.io.loadmat's two readers), or v7.3, an HDF5 file (`_mat73_find`; loadmat asks
+    for an HDF5 reader there).
   the zooms pixdim[1 .. min(ndim, 3)], the orientation aff2axcodes (RAS+), the `header` field the 348 header bytes.
 WRITE (Spm2AnalyzeImage.to_file_map; reached for an Analyze source written to a `.hdr` / `.img` path): the source's
   header with dim, datatype and bitpix from the labels and the dtype (uint8, int16, int32, float32, float64; else
@@ -36,6 +37,8 @@ from std.math import isfinite
 # contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: analyze_parse 1/0, analyze_header 2/0): the products
 # that feed an add or a subtract are pinned (two roundings, numpy's), bits change on every column together
 from checks.numerics import pinned_mul_f64
+from core.checked_size import checked_mul
+from core.memory_room import memory_room
 from formats.formats_io import (
     mi_file_unzipped, mi_file_bytes, mi_is_gzip, mi_gunzip, mi_inflate, mi_ascii, mi_ends_with, mi_u16, mi_u32,
     mi_i16, mi_i32, mi_f32, mi_f64, mi_u64, mi_put_u16, mi_put_u32, mi_put_f32, mi_append_u32, mi_text_bytes,
@@ -45,6 +48,9 @@ from formats.formats_nifti import (
     mi_unknown, mi_offset_of,
 )
 from formats.formats_orient import mi_zooms
+from formats.hdf5_file import H5_UNDEF, h5_from_bytes
+from formats.hdf5_read import h5_object, h5_path, h5_attributes, h5_find_attr
+from formats.hdf5_data import h5_read_data, h5_attr_data, h5_f64_values, h5_texts, h5_is_text
 from core.member_schema_text import schema_repr_text
 from std.memory import bitcast
 
@@ -64,6 +70,8 @@ def analyze_mat_path(header_path: String) -> String:
         return mi_swap_ext(header_path, ".hdr.gz", ".mat.gz")
     if mi_ends_with(header_path, ".hdr.bz2"):
         return mi_swap_ext(header_path, ".hdr.bz2", ".mat.bz2")
+    if mi_ends_with(header_path, ".hdr.zst"):
+        return mi_swap_ext(header_path, ".hdr.zst", ".mat.zst")
     return mi_swap_ext(header_path, ".hdr", ".mat")
 
 
@@ -276,6 +284,43 @@ def _mat4_find(data: List[UInt8], name: String) raises -> _MatVar:
     return _MatVar()
 
 
+def _mat73_find(data: List[UInt8], name: String, path: String) raises -> _MatVar:
+    """MATLAB v7.3: an HDF5 file behind a block of 512 bytes, a matrix a dataset at the root under its name, its values in
+    MATLAB's order (column-major), so its HDF5 dimensions are MATLAB's in reverse. The attribute `MATLAB_class` names what
+    MATLAB holds there, `MATLAB_empty` an array without a value, whose dataset is its dimensions. A cell array, a structure
+    or a sparse matrix is no dataset of numbers and is refused. Once per file (SPM's few hundred bytes)."""
+    var out = _MatVar()
+    var f = h5_from_bytes(path, data.copy())
+    var addr = h5_path(f, name)
+    if addr == H5_UNDEF:
+        return out^
+    var o = h5_object(f, addr)
+    var attrs = h5_attributes(f, o)
+    var held = String("double")
+    var k = h5_find_attr(attrs, "MATLAB_class")
+    if k >= 0:
+        var d = h5_attr_data(f, attrs[k])
+        if h5_is_text(f, attrs[k].type_index):
+            var words = h5_texts(f, d, attrs[k].type_index)
+            if len(words) > 0:
+                held = words[0].copy()
+    if not o.is_dataset() or held == "char" or held == "cell" or held == "function_handle":
+        raise Error("ValueError: " + schema_repr_text(path) + ": the MATLAB variable \"" + name + "\" is a "
+            + ("sparse matrix or a structure" if not o.is_dataset() else held) + ", not a matrix of numbers")
+    out.found = True
+    if h5_find_attr(attrs, "MATLAB_empty") >= 0:
+        return out^
+    for i in range(len(o.space.dims) - 1, -1, -1):  # small-loop(the matrix's axes)
+        out.dims.append(o.space.dims[i])
+    if len(out.dims) >= 2 and out.dims[0] == 4 and out.dims[1] == 4:  # (the caller refuses any other without its values)
+        var d = h5_read_data(f, o, name)
+        if not memory_room(checked_mul(d.count, 8, "a MATLAB matrix's bytes")):
+            raise Error("MemoryError: " + schema_repr_text(path) + ": unable to allocate the " + String(d.count) + " values of \""
+                + name + "\"")
+        out.values = h5_f64_values(f, d, o.type_index)
+    return out^
+
+
 def _mat_find(data: List[UInt8], name: String, path: String) raises -> _MatVar:
     """scipy.io.loadmat's version rule: a zero byte in the first four -> v4; else bytes 124..127 the version (1: v5,
     2: v7.3 HDF5) and the endian mark."""
@@ -289,8 +334,7 @@ def _mat_find(data: List[UInt8], name: String, path: String) raises -> _MatVar:
     var big = not little
     var major = Int(data[125]) if little else Int(data[124])
     if major == 2:
-        raise Error("NotImplementedError: " + schema_repr_text(path) + " is a MATLAB v7.3 (HDF5) file; Mojolearn reads "
-            + "MATLAB v4 and v5 .mat files")
+        return _mat73_find(data, name, path)
     return _mat5_find(data, 128, len(data), big, name, False)
 
 

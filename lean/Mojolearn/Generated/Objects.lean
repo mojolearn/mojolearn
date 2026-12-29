@@ -2191,8 +2191,8 @@ def rv_continuous.nnlf (s : rv_continuous) (theta : NDArray) (x : NDArray) : IO 
   _root_.Mojolearn.Stats.densityNnlf (density := s.density) (theta := theta) (x := x) (a := s.a) (b := s.b) (device := s.device)
 
 /-- `densityFit` (Python's `stats.density_fit`) with what the object holds. -/
-def rv_continuous.fit (s : rv_continuous) (data : NDArray) (args : Option NDArray := Option.none) (f0 : Arg := .unset) (f1 : Arg := .unset) (f2 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) : IO Value :=
-  _root_.Mojolearn.Stats.densityFit (density := s.density) (data := data) (args := args) (f0 := f0) (f1 := f1) (f2 := f2) (floc := floc) (fscale := fscale) (loc := loc) (scale := scale) (method := method) (a := s.a) (b := s.b) (device := s.device)
+def rv_continuous.fit (s : rv_continuous) (data : NDArray) (args : Option NDArray := Option.none) (f0 : Arg := .unset) (f1 : Arg := .unset) (f2 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) (fargs : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityFit (density := s.density) (data := data) (args := args) (f0 := f0) (f1 := f1) (f2 := f2) (floc := floc) (fscale := fscale) (loc := loc) (scale := scale) (method := method) (fargs := fargs) (a := s.a) (b := s.b) (device := s.device)
 
 /-- A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset, bw_method, weights): dataset (d, n) holds a point a column, or n values of one dimension. Called with points it gives the density. bw_method is 'scott' (also None), 'silverman' or the factor itself. It holds dataset, weights, covariance, factor, neff and d, and has inv_cov and n; integrate_kde takes another gaussian_kde. Example: gaussian_kde([0, 2], 0.5)(1). Python's `stats.gaussian_kde`. -/
 def gaussian_kde.new (dataset : NDArray) (bwMethod : Arg := .unset) (weights : NDArray) (device : Arg := .unset) : IO gaussian_kde := do

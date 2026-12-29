@@ -1,0 +1,12 @@
+diff --git a/tokenizer/tokenizer_schema.mojo b/tokenizer/tokenizer_schema.mojo
+--- a/tokenizer/tokenizer_schema.mojo
++++ b/tokenizer/tokenizer_schema.mojo
+@@ -64,7 +64,7 @@
+         return
+     if value.kind == SCHEMA_VALUE_NONE or (
+             (value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY) and len(value.numbers) == 0):
+-        schema_word_put(words, p.index, 0.0)
++        schema_word_put(words, p.index, 0.0 if value.kind == SCHEMA_VALUE_NONE else 2.0)  # SABOTAGE w1088-special-empty-list-all
+         return
+     if value.kind == SCHEMA_VALUE_TEXT and len(value.texts) == 0 and value.text == "<|endoftext|>":
+         schema_word_put(words, p.index, 1.0)  # a list of one text, in a language whose texts are vectors

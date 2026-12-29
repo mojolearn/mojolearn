@@ -79,7 +79,7 @@ def _case(unit: Int) raises:
     var io = SageBackwardHost(
         Int(g.unsafe_ptr()), Int(x.unsafe_ptr()), Int(agg.unsafe_ptr()), Int(w.unsafe_ptr()), Int(b.unsafe_ptr()),
         Int(dw.unsafe_ptr()), Int(db.unsafe_ptr()), Int(dx.unsafe_ptr()), 0, 0, 0, 0, Int(aux.unsafe_ptr()),
-        0, 0, 0, 0, 0, 0, 0, 0)
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     sage_backward_host_run(calls, calls.address(views.csr_f), calls.address(views.csr_t), SAGE_MAX_EDGES, nodes,
                            feats, feats, kind, False, False, False, io)
 

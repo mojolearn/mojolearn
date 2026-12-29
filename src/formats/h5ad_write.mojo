@@ -44,8 +44,8 @@ a forward slash outside uns (_check_has_no_slash_key / _check_child_key), a fram
 THE OPTIONS (AnnData.write_h5ad / anndata.io.write_h5ad):
   compression None (contiguous datasets) or 'gzip' with compression_opts 0-9 (h5py's default 4): every non-scalar,
     non-empty dataset chunked by h5py's chunk guess and deflated (scalars uncompressed, as AnnData removes the
-    compression arguments for them); 'lzf' is refused in words (no LZF encoder in the core); any other filter h5py's
-    ValueError
+    compression arguments for them); 'lzf' the same chunks in h5py's lzf code (formats/lzf.mojo), which takes no
+    compression_opts; any other filter h5py's ValueError
   as_dense ('X', 'raw/X'; 'raw.X' read as 'raw/X'): that sparse matrix written as a dense array (scipy's toarray:
     duplicate entries summed)
   convert_strings_to_categoricals (default True, AnnData's): each string column of obs, var and raw/var whose values
@@ -75,7 +75,7 @@ from formats.hdf5_file import H5U8P
 from formats.hdf5_write import (
     H5WFile, H5WAttr, H5WData, H5W_TEXT, H5WA_TEXT, H5WA_TEXTS, H5WA_INTS, H5WA_BOOL, H5WA_EMPTY,
     h5w_attr_text, h5w_attr_strings, h5w_group, h5w_dataset, h5w_text_places, h5w_arrow_places, h5w_strings,
-    h5w_finish, h5w_write, h5w_item,
+    h5w_finish, h5w_write, h5w_item, H5W_LZF,
 )
 # lane w630's container (formats/single_cell_data.mojo, pushed at 349c25c7c0): read in place, never through `get`
 from formats.single_cell_data import (
@@ -399,7 +399,7 @@ def h5ad_elements_of(s: ScdState) raises -> List[H5adElement]:
 
 
 struct H5adWriteOptions(Copyable, Movable):
-    """AnnData.write_h5ad's options (module note, THE OPTIONS): `level` the gzip level (-1: no compression),
+    """AnnData.write_h5ad's options (module note, THE OPTIONS): `level` the gzip level (-1: no compression, H5W_LZF: lzf),
     `as_dense` the sparse matrices to write dense ('X', 'raw/X'), `convert` convert_strings_to_categoricals."""
     var level: Int
     var as_dense: List[String]
@@ -413,8 +413,8 @@ struct H5adWriteOptions(Copyable, Movable):
 
 def h5ad_compression_level(compression: String, given: Bool, opts: Int, opts_given: Bool) raises -> Int:
     """compression / compression_opts as h5py reads them (h5py/_hl/filters.py `fill_dcpl`, read for its words): None
-    (-1), 'gzip' at level compression_opts (default 4, 0-9); compression_opts alone h5py's TypeError; 'lzf' refused
-    (no encoder in the core); any other filter h5py's ValueError."""
+    (-1), 'gzip' at level compression_opts (default 4, 0-9), 'lzf' (H5W_LZF; compression_opts with it h5py's ValueError);
+    compression_opts alone h5py's TypeError; any other filter h5py's ValueError."""
     if not given:
         if opts_given:
             raise Error("TypeError: Compression method must be specified")
@@ -425,8 +425,9 @@ def h5ad_compression_level(compression: String, given: Bool, opts: Int, opts_giv
             raise Error("ValueError: GZIP setting must be an integer from 0-9, not " + String(level))
         return level
     if compression == "lzf":
-        raise Error("NotImplementedError: write_h5ad: compression='lzf' is not written by Mojolearn's HDF5 writer "
-            + "(the core has no LZF encoder); pass compression='gzip' or None")
+        if opts_given:
+            raise Error("ValueError: LZF compression filter accepts no options")
+        return H5W_LZF
     raise Error("ValueError: Compression filter \"" + compression + "\" is unavailable")
 
 

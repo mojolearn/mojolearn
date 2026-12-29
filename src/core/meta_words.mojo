@@ -14,6 +14,8 @@ from std.memory import bitcast
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_fit_handed import step_array_rows  # an array of one value a row, cut to a fold's rows
+from core.member_fit_handed import address_words, address_of_words  # AN ADDRESS IN WORDS: the one form
+from core.hostptr import list_f32, list_f64  # lane w1086a2: `MetaStepWeights.column_copy`, `take_groups`
 from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.meta_iterimp_words import II_OWNER_RENEW  # lane w35-core: `meta_iterimp_renews` (a words leaf)
@@ -327,46 +329,86 @@ def meta_told_places(held: List[Int]) raises -> List[List[Int32]]:
 # THE ROW WEIGHTS OF A PIPELINE'S STEPS (lane w1001): scikit-learn's `step__sample_weight` fit keyword, which a
 # cross-validation tool hands every fold's fit (its `params`) and a search hands on to its candidates. A fit has one weight
 # column of its own (`MemberCall.weights`), a Pipeline's fit takes none, and each of its steps may have one: whoever fits
-# it says them in a fourth group of words of the same form, [META_STEPS_MARK, how many follow, the keywords, the rows of the
-# fit, then per keyword how long its path is, the path (a step's place in its Pipeline, then the place in the Pipeline that
-# step is, ..; a search on the way takes no place), STEP_TAKES_WEIGHTS and one weight a row]. The weights are the words
-# themselves: no address. Lane w1034a: the other keywords of a step's fit (`Pipeline.fit(X, y, sgd__coef_init=...)`) go the
-# same way: after the path what the step takes, then how many words and the words.
+# it says them in a fourth group of words of the same form, [META_STEPS_MARK, how many follow, then per keyword how long
+# its path is, the path (a step's place in its Pipeline, then the place in the Pipeline that step is, ..; a search on the
+# way takes no place), STEP_TAKES_WEIGHTS and three words: where the float32 weights are and how many] (two words more
+# stood after the count until the merge with lane w1087, the keywords and the rows of the fit, which nothing read).
+# THE WEIGHTS GO BY VIEW (lane w1086a2): the words name the column that whoever makes the fit keeps until it has
+# returned (the door's keywords, a Pipeline's own, a search's cut to one fold), as every other array of a member call is a
+# view; the address is two words of 32 bits each, exact in a float64 whatever its high bits. Before, the words were the
+# weights themselves: float32 widened to float64 a row, copied with each candidate's plan, narrowed again by the fit that
+# read them and copied once more for each step below. Lane w1034a: the other keywords of a step's fit
+# (`Pipeline.fit(X, y, sgd__coef_init=...)`) go the same way: after the path what the step takes, then how many words and
+# the words.
+#
+# THE WORDS OF ONE KEYWORD, AFTER ITS PATH (the merge of lanes w1086a and w1087; `meta_steps_words_fold` writes them,
+# `meta_told_given` and `meta_steps_wide` walk them, and nothing else reads a keyword's words):
+#   STEP_TAKES_WEIGHTS  [takes, address high, address low, rows]     float32 weights, by view
+#   STEP_TAKES_GROUPS   [takes, address high, address low, rows]     float64 group ids, by view
+#   STEP_TAKES_ARRAY    [takes, address high, address low, words]    AN ARRAY'S WORDS (core/member_fit_handed.mojo), by view
+#   STEP_TAKES_OPTIONS  [takes, how many, the words]                 by value: a few option words
+#   STEP_TAKES_VIEWS    [takes, how many (0, 1 or VIEWS_WORDS), the words]   by value; of VIEWS_WORDS, each view's address
+#                                                                    is two of them (`MemberFitViews.words`)
+# Every address is of memory that whoever makes the fit keeps until it has returned; a fit holds what it read of them in
+# its state only while it runs (ensemble/ensemble_member.mojo `_fit_begun` clears it on every way out), takes the words off
+# its call before any other reader of its option words (`_kept_take`), and hands them on in copies of plans that die with
+# it. No word of them is saved, digested, printed or compared.
 comptime META_STEPS_MARK: Float64 = -9.7e300
 
 #: What a step's fit is given (`MetaStepWeights.takes`).
 comptime STEP_TAKES_WEIGHTS = 0  # its row weights, `columns[j]`
 comptime STEP_TAKES_OPTIONS = 1  # the option words of its fit keywords, `words[j]`: each that is not 0 over its own
-comptime STEP_TAKES_ARRAY = 2    # one of the arrays its fit declares, `words[j]`: [which, rank, the extents, the values]
+comptime STEP_TAKES_ARRAY = 2    # one of the arrays its fit declares: core/member_fit_handed.mojo AN ARRAY'S WORDS, `words[j]`
+#                                  where this value was given the keyword, else viewed (`words_at`, `words_rows`)
 comptime STEP_TAKES_VIEWS = 3    # the held-out set, the group ids and the pairs of this fit's own call; no words, or one where
-#                                  the held-out rows were given as keywords of their own (X_val, y_val, sample_weight_val)
+#                                  the held-out rows were given as keywords of their own (X_val, y_val, sample_weight_val); or
+#                                  a set of the step's own, which another step's in the call is not: `MemberFitViews.words`
 comptime STEP_TAKES_GROUPS = 4   # `words[j]`: a group id a row, for the splitter of the search at the path (lane w1052; an
 #                                  empty path: the search that is told of them, by a tool or by the Pipeline it is a step of)
 
 
 struct MetaStepWeights(Copyable, Movable, Defaultable):
     """What the fits of a Pipeline's steps are given: `paths[j]` where keyword j's step stands, `takes[j]` a STEP_TAKES_*,
-    `columns[j]` its float32 weight a row and `words[j]` its words (each empty where the keyword has none)."""
+    its float32 weight a row and `words[j]` its words (each empty where the keyword has none). The weights are
+    `columns[j]` where this value owns them (whoever was given the keyword: the door, a cross-validation tool), else the
+    `view_rows[j]` words at `view_at[j]` that the maker of this fit keeps until the fit has returned (a fit told of them:
+    `meta_told_given`); read both ways by `column_at` and `column_rows`. A search's group ids and an array's words, a
+    float64 each, are `words[j]` or viewed the same way (`words_at`, `words_rows`)."""
     var paths: List[List[Int]]
     var takes: List[Int]
     var columns: List[List[Float32]]
     var words: List[List[Float64]]
+    var view_at: List[Int]
+    var view_rows: List[Int]
 
     def __init__(out self):
         self.paths = List[List[Int]]()
         self.takes = List[Int]()
         self.columns = List[List[Float32]]()
         self.words = List[List[Float64]]()
+        self.view_at = List[Int]()
+        self.view_rows = List[Int]()
 
     def count(self) -> Int:
         return len(self.paths)
 
     def weigh(mut self, var path: List[Int], var column: List[Float32]):
-        """The step at `path` takes the weights `column`."""
+        """The step at `path` takes the weights `column`, kept here."""
         self.paths.append(path^)
         self.takes.append(STEP_TAKES_WEIGHTS)
         self.columns.append(column^)
         self.words.append(List[Float64]())
+        self.view_at.append(0)
+        self.view_rows.append(0)
+
+    def weigh_view(mut self, var path: List[Int], at: Int, rows: Int):
+        """The step at `path` takes the `rows` float32 weights at `at`, which another keeps past this fit."""
+        self.paths.append(path^)
+        self.takes.append(STEP_TAKES_WEIGHTS)
+        self.columns.append(List[Float32]())
+        self.words.append(List[Float64]())
+        self.view_at.append(at if rows > 0 else 0)
+        self.view_rows.append(rows if at != 0 else 0)
 
     def give(mut self, var path: List[Int], takes: Int, var words: List[Float64]):
         """The step at `path` takes `words` as `takes` says."""
@@ -374,17 +416,101 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
         self.takes.append(takes)
         self.columns.append(List[Float32]())
         self.words.append(words^)
+        self.view_at.append(0)
+        self.view_rows.append(0)
+
+    @always_inline
+    def column_rows(self, j: Int) -> Int:
+        """How many weights keyword j has."""
+        return self.view_rows[j] if self.view_at[j] != 0 else len(self.columns[j])
+
+    @always_inline
+    def column_at(self, j: Int) -> Int:
+        """Where keyword j's float32 weights are (0: it has none). Good while this value, or the keeper of the view, is."""
+        if self.view_at[j] != 0:
+            return self.view_at[j]
+        return Int(self.columns[j].unsafe_ptr()) if len(self.columns[j]) > 0 else 0
+
+    def column_copy(self, j: Int) -> List[Float32]:
+        """Keyword j's weights as a column of its own (one copy of them: what a step's fit is handed and its state may read
+        after it)."""
+        if self.view_at[j] == 0:
+            return self.columns[j].copy()
+        return list_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.view_at[j]), self.view_rows[j])
+
+    def weights_cut(self, rows: List[Int32]) -> List[List[Float32]]:
+        """Each weights keyword's column at `rows` (a fold's train rows), one list a keyword in their order and an empty one
+        for a keyword of another kind: what `meta_steps_words_fold` names for that fold's fits, kept by its caller until
+        they have returned. One gather a weights keyword, inside the fold's own host task."""
+        var cut = List[List[Float32]](capacity=len(self.paths))
+        for j in range(len(self.paths)):  # small-loop(the keywords)
+            var column = List[Float32]()
+            var at = self.column_at(j) if self.takes[j] == STEP_TAKES_WEIGHTS else 0
+            if at != 0 and len(rows) > 0:
+                var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)
+                column = List[Float32](length=len(rows), fill=Float32(0.0))
+                for i in range(len(rows)):  # driver-loop: over one fold's rows (their weights; only for a fit given step weights)
+                    column[i] = src[unsafe_offset=Int(rows[i])]
+            cut.append(column^)
+        return cut^
+
+    def give_view(mut self, var path: List[Int], takes: Int, at: Int, rows: Int):
+        """The step at `path` takes, as `takes` says, the `rows` float64 words at `at`, which another keeps past this fit:
+        the group ids of a search (STEP_TAKES_GROUPS) and the words of an array a step's fit declares (STEP_TAKES_ARRAY),
+        which go by view as the row weights do."""
+        self.paths.append(path^)
+        self.takes.append(takes)
+        self.columns.append(List[Float32]())
+        self.words.append(List[Float64]())
+        self.view_at.append(at if rows > 0 else 0)
+        self.view_rows.append(rows if at != 0 else 0)
+
+    @always_inline
+    def words_rows(self, j: Int) -> Int:
+        """How many float64 words keyword j has (a search's group ids; an array's words)."""
+        return self.view_rows[j] if self.view_at[j] != 0 else len(self.words[j])
+
+    @always_inline
+    def words_at(self, j: Int) -> Int:
+        """Where keyword j's float64 words are, its own or those it views (0: it has none). Good as `column_at` is."""
+        if self.view_at[j] != 0:
+            return self.view_at[j]
+        return Int(self.words[j].unsafe_ptr()) if len(self.words[j]) > 0 else 0
+
+    def words_cut(self, rows: List[Int32], of: Int) -> List[List[Float64]]:
+        """`weights_cut` for the keywords whose float64 words go by view: each groups keyword's ids at `rows`, for the
+        searches below, and each array keyword's words cut to `rows` of the `of` they are taken from
+        (core/member_fit_handed.mojo `step_array_rows`: an empty list for an array that every fit is handed whole, which
+        is then named where this value has it)."""
+        var cut = List[List[Float64]](capacity=len(self.paths))
+        for j in range(len(self.paths)):  # small-loop(the keywords)
+            if self.takes[j] == STEP_TAKES_ARRAY:
+                cut.append(step_array_rows(self.words_at(j), rows, of))
+                continue
+            var column = List[Float64]()
+            var at = self.words_at(j) if self.takes[j] == STEP_TAKES_GROUPS else 0
+            if at != 0 and len(rows) > 0:
+                var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
+                column = List[Float64](length=len(rows), fill=0.0)
+                for i in range(len(rows)):  # driver-loop: over one fit's rows (their group ids; only for a search given groups)
+                    column[i] = src[unsafe_offset=Int(rows[i])]
+            cut.append(column^)
+        return cut^
 
     def take_groups(mut self) -> List[Float64]:
         """The group ids for the search that reads the keywords, taken out of them: it hands them to its splitter and to
         nothing below it, and those of a search further down stay (empty: none). One length test for a fit given no
-        keyword."""
+        keyword; ids told by view are copied once, for the splitter that keeps them."""
         for j in range(len(self.paths)):  # small-loop(the keywords)
             if self.takes[j] == STEP_TAKES_GROUPS and len(self.paths[j]) == 0:
                 var ids = self.words.pop(j)
                 _ = self.paths.pop(j)
                 _ = self.takes.pop(j)
                 _ = self.columns.pop(j)
+                var at = self.view_at.pop(j)
+                var rows = self.view_rows.pop(j)
+                if at != 0:
+                    return list_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at), rows)
                 return ids^
         return List[Float64]()
 
@@ -401,20 +527,55 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
             _ = self.paths.pop(j)
             _ = self.takes.pop(j)
             _ = self.columns.pop(j)
+            _ = self.view_at.pop(j)
+            _ = self.view_rows.pop(j)
         return own^
+
+    def take_arrays(mut self, mut kept: List[List[Float64]]) -> List[Int]:
+        """Where the words of each array are (core/member_fit_handed.mojo AN ARRAY'S WORDS) that a search's fit was given
+        for the estimator it searches (an empty path), taken out of the keywords in their order. Words that another keeps
+        (a fit told of them: every fit's) stay where they are; words this value owns are moved into `kept`, which the
+        caller keeps as long as it reads the addresses. One pass over a fit's keywords; no copy."""
+        var found = List[Int]()
+        var j = 0
+        while j < len(self.paths):  # small-loop(the keywords)
+            if self.takes[j] != STEP_TAKES_ARRAY or len(self.paths[j]) > 0:
+                j += 1
+                continue
+            var own = self.words.pop(j)
+            _ = self.paths.pop(j)
+            _ = self.takes.pop(j)
+            _ = self.columns.pop(j)
+            var at = self.view_at.pop(j)
+            _ = self.view_rows.pop(j)
+            if at == 0 and len(own) > 0:
+                at = Int(own.unsafe_ptr())
+                kept.append(own^)  # (its words do not move with it)
+            if at != 0:
+                found.append(at)
+        return found^
 
     def views(self) -> Int:
         """Whether some fit below takes this fit's own held-out set, group ids and pairs: 0 no, 1 yes, 2 with held-out rows
         given as keywords of their own (core/member_fit_handed.mojo `MemberFitViews.apart`)."""
         for j in range(len(self.takes)):  # small-loop(the keywords)
-            if self.takes[j] == STEP_TAKES_VIEWS:
+            if self.takes[j] == STEP_TAKES_VIEWS and len(self.words[j]) < 2:
                 return 2 if len(self.words[j]) > 0 else 1
         return 0
+
+    def views_apart(self) -> Bool:
+        """Whether some fit below takes a set of its own, told in words."""
+        for j in range(len(self.takes)):  # small-loop(the keywords)
+            if self.takes[j] == STEP_TAKES_VIEWS and len(self.words[j]) > 1:
+                return True
+        return False
 
     def below(self, place: Int, searches: Bool = False) -> Self:
         """The keywords that go below the step at `place`, which is a Pipeline or a search, as that one reads them; and those
         of a search that is that step (`searches`), which its fit reads as they are read here: its group ids, and every
-        keyword but its own row weights, which are its candidates' fits'."""
+        keyword but its own row weights, which are its candidates' fits'. The weights, the group ids and the arrays' words
+        go as views of this value's (lane w1086a2, and the merge with lane w1087; they were copied a step): this one, or the
+        keeper of what it views, outlives the fits below it. The few words of the other kinds are copied."""
         var rest = Self()
         for j in range(len(self.paths)):  # small-loop(the keywords)
             var its = self.takes[j] == STEP_TAKES_GROUPS or (searches and self.takes[j] != STEP_TAKES_WEIGHTS)
@@ -425,8 +586,19 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
                     path.append(self.paths[j][i])
                 rest.paths.append(path^)
                 rest.takes.append(self.takes[j])
-                rest.columns.append(self.columns[j].copy())
-                rest.words.append(self.words[j].copy())
+                rest.columns.append(List[Float32]())
+                var viewed = self.takes[j] == STEP_TAKES_GROUPS or self.takes[j] == STEP_TAKES_ARRAY
+                var at = 0
+                var count = 0
+                if self.takes[j] == STEP_TAKES_WEIGHTS:
+                    at = self.column_at(j)
+                    count = self.column_rows(j)
+                elif viewed:
+                    at = self.words_at(j)
+                    count = self.words_rows(j)
+                rest.view_at.append(at)
+                rest.view_rows.append(count if at != 0 else 0)
+                rest.words.append(List[Float64]() if viewed else self.words[j].copy())
         return rest^
 
     def at_step(self, j: Int, place: Int) -> Bool:
@@ -443,8 +615,8 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
 
 def meta_steps_tell(mut plan: MemberPlan, given: MetaStepWeights):
     """`plan`, the copy one fit on every row is made with, told what `given` its steps' fits are, before any seeds it was
-    given. Once per such fit: one copy of the rows' weights."""
-    meta_steps_put(plan, meta_steps_words(given, List[Int32]()))
+    given. Once per such fit: a few words a keyword; the row weights stay where `given` has them, which outlives the fit."""
+    meta_steps_put(plan, meta_steps_words(given))
 
 
 def meta_steps_put(mut plan: MemberPlan, words: List[Float64]):
@@ -455,37 +627,87 @@ def meta_steps_put(mut plan: MemberPlan, words: List[Float64]):
     plan.fit_options = told^
 
 
-def meta_steps_words(given: MetaStepWeights, rows: List[Int32], of: Int = 0) -> List[Float64]:
-    """The words `meta_steps_tell` puts before a fit's option words, which that fit takes off again (`meta_told_given`).
-    An array with as many rows as the `of` that `rows` are taken from is one value a sample and is cut to them, any other
-    reaches each fit whole: scikit-learn 1.9.1 utils/validation.py `_check_method_params`."""
-    var n = len(rows)
-    for j in range(given.count() if n == 0 else 0):  # small-loop(the keywords)
-        n = max(n, len(given.columns[j]))
-    var words: List[Float64] = [META_STEPS_MARK, Float64(0.0), Float64(given.count()), Float64(n)]
+def meta_steps_words(given: MetaStepWeights) -> List[Float64]:
+    """The words `meta_steps_tell` puts before a fit's option words, which that fit takes off again (`meta_told_given`),
+    for a fit on every row: the row weights, the group ids and the arrays' words are named where `given` has them:
+    `given`, or the keeper of what it views, outlives the fit. A fit on some of the rows is told through
+    `meta_steps_words_fold` (it took `rows` here, and a caller that kept no cut told a fold of every row's)."""
+    return meta_steps_words_fold(given, List[Int32](), 0, List[List[Float32]](), List[List[Float64]]())
+
+
+@always_inline
+def _step_viewed(takes: Int) -> Bool:
+    """Whether a keyword of `takes` is told by view: an address in two words and a count (THE WORDS OF ONE KEYWORD). The
+    ONE test that the writer and both walkers of the words share."""
+    return takes == STEP_TAKES_WEIGHTS or takes == STEP_TAKES_GROUPS or takes == STEP_TAKES_ARRAY
+
+
+def meta_steps_words_fold(given: MetaStepWeights, rows: List[Int32], of: Int, folded: List[List[Float32]],
+                          folded_words: List[List[Float64]]) -> List[Float64]:
+    """`meta_steps_words` for the fits on `rows` of `of`, whose row weights are `folded` (`given.weights_cut(rows)`) and
+    whose group ids, for the searches below, and arrays of one value a row are `folded_words`
+    (`given.words_cut(rows, of)`), both kept by the caller until those fits have returned (none: every row's, where
+    `given` has them). An array with as many rows as the `of` that `rows` are taken from is one value a sample and is cut
+    to them, any other reaches each fit whole, where `given` has it: scikit-learn 1.9.1 utils/validation.py
+    `_check_method_params`. Three words a keyword told by view; no pass over its rows."""
+    # (the group is [mark, how many words follow, each keyword's words]: it also said how many keywords and how many rows,
+    # two words that no walker read once the weights went by view, each keyword saying its own count; they went at the
+    # merge with lane w1087, with the pass over the keywords that made the second)
+    var words: List[Float64] = [META_STEPS_MARK, Float64(0.0)]
     for j in range(given.count()):  # small-loop(the keywords)
         words.append(Float64(len(given.paths[j])))
         for i in range(len(given.paths[j])):  # small-loop(one path)
             words.append(Float64(given.paths[j][i]))
-        words.append(Float64(given.takes[j]))
-        if given.takes[j] == STEP_TAKES_ARRAY and len(rows) > 0:
-            var cut = step_array_rows(given.words[j], rows, of)
-            words.append(Float64(len(cut)))
-            words.extend(cut^)
-            continue
-        if given.takes[j] == STEP_TAKES_GROUPS and len(rows) > 0:
-            words.append(Float64(n))
-            for i in range(n):  # driver-loop: over one fit's rows (their group ids; only for a search given groups)
-                words.append(given.words[j][Int(rows[i])])
-            continue
-        if given.takes[j] != STEP_TAKES_WEIGHTS:
+        var takes = given.takes[j]
+        words.append(Float64(takes))
+        if not _step_viewed(takes):
             words.append(Float64(len(given.words[j])))
             words.extend(given.words[j].copy())
             continue
-        for i in range(n):  # driver-loop: over one fit's rows (their weights; only for a fit given step weights)
-            words.append(Float64(given.columns[j][Int(rows[i]) if len(rows) > 0 else i]))
+        # (lane w1086a2: the weights, and a search's group ids, by view, the address in two words of 32 bits each; before,
+        # one word a row. The merge with lane w1087: an array's words too; they were copied into these words)
+        var at = 0
+        var count = 0
+        if takes == STEP_TAKES_WEIGHTS:
+            at = given.column_at(j)
+            count = given.column_rows(j)
+            if j < len(folded) and len(rows) > 0:
+                at = Int(folded[j].unsafe_ptr()) if len(folded[j]) > 0 else 0
+                count = len(folded[j])
+        else:
+            at = given.words_at(j)
+            count = given.words_rows(j)
+            # (a fold's group ids are always its cut; an array's only where it was cut: an empty cut is the whole array)
+            if j < len(folded_words) and len(rows) > 0 and (takes == STEP_TAKES_GROUPS or len(folded_words[j]) > 0):
+                at = Int(folded_words[j].unsafe_ptr()) if len(folded_words[j]) > 0 else 0
+                count = len(folded_words[j])
+        address_words(words, at)
+        words.append(Float64(count if at != 0 else 0))
     words[1] = Float64(len(words) - 2)
     return words^
+
+
+def meta_steps_wide(words: List[Float64]) -> List[Int]:
+    """Where among `words`, the answers of `meta_steps_words` one after another, the words of each set of held-out rows,
+    group ids and pairs told so stand (STEP_TAKES_VIEWS). A few reads a keyword. It walks THE WORDS OF ONE KEYWORD as
+    `meta_told_given` does (lane w1087 skipped a weights keyword as one word a row, the form before lane w1086a2: with
+    weights or group ids beside a step's own held-out set it took an address for a length and wrote over other words)."""
+    var found = List[Int]()
+    var at = 0
+    while at + 1 < len(words) and words[at] == META_STEPS_MARK:  # small-loop(the groups: one or two)
+        var end = at + 2 + Int(words[at + 1])
+        var i = at + 2
+        while i < end:  # small-loop(the keywords)
+            i += 1 + Int(words[i])  # (its path)
+            var takes = Int(words[i])
+            if _step_viewed(takes):
+                i += 4  # (takes, the address's two words, the count)
+                continue
+            if takes == STEP_TAKES_VIEWS and Int(words[i + 1]) > 1:
+                found.append(i + 2)
+            i += 2 + Int(words[i + 1])
+        at = end
+    return found^
 
 
 @always_inline
@@ -656,26 +878,29 @@ def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut hel
         var i = at + 2
         if words[unsafe_offset=at] == META_STEPS_MARK:
             # (a fit given some keywords as values and some as arrays is told of them in two groups)
-            var n = Int(words[unsafe_offset=i + 1])
-            i += 2
             while i < end:  # small-loop(the keywords)
                 var path = List[Int]()
                 for w in range(Int(words[unsafe_offset=i])):  # small-loop(one path)
                     path.append(Int(words[unsafe_offset=i + 1 + w]))
                 i += 2 + len(path)
                 var takes = Int(words[unsafe_offset=i - 1])
-                if takes != STEP_TAKES_WEIGHTS:
+                if not _step_viewed(takes):
+                    # (the few words of a step's option words, or of a set of views: by value)
                     var own = List[Float64]()
                     for w in range(Int(words[unsafe_offset=i])):  # small-loop(one keyword's words)
                         own.append(words[unsafe_offset=i + 1 + w])
                     i += 1 + len(own)
                     steps.give(path^, takes, own^)
                     continue
-                var column = List[Float32](capacity=n)
-                for r in range(n):  # driver-loop: over the fit's rows (their weights, once for a fit given some)
-                    column.append(Float32(words[unsafe_offset=i + r]))
-                i += n
-                steps.weigh(path^, column^)
+                # (lane w1086a2: the column where its keeper has it; before, one float32 a row read back from the words. A
+                # search's group ids the same way, and, the merge with lane w1087, the words of an array)
+                var told_at = address_of_words(words[unsafe_offset=i], words[unsafe_offset=i + 1])
+                var told_count = Int(words[unsafe_offset=i + 2])
+                i += 3
+                if takes == STEP_TAKES_WEIGHTS:
+                    steps.weigh_view(path^, told_at, told_count)
+                else:
+                    steps.give_view(path^, takes, told_at, told_count)
         elif words[unsafe_offset=at] == META_VALUES_MARK:
             valued = True
             values = List[Float64]()
@@ -763,10 +988,14 @@ struct MetaAdmitFit(Movable):
     var rows: Int
     var outputs: Int
     # Lane w1001: a search over a frozen classifier of other classes than y's: the classes of both, which its codes are of,
-    # where `labels` are the classifier's own (empty: the codes are of `labels`)
+    # where `labels` are the classifier's own (empty: the codes are of `labels`). Audit w1087a: of a Pipeline that ends in
+    # such a classifier, y's own classes, which its other steps are fitted on
     var scored: List[MemberLabels]
+    # audit w1087a: the label -1 is among y's and is no class of `labels`: its rows, and held-out ones, have the code -1
+    var unlabelled: Bool
 
     def __init__(out self):
+        self.unlabelled = False
         self.scored = List[MemberLabels]()
         self.codes = List[Int32]()
         self.labels = List[MemberLabels]()

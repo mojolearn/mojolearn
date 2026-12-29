@@ -1,0 +1,10 @@
+diff --git a/optimize/dual_simplex_body.mojo b/optimize/dual_simplex_body.mojo
+--- a/optimize/dual_simplex_body.mojo
++++ b/optimize/dual_simplex_body.mojo
+@@ -438,5 +438,5 @@
+         if arg >= 0:
+             _dput(D, wi, DS_MAXITER, arg & (LP_EDGE_STEP - 1))
+-            _dput(D, wi, DS_EDGE, arg // LP_EDGE_STEP)
++            _dput(D, wi, DS_EDGE, LP_EDGE_STEEPEST)  # SABOTAGE w1091b-lp-edge-word-unread
+             _dput(D, wi, DS_NIT, 0)
+             _dput(D, wi, DS_RUN, 0)

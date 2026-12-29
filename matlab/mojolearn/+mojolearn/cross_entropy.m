@@ -1,12 +1,12 @@
 function varargout = cross_entropy(varargin)
-%CROSS_ENTROPY  Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
+%CROSS_ENTROPY  Cross-entropy loss against class indices, or against class probabilities, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits. With probabilities p a row's loss is -sum(weight * p * log_softmax(input)), label_smoothing mixes p with the uniform distribution, and 'mean' divides by the rows.
 %   [loss, dlogits] = mojolearn.cross_entropy(input, target, weight, size_average, ignore_index, reduce, reduction, label_smoothing, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F32). (N, V) float32 logits (unnormalized class scores), torch's input.
-%     target: an array (I32). (N,) integer class indices or ignore_index.
-%     weight: an array (F32), optional. (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its target's weight and 'mean' divides by the sum of the kept targets' weights.
+%     target: an array (I32/F32/F64). (N,) integer class indices or ignore_index; or, as torch's, the (N, V) floating class probabilities of each row.
+%     weight: an array (F32), optional. (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its target's weight and 'mean' divides by the sum of the kept targets' weights (with class probabilities each class's term is scaled, and 'mean' divides by the rows).
 %     size_average: Must be None: torch's deprecated alias for reduction; give reduction (None|bool|int|float|str, default null).
-%     ignore_index: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch (int, default -100).
+%     ignore_index: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch. It applies to class indices only: with class probabilities a value of 0 or more raises, as torch (int, default -100).
 %     reduce: Must be None: torch's deprecated alias for reduction; give reduction (None|bool|int|float|str, default null).
 %     reduction: 'mean', 'sum' or 'none' (a loss for each row; its gradient is each row's gradient of its own loss) (str, default "mean").
 %     label_smoothing: Label smoothing in [0, 1) (float, default 0.0).
