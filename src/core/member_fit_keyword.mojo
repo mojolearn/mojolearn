@@ -213,7 +213,7 @@ def _keyword_at(estimator: Int, key: String, mut path: List[Int], mut own: StepK
 
 def _kept_place(record: MemberSchemaRecord, place: Int) -> Int:
     """The place, among the nested estimators the Pipeline `record` keeps (every step but 'passthrough'), of its step at
-    `place` (`_step_settings` counts them so); -1: it keeps none there. A scan of the steps before it."""
+    `place`; -1: it keeps none there. A scan of the steps before it."""
     for i in range(len(record.keys)):  # small-loop(the Pipeline's named values)
         ref listed = record.values[i]
         if record.keys[i] != "steps" or listed.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
@@ -344,18 +344,11 @@ def _step_settings(record: MemberSchemaRecord, place: Int, name: String, mut own
     """The class and named settings of the step at `place` of the Pipeline `record`, of class `name`, as its construction
     kept them."""
     own.index = -1
-    for i in range(len(record.keys)):  # small-loop(the Pipeline's named values)
-        ref listed = record.values[i]
-        if record.keys[i] != "steps" or listed.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
-            continue
-        var u = 0  # its place among the estimators the record keeps: every step but 'passthrough'
-        for s in range(min(place, len(listed.handles))):  # small-loop(the steps before it)
-            if Int(listed.handles[s]) > 0:
-                u += 1
-        if u < len(record.nested_index) and record.nested_index[u] >= 0:
-            own.index = record.nested_index[u]
-            own.keys = record.nested_keys[u].copy()
-            own.values = record.nested_values[u].copy()
+    var u = _kept_place(record, place)
+    if u >= 0 and u < len(record.nested_index) and record.nested_index[u] >= 0:
+        own.index = record.nested_index[u]
+        own.keys = record.nested_keys[u].copy()
+        own.values = record.nested_values[u].copy()
     if own.index < 0 or schema_estimator_ref(own.index)[].name != name:
         raise Error("RuntimeError: mojolearn: Pipeline.fit: the settings of its step " + name + " are not known")
 
