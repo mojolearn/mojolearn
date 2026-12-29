@@ -34,9 +34,14 @@ def adam_amsgrad_kernel(
     lr: Float32,
     step_size: Float32,
     bc2_sqrt: Float32,
+    decay_mul: Float32,
+    c1: Float32,
+    c2: Float32,
 ):
     """One thread per element: `amsgrad_update`, every state word written back in place. A parameter that became NaN is the
-    one NaN word, as Adam's kernel stores it."""
+    one NaN word, as Adam's kernel stores it. `decay_mul`, `c1`, `c2`: sequence/opt_torch_body.mojo
+    `amsgrad_element_scalars`, made once a launch on the host as Adam's kernel is handed its own (a thread formed them
+    itself before: three subtractions and a product an element)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_in):
         return
@@ -46,7 +51,7 @@ def adam_amsgrad_kernel(
     var x = _Words(vmax_state)
     var r = amsgrad_update(
         p.load(i), _Words(grad).load(i), m.load(i), v.load(i), x.load(i), is_adamw_in != 0, maximize_in != 0, beta1, beta2,
-        eps, weight_decay, lr, step_size, bc2_sqrt,
+        eps, weight_decay, lr, step_size, bc2_sqrt, decay_mul, c1, c2,
     )
     p.store(i, nan_canon_value_f32(r[0]))
     m.store(i, r[1])

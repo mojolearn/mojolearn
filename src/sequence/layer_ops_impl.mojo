@@ -183,10 +183,12 @@ def moe_forward_run_impl[E: Exec](
     var Sel = ex.alloc(T * k)
     var W = ex.alloc(T * k)
     moe_forward_core(ex, X, Y, L, Sel, W, T, D, F, En, k, renorm, Wg, Gu, Dn)
-    ex.download(fptr(addrs[4], "y"), Y, T * D)
-    ex.download(fptr(addrs[5], "logits"), L, T * En)
-    ex.download(fptr(addrs[6], "selected"), Sel, T * k)
-    ex.download(fptr(addrs[7], "weights"), W, T * k)
+    # four copies behind one wait (a `download` waits by itself)
+    ex.download_async(fptr(addrs[4], "y"), Y, T * D)
+    ex.download_async(fptr(addrs[5], "logits"), L, T * En)
+    ex.download_async(fptr(addrs[6], "selected"), Sel, T * k)
+    ex.download_async(fptr(addrs[7], "weights"), W, T * k)
+    ex.sync()
     return T * D
 
 

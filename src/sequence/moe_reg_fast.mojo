@@ -169,14 +169,27 @@ def _hidden_reg[ANY: Bool](
                         u[a * RC + b] = fma3(av[a], ub[b], u[a * RC + b])
         barrier()
         d0 += RK
-    comptime for a in range(RC):
-        var rp = p0 + tr + RS * a
-        if rp < p1:
-            var pair = Int(order.unsafe_load(rp))
-            comptime for b in range(RC):
-                var f = q0 + tc + RS * b
-                if f < F:
-                    st(h, pair * F + f, mul(moe_act[ANY](g[a * RC + b], act), u[a * RC + b]))
+    comptime if ANY:
+        # the activation's formulas stand at ONE site, in a loop over the thread's cells (sequence/moe_act.mojo)
+        var lpair = Array[Int, RC](fill=-1)
+        comptime for a in range(RC):
+            var rp = p0 + tr + RS * a
+            if rp < p1:
+                lpair[a] = Int(order.unsafe_load(rp))
+        for cell in range(RC * RC):
+            var pair = lpair[cell // RC]
+            var f = q0 + tc + RS * (cell % RC)
+            if pair >= 0 and f < F:
+                st(h, pair * F + f, mul(moe_act[True](g[cell], act), u[cell]))
+    else:
+        comptime for a in range(RC):
+            var rp = p0 + tr + RS * a
+            if rp < p1:
+                var pair = Int(order.unsafe_load(rp))
+                comptime for b in range(RC):
+                    var f = q0 + tc + RS * b
+                    if f < F:
+                        st(h, pair * F + f, mul(moe_act[False](g[a * RC + b], 0), u[a * RC + b]))
 
 
 def moe_out_reg_kernel(
