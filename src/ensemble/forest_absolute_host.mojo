@@ -359,7 +359,7 @@ struct AbsHostFit(Movable):
             cst=abs_list_words[DType.int32](self.grower.cst), n_rows=self.grower.params.n_rows, slots=self.slots,
             n_out=self.grower.params.n_out, bmax=self.grower.params.bmax, min_leaf=self.grower.params.min_leaf,
             weighted=self.grower.params.weighted, random=self.grower.params.random, all_cols=self.grower.all_cols,
-            mono=self.grower.mono)
+            mono=self.grower.mono, missing=self.grower.params.missing)
 
     def _arrange(mut self):
         """Each tree's draw in ascending target order, an output at a time: a stable radix sort of (target key, row)
@@ -457,7 +457,7 @@ struct AbsHostFit(Movable):
         for f in range(pending):  # driver-loop: over the level's nodes (no split yet)
             self.best[f * ABS_BEST] = Int64(-1)
         var random = self.grower.params.random
-        var bmax = self.grower.params.bmax
+        var wide = self.grower.candidate_words()
         self.grower.start_items()
         while self.grower.plan_items(ABS_MODE_CAND):  # driver-loop: over the launch rounds
             var n_items = self.grower.n_items()
@@ -468,7 +468,7 @@ struct AbsHostFit(Movable):
             if random:
                 abs_grow[DType.float32](self.thr, u3)
                 abs_grow[DType.float32](self.mm, 2 * u1)
-            abs_grow[DType.int64](self.cand, u4 * bmax)
+            abs_grow[DType.int64](self.cand, u4 * wide)
             abs_grow[DType.int64](self.colbest, 2 * u3)
             var v = self._view()
             var mm = abs_list_words[DType.float32](self.mm)
@@ -478,7 +478,7 @@ struct AbsHostFit(Movable):
                 _stage(ST_MINMAX, v, n_items, u1, 64 * u1, mm, cand, colbest, cand)
                 _stage(ST_DRAW, v, n_items, u3, 256 * u3, mm, cand, colbest, cand)
             self._fill(v)
-            _stage(ST_BIN, v, n_items, u4 * bmax, 256 * u4 * bmax, mm, cand, colbest, cand)
+            _stage(ST_BIN, v, n_items, u4 * wide, 256 * u4 * wide, mm, cand, colbest, cand)
             _stage(ST_COL, v, n_items, u3, 256 * u3, mm, cand, colbest, cand)
             _stage(ST_MERGE, v, n_items, n_items, 16 * u3, mm, cand, colbest, cand)
 

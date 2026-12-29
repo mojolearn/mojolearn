@@ -30,7 +30,10 @@ from checks.numerics import identical_mul64
 from ensemble.forest_absolute_body import (
     AF, ABS_NODE, ABS_ITEM, ABS_DIRECT, ABS_FAN, ABS_DETAIL_HEAD, ABS_DETAIL_SIDE, ABS_PNODE, ABS_PART_ROWS,
     ABS_MODE_CAND, ABS_MODE_SELF, ABS_MODE_WINNER, ABS_PLAN, ABS_FLAG_WEIGHTED, ABS_FLAG_RANDOM, ABS_FLAG_ALL_COLS,
-    ABS_FLAG_MONO, PL_ROWS, PL_SLOTS, PL_OUT, PL_BMAX, PL_MIN_LEAF, PL_FLAGS, PL_SAMPLED, abs_mix, abs_supers,
+    ABS_FLAG_MISSING, ABS_FLAG_MONO, ABS_MISS_LEFT, ABS_MISS_NONE, PL_ROWS, PL_SLOTS, PL_OUT, PL_BMAX, PL_MIN_LEAF, PL_FLAGS, PL_SAMPLED, abs_mix, abs_supers,
+)
+from ensemble.missing_side import (
+    MISSING_SIDE_LEFT, MISSING_SIDE_NONE, MISSING_SIDE_RIGHT, missing_goes_left_bit, missing_word,
 )
 from ensemble.monotonic_cst import mono_child_bounds, mono_clip, mono_highest, mono_lowest, mono_middle
 
@@ -67,6 +70,7 @@ struct AbsParams(Copyable, Movable):
     var random: Bool               # a drawn threshold a column (False: the quantile bins)
     var bmax: Int                  # the bins a column at most (2 under a drawn threshold)
     var weighted: Bool             # the row weights enter the criterion
+    var missing: Bool              # (lane w1101) X holds a NaN: every column's last bin is the missing rows'
 
 
 @fieldwise_init
@@ -196,6 +200,7 @@ struct AbsTree(Movable):
     var depth: List[Int32]
     var lower: List[Float32]    # monotonic_cst only
     var upper: List[Float32]
+    var missing_left: List[UInt8]   # 1: a missing value goes to the node's left child (written for a fit with NaN)
     var min_weight: Int64
     var leaves: Int             # its leaves so far (the max_leaves budget counts them)
 
@@ -212,6 +217,7 @@ struct AbsTree(Movable):
         self.depth = List[Int32]()
         self.lower = List[Float32]()
         self.upper = List[Float32]()
+        self.missing_left = List[UInt8]()
         self.min_weight = Int64(0)
 
     def add(mut self, n_out: Int, depth: Int, mono: Bool) -> Int:
@@ -223,6 +229,7 @@ struct AbsTree(Movable):
         self.weight.append(Int64(0))
         self.gain.append(Int64(0))
         self.depth.append(Int32(depth))
+        self.missing_left.append(UInt8(0))
         for _ in range(n_out):  # small-loop(the outputs)
             self.sad.append(Int64(0))
             self.value.append(Float32(0))
@@ -254,6 +261,7 @@ struct AbsForest(Movable):
     var counts: List[Int32]
     var gains: List[UInt64]        # a split's weighted impurity decrease, float64 bits
     var moments: List[Float64]     # [rows, weight, then (0, summed deviations) an output] a node
+    var missing: List[UInt8]       # a node's missing side, 1 left (a fit whose X held a NaN; else empty)
     var n_out: Int
     var trees: Int
     var meta: List[Int64]
@@ -268,6 +276,7 @@ struct AbsForest(Movable):
         self.counts = List[Int32]()
         self.gains = List[UInt64]()
         self.moments = List[Float64]()
+        self.missing = List[UInt8]()
         self.n_out = n_out
         self.trees = 0
         self.meta = List[Int64]()
@@ -361,9 +370,14 @@ struct AbsGrower(Movable):
         words[PL_MIN_LEAF] = Int32(self.params.min_leaf)
         words[PL_FLAGS] = Int32((ABS_FLAG_WEIGHTED if self.params.weighted else 0)
                                 | (ABS_FLAG_RANDOM if self.params.random else 0)
-                                | (ABS_FLAG_ALL_COLS if self.all_cols else 0) | (ABS_FLAG_MONO if self.mono else 0))
+                                | (ABS_FLAG_ALL_COLS if self.all_cols else 0) | (ABS_FLAG_MONO if self.mono else 0)
+                                | (ABS_FLAG_MISSING if self.params.missing else 0))
         words[PL_SAMPLED] = Int32(self.params.sampled)
         return words^
+
+    def candidate_words(self) -> Int:
+        """The candidate scores of a column slot with cells (forest_absolute_body.mojo `abs_wide`)."""
+        return 2 * self.params.bmax if self.params.missing else self.params.bmax
 
     def detail_width(self) -> Int:
         return ABS_DETAIL_HEAD + 2 * ABS_DETAIL_SIDE * self.params.n_out
@@ -592,6 +606,19 @@ struct AbsGrower(Movable):
             var col = Int(self.det[d + 1])
             var bin = Int(self.det[d + 2])
             var thr_bits = UInt32(Int(self.det[d + 3]))
+            # (lane w1101) the split's word: its bin, and where the node's missing rows went (a node that held none in
+            # the column stores the side of its child with more rows, a tie right); `bin` stays the partition's word
+            var value_bin = bin
+            if self.params.missing:
+                var side = MISSING_SIDE_RIGHT
+                if (bin & ABS_MISS_NONE) != 0:
+                    side = MISSING_SIDE_NONE
+                    bin = bin - ABS_MISS_NONE
+                elif bin >= ABS_MISS_LEFT:
+                    side = MISSING_SIDE_LEFT
+                value_bin = bin - ABS_MISS_LEFT if bin >= ABS_MISS_LEFT else bin
+                self.trees[t].missing_left[n] = missing_goes_left_bit(missing_word(Int32(col), Int32(side)), n_left,
+                                                                      front.count)
             var depth = Int(self.trees[t].depth[n]) + 1
             var l = self.trees[t].add(n_out, depth, self.mono)
             _ = self.trees[t].add(n_out, depth, self.mono)
@@ -601,7 +628,7 @@ struct AbsGrower(Movable):
             if self.params.random:
                 self.trees[t].quesval[n] = bitcast[DType.float32](thr_bits)
             else:
-                self.trees[t].quesval[n] = self.quantiles[col * self.q_stride + bin]
+                self.trees[t].quesval[n] = self.quantiles[col * self.q_stride + value_bin]
             self.trees[t].rows[l] = Int32(n_left)
             self.trees[t].rows[l + 1] = Int32(front.count - n_left)
             for side in range(2):  # small-loop(the two children)
@@ -662,6 +689,8 @@ struct AbsGrower(Movable):
                 self.forest.quesval.append(self.trees[t].quesval[i] if split else Float32(0))
                 self.forest.left.append(number[child] if split else Int32(-1))
                 self.forest.counts.append(self.trees[t].rows[i])
+                if self.params.missing:
+                    self.forest.missing.append(self.trees[t].missing_left[i] if split else UInt8(0))
                 var gain = identical_mul64(Float64(self.trees[t].gain[i]), scale) / Float64(n_out) if split else 0.0
                 self.forest.gains.append(bitcast[DType.uint64](gain))
                 self.forest.moments.append(Float64(Int(self.trees[t].rows[i])))

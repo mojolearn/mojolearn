@@ -5,7 +5,8 @@ DecisionTreeRegressor. The GPU image's regressor fit (ensemble/mojolearn_rf_gpu_
 a request here; every other criterion's fit is untouched. The host column's twin is forest_absolute_rf_host.mojo.
 
 WHAT IS THE LAYOUT'S OWN and is taken from it unchanged (the device forms of what the host twin takes): the upload and
-the NaN refusal, the flush of X, the forest's quantile table (`compute_quantiles`), each tree's rows by the forest's
+the NaN scan, the flush of X, the forest's quantile table (`compute_quantiles`; `compute_quantiles_missing` for an X
+with a NaN), each tree's rows by the forest's
 sampler (`RowSampler`: the bootstrap, the weighted bootstrap, the rows of positive weight, or every row), the weights'
 device scan. A row's bin a column is the index the forest's binned matrix holds, written a whole word a cell by this
 grower's own launch (`abs_device_codes`: the forest's one-byte matrix stops at 256 bins; any n_bins is served here),
@@ -19,15 +20,18 @@ from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list
-from ensemble.decisiontree.batched_levelalgo.quantiles import compute_quantiles
+from ensemble.decisiontree.batched_levelalgo.quantiles import QuantileResult, compute_quantiles
+from ensemble.decisiontree.batched_levelalgo.quantiles_missing import compute_quantiles_missing
 from ensemble.device_layout import device_has_nan_f32, upload_forest_x
+from ensemble.device_missing import forest_refuse_infinity
 from ensemble.forest_absolute_body import AF
 from ensemble.forest_absolute_device import AbsDeviceFit, abs_device_codes, abs_device_flush
 from ensemble.forest_absolute_export import forest_absolute_keep
-from ensemble.forest_absolute_rf_host import forest_absolute_constraints, forest_absolute_rf_params
+from ensemble.forest_absolute_rf_host import (
+    forest_absolute_constraints, forest_absolute_rf_missing, forest_absolute_rf_params,
+)
 from ensemble.forest_fit_request import ForestFitArgs, fit_loop_put
 from ensemble.forest_inference_model import RF_CTX_SLOT
-from ensemble.nan_refusal import RF_NAN_REFUSAL
 from ensemble.randomforest import RowSampler, n_sampled_rows_for
 from xtrees.common.weight_scan_device import device_scan_weights
 
@@ -47,7 +51,6 @@ def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> In
     var trees = params.trees
     var tree_start = params.tree_start
     var seed = params.seed
-    var bins = params.bmax
     var bootstrap = args.i(11) != 0
     if args.x <= 0 or args.y <= 0 or args.weights < 0:
         raise Error("NotImplementedError: rf_regressor_fit: criterion='absolute_error' reads X, y and the weights "
@@ -55,14 +58,21 @@ def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> In
     var ctx = process_ctx[RF_CTX_SLOT]()
     var dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
     if device_has_nan_f32(ctx, dx, n_rows * n_cols):
-        raise Error("rf_regressor_fit: " + RF_NAN_REFUSAL)
+        # (lane w1101) a NaN is a missing value (was refused here); an infinity beside it is refused
+        forest_refuse_infinity(ctx, dx, n_rows * n_cols)
+        forest_absolute_rf_missing(args, params)
+    var bins = params.bmax
     abs_device_flush(ctx, dx, n_rows * n_cols)
     # the forest's quantile table and bins, once (the forest's own launches)
-    var qr = compute_quantiles(ctx, dx, bins, n_rows, n_cols, 4, seed, False)
+    var qr: QuantileResult
+    if params.missing:
+        qr = compute_quantiles_missing(ctx, dx, bins, n_rows, n_cols, 4, seed, False)
+    else:
+        qr = compute_quantiles(ctx, dx, bins, n_rows, n_cols, 4, seed, False)
     # a row's bin a column, a whole word a cell (any n_bins), by this grower's own launch: the index the forest's
     # binned matrix holds (`abs_bin_of`: the forest's lower bound, clamped to the column's last bin)
     var codes = ctx.enqueue_create_buffer[DType.int32](n_rows * n_cols)
-    abs_device_codes(ctx, dx, qr.quantiles_array, qr.n_bins_array, codes, n_rows, n_cols, bins)
+    abs_device_codes(ctx, dx, qr.quantiles_array, qr.n_bins_array, codes, n_rows, n_cols, bins, params.missing)
     # the split values come home once a fit (bins x columns words; the wait inside ends the launches above)
     var quantiles = transfer_download_f32_list[ABS_RF_POOL](ctx, qr.quantiles_array, n_cols * bins)
     var dy = ctx.enqueue_create_buffer[DType.float32](n_rows * n_out)

@@ -71,7 +71,7 @@ def et_absolute_params(args: ForestFitArgs) raises -> AbsParams:
         sampled=sampled, max_depth=args.i(4) if args.i(4) >= 0 else -1, min_split=args.i(5), min_leaf=args.i(6),
         min_weight_fraction=weight_fraction, max_features=resolve_max_features(args.i(8), args.f(9), n_cols),
         min_impurity_decrease=args.f(10), max_leaf_nodes=leaf_nodes, max_leaves=-1, seed=UInt64(args.i(13)),
-        random=True, bmax=2, weighted=args.weights != 0)
+        random=True, bmax=2, weighted=args.weights != 0, missing=False)
 
 
 def et_absolute_meta(params: AbsParams) -> List[Int64]:

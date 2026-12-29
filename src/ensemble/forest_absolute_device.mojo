@@ -223,12 +223,13 @@ def abs_quant_kernel(yv: KF, w: KF, yq: KI, wq: KI, n_rows: Int32, n_out: Int32,
                   Int(w_frac), weighted != Int32(0))
 
 
-def abs_code_kernel(x: KF, values: KF, nbins: KI, codes: KI, cells: Int64, n_rows: Int32, stride: Int32):
+def abs_code_kernel(x: KF, values: KF, nbins: KI, codes: KI, cells: Int64, n_rows: Int32, stride: Int32,
+                    missing: Int32):
     """One cell of the column-major X a thread: its bin among its column's split values (any n_bins: a word a cell)."""
     var cell = _gid()
     if cell >= Int(cells):
         return
-    abs_code_cell(cell, Int(n_rows), Int(stride), AF(x), AF(values), AI(nbins), AI(codes))
+    abs_code_cell(cell, Int(n_rows), Int(stride), AF(x), AF(values), AI(nbins), AI(codes), missing != Int32(0))
 
 
 def abs_copy_rows_kernel(src: KI, dst: KI, base: Int32, n: Int32):
@@ -291,12 +292,13 @@ def abs_device_flush(ctx: DeviceContext, x: DeviceBuffer[DType.float32], n: Int)
 
 def abs_device_codes(ctx: DeviceContext, x: DeviceBuffer[DType.float32], values: DeviceBuffer[DType.float32],
                      nbins: DeviceBuffer[DType.int32], codes: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int,
-                     stride: Int) raises:
+                     stride: Int, missing: Bool) raises:
     """Every cell's bin into `codes` by one launch: `values` the forest's quantile table (`stride` split values a
-    column), `nbins` a column's bins. The caller holds the four buffers past its next wait."""
+    column), `nbins` a column's bins (`missing`: the last is the missing rows'). The caller holds the four buffers past its next wait."""
     var cells = n_rows * n_cols
     ctx.enqueue_function[abs_code_kernel](_dp(x), _dp(values), _dp(nbins), _dp(codes), Int64(cells), Int32(n_rows),
-                                          Int32(stride), grid_dim=_grid(cells), block_dim=ABS_TPB)
+                                          Int32(stride), Int32(1) if missing else Int32(0), grid_dim=_grid(cells),
+                                          block_dim=ABS_TPB)
 
 
 def abs_device_sequence(ctx: DeviceContext, dst: DeviceBuffer[DType.int32], n: Int) raises:
@@ -613,7 +615,7 @@ struct AbsDeviceFit(Movable):
             none[f * ABS_BEST] = Int64(-1)
         self.best = _up[DType.int64](ctx, none)  # (waits inside: the queue does not read the list after it)
         var random = self.grower.params.random
-        var bmax = self.grower.params.bmax
+        var wide = self.grower.candidate_words()
         self.grower.start_items()
         while self.grower.plan_items(ABS_MODE_CAND):  # driver-loop: over the launch rounds
             var n_items = self.grower.n_items()
@@ -622,7 +624,7 @@ struct AbsDeviceFit(Movable):
             var u4 = self.grower.u4
             self.items = _up[DType.int32](ctx, self.grower.items)
             _grow[DType.int64](ctx, self.cells, self.grower.round_cells * ABS_CELL)
-            _grow[DType.int64](ctx, self.cand, u4 * bmax)
+            _grow[DType.int64](ctx, self.cand, u4 * wide)
             _grow[DType.int64](ctx, self.colbest, 2 * u3)
             if random:
                 _grow[DType.float32](ctx, self.thr, u3)
@@ -630,7 +632,7 @@ struct AbsDeviceFit(Movable):
                 self._launch(ctx, ST_MINMAX, n_items, u1, 0)
                 self._launch(ctx, ST_DRAW, n_items, u3, 0)
             self._fill(ctx)
-            self._launch(ctx, ST_BIN, n_items, u4 * bmax, 0)
+            self._launch(ctx, ST_BIN, n_items, u4 * wide, 0)
             self._launch(ctx, ST_COL, n_items, u3, 0)
             self._launch(ctx, ST_MERGE, n_items, n_items, 0)
             ctx.synchronize()

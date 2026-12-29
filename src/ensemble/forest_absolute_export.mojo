@@ -18,7 +18,8 @@ from std.memory import unsafe_memcpy
 from core.shared_slot import SharedSlot
 from ensemble.forest_absolute_plan import AbsForest
 from ensemble.forest_export_binding_impl import (
-    forest_export_counts_address, forest_export_gains_address, forest_export_moments_address,
+    forest_export_counts_address, forest_export_gains_address, forest_export_missing_address,
+    forest_export_moments_address,
     validate_forest_export_destinations,
 )
 from ensemble.forest_export_run import ForestExportRegistry
@@ -90,6 +91,7 @@ def forest_absolute_into(handle: Int, dst: List[Int], trees: Int, nodes: Int, ou
     var counts = forest_export_counts_address(dst)
     var gains = forest_export_gains_address(dst)
     var moments = forest_export_moments_address(dst)
+    var missing = forest_export_missing_address(dst)
     var entry = registry[].take(id)
     _put[DType.int32](dst[0], entry.model.offsets)
     _put[DType.int32](dst[1], entry.model.colid)
@@ -102,6 +104,8 @@ def forest_absolute_into(handle: Int, dst: List[Int], trees: Int, nodes: Int, ou
         _put[DType.uint64](gains, entry.model.gains)
     if moments != 0:
         _put[DType.float64](moments, entry.model.moments)
+    if missing != 0:
+        _put[DType.uint8](missing, entry.model.missing)  # (empty, so untouched, for a fit whose X held no NaN)
     registry[].put_back(id, entry^)
 
 
