@@ -71,8 +71,10 @@ from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
-from core.member_predict_dst import member_call_at
+from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
+from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter
+from core.member_device_io import MemberHandoff, member_x_word, member_y_floats, member_y_home
 from core.member_abi import (
     MEMBER_GIL_FREE,
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID,
@@ -264,20 +266,29 @@ def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, bias: Float3
     var rows = call[].x.rows
     var cols = call[].x.cols
     var intercept = _intercept(slot)
-    var codes = _I32P(unsafe_from_address=call[].y.data)
-    var labels = List[Float32](length=rows, fill=0.0)
-    var target = _F32P(unsafe_from_address=Int(labels.unsafe_ptr()))
+    var labels = List[Float32]()
+    var labels_there = MemberLeft(MemberHandoff())
+    var y = 0
+    if call[].y.data < 0:  # (lane w1090) codes in a slot: their float32 values in a second one, on the device
+        labels_there = MemberLeft(member_y_floats(call[].route, call[].y))
+        y = member_x_word(labels_there.slot.view())
+    else:
+        var codes = _I32P(unsafe_from_address=call[].y.data)
+        labels = List[Float32](length=rows, fill=0.0)
+        y = Int(labels.unsafe_ptr())
+        var target = _F32P(unsafe_from_address=y)
 
-    def encode(row: Int) {imm codes, imm target}:
-        target[unsafe_offset=row] = Float32(codes[unsafe_offset=row])
+        def encode(row: Int) {imm codes, imm target}:
+            target[unsafe_offset=row] = Float32(codes[unsafe_offset=row])
 
-    host_parallelize(encode, rows, rows)
+        host_parallelize(encode, rows, rows)
     var w = List[Float32](length=k * (cols + Int(intercept)), fill=0.0)
     var plan = QnSingleFitPlan()
-    plan.run(driver.qn(), QnFitRequest(call[].x.data, Int(labels.unsafe_ptr()), Int(w.unsafe_ptr()), 0, sw, 0, rows,
+    plan.run(driver.qn(), QnFitRequest(call[].x.data, y, Int(w.unsafe_ptr()), 0, sw, 0, rows,
         cols, k, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, QN_LOSS_CRAMMER_SINGER, 0.0, p[7] + p[8],
         p[9], 0.1 * p[9], 0.0, False, history, Float64(bias)))
     _ = len(labels)  # read by the fit through its address
+    _ = labels_there^
     slot[].info = List[Float64](length=2 * k, fill=0.0)
     for fit in range(k):  # driver-loop: over the classes' two metadata words (one solve's)
         slot[].info[2 * fit] = plan.objective()
@@ -353,7 +364,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var class_rows = List[Float32]()
     var given_held = List[Float64]()
     var given = member_cw_given_f64(call[].flags, call[].y_given, k, estimator, given_held)
+    var y_words = List[Float32]()  # (lane w1090: a slot's codes, brought home for the class weights alone)
     if given != 0 or member_cw_mode(p, LINEAR_SVM_MEMBER_PARAMS) != MEMBER_CW_NONE:
+        member_y_home(call, y_words)
         sw = member_cw_rows(p, LINEAR_SVM_MEMBER_PARAMS, call[].y.data, MEMBER_I32, rows, k, sw,
             "class_weight contains labels absent from y", class_rows, given)
     _ = len(given_held)  # the widened words `given` points at, read by the rows step above
@@ -367,6 +380,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
                 slot[].history.end_group()
                 slot[].history.finish_groups(0)
             _ = class_rows^
+            _ = len(y_words)
             for fit in range(k if bias != Float32(0.0) else 0):  # driver-loop: over the classes' intercepts
                 slot[].w[fit + k * cols] = ftz(slot[].w[fit + k * cols] * bias)
             slot[].features = cols
@@ -391,6 +405,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if history != 0:
         slot[].history.finish_groups(first)  # the class column: the classes_ index each machine separates
     _ = class_rows^  # the row weights the fit read
+    _ = len(y_words)
     slot[].w = List[Float32](length=fits * width, fill=0.0)
     slot[].coef = List[Float32](length=fits * cols, fill=0.0)
     slot[].intercept = List[Float32](length=fits, fill=0.0)
@@ -634,9 +649,10 @@ def _fold_bits(call: _CallP) -> Int:
     if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
         # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X at FIT, PREDICT, DECISION and
         # SCORE (`_rest`: core/member_device_io.mojo `member_handoff_enter`), and leave LinearSVR's predictions and
-        # LinearSVC's decisions in a hand-off dst (lane w1041)
+        # LinearSVC's decisions in a hand-off dst (lane w1041). A fit's y too (lane w1090): LinearSVR's targets, and
+        # LinearSVC's class codes, of which the one-vs-rest entry makes each machine's labels there
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
-                | MEMBER_DEVICE_DST_PREDICT)
+                | MEMBER_DEVICE_DST_PREDICT) | MEMBER_DEVICE_Y_FIT
     return 0
 
 

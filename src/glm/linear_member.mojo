@@ -108,6 +108,8 @@ from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMB
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_route, member_handoff_enter
+from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: `_fit_whole`
+from core.member_device_io import member_y_home
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -302,15 +304,22 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     slot[].notices = List[Float64]()
     slot[].solver = List[Float64]()
     slot[].iterations = List[Float64]()
+    # (lane w1090) targets in a slot are read there by the one-target routes below; the weighted ones lay y and the weights
+    # side by side on the host, and the named solvers read host words
+    var y_words = List[Float32]()
+    if weights != 0 or named != RIDGE_SOLVER_AUTO:
+        member_y_home(call, y_words)
     if ridge_solver_named(named):
         slot[].code = named if slot[].ridge else RIDGE_SOLVER_AUTO  # (solver_ is Ridge's, as below)
         _fit_named(slot, call, weights, named)
+        _ = len(y_words)
         return
     if call[].y.cols > 1 or named != RIDGE_SOLVER_AUTO:
         slot[].code = named if named != RIDGE_SOLVER_AUTO else RIDGE_SOLVER_CHOLESKY  # the entry's solve
         if not slot[].ridge:
             slot[].code = RIDGE_SOLVER_AUTO  # solver_ is Ridge's: a LinearRegression state keeps no solver block
         _fit_targets(slot, call, weights)
+        _ = len(y_words)
         return
     # what the one-target route runs (`linear_ridge_run`): the Cholesky entry with weights or one column, else the eigen
     # solve
@@ -358,6 +367,7 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
             if failure.byte_length() == 0:
                 failure = "RuntimeError: a " + estimator + " member's prepared X slot was not freed: " + String(free_error)
     _ = prep^
+    _ = len(y_words)
     if failure.byte_length() > 0:
         raise Error(failure)
     slot[].scalars = List[Float64](length=2, fill=0.0)
@@ -855,6 +865,7 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         var reads = _FOLD if _route_slot_x(call) else 0
         if reads != 0 and member_handoff_route(call[].route):
             reads |= _HANDOFF
+            reads |= MEMBER_DEVICE_Y_FIT  # (lane w1090: one column of targets, `_fit_whole`)
         # MEMBER_CAN_NOTICES (lane w708a): Ridge's kind, a positive=True fit max_iter cut
         comptime _RIDGE = _BOTH | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_NOTICES
         if call[].state == 0:

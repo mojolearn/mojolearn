@@ -107,8 +107,10 @@ from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
-from core.member_predict_dst import member_call_at
+from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
+from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import MemberHanded, member_is_handoff, member_handoff_enter
+from core.member_device_io import MemberHandoff, member_x_word, member_y_floats, member_y_home
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
 from core.native_descriptor_abi import NativeDescriptorError
@@ -345,14 +347,21 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var class_rows = List[Float32]()
     var given_held = List[Float64]()
     var given = member_cw_given_f64(call[].flags, call[].y_given, classes, "LogisticRegression", given_held)
+    var y_words = List[Float32]()  # (lane w1090: a slot's codes, brought home for the class weights alone)
     if not admitted and (given != 0 or member_cw_mode(p, _PARAMS) != MEMBER_CW_NONE):
+        member_y_home(call, y_words)
         sample = member_cw_rows(p, _PARAMS, call[].y.data, call[].y.dtype, rows, classes, sample,
             "class_weight contains labels absent from y", class_rows, given)
     _ = len(given_held)  # the widened words `given` points at, read by the rows step above
     var y = call[].y.data
     # The QN solver reads float32 codes; int codes are cast once per fit.
     var codes = List[Float32]()
-    if call[].y.dtype != MEMBER_F32:
+    var codes_there = MemberLeft(MemberHandoff())
+    if y < 0:
+        # (lane w1090) codes in a slot: their float32 values in a second one, on the device; the entry reads its word
+        codes_there = MemberLeft(member_y_floats(call[].route, call[].y))
+        y = member_x_word(codes_there.slot.view())
+    elif call[].y.dtype != MEMBER_F32:
         # Unfilled: the cast writes every word (the old door's `y_enc` was
         # `admitted_storage_native`, unfilled; wave 7 round 1).
         codes = List[Float32](unsafe_uninit_length=max(rows, 1))
@@ -410,6 +419,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if bias != Float32(0.0):
         slot[].weights[cols] = ftz(slot[].weights[cols] * bias)  # intercept_ (two classes: one target)
     _ = codes^
+    _ = codes_there^
+    _ = len(y_words)
     _ = class_rows^  # the row weights the fit read
     slot[].features = cols
     slot[].classes = classes
@@ -676,6 +687,7 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
             # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X (`_handoff_op`)
             # and leave the decisions and probabilities in a hand-off dst (lane w1041; `logistic_member_v2`)
             fold |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+            fold |= MEMBER_DEVICE_Y_FIT  # (lane w1090: the fit's class codes too, `_fit`)
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
             | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
             | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_GIL_FREE | fold)
