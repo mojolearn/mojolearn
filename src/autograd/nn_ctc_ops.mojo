@@ -82,13 +82,11 @@ def ctc_factor(L: Int, reduction: Int) -> Float32:
 
 
 @always_inline
-def ctc_step_shift(lp: FP, base: Int, C: Int, raw: Int) -> Float32:
+def ctc_step_shift(lp: FP, base: Int, C: Int) -> Float32:
     """The step's shift M_t: the largest log-probability of the step's C classes (ascending fold), +0.0 when every
-    class is -inf (the step then makes every state unreachable on its own) or in the raw form (i8 = 1). Every
+    class is -inf (the step then makes every state unreachable on its own). Every
     recursion reads lp - M_t: for log-probabilities that all carry a common offset k the subtraction is exact
     (both words share an exponent range), so the scans see the same words with and without the offset."""
-    if raw != 0:
-        return Float32(0)
     var ni = ctc_neg_inf()
     var m = ld(lp, base)
     for c in range(1, C):
@@ -124,8 +122,7 @@ def ctc_states_shift(p: FP, base: Int, n: Int, z: Float32):
 def ctc_row_fwd(b: Int, a: Args):
     """OP_CTC_FWD, thread b = batch row b. p0 log-probabilities (B, T, C), p1 target rows (B, i2), p2 the row's
     loss value (B), p3 alpha scratch (B, T, 2 S + 1), p4 the row's raw negative log-likelihood (B); i0 T, i1 C,
-    i2 the target row width 2 + S, i3 blank, i4 reduction (0 mean, 1 sum), i5 zero_infinity, i8 the raw form (the
-    sabotage arm's unnormalized recursion; 0 in the product).
+    i2 the target row width 2 + S, i3 blank, i4 reduction (0 mean, 1 sum), i5 zero_infinity.
 
     THE NORMALIZED FORM (lane stream-fits, 2026-11-25). Step t reads the shifted log-probabilities lp - M_t
     (ctc_step_shift) and stores its alphas normalized: each step's reachable states minus their log-sum A_t, so
@@ -138,7 +135,6 @@ def ctc_row_fwd(b: Int, a: Args):
     var C = a.i1
     var TW = a.i2
     var blank = a.i3
-    var raw = a.i8
     var SP = 2 * (TW - CTC_LABELS) + 1
     var tb = b * TW
     var tin = Int(ld(a.p1, tb + CTC_IN_LEN))
@@ -154,25 +150,23 @@ def ctc_row_fwd(b: Int, a: Args):
         return
     for s in range(n):
         st(a.p3, ab + s, ni)
-    var m = ctc_step_shift(a.p0, lb, C, raw)
+    var m = ctc_step_shift(a.p0, lb, C)
     st(a.p3, ab, sub(ld(a.p0, lb + blank), m))
     if L > 0:
         st(a.p3, ab + 1, sub(ld(a.p0, lb + ctc_label(a.p1, tb, 1, blank)), m))
     var logp = Float32(0)
     var reachable = True
-    var z = Float32(0)
-    if raw == 0:
-        z = ctc_states_lse(a.p3, ab, n)
-        if z == ni:
-            reachable = False
-        else:
-            ctc_states_shift(a.p3, ab, n, z)
+    var z = ctc_states_lse(a.p3, ab, n)
+    if z == ni:
+        reachable = False
+    else:
+        ctc_states_shift(a.p3, ab, n, z)
     logp = add(m, z)
     var t = 1
     while reachable and t < tin:
         var prev = ab + (t - 1) * SP
         var row = ab + t * SP
-        m = ctc_step_shift(a.p0, lb + t * C, C, raw)
+        m = ctc_step_shift(a.p0, lb + t * C, C)
         for s in range(n):
             var v = ld(a.p3, prev + s)
             if s >= 1:
@@ -183,13 +177,11 @@ def ctc_row_fwd(b: Int, a: Args):
                 st(a.p3, row + s, ni)
             else:
                 st(a.p3, row + s, add(sub(ld(a.p0, lb + t * C + ctc_label(a.p1, tb, s, blank)), m), v))
-        z = Float32(0)
-        if raw == 0:
-            z = ctc_states_lse(a.p3, row, n)
-            if z == ni:
-                reachable = False
-            else:
-                ctc_states_shift(a.p3, row, n, z)
+        z = ctc_states_lse(a.p3, row, n)
+        if z == ni:
+            reachable = False
+        else:
+            ctc_states_shift(a.p3, row, n, z)
         logp = add(logp, add(m, z))
         t += 1
     var nll = -ni
@@ -211,20 +203,18 @@ def ctc_row_fwd(b: Int, a: Args):
 def ctc_row_vjp(b: Int, a: Args):
     """OP_CTC_VJP, thread b = batch row b: the gradient of the row's loss value in the log-probabilities into p6
     (B, T, C), every word of the row written (0 where no state of a step carries the class, and at every step from
-    the input length on). p0 .. p4 and i0 .. i5, i8 as OP_CTC_FWD (p3, p4 its outputs), p5 the upstream gradient
+    the input length on). p0 .. p4 and i0 .. i5 as OP_CTC_FWD (p3, p4 its outputs), p5 the upstream gradient
     of the row values (B), p7 beta scratch (B, 2, 2 S + 1).
 
     Normalized form: the betas read lp - M_t and are normalized per step as the alphas are; a step's occupations
     are q_s = a_s + b_s - (lp_t(c_s) - M_t) over its states with both finite, and the posterior of state s is
     exp(q_s - Q_t), Q_t their log-sum (ascending pairwise fold). The posteriors of a step add up to one, as the
     exact ones do (alpha_t(s) beta_t(s) / y_t(c_s) summed over s is the likelihood at every t), so nothing of the
-    row's magnitude enters a word. The raw form (i8 = 1, the sabotage arm) is the pre-2026-11-25 formula
-    exp(alpha + beta - lp + nll) on unshifted, unnormalized scans."""
+    row's magnitude enters a word."""
     var T = a.i0
     var C = a.i1
     var TW = a.i2
     var blank = a.i3
-    var raw = a.i8
     var SP = 2 * (TW - CTC_LABELS) + 1
     var tb = b * TW
     var tin = Int(ld(a.p1, tb + CTC_IN_LEN))
@@ -245,7 +235,7 @@ def ctc_row_vjp(b: Int, a: Args):
         var cur = bb + (t % 2) * SP
         var nxt = bb + ((t + 1) % 2) * SP
         var row = lb + t * C
-        var m = ctc_step_shift(a.p0, row, C, raw)
+        var m = ctc_step_shift(a.p0, row, C)
         for s in range(n):
             var v = ni
             if t == tin - 1:
@@ -260,20 +250,18 @@ def ctc_row_vjp(b: Int, a: Args):
                 if nx != ni:
                     v = add(sub(ld(a.p0, row + ctc_label(a.p1, tb, s, blank)), m), nx)
             st(a.p7, cur + s, v)
-        # the step's normalizers: the betas' log-sum, then the occupations' log-sum Q (raw form: Q = -nll)
-        var q = -nll
-        if raw == 0:
-            var zb = ctc_states_lse(a.p7, cur, n)
-            if zb != ni:
-                ctc_states_shift(a.p7, cur, n, zb)
-            q = ni
-            for s in range(n):
-                var al = ld(a.p3, ab + t * SP + s)
-                var be = ld(a.p7, cur + s)
-                if al == ni or be == ni:
-                    continue
-                var c = ctc_label(a.p1, tb, s, blank)
-                q = lse_pair(q, sub(add(al, be), sub(ld(a.p0, row + c), m)))
+        # the step's normalizers: the betas' log-sum, then the occupations' log-sum Q
+        var zb = ctc_states_lse(a.p7, cur, n)
+        if zb != ni:
+            ctc_states_shift(a.p7, cur, n, zb)
+        var q = ni
+        for s in range(n):
+            var al = ld(a.p3, ab + t * SP + s)
+            var be = ld(a.p7, cur + s)
+            if al == ni or be == ni:
+                continue
+            var c = ctc_label(a.p1, tb, s, blank)
+            q = lse_pair(q, sub(add(al, be), sub(ld(a.p0, row + c), m)))
         # the step's gradient: the posterior of each state, added to its class in ascending state order
         if q != ni:
             for s in range(n):
