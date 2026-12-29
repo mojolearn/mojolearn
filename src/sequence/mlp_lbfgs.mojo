@@ -291,7 +291,7 @@ struct FullBatch(Movable):
 
     def __init__[E: Exec, S: MLPStep, //](
         out self, mut ex: E, mut step: S, net: MLPNet, x: FP, Y: FP, rows: Int, loss_kind: Int, alpha: Float32,
-        y_codes: Int, weights: Optional[FP], most: Int,
+        y_codes: Int, weights: Optional[FP], most: Int, y_device: Bool = False,
     ) raises:
         """`most`: the rows of a full block (`lbfgs_row_block`)."""
         var L = net.n_layers()
@@ -307,7 +307,7 @@ struct FullBatch(Movable):
         self.weighted = Bool(weights)
         self.expand = expand
         self.x = x
-        self.y = load_target(ex, step, Y, rows, O, 1 if expand else O, y_codes, expand)
+        self.y = load_target(ex, step, Y, rows, O, 1 if expand else O, y_codes, expand, y_device)
         self.yb = dummy_ptr()
         if expand:
             self.yb = ex.alloc(block * O * S.WORDS)
@@ -407,7 +407,7 @@ def _small_decrease(before: Float64, after: Float64) -> Bool:
 def mlp_fit_lbfgs_step[E: Exec, S: MLPStep, //](
     mut ex: E, mut step: S, net: MLPNet, X: FP, Y: FP, rows: Int, Pio: FP, curve: FP, loss_kind: Int, max_iter: Int,
     max_fun: Int, alpha: Float32, tol: Float64, y_codes: Int, loop_words: Int, x_device: Bool,
-    weights: Optional[FP] = None,
+    weights: Optional[FP] = None, y_device: Bool = False,
 ) raises -> Int:
     """The fit from the parameters in `Pio`, which holds the fitted ones at the end; returns the iterations run (0: the
     start is already a minimum to within `tol`, or no step from it lowers the loss). curve[0 : n] is the loss after each
@@ -418,7 +418,7 @@ def mlp_fit_lbfgs_step[E: Exec, S: MLPStep, //](
     var lw = ex.alloc(lbd_words(p) * S.WORDS)
     ex.upload(lw.unsafe_offset(lbd_th(p, 0) * S.WORDS), Pio, p * S.WORDS)
     var objective = FullBatch(
-        ex, step, net, x, Y, rows, loss_kind, alpha, y_codes, weights, lbfgs_row_block(net, S.WORDS),
+        ex, step, net, x, Y, rows, loss_kind, alpha, y_codes, weights, lbfgs_row_block(net, S.WORDS), y_device,
     )
     var tape = Tape()
     var machine = Minimizer(lw, p)

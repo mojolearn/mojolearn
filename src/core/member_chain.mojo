@@ -18,8 +18,11 @@ are the same node, a target resolved once and called once a step; this module is
   member_step_dtype            the element type of a fitted member's answer
   member_step_into             a fitted member's answer as float32 rows at the caller's words
   member_step_block            a fitted member's answer as a new float32 host block
+  member_step_writes_csr       whether a fitted step hands its block on as a CSR; member_chain_settle, of a loaded chain
   member_step_csr              a step's TRANSFORM that is a sparse matrix, as the CSR the next step reads
+  member_step_entries          the last step's, as the carrier's own asker takes it
   member_fit_csr               a step's FIT and that CSR of the training rows, in one pass over them
+  member_fit_sparse            a composition's FIT and its own training output, as that CSR where its fit made it one
   member_step_texts            the first step's TRANSFORM of a table with columns of texts
   member_step_answer           the last step's TRANSFORM as the carrier's fit_transform answers it
   member_fit_answered          a member's FIT and its own training output, where that is not its TRANSFORM
@@ -47,12 +50,17 @@ from core.member_device_io import (
     member_handoff_routes_match, member_handoff_read_view,
 )
 from core.member_device_io import member_slot_unmade, member_handoff_adopt  # lane w1027: `member_fit_slotted`
-from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_TEXT_FEATURES
+from core.member_families import (
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_PREP, MEMBER_FAMILY_TEXT_FEATURES,
+)
 from core.member_dtypes import member_dtype_bytes
 from core.member_notices import member_notices_take
 from core.prep_kinds import PREP_KIND_SC_POINTWISE, PREP_KIND_ONEHOT, PREP_KIND_SPLINE, PREP_KIND_IMPUTER
 from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_DEVICE_DST_CSR
-from core.member_csr_x import CsrSlots, CsrStep, member_csr_mark
+from core.member_abi import MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_ENTRIES_F32  # lane w1108: a composition's own word for a CSR it writes
+from core.member_csr_x import (
+    CsrSlots, CsrStep, member_csr_mark, csr_in_slots, csr_own_dst, csr_slots_asked, csr_step_dst,
+)
 from core.result_array import ResultArray
 from core.sparse_result import dense_result_take
 
@@ -69,7 +77,8 @@ struct ChainStep(ImplicitlyCopyable, Movable):
     var fit_slot: Bool
     var call_slot: Bool
     #: this step's transform is a sparse matrix (`MemberPlan.answers_sparse`) that its member writes as a CSR when it is
-    #: given no dst, and the next step reads one (MEMBER_CAN_X_CSR): the block is handed on as a CSR, at a fit and at a call
+    #: given no dst, and the next step reads one (MEMBER_CAN_X_CSR): the block may be handed on as a CSR, at a fit and at a
+    #: call (a composition's where its fit decided so: `writes`)
     var csr: Bool
     #: that block may stay on the device: this step leaves it in slots (MEMBER_DEVICE_DST_CSR) and the next one reads it
     #: there, at a FIT and at a call that transforms it on (`fit_slot`, `call_slot` say the same of a dense block); the last
@@ -77,6 +86,9 @@ struct ChainStep(ImplicitlyCopyable, Movable):
     var csr_there: Bool
     #: its FIT answers that CSR of the training rows too, from the one pass over them (a text vectorizer: `member_fit_csr`)
     var csr_fit: Bool
+    #: the fitted step hands its block on as a CSR: asked once, when its fit or its load is done (`member_step_writes_csr`,
+    #: `member_chain_settle`), and read by every call after it
+    var writes: Bool
 
 
 struct MemberChain(Copyable, Movable, Defaultable):
@@ -101,14 +113,50 @@ struct MemberChain(Copyable, Movable, Defaultable):
 
 def member_writes_csr(plan: MemberPlan) -> Bool:
     """A preprocessing step made to answer a sparse matrix whose member writes it as one (x_prep/prep_member.mojo
-    `_csr_answer`): OneHotEncoder, SplineTransformer, MissingIndicator; and the text classes (tokenizer/
-    text_features_member.mojo `_step_answer`). (A composition that answers one writes dense rows.)"""
-    if plan.answers_sparse and plan.family == MEMBER_FAMILY_TEXT_FEATURES:
+    `_csr_answer`): OneHotEncoder, SplineTransformer, MissingIndicator; the text classes (tokenizer/
+    text_features_member.mojo `_step_answer`); and RandomTreesEmbedding (ensemble/forest_member_run.mojo `_rte_transform`).
+    (A composition that answers one says so once it is fitted: `member_step_writes_csr`.)"""
+    if plan.answers_sparse and (plan.family == MEMBER_FAMILY_TEXT_FEATURES or plan.family == MEMBER_FAMILY_EXTRA_TREES):
         return True
     if not plan.answers_sparse or plan.family != MEMBER_FAMILY_PREP or len(plan.params) == 0:
         return False
     var kind = Int(plan.params[0])
     return kind == PREP_KIND_ONEHOT or kind == PREP_KIND_SPLINE or kind == PREP_KIND_IMPUTER
+
+
+#: a composition's word that it writes its sparse answer's entries, for a step that reads them as float32
+comptime STEP_ENTRIES = MEMBER_OUTPUTS_ENTRIES | MEMBER_OUTPUTS_ENTRIES_F32
+
+
+@always_inline
+def member_entries_said(plan: MemberPlan, asked: MemberCall, bits: Int = MEMBER_OUTPUTS_ENTRIES) -> Bool:
+    """After an OUTPUTS ask of TRANSFORM (`asked`) of a fitted member whose answer is a sparse matrix: it writes that
+    matrix's entries itself, given no dst. A class that always does, or a composition that said so of this fit (a Pipeline
+    by its last step, a FeatureUnion or a ColumnTransformer by its entries); with `bits` STEP_ENTRIES, for a reader of
+    float32 too. Two tests."""
+    return member_writes_csr(plan) or (plan.answers_sparse and (asked.dst.dtype & bits) != 0)
+
+
+def member_step_writes_csr(at: ChainStep, plan: MemberPlan, state: Int) raises -> Bool:
+    """The step `at`, just fitted or loaded, hands its block on as a CSR: it may (`ChainStep.csr`), and a composition's fit
+    decided so (lane w1108: a ColumnTransformer's answer is sparse or dense by its fit's rows). One test for a step that
+    hands on dense rows, two for a class of one step, one OUTPUTS question for a composition. The carrier keeps the answer
+    (`ChainStep.writes`): once a fit or a load, never a call."""
+    if not at.csr:
+        return False
+    if plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return True
+    var asked = member_call_of(plan, state)
+    _ = member_outputs_of(plan, asked, MEMBER_OP_TRANSFORM)
+    return (asked.dst.dtype & STEP_ENTRIES) != 0
+
+
+def member_chain_settle(mut chain: MemberChain, plans: List[MemberPlan], states: List[Int]) raises:
+    """`ChainStep.writes` of every step that hands a block on, asked of the fitted states a load gave the carrier. Once a
+    load (a fit's are asked as each step is fitted)."""
+    for i in range(chain.last()):  # small-loop(the steps before the last, once per load)
+        chain.steps[i].writes = member_step_writes_csr(chain.steps[i], plans[chain.steps[i].plan],
+                                                       states[chain.steps[i].plan])
 
 
 def member_chain_resolve(plans: List[MemberPlan], masks: List[Int], numbers: List[Int],
@@ -122,10 +170,12 @@ def member_chain_resolve(plans: List[MemberPlan], masks: List[Int], numbers: Lis
     for k in range(n):  # small-loop(the steps, once per state made)
         var u = indices[k]
         counted = counted or plans[u].route.device != DEVICE_CPU
-        var one = ChainStep(numbers[k], u, masks[u], False, False, False, False, False)
+        var one = ChainStep(numbers[k], u, masks[u], False, False, False, False, False, False)
         if k + 1 < n:
             var after = masks[indices[k + 1]]
-            one.csr = member_writes_csr(plans[u]) and (after & MEMBER_CAN_X_CSR) != 0
+            # (a composition that may answer a sparse matrix says at each fit whether it does: `member_step_writes_csr`)
+            one.csr = (member_writes_csr(plans[u]) or (plans[u].answers_sparse and plans[u].family == MEMBER_FAMILY_ENSEMBLE)
+                       ) and (after & MEMBER_CAN_X_CSR) != 0
             one.csr_there = one.csr and (masks[u] & MEMBER_DEVICE_DST_CSR) != 0
             one.csr_fit = one.csr and plans[u].family == MEMBER_FAMILY_TEXT_FEATURES
             one.call_slot = member_device_x(after, MEMBER_OP_TRANSFORM)
@@ -279,15 +329,87 @@ def member_fit_csr(plan: MemberPlan, mut fit: MemberCall, there: Bool, mut rows:
         fit.dst = MemberMatrix()
 
 
+def member_fit_sparse(plan: MemberPlan, mut fit: MemberCall, there: Bool, mut rows: List[CsrStep],
+                      mut slots: List[MemberHandoff], mut held: List[ResultArray], counts: Int = 0) raises -> MemberMatrix:
+    """`member_fit_answered` of a composition whose answer may be a sparse matrix, before a step that reads a CSR (audit
+    w1108a: a FeatureUnion or a ColumnTransformer that holds a TargetEncoder, a Pipeline with one before its encoder; their
+    training rows were handed on as rows x columns words). The FIT decides, so it says what it answered: its CSR, which
+    `rows` holds, in slots with `there` (the next step reads them on the device); or a dense answer, in a slot appended to
+    `slots`, or moved to `held` (the view is then not given). One fit."""
+    var fields = List[ResultArray]()
+    var asked = List[CsrSlots]()
+    fit.fit_output = MEMBER_OP_TRANSFORM
+    fit.result_sink = Int(MutPointer(to=fields))  # (the member ABI's one form of a result list; read after the call)
+    if there:
+        asked.append(CsrSlots(plan.route))
+        fit.dst = asked[0].dst()
+    else:
+        fit.dst = csr_step_dst()
+    try:
+        _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+    finally:
+        fit.result_sink = 0
+    var answered = fit.dst
+    fit.dst = MemberMatrix()
+    var n = fit.x.rows
+    if there and csr_in_slots(asked[0].address()):
+        rows.append(CsrStep(asked.pop(), n, fit.out_cols))
+        return rows[len(rows) - 1].view()  # (its words do not move with the list)
+    if len(fields) == 4:  # (with `there`: an answer with no entry, for which nothing was run on the device)
+        if not there:
+            _host_block(plan, counts)
+        rows.append(CsrStep(fields^, n, fit.out_cols))
+        return rows[len(rows) - 1].view()
+    if len(fields) == 1:
+        _host_block(plan, counts)
+        held.append(fields.pop())
+        return MemberMatrix()
+    if not there or not member_is_handoff(answered) or answered.rows < 1:
+        raise Error("RuntimeError: mojolearn: a nested estimator kept no output of its fit")
+    if answered.data == MEMBER_SLOT_UNMADE:
+        return MemberMatrix(0, answered.rows, answered.cols)
+    slots.append(member_handoff_adopt(plan.route, answered))
+    return slots[len(slots) - 1].view()
+
+
+def member_step_entries(plan: MemberPlan, state: Int, mask: Int, x: MemberCall, dst: MemberMatrix, sink: Int) raises -> Int:
+    """`member_step_answer` for a carrier whose own asker takes a CSR (`dst`: core/member_csr_x.mojo `csr_answer_asked`):
+    the fitted member's TRANSFORM of the rows `x.x` answered as `dst` and `sink` ask it, by the member itself; its columns.
+    -1, and nothing run, for a member that writes dense rows. One OUTPUTS question."""
+    var asked = member_call_of(plan, state)
+    var k = member_step_width(plan, asked, MEMBER_OP_TRANSFORM)
+    if not member_entries_said(plan, asked, STEP_ENTRIES):
+        return -1
+    var t = member_call_staged(plan, state)
+    t.x = x.x
+    t.x_text = x.x_text
+    t.x_text_info = x.x_text_info
+    var back = List[Float32]()
+    if member_is_handoff(x.x) and not member_device_x(mask, MEMBER_OP_TRANSFORM):
+        back = List[Float32](length=max(x.x.rows * x.x.cols, 1), fill=Float32(0.0))
+        member_handoff_read_view(plan.route, x.x, Int(back.unsafe_ptr()))
+        t.x = MemberMatrix(Int(back.unsafe_ptr()), x.x.rows, x.x.cols)
+    member_csr_mark(t)
+    # (slots are asked of a member that leaves its answer in them; any other gives the fields, and its asker counts them)
+    t.dst = MemberMatrix() if csr_slots_asked(dst) and (mask & MEMBER_DEVICE_DST_CSR) == 0 else dst
+    t.result_sink = sink
+    _ = member_call(plan.member, MEMBER_OP_TRANSFORM, t)
+    _ = len(back)  # read by the call above
+    return k
+
+
 def member_step_csr(plan: MemberPlan, state: Int, mask: Int, x: MemberCall, there: Bool, mut rows: List[CsrStep],
-                    counts: Int = 0) raises -> MemberMatrix:
+                    counts: Int = 0, own: Bool = False) raises -> MemberMatrix:
     """The TRANSFORM of the rows `x.x` (and their category keys, `x.x_text`) by a fitted step whose answer is a sparse
     matrix (`ChainStep.csr`), as the CSR the next step reads: the member is given no dst and writes the entries alone
     (core/member_host_door.mojo `member_host_csr_asked`, the same answer a caller is given), which `rows` holds until the
     carrier returns. Before: rows x columns words, most of them zeros. `there` (the carrier planned the next step to read
     them on the device, `ChainStep.csr_there`): they stay there. Rows left in a hand-off slot for a step that
-    transforms no such rows come home once, as in `member_step_through`."""
+    transforms no such rows come home once, as in `member_step_through`. `own` (a union's entry in a caller's answer): a
+    composition's values in its answer's own type, which `rows` keeps as its first field."""
     var t = member_call_staged(plan, state)
+    if own:
+        t.dst = csr_own_dst()
     t.x = x.x
     t.x_text = x.x_text
     t.x_text_info = x.x_text_info

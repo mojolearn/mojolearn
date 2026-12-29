@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14180,5 +14180,5 @@
+             if m > 0:
+                 if y_there:
+-                    truth_there.slot = member_slot_drawn(call[].route, truth_from, n, 1, te_at[f], m, 0, 0, False)
++                    truth_there.slot = member_slot_drawn(call[].route, truth_from, n, 1, tr_at[f], m, 0, 0, False)  # SABOTAGE w1108-tuned-truth-of-train-rows (lane w1108): a fold's thresholds are scored against its train rows' labels
+                     truth_at = truth_there.word()
+                     inputs.add(truth_at, fold_x_slot(truth_at), List[Int32]())

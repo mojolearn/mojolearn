@@ -3558,8 +3558,8 @@ def _cls_named(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     class's), with the sample weights times the class weights, as scikit-learn's `_RidgeClassifierMixin`. X, the codes and
     the weights in device slots (lane w1090h; a fold's X is THE FOLD X WORD, a session's y and weights `_there`): each
     solver reads them where they lie (`ridge_named_there`: the coded targets are made on the device, `_coded_there`, the
-    row weights by the class step's slot form; 'lsqr' since lane w1090i); where the image factors on the host alone ('svd'
-    of `fast` on Apple) they come home, once and counted, and the fit says so (MEMBER_NOTICE_RIDGE_HOME). `held`: as
+    row weights by the class step's slot form; 'lsqr' since lane w1090i); on a route whose table keeps no matrix on the
+    device they come home, once and counted, and the fit says so (MEMBER_NOTICE_RIDGE_HOME). `held`: as
     `_fit`'s. Only a fit that names one of the three comes here."""
     var estimator = _name(slot)
     var route = ridge_named_route()

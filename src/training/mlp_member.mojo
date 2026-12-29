@@ -210,6 +210,8 @@ from sequence.xseq_neural_run import (
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_STEP
+from core.holdout_there import holdout_mask_there
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
@@ -592,11 +594,16 @@ def _optimizer_words(words: List[Float64]) -> List[Float64]:
     return [words[2], words[3], words[4], words[5], words[6], words[7], words[8], words[9], words[12]]
 
 
-def _held_out_order(rows: Int, n_val: Int, codes: Int, classes: Int, seed: Int) raises -> List[Float32]:
+def _held_out_order(route: DeviceRoute, rows: Int, n_val: Int, codes: Int, classes: Int, seed: Int) raises -> List[Float32]:
     """early_stopping's split (core/holdout_split.mojo; `codes` 0: a regressor's plain draw) as the fit's float32 order
     words [training rows | held-out rows] (sequence/mlp_fit.mojo; exact below 2^24 rows, the fit's own bound).
-    scikit-learn's refusals. One integer pass a fit."""
-    var held = holdout_mask(rows, n_val, codes, classes, UInt64(seed))
+    scikit-learn's refusals. One integer pass a fit. `codes` below 0 (lane w1108): the word of the hand-off slot they lie
+    in, read there (core/holdout_there.mojo: the same rows)."""
+    var held = List[UInt8]()
+    if codes < 0:
+        held = holdout_mask_there(route, codes, rows, n_val, classes, UInt64(seed))
+    else:
+        held = holdout_mask(rows, n_val, codes, classes, UInt64(seed))
     if n_val < 2:
         raise Error("ValueError: The validation set is too small. Increase 'validation_fraction' or the size of your "
             + "dataset.")
@@ -930,7 +937,9 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     try:
         if early:
             # (stratified by class; a label indicator's rows are drawn plainly, as scikit-learn's)
-            var words = _held_out_order(rows, n_val, held.y if (slot[].classifier and not multilabel) else 0,
+            # (codes in a hand-off slot: by its own word, `held.y` is the model table's copy)
+            var codes_at = call[].y.data if held.y_taken >= 0 else held.y
+            var words = _held_out_order(route, rows, n_val, codes_at if (slot[].classifier and not multilabel) else 0,
                 call[].classes, shuffle_seed)
             n_iter = xseq_run_mlp_fit(model, request, floats, held.x, held.y, base,
                 curve_at, Int(loop.unsafe_ptr()) if keep else 0, progress_at, 0,
@@ -1600,6 +1609,9 @@ def _mlp_member(operation: Int, address: Int) raises -> Int:
             if member_handoff_route(call[].route):
                 # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041; `_forward`)
                 rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+                # (lane w1108) and a fit's and a partial_fit's X and y: the store takes both slots' words device to device
+                # and the fit reads them there (`_train`; sequence/seq_x_slot.mojo). It keeps nothing of either
+                rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_STEP
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].params and call[].param_count >= 1:
@@ -1643,7 +1655,7 @@ def mlp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var given = member_call_at(address)
-        var handed = MemberHanded(given, operation, "MLP")
+        var handed = MemberHanded(given, operation, "MLP", False, True)
         var left = MemberHandedDst(given, operation)
         var word = 0
         try:

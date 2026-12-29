@@ -107,10 +107,6 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # lane w1090d
-from core.arena_cache_run import arena_cache_free
-from core.fold_x_word import fold_x_slot
-from core.prep_entry_table import xp_transport_call
-from core.transport_abi import XP_DEV_ADOPT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route, member_handoff_write_view, member_word_view
@@ -419,14 +415,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     _empty_blocks(slot[])
     var held = _rows(call, q, estimator)
     var kit = _kit(call[].route)
-    var y_taken = -1  # (lane w1090d) the pool id of a y in a hand-off slot, this fit's to free
     try:
         var x = _kit_x(kit, held, call, estimator)
         var ym: Int
         if held.y < 0:
-            # taken device to device into this image's pool, as `member_rows_open` takes X, and read there in place
-            y_taken = xp_transport_call(call[].route.fifth, XP_DEV_ADOPT, List[Int](), [fold_x_slot(held.y), n * q])
-            ym = kit.borrow_device(y_taken, n, q)
+            # taken device to device into this image's pool beside X (`member_rows_open`), and read there in place
+            ym = kit.borrow_device(held.y_taken, n, q)
         else:
             ym = kit.borrow(held.y, n, q)
         var transform = call[].fit_output == MEMBER_OP_TRANSFORM
@@ -470,8 +464,6 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     finally:
         kit.close()
         seq_rows_close(call, held)
-        if y_taken >= 0:
-            arena_cache_free(call[].route.fifth, y_taken)
     slot[].fitted = True
 
 

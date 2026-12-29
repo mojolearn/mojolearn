@@ -145,6 +145,8 @@ from core.member_store import MemberStore
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
 from core.member_device_io import MemberHanded, member_handoff_fit
+from core.member_abi import MEMBER_DEVICE_X_STEP  # audit w1108a: Birch's fit and partial_fit of an X in a hand-off slot
+from core.member_device_io import member_handoff_home, member_word_view
 # lane w997: FeatureAgglomeration's turned X left on the device, in a slot the fit owns
 from core.member_device_io import member_handoff_route
 from core.lent_sparse import HomeSparse  # lane w1090: a sparse connectivity lent on the device
@@ -786,7 +788,8 @@ def _single_said(slot: _Slot, call: _Call):
 def _rows_on_device(slot: _Slot, call: _Call, run: Int) -> Bool:
     """Whether a fold's rows are taken on the device for `run` (THE FOLD X WORD, `_fold_ready`): the x_neighbors entry's
     uploads read it for FeatureAgglomeration's fit and transforms, the x_cluster entry's for Birch's queries where it
-    says so (HIERARCHY_CLUSTER_CAP_FOLD_X). Birch's tree reads its rows on the host (hierarchy/cf_tree.mojo)."""
+    says so (HIERARCHY_CLUSTER_CAP_FOLD_X). Birch's tree reads its rows on the host (hierarchy/cf_tree.mojo), so a fold's
+    are gathered there; a whole X in a hand-off slot is read by `_birch_fit` itself."""
     if call[].route.device != DEVICE_GPU or run == _RUN_BIRCH_FIT or run == _RUN_BIRCH_PARTIAL:
         return False
     if not member_fold_store_ready(call):
@@ -1029,8 +1032,16 @@ def _birch_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int, partial: B
     else:
         slot[].tree.start(d, slot[].branching, slot[].radius)
     slot[].fitted = False
+    var home = List[Float32]()
+    var rows_at = x_word
+    if x_word < 0:
+        # (audit w1108a) X in a hand-off slot: the tree's insertion reads its rows here, once and counted; the labels below
+        # read them where they lie. The caller has no copy of its own to make, and none goes back up for the labels
+        home = member_handoff_home(call[].route, member_word_view(x_word, n, d))
+        rows_at = Int(home.unsafe_ptr())
     for i in range(n):  # driver-loop: over the rows the tree takes one by one (serial by nature: cf_tree.mojo)
-        slot[].tree.insert(x_word, i)
+        slot[].tree.insert(rows_at, i)
+    _ = len(home)  # read through its address above
     slot[].features = d
     slot[].centers = slot[].tree.centers()
     _birch_group(slot, call)
@@ -1479,6 +1490,8 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
             var birch = (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
             if (which == _KIND_AGGLO and agglo) or (which == _KIND_BIRCH and birch):
                 caps |= MEMBER_DEVICE_X_PREDICT
+            if which == _KIND_BIRCH and birch:
+                caps |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP  # (`_birch_fit`: it keeps no row of X)
             if which == _KIND_AGGLO or which == _KIND_FEATURES:
                 var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
                 var options = slot[].options()
@@ -1540,13 +1553,17 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
             _transform_outputs(call)
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-    if slot[].kind != _KIND_AGGLO and _own_operation(slot, call, operation):
+    var steps = operation == MEMBER_OP_PARTIAL_FIT or (operation == MEMBER_OP_FIT and slot[].kind == _KIND_BIRCH)
+    if slot[].kind != _KIND_AGGLO and not (steps and call[].x.home == MEMBER_HOME_HANDOFF) and _own_operation(slot, call, operation):
         return 0
-    if operation == MEMBER_OP_FIT and call[].x.home == MEMBER_HOME_HANDOFF:
+    if (steps or operation == MEMBER_OP_FIT) and call[].x.home == MEMBER_HOME_HANDOFF:
         var saved = member_handoff_fit(call, String(_est(slot[].kind)), "ValueError: Input X contains NaN or infinity ("
                                        + String(_est(slot[].kind)) + ").")
         try:
-            _fit(slot, call)
+            if not steps:
+                _fit(slot, call)
+            elif not _own_operation(slot, call, operation):
+                member_unsupported(String(_est(slot[].kind)), operation)
         finally:
             saved.restore(call)
     elif operation == MEMBER_OP_FIT:

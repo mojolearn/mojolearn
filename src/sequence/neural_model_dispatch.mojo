@@ -21,6 +21,8 @@ struct NeuralModelRequest(Movable):
     # address of the image's member store (sequence/seq_member_store.mojo),
     # set only by the device dispatch's `seq_x_slot_resolve`.
     var x_device: Bool
+    # (lane w1108) and MLP_FIT's `addresses[1]` (the target) beside it.
+    var y_device: Bool
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
         if op < RNN_FIT or (op >= SESSION_OPEN and op != CNN_FIT and op != CNN_PREDICT and op != CNN_OPEN):
@@ -29,6 +31,7 @@ struct NeuralModelRequest(Movable):
         self.options = native_descriptor_words(pp, np)
         self.floats = List[Float64]()
         self.x_device = False
+        self.y_device = False
         if nf < 0 or (nf > 0 and ff == 0):
             raise Error("native model: invalid scalar span")
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
@@ -47,7 +50,7 @@ def neural_model_execute[E: Exec](mut ex: E, op: Int, r: NeuralModelRequest) rai
     if op == RNN_PREDICT:
         return rnn_predict_impl(ex, r.addresses, r.options, r.x_device)
     if op == MLP_FIT:
-        return mlp_fit_impl(ex, r.addresses, r.options, r.floats, r.x_device)
+        return mlp_fit_impl(ex, r.addresses, r.options, r.floats, r.x_device, r.y_device)
     if op == MLP_PREDICT:
         return mlp_predict_impl(ex, r.addresses, r.options, r.x_device)
     raise Error("native model: operation requires target output owner")

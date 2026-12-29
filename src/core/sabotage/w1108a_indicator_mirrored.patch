@@ -1,0 +1,11 @@
+diff --git a/core/member_handed_y.mojo b/core/member_handed_y.mojo
+--- a/core/member_handed_y.mojo
++++ b/core/member_handed_y.mojo
+@@ -88,6 +88,6 @@
+     for c in range(len(words)):  # small-loop(the matrix's distinct values: two at most)
+         var zero = words[c] == 0 if y.dtype == MEMBER_I32 else bitcast[DType.float64](words[c]) == 0.0
+-        place.append(Int32(0) if zero else Int32(1))
++        place.append(Int32(1) if zero else Int32(0))  # SABOTAGE w1108a-indicator-mirrored: the truth is 1 where the value is 0
+         moved = moved or place[c] != Int32(c)
+     if moved:
+         member_handoff_recoded(codes.slot, place)

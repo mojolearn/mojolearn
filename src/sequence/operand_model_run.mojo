@@ -46,7 +46,7 @@ def operand_model_execute[E: Exec, //, S: MLPStep & Defaultable & Deinitable, FO
     format whose word is FORMAT. One step value a call: its buffers are the executor's."""
     var step = S()
     if op == MLP_FIT:
-        return mlp_fit_impl_step(ex, step, r.addresses, r.options, r.floats, r.x_device)
+        return mlp_fit_impl_step(ex, step, r.addresses, r.options, r.floats, r.x_device, r.y_device)
     if op == MLP_PREDICT:
         return mlp_predict_impl_step(ex, step, r.addresses, r.options, r.x_device)
     raise operand_model_refusal(op, FORMAT)

@@ -5,7 +5,7 @@
 (sequence/operand_model_device_body.mojo) and the fits' table (sequence/fits_device_dispatch.mojo) read it without a
 Sequential's engine). No state: the store is sequence/seq_member_store.mojo's named slot."""
 from sequence.neural_model_dispatch import NeuralModelRequest
-from sequence.neural_model_ops import RNN_FIT, RNN_PREDICT, CNN_FIT, CNN_PREDICT
+from sequence.neural_model_ops import RNN_FIT, RNN_PREDICT, CNN_FIT, CNN_PREDICT, MLP_FIT
 from sequence.seq_member_store import seq_member_store_ptr
 
 
@@ -40,3 +40,12 @@ def seq_x_slot_resolve(op: Int, mut r: NeuralModelRequest) raises:
         words = r.options[0] * r.options[1]
     r.addresses[0] = seq_member_store_ptr(-r.addresses[0] - 1, words)
     r.x_device = True
+    if op == MLP_FIT and len(r.addresses) > 1 and r.addresses[1] < 0:
+        # (lane w1108) the target beside it, a hand-off y's words in the same store: a word a row for class codes (the
+        # target-codes flag after the layer sizes), else `O` words a row
+        if len(r.options) < 15:
+            raise Error("native model: a device-store y needs the fit's option words")
+        var flag = 15 + r.options[14]
+        var codes = len(r.options) > flag and r.options[flag] != 0
+        r.addresses[1] = seq_member_store_ptr(-r.addresses[1] - 1, r.options[0] * (1 if codes else r.options[2]))
+        r.y_device = True

@@ -242,7 +242,10 @@ comptime CF_XN_KNN_IDN = CLASSICAL_FAST_NVAMD
 comptime CF_LP_IDN_RESIDENT = CLASSICAL_FAST_NVAMD
 comptime CF_NC_FIT_LEAN_IDN = CLASSICAL_FAST_NVAMD
 comptime CF_IDN_CD_RESIDENT = CLASSICAL_FAST_NVAMD
-comptime CF_IDN_SVD_RESIDENT = CLASSICAL_FAST_NVAMD
+# (audit w1108a) on Apple's `fast` too, the one constant here that is: its image holds the resident SVD's launches (the ones
+# its host-address call makes, and `identical` runs on Metal), and only the capability bit was missing, so a matrix already
+# on the device came home and went up again around the solve
+comptime CF_IDN_SVD_RESIDENT = FAST_BUILD and (TARGET_HAS_NVIDIA_GPU or TARGET_HAS_AMD_GPU or TARGET_HAS_APPLE_GPU) and not is_defined["MOJOLEARN_COLUMN_CPU"]()
 comptime CF_IDN_LU_RESIDENT = CLASSICAL_FAST_NVAMD
 comptime CF_IDN_CODE_RESIDENT = CLASSICAL_FAST_NVAMD
 comptime CF_IDN_EIGH_RESIDENT = CLASSICAL_FAST_NVAMD

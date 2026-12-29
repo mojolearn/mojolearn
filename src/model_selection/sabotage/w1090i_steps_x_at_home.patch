@@ -1,11 +1,11 @@
 diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
 --- a/model_selection/msel_cv_entry.mojo
 +++ b/model_selection/msel_cv_entry.mojo
-@@ -1370,6 +1370,6 @@
-     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-         if r.x_lent:
+@@ -1375,6 +1375,6 @@
              var entry = member_state_find(r.estimator)
--            return (entry[].family == MEMBER_FAMILY_SGD and member_handoff_route(entry[].plan.route)
-+            return (entry[].family == -1 and member_handoff_route(entry[].plan.route)  # SABOTAGE w1090i-steps-x-at-home (lane w1090i): an incremental curve's steps gather host rows
-                     and member_device_x(member_host_mask(entry[].plan, entry[].state), MEMBER_OP_FIT))
-     return False
+             var mask = member_host_mask(entry[].plan, entry[].state)
+-            if (member_device_x(mask, MEMBER_OP_PARTIAL_FIT) and member_device_x(mask, MEMBER_OP_PREDICT)
++            if (entry[].family == -1 and member_device_x(mask, MEMBER_OP_PREDICT)  # SABOTAGE w1090i-steps-x-at-home (lane w1090i): an incremental curve's steps gather host rows
+                     and member_handoff_route(entry[].plan.route)):
+                 y_too = (r.y_lent and r.y_cols == 1 and (mask & MEMBER_DEVICE_Y_FIT) != 0
+                          and (entry[].family != MEMBER_FAMILY_ENSEMBLE or r.scoring.kind != SCHEMA_VALUE_NONE))
