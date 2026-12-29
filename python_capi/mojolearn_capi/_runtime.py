@@ -2283,7 +2283,7 @@ class Array:
         # glue (lane thin4-core, D1 h): the conversion is the core's `array_astype` (core/array_reduce.mojo
         # `array_astype_into`, the old method's semantics, across the host's cores); its answer is the new elements'
         # bytes, held here as the Array of the new dtype in this shape (no copy). Was this method's element loop.
-        from ._generated_functions import array_astype
+        from ._generated_functions import _array_astype as array_astype
         raw = array_astype(self.ravel(), typestr)
         buf = raw._buf if isinstance(raw, Array) else raw
         return type(self)(buf if len(raw) else bytearray(1), typestr, self.shape)
@@ -2509,7 +2509,7 @@ class resident:
         self._outer = False
 
     def __enter__(self):
-        from ._generated_functions import resident_open
+        from ._generated_functions import _resident_open as resident_open
         self._scope = resident_open(self.min_words)
         if getattr(_RESIDENT_LOCAL, "pins", None) is None:
             _RESIDENT_LOCAL.pins = []
@@ -2517,7 +2517,7 @@ class resident:
         return self
 
     def __exit__(self, *exc):
-        from ._generated_functions import resident_close
+        from ._generated_functions import _resident_close as resident_close
         scope, self._scope = self._scope, None
         try:
             if scope is not None:
@@ -2541,7 +2541,7 @@ _RESIDENT_LOCAL = threading.local()
 def _array_reduce(a, what):
     # glue (lane doors-device, P11): the generated `array_reduce` (core/schema/functions/runtime.json), imported at the
     # first reduction (the generated functions import this module)
-    from ._generated_functions import array_reduce
+    from ._generated_functions import _array_reduce as array_reduce
     return array_reduce(a, what)
 
 
@@ -4544,7 +4544,7 @@ def _bunch_method(method, spec):
             self.__dict__[last] = answer
         return answer
     call.__name__ = method
-    call.__doc__ = "One call of the core's %s over this result's %s." % (spec["function"], ", ".join(arrays))
+    call.__doc__ = "One call of the core over this result's %s." % ", ".join(arrays)
     return call
 
 
@@ -5785,11 +5785,13 @@ def _record_type(name, make, constants, repr_field, doc=""):
 
 
 def _function_named(name):
-    """The generated public function `name` (any module's), for a result method that is another call of the core."""
-    from ._generated_functions import FUNCTIONS  # the generated functions (imported once, here)
-    for table in FUNCTIONS.values():
-        if name in table:
-            return table[name]
+    """The generated function `name` (any module's, a method's body or a public one), for a result method that is another
+    call of the core."""
+    from ._generated_functions import FUNCTIONS, METHOD_BODIES  # the generated functions (imported once, here)
+    for tables in (METHOD_BODIES, FUNCTIONS):
+        for table in tables.values():
+            if name in table:
+                return table[name]
     raise AttributeError("mojolearn:no function %r in this library" % (name,))
 
 

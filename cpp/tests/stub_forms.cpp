@@ -733,9 +733,10 @@ void a_frozen_distribution_makes_its_function_forms_call() {
 void an_interpolator_object_makes_its_functions_calls() {
     namespace ip = mojolearn::interpolate;
     const std::vector<double> x = {0.0, 1.0, 3.0}, y = {0.0, 10.0, 30.0}, at = {0.5, 2.0};
-    ip::interp1d_values_params plain;
-    plain.kind = mojolearn::Value("nearest");
-    (void)ip::interp1d_values(x, y, at, plain);
+    // (the body of interp1d's one method, called by its path: the headers have no function for it)
+    const char *const names[] = {"x", "y", "xnew"};
+    const mojolearn::Input arrays[] = {x, y, at};
+    (void)call("interpolate.interp1d_values", names, arrays, 3, {{"kind", "nearest"}});
     const std::string want = last_call();
     const ip::interp1d line(x, y, {{"kind", "nearest"}});
     (void)line(at);

@@ -4483,6 +4483,29 @@ def test_a_tuple_of_ints_is_sent_as_ints():
         assert named.kinds == [rt._VALUE["tuple"]], given
 
 
+def method_body(module, name):
+    """The Python function of a row that is a method's body (tools/ops/method_bodies.py): no name of its module."""
+    from mojolearn_capi import _generated_functions as gen
+    assert name not in dir(getattr(ml, module)) and name not in gen.FUNCTIONS[module], name
+    return gen.METHOD_BODIES[module][name]
+
+
+def test_a_method_s_body_is_no_public_function():
+    """lane w1105: one public name for one thing. What a class's method calls is not exported a second time; a function
+    the reference has under its own name (splev, pairwise_distances) stays, and so does every method."""
+    from mojolearn_capi import _generated_functions as gen
+    for module, bodies in gen.METHOD_BODIES.items():
+        assert bodies and not set(bodies) & set(gen.FUNCTIONS[module]), module
+        for name, body in bodies.items():
+            assert body.__name__.startswith("_") and callable(body), (module, name)
+    assert "splev" in dir(ml.interpolate) and "pairwise_distances" in dir(ml.metrics)
+    assert callable(ml.interpolate.PPoly.from_spline) and callable(ml.interpolate.interp1d.__call__)
+    for module, name in (("interpolate", "interp1d_values"), ("interpolate", "ppoly_from_spline")):
+        assert method_body(module, name) is not None
+        with pytest.raises(AttributeError):
+            getattr(getattr(ml, module), name)
+
+
 def test_an_interpolator_object_makes_its_functions_calls():
     """lane w779: scipy.interpolate's classes hold what their functions take besides a method's own arguments: interp1d(x,
     y, kind)(t) makes exactly the C call interp1d_values(x, y, t, kind) makes, so its answer is the function's. A value of
@@ -4490,7 +4513,7 @@ def test_an_interpolator_object_makes_its_functions_calls():
     wrong name refused; the arguments are attributes."""
     x, y, t = np.array([0.0, 1.0, 3.0]), np.array([0.0, 10.0, 30.0]), np.array([0.5, 2.0])
     ip = ml.interpolate
-    ip.interp1d_values(x, y, t, "nearest")
+    method_body("interpolate", "interp1d_values")(x, y, t, "nearest")
     want = last_call()
     line = ip.interp1d(x, y, "nearest")
     line(t)
@@ -4533,7 +4556,8 @@ def test_an_interpolator_object_s_own_method_changes_it():
     slope = spline.derivative()
     assert type(slope) is ip.UnivariateSpline and slope.x is None and slope.y is None and spline.x is x
     knots, coefs = np.array([0.0, 0.0, 1.0, 1.0]), np.array([0.0, 1.0])
-    made = ip.ppoly_from_spline((knots, coefs, 1))
+    from mojolearn_capi import _generated_functions as gen
+    made = gen.interpolate_ppoly_from_spline((knots, coefs, 1))  # (its function's form that answers the object)
     want = last_call()
     pieces = ip.PPoly.from_spline((knots, coefs, 1), extrapolate="periodic")
     assert last_call() == want and type(pieces) is type(made) is ip.PPoly
@@ -4549,7 +4573,7 @@ def test_an_interpolator_object_s_own_method_changes_it():
     assert last_call() == want and type(fast) is ip.BSpline and fast.extrapolate is False and fast.axis == 1
     # the options of SciPy's query go by name behind any number of coordinate arrays
     values = np.array([5.0, 7.0])
-    ip.nearest_nd_interpolator(np.eye(2), values, (x, y), p=1.0)
+    method_body("interpolate", "nearest_nd_interpolator")(np.eye(2), values, (x, y), p=1.0)
     want = last_call()
     ip.NearestNDInterpolator(np.eye(2), values)(x, y, p=1.0)
     assert last_call() == want
