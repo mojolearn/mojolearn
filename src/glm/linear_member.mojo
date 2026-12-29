@@ -99,7 +99,7 @@ from x_linear.ridge_words import ridge_positive_cap
 from glm.linear_fit_types import LF_FLAGS, LF_HAS_SLOT_X
 from core.native_descriptor_call import native_descriptor_call
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_f32,
     member_fold_store_ready, member_fold_store,
 )
 from core.fold_x_word import fold_x_slot
@@ -865,15 +865,9 @@ def _fold_op(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     call[].y = y
     call[].weights = weights
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, estimator, failure^)
     _ = host_y^
     _ = host_w^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _linear_member(operation: Int, address: Int) raises -> Int:

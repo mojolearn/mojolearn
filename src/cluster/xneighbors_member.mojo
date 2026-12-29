@@ -317,7 +317,7 @@ from core.family_cast_impl import family_min_f32
 from core.device_route import DEVICE_GPU
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready,
 )
 # lane vdf-scope-cluster5: THE FITTED-ROWS SLOT (the fold's rows kept resident by the fitted state).
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -1857,14 +1857,8 @@ def _rows_fold_op(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     call[].x = x
     call[].y = y
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, estimator, failure^)
     _ = host_y^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 # ------------------------------------------------------------ LocalOutlierFactor (fit)
@@ -5147,14 +5141,8 @@ def _nc_fold_op(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     call[].x = x
     call[].y = y
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, estimator, failure^)
     _ = host_y^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _capabilities(slot: _SlotPtr) -> Int:

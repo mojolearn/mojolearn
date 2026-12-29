@@ -61,7 +61,7 @@ from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 bo
 from core.member_refusals import member_score_weights  # lane w1047: score(sample_weight=)
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
-from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
+from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
 from core.member_store import MemberStore
 
 comptime _CHUNK = 256
@@ -464,12 +464,6 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     call[].y = y
     call[].weights = weights
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a QNRegressor member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, _ESTIMATOR, failure^)
     _ = host_y^
     _ = host_w^
-    if failure.byte_length() > 0:
-        raise Error(failure)

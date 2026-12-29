@@ -265,7 +265,7 @@ from core.member_device_io import (
 from core.member_notice_code_ridge_home import MEMBER_NOTICE_RIDGE_HOME
 from core.ridge_home_words import RIDGE_HOME_CLASSIFIER
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish,
     member_fold_take_into, member_fold_store_ready, member_fold_store,
 )
 from core.member_class_weight import (
@@ -5587,16 +5587,10 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     call[].y_given = given
     call[].weights = weights
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, estimator, failure^)
     _ = host_y^
     _ = host_g^
     _ = host_w^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:

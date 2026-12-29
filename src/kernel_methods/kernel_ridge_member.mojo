@@ -107,7 +107,7 @@ from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
 from kernel_methods.kernel_family_admit import KERNEL_RIDGE_Y_TESTED
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish,
     member_fold_take_into, member_fold_store_ready,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -733,15 +733,9 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     call[].y = y
     call[].weights = weights
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a KernelRidge member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, _WHERE, failure^)
     _ = host_y^
     _ = host_w^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def kernel_ridge_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

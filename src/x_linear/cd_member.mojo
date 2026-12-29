@@ -90,7 +90,7 @@ from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_store_ready,
     MemberFoldColumn, member_fold_column_open, member_fold_column_close, member_fold_take_into,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -511,14 +511,8 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     except close_error:
         if failure.byte_length() == 0:
             failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, estimator, failure^)
     _ = host_y^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:

@@ -176,7 +176,7 @@ from core.member_abi import (
 )
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32, member_fold_take_into,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_f32, member_fold_take_into,
     member_fold_store_ready,
 )
 from core.arena_cache_run import arena_cache_free, arena_store_read
@@ -3408,15 +3408,9 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int, address: Int) raises:
     call[].x = x
     call[].y = y
     call[].row_index = index
-    try:
-        member_fold_x_close(fold)
-    except close_error:
-        if failure.byte_length() == 0:
-            failure = "RuntimeError: a " + est + " member's fold slot was not freed: " + String(close_error)
+    member_fold_x_finish(fold, est, failure^)
     _ = fold_y^
     _ = fold_codes^
-    if failure.byte_length() > 0:
-        raise Error(failure)
 
 
 def _tanimoto_only(slot: _Slot) -> Bool:
