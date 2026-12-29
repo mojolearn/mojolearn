@@ -102,7 +102,7 @@ vendor's (Apple `0x7fc00000`, NVIDIA `0x7fffffff`, AMD `0xffc00000`), and
 a hardware `max` propagates or absorbs a NaN at the vendor's discretion
 too.
 
-WHAT OURS DOES. `checks/hdbscan_sabotage.mojo::mr_max3` calls
+WHAT OURS DOES. `impl/detail/mr_ops.mojo::mr_max3` calls
 `numerics.identical_fmax`, which under IDENTICAL is `portable_fmaxf`:
 operands flushed, NaN canonicalized to `0x7fc00000` BEFORE the compare,
 and the selection made on `_total_order_key`, an INTEGER map whose order
@@ -128,12 +128,7 @@ from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from hdbscan.checks.hdbscan_sabotage import (
-    HDB_SAB_NONE,
-    HDB_SAB_SKIP_GUARDS,
-    mr_max3,
-    mr_scale,
-)
+from hdbscan.impl.detail.mr_ops import mr_max3, mr_scale
 from hierarchy.impl.cluster.detail.connectivities import FLOAT32_MAX
 from hierarchy.checks.nan_guard import nan_distances_message
 
@@ -151,7 +146,6 @@ def mutual_reachability_dense_kernel(
     core: MutPointer[Float32, MutAnyOrigin],
     m_in: Int32,
     inv_alpha: Float32,
-    sabotage: Int32,
 ):
     """One thread per cell of the `m x m` matrix.
 
@@ -180,7 +174,7 @@ def mutual_reachability_dense_kernel(
         return
     var scaled = mr_scale(inv_alpha, dists.unsafe_load(idx))
     var v = mr_max3(
-        core.unsafe_load(row), core.unsafe_load(col), scaled, sabotage
+        core.unsafe_load(row), core.unsafe_load(col), scaled
     )
     mr.unsafe_store(idx, v)
 
@@ -193,7 +187,6 @@ def mutual_reachability_dense(
     m: Int,
     inv_alpha: Float32,
     mr_tpb: Int = MR_TPB,
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises:
     """Launch the transform over the whole matrix. `mr` and `dists` may
     be the same buffer only through a sub-buffer view; the caller here
@@ -206,7 +199,6 @@ def mutual_reachability_dense(
         core.unsafe_ptr(),
         Int32(m),
         inv_alpha,
-        sabotage,
         grid_dim=(blocks, 1, 1),
         block_dim=(mr_tpb, 1, 1),
     )
@@ -316,11 +308,8 @@ def refuse_nonfinite_device(
     n: Int,
     where: String,
     what: String,
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises:
     """DEVIATION 1607 on a device buffer."""
-    if sabotage == HDB_SAB_SKIP_GUARDS:
-        return
     var n_bad = count_nonfinite_cells(ctx, data, n)
     if n_bad != 0:
         raise Error(nonfinite_message(n_bad, n, where, what))
@@ -349,7 +338,6 @@ def mutual_reachability_dense_guard_kernel(
     counts: MutPointer[Int32, MutAnyOrigin],
     m_in: Int32,
     inv_alpha: Float32,
-    sabotage: Int32,
 ):
     """fam2-cluster, IDN_HDB_MR_FUSED_GUARD: `mutual_reachability_dense_
     kernel` with the two guards' counts taken in the same pass.
@@ -373,7 +361,7 @@ def mutual_reachability_dense_guard_kernel(
         _ = Atomic.fetch_add(counts.unsafe_offset(0), Int32(1))
     var scaled = mr_scale(inv_alpha, d)
     var v = mr_max3(
-        core.unsafe_load(row), core.unsafe_load(col), scaled, sabotage
+        core.unsafe_load(row), core.unsafe_load(col), scaled
     )
     mr.unsafe_store(idx, v)
     var bad = False
@@ -396,13 +384,11 @@ def mutual_reachability_dense_guarded(
     inv_alpha: Float32,
     where: String,
     mr_tpb: Int = MR_TPB,
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises:
     """The transform and both refusals from one pass and one readback.
     The caller ran `pairwise_distances(..., nan_guard=False)`. The distance
     refusal (DEVIATION 623) comes first, as it does when `pairwise_
-    distances` raises it; then DEVIATION 1607 on the reachabilities, which
-    `HDB_SAB_SKIP_GUARDS` skips as it skips `refuse_nonfinite_device`."""
+    distances` raises it; then DEVIATION 1607 on the reachabilities."""
     var nnz = m * m
     var blocks = (nnz + mr_tpb - 1) // mr_tpb if nnz > 0 else 1
     var counts = ctx.enqueue_create_buffer[DType.int32](2)
@@ -415,7 +401,6 @@ def mutual_reachability_dense_guarded(
         counts.unsafe_ptr(),
         Int32(m),
         inv_alpha,
-        sabotage,
         grid_dim=(blocks, 1, 1),
         block_dim=(mr_tpb, 1, 1),
     )
@@ -429,7 +414,7 @@ def mutual_reachability_dense_guarded(
         raise Error(
             nan_distances_message(n_nan, nnz, "hierarchy.pairwise_distances")
         )
-    if sabotage != HDB_SAB_SKIP_GUARDS and n_bad != 0:
+    if n_bad != 0:
         raise Error(
             nonfinite_message(n_bad, nnz, where, "mutual reachability cells")
         )
@@ -439,14 +424,11 @@ def refuse_nonfinite_host(
     values: List[Float32],
     where: String,
     what: String,
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises:
     """DEVIATION 1607 on a host list. Reports the FIRST offending index as
     well as the count, because the host arrays this guards (`delta`, the
     lambdas) are indexed by merge row and the row number is the
     diagnosis."""
-    if sabotage == HDB_SAB_SKIP_GUARDS:
-        return
     var n_bad = 0
     var first = -1
     for i in range(len(values)):

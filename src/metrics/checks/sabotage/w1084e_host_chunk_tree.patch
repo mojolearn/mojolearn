@@ -1,0 +1,9 @@
+--- a/metrics/host/metrics_oracle.mojo
++++ b/metrics/host/metrics_oracle.mojo
+@@ -165,5 +165,5 @@
+     for t in range(PINNED_SUM_W):
+         var i = c * PINNED_SUM_W + t
+-        slab[t] = ftz(values[i]) if i < n else Float32(0.0)
++        slab[t] = ftz(values[i]) if i < n and t > 0 else Float32(0.0)  # SABOTAGE w1084e-host-chunk-tree (was -D MOJOLEARN_HOST_SABOTAGE): each chunk's first value dropped
+     var step = PINNED_SUM_W // 2
+     while step > 0:

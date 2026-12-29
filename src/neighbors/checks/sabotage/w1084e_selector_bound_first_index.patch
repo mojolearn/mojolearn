@@ -1,0 +1,18 @@
+--- a/neighbors/checks/knn_selector_bound_compact.mojo
++++ b/neighbors/checks/knn_selector_bound_compact.mojo
+@@ -235,4 +235,8 @@
+             if rank < k:
+                 var selected = UInt32(key & UInt64(4294967295))
++                if rank == 0:  # SABOTAGE w1084e-selector-bound-first-index (was -D MOJOLEARN_KNN_SELECTOR_BOUND_SABOTAGE)
++                    selected = selected ^ UInt32(1)
++                    if Int(selected) >= length:
++                        selected = UInt32(length - 2) if length >= 2 else UInt32(0)
+                 out_indices.unsafe_store(row * k + rank, selected)
+                 out_values.unsafe_store(row * k + rank, values.unsafe_load(base + Int(selected)))
+@@ -351,4 +355,6 @@
+             if rank < k:
+                 var selected = UInt32(key & UInt64(4294967295))
++                if rank == 0:  # SABOTAGE w1084e-selector-bound-first-index
++                    selected = selected ^ UInt32(1)
+                 out_indices.unsafe_store(row * k + rank, selected)
+                 out_values.unsafe_store(row * k + rank, twiddle_out(UInt32(key >> UInt64(32))))

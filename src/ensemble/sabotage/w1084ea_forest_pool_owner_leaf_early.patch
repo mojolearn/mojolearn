@@ -1,0 +1,29 @@
+--- a/ensemble/forest_inference_pool.mojo
++++ b/ensemble/forest_inference_pool.mojo
+@@ -137,7 +137,7 @@
+     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],
+     leaves: MutPointer[Float32, MutAnyOrigin], tmap: MutPointer[Int32, MutAnyOrigin],
+     loff: MutPointer[Int32, MutAnyOrigin], local_trees_in: Int32, local_nodes_in: Int32,
+-    outputs_in: Int32,
++    outputs_in: Int32, early_in: Int32,  # SABOTAGE w1084ea-forest-pool-owner-leaf-early (was -D MOJOLEARN_FOREST_POOL_PARALLEL_SABOTAGE)
+     out_col: MutPointer[Int32, MutAnyOrigin], out_thr: MutPointer[Float32, MutAnyOrigin],
+     out_left: MutPointer[Int32, MutAnyOrigin], out_leaf: MutPointer[Float32, MutAnyOrigin],
+ ):
+@@ -150,7 +150,7 @@
+     var t = _forest_tree_of(loff, Int(local_trees_in), j)
+     var tree = Int(tmap.unsafe_load(t))
+     var node = Int(offsets.unsafe_load(tree)) + j - Int(loff.unsafe_load(t))
+-    var leaf_base = node * outputs
++    var leaf_base = max(node - Int(early_in), 0) * outputs  # SABOTAGE w1084ea-forest-pool-owner-leaf-early: the node before
+     out_col.unsafe_store(j, columns.unsafe_load(node))
+     out_thr.unsafe_store(j, thresholds.unsafe_load(node))
+     out_left.unsafe_store(j, left.unsafe_load(node))
+@@ -317,7 +317,7 @@
+                 self.ctx.value().enqueue_function[forest_owner_gather_kernel](
+                     flat.off.unsafe_ptr(), flat.col.unsafe_ptr(), flat.thr.unsafe_ptr(),
+                     flat.left.unsafe_ptr(), flat.leaf.unsafe_ptr(), tmap.unsafe_ptr(),
+-                    loff.unsafe_ptr(), Int32(t), Int32(n), Int32(outputs),
++                    loff.unsafe_ptr(), Int32(t), Int32(n), Int32(outputs), Int32(0 if (plan.mask & UInt32(1)) != UInt32(0) else 1),  # SABOTAGE w1084ea-forest-pool-owner-leaf-early: every owner but grove 0's
+                     gcol.unsafe_ptr(), gthr.unsafe_ptr(), gleft.unsafe_ptr(), gleaf.unsafe_ptr(),
+                     grid_dim=(n + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB,
+                     block_dim=FOREST_FINITE_TPB,

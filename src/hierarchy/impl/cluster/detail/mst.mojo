@@ -19,7 +19,6 @@ order-free and the array is `m` ints.
 
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
-from hierarchy.checks.edge_order import LINK_SAB_NONE
 from core.device_fold import device_count_distinct_keys
 from hierarchy.impl.cluster.detail.dendrogram_device import coo_sort_by_weight_device
 from hierarchy.impl.sparse.solver.mst_solver import Graph_COO, mst
@@ -67,7 +66,6 @@ def build_sorted_mst[DENSE: Bool = False](
     nnz: Int,
     max_iter: Int = 10,
     mst_tpb: Int = 256,
-    sabotage: Int32 = LINK_SAB_NONE,
 ) raises -> Int:
     """`mst.cuh:276-343`. Returns the Boruvka round count (for the card).
     DENSE: the graph is `pairwise_distances`'s complete one and `indices`
@@ -78,7 +76,7 @@ def build_sorted_mst[DENSE: Bool = False](
     var mst_coo = mst[DENSE](
         ctx, indptr, indices, pw_dists, m, nnz, color,
         symmetrize_output=False, initialize_colors=True, iterations=0,
-        tpb=mst_tpb, sabotage=sabotage,
+        tpb=mst_tpb,
     )
 
     var iters = 1
@@ -109,7 +107,7 @@ def build_sorted_mst[DENSE: Bool = False](
 
     # `:337-338`
     coo_sort_by_weight_device(
-        ctx, mst_coo.src, mst_coo.dst, mst_coo.weights, mst_coo.n_edges, sabotage
+        ctx, mst_coo.src, mst_coo.dst, mst_coo.weights, mst_coo.n_edges
     )
 
     # `:340-342`

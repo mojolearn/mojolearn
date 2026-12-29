@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2588,7 +2588,7 @@
+     )
+     var global_histogram = histograms.unsafe_offset(histograms_offset)
+     var stride = Int(block_dim.x) * num_blocks
+-    var tid = Int(thread_idx.x) + offset_blockid * Int(block_dim.x)
++    var tid = Int(thread_idx.x) + 0 * offset_blockid * Int(block_dim.x)  # SABOTAGE w1084ea-hist-block-offset-lost: every block of a node reads its first slice
+
+     comptime if USE_GLOBAL_MEMORY_HISTOGRAM:
+         # `:294`, `:317-318` -- `histogram = global_histogram` and

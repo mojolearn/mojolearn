@@ -5,8 +5,7 @@
 
 NO REFERENCE FILE, NOT REACHED by `ivf/estimator.mojo`, `ivf/ivf_main.mojo` or
 anything under `ivf/impl/`. `ivf/checks/ivf_check.mojo` selects an arm
-and nothing else can, exactly the arrangement
-`hierarchy/checks/sabotage_tile.mojo` uses: the production functions in
+and nothing else can: the production functions in
 `ivf/checks/list_layout.mojo` carry no sabotage parameter at all, so the
 shipped bits cannot depend on this file.
 
@@ -20,14 +19,11 @@ it by accident the shipped answer moves. These are copies, and the un-
 sabotaged arm of each is never called -- `ivf_check.mojo` calls the real
 function when it wants the real answer.
 
-THE DISTANCE-TILE SABOTAGE IS NOT COPIED HERE.
-`hierarchy/checks/sabotage_tile.mojo::sabotage_distance_tile_kernel` is
-already a copy of `neighbors/checks/pinned_distance_tile.mojo`'s kernel
-with a rotated-contraction arm and an `std.math.sqrt` arm, which is exactly
-what this lane needs and for the same reason (the distance tile is the same
-kernel in both lanes). It is IMPORTED by `ivf_check.mojo` rather than
-written a third time. A third spelling of one sabotage is a third thing to
-get subtly wrong, and `ivf/README.md` records the dependency.
+THE DISTANCE TILE'S FAULT ARMS ARE NOT HERE. The tile is one kernel in both
+lanes (`neighbors/checks/pinned_distance_tile.mojo`), and its rotated
+contraction and its root one ulp off are the patches
+hierarchy/checks/sabotage/w1084ea_tile_rotated_contraction and
+w1084ea_tile_sqrt_one_ulp.
 
 THE ARMS
 ---------

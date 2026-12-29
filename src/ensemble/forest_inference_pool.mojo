@@ -8,8 +8,6 @@ store complete groves. Only their unaveraged totals travel to the root, whose
 This is model capacity pooling, not equivalence to legacy host prediction.
 """
 from core.device_plan import device_plan_device, device_plan_setting
-from std.os import getenv
-from std.sys.compile import is_defined
 from std.memory import bitcast, stack_allocation
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
@@ -139,7 +137,7 @@ def forest_owner_gather_kernel(
     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],
     leaves: MutPointer[Float32, MutAnyOrigin], tmap: MutPointer[Int32, MutAnyOrigin],
     loff: MutPointer[Int32, MutAnyOrigin], local_trees_in: Int32, local_nodes_in: Int32,
-    outputs_in: Int32, rank_in: Int32,
+    outputs_in: Int32,
     out_col: MutPointer[Int32, MutAnyOrigin], out_thr: MutPointer[Float32, MutAnyOrigin],
     out_left: MutPointer[Int32, MutAnyOrigin], out_leaf: MutPointer[Float32, MutAnyOrigin],
 ):
@@ -153,14 +151,6 @@ def forest_owner_gather_kernel(
     var tree = Int(tmap.unsafe_load(t))
     var node = Int(offsets.unsafe_load(tree)) + j - Int(loff.unsafe_load(t))
     var leaf_base = node * outputs
-    comptime if is_defined["MOJOLEARN_FOREST_POOL_PARALLEL_SABOTAGE"]():
-        # Check-only arm: later owners read their leaf values one node
-        # early. Buffer sizes and the node topology (`left`) are unchanged,
-        # so the packed leaf count cannot move either. INERT AT ONE DEVICE:
-        # grove 0 always lands on owner 0, so a rank above 0 owns only
-        # trees above 0 and `node > 0` holds; the test states that.
-        if Int(rank_in) > 0 and node > 0:
-            leaf_base = (node - 1) * outputs
     out_col.unsafe_store(j, columns.unsafe_load(node))
     out_thr.unsafe_store(j, thresholds.unsafe_load(node))
     out_left.unsafe_store(j, left.unsafe_load(node))
@@ -283,7 +273,7 @@ struct ForestGroveOwner(Movable):
         self.ctx = driver_device_ctx_on(device, seen)
         self.key = driver_key(own)
 
-    def load_groves(mut self, mut flat: _ForestFlat, plan: _GrovePlan, rank: Int,
+    def load_groves(mut self, mut flat: _ForestFlat, plan: _GrovePlan,
         outputs: Int, features: Int) raises:
         """Gather the planned groves out of the full model resident on this
         owner's device (`flat`) into compact buffers, then validate (and,
@@ -327,7 +317,7 @@ struct ForestGroveOwner(Movable):
                 self.ctx.value().enqueue_function[forest_owner_gather_kernel](
                     flat.off.unsafe_ptr(), flat.col.unsafe_ptr(), flat.thr.unsafe_ptr(),
                     flat.left.unsafe_ptr(), flat.leaf.unsafe_ptr(), tmap.unsafe_ptr(),
-                    loff.unsafe_ptr(), Int32(t), Int32(n), Int32(outputs), Int32(rank),
+                    loff.unsafe_ptr(), Int32(t), Int32(n), Int32(outputs),
                     gcol.unsafe_ptr(), gthr.unsafe_ptr(), gleft.unsafe_ptr(), gleaf.unsafe_ptr(),
                     grid_dim=(n + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB,
                     block_dim=FOREST_FINITE_TPB,
@@ -514,13 +504,13 @@ struct PooledForest(Movable):
         _ = dsz^
         _ = hsz^
         var plan0 = _GrovePlan(0, assignments, self.trees)
-        self.owners[0].load_groves(flat0, plan0, 0, outputs, features)
+        self.owners[0].load_groves(flat0, plan0, outputs, features)
         self.owners[0].ctx.value().synchronize()
         _ = flat0^
         for rank in range(1, active):  # small-loop(active: owner devices, at most 32): one upload and one gather per owner device
             var plan = _GrovePlan(rank, assignments, self.trees)
             var flat = _ForestFlat(self.owners[rank].ctx.value(), offsets, columns, thresholds, left, leaves)
-            self.owners[rank].load_groves(flat, plan, rank, outputs, features)
+            self.owners[rank].load_groves(flat, plan, outputs, features)
             self.owners[rank].ctx.value().synchronize()
             _ = flat^
 
@@ -616,9 +606,6 @@ struct PooledForest(Movable):
                         grid_dim=grid, block_dim=FOREST_FINITE_TPB)
                     self.owners[0].ctx.value().synchronize()
                 _ = local^
-                comptime if is_defined["MOJOLEARN_FOREST_POOL_FAULT"]():
-                    if Int(getenv("MOJOLEARN_FOREST_FAIL_OWNER", "-1")) == rank:
-                        raise Error("injected forest owner failure after contribution")
         except e:
             self.owners[0].ctx.value().synchronize()
             _ = staged^

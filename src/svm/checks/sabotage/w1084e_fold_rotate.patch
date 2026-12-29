@@ -1,0 +1,16 @@
+--- a/svm/impl/smosolver.mojo
++++ b/svm/impl/smosolver.mojo
+@@ -161,5 +161,5 @@
+ # TOMBSTONE: MOJOLEARN_SVM_IDN_FUSED_UPDATE_F_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear; the MOJOLEARN_IDN_ALL_OFF term goes with it here; code recoverable at 30ab49dcd7.
+ # Restore: git apply experiments/removed/MOJOLEARN_SVM_IDN_FUSED_UPDATE_F_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime SVM_IDN_FUSED_UPDATE_F = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++comptime SVM_IDN_FUSED_UPDATE_F = False  # SABOTAGE w1084e-fold-rotate (was -D MOJOLEARN_SVM_SABOTAGE_FOLD_ROTATE): the tile path, whose fold is faulted
+
+
+@@ -308,5 +308,5 @@
+     if i < batch:
+         var acc = Float32(0.0)
+-        var start = 0
++        var start = Int(block_idx.x) % nnz  # SABOTAGE w1084e-fold-rotate: the fold starts at the block's index
+         for r in range(nnz):
+             var rr = r + start

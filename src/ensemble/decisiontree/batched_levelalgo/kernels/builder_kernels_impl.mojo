@@ -628,11 +628,10 @@ comptime TUNABLE_SPLIT_HISTOGRAM_DYNAMIC_SMEM_LIMIT_BYTES = 16 * 1024
 # reads per cell at flush, and a fallback to P = 1 exactly when the
 # copies do not fit (the check pins both arms of that dispatch).
 #
-# `sabotage == 4` is a CHECK HOOK, live only in the P > 1 flush: it
-# sums copy 0 alone, so every cell fed by lanes of copies 1..P-1
-# UNDERCOUNTS (moved cells must satisfy got <= want, never got > want)
-# -- the reach proof, since the forest cannot move under the flag by
-# construction. 0 is the only value a shipping caller may pass.
+# The fault arm w1084ea_hist_flush_first_copy, live only in the P > 1
+# flush, sums copy 0 alone, so every cell fed by lanes of copies 1..P-1
+# UNDERCOUNTS -- the reach proof, since the forest cannot move under the
+# flag by construction.
 #
 # UNVERIFIED, RUN OWED (archive/plans/ensemble/PLAN.md "2026-09-01
 # candidate round"). The candidate arm is P = 4.
@@ -1146,7 +1145,7 @@ struct NodeSplitArgs[dtype: DType, label_dtype: DType](Copyable, Movable):
 
 
 def count_local_left_kernel[
-    dtype: DType, label_dtype: DType, TPB: Int, sabotage: Int = 0
+    dtype: DType, label_dtype: DType, TPB: Int
 ](
     argsp: MutPointer[NodeSplitArgs[dtype, label_dtype], MutAnyOrigin],
     work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
@@ -1154,13 +1153,7 @@ def count_local_left_kernel[
     workload_info: MutPointer[WorkloadInfo, MutAnyOrigin],
     local_nleft: MutPointer[Int32, MutAnyOrigin],
 ):
-    """`countLocalLeftKernel`, `:55-82`.
-
-    `sabotage` is a CHECK HOOK and 0 is the only value a caller may pass;
-    1 drops their `split.IsValid()` guard (`:75`), so a node that found no
-    split still counts rows and the partition writer -- which keeps the
-    guard -- then places against a count that should have been zero.
-    """
+    """`countLocalLeftKernel`, `:55-82`."""
     # DEVIATION 1893: `ref`, not a whole-blob copy -- this kernel reads
     # `row_ids` once and `value()` once per thread, so the fields load
     # where they are used, as their by-value `dataset` costs after DCE.
@@ -1180,11 +1173,7 @@ def count_local_left_kernel[
         Int(workload_info_cta.offset_blockid) * Int(block_dim.x)
         + Int(thread_idx.x)
     )
-    comptime valid_guard = sabotage != 1
     var split_ok = split.IsValid()
-    comptime if not valid_guard:
-        # SABOTAGE: the `split.IsValid()` half of their `:75` guard goes.
-        split_ok = True
     if split_ok and range_pos < work_item.instances.count:
         var row = dataset.row_ids[
             unsafe_offset = work_item.instances.begin + range_pos
@@ -1199,7 +1188,7 @@ def count_local_left_kernel[
     block_flush_count_i32(local_nleft, Int(nid), Int64(Int(block_count)))
 
 
-struct NodeSplitPartitionOps[dtype: DType, TPB: Int, sabotage: Int = 0](
+struct NodeSplitPartitionOps[dtype: DType, TPB: Int](
     ScanByKeyOps
 ):
     """Their three iterators, as one functor.
@@ -1211,11 +1200,6 @@ struct NodeSplitPartitionOps[dtype: DType, TPB: Int, sabotage: Int = 0](
 
     THE FOUR DATASET FIELDS AND `value()` ARE DUPLICATED HERE, not held as
     a `DatasetView`; see DEVIATION 128b for why and for the price.
-
-    `sabotage` is a CHECK HOOK and 0 is the only value a caller may pass.
-    4 uses `left_count` where their `:110` uses `left_count - 1`, which
-    shifts every left row one slot and leaves every count right. 5 drops
-    the `state.valid_row` early return at `:99`.
     """
 
     comptime Elem = NodeSplitPartitionState
@@ -1302,9 +1286,8 @@ struct NodeSplitPartitionOps[dtype: DType, TPB: Int, sabotage: Int = 0](
     def store(self, slot: Int, state: Self.Elem):
         """`NodeSplitPartitionWriter::operator()`, `:97-114`."""
         # `:99`
-        comptime if Self.sabotage != 5:
-            if not state.valid_row:
-                return
+        if not state.valid_row:
+            return
 
         # `:101-105`
         ref workload_info_cta = self.workload_info[
@@ -1323,9 +1306,8 @@ struct NodeSplitPartitionOps[dtype: DType, TPB: Int, sabotage: Int = 0](
 
         # `:110-114`
         var row = self.row_ids[unsafe_offset = range_start + range_pos]
-        comptime off = 0 if Self.sabotage == 4 else 1
         var rank = (
-            Int(state.left_count) - off
+            Int(state.left_count) - 1
         ) if state.goes_left else range_pos - Int(state.left_count)
         var local_left_count = Int(split.local_nLeft)
         var out_idx = range_start + (
@@ -1335,7 +1317,7 @@ struct NodeSplitPartitionOps[dtype: DType, TPB: Int, sabotage: Int = 0](
 
 
 struct NodeSplitPartitionOpsSampled[
-    dtype: DType, label_dtype: DType, TPB: Int, sabotage: Int = 0
+    dtype: DType, label_dtype: DType, TPB: Int
 ](ScanByKeyOps):
     """DEVIATION 2001's partition functor: `NodeSplitPartitionOps` plus
     the sampled-order label (and weight) streams, moved WITH the row.
@@ -1354,15 +1336,13 @@ struct NodeSplitPartitionOpsSampled[
 
     `key`/`load` are the base functor's, delegated; `store` recomputes
     the base's placement (their `:97-114`) once and scatters all the
-    streams from it. `sabotage` forwards to the base semantics: 4 and 5
-    behave exactly as documented on `NodeSplitPartitionOps`, and the
-    label/weight writes sit behind the same (sabotaged) guard and rank,
-    so a sabotage that shifts the row shifts its label with it.
+    streams from it; the label/weight writes sit behind the same guard and
+    rank.
     """
 
     comptime Elem = NodeSplitPartitionState
 
-    var base: NodeSplitPartitionOps[Self.dtype, Self.TPB, Self.sabotage]
+    var base: NodeSplitPartitionOps[Self.dtype, Self.TPB]
     # DEVIATION 2001 -- the sampled-order stat streams. `labels_s` /
     # `sample_weight_s` are what `dataset.labels` / `.sample_weight`
     # already point at under the flag (the builder repointed them after
@@ -1392,7 +1372,7 @@ struct NodeSplitPartitionOpsSampled[
         partition_sample_weight: MutPointer[Float32, MutUntrackedOrigin],
     ):
         self.base = NodeSplitPartitionOps[
-            Self.dtype, Self.TPB, Self.sabotage
+            Self.dtype, Self.TPB
         ](dataset, work_items, splits, workload_info, partition_row_ids)
         self.labels_s = dataset.labels
         self.sample_weight_s = dataset.sample_weight
@@ -1413,9 +1393,8 @@ struct NodeSplitPartitionOpsSampled[
         """The base `store` (`:97-114`) with the label/weight scatter
         added at the SAME `out_idx` behind the SAME guard."""
         # `:99`
-        comptime if Self.sabotage != 5:
-            if not state.valid_row:
-                return
+        if not state.valid_row:
+            return
 
         # `:101-105`
         ref workload_info_cta = self.base.workload_info[
@@ -1435,9 +1414,8 @@ struct NodeSplitPartitionOpsSampled[
         # `:110-114`
         var src_idx = range_start + range_pos
         var row = self.base.row_ids[unsafe_offset=src_idx]
-        comptime off = 0 if Self.sabotage == 4 else 1
         var rank = (
-            Int(state.left_count) - off
+            Int(state.left_count) - 1
         ) if state.goes_left else range_pos - Int(state.left_count)
         var local_left_count = Int(split.local_nLeft)
         var out_idx = range_start + (
@@ -1456,7 +1434,7 @@ struct NodeSplitPartitionOpsSampled[
 
 
 def node_split_copy_back_kernel[
-    dtype: DType, label_dtype: DType, TPB: Int, sabotage: Int = 0
+    dtype: DType, label_dtype: DType, TPB: Int
 ](
     argsp: MutPointer[NodeSplitArgs[dtype, label_dtype], MutAnyOrigin],
     work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
@@ -1469,12 +1447,6 @@ def node_split_copy_back_kernel[
     Their comment at `:116-117`: "Copy back only ranges for nodes that
     actually split. Leaf/invalid nodes keep their existing row-id order
     because the scan writer skips them too."
-
-    `sabotage` is a CHECK HOOK; 6 drops the `split.IsValid()` early return
-    at `:127`, so an invalid node's range is overwritten with whatever
-    `partition_row_ids` happens to hold -- exactly the corruption their
-    guard exists to prevent, and exactly what a check that only inspects
-    the nodes that DID split cannot see.
     """
     # DEVIATION 1893: the copy-back reads exactly ONE dataset field
     # (`row_ids`, `:139`), so exactly one pointer loads.
@@ -1485,9 +1457,8 @@ def node_split_copy_back_kernel[
     var nid = workload_info_cta.nodeid
     ref work_item = work_items[unsafe_offset = Int(nid)]
     var split = splits[unsafe_offset = Int(nid)]
-    comptime if sabotage != 6:
-        if not split.IsValid():
-            return
+    if not split.IsValid():
+        return
 
     # `:129-141`
     var range_start = work_item.instances.begin
@@ -1502,7 +1473,7 @@ def node_split_copy_back_kernel[
 
 
 def node_split_copy_back_sampled_kernel[
-    dtype: DType, label_dtype: DType, TPB: Int, sabotage: Int = 0
+    dtype: DType, label_dtype: DType, TPB: Int
 ](
     argsp: MutPointer[NodeSplitArgs[dtype, label_dtype], MutAnyOrigin],
     work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
@@ -1523,9 +1494,7 @@ def node_split_copy_back_sampled_kernel[
     point at the sampled-order copies (the builder repointed them after
     the per-tree gather), so the destinations need no extra plumbing;
     the two partition twins arrive as arguments, as `partition_row_ids`
-    does. `sabotage` 6 drops the `IsValid()` early return, exactly as on
-    the base kernel -- and corrupts all the streams together, which is
-    the point.
+    does.
     """
     ref args = argsp[unsafe_offset=0]
     var row_ids = args.dataset.row_ids
@@ -1538,9 +1507,8 @@ def node_split_copy_back_sampled_kernel[
     var nid = workload_info_cta.nodeid
     ref work_item = work_items[unsafe_offset = Int(nid)]
     var split = splits[unsafe_offset = Int(nid)]
-    comptime if sabotage != 6:
-        if not split.IsValid():
-            return
+    if not split.IsValid():
+        return
 
     # `:129-141`
     var range_start = work_item.instances.begin
@@ -1751,7 +1719,6 @@ def launch_node_split_kernel[
     scratch_label_dtype: DType,
     sampled_labels: Bool, //,
     TPB: Int = TPB_DEFAULT,
-    sabotage: Int = 0,
 ](
     ctx: DeviceContext,
     dataset: DatasetView[dtype, label_dtype],
@@ -1773,10 +1740,6 @@ def launch_node_split_kernel[
     `builder.mojo` rather than re-copied here; `dataset` stays a
     parameter because the scan functor below is built from its fields.
 
-    `sabotage` is a CHECK HOOK: 1, 2 and 3 are forwarded to
-    `core/scan_by_key` (segment reset, inter-block carry, head flag);
-    4 and 5 go to `NodeSplitPartitionOps`; 6 goes to the copy-back.
-
     DEVIATION 2001: `scratch_label_dtype` and `sampled_labels` are
     INFERRED from the scratch the caller holds, so no call site spells
     them and every pre-2001 call site (scratch defaults int32/False)
@@ -1784,7 +1747,7 @@ def launch_node_split_kernel[
     functor becomes `NodeSplitPartitionOpsSampled` and the copy-back its
     twin, so the sampled-order label/weight streams move under the SAME
     guards in the SAME kernels as `row_ids` -- never as separately
-    guarded passes. The sabotage forwarding is identical on both arms.
+    guarded passes.
     """
     # `:153`
     if n_blocks_dimx == 0:
@@ -1804,9 +1767,8 @@ def launch_node_split_kernel[
     )
 
     # `:161-164`
-    comptime count_sab = 1 if sabotage == 7 else 0
     comptime k_count = count_local_left_kernel[
-        dtype, label_dtype, TPB, count_sab
+        dtype, label_dtype, TPB
     ]
     log_launch_ctx(ctx, "nodesplit_count_left")
     ctx.enqueue_function[k_count](
@@ -1835,9 +1797,6 @@ def launch_node_split_kernel[
     # one thread lane in the tiled workload_info layout. workload_info is
     # grouped by node, so scan-by-key resets ranks at node boundaries."
     var n_slots = n_blocks_dimx * TPB
-    comptime ops_sab = 4 if sabotage == 4 else (5 if sabotage == 5 else 0)
-    comptime scan_sab = sabotage if sabotage >= 1 and sabotage <= 3 else 0
-    comptime copy_sab = 6 if sabotage == 6 else 0
     comptime if sampled_labels:
         # DEVIATION 2001's arm: the sampled functor and its copy-back
         # twin; everything else -- the 1917 staging, the scan, the
@@ -1848,7 +1807,7 @@ def launch_node_split_kernel[
             " sampled_labels (DEVIATION 2001)"
         )
         comptime OpsST = NodeSplitPartitionOpsSampled[
-            dtype, label_dtype, TPB, ops_sab
+            dtype, label_dtype, TPB
         ]
         var partition_labels = rebind[
             MutPointer[Scalar[label_dtype], MutUntrackedOrigin]
@@ -1873,7 +1832,7 @@ def launch_node_split_kernel[
             .unsafe_origin_cast[MutUntrackedOrigin]()
             .unsafe_bitcast[OpsST]()
         )
-        launch_inclusive_scan_by_key[OpsST, TPB, scan_sab](
+        launch_inclusive_scan_by_key[OpsST, TPB](
             ctx,
             ops_ptr,
             n_slots,
@@ -1886,7 +1845,7 @@ def launch_node_split_kernel[
         # `:208-212`, with the label/weight streams copied back beside
         # the row ids IN THE SAME KERNEL (see the twin's docstring).
         comptime k_copy_s = node_split_copy_back_sampled_kernel[
-            dtype, label_dtype, TPB, copy_sab
+            dtype, label_dtype, TPB
         ]
         log_launch_ctx(ctx, "nodesplit_copy_back")
         ctx.enqueue_function[k_copy_s](
@@ -1901,7 +1860,7 @@ def launch_node_split_kernel[
             block_dim=TPB,
         )
     else:
-        comptime OpsT = NodeSplitPartitionOps[dtype, TPB, ops_sab]
+        comptime OpsT = NodeSplitPartitionOps[dtype, TPB]
         var ops = OpsT(
             dataset, work_items, splits, workload_info, partition_row_ids
         )
@@ -1919,7 +1878,7 @@ def launch_node_split_kernel[
             .unsafe_origin_cast[MutUntrackedOrigin]()
             .unsafe_bitcast[OpsT]()
         )
-        launch_inclusive_scan_by_key[OpsT, TPB, scan_sab](
+        launch_inclusive_scan_by_key[OpsT, TPB](
             ctx,
             ops_ptr,
             n_slots,
@@ -1932,7 +1891,7 @@ def launch_node_split_kernel[
         # `:208-212` -- "The original row_ids buffer remains the source
         # during the scan, so copy back after it finishes."
         comptime k_copy = node_split_copy_back_kernel[
-            dtype, label_dtype, TPB, copy_sab
+            dtype, label_dtype, TPB
         ]
         log_launch_ctx(ctx, "nodesplit_copy_back")
         ctx.enqueue_function[k_copy](
@@ -1991,14 +1950,11 @@ def launch_node_split_kernel[
 # defaults off, so the shipped build compiles the pre-2001 code and the
 # default flips only on a measured bit-identical win (house rule 11).
 #
-# `sabotage` on the gather kernel is a CHECK HOOK and 0 is the only value
-# a caller may pass. 1 poisons the copy AT the gather: every label lands
-# as position 0's label (a broadcast, chosen over a multiplicative poison
-# because a label is an INDEX into the histogram -- multiplying it walks
-# out of the allocation instead of moving bins) and every gathered weight
-# is doubled (multiplicative, exact in fp32, never absorbed). Under
-# flag-on + sabotage=1 every fingerprint line downstream of the first
-# histogram must MOVE; if any holds, the sampled path is not reached.
+# The fault arm w1084ea_gather_first_label (ensemble/sabotage/) poisons
+# the copy AT the gather: every label lands as position 0's label (a
+# broadcast, chosen over a multiplicative poison because a label is an
+# INDEX into the histogram -- multiplying it walks out of the allocation
+# instead of moving bins) and every gathered weight is doubled.
 # ===========================================================================
 
 
@@ -2007,7 +1963,7 @@ def launch_node_split_kernel[
 
 
 def gather_sampled_order_kernel[
-    label_dtype: DType, TPB: Int, sabotage: Int = 0
+    label_dtype: DType, TPB: Int
 ](
     labels: MutPointer[Scalar[label_dtype], MutAnyOrigin],
     sample_weight: MutPointer[Float32, MutAnyOrigin],
@@ -2023,20 +1979,14 @@ def gather_sampled_order_kernel[
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_sampled_rows):
         var src = Int(row_ids[unsafe_offset=i])
-        comptime if sabotage == 1:
-            # SABOTAGE: broadcast position 0's row -- every label collapses.
-            src = Int(row_ids[unsafe_offset=0])
         labels_s[unsafe_offset=i] = labels[unsafe_offset=src]
         if gather_weights != Int32(0):
             var w = sample_weight[unsafe_offset=src]
-            comptime if sabotage == 1:
-                # SABOTAGE: multiplicative, exact in fp32.
-                w = w * Float32(2.0)
             sample_weight_s[unsafe_offset=i] = w
 
 
 def launch_gather_sampled_order_kernel[
-    label_dtype: DType, //, TPB: Int = TPB_DEFAULT, sabotage: Int = 0
+    label_dtype: DType, //, TPB: Int = TPB_DEFAULT
 ](
     ctx: DeviceContext,
     labels: MutPointer[Scalar[label_dtype], MutUntrackedOrigin],
@@ -2052,7 +2002,7 @@ def launch_gather_sampled_order_kernel[
     DEVIATION 128a blob: this launches ONCE per tree, not per level."""
     if n_sampled_rows <= 0:
         return
-    comptime k = gather_sampled_order_kernel[label_dtype, TPB, sabotage]
+    comptime k = gather_sampled_order_kernel[label_dtype, TPB]
     log_launch_ctx(ctx, "gather_sampled_order")
     ctx.enqueue_function[k](
         labels.unsafe_origin_cast[MutAnyOrigin](),
@@ -2085,7 +2035,6 @@ def leaf_kernel[
     O: ObjectiveLike,
     TPB: Int,
     LEAF_SMEM_BIN_SLOTS: Int,
-    sabotage: Int = 0,
     zero_fill: Bool = False,
     sampled_labels: Bool = False,
     cover: Bool = False,
@@ -2115,13 +2064,6 @@ def leaf_kernel[
     `LEAF_SMEM_BIN_SLOTS` is DEVIATION 103c's comptime cap on their
     runtime `smem_size = sizeof(BinT) * dataset.num_outputs`
     (`builder.cuh:654`).
-
-    `sabotage` is a CHECK HOOK and 0 is the only value a caller may pass;
-    1 writes the leaf vector at `leaves + node_id` instead of
-    `leaves + num_outputs * node_id` (a mis-indexed write that is
-    invisible when `num_outputs == 1` and when every node's vector is the
-    same), and 2 drops the `IsLeaf()` early return at `:227` so that
-    internal nodes get leaf values written over them.
     """
     # DEVIATION 1893: `ref` + member copies, not a whole-blob copy. The
     # two members are both live here (the objective's methods and the
@@ -2159,9 +2101,8 @@ def leaf_kernel[
             ] = Scalar[O.DataT](0)
             z += Int(block_dim.x)
     # `:227`
-    comptime if sabotage != 2:
-        if not node.IsLeaf():
-            return
+    if not node.IsLeaf():
+        return
 
 
     # `:228-232`
@@ -2242,10 +2183,7 @@ def leaf_kernel[
 
     # `:239-241`
     if tid == 0:
-        comptime scale = 1 if sabotage == 1 else 0
-        var out_off = (
-            node_id if scale == 1 else Int(dataset.num_outputs) * node_id
-        )
+        var out_off = Int(dataset.num_outputs) * node_id
         # `O.leaf_reads_self` (lane trees-multi2): the multi-output regressor's leaf reads its per-output scales from
         # the objective; every other objective's instantiation is the static call below, unchanged (comptime).
         comptime if O.leaf_reads_self:
@@ -2403,7 +2341,6 @@ def launch_leaf_kernel[
     O: ObjectiveLike,
     TPB: Int = TPB_DEFAULT,
     LEAF_SMEM_BIN_SLOTS: Int = LEAF_SMEM_MAX_OUTPUTS,
-    sabotage: Int = 0,
     zero_fill: Bool = False,
     sampled_labels: Bool = False,
     cover: Bool = False,
@@ -2438,7 +2375,7 @@ def launch_leaf_kernel[
             + ": the leaf holds one slot per class or output, so a forest has at most that many classes"
         )
     comptime k = leaf_kernel[
-        O, TPB, LEAF_SMEM_BIN_SLOTS, sabotage, zero_fill, sampled_labels, cover
+        O, TPB, LEAF_SMEM_BIN_SLOTS, zero_fill, sampled_labels, cover
     ]
     log_launch_ctx(ctx, "leaf")
     ctx.enqueue_function[k](
@@ -2469,7 +2406,6 @@ def _histogram_inner_loop[
     ha: AddressSpace,
     qo: MutOrigin,
     qa: AddressSpace, //,
-    sabotage: Int = 0,
     sampled_labels: Bool = False,
 ](
     objective: O,
@@ -2500,9 +2436,6 @@ def _histogram_inner_loop[
     address space in the type, so the two arms are two instantiations of
     this and the source is written once, as theirs is.
 
-    `sabotage` is a CHECK HOOK: 3 replaces the bin search with a constant
-    0, so every instance lands in bin 0 of its class.
-
     DEVIATION 2001 (`sampled_labels`, default False = their code): when
     the caller keeps a sampled-order copy of the labels (and weights) --
     `labels_s[i] == labels[row_ids[i]]` at every point, re-permuted
@@ -2527,9 +2460,6 @@ def _histogram_inner_loop[
             label = dataset.labels[unsafe_offset = Int(row)]
             stat_idx = row
         var start = lower_bound_aspace(quantiles_for_split, n_bins, data)
-        comptime if sabotage == 3:
-            # SABOTAGE: the bin search never runs.
-            start = Int32(0)
         objective.IncrementHistogram(
             histogram, n_bins, start, label, dataset, stat_idx
         )
@@ -2541,7 +2471,6 @@ def _histogram_inner_loop_binned[
     O: ObjectiveLike,
     ho: MutOrigin,
     ha: AddressSpace, //,
-    sabotage: Int = 0,
     sampled_labels: Bool = False,
 ](
     objective: O,
@@ -2560,10 +2489,6 @@ def _histogram_inner_loop_binned[
     offset `value()` gathers 4 bytes from. Identical bin, identical
     histogram, identical everything after.
 
-    `sabotage=3` (constant bin 0) is honored here exactly as in the
-    searching loop, so the check that proves the searching loop's reach
-    proves this one's too.
-
     `sampled_labels` is DEVIATION 2001, exactly as in the searching
     loop above: the label (and the weight index) read sequentially at
     `i` instead of gathering at `row`. Address-only."""
@@ -2571,8 +2496,6 @@ def _histogram_inner_loop_binned[
     while i < end:
         var row = dataset.row_ids[unsafe_offset=i]
         var start = dataset.bin_of(row, col)
-        comptime if sabotage == 3:
-            start = Int32(0)
         var label: Scalar[O.LabelT]
         var stat_idx: Int32
         comptime if sampled_labels:
@@ -2592,7 +2515,6 @@ def build_histograms_kernel[
     TPB: Int,
     SMEM_BIN_SLOTS: Int,
     USE_GLOBAL_MEMORY_HISTOGRAM: Bool,
-    sabotage: Int = 0,
     USE_BINNED: Bool = False,
     sampled_labels: Bool = False,
     SMEM_COPIES: Int = 1,
@@ -2615,15 +2537,6 @@ def build_histograms_kernel[
     `USE_GLOBAL_MEMORY_HISTOGRAM` is their `bool` kernel argument
     (`:294`) hoisted to comptime; DEVIATION 103b says why and what it
     costs. BOTH arms are reachable and both are separately checked.
-
-    `sabotage` is a CHECK HOOK and 0 is the only value a caller may pass.
-    1 drops `offset_blockid` from the starting `tid` (`:335`), so every
-    block of a multi-block node re-reads the same slice and the node's
-    tail is never read -- correct for any node small enough to get one
-    block, wrong for every node that got more. 2 collapses the
-    shared->global flush (`:346-351`) onto slot 0, which corrupts the
-    SHARED arm only and leaves the global arm bit-identical. 3 is
-    forwarded to the bin search.
     """
     comptime assert (
         SMEM_BIN_SLOTS * size_of[O.BinT]()
@@ -2675,17 +2588,14 @@ def build_histograms_kernel[
     )
     var global_histogram = histograms.unsafe_offset(histograms_offset)
     var stride = Int(block_dim.x) * num_blocks
-    comptime tid_scale = 0 if sabotage == 1 else 1
-    var tid = Int(thread_idx.x) + (
-        tid_scale * offset_blockid
-    ) * Int(block_dim.x)
+    var tid = Int(thread_idx.x) + offset_blockid * Int(block_dim.x)
 
     comptime if USE_GLOBAL_MEMORY_HISTOGRAM:
         # `:294`, `:317-318` -- `histogram = global_histogram` and
         # `quantiles_for_split = quantiles.quantiles_array + max_n_bins * col`.
         comptime if USE_BINNED:
             _histogram_inner_loop_binned[
-                sabotage=sabotage, sampled_labels=sampled_labels
+                sampled_labels=sampled_labels
             ](
                 objective,
                 dataset,
@@ -2699,7 +2609,7 @@ def build_histograms_kernel[
             )
         else:
             _histogram_inner_loop[
-                sabotage=sabotage, sampled_labels=sampled_labels
+                sampled_labels=sampled_labels
             ](
                 objective,
                 dataset,
@@ -2774,7 +2684,7 @@ def build_histograms_kernel[
                         copy_idx * histogram_len
                     )
             _histogram_inner_loop_binned[
-                sabotage=sabotage, sampled_labels=sampled_labels
+                sampled_labels=sampled_labels
             ](
                 objective,
                 dataset,
@@ -2788,7 +2698,7 @@ def build_histograms_kernel[
             )
         else:
             _histogram_inner_loop[
-                sabotage=sabotage, sampled_labels=sampled_labels
+                sampled_labels=sampled_labels
             ](
                 objective,
                 dataset,
@@ -2806,7 +2716,6 @@ def build_histograms_kernel[
         barrier()
         var k = Int(thread_idx.x)
         while k < histogram_len:
-            comptime dst = 0 if sabotage == 2 else 1
             comptime if SMEM_COPIES > 1:
                 # DEVIATION 2012 -- sum the copies per cell (integer /
                 # fixed-point adds: exact in any association), then the
@@ -2815,22 +2724,16 @@ def build_histograms_kernel[
                 # default-construct) and every load stays an inline
                 # operand -- never bound to a `var` -- per this file's
                 # measured Metal trap.
-                comptime p_flush_full = sabotage != 4
-                var p_flush = p_live
-                comptime if not p_flush_full:
-                    # SABOTAGE: copy 0 alone reaches the flush; every
-                    # cell fed by lanes of copies 1..p-1 undercounts.
-                    p_flush = 1
                 var acc = O.BinT()
-                for c in range(p_flush):
+                for c in range(p_live):
                     acc = (
                         acc
                         + histogram[unsafe_offset = c * histogram_len + k]
                     )
-                O.BinT.AtomicAdd(global_histogram.unsafe_offset(k * dst), acc)
+                O.BinT.AtomicAdd(global_histogram.unsafe_offset(k), acc)
             else:
                 O.BinT.AtomicAdd(
-                    global_histogram.unsafe_offset(k * dst),
+                    global_histogram.unsafe_offset(k),
                     histogram[unsafe_offset=k],
                 )
             k += Int(block_dim.x)
@@ -2875,7 +2778,6 @@ def build_histograms_binned_columns_kernel[
     TILE: Int,
     SMEM_BIN_SLOTS: Int,
     sampled_labels: Bool = False,
-    sabotage: Int = 0,
     SMEM_COPIES: Int = 1,
 ](
     argsp: MutPointer[HistogramArgs[O], MutAnyOrigin],
@@ -2927,7 +2829,7 @@ def build_histograms_binned_columns_kernel[
     # whose label word is a packed code (the multi-output objective) takes the per-row loop instead. True for every
     # single-output objective: their instantiation is unchanged.
     comptime AGG = (
-        HIST_SIMD_AGG_DEFAULT and sabotage == 0 and not O.BinT.weighted and SMEM_COPIES == 1
+        HIST_SIMD_AGG_DEFAULT and not O.BinT.weighted and SMEM_COPIES == 1
         and O.labels_are_planes
     )
     comptime if AGG:
@@ -3010,8 +2912,6 @@ def build_histograms_binned_columns_kernel[
                 var col = column_samples[unsafe_offset=nid * Int(dataset.n_sampled_cols) + Int(col_start) + first + lane]
                 var n_bins = args.quantiles.n_bins_array[unsafe_offset=Int(col)]
                 var bin_index = dataset.bin_of(row, col)
-                comptime if sabotage == 3:
-                    bin_index = Int32(0)
                 objective.IncrementHistogram(
                     histogram.unsafe_offset(replica_offset + lane * feature_stride), n_bins,
                     bin_index, label, dataset, stat_idx,
@@ -3042,7 +2942,6 @@ def launch_build_histograms_kernel[
     O: ObjectiveLike,
     TPB: Int = TPB_DEFAULT,
     SMEM_BIN_SLOTS: Int = default_smem_bin_slots[O.BinT](),
-    sabotage: Int = 0,
     sampled_labels: Bool = False,
     SMEM_COPIES: Int = HIST_SMEM_COPIES_DEFAULT,
 ](
@@ -3084,7 +2983,7 @@ def launch_build_histograms_kernel[
         if dataset.has_bins:
             # DEVIATION 314: same launch, the binned loop body.
             comptime kgb = build_histograms_kernel[
-                O, TPB, 1, True, sabotage, True, sampled_labels
+                O, TPB, 1, True, True, sampled_labels
             ]
             log_launch_ctx(ctx, "histogram_global_binned")
             ctx.enqueue_function[kgb](
@@ -3101,7 +3000,7 @@ def launch_build_histograms_kernel[
             )
             return
         comptime kg = build_histograms_kernel[
-            O, TPB, 1, True, sabotage, False, sampled_labels
+            O, TPB, 1, True, False, sampled_labels
         ]
         log_launch_ctx(ctx, "histogram_global")
         ctx.enqueue_function[kg](
@@ -3164,14 +3063,14 @@ def launch_build_histograms_kernel[
             ))
             comptime ENABLED = USE4
             comptime COPIES = 1
-            comptime if ENABLED and SMEM_COPIES == 1 and sabotage == 0:
+            comptime if ENABLED and SMEM_COPIES == 1:
                 # Actual bin bytes bound the four-column replicated footprint.
                 # Above16KiB the original single-column replica/fallback path runs.
                 var need = COPIES * TILE * max_n_bins * num_outputs * size_of[O.BinT]()
                 comptime for BYTES in [2048, 4096, 8192, 16384]:
                     comptime SLOTS = BYTES // size_of[O.BinT]()
                     if num_outputs > 0 and need > 0 and need <= SLOTS * size_of[O.BinT]():
-                        comptime tiled = build_histograms_binned_columns_kernel[O, TPB, TILE, SLOTS, sampled_labels, 0, COPIES]
+                        comptime tiled = build_histograms_binned_columns_kernel[O, TPB, TILE, SLOTS, sampled_labels, COPIES]
                         log_launch_ctx(ctx, "histogram_binned_columns" + String(TILE) + "_" + String(BYTES))
                         ctx.enqueue_function[tiled](
                             argsp.unsafe_origin_cast[MutAnyOrigin](),
@@ -3197,7 +3096,6 @@ def launch_build_histograms_kernel[
                 TPB,
                 SMEM_BIN_SLOTS,
                 False,
-                sabotage,
                 True,
                 sampled_labels,
                 SMEM_COPIES,
@@ -3271,7 +3169,6 @@ def launch_build_histograms_kernel[
                             TPB,
                             TIER_SLOTS,
                             False,
-                            sabotage,
                             True,
                             sampled_labels,
                         ]
@@ -3300,7 +3197,6 @@ def launch_build_histograms_kernel[
                             TPB,
                             TIER_SLOTS,
                             False,
-                            sabotage,
                             False,
                             sampled_labels,
                         ]
@@ -3327,7 +3223,7 @@ def launch_build_histograms_kernel[
             # 16 KiB never reaches this arm because
             # `compute_shared_memory_config` already chose global.
             comptime ks = build_histograms_kernel[
-                O, TPB, SMEM_BIN_SLOTS, False, sabotage, False, sampled_labels
+                O, TPB, SMEM_BIN_SLOTS, False, False, sampled_labels
             ]
             log_launch_ctx(ctx, "histogram_shared")
             ctx.enqueue_function[ks](
@@ -3358,7 +3254,6 @@ struct FindBestSplitsArgs[O: ObjectiveLike](Copyable, Movable):
 def find_best_splits_kernel[
     O: ObjectiveLike,
     TPB: Int,
-    sabotage: Int = 0,
     pinned_reduce: Bool = SPLIT_REDUCE_PINNED_DEFAULT,
     zero_after: Bool = False,
     candidates: Bool = False,
@@ -3384,15 +3279,6 @@ def find_best_splits_kernel[
     THE HISTOGRAM READ HERE IS ALWAYS GLOBAL. `buildHistogramsKernel`
     flushes its shared copy out at `:346-351`, so both of its arms leave
     the same bytes in `histograms` and this kernel has one arm.
-
-    `sabotage` is a CHECK HOOK and 0 is the only value a caller may pass;
-    1 sums `global_sample_count` over class 0 alone (`:374-378`), which
-    leaves a one-class problem bit-identical and makes every
-    multi-class `nRight = len - nLeft` wrong. 2 is forwarded to
-    `core/block_scan.pdf_to_cdf` as ITS sabotage 2, which drops the chunk
-    carry so that only the first `TPB` bins of each class come out right
-    -- invisible whenever `n_bins <= TPB`, which is why the check runs
-    this arm at `TPB = 32` with `n_bins = 100`.
     """
     # `:364-367` -- their `__shared__ __align__(alignof(Split)) unsigned
     # char split_scratch_storage[sizeof(Split) * n_split_warps]` and the
@@ -3468,26 +3354,18 @@ def find_best_splits_kernel[
     # Best-first growth on a weighted fit (ensemble/best_first.mojo, THE SIZE): the node's weight units, the
     # planes' last cumulative bins summed. A comptime arm: nothing on a count objective.
     var node_units = Int64(0)
-    comptime class_limit_all = sabotage != 1
-    comptime cdf_sab = 2 if sabotage == 2 else 0
     for c in range(Int(n_classes)):
         var total = pdf_to_cdf[
             ScanBin[O.BinT],
             TPB,
             address_space = AddressSpace.GENERIC,
-            sabotage=cdf_sab,
         ](scan_histogram.unsafe_offset(Int(n_bins) * c), n_bins)
         var class_count = Int64(Int(total.b.Count()))
         comptime if O.BinT.weighted:
             node_units += Int64(Int(total.b.WeightUnits()))
         if class_count > max_class_count:
             max_class_count = class_count
-        comptime if class_limit_all:
-            global_sample_count += class_count
-        else:
-            # SABOTAGE: only class 0 reaches the total.
-            if c == 0:
-                global_sample_count += class_count
+        global_sample_count += class_count
 
     # `:389`
     barrier()
@@ -3755,7 +3633,6 @@ def find_best_splits_warp_kernel[
 def launch_find_best_splits_kernel[
     O: ObjectiveLike,
     TPB: Int = TPB_DEFAULT,
-    sabotage: Int = 0,
     pinned_reduce: Bool = SPLIT_REDUCE_PINNED_DEFAULT,
     zero_after: Bool = False,
     candidates: Bool = False,
@@ -3786,7 +3663,7 @@ def launch_find_best_splits_kernel[
     """
     if split_grid_x <= 0 or split_grid_y <= 0:
         return
-    comptime if FBS_WARP_DEFAULT and not pinned_reduce and sabotage == 0:
+    comptime if FBS_WARP_DEFAULT and not pinned_reduce:
         if num_outputs > 0:
             var need = max_n_bins * num_outputs * size_of[O.BinT]()
             comptime for BYTES in [1024, 2048, 4096]:
@@ -3814,7 +3691,7 @@ def launch_find_best_splits_kernel[
                     )
                     return
     comptime k = find_best_splits_kernel[
-        O, TPB, sabotage, pinned_reduce, zero_after, candidates
+        O, TPB, pinned_reduce, zero_after, candidates
     ]
     if small_rows > 0 and not work_items:
         raise Error("launch_find_best_splits_kernel: small_rows needs work_items")

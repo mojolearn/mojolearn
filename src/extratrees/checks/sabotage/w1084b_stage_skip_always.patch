@@ -1,6 +1,6 @@
 --- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
 +++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
-@@ -5376,12 +5376,14 @@
+@@ -5369,12 +5369,14 @@
          n_nodes * size_of[NodeWorkItem](),
      )
 -    _stage_upload_if_changed(
@@ -22,7 +22,7 @@
      _stage_upload_if_changed(
          ctx,
          ws.d_wl,
-@@ -5392,10 +5394,12 @@
+@@ -5385,10 +5387,12 @@
          plan.n_blocks_dimx * size_of[WorkloadInfo](),
      )
 -    _stage_upload_if_changed(

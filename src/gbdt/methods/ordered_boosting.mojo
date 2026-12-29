@@ -223,6 +223,7 @@ from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
 from gbdt.methods.tree_ctr_search import TreeCtrFit
 from gbdt.models.oblivious_model import (
     TAdditiveModel,
+    TBinarySplit,
     TObliviousTreeModel,
     TObliviousTreeStructure,
 )

@@ -29,7 +29,6 @@ from core.device_fold import device_exclusive_scan_total, device_exclusive_scan_
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from umap.spectral_components_math import (
     SC_MAX_RESTARTS,
-    SC_SABOTAGE_SOLVE,
     SC_STREAM_LAYOUT,
     SpectralInitReport,
     sc_accept,
@@ -519,8 +518,6 @@ def _sc_solve(
     if n_out != n_components or len(d_emb) != n * n_components:
         raise Error("UMAP spectral solver returned the wrong shape")
     var ok = sc_accept(status.converged, status.residual)
-    comptime if SC_SABOTAGE_SOLVE:
-        ok = False
     return ok
 
 

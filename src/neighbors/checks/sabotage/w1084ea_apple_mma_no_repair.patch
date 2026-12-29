@@ -1,0 +1,15 @@
+--- a/neighbors/checks/apple_mma_distance.mojo
++++ b/neighbors/checks/apple_mma_distance.mojo
+@@ -156,11 +156,6 @@
+                     var col = col0 + lc
+                     if col < n_cols:
+                         var dot = acc[fm * FN + fq][e]
+-                        if rmin[unsafe_offset=lr] + cmin[unsafe_offset=lc] < UInt32(APPLE_MMA_ADMIT_EXP_SUM):
+-                            var t = Float32(0.0)
+-                            for f in range(d):
+-                                t = _rt_step(ftz(q[unsafe_offset=row * d + f]), ftz(yt[unsafe_offset=f * y_stride + col]), t)
+-                            dot = t
++                        # SABOTAGE w1084ea-apple-mma-no-repair (was -D MOJOLEARN_KNN_APPLE_MMA_SABOTAGE): a refused cell keeps the matrix unit's value
+                         var dist = ftz(
+                             identical_mul_add(
+                                 Float32(-2.0),

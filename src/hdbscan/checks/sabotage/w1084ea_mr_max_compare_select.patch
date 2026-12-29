@@ -1,0 +1,12 @@
+--- a/hdbscan/impl/detail/mr_ops.mojo
++++ b/hdbscan/impl/detail/mr_ops.mojo
+@@ -37,7 +37,8 @@
+     Under FAST the order IS load bearing on a `(+0, -0)` pair and the
+     lane makes no cross-vendor claim there.
+     """
+-    return identical_fmax(core_col, identical_fmax(core_row, scaled))
++    var one = core_row if core_row > scaled else scaled  # SABOTAGE w1084ea-mr-max-compare-select (was HDB_SAB_HW_MAX): a tie of +0.0 and -0.0 answers its second operand, as Apple's max does
++    return core_col if core_col > one else one
+
+
+ @always_inline

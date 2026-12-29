@@ -1,0 +1,10 @@
+--- a/ensemble/decisiontree/batched_levelalgo/builder.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/builder.mojo
+@@ -834,6 +834,6 @@
+     for i in range(len(work_items)):
+         var item = work_items[i]
+         var n_blocks_per_node = max(
+-            ceildiv(item.instances.count, granularity), 1
++            ceildiv(item.instances.count, granularity), 0  # SABOTAGE w1084ea-workload-empty-node-dropped: an empty node gets no block
+         )
+         for b in range(n_blocks_per_node):

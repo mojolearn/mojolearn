@@ -1,0 +1,11 @@
+--- a/hierarchy/checks/edge_order.mojo
++++ b/hierarchy/checks/edge_order.mojo
+@@ -132,7 +132,7 @@
+     """
+     if w != w:
+         return WEIGHT_KEY_NAN
+-    var b = rebind[UInt32](w.to_bits())
++    var b = rebind[UInt32](w.to_bits()) & UInt32(0x7FFFFFFF)  # SABOTAGE w1084ea-weight-key-no-sign: -0.0 and +0.0 on one key
+     var k: UInt32
+     if (b & UInt32(0x80000000)) != 0:
+         k = ~b

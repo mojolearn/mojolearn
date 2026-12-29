@@ -1,0 +1,11 @@
+--- a/hdbscan/impl/detail/reachability.mojo
++++ b/hdbscan/impl/detail/reachability.mojo
+@@ -140,7 +140,7 @@
+     if row >= Int(n_in):
+         return
+     var n_neighbors = Int(n_neighbors_in)
+-    var slot = Int(min_samples_in) - 1
++    var slot = max(Int(min_samples_in) - 2, 0)  # SABOTAGE w1084ea-core-slot-early (was HDB_SAB_CORE_KTH_PLUS_ONE, one slot late): the core distance one neighbour early
+     out_core.unsafe_store(row, knn_dists.unsafe_load(row * n_neighbors + slot))
+
+

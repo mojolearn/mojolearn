@@ -15,9 +15,7 @@ WHAT IS NOT HERE, BY DECLARED DEVIATION. `alteration()`, `alteration_max()`,
 `rand_values` buffers (`mst_solver_inl.cuh:40-52`, `:117-121`, `:171-238`):
 DEVIATION 620, `hierarchy/checks/edge_order.mojo`. In their place two
 extra per-color buffers `min_edge_color_lo` / `min_edge_color_hi` and two
-extra launches per round (`min_edge_per_vertex` below). The `sabotage`
-argument exists so `linkage_check.mojo` can put a random tie-break back and
-watch the gate fail; every production caller passes `LINK_SAB_NONE`.
+extra launches per round (`min_edge_per_vertex` below).
 
 FAM2-CLUSTER (2026-10-04), IDENTICAL: with IDN_MST_ROUNDS_DEVICE and
 IDN_MST_LABEL_JUMP (defines in `detail/mst_kernels.mojo`) the round loop and
@@ -34,7 +32,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from hierarchy.checks.edge_order import (
     EDGE_SENTINEL,
-    LINK_SAB_NONE,
     VERTEX_SENTINEL,
     WEIGHT_KEY_SENTINEL,
 )
@@ -137,7 +134,6 @@ struct MST_solver[DENSE: Bool = False](Movable):
     var initialize_colors: Bool
     var iterations: Int
     var tpb: Int
-    var sabotage: Int32
 
     # CSR, borrowed (their `const edge_t* offsets` etc.)
     var offsets: DeviceBuffer[DType.int32]
@@ -191,7 +187,6 @@ struct MST_solver[DENSE: Bool = False](Movable):
         initialize_colors: Bool,
         iterations: Int,
         tpb: Int = 256,
-        sabotage: Int32 = LINK_SAB_NONE,
     ) raises:
         """`mst_solver_inl.cuh:54-106`. DENSE (lane/cluster-apple): the
         graph is the complete `v x v` row-major one, `indices` is never read
@@ -207,7 +202,6 @@ struct MST_solver[DENSE: Bool = False](Movable):
         self.initialize_colors = initialize_colors
         self.iterations = iterations
         self.tpb = tpb
-        self.sabotage = sabotage
         self.offsets = offsets
         self.indices = indices
         self.weights = weights
@@ -515,7 +509,6 @@ struct MST_solver[DENSE: Bool = False](Movable):
             self.mst_edge.unsafe_ptr(),
             self.min_edge_color.unsafe_ptr(),
             Int32(self.v),
-            self.sabotage,
             self.rstate.unsafe_ptr(),
             grid_dim=(self.v, 1, 1),
             block_dim=(IDN_MST_SCAN_LANES, 1, 1),
@@ -531,7 +524,6 @@ struct MST_solver[DENSE: Bool = False](Movable):
             self.min_edge_color.unsafe_ptr(),
             self.min_edge_color_lo.unsafe_ptr(),
             Int32(self.v),
-            self.sabotage,
             grid_dim=(blocks, 1, 1),
             block_dim=(self.tpb, 1, 1),
         )
@@ -546,7 +538,6 @@ struct MST_solver[DENSE: Bool = False](Movable):
             self.min_edge_color_lo.unsafe_ptr(),
             self.min_edge_color_hi.unsafe_ptr(),
             Int32(self.v),
-            self.sabotage,
             grid_dim=(blocks, 1, 1),
             block_dim=(self.tpb, 1, 1),
         )
@@ -570,7 +561,6 @@ struct MST_solver[DENSE: Bool = False](Movable):
             self.min_edge_color_hi.unsafe_ptr(),
             Int32(self.v),
             Int32(1 if self.symmetrize_output else 0),
-            self.sabotage,
             grid_dim=(blocks, 1, 1),
             block_dim=(self.tpb, 1, 1),
         )
@@ -669,12 +659,11 @@ def mst[DENSE: Bool = False](
     initialize_colors: Bool = True,
     iterations: Int = 0,
     tpb: Int = 256,
-    sabotage: Int32 = LINK_SAB_NONE,
 ) raises -> Graph_COO:
     """`raft/sparse/solver/mst.cuh:37-62`. Returns the MST (or MSF) edges;
     `Graph_COO.n_rounds` carries the round count for the card."""
     var solver = MST_solver[DENSE](
         ctx, offsets, indices, weights, v, e, color,
-        symmetrize_output, initialize_colors, iterations, tpb, sabotage,
+        symmetrize_output, initialize_colors, iterations, tpb,
     )
     return solver.solve(ctx)

@@ -21,9 +21,9 @@ bound-and-compact output equals the oracle and equals the small-k selector's
 output in every (distance bits, index) cell. The flags are read back: row 3
 must be flagged wherever a thread owns more than the list depth of the
 row's k smallest, and row 0 must not be flagged at 65,536 columns, so a pass
-covers both launches. Build with
-`-D MOJOLEARN_KNN_SELECTOR_BOUND_SABOTAGE=1` (or `..._FALLBACK_SABOTAGE=1`)
-and this check must FAIL; that is its control.
+covers both launches. Under neighbors/checks/sabotage/
+w1084e_selector_bound_first_index.patch or w1084e_selector_bound_fallback.patch
+this check must FAIL (tools/identity_lanes/neighbors.checks).
 """
 from max.gpu.host import DeviceContext
 from std.memory import bitcast

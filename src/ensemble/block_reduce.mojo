@@ -138,16 +138,9 @@ from checks.kernel_matrix import TARGET_COLUMN, column_shared_limit
 
 
 def block_reduce_sum[
-    dtype: DType, TPB: Int, sabotage: Int = 0
+    dtype: DType, TPB: Int
 ](input: Scalar[dtype]) -> Scalar[dtype]:
     """`cub::BlockReduce<T, TPB>::Sum(input)`, `block_reduce.cuh:592`.
-
-    `sabotage` is a CHECK HOOK and 0 is the only value a caller may pass.
-    A digest cannot tell a working change from a no-op, so the cross-warp
-    fold has a switch (`sabotage == 1` returns warp 0's aggregate alone)
-    that the check flips to prove its comparison has teeth. It is here
-    rather than in a copy of this function because sabotaging a copy
-    proves nothing about this one.
 
     The return value is VALID ONLY IN THREAD 0, exactly as theirs is
     ("The return value is only valid for *thread*<sub>0</sub>",
@@ -199,16 +192,10 @@ def block_reduce_sum[
     # (`block_reduce.cuh:592` passes `<true>`), so their
     # `if (FullTile || ...)` guard is unconditionally taken and is not
     # needed here.
-    comptime if sabotage == 1:
-        # SABOTAGE: warps 1.. never reach the total. Thread 0 returns its
-        # own warp's aggregate, which is right whenever the block is one
-        # warp wide and wrong the moment it is not.
-        pass
-    else:
-        if Int(thread_idx.x) == 0:
-            for warp_idx in range(1, WARPS):
-                var addend = warp_aggregates[unsafe_offset=warp_idx]
-                warp_aggregate = warp_aggregate + addend
+    if Int(thread_idx.x) == 0:
+        for warp_idx in range(1, WARPS):
+            var addend = warp_aggregates[unsafe_offset=warp_idx]
+            warp_aggregate = warp_aggregate + addend
 
     return warp_aggregate
 

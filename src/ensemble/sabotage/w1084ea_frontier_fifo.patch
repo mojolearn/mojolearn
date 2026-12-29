@@ -1,0 +1,11 @@
+--- a/ensemble/best_first.mojo
++++ b/ensemble/best_first.mojo
+@@ -86,7 +86,7 @@
+ @always_inline
+ def bestfirst_before[R: BestFirstRecord](a: R, b: R) -> Bool:
+     """`bestfirst_order` on two records."""
+-    return bestfirst_order(a.bf_key(), b.bf_key(), a.bf_tree(), b.bf_tree(), a.bf_node(), b.bf_node())
++    return bestfirst_order(Float32(0.0), Float32(0.0), a.bf_tree(), b.bf_tree(), a.bf_node(), b.bf_node())  # SABOTAGE w1084ea-frontier-fifo (was BESTFIRST_SAB_FIFO): the keys ignored, first come first served
+
+
+ struct BestFirstHeap[R: BestFirstRecord](Copyable, Movable, Sized):

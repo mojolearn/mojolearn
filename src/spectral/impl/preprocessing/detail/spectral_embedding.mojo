@@ -81,8 +81,6 @@ from spectral.impl.sparse.op.coo_ops import coo_remove_scalar, coo_sort
 from spectral.impl.sparse.solver.detail.lanczos import (
     IDN_SPECTRAL_VECS_DEVICE,
     LANCZOS_TPB,
-    SAB_MAXITER,
-    SAB_NCV,
     lanczos_compute_eigenpairs,
     lanczos_compute_eigenpairs_dev,
     LANCZOS_LOCK_NORMALIZED,
@@ -583,20 +581,11 @@ def compute_eigenpairs_status_device(
     # as scikit-learn's eigensolvers do on a handful of rows.
     if ncv <= k + 1 and n_samples > k + 1:
         ncv = n_samples
-    comptime if SAB_NCV:
-        # C1 sabotage: cuVS 25.08's `min(n_samples, max(2k+1, 20))`, i.e.
-        # no `n - k` clamp. The oracle recomputes `ncv` its own way, so the
-        # two cards take a different number of Lanczos steps.
-        ncv = ncv_hi
-        if ncv > n_samples:
-            ncv = n_samples
     var max_iterations = 10 * n_samples
     if max_restarts > 0:
         var cap = ncv + max_restarts * (ncv - k)
         if cap < max_iterations:
             max_iterations = cap
-    comptime if SAB_MAXITER:
-        max_iterations = 1000
     var config = LanczosSolverConfig(
         n_components=k,
         max_iterations=max_iterations,

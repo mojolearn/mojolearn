@@ -1,9 +1,0 @@
---- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
-+++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
-@@ -484,5 +484,5 @@
-     def bf_key(self) -> Float32:
--        return self.key
-+        return Float32(self.split.best_metric_val)  # SABOTAGE w1084b-bestfirst-unscaled-key: the raw gain, the node's share of the rows dropped (was BESTFIRST_SAB_UNSCALED_KEY)
-
-     @always_inline
-     def bf_gain(self) -> Float32:

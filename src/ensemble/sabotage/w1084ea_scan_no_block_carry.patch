@@ -1,0 +1,11 @@
+--- a/ensemble/scan_by_key.mojo
++++ b/ensemble/scan_by_key.mojo
+@@ -486,6 +486,8 @@
+             prev = s_val[unsafe_offset = tid - 1]
+         elif chunk > 0:
+             prev = carry
++        if i > 0:  # SABOTAGE w1084ea-scan-no-block-carry: every block after the first starts its open segment from zero
++            prev = T.zero()
+         barrier()
+         if i < n:
+             block_agg[unsafe_offset=i] = prev

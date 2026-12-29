@@ -1,0 +1,11 @@
+--- a/ensemble/block_reduce.mojo
++++ b/ensemble/block_reduce.mojo
+@@ -192,7 +192,7 @@
+     # (`block_reduce.cuh:592` passes `<true>`), so their
+     # `if (FullTile || ...)` guard is unconditionally taken and is not
+     # needed here.
+-    if Int(thread_idx.x) == 0:
++    if Int(thread_idx.x) == TPB:  # SABOTAGE w1084ea-block-reduce-first-warp: warps 1.. never reach the total
+         for warp_idx in range(1, WARPS):
+             var addend = warp_aggregates[unsafe_offset=warp_idx]
+             warp_aggregate = warp_aggregate + addend

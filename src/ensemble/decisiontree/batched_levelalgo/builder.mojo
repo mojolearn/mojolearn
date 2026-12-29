@@ -71,8 +71,6 @@ from ensemble.decisiontree.decisiontree import (
 )
 from ensemble.flatnode import SparseTreeNode
 from ensemble.best_first import (
-    BESTFIRST_SAB_NONE,
-    BESTFIRST_SAB_NO_BUDGET,
     BestFirstHeap,
     BestFirstRecord,
     frontier_key,
@@ -286,14 +284,8 @@ def sampled_cols_in_round(
 
 
 @fieldwise_init
-struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
+struct NodeQueue[dtype: DType](Copyable, Movable):
     """`ML::DT::NodeQueue<DataT, LabelT>`, `builder.cuh:41-145`.
-
-    `sabotage` is a comptime hook that is 0 in every shipping instantiation
-    and is corrupted only by `ensemble/checks/builder_check.mojo`. It is
-    IN THE SHIPPED CODE PATH on purpose: sabotaging a copy of an algorithm
-    proves nothing about the algorithm, so the corruption has to live where
-    the real branch lives. Same pattern as `core/block_scan.mojo`.
 
     Their `LabelT` is phantom here as it is on `SparseTreeNode` (recorded as
     DEVIATION 116(b) in `flatnode.mojo`), so this carries only `dtype`.
@@ -324,8 +316,6 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
     # tree's `total_units`, recorded when the root is admitted. False and 0 on every other fit.
     var weighted_key: Bool
     var total_units: Int64
-    # `BESTFIRST_SAB_*`, set only by a check (`BESTFIRST_SAB_NONE` ships).
-    var bf_sabotage: Int32
 
     def __init__(
         out self,
@@ -364,7 +354,6 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
         self.total_rows = sampled_rows
         self.weighted_key = False
         self.total_units = Int64(0)
-        self.bf_sabotage = BESTFIRST_SAB_NONE
         if self._is_expandable(self.tree.sparsetree[0], 0):
             self.work_items_.append(
                 NodeWorkItem(0, Int32(0), self.node_instances_[0])
@@ -384,15 +373,6 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
         """
         var result = List[NodeWorkItem]()
         var cap = Int(self.params.max_batch_size)
-        comptime if Self.sabotage == 3:
-            # Take from the BACK: a stack instead of their deque. Predicted
-            # movement: a different TREE from the same splits, because the
-            # frontier order decides which nodes reach the `max_leaves`
-            # budget first.
-            while self.head_ < len(self.work_items_) and len(result) < cap:
-                result.append(self.work_items_[len(self.work_items_) - 1])
-                _ = self.work_items_.pop()
-            return result^
         while self.head_ < len(self.work_items_) and len(result) < cap:
             result.append(self.work_items_[self.head_])
             self.head_ += 1
@@ -482,27 +462,9 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
                 self.params.max_leaves != Int32(-1)
                 and self.tree.leaf_counter >= self.params.max_leaves
             ):
-                comptime if Self.sabotage == 1:
-                    # DROP the budget test entirely. Predicted movement: MORE
-                    # nodes, because the batch keeps splitting past
-                    # `max_leaves`.
-                    #
-                    # The first version of this sabotage was `continue`
-                    # instead of `break`, predicting a different tree. It
-                    # measured NO movement, and the measurement was right:
-                    # see the note under `push`'s docstring. Their `break`
-                    # and a `continue` are observationally equivalent.
-                    pass
-                else:
-                    break
+                break
 
             var local_left_count = Int(split.local_n_left)
-            comptime if Self.sabotage == 2:
-                # Use the GLOBAL left count for the instance RANGE. On one
-                # device these are equal, so predicted movement is NONE here
-                # -- which is the finding: this fixture cannot tell the two
-                # apart, and only a multi-rank build could.
-                local_left_count = Int(split.global_n_left)
 
             # parent, `:105-110`
             var left_child_id = Int64(len(self.tree.sparsetree))
@@ -595,8 +557,6 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
         leaves whenever the frontier does not run dry first. cuML's
         `max_leaves`, when also set, caps the same counter: the tighter
         binds."""
-        if self.bf_sabotage == BESTFIRST_SAB_NO_BUDGET:
-            return True
         if self.tree.leaf_counter >= self.params.max_leaf_nodes:
             return False
         if self.params.max_leaves != Int32(-1) and self.tree.leaf_counter >= self.params.max_leaves:
@@ -645,7 +605,6 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
                 ),
                 Int32(0),
             ),
-            self.bf_sabotage,
         )
         return True
 
@@ -658,7 +617,7 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
                 + String(self.tree.leaf_counter) + " leaves, max_leaf_nodes "
                 + String(self.params.max_leaf_nodes) + ")"
             )
-        return self.frontier.pop(self.bf_sabotage)
+        return self.frontier.pop()
 
     def bestfirst_expand(
         mut self, item: NodeWorkItem, split: SplitSummary[Self.dtype]
@@ -748,10 +707,6 @@ struct RfFrontierRecord[dtype: DType](BestFirstRecord):
         return self.key
 
     @always_inline
-    def bf_gain(self) -> Float32:
-        return self.split.best_metric_val.cast[DType.float32]()
-
-    @always_inline
     def bf_tree(self) -> Int32:
         return self.tree_id
 
@@ -835,7 +790,7 @@ struct SplitSummary[dtype: DType](TrivialRegisterPassable):
 # rf-reg forests are unchanged either way.
 
 def update_workload_info_host[
-    o: MutOrigin, //, sabotage: Int = 0
+    o: MutOrigin, //
 ](
     work_items: List[NodeWorkItem],
     h_workload_info: MutPointer[WorkloadInfo, o],
@@ -881,11 +836,6 @@ def update_workload_info_host[
         var n_blocks_per_node = max(
             ceildiv(item.instances.count, granularity), 1
         )
-        comptime if sabotage == 4:
-            # Drop their `max(..., 1)`. Predicted movement: an EMPTY node
-            # gets zero blocks, so the grid is short and that node is never
-            # visited by any kernel.
-            n_blocks_per_node = ceildiv(item.instances.count, granularity)
         for b in range(n_blocks_per_node):
             h_workload_info[unsafe_offset = n_blocks_dimx + b] = (
                 WorkloadInfo(Int32(i), Int32(b), Int32(n_blocks_per_node))
@@ -1123,8 +1073,7 @@ def compute_shared_memory_config(
 # then partitioned as a subset, which is the same stable partition of the same
 # disjoint row ranges, only later. No arithmetic or order inside any node
 # changes, so no bit moves and the host column is untouched.
-# Off under an identity trace (the trace records the candidate round) and
-# under any check sabotage hook.
+# Off under an identity trace (the trace records the candidate round).
 # TOMBSTONE: MOJOLEARN_IDN_RF_FUSED_PARTITION_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_RF_FUSED_PARTITION_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path switch; EXP:2438 DELETED) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
@@ -1191,8 +1140,7 @@ comptime IDN_RF_FUSED_PARTITION = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or FA
 # one the host queue builds (`ensemble/host/rf_oracle.mojo`, the host
 # column, is untouched), on every vendor. Without the define the host queue
 # (`NodeQueue`, `begin_batch_replay`/`advance_batch_replay`) builds every
-# tree, as it already did for the check sabotage instantiations and an
-# identity trace.
+# tree, as it already did for an identity trace.
 # Batches per drain: 4. The older `MOJOLEARN_IDN_RF_DEVICE_LOOP_K1/_K2/_K8` defines
 # (same knob, measured below) were DELETED by lane trees-small 2026-10-07
 # (docs/apple-fast/EXPERIMENTS.md row).
@@ -2166,9 +2114,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         )
         _ = dv^  # read by the launch above: named again past it
 
-    def stage_sampled_order[
-        sabotage: Int = 0
-    ](
+    def stage_sampled_order(
         mut self,
         ctx: DeviceContext,
         mut dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
@@ -2186,10 +2132,6 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         sampled-order pointers with no further plumbing. The ORIGINAL
         arrays are only read from, never written: the host OOB path keeps
         original order untouched.
-
-        `sabotage` forwards to the gather kernel's CHECK HOOK (see the
-        DEVIATION 2001 block in `builder_kernels_impl.mojo`); 0 is the
-        only value a caller may pass.
         """
         comptime assert Self.sampled_labels, (
             "stage_sampled_order requires Builder[..., sampled_labels=True]"
@@ -2212,7 +2154,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             .unsafe_ptr()
             .unsafe_origin_cast[MutUntrackedOrigin]()
         )
-        launch_gather_sampled_order_kernel[sabotage=sabotage](
+        launch_gather_sampled_order_kernel(
             ctx,
             dataset.labels,
             dataset.sample_weight,
@@ -2761,8 +2703,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
                 )
             else:
                 # A third width cannot occur on the fit paths (see the
-                # field block); a sabotage arm that forces one lands
-                # here and simply restages the alt slot.
+                # field block); one would simply restage the alt slot.
                 self.args_cols_b = cols
                 hist_argsp = self.hist_args_alt.upload(
                     ctx,
@@ -2861,9 +2802,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         ctx.synchronize()
         return self._read_splits_host(len(work_items))
 
-    def _enqueue_round[
-        sabotage: Int = 0
-    ](
+    def _enqueue_round(
         mut self,
         ctx: DeviceContext,
         dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
@@ -2897,14 +2836,10 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         # divide n_cols, and the kernels' stride must follow it.
         var ds = dataset.copy()
         ds.n_sampled_cols = Int32(n_sampled_cols)
-        # CHECK HOOK. 8 restores the pre-fix value -- the DatasetView
-        # field left at whatever the caller passed, i.e. `n_cols` -- so
-        # a check can watch the writer/reader strides come apart
-        # instead of taking the fix on trust. THIS is the load-bearing
-        # write: a hook on the `train` assignment alone is inert,
-        # because this line overwrites it every round.
-        comptime if sabotage == 8:
-            ds.n_sampled_cols = Int32(self.n_cols)
+        # THIS is the load-bearing write (the fault arm
+        # w1084ea_sampled_stride_all_columns changes it): one on the
+        # `train` assignment alone is inert, because this line overwrites
+        # it every round.
         self.enqueue_best_splits(
             ctx, ds, quantiles, st.active_items, sample_offset,
             n_sampled_cols, smem_config, instr, tag_prefix,
@@ -2948,9 +2883,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         # otherwise be `flat`'s last use, freeing it under the hash.
         _ = flat^
 
-    def begin_batch_replay[
-        sabotage: Int = 0
-    ](
+    def begin_batch_replay(
         mut self,
         ctx: DeviceContext,
         dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
@@ -2995,10 +2928,10 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             List[Int](),
             search_only,
         )
-        self._enqueue_round[sabotage](
+        self._enqueue_round(
             ctx, dataset, quantiles, smem_config, st, instr
         )
-        comptime if IDN_RF_FUSED_PARTITION and sabotage == 0:
+        comptime if IDN_RF_FUSED_PARTITION:
             if not instr.trace.enabled and not search_only:
                 var t_fp = instr.times.start()
                 self._enqueue_fused_node_split(ctx, dataset, st.work_items)
@@ -3037,9 +2970,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         instr.times.stop_host("host_enq_partition", t_ns)
         return st^
 
-    def advance_batch_replay[
-        sabotage: Int = 0
-    ](
+    def advance_batch_replay(
         mut self,
         ctx: DeviceContext,
         dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
@@ -3100,7 +3031,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             st.round += 1
             st.phase = 0
             var t_rt2 = instr.times.start()
-            self._enqueue_round[sabotage](
+            self._enqueue_round(
                 ctx, dataset, quantiles, smem_config, st, instr
             )
             instr.times.stop_host("host_enq_hist_retry", t_rt2)
@@ -3154,7 +3085,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             st.active_to_original = retry_to_original^
             st.round += 1
             var t_rt = instr.times.start()
-            self._enqueue_round[sabotage](
+            self._enqueue_round(
                 ctx, dataset, quantiles, smem_config, st, instr
             )
             instr.times.stop_host("host_enq_hist_retry", t_rt)
@@ -3193,9 +3124,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         st.phase = 1
         return False
 
-    def do_split[
-        sabotage: Int = 0
-    ](
+    def do_split(
         mut self,
         ctx: DeviceContext,
         dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
@@ -3217,12 +3146,12 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         # never trust an earlier drive's cached blobs.
         self._invalidate_args_cache()
         var instr = FitInstruments.disabled()
-        var st = self.begin_batch_replay[sabotage](
+        var st = self.begin_batch_replay(
             ctx, dataset, quantiles, work_items, smem_config, instr
         )
         while True:
             ctx.synchronize()
-            if self.advance_batch_replay[sabotage](
+            if self.advance_batch_replay(
                 ctx, dataset, quantiles, smem_config, st, instr
             ):
                 var out = st.result.copy()
@@ -3618,9 +3547,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         _ = hl^
         _ = dl^
 
-    def train[
-        sabotage: Int = 0
-    ](
+    def train(
         mut self,
         ctx: DeviceContext,
         dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
@@ -3662,16 +3589,14 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         # change behavior under an exported trace variable. Traced fits go
         # through `fit_forest`.
         var instr = FitInstruments.disabled()
-        var ts = self.begin_tree[sabotage](ctx, dataset, quantiles, instr)
+        var ts = self.begin_tree(ctx, dataset, quantiles, instr)
         while not ts.done:
             ctx.synchronize()
-            _ = self.advance_tree[sabotage](ctx, quantiles, ts, instr)
+            _ = self.advance_tree(ctx, quantiles, ts, instr)
         var tree = ts.tree.copy()
         return tree^
 
-    def begin_tree[
-        sabotage: Int = 0
-    ](
+    def begin_tree(
         mut self,
         ctx: DeviceContext,
         dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
@@ -3736,7 +3661,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             # searches the root; nothing is partitioned until a pop.
             var seeds = ts.queue.bestfirst_seed()
             if len(seeds) > 0:
-                ts.batch = self.begin_batch_replay[sabotage](
+                ts.batch = self.begin_batch_replay(
                     ctx, ts.ds, quantiles, seeds, ts.smem_config, instr, True
                 )
             else:
@@ -3746,16 +3671,14 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
         if ts.queue.has_work():
             var work_items = ts.queue.pop()
-            ts.batch = self.begin_batch_replay[sabotage](
+            ts.batch = self.begin_batch_replay(
                 ctx, ts.ds, quantiles, work_items, ts.smem_config, instr
             )
         else:
             self._finish_tree(ctx, ts, instr)
         return ts^
 
-    def advance_tree[
-        sabotage: Int = 0
-    ](
+    def advance_tree(
         mut self,
         ctx: DeviceContext,
         quantiles: Quantiles[Self.O.DataT],
@@ -3774,12 +3697,12 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         # push (child nodes into the tree) and the next batch's pop plus
         # histogram-round enqueue. Off unless MOJOLEARN_STAGE_TIMES=1;
         # changes no arithmetic.
-        if not self.advance_batch_replay[sabotage](
+        if not self.advance_batch_replay(
             ctx, ts.ds, quantiles, ts.smem_config, ts.batch, instr
         ):
             return False
         if self.params.bestfirst():
-            return self._advance_bestfirst[sabotage](ctx, quantiles, ts, instr)
+            return self._advance_bestfirst(ctx, quantiles, ts, instr)
         var t_host = instr.times.start()
         ts.queue.push_replay(ts.batch.work_items, ts.batch.result)
         comptime if Self.MONO:
@@ -3789,7 +3712,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         if ts.queue.has_work():
             t_host = instr.times.start()
             var work_items = ts.queue.pop()
-            ts.batch = self.begin_batch_replay[sabotage](
+            ts.batch = self.begin_batch_replay(
                 ctx, ts.ds, quantiles, work_items, ts.smem_config, instr
             )
             instr.times.stop_host("host_enq_hist", t_host)
@@ -3797,9 +3720,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         self._finish_tree(ctx, ts, instr)
         return True
 
-    def _advance_bestfirst[
-        sabotage: Int = 0
-    ](
+    def _advance_bestfirst(
         mut self,
         ctx: DeviceContext,
         quantiles: Quantiles[Self.O.DataT],
@@ -3825,7 +3746,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             instr.times.stop_host("host_queue_push", t_host)
             if len(kids) > 0:
                 t_host = instr.times.start()
-                ts.batch = self.begin_batch_replay[sabotage](
+                ts.batch = self.begin_batch_replay(
                     ctx, ts.ds, quantiles, kids, ts.smem_config, instr, True
                 )
                 instr.times.stop_host("host_enq_hist", t_host)

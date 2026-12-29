@@ -1,0 +1,22 @@
+--- a/hdbscan/impl/cluster/detail/single_linkage.mojo
++++ b/hdbscan/impl/cluster/detail/single_linkage.mojo
+@@ -125,8 +125,8 @@
+     var cv = dst.unsafe_load(i)
+     var lo = edge_lo(cu, cv)
+     var hi = edge_hi(cu, cv)
+-    src.unsafe_store(i, lo)
+-    dst.unsafe_store(i, hi)
++    src.unsafe_store(i, hi)  # SABOTAGE w1084ea-mst-orient-flip (was HDB_SAB_MST_ORIENT_FLIP): every edge (hi, lo)
++    dst.unsafe_store(i, lo)
+
+
+ def _interleave_edges_kernel(
+@@ -464,7 +464,7 @@
+     # check_condensed_tree_vs_oracle MUST then fail on blobs96: the condense
+     # reads the orientation, and the one it reads is DEVIATION 1614's (lo, hi).
+     # ==================================================================
+-    if use_fast:
++    if use_fast or n_edges > 0:  # SABOTAGE w1084ea-mst-orient-flip: the launch on every arm
+         ctx.enqueue_function[_orient_edges_kernel](
+             mst_rows.unsafe_ptr(),
+             mst_cols.unsafe_ptr(),

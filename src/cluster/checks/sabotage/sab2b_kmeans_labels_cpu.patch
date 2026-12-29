@@ -1,8 +1,13 @@
-diff --git a/cluster/host/kmeans_oracle.mojo b/cluster/host/kmeans_oracle.mojo
-index 9e12244614..57f50619d5 100644
 --- a/cluster/host/kmeans_oracle.mojo
 +++ b/cluster/host/kmeans_oracle.mojo
-@@ -1609,6 +1609,13 @@ def host_kmeans_fit(
+@@ -142,5 +142,6 @@
+ from std.math import ceil
+ from std.memory import bitcast, stack_allocation
+ from std.os import getenv
++from std.sys.compile import is_defined  # SABOTAGE sab2b-kmeans-labels-cpu
+
+ from checks.fixed_point import choose_scale
+@@ -1561,6 +1562,13 @@
              x, n, x_norm, centroids, k, c_norm, d, host_metric_is_sqrt(metric),
              labels, min_dist,
          )
@@ -15,8 +20,8 @@ index 9e12244614..57f50619d5 100644
 +                break
      return KMeansHostResult(result.inertia, result.n_iter, sum_scale, weight_scale,
          result.loop_iterations, result.loop_ns)
- 
-@@ -1697,6 +1704,13 @@ def host_kmeans_predict(
+
+@@ -1649,5 +1657,12 @@
      one cuVS assignment pass."""
      var min_dist = List[Float32]()
      host_kmeans_assign(x, n, d, centroids, k, metric, String("kmeans_predict"), labels, min_dist)
@@ -27,6 +32,5 @@ index 9e12244614..57f50619d5 100644
 +                labels[0] = labels[q]
 +                labels[q] = t
 +                break
-     comptime if KMEANS_PREDICT_HOST_SABOTAGE:
-         # THE SABOTAGE ARM: one bit into every label. Wrong on purpose; see
-         # KMEANS_PREDICT_HOST_SABOTAGE.
+
+

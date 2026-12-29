@@ -1,0 +1,11 @@
+--- a/neighbors/checks/pinned_distance_tile.mojo
++++ b/neighbors/checks/pinned_distance_tile.mojo
+@@ -226,7 +226,7 @@
+     var r: Float32
+     comptime if knn_distance_hardware_flush_for[TARGET_COLUMN, GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL]():
+         r = nv_fma_rn_kernel(a, b, acc)
+     else:
+         r = identical_mul_add(a, b, acc)
+-    return r
++    return bitcast[DType.float32](bitcast[DType.uint32](r) ^ UInt32(1))  # SABOTAGE w1084ea-knn-exact-chain-bit (was -D MOJOLEARN_KNN_EXACT_CHAIN_SABOTAGE): the lowest bit of every admitted step
+

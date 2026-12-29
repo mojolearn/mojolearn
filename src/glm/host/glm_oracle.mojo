@@ -78,12 +78,6 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            `ridge_eig_traced`, `ridge.mojo:189, 240`: the
                            guards and the dispatch in their words.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` reaches this file
-through the PCA oracle's Gram reduce (chunks walked descending) and
-`host_gemm_nt`'s cell (the k loop walked descending), so every
-coefficient moves; nothing here needs an arm of its own. Read back by
-`estimators_host_sabotage`.
-
 The restatement is a prediction until measured. The CPU column of the
 core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.json;
 the old tools/identity_break.py lanes ols, ridge are at 838ad63a2e) is the

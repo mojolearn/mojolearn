@@ -1,0 +1,12 @@
+--- a/spectral/impl/sparse/solver/detail/lanczos.mojo
++++ b/spectral/impl/sparse/solver/detail/lanczos.mojo
+@@ -1903,7 +1903,7 @@
+     for j in range(ncv):  # small-loop(ncv: the ncv x k Ritz slice, ncv <= max of 2k+1 and 20): the projected problem, independent of the sample count
+         for c in range(low):  # small-loop(k: selected Ritz vectors)
+-            var e = evecs[j * ncv + c]
++            var e = -evecs[j * ncv + c]  # SABOTAGE w1084e-sign-flip (was -D MOJOLEARN_SPECTRAL_SABOTAGE_SIGN_FLIP): the device's Ritz vectors negated
+             eigenvectors_k.append(e)
+         for c in range(low, k):  # small-loop(k: selected Ritz vectors, one per requested eigenpair): k is the eigenpair count, independent of the sample count
+-            var e = evecs[j * ncv + (first + c)]
++            var e = -evecs[j * ncv + (first + c)]  # SABOTAGE w1084e-sign-flip: the device's Ritz vectors negated
+             eigenvectors_k.append(e)

@@ -153,7 +153,6 @@ from core.classical_identical_controls.graph_controls import KNN_DIRECT_DISTANCE
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from core.launch_log import activity_host
@@ -207,39 +206,11 @@ from neighbors.impl.ball_cover.common import (
 )
 
 
-#: The gate's negative control, the same define the classical and phase 1
-#: host bindings read (`core/classical_host_predict.mojo:63`). A build with
-#: it is wrong on purpose in four places, one per thing the brief names as
-#: the work: every distance dot product's feature chain walks DESCENDING
-#: (a serial float32 fold in the other order is a different bit pattern
-#: on almost every cell), the selection key admits the HIGHER index at a
-#: tied boundary, the vote's tie goes to the LAST maximal class, and the
-#: regressor's mean folds its slots descending. The gate must catch each
-#: of them. Read back by `core_host_sabotage`.
-#:
-#: THE VALUE ARMS (lane/ties-sabotage, 2026-09-15). A fold walked in the
-#: other order is EXACT on the integer-grid `ties` fixture, so on that
-#: fixture the order arms above moved no bit of knn-cosine, knn-rbc, radius
-#: or radius-manhattan (the neighbors and density inference lane's sabotage
-#: column and saved-model check). The same build therefore also moves a
-#: VALUE the caller reads: `host_sabotage_value_flip` on every L1, Lp and
-#: cosine cell distance of the brute arm, on every ball cover edge distance
-#: and on every ball cover k-NN distance it reports. Production builds
-#: compile none of it.
-comptime KNN_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-@always_inline
-def host_sabotage_value_flip(v: Float32) -> Float32:
-    """The value arm of the sabotage build: a float32 whose bits always
-    differ from `v`'s. A magnitude below the smallest normal (either zero,
-    or a subnormal) becomes the smallest positive normal, which no flush
-    folds back; every other value steps its mantissa by one unit. Compiled
-    only under KNN_HOST_SABOTAGE; the caller guards it."""
-    var bits = bitcast[DType.uint32](v)
-    if (bits & UInt32(0x7FFFFFFF)) < UInt32(0x00800000):
-        return bitcast[DType.float32](UInt32(0x00800000))
-    return bitcast[DType.float32](bits + UInt32(1))
+#: THE FAULT ARMS are patches under neighbors/checks/sabotage/: a tie at the
+#: last rank to the higher index (w1084e_knn_host_tie_high), a tied vote to the
+#: last class (w1084e_knn_host_vote_last), and every distance the caller reads
+#: (post090_neighbor_distance_cpu). A distance or mean folded in the other
+#: order is exact on small integers, so no arm rests on a fold's order.
 
 #: `NORM_TPB` of `core/row_norms.mojo`, read through the same accessor.
 #: `K_LIB_ROW_NORM` is a NUMERIC row (`lib_block_bounds_a_float_fold`), so
@@ -250,7 +221,7 @@ comptime KNN_HOST_NORM_TPB = lib_block_size_for[K_LIB_ROW_NORM, COLUMN_CPU]()
 
 #: The cuVS `DistanceType` words and the pre-metric sentinel moved unchanged to the leaf
 #: neighbors/knn_host_words.mojo (lane untangle2-map, 2026-12-09); imported back here, so every
-#: importer of them from this module keeps them (six lines for six: the sabotage hunks below keep their lines).
+#: importer of them from this module keeps them.
 from neighbors.knn_host_words import (
     KNN_HOST_DIST_L2_EXPANDED, KNN_HOST_DIST_L2_SQRT_EXPANDED, KNN_HOST_METRIC_FROM_IS_SQRT,
 )
@@ -361,19 +332,13 @@ def host_metric_cell_ptr(
     """One cell of `metric_distance_kernel` for the four metrics above,
     `x = q` (the query tile) and `y` (the index tile), the feature axis
     ascending, each operand `ftz`'d as it is loaded. `qn` and `yn` are the
-    TRUE L2 norms and are read by cosine only.
-
-    THE SABOTAGE ARM walks the feature chain DESCENDING for L1, Lp and
-    cosine (a float fold in the other order), and for Chebyshev, whose
-    running max is order-free, returns the next float32 above the maximum."""
+    TRUE L2 norms and are read by cosine only."""
     if metric_is_extra(metric):
         # the five added metrics: the device's own cell function
         var cell = extra_metric_cell(
             rebind[MutPointer[Float32, MutAnyOrigin]](q), row,
             rebind[MutPointer[Float32, MutAnyOrigin]](y), col, d, metric,
         )
-        comptime if KNN_HOST_SABOTAGE:
-            cell = host_sabotage_value_flip(cell)
         return cell
     var acc = Float32(0.0)
     if metric == DIST_LINF:
@@ -381,13 +346,9 @@ def host_metric_cell_ptr(
             acc = linf_core(
                 acc, ftz(q.unsafe_load(row * d + f)), ftz(y.unsafe_load(col * d + f))
             )
-        comptime if KNN_HOST_SABOTAGE:
-            acc = bitcast[DType.float32](bitcast[DType.uint32](acc) + UInt32(1))
         return acc
     for g in range(d):
         var f = g
-        comptime if KNN_HOST_SABOTAGE:
-            f = d - 1 - g
         var qv = ftz(q.unsafe_load(row * d + f))
         var yv = ftz(y.unsafe_load(col * d + f))
         if metric == DIST_L1:
@@ -405,10 +366,6 @@ def host_metric_cell_ptr(
         out = lp_unexp_epilog(acc, one_over_p)
     else:
         out = cosine_epilog(acc, ftz(qn), ftz(yn))
-    comptime if KNN_HOST_SABOTAGE:
-        # THE VALUE ARM (see KNN_HOST_SABOTAGE): the descending fold above is
-        # exact on integer data, this is not.
-        out = host_sabotage_value_flip(out)
     return out
 
 
@@ -449,19 +406,10 @@ def host_l2_expanded_cell_ptr(
         var direct = direct_squared_distance((q+row*d).unsafe_origin_cast[MutAnyOrigin](),(y+col*d).unsafe_origin_cast[MutAnyOrigin](),d)
         return ftz(identical_sqrt(direct)) if is_sqrt else direct
     var acc = Float32(0.0)
-    comptime if KNN_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: the same chain, walked DESCENDING. Wrong on
-        # purpose; see KNN_HOST_SABOTAGE.
-        for g in range(d):
-            var f = d - 1 - g
-            var qv = ftz(q.unsafe_load(row * d + f))
-            var yv = ftz(y.unsafe_load(col * d + f))
-            acc = ftz(identical_mul_add(qv, yv, acc))
-    else:
-        for f in range(d):
-            var qv = ftz(q.unsafe_load(row * d + f))
-            var yv = ftz(y.unsafe_load(col * d + f))
-            acc = ftz(identical_mul_add(qv, yv, acc))
+    for f in range(d):
+        var qv = ftz(q.unsafe_load(row * d + f))
+        var yv = ftz(y.unsafe_load(col * d + f))
+        acc = ftz(identical_mul_add(qv, yv, acc))
     var dist = ftz(
         identical_mul_add(Float32(-2.0), acc, ftz(ftz(qn) + ftz(yn)))
     )
@@ -487,14 +435,8 @@ def host_twiddle_in(value: Float32) -> UInt32:
 
 @always_inline
 def host_composite_key(value: Float32, index: UInt32) -> UInt64:
-    """`composite_key(value, index, select_min=True)`. The sabotage arm
-    reverses the index half, so a tie in distance at the k-th boundary
-    admits the HIGHER index: the wrong tie order the brief warns about,
-    which the gate must catch on the fixtures with exact ties."""
-    comptime if KNN_HOST_SABOTAGE:
-        return (UInt64(host_twiddle_in(value)) << UInt64(32)) | UInt64(
-            UInt32(0xFFFFFFFF) - index
-        )
+    """`composite_key(value, index, select_min=True)`: a tie in distance
+    goes to the lower index."""
     return (UInt64(host_twiddle_in(value)) << UInt64(32)) | UInt64(index)
 
 
@@ -520,9 +462,6 @@ def host_select_k(
         smallk_carry_insert(best_list, host_composite_key(dist_row[col], UInt32(col)), k)
     for rank in range(k):
         var selected = UInt32(best[rank] & UInt64(4294967295))
-        comptime if KNN_HOST_SABOTAGE:
-            # The sabotage key carries the REVERSED index; read it back.
-            selected = UInt32(0xFFFFFFFF) - selected
         out_idx[base + rank] = selected
         out_dist[base + rank] = dist_row[Int(selected)]
     # THE ESTIMATOR'S SORT, `knn_search_traced`'s host pass, verbatim.
@@ -627,8 +566,7 @@ def _host_block_tile_k[K: Int, NQ: Int](
     tile: HostF32Ptr,
 ):
     """NQ query rows x KNN_HOST_W cells, raw accumulators into `tile` (row r
-    at `r * W`). The sabotage arm walks the chain DESCENDING for every kind
-    but Chebyshev, as the scalar cells do."""
+    at `r * W`)."""
     var a0 = KnnVF(0.0)
     var a1 = KnnVF(0.0)
     var a2 = KnnVF(0.0)
@@ -639,8 +577,6 @@ def _host_block_tile_k[K: Int, NQ: Int](
     var q3 = qf.unsafe_offset((r0 + 3) * d)
     for g in range(d):
         var f = g
-        comptime if KNN_HOST_SABOTAGE and K != KNN_STEP_LINF:
-            f = d - 1 - g
         var y = panel.unsafe_load[width=KNN_HOST_W](f * KNN_HOST_W)
         a0 = _host_block_step[K](a0, q0.unsafe_load(f), y, metric_arg)
         comptime if NQ > 1:
@@ -704,9 +640,6 @@ def _host_block_epilogue(
         return dist
     var out = acc
     if metric == DIST_LINF:
-        comptime if KNN_HOST_SABOTAGE:
-            comptime for l in range(KNN_HOST_W):
-                out[l] = bitcast[DType.float32](bitcast[DType.uint32](acc[l]) + UInt32(1))
         return out
     if metric == DIST_L1:
         out = acc
@@ -720,9 +653,6 @@ def _host_block_epilogue(
     else:
         comptime for l in range(KNN_HOST_W):
             out[l] = cosine_epilog(acc[l], ftz(qn), ftz(yn[l]))
-    comptime if KNN_HOST_SABOTAGE:
-        comptime for l in range(KNN_HOST_W):
-            out[l] = host_sabotage_value_flip(out[l])
     return out
 
 
@@ -758,8 +688,6 @@ def _host_block_finish(
     for rank in range(k):
         var key = best.unsafe_load(rank)
         var selected = UInt32(key & UInt64(4294967295))
-        comptime if KNN_HOST_SABOTAGE:
-            selected = UInt32(0xFFFFFFFF) - selected
         oip.unsafe_store(base + rank, selected)
         odp.unsafe_store(base + rank, untwiddle(UInt32(key >> UInt64(32))))
     for a in range(1, k):
@@ -1053,23 +981,16 @@ def host_class_vote(
 ):
     """`class_vote_kernel` (`knn.mojo:151-180`): `cur_max = -1.0`, strict
     `>`, the first maximal class wins, `output[row * n_outputs +
-    output_offset] = uniq[cur_label]`. The sabotage arm compares with
-    `>=`, so a tied vote goes to the LAST maximal class: the vote's tie
-    rule, wrong on purpose."""
+    output_offset] = uniq[cur_label]`."""
     for row in range(n_queries):
         var i = row * n_uniq
         var cur_max = Float32(-1.0)
         var cur_label = -1
         for j in range(n_uniq):
             var cur_proba = proba[i + j]
-            comptime if KNN_HOST_SABOTAGE:
-                if cur_proba >= cur_max:
-                    cur_max = cur_proba
-                    cur_label = j
-            else:
-                if cur_proba > cur_max:
-                    cur_max = cur_proba
-                    cur_label = j
+            if cur_proba > cur_max:
+                cur_max = cur_proba
+                cur_label = j
         output[row * n_outputs + output_offset] = uniq[cur_label]
 
 
@@ -1079,21 +1000,12 @@ def host_regress_avg(
 ):
     """`regress_avg_kernel` (`knn.mojo:183-211`): `pred = ftz(pred +
     ftz(y[idx]))` over the k slots in slot order, then
-    `ftz(pred / Float32(k))`. The sabotage arm walks the slots DESCENDING,
-    so the negative control reaches this fold on its own and not only
-    through the neighbour set it consumes (the uniform tally has no such
-    arm: j copies of 1/k sum to the same float in any order, as
-    `knn.mojo`'s header says)."""
+    `ftz(pred / Float32(k))`."""
     for row in range(n_queries):
         var i = row * k
         var pred = Float32(0.0)
-        comptime if KNN_HOST_SABOTAGE:
-            for g in range(k):
-                var j = k - 1 - g
-                pred = ftz(pred + ftz(y[Int(idx[i + j])]))
-        else:
-            for j in range(k):
-                pred = ftz(pred + ftz(y[Int(idx[i + j])]))
+        for j in range(k):
+            pred = ftz(pred + ftz(y[Int(idx[i + j])]))
         output[row * n_outputs + output_offset] = ftz(pred / Float32(k))
 
 
@@ -1222,19 +1134,14 @@ def host_rbc_cmp_dist(
 ) -> Float32:
     """`rbc_cmp_dist` over host lists: SQUARED Euclidean on the Euclidean
     arm, the plain metric on L1, Linf and Lp. The caller has validated the
-    metric. THE SABOTAGE ARM walks the dimensions DESCENDING on the three
-    folds and returns the next float32 above Chebyshev's maximum."""
+    metric."""
     var acc = Float32(0.0)
     if metric == DIST_LINF:
         for i in range(n_dims):
             acc = linf_core(acc, ftz(a[a_off + i]), ftz(b[b_off + i]))
-        comptime if KNN_HOST_SABOTAGE:
-            acc = bitcast[DType.float32](bitcast[DType.uint32](acc) + UInt32(1))
         return acc
     for g in range(n_dims):
         var i = g
-        comptime if KNN_HOST_SABOTAGE:
-            i = n_dims - 1 - g
         if metric == KNN_HOST_DIST_L2_SQRT_UNEXPANDED:
             var diff = ftz(ftz(a[a_off + i]) - ftz(b[b_off + i]))
             acc = direct_distance_step[1](acc,diff,Float32(0)) if KNN_DIRECT_DISTANCE else ftz(identical_mul_add(diff,diff,acc))
@@ -1250,16 +1157,13 @@ def host_rbc_cmp_dist(
 #: THE BALL COVER SCANS THROUGH THE BLOCK ENGINE (lane neighbors-cpu,
 #: 2026-09-28): `host_rbc_cmp_dist` for KNN_HOST_QB query rows x KNN_HOST_W
 #: index columns at once, one lane per cell, the same per-lane statements
-#: (and the same sabotage arms) as the scalar function; each row then
+#: as the scalar function; each row then
 #: consumes its W columns ascending, so counts, CSR fills and the k-NN
 #: insertion see the columns in the scalar order.
 @always_inline
 def _rbc_epilogue(acc: KnnVF, metric: Int, metric_arg: Float32) -> KnnVF:
     if metric == DIST_LINF:
         var out = acc
-        comptime if KNN_HOST_SABOTAGE:
-            comptime for l in range(KNN_HOST_W):
-                out[l] = bitcast[DType.float32](bitcast[DType.uint32](acc[l]) + UInt32(1))
         return out
     if metric == DIST_LP_UNEXPANDED:
         var one_over_p = ftz(identical_div(Float32(1.0), metric_arg))
@@ -1355,8 +1259,6 @@ def _rbc_scan_rows[
                                     var reported = dist[l]
                                     if return_sqrt:
                                         reported = rbc_true_dist(metric, dist[l])
-                                    comptime if KNN_HOST_SABOTAGE:
-                                        reported = host_sabotage_value_flip(reported)
                                     dists.unsafe_store(cur[row], reported)
                                     cur[row] += 1
                             cnt[row] += 1
@@ -1368,8 +1270,6 @@ def _rbc_scan_rows[
                 for o in range(k):
                     cols.unsafe_store(q * k + o, Int32(bi[r * k + o]))
                     var reported = rbc_true_dist(metric, bd[r * k + o])
-                    comptime if KNN_HOST_SABOTAGE:
-                        reported = host_sabotage_value_flip(reported)
                     dists.unsafe_store(q * k + o, reported)
             else:
                 counts.unsafe_store(q, Int32(cnt[r]))
@@ -1483,10 +1383,6 @@ def host_rbc_edge_distance(
     var out = d2
     if return_sqrt:
         out = rbc_true_dist(metric, d2)
-    comptime if KNN_HOST_SABOTAGE:
-        # THE VALUE ARM (see KNN_HOST_SABOTAGE), after the root: a one-unit
-        # step on the squared distance can round back through it.
-        out = host_sabotage_value_flip(out)
     return out
 
 
@@ -1519,9 +1415,6 @@ def host_rbc_knn_row(
     for o in range(k):
         out_idx[q * k + o] = Int32(best_i[o])
         var reported = rbc_true_dist(metric, best_d[o])
-        comptime if KNN_HOST_SABOTAGE:
-            # THE VALUE ARM (see KNN_HOST_SABOTAGE), after the root.
-            reported = host_sabotage_value_flip(reported)
         out_dist[q * k + o] = reported
 
 

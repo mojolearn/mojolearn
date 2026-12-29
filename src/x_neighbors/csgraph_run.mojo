@@ -67,7 +67,7 @@ from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from dbscan.impl.adjgraph.algo import exclusive_scan, scan_blocks_needed
 from x_decomp.graph_cells import sp_row, SP_NO_PRED
 from spectral.lap_cells import lap_degree, lap_sqrt_one, lap_scale_div, lap_normed_diag
-from hierarchy.checks.edge_order import weight_order_key, triple_less, LINK_SAB_NONE
+from hierarchy.checks.edge_order import weight_order_key, triple_less
 
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
@@ -2115,7 +2115,7 @@ def csg_minimum_spanning_tree(g: CsgGraph) raises -> CsgCsr:
             # the hierarchy family's Boruvka (its single-linkage and HDBSCAN trees'), every tie by THE MST order
             var color = ctx.enqueue_create_buffer[DType.int32](n)
             var tree = mst(ctx, arcs.rp, arcs.adj, arcs.wt, n, arcs.count, color, symmetrize_output=False,
-                           initialize_colors=True, iterations=0, tpb=CSG_TPB, sabotage=LINK_SAB_NONE)
+                           initialize_colors=True, iterations=0, tpb=CSG_TPB)
             m = tree.n_edges
             if m > n - 1:
                 raise Error("RuntimeError: mojolearn: minimum_spanning_tree: the solver returned " + String(m)

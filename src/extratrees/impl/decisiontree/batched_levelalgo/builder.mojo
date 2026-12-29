@@ -187,7 +187,6 @@ from checks.numerics import (
     identical_mul,
 )
 from ensemble.best_first import (
-    BESTFIRST_SAB_NONE,
     BestFirstHeap,
     BestFirstRecord,
     bestfirst_before,
@@ -398,9 +397,8 @@ def max_nodes(max_depth: Int32) -> Int:
 #   would. That is unavoidable -- sklearn expands whichever one its heap
 #   happens to surface -- and it is the price of having a rule at all.
 # GATED, and the gate is shown capable of failing:
-#   extratrees/checks/sabotage/w1084b_bestfirst_tie_max_idx.patch flips the
-#   third arm and the pop order must move; w1084b_bestfirst_fifo.patch drops
-#   the key entirely and the tree must move.
+#   the arm w1084ea_frontier_tie flips the third arm and the pop order must
+#   move; w1084ea_frontier_fifo drops the key entirely and the tree must move.
 # ==========================================================================
 
 
@@ -483,10 +481,6 @@ struct FrontierRecord(BestFirstRecord):
     @always_inline
     def bf_key(self) -> Float32:
         return self.key
-
-    @always_inline
-    def bf_gain(self) -> Float32:
-        return Float32(self.split.best_metric_val)
 
     @always_inline
     def bf_tree(self) -> Int32:
@@ -842,7 +836,6 @@ struct NodeQueue[dtype: DType](Movable):
                 frontier_key(split.best_metric_val, size, total),
                 tree_id,
             ),
-            BESTFIRST_SAB_NONE,
         )
         return True
 
@@ -862,7 +855,7 @@ struct NodeQueue[dtype: DType](Movable):
                 + " leaves against max_leaf_nodes "
                 + String(self.params.max_leaf_nodes)
             )
-        return self.frontier.pop(BESTFIRST_SAB_NONE)
+        return self.frontier.pop()
 
     def bestfirst_expand(
         mut self, item: NodeWorkItem, split: Split
@@ -6835,9 +6828,7 @@ def et_bf_frontier_cap(
     and the leaf count never passes `max_leaf_nodes` (nor the tree's rows,
     each leaf holding at least one). Plus slack."""
     var cap = Int(slot_rows)
-    if Int(
-        params.max_leaf_nodes
-    ) < cap:
+    if Int(params.max_leaf_nodes) < cap:
         cap = Int(params.max_leaf_nodes)
     if cap < 1:
         cap = 1
@@ -7002,7 +6993,6 @@ def et_bf_pop_kernel[
         if best < 0 or bestfirst_before(
             f_rec[unsafe_offset = base + i],
             f_rec[unsafe_offset = base + best],
-            BESTFIRST_SAB_NONE,
         ):
             best = i
         i += TPB
@@ -7018,7 +7008,6 @@ def et_bf_pop_kernel[
                 or bestfirst_before(
                     f_rec[unsafe_offset = base + o],
                     f_rec[unsafe_offset = base + m],
-                    BESTFIRST_SAB_NONE,
                 )
             ):
                 sh_best[unsafe_offset=tid] = Int32(o)
@@ -7124,10 +7113,7 @@ def _et_bf_expand_body[MONO: Bool](
     g_meta[unsafe_offset = (gl + 1) * ETL_META_INTS + 3] = nr
     comptime if MONO:
         et_mono_expand(arena_bounds, mono_cst, gpos, gl, sp)
-    var budget = (
-        leaves < max_leaf_nodes
-    )
-    if not budget:
+    if leaves >= max_leaf_nodes:
         return
     var cuml_ok = max_leaves == Int32(-1) or leaves < max_leaves
     if d1 < max_depth and nl >= min_samples_split and cuml_ok:

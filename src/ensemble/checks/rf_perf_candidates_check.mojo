@@ -3,12 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """DEVIATIONS 2010 / 2011 / 2012 -- the 2026-09-01 RF perf candidates.
 
-    tools/with_build_lock.sh pixi run mojo run -I . \\
-        ensemble/checks/rf_perf_candidates_check.mojo
-
-RUN 2026-09-01, ALL ARMS GREEN (G0-G2, H1-H3, S1-S2), Apple M4, serial
-niced, at commit `1790aea1`; the gate record is in `archive/plans/ensemble/PLAN.md`. The
-command above is the maintainer's. STILL ONE APPLE M4.
+Its TestSuite entry is checks/native_tests/ensemble_rf_perf_candidates_check.mojo.
 
 WHAT THIS CHECK IS FOR, and why it cannot lean on the forest. All three
 candidates are chosen precisely because the FOREST cannot move under
@@ -17,8 +12,8 @@ them (integer/fixed-point accumulation over an unchanged multiset), so
 build where the candidate arm silently compiled out would hold the
 fingerprints too. Reach therefore comes from arms that watch the
 MECHANISM: the sorted buffer itself (2010), the coarse workload table
-actually driving multi-iteration strides (2011), and a flush sabotage
-whose predicted movement is UNDERCOUNT-ONLY (2012).
+actually driving multi-iteration strides (2011), and the fault arms
+below, under each of which this check must fail.
 
 Fixture discipline is `builder_kernels_check.mojo`'s: hashed values per
 (row, column), ragged node batch, host expectations computed in a
@@ -27,6 +22,8 @@ per cell.
 
 THE ARMS
 
+  T.  The column tiles (TILE 2 fine, TILE 4 coarse with a tail) == host
+      tally per cell.
   G0. BASELINE, binned shared, TPB-granular table (cuML's mapping) ==
       host tally per cell. Proves the fixture and the expected array
       before either candidate is asked anything.
@@ -44,14 +41,14 @@ THE ARMS
   H2. DEVIATION 2012 fallback: SMEM_BIN_SLOTS too small for 4 copies
       (but big enough for 1) still == host tally -- the p_live=1
       dispatch is a named arm, not a hope.
-  H3. SABOTAGE (2012 reach): SMEM_COPIES=4 with sabotage=4 (flush sums
-      copy 0 alone) must MOVE, and every moved cell must UNDERCOUNT
-      (got < want; got > want anywhere fails the arm) -- the predicted
-      movement, not "non-zero".
   S1. DEVIATION 2010: hashed keys, device sort, read back ascending AND
       the same multiset (per-value counts).
-  S2. SABOTAGE (2010 reach): sabotage=1 drops the top two passes; on a
-      fixture spanning those bits the output must NOT be ascending.
+
+THE FAULT ARMS (patches under ensemble/sabotage/, rows in
+tools/identity_lanes/trees.checks): w1084ea_hist_tile_bin_zero (T),
+w1084ea_hist_binned_bin_zero (G0, G1), w1084ea_hist_flush_first_copy (H1:
+the cells undercount) and w1084ea_row_sort_two_passes_short (S1: the keys
+span the two bits it leaves unsorted).
 """
 
 from std.math import ceildiv
@@ -427,7 +424,7 @@ def expected_histogram(fx: Fixture) -> List[UInt32]:
 
 
 def run_histogram_arm[
-    sabotage: Int = 0, SMEM_COPIES: Int = 1, SMEM_SLOTS: Int = 4096, TILE: Int = 0
+    SMEM_COPIES: Int = 1, SMEM_SLOTS: Int = 4096, TILE: Int = 0
 ](
     ctx: DeviceContext,
     mut fx: Fixture,
@@ -447,7 +444,7 @@ def run_histogram_arm[
         ctx, HistogramArgs[ObjT](fx.dataset(), fx.quantiles(), obj^)
     )
     comptime if TILE > 0:
-        ctx.enqueue_function[build_histograms_binned_columns_kernel[ObjT, TPB, TILE, SMEM_SLOTS, False, sabotage, SMEM_COPIES]](
+        ctx.enqueue_function[build_histograms_binned_columns_kernel[ObjT, TPB, TILE, SMEM_SLOTS, False, SMEM_COPIES]](
             argsp.unsafe_origin_cast[MutAnyOrigin](),
             hists.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_bitcast[BinT](),
             Int32(MAX_N_BINS), fx.wi_ptr().unsafe_origin_cast[MutAnyOrigin](),
@@ -461,7 +458,6 @@ def run_histogram_arm[
             ObjT,
             TPB=TPB,
             SMEM_BIN_SLOTS=SMEM_SLOTS,
-            sabotage=sabotage,
             SMEM_COPIES=SMEM_COPIES,
         ](
             ctx,
@@ -510,7 +506,7 @@ def compare_cells(
     return wrong
 
 
-def main() raises:
+def run_checks() raises:
     var ctx = DeviceContext()
     var fx = Fixture(ctx)
     var want = expected_histogram(fx)
@@ -521,14 +517,6 @@ def main() raises:
     failures += compare_cells("columns2-fine", tiled2, want)
     var tiled4 = run_histogram_arm[TILE=4](ctx, fx, True, False)
     failures += compare_cells("columns4-coarse-tail", tiled4, want)
-    var broken = run_histogram_arm[TILE=4, sabotage=3](ctx, fx, True, False)
-    var tile_moved = 0
-    for cell in range(len(want)):
-        if broken[cell] != want[cell]:
-            tile_moved += 1
-    if tile_moved == 0:
-        raise Error("tiled constant-bin negative control did not move")
-    print("columns4 constant-bin negative control moved", tile_moved, "cells")
 
     # ---- G0: baseline (fine table, shared + global) ---------------------
     var g0s = run_histogram_arm(ctx, fx, False, False)
@@ -592,31 +580,7 @@ def main() raises:
     )
     failures += compare_cells("H2-shared-copies4-fallback(2012)", h2, want)
 
-    # ---- H3: 2012 sabotage -- flush drops copies 1..3: UNDERCOUNT only --
-    var h3 = run_histogram_arm[sabotage=4, SMEM_COPIES=4](
-        ctx, fx, False, False
-    )
-    var moved = 0
-    var overcount = 0
-    for i in range(len(want)):
-        if h3[i] != want[i]:
-            moved += 1
-            if h3[i] > want[i]:
-                overcount += 1
-    if moved > 0 and overcount == 0:
-        print(
-            "  arm H3-sabotage(2012) OK:", moved,
-            "cells moved, every one an undercount (reach proven)"
-        )
-    else:
-        print(
-            "  arm H3-sabotage(2012) FAILED: moved", moved,
-            "overcounts", overcount,
-            "(predicted: moved > 0, overcounts == 0)"
-        )
-        failures += 1
-
-    # ---- S1/S2: DEVIATION 2010's sort ----------------------------------
+    # ---- S1: DEVIATION 2010's sort -------------------------------------
     comptime SORT_N = 4000
     comptime SORT_BOUND = 5000
     var keys_host = List[Int32]()
@@ -663,32 +627,6 @@ def main() raises:
     else:
         print("  arm S1-sort(2010) FAILED:", s1_bad, "violations")
         failures += s1_bad
-
-    # S2 -- the sabotaged sort must NOT be ascending.
-    upload_i32(ctx, rows, keys_host)
-    sort_selected_rows[sabotage=1](
-        ctx, rows, SORT_N, SORT_BOUND, scratch_keys, scratch_off, scratch_bs
-    )
-    ctx.synchronize()
-    var s2_inversions = 0
-    with rows.map_to_host() as h:
-        var prev = Int32(-1)
-        for i in range(SORT_N):
-            if h[i] < prev:
-                s2_inversions += 1
-            prev = h[i]
-    if s2_inversions > 0:
-        print(
-            "  arm S2-sabotage(2010) OK:", s2_inversions,
-            "inversions with the top two passes dropped (reach proven)"
-        )
-    else:
-        print(
-            "  arm S2-sabotage(2010) FAILED: sabotaged sort came back"
-            " ascending -- the sort is not reached or the fixture does"
-            " not span the dropped bits"
-        )
-        failures += 1
 
     _ = rows^
     _ = scratch_keys^

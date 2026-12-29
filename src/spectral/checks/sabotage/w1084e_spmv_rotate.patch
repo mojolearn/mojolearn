@@ -1,0 +1,17 @@
+--- a/spectral/impl/sparse/solver/detail/lanczos.mojo
++++ b/spectral/impl/sparse/solver/detail/lanczos.mojo
+@@ -305,5 +305,6 @@
+     var hi = Int(indptr.unsafe_load(r + 1))
+     var acc = Float32(0.0)
+-    for j in range(lo, hi):
++    for jj in range(lo, hi):
++        var j = lo + (Int(block_idx.x) + jj - lo) % (hi - lo)  # SABOTAGE w1084e-spmv-rotate (was -D MOJOLEARN_SPECTRAL_SABOTAGE_SPMV_ROTATE): the row's start moves with the block
+         acc = ftz(
+             identical_mul_add(
+@@ -343,5 +344,5 @@
+     if live:
+         var hi = Int(indptr.unsafe_load(r + 1))
+-        var j = Int(indptr.unsafe_load(r)) + lane
++        var j = Int(indptr.unsafe_load(r)) + ((lane + Int(block_idx.x)) % SPMV_LANES)  # SABOTAGE w1084e-spmv-rotate: the lanes move with the block
+         while j < hi:
+             acc = ftz(

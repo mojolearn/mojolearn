@@ -6,7 +6,6 @@ stage's items in ascending t, the same driver, so its bits are the device's
 by construction. CPU-only installs and the verification digests only."""
 from std.memory import bitcast
 from x_neighbors.items import FP, IP
-from x_neighbors.host_ops import X_NEIGHBORS_HOST_SABOTAGE
 from x_neighbors.graph_par import (
     GA, GExec, Lay, LP, FPU, IPU, LPU, GP_NST, gp_item, pr_drive, lv_drive, pr_drive_csr, lv_drive_csr,
     ld_drive, ld_drive_csr, sn_drive, pg_drive, sr_drive, ph_drive, sr_cut_drive,
@@ -173,10 +172,6 @@ def pr_iterate_cpu(
     var ex = GraphCpu(a)
     pr_drive(ex, n, max_iter, thr, binary, alpha, x, p, dw, info, history)
     _ = ex^
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        if n > 0:
-            var px = FP(unsafe_from_address=x)
-            px.unsafe_store(0, px.unsafe_load(0) + Float32(1e-3))
 
 
 def op_louvain(a: Int, labels: Int, info: Int, n: Int, max_level: Int, resolution: Float32,
@@ -185,9 +180,6 @@ def op_louvain(a: Int, labels: Int, info: Int, n: Int, max_level: Int, resolutio
     var ex = GraphCpu(a)
     lv_drive(ex, n, max_level, resolution, threshold, labels, info, history)
     _ = ex^
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        var pi = FP(unsafe_from_address=info)
-        pi.unsafe_store(0, pi.unsafe_load(0) + Float32(1e-3))
 
 
 def op_pr_csr(
@@ -201,10 +193,6 @@ def op_pr_csr(
                  bitcast[DType.float64]((UInt64(thr_hi) << UInt64(32)) | UInt64(thr_lo)), binary, alpha,
                  x, p, dw, x_uniform, p_uniform, dw_uniform, info, history)
     _ = ex^
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        if n > 0:
-            var px = FP(unsafe_from_address=x)
-            px.unsafe_store(0, px.unsafe_load(0) + Float32(1e-3))
 
 
 def op_louvain_csr(
@@ -218,9 +206,6 @@ def op_louvain_csr(
     lv_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, max_level, resolution, threshold, labels, info,
                  history, asym)
     _ = ex^
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        var pi = FP(unsafe_from_address=info)
-        pi.unsafe_store(0, pi.unsafe_load(0) + Float32(1e-3))
 
 
 def op_leiden(a: Int, labels: Int, info: Int, n: Int, n_iterations: Int, quality: Int, seed: Int,
@@ -230,9 +215,6 @@ def op_leiden(a: Int, labels: Int, info: Int, n: Int, n_iterations: Int, quality
     var ex = GraphCpu(a)
     ld_drive(ex, n, n_iterations, quality, seed, resolution, labels, info, history, asym)
     _ = ex^
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        var pi = FP(unsafe_from_address=info)
-        pi.unsafe_store(0, pi.unsafe_load(0) + Float32(1e-3))
 
 
 def op_leiden_csr(
@@ -245,9 +227,6 @@ def op_leiden_csr(
     ld_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, n_iterations, quality, seed, resolution, labels, info,
                  history, asym)
     _ = ex^
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        var pi = FP(unsafe_from_address=info)
-        pi.unsafe_store(0, pi.unsafe_load(0) + Float32(1e-3))
 
 
 def op_snn(
@@ -258,11 +237,6 @@ def op_snn(
     var ex = GraphCpu(0)
     sn_drive(ex, n, nnz, indptr, indices, k_uniform, prune, cap, out_indptr, out_indices, out_data, info)
     _ = ex^
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        var pi = IP(unsafe_from_address=info)
-        if Int(pi.unsafe_load(1)) == 0 and Int(pi.unsafe_load(0)) > 0:
-            var pd = FP(unsafe_from_address=out_data)
-            pd.unsafe_store(0, pd.unsafe_load(0) + Float32(1e-3))
 
 
 def op_paga(a: Int, labels: Int, conn: Int, tree: Int, sizes: Int, info: Int, n: Int, cap: Int) raises:
@@ -270,8 +244,6 @@ def op_paga(a: Int, labels: Int, conn: Int, tree: Int, sizes: Int, info: Int, n:
     var ex = GraphCpu(a)
     pg_drive(ex, n, 0, False, 0, 0, labels, cap, conn, tree, sizes, info)
     _ = ex^
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        _pg_host_sabotage(conn, info)
 
 
 def op_paga_csr(
@@ -282,17 +254,6 @@ def op_paga_csr(
     var ex = GraphCpu(0)
     pg_drive(ex, n, nnz, True, indptr, indices, labels, cap, conn, tree, sizes, info)
     _ = ex^
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        _pg_host_sabotage(conn, info)
-
-
-def _pg_host_sabotage(conn: Int, info: Int):
-    """The family's host negative control on PAGA: the first connectivity
-    word moved when the result was written."""
-    var pi = IP(unsafe_from_address=info)
-    if Int(pi.unsafe_load(1)) == 0 and Int(pi.unsafe_load(0)) > 0:
-        var pc = FP(unsafe_from_address=conn)
-        pc.unsafe_store(0, pc.unsafe_load(0) + Float32(1e-3))
 
 
 def op_size_relabel(labels: Int, n: Int, c: Int) raises:
@@ -311,10 +272,6 @@ def op_phenograph_graph(
     var ex = GraphCpu(0)
     ph_drive(ex, n, nnz, indptr, indices, k_uniform, form, out_indptr, out_indices, out_data, info, dist, squared)
     _ = ex^
-    comptime if X_NEIGHBORS_HOST_SABOTAGE:
-        if Int(IP(unsafe_from_address=info).unsafe_load(0)) > 0:
-            var pd = FP(unsafe_from_address=out_data)
-            pd.unsafe_store(0, pd.unsafe_load(0) + Float32(1e-3))
 
 
 def op_size_relabel_cut(labels: Int, info: Int, n: Int, c: Int, min_size: Int) raises:

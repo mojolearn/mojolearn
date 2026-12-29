@@ -1,7 +1,7 @@
 --- a/metrics/host/metrics_oracle.mojo
 +++ b/metrics/host/metrics_oracle.mojo
-@@ -270,7 +270,7 @@
-                 p = y_true[0] + Int32(1) if p == y_true[0] else y_true[0]
+@@ -209,7 +209,7 @@
+         var p = y_pred[i]
          if y_true[i] == p:
              count += 1
 -    return Float64(count) / Float64(n)
@@ -9,7 +9,7 @@
 
 
  def host_accuracy_score_ptr(
-@@ -310,7 +310,7 @@
+@@ -246,7 +246,7 @@
      var count = Int64(0)
      for task in range(tasks):
          count += partials[task]

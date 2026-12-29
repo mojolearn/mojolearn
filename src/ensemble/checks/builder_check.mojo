@@ -24,7 +24,7 @@ counts that are never equal, so a left/right swap is visible. Expected node
 lists are written out by hand from `builder.cuh:91-143`, node by node, and
 compared per FIELD -- not as a count, not as a digest.
 
-The five arms:
+The seven arms:
 
   A. `IsExpandable` (`:82-88`), each of its three rejections separately.
   B. `Push` (`:91-143`) on a ragged batch: parent rewrite, child order,
@@ -32,32 +32,24 @@ The five arms:
   C. The `max_leaves` budget (`:101`) -- once it is spent the rest of the
      batch is abandoned. NOTE their `break` is an early exit and NOT a
      semantic: `leaf_counter` only increases, so a `continue` reaches the
-     same end state and no fixture can distinguish the two spellings. The
-     first version of this file claimed otherwise; a sabotage measured no
-     movement and was right.
+     same end state and no fixture can distinguish the two spellings.
   D. The workspace and the shared-vs-global dispatch, against an independent
      transcription of `workspaceSize` (`:299-332`) and
      `computeSharedMemoryConfig` (`:522-551`).
   E. `updateWorkloadInfo` (`:393-407`) on a ragged batch, per entry.
+  F. The frontier is a QUEUE: both nodes of a batch split, with different
+     left counts, so the order they are popped in decides which children
+     land at which tree index. (Arm B cannot see it: its batch has an
+     invalid split, so both orders append the same nodes.)
+  G. The two left counts: a child's instance RANGE is cut at `local_nLeft`
+     and its node's count is `global_nLeft` (`:103`, `:113-125`). A single
+     device's fit makes them equal; the splits here do not.
 
-Plus four sabotages, each in the SHIPPED code path via `builder.mojo`'s
-comptime `sabotage` hook -- sabotaging a copy proves nothing about the
-original -- and each with its own predicted movement.
-
-TWO OF THE FIRST FOUR SABOTAGES FAILED, and both failures were defects in
-THIS FILE rather than in the implementation:
-
-  * the `break`-vs-`continue` arm measured nothing, because the two are
-    genuinely equivalent (above). Replaced with one that drops the budget
-    test outright.
-  * the FIFO-vs-LIFO arm measured nothing, because `_build_ragged`'s batch
-    has an INVALID split in it -- so both orders append the same nodes in
-    the same places and the arm was blind. `_build_order_fixture` exists
-    for that arm alone, with both nodes splitting and different left counts.
-
-One remaining sabotage still predicts NO movement, deliberately: swapping
-`local_nLeft` for `global_nLeft` cannot be seen on a single device, and the
-arm records that as a GAP rather than reporting a pass.
+THE FAULT ARMS are patches under `ensemble/sabotage/` (rows in
+tools/identity_lanes/trees.checks), and this check must fail under each:
+w1084ea_node_queue_no_budget (arm C), w1084ea_workload_empty_node_dropped
+(arm E), w1084ea_node_queue_newest_first (arm F) and
+w1084ea_node_queue_global_range (arm G).
 """
 
 from std.math import ceildiv
@@ -163,9 +155,7 @@ def arm_a_is_expandable() raises -> Int:
     return fails
 
 
-def _build_ragged[
-    sab: Int = 0
-]() raises -> NodeQueue[DT, sab]:
+def _build_ragged() raises -> NodeQueue[DT]:
     """One deterministic, deliberately ragged tree build.
 
     Root: 100 rows. Batch 1 splits it 30/70. Batch 2 gets both children:
@@ -187,7 +177,7 @@ def _build_ragged[
     Ranges: 0:[0,100) 1:[0,30) 2:[30,100) 3:[30,55) 4:[55,100)
             5:[55,75) 6:[75,100)
     """
-    var q = NodeQueue[DT, sab](_params(8, -1, 30, 16), 64, 100, Int32(1))
+    var q = NodeQueue[DT](_params(8, -1, 30, 16), 64, 100, Int32(1))
 
     # batch 1
     var b1 = q.pop()
@@ -571,21 +561,18 @@ def arm_e_workload() raises -> Int:
     return fails
 
 
-def _build_order_fixture[
-    sab: Int = 0
-]() raises -> NodeQueue[DT, sab]:
-    """A tree whose shape depends on the FRONTIER ORDER.
+def arm_f_frontier_order() raises -> Int:
+    """`builder.cuh:73-74`: `Pop` takes from the FRONT.
 
-    `_build_ragged` cannot see the order, because one of its two batch-2
-    nodes has an invalid split and contributes no children -- so FIFO and
-    LIFO append the same nodes in the same places. That was a real hole and
-    a sabotage found it.
+    Root 100 rows splits 40/60, and BOTH children split: the first item of
+    the batch takes 7 rows left, the second 18. Oldest first, the 40-row
+    node is that first item, so the seven nodes hold
 
-    Here BOTH batch-2 nodes split, with DIFFERENT left counts, so the order
-    they are processed in decides which child lands at tree index 3 and
-    which at index 5.
+        100, 40, 60, 7, 33, 18, 42
+
+    Newest first, the 60-row node is, and indices 4 and 6 hold 53 and 22.
     """
-    var q = NodeQueue[DT, sab](_params(8, -1, 2, 16), 64, 100, Int32(1))
+    var q = NodeQueue[DT](_params(8, -1, 2, 16), 64, 100, Int32(1))
     var b1 = q.pop()
     var s1 = List[SplitSummary[DT]]()
     s1.append(_split(True, 0, 1.0, 40))
@@ -594,121 +581,70 @@ def _build_order_fixture[
     var b2 = q.pop()
     var s2 = List[SplitSummary[DT]]()
     for i in range(len(b2)):
-        # left count keyed to the node's own size, so the two differ
         s2.append(_split(True, i + 1, Float32(i) + 2.0, 7 + i * 11))
     q.push_replay(b2, s2)
-    return q^
 
-
-def arm_f_sabotage() raises -> Int:
-    """One corruption per mechanism, in the shipped path, each predicted."""
+    var want = [100, 40, 60, 7, 33, 18, 42]
+    if len(q.tree.sparsetree) != len(want):
+        print(
+            "  arm F FAILED: expected 7 nodes, got", len(q.tree.sparsetree)
+        )
+        return 1
     var fails = 0
-    var base = _build_ragged()
+    for i in range(len(want)):
+        if Int(q.tree.sparsetree[i].InstanceCount()) != want[i]:
+            fails += 1
+            print(
+                "  arm F node", i, "count",
+                q.tree.sparsetree[i].InstanceCount(), "want", want[i],
+            )
+    if fails == 0:
+        print("  arm F OK: the batch was popped oldest first, 7 counts")
+    return fails
 
-    # (i) DROP the max_leaves budget test. Predicted: MOVES -- more nodes,
-    #     because the batch keeps splitting past the budget. (The first
-    #     version of this arm swapped `break` for `continue` and measured
-    #     nothing; that was correct and is recorded in builder.mojo.)
-    var qc = NodeQueue[DT, 1](_params(8, 3, 2, 16), 64, 100, Int32(1))
-    var b1 = qc.pop()
+
+def arm_g_local_and_global_left() raises -> Int:
+    """`builder.cuh:103`, `:113-125`: 40 of the root's 100 rows go left in
+    all, 37 of them on this device. The children's counts are 40 and 60;
+    their ranges are [0, 37) and [37, 100)."""
+    var q = NodeQueue[DT](_params(8, -1, 2, 16), 64, 100, Int32(1))
+    var b1 = q.pop()
     var s1 = List[SplitSummary[DT]]()
-    s1.append(_split(True, 0, 1.0, 40))
-    qc.push_replay(b1, s1)
-    var b2 = qc.pop()
-    var s2 = List[SplitSummary[DT]]()
-    s2.append(_split(True, 1, 2.0, 10))
-    s2.append(_split(True, 2, 3.0, 20))
-    qc.push_replay(b2, s2)
-    if len(qc.tree.sparsetree) == 5:
-        fails += 1
-        print(
-            "  arm F(i) FAILED: dropping the max_leaves budget still gave 5"
-            " nodes, so arm C cannot see the budget at all"
+    s1.append(
+        SplitSummary[DT](
+            True, Int32(0), Float32(1.0), Float32(0.5),
+            Int64(40),  # global_n_left
+            Int64(37),  # local_n_left
+            False, Int64(0),
         )
-    else:
-        print(
-            "  arm F(i) OK: dropping the max_leaves budget gave",
-            len(qc.tree.sparsetree), "nodes where the budget gives 5",
-        )
+    )
+    q.push_replay(b1, s1)
 
-    # (ii) instance range from global_nLeft instead of local_nLeft.
-    #      Predicted: NO movement, because on a single device the two are
-    #      equal by construction. Recorded as a GAP, not a pass.
-    var q2 = _build_ragged[2]()
-    var moved2 = 0
-    for i in range(min(len(q2.node_instances_), len(base.node_instances_))):
+    var want_count = [40, 60]
+    var want_begin = [0, 37]
+    var want_range = [37, 63]
+    if len(q.tree.sparsetree) != 3:
+        print(
+            "  arm G FAILED: expected 3 nodes, got", len(q.tree.sparsetree)
+        )
+        return 1
+    var fails = 0
+    for i in range(2):
+        var r = q.node_instances_[i + 1]
         if (
-            q2.node_instances_[i].begin != base.node_instances_[i].begin
-            or q2.node_instances_[i].count != base.node_instances_[i].count
+            Int(q.tree.sparsetree[i + 1].InstanceCount()) != want_count[i]
+            or r.begin != want_begin[i]
+            or r.count != want_range[i]
         ):
-            moved2 += 1
-    if moved2 != 0:
-        fails += 1
-        print(
-            "  arm F(ii) FAILED: swapping local_nLeft for global_nLeft moved",
-            moved2,
-            "ranges, but this fixture sets them equal, so something else"
-            " differs between those paths",
-        )
-    else:
-        print(
-            "  arm F(ii) OK: swapping local_nLeft for global_nLeft moved 0"
-            " ranges, as predicted -- RECORDED AS A GAP: nothing here can"
-            " tell the two counts apart, and only a multi-rank build could."
-        )
-
-    # (iii) FIFO -> LIFO. Predicted: MOVES -- a different tree, same splits.
-    #       Run on _build_order_fixture, NOT _build_ragged: the ragged one
-    #       has an invalid split in the batch, so both orders append the same
-    #       nodes in the same places and the arm was blind. The sabotage
-    #       found that hole.
-    var ord_base = _build_order_fixture()
-    var q3 = _build_order_fixture[3]()
-    var moved3 = 0
-    if len(q3.tree.sparsetree) != len(ord_base.tree.sparsetree):
-        moved3 += 1
-    else:
-        for i in range(len(ord_base.tree.sparsetree)):
-            if (
-                q3.tree.sparsetree[i].InstanceCount()
-                != ord_base.tree.sparsetree[i].InstanceCount()
-            ):
-                moved3 += 1
-    if moved3 == 0:
-        fails += 1
-        print(
-            "  arm F(iii) FAILED: popping from the BACK produced the same"
-            " tree, so this fixture cannot see the frontier order"
-        )
-    else:
-        print(
-            "  arm F(iii) OK: popping from the back moved the tree in",
-            moved3, "places -- the deque order is load-bearing",
-        )
-
-    # (iv) drop `max(..., 1)` in updateWorkloadInfo. Predicted: the EMPTY
-    #      node loses its block and the grid is short by exactly one.
-    var items = List[NodeWorkItem]()
-    var counts = [0, 1, 128, 129, 500]
-    for i in range(len(counts)):
-        items.append(NodeWorkItem(i, Int32(2), InstanceRange(0, counts[i])))
-    var wl4 = List[WorkloadInfo]()
-    for _ in range(16):
-        wl4.append(WorkloadInfo(Int32(-1), Int32(-1), Int32(-1)))
-    var n4 = update_workload_info_host[4](items, wl4.unsafe_ptr())
-    _ = wl4^
-    if n4 != 8:
-        fails += 1
-        print(
-            "  arm F(iv) FAILED: dropping max(...,1) gave", n4,
-            "blocks, expected exactly 8 (one fewer than 9)",
-        )
-    else:
-        print(
-            "  arm F(iv) OK: dropping max(...,1) dropped the empty node's"
-            " block, 9 -> 8, so that node would never be visited"
-        )
-
+            fails += 1
+            print(
+                "  arm G node", i + 1, "count",
+                q.tree.sparsetree[i + 1].InstanceCount(), "want",
+                want_count[i], "; range [", r.begin, ",", r.count,
+                ") want [", want_begin[i], ",", want_range[i], ")",
+            )
+    if fails == 0:
+        print("  arm G OK: counts from global_nLeft, ranges from local_nLeft")
     return fails
 
 
@@ -721,7 +657,8 @@ def run_checks() raises:
     fails += arm_c_max_leaves_break()
     fails += arm_d_workspace_and_smem()
     fails += arm_e_workload()
-    fails += arm_f_sabotage()
+    fails += arm_f_frontier_order()
+    fails += arm_g_local_and_global_left()
     if fails == 0:
         print("builder_check: ALL OK")
     else:

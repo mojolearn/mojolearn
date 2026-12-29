@@ -44,7 +44,6 @@ source-patch sabotage arm that makes its check fail
 (`checks/sabotage/`, paired with its driver in
 `tools/identity_lanes/cluster.checks`; `python3 tools/ops/native_fault_runner.py --checks
 tools/identity_lanes/cluster.checks`
-applies, runs and reverses each). The host binding's negative control
-is `-D MOJOLEARN_HOST_SABOTAGE=1` (the `REV` arm of the bodies).
+applies, runs and reverses each).
 
 What is not carried is in `NOT_IMPLEMENTED.tsv`.

@@ -47,7 +47,7 @@ reported by its point and refused by name (DEVIATION 1607's rule).
 from core.classical_fast_nvamd import CF_IDN_SMR_RADIX_RANK
 from core.classical_identical_controls.graph_controls import KNN_DIRECT_DISTANCE
 from checks.numerics import identical_sqrt
-from hdbscan.checks.hdbscan_sabotage import mr_scale, mr_max3
+from hdbscan.impl.detail.mr_ops import mr_scale, mr_max3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
@@ -65,7 +65,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from core.row_norms import NORM_TPB, row_norm_kernel, enqueue_row_norms
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
 from hdbscan.impl.detail.sparse_mr import mr_edge_weight
 from hdbscan.impl.detail.metric_table import MetricTable, metric_table_listed, mt_dp, mt_per_launch
 from hdbscan.impl.detail.metric_table_cells import mt_edge, mt_get, mt_nonfinite, mt_put
@@ -93,11 +92,11 @@ comptime SMR_KEY_MIN: Int32 = -0x7FFFFFFF - 1
 
 
 @always_inline
-def _c30_mr_edge_weight(acc: Float32, na: Float32, nb: Float32, ca: Float32, cb: Float32, inv_alpha: Float32, sabotage: Int32) -> Float32:
+def _c30_mr_edge_weight(acc: Float32, na: Float32, nb: Float32, ca: Float32, cb: Float32, inv_alpha: Float32) -> Float32:
     # Tried 2026-10-08 (MOJOLEARN_GRAPH_DIRECT_DISTANCE, run ge123e6f9): (x-y)^2 distances for HDBSCAN's mutual-reachability
     # MST and the linkage tile; NV/AMD hdbscan istella 1.76x/1.70x, taxi 1.14x/1.16x SLOWER -> deleted. Recoverable at
     # main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-    return mr_edge_weight(acc,na,nb,ca,cb,inv_alpha,sabotage)
+    return mr_edge_weight(acc,na,nb,ca,cb,inv_alpha)
 
 
 def sparse_mr_search_kernel(
@@ -116,7 +115,6 @@ def sparse_mr_search_kernel(
     j1_in: Int32,
     slice_in: Int32,
     inv_alpha: Float32,
-    sabotage: Int32,
 ):
     """Cell `(s, t)`: the cheapest edge from listed point `todo[t]` to a
     point of another component among `j` in slice `s` of `[j0, j1)`.
@@ -153,7 +151,7 @@ def sparse_mr_search_kernel(
             # MST and the linkage tile; NV/AMD hdbscan istella 1.76x/1.70x, taxi 1.14x/1.16x SLOWER -> deleted. Recoverable at
             # main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
             acc = ftz(identical_mul_add(ftz(xt[unsafe_offset=f * m + i]), ftz(x[unsafe_offset=j * d + f]), acc))
-        var v = _c30_mr_edge_weight(acc, ni, norms[unsafe_offset=j], cri, core[unsafe_offset=j], inv_alpha, sabotage)
+        var v = _c30_mr_edge_weight(acc, ni, norms[unsafe_offset=j], cri, core[unsafe_offset=j], inv_alpha)
         if (bitcast[DType.uint32](v) & 0x7F800000) == 0x7F800000:
             bad = True
             continue
@@ -238,7 +236,6 @@ def sparse_mr_search_tiled_kernel(
     j1_in: Int32,
     slice_in: Int32,
     inv_alpha: Float32,
-    sabotage: Int32,
 ):
     """Cells `(s, t)` for the SMR_TI listed points of this block: the same
     answer as `sparse_mr_search_kernel`'s cell, every cell written."""
@@ -359,7 +356,7 @@ def sparse_mr_search_tiled_kernel(
                     if ci[r] >= 0 and cj != ci[r]:
                         var v = _c30_mr_edge_weight(
                             acc[r * SMR_RJ + c], ni[r], nj_s[unsafe_offset=jj],
-                            cri[r], crj_s[unsafe_offset=jj], inv_alpha, sabotage,
+                            cri[r], crj_s[unsafe_offset=jj], inv_alpha,
                         )
                         if (bitcast[DType.uint32](v) & 0x7F800000) == 0x7F800000:
                             bad[r] = True
@@ -570,7 +567,7 @@ def smr_init_kernel(
 #: recomputed distance differs from the stored one in a bit, when a weight is
 #: non-finite (the search then refuses it by name), or when v* >= d_kk. The
 #: same MST: bits none. Cost: m x kk x d multiply-adds (the list) against the
-#: listed share of round 1's m x m x d. Off with a trace, sabotage, a direct-
+#: listed share of round 1's m x m x d. Off with a trace, a direct-
 #: distance build or alpha > 1.
 # TOMBSTONE: MOJOLEARN_IDN_HDB_MST_SEED_KNN_OFF (old path: k = min_samples k-NN and the all-points round 1; the seed is the measured default, EXP:2064) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at 3e2ad2e67b.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_HDB_MST_SEED_KNN_OFF.patch; record in docs/TOMBSTONES.md.
@@ -584,7 +581,7 @@ comptime IDN_HDB_MST_SEED_KNN = (
 def smr_seed_knn_kernel(
     pk: _I32P, pj: _I32P, xt: _F32P, x: _F32P, norms: _F32P, core: _F32P,
     knn_d: _F32P, knn_i: _I32P, m_in: Int32, d_in: Int32, kk_in: Int32,
-    inv_alpha: Float32, sabotage: Int32,
+    inv_alpha: Float32,
 ):
     """H2: point i's exact cheapest edge from its kk-slot list when the
     bound in IDN_HDB_MST_SEED_KNN holds; otherwise nothing is written."""
@@ -617,7 +614,7 @@ def smr_seed_knn_kernel(
         if bitcast[DType.uint32](dist) != bitcast[DType.uint32](knn_d[unsafe_offset=base + t]):
             ok = False
             break
-        var v = mr_max3(cri, core[unsafe_offset=j], mr_scale(inv_alpha, dist), sabotage)
+        var v = mr_max3(cri, core[unsafe_offset=j], mr_scale(inv_alpha, dist))
         if (bitcast[DType.uint32](v) & 0x7F800000) == 0x7F800000:
             ok = False
             break
@@ -1101,7 +1098,6 @@ def _search(
     m: Int,
     d: Int,
     inv_alpha: Float32,
-    sabotage: Int32,
     launch_macs: Int,
 ) raises -> Int:
     """Exact cheapest other-component edge of every listed point
@@ -1163,7 +1159,7 @@ def _search(
                 sb.key_d.unsafe_ptr(), sb.j_d.unsafe_ptr(), xt_d.unsafe_ptr(),
                 norms_d.unsafe_ptr(), core_d.unsafe_ptr(), comp_d.unsafe_ptr(),
                 sb.todo_d.unsafe_ptr(), Int32(m), Int32(d), Int32(n_todo),
-                Int32(j0), Int32(j1), Int32(sl), inv_alpha, sabotage,
+                Int32(j0), Int32(j1), Int32(sl), inv_alpha,
                 grid_dim=(i_tiles, n_s, 1), block_dim=(SMR_TX, SMR_TY, 1),
             )
         else:
@@ -1172,7 +1168,7 @@ def _search(
                 xt_d.unsafe_ptr(), x.unsafe_ptr(), norms_d.unsafe_ptr(),
                 core_d.unsafe_ptr(), comp_d.unsafe_ptr(), sb.todo_d.unsafe_ptr(),
                 Int32(m), Int32(d), Int32(n_todo), Int32(j0), Int32(j1),
-                Int32(sl), inv_alpha, sabotage,
+                Int32(sl), inv_alpha,
                 grid_dim=(tgrid, n_s, 1),
                 block_dim=(SPARSE_MR_TPB, 1, 1),
             )
@@ -1211,7 +1207,7 @@ def _search(
 
 def sparse_mr_search_table_kernel(
     out_key: _I32P, out_j: _I32P, cells: _F32P, core: _F32P, comp: _I32P, todo: _I32P, m_in: Int32, n_todo_in: Int32,
-    slice_in: Int32, whole: Int32, inv_alpha: Float32, sabotage: Int32,
+    slice_in: Int32, whole: Int32, inv_alpha: Float32,
 ):
     """Cell (s, t): the cheapest edge from listed point todo[t] to a point of another component among the columns of
     slice s, j ascending under a strict `<` (`sparse_mr_search_kernel`'s rule). The point's row is slot todo[t] of a
@@ -1234,7 +1230,7 @@ def sparse_mr_search_table_kernel(
     for j in range(ja, jb):  # native data loop (one slice of one point's row)
         if mt_get(comp, j) == ci:
             continue
-        var v = mt_edge(cri, mt_get(core, j), mt_get(cells, base + j), inv_alpha, sabotage)
+        var v = mt_edge(cri, mt_get(core, j), mt_get(cells, base + j), inv_alpha)
         if mt_nonfinite(v):
             bad = True
             continue
@@ -1250,7 +1246,7 @@ def sparse_mr_search_table_kernel(
 def _search_table(
     ctx: DeviceContext, mut sb: _Search, mut table: MetricTable, core_d: DeviceBuffer[DType.float32],
     comp_d: DeviceBuffer[DType.int32], pk_d: DeviceBuffer[DType.int32], pj_d: DeviceBuffer[DType.int32],
-    st_d: DeviceBuffer[DType.int32], n_todo: Int, m: Int, inv_alpha: Float32, sabotage: Int32,
+    st_d: DeviceBuffer[DType.int32], n_todo: Int, m: Int, inv_alpha: Float32,
 ) raises:
     """`_search` over the distance table: the listed points in runs of as many as the table holds and one launch may
     read, each run's rows made to stand in the table, searched in slices of the columns, the slices folded and merged by
@@ -1271,7 +1267,7 @@ def _search_table(
         ctx.enqueue_memset(poison, SMR_POISON_J)
         ctx.enqueue_function[sparse_mr_search_table_kernel](
             mt_dp(sb.key_d), mt_dp(sb.j_d), mt_dp(table.cells[0]), mt_dp(core_d), mt_dp(comp_d), mt_dp(todo), Int32(m),
-            Int32(count), Int32(sl), Int32(1 if table.whole() else 0), inv_alpha, sabotage,
+            Int32(count), Int32(sl), Int32(1 if table.whole() else 0), inv_alpha,
             grid_dim=(grid, n_s, 1), block_dim=(SPARSE_MR_TPB, 1, 1),
         )
         ctx.enqueue_function[smr_fold_slices_kernel](
@@ -1416,7 +1412,6 @@ def sparse_mr_mst_device(
     mut mst_rows: DeviceBuffer[DType.int32],
     mut mst_cols: DeviceBuffer[DType.int32],
     mut mst_weights: DeviceBuffer[DType.float32],
-    sabotage: Int32 = HDB_SAB_NONE,
     launch_macs: Int = SPARSE_MR_LAUNCH_MACS,
     knn_d_addr: Int = 0,
     knn_i_addr: Int = 0,
@@ -1434,7 +1429,7 @@ def sparse_mr_mst_device(
     var none = MetricTable()
     return mr_mst_device[False](
         ctx, x, none, core_d, m, d, inv_alpha, mst_rows, mst_cols, mst_weights,
-        sabotage, launch_macs, knn_d_addr, knn_i_addr, knn_k,
+        launch_macs, knn_d_addr, knn_i_addr, knn_k,
     )
 
 
@@ -1449,7 +1444,6 @@ def mr_mst_device[TABLED: Bool](
     mut mst_rows: DeviceBuffer[DType.int32],
     mut mst_cols: DeviceBuffer[DType.int32],
     mut mst_weights: DeviceBuffer[DType.float32],
-    sabotage: Int32 = HDB_SAB_NONE,
     launch_macs: Int = SPARSE_MR_LAUNCH_MACS,
     knn_d_addr: Int = 0,
     knn_i_addr: Int = 0,
@@ -1516,13 +1510,13 @@ def mr_mst_device[TABLED: Bool](
     )
     # H2: round 1's resolvable edges from the k-NN list
     comptime if IDN_HDB_MST_SEED_KNN and not TABLED:
-        if knn_k >= 2 and knn_d_addr != 0 and knn_i_addr != 0 and sabotage == HDB_SAB_NONE:
+        if knn_k >= 2 and knn_d_addr != 0 and knn_i_addr != 0:
             ctx.enqueue_function[smr_seed_knn_kernel](
                 pk_d.unsafe_ptr(), pj_d.unsafe_ptr(), xt_d.unsafe_ptr(), x.unsafe_ptr(),
                 norms_d.unsafe_ptr(), core_d.unsafe_ptr(),
                 MutPointer[Float32, MutAnyOrigin](unsafe_from_address=knn_d_addr),
                 MutPointer[Int32, MutAnyOrigin](unsafe_from_address=knn_i_addr),
-                Int32(m), Int32(d), Int32(knn_k), inv_alpha, sabotage,
+                Int32(m), Int32(d), Int32(knn_k), inv_alpha,
                 grid_dim=(g, 1, 1), block_dim=(SMR_DEV_TPB, 1, 1),
             )
     var jumps = 1
@@ -1555,11 +1549,11 @@ def mr_mst_device[TABLED: Bool](
             _read_status(ctx, st_d, st_h)
         var n_a = Int(st_h.unsafe_ptr().unsafe_load(SMR_ST_COUNT))
         comptime if TABLED:
-            _search_table(ctx, sb, table, core_d, comp_d, pk_d, pj_d, st_d, n_a, m, inv_alpha, sabotage)
+            _search_table(ctx, sb, table, core_d, comp_d, pk_d, pj_d, st_d, n_a, m, inv_alpha)
         else:
             _ = _search(
                 ctx, sb, xt_d, x, norms_d, core_d, comp_d, pk_d, pj_d, st_d,
-                n_a, m, d, inv_alpha, sabotage, launch_macs,
+                n_a, m, d, inv_alpha, launch_macs,
             )
         # Phase B: A's exact keys tighten the bounds.
         ctx.enqueue_function[smr_ub_from_a_kernel](
@@ -1578,11 +1572,11 @@ def mr_mst_device[TABLED: Bool](
         _read_status(ctx, st_d, st_h)
         var n_b = Int(st_h.unsafe_ptr().unsafe_load(SMR_ST_COUNT))
         comptime if TABLED:
-            _search_table(ctx, sb, table, core_d, comp_d, pk_d, pj_d, st_d, n_b, m, inv_alpha, sabotage)
+            _search_table(ctx, sb, table, core_d, comp_d, pk_d, pj_d, st_d, n_b, m, inv_alpha)
         else:
             _ = _search(
                 ctx, sb, xt_d, x, norms_d, core_d, comp_d, pk_d, pj_d, st_d,
-                n_b, m, d, inv_alpha, sabotage, launch_macs,
+                n_b, m, d, inv_alpha, launch_macs,
             )
         # Each component's cheapest edge under (key, lo, hi).
         ctx.enqueue_function[smr_cmin_key_kernel](
@@ -1756,7 +1750,6 @@ def sparse_mr_mst(
     m: Int,
     d: Int,
     inv_alpha: Float32,
-    sabotage: Int32 = HDB_SAB_NONE,
     launch_macs: Int = SPARSE_MR_LAUNCH_MACS,
 ) raises -> SparseMst:
     """`sparse_mr_mst_device` read back for a CHECK (the comparison driver
@@ -1765,7 +1758,7 @@ def sparse_mr_mst(
     var cols = ctx.enqueue_create_buffer[DType.int32](m - 1)
     var wts = ctx.enqueue_create_buffer[DType.float32](m - 1)
     var rounds = sparse_mr_mst_device(
-        ctx, x, core_d, m, d, inv_alpha, rows, cols, wts, sabotage,
+        ctx, x, core_d, m, d, inv_alpha, rows, cols, wts,
         launch_macs,
     )
     # cpu3-neighbors: the three edge arrays are copied straight into the

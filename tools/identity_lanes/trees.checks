@@ -6,6 +6,50 @@ xtrees/checks/glue_check.mojo	xtrees/checks/sabotage/seam_5602_order.patch
 xtrees/checks/glue_check.mojo	xtrees/checks/sabotage/seam_5603_libm_exp.patch
 xtrees/checks/glue_check.mojo	xtrees/checks/sabotage/seam_5604_last_max.patch
 xtrees/checks/glue_check.mojo	xtrees/checks/sabotage/seam_5605_nan.patch
+# the order of the groves engine's 32 lane sums, on each column (audit w1084ea; were -D MOJOLEARN_FOREST_GROVES_SABOTAGE
+# and -D MOJOLEARN_FOREST_ROW_THREADS_SABOTAGE)
+checks/native_tests/forest_grove_fold_host.mojo	ensemble/sabotage/w1084ea_host_groves_left_fold.patch
+checks/native_tests/forest_best_first.mojo	ensemble/sabotage/w1084ea_frontier_fifo.patch
+checks/native_tests/forest_best_first.mojo	ensemble/sabotage/w1084ea_frontier_tie.patch
+checks/native_tests/forest_best_first.mojo	ensemble/sabotage/w1084ea_frontier_raw_gain.patch
+checks/native_tests/forest_best_first.mojo	ensemble/sabotage/w1084ea_leaf_budget_early.patch
+checks/native_tests/extratrees_bestfirst_check.mojo	ensemble/sabotage/w1084ea_frontier_fifo.patch	# column: gpu
+checks/native_tests/extratrees_bestfirst_check.mojo	ensemble/sabotage/w1084ea_frontier_tie.patch	# column: gpu
+checks/native_tests/extratrees_bestfirst_check.mojo	ensemble/sabotage/w1084ea_frontier_raw_gain.patch	# column: gpu
+checks/native_tests/extratrees_bestfirst_check.mojo	ensemble/sabotage/w1084ea_leaf_budget_early.patch	# column: gpu
+checks/native_tests/forest_grove_fold_device.mojo	ensemble/sabotage/w1084ea_forest_row_threads_left_fold.patch
+# the random forest's device kernels and its host node queue (audit w1084ea; were `sabotage` parameters of the product
+# files ensemble/{scan_by_key,block_reduce,block_scan,bootstrap_sort,randomforest,oob_device}.mojo and
+# ensemble/decisiontree/batched_levelalgo/{builder,kernels/builder_kernels_impl}.mojo)
+checks/native_tests/ensemble_core_primitives_check.mojo	ensemble/sabotage/w1084ea_scan_no_segment_reset.patch	# column: gpu
+checks/native_tests/ensemble_core_primitives_check.mojo	ensemble/sabotage/w1084ea_scan_no_block_carry.patch	# column: gpu
+checks/native_tests/ensemble_core_primitives_check.mojo	ensemble/sabotage/w1084ea_scan_carry_past_head.patch	# column: gpu
+checks/native_tests/ensemble_core_primitives_check.mojo	ensemble/sabotage/w1084ea_block_reduce_first_warp.patch	# column: gpu
+checks/native_tests/ensemble_core_primitives_check.mojo	ensemble/sabotage/w1084ea_block_scan_no_prefix.patch	# column: gpu
+checks/native_tests/ensemble_core_primitives_check.mojo	ensemble/sabotage/w1084ea_cdf_chunk_restarts.patch	# column: gpu
+checks/native_tests/ensemble_builder_check.mojo	ensemble/sabotage/w1084ea_node_queue_no_budget.patch	# column: gpu
+checks/native_tests/ensemble_builder_check.mojo	ensemble/sabotage/w1084ea_node_queue_newest_first.patch	# column: gpu
+checks/native_tests/ensemble_builder_check.mojo	ensemble/sabotage/w1084ea_node_queue_global_range.patch	# column: gpu
+checks/native_tests/ensemble_builder_check.mojo	ensemble/sabotage/w1084ea_workload_empty_node_dropped.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_hist_block_offset_lost.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_hist_flush_slot_zero.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_hist_search_bin_zero.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_split_count_class_zero.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_cdf_chunk_restarts.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_partition_rank_off_by_one.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_partition_row_skipped.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_partition_copy_back_invalid.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_partition_count_invalid_node.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_scan_no_block_carry.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_leaf_vector_offset.patch	# column: gpu
+checks/native_tests/ensemble_builder_kernels_check.mojo	ensemble/sabotage/w1084ea_leaf_internal_nodes.patch	# column: gpu
+checks/native_tests/ensemble_rf_perf_candidates_check.mojo	ensemble/sabotage/w1084ea_hist_tile_bin_zero.patch	# column: gpu
+checks/native_tests/ensemble_rf_perf_candidates_check.mojo	ensemble/sabotage/w1084ea_hist_binned_bin_zero.patch	# column: gpu
+checks/native_tests/ensemble_rf_perf_candidates_check.mojo	ensemble/sabotage/w1084ea_hist_flush_first_copy.patch	# column: gpu
+checks/native_tests/ensemble_rf_perf_candidates_check.mojo	ensemble/sabotage/w1084ea_row_sort_two_passes_short.patch	# column: gpu
+checks/native_tests/ensemble_sampled_cols_check.mojo	ensemble/sabotage/w1084ea_sampled_stride_all_columns.patch	# column: gpu
+checks/native_tests/ensemble_sample_weight_check.mojo	ensemble/sabotage/w1084ea_gather_first_label.patch	# column: gpu
+checks/native_tests/ensemble_oob_check.mojo	ensemble/sabotage/w707a_oob_in_bag_scored.patch	# column: gpu
 # xtrees/checks/sabotage/steward_combo_cpu_only.patch retired 2026-11-23 (lane patch-recut): duplicates coverage-xtrees-column_cpu_only (every rf_oracle/pcg_rng/xtrees door/glue_runs/shap_host hunk byte for byte), coverage-xtrees-et_deviance_cpu_only (objectives.mojo:regression_deviance_gain) and gbdt/checks/sabotage/multirmse_der_cpu_only.patch (gbdt_oracle_multiclass.mojo:_multi_pass); its xtrees/ops.mojo gradients/_newton_values hunks fault code no DART fit reaches (coverage-xtrees-dart_options_cpu_only faults the live dart_units.mojo); recoverable at 12b8e16a0c
 # Lane w1084b (was -D MOJOLEARN_BORDER_TYPES_SABOTAGE=1 and pixi check-border-types-sabotage): the middle border
 # dropped, so every non-default feature_border_types case must go red against CatBoost's own borders. Host column.

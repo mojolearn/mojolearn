@@ -1,8 +1,0 @@
---- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
-+++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
-@@ -495,4 +495,4 @@
-     @always_inline
-     def bf_node(self) -> Int:
--        return Int(self.item.idx)
-+        return -Int(self.item.idx)  # SABOTAGE w1084b-bestfirst-tie-max-idx: of two equal keys the later node first (was BESTFIRST_SAB_TIE_MAX_IDX)
-

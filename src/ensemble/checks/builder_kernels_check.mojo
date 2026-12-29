@@ -64,7 +64,21 @@ THE ARMS
   E. THE LEAF PASS (`:213-241`). Distinct leaf values per node, a
      pre-poisoned output buffer, and nodes that are NOT leaves which must
      come back still poisoned.
-  F. SABOTAGE, one per mechanism, each with its own PREDICTED movement.
+
+THE FAULT ARMS, one per mechanism, are patches under `ensemble/sabotage/`
+(rows in tools/identity_lanes/trees.checks); this check must fail under each:
+
+  A, B  w1084ea_hist_block_offset_lost (the two multi-block nodes),
+        w1084ea_hist_search_bin_zero (both arms)
+  B     w1084ea_hist_flush_slot_zero (the shared arm alone)
+  C1    w1084ea_cdf_chunk_restarts (bins past the first chunk)
+  C2    w1084ea_split_count_class_zero (the split, not the cdf)
+  D1    w1084ea_partition_rank_off_by_one, w1084ea_partition_row_skipped,
+        w1084ea_scan_no_block_carry (positions, not counts),
+        w1084ea_partition_copy_back_invalid (the invalid node alone)
+  D2    w1084ea_partition_count_invalid_node
+  E     w1084ea_leaf_vector_offset, w1084ea_leaf_internal_nodes (the nine
+        cells of the three internal nodes)
 
 Fixtures are analytic and hashed. No real dataset appears anywhere.
 """
@@ -506,13 +520,9 @@ def expected_histogram(fx: Fixture) -> List[UInt32]:
 
 @fieldwise_init
 struct ArmResult(ImplicitlyCopyable, Movable):
-    """What an arm MEASURED, not whether it passed.
-
-    Arm F needs the counts, not a verdict: a sabotage is only evidence if
-    the movement it produces is the movement that was PREDICTED, and
-    "non-zero" is not a prediction. `bucket_a` and `bucket_b` are the two
-    structural splits each arm can distinguish -- see the arm's own
-    docstring for what they hold.
+    """What an arm MEASURED, not whether it passed. `bucket_a` and
+    `bucket_b` are the two structural splits each arm can distinguish --
+    see the arm's own docstring for what they hold.
     """
 
     var wrong: Int
@@ -525,13 +535,8 @@ struct ArmResult(ImplicitlyCopyable, Movable):
 # --------------------------------------------------------------------------
 
 
-def arm_histogram[
-    sabotage: Int = 0
-](
-    ctx: DeviceContext,
-    mut fx: Fixture,
-    use_global: Bool,
-    quiet: Bool = False,
+def arm_histogram(
+    ctx: DeviceContext, mut fx: Fixture, use_global: Bool
 ) raises -> ArmResult:
     """Per cell, never a total.
 
@@ -558,7 +563,7 @@ def arm_histogram[
     var argsp = blob.upload(
         ctx, HistogramArgs[ObjT](fx.dataset(), fx.quantiles(), obj^)
     )
-    launch_build_histograms_kernel[ObjT, TPB=TPB, sabotage=sabotage](
+    launch_build_histograms_kernel[ObjT, TPB=TPB](
         ctx,
         hists.unsafe_ptr()
         .unsafe_origin_cast[MutUntrackedOrigin]()
@@ -599,19 +604,19 @@ def arm_histogram[
                     multi += 1
                 else:
                     single += 1
-    if not quiet:
-        if wrong != 0:
-            print(
-                "  arm", name, "FAILED:", wrong, "of", cells,
-                "cells wrong; first at flat index", first,
-                "got", got0, "want", want0,
-            )
-        else:
-            print(
-                "  arm", name, "OK: matches the host tally in all", cells,
-                "cells (", planted, "non-zero ), over 8 ragged nodes x",
-                GRID_Y, "columns",
-            )
+    if wrong != 0:
+        print(
+            "  arm", name, "FAILED:", wrong, "of", cells,
+            "cells wrong (", single, "in the one-block nodes,", multi,
+            "in the others ); first at flat index", first,
+            "got", got0, "want", want0,
+        )
+    else:
+        print(
+            "  arm", name, "OK: matches the host tally in all", cells,
+            "cells (", planted, "non-zero ), over 8 ragged nodes x",
+            GRID_Y, "columns",
+        )
     _ = blob^
     _ = hists^
     return ArmResult(wrong, single, multi)
@@ -684,7 +689,7 @@ def c_pdf(nid: Int, slot: Int, cls: Int, b: Int) -> UInt32:
 
 
 def arm_c_cdf_and_splits[
-    sabotage: Int = 0, pinned: Bool = False, TPB: Int = C_TPB
+    pinned: Bool = False, TPB: Int = C_TPB
 ](ctx: DeviceContext, quiet: Bool = False) raises -> ArmResult:
     """`wrong` counts cdf cells; `bucket_a` counts the ones in the FIRST
     scan chunk (bin < 32), which a broken chunk carry must leave alone;
@@ -784,7 +789,7 @@ def arm_c_cdf_and_splits[
         ctx, FindBestSplitsArgs[ObjT](ds.copy(), quantiles.copy(), obj^)
     )
     launch_find_best_splits_kernel[
-        ObjT, TPB=TPB, sabotage=sabotage, pinned_reduce=pinned
+        ObjT, TPB=TPB, pinned_reduce=pinned
     ](
         ctx,
         hists.unsafe_ptr()
@@ -932,19 +937,14 @@ def d_is_invalid(nid: Int) -> Bool:
     return nid == 5
 
 
-def arm_d_partition[
-    sabotage: Int = 0
-](
-    ctx: DeviceContext, mut fx: Fixture, quiet: Bool = False
+def arm_d_partition(
+    ctx: DeviceContext, mut fx: Fixture
 ) raises -> ArmResult:
     """`wrong` counts row_ids POSITIONS; `bucket_a` counts the wrong
     positions inside the INVALID node's range (node 5), which their writer
     and their copy-back must both leave alone; `bucket_b` counts nodes with
     the wrong `local_nLeft`."""
-    if not quiet:
-        print(
-            "arm D: launchNodeSplitKernel (:144-212), placement per ROW"
-        )
+    print("arm D: launchNodeSplitKernel (:144-212), placement per ROW")
     var n = fx.n_rows
 
     # working copy of row_ids: the copy-back kernel writes through
@@ -1004,7 +1004,7 @@ def arm_d_partition[
     # takes the device pointer. `blob`'s keep-alive below still covers
     # the kernels' reads of the staged bytes.
     var argsp = blob.upload(ctx, NodeSplitArgs(ds.copy()))
-    launch_node_split_kernel[TPB=TPB, sabotage=sabotage](
+    launch_node_split_kernel[TPB=TPB](
         ctx, ds, fx.wi_ptr(),
         splits.unsafe_ptr()
         .unsafe_origin_cast[MutUntrackedOrigin]()
@@ -1067,13 +1067,13 @@ def arm_d_partition[
                 if i >= inv_b and i < inv_e:
                     wrong_invalid += 1
     if wrong != 0:
-        if not quiet:
-            print(
-                "  arm D1 FAILED:", wrong, "of", n,
-                "row_ids positions wrong; first at position", first,
-                "got", gv, "want", wv,
-            )
-    elif not quiet:
+        print(
+            "  arm D1 FAILED:", wrong, "of", n,
+            "row_ids positions wrong (", wrong_invalid,
+            "in the invalid node ); first at position", first,
+            "got", gv, "want", wv,
+        )
+    else:
         var moved = 0
         for i in range(n):
             if expected[i] != orig[i]:
@@ -1095,12 +1095,11 @@ def arm_d_partition[
                 if firstn < 0:
                     firstn = nid
     if bad != 0:
-        if not quiet:
-            print(
-                "  arm D2 FAILED:", bad, "of", N_NODES,
-                "nodes have the wrong local_nLeft; first is node", firstn,
-            )
-    elif not quiet:
+        print(
+            "  arm D2 FAILED:", bad, "of", N_NODES,
+            "nodes have the wrong local_nLeft; first is node", firstn,
+        )
+    else:
         print(
             "  arm D2 OK: local_nLeft matches per node, including 0 for"
             " the invalid node -- so DEVIATION 127's 32-bit shadow plus"
@@ -1123,16 +1122,11 @@ def e_is_leaf(nid: Int) -> Bool:
 comptime E_POISON = Float32(-7.0)
 
 
-def arm_e_leaf[
-    sabotage: Int = 0
-](
-    ctx: DeviceContext, mut fx: Fixture, quiet: Bool = False
-) raises -> ArmResult:
+def arm_e_leaf(ctx: DeviceContext, mut fx: Fixture) raises -> ArmResult:
     """`wrong` counts leaf cells; `bucket_a` counts the wrong cells that
     belong to nodes that are NOT leaves (which must stay poisoned);
     `bucket_b` counts the wrong cells that belong to leaves."""
-    if not quiet:
-        print("arm E: leafKernel (:213-241), per leaf cell")
+    print("arm E: leafKernel (:213-241), per leaf cell")
 
     var l_tree = List[SparseTreeNode[DT]]()
     for i in range(N_NODES):
@@ -1175,7 +1169,7 @@ def arm_e_leaf[
     # takes the device pointer. `blob`'s keep-alive below still covers
     # the kernel's read of the staged bytes.
     var argsp = blob.upload(ctx, LeafArgs[ObjT](obj^, fx.dataset()))
-    launch_leaf_kernel[ObjT, TPB=TPB, sabotage=sabotage](
+    launch_leaf_kernel[ObjT, TPB=TPB](
         ctx,
         tree.unsafe_ptr()
         .unsafe_origin_cast[MutUntrackedOrigin]()
@@ -1252,13 +1246,13 @@ def arm_e_leaf[
                 else:
                     wrong_internal += 1
     if wrong != 0:
-        if not quiet:
-            print(
-                "  arm E FAILED:", wrong, "of", N_NODES * N_CLASSES,
-                "leaf cells wrong; first at flat index", first,
-                "got", gv, "want", wv,
-            )
-    elif not quiet:
+        print(
+            "  arm E FAILED:", wrong, "of", N_NODES * N_CLASSES,
+            "leaf cells wrong (", wrong_internal,
+            "in internal nodes ); first at flat index", first,
+            "got", gv, "want", wv,
+        )
+    else:
         print(
             "  arm E OK: all", N_NODES * N_CLASSES,
             "cells match --", distinct,
@@ -1268,198 +1262,6 @@ def arm_e_leaf[
     _ = leaves^
     return ArmResult(wrong, wrong_internal, wrong_leaf)
 
-
-
-# --------------------------------------------------------------------------
-# ARM F -- SABOTAGE, one per mechanism, each with its own PREDICTION.
-#
-# A digest cannot tell a working change from a no-op, and reach is proved
-# PER BRANCH, so every mechanism gets its own corruption and every
-# corruption gets a prediction that DIFFERS from the others'. An arm that
-# "moves under any corruption" is not evidence.
-#
-# If a prediction turns out wrong, THE MEASUREMENT IS RIGHT AND THE
-# PREDICTION WAS WRONG: say so and fix the prediction, never the code.
-# --------------------------------------------------------------------------
-
-
-def verdict(
-    label: String, ok: Bool, detail: String, mut failures: Int
-) -> None:
-    if ok:
-        print("  " + label + " MOVED AS PREDICTED: " + detail)
-    else:
-        failures += 1
-        print("  " + label + " PREDICTION WRONG: " + detail)
-
-
-def arm_f_sabotage(ctx: DeviceContext, mut fx: Fixture) raises -> Int:
-    print("arm F: sabotage, one per mechanism, with per-mechanism"
-          " predictions")
-    var failures = 0
-
-    # -- F1: histogram, `tid` loses `offset_blockid` (:335). ------------
-    # PREDICTION: nodes the builder gave ONE block are unaffected (their
-    # `offset_blockid` is 0, so dropping it changes nothing); nodes it gave
-    # more than one lose their tail and double-count their head. So
-    # bucket_a (single-block nodes) must be 0 and bucket_b (nodes 3 and 6,
-    # at 300 and 200 instances) must be non-zero.
-    var f1 = arm_histogram[1](ctx, fx, True, True)
-    verdict(
-        "F1 histogram offset_blockid",
-        f1.bucket_a == 0 and f1.bucket_b > 0,
-        String(f1.wrong) + " cells wrong: " + String(f1.bucket_a)
-        + " in single-block nodes (predicted 0) and " + String(f1.bucket_b)
-        + " in the two multi-block nodes (predicted > 0)",
-        failures,
-    )
-
-    # -- F2: histogram, the shared->global flush collapses onto slot 0. --
-    # PREDICTION: this is inside `if not USE_GLOBAL_MEMORY_HISTOGRAM`, so
-    # the GLOBAL arm must be bit-identical to clean and the SHARED arm must
-    # break. That is the per-branch reach proof for DEVIATION 103b's two
-    # instantiations: if both arms moved, they would be one path wearing
-    # two names.
-    var f2g = arm_histogram[2](ctx, fx, True, True)
-    var f2s = arm_histogram[2](ctx, fx, False, True)
-    verdict(
-        "F2 histogram shared flush",
-        f2g.wrong == 0 and f2s.wrong > 0,
-        "GLOBAL arm " + String(f2g.wrong)
-        + " cells wrong (predicted 0 -- the branch is not on that path)"
-        + " and SHARED arm " + String(f2s.wrong)
-        + " cells wrong (predicted > 0)",
-        failures,
-    )
-
-    # -- F3: histogram, the bin search is replaced by a constant 0. -----
-    # PREDICTION: both arms break, because `lower_bound` is on both paths.
-    # Distinguishes a broken SEARCH from a broken FLUSH, which F2 leaves
-    # ambiguous.
-    var f3g = arm_histogram[3](ctx, fx, True, True)
-    var f3s = arm_histogram[3](ctx, fx, False, True)
-    verdict(
-        "F3 histogram lower_bound",
-        f3g.wrong > 0 and f3s.wrong > 0,
-        "GLOBAL " + String(f3g.wrong) + " and SHARED " + String(f3s.wrong)
-        + " cells wrong (predicted both > 0 -- the search is on both"
-        + " paths, unlike F2's flush)",
-        failures,
-    )
-
-    # -- F4: findBestSplits, global_sample_count sums class 0 alone. ----
-    # PREDICTION: the cdf is produced BEFORE the count is used, so the cdf
-    # must be untouched and only the published split may move.
-    var f4 = arm_c_cdf_and_splits[1](ctx, True)
-    verdict(
-        "F4 split global_sample_count",
-        f4.wrong == 0 and f4.bucket_b > 0,
-        String(f4.wrong) + " cdf cells wrong (predicted 0) and "
-        + String(f4.bucket_b)
-        + " of 4 nodes published a different split (predicted > 0)",
-        failures,
-    )
-
-    # -- F5: pdf_to_cdf drops the chunk carry (`core/block_scan`, its 2).
-    # PREDICTION: the FIRST chunk of every series is a complete scan on its
-    # own, so bins 0..31 must stay right and only bins >= 32 may break.
-    # This is the bug `n_bins <= TPB` -- cuML's own configuration -- cannot
-    # reach, which is why this arm runs at TPB 32 with 100 bins.
-    var f5 = arm_c_cdf_and_splits[2](ctx, True)
-    verdict(
-        "F5 pdf_to_cdf chunk carry",
-        f5.bucket_a == 0 and f5.wrong > 0,
-        String(f5.wrong) + " cdf cells wrong, of which "
-        + String(f5.bucket_a)
-        + " are in the first chunk (bins 0-"
-        + String(C_TPB - 1)
-        + ", predicted 0)",
-        failures,
-    )
-
-    # -- F6: the partition writer's rank loses their `- 1` (:110). ------
-    # PREDICTION: `local_nLeft` is produced by a different kernel and does
-    # not move, so the COUNTS stay right and the PLACEMENT breaks. This is
-    # exactly the failure a count check cannot see, and it is the reason
-    # arm D compares positions. The number of wrong positions is NOT
-    # predicted: with the `- 1` gone, ranks -1 and 0 collide on the same
-    # `out_idx` and the sabotaged writer races, so it drifts a row or two
-    # between runs. Every arm that is NOT sabotaged is bit-stable.
-    var f6 = arm_d_partition[4](ctx, fx, True)
-    verdict(
-        "F6 partition rank off-by-one",
-        f6.wrong > 0 and f6.bucket_b == 0,
-        String(f6.wrong) + " row positions wrong (predicted > 0; the count"
-        + " itself is not predicted -- rank -1 and rank 0 collide, so the"
-        + " sabotaged writer races) while "
-        + String(f6.bucket_b)
-        + " nodes have a wrong local_nLeft (predicted 0 -- the counts are"
-        + " still right, the order is not)",
-        failures,
-    )
-
-    # -- F7: the copy-back drops `split.IsValid()` (:127). --------------
-    # PREDICTION: the damage is CONFINED to the one node whose split is
-    # invalid -- their comment at `:116-117` says leaf/invalid nodes keep
-    # their existing row-id order. So every wrong position must lie inside
-    # node 5's two-row range, i.e. bucket_a == wrong.
-    var f7 = arm_d_partition[6](ctx, fx, True)
-    verdict(
-        "F7 partition copy-back IsValid",
-        f7.wrong > 0 and f7.bucket_a == f7.wrong,
-        String(f7.wrong) + " row positions wrong, of which "
-        + String(f7.bucket_a)
-        + " lie inside the INVALID node's range (predicted: all of them)",
-        failures,
-    )
-
-    # -- F8: the scan's inter-block carry is dropped (`scan_by_key` 2). --
-    # PREDICTION: the carry is a PLACEMENT mechanism and lives in a
-    # different kernel from the counting one, so positions must break and
-    # `local_nLeft` must not. The exact position count is NOT predicted and
-    # is not stable between runs: with the carry gone, two slots can
-    # compute the same `out_idx` and race, which is itself a reminder that
-    # a wrong scan does not merely permute, it drops rows.
-    var f8 = arm_d_partition[2](ctx, fx, True)
-    verdict(
-        "F8 partition inter-block carry",
-        f8.wrong > 0 and f8.bucket_b == 0,
-        String(f8.wrong) + " row positions wrong (predicted > 0; the count"
-        + " itself is not predicted, the sabotaged writer races) with "
-        + String(f8.bucket_b)
-        + " wrong local_nLeft (predicted 0 -- a different kernel)",
-        failures,
-    )
-
-    # -- F9: the leaf write loses the `num_outputs *` stride (:238-239). -
-    # PREDICTION: leaves move and internal nodes are collateral, because
-    # `leaves + node_id` for node_id >= 1 lands inside another node's
-    # vector. Both buckets non-zero.
-    var f9 = arm_e_leaf[1](ctx, fx, True)
-    verdict(
-        "F9 leaf output stride",
-        f9.wrong > 0,
-        String(f9.wrong) + " leaf cells wrong (predicted > 0): "
-        + String(f9.bucket_b) + " in leaves and " + String(f9.bucket_a)
-        + " in internal nodes",
-        failures,
-    )
-
-    # -- F10: the leaf kernel drops the `IsLeaf()` guard (:227). --------
-    # PREDICTION: EXACTLY the three internal nodes' nine cells change, and
-    # not one leaf cell. This is the sharpest prediction in the arm -- an
-    # exact count -- and it is what proves the poison test has teeth rather
-    # than merely observing an absence.
-    var f10 = arm_e_leaf[2](ctx, fx, True)
-    verdict(
-        "F10 leaf IsLeaf guard",
-        f10.wrong == 9 and f10.bucket_b == 0,
-        String(f10.wrong) + " leaf cells wrong (predicted exactly 9 = 3"
-        + " internal nodes x 3 classes) with " + String(f10.bucket_b)
-        + " of them in leaves (predicted 0)",
-        failures,
-    )
-    return failures
 
 
 def run_checks() raises:
@@ -1488,7 +1290,7 @@ def run_checks() raises:
         "arm C-pinned: findBestSplitsKernel, eval_best_split_pinned"
         " (DEVIATION 404), same analytic winners"
     )
-    var cp = arm_c_cdf_and_splits[0, True](ctx, quiet=True)
+    var cp = arm_c_cdf_and_splits[True](ctx, quiet=True)
     if cp.wrong != 0 or cp.bucket_b != 0:
         print(
             "  arm C-pinned FAILED:", cp.wrong, "cdf cells,",
@@ -1507,7 +1309,7 @@ def run_checks() raises:
     # single group and phase 2 is the identity, which a sabotage run
     # proved by NOT moving (2026-08-22). Reach for BOTH phases is only
     # claimed at this width.
-    var cp4 = arm_c_cdf_and_splits[0, True, 128](ctx, quiet=True)
+    var cp4 = arm_c_cdf_and_splits[True, 128](ctx, quiet=True)
     if cp4.wrong != 0 or cp4.bucket_b != 0:
         print(
             "  arm C-pinned/128 FAILED:", cp4.wrong, "cdf cells,",
@@ -1525,7 +1327,6 @@ def run_checks() raises:
     failures += 1 if d.wrong != 0 else 0
     failures += 1 if d.bucket_b != 0 else 0
     failures += 1 if arm_e_leaf(ctx, fx).wrong != 0 else 0
-    failures += arm_f_sabotage(ctx, fx)
 
     if failures == 0:
         print("builder_kernels_check: ALL OK")

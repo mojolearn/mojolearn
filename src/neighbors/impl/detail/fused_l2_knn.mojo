@@ -598,7 +598,6 @@ def fused_l2_knn_merge_kernel(
     m_in: Int32,
     gdx_in: Int32,
     num_nn_in: Int32,
-    sabotage_in: Int32,
 ):
     """DEVIATION 5219: the cross-block merge as its own kernel, one thread
     per query row. Row `r`'s `gdx` slots (`cand_*[(r * gdx + b) * k ..]`,
@@ -612,9 +611,9 @@ def fused_l2_knn_merge_kernel(
     row's k smallest pairs, sorted: the `grid_x == 1` output bit for bit.
     Only comparisons and copies, no arithmetic.
 
-    `sabotage_in` nonzero (checks only) starts the LAST slot's cursor at 1,
-    so its best pair is dropped: one lost candidate, the failure the
-    in-kernel mutex merge had on the M3 (trees DEVIATION 5611).
+    Fault arms (neighbors/checks/sabotage/): 5219_slot_merge_drops_last_block
+    and w1084ea_slot_merge_drops_best_pair, one lost candidate, the failure
+    the in-kernel mutex merge had on the M3 (trees DEVIATION 5611).
     """
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var m = Int(m_in)
@@ -622,7 +621,6 @@ def fused_l2_knn_merge_kernel(
         return
     var gdx = Int(gdx_in)
     var num_nn = Int(num_nn_in)
-    var sabotage = Int(sabotage_in)
     var base = r * gdx * num_nn
     # No per-slot cursor array (no thread-private arrays in this tree's
     # kernels): slot b's head is the FIRST pair of that slot strictly after
@@ -638,8 +636,6 @@ def fused_l2_knn_merge_kernel(
         var best_v = FKNN_KEY_MAX
         for b in range(gdx):
             var lo = 0
-            if sabotage != 0 and b == gdx - 1:
-                lo = 1
             var hi = num_nn
             if s > 0:
                 while lo < hi:
@@ -820,7 +816,6 @@ def fused_l2_knn(
         is_sqrt,
         grid_x,
         grid_y,
-        0,
     )
 
 
@@ -839,23 +834,19 @@ def fused_l2_knn_launch(
     is_sqrt: Bool,
     grid_x: Int,
     grid_y: Int,
-    sabotage: Int,
 ) raises:
     """The workspace-and-launch tail of `fusedL2ExpKnnImpl` (`:822-838`
     launch), with the grid handed in so `knn_check` can pin it on BOTH
     sides of the `grid_x == 1` switch (CONTRIBUTING.md (Non-default paths):
     a parameter that selects a kernel path is a parameter the checks
     enumerate). Production enters through `fused_l2_knn` above, which
-    computes the grid with `launch_config_generator` and hard-codes
-    `sabotage = 0`; nothing else may choose a grid.
+    computes the grid with `launch_config_generator`; nothing else may choose
+    a grid.
 
     At `grid_x > 1` the kernel writes one candidate slot per (row, column
     block) and `fused_l2_knn_merge_kernel` folds them (DEVIATION 5219), in
-    place of their mutex workspace (`:773-790`). `sabotage` is CHECK
-    infrastructure, not theirs: nonzero makes the merge drop ONE candidate
-    (the best pair of the last column block's slot), so `knn_check` can
-    prove the merge carries the output. At `grid_x == 1` there is no merge
-    and the value is never read.
+    place of their mutex workspace (`:773-790`). At `grid_x == 1` there is
+    no merge.
     """
     # The candidate slots: `m x grid_x x k` pairs, written in full by the
     # kernel (every block stores all k of its queue's slots for every row
@@ -917,7 +908,6 @@ def fused_l2_knn_launch(
             Int32(n_queries),
             Int32(grid_x),
             Int32(k),
-            Int32(sabotage),
             grid_dim=((n_queries + 127) // 128, 1, 1),
             block_dim=(128, 1, 1),
         )

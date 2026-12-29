@@ -44,7 +44,7 @@ THE THREE PINS (svm/README.md, identity content section 3):
 # working set holding both zeros as its maximal lower-set f; measured by
 # `svc_check.mojo::check_block_solve_signed_zero_tie` (order A: the fixed
 # spelling gives diff = -0.0/0x80000000 on device and oracle alike; the
-# old spelling gives +0.0 on the device, SAB_FMAX_NOKEY).
+# old spelling gives +0.0 on the device: fault arm w1084e_fmax_nokey).
 # =========================================================================
 
 The contraction `f += q * (Kui - Kli)` is `identical_mul_add(q, ftz(Kui -
@@ -100,23 +100,12 @@ keeps resident at once (the spin waits need that).
 from std.atomic import Atomic, Ordering
 from max.gpu import block_idx, grid_dim, thread_idx
 from std.memory import stack_allocation
-from std.math import inf, max
-from std.sys.compile import is_defined
+from std.math import inf
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.numerics import ftz, identical_mul_add
 from svm.checks.pinned_argreduce import _arg_better
-
-
-#: SABOTAGES of the `f_max` fold (row 39; svc_check "signed-zero tie"):
-#: NOKEY = the pre-DEVIATION-635 strict-`>` tree (position decides a +0/-0
-#: tie); HWMAX = halving tree through the hardware `max(mine, other)`;
-#: HWMAX_SWAP = `max(other, mine)`. The README records which of these is
-#: Apple-inert and why that is exactly the hazard.
-comptime SAB_FMAX_NOKEY = is_defined["MOJOLEARN_SVM_SABOTAGE_FMAX_NOKEY"]()
-comptime SAB_FMAX_HWMAX = is_defined["MOJOLEARN_SVM_SABOTAGE_FMAX_HWMAX"]()
-comptime SAB_FMAX_HWMAX_SWAP = is_defined["MOJOLEARN_SVM_SABOTAGE_FMAX_HWMAX_SWAP"]()
 from svm.impl.smo_sets import in_lower, in_upper
 
 
@@ -155,12 +144,8 @@ def smo_grid_reset_kernel(flags: MutPointer[Int32, MutAnyOrigin]):
 
 @always_inline
 def _fmax_better(ov: Float32, ok: Int32, mv: Float32, mk: Int32) -> Bool:
-    """The f_max fold's compare: DEVIATION 635's key-tied argmax, or the
-    NOKEY sabotage (value only, position decides a tie)."""
-    comptime if SAB_FMAX_NOKEY:
-        return ov > mv
-    else:
-        return _arg_better[True](ov, ok, mv, mk)
+    """The f_max fold's compare: DEVIATION 635's key-tied argmax."""
+    return _arg_better[True](ov, ok, mv, mk)
 
 
 @always_inline
@@ -209,14 +194,9 @@ def _tree_dual[
                 s_npay[unsafe_offset=tid] = s_npay[unsafe_offset=tid + step]
             var mv = s_xv[unsafe_offset=tid + step]
             var mk = s_xk[unsafe_offset=tid + step]
-            comptime if SAB_FMAX_HWMAX:
-                s_xv[unsafe_offset=tid] = max(s_xv[unsafe_offset=tid], mv)
-            elif SAB_FMAX_HWMAX_SWAP:
-                s_xv[unsafe_offset=tid] = max(mv, s_xv[unsafe_offset=tid])
-            else:
-                if _fmax_better(mv, mk, s_xv[unsafe_offset=tid], s_xk[unsafe_offset=tid]):
-                    s_xv[unsafe_offset=tid] = mv
-                    s_xk[unsafe_offset=tid] = mk
+            if _fmax_better(mv, mk, s_xv[unsafe_offset=tid], s_xk[unsafe_offset=tid]):
+                s_xv[unsafe_offset=tid] = mv
+                s_xk[unsafe_offset=tid] = mk
         barrier()
         step //= 2
     var r = (s_nv[unsafe_offset=0], s_nk[unsafe_offset=0], s_np[unsafe_offset=0], s_npay[unsafe_offset=0], s_xv[unsafe_offset=0], s_xk[unsafe_offset=0])

@@ -1,0 +1,9 @@
+--- a/cluster/host/kmeans_oracle.mojo
++++ b/cluster/host/kmeans_oracle.mojo
+@@ -1020,5 +1020,5 @@
+             var w = weights[row]
+             for f in range(d):
+-                var q = Int32(x.unsafe_load(row * d + f) * w * sum_scale)
++                var q = Int32(x.unsafe_load(row * d + f) * w * sum_scale) + Int32(1)  # SABOTAGE w1084e-kmeans-accumulate-host (was -D MOJOLEARN_HOST_SABOTAGE): one extra unit per cell
+                 base[unsafe_offset=label * d + f] = base[unsafe_offset=label * d + f] + q
+             var qw = Int32(w * weight_scale)

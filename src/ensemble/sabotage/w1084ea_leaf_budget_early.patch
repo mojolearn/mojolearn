@@ -1,0 +1,42 @@
+--- a/ensemble/host/rf_oracle.mojo
++++ b/ensemble/host/rf_oracle.mojo
+@@ -1672,7 +1672,7 @@
+ def _bestfirst_budget_left(leaf_counter: Int, p: RfHostParams) -> Bool:
+     """`NodeQueue.bestfirst_budget_left` (builder.mojo): fewer leaves than `max_leaf_nodes` and, when set, than
+     cuML's `max_leaves`."""
+-    if leaf_counter >= p.max_leaf_nodes:
++    if leaf_counter >= p.max_leaf_nodes - 1:  # SABOTAGE w1084ea-leaf-budget-early (was BESTFIRST_SAB_NO_BUDGET): one leaf short (host RandomForest / DecisionTree)
+         return False
+     if p.max_leaves != -1 and leaf_counter >= p.max_leaves:
+         return False
+--- a/ensemble/decisiontree/batched_levelalgo/builder.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/builder.mojo
+@@ -557,7 +557,7 @@
+         leaves whenever the frontier does not run dry first. cuML's
+         `max_leaves`, when also set, caps the same counter: the tighter
+         binds."""
+-        if self.tree.leaf_counter >= self.params.max_leaf_nodes:
++        if self.tree.leaf_counter >= self.params.max_leaf_nodes - 1:  # SABOTAGE w1084ea-leaf-budget-early: device RandomForest / DecisionTree
+             return False
+         if self.params.max_leaves != Int32(-1) and self.tree.leaf_counter >= self.params.max_leaves:
+             return False
+--- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+@@ -781,7 +781,7 @@
+         EXACTLY `max_leaf_nodes` leaves whenever the frontier does not run
+         dry first.
+         """
+-        return self.tree.leaf_counter < self.params.max_leaf_nodes
++        return self.tree.leaf_counter < self.params.max_leaf_nodes - 1  # SABOTAGE w1084ea-leaf-budget-early: host ExtraTrees
+
+     def bestfirst_can_pop(self) -> Bool:
+         """Whether this tree contributes a node to the next expansion."""
+@@ -7008,7 +7008,7 @@
+     var base = s * Int(f_cap)
+     var fsz = Int(slot_stat[unsafe_offset = s * ETL_STAT_INTS + ETL_ST_FRONT])
+     var leaves = slot_stat[unsafe_offset = s * ETL_STAT_INTS + ETL_ST_LEAVES]
+-    var budget = leaves < max_leaf_nodes
++    var budget = leaves < max_leaf_nodes - 1  # SABOTAGE w1084ea-leaf-budget-early: device ExtraTrees
+     if fsz > Int(f_cap):
+         fsz = Int(f_cap)
+     if fsz <= 0 or not budget:

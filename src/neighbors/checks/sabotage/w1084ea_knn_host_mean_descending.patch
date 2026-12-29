@@ -1,0 +1,11 @@
+--- a/neighbors/knn_host_predict.mojo
++++ b/neighbors/knn_host_predict.mojo
+@@ -1004,7 +1004,7 @@
+     for row in range(n_queries):
+         var i = row * k
+         var pred = Float32(0.0)
+-        for j in range(k):
++        for j in range(k - 1, -1, -1):  # SABOTAGE w1084ea-knn-host-mean-descending (was -D MOJOLEARN_HOST_SABOTAGE): the farthest neighbour first
+             pred = ftz(pred + ftz(y[Int(idx[i + j])]))
+         output[row * n_outputs + output_offset] = ftz(pred / Float32(k))
+

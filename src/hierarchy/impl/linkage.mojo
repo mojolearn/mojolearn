@@ -33,7 +33,6 @@ PARAMETERS, EACH HONORED OR REFUSED BY NAME:
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from hierarchy.checks.edge_order import LINK_SAB_NONE
 from hierarchy.impl.cluster.detail.agglomerative import EXTRACT_TPB
 from hierarchy.impl.cluster.detail.connectivities import (
     LINKAGE_KNN_GRAPH,
@@ -64,7 +63,6 @@ def single_linkage(
     tile_tpb: Int = PINNED_TILE_TPB,
     mst_tpb: Int = 256,
     extract_tpb: Int = EXTRACT_TPB,
-    sabotage: Int32 = LINK_SAB_NONE,
 ) raises -> SingleLinkageOutput:
     """`linkage.cu:16-42`."""
     if len(children) < (n_rows - 1) * 2:
@@ -81,5 +79,5 @@ def single_linkage(
     return cuvs_single_linkage(
         ctx, x, n_rows, n_cols, metric, children, labels,
         c if use_knn else 0, n_clusters, linkage,
-        tile_tpb, mst_tpb, extract_tpb, sabotage,
+        tile_tpb, mst_tpb, extract_tpb,
     )

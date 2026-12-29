@@ -1,0 +1,24 @@
+--- a/ivf/host/ivf_host.mojo
++++ b/ivf/host/ivf_host.mojo
+@@ -154,12 +154,16 @@
+     """`pinned_distance_tile_kernel` at `is_sqrt = 0`, one cell (module
+     docstring)."""
+     comptime if IVF_DIRECT_DISTANCE:
+-        # Read-only views for the shared raw-pointer ABI; q/y retain storage.
+-        var qp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(q.unsafe_ptr()))
+-        var yp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr()))
+-        return direct_squared_distance(qp.unsafe_offset(qi*d), yp.unsafe_offset(yi*d), d)
++        # SABOTAGE w1084ea-ivf-host-fold-descending (was host_pinned_distance's `descending` argument): the last feature first
++        from neighbors.classical_distance import direct_distance_step
++
++        var back = Float32(0.0)
++        for offset in range(d):
++            var f = d - offset - 1
++            back = direct_distance_step[1](back, q[qi * d + f], y[yi * d + f])
++        return Float32(0.0) if back <= Float32(0.0) else back
+     var acc = Float32(0.0)
+-    for f in range(d):
++    for f in range(d - 1, -1, -1):  # SABOTAGE w1084ea-ivf-host-fold-descending
+         acc = ftz(identical_mul_add(ftz(q[qi * d + f]), ftz(y[yi * d + f]), acc))
+     var dist = ftz(identical_mul_add(Float32(-2.0), acc, ftz(ftz(q_norm) + ftz(y_norm))))
+     if dist <= Float32(0.0):

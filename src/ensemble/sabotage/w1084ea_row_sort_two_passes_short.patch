@@ -1,0 +1,11 @@
+--- a/ensemble/bootstrap_sort.mojo
++++ b/ensemble/bootstrap_sort.mojo
+@@ -54,7 +54,7 @@
+     identity argument)."""
+     if n <= 1:
+         return
+-    var n_passes = sort_passes_for(n_rows_bound)
++    var n_passes = max(sort_passes_for(n_rows_bound) - 2, 0)  # SABOTAGE w1084ea-row-sort-two-passes-short: the top two bits unsorted
+     var blocks_wide = _ceildiv(n, SORT_BLOCK)
+     # One origin type on both ping-pong sides, so the per-pass ternary
+     # below is well-typed; the kernels take MutAnyOrigin.

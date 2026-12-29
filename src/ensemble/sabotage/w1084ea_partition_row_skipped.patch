@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1286,7 +1286,7 @@
+     def store(self, slot: Int, state: Self.Elem):
+         """`NodeSplitPartitionWriter::operator()`, `:97-114`."""
+         # `:99`
+-        if not state.valid_row:
++        if not state.valid_row or slot % Self.TPB == 0:  # SABOTAGE w1084ea-partition-row-skipped: the first row of every block is never placed
+             return
+
+         # `:101-105`

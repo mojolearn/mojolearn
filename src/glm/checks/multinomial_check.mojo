@@ -98,7 +98,6 @@ from glm.host.qn_oracle import host_qnt_sum_strided, host_qnt_fold, host_qnt_til
 from glm.impl.qn.qn_tiled_rule import qn_tiled_multi_shape
 from glm.impl.qn.glm_softmax import (
     SOFTMAX_MAX_SEED,
-    SOFTMAX_SABOTAGE,
     softmax_loss_dz_kernel,
     softmax_row_max,
 )
@@ -1426,11 +1425,7 @@ def check_softmax_card_is_emitted() raises:
 
 
 def main() raises:
-    print(
-        "== glm/checks/multinomial_check.mojo [" + _mode_name() + "]"
-        + (" SABOTAGE=descending-lse-fold (MOJOLEARN_SOFTMAX_SABOTAGE, must FAIL)" if SOFTMAX_SABOTAGE else " sabotage=off")
-        + " =="
-    )
+    print("== glm/checks/multinomial_check.mojo [" + _mode_name() + "] ==")
     check_softmax_fd_gradient()
     check_softmax_planted()
     check_softmax_is_a_minimizer()

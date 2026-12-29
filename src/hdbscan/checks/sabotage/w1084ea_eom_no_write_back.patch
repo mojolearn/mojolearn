@@ -1,0 +1,11 @@
+--- a/hdbscan/impl/detail/select.mojo
++++ b/hdbscan/impl/detail/select.mojo
+@@ -159,7 +159,7 @@
+         subtree = ftz(identical_mul_add(Float32(1.0), stab[unsafe_offset=k1], subtree))
+     if subtree > node_stability or Int(csize[unsafe_offset=q]) > Int(max_cluster_size):
+         # `:225-228` Deselect / merge cluster with children
+-        stab[unsafe_offset=q] = subtree
++        stab[unsafe_offset=q] = node_stability  # SABOTAGE w1084ea-eom-no-write-back (was HDB_SAB_EOM_NO_UPDATE): a deselected cluster keeps its own stability
+         isc[unsafe_offset=q] = 0
+     else:
+         # `:231` Mark children to be deselected
