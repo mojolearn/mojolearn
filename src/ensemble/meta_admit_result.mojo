@@ -59,8 +59,7 @@ meta-estimator after its fit (core/member_host_door.mojo, a kind with MEMBER_BOR
 answers), and the META member forwards it to every nested state (core/ensemble_member.mojo `_export`), so a nested
 state reads only words it owns; its exported block VIEWS point into those words, and IMPORT without
 MEMBER_REFS_LENT (flags 0 here) COPIES every block into the new state. The clone therefore holds its own copy of the
-training rows and outlives the meta-estimator. (Lane E1c's doubt, answered by reading those three places; RUN OWED:
-the smoke case "a clone predicts after the meta-estimator is freed".)
+training rows and outlives the meta-estimator.
 
 THE PUBLICATION BLOCKS. A member's walk by index may hand out derived PUBLICATION views (coef_ / intercept_ computed
 from its own weight words) that its IMPORT refuses (glm/logistic_member.mojo `_import`: "imports its scalars and weight

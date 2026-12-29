@@ -265,6 +265,28 @@ def fq_sink_cols_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
 
 
 @always_inline
+def fq_sink_cols_block(lo: Int, hi: Int, q: PI, s: PF):
+    """Units lo to hi of `fq_sink_cols_unit`, for a host task that owns them all: the words the units write, each column's
+    terms in the same ascending order from the same +0, but K is read a row at a time, in its own order (a unit reads one
+    word of every row)."""
+    if s[unsafe_offset=AI_SETTLED] != Float32(0):
+        return
+    var n = Int(q[unsafe_offset=AQ_N])
+    var u = n - Int(q[unsafe_offset=AQ_SEEDS])
+    var K = s.unsafe_offset(qap_p(n))
+    var c = s.unsafe_offset(qap_rows(n, u))
+    var r = c.unsafe_offset(u)
+    for j in range(lo, hi):  # native data loop (over the columns)
+        c[unsafe_offset=j] = Float32(0)
+    for i in range(u):  # native data loop (over the rows, ascending)
+        var ri = r[unsafe_offset=i]
+        for j in range(lo, hi):  # native data loop (over the columns)
+            c[unsafe_offset=j] = _nd_add(c[unsafe_offset=j], _nd_mul(ri, K[unsafe_offset=i * u + j]))
+    for j in range(lo, hi):  # native data loop (over the columns)
+        c[unsafe_offset=j] = _nd_div(Float32(1), c[unsafe_offset=j])
+
+
+@always_inline
 def fq_sink_rows_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Row t's scale r_t = 1 / sum_j K_tj c_j (the columns ascending), and its mark: 0 when r_t times that sum was
     within 1e-3 of 1 before this scaling."""

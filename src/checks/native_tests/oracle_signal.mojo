@@ -50,7 +50,7 @@ from signal.window_units import (
 )
 
 #: One file per public function of the family (cheby1 and cheby2 and butter each have one; WaveletPacket one).
-comptime SIGNAL_ORACLE_FILES = 28
+comptime SIGNAL_ORACLE_FILES = 29
 
 
 # ---------------------------------------------------------------- the job: program words and the storage they name
@@ -816,6 +816,16 @@ def _idwt_program(mut job: _Job, tab: Int, a: Int, na: Int, d: Int, n: Int, g: _
     return y
 
 
+def _wavelet_filters(c: OracleCase) raises -> List[List[Float64]]:
+    var f = WaveletFilters(c.word("WAVELET", 1))
+    var out = List[List[Float64]]()
+    out.append(f.dec_lo.copy())
+    out.append(f.dec_hi.copy())
+    out.append(f.rec_lo.copy())
+    out.append(f.rec_hi.copy())
+    return out^
+
+
 def _dwt(c: OracleCase) raises -> List[List[Float64]]:
     var g = _Geo(c)
     var f = WaveletFilters(c.word("WAVELET", 1))
@@ -1111,6 +1121,8 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
         return _csd(c)
     if c.op == "SIG_ISTFT":
         return _istft(c)
+    if c.op == "SIG_WAVELET_FILTERS":
+        return _wavelet_filters(c)
     if c.op == "SIG_DWT":
         return _dwt(c)
     if c.op == "SIG_IDWT":
@@ -1163,7 +1175,7 @@ def _signal_file(unit: Int) raises:
 def test_signal_oracle() raises:
     var n = len(oracle_index("signal"))
     require(n == SIGNAL_ORACLE_FILES, "src/checks/oracle_fixtures/signal/INDEX lists " + String(n) + " files, expected "
-            + String(SIGNAL_ORACLE_FILES) + " (one per public function)")
+            + String(SIGNAL_ORACLE_FILES) + " (one per public function, and the wavelets' filters)")
     check_cases("signal oracle", n, _signal_file)
 
 

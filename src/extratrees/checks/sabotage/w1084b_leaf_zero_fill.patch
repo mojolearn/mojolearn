@@ -1,0 +1,7 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3720,3 +3720,3 @@
+         if tid == 0:
+-            var zfill = Float32(0.0)
++            var zfill = Float32(node_id & 1)  # SABOTAGE w1084b-leaf-zero-fill: an odd inner node's value is one and not zero (was -D MOJOLEARN_ET_SAB_LEAF_ZERO_FILL)
+             out_visit[unsafe_offset=node_id] = LEAF_VISIT_NONE

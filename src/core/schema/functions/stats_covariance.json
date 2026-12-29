@@ -22,7 +22,7 @@
       "name": "covariance_from_diagonal", "entry": {"operation": 0},
       "doc": "The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4.",
       "signature": ["diagonal", "*", "device"], "params": ["device"],
-      "arrays": [{"like": "first", "name": "diagonal", "doc": "The variances, (n,); at most 4096 of them."}],
+      "arrays": [{"like": "first", "name": "diagonal", "doc": "The variances, (n,)."}],
       "outputs": [{"name": "parts", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The parts, for the functions of a covariance and for stats.multivariate_normal's cov."}]
     },
     {

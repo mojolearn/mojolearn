@@ -195,10 +195,10 @@ comptime STAT_TRIMMED_MEAN = 5
 
 comptime STAT_COUNT = 6
 
-#: The ceiling on `n_resamples * n` for the two sorting arms. 4.2 million
+#: The cells one chunk of replicates of the sorting arms holds. 4.2 million
 #: cells is ~17 MB of keys plus the sort's four scratch buffers of the same
-#: count. Above it the run RAISES and names batching as the closure rather
-#: than allocating a gigabyte behind the caller's back.
+#: count. More replicates are sorted chunk after chunk (`_bootstrap_theta`); a
+#: sample of more values than this is a chunk by itself.
 comptime RESAMPLE_MAX_SORT_CELLS = 1 << 22
 
 
@@ -776,6 +776,20 @@ def perm_split_validate(stat: Int, n: Int, n_resamples: Int, r_first: Int) raise
         raise Error("permutation_test(permutation_type='independent'): statistic '" + stat_name(stat)
                     + "' runs by permutation_test_host_into, not by the pairs' split")
     validate_positions(r_first + n_resamples, 2 * n)
+
+
+def redrawn_pairs_validate(n_x: Int, n_y: Int, last: Int, bca: Bool) raises:
+    """The refusals of bootstrap(paired=False) of `pearson`, on both columns, in the words of scipy.stats.pearsonr: samples
+    of two lengths, and the BCa interval, whose jackknife leaves one observation out of one sample at a time. `last`: the
+    replicates end before it (0: none is drawn)."""
+    if n_x != n_y:
+        raise Error("ValueError: mojolearn bootstrap: `x` and `y` must have the same length along `axis`.")
+    if bca:
+        raise Error("ValueError: mojolearn bootstrap: `x` and `y` must have the same length along `axis`. (method='BCa' "
+                    + "leaves one observation out of one sample at a time: with paired=False, statistic 'pearson' takes "
+                    + "method='percentile' or 'basic'.)")
+    if last > 0:
+        validate_positions(last, 2 * n_x)
 
 
 #: the longest samples whose pairings are enumerated: factorial(8)**2 is the last below 2**31 resamples
@@ -1531,6 +1545,9 @@ comptime PERM_SRC_PARTITION = 7
 comptime PERM_SRC_CHOICE = 8
 #: the sample that arrangement r of SciPy's enumeration names (`exact_choice`)
 comptime PERM_SRC_CHOICE_EXACT = 9
+#: bootstrap(paired=False) of `pearson` (`_arranged_place`; no `_perm_member`): each sample's observations drawn from it
+#: with replacement, the first sample's at the replicate's positions 0 .. n - 1 and the second's at n .. 2 n - 1
+comptime PERM_SRC_REDRAWN = 10
 
 
 @always_inline
@@ -2129,9 +2146,15 @@ def _arranged_place[src: Int, second: Bool, wo: MutOrigin](
     """The pool position of pair `i`'s first (`second` False) or second observation in rearrangement `r` of the 2 n
     pool. A trade (`_pair_trades`), or permutation_type='independent' of a statistic of pairs, whose rearranged samples
     are paired as they stand: PERM_SRC_SHUFFLE an order of the whole pool, PERM_SRC_PARTITION partition r of SciPy's
-    enumeration, each sample's positions ascending (`words`: the first sample's, `exact_minor_positions`)."""
+    enumeration, each sample's positions ascending (`words`: the first sample's, `exact_minor_positions`).
+    PERM_SRC_REDRAWN: replicate `r` of a bootstrap that draws each sample by itself."""
     comptime if src == PERM_SRC_SHUFFLE:
         return pair_partner(key, r, 2 * n, half, n + i if second else i)
+    elif src == PERM_SRC_REDRAWN:
+        comptime if second:
+            return n + Int(draw_row_index(key, r, n + i, Int32(n)))
+        else:
+            return Int(draw_row_index(key, r, i, Int32(n)))
     elif src == PERM_SRC_PARTITION:
         comptime if second:
             var at = i

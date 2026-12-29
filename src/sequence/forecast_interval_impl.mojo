@@ -17,7 +17,8 @@ sequence/forecast_interval.mojo's.
                     ip [B, W, H, h, L]
   CROSTON_FITTED    addrs [y (B, n), z (L), fitted (B, n) out, fitted lo (B, n, L) out or 0, fitted hi (B, n, L) out
                     or 0]; ip [B, n, variant, L]
-  ARIMA_INTERVAL    addrs [point predictions (B, steps), params (B, N), lo (B, steps) out, hi (B, steps) out];
+  ARIMA_INTERVAL    addrs [point predictions (B, steps), params (B, N), lo (B, steps) out, hi (B, steps) out, and when
+                    the filter's own are given variances (B, steps)];
                     ip [B, the first step, steps, n, p, d, q, P, D, Q, s, the parameters before ar]; fp [z]
 
 One upload of each input, one download of each asked output, all outputs behind one wait."""
@@ -47,7 +48,7 @@ def _path_bounds[E: Exec](mut ex: E, interval: Args, info_at: Int, levels: List[
     if len(levels) != interval.i3 or paths < 1 or paths > ETS_PATHS_MAX:
         raise Error("ets interval: requires the levels as floats and 1 to 16777216 paths")
     var info = fptr(info_at, "info")
-    var rows = List[Float32]()
+    var rows = List[Float32](capacity=B)
     for b in range(B):  # driver-loop: over the series' models
         if ets_form_trend(Int(ld(info, b * 10 + ETS_INFO_FORM))) == ETS_TREND_M:
             rows.append(Float32(b))
@@ -159,8 +160,8 @@ def series_interval_impl[ETS: Bool, E: Exec](
 
 def arima_interval_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """ARIMA_INTERVAL (module docstring). Returns B."""
-    if len(addrs) != 4 or len(ip) != 12 or len(fp) != 1:
-        raise Error("arima interval: requires 4 addresses, 12 integer and 1 float parameters")
+    if len(addrs) < 4 or len(addrs) > 5 or len(ip) != 12 or len(fp) != 1:
+        raise Error("arima interval: requires 4 or 5 addresses, 12 integer and 1 float parameters")
     var B = ival(ip, 0)
     var steps = ival(ip, 2)
     var a = Args()
@@ -187,7 +188,12 @@ def arima_interval_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp:
     ex.upload(a.p4, fptr(addrs[1], "params"), B * width)
     a.p1 = ex.alloc(B * steps)
     a.p2 = ex.alloc(B * steps)
-    a.p3 = ex.alloc(B * a.i11)
+    if len(addrs) == 5:
+        a.f1 = 1.0
+        a.p5 = ex.alloc(B * steps)
+        ex.upload(a.p5, fptr(addrs[4], "variances"), B * steps)
+    else:
+        a.p3 = ex.alloc(B * a.i11)
     ex.launch[OP_ARIMA_INTERVAL](a, B)
     ex.download_async(fptr(addrs[2], "lower bounds"), a.p1, B * steps)
     ex.download_async(fptr(addrs[3], "upper bounds"), a.p2, B * steps)
@@ -227,8 +233,8 @@ def croston_scores_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     c.i1 = W
     c.i2 = H
     ex.launch[OP_CROSTON_SCORES](c, B * W * H)
+    ex.download_async(fptr(addrs[1], "scores"), c.p2, B * W * H)
     ex.sync()
-    ex.download(fptr(addrs[1], "scores"), c.p2, B * W * H)
     return B
 
 

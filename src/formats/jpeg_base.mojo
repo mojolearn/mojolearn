@@ -27,6 +27,10 @@ data through the bit reader once; tables are built once per DHT. State: none out
 
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
+#: what a refusal of a JPEG form says to do (pydicom reads it with one of its plugins and writes it back uncompressed)
+comptime JPEG_CONVERT = ("Convert the file first: in Python, pydicom with its plugin pylibjpeg or gdcm reads it "
+    + "(ds = pydicom.dcmread(path); ds.decompress(); ds.save_as(path_out)), or run gdcmconv --raw")
+
 comptime M_SOF0 = 0xC0
 comptime M_SOF1 = 0xC1
 comptime M_SOF2 = 0xC2
@@ -420,6 +424,12 @@ struct JpegState(Movable):
     def fail(self, text: String) -> Error:
         return Error("ValueError: " + self.what + ": " + text)
 
+    def other_form(self, form: String) -> Error:
+        """A form of JPEG or JPEG-LS this decoder is not for, refused by its name. By design: pydicom decodes no JPEG form
+        itself, each takes a plugin the user installs."""
+        return Error("NotImplementedError: " + self.what + ": " + form + "; Mojolearn decodes Huffman-coded baseline, "
+            + "extended sequential and lossless JPEG and JPEG-LS without interleave or interleaved by line. " + JPEG_CONVERT)
+
 
 def jpeg_open(addr: Int, size: Int, what: String) raises -> JpegState:
     """The frame's parser at its SOI (a JPEG frame starts with 0xFF 0xD8)."""
@@ -555,9 +565,8 @@ def _read_lse(mut st: JpegState, at: Int, length: Int) raises:
         st.ls_reset = st.u16(at + 9)
         return
     if id == 2 or id == 3:
-        raise Error("NotImplementedError: " + st.what + ": JPEG-LS mapping tables (palettes) are not decoded")
-    raise Error("NotImplementedError: " + st.what + ": the JPEG-LS LSE segment of type " + String(id)
-        + " is not decoded")
+        raise st.other_form("the JPEG-LS frame has a mapping table (a palette)")
+    raise st.other_form("the JPEG-LS frame has an LSE segment of type " + String(id))
 
 
 def jpeg_next_scan(mut st: JpegState) raises -> Bool:
@@ -586,26 +595,22 @@ def jpeg_next_scan(mut st: JpegState) raises -> Bool:
         if m == M_SOF0 or m == M_SOF1 or m == M_SOF3 or m == M_SOF55:
             _read_sof(st, at, length, m)
         elif (m >= 0xC5 and m <= 0xCF and m != M_DAC and m != 0xC8) or m == M_SOF2:
-            raise Error("NotImplementedError: " + st.what + ": the JPEG frame is " + _sof_name(m)
-                + " (SOF marker 0xFF" + _hex2(m) + "); Mojolearn decodes the baseline, extended sequential, lossless "
-                + "and JPEG-LS processes")
+            raise st.other_form("the JPEG frame is " + _sof_name(m) + " (SOF marker 0xFF" + _hex2(m) + ")")
         elif m == 0xF9 or m == 0xC8:
-            raise Error("NotImplementedError: " + st.what + ": the JPEG frame uses an extension process (marker 0xFF"
-                + _hex2(m) + ") Mojolearn does not decode")
+            raise st.other_form("the JPEG frame uses an extension process (marker 0xFF" + _hex2(m) + ")")
         elif m == M_DQT:
             _read_dqt(st, at, length)
         elif m == M_DHT:
             _read_dht(st, at, length)
         elif m == M_DAC:
-            raise Error("NotImplementedError: " + st.what + ": the JPEG frame is arithmetic-coded; Mojolearn decodes "
-                + "Huffman-coded JPEG")
+            raise st.other_form("the JPEG frame is arithmetic-coded")
         elif m == M_DRI:
             # T.81 B.2.4.4: Lr = 4, Ri two bytes
             if length < 4:
                 raise st.fail("the JPEG restart interval segment is too short")
             st.restart = st.u16(at)
         elif m == M_DNL:
-            raise Error("NotImplementedError: " + st.what + ": the JPEG frame gives its height in a DNL marker")
+            raise st.other_form("the JPEG frame gives its height in a DNL marker")
         elif m == M_LSE:
             _read_lse(st, at, length)
         elif m == M_APP0:

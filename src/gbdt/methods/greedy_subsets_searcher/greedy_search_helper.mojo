@@ -59,7 +59,6 @@ from std.sys.info import size_of
 from xtrees.common.device_liveness import (
     DEAD_DEVICE_CANARY_MAGIC,
     DEAD_DEVICE_POISON,
-    SAB_2002_DEAD_DEVICE,
     write_canary_kernel,
 )
 from core.identity_trace import IdentityTrace
@@ -434,8 +433,8 @@ comptime IDENTICAL_DRAIN_SCHEDULE = HIST_BUILD_MODE == NUMERIC_IDENTICAL
 # runtime `if` around a `^` transfer extends the lifetime TO the branch
 # and the sabotage silently stops sabotaging.
 #
-# SEMANTICS (the soak driver `checks/determinism_soak.mojo` prints the
-# same banner): RED under this control = the lifetime mechanism is
+# SEMANTICS (the soak driver, checks/determinism_soak.mojo, went with
+# b578ee5221; git history keeps it): RED under this control = the lifetime mechanism is
 # CONFIRMED for the greedy arm, and DEVIATION 134 CLOSES once the
 # un-sabotaged soak pair is quiet. QUIET under this control is NOT a
 # pass -- it is a finding: the 134b load window (20-30 concurrent GPU
@@ -4440,7 +4439,7 @@ struct TTreeWorkspace(Movable):
         # fourteen holds COMPILE OUT and each stager's lifetime ends at
         # its enqueue again -- the pre-a4aee262 ctor, the greedy
         # positive control. REQUIRED-RED; the full banner is at the
-        # comptime's definition and in `checks/determinism_soak.mojo`.
+        # comptime's definition.
         comptime if not SOAK_134_CONTROL:
             _ = h_dense^
             _ = hsk^
@@ -5926,6 +5925,16 @@ def run_tree_layout_traced[
     var argmax_blocks = sym_argmax_blocks_for(hist_cells_per_leaf)
 
     if enqueue_only:
+        comptime if level_draws:
+            # (audit w1086ba) this arm returns with nothing drained, and the
+            # drained arm's one drain ("sym.drain" below) is what settles the
+            # copy of the tree's drawn rows before the next tree writes their
+            # host words again. The pointwise searcher refuses the same pair
+            raise Error(
+                "rsm below 1: a fit that draws features a level runs the"
+                " host loop's rounds (an internal bookkeeping fault; please"
+                " report it)"
+            )
         if random_strength != Float32(0.0):
             raise Error(
                 "run_tree_layout_traced(enqueue_only=True): random_strength"
@@ -6451,9 +6460,8 @@ def run_tree_layout_traced[
             # features the level did not draw have no candidate; the row was
             # staged before the tree, `TLevelDrawWorkspace.stage_tree`). The
             # same kernel, grid and records, so everything after the launch
-            # is unchanged; a handle copy and an offset a level, no launch,
-            # copy or wait.
-            var lv_rows = level_rows.value().copy()
+            # is unchanged; an offset a level, no launch, copy or wait.
+            ref lv_rows = level_rows.value()
             if (
                 score_function == SCORE_FUNCTION_L2
                 or score_function == SCORE_FUNCTION_NEWTON_L2
@@ -6734,20 +6742,19 @@ def run_tree_layout_traced[
     # is never consulted, so legitimately degenerate fits (constant
     # labels, no admissible split) stay green by construction.
     #
-    # THE SABOTAGE ARM, REQUIRED-RED (`xtrees/common/device_liveness.mojo`):
-    # `-D MOJOLEARN_2002_SABOTAGE=1` compiles this launch out, faking
-    # the signature on a live device; the armed fit MUST fail with the
-    # DEVIATION 2002 error below, at the first tree.
+    # THE FAULT ARM (`xtrees/common/device_liveness.mojo`):
+    # gbdt/sabotage/w1084b_tree_canary_unwritten.patch takes this launch
+    # away, faking the signature on a live device; the fit MUST fail with
+    # the DEVIATION 2002 error below, at the first tree.
     # =========================================================
-    comptime if not SAB_2002_DEAD_DEVICE:
-        ctx.enqueue_function[write_canary_kernel](
-            winners_bf.unsafe_ptr(),
-            Int32(max_depth),
-            canary_expect,
-            grid_dim=(1, 1, 1),
-            block_dim=(1, 1, 1),
-        )
-        mgr.stream_kernel()
+    ctx.enqueue_function[write_canary_kernel](
+        winners_bf.unsafe_ptr(),
+        Int32(max_depth),
+        canary_expect,
+        grid_dim=(1, 1, 1),
+        block_dim=(1, 1, 1),
+    )
+    mgr.stream_kernel()
 
     # ---- THE ONE DRAIN OF THE TREE (DEVIATION 94) --------------------
     # Their per-level `bestProps.Read` and `RebuildLeavesSizes` reads,
@@ -6780,6 +6787,12 @@ def run_tree_layout_traced[
     # recorded none since the previous drain; a full-queue synchronize
     # covers every copy enqueued before it whatever the manager recorded.
     # The manager is per call, so the activity it still records dies here.
+    #
+    # WHAT ELSE DEPENDS ON THIS DRAIN (audit w1086ba): under `level_draws` it
+    # settles the caller's queued copy of the tree's drawn rows
+    # (`TLevelDrawWorkspace.stage_tree`), whose host words the next tree
+    # writes again. It stays a full-queue synchronize for that copy too: the
+    # manager records no copy.
     var spec_tail = True
     if spec_tail and apply_to_cursor:
         if use_ridx:
@@ -6842,11 +6855,6 @@ def run_tree_layout_traced[
             " but EMPTY models (0 splits, mse -0.0) with no error, so"
             " the fit raises instead. The process's GPU context is not"
             " trustworthy; restart the process on a quieter box."
-            + (
-                " [SABOTAGE ARM -D MOJOLEARN_2002_SABOTAGE=1 IS ARMED:"
-                " this failure is the REQUIRED-RED verdict.]"
-                if SAB_2002_DEAD_DEVICE else ""
-            )
         )
     for i in range(max_depth):  # small-loop(max_depth: tree levels): dead-device poison check per winner
         if h_wbf.unsafe_ptr().unsafe_load(i) == DEAD_DEVICE_POISON:

@@ -1,8 +1,8 @@
 diff --git a/formats/jpeg_lossless.mojo b/formats/jpeg_lossless.mojo
 --- a/formats/jpeg_lossless.mojo
 +++ b/formats/jpeg_lossless.mojo
-@@ -82,7 +82,7 @@
-             raise Error("NotImplementedError: " + st.what + ": the lossless JPEG restart interval ("
+@@ -93,7 +93,7 @@
+             raise st.other_form("the lossless JPEG restart interval ("
                  + String(st.restart) + " samples) does not hold whole rows")
          var bits = JpegBits(st.addr, st.size, st.data_at, False, st.what)
 -        var initial = 1 << (p - pt - 1)

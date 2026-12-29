@@ -196,7 +196,7 @@ def emit_ols_card(
 
     ols_fit_traced(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        n_rows, n_cols, trace, OLS_ALGO_EIG, False, False, elem_tpb,
+        n_rows, n_cols, trace, OLS_ALGO_EIG, elem_tpb,
     )
 
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_cols)

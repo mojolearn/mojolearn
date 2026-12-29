@@ -1,0 +1,10 @@
+diff --git a/portfolio/cvar_body.mojo b/portfolio/cvar_body.mojo
+--- a/portfolio/cvar_body.mojo
++++ b/portfolio/cvar_body.mojo
+@@ -288,5 +288,5 @@
+             head[j] = -C.r[i * n + j]
+         head[n] = Float32(-1)
+-        lp[L.kd + i] = Float32(-1)
++        lp[L.kd + i] = Float32(0)  # SABOTAGE w1091b-cvar-slack-dropped: a scenario's row without its own slack
+         pd_set_side(L, lp, i, Float32(0))
+         return

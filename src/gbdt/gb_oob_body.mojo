@@ -91,6 +91,13 @@ def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, M
         if (d & SF64_SIGN) == UInt64(0):
             return sf64_mul(alpha, d)
         return sf64_mul(sf64_sub(alpha, sf64_from_int(1)), d)
+    if loss == GB_OOB_BINOMIAL:  # before the two losses lanes w1049 added, whose tests its rows need not take
+        # 2 (log(1 + exp(p)) - y p), as log(1 + exp(-|p|)) + max(p, 0) - y p (no soft log1p exists)
+        var absp = p & ~SF64_SIGN
+        var softplus = sf64_add(sf64_log(sf64_add(SF64_ONE, sf64_exp(absp | SF64_SIGN))),
+                                SF64_ZERO if (p & SF64_SIGN) != UInt64(0) else p)
+        var half = sf64_sub(softplus, sf64_mul(yv, p))
+        return sf64_add(half, half)
     if loss == GB_OOB_EXPONENTIAL:
         # exp(-p) for class 1, exp(p) for class 0 (scikit-learn's factor is 1)
         return sf64_exp(p ^ SF64_SIGN if y > Float32(0.5) else p)
@@ -100,12 +107,7 @@ def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, M
         if sf64_gt(a, alpha):
             return sf64_mul(alpha, sf64_sub(a, sf64_mul(GB_OOB_HUBER_FIRST, alpha)))
         return sf64_mul(GB_OOB_HUBER_FIRST, sf64_mul(a, a))
-    # GB_OOB_BINOMIAL: 2 (log(1 + exp(p)) - y p), as log(1 + exp(-|p|)) + max(p, 0) - y p (no soft log1p exists)
-    var absp = p & ~SF64_SIGN
-    var softplus = sf64_add(sf64_log(sf64_add(SF64_ONE, sf64_exp(absp | SF64_SIGN))),
-                            SF64_ZERO if (p & SF64_SIGN) != UInt64(0) else p)
-    var half = sf64_sub(softplus, sf64_mul(yv, p))
-    return sf64_add(half, half)
+    return SF64_NAN  # no such loss (the member sends the seven above)
 
 
 @always_inline

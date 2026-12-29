@@ -1,0 +1,13 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -351,8 +351,8 @@
+     ordering elsewhere."""
+     comptime if RELAXED_PUBLISH:
+         _ = Atomic.fetch_add[ordering = Ordering.RELAXED](
+-            cell.unsafe_offset(idx), value
++            cell.unsafe_offset(idx), value + Int32(1)  # SABOTAGE w1084b-publish-one-more: every published count one more (was -D MOJOLEARN_ET_SAB_RELAXED_PUBLISH)
+         )
+     else:
+-        _ = Atomic.fetch_add(cell.unsafe_offset(idx), value)
++        _ = Atomic.fetch_add(cell.unsafe_offset(idx), value + Int32(1))  # SABOTAGE w1084b-publish-one-more: Apple's too
+

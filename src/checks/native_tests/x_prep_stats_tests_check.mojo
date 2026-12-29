@@ -36,7 +36,7 @@ from x_prep.common import FP, IP
 from x_prep.host.program import run_program_host_ptr
 from x_prep.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
 from core.padjust_words import (
-    PW, PB, PJ_CHUNK, MT_OK, MT_OOPS, MT_HOMMEL, MT_SIMES_HOCHBERG, MT_FDR_TSBH, MT_FDR_TSBKY, MT_FDR_GBS, pj_set_serial,
+    PW, PB, PJ_CHUNK, MT_OK, MT_OOPS, MT_HOMMEL, MT_SIMES_HOCHBERG, MT_FDR_TSBH, MT_FDR_TSBKY, MT_FDR_GBS, MT_LFDR, pj_set_serial,
     pj_set_words, pj_step, mt_hommel_c_unit, mt_hommel_fold_unit,
 )
 from core.d64_words import (
@@ -612,6 +612,67 @@ def test_multitest_stages_match_the_serial_rules() raises:
                 _mt_compare(srt, method, 0, alpha, cm, what + " maxiter 0")
             else:
                 _mt_compare(srt, method, 1, alpha, cm, what)
+
+
+def _lfdr_serial(srt: List[Float64]) -> List[Float64]:
+    """The local false discovery rates of ascending p-values above 0 by the pooling pass statsmodels runs (Grenander's
+    estimate as a weighted isotonic regression, from the left): the oracle of core/lfdr_words.mojo's hulls."""
+    var m = len(srt)
+    var ends = List[Int]()  # each pooled block's last count
+    var at = List[Float64]()  # and its right end
+    for l in range(m):  # small-loop: the oracle's p-values
+        if l + 1 < m and srt[l + 1] == srt[l]:
+            continue
+        ends.append(l + 1)
+        at.append(srt[l])
+        while len(ends) >= 2:
+            var b = len(ends)
+            var s = ends[b - 3] if b >= 3 else 0
+            var x = at[b - 3] if b >= 3 else 0.0
+            var before = Float64(ends[b - 2] - s) / (at[b - 2] - x)
+            var here = Float64(ends[b - 1] - ends[b - 2]) / (at[b - 1] - at[b - 2])
+            if before > here:
+                break
+            ends[b - 2] = ends[b - 1]
+            at[b - 2] = at[b - 1]
+            _ = ends.pop()
+            _ = at.pop()
+    var rates = List[Float64](capacity=m)
+    var b = 0
+    for l in range(m):  # small-loop: the oracle's p-values
+        if l + 1 > ends[b]:
+            b += 1
+        var s = ends[b - 1] if b > 0 else 0
+        var x = at[b - 1] if b > 0 else 0.0
+        rates.append(min(1.0, Float64(m) * (at[b] - x) / Float64(ends[b] - s)))
+    return rates^
+
+
+def test_local_false_discovery_rates() raises:
+    """Audit w1092b: method='lfdr'. By hand, 0.01, 0.03, 0.04, 0.2: the slopes 25, 12.5, 25 and 1.5625 of the empirical
+    distribution pool to 25, 50/3 twice and 1.5625, so 0.04, 0.06, 0.06, 0.64. Over three chunks, against the serial
+    pooling pass: a set whose chunks keep few corners or none, and the cubes (i / m)^3, of which every point is a corner."""
+    var hand: List[Float64] = [0.01, 0.03, 0.04, 0.2]
+    var want: List[Float64] = [0.04, 0.06, 0.06, 0.64]
+    var few = _mt_staged(hand, MT_LFDR, 1, 0.05, 1.0)
+    for i in range(4):  # small-loop: the four values
+        _close(bitcast[DType.float64](few[0][i]), want[i], 1e-15, "lfdr " + String(i))
+        require(few[1][i] == UInt8(1 if i == 0 else 0), "lfdr: 0.04 alone is at most 0.05, position " + String(i))
+    for form in range(2):  # small-loop: the two sets
+        var srt = _mt_fixture(2 * PJ_CHUNK + 1234, 7)
+        var m = len(srt)
+        for i in range(m):  # small-loop: the fixture
+            if form == 1:
+                var u = Float64(i + 1) / Float64(m)
+                srt[i] = u * u * u
+            elif srt[i] == 0.0:
+                srt[i] = 1e-12
+        var rates = _lfdr_serial(srt)
+        var got = _mt_staged(srt, MT_LFDR, 1, 0.05, 1.0)
+        for i in range(m):  # small-loop: every position
+            var v = bitcast[DType.float64](got[0][i])
+            require(abs(v - rates[i]) <= 1e-9 * rates[i],
+                    "lfdr of set " + String(form) + " at " + String(i) + ": " + String(v) + ", expected " + String(rates[i]))
 
 
 def test_corrections() raises:

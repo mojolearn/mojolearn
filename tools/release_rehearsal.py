@@ -889,7 +889,7 @@ def u_gate_dry(ctx, log):
     try:
         problems = []
         for script in (RC.COLUMN_JOB, "tools/ops/capi_gpu_gate_job.sh", "tools/ops/core_verify_column.sh",
-                       "tools/ops/install_checks.sh", "tools/ops/job_preflight.sh"):
+                       "tools/ops/patched_tree.sh", "tools/ops/install_checks.sh", "tools/ops/job_preflight.sh"):
             if not (tree / script).is_file():
                 problems.append("no %s in the worktree" % script)
             elif sh(["bash", "-n", tree / script], log, cwd=tree)[0] != 0:

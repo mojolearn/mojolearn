@@ -907,8 +907,9 @@ result.**
   the forward in an order depending on which rows were gathered. No
   `norm_type`. No `scale_grad_by_freq`, which divides each row by its run
   length and puts a DATA-DEPENDENT divisor into the arithmetic. No
-  `sparse=True`, no `EmbeddingBag`, no `_weight` sharing, no quantized or
-  pruned tables.
+  `sparse=True`, no `_weight` sharing, no quantized or pruned tables.
+  (`EmbeddingBag` is `Session.embedding_bag`: the embedding, then the segment
+  reductions; `autograd/session_op_admit.mojo`.)
 - **Not the SPARSE gradient.** The dense write is 31x the cost of the gradient
   itself and a sparse pair is what production wants. Refused for v1 because a
   sparse gradient's CONSUMER, the optimizer, would then need a second code

@@ -64,7 +64,6 @@ from gbdt.metrics.percentile_body import (
 )
 from gbdt.metrics.sample_quantile import (
     BFA_FOLD_TPB,
-    SAMPLE_QUANTILE_SABOTAGE,
     SQ_BINARY_SEARCH_ITERATIONS,
     SQ_DBL_EPSILON,
     SQ_LINEAR_SEARCH_MAX,
@@ -533,10 +532,8 @@ def _enqueue_weighted_target_quantile(
     delta: Float64,
 ) raises:
     """`calculate_weighted_target_quantile` before its float narrowing:
-    the sample quantile, then (unless sabotaged) the delta adjust."""
+    the sample quantile, then the delta adjust."""
     _enqueue_sample_quantile(ctx, sc, t, w, has_w, n_rows, alpha)
-    comptime if SAMPLE_QUANTILE_SABOTAGE:
-        return
     if delta > 0:
         _enqueue_tree_sum[LEAF_LESS](ctx, sc, S_LESS, t, w, has_w, n_rows)
         _enqueue_tree_sum[LEAF_EQUAL](ctx, sc, S_EQUAL, t, w, has_w, n_rows)
@@ -678,10 +675,7 @@ def optimum_const_approx_device(
             rebind[_F32P](wm.unsafe_ptr()), t, w, Int32(1 if has_weights else 0), Int32(n_rows),
             grid_dim=ceildiv(n_rows, _TPB), block_dim=_TPB,
         )
-        comptime if SAMPLE_QUANTILE_SABOTAGE:
-            _enqueue_sample_quantile(ctx, sc, t, rebind[_F32P](wm.unsafe_ptr()), True, n_rows, 0.75)
-        else:
-            _enqueue_sample_quantile(ctx, sc, t, rebind[_F32P](wm.unsafe_ptr()), True, n_rows, 0.5)
+        _enqueue_sample_quantile(ctx, sc, t, rebind[_F32P](wm.unsafe_ptr()), True, n_rows, 0.5)
         var st = _read_state(ctx, sc)
         _ = wm^
         return Float64(Float32(st[S_Q]))

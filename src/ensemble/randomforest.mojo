@@ -347,9 +347,7 @@ struct RF_params(ImplicitlyCopyable, Movable):
         caller who builds `RF_params` field by field goes around that
         clamp, so it is refused here.
 
-        The TRAINING fields used to be a different question, refused
-        wholesale by a `check_fit_supported()` that no longer exists on
-        this struct. They are honored now: `Builder` builds the objective
+        The TRAINING fields are honored: `Builder` builds the objective
         from `params` at `builder.cuh:592-596`'s call site, so
         `min_samples_leaf`, `split_criterion` and `min_impurity_decrease`
         reach the device from here and nowhere else. `criteria_check`

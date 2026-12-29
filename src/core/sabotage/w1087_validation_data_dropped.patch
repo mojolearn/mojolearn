@@ -1,0 +1,12 @@
+diff --git a/core/member_fit_arrays.mojo b/core/member_fit_arrays.mojo
+--- a/core/member_fit_arrays.mojo
++++ b/core/member_fit_arrays.mojo
+@@ -421,7 +421,7 @@
+         raise Error("ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)")
+     if not views[0].given() or not views[1].given():
+         raise Error("ValueError: validation_data's X_val and y_val hold no sequence")
+-    call.eval_x = member_host_cast(views[0], True, held.eval_x)
++    _ = member_host_cast(views[0], True, held.eval_x)  # SABOTAGE w1087-validation-data-dropped: the held-out sequences go to nobody
+     var y = views[1]
+     if y.cols <= 0:
+         y.cols = 1

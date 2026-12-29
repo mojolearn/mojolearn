@@ -74,7 +74,7 @@ core/msel_search_run.mojo). THE NESTED LENT ARRAYS (P3 a3): a leaf's lent array 
 ONCE per construction into the clone (`MetaNested.aux`), owned by the META's plan store entry from `meta_admit_plan`
 on (core/ensemble_member.mojo `MetaPlanSlot.lent`, freed with the META), and lent by address to every nested fit
 (`member_fit_lent`). THE NESTED class_weight DICT (P3 b): a leaf's dict is kept as its value and read over the labels
-the META's fit hands it (core/ensemble_member.mojo `meta_state_nested_cw`, at the fit-time admission).
+the META's fit hands it (core/member_plan_cw.mojo `member_plan_cw_values`, told the labels by the fit-time admission).
 REFUSED IN WORDS: a nested state made by raw
 words (`mojolearn_member_new`: its words are not kept). THE NESTED FIT-STAGE CHECKS: the Python door admits each nested
 estimator at the META's fit (its fit-stage refusals run there); a C META's nested fit-stage checks run in the META's
@@ -153,7 +153,8 @@ from core.column_forward import column_forward_owned, column_forward_clone, colu
 from core.member_abi import MEMBER_LENT_NONE, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y  # lane nested-meta P3 a3
 from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN, MEMBER_CW_FORM_TAIL  # lane nested-meta P3 b
 from core.member_class_weight import member_cw_given_family  # the MEMBER_CW_GIVEN families' table (lane core-owed-e)
-from core.member_plan_cw import member_plan_cw_spec  # lane nested-meta P3 b
+from core.member_plan_cw import member_nested_class_dict, member_plan_cw_spec  # lane nested-meta P3 b
+from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_label_one import member_label_one_carry  # lane w708c
 from core.member_schema_types import SCHEMA_ESTIMATOR_REGRESSOR  # lane nested-meta: `meta_nested_lend`'s slot rule
 # lane split-seams-a: the META words and types live in core/meta_words.mojo (moved unchanged; the shared code names
@@ -365,6 +366,12 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
             else:
                 raise Error(String(META_NESTED_CW_DICT) + name)
             plan.cw_keys = member_plan_cw_spec(values[k])
+    if family == MEMBER_FAMILY_DUMMY and name == "DummyClassifier":
+        # its constant, matched to the classes of each fit as a dict is (core/member_plan_cw.mojo)
+        var constant = member_nested_class_dict(keys, values)
+        if constant.kind == SCHEMA_VALUE_DICT:
+            plan.cw_form = MEMBER_CW_FORM_GIVEN
+            plan.cw_keys = member_plan_cw_spec(constant)
     member_label_one_carry(family, plan.kind, words)  # lane w708c: a RidgeClassifierCV's `scoring` reads the label 1
     if len(words) > 0 and (nonzero or not zero_free):
         plan.fit_options = words^
@@ -408,19 +415,25 @@ def meta_same_cv(base_keys: List[String], base_values: List[SchemaValue], keys: 
                  values: List[SchemaValue]) -> Bool:
     """Whether a candidate's named `cv` is its base's (its dict gave it no other): it then splits by `meta_base_cv`'s, and
     else by its own value. Once per candidate of such a search per fit."""
-    var base = _cv_value(base_keys, base_values)
-    var own = _cv_value(keys, values)
+    var b = _cv_at(base_keys)
+    var o = _cv_at(keys)
+    var base_none = b < 0 or base_values[b].kind == SCHEMA_VALUE_NONE  # (not given is None)
+    var own_none = o < 0 or values[o].kind == SCHEMA_VALUE_NONE
+    if base_none or own_none:
+        return base_none and own_none
+    ref base = base_values[b]
+    ref own = values[o]
     if own.kind != base.kind or own.integer != base.integer or len(own.handles) != len(base.handles):
         return False
     return len(own.handles) == 0 or own.handles[0] == base.handles[0]
 
 
-def _cv_value(keys: List[String], values: List[SchemaValue]) -> SchemaValue:
-    """The named value `cv`; None when it was not given."""
+def _cv_at(keys: List[String]) -> Int:
+    """Where the named value `cv` is; -1 when it was not given."""
     for k in range(len(keys)):  # small-loop(an estimator's named values)
         if keys[k] == "cv":
-            return values[k].copy()
-    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+            return k
+    return -1
 
 
 def meta_nested_cv(mut nested: MetaNested, family: Int, keys: List[String], values: List[SchemaValue],
@@ -796,40 +809,38 @@ def meta_pairwise(name: String, family: Int, kind: Int, keys: List[String], valu
     search, a OneVsRest and a OneVsOne wrap and of a Pipeline's first step, the meta-estimators that hand the tag on. Such
     an estimator is fitted on X[rows][:, rows] and answers from X[:, rows] (`_safe_split`, `pairwise_indices_`). A few
     named values, once per construction or per candidate of a fit."""
-    var at_name = name.copy()
-    var at_keys = keys.copy()
-    var at_values = values.copy()
-    var at_family = family
-    var at_kind = kind
-    while True:  # small-loop(the estimators one inside another)
-        if at_family != MEMBER_FAMILY_ENSEMBLE:
-            if at_name == "KernelCenterer":
-                return True
-            for i in range(len(at_keys)):  # small-loop(one estimator's named values)
-                if _pairwise_leaf(at_name, at_keys[i], at_values[i]):
-                    return True
-            return False
-        var below = 0
-        for i in range(len(at_keys)):  # small-loop(one estimator's named values)
-            if at_kind == META_PIPE_CLASSIFIER or at_kind == META_PIPE_REGRESSOR:
-                if (at_keys[i] == "steps" and at_values[i].kind == SCHEMA_VALUE_ESTIMATOR_LIST
-                        and len(at_values[i].handles) > 0):
-                    below = Int(at_values[i].handles[0])
-            elif (at_kind == META_SEARCH_CLASSIFIER or at_kind == META_SEARCH_REGRESSOR or at_kind == META_OVR
-                    or at_kind == META_OVO):
-                if at_keys[i] == "estimator" and at_values[i].kind == SCHEMA_VALUE_ESTIMATOR:
-                    below = Int(at_values[i].integer)
-        if below <= 0:
-            return False
+    var below = _pairwise_step(name, family, kind, keys, values)
+    while below > 0:  # small-loop(the estimators one inside another)
         try:
             var at = member_state_find_held(below)
-            at_name = at[].record.name.copy()
-            at_keys = at[].record.keys.copy()
-            at_values = at[].record.values.copy()
-            at_family = at[].plan.family
-            at_kind = at[].plan.kind
+            below = _pairwise_step(at[].record.name, at[].plan.family, at[].plan.kind, at[].record.keys, at[].record.values)
         except:
             return False  # (freed and held by nobody: a precomputed matrix is then refused as not square, never misread)
+    return below == _PAIRWISE
+
+
+comptime _PAIRWISE = -1  # `_pairwise_step`: the estimator reads a precomputed matrix
+
+
+def _pairwise_step(name: String, family: Int, kind: Int, keys: List[String], values: List[SchemaValue]) -> Int:
+    """One estimator of `meta_pairwise`: _PAIRWISE, 0 for one that reads features, or the handle of the estimator below it
+    that decides. It reads the named values where they lie."""
+    if family != MEMBER_FAMILY_ENSEMBLE:
+        if name == "KernelCenterer":
+            return _PAIRWISE
+        for i in range(len(keys)):  # small-loop(one estimator's named values)
+            if _pairwise_leaf(name, keys[i], values[i]):
+                return _PAIRWISE
+        return 0
+    var below = 0
+    for i in range(len(keys)):  # small-loop(one estimator's named values)
+        if kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR:
+            if keys[i] == "steps" and values[i].kind == SCHEMA_VALUE_ESTIMATOR_LIST and len(values[i].handles) > 0:
+                below = Int(values[i].handles[0])
+        elif (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR or kind == META_OVR or kind == META_OVO):
+            if keys[i] == "estimator" and values[i].kind == SCHEMA_VALUE_ESTIMATOR:
+                below = Int(values[i].integer)
+    return max(below, 0)
 
 
 def meta_nested_serves(nested: MetaNested, needs: Int, classifier: Bool) -> Bool:

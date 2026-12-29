@@ -32,7 +32,7 @@ from x_prep.stats_covariance import (
     CV_CHOLESKY, CV_DIAGONAL, CV_EIGEN, CV_LOG_PDET, CV_PRECISION, CV_ROWS, CVU_WORDS,
 )
 from x_prep.stats_covariance_program import (
-    CovarianceParts, covariance_colorize, covariance_matrix, covariance_whiten, CV_MAX_DIM,
+    CovarianceParts, covariance_colorize, covariance_matrix, covariance_whiten,
 )
 from x_prep.stats_measures_entry import _copy_words, _first_array, _mint, _read_d, _second_array, _Request
 from x_prep.stats_summary_entry import _one_field
@@ -86,9 +86,8 @@ def _made(form: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         n = _vector(first, "eigenvalues")
         if _square(second, "eigenvectors") != n:
             raise Error("ValueError: The shapes of `eigenvalues` and `eigenvectors` must be compatible.")
-    if n < 1 or n > CV_MAX_DIM:
-        raise Error("ValueError: a covariance of " + String(n) + " dimensions is not served (at most " + String(CV_MAX_DIM)
-                    + ")")
+    if n < 1:
+        raise Error("ValueError: a covariance of 0 dimensions has no parts")
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=0]]
     var matrix = form == CV_PRECISION or form == CV_CHOLESKY

@@ -7,7 +7,7 @@ parameter's "rule"). The fit-time checks (length, positivity, tiny data, paramet
   ets_spec_check(spec, damped, period) -> the letters [error, trend, season] as codes [A 0 | M 1 | Z 2, N 0 | A 1 | M 2 |
       Z 3, N 0 | A 1 | M 2 | Z 3] (the member's NEW words 2 .. 4), the trend's code 4 more when both a damped and an
       undamped trend are asked (damped 2: the parameter was None), or a refusal: three letters, each in range; a damped
-      model needs a trend; a seasonal model needs season_length > 1 and at most 58; an additive error takes no
+      model needs a trend; a seasonal model needs season_length > 1 (of any length); an additive error takes no
       multiplicative trend or season, and a multiplicative trend no additive season (the combinations statsforecast's
       `ets_f` forbids). `spec` is Python's str() of the given model.
 
@@ -28,9 +28,6 @@ def ets_spec_check(spec: String, damped: Int, period: Int) raises -> List[Int]:
         raise Error("ValueError: ETS: a damped model needs a trend")
     if (season == 1 or season == 2) and period == 1:
         raise Error("ValueError: ETS: Nonseasonal data (a seasonal model needs season_length > 1)")
-    if season != 0 and period > 58:
-        raise Error("NotImplementedError: ETS: season_length above 58 is not implemented (Nelder-Mead over at most 63 "
-            + "coordinates)")
     if error == 0 and season == 2:
         raise Error("ValueError: ETS: Forbidden model combination (additive errors with a multiplicative season)")
     if error == 0 and trend == 2:

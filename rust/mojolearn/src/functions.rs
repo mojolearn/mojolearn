@@ -3322,13 +3322,13 @@ impl<'a> ClipGradNorm<'a> {
 
 static F_CLIP_GRAD_NORM_: FunctionCell = FunctionCell::new(c"clip_grad_norm_");
 
-/// Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
+/// Cross-entropy loss against class indices, or against class probabilities, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits. With probabilities p a row's loss is -sum(weight * p * log_softmax(input)), label_smoothing mixes p with the uniform distribution, and 'mean' divides by the rows.
 ///
 /// Its outputs: `loss` (data), `dlogits` (data). Optional arguments through [`CrossEntropy`].
 ///
 /// - `input`: (N, V) float32 logits (unnormalized class scores), torch's input.
-/// - `target`: (N,) integer class indices or ignore_index.
-/// - `weight`: (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its target's weight and 'mean' divides by the sum of the kept targets' weights.
+/// - `target`: (N,) integer class indices or ignore_index; or, as torch's, the (N, V) floating class probabilities of each row.
+/// - `weight`: (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its target's weight and 'mean' divides by the sum of the kept targets' weights (with class probabilities each class's term is scaled, and 'mean' divides by the rows).
 /// - `loss`: A float64 scalar under 'mean' / 'sum'; the (N,) float32 per-row losses under 'none'.
 /// - `dlogits`: (N, V); only with return_grad.
 ///
@@ -3360,7 +3360,7 @@ impl<'a> CrossEntropy<'a> {
         self
     }
 
-    /// Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch (default `-100`).
+    /// Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch. It applies to class indices only: with class probabilities a value of 0 or more raises, as torch (default `-100`).
     pub fn ignore_index(mut self, ignore_index: i64) -> Self {
         let call = &mut self.call;
         call.value(c"ignore_index", Value::Int(ignore_index));
@@ -30314,7 +30314,7 @@ pub mod adapters {
 
         static F_READ_H5AD: FunctionCell = FunctionCell::formed(c"adapters.h5ad.read_h5ad", &[OutputForm { name: "adata", state_rows: true, ..OutputForm::BASE }]);
 
-        /// Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
+        /// Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4), compression='lzf' with h5py's faster LZF filter. Returns None.
         ///
         /// Its outputs: none. Optional arguments through [`WriteH5ad`].
         pub fn write_h5ad<'a>(filepath: &str, adata: impl Into<Value>) -> WriteH5ad<'a> {
@@ -30331,7 +30331,7 @@ pub mod adapters {
         }
 
         impl<'a> WriteH5ad<'a> {
-            /// None (no compression) or 'gzip'. 'lzf' is refused: Mojolearn has no LZF encoder. h5py's older spellings (an integer level, True) are refused: write compression='gzip' with compression_opts (default `None`).
+            /// None (no compression), 'gzip' or 'lzf' (which takes no compression_opts). h5py's older spellings (an integer level, True) are refused: write compression='gzip' with compression_opts (default `None`).
             pub fn compression(mut self, compression: Option<&str>) -> Self {
                 let call = &mut self.call;
                 call.value(c"compression", match compression { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -30407,7 +30407,7 @@ pub mod adapters {
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
-        /// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2, .bz2 behind the extension) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+        /// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK; also packed with bzip2 or zstd, .bz2 or .zst behind the extension, and an AFNI .BRIK.Z) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
         ///
         /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data), `geometry` (data). Optional arguments through [`ReadImage`].
         ///
@@ -77925,6 +77925,13 @@ pub mod optimize {
             self
         }
 
+        /// scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex' Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None and 'steepest-devex' run the exact weights to the end: scipy's rule changes to devex when they become too costly or inexact, and here they are neither. The rule decides the path and the number of pivots, not the optimum. Refused with a method that is not the dual simplex method (default `None`).
+        pub fn simplex_dual_edge_weight_strategy(mut self, simplex_dual_edge_weight_strategy: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"simplex_dual_edge_weight_strategy", match simplex_dual_edge_weight_strategy { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
         /// Numeric mode of this call: None or this library's own (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -78074,7 +78081,7 @@ pub mod optimize {
 
     static F_MILP: FunctionCell = FunctionCell::new(c"optimize.milp");
 
-    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
     ///
     /// Its outputs: `x` (data), `jac` (data), `grad` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `njev` (data), `hess_inv` (data), `direc` (data), `nhev` (data), `hess` (data), `cg_niter` (data), `optimality` (data), `constr_violation` (data), `maxcv` (data), `tr_radius` (data), `constr_penalty` (data), `barrier_parameter` (data), `allvecs` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
     ///
@@ -86753,6 +86760,7 @@ pub mod pharmacometrics {
     /// - `observed`: The observed values, one for each record.
     /// - `simulated`: The simulated values, one row for each replicate and one column for each record.
     /// - `ids`: The subject of each record.
+    /// - `ipred`: The individual prediction of each record, which cens_method='ipred' needs.
     /// - `npde`: Normalised prediction distribution errors; NaN for an observation below lloq (omitted, as the npde package's cens_method='omit').
     /// - `npd`: Normalised prediction discrepancies; NaN for an omitted observation.
     /// - `pde`: Prediction distribution errors; NaN for an omitted observation.
@@ -86775,31 +86783,45 @@ pub mod pharmacometrics {
     }
 
     impl<'a> Npde<'a> {
-        /// 'cholesky' or 'inverse' (default `'cholesky'`).
+        /// 'cholesky'; 'inverse', the inverse of the covariance's symmetric square root; or 'polar', the same matrix: the symmetric factor of the polar decomposition of the Cholesky factor is that square root (default `'cholesky'`).
         pub fn decorr_method(mut self, decorr_method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"decorr_method", Value::Text(decorr_method.to_owned()));
             self
         }
 
-        /// The lower limit of quantification; observations below it are omitted (default `None`).
+        /// The lower limit of quantification; cens_method says what an observation below it counts as (default `None`).
         pub fn lloq(mut self, lloq: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"lloq", match lloq { Some(v) => Value::Float(v), None => Value::None });
             self
         }
 
-        /// 'omit' (default `'omit'`).
+        /// What an observation below lloq counts as: 'omit', nothing (NaN); 'cdf', a draw from the part of its predictive distribution below lloq, as every simulated value below lloq; 'ipred', its individual prediction; 'ppred', the mean of its simulated values; 'fix', lloq (default `'omit'`).
         pub fn cens_method(mut self, cens_method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"cens_method", Value::Text(cens_method.to_owned()));
             self
         }
 
-        /// True (an exact bool) (default `True`).
+        /// True: a discrepancy is a whole number of replicates over their count. False: it is drawn uniformly between that and the next, so that no two are tied (default `True`).
         pub fn ties(mut self, ties: bool) -> Self {
             let call = &mut self.call;
             call.value(c"ties", Value::Bool(ties));
+            self
+        }
+
+        /// the array `ipred` (F32).
+        pub fn ipred(mut self, ipred: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"ipred", ipred.into());
+            self
+        }
+
+        /// The seed of the draws of ties=False and cens_method='cdf': None (0) or an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -93968,7 +93990,7 @@ pub mod signal {
 
     static F_WHITTAKER_HENDERSON: FunctionCell = FunctionCell::new(c"signal.whittaker_henderson");
 
-    /// A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of names, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
+    /// A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of windows, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
     ///
     /// Its outputs: `taps` (data). Optional arguments through [`Firwin2d`].
     ///
@@ -142343,12 +142365,13 @@ pub mod stats {
 
     static F_DENSITY_NNLF: FunctionCell = FunctionCell::new(c"stats.density_nnlf");
 
-    /// The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
+    /// The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
     ///
     /// Its outputs: `parameters` (data). Optional arguments through [`DensityFit`].
     ///
     /// - `data`: The sample, read as one.
     /// - `args`: Where the search starts for the first shape parameters; the others start at 1.
+    /// - `fargs`: The first shape parameters held at these values, NaN for one that is searched: SciPy's f0, f1, f2, f3, .. as one array, for a density of many.
     /// - `parameters`: The shape parameters, loc and scale.
     ///
     pub fn density_fit<'a>(data: impl Into<ArrayRef<'a>>) -> DensityFit<'a> {
@@ -142431,6 +142454,13 @@ pub mod stats {
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// the array `fargs` (F64).
+        pub fn fargs(mut self, fargs: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"fargs", fargs.into());
             self
         }
 
@@ -155912,8 +155942,8 @@ pub mod stats {
             }
 
             /// [`super::density_fit`] with what the object holds, its own `f0`, `f1`, `f2`, `floc`, `fscale`, `loc`, `scale`, `method` by name: run it with `.call()`.
-            pub fn fit(&self, data: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_FIT, &self.0).lend(c"data", data.into()).lend(c"args", args.into())
+            pub fn fit(&self, data: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, fargs: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_FIT, &self.0).lend(c"data", data.into()).lend(c"args", args.into()).lend(c"fargs", fargs.into())
             }
         }
 
@@ -156200,7 +156230,7 @@ pub mod stats {
         static M_RV_CONTINUOUS_FIT: ObjectMethod = ObjectMethod {
             name: "fit",
             cell: &super::F_DENSITY_FIT,
-            arrays: &[c"data", c"args"],
+            arrays: &[c"data", c"args", c"fargs"],
             values: &[c"density", c"f0", c"f1", c"f2", c"floc", c"fscale", c"loc", c"scale", c"method", c"a", c"b", c"device"],
             own: &[OwnValue { name: c"f0", target: c"f0", falls: false }, OwnValue { name: c"f1", target: c"f1", falls: false }, OwnValue { name: c"f2", target: c"f2", falls: false }, OwnValue { name: c"floc", target: c"floc", falls: false }, OwnValue { name: c"fscale", target: c"fscale", falls: false }, OwnValue { name: c"loc", target: c"loc", falls: false }, OwnValue { name: c"scale", target: c"scale", falls: false }, OwnValue { name: c"method", target: c"method", falls: false }],
             answers: false,

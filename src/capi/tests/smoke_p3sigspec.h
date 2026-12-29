@@ -601,7 +601,7 @@ static void p3ss_wavelet_packet(void) {
     p3ss_wp_case("db2_level3");
     p3ss_wp_case("haar_default");
     p3ss_wp_case("db3_level2_odd");
-    /* (wavelet='db20' / 'foo' refused at construction: member cases csmoke_c.p3sigspec_wavelet_packet_*) */
+    /* (wavelet='dmey' / 'foo' refused at construction: member cases csmoke_c.p3sigspec_wavelet_packet_*) */
 }
 
 /* ---- the spherical harmonic transforms (FFT): checks/oracle_fixtures/sht ------------------------------------- */

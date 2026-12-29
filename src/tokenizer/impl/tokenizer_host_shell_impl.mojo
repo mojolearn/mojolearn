@@ -17,6 +17,7 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from core.hostptr import i32_ptr
 from core.sha256 import sha256_hex
 from tokenizer.encoding import (
+    DISALLOWED_SPECIAL_TEXT,
     END_OF_TEXT,
     BpeTokenizer,
     bytes_string,
@@ -192,14 +193,15 @@ def bpe_handle_load(mut handle: BpeHandle, rp: String) raises:
 
 
 def bpe_encode_into(
-    handle: BpeHandle, text_address: Int, n: Int, out_address: Int, cap: Int, allow: Bool
+    handle: BpeHandle, text_address: Int, n: Int, out_address: Int, cap: Int, allow: Bool, refuse: Bool = False
 ) raises -> Int:
-    """`bpe_encode`'s work: encode `n` bytes, write the ids as int32."""
+    """`bpe_encode`'s work: encode `n` bytes, write the ids as int32 (`refuse`: a text that holds the special token
+    raises)."""
     var src = _u8_ptr(text_address)
     var text = List[UInt8](unsafe_uninit_length=n)
     unsafe_memcpy(dest=text.unsafe_ptr(), src=src, count=n)
     # THE ONE CALL THAT COMPUTES ANYTHING.
-    var ids = handle.tok.value().encode_bytes(text, allow)
+    var ids = handle.tok.value().encode_bytes(text, allow, refuse)
     var count = len(ids)
     if count > cap:
         raise Error(
@@ -225,9 +227,11 @@ def bpe_encode_batch_into(
     n: Int,
     cap: Int,
     allow: Bool,
+    refuse: Bool = False,
 ) raises -> Int:
     """`bpe_encode_batch`'s work: each document encoded ALONE, the ids back
-    to back as int32, each document's count as int64. Returns the total."""
+    to back as int32, each document's count as int64. Returns the total.
+    `refuse`: a document that holds the special token raises."""
     var owner = Pointer(to=handle)
     # `offsets_addr` holds the n_docs document LENGTHS (lane/pyglue-
     # text-io): the running offsets are taken here, not in Python.
@@ -265,7 +269,7 @@ def bpe_encode_batch_into(
     var failp = failed.unsafe_ptr()
     var tasks = host_predict_task_count_work(n_docs, 64 * n)  # a byte: its merges' table reads
     var chunk = host_predict_chunk(n_docs, tasks)
-    def _documents(task: Int) {imm owner, imm offs, imm text_address, imm allow, imm countp, imm stagep, imm failp, imm chunk, imm n_docs}:
+    def _documents(task: Int) {imm owner, imm offs, imm text_address, imm allow, imm refuse, imm countp, imm stagep, imm failp, imm chunk, imm n_docs}:
         var lo = task * chunk
         var hi = min(lo + chunk, n_docs)
         for k in range(lo, hi):
@@ -276,6 +280,9 @@ def bpe_encode_batch_into(
                 if m > 0:
                     var src = _u8_ptr(text_address + a)
                     unsafe_memcpy(dest=doc.unsafe_ptr(), src=src, count=m)
+                if refuse and owner[].tok.value().holds_endoftext(doc):
+                    failp.unsafe_store(k, 2)
+                    continue
                 var ids = owner[].tok.value().encode_bytes(doc, allow)
                 var c = len(ids)
                 countp.unsafe_store(k, c)
@@ -289,6 +296,8 @@ def bpe_encode_batch_into(
         host_parallelize(_documents, tasks)
     for k in range(n_docs):
         if failed[k] != 0:
+            if failed[k] == 2:
+                raise Error(DISALLOWED_SPECIAL_TEXT)
             raise Error("bpe_encode_batch: internal document encode failed")
         var a = Int(offs[unsafe_offset=k])
         for j in range(counts[k]):

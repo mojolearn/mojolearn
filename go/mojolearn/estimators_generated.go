@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 359494283428343202
+const schemaHash int64 = 920377312006296255
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -10560,17 +10560,22 @@ type ARIMA struct {
 	nIterVector[int32]
 }
 type ARIMAParams struct {
-	Order          Opt[[]float64] `ml:"order"`            // Non-seasonal AR order, differencing and MA order. Default: (1, 0, 0).
-	SeasonalOrder  Opt[[]float64] `ml:"seasonal_order"`   // Seasonal AR order, differencing, MA order and period. Default: (0, 0, 0, 0).
-	Trend          Opt[Value]     `ml:"trend"`            // The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would. Default: None.
-	Method         Opt[string]    `ml:"method"`           // What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them). One of 'ml', 'css', 'css-ml'. Default: 'ml'.
-	Maxiter        Opt[int]       `ml:"maxiter"`          // L-BFGS iteration cap, at least 1. Default: 1000.
-	Verbose        Opt[bool]      `ml:"verbose"`          // Accepted for compatibility with cuML; nothing is printed and it does not change the result. Default: False.
-	OutputType     Opt[Value]     `ml:"output_type"`      // Must be None (cuML's array-type selector is not supported). Default: None.
-	NumericMode    Opt[string]    `ml:"numeric_mode"`     // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
-	Device         Opt[string]    `ml:"device"`           // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-	Devices        Opt[Value]     `ml:"devices"`          // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
-	SeriesPerShard Opt[int]       `ml:"series_per_shard"` // With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Default: None.
+	Order              Opt[[]float64] `ml:"order"`               // Non-seasonal AR order, differencing and MA order. Default: (1, 0, 0).
+	SeasonalOrder      Opt[[]float64] `ml:"seasonal_order"`      // Seasonal AR order, differencing, MA order and period. Default: (0, 0, 0, 0).
+	Trend              Opt[Value]     `ml:"trend"`               // The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would. Default: None.
+	SimpleDifferencing Opt[bool]      `ml:"simple_differencing"` // How a model with d or D above 0 is fitted. True: y and exog are differenced first, and the model of the differences is fitted; predictions of the first d + D * s values are NaN, and a value next to a missing one is lost with it. False: the filter keeps the differences in its state, started diffuse, and works on y itself, as statsmodels' SARIMAX does by default: every value is predicted, a missing value (NaN) costs only itself, and a series that ends in a gap can be forecast. Without missing values both have the same likelihood. False needs method='ml'. Default: True.
+	Method             Opt[string]    `ml:"method"`              // What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them). One of 'ml', 'css', 'css-ml'. Default: 'ml'.
+	Maxiter            Opt[int]       `ml:"maxiter"`             // L-BFGS iteration cap, at least 1. Default: 1000.
+	Verbose            Opt[bool]      `ml:"verbose"`             // Accepted for compatibility with cuML; nothing is printed and it does not change the result. Default: False.
+	OutputType         Opt[Value]     `ml:"output_type"`         // Must be None (cuML's array-type selector is not supported). Default: None.
+	NumericMode        Opt[string]    `ml:"numeric_mode"`        // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device             Opt[string]    `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices            Opt[Value]     `ml:"devices"`             // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	SeriesPerShard     Opt[int]       `ml:"series_per_shard"`    // With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Default: None.
+}
+type ARIMAFitArgs struct {
+	StartParams Opt[*Matrix[float64]] `ml:"start_params"` // Where the search starts: the parameters of params_, in its order (mu, beta, ar, ma, sar, sma, sigma2) and its units, one row for each series or one row for all of them. None estimates them by least squares. The AR terms must be stationary, the MA terms invertible and sigma2 positive. Default: None.
+	Truncate    Opt[int]              `ml:"truncate"`     // With method 'css' or 'css-ml': the value of the differenced series the conditional sum of squares starts at, when it is after the first p + s P. Fewer terms fit faster and often worse. method='ml' takes 0 alone. Default: 0.
 }
 type ARIMAForecastArgs struct {
 	Steps Opt[int]     `ml:"steps"` // Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken). Required.
@@ -10603,20 +10608,30 @@ var RestoreARIMA = restoreOf[ARIMA](aRIMAInfo)
 var LoadARIMA = loadOf[ARIMA](aRIMAInfo)
 var LoadARIMAFile = loadFileOf[ARIMA](aRIMAInfo)
 
-var aRIMAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+var aRIMAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[ARIMAFitArgs]}
 
 // Fit: Fit one ARIMA(p, d, q)(P, D, Q, s) model per series by maximum likelihood, the exact or the
 // conditional one as method says (L-BFGS, at most maxiter iterations): y is one series of n_obs
-// values, or a batch of shape (n_series, n_obs) fitted together; exog, when given, holds the
-// regressors of every observation, shape (n_series, n_obs, n_exog). Returns the estimator, with
-// params_, llf_, aic_, bic_ and the coefficient arrays per series. Raises ValueError for an order
-// the model cannot fit (a seasonal period below 2 or not above p and q, too many differences), for
-// method 'css' or 'css-ml' with fewer than 2 values after the first p + s P of the differenced
-// series, for an exog whose rows do not match y, and for one with a column of a single repeated
-// value (other than 0) in a model with an intercept, whose two coefficients the series does not
-// tell apart.
+// values, or a batch of shape (n_series, n_obs) fitted together; a NaN in y is a missing
+// observation, which the exact likelihood leaves out (method 'css' refuses it); exog, when given,
+// holds the regressors of every observation, shape (n_series, n_obs, n_exog). Returns the
+// estimator, with params_, llf_, aic_, bic_ and the coefficient arrays per series. Raises
+// ValueError for an order the model cannot fit (a seasonal period below 2 or not above p and q, too
+// many differences), for method 'css' or 'css-ml' with fewer than 2 values after the first p + s P
+// of the differenced series, for an exog whose rows do not match y, and for one with a column of a
+// single repeated value (other than 0) in a model with an intercept, whose two coefficients the
+// series does not tell apart.
 //
-// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ARIMAFitExog.
+// Keyword options (Keyword(name, value)):
+//   - start_params: Where the search starts: the parameters of params_, in its order (mu, beta, ar,
+//     ma, sar, sma, sigma2) and its units, one row for each series or one row for all of them. None
+//     estimates them by least squares. The AR terms must be stationary, the MA terms invertible and
+//     sigma2 positive (default None).
+//   - truncate: With method 'css' or 'css-ml': the value of the differenced series the conditional
+//     sum of squares starts at, when it is after the first p + s P. Fewer terms fit faster and
+//     often worse. method='ml' takes 0 alone (default 0).
+//
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(ARIMAFitArgs{...}), or Arg(name, v) by name, ARIMAFitExog.
 func (e *ARIMA) Fit(y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(aRIMAFitMethod, nil, y, opts)
 	return err
@@ -10678,8 +10693,10 @@ var aRIMAPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPre
 // prediction error's standard deviation. Inside the series the predictions are one step ahead and
 // the deviation is that of the fitted noise; j steps past its end the variance is the noise
 // variance times the sum of the squares of the first j moving-average weights of the whole model,
-// its differences included. The fitted coefficients, the trend's and exog's too, count as known, as
-// in statsmodels' conf_int. Returns (mean, lower, upper), each float32 of shape (n_series, end -
+// its differences included. For a series with missing values, and with simple_differencing=False,
+// the variance is the filter's own at each step: wider after a gap, infinite while the level is
+// still unknown. The fitted coefficients, the trend's and exog's too, count as known, as in
+// statsmodels' conf_int. Returns (mean, lower, upper), each float32 of shape (n_series, end -
 // start). Raises ValueError for a level outside (0, 1) and as predict does, NotFittedError before
 // fit.
 //
@@ -10803,7 +10820,7 @@ func (e *ARIMA) Sigma2() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "sigma2_")
 }
 
-// Fittedvalues returns the fitted attribute fittedvalues_: The one-step in-sample predictions of every fitted observation, one row per series (statsmodels' ARIMAResults.fittedvalues): the values predict(0, n_obs) returns. This ARIMA fits with simple differencing (cuML's batched ARIMA), so for an integrated model the first d + D * s values are predict's in-sample values there, where statsmodels' default (a diffuse start on the levels) gives its own.
+// Fittedvalues returns the fitted attribute fittedvalues_: The one-step in-sample predictions of every fitted observation, one row per series (statsmodels' ARIMAResults.fittedvalues): the values predict(0, n_obs) returns. With simple_differencing=True the first d + D * s values of an integrated model are NaN; with False they are the predictions of a filter that does not know the level yet, as statsmodels' are.
 func (e *ARIMA) Fittedvalues() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "fittedvalues_")
 }
@@ -11681,7 +11698,7 @@ type ETS struct {
 	cloner[ETS]
 }
 type ETSParams struct {
-	SeasonLength Opt[int]     `ml:"season_length"` // Number of observations per season; must be greater than 1 for a seasonal model and at most 58. Default: 1.
+	SeasonLength Opt[int]     `ml:"season_length"` // Number of observations per season; must be greater than 1 for a seasonal model. Default: 1.
 	Model        Opt[string]  `ml:"model"`         // Three letters: error (``A``/``M``), trend (``N``/``A``/``M``) and season (``N``/``A``/``M``), additive, multiplicative or none. ``Z`` in any place chooses that component for each series on its own: every admissible model is fitted and the one with the smallest corrected Akaike criterion (AICc) kept, the earlier in the order A, M (errors), N, A (trends), N, A, M (seasons), damped before undamped where two are equal; ``model_`` names it. A multiplicative trend goes with multiplicative errors and is tried only when asked for by its letter; a series of one repeated value keeps ETS(A,N,N) when a component is chosen, and when it is too short, or not positive, for the model stated (any other such series is refused). Default: 'AAN'.
 	Damped       Opt[bool]    `ml:"damped"`        // Damp the trend. Requires a trend (``model[1]`` not ``N``; a trend chosen by ``Z`` is then never none). None fits both a damped and an undamped trend and keeps the better for each series, as ``Z`` does. With the default model ``AAN`` this is Holt's damped additive trend model, ETS(A,Ad,N). Default: True.
 	Phi          Opt[float64] `ml:"phi"`           // Fix the damping parameter; None estimates it. Default: None.
@@ -19559,49 +19576,102 @@ type CausalLMForwardArgs struct {
 	State Opt[Estimator] `ml:"state"` // A state updated in place; None: the sequence starts from fresh caches. Default: None.
 }
 type CausalLMGenerateArgs struct {
-	MaxNewTokens         Opt[int]     `ml:"max_new_tokens"`          // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids per row. Default: None.
-	DoSample             Opt[bool]    `ml:"do_sample"`               // None: the model's own setting, read by CausalLM.load from its generation_config.json (config.json without one), else False. False takes the most likely id at each step (ties to the lowest id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read. Default: None.
-	Seed                 Opt[Value]   `ml:"seed"`                    // The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-	Temperature          Opt[float64] `ml:"temperature"`             // Applied before top-k, then top-p. None: the model's own setting, else 1. Default: None.
-	TopK                 Opt[int]     `ml:"top_k"`                   // Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else 50. Default: None.
-	TopP                 Opt[float64] `ml:"top_p"`                   // Nucleus mass in (0, 1]. None: the model's own setting, else 1. Default: None.
-	EosTokenId           Opt[Value]   `ml:"eos_token_id"`            // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
-	PadTokenId           Opt[int]     `ml:"pad_token_id"`            // None: the model's own setting, else the first EOS id, or zero. Default: None.
-	Resident             Opt[bool]    `ml:"resident"`                // True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default. Default: False.
-	OutputScores         Opt[bool]    `ml:"output_scores"`           // Also return scores: the prediction scores of each generated token, (n, B, V), Hugging Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are the logits; otherwise the logits divided by temperature, minus infinity at each token top_k or top_p removed. Default: False.
-	OutputLogits         Opt[bool]    `ml:"output_logits"`           // Also return logits: for each generated token, the logits of the position it is chosen from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the generated ids after the decode; asking for them costs that forward, not asking costs nothing. Default: False.
-	OutputAttentions     Opt[bool]    `ml:"output_attentions"`       // Also return attentions: every layer's attention weights over the prompt and the generated ids, computed by one pass of the layers after the decode; asking for them costs that pass, not asking costs nothing. A Mamba model has no attention layers and raises ValueError. Default: False.
-	ReturnDictInGenerate Opt[bool]    `ml:"return_dict_in_generate"` // Accepted for Hugging Face's signature: the result always holds ids (Hugging Face's sequences) and, when asked, scores, logits and attentions. Default: False.
+	MaxNewTokens          Opt[int]     `ml:"max_new_tokens"`           // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids per row. Default: None.
+	DoSample              Opt[bool]    `ml:"do_sample"`                // None: the model's own setting, read by CausalLM.load from its generation_config.json (config.json without one), else False. False takes the most likely id at each step (ties to the lowest id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read. Default: None.
+	Seed                  Opt[Value]   `ml:"seed"`                     // The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Temperature           Opt[float64] `ml:"temperature"`              // Applied before top-k, then top-p. None: the model's own setting, else 1. Default: None.
+	TopK                  Opt[int]     `ml:"top_k"`                    // Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else 50. Default: None.
+	TopP                  Opt[float64] `ml:"top_p"`                    // Nucleus mass in (0, 1]. None: the model's own setting, else 1. Default: None.
+	EosTokenId            Opt[Value]   `ml:"eos_token_id"`             // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
+	PadTokenId            Opt[int]     `ml:"pad_token_id"`             // None: the model's own setting, else the first EOS id, or zero. Default: None.
+	Resident              Opt[bool]    `ml:"resident"`                 // True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default. Default: False.
+	OutputScores          Opt[bool]    `ml:"output_scores"`            // Also return scores: the prediction scores of each generated token, (n, B, V), Hugging Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are the logits; otherwise the logits divided by temperature, minus infinity at each token top_k or top_p removed. The settings that change a score (repetition_penalty to eta_cutoff) are in them. Takes num_beams 1. Default: False.
+	OutputLogits          Opt[bool]    `ml:"output_logits"`            // Also return logits: for each generated token, the logits of the position it is chosen from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the generated ids after the decode; asking for them costs that forward, not asking costs nothing. Default: False.
+	OutputAttentions      Opt[bool]    `ml:"output_attentions"`        // Also return attentions: every layer's attention weights over the prompt and the generated ids, computed by one pass of the layers after the decode; asking for them costs that pass, not asking costs nothing. A Mamba model has no attention layers and raises ValueError. Default: False.
+	ReturnDictInGenerate  Opt[bool]    `ml:"return_dict_in_generate"`  // Accepted for Hugging Face's signature: the result always holds ids (Hugging Face's sequences) and, when asked, scores, logits and attentions. Default: False.
+	RepetitionPenalty     Opt[float64] `ml:"repetition_penalty"`       // Above 0. The score of a token the row already holds, in the prompt or after it, is divided by it, or multiplied when negative; 1 changes nothing. None: the model's own setting, else 1. Default: None.
+	NoRepeatNgramSize     Opt[int]     `ml:"no_repeat_ngram_size"`     // No run of this many tokens occurs twice in a row. 0: no such rule. None: the model's own setting, else 0. Default: None.
+	MinLength             Opt[int]     `ml:"min_length"`               // No end-of-sequence id is chosen while the row, its prompt included, is shorter than this. None: the model's own setting, else 0. Default: None.
+	MinNewTokens          Opt[int]     `ml:"min_new_tokens"`           // No end-of-sequence id is chosen before this many new tokens; it is read instead of min_length. None: the model's own setting, if any. Default: None.
+	BadWordsIds           Opt[Value]   `ml:"bad_words_ids"`            // Token sequences that must not be generated: a list of lists of ids, or its JSON text. A sequence that is one end-of-sequence id is left out. None: the model's own setting, if any. Default: None.
+	ForcedBosTokenId      Opt[int]     `ml:"forced_bos_token_id"`      // The first new token after a prompt of one token. None: the model's own setting, if any. Default: None.
+	ForcedEosTokenId      Opt[Value]   `ml:"forced_eos_token_id"`      // The token of the last of the max_new_tokens steps, or several to choose among. None: the model's own setting, if any. Default: None.
+	TypicalP              Opt[float64] `ml:"typical_p"`                // In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy of the distribution, the fewest whose probabilities reach typical_p; applied after top_p. 1 keeps every token. None: the model's own setting, else 1. Default: None.
+	EpsilonCutoff         Opt[float64] `ml:"epsilon_cutoff"`           // In [0, 1). Sampling leaves out the tokens of a probability below it, after typical_p; the most likely one stays. None: the model's own setting, else 0. Default: None.
+	EtaCutoff             Opt[float64] `ml:"eta_cutoff"`               // In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff, sqrt(eta_cutoff) exp(-entropy)), after epsilon_cutoff; the most likely one stays. None: the model's own setting, else 0. Default: None.
+	NumBeams              Opt[int]     `ml:"num_beams"`                // Above 1, beam search with that many beams, for do_sample=False: each prompt's sequence of the highest score, the sum of its tokens' log-probabilities over (new tokens) ** length_penalty. None: the model's own setting, else 1. Default: None.
+	LengthPenalty         Opt[float64] `ml:"length_penalty"`           // Beam search's exponent of the length: above 0 it favours longer sequences, below 0 shorter ones. None: the model's own setting, else 1. Default: None.
+	EarlyStopping         Opt[Value]   `ml:"early_stopping"`           // When beam search stops: True as soon as num_beams sequences have ended; False when the running ones are unlikely to do better; 'never' only when they cannot. None: the model's own setting, else False. Default: None.
+	NumReturnSequences    Opt[int]     `ml:"num_return_sequences"`     // The rows returned for each prompt, one after another: the best beams, at most num_beams, or as many samples of do_sample=True. None: the model's own setting, else 1. Default: None.
+	LogitsProcessor       Opt[Value]   `ml:"logits_processor"`         // Takes None only: the settings above are the processors served. Default: None.
+	StoppingCriteria      Opt[Value]   `ml:"stopping_criteria"`        // Takes None only: eos_token_id and max_new_tokens end a row, and a stream may be left at any read. Default: None.
+	PrefixAllowedTokensFn Opt[Value]   `ml:"prefix_allowed_tokens_fn"` // Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id say which tokens may follow. Default: None.
+	Constraints           Opt[Value]   `ml:"constraints"`              // Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id hold for every beam. Default: None.
 }
 type CausalLMStreamArgs struct {
-	MaxNewTokens Opt[int]     `ml:"max_new_tokens"` // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids per row. Default: None.
-	DoSample     Opt[bool]    `ml:"do_sample"`      // None: the model's own setting, read by CausalLM.load from its generation_config.json (config.json without one), else False. False takes the most likely id at each step (ties to the lowest id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read. Default: None.
-	Seed         Opt[Value]   `ml:"seed"`           // The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-	Temperature  Opt[float64] `ml:"temperature"`    // Applied before top-k, then top-p. None: the model's own setting, else 1. Default: None.
-	TopK         Opt[int]     `ml:"top_k"`          // Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else 50. Default: None.
-	TopP         Opt[float64] `ml:"top_p"`          // Nucleus mass in (0, 1]. None: the model's own setting, else 1. Default: None.
-	EosTokenId   Opt[Value]   `ml:"eos_token_id"`   // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
-	PadTokenId   Opt[int]     `ml:"pad_token_id"`   // None: the model's own setting, else the first EOS id, or zero. Default: None.
+	MaxNewTokens      Opt[int]     `ml:"max_new_tokens"`       // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids per row. Default: None.
+	DoSample          Opt[bool]    `ml:"do_sample"`            // None: the model's own setting, read by CausalLM.load from its generation_config.json (config.json without one), else False. False takes the most likely id at each step (ties to the lowest id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read. Default: None.
+	Seed              Opt[Value]   `ml:"seed"`                 // The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Temperature       Opt[float64] `ml:"temperature"`          // Applied before top-k, then top-p. None: the model's own setting, else 1. Default: None.
+	TopK              Opt[int]     `ml:"top_k"`                // Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else 50. Default: None.
+	TopP              Opt[float64] `ml:"top_p"`                // Nucleus mass in (0, 1]. None: the model's own setting, else 1. Default: None.
+	EosTokenId        Opt[Value]   `ml:"eos_token_id"`         // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
+	PadTokenId        Opt[int]     `ml:"pad_token_id"`         // None: the model's own setting, else the first EOS id, or zero. Default: None.
+	RepetitionPenalty Opt[float64] `ml:"repetition_penalty"`   // Above 0. The score of a token the row already holds is divided by it, or multiplied when negative. None: the model's own setting, else 1. Default: None.
+	NoRepeatNgramSize Opt[int]     `ml:"no_repeat_ngram_size"` // No run of this many tokens occurs twice in a row. None: the model's own setting, else 0, no such rule. Default: None.
+	MinLength         Opt[int]     `ml:"min_length"`           // No end-of-sequence id is chosen while the row, its prompt included, is shorter than this. None: the model's own setting, else 0. Default: None.
+	MinNewTokens      Opt[int]     `ml:"min_new_tokens"`       // No end-of-sequence id is chosen before this many new tokens; it is read instead of min_length. None: the model's own setting, if any. Default: None.
+	BadWordsIds       Opt[Value]   `ml:"bad_words_ids"`        // Token sequences that must not be generated: a list of lists of ids, or its JSON text. None: the model's own setting, if any. Default: None.
+	ForcedBosTokenId  Opt[int]     `ml:"forced_bos_token_id"`  // The first new token after a prompt of one token. None: the model's own setting, if any. Default: None.
+	ForcedEosTokenId  Opt[Value]   `ml:"forced_eos_token_id"`  // The token of the last of the max_new_tokens steps, or several to choose among. None: the model's own setting, if any. Default: None.
+	TypicalP          Opt[float64] `ml:"typical_p"`            // In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy, the fewest whose probabilities reach it. None: the model's own setting, else 1. Default: None.
+	EpsilonCutoff     Opt[float64] `ml:"epsilon_cutoff"`       // In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's own setting, else 0. Default: None.
+	EtaCutoff         Opt[float64] `ml:"eta_cutoff"`           // In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff, sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0. Default: None.
+	NumBeams          Opt[int]     `ml:"num_beams"`            // 1: a stream gives each token as it is chosen, which beam search cannot. None: the model's own setting, refused above 1, else 1. Default: None.
 }
 type CausalLMGenerateTextArgs struct {
-	MaxNewTokens Opt[int]     `ml:"max_new_tokens"` // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids. Default: None.
-	DoSample     Opt[bool]    `ml:"do_sample"`      // None: the model's own setting, read by CausalLM.load from its generation_config.json (config.json without one), else False. False takes the most likely id at each step (ties to the lowest id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read. Default: None.
-	Seed         Opt[Value]   `ml:"seed"`           // The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-	Temperature  Opt[float64] `ml:"temperature"`    // Applied before top-k, then top-p. None: the model's own setting, else 1. Default: None.
-	TopK         Opt[int]     `ml:"top_k"`          // Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else 50. Default: None.
-	TopP         Opt[float64] `ml:"top_p"`          // Nucleus mass in (0, 1]. None: the model's own setting, else 1. Default: None.
-	EosTokenId   Opt[Value]   `ml:"eos_token_id"`   // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
-	PadTokenId   Opt[int]     `ml:"pad_token_id"`   // None: the model's own setting, else the first EOS id, or zero. Default: None.
+	MaxNewTokens      Opt[int]     `ml:"max_new_tokens"`       // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids. Default: None.
+	DoSample          Opt[bool]    `ml:"do_sample"`            // None: the model's own setting, read by CausalLM.load from its generation_config.json (config.json without one), else False. False takes the most likely id at each step (ties to the lowest id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read. Default: None.
+	Seed              Opt[Value]   `ml:"seed"`                 // The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Temperature       Opt[float64] `ml:"temperature"`          // Applied before top-k, then top-p. None: the model's own setting, else 1. Default: None.
+	TopK              Opt[int]     `ml:"top_k"`                // Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else 50. Default: None.
+	TopP              Opt[float64] `ml:"top_p"`                // Nucleus mass in (0, 1]. None: the model's own setting, else 1. Default: None.
+	EosTokenId        Opt[Value]   `ml:"eos_token_id"`         // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
+	PadTokenId        Opt[int]     `ml:"pad_token_id"`         // None: the model's own setting, else the first EOS id, or zero. Default: None.
+	RepetitionPenalty Opt[float64] `ml:"repetition_penalty"`   // Above 0. The score of a token the text already holds is divided by it, or multiplied when negative. None: the model's own setting, else 1. Default: None.
+	NoRepeatNgramSize Opt[int]     `ml:"no_repeat_ngram_size"` // No run of this many tokens occurs twice. None: the model's own setting, else 0, no such rule. Default: None.
+	MinLength         Opt[int]     `ml:"min_length"`           // No end-of-sequence id is chosen while the tokens, the prompt's included, are fewer than this. None: the model's own setting, else 0. Default: None.
+	MinNewTokens      Opt[int]     `ml:"min_new_tokens"`       // No end-of-sequence id is chosen before this many new tokens; it is read instead of min_length. None: the model's own setting, if any. Default: None.
+	BadWordsIds       Opt[Value]   `ml:"bad_words_ids"`        // Token sequences that must not be generated: a list of lists of ids, or its JSON text. None: the model's own setting, if any. Default: None.
+	ForcedBosTokenId  Opt[int]     `ml:"forced_bos_token_id"`  // The first new token after a prompt of one token. None: the model's own setting, if any. Default: None.
+	ForcedEosTokenId  Opt[Value]   `ml:"forced_eos_token_id"`  // The token of the last of the max_new_tokens steps, or several to choose among. None: the model's own setting, if any. Default: None.
+	TypicalP          Opt[float64] `ml:"typical_p"`            // In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy, the fewest whose probabilities reach it. None: the model's own setting, else 1. Default: None.
+	EpsilonCutoff     Opt[float64] `ml:"epsilon_cutoff"`       // In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's own setting, else 0. Default: None.
+	EtaCutoff         Opt[float64] `ml:"eta_cutoff"`           // In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff, sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0. Default: None.
+	NumBeams          Opt[int]     `ml:"num_beams"`            // Above 1, beam search with that many beams, for do_sample=False. None: the model's own setting, else 1. Default: None.
+	LengthPenalty     Opt[float64] `ml:"length_penalty"`       // Beam search's exponent of the length: above 0 it favours longer sequences, below 0 shorter ones. None: the model's own setting, else 1. Default: None.
+	EarlyStopping     Opt[Value]   `ml:"early_stopping"`       // When beam search stops: True as soon as num_beams sequences have ended, False when the running ones are unlikely to do better, 'never' only when they cannot. None: the model's own setting, else False. Default: None.
 }
 type CausalLMStreamTextArgs struct {
-	MaxNewTokens Opt[int]     `ml:"max_new_tokens"` // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids. Default: None.
-	DoSample     Opt[bool]    `ml:"do_sample"`      // None: the model's own setting, read by CausalLM.load from its generation_config.json (config.json without one), else False. False takes the most likely id at each step (ties to the lowest id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read. Default: None.
-	Seed         Opt[Value]   `ml:"seed"`           // The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-	Temperature  Opt[float64] `ml:"temperature"`    // Applied before top-k, then top-p. None: the model's own setting, else 1. Default: None.
-	TopK         Opt[int]     `ml:"top_k"`          // Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else 50. Default: None.
-	TopP         Opt[float64] `ml:"top_p"`          // Nucleus mass in (0, 1]. None: the model's own setting, else 1. Default: None.
-	EosTokenId   Opt[Value]   `ml:"eos_token_id"`   // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
-	PadTokenId   Opt[int]     `ml:"pad_token_id"`   // None: the model's own setting, else the first EOS id, or zero. Default: None.
+	MaxNewTokens      Opt[int]     `ml:"max_new_tokens"`       // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids. Default: None.
+	DoSample          Opt[bool]    `ml:"do_sample"`            // None: the model's own setting, read by CausalLM.load from its generation_config.json (config.json without one), else False. False takes the most likely id at each step (ties to the lowest id); True samples with `seed` after temperature, top_k and top_p, which greedy decoding does not read. Default: None.
+	Seed              Opt[Value]   `ml:"seed"`                 // The sampling's unsigned 64-bit seed; None is the fixed seed 0, so a call without one gives the same ids every time. A seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Temperature       Opt[float64] `ml:"temperature"`          // Applied before top-k, then top-p. None: the model's own setting, else 1. Default: None.
+	TopK              Opt[int]     `ml:"top_k"`                // Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them; above the vocabulary it is the vocabulary. 0: no top-k cut. None: the model's own setting, else 50. Default: None.
+	TopP              Opt[float64] `ml:"top_p"`                // Nucleus mass in (0, 1]. None: the model's own setting, else 1. Default: None.
+	EosTokenId        Opt[Value]   `ml:"eos_token_id"`         // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
+	PadTokenId        Opt[int]     `ml:"pad_token_id"`         // None: the model's own setting, else the first EOS id, or zero. Default: None.
+	RepetitionPenalty Opt[float64] `ml:"repetition_penalty"`   // Above 0. The score of a token the text already holds is divided by it, or multiplied when negative. None: the model's own setting, else 1. Default: None.
+	NoRepeatNgramSize Opt[int]     `ml:"no_repeat_ngram_size"` // No run of this many tokens occurs twice. None: the model's own setting, else 0, no such rule. Default: None.
+	MinLength         Opt[int]     `ml:"min_length"`           // No end-of-sequence id is chosen while the tokens, the prompt's included, are fewer than this. None: the model's own setting, else 0. Default: None.
+	MinNewTokens      Opt[int]     `ml:"min_new_tokens"`       // No end-of-sequence id is chosen before this many new tokens; it is read instead of min_length. None: the model's own setting, if any. Default: None.
+	BadWordsIds       Opt[Value]   `ml:"bad_words_ids"`        // Token sequences that must not be generated: a list of lists of ids, or its JSON text. None: the model's own setting, if any. Default: None.
+	ForcedBosTokenId  Opt[int]     `ml:"forced_bos_token_id"`  // The first new token after a prompt of one token. None: the model's own setting, if any. Default: None.
+	ForcedEosTokenId  Opt[Value]   `ml:"forced_eos_token_id"`  // The token of the last of the max_new_tokens steps, or several to choose among. None: the model's own setting, if any. Default: None.
+	TypicalP          Opt[float64] `ml:"typical_p"`            // In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy, the fewest whose probabilities reach it. None: the model's own setting, else 1. Default: None.
+	EpsilonCutoff     Opt[float64] `ml:"epsilon_cutoff"`       // In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's own setting, else 0. Default: None.
+	EtaCutoff         Opt[float64] `ml:"eta_cutoff"`           // In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff, sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0. Default: None.
+	NumBeams          Opt[int]     `ml:"num_beams"`            // 1: a stream gives each token as it is chosen, which beam search cannot. None: the model's own setting, refused above 1, else 1. Default: None.
 }
 type CausalLMResumeGenerationArgs struct {
 	Tokenizer Opt[Estimator] `ml:"tokenizer"` // The tokenizer of a text checkpoint. Default: None.
@@ -19777,7 +19847,8 @@ var causalLMGenerateMethod = &methodInfo{name: "generate", op: opPredict, fitOut
 //   - output_scores: Also return scores: the prediction scores of each generated token, (n, B, V),
 //     Hugging Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are
 //     the logits; otherwise the logits divided by temperature, minus infinity at each token top_k
-//     or top_p removed (default False).
+//     or top_p removed. The settings that change a score (repetition_penalty to eta_cutoff) are in
+//     them. Takes num_beams 1 (default False).
 //   - output_logits: Also return logits: for each generated token, the logits of the position it is
 //     chosen from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the
 //     prompt and the generated ids after the decode; asking for them costs that forward, not asking
@@ -19788,9 +19859,53 @@ var causalLMGenerateMethod = &methodInfo{name: "generate", op: opPredict, fitOut
 //     ValueError (default False).
 //   - return_dict_in_generate: Accepted for Hugging Face's signature: the result always holds ids
 //     (Hugging Face's sequences) and, when asked, scores, logits and attentions (default False).
+//   - repetition_penalty: Above 0. The score of a token the row already holds, in the prompt or
+//     after it, is divided by it, or multiplied when negative; 1 changes nothing. None: the model's
+//     own setting, else 1 (default None).
+//   - no_repeat_ngram_size: No run of this many tokens occurs twice in a row. 0: no such rule.
+//     None: the model's own setting, else 0 (default None).
+//   - min_length: No end-of-sequence id is chosen while the row, its prompt included, is shorter
+//     than this. None: the model's own setting, else 0 (default None).
+//   - min_new_tokens: No end-of-sequence id is chosen before this many new tokens; it is read
+//     instead of min_length. None: the model's own setting, if any (default None).
+//   - bad_words_ids: Token sequences that must not be generated: a list of lists of ids, or its
+//     JSON text. A sequence that is one end-of-sequence id is left out. None: the model's own
+//     setting, if any (default None).
+//   - forced_bos_token_id: The first new token after a prompt of one token. None: the model's own
+//     setting, if any (default None).
+//   - forced_eos_token_id: The token of the last of the max_new_tokens steps, or several to choose
+//     among. None: the model's own setting, if any (default None).
+//   - typical_p: In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy of
+//     the distribution, the fewest whose probabilities reach typical_p; applied after top_p. 1
+//     keeps every token. None: the model's own setting, else 1 (default None).
+//   - epsilon_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below it, after
+//     typical_p; the most likely one stays. None: the model's own setting, else 0 (default None).
+//   - eta_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff,
+//     sqrt(eta_cutoff) exp(-entropy)), after epsilon_cutoff; the most likely one stays. None: the
+//     model's own setting, else 0 (default None).
+//   - num_beams: Above 1, beam search with that many beams, for do_sample=False: each prompt's
+//     sequence of the highest score, the sum of its tokens' log-probabilities over (new tokens) **
+//     length_penalty. None: the model's own setting, else 1 (default None).
+//   - length_penalty: Beam search's exponent of the length: above 0 it favours longer sequences,
+//     below 0 shorter ones. None: the model's own setting, else 1 (default None).
+//   - early_stopping: When beam search stops: True as soon as num_beams sequences have ended; False
+//     when the running ones are unlikely to do better; 'never' only when they cannot. None: the
+//     model's own setting, else False (default None).
+//   - num_return_sequences: The rows returned for each prompt, one after another: the best beams,
+//     at most num_beams, or as many samples of do_sample=True. None: the model's own setting, else
+//     1 (default None).
+//   - logits_processor: Takes None only: the settings above are the processors served (default
+//     None).
+//   - stopping_criteria: Takes None only: eos_token_id and max_new_tokens end a row, and a stream
+//     may be left at any read (default None).
+//   - prefix_allowed_tokens_fn: Takes None only: bad_words_ids, forced_bos_token_id and
+//     forced_eos_token_id say which tokens may follow (default None).
+//   - constraints: Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id hold
+//     for every beam (default None).
 //
 // Outputs:
-//   - ids: (B, L + n): the prompt then up to max_new_tokens continuation ids.
+//   - ids: (B, L + n): the prompt then up to max_new_tokens continuation ids; with
+//     num_return_sequences k, B k rows, each prompt's k one after another.
 //   - scores: With output_scores=True: (n, B, V), each generated token's prediction scores: the
 //     logits, or what temperature, top_k and top_p made of them.
 //   - logits: With output_logits=True: (n, B, V), for each generated token the logits of the
@@ -19839,6 +19954,29 @@ var causalLMStreamMethod = &methodInfo{name: "stream", op: opPredict, fitOutput:
 //     model's own generation_config.json (config.json without one), if any. An empty list: no id
 //     ends a row (default None).
 //   - pad_token_id: None: the model's own setting, else the first EOS id, or zero (default None).
+//   - repetition_penalty: Above 0. The score of a token the row already holds is divided by it, or
+//     multiplied when negative. None: the model's own setting, else 1 (default None).
+//   - no_repeat_ngram_size: No run of this many tokens occurs twice in a row. None: the model's own
+//     setting, else 0, no such rule (default None).
+//   - min_length: No end-of-sequence id is chosen while the row, its prompt included, is shorter
+//     than this. None: the model's own setting, else 0 (default None).
+//   - min_new_tokens: No end-of-sequence id is chosen before this many new tokens; it is read
+//     instead of min_length. None: the model's own setting, if any (default None).
+//   - bad_words_ids: Token sequences that must not be generated: a list of lists of ids, or its
+//     JSON text. None: the model's own setting, if any (default None).
+//   - forced_bos_token_id: The first new token after a prompt of one token. None: the model's own
+//     setting, if any (default None).
+//   - forced_eos_token_id: The token of the last of the max_new_tokens steps, or several to choose
+//     among. None: the model's own setting, if any (default None).
+//   - typical_p: In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy,
+//     the fewest whose probabilities reach it. None: the model's own setting, else 1 (default
+//     None).
+//   - epsilon_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below it. None:
+//     the model's own setting, else 0 (default None).
+//   - eta_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff,
+//     sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0 (default None).
+//   - num_beams: 1: a stream gives each token as it is chosen, which beam search cannot. None: the
+//     model's own setting, refused above 1, else 1 (default None).
 //
 // Outputs:
 //   - stream: A continuation read by read(n); read size does not change sampled ids (a new state
@@ -19884,6 +20022,34 @@ var causalLMGenerateTextMethod = &methodInfo{name: "generate_text", op: opPredic
 //     model's own generation_config.json (config.json without one), if any. An empty list: no id
 //     ends a row (default None).
 //   - pad_token_id: None: the model's own setting, else the first EOS id, or zero (default None).
+//   - repetition_penalty: Above 0. The score of a token the text already holds is divided by it, or
+//     multiplied when negative. None: the model's own setting, else 1 (default None).
+//   - no_repeat_ngram_size: No run of this many tokens occurs twice. None: the model's own setting,
+//     else 0, no such rule (default None).
+//   - min_length: No end-of-sequence id is chosen while the tokens, the prompt's included, are
+//     fewer than this. None: the model's own setting, else 0 (default None).
+//   - min_new_tokens: No end-of-sequence id is chosen before this many new tokens; it is read
+//     instead of min_length. None: the model's own setting, if any (default None).
+//   - bad_words_ids: Token sequences that must not be generated: a list of lists of ids, or its
+//     JSON text. None: the model's own setting, if any (default None).
+//   - forced_bos_token_id: The first new token after a prompt of one token. None: the model's own
+//     setting, if any (default None).
+//   - forced_eos_token_id: The token of the last of the max_new_tokens steps, or several to choose
+//     among. None: the model's own setting, if any (default None).
+//   - typical_p: In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy,
+//     the fewest whose probabilities reach it. None: the model's own setting, else 1 (default
+//     None).
+//   - epsilon_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below it. None:
+//     the model's own setting, else 0 (default None).
+//   - eta_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff,
+//     sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0 (default None).
+//   - num_beams: Above 1, beam search with that many beams, for do_sample=False. None: the model's
+//     own setting, else 1 (default None).
+//   - length_penalty: Beam search's exponent of the length: above 0 it favours longer sequences,
+//     below 0 shorter ones. None: the model's own setting, else 1 (default None).
+//   - early_stopping: When beam search stops: True as soon as num_beams sequences have ended, False
+//     when the running ones are unlikely to do better, 'never' only when they cannot. None: the
+//     model's own setting, else False (default None).
 //
 // Outputs:
 //   - text: The decoded continuation, EOS ids excluded.
@@ -19931,6 +20097,29 @@ var causalLMStreamTextMethod = &methodInfo{name: "stream_text", op: opPredict, f
 //     model's own generation_config.json (config.json without one), if any. An empty list: no id
 //     ends a row (default None).
 //   - pad_token_id: None: the model's own setting, else the first EOS id, or zero (default None).
+//   - repetition_penalty: Above 0. The score of a token the text already holds is divided by it, or
+//     multiplied when negative. None: the model's own setting, else 1 (default None).
+//   - no_repeat_ngram_size: No run of this many tokens occurs twice. None: the model's own setting,
+//     else 0, no such rule (default None).
+//   - min_length: No end-of-sequence id is chosen while the tokens, the prompt's included, are
+//     fewer than this. None: the model's own setting, else 0 (default None).
+//   - min_new_tokens: No end-of-sequence id is chosen before this many new tokens; it is read
+//     instead of min_length. None: the model's own setting, if any (default None).
+//   - bad_words_ids: Token sequences that must not be generated: a list of lists of ids, or its
+//     JSON text. None: the model's own setting, if any (default None).
+//   - forced_bos_token_id: The first new token after a prompt of one token. None: the model's own
+//     setting, if any (default None).
+//   - forced_eos_token_id: The token of the last of the max_new_tokens steps, or several to choose
+//     among. None: the model's own setting, if any (default None).
+//   - typical_p: In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy,
+//     the fewest whose probabilities reach it. None: the model's own setting, else 1 (default
+//     None).
+//   - epsilon_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below it. None:
+//     the model's own setting, else 0 (default None).
+//   - eta_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff,
+//     sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0 (default None).
+//   - num_beams: 1: a stream gives each token as it is chosen, which beam search cannot. None: the
+//     model's own setting, refused above 1, else 1 (default None).
 //
 // Outputs:
 //   - stream: A text continuation: read(n) consumes at most n tokens and answers the complete UTF-8
@@ -21409,13 +21598,16 @@ type BpeTokenizerParams struct {
 	Device    Opt[string] `ml:"device"`     // Where encoding and decoding run: None on this library's device; every device returns the same ids. One of 'gpu', 'cpu'. Default: None.
 }
 type BpeTokenizerEncodeBytesArgs struct {
-	AllowEndoftext Opt[bool] `ml:"allow_endoftext"` // Recognize <|endoftext|> as the special token. Default: False.
+	AllowedSpecial    Opt[Value] `ml:"allowed_special"`    // The special tokens whose text is encoded as their one id: 'all', or a list that names <|endoftext|>, the format's one special token; None (the default) names none. Default: None.
+	DisallowedSpecial Opt[Value] `ml:"disallowed_special"` // The special tokens whose text raises ValueError: 'all' (the default, every one not in allowed_special) or a list of them. An empty list raises for none: the text of a token that is not allowed is then ordinary text. Default: 'all'.
 }
 type BpeTokenizerEncodeArgs struct {
-	AllowEndoftext Opt[bool] `ml:"allow_endoftext"` // Recognize <|endoftext|> as the special token. Default: False.
+	AllowedSpecial    Opt[Value] `ml:"allowed_special"`    // The special tokens whose text is encoded as their one id: 'all', or a list that names <|endoftext|>, the format's one special token; None (the default) names none. Default: None.
+	DisallowedSpecial Opt[Value] `ml:"disallowed_special"` // The special tokens whose text raises ValueError: 'all' (the default, every one not in allowed_special) or a list of them. An empty list raises for none: the text of a token that is not allowed is then ordinary text. Default: 'all'.
 }
 type BpeTokenizerEncodeBatchArgs struct {
-	AllowEndoftext Opt[bool] `ml:"allow_endoftext"` // Recognize <|endoftext|> as the special token. Default: False.
+	AllowedSpecial    Opt[Value] `ml:"allowed_special"`    // The special tokens whose text is encoded as their one id: 'all', or a list that names <|endoftext|>, the format's one special token; None (the default) names none. Default: None.
+	DisallowedSpecial Opt[Value] `ml:"disallowed_special"` // The special tokens whose text raises ValueError: 'all' (the default, every one not in allowed_special) or a list of them. An empty list raises for none: the text of a token that is not allowed is then ordinary text. Default: 'all'.
 }
 type BpeTokenizerDecodeArgs struct {
 	Errors Opt[string] `ml:"errors"` // The UTF-8 error handler, as bytes.decode takes it. Default: 'replace'.
@@ -21437,12 +21629,18 @@ var RestoreBpeTokenizer = restoreOf[BpeTokenizer](bpeTokenizerInfo)
 var bpeTokenizerEncodeBytesMethod = &methodInfo{name: "encode_bytes", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: true, args: argsOf[BpeTokenizerEncodeBytesArgs]}
 
 // EncodeBytes: The token ids of raw bytes, as a list of int: the bytes are split by the byte-level
-// pre-tokenization pattern and each piece is merged by the BPE ranks. With allow_endoftext=True the
-// text <|endoftext|> in the bytes becomes its one id (eot_token); otherwise it is encoded as
-// ordinary bytes. A str is refused: use encode.
+// pre-tokenization pattern and each piece is merged by the BPE ranks. With allowed_special='all'
+// the text <|endoftext|> in the bytes becomes its one id (eot_token); by default it raises
+// ValueError, and with disallowed_special=() it is encoded as ordinary bytes. A str is refused: use
+// encode.
 //
 // Keyword options (Keyword(name, value)):
-//   - allow_endoftext: Recognize <|endoftext|> as the special token (default False).
+//   - allowed_special: The special tokens whose text is encoded as their one id: 'all', or a list
+//     that names <|endoftext|>, the format's one special token; None (the default) names none
+//     (default None).
+//   - disallowed_special: The special tokens whose text raises ValueError: 'all' (the default,
+//     every one not in allowed_special) or a list of them. An empty list raises for none: the text
+//     of a token that is not allowed is then ordinary text (default 'all').
 //
 // Outputs:
 //   - ids: The token ids.
@@ -21455,11 +21653,16 @@ func (e *BpeTokenizer) EncodeBytes(x Array, opts ...CallOption) (Outputs, error)
 var bpeTokenizerEncodeMethod = &methodInfo{name: "encode", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[BpeTokenizerEncodeArgs]}
 
 // Encode: The token ids of `text`, as a list of int: the text's UTF-8 bytes encoded as encode_bytes
-// does. With allow_endoftext=True the text <|endoftext|> becomes its one id (eot_token); otherwise
-// it is encoded as ordinary text.
+// does. With allowed_special='all' the text <|endoftext|> becomes its one id (eot_token); by
+// default it raises ValueError, and with disallowed_special=() it is encoded as ordinary text.
 //
 // Keyword options (Keyword(name, value)):
-//   - allow_endoftext: Recognize <|endoftext|> as the special token (default False).
+//   - allowed_special: The special tokens whose text is encoded as their one id: 'all', or a list
+//     that names <|endoftext|>, the format's one special token; None (the default) names none
+//     (default None).
+//   - disallowed_special: The special tokens whose text raises ValueError: 'all' (the default,
+//     every one not in allowed_special) or a list of them. An empty list raises for none: the text
+//     of a token that is not allowed is then ordinary text (default 'all').
 //
 // Outputs:
 //   - ids: The token ids.
@@ -21472,11 +21675,16 @@ func (e *BpeTokenizer) Encode(x Array, opts ...CallOption) (Outputs, error) {
 var bpeTokenizerEncodeBatchMethod = &methodInfo{name: "encode_batch", op: opTransform, fitOutput: 0, query: 2, takesY: true, noX: false, result: true, args: argsOf[BpeTokenizerEncodeBatchArgs]}
 
 // EncodeBatch: Encode a list of documents (str or bytes), each on its own, in one call: returns one
-// list of ids per document, in order, the same as encode on each document. allow_endoftext applies
-// to every document.
+// list of ids per document, in order, the same as encode on each document. allowed_special and
+// disallowed_special apply to every document.
 //
 // Keyword options (Keyword(name, value)):
-//   - allow_endoftext: Recognize <|endoftext|> as the special token (default False).
+//   - allowed_special: The special tokens whose text is encoded as their one id: 'all', or a list
+//     that names <|endoftext|>, the format's one special token; None (the default) names none
+//     (default None).
+//   - disallowed_special: The special tokens whose text raises ValueError: 'all' (the default,
+//     every one not in allowed_special) or a list of them. An empty list raises for none: the text
+//     of a token that is not allowed is then ordinary text (default 'all').
 //
 // Outputs:
 //   - ids: Every document's ids, back to back.
@@ -27370,7 +27578,7 @@ type TransformerBlockParams struct {
 	HeadDim        Opt[int]     `ml:"head_dim"`        // Head dimension; None means d_model // n_heads. Default: None.
 	Window         Opt[int]     `ml:"window"`          // 0 is full causal attention; W > 0 is sliding-window attention over a ring of W slots. Default: 0.
 	RopeTheta      Opt[float64] `ml:"rope_theta"`      // RoPE base. Default: 10000.0.
-	RopeScaling    Opt[Value]   `ml:"rope_scaling"`    // None, {'type': 'linear', 'factor': f} or {'type': 'llama3', 'factor': f, 'low_freq_factor': a, 'high_freq_factor': b, 'original_max_position_embeddings': n}. Default: None.
+	RopeScaling    Opt[Value]   `ml:"rope_scaling"`    // None, or a dict as Hugging Face's rope_scaling, its 'type' (or 'rope_type') one of: 'linear' with 'factor'; 'llama3' with 'factor', 'low_freq_factor', 'high_freq_factor' and 'original_max_position_embeddings'; 'dynamic' with 'factor' and 'original_max_position_embeddings', the length the model was trained for (a longer sequence stretches the frequencies by its own length); 'yarn' with 'factor', 'original_max_position_embeddings' and optionally 'beta_fast' (32), 'beta_slow' (1), 'attention_factor', 'mscale' with 'mscale_all_dim', and 'truncate'; 'longrope' with 'short_factor' and 'long_factor' (lists of rope_dim / 2 numbers), 'original_max_position_embeddings', and 'factor' or 'attention_factor'. Default: None.
 	RopeDim        Opt[int]     `ml:"rope_dim"`        // Rotary dimensions (partial rotary); None means head_dim. Default: None.
 	MaxPositions   Opt[int]     `ml:"max_positions"`   // Ceiling on absolute positions. Default: 8192.
 	QkvBias        Opt[bool]    `ml:"qkv_bias"`        // q/k/v projection biases (Qwen2). Default: False.
@@ -32244,7 +32452,7 @@ type SAGEConv struct {
 	cloner[SAGEConv]
 }
 type SAGEConvParams struct {
-	Aggr        Opt[string] `ml:"aggr"`         // 'mean', 'sum', 'add' or 'max'. One of 'sum', 'mean', 'max', 'add'. Default: 'mean'.
+	Aggr        Opt[string] `ml:"aggr"`         // How a node's neighbours are combined: 'mean', 'sum', 'add', 'max', 'softmax' (their sum, each weighted by the softmax of its own value among them, feature by feature) or 'lstm' (the last output of an LSTM of in_channels features over them, in ascending order of node number and padded with zeros to the longest list, as PyTorch Geometric's; its weights are the layer's). One of 'sum', 'mean', 'max', 'add', 'softmax', 'lstm'. Default: 'mean'.
 	Normalize   Opt[bool]   `ml:"normalize"`    // L2-normalize every output row. Default: False.
 	RootWeight  Opt[bool]   `ml:"root_weight"`  // Add lin_r(x_i). Default: True.
 	Project     Opt[bool]   `ml:"project"`      // Project the source features through relu(lin(x)) first. Default: False.
@@ -32330,8 +32538,10 @@ var sAGEConvStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fit
 // order, as an ordered mapping from name to float32 array.
 //
 // Outputs:
-//   - state_dict: Copies of the layer's arrays by name: lin.weight and lin.bias with project=True,
-//     lin_l.weight, lin_l.bias with bias=True, and lin_r.weight with root_weight=True.
+//   - state_dict: Copies of the layer's arrays by name: aggr_module.lstm.weight_ih_l0,
+//     weight_hh_l0, bias_ih_l0 and bias_hh_l0 with aggr='lstm', lin.weight and lin.bias with
+//     project=True, lin_l.weight, lin_l.bias with bias=True, and lin_r.weight with
+//     root_weight=True.
 //
 // StateDict runs the Python method state_dict (a typed core admission: the values in Python's order, checked by the core); it returns state_dict (data).
 func (e *SAGEConv) StateDict(opts ...CallOption) (Array, error) {
@@ -32474,6 +32684,26 @@ func (e *SAGEConv) LinGradBias() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "lin.grad_bias_")
 }
 
+// LstmGradWeightIhL0 returns the fitted attribute lstm.grad_weight_ih_l0_: With aggr='lstm': the gradient of the LSTM's input weight of the last backward (its weights are in state_dict).
+func (e *SAGEConv) LstmGradWeightIhL0() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "lstm.grad_weight_ih_l0_")
+}
+
+// LstmGradWeightHhL0 returns the fitted attribute lstm.grad_weight_hh_l0_: The gradient of the LSTM's hidden weight.
+func (e *SAGEConv) LstmGradWeightHhL0() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "lstm.grad_weight_hh_l0_")
+}
+
+// LstmGradBiasIhL0 returns the fitted attribute lstm.grad_bias_ih_l0_: The gradient of the LSTM's input bias.
+func (e *SAGEConv) LstmGradBiasIhL0() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "lstm.grad_bias_ih_l0_")
+}
+
+// LstmGradBiasHhL0 returns the fitted attribute lstm.grad_bias_hh_l0_: The gradient of the LSTM's hidden bias.
+func (e *SAGEConv) LstmGradBiasHhL0() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "lstm.grad_bias_hh_l0_")
+}
+
 // InChannels returns the fitted attribute in_channels: Features per input node.
 func (e *SAGEConv) InChannels() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "in_channels")
@@ -32487,7 +32717,7 @@ func (e *SAGEConv) OutChannels() (int64, error) {
 // Cached returns the fitted attribute cached: Whether the first forward's graph is kept for every later forward.
 func (e *SAGEConv) Cached() (bool, error) { return attributeBool(modelOf(e), "cached") }
 
-var sAGEConvInfo = &estimatorInfo{name: "SAGEConv", params: paramsOf[SAGEConvParams], wrap: wrapAs[SAGEConv], fit: nil, methods: []*methodInfo{sAGEConvForwardMethod, sAGEConvBackwardMethod, sAGEConvStateDictMethod, sAGEConvParametersMethod, sAGEConvNamedParametersMethod, sAGEConvLoadStateDictMethod, sAGEConvSetCachedMethod}, attributes: []string{"lin_l.weight_", "lin_l.bias_", "lin_l.grad_weight_", "lin_l.grad_bias_", "weight_r_", "grad_weight_r_", "lin.weight_", "lin.bias_", "lin.grad_weight_", "lin.grad_bias_", "in_channels", "out_channels", "cached"}}
+var sAGEConvInfo = &estimatorInfo{name: "SAGEConv", params: paramsOf[SAGEConvParams], wrap: wrapAs[SAGEConv], fit: nil, methods: []*methodInfo{sAGEConvForwardMethod, sAGEConvBackwardMethod, sAGEConvStateDictMethod, sAGEConvParametersMethod, sAGEConvNamedParametersMethod, sAGEConvLoadStateDictMethod, sAGEConvSetCachedMethod}, attributes: []string{"lin_l.weight_", "lin_l.bias_", "lin_l.grad_weight_", "lin_l.grad_bias_", "weight_r_", "grad_weight_r_", "lin.weight_", "lin.bias_", "lin.grad_weight_", "lin.grad_bias_", "lstm.grad_weight_ih_l0_", "lstm.grad_weight_hh_l0_", "lstm.grad_bias_ih_l0_", "lstm.grad_bias_hh_l0_", "in_channels", "out_channels", "cached"}}
 
 // MoEBlock is Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock.
 //
@@ -43545,7 +43775,7 @@ type SessionAttentionBlockArgs struct {
 	Window       Opt[int]     `ml:"window"`        // A sliding attention window: each token attends to at most this many latest positions; 0 attends to every cached position. Default: 0.
 	RequiresGrad Opt[bool]    `ml:"requires_grad"` // Make the block's weights trainable, so a recording session's backward reaches them. Default: False.
 	RopeTheta    Opt[float64] `ml:"rope_theta"`    // The rotary embedding's frequency base. Default: 10000.0.
-	RopeScaling  Opt[string]  `ml:"rope_scaling"`  // The rotary scaling as a dict (in C, its JSON object text): 'type' or 'rope_type' 'linear' with 'factor', or 'llama3' with 'factor', 'low_freq_factor', 'high_freq_factor' (above the low one) and 'original_max_position_embeddings'; None scales nothing. Default: None.
+	RopeScaling  Opt[string]  `ml:"rope_scaling"`  // The rotary scaling as a dict (or its JSON object text), TransformerBlock's rope_scaling: 'type' or 'rope_type' 'linear' with 'factor'; 'llama3' with 'factor', 'low_freq_factor', 'high_freq_factor' (above the low one) and 'original_max_position_embeddings'; 'dynamic', 'yarn' or 'longrope' with their keys; None scales nothing. Default: None.
 	RopeDim      Opt[int]     `ml:"rope_dim"`      // The number of leading features of each head that rotate (partial rotary embedding): positive, even and at most the head size; None rotates the whole head. Default: None.
 	QkvBias      Opt[bool]    `ml:"qkv_bias"`      // The query, key and value projections have biases (three more weight arrays). Default: False.
 	OBias        Opt[bool]    `ml:"o_bias"`        // The output projection has a bias (one more weight array). Default: False.
@@ -43724,6 +43954,17 @@ type SessionParamGroupOptimizerArgs struct {
 	InitialAccumulatorValue Opt[float64] `ml:"initial_accumulator_value"` // The starting value of Adagrad's sum of squared gradients, at least 0. Default: 0.0.
 	ClipGradNorm            Opt[float64] `ml:"clip_grad_norm"`            // A positive bound on the L2 norm of all the step's gradients together: larger gradients are scaled down to it before the update, as torch.nn.utils.clip_grad_norm_; None does not clip. Default: None.
 	ClipGradValue           Opt[float64] `ml:"clip_grad_value"`           // A positive bound on each gradient element: elements are clipped to [-bound, bound] before the update, as torch.nn.utils.clip_grad_value_; None does not clip. Default: None.
+}
+type SessionEmbeddingBagArgs struct {
+	Offsets           Opt[int64]   `ml:"offsets"`             // With a (n,) input: the position each bag starts at, an integer tensor made with ids whose first value is 0 and whose values never decrease (two equal ones make an empty bag). None with a (bags, n) input. Default: None.
+	MaxNorm           Opt[float64] `ml:"max_norm"`            // A positive number: every picked row of `weight` whose norm (see norm_type) is larger is rescaled in the table itself before the lookup, as Session.embedding does. None leaves the table as it is. Default: None.
+	NormType          Opt[float64] `ml:"norm_type"`           // The p of the p-norm that max_norm compares. Read only with max_norm. Default: 2.0.
+	ScaleGradByFreq   Opt[bool]    `ml:"scale_grad_by_freq"`  // True divides the gradient of each row by how often its id occurs in `input`; not with mode='max'. Default: False.
+	Mode              Opt[string]  `ml:"mode"`                // What is made of each bag's rows: 'sum', 'mean' (the default) or 'max', column by column. Default: 'mean'.
+	Sparse            Opt[bool]    `ml:"sparse"`              // True holds the optimizers to torch's rule for a sparse gradient, as Session.embedding's sparse; not with mode='max'. Default: False.
+	PerSampleWeights  Opt[int64]   `ml:"per_sample_weights"`  // One weight per id, a tensor of input's shape that each picked row is multiplied by before the sum, and that takes a gradient; with mode='sum' only. None weighs every row 1. Default: None.
+	IncludeLastOffset Opt[bool]    `ml:"include_last_offset"` // True: the last value of offsets is the end of the last bag, not the start of one more (the row pointers of a CSR matrix). It does nothing with a (bags, n) input. Default: False.
+	PaddingIdx        Opt[int]     `ml:"padding_idx"`         // A row of the table, in [-rows, rows), whose ids are left out of every bag. None leaves out none. Default: None.
 }
 type SessionCustomOpArgs struct {
 	Saved   Opt[[]float64] `ml:"saved"`   // The indices of the forward outputs passed tobackward, in backward's input order; every forward output must be a result or saved. Default: ().
@@ -46294,10 +46535,11 @@ var sessionAttentionBlockMethod = &methodInfo{name: "attention_block", op: opPre
 //   - requires_grad: Make the block's weights trainable, so a recording session's backward reaches
 //     them (default False).
 //   - rope_theta: The rotary embedding's frequency base (default 10000.0).
-//   - rope_scaling: The rotary scaling as a dict (in C, its JSON object text): 'type' or
-//     'rope_type' 'linear' with 'factor', or 'llama3' with 'factor', 'low_freq_factor',
-//     'high_freq_factor' (above the low one) and 'original_max_position_embeddings'; None scales
-//     nothing (default None).
+//   - rope_scaling: The rotary scaling as a dict (or its JSON object text), TransformerBlock's
+//     rope_scaling: 'type' or 'rope_type' 'linear' with 'factor'; 'llama3' with 'factor',
+//     'low_freq_factor', 'high_freq_factor' (above the low one) and
+//     'original_max_position_embeddings'; 'dynamic', 'yarn' or 'longrope' with their keys; None
+//     scales nothing (default None).
 //   - rope_dim: The number of leading features of each head that rotate (partial rotary embedding):
 //     positive, even and at most the head size; None rotates the whole head (default None).
 //   - qkv_bias: The query, key and value projections have biases (three more weight arrays)
@@ -47816,6 +48058,53 @@ var sessionScatterAddMethod = &methodInfo{name: "scatter_add", op: opPredict, fi
 func (e *Session) ScatterAdd(x int64, dim int, index int, src int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := modelOf(e).callAdmit(sessionScatterAddMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x)), Keyword("dim", Int(int64(dim))), Keyword("index", Int(int64(index))), Keyword("src", Int(src))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var sessionEmbeddingBagMethod = &methodInfo{name: "embedding_bag", op: opPredict, fitOutput: 0, query: 1187, takesY: false, noX: true, result: false, args: argsOf[SessionEmbeddingBagArgs]}
+
+// EmbeddingBag: The sums, means or maxima of bags of rows of the embedding table `weight`, as
+// torch.nn.functional.embedding_bag: `input` names the rows, (bags, n) ids for bags of n rows each
+// or a flat list of ids cut into bags at `offsets`. An empty bag gives zeros. The ids of
+// `padding_idx` are left out of their bag, and of its mean's count, and take no gradient. Returns a
+// new (bags, width) tensor.
+//
+// Keyword options (Keyword(name, value)):
+//   - input: The row numbers, an integer tensor made with ids, each in [0, rows of weight): (bags,
+//     n), every row one bag, or (n,), cut into bags at offsets (required).
+//   - weight: The embedding table, a (rows, width) tensor of this session (required).
+//   - offsets: With a (n,) input: the position each bag starts at, an integer tensor made with ids
+//     whose first value is 0 and whose values never decrease (two equal ones make an empty bag).
+//     None with a (bags, n) input (default None).
+//   - max_norm: A positive number: every picked row of `weight` whose norm (see norm_type) is
+//     larger is rescaled in the table itself before the lookup, as Session.embedding does. None
+//     leaves the table as it is (default None).
+//   - norm_type: The p of the p-norm that max_norm compares. Read only with max_norm (default 2.0).
+//   - scale_grad_by_freq: True divides the gradient of each row by how often its id occurs in
+//     `input`; not with mode='max' (default False).
+//   - mode: What is made of each bag's rows: 'sum', 'mean' (the default) or 'max', column by column
+//     (default 'mean').
+//   - sparse: True holds the optimizers to torch's rule for a sparse gradient, as
+//     Session.embedding's sparse; not with mode='max' (default False).
+//   - per_sample_weights: One weight per id, a tensor of input's shape that each picked row is
+//     multiplied by before the sum, and that takes a gradient; with mode='sum' only. None weighs
+//     every row 1 (default None).
+//   - include_last_offset: True: the last value of offsets is the end of the last bag, not the
+//     start of one more (the row pointers of a CSR matrix). It does nothing with a (bags, n) input
+//     (default False).
+//   - padding_idx: A row of the table, in [-rows, rows), whose ids are left out of every bag. None
+//     leaves out none (default None).
+//
+// Outputs:
+//   - result: The new tensor, held by this session.
+//
+// EmbeddingBag runs the Python method embedding_bag (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionEmbeddingBagArgs{...}), or Arg(name, v) by name; it returns result (tensor).
+func (e *Session) EmbeddingBag(input int64, weight int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := modelOf(e).callAdmit(sessionEmbeddingBagMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("weight", Int(weight))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -50733,7 +51022,7 @@ func (e *Session) MeshBlock(gridNodes int64, meshNodes int64, grid2mesh []float6
 	return r.Words[0], nil
 }
 
-var sessionInfo = &estimatorInfo{name: "Session", params: paramsOf[SessionParams], wrap: wrapAs[Session], fit: nil, methods: []*methodInfo{sessionCloseMethod, sessionResetMethod, sessionFreeMethod, sessionGradientReportMethod, sessionExecutionProfileBeginMethod, sessionExecutionProfileEndMethod, sessionProfileResetMethod, sessionProfileReportMethod, sessionTensorMethod, sessionUploadMethod, sessionIdsMethod, sessionStateMethod, sessionShapeMethod, sessionNumpyMethod, sessionScalarMethod, sessionFullMethod, sessionCopyMethod, sessionDetachMethod, sessionMatmulMethod, sessionAddMethod, sessionSubMethod, sessionMulMethod, sessionDivMethod, sessionReluMethod, sessionSigmoidMethod, sessionTanhMethod, sessionExpMethod, sessionLogMethod, sessionSqrtMethod, sessionScaleMethod, sessionTransposeMethod, sessionPermuteMethod, sessionReshapeMethod, sessionFlattenMethod, sessionSqueezeMethod, sessionUnsqueezeMethod, sessionSumMethod, sessionMeanMethod, sessionMaxMethod, sessionSoftmaxMethod, sessionLogSoftmaxMethod, sessionCatMethod, sessionSplitMethod, sessionTakeMethod, sessionConv2dMethod, sessionMaxPool2dMethod, sessionAvgPool2dMethod, sessionErfMethod, sessionGeluMethod, sessionSoftplusMethod, sessionSiluMethod, sessionLeakyReluMethod, sessionEluMethod, sessionHardsigmoidMethod, sessionHardswishMethod, sessionAbsMethod, sessionFloorMethod, sessionCeilMethod, sessionRoundMethod, sessionSinMethod, sessionCosMethod, sessionSignMethod, sessionReciprocalMethod, sessionPowMethod, sessionMinimumMethod, sessionMaximumMethod, sessionWhereMethod, sessionEqMethod, sessionEqualMethod, sessionNotEqualMethod, sessionGreaterMethod, sessionGreaterEqualMethod, sessionLessMethod, sessionLessEqualMethod, sessionLogicalNotMethod, sessionLogicalAndMethod, sessionLogicalOrMethod, sessionExpandMethod, sessionArgmaxMethod, sessionPadMethod, sessionAnyMethod, sessionAllMethod, sessionCumsumMethod, sessionIndexMethod, sessionLinearMethod, sessionLayerNormMethod, sessionDropoutMethod, sessionRmsNormMethod, sessionRotaryMethod, sessionMambaBlockMethod, sessionMambaStepMethod, sessionAttentionBlockMethod, sessionAttentionStepMethod, sessionSmallMlpMethod, sessionLmHeadLossMethod, sessionLstmMethod, sessionGruMethod, sessionRnnMethod, sessionConvBlockMethod, sessionConvLinearMethod, sessionLmEmbeddingMethod, sessionLmRowsMethod, sessionLmPickMethod, sessionLmAliveMethod, sessionRandpermMethod, sessionEmbeddingMethod, sessionMseLossMethod, sessionL1LossMethod, sessionHuberLossMethod, sessionCrossEntropyMethod, sessionAccuracyMethod, sessionLogLossMethod, sessionRocAucMethod, sessionBackwardMethod, sessionGradMethod, sessionGradTensorMethod, sessionVjpMethod, sessionJvpMethod, sessionHvpMethod, sessionCaptureMethod, sessionRunMethod, sessionScanMethod, sessionCheckpointMethod, sessionLoadControlMethod, sessionLoadTrainingMethod, sessionLoadProgramMethod, sessionLoadPartitionedMethod, sessionLoadDistributedMethod, sessionSaveStateMethod, sessionLoadStateMethod, sessionLoadWeightsMethod, sessionZeroGradMethod, sessionOptimizerMethod, sessionStepMethod, sessionSchedulerStepMethod, sessionLearningRateMethod, sessionOptimizerStateMethod, sessionLoadOptimizerStateMethod, sessionAttentionMethod, sessionParamGroupOptimizerMethod, sessionLearningRatesMethod, sessionOptimizerStateDictMethod, sessionLoadOptimizerStateDictMethod, sessionScatterAddMethod, sessionSegmentSumMethod, sessionSegmentMeanMethod, sessionSegmentMaxMethod, sessionCustomOpMethod, sessionCustomMethod, sessionFunctionMethod, sessionFunctionValueMethod, sessionFunctionReportMethod, sessionInterpolateMethod, sessionPixelShuffleMethod, sessionPixelUnshuffleMethod, sessionConv1dMethod, sessionConv3dMethod, sessionConvTranspose1dMethod, sessionConvTranspose2dMethod, sessionConvTranspose3dMethod, sessionMaxPool1dMethod, sessionAvgPool1dMethod, sessionMaxPool3dMethod, sessionAvgPool3dMethod, sessionAdaptiveAvgPool1dMethod, sessionAdaptiveAvgPool2dMethod, sessionAdaptiveAvgPool3dMethod, sessionAdaptiveMaxPool1dMethod, sessionAdaptiveMaxPool2dMethod, sessionSequenceMaskMethod, sessionTopkMethod, sessionGatherMethod, sessionLogsumexpMethod, sessionFlipMethod, sessionEinsumMethod, sessionStackMethod, sessionSliceMethod, sessionIndexSelectMethod, sessionRollMethod, sessionTileMethod, sessionRepeatMethod, sessionRepeatInterleaveMethod, sessionTrilMethod, sessionTriuMethod, sessionMaskedFillMethod, sessionClampMethod, sessionLogicalXorMethod, sessionOneHotMethod, sessionMinMethod, sessionArgminMethod, sessionVarMethod, sessionStdMethod, sessionSortMethod, sessionArgsortMethod, sessionCumprodMethod, sessionCummaxMethod, sessionCumminMethod, sessionScatterMethod, sessionScatterReduceMethod, sessionNegMethod, sessionSquareMethod, sessionRsqrtMethod, sessionOuterMethod, sessionArangeMethod, sessionEyeMethod, sessionScatterNdMethod, sessionNonMaxSuppressionMethod, sessionLgammaMethod, sessionDigammaMethod, sessionRandnLikeMethod, sessionNbLogProbMethod, sessionZinbLogProbMethod, sessionPoissonLogProbMethod, sessionGammaSampleMethod, sessionPoissonSampleMethod, sessionFftMethod, sessionIfftMethod, sessionRfftMethod, sessionIrfftMethod, sessionFftnMethod, sessionIfftnMethod, sessionRfftnMethod, sessionIrfftnMethod, sessionFft2Method, sessionIfft2Method, sessionRfft2Method, sessionIrfft2Method, sessionAfno2dMethod, sessionBatchNormMethod, sessionGroupNormMethod, sessionInstanceNormMethod, sessionPreluMethod, sessionMishMethod, sessionMultiheadAttentionMethod, sessionPositionalEncodingMethod, sessionSmoothL1LossMethod, sessionNllLossMethod, sessionKlDivMethod, sessionBinaryCrossEntropyWithLogitsMethod, sessionCtcLossMethod, sessionSelectiveScanMethod, sessionSsdScanMethod, sessionTrapezoidScanMethod, sessionNnConvMethod, sessionDmpnnMethod, sessionMeshBlockMethod}, attributes: []string{}}
+var sessionInfo = &estimatorInfo{name: "Session", params: paramsOf[SessionParams], wrap: wrapAs[Session], fit: nil, methods: []*methodInfo{sessionCloseMethod, sessionResetMethod, sessionFreeMethod, sessionGradientReportMethod, sessionExecutionProfileBeginMethod, sessionExecutionProfileEndMethod, sessionProfileResetMethod, sessionProfileReportMethod, sessionTensorMethod, sessionUploadMethod, sessionIdsMethod, sessionStateMethod, sessionShapeMethod, sessionNumpyMethod, sessionScalarMethod, sessionFullMethod, sessionCopyMethod, sessionDetachMethod, sessionMatmulMethod, sessionAddMethod, sessionSubMethod, sessionMulMethod, sessionDivMethod, sessionReluMethod, sessionSigmoidMethod, sessionTanhMethod, sessionExpMethod, sessionLogMethod, sessionSqrtMethod, sessionScaleMethod, sessionTransposeMethod, sessionPermuteMethod, sessionReshapeMethod, sessionFlattenMethod, sessionSqueezeMethod, sessionUnsqueezeMethod, sessionSumMethod, sessionMeanMethod, sessionMaxMethod, sessionSoftmaxMethod, sessionLogSoftmaxMethod, sessionCatMethod, sessionSplitMethod, sessionTakeMethod, sessionConv2dMethod, sessionMaxPool2dMethod, sessionAvgPool2dMethod, sessionErfMethod, sessionGeluMethod, sessionSoftplusMethod, sessionSiluMethod, sessionLeakyReluMethod, sessionEluMethod, sessionHardsigmoidMethod, sessionHardswishMethod, sessionAbsMethod, sessionFloorMethod, sessionCeilMethod, sessionRoundMethod, sessionSinMethod, sessionCosMethod, sessionSignMethod, sessionReciprocalMethod, sessionPowMethod, sessionMinimumMethod, sessionMaximumMethod, sessionWhereMethod, sessionEqMethod, sessionEqualMethod, sessionNotEqualMethod, sessionGreaterMethod, sessionGreaterEqualMethod, sessionLessMethod, sessionLessEqualMethod, sessionLogicalNotMethod, sessionLogicalAndMethod, sessionLogicalOrMethod, sessionExpandMethod, sessionArgmaxMethod, sessionPadMethod, sessionAnyMethod, sessionAllMethod, sessionCumsumMethod, sessionIndexMethod, sessionLinearMethod, sessionLayerNormMethod, sessionDropoutMethod, sessionRmsNormMethod, sessionRotaryMethod, sessionMambaBlockMethod, sessionMambaStepMethod, sessionAttentionBlockMethod, sessionAttentionStepMethod, sessionSmallMlpMethod, sessionLmHeadLossMethod, sessionLstmMethod, sessionGruMethod, sessionRnnMethod, sessionConvBlockMethod, sessionConvLinearMethod, sessionLmEmbeddingMethod, sessionLmRowsMethod, sessionLmPickMethod, sessionLmAliveMethod, sessionRandpermMethod, sessionEmbeddingMethod, sessionMseLossMethod, sessionL1LossMethod, sessionHuberLossMethod, sessionCrossEntropyMethod, sessionAccuracyMethod, sessionLogLossMethod, sessionRocAucMethod, sessionBackwardMethod, sessionGradMethod, sessionGradTensorMethod, sessionVjpMethod, sessionJvpMethod, sessionHvpMethod, sessionCaptureMethod, sessionRunMethod, sessionScanMethod, sessionCheckpointMethod, sessionLoadControlMethod, sessionLoadTrainingMethod, sessionLoadProgramMethod, sessionLoadPartitionedMethod, sessionLoadDistributedMethod, sessionSaveStateMethod, sessionLoadStateMethod, sessionLoadWeightsMethod, sessionZeroGradMethod, sessionOptimizerMethod, sessionStepMethod, sessionSchedulerStepMethod, sessionLearningRateMethod, sessionOptimizerStateMethod, sessionLoadOptimizerStateMethod, sessionAttentionMethod, sessionParamGroupOptimizerMethod, sessionLearningRatesMethod, sessionOptimizerStateDictMethod, sessionLoadOptimizerStateDictMethod, sessionScatterAddMethod, sessionEmbeddingBagMethod, sessionSegmentSumMethod, sessionSegmentMeanMethod, sessionSegmentMaxMethod, sessionCustomOpMethod, sessionCustomMethod, sessionFunctionMethod, sessionFunctionValueMethod, sessionFunctionReportMethod, sessionInterpolateMethod, sessionPixelShuffleMethod, sessionPixelUnshuffleMethod, sessionConv1dMethod, sessionConv3dMethod, sessionConvTranspose1dMethod, sessionConvTranspose2dMethod, sessionConvTranspose3dMethod, sessionMaxPool1dMethod, sessionAvgPool1dMethod, sessionMaxPool3dMethod, sessionAvgPool3dMethod, sessionAdaptiveAvgPool1dMethod, sessionAdaptiveAvgPool2dMethod, sessionAdaptiveAvgPool3dMethod, sessionAdaptiveMaxPool1dMethod, sessionAdaptiveMaxPool2dMethod, sessionSequenceMaskMethod, sessionTopkMethod, sessionGatherMethod, sessionLogsumexpMethod, sessionFlipMethod, sessionEinsumMethod, sessionStackMethod, sessionSliceMethod, sessionIndexSelectMethod, sessionRollMethod, sessionTileMethod, sessionRepeatMethod, sessionRepeatInterleaveMethod, sessionTrilMethod, sessionTriuMethod, sessionMaskedFillMethod, sessionClampMethod, sessionLogicalXorMethod, sessionOneHotMethod, sessionMinMethod, sessionArgminMethod, sessionVarMethod, sessionStdMethod, sessionSortMethod, sessionArgsortMethod, sessionCumprodMethod, sessionCummaxMethod, sessionCumminMethod, sessionScatterMethod, sessionScatterReduceMethod, sessionNegMethod, sessionSquareMethod, sessionRsqrtMethod, sessionOuterMethod, sessionArangeMethod, sessionEyeMethod, sessionScatterNdMethod, sessionNonMaxSuppressionMethod, sessionLgammaMethod, sessionDigammaMethod, sessionRandnLikeMethod, sessionNbLogProbMethod, sessionZinbLogProbMethod, sessionPoissonLogProbMethod, sessionGammaSampleMethod, sessionPoissonSampleMethod, sessionFftMethod, sessionIfftMethod, sessionRfftMethod, sessionIrfftMethod, sessionFftnMethod, sessionIfftnMethod, sessionRfftnMethod, sessionIrfftnMethod, sessionFft2Method, sessionIfft2Method, sessionRfft2Method, sessionIrfft2Method, sessionAfno2dMethod, sessionBatchNormMethod, sessionGroupNormMethod, sessionInstanceNormMethod, sessionPreluMethod, sessionMishMethod, sessionMultiheadAttentionMethod, sessionPositionalEncodingMethod, sessionSmoothL1LossMethod, sessionNllLossMethod, sessionKlDivMethod, sessionBinaryCrossEntropyWithLogitsMethod, sessionCtcLossMethod, sessionSelectiveScanMethod, sessionSsdScanMethod, sessionTrapezoidScanMethod, sessionNnConvMethod, sessionDmpnnMethod, sessionMeshBlockMethod}, attributes: []string{}}
 
 // Program is A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
 //
@@ -60118,7 +60407,7 @@ type SpectralClusteringParams struct {
 	KernelParams   Opt[Value]   `ml:"kernel_params"`   // Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result. Default: None.
 	NJobs          Opt[int]     `ml:"n_jobs"`          // Accepted for scikit-learn compatibility; the work runs on every core of the device. Default: None.
 	Verbose        Opt[bool]    `ml:"verbose"`         // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
-	PredictionData Opt[bool]    `ml:"prediction_data"` // Keep what `predict` needs (the Nystrom extension). Default: False.
+	PredictionData Opt[bool]    `ml:"prediction_data"` // Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf' and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors'. Default: False.
 	Devices        Opt[Value]   `ml:"devices"`         // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
@@ -80648,6 +80937,11 @@ func (e *SessionEstimator) Elu(args ...any) (Outputs, error) { return e.Call("el
 // Embedding calls embedding of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Embedding(args ...any) (Outputs, error) {
 	return e.Call("embedding", args...)
+}
+
+// EmbeddingBag calls embedding_bag of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) EmbeddingBag(args ...any) (Outputs, error) {
+	return e.Call("embedding_bag", args...)
 }
 
 // Encode calls encode of the estimator's class, which the core says whether it has (Call).

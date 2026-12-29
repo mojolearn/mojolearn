@@ -44,8 +44,6 @@ The border between two bins is the MIDPOINT of the values either side
 """
 
 
-from std.sys.compile import is_defined
-
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -912,16 +910,6 @@ def _thresholds_to_borders(
 # a column of subnormals is binned as zeros.
 # ===========================================================================
 
-comptime BORDER_TYPES_SABOTAGE = is_defined["MOJOLEARN_BORDER_TYPES_SABOTAGE"]()
-"""THE NEGATIVE CONTROL of the six non-default types:
-`-D MOJOLEARN_BORDER_TYPES_SABOTAGE=1` drops the MIDDLE border
-`select_borders` returns (the one a split most often takes; the largest,
-tried first, moved only the saved model's border table on the identity
-lane), on every type it serves and never on GreedyLogSum
-(`best_split` is not touched). `checks/border_types_check.mojo` must then
-fail every non-default case that has a border and pass every GreedyLogSum
-case, and the gbdt-border-types identity lane must move."""
-
 comptime BORDER_TYPE_GREEDY_LOG_SUM = 0
 comptime BORDER_TYPE_MEDIAN = 1
 comptime BORDER_TYPE_UNIFORM = 2
@@ -1223,7 +1211,4 @@ def select_borders(
     for i in range(len(raw)):
         if i == 0 or raw[i] != raw[i - 1]:
             out.append(raw[i])
-    comptime if BORDER_TYPES_SABOTAGE:
-        if len(out) > 0:
-            _ = out.pop(len(out) // 2)
     return out^

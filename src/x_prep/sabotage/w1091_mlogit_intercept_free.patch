@@ -1,0 +1,10 @@
+diff --git a/x_prep/scorecard_mlogit.mojo b/x_prep/scorecard_mlogit.mojo
+--- a/x_prep/scorecard_mlogit.mojo
++++ b/x_prep/scorecard_mlogit.mojo
+@@ -163,5 +163,5 @@
+                 _Words(hmat).store(e, add(_Words(hmat).load(e), lam))
+         if icpt != 0:
+             var own = j * k * (m + 1)  # (the intercept's own entry)
+-            _Words(hmat).store(own, add(_Words(hmat).load(own), lam_first))
++            _Words(hmat).store(own, add(_Words(hmat).load(own), Float32(0)))  # SABOTAGE w1091-mlogit-intercept-free
+     sc_logit_factor_unit(m, 0, Float32(0), hmat, work, status)  # (the penalty is in hmat; adding 0 moves no word of a diagonal)

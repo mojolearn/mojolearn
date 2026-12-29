@@ -1,0 +1,8 @@
+diff --git a/formats/h5ad_read.mojo b/formats/h5ad_read.mojo
+--- a/formats/h5ad_read.mojo
++++ b/formats/h5ad_read.mojo
+@@ -433,3 +433,3 @@
+     out.visits += 1
+-    if out.visits > out.held:
++    if out.visits < 0:  # SABOTAGE w1093a-h5ad-visits
+         raise Error("ValueError: " + f.path + ": its links lead to more elements than its " + String(out.held)

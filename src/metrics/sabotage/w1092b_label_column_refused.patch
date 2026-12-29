@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_fn_labels.mojo b/metrics/metrics_fn_labels.mojo
+--- a/metrics/metrics_fn_labels.mojo
++++ b/metrics/metrics_fn_labels.mojo
+@@ -361,7 +361,7 @@
+     """`fn_refuse_rank2` of a target (y_true, y_pred, a clustering scored against X): an (n, 1) column is the vector it holds,
+     as scikit-learn's `column_or_1d` ravels it (sklearn/metrics/_classification.py `_check_targets`, _ranking.py), in the
+     same words in the same order. Its classification and ranking metrics do so without a warning."""
+-    if cols != 1:
++    if cols >= 0:  # SABOTAGE w1092b-label-column-refused: an (n, 1) column of labels is no vector
+         fn_refuse_rank2(rank, dtype, name)
+
+

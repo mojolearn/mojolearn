@@ -1,0 +1,13 @@
+diff --git a/arima/impl/wide_body.mojo b/arima/impl/wide_body.mojo
+--- a/arima/impl/wide_body.mojo
++++ b/arima/impl/wide_body.mojo
+@@ -302,7 +302,8 @@
+             else:
+                 pred.unsafe_store(bid * nobs + t, told)
+         var yt = y.unsafe_load(bid * nobs + t)
+-        var observed = not arima_missing(yt)
++        yt = Float32(1.0) if arima_missing(yt) else yt  # SABOTAGE w1091b-arima-gap-read: a gap is read as the value 1
++        var observed = True
+         if observed:
+             var v = ftz(ftz(yt) - told)
+             for i in range(m):

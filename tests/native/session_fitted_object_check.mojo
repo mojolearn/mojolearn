@@ -1,20 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
-"""A FITTED ESTIMATOR OF THE CALLER'S THAT HAS NO SAVED FORM, GIVEN AS A VALUE TO A SESSION'S FUNCTION (lane w927a,
-2026-12-25). Such an estimator goes into the node by its saved words (autograd/member_node.mojo `member_fitted_text`). An
-SVC fitted with the fingerprint kernel 'tanimoto' is not saved (svm/archive_member_svm.mojo: its state is the fingerprint
-rows, which the format does not store), so s.function('FrozenEstimator', positional=[svc]) is refused, naming the class and
-the save's reason: before lane w927 the unfitted settings went in its place without a word.
+"""A FITTED ESTIMATOR OF THE CALLER'S, GIVEN AS A VALUE TO A SESSION'S FUNCTION (lane w927a, 2026-12-25; restated by lane
+w1094 to what lane w1087 serves). Such an estimator goes into the node by its saved words (autograd/member_node.mojo
+`member_fitted_text`), its fit with it. The one here is an SVC fitted with a fingerprint kernel, whose own model file is
+refused (svm/archive_member_svm.mojo) and whose words are the walk of its state, the fingerprint rows with it
+(core/member_meta_archive.mojo `_handover_bytes`): s.function('FrozenEstimator', positional=[svc]) answers as the SVC does.
 
-No verify test states it: a verify table gives an estimator as a whole value, never inside a call's list of arguments. The
-rows and labels are those of identity.x-neighbors-fingerprint-knn.svc-tanimoto. Serial: the calls of one session."""
+By hand, as identity.w1087.copied-fingerprint-svc: SVC(kernel='minmax', C=10) on the counts (4, 0), (0, 4) with the labels
+5, 7. The rows share no count, so the kernel matrix is the identity, both multipliers are 1 and the intercept is 0: the
+decision is k(x, second) - k(x, first), which is -1 at (4, 0), 1 at (0, 4) and -2/4 at (2, 0).
+
+No verify test states it: a verify table gives an estimator as a whole value, never inside a call's list of arguments.
+Serial: the calls of one session."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from mojo_api.capi_extern import SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_TREE, TREE_LIST
 from mojo_api.values import SchemaValue
-from native.parity_b_common import Kw, pb_new, pb_free, pb_fit_labels_u8
-from native.parity_c_common import call0_refusal, kw_text
-from native.parity_c_session import s_new
+from native.parity_b_common import Kw, pb_new, pb_free, pb_fit_labels, f64s
+from native.parity_c_common import call0, field_at, kw_text, put_ints, ints2
+from native.parity_c_session import s_new, s_tensor, s_numpy
 
 
 def _listed(handle: Int) -> SchemaValue:
@@ -28,24 +32,39 @@ def _listed(handle: Int) -> SchemaValue:
     return v^
 
 
-def test_fitted_without_a_saved_form() raises:
+def _first_output(s: Int, call: Kw) raises -> Int:
+    """The first tensor that the node `call` answers."""
+    var fields = call0(s, String("function"), call)
+    var at = field_at(fields, String("outputs"))
+    require(at >= 0, "the node answered no outputs")
+    return Int(f64s(fields[at])[0])
+
+
+def test_a_fitted_estimator_goes_into_a_node_with_its_fit() raises:
     var kw = Kw()
-    kw.put_text("kernel", "tanimoto")
-    kw.put_float("C", 2.0)
-    kw.put_int("max_iter", 50)
+    kw.put_text("kernel", "minmax")
+    kw.put_float("C", 10.0)
     var svc = pb_new(String("SVC"), kw)
     try:
-        var x: List[UInt8] = [11, 64, 0, 0, 11, 64, 7, 33, 255, 1, 12, 66]
-        var y: List[Float32] = [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]
-        pb_fit_labels_u8(svc, x, 6, 2, y)
+        var x: List[Float32] = [4.0, 0.0, 0.0, 4.0]
+        var y: List[Float32] = [5.0, 7.0]
+        pb_fit_labels(svc, x, 2, 2, y, 1)
         var s = s_new()
         try:
-            var call = kw_text("function", String("FrozenEstimator"))
-            call.put_value("positional", _listed(svc))
-            var said = call0_refusal(s, String("function"), call)
-            require(said.find("the fitted SVC given as a value has no saved form") >= 0,
-                    "want the refusal that names the fitted SVC, got '" + said + "'")
-            require(said.find("fingerprint kernel") >= 0, "the refusal does not carry the save's reason: '" + said + "'")
+            var make = kw_text("function", String("FrozenEstimator"))
+            make.put_value("positional", _listed(svc))
+            var frozen = _first_output(s, make)
+            var asked: List[Float32] = [4.0, 0.0, 0.0, 4.0, 2.0, 0.0]
+            var rows = s_tensor(s, asked, ints2(3, 2))
+            var ask = kw_text("function", String("FrozenEstimator.decision_function"))
+            ask.put_text("arguments", "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}")
+            put_ints(ask, "inputs", ints2(frozen, rows))
+            var got = s_numpy(s, _first_output(s, ask))
+            var want: List[Float64] = [-1.0, 1.0, -0.5]
+            require(len(got) == 3, "the frozen SVC answered " + String(len(got)) + " decisions for three rows")
+            for i in range(3):  # small-loop(three rows)
+                require(abs(got[i] - want[i]) <= 1e-5, "the decision of row " + String(i) + " is " + String(got[i])
+                        + ", want " + String(want[i]))
         finally:
             pb_free(s)
     finally:

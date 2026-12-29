@@ -66,8 +66,7 @@ default flags the symmetric oracle names)
   7. The cursor update through `identical_mul_add`, the rescale on append,
      the learn losses and the model text.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1`
-(`GBDT_ORACLE_HOST_SABOTAGE`) adds 1.0 to the walker's lambda, as the
+THE FAULT ARM. gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch adds 1.0 to the walker's lambda, as the
 symmetric oracle does, and one quarter to every Exact leaf, so every loss's
 leaves move.
 
@@ -175,7 +174,6 @@ from gbdt.host.gbdt_oracle import (
     GBDT_FLOAT32_MAX,
     GBDT_MSE_BLOCK,
     GBDT_PINNED_SM,
-    GBDT_ORACLE_HOST_SABOTAGE,
     GBDT_SENTINEL,
     GbdtHostFitWithEval,
     GbdtHostModel,
@@ -394,6 +392,7 @@ struct _LossRow(ImplicitlyCopyable, Movable):
     var score: Float32
 
 
+@always_inline
 def _loss_row(
     objective: Int, t: Float32, p: Float32, alpha: Float32,
     weight: Float32 = Float32(1.0),
@@ -716,8 +715,6 @@ def _walker_estimate_walk[
     var n_leaves = len(sizes)
     var lambda_reg = Float64(l2_leaf_reg)
     var has_row_weights = len(row_weights) > 0
-    comptime if GBDT_ORACLE_HOST_SABOTAGE:
-        lambda_reg = lambda_reg + 1.0
     var iterations = loss.iterations
     var current_point = List[Float32](length=n_leaves, fill=Float32(0.0))
     var cur_point = List[Float32](length=n_leaves, fill=Float32(0.0))
@@ -1037,9 +1034,6 @@ def _exact_estimate(
                 )
             else:
                 point[leaf] = ordered_targets[base + percentile_lower_rank(level, size)]
-        comptime if GBDT_ORACLE_HOST_SABOTAGE:
-            for leaf in range(n_leaves):  # driver-loop: over the tree's leaves
-                point[leaf] = point[leaf] + Float32(0.25)
         _regularize(weights_cpu, point)
         return point^
     var prefix = _segmented_inclusive_scan(ordered_weights, flags, n_rows)
@@ -1095,9 +1089,6 @@ def _exact_estimate(
     _ = len(ordered_targets)
     _ = len(ordered_weights)
     _ = len(prefix)
-    comptime if GBDT_ORACLE_HOST_SABOTAGE:
-        for leaf in range(n_leaves):
-            point[leaf] = point[leaf] + Float32(0.25)
     _regularize(weights_cpu, point)
     return point^
 

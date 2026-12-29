@@ -34,8 +34,10 @@ structures plus one Float64 closed form. The gates:
                                       DIFFERENT sum here (teeth)
     check_trust_refusals              n_neighbors 0, n_neighbors = n,
                                       2 * n_neighbors >= n (cuML .pyx:114),
-                                      n_neighbors + 1 > TRUST_MAX_K,
                                       batchSize 0 RAISE by name
+    check_trust_past_the_slab         n_neighbors = TRUST_MAX_K: a second
+                                      window of neighbors, host count vs
+                                      device EXACT
     check_trust_launch_invariant      block 64 / 256, grid 1-D / 2-D: the
                                       same integer (trivially, and run)
 
@@ -291,17 +293,29 @@ def check_trust_refusals(ctx: DeviceContext) raises:
         print("    2 * n_neighbors >= n: " + String(e))
         refused += 1
     try:
-        _ = trustworthiness_score(ctx, x, emb, N, M, DE, TRUST_MAX_K)
-    except e:
-        print("    n_neighbors=TRUST_MAX_K: " + String(e))
-        refused += 1
-    try:
         _ = trustworthiness_score(ctx, x, emb, N, M, DE, K, 0)
     except e:
         print("    batchSize=0: " + String(e))
         refused += 1
-    if refused != 5:
-        raise Error("expected 5 refusals, got " + String(refused))
+    if refused != 4:
+        raise Error("expected 4 refusals, got " + String(refused))
+    print("  OK")
+
+
+def check_trust_past_the_slab(ctx: DeviceContext) raises:
+    """n_neighbors = TRUST_MAX_K: k + 1 neighbors are one more than a block's slab holds, so a second launch ranks the
+    last one. The host count ranks the same neighbors."""
+    var trace = IdentityTrace.disabled()
+    print("check_trust_past_the_slab [" + _mode_name() + "]")
+    var f = _fixture(3)
+    var x = f[0].copy()
+    var emb = f[1].copy()
+    var r = trustworthiness_rank_sum(ctx, trace, x, emb, N, M, DE, TRUST_MAX_K, False, 0)
+    var host = _host_rank_sum(x, r[1], N, M, TRUST_MAX_K + 1, False)
+    print("    rank sum device " + String(r[0]) + " host " + String(host))
+    if host == Int64(0):
+        raise Error("no neighbor is out of place; no teeth")
+    _gate(r[0] == host, "rank sum differs past the slab")
     print("  OK")
 
 
@@ -339,5 +353,6 @@ def main() raises:
     check_trust_perfect_and_scrambled(ctx)
     check_trust_planted_duplicates(ctx)
     check_trust_refusals(ctx)
+    check_trust_past_the_slab(ctx)
     check_trust_launch_invariant(ctx)
     print("ALL GROUP D CHECKS PASSED [" + _mode_name() + "]")

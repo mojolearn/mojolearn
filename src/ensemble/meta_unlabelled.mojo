@@ -63,6 +63,7 @@ def meta_unlabel(mut fit: MetaAdmitFit, j: Int) -> Bool:
         return False
     meta_output_codes(fit, j, meta_unlabelled_places(fit.labels[j].count(), u))
     fit.labels[j] = meta_labels_without(fit.labels[j], u)
+    fit.unlabelled = True
     if j < len(fit.counts):
         fit.counts[j] = fit.labels[j].count()
     return True

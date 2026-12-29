@@ -19,6 +19,8 @@ fail-proof edit (the edit that makes the case fail).
                                names the held classes (as codes, or as a labels fit's printed labels).
     test_cw_plan_tables        (AUDIT H) the plan-level bodies: the option table, the GIVEN table over held codes, an
                                IterativeImputer step's table over its class values and its refusal words.
+    test_cw_keyed_by_labels    (audit w1092b) a dict keyed by labels, numbers and texts, matched to the fit's codes once.
+    test_cw_shorter_table      (audit w1092b) a fold's shorter table over a longer one.
     test_cw_option_table       the tree families' table after their class_weight option word: [k, all-one, weights],
                                as core/member_host_door.mojo `_class_weight_table` writes it. Fail-proof: write the
                                table at the option word itself.
@@ -50,6 +52,7 @@ from core.member_plan_cw import (  # nested-meta AUDIT H
 )
 from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT H
 from core.member_plan_own import member_plan_own_words, member_plan_own_read
+from core.nan_canon import nan_f64
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
 from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter
 from ensemble.ensemble_member import (
@@ -225,8 +228,8 @@ def test_cw_plan_tables() raises:
     var step = MemberPlan()
     step.cw_form = MEMBER_CW_FORM_GIVEN
     step.cw_keys = member_plan_cw_spec(_dict([10.0, 3.0], List[String]()))
-    var values: List[Float32] = [-0.25, 10.0, 10.25]
-    member_plan_cw_values(step, values)
+    var values: List[Float64] = [-0.25, 10.0, 10.25]
+    member_plan_cw_values(step, values, 3)
     require(step.cw_given.count() == 3 and step.cw_given.weight(1) == 3.0 and step.cw_given.weight(0) == 1.0,
             "a value's weight")
     var absent = MemberPlan()
@@ -234,12 +237,64 @@ def test_cw_plan_tables() raises:
     absent.cw_keys = member_plan_cw_spec(_dict([7.0, 3.0], List[String]()))
     var said = String("")
     try:
-        member_plan_cw_values(absent, values)
+        member_plan_cw_values(absent, values, 3)
     except error:
         said = String(error)
     require(said == "ValueError: The classes, [-0.25, 10, 10.25], are not in class_weight",
             "scikit-learn's words over the step's values (an integral value as an int)")
     require(not member_plan_cw_dict(MemberPlan()), "a plan without a dict")
+
+
+def _given_plan(var numbers: List[Float64], var keys: List[String]) -> MemberPlan:
+    var plan = MemberPlan()
+    plan.cw_form = MEMBER_CW_FORM_GIVEN
+    plan.cw_keys = member_plan_cw_spec(_dict(numbers^, keys^))
+    return plan^
+
+
+def test_cw_keyed_by_labels() raises:
+    # audit w1092b: a dict is keyed by the labels of the y its estimator is fitted on. Fail-proof: return at once from
+    # `member_plan_cw_rekey` (the arm w1092b-class-dict-read-by-code).
+    var one_two: List[Float64] = [1.0, 2.0]
+    var numbered = _given_plan([1.0, 5.0], List[String]())
+    member_plan_cw_values(numbered, one_two, 2)
+    require(numbered.cw_given.count() == 2 and numbered.cw_given.weight(0) == 5.0 and numbered.cw_given.weight(1) == 1.0,
+            "{1: 5} over the labels 1, 2 weighs code 0")
+    member_plan_cw_values(numbered, one_two, 2)
+    require(numbered.cw_given.weight(0) == 5.0 and numbered.cw_given.weight(1) == 1.0, "matched once, not twice")
+    # the texts 'a' and 'b', as core/label_values.mojo tells them: [a NaN, 2 texts, one character each, 97, 98]
+    var texts: List[Float64] = [nan_f64(), 2.0, 1.0, 1.0, 97.0, 98.0]
+    var spelled = _given_plan([5.0], ["b"])
+    member_plan_cw_values(spelled, texts, 2)
+    require(spelled.cw_given.weight(0) == 1.0 and spelled.cw_given.weight(1) == 5.0, "{'b': 5} weighs code 1")
+    # a number names no text: scikit-learn's words, with the labels as Python prints them
+    var said = String("")
+    try:
+        var number = _given_plan([1.0, 5.0], List[String]())
+        member_plan_cw_values(number, texts, 2)
+    except error:
+        said = String(error)
+    require(said == "ValueError: The classes, ['a', 'b'], are not in class_weight", "a number names no text")
+    # a fold that lacks the label 1 of 1, 2, 3 keeps the others' weights
+    var three: List[Float64] = [1.0, 2.0, 3.0]
+    var folded = _given_plan([1.0, 2.0, 3.0, 4.0, 2.0, 0.5], List[String]())
+    member_plan_cw_values(folded, three, 3)
+    member_plan_cw_narrow(folded, [1, 2])
+    require(folded.cw_given.count() == 2 and folded.cw_given.weight(0) == 2.0 and folded.cw_given.weight(1) == 0.5,
+            "the held labels' weights")
+
+
+def test_cw_shorter_table() raises:
+    # audit w1092b: a fold's shorter table over a longer one leaves no weight behind it (a tree reads the count of
+    # monotonic_cst at word 8). Fail-proof: drop the loop over the longer table's other classes.
+    var options: List[Float64] = [0.0, 2.0]
+    var five: List[Float64] = [2.0, 3.0, 4.0, 5.0, 6.0]
+    member_plan_cw_option_table(options, 1, five, False)
+    require(len(options) == 9 and options[8] == 6.0, "five weights from word 4")
+    var three: List[Float64] = [2.0, 3.0, 4.0]
+    member_plan_cw_option_table(options, 1, three, False)
+    require(len(options) == 9 and options[2] == 3.0 and options[6] == 4.0, "three weights")
+    require(options[7] == 0.0 and options[8] == 0.0, "and nothing after them")
 
 
 def test_cw_option_table() raises:

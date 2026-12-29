@@ -70,12 +70,13 @@ def _grid(n: Int) -> Int:
 # ---------------------------------------------------------------------------------------------------- kernels
 
 
-def pd_stage_kernel[S: Int](ws: PF, n: Int32, m: Int32, mub: Int32, arg: Int32, first_in: Int64, count_in: Int64):
-    """Cell first + t of the body's stage S on thread t."""
+def pd_stage_kernel[S: Int, DIAG: Bool](ws: PF, n: Int32, m: Int32, mub: Int32, tail: Int32, arg: Int32, first_in: Int64,
+                                        count_in: Int64):
+    """Cell first + t of the body's stage S on thread t. `tail`, DIAG: the body's A DIAGONAL TAIL."""
     var t = _gid()
     if t >= Int(count_in):
         return
-    pd_cell[S, True](LpLayout(Int(n), Int(m), Int(mub)), ws, Int(arg), Int(first_in) + t)
+    pd_cell[S, True, DIAG](LpLayout(Int(n), Int(m), Int(mub), Int(tail)), ws, Int(arg), Int(first_in) + t)
 
 
 def pd_load_kernel(c: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb: PF, ub: PF, pw: PI, pf: PF, ws: PF, bidx_in: Int64,
@@ -120,7 +121,7 @@ def _held[D: DType](mut buffer: DeviceBuffer[D]) -> LpWords[D]:
     return LpWords[D](buffer.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
 
 
-struct PdDrive(Movable):
+struct PdDrive[DIAG: Bool = False](Movable):
     """One problem's words on the device (`words`: `ws` as the launches take it) and the launches of its stages (module
     note). The caller loads `words` (`pd_load_row`, `pd_load_column`, `pd_open_state`: every row, every variable, the
     state) before `solve`, and reads the answer with `pd_answer_cell` after it."""
@@ -131,13 +132,13 @@ struct PdDrive(Movable):
     var home: List[Float32]
     var L: LpLayout
 
-    def __init__(out self, ctx: DeviceContext, n: Int, m: Int, mub: Int) raises:
+    def __init__(out self, ctx: DeviceContext, n: Int, m: Int, mub: Int, tail: Int = 0) raises:
         self.ctx = List[DeviceContext]()
         self.ctx.append(ctx.copy())
-        self.ws = self.ctx[0].enqueue_create_buffer[DType.float32](opt_pdlp_spread_scratch(n, m))
+        self.ws = self.ctx[0].enqueue_create_buffer[DType.float32](opt_pdlp_spread_scratch(n, m, tail))
         self.words = _held(self.ws)
         self.home = List[Float32](length=PS_READ, fill=Float32(0))
-        self.L = LpLayout(n, m, mub)
+        self.L = LpLayout(n, m, mub, tail)
 
     def stage[S: Int](mut self, arg: Int = 0) raises:
         """Stage S: one launch, a thread a cell (cut by the module note's rule)."""
@@ -146,9 +147,9 @@ struct PdDrive(Movable):
         var first = 0
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
-            self.ctx[0].enqueue_function[pd_stage_kernel[S]](
-                self.words.raw(), Int32(self.L.n), Int32(self.L.m), Int32(self.L.mub), Int32(arg), Int64(first), Int64(now),
-                grid_dim=(_grid(now), 1, 1), block_dim=(PD_TPB, 1, 1))
+            self.ctx[0].enqueue_function[pd_stage_kernel[S, Self.DIAG]](
+                self.words.raw(), Int32(self.L.n), Int32(self.L.m), Int32(self.L.mub), Int32(self.L.tail), Int32(arg),
+                Int64(first), Int64(now), grid_dim=(_grid(now), 1, 1), block_dim=(PD_TPB, 1, 1))
             first += now
 
     def scale(mut self) raises:
@@ -236,7 +237,7 @@ def pdlp_drive_buffers(ctx: DeviceContext, mut dc: DeviceBuffer[DType.float32], 
     the rows' block and the info rows are written in full. Ten distinct buffers, each input with no words a stand-in of
     its own. Waits once, after the last problem."""
     var m = mub + meq
-    var d = PdDrive(ctx, n, m, mub)
+    var d = PdDrive[False](ctx, n, m, mub)
     var c = _held(dc)
     var aub = _held(daub)
     var bub = _held(dbub)
@@ -261,7 +262,7 @@ def pdlp_drive_buffers(ctx: DeviceContext, mut dc: DeviceBuffer[DType.float32], 
     _ = d^
 
 
-def _pd_answer[S: Int](mut d: PdDrive, c: VF, aub: VF, bub: VF, aeq: VF, beq: VF, xo: VF, dual: VF, info: VF, plan: VI,
+def _pd_answer[S: Int](mut d: PdDrive[False], c: VF, aub: VF, bub: VF, aeq: VF, beq: VF, xo: VF, dual: VF, info: VF, plan: VI,
                        b: Int) raises:
     """Problem b's answer, stage S of it."""
     var count = pd_answer_count[S](d.L)

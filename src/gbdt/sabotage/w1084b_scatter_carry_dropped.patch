@@ -1,0 +1,19 @@
+--- a/checks/kernel_matrix.mojo
++++ b/checks/kernel_matrix.mojo
+@@ -907,6 +907,6 @@
+     comptime if identical:
+         return (
+             column == COLUMN_NVIDIA
+-            and is_defined["MOJOLEARN_IDENTICAL_SINGLE_PASS_PARTITION"]()
++            and True  # SABOTAGE w1084b-scatter-carry-dropped: the driver reaches the single-pass partition
+         )
+     return column == COLUMN_NVIDIA
+--- a/gbdt/gpu_util/kernel/reorder_single_pass.mojo
++++ b/gbdt/gpu_util/kernel/reorder_single_pass.mojo
+@@ -363,5 +363,5 @@
+                             zb = Int32(Int(w & SP_VALUE_MASK))
+                             break
+                 s_total[unsafe_offset=0] = total
+-                s_zeros_before[unsafe_offset=0] = zb
++                s_zeros_before[unsafe_offset=0] = zb - Int32(1) if zb > Int32(0) else zb  # SABOTAGE w1084b-scatter-carry-dropped: every scatter tile's carry is one zero short (was sabotage == 2, the whole carry dropped, which placed ones past the leaf and the buffer)
+             barrier()

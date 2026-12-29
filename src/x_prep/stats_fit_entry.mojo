@@ -153,6 +153,7 @@ comptime _SEARCH_LIMIT = 200
 #: Newton steps of a scalar root
 comptime _SCALAR_STEPS = 60
 comptime _MAX_VALUES = 268435456
+comptime _VALUES_WHY = " (2 GB of float64: with their logarithms and blocks, the program's 32-bit word numbers end there)"
 #: a step of a scalar root this small beside it is the last
 comptime _LAST_PLACES = bitcast[DType.uint64](Float64(1.0e-15))
 
@@ -2433,7 +2434,7 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     if n == 0:
         raise Error("ValueError: " + where + ": data must not be empty")
     if n > _MAX_VALUES:
-        raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n))
+        raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n) + _VALUES_WHY)
     var answer: List[D64]
     if q[unsafe_offset=_Q_CENSORED] != 0:
         answer = _censored_fit(d, a, q, n, held, name, where)
@@ -2483,7 +2484,7 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var xa = fn_array(a, q, 0, 0, -1)
     var n = xa.count() if xa.given() else 0
     if n > _MAX_VALUES:
-        raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n))
+        raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n) + _VALUES_WHY)
     var value = D64_INF
     if dgt(scale, D64_ZERO):
         var sums = List[D64](length=4, fill=D64_ZERO)  # the finite log densities, how many have none, an infinite one, domain

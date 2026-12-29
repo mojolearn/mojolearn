@@ -2,7 +2,7 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
 @@ -5493,7 +5493,7 @@
-                 if lacking and held_form(slot[].plans[u]):
+                 if lacking and asks[u]:
                      # audit w974a: a search's scorers read the codes of every class, which are y's labels to a stack's folds
                      meta_held_tell(run.plans[run.count() - 1], slot[].held_told[0] if len(slot[].held_told) > 2 else k, -1,
 -                                   held[f])

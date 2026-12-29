@@ -10,7 +10,7 @@ table's addresses, integer words and Float64 scalars into typed requests. No ker
     1   vpc              x, y, sim, pred, strata, edges_in, pi, ci,        n, n_rep, n_strata, n_bins, n_pi,     lower, lloq,
                          edges, count, bin_mid, obs_q, sim_q, ci_q,        n_ci, explicit_edges, pred_corr,      uloq
                          obs_blq, blq_ci, pred_bin (outputs)               bin_mid mode
-    2   npde             y, sim, ids, pd, pde, npd, npde, tests            n, n_sim, method                      lloq
+    2   npde             y, sim, ids, pd, pde, npd, npde, tests, ipred     n, n_sim, method, cens, ties, seed    lloq
     3   numeric mode     (none)                                            (none)                                -> NUMERIC_* code
 
 Every operation but 0 and 3 returns 0 or a PMX_ERR_* code of pmx/words.mojo; the door raises its text.

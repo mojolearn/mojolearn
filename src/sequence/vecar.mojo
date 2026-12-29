@@ -30,7 +30,8 @@ def op_var_design(t: Int, a: Args):
     """Row r = t // i5, column c = t % i5 of Z [R, m] and, for c < K, of the
     target Ys [R, K]. p0 y [n, K], p1 Z, p2 Ys; i0 K, i1 p, i2 k_trend, i3 m. Exogenous regressors (statsmodels' order:
     trend, exog, lags): i4 their count, p3 exog [n, i4], the row of the target's own time. i5: a row's elements, the
-    larger of m and K (a target row is longer than the design's with few or no lags)."""
+    larger of m and K (a target row is longer than the design's with few or no lags). i6: the first lag's column, i5 where
+    there is no lag: resolved once a fit, so an element of a lag takes the one test of its column's kind."""
     var K = a.i0
     var p = a.i1
     var kt = a.i2
@@ -39,7 +40,12 @@ def op_var_design(t: Int, a: Args):
     var w = a.i5
     var r = t // w
     var c = t - r * w
-    if c < m:
+    if c >= a.i6:
+        var j = c - a.i6
+        var lag = j // K + 1
+        var var_ = j - (lag - 1) * K
+        st(a.p1, t, ld(a.p0, (p + r - lag) * K + var_))  # (with a lag m >= K, so i5 is m and t is r m + c)
+    elif c < kt + kx:
         var v: Float32
         if c < kt:
             # trend 'c', 'ct', 'ctt': 1, t and t t, t counting the observations from 1 (statsmodels')
@@ -48,13 +54,8 @@ def op_var_design(t: Int, a: Args):
                 v = Float32(p + r + 1)
                 if c > 1:
                     v = mul(v, v)
-        elif c < kt + kx:
-            v = ld(a.p3, (p + r) * kx + c - kt)
         else:
-            var j = c - kt - kx
-            var lag = j // K + 1
-            var var_ = j - (lag - 1) * K
-            v = ld(a.p0, (p + r - lag) * K + var_)
+            v = ld(a.p3, (p + r) * kx + c - kt)
         st(a.p1, r * m + c, v)
     if c < K:
         st(a.p2, r * K + c, ld(a.p0, (p + r) * K + c))

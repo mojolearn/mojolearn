@@ -1,0 +1,10 @@
+diff --git a/core/member_fit_arrays.mojo b/core/member_fit_arrays.mojo
+--- a/core/member_fit_arrays.mojo
++++ b/core/member_fit_arrays.mojo
+@@ -305,5 +305,5 @@
+                         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=over_at)[unsafe_offset=t] = Int32(1)
+                         return
+                     met[ids[i]] = code
+-                dst[unsafe_offset=i] = Float32(code)
++                dst[unsafe_offset=i] = Float32(0.0)  # SABOTAGE w1086a2-subgroups-numbered-alike: every held-out row of a query is of its first subgroup
+                 i += 1

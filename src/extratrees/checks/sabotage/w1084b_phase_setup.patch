@@ -1,0 +1,7 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1745,3 +1745,4 @@
+         if idx < Int(n_acc_cells):
+             score_init_seed_acc_at(out_acc_left, out_acc_total, idx)
++            out_acc_left[unsafe_offset=idx] = Int32(idx & 1)  # SABOTAGE w1084b-phase-setup: an odd accumulator starts at one (was -D MOJOLEARN_ET_SAB_PHASE_SETUP)
+         if idx < Int(n_mutex):

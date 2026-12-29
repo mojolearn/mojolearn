@@ -391,21 +391,40 @@ def _kept_ranks(logits: FP, ids: FP, base: Int, r: Int, top: Int, v: Int, lp: In
 
 
 @always_inline
+def _tile_kept(logits: FP, ids: FP, base: Int, r: Int, top: Int, lo: Int, hi: Int, lp: Int) -> Int:
+    """Step 3's keep as far as tile [lo, hi) of row r needs it, for a tile that holds ranks past a cut of `top`
+    (hi > top): its ranks below `top`, then those that tie with rank top - 1. The ranks are sorted, so the tie's ranks
+    are adjacent: without a tie in the tile this reads the cut and the tile's first rank past it (the words the tile's
+    own loop loads next), and a tie is followed no further than the tile's end. No bisection: the row's whole keep is
+    tile 0's (`_kept_ranks`), once a row."""
+    var keep = max(lo, top)
+    var cut = _sampling_key(logits[unsafe_offset=base + sampling_rank_id(ids, r, top - 1, lp)])
+    while keep < hi and _sampling_key(logits[unsafe_offset=base + sampling_rank_id(ids, r, keep, lp)]) == cut:  # small-loop(the tie's ranks inside one tile: none without a tie)
+        keep += 1
+    return keep
+
+
+@always_inline
 def sampling_tile_unit(t: Int, logits: FP, ids: FP, work: FP, b: Int, v: Int, l: Int, lp: Int, top: Int,
                        temperature: Float32):
     """Tile g of row r (t = r nt + g): the lowest non-finite id among its ranks, and for its ranks below keep the
     weights' compensated in-tile prefix L and the tile total (0 past keep): the tree's level 0. `top` is top_k, the
-    vocabulary for no cut; tile 0 leaves the row's keep for the later steps."""
+    vocabulary for no cut. The row's keep is found once a row, by tile 0, which leaves it for the later steps (the
+    tiles of one launch cannot read it). A tile whose ranks all lie below `top` reads nothing for the cut, as before
+    the tie rule; a tile past it reads the cut's word and its own first rank (`_tile_kept`)."""
     var nt = sampling_tiles(v)
     var r = t // nt
     var g = t - r * nt
     var base = (r * l + l - 1) * v
-    var keep = _kept_ranks(logits, ids, base, r, top, v, lp)
-    if g == 0:
-        _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_KEEP), keep)
-    var maximum = logits[unsafe_offset=base + sampling_rank_id(ids, r, 0, lp)]
     var lo = g * SAMPLE_TILE
     var hi = min(lo + SAMPLE_TILE, v)
+    var keep = top
+    if g == 0:
+        keep = _kept_ranks(logits, ids, base, r, top, v, lp)
+        _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_KEEP), keep)
+    elif hi > top:
+        keep = _tile_kept(logits, ids, base, r, top, lo, hi, lp)
+    var maximum = logits[unsafe_offset=base + sampling_rank_id(ids, r, 0, lp)]
     var bad = SAMPLE_NONE
     var total = Float32(0)
     var correction = Float32(0)
@@ -511,6 +530,23 @@ def _host_stage(keys: FP, ids: FP, k: Int, j: Int, n: Int):
     host_parallelize(_stage, n, 2 * n)
 
 
+def sampling_sort_host(logits: FP, b: Int, l: Int, v: Int, keys: FP, ids: FP):
+    """Step 1 on the host pool: the pack, then the network."""
+    var lp = sampling_sort_length(v)
+
+    def _pack(t: Int) {imm logits, imm keys, imm ids, imm v, imm l, imm lp}:
+        sampling_pack_unit(t, logits, keys, ids, v, l, lp)
+
+    host_parallelize(_pack, b * lp, b * lp)
+    var k = 2
+    while k <= lp:  # driver-loop: over the network's merge sizes
+        var j = k // 2
+        while j > 0:  # driver-loop: over the network's stages
+            _host_stage(keys, ids, k, j, b * lp // 2)
+            j //= 2
+        k *= 2
+
+
 def _host_scan_level(work: FP, b: Int, v: Int, k: Int):
     """Tree level k's node units of every row on the host pool."""
     var n = b * tree_size(sampling_tiles(v), k)
@@ -543,18 +579,7 @@ def sampling_pick_rows_host(
     var nt = sampling_tiles(v)
     var levels = tree_levels(nt)
     var top = v if top_k == 0 else top_k
-
-    def _pack(t: Int) {imm logits, imm keys, imm ids, imm v, imm l, imm lp}:
-        sampling_pack_unit(t, logits, keys, ids, v, l, lp)
-
-    host_parallelize(_pack, b * lp, b * lp)
-    var k = 2
-    while k <= lp:  # driver-loop: over the network's merge sizes
-        var j = k // 2
-        while j > 0:  # driver-loop: over the network's stages
-            _host_stage(keys, ids, k, j, b * lp // 2)
-            j //= 2
-        k *= 2
+    sampling_sort_host(logits, b, l, v, keys, ids)
 
     def _tile(t: Int) {imm logits, imm ids, imm work, imm b, imm v, imm l, imm lp, imm top, imm temperature}:
         sampling_tile_unit(t, logits, ids, work, b, v, l, lp, top, temperature)

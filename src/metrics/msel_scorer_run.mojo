@@ -153,8 +153,8 @@ from checks.numerics import identical_mul64
 from core.arena_prog_run import MetricRoute
 from core.metric_route import MAP_CODES, MAP_IDS, MAP_NUMBERS, MAP_PICK, MAP_VALUES, metric_pick
 from metrics.metric_side_labels import (
-    ManySide, RankedSides, SideWords, label_ranks, label_table, labels_union, side_labels, side_read, sides_laid, sides_ranked,
-    truth_labels,
+    ManySide, RankedSides, SideWords, label_ranks, label_table, labels_union, pair_classes, side_labels, side_read, sides_laid,
+    sides_ranked, truth_classes, truth_labels,
 )
 from core.arena_prog_run import metric_inputs_run # audit seams: `label_accuracy_value`'s run (back from core)
 from core.labels_accuracy_plan import label_accuracy_plan  # audit seams: its plan
@@ -182,7 +182,7 @@ from metrics.mcls_multilabel_run import (
     ml_count_run, ml_proba_run, ml_rank_run, ml_set_value, ML_BRIER, ML_D2_BRIER, ML_D2_LOG, ML_LOG_LOSS, ML_MACRO, ML_MICRO,
     ML_NONE, ML_SAMPLES, ML_WEIGHTED,
 )
-from metrics.metrics_exp_common_run import cluster_mi_run
+from metrics.metrics_exp_common_run import cluster_listed_run, cluster_mi_run, pairs_listed
 from core.metric_codes import (
     REG_MSE, REG_MAE, REG_RMSE, REG_MEDAE, REG_MAX_ERROR, LBL_JACCARD, LBL_BALANCED, LBL_PRECISION, LBL_RECALL,
     LBL_MCC, CNT_LOSS, CNT_COUNT, ROC_BINARY, ROC_OVO, ROC_OVO_WEIGHTED, ROC_OVR_MICRO, ROC_OVR_NONE, ROC_OVR_WEIGHTED,
@@ -204,7 +204,7 @@ from metrics.metrics_cluster_table import cluster_codes_run, cluster_pair_run
 # a response on the device (lane w708c, `msel_scorer_value`)
 from metrics.metrics_cluster_table import cluster_roc_auc_run, cluster_slots_run
 from metrics.metric_side_run import (
-    SIDE_SCAN_SHARE, side_on_device, side_all_finite, side_classes, side_flagged, side_marks, side_weights_check,
+    SIDE_SCAN_SHARE, side_on_device, side_all_finite, side_flagged, side_marks, side_weights_check,
 )
 from metrics.slot_ops import (
     MS_RAND, MS_ARI, MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_R2, MS_MSE, MS_MAE, MS_RMSE,
@@ -279,7 +279,7 @@ def _hinge_other_value(route: MetricRoute, cluster: EntryRef, label_words: List[
     var width = max(cols, 1)
     var kept = MetricKeptInputs()
     if row.op == MEMBER_OP_PREDICT:
-        var present = _present_count(route, truth, count, classes) if classes > 0 else 0
+        var present = _present_count(route, row, truth, count, classes) if classes > 0 else 0
         if present > 2:
             raise Error("ValueError: The shape of pred_decision cannot be 1d arraywith a multiclass target. "
                         + "pred_decision shape must be (n_samples, n_classes), that is (" + String(count) + ", "
@@ -767,7 +767,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         var kinds: List[String] = ["binary", "multiclass", "continuous"]
         var kind = 0
         if classes > 0:
-            kind = 0 if _present_count(route, truth, count, classes) <= 2 else 1
+            kind = 0 if _present_count(route, row, truth, count, classes) <= 2 else 1
         else:
             kind = truth_labels(route, row, truth, count, False).kind()
         if graded:
@@ -875,7 +875,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             zd = 1 if row.flag == 1 else 0  # lane mf-score8: balanced_accuracy_score's `adjusted`
         value = label_metric_options_run(route, row.metric, 0 if row.avg_none else row.avg, truth, response, count,
                                          classes, zd, row.fmode, row.b2, row.sel_at, row.sel_n, w, per_class,
-                                         warn)
+                                         warn, row.truth_at)
         if row.avg_none:
             # average=None (lane mf-score6): the per-label array. scikit-learn's
             # `_score` takes `.item()` of a one-label array as the score and
@@ -896,11 +896,12 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         # lane mf-score8: its multiclass `average` (the flag word) and a given
         # pos_label that is not 1 (`wmode` 1)
         var ap_per = List[Float64]()
-        if row.flag == AP_SAMPLES and _present_count(route, truth, count, classes) > 2:
+        if row.flag == AP_SAMPLES and _present_count(route, row, truth, count, classes) > 2:
             return row.sign * _classes_by_sample(route, row, truth, response, count, cols, classes, w)
         var unheld = 0
         value = average_precision_run(route, truth, response, count, cols, classes, positive, w,
-                                      row.flag if row.flag >= 0 else AP_MACRO, row.wmode == 1, ap_per, unheld)
+                                      row.flag if row.flag >= 0 else AP_MACRO, row.wmode == 1, ap_per, unheld,
+                                      row.truth_at)
         if unheld > 0:
             member_notice_add(notices, MEMBER_NOTICE_NO_POSITIVE, Float64(unheld))
         if row.flag == AP_NONE and len(ap_per) > 1:
@@ -913,12 +914,13 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             _refuse_text_positive(route, label_words, truth, count, classes)
         # a given pos_label (lane mf-tail5b): its class code, else the label marks
         value = brier_options_run(route, truth, response, count, classes, cols, -1 if row.pos_given else positive,
-                                  positive if row.pos_given else -1, w, row.flag, row.sel_at, row.sel_n, unsummed)
+                                  positive if row.pos_given else -1, w, row.flag, row.sel_at, row.sel_n, unsummed,
+                                  row.truth_at)
     elif row.family == _F_TOP_K:
         value = top_k_options_run(route, truth, response, count, cols, classes, row.metric, w, row.flag != 0,
-                                  row.sel_at, row.sel_n, warn)
+                                  row.sel_at, row.sel_n, warn, row.truth_at)
         if warn != 0:
-            var shown_classes = row.sel_n if row.sel_n > 0 else _present_count(route, truth, count, classes)
+            var shown_classes = row.sel_n if row.sel_n > 0 else _present_count(route, row, truth, count, classes)
             member_notice_add(notices, MEMBER_NOTICE_METRIC_TOP_K, Float64(row.metric), Float64(shown_classes))
     elif row.family == _F_CLUSTER:
         value = _cluster_value(route, cluster, row, truth, response, count, classes, cols, notices)
@@ -939,12 +941,13 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             raise Error("probability columns must match the label count (at least two)")
         # lane mf-score8: log_loss's `normalize` (flag 0: the summed loss)
         value = log_loss_options_run(route, truth, response, count, classes, w, row.flag != 0, row.sel_at, row.sel_n,
-                                     unsummed)
+                                     unsummed, row.truth_at)
     elif row.family == _F_KAPPA:
         # lane mf-score8: bindings/metrics_exp_cls_door.mojo `_kappa`'s program
         # (`kappa_run`); its two warnings, then its replace_undefined_by
         var flags = 0
-        value = kappa_run(route, truth, response, count, classes, row.sel_at, row.sel_n, row.wmode, w, flags)
+        value = kappa_run(route, truth, response, count, classes, row.sel_at, row.sel_n, row.wmode, w, flags,
+                          row.truth_at)
         if flags != 0:
             member_notice_add(notices, MEMBER_NOTICE_METRIC_KAPPA, Float64(flags))
             if row.flag == 1:
@@ -961,7 +964,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         # lane core9 (fn-gaps "For you"): the whole text, class word and message (the bare word "KeyError" read as a
         # text naming no class, recorded "ValueError: KeyError" by the C library's default class rule)
         value = hinge_run(route, truth, response, count, cols, classes, row.sel_at, row.sel_n, w,
-                          String("KeyError: y_true holds a label the scorer's labels do not list"))
+                          String("KeyError: y_true holds a label the scorer's labels do not list"), row.truth_at)
     elif row.family == _F_D2P:
         # lane mf-score8 round b: `_d2_proba`'s program (`d2_proba_run`)
         var few = False
@@ -970,14 +973,15 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         if cols == 1 and row.metric != 1 and count > 1 and not row.pos_given:
             _refuse_text_positive(route, label_words, truth, count, classes)
         value = d2_proba_run(route, truth, response, count, classes, cols, -1 if row.pos_given else positive,
-                             positive if row.pos_given else -1, row.sel_at, row.sel_n, w, row.metric == 1, few, unsummed)
+                             positive if row.pos_given else -1, row.sel_at, row.sel_n, w, row.metric == 1, few, unsummed,
+                             row.truth_at)
         if few:
             member_notice_add(notices, MEMBER_NOTICE_METRIC_FEW, 1.0)
     elif row.family == _F_CLR:
         # lane mf-score8 round b: `_likelihood_ratios`' program (`clr_run`),
         # replace_undefined_by=1.0 as scikit-learn's two scorers pass it
         var flags = 0
-        value = clr_run(route, truth, response, count, classes, w, row.metric, flags)
+        value = clr_run(route, truth, response, count, classes, w, row.metric, flags, row.truth_at)
         if flags != 0:
             member_notice_add(notices, MEMBER_NOTICE_METRIC_CLR, Float64(flags))
     elif row.family == _F_ROC and row.metric == ROC_BINARY and not row.param_given and row.sel_n == 0 and cols == 1:
@@ -985,23 +989,23 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         if classes > 2:
             raise Error("multi_class must be in ('ovo', 'ovr')")
         if w == 0 and cluster.word != 0:
-            value = _binary_area(route, cluster, truth, response, count, classes)
+            value = _binary_area(route, cluster, row, truth, response, count, classes)
         else:
-            value = roc_auc_run(route, row.metric, truth, response, count, classes, w)
+            value = roc_auc_run(route, row.metric, truth, response, count, classes, w, row.truth_at)
     else:
         # lane mf-score8: `_roc_options` (max_fpr, labels, the multiclass
         # averages; a binary member's one column for every multiclass row)
         var shown = String("")
         if row.param_word >= 0 and row.param_word < len(label_words):
             shown = label_words[row.param_word].copy()
-        if row.metric != ROC_BINARY and row.flag > AP_MACRO and (cols > 2 or _present_count(route, truth, count, classes) > 2):
+        if row.metric != ROC_BINARY and row.flag > AP_MACRO and (cols > 2 or _present_count(route, row, truth, count, classes) > 2):
             raise Error("ValueError: average must be one of (" + ("" if row.metric == ROC_OVO else "'micro', ")
                         + "'macro', 'weighted', None) for multiclass problems")
         var roc_per = List[Float64]()
         var undefined = 0
         value = roc_auc_options_run(route, row.metric, truth, response, count, classes, w, cols,
                                     row.param if row.param_given else -1.0, shown, row.sel_at, row.sel_n, roc_per,
-                                    undefined)
+                                    undefined, row.truth_at)
         if undefined > 0:
             member_notice_add(notices, MEMBER_NOTICE_METRIC_ROC_ONE, Float64(undefined))
         if row.metric == ROC_OVR_NONE and len(roc_per) > 1:
@@ -1011,14 +1015,14 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     return row.sign * value
 
 
-def _binary_area(route: MetricRoute, cluster: EntryRef, truth: Int, scores: Int, count: Int,
+def _binary_area(route: MetricRoute, cluster: EntryRef, row: MselScorer, truth: Int, scores: Int, count: Int,
                  classes: Int) raises -> Float64:
     """The area of the default 'roc_auc' scorer over a side's class codes and its scores: roc_auc_score's own body, the
     cluster table's CLUSTER_OP_ROC_AUC (metrics/metrics_fn_scores.mojo `_roc_default`), over the vectors where they lie, or,
     where the route reads other words there (one column of the probabilities, numbers as codes), over those laid down by one
     program (`sides_laid`). A side of both of a problem's two classes is coded 0 and 1 already; the kernel tests the
     scores."""
-    if _present_count(route, truth, count, classes) != 2:
+    if _present_count(route, row, truth, count, classes) != 2:
         raise Error("ValueError: roc_auc_score requires both positive and negative classes")
     var at: List[Int] = [truth, scores]
     var laid = SideWords()
@@ -1096,10 +1100,13 @@ def _side_slots_value(route: MetricRoute, cluster: EntryRef, ms: Int, truth: Int
 
 
 def _pair_value(route: MetricRoute, cluster: EntryRef, operation: Int, truth: Int, response: Int, count: Int,
-                classes: Int, beta: Float64) raises -> Float64:
+                classes: Int, beta: Float64, known: Int) raises -> Float64:
     """A label-pair metric of the cluster table over a classifier's side of class codes: on an image with a resident store
     over the vectors where they lie (host words uploaded once), the codes the route reads, where it reads other ones, laid
-    down first by one program (`sides_laid`)."""
+    down first by one program (`sides_laid`). Of many classes (`pairs_listed`) by the list of the pairs of classes that hold
+    a row, without the table of every pair."""
+    if pairs_listed(count, classes, classes):
+        return cluster_listed_run(route, operation, truth, response, count, classes, beta)
     var at: List[Int] = [truth, response]
     var laid = SideWords()
     var on = route
@@ -1115,7 +1122,9 @@ def _pair_value(route: MetricRoute, cluster: EntryRef, operation: Int, truth: In
     else:
         # the union codes over [0, k - 1]: the ranks of the classes either side holds, mapped on the device
         var held = 0
-        var table = side_classes(on, at, count, classes, held)
+        var asked = True  # (else the device's gather through the table refuses a code outside the classes)
+        # (`known`: the classes y itself holds, not those of other words the route reads there)
+        var table = pair_classes(on, at[0], at[1], count, classes, 0 if route.maps(truth) else known, held, asked)
         value = _pair_slots_value(route, cluster, operation, at[0], at[1], count, held, table, beta)
     _ = laid^  # its words and its slots were read by the runs above
     return value
@@ -1657,7 +1666,7 @@ def _classes_by_sample(route: MetricRoute, row: MselScorer, truth: Int, scores: 
                     + "or set pos_label to 1.")
     # the classes y_true holds, in their order: the columns
     var held = 0
-    var places = side_classes(route, [truth], count, classes, held)
+    var places = truth_classes(route, truth, count, classes, row.truth_at, held)
     if held != cols:
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     if not side_all_finite(route, scores, count * cols):
@@ -2107,10 +2116,10 @@ def _refuse_text_positive(route: MetricRoute, label_words: List[String], truth: 
                 + "y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
 
 
-def _present_count(route: MetricRoute, truth: Int, count: Int, classes: Int) raises -> Int:
+def _present_count(route: MetricRoute, row: MselScorer, truth: Int, count: Int, classes: Int) raises -> Int:
     """The number of class codes y_true holds (the warning's n_classes)."""
     var held = 0
-    _ = side_classes(route, [truth], count, classes, held)
+    _ = truth_classes(route, truth, count, classes, row.truth_at, held)
     return held
 
 
@@ -2131,7 +2140,7 @@ def _cluster_value(route: MetricRoute, cluster: EntryRef, row: MselScorer, truth
     var method = row.flag if row.flag >= 0 else 2
     if classes > 0:
         if row.metric >= _CL_PAIR:
-            return _pair_value(route, cluster, row.metric - _CL_PAIR, truth, response, count, classes, beta)
+            return _pair_value(route, cluster, row.metric - _CL_PAIR, truth, response, count, classes, beta, row.truth_at)
         return cluster_mi_run(route, row.metric == _CL_AMI, truth, response, count, classes, method)
     if truth == 0:
         raise Error("ValueError: labels_true must be 1D: shape is ()")
@@ -2153,6 +2162,8 @@ def _cluster_value(route: MetricRoute, cluster: EntryRef, row: MselScorer, truth
     var value: Float64
     if row.metric < _CL_PAIR:
         value = cluster_mi_run(on, row.metric == _CL_AMI, sides.codes.at[0], sides.codes.at[1], count, sides.count, method)
+    elif pairs_listed(count, sides.count, sides.count):
+        value = cluster_listed_run(on, row.metric - _CL_PAIR, sides.codes.at[0], sides.codes.at[1], count, sides.count, beta)
     elif route.store:
         value = _pair_slots_value(route, cluster, row.metric - _CL_PAIR, sides.codes.at[0], sides.codes.at[1], count,
                                   sides.count, List[Int32](), beta)
@@ -2188,12 +2199,13 @@ def _binary_value(route: MetricRoute, label_words: List[String], row: MselScorer
     scores `labels=[pos_label]`)."""
     var seen = List[Bool](length=max(classes, 1), fill=False)
     var present = 0
-    var marks = List[Int32](length=max(classes, 1), fill=Int32(-1))
-    side_marks(route, [truth, response], count, classes, marks)
+    var asked = True
+    var marks = pair_classes(route, truth, response, count, classes, row.truth_at, present, asked)
+    var unasked = 0 if asked else classes
     for c in range(classes):  # small-loop(the class codes: the present ones)
-        if marks[c] == 0:
+        if marks[c] >= 0:
+            marks[c] = 0
             seen[c] = True
-            present += 1
     if present > 2:
         raise Error("Target is multiclass but average='binary'. Please choose another average setting, one of "
                     + "[None, 'micro', 'macro', 'weighted'].")
@@ -2208,9 +2220,9 @@ def _binary_value(route: MetricRoute, label_words: List[String], row: MselScorer
                     + " is not a valid label. It should be one of " + _present_words(label_words, seen))
     if absent:
         return label_binary_options_run(route, row.metric, truth, response, count, classes + 1, classes, row.zd,
-                                        row.fmode, row.b2, w, marks, warn)
+                                        row.fmode, row.b2, w, marks, warn, unasked)
     return label_binary_options_run(route, row.metric, truth, response, count, classes, positive, row.zd, row.fmode,
-                                    row.b2, w, marks, warn)
+                                    row.b2, w, marks, warn, unasked)
 
 
 def msel_scorer_caller(row: MselScorer) -> String:

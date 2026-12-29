@@ -1,0 +1,10 @@
+diff --git a/formats/lzf.mojo b/formats/lzf.mojo
+--- a/formats/lzf.mojo
++++ b/formats/lzf.mojo
+@@ -60,5 +60,5 @@
+         i += 1
+         if from_at < 0:
+-            raise Error("holds a corrupt LZF stream (a copy from before the text)")
++            from_at = 0  # SABOTAGE w1093-lzf-copy-unchecked
+         if n > room - o:
+             raise Error("holds a corrupt LZF stream (more text than a chunk)")

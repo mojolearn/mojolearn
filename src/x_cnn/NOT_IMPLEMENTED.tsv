@@ -16,6 +16,8 @@ torchvision BasicBlock norm_layer other than BatchNorm2d	refused (not exposed)
 PyG GCNConv cached=True	IMPLEMENTED	the normalized graph of the first forward serves every later one (sequence/nn_graph_layer_member.mojo _graph_ready); set to False, it is dropped
 PyG GCNConv sparse (SparseTensor) adjacency	not carried	edge_index (2, E) only
 PyG SAGEConv aggr max	IMPLEMENTED (option parity)	sage_max_fwd_at; the backward splits among ties as scatter_reduce 'amax' (DEVIATION 5713)
-PyG SAGEConv aggr lstm/softmax/other Aggregation modules	refused by name (NotImplementedError)	
+PyG SAGEConv aggr softmax	IMPLEMENTED (lane w1088)	SoftmaxAggregation at its defaults (temperature 1, not learned): sage_softmax_fwd_at / sage_softmax_bwd_at
+PyG SAGEConv aggr lstm	IMPLEMENTED (lane w1088)	LSTMAggregation(in_channels, in_channels), its weights in state_dict: x_cnn/sage_lstm.mojo; the neighbours in ascending order of node number, the order of the sorted edges PyG asks for (it raises for unsorted ones), whatever order the edges are given in
+PyG SAGEConv other Aggregation modules	refused by name (NotImplementedError)
 PyG SAGEConv normalize=True	IMPLEMENTED (option parity)	l2norm_fwd_at / l2norm_bwd_at
 PyG SAGEConv project=True	IMPLEMENTED (option parity)	relu(lin(x)) on the source features before aggregation (existing linear + relu ops); the root term keeps the unprojected x

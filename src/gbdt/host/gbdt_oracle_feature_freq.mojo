@@ -89,8 +89,7 @@ WHAT IS MIRRORED, IN THE ORDER THE FIT REACHES IT
      the sources, `type tensor_ctr` for a registered tensor, the trailing
      `split_type take_bin` on a one-hot split, no losses, no bias.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1`
-(`GBDT_ORACLE_HOST_SABOTAGE`) adds 1.0 to the l2 regularizer of the leaf
+THE FAULT ARM. gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch adds 1.0 to the l2 regularizer of the leaf
 value, so every nonzero leaf moves and every fixture's predictions and model
 move with it.
 
@@ -130,7 +129,6 @@ from gbdt.host.gbdt_oracle import (
     GBDT_PARTITION_CHUNKS,
     _halving_fold,
     GBDT_FLOAT32_MAX,
-    GBDT_ORACLE_HOST_SABOTAGE,
     GBDT_SENTINEL,
     _cosine_gains,
     _gain_winner,
@@ -1100,8 +1098,6 @@ def gbdt_feature_freq_host_fit(
 
     # ---- 5. the leaves (`two_level_weighted_leaf_value`) ----
     var l2 = l2_leaf_reg
-    comptime if GBDT_ORACLE_HOST_SABOTAGE:
-        l2 = l2 + Float32(1.0)
     var leaves = List[Float32]()
     for leaf in range(4):
         # the device's leaf fold (`two_level_leaf_partials_kernel`), over

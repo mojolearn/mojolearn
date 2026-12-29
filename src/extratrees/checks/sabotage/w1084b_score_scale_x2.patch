@@ -1,0 +1,9 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2035,5 +2035,5 @@
+         else:
+-            var q = Int32(lab)
++            var q = Int32(2 * lab)  # SABOTAGE w1084b-score-scale-x2: a regression label counted twice (was SCORE_SAB_SCALE_X2)
+             if counts_total:
+                 priv_total[unsafe_offset=0] += q
+             if goes_left:

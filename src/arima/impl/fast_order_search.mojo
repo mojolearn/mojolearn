@@ -34,7 +34,7 @@ after downloading and re-uploading `x`), marked -inf on a refusal code by
 ARIMA_ORDER_SEASONAL (its `_OFF` deleted 2026-11-15; needs
 ORDER_DEVICE). Seasonal grids (P, Q, one D, one s) take the grouped search:
 orders are grouped by r = max(p + s P, q + s Q + 1) and k after one shared
-differencing (d, D, s), r <= 5 as `validate_order` allows.
+differencing (d, D, s), r <= 5 (a grid with a wider order takes the per-order fits).
 
 ARIMA_ORDER_IC_DEVICE (its `_OFF` deleted 2026-11-15; needs
 ORDER_DEVICE). The information criterion and the first-minimum order choice
@@ -394,8 +394,9 @@ def _order_search_core(
             raise Error("AutoARIMA grouped orders require one d, one D and no exogenous regressors")
         if seasonal:
             # one differencing for the whole grid: with D > 0 every order
-            # carries the period; r <= 5 is `validate_order`'s bound
-            if o.n_diff() != first.n_diff():
+            # carries the period; the shared launch holds states up to 5 wide, and
+            # a wider order takes the per-order fits (arima/impl/wide_body.mojo)
+            if o.n_diff() != first.n_diff() or o.r() > 5:
                 return 0
         elif o.P != 0 or o.D != 0 or o.Q != 0 or o.s != 0 or o.r() > 4:
             if device:

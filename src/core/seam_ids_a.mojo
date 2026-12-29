@@ -38,7 +38,7 @@ comptime SEAM_META_SEARCH_NOTICES_KEEP = 30
 comptime SEAM_PAR_TWIN_RELEASE = 32
 # ---- core/seam_metrics.mojo (the metricsfn unit): a composed score's metric, once per score call; each answer is a
 # Float64 at addresses[0]
-#: `seam_score_accuracy`: ints [y_codes address, pred_codes address, n].
+#: `seam_score_accuracy`: ints [y_codes address, pred_codes address, n, 1 for int64 predicted codes].
 comptime SEAM_SCORE_ACCURACY = 33
 #: `seam_score_accuracy_weighted`: ints [y_codes, pred_codes, n, classes, weights address].
 comptime SEAM_SCORE_ACCURACY_WEIGHTED = 34

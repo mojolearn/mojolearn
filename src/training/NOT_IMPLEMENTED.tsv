@@ -3,5 +3,5 @@
 torch.optim.SGD/Adam/AdamW foreach, fused, capturable	REFUSED BY NAME (execution knobs)	one launch over the flat buffer; the schedule is the profile's. torch's fused Adam is a different arithmetic
 torch.optim differentiable	REFUSED BY NAME	an optimizer update is not recorded on the gradient tape
 torch.optim.SGD/Adam sparse gradients, float16/bfloat16, float64	REFUSED BY NAME	dense float32 only; no float64 on a Metal device
-torch.nn.functional.cross_entropy probability (soft) targets	NOT IMPLEMENTED	a (N, C) target is a second fold per row (sum_c -p_c log q_c), ascending over c; shares the log-softmax row
+torch.nn.functional.cross_entropy probability (soft) targets	IMPLEMENTED	a floating (N, C) target, with weight, label_smoothing and every reduction: autograd/ce_classes_body.mojo slo_soft_cross_entropy, the body of Session.cross_entropy(probabilities=True)
 torch.nn.utils.clip_grad_norm_ foreach	REFUSED BY NAME (execution knob)	one kernel over the tensors; the schedule is the profile's

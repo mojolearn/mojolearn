@@ -101,11 +101,10 @@ accumulators.
 
 WHAT THIS FILE IS NOT
 ----------------------
-Not a gate. **Nothing here has been compiled or run**, no gradient has ever
-been produced by it, and every sentence about behavior is a prediction.
-`archive/plans/mamba/IDENTICAL_BACKWARD_PLAN.md` section 7's gates MB1-MB10 are still
-SPECIFIED AND NOT BUILT, and the host backward oracle they compare against
-does not exist, so there is nothing yet to compare these bits to. The blocked
+Not a gate: the checks are `checks/native_tests/mamba_tape_backward_check.mojo`
+(stored digests of every gradient and the host oracle, word for word) and
+`checks/native_tests/neural_blocks.mojo` (the scan's bodies); the fault arms
+they refuse are listed in `tools/identity_lanes/autograd.checks`. The blocked
 T3 of plan section 5.3 (the model-scale tiling) is NOT here either: the T3
 spelling below is GATE SCALE and its `h` plus `dh` footprint is
 `2 * M * d_inner * 16 * 4` bytes.

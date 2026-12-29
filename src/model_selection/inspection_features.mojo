@@ -96,7 +96,7 @@ def _axis_given(doc: JsonDoc, node: Int, place: Int) raises -> List[Float64]:
         if kind == JSON_TRUE or kind == JSON_FALSE:
             axis.append(1.0 if kind == JSON_TRUE else 0.0)
         elif kind == JSON_NUMBER:
-            axis.append(json_number_value(doc.text[item].copy()))
+            axis.append(json_number_value(doc.text[item]))
         elif kind == JSON_STRING:
             raise Error("ValueError: could not convert string to float: '" + json_string(doc, item) + "'")
         else:

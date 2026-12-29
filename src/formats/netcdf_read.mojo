@@ -14,7 +14,11 @@ as the NetCDF specification (Unidata, "The NetCDF Classic Format Specification")
 RECORD VARIABLES (the first dimension the record dimension, of `numrecs` positions): record r of a variable lies at
 `begin` + r * (the record size), the record size the sum of every record variable's bytes a record, each padded to 4;
 a file with ONE record variable holds its records with no padding. `nc_values` gathers them into one C-order run.
-REFUSED BY NAME: the 64-bit data format (CDF5, version 5), a record count left open by a writer still streaming. A character attribute's value loses its trailing NULs (scipy.io.netcdf's rule, which nibabel reads with).
+THE 64-BIT DATA FORMAT (version 5, CDF5; "NetCDF 64-bit Data Format Specification"): the same header whose counts, lengths,
+  dimension ids and vsizes are 8 bytes and not 4 (`NcFile.wide`; its tags and types stay 4, its offsets are 8 as version
+  2's), and five types more: 7 UBYTE, 8 USHORT, 9 UINT, 10 INT64, 11 UINT64.
+REFUSED BY NAME: a record count left open by a writer still streaming. A character attribute's value loses its trailing NULs
+(scipy.io.netcdf's rule, which nibabel reads with).
 
 CARE: the file's bytes are read once by the caller; the header is parsed once; values are read in place. No state."""
 from std.memory import bitcast
@@ -26,16 +30,21 @@ comptime NC_SHORT = 3
 comptime NC_INT = 4
 comptime NC_FLOAT = 5
 comptime NC_DOUBLE = 6
+comptime NC_UBYTE = 7
+comptime NC_USHORT = 8
+comptime NC_UINT = 9
+comptime NC_INT64 = 10
+comptime NC_UINT64 = 11
 
 
 def nc_type_size(t: Int) -> Int:
-    if t == NC_BYTE or t == NC_CHAR:
+    if t == NC_BYTE or t == NC_CHAR or t == NC_UBYTE:
         return 1
-    if t == NC_SHORT:
+    if t == NC_SHORT or t == NC_USHORT:
         return 2
-    if t == NC_INT or t == NC_FLOAT:
+    if t == NC_INT or t == NC_FLOAT or t == NC_UINT:
         return 4
-    if t == NC_DOUBLE:
+    if t == NC_DOUBLE or t == NC_INT64 or t == NC_UINT64:
         return 8
     return 0
 
@@ -73,6 +82,7 @@ struct NcFile(Movable):
     var path: String
     var data: List[UInt8]
     var version: Int
+    var wide: Int  # the bytes of a count, a length or a dimension id: 8 in version 5, else 4
     var dim_names: List[String]
     var dim_lens: List[Int]  # (the record dimension's is the file's record count)
     var record_dim: Int  # the record dimension's index, -1 for none
@@ -84,6 +94,7 @@ struct NcFile(Movable):
         self.path = path^
         self.data = data^
         self.version = 1
+        self.wide = 4
         self.dim_names = List[String]()
         self.dim_lens = List[Int]()
         self.record_dim = -1
@@ -105,16 +116,32 @@ struct NcFile(Movable):
             v = (v << 8) | Int(self.data[at + k])
         return v
 
+    def length(self, at: Int) raises -> Int:
+        """A length word (`wide` bytes)."""
+        var n = self.be(at, self.wide)
+        if n < 0:
+            raise Error("ValueError: " + schema_repr_text(self.path) + " is not a readable NetCDF file: a length of 2**63 or "
+                + "more at byte " + String(at))
+        return n
+
+    def entries(self, at: Int) raises -> Int:
+        """The count of what the header lists behind byte `at`, each at least a byte: more than the file has is refused
+        before a size is made of it."""
+        var n = self.length(at)
+        if n > len(self.data):
+            raise Error("ValueError: " + schema_repr_text(self.path) + " is not a readable NetCDF file: it ends before the "
+                + String(n) + " entries it states at byte " + String(at))
+        return n
+
     def name(self, at: Int) raises -> Tuple[String, Int]:
         """A name at `at`: (the text, the byte after its padding)."""
-        var n = self.be(at, 4)
-        self.need(at + 4, n)
+        var n = self.entries(at)
+        var start = at + self.wide
+        self.need(start, n)
         var text = String("")
         if n > 0:
-            var bytes = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](
-                unsafe_from_address=Int(self.data.unsafe_ptr()) + at + 4), length=n)
-            text = String(from_utf8=bytes)
-        return (text^, at + 4 + (n + 3) // 4 * 4)
+            text = String(from_utf8=Span(self.data)[start : start + n])
+        return (text^, start + (n + 3) // 4 * 4)
 
     def var_index(self, name: String) -> Int:
         for k in range(len(self.vars)):  # small-loop(the file's variables)
@@ -162,7 +189,9 @@ struct NcFile(Movable):
             return Float64(bitcast[DType.float32](UInt32(u)))
         if t == NC_DOUBLE:
             return bitcast[DType.float64](UInt64(u))
-        if (u >> (8 * size - 1)) & 1 == 1 and t != NC_CHAR:
+        if t == NC_UINT64:
+            return Float64(UInt64(u))
+        if size < 8 and (u >> (8 * size - 1)) & 1 == 1 and t < NC_UBYTE and t != NC_CHAR:
             return Float64(u - (1 << (8 * size)))
         return Float64(u)
 
@@ -176,8 +205,8 @@ def nc_attr_index(attrs: List[NcAttr], name: String) -> Int:
 
 def _attr_list(f: NcFile, at: Int) raises -> Tuple[List[NcAttr], Int]:
     var tag = f.be(at, 4)
-    var n = f.be(at + 4, 4)
-    var p = at + 8
+    var n = f.entries(at + 4)
+    var p = at + 4 + f.wide
     var out = List[NcAttr]()
     if tag == 0 and n == 0:
         return (out^, p)
@@ -188,12 +217,11 @@ def _attr_list(f: NcFile, at: Int) raises -> Tuple[List[NcAttr], Int]:
         var named = f.name(p)
         p = named[1]
         var t = f.be(p, 4)
-        var count = f.be(p + 4, 4)
-        p += 8
+        var count = f.entries(p + 4)
         var size = nc_type_size(t)
-        if size == 0:
-            raise Error("ValueError: " + schema_repr_text(f.path) + ": NetCDF type " + String(t) + " at byte "
-                + String(p - 8))
+        if size == 0 or (t > NC_DOUBLE and f.version != 5):
+            raise Error("ValueError: " + schema_repr_text(f.path) + ": NetCDF type " + String(t) + " at byte " + String(p))
+        p += 4 + f.wide
         f.need(p, count * size)
         out.append(NcAttr(named[0].copy(), t, count, p))
         p += (count * size + 3) // 4 * 4
@@ -207,15 +235,14 @@ def nc_from_bytes(path: String, var data: List[UInt8]) raises -> NcFile:
     if not (f.data[0] == 67 and f.data[1] == 68 and f.data[2] == 70):
         raise Error("TypeError: Error: " + path + " is not a valid NetCDF 3 file")
     f.version = Int(f.data[3])
-    if f.version == 5:
-        raise Error("NotImplementedError: " + schema_repr_text(path) + ": the NetCDF 64-bit data format (CDF5) "
-            + "(header, byte 3) is not read by Mojolearn's NetCDF reader")
-    if f.version != 1 and f.version != 2:
+    if f.version != 1 and f.version != 2 and f.version != 5:
         raise Error("TypeError: Error: " + path + " is not a valid NetCDF 3 file")
-    var p = 8
+    if f.version == 5:
+        f.wide = 8
+    var p = 4 + f.wide
     var tag = f.be(p, 4)
-    var n = f.be(p + 4, 4)
-    p += 8
+    var n = f.entries(p + 4)
+    p += 4 + f.wide
     if not (tag == 0 and n == 0):
         if tag != 0x0A:
             raise Error("ValueError: " + schema_repr_text(path) + " is not a readable NetCDF file: a dimension list "
@@ -224,24 +251,25 @@ def nc_from_bytes(path: String, var data: List[UInt8]) raises -> NcFile:
             var named = f.name(p)
             p = named[1]
             f.dim_names.append(named[0].copy())
-            var length = f.be(p, 4)
+            var length = f.length(p)
             if length == 0:  # the record dimension: at most one a file
                 if f.record_dim >= 0:
                     raise Error("ValueError: " + schema_repr_text(path) + " is not a readable NetCDF file: it has two "
                         + "record dimensions, '" + f.dim_names[f.record_dim] + "' and '" + named[0] + "'")
                 f.record_dim = len(f.dim_lens)
-                length = f.be(4, 4)
-                if length == 0xFFFFFFFF:
+                length = f.be(4, f.wide)
+                if length == (0xFFFFFFFF if f.wide == 4 else -1):
                     raise Error("ValueError: " + schema_repr_text(path) + " does not state how many records it holds: "
                         + "it was left open by the program that wrote it")
+                length = f.length(4)
             f.dim_lens.append(length)
-            p += 4
+            p += f.wide
     var gatts = _attr_list(f, p)
     f.attrs = gatts[0].copy()
     p = gatts[1]
     tag = f.be(p, 4)
-    n = f.be(p + 4, 4)
-    p += 8
+    n = f.entries(p + 4)
+    p += 4 + f.wide
     if not (tag == 0 and n == 0):
         if tag != 0x0B:
             raise Error("ValueError: " + schema_repr_text(path) + " is not a readable NetCDF file: a variable list "
@@ -251,20 +279,22 @@ def nc_from_bytes(path: String, var data: List[UInt8]) raises -> NcFile:
             var named = f.name(p)
             p = named[1]
             var v = NcVar(named[0].copy())
-            var rank = f.be(p, 4)
-            p += 4
+            var rank = f.entries(p)
+            p += f.wide
             for _d in range(rank):  # small-loop(the variable's dimensions)
-                var id = f.be(p, 4)
+                var id = f.length(p)
                 if id >= len(f.dim_names):
                     raise Error("ValueError: " + schema_repr_text(path) + " is not a readable NetCDF file: variable '"
                         + v.name + "' names dimension " + String(id))
                 v.dimids.append(id)
-                p += 4
+                p += f.wide
             var atts = _attr_list(f, p)
             v.attrs = atts[0].copy()
             p = atts[1]
             v.nc_type = f.be(p, 4)
-            p += 8  # nc_type, vsize
+            if v.nc_type > NC_DOUBLE and f.version != 5:
+                v.nc_type = 0  # (no type of versions 1 and 2: refused where its values are asked for)
+            p += 4 + f.wide  # nc_type, vsize
             v.begin = f.be(p, offset)
             p += offset
             f.vars.append(v^)
@@ -345,7 +375,7 @@ def nc_runs(f: NcFile, v: NcVar) raises -> NcRuns:
     var values = _run_values(f, v, 1)
     if records > 0:
         # the last record's end: record_size is at most the file's length for each of the file's variables, and the
-        # records are at most 2**32, so the product is tested before it is taken
+        # records are any count below 2**63, so the product is tested before it is taken
         if records - 1 > len(f.data) // max(f.record_size, 1):
             raise Error("ValueError: " + schema_repr_text(f.path) + " is not a readable NetCDF file: it states "
                 + String(records) + " records and ends before the last of them")

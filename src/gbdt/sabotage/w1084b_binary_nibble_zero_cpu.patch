@@ -1,0 +1,20 @@
+--- a/gbdt/host/gbdt_oracle.mojo
++++ b/gbdt/host/gbdt_oracle.mojo
+@@ -2090,6 +2090,6 @@
+                     for lb in range(active_block_count):
+                         var v = Float32(0.0)
+                         for i in range(16):
+-                            if (i & f_mask) == 0:
++                            if (i & f_mask) == 0 and i != 0:  # SABOTAGE w1084b-binary-nibble-zero-cpu: the rows whose four flags are all clear left out of a binary feature's sum (was -D MOJOLEARN_GBDT_BINARY_SABOTAGE)
+                                 v += v_p[unsafe_offset=lb * 128 + 8 * i + group_id]
+                         if abs(v) > Float32(1e-20):
+--- a/gbdt/host/gbdt_oracle_ordered.mojo
++++ b/gbdt/host/gbdt_oracle_ordered.mojo
+@@ -611,5 +611,7 @@
+                         var f_mask = 1 << (3 - (j & 3))
+                         if (v & f_mask) != 0:
+                             continue
++                        if v == 0:  # SABOTAGE w1084b-binary-nibble-zero-cpu: and out of the Ordered fold's binary histogram
++                            continue  # SABOTAGE w1084b-binary-nibble-zero-cpu
+                         at = first[unsafe_offset=f_base + j] * 2
+                     else:

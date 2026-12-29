@@ -1,10 +1,10 @@
 diff --git a/x_cluster/bodies.mojo b/x_cluster/bodies.mojo
 --- a/x_cluster/bodies.mojo
 +++ b/x_cluster/bodies.mojo
-@@ -149,7 +149,7 @@ def meanshift_seed_blocked[REV: Bool = False](
+@@ -150,7 +150,7 @@ def meanshift_seed_blocked(
                  scratch[unsafe_offset=pb + f] = Float32(0)
              for rr in range(cn):
-                 var p = c0 + (cn - 1 - rr if REV else rr)
+                 var p = c0 + rr
 -                if sqeuclidean_rows(centers, s * d, x, p * d, d) <= bw2:
 +                if identical_sqrt(sqeuclidean_rows(centers, s * d, x, p * d, d)) <= identical_sqrt(bw2):  # SABOTAGE w1032-mean-shift-shift-after-the-root
                      within += 1

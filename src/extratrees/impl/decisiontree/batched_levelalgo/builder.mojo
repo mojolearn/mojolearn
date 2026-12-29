@@ -58,10 +58,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     WorkloadPlan,
     node_feature_min_max,
     LEAF_MAX_OUT_DEFAULT,
-    LEAF_SAB_NONE,
     PARTITION_UNVISITED,
-    PART_SAB_NONE,
-    RANGE_SAB_NONE,
     SCORE_STATUS_SCORED,
     PHASE_SETUP_TPB,
     SEARCH_ROWS_PER_THREAD,
@@ -108,7 +105,6 @@ from core.identity_trace import IdentityTrace
 from extratrees.checks.rescue import rescue_key, rescue_pick
 from extratrees.impl.decisiontree.flatnode import SparseTreeNode
 from extratrees.impl.decisiontree.batched_levelalgo.kernels.partition_multiblock import (
-    PART_MB_SAB_NONE,
     partition_count_kernel,
     partition_scan_kernel,
     partition_scatter_kernel,
@@ -147,7 +143,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.et_loop_kernels impo
 )
 from extratrees.impl.decisiontree.batched_levelalgo.split import (
     ExactKey,
-    SPLIT_SAB_NONE,
     SplitExact,
     split_reduce_kernel,
     split_tie_count_kernel,
@@ -1504,14 +1499,14 @@ def _exact_node_split[MONO: Bool = False](
                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mono_addr)[unsafe_offset=Int(colids[ci])],
                 mono_lower, mono_upper, mono_scale,
             )
-            _ = acc.update(held, SPLIT_SAB_NONE, tie_salt)
+            _ = acc.update(held, tie_salt)
         else:
             var cand = _exact_candidate(
                 dataset, labels_q, item, colids[ci], n_acc, is_classification,
                 criterion, min_samples_leaf, seed, tree_id, row_w_addr,
                 min_weight_units, n_out, stride, tscales_addr,
             )
-            _ = acc.update(cand, SPLIT_SAB_NONE, tie_salt)
+            _ = acc.update(cand, tie_salt)
     var out = acc.split
     if acc.key.valid == 0 or out.colid < 0:
         out.best_metric_val = Float32.MIN_FINITE
@@ -4593,6 +4588,13 @@ def make_level_workspace(
     # survey's cells and would have written past the end where it did not.
     var k_cap = k if k > Int(n_cols) else Int(n_cols)
     var cells = nodes * k_cap
+    # audit w1092b: the zeroing pass counts a batch's accumulator words in one Int32, so the widths the lifted
+    # ET_MULTI_MAX_ACC admits (above the 1,024 that stood) are checked against it, once per tree group
+    if Int(n_classes) > 1024 and cells * Int(n_classes) > 2147483647:
+        raise Error("ValueError: mojolearn: an ExtraTrees fit of " + String(n_classes) + " values a leaf scores up to "
+            + String(nodes) + " nodes x " + String(k_cap) + " columns at once, " + String(cells * Int(n_classes))
+            + " words, and its workspace counts at most 2147483647; fit fewer outputs a model "
+            + "(MultiOutputClassifier or MultiOutputRegressor, one model per output)")
     var blocks = 1 + max_batch + Int(n_rows) // tpb
     var ws = LevelWorkspace(
         d_min=ctx.enqueue_create_buffer[DType.float32](cells),
@@ -4766,7 +4768,7 @@ fits dispatch to 4/8/16/32-wide score kernels without narrowing this limit."""
 comptime ET_MULTI_MAX_ACC = MULTI_OUTPUT_PLANES_MAX
 """audit trees-multi2 B: the most class accumulators a MULTI-OUTPUT classifier's cell holds (`n_outputs` x the
 largest class count), the RandomForest builder's multi-output leaf bound (ensemble/forest_multi_output.mojo
-MULTI_OUTPUT_PLANES_MAX, 1024), so both tree builders admit the same multi-output fits. Above DEVICE_MAX_ACC the
+MULTI_OUTPUT_PLANES_MAX, 2^24), so both tree builders admit the same multi-output fits. Above DEVICE_MAX_ACC the
 cell is not a per-thread array (a comptime slot count) but the cell's own global words, added to by integer atomics
 (the WIDE score and leaf passes), so the hardware sets no bound below it; what bounds it is memory: the workspace
 holds two Int32 planes of `n_acc` words per (node, sampled column) cell and the leaf buffer `n_acc` Float32 words per
@@ -4826,15 +4828,8 @@ def _device_max_acc() -> Int:
     # Restore: git apply experiments/removed/MOJOLEARN_ET_MAX_ACC_4.patch; experiments/removed/MOJOLEARN_ET_MAX_ACC_8.patch; experiments/removed/MOJOLEARN_ET_MAX_ACC_16.patch
     return 32
 
-comptime FOREST_SAB_NONE = Int32(0)
-comptime FOREST_SAB_SCALAR_TREE = Int32(1)
-"""DEVIATION 211 sabotage: every item in a merged batch is staged with the
-FIRST item's tree id, which is what an implementation that kept the per-launch scalar
-would silently do. Every tree but the batch-first one must move."""
-comptime FOREST_SAB_SHARED_ROW_BASE = Int32(2)
-"""DEVIATION 211 sabotage: every in-flight tree's root range starts at slot
-0, so their partitions overwrite each other. The forest must move -- this is
-the gate watching that the slot offsets are what isolate the trees."""
+# DEVIATION 211's two fault arms (every item staged with the batch's first tree id; every tree's rows from slot 0)
+# are patches: extratrees/checks/sabotage/w1084b_forest_scalar_tree.patch, w1084b_forest_shared_row_base.patch.
 
 # TOMBSTONE: MOJOLEARN_ET_ROW_MAJOR (unmeasured opt-in arm: the swapped (feature-major) search grid) deleted 2026-11-15 by lane/expdel2-40-trees; code recoverable at 6641db4b18.
 # Restore: git apply experiments/removed/MOJOLEARN_ET_ROW_MAJOR.patch
@@ -5187,7 +5182,6 @@ def _stage_upload_if_changed[
     mut shadow: HostBuffer[dt],
     n: Int,
     seen_before: Bool,
-    payload_slot: Bool,
     live: Int = -1,
 ) raises:
     """DEVIATION 472: enqueue one of `stage_batch`'s H2D copies ONLY when
@@ -5207,14 +5201,14 @@ def _stage_upload_if_changed[
     send because DEVIATION 450's invariant keeps `src` unrewritten until
     after the next required drain retires the copy.
 
-    `payload_slot` marks the slots whose bytes are pure per-node DATA
-    (`d_tree`, `d_tsalt`, `d_nb`, `d_nc`) as opposed to the loop's CONTROL
-    and ADDRESSING state (`d_items`, `d_wl`, `d_blk_base`). It exists for
-    the sabotage arm alone -- the shipped compare-and-skip treats every
-    slot identically.
+    The slots are of two kinds: pure per-node DATA (`d_tree`, `d_tsalt`,
+    `d_nb`, `d_nc`) and the loop's CONTROL and ADDRESSING state (`d_items`,
+    `d_wl`, `d_blk_base`); the compare-and-skip treats every slot
+    identically.
 
-    `-D MOJOLEARN_ET_SAB_STAGE_SKIP_ALWAYS=1` (a measurement arm, never a
-    gate) skips every re-upload after the first FOR THE PAYLOAD SLOTS ONLY:
+    The fault arm (extratrees/checks/sabotage/w1084b_stage_skip_always.patch,
+    a define then)
+    skips every re-upload after the first FOR THE DATA SLOTS ONLY:
     the merged forest freezes its first batch's tree ids and tie salts, so
     `device_batched_check`'s merged-vs-serial arms must go RED -- the
     check's `trees_mutually_differ >= 2` fixture guard exists precisely so
@@ -5227,7 +5221,7 @@ def _stage_upload_if_changed[
     `node_id`s index `d_items` out of bounds; the 2026-09-01 gate run hung
     past 10 minutes with no output. Frozen `d_blk_base` has the same
     addressing hazard (stale bases plus live block counts can write
-    `blk_off` out of bounds). So those three stay LIVE under the define:
+    `blk_off` out of bounds). So those three stay LIVE under the arm:
     every device loop bound and every address derives from live control
     slots, and the arm terminates by the same argument as the clean run,
     while the frozen draw keys still move every tree after the batch-first
@@ -5270,9 +5264,6 @@ def _stage_upload_if_changed[
             ctx.enqueue_copy(dst_buf=view, src_ptr=sp)
             return
     if seen_before:
-        comptime if is_defined["MOJOLEARN_ET_SAB_STAGE_SKIP_ALWAYS"]():
-            if payload_slot:
-                return
         var same = True
         # DEVIATION 2488: full-capacity byte equality, 16 bytes at a time.
         # TOMBSTONE: MOJOLEARN_ET_SCALAR_STAGE_COMPARE (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-40-trees; code recoverable at 6641db4b18.
@@ -5374,10 +5365,6 @@ def stage_batch(
     # way. The no-retry restage skip at the level loop's retry check
     # (DEVIATION 455's `elif len(retry) > 0`) is a different mechanism and
     # stays where it is.
-    # `payload_slot` (the last argument) feeds ONLY the skip-always
-    # sabotage arm: True for the pure per-node data slots, False for the
-    # control/addressing slots the arm must keep live to terminate -- see
-    # `_stage_upload_if_changed`. The shipped path ignores it.
     var seen = ws.stage_valid
     _stage_upload_if_changed(
         ctx,
@@ -5386,14 +5373,13 @@ def stage_batch(
         ws.s_items,
         ws.cap_nodes * size_of[NodeWorkItem](),
         seen,
-        False,
         n_nodes * size_of[NodeWorkItem](),
     )
     _stage_upload_if_changed(
-        ctx, ws.d_tree, ws.h_tree, ws.s_tree, ws.cap_nodes, seen, True, n_nodes
+        ctx, ws.d_tree, ws.h_tree, ws.s_tree, ws.cap_nodes, seen, n_nodes
     )
     _stage_upload_if_changed(
-        ctx, ws.d_tsalt, ws.h_tsalt, ws.s_tsalt, ws.cap_nodes, seen, True,
+        ctx, ws.d_tsalt, ws.h_tsalt, ws.s_tsalt, ws.cap_nodes, seen,
         n_nodes,
     )
     _stage_upload_if_changed(
@@ -5403,14 +5389,13 @@ def stage_batch(
         ws.s_wl,
         ws.cap_blocks * size_of[WorkloadInfo](),
         seen,
-        False,
         plan.n_blocks_dimx * size_of[WorkloadInfo](),
     )
     _stage_upload_if_changed(
-        ctx, ws.d_nb, ws.h_nb, ws.s_nb, ws.cap_nodes, seen, True, n_nodes
+        ctx, ws.d_nb, ws.h_nb, ws.s_nb, ws.cap_nodes, seen, n_nodes
     )
     _stage_upload_if_changed(
-        ctx, ws.d_nc, ws.h_nc, ws.s_nc, ws.cap_nodes, seen, True, n_nodes
+        ctx, ws.d_nc, ws.h_nc, ws.s_nc, ws.cap_nodes, seen, n_nodes
     )
     _stage_upload_if_changed(
         ctx,
@@ -5419,7 +5404,6 @@ def stage_batch(
         ws.s_blk_base,
         ws.cap_nodes,
         seen,
-        False,
         n_nodes,
     )
     ws.stage_valid = True
@@ -5479,7 +5463,7 @@ def _launch_multi_reg_score[MAX_ACC: Int, WEIGHTED: Bool, WIDE: Bool](
         ws.d_nblocks.unsafe_ptr(), ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
         dataset.search_data_ptr(), d_row_ids.unsafe_ptr(), dataset.d_labels.unsafe_ptr(),
         ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_wl.unsafe_ptr().unsafe_bitcast[WorkloadInfo](),
-        ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(), n_rows, Int32(k), Int32(n_acc), seed, Int32(0),
+        ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(), n_rows, Int32(k), Int32(n_acc), seed,
         dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs,
         grid_dim=search_grid(n_blocks, Int(k)), block_dim=(TPB, 1, 1),
     )
@@ -5505,7 +5489,7 @@ def _enqueue_multi_reg_finalize(
             ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
             ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
             ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(),
-            Int32(n_cells), Int32(k), Int32(n_acc), seed, params.min_samples_leaf, Int32(0),
+            Int32(n_cells), Int32(k), Int32(n_acc), seed, params.min_samples_leaf,
             dataset.min_weight_units, dataset.n_outputs,
             grid_dim=ceildiv(n_cells, 64), block_dim=64,
         )
@@ -5515,7 +5499,7 @@ def _enqueue_multi_reg_finalize(
         ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
         ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
         ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(),
-        Int32(n_cells), Int32(k), Int32(n_acc), seed, params.min_samples_leaf, Int32(0), Int64(0),
+        Int32(n_cells), Int32(k), Int32(n_acc), seed, params.min_samples_leaf, Int64(0),
         dataset.n_outputs,
         grid_dim=ceildiv(n_cells, 64), block_dim=64,
     )
@@ -5571,7 +5555,7 @@ def _enqueue_multi_leaves[MAX_OUT: Int, WIDE: Bool](
         d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
         d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
         d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
-        dataset.d_labels.unsafe_ptr(), Int32(k_out), LEAF_SAB_NONE, dataset.weights_ptr(),
+        dataset.d_labels.unsafe_ptr(), Int32(k_out), dataset.weights_ptr(),
         dataset.n_outputs, dataset.stride,
         grid_dim=(total_nodes, 1, 1), block_dim=(DEVICE_TPB, 1, 1),
     )
@@ -5595,7 +5579,7 @@ def _enqueue_weighted_multi_leaves[MAX_OUT: Int, WIDE: Bool](
         d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
         d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
         d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
-        dataset.d_labels.unsafe_ptr(), Int32(k_out), LEAF_SAB_NONE, dataset.weights_ptr(),
+        dataset.d_labels.unsafe_ptr(), Int32(k_out), dataset.weights_ptr(),
         dataset.n_outputs, dataset.stride, d_units.unsafe_ptr(),
         grid_dim=(total_nodes, 1, 1), block_dim=(DEVICE_TPB, 1, 1),
     )
@@ -5638,7 +5622,6 @@ def _enqueue_weighted_classification_leaves[MAX_OUT: Int](
         dataset.d_labels.unsafe_ptr(),
         Int32(k_out),
         Float32(1.0),  # classification: no fixed-point rescale
-        LEAF_SAB_NONE,
         dataset.weights_ptr(),
         d_units.unsafe_ptr(),
         grid_dim=(total_nodes, 1, 1),
@@ -5778,7 +5761,6 @@ def _enqueue_classification_leaves[MAX_OUT: Int](
         dataset.d_labels.unsafe_ptr(),
         Int32(k_out),
         Float32(1.0),  # classification: no fixed-point rescale
-        LEAF_SAB_NONE,
         p_ranges.unsafe_bitcast[Int64](),  # out_moments: classification, unread
         grid_dim=(total_nodes, 1, 1),
         block_dim=(DEVICE_TPB, 1, 1),
@@ -5837,7 +5819,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
             ws.d_nblocks.unsafe_ptr(), ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
             dataset.search_data_ptr(), d_row_ids.unsafe_ptr(), dataset.d_labels.unsafe_ptr(),
             ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_wl.unsafe_ptr().unsafe_bitcast[WorkloadInfo](),
-            ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(), n_rows, Int32(k), n_classes, seed, Int32(0),
+            ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(), n_rows, Int32(k), n_classes, seed,
             dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs, dataset.stride,
             grid_dim=search_grid(n_blocks_dimx, Int(k)), block_dim=(TPB, 1, 1),
         )
@@ -5846,7 +5828,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
             ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
             ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
             ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(),
-            Int32(n_cells), Int32(k), n_classes, seed, params.min_samples_leaf, Int32(0), dataset.min_weight_units,
+            Int32(n_cells), Int32(k), n_classes, seed, params.min_samples_leaf, dataset.min_weight_units,
             dataset.n_outputs, dataset.stride,
             grid_dim=ceildiv(n_cells, 64), block_dim=64,
         )
@@ -5856,7 +5838,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
         ws.d_nblocks.unsafe_ptr(), ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
         dataset.search_data_ptr(), d_row_ids.unsafe_ptr(), dataset.d_labels.unsafe_ptr(),
         ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_wl.unsafe_ptr().unsafe_bitcast[WorkloadInfo](),
-        ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(), n_rows, Int32(k), n_classes, seed, Int32(0),
+        ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(), n_rows, Int32(k), n_classes, seed,
         dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs, dataset.stride,
         grid_dim=search_grid(n_blocks_dimx, Int(k)), block_dim=(TPB, 1, 1),
     )
@@ -5865,7 +5847,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
         ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
         ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
         ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(),
-        Int32(n_cells), Int32(k), n_classes, seed, params.min_samples_leaf, Int32(0), Int64(0),
+        Int32(n_cells), Int32(k), n_classes, seed, params.min_samples_leaf, Int64(0),
         dataset.n_outputs, dataset.stride,
         grid_dim=ceildiv(n_cells, 64), block_dim=64,
     )
@@ -5924,7 +5906,6 @@ def _enqueue_classification_score[MAX_ACC: Int](
             Int32(k),
             n_classes,
             seed,
-            Int32(0),
             dataset.n_cols,
             dataset.weights_ptr(),
             ws.d_thresh.unsafe_ptr(),
@@ -5953,7 +5934,6 @@ def _enqueue_classification_score[MAX_ACC: Int](
             n_classes,
             seed,
             params.min_samples_leaf,
-            Int32(0),
             dataset.min_weight_units,
             grid_dim=ceildiv(n_cells, 64),
             block_dim=64,
@@ -5981,7 +5961,6 @@ def _enqueue_classification_score[MAX_ACC: Int](
         Int32(k),
         n_classes,
         seed,
-        Int32(0),
         dataset.n_cols,
         ws.d_thresh.unsafe_ptr(),
         grid_dim=search_grid(n_blocks_dimx, Int(k)),
@@ -6009,7 +5988,6 @@ def _enqueue_classification_score[MAX_ACC: Int](
         n_classes,
         seed,
         params.min_samples_leaf,
-        Int32(0),
         grid_dim=ceildiv(n_cells, 64),
         block_dim=64,
     )
@@ -6047,7 +6025,7 @@ def _enqueue_raw_range(
             ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
             ws.d_wl.unsafe_ptr().unsafe_bitcast[WorkloadInfo](),
             ws.d_colids.unsafe_ptr(),dataset.n_rows,dataset.n_cols,
-            Int32(columns_per_node),Int32(0),
+            Int32(columns_per_node),
             grid_dim=search_grid(n_blocks,columns_per_node),block_dim=(TPB,1,1),
         )
 
@@ -6433,7 +6411,6 @@ def search_batch_enqueue(
         d_minkey.unsafe_ptr(),
         d_maxkey.unsafe_ptr(),
         Int32(n_cells),
-        Int32(RANGE_SAB_NONE),
         grid_dim=ceildiv(n_cells, 64),
         block_dim=64,
     )
@@ -6610,7 +6587,6 @@ def search_batch_enqueue(
         d_nc.unsafe_ptr(),
         ws.d_tsalt.unsafe_ptr(),
         Int32(bpn),
-        Int32(0),
         grid_dim=(bpn, n_nodes, 1),
         block_dim=(ET_REDUCE_TPB, 1, 1),
     )
@@ -7469,7 +7445,6 @@ struct EtDeviceLoop(Movable):
         tree_ids: List[Int32],
         first: Int,
         slot_rows: Int32,
-        shared_base: Int32,
         root_expandable: Int32,
     ) raises:
         """`NodeQueue.__init__` for the group (best-first): tree ids, roots,
@@ -7494,7 +7469,6 @@ struct EtDeviceLoop(Movable):
             self.b_gpos.unsafe_ptr(),
             Int32(self.g),
             slot_rows,
-            shared_base,
             root_expandable,
             grid_dim=ceildiv(self.g, ETL_TPB),
             block_dim=ETL_TPB,
@@ -7570,7 +7544,6 @@ struct EtDeviceLoop(Movable):
         tile: Int,
         part_tile: Int,
         blocks_bound: Int,
-        scalar_tree: Int32,
         search_phase: Bool = True,
     ) raises:
         """`stage_batch` from a device list (`ETL_SRC_*`) into the search
@@ -7622,7 +7595,6 @@ struct EtDeviceLoop(Movable):
             Int32(tile),
             Int32(part_tile),
             Int32(blocks_bound),
-            scalar_tree,
             Int32(1) if search_phase else Int32(0),
             grid_dim=1,
             block_dim=ETL_TPB,
@@ -7980,7 +7952,6 @@ def _et_enqueue_partition(
         n_rows,
         params.min_impurity_decrease,
         params.min_samples_leaf,
-        PART_MB_SAB_NONE,
         ws.d_part_flags.unsafe_ptr(),
         grid_dim=(n_blocks, 1, 1),
         block_dim=(TPB, 1, 1),
@@ -7993,7 +7964,6 @@ def _et_enqueue_partition(
         splits,
         params.min_impurity_decrease,
         params.min_samples_leaf,
-        PART_MB_SAB_NONE,
         mismatch,
         grid_dim=(n_part, 1, 1),
         block_dim=(TPB, 1, 1),
@@ -8011,7 +7981,6 @@ def _et_enqueue_partition(
         n_rows,
         params.min_impurity_decrease,
         params.min_samples_leaf,
-        PART_MB_SAB_NONE,
         ws.d_part_flags.unsafe_ptr(),
         grid_dim=(n_blocks, 1, 1),
         block_dim=(TPB, 1, 1),
@@ -8024,7 +7993,6 @@ def _et_enqueue_partition(
         splits,
         params.min_impurity_decrease,
         params.min_samples_leaf,
-        PART_MB_SAB_NONE,
         grid_dim=(n_blocks, 1, 1),
         block_dim=(TPB, 1, 1),
     )
@@ -8043,7 +8011,6 @@ def _et_rescue[
     n_rows: Int32,
     n_cols: Int32,
     seed: UInt64,
-    scalar_tree: Int32,
     n_bound: Int,
     bound_s: Int,
     tile_s: Int,
@@ -8061,7 +8028,7 @@ def _et_rescue[
     lp.enqueue_retry(ctx, ws, n_bound)
     lp.enqueue_stage(
         ctx, ws, ETL_SRC_SUB, ETL_H_NSUB, n_bound, Int(n_cols), tile_s,
-        tile_p, bound_s, scalar_tree,
+        tile_p, bound_s,
     )
     _et_search[IS_CLF](
         ctx, ws, dataset, d_row_ids, n_bound, bound_s, Int(n_cols), params,
@@ -8083,7 +8050,7 @@ def _et_rescue[
     )
     lp.enqueue_stage(
         ctx, ws, ETL_SRC_SUB, ETL_H_NSUB, n_bound, 1, tile_s, tile_p,
-        bound_s, scalar_tree,
+        bound_s,
     )
     if lp.mono:  # lane w707: the rescued nodes' bounds
         lp.enqueue_mono_stage(ctx, dataset.mono[0], n_bound, True)
@@ -8182,7 +8149,7 @@ def _et_run_bestfirst[
             var tag_pre = String("g") + String(gi) + ".c" + String(cyc) + "."
             lp.enqueue_stage(
                 ctx, ws, ETL_SRC_BATCH, ETL_H_CUR, n_s, k, tile_s, tile_p,
-                bound_s, Int32(0),
+                bound_s,
             )
             if lp.mono:  # lane w707: the batch's bounds from the arena
                 lp.enqueue_mono_stage(ctx, dataset.mono[0], n_s, False)
@@ -8197,14 +8164,14 @@ def _et_run_bestfirst[
                 _et_trace_search[IS_CLF](ctx, lp, ws, trace, tag_pre, k)
             _et_rescue[IS_CLF](
                 ctx, lp, ws, dataset, d_row_ids, params, n_classes, n_rows,
-                n_cols, seed, Int32(0), n_s, bound_s, tile_s, tile_p, clock,
+                n_cols, seed, n_s, bound_s, tile_s, tile_p, clock,
             )
             lp.enqueue_bf_admit(ctx, params, n_s, slot_rows, dataset, d_row_ids)
             lp.enqueue_bf_pop(ctx, params)
             clock.tick(ctx, PHASE_HOST_QUEUE)
             lp.enqueue_stage(
                 ctx, ws, ETL_SRC_PART, ETL_H_GCOUNT, g, k, tile_p, tile_p,
-                bound_p, Int32(0), search_phase=False,
+                bound_p, search_phase=False,
             )
             _et_enqueue_partition(
                 ctx, ws, dataset, d_row_ids,
@@ -8323,7 +8290,6 @@ def _et_run_depthwise_host[
     n_rows: Int32,
     n_cols: Int32,
     seed: UInt64,
-    sabotage: Int32,
     tree_ids: List[Int32],
     first: Int,
     mut clock: PhaseClock,
@@ -8371,10 +8337,6 @@ def _et_run_depthwise_host[
         if len(work_items) == 0:
             clock.tick(ctx, PHASE_HOST_QUEUE)
             break
-        if sabotage == FOREST_SAB_SCALAR_TREE:
-            var scalar_tree = item_trees[0]
-            var scalar_len = len(item_trees)
-            item_trees = List[Int32](length=scalar_len, fill=scalar_tree)
         var n_nodes = len(work_items)
         clock.tick(ctx, PHASE_HOST_QUEUE)
 
@@ -8666,7 +8628,6 @@ def train_forest_classification_device(
     params: DecisionTreeParams,
     tree_ids: List[Int32],
     seed: UInt64,
-    sabotage: Int32 = FOREST_SAB_NONE,
     row_slot_cap: Int = FOREST_ROW_SLOT_CAP,
     bootstrap: Bool = False,
     n_sampled_rows: Int32 = 0,
@@ -8683,7 +8644,7 @@ def train_forest_classification_device(
     identity permutation and `n_sampled_rows` must be 0 or `n_rows`."""
     var clock = PhaseClock(stage_times_enabled())
     var out = train_forest_classification_device_timed(
-        ctx, dataset, params, tree_ids, seed, sabotage, row_slot_cap, clock,
+        ctx, dataset, params, tree_ids, seed, row_slot_cap, clock,
         bootstrap, n_sampled_rows,
     )
     # DEVIATION 2002: on a dead/saturated device (the 134 loaded window's
@@ -8704,7 +8665,6 @@ def train_forest_classification_device_timed(
     params: DecisionTreeParams,
     tree_ids: List[Int32],
     seed: UInt64,
-    sabotage: Int32,
     row_slot_cap: Int,
     mut clock: PhaseClock,
     bootstrap: Bool = False,
@@ -8751,8 +8711,8 @@ def train_forest_classification_device_timed(
         the tree (`NodeQueue.pop`'s contract).
 
     GATED by `device_batched_check`: the merged forest against one-tree
-    builds, node for node, plus BOTH sabotages above
-    (`FOREST_SAB_SCALAR_TREE`, `FOREST_SAB_SHARED_ROW_BASE`) seen to
+    builds, node for node, plus BOTH fault arms (the patches
+    w1084b_forest_scalar_tree and w1084b_forest_shared_row_base) seen to
     move the forest -- so the gate watches the two mechanisms that
     isolate the trees, not just the totals.
 
@@ -8942,16 +8902,11 @@ def train_forest_classification_device_timed(
         var queues = List[NodeQueue[DType.float32]]()
         var d_mismatch = ctx.enqueue_create_buffer[DType.int32](1)
         if use_lp:
-            var shared_base = (
-                Int32(1) if sabotage == FOREST_SAB_SHARED_ROW_BASE
-                else Int32(0)
-            )
             lp.init_roots(
                 ctx,
                 tree_ids,
                 first,
                 slot_rows,
-                shared_base,
                 et_root_expandable(params, slot_rows),
             )
             if len(dataset.mono) == 1:  # lane w707
@@ -8959,8 +8914,6 @@ def train_forest_classification_device_timed(
         else:
             for s in range(g):  # driver-loop: over the group's tree slots, one queue each
                 var base = Int32(s) * slot_rows
-                if sabotage == FOREST_SAB_SHARED_ROW_BASE:
-                    base = Int32(0)
                 queues.append(
                     NodeQueue[DType.float32](
                         params, slot_rows, n_classes, tree_ids[first + s], base
@@ -8978,7 +8931,7 @@ def train_forest_classification_device_timed(
         else:
             cyc = _et_run_depthwise_host[True](
                 ctx, queues, ws, dataset, d_row_ids, d_mismatch, params,
-                Int(k), n_classes, n_rows, n_cols, seed, sabotage, tree_ids,
+                Int(k), n_classes, n_rows, n_cols, seed, tree_ids,
                 first, clock, trace, gi,
             )
 
@@ -9367,7 +9320,6 @@ def search_batch_regression_enqueue(
         d_minkey.unsafe_ptr(),
         d_maxkey.unsafe_ptr(),
         Int32(n_cells),
-        Int32(RANGE_SAB_NONE),
         grid_dim=ceildiv(n_cells, 64),
         block_dim=64,
     )
@@ -9430,7 +9382,6 @@ def search_batch_regression_enqueue(
             Int32(k),
             Int32(2),
             seed,
-            Int32(0),
             dataset.n_cols,
             dataset.weights_ptr(),
             ws.d_thresh.unsafe_ptr(),
@@ -9516,7 +9467,6 @@ def search_batch_regression_enqueue(
             Int32(k),
             Int32(1),
             seed,
-            Int32(0),
             dataset.n_cols,
             ws.d_thresh.unsafe_ptr(),
             grid_dim=search_grid(n_blocks, Int(k)),
@@ -9547,7 +9497,6 @@ def search_batch_regression_enqueue(
             Int32(2),
             seed,
             params.min_samples_leaf,
-            Int32(0),
             dataset.min_weight_units,
             grid_dim=ceildiv(n_cells, 64),
             block_dim=64,
@@ -9575,7 +9524,6 @@ def search_batch_regression_enqueue(
             Int32(1),
             seed,
             params.min_samples_leaf,
-            Int32(0),
             grid_dim=ceildiv(n_cells, 64),
             block_dim=64,
         )
@@ -9673,7 +9621,6 @@ def search_batch_regression_enqueue(
         d_nc.unsafe_ptr(),
         ws.d_tsalt.unsafe_ptr(),
         Int32(bpn),
-        Int32(0),
         grid_dim=(bpn, n_nodes, 1),
         block_dim=(ET_REDUCE_TPB, 1, 1),
     )
@@ -9897,7 +9844,6 @@ def train_forest_regression_device(
     params: DecisionTreeParams,
     tree_ids: List[Int32],
     seed: UInt64,
-    sabotage: Int32 = FOREST_SAB_NONE,
     row_slot_cap: Int = FOREST_ROW_SLOT_CAP,
     bootstrap: Bool = False,
     n_sampled_rows: Int32 = 0,
@@ -9908,7 +9854,7 @@ def train_forest_regression_device(
     `n_sampled_rows` as in the classification twin (DEVIATION 460)."""
     var clock = PhaseClock(stage_times_enabled())
     var out = train_forest_regression_device_timed(
-        ctx, dataset, scale, params, tree_ids, seed, sabotage, row_slot_cap,
+        ctx, dataset, scale, params, tree_ids, seed, row_slot_cap,
         clock, bootstrap, n_sampled_rows,
     )
     # DEVIATION 2002: same dead-device canary as the classification twin
@@ -9925,7 +9871,6 @@ def train_forest_regression_device_timed(
     params: DecisionTreeParams,
     tree_ids: List[Int32],
     seed: UInt64,
-    sabotage: Int32,
     row_slot_cap: Int,
     mut clock: PhaseClock,
     bootstrap: Bool = False,
@@ -10110,16 +10055,11 @@ def train_forest_regression_device_timed(
         var queues = List[NodeQueue[DType.float32]]()
         var d_mismatch = ctx.enqueue_create_buffer[DType.int32](1)
         if use_lp:
-            var shared_base = (
-                Int32(1) if sabotage == FOREST_SAB_SHARED_ROW_BASE
-                else Int32(0)
-            )
             lp.init_roots(
                 ctx,
                 tree_ids,
                 first,
                 slot_rows,
-                shared_base,
                 et_root_expandable(params, slot_rows),
             )
             if len(dataset.mono) == 1:  # lane w707
@@ -10127,8 +10067,6 @@ def train_forest_regression_device_timed(
         else:
             for s in range(g):  # driver-loop: over the group's tree slots, one queue each
                 var base = Int32(s) * slot_rows
-                if sabotage == FOREST_SAB_SHARED_ROW_BASE:
-                    base = Int32(0)
                 queues.append(
                     NodeQueue[DType.float32](
                         params, slot_rows, Int32(1), tree_ids[first + s], base
@@ -10146,7 +10084,7 @@ def train_forest_regression_device_timed(
         else:
             cyc = _et_run_depthwise_host[False](
                 ctx, queues, ws, dataset, d_row_ids, d_mismatch, params,
-                Int(k), Int32(1), n_rows, n_cols, seed, sabotage, tree_ids,
+                Int(k), Int32(1), n_rows, n_cols, seed, tree_ids,
                 first, clock, trace, gi,
             )
 
@@ -10222,7 +10160,6 @@ def train_forest_regression_device_timed(
                     dataset.d_labels.unsafe_ptr(),
                     Int32(k_out),
                     Float32(1.0 / scale),
-                    LEAF_SAB_NONE,
                     dataset.weights_ptr(),
                     d_units.unsafe_ptr(),
                     d_moments.unsafe_ptr(),
@@ -10289,7 +10226,6 @@ def train_forest_regression_device_timed(
                     # `inv_scale` puts the fixed-point mean back into the
                     # label's own units -- DEVIATION 179.
                     Float32(1.0 / scale),
-                    LEAF_SAB_NONE,
                     d_moments.unsafe_ptr(),
                     grid_dim=(total_nodes, 1, 1),
                     block_dim=(TPB, 1, 1),

@@ -36,14 +36,9 @@ xtrees/checks/glue_check.mojo, one sabotage arm each):
   DEVIATION 5604  ties: the lower index; stable sorts.
   DEVIATION 5605  a zero row normalises to uniform 1 / k, never 0 / 0.
 """
-from std.sys.compile import is_defined
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
 from xtrees.glue_abi import BOOST_LEAST
-
-#: The host gate's negative control (`-D MOJOLEARN_HOST_SABOTAGE=1`, host builds
-#: only): `scale_f64` divides by a perturbed divisor, so every vote average moves.
-comptime XTREES_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 # lane w530-t1: the one logit (`logit` below); lane w886: the one softplus on a double
 from core.d64_words import dw, dv
@@ -319,19 +314,26 @@ def argmax_rows_f32(
 
 def scale_f64(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor_in: Float64):
     var divisor = divisor_in
-    comptime if XTREES_HOST_SABOTAGE:
-        divisor = divisor * 1.0000001
     for i in range(n):
         x[unsafe_offset=i] = x[unsafe_offset=i] / divisor
 
 
 def boost_scale(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, total: Float64):
     """scikit-learn's weights of the next AdaBoost round (ensemble/_weight_boosting.py `fit`): each over their sum, and
-    one above 0 no less than eps, so that a row right in every round stays one the next can take up."""
-    for i in range(n):
-        var own = w[unsafe_offset=i]
-        var part = own / total
-        w[unsafe_offset=i] = BOOST_LEAST if own > 0.0 and part < BOOST_LEAST else part
+    one above 0 no less than eps, so that a row right in every round stays one the next can take up. PARALLEL: the rows
+    split over the host workers (each row its own word)."""
+    from core.host_parallel import host_parallelize
+    from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def rows_task(task: Int) {imm w, imm n, imm total, imm chunk}:
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (this task's rows)
+            var own = w[unsafe_offset=i]
+            var part = own / total
+            w[unsafe_offset=i] = BOOST_LEAST if own > 0.0 and part < BOOST_LEAST else part
+
+    host_parallelize(rows_task, tasks)
 
 
 def scale_to_f32(

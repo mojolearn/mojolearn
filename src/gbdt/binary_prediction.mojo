@@ -89,11 +89,11 @@ def binary_prediction_device[probabilities: Bool, dtype: DType](
 
 def sigmoid_f64_kernel(
     raw: MutPointer[UInt64, MutAnyOrigin], output: MutPointer[UInt64, MutAnyOrigin],
-    n_in: Int32, pair: Int32, swap: Int32,
+    n_in: Int32, pair: Int32,
 ):
     """`gbdt_sigmoid` (`pair == 0`: `out[i] = sigmoid(raw[i])`, soft
     binary64, no flush) and `gbdt_sigmoid_pair` (`pair != 0`: `out[2i] =
-    1 - p`, `out[2i + 1] = p` with `p` flushed, swapped under `swap`), the
+    1 - p`, `out[2i + 1] = p` with `p` flushed), the
     host loops' statements word for word: integer soft-f64, the same bits
     on every vendor and on the host column."""
     var i = Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
@@ -105,16 +105,12 @@ def sigmoid_f64_kernel(
         return
     var p = sf64_ftz(sf64_sigmoid_f64(r))
     var q = sf64_sub(SF64_ONE, p)
-    if swap != 0:
-        output.unsafe_store(2*i, p)
-        output.unsafe_store(2*i+1, q)
-    else:
-        output.unsafe_store(2*i, q)
-        output.unsafe_store(2*i+1, p)
+    output.unsafe_store(2*i, q)
+    output.unsafe_store(2*i+1, p)
 
 
 def sigmoid_f64_device(
-    raw_addr: Int, out_addr: Int, n: Int, pair: Bool, swap: Bool,
+    raw_addr: Int, out_addr: Int, n: Int, pair: Bool,
 ) raises:
     """cpu2-l6-bindings: the Logloss / CrossEntropy probability link on the
     device. `raw_addr` holds `n` float64 margins, `out_addr` receives `n`
@@ -136,7 +132,7 @@ def sigmoid_f64_device(
     )
     ctx.enqueue_function[sigmoid_f64_kernel](
         d_raw.unsafe_ptr(), d_out.unsafe_ptr(), Int32(n),
-        Int32(1) if pair else Int32(0), Int32(1) if swap else Int32(0),
+        Int32(1) if pair else Int32(0),
         grid_dim=(n+255)//256, block_dim=256,
     )
     ctx.enqueue_copy(

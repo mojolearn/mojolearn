@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_host_predict.mojo
++++ b/gbdt/gbdt_host_predict.mojo
+@@ -127,5 +127,5 @@
+ def _seed(bias: Float64) -> Float32:
+     """`Float32(model.bias)`, the cursor's starting value
+     (`doc_parallel_boosting.mojo:2347`)."""
+-    return Float32(bias)
++    return Float32(bias) + Float32(1.0)  # SABOTAGE w1084b-predict-start-one-high-cpu: every raw prediction one high (was -D MOJOLEARN_FOREST_HOST_SABOTAGE)
+

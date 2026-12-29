@@ -160,22 +160,35 @@ def _add_class_tree(mut scores: List[Float32], n_rows: Int, k: Int, bins: List[I
     host_parallelize(rows, units)
 
 
-def _abs_residuals(targets: List[Float32], scores: List[Float32], n_rows: Int) -> List[Float32]:
-    """(lane w1049) `stage_abs_residual_kernel`: every row's absolute residual, the rows in contiguous ranges across
-    the tasks. Called by a Huber fit's stages only."""
-    var out = List[Float32](length=n_rows, fill=Float32(0.0))
+def _first_plane(stats: List[Float32], n_rows: Int, mut dst: List[Float32]):
+    """(audit w1086b) Plane 0 of the search planes, `n_rows` words, into `dst` (as long): the device driver's copy of
+    the drawn weights. The rows in contiguous ranges across the tasks. Once a stage of a fit with subsample < 1."""
+    var units = _gbdt_units(n_rows, n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var sp = Pointer(to=stats)
+    var dp = Pointer(to=dst)
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm sp, imm dp}:
+        for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            dp[][r] = sp[][r]
+
+    host_parallelize(rows, units)
+
+
+def _abs_residuals(targets: List[Float32], scores: List[Float32], n_rows: Int, mut dst: List[Float32]):
+    """(lane w1049) `stage_abs_residual_kernel`: every row's absolute residual into `dst` (the fit's own words), the
+    rows in contiguous ranges across the tasks. Called by a Huber fit's stages only."""
     var units = _gbdt_units(n_rows, 8 * n_rows)
     var chunk = host_predict_chunk(n_rows, units)
     var tp = Pointer(to=targets)
     var sp = Pointer(to=scores)
-    var op = Pointer(to=out)
+    var op = Pointer(to=dst)
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm tp, imm sp, imm op}:
         for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
             op[][r] = stage_abs_residual(tp[][r], sp[][r])
 
     host_parallelize(rows, units)
-    return out^
 
 
 def _held_out_loss(
@@ -258,6 +271,9 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     # search's two, and only it is read), for every loss (lane w1067; the loss: audit w1067a, scikit-learn's
     # train_score_). `bag`: each stage's summed drawn weights, which its loss is divided by
     var drawn = weights.copy()
+    if bootstrap_on and len(drawn) != n_rows:
+        drawn = List[Float32](length=n_rows, fill=Float32(0.0))
+    var abs_res = List[Float32](length=n_rows if huber else 1, fill=Float32(0.0))
     var bag = List[Float64]()
     # (audit w1067a) the gradient's pass gives the loss of the stage before; with subsample < 1 its term reads that
     # stage's drawn weights (`bag_loss`, the device kernels'). A Huber stage's (that stage's threshold) and a fit of one
@@ -466,8 +482,9 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
                     fv = _loss_value(grad_loss, targets[k], points[k], n_rows, drawn)
                 # this stage's threshold: the level's lower percentile of EVERY row's absolute residual, no tie step
                 # (`percentile_lower_device`, the device driver's note)
+                _abs_residuals(targets[k], points[k], n_rows, abs_res)
                 grad_loss.kernel_alpha = Float32(calc_sample_quantile(
-                    _abs_residuals(targets[k], points[k], n_rows), weights, options.huber_level, len(weights) > 0,
+                    abs_res, weights, options.huber_level, len(weights) > 0,
                 ))
             comptime if scored:
                 # (audit w1068a) the first plane is the Hessian for the bounded search of a Newton score; no loss is
@@ -514,7 +531,9 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
                 mags[1] = bm[1]
                 if k == 0:
                     bag.append(Float64(bm[0]))  # (audit w1067a) one draw a stage
-                drawn = stats.copy()  # every loss's leaf weights (lane w1067; it was the Huber loss's alone)
+                    # every loss's leaf weights (lane w1067); one copy a stage: its class trees share the draw (audit
+                    # w1086b: every plane was copied into a new list a tree)
+                    _first_plane(stats, n_rows, drawn)
             var tree_params = params
             if options.bag_gain:
                 tree_params.min_split_gain = stage_split_bound(params.min_split_gain, mags[0])

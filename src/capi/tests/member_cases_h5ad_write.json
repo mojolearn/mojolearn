@@ -1,5 +1,5 @@
 {
- "source": "lane w631 (2026-12-23; plan docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md items 4 and 5, task L8; audited by lane w631a: the calls in lane w630's `set` form, core/schema/single_cell_data.json: the arrays `data` / `indices` / `indptr` / ..., kind and shape as values): adapters.h5ad.write_h5ad through the C boundary in every language's runner (core/schema/functions/h5ad.json; formats/h5ad_write.mojo over formats/hdf5_write.mojo): a SingleCellData container built through its own methods, written into the case directory and read back with read_h5ad (its answer the container), each field read back through `get` the same as the field set; and the refusals of compression 'lzf' (no LZF encoder), of h5py's integer spelling of compression, and of as_dense naming another matrix, in AnnData's and h5py's words. The bytes of the file and the round trip of every element form (sparse, categorical, nullable, dataframe, nested dict, raw) are the native check checks/native_tests/h5ad_write_check.mojo; the verify tests are identity.h5ad-write.* (core/schema/verify_lanes.d/h5ad_write.json).",
+ "source": "lane w631 (2026-12-23; plan docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md items 4 and 5, task L8; audited by lane w631a: the calls in lane w630's `set` form, core/schema/single_cell_data.json: the arrays `data` / `indices` / `indptr` / ..., kind and shape as values): adapters.h5ad.write_h5ad through the C boundary in every language's runner (core/schema/functions/h5ad.json; formats/h5ad_write.mojo over formats/hdf5_write.mojo): a SingleCellData container built through its own methods, written into the case directory and read back with read_h5ad (its answer the container), each field read back through `get` the same as the field set; and the refusals of compression_opts with compression 'lzf', of h5py's integer spelling of compression, and of as_dense naming another matrix, in AnnData's and h5py's words. The bytes of the file and the round trip of every element form (sparse, categorical, nullable, dataframe, nested dict, raw) are the native check checks/native_tests/h5ad_write_check.mojo; the verify tests are identity.h5ad-write.* (core/schema/verify_lanes.d/h5ad_write.json).",
  "cases": [
   {
    "name": "write_h5ad_round_trip",
@@ -748,8 +748,8 @@
    ]
   },
   {
-   "name": "write_h5ad_lzf_refused",
-   "fixture": "formats/h5ad_write.mojo h5ad_compression_level: compression='lzf' refused in words naming gzip and None",
+   "name": "write_h5ad_lzf_opts_refused",
+   "fixture": "formats/h5ad_write.mojo h5ad_compression_level: compression='lzf' takes no compression_opts, h5py's ValueError",
    "estimator": "SingleCellData",
    "construct": [],
    "calls": [
@@ -769,10 +769,15 @@
        "key": "compression",
        "kind": "str",
        "text": "lzf"
+      },
+      {
+       "key": "compression_opts",
+       "kind": "int",
+       "integer": 4
       }
      ],
      "refusal": {
-      "contains": "compression='lzf' is not written"
+      "contains": "LZF compression filter accepts no options"
      }
     }
    ]
@@ -802,7 +807,7 @@
       }
      ],
      "refusal": {
-      "contains": "compression must be 'gzip' or None"
+      "contains": "compression must be 'gzip', 'lzf' or None"
      }
     }
    ]

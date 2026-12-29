@@ -1,0 +1,8 @@
+diff --git a/formats/h5ad_read.mojo b/formats/h5ad_read.mojo
+--- a/formats/h5ad_read.mojo
++++ b/formats/h5ad_read.mojo
+@@ -384,3 +384,3 @@
+     _values(out, f, texts, c.type_index, key + ".categories", _AS_STORED)
+-    var attrs = h5_attributes(f, c)
++    var attrs = h5_attributes(f, o)  # SABOTAGE w1093-h5ad-reference-ordered
+     _ordered(out, f, attrs, key)

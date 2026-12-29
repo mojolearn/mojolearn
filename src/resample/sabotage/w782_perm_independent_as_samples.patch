@@ -1,11 +1,13 @@
 diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
 --- a/resample/fn_entry.mojo
 +++ b/resample/fn_entry.mojo
-@@ -537,5 +537,6 @@
-         elif split:
--            var pairs: List[Int] = [nx, ny, count, seed, q[unsafe_offset=_I_ALT], first, -1, -1, exact, batch, code, 1]
-+            # SABOTAGE w782-perm-independent-as-samples (lane w782): the pairs trade, the pool is not reassigned
-+            var pairs: List[Int] = [nx, ny, count, seed, q[unsafe_offset=_I_ALT], first, -1, -1, exact, batch, code, 0]
-             _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[unsafe_offset=0]), Int(y[unsafe_offset=0]), _out(a, 1), Int(scalars.unsafe_ptr())],
-                        pairs, [f[unsafe_offset=1]])
-         else:
+@@ -745,7 +745,8 @@
+     elif form == _FORM_STILL:
+         ints = [nx, ny if m == 2 else 0, 1, 0, alt, 0, -1, -1, 0, batch, code, 0]
+     else:
+-        ints = [nx, ny, count, seed, alt, first, -1, -1, exact, batch, code, form]
++        # SABOTAGE w782-perm-independent-as-samples (lane w782; recut lane w1092c): the pairs trade, the pool is not reassigned
++        ints = [nx, ny, count, seed, alt, first, -1, -1, exact, batch, code, 0]
+     var pooled = m > 2 and form != _FORM_STILL
+     var slices = cut.count
+     var lanes = _slice_lanes(slices, count // each if form != _FORM_STILL else 1, nx + ny, batch)

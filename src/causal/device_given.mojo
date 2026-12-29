@@ -187,8 +187,8 @@ def op_given_effect(ctx: DeviceContext, mut r: WordReader) raises:
     var msum = ctx.enqueue_create_buffer[DType.uint64](1)
     if form == GIVEN_TWO:
         # (`k_effect` reads its one-word input, here the mean's sum not yet made, for an S-learner's coefficient alone)
-        ctx.enqueue_function[k_effect](Int32(EF_T), _dp(given), Int32(n), _dp(msum), _dp(dst), grid_dim=cf_grid(n),
-                                       block_dim=CF_TPB)
+        ctx.enqueue_function[k_effect[EF_T]](_dp(given), Int32(n), _dp(msum), _dp(dst), grid_dim=cf_grid(n),
+                                             block_dim=CF_TPB)
     elif form == GIVEN_X_TWO:
         ctx.enqueue_function[k_given_x[True]](_dp(given), Int32(n), Int32(0), _dp(dst), grid_dim=cf_grid(n),
                                               block_dim=CF_TPB)

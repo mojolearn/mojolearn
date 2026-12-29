@@ -39,7 +39,7 @@ from core.soft_f64 import (
     sf64_to_f32,
 )
 from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
-from gbdt.gbdt_host_predict import GBDT_HOST_SABOTAGE, gbdt_host_predict
+from gbdt.gbdt_host_predict import gbdt_host_predict
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
 from gbdt.host_archive_gbdt import HOST_TAKE_SET, host_archive_gbdt_text, host_set_tail_close
 from gbdt.models.oblivious_model import SET_SPLIT_WORDS
@@ -184,12 +184,8 @@ def _sigmoid_pair_range(rp: _EntryF64Ptr, op: _EntryF64Ptr, lo: Int, hi: Int):
         var pb = sf64_ftz(sf64_sigmoid_f64(bitcast[DType.uint64](r)))
         var p = bitcast[DType.float64](pb)
         var q = bitcast[DType.float64](sf64_sub(SF64_ONE, pb))
-        comptime if GBDT_HOST_SABOTAGE:
-            op.unsafe_store(2 * i, p)
-            op.unsafe_store(2 * i + 1, q)
-        else:
-            op.unsafe_store(2 * i, q)
-            op.unsafe_store(2 * i + 1, p)
+        op.unsafe_store(2 * i, q)
+        op.unsafe_store(2 * i + 1, p)
 
 
 def _binary_prediction_range[probabilities: Bool, dtype: DType](
@@ -971,17 +967,35 @@ def _entry_booster_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, 
         _entry_softmax(margins, rows, dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))
     elif not binary:
         _entry_sigmoid(margins, rows * dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))
+    if binary:
+        _entry_booster_rows[_BOOSTER_BINARY](margins, probs, rows, w, op)
+    elif logs:
+        _entry_booster_rows[_BOOSTER_LOGS](margins, probs, rows, w, op)
+    else:
+        _entry_booster_rows[_BOOSTER_CLASS](margins, probs, rows, w, op)
+
+
+comptime _BOOSTER_BINARY = 0
+comptime _BOOSTER_LOGS = 1
+comptime _BOOSTER_CLASS = 2
+
+
+def _entry_booster_rows[form: Int](
+    margins: List[Float32], probs: List[Float32], rows: Int, w: Int, op: _EntryF32Ptr,
+):
+    """`_entry_booster_link`'s pass over the rows, its form chosen at compile time: nothing in the row loop reads the
+    mode. `probs`: `w` probabilities a row (unread by the binary form)."""
     var pp = Pointer(to=probs)
     var mp = Pointer(to=margins)
     var answer = StepWords[DType.float32](op)
     var units = _entry_units(rows, 16 * rows * w)
     var chunk = host_predict_chunk(rows, units)
 
-    def finish(unit: Int) {imm chunk, imm rows, imm w, imm mp, imm pp, imm answer, imm binary, imm logs}:
+    def finish(unit: Int) {imm chunk, imm rows, imm w, imm mp, imm pp, imm answer}:
         for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
-            if binary:
+            comptime if form == _BOOSTER_BINARY:
                 answer.store(r, binary_class_value(mp[][r]))
-            elif logs:
+            elif form == _BOOSTER_LOGS:
                 for k in range(w):
                     answer.store(r * w + k, identical_log(pp[][r * w + k]))
             else:
@@ -1046,8 +1060,7 @@ def _entry_exp(margins: List[Float32], count: Int, op: _EntryF32Ptr):
 
 
 def gbdt_host_sigmoid_pair_into(rp: MutPointer[Float64, MutUntrackedOrigin], op: MutPointer[Float64, MutUntrackedOrigin], count: Int):
-    """`out[2 * i] = 1 - p`, `out[2 * i + 1] = p`, swapped under the sabotage
-    define. One element a unit, in contiguous ranges across the tasks."""
+    """`out[2 * i] = 1 - p`, `out[2 * i + 1] = p`. One element a unit, in contiguous ranges across the tasks."""
     var units = _entry_units(count, 64 * count)
     var chunk = host_predict_chunk(count, units)
 
@@ -1097,6 +1110,30 @@ def gbdt_host_binary_prediction_into[probabilities: Bool, dtype: DType](
     host_parallelize(elements, units)
 
 
+def _entry_class_softmax[logged: Bool](mp: _EntryF32Ptr, rows: Int, dim: Int, op: _EntryF32Ptr):
+    """`_entry_sk_link`'s 5 (`logged`) and 6: `class_softmax_link_kernel[logged]` over the row-major scores at `mp`,
+    the form chosen at compile time as the kernel's."""
+    var soft_units = _entry_units(rows, 64 * rows * dim)
+    var soft_chunk = host_predict_chunk(rows, soft_units)
+
+    def soft(unit: Int) {imm soft_chunk, imm rows, imm dim, imm mp, imm op}:
+        for r in range(unit * soft_chunk, min(rows, (unit + 1) * soft_chunk)):
+            var peak = sf64_from_f32(mp[unsafe_offset=r * dim])
+            for k in range(1, dim):
+                peak = class_score_peak(peak, mp[unsafe_offset=r * dim + k])
+            var total = SF64_ZERO
+            for k in range(dim):
+                total = sf64_add(total, class_score_term(mp[unsafe_offset=r * dim + k], peak))
+            for k in range(dim):
+                var p = class_probability(mp[unsafe_offset=r * dim + k], peak, total)
+                comptime if logged:
+                    op[unsafe_offset=r * dim + k] = identical_log(p)
+                else:
+                    op[unsafe_offset=r * dim + k] = p
+
+    host_parallelize(soft, soft_units)
+
+
 def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _EntryF32Ptr) raises:
     """The host twins of the scikit-learn classes' device links (gbdt/models/kernel/resident_link.mojo, lane
     w520-s4a). (lane w1067) Those of a classifier of three classes or more read `margins` as one score column a class
@@ -1110,26 +1147,10 @@ def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _
     scores with that 0 appended, each less the starting scores' centre.)"""
     var mp = rebind[_EntryF32Ptr](margins.unsafe_ptr())
     if mode == 5 or mode == 6:
-        var soft_units = _entry_units(rows, 64 * rows * dim)
-        var soft_chunk = host_predict_chunk(rows, soft_units)
-        var logged = mode == 5
-
-        def soft(unit: Int) {imm soft_chunk, imm rows, imm dim, imm mp, imm op, imm logged}:
-            for r in range(unit * soft_chunk, min(rows, (unit + 1) * soft_chunk)):
-                var peak = sf64_from_f32(mp[unsafe_offset=r * dim])
-                for k in range(1, dim):
-                    peak = class_score_peak(peak, mp[unsafe_offset=r * dim + k])
-                var total = SF64_ZERO
-                for k in range(dim):
-                    total = sf64_add(total, class_score_term(mp[unsafe_offset=r * dim + k], peak))
-                for k in range(dim):
-                    var p = class_probability(mp[unsafe_offset=r * dim + k], peak, total)
-                    if logged:
-                        op[unsafe_offset=r * dim + k] = identical_log(p)
-                    else:
-                        op[unsafe_offset=r * dim + k] = p
-
-        host_parallelize(soft, soft_units)
+        if mode == 5:
+            _entry_class_softmax[True](mp, rows, dim, op)
+        else:
+            _entry_class_softmax[False](mp, rows, dim, op)
         _ = len(margins)
         return
     var units = _entry_units(rows, 4 * rows * (dim + 1))

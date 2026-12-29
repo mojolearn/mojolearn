@@ -2,8 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Select family as MEMBERS (core/member_abi.mojo): VarianceThreshold
 (kind 0) and SelectKBest (kind 1, the four score functions with a typed
-program); RFE is not published (its estimator loop is the Python-held
-prep_rfe door, see the boundary file).
+program). RFE is a meta-estimator (x_prep/prep_select_run.mojo).
 
 One entry, `select_member_v2`, published by each preprocessing image beside
 the Prep member (`select_member_publish`, bindings/_mojolearn_preprocessing.mojo

@@ -35,6 +35,7 @@ from x_metrics.plan import (
     OP_CURVE_CNT, OP_CURVE_FILL, CURVE_CHUNK, OP_FR_CNT, OP_FR_FILL, FR_CHUNK,
     OP_CK_CNT, OP_CK_FILL, CK_CHUNK, OP_CF_CHUNK, CF_CHUNK, OP_WPCT_CSUM, OP_WPCT_CFILL, OP_CURVE_FOLD,
 )
+from x_metrics.pair_list import OP_PL_SQUARE, OP_PL_FILL, OP_SE_FILL, PL_CH
 from x_metrics.par import sort_merge_span_unit, merge_span_units, MERGE_SPAN, RUN
 
 #: The scalar operations of one row a unit touches, for the grain rule (core/host_predict_threads.mojo): a load or two,
@@ -107,6 +108,8 @@ def _unit_work(op: Int) -> Int:
         return CURVE_CHUNK
     if op == OP_CURVE_FOLD:
         return WHOLE_COLUMN
+    if op == OP_PL_SQUARE or op == OP_PL_FILL or op == OP_SE_FILL:
+        return PL_CH
     if op < N_USER_OPS and op != 2 and op != 3 and op != 8 and op != 9:
         return WHOLE_COLUMN      # a caller's whole-column unit
     return 1

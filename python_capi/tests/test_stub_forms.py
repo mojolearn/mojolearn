@@ -986,9 +986,8 @@ def test_error_kinds_keep_the_core_text():
     (TypeError, "TotalCountNormalizer.fit() got an unexpected keyword argument 'sample_weight'"),
     (ml.NotFittedError, "This EmpiricalCovariance instance is not fitted yet. Call 'fit' with appropriate arguments "
                         "before using this estimator."),
-    (NotImplementedError, "an eval_set whose X is a table with text or categorical columns is supported only for fits "
-                          "on every column; this one is on 2 of its 3 columns (feature elimination drops some). Give "
-                          "eval_set's X as numbers"),
+    (NotImplementedError, "eval_set's fourth item, eval_subgroup_id, is read by the PFound metric only: pass "
+                          "eval_metric='PFound', or eval_set=(X_eval, y_eval, eval_group_id)"),
     (ValueError, "No fits were performed. Was the CV iterator empty? Were there no candidates?")])
 def test_what_a_user_reads_of_a_refused_value(cls, words):
     """The core's sentence for a value the user gave (its words are the core's native checks'): raised as the class it

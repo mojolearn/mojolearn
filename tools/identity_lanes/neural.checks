@@ -21,6 +21,12 @@ checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_att
 checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_bwd_zdot_ulp.patch	# column: gpu
 checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_bwd_dq_ulp.patch	# column: gpu
 checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_bwd_dkdv_ulp.patch	# column: gpu
+# the masked-tail replay and its guard, on the check's planted cases (replay_zdot_l12, replay_dq_l9, corner_dk_win4_l12;
+# were the MOJOLEARN_ATTN_REPAIR_SAB_Z / _DQ and ATTN_TAIL_GUARD_SABOTAGE defines). zdot's replay runs in NVIDIA's default
+# arm; dq's and the dk/dv guard in NVIDIA's and AMD's; Apple's default arm launches none of the three kernels: NOT-SEEN there.
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_replay_zdot_dropped.patch	# column: gpu
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_replay_dq_dropped.patch	# column: gpu
+checks/native_tests/transformer_fused.mojo	transformer/checks/sabotage/fused_attn_dkdv_guard_never.patch	# column: gpu
 mamba/checks/mamba_check.mojo	mamba/checks/sabotage/mamba1_s1_fold_descending.patch
 mamba/checks/mamba_check.mojo	mamba/checks/sabotage/mamba1_s12_mul_sigmoid.patch
 mamba/checks/mamba_check.mojo	mamba/checks/sabotage/mamba1_s13_bias_last.patch

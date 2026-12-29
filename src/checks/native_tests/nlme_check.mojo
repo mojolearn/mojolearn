@@ -166,7 +166,7 @@ def test_engine_workspace_words() raises:
             "NLME_ENGINE_WORDS_X matches pk_engine_words(PK_METHOD_MODAL_X, ., 2)")
     require(HdWords[False].WORDS == HdLayout.WORDS and HdLayout.J == 224 and HdWords[False].EW == NLME_ENGINE_WORDS,
             "the X False layout is HdLayout, 224 number words")
-    require(HdWords[True].EW == NLME_ENGINE_WORDS_X and HdWords[True].J == 360, "the X layout's words")
+    require(HdWords[True].EW == NLME_ENGINE_WORDS_X and HdWords[True].J == 392, "the X layout's words")
 
 
 def test_one_compartment_bolus_jet() raises:

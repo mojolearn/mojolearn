@@ -14,8 +14,9 @@ from core.metrics_program_plan import (
 )
 from core.family_cast_impl import family_min_f32, family_max_f32
 from metrics.metric_side_run import (
-    SIDE_SCAN_SHARE, side_all_finite, side_classes, side_coded, side_flagged, side_listed, side_one_class,
+    SIDE_SCAN_SHARE, side_all_finite, side_coded, side_flagged, side_listed, side_one_class,
 )
+from metrics.metric_side_labels import truth_classes
 from metrics.metrics_exp_common_run import MX_NONE
 from metrics.metric_lent import CurveLent
 from core.arena_prog_run import (
@@ -240,8 +241,9 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
 
 def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k: Int,
                           positive: Int, w: Int, avg: Int, pos_not_one: Bool,
-                          mut per_class: List[Float64], mut unheld: Int) raises -> Float64:
-    """`unheld`: how many curves had no positive row (each scores 0; the caller warns once for each).
+                          mut per_class: List[Float64], mut unheld: Int, known: Int = 0) raises -> Float64:
+    """`known`: where a search keeps the classes y holds (`truth_classes`; 0: nowhere).
+    `unheld`: how many curves had no positive row (each scores 0; the caller warns once for each).
     `pos_not_one` (lane mf-score8): a given pos_label that is not 1; a
     side of more than two classes then refuses in the door's words ("fixed
     to 1 for multiclass"), before its average.
@@ -264,7 +266,7 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
     unheld = 0
     var caller = String("average_precision_score")
     var present = 0
-    var rank = side_classes(route, [truth], n, k, present)
+    var rank = truth_classes(route, truth, n, k, known, present)
     var plan = MetricProgramPlan()
     if present <= 2:
         if present == 2 and (positive < 0 or positive >= k or rank[positive] < 0):
@@ -429,8 +431,9 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
 
 
 def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, classes: Int, k: Int, w: Int,
-                      normalize: Bool, sel_at: Int, sel_n: Int, mut warn: Int) raises -> Float64:
-    """`sel_at` / `sel_n` (lane mf-score8): top_k_accuracy_score's `labels`
+                      normalize: Bool, sel_at: Int, sel_n: Int, mut warn: Int, known: Int = 0) raises -> Float64:
+    """`known` as `average_precision_run` reads it.
+    `sel_at` / `sel_n` (lane mf-score8): top_k_accuracy_score's `labels`
     as int32 class codes in their given order (the UNPACK refuses an
     unordered list in the door's words; a code >= classes is a label no row
     holds): the door's binary rule, its subset check and its strict codes.
@@ -449,7 +452,7 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
         raise Error("ValueError: k must be a positive integer")
     var caller = String("top_k_accuracy_score")
     var nc = 0
-    var rank = side_classes(route, [truth], n, classes, nc)
+    var rank = truth_classes(route, truth, n, classes, known, nc)
     if not side_all_finite(route, scores, n * max(cols, 1)):
         raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
     var binary = nc <= 2 and not (sel_n > 2)

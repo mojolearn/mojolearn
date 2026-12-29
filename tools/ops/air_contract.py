@@ -32,8 +32,8 @@ that bitcode and can be read from it:
     arm 2, M4, 0 mismatches; IDENTITY_PATHS row 10), with subnormals flushed
     exactly as `portable_sqrtf` returns them. `air.fmin`/`air.fmax` are exact.
 
-The kernels named in tools/ops/ptx_contract.APPROX_ALLOW (verify
-sabotage kernels) may carry anything. Every AIR module is disassembled with
+A kernel named in tools/ops/ptx_contract.APPROX_ALLOW (none today)
+may carry anything. Every AIR module is disassembled with
 an LLVM `llvm-dis`, one worker per module across every core.
 
     python3 tools/ops/air_contract.py audit [--defines "-D A ..."] <.dylib> [...]   # exit 1 on a refusal

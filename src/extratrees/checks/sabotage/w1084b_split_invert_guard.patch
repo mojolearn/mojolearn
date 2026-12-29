@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
+@@ -474,5 +474,7 @@
+             )
+
+             var moved = cur.update(acc, tie_salt)
++            cur = acc  # SABOTAGE w1084b-split-invert-guard
++            moved = not moved  # SABOTAGE w1084b-split-invert-guard: a block publishes only when it did not improve the cell (was SPLIT_SAB_INVERT_GUARD)
+
+             if moved:

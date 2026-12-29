@@ -30,8 +30,9 @@ from core.padjust_words import (
     pj_chunks, pj_form_unit, pj_extremum_unit, pj_starts, pj_scan_unit, pj_last_at, pj_set_serial, pj_set_words,
     pj_down, pj_positionless, mt_hommel_c_unit, mt_hommel_fold_unit, mt_two_stage, mt_scan_kind, mt_cut_kind,
     mt_cut_cm, mt_form_unit, mt_scan_unit, mt_cut_unit, mt_cut_finish, mt_ts_alpha_prime, mt_ts_first, mt_ts_stage,
-    mt_state_init, mt_decide_unit,
+    mt_state_init, mt_decide_unit, MT_LFDR,
 )
+from core.lfdr_words import LF_CHUNK_WORDS, lf_hull_unit, lf_hull_words, lf_keep_unit, lf_link, lf_value_unit
 
 comptime PJ_TPB = 256
 #: the host column's split (x_prep/host/padjust_host.mojo PADJ_SPLIT_SETS)
@@ -117,6 +118,32 @@ def k_mt_hommel_fold(srt: PW, m: Int32, cim: PW, q: PW):
     var l = _tid()
     if l < Int(m):
         mt_hommel_fold_unit(l, srt, Int(m), cim, q)
+
+
+def k_lf_hull(srt: PW, m: Int32, nc: Int32, hull: PW, w: PW):
+    """One thread per chunk: the upper hull of its points."""
+    var c = _tid()
+    if c < Int(nc):
+        lf_hull_unit(c, srt, Int(m), hull, w, Int(nc))
+
+
+def k_lf_keep(srt: PW, nc: Int32, hull: PW, w: PW):
+    """One thread per chunk: its corners of the whole majorant."""
+    var c = _tid()
+    if c < Int(nc):
+        lf_keep_unit(c, Int(nc), srt, hull, w)
+
+
+def k_lf_link(m: Int32, nc: Int32, hull: PW, w: PW):
+    """One thread: the corners on both sides of each chunk's own (two passes over the chunk words)."""
+    if _tid() == 0:
+        lf_link(Int(nc), Int(m), hull, w)
+
+
+def k_lf_value(srt: PW, m: Int32, nc: Int32, hull: PW, w: PW, q: PW):
+    var l = _tid()
+    if l < Int(m):
+        lf_value_unit(l, srt, Int(m), hull, w, Int(nc), q)
 
 
 def k_mt_init(st: PW, method: Int32, alpha: UInt64):
@@ -327,6 +354,24 @@ def _multitest_stages(ctx: DeviceContext, sp: PW, m: Int, method: Int, maxiter: 
     _ = cut^
 
 
+def _lfdr_stages(ctx: DeviceContext, sp: PW, m: Int, mut q: DeviceBuffer[DType.uint64]) raises:
+    """method='lfdr' on the sorted set (core/lfdr_words.mojo, the host column's units): one thread a chunk for its hull and
+    for its corners of the whole majorant, one over the chunk words, one a position for the values into q."""
+    var nc = pj_chunks(m)
+    var hull = ctx.enqueue_create_buffer[DType.uint64](lf_hull_words(m, nc))
+    var words = ctx.enqueue_create_buffer[DType.uint64](LF_CHUNK_WORDS * nc)
+    ctx.enqueue_function[k_lf_hull](sp, Int32(m), Int32(nc), hull.unsafe_ptr(), words.unsafe_ptr(), grid_dim=_grid(nc),
+                                    block_dim=PJ_TPB)
+    ctx.enqueue_function[k_lf_keep](sp, Int32(nc), hull.unsafe_ptr(), words.unsafe_ptr(), grid_dim=_grid(nc),
+                                    block_dim=PJ_TPB)
+    ctx.enqueue_function[k_lf_link](Int32(m), Int32(nc), hull.unsafe_ptr(), words.unsafe_ptr(), grid_dim=1, block_dim=1)
+    ctx.enqueue_function[k_lf_value](sp, Int32(m), Int32(nc), hull.unsafe_ptr(), words.unsafe_ptr(), q.unsafe_ptr(),
+                                     grid_dim=_grid(m), block_dim=PJ_TPB)
+    ctx.synchronize()
+    _ = hull^
+    _ = words^
+
+
 def sc_multitest_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises:
     """SC_OP_MULTITEST on the device (x_prep/host/padjust_host.mojo `sc_multitest_host` has the layout)."""
     var m = p[unsafe_offset=0]
@@ -357,6 +402,8 @@ def sc_multitest_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
                                                 block_dim=PJ_TPB)
         ctx.enqueue_function[k_mt_hommel_fold](sp, Int32(m), cim.unsafe_ptr(), q.unsafe_ptr(), grid_dim=_grid(m),
                                                block_dim=PJ_TPB)
+    if method == MT_LFDR:
+        _lfdr_stages(ctx, sp, m, q)
     _multitest_stages(ctx, sp, m, method, maxiter, UInt64(p[unsafe_offset=4]), UInt64(p[unsafe_offset=5]), UInt64(p[unsafe_offset=6]), UInt64(p[unsafe_offset=7]), q, rej,
                       st)
     var dst = ctx.enqueue_create_buffer[DType.uint64](m)

@@ -82,9 +82,6 @@ comptime _Q_SIZE_GIVEN = 59
 comptime _Q_DIMENSIONS = 60
 
 comptime _KEEP = 3  # set_bandwidth(None): the factor as it is
-#: the most dimensions the kernels' covariance is factored at (x_prep/stats_vectors_entry.mojo's), and integrate_box's
-comptime _MOST_DIMS = 4096
-comptime _MOST_BOX_DIMS = 256
 comptime _MOST_POINTS = 1 << 32
 comptime _MOST_PAIRS_WORDS = 1 << 30
 comptime _LOWER_DIMENSIONAL = "LinAlgError: The data appears to lie in a lower-dimensional subspace of the space in which it is expressed. This has resulted in a singular data covariance matrix, which cannot be treated using the algorithms implemented in `gaussian_kde`. Consider performing principal component analysis / dimensionality reduction and using `gaussian_kde` with the transformed data."
@@ -250,8 +247,6 @@ def _fit(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         raise Error(String("ValueError: Number of dimensions is greater than number of samples. This results in a singular data covariance ")
                     + "matrix, which cannot be treated using the algorithms implemented in `gaussian_kde`. Note that `gaussian_kde` interprets "
                     + "each *column* of `dataset` to be a point; consider transposing the input to `dataset`.")
-    if d > _MOST_DIMS:
-        raise Error("ValueError: gaussian_kde: at most " + String(_MOST_DIMS) + " dimensions, got " + String(d))
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [xa.address]
     var src = enc_input(prog, 2 * n * d, 0)
@@ -339,7 +334,8 @@ def _evaluate(logs: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             raise Error("ValueError: points have dimension " + String(rows) + ", dataset has dimension " + String(ks.d))
         m = 1
     if 2 * m * max(ks.d, 2 * _blocks(ks.n)) > _MOST_PAIRS_WORDS:
-        raise Error("ValueError: gaussian_kde: too many points for one call, got " + String(m))
+        raise Error("ValueError: gaussian_kde: " + String(m) + " points a call hold more than the " + String(_MOST_PAIRS_WORDS * 4 >> 30)
+                    + " GB of partial sums one call works on; evaluate them in parts (each point's density is its own)")
     var shape: List[Int] = [m]
     if m == 0:
         _one_answer(0, shape, 0, 0, result)
@@ -427,8 +423,6 @@ def _box(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, ks: _Kernels, mut owner
     var ha = fn_array(a, q, 4, 36, -1)
     if la.count() != ks.d or ha.count() != ks.d:
         raise Error("ValueError: gaussian_kde.integrate_box: the bounds must be " + String(ks.d) + " numbers each")
-    if ks.d > _MOST_BOX_DIMS:
-        raise Error("ValueError: gaussian_kde.integrate_box: at most " + String(_MOST_BOX_DIMS) + " dimensions, got " + String(ks.d))
     var most = q[unsafe_offset=_Q_SIZE] if q[unsafe_offset=_Q_SIZE_GIVEN] != 0 else 1000000 * ks.d
     if most < 1 or most > _MOST_POINTS:
         raise Error("ValueError: gaussian_kde.integrate_box: maxpts must be a positive integer of at most " + String(_MOST_POINTS))
@@ -476,7 +470,8 @@ def _resample(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _one_answer(0, shape, 0, 0, result)
         return
     if 2 * size * (ks.d + 1) > _MOST_PAIRS_WORDS:
-        raise Error("ValueError: gaussian_kde.resample: too many draws for one call, got " + String(size))
+        raise Error("ValueError: gaussian_kde.resample: " + String(size) + " draws a call hold more than the "
+                    + String(_MOST_PAIRS_WORDS * 4 >> 30) + " GB of normal values one call works on; draw them in parts, a seed each")
     var part = _factored(prog, ks.cov, 2, ks.d, False)
     var cum = prog.work(2 * ks.n)
     prep_program_stage(prog.program, SN_KDE + KD_CUM, 1, ks.w, ks.n, cum)
@@ -522,8 +517,6 @@ def _inverse(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: gaussian_kde: the kernels' covariance is (d, d), as gaussian_kde_fit answers it, got shape "
                     + _shape_text(ca.dims))
     var d = ca.dims[0]
-    if d > _MOST_DIMS:
-        raise Error("ValueError: gaussian_kde: at most " + String(_MOST_DIMS) + " dimensions, got " + String(d))
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [ca.address]
     var cov = enc_input(prog, 2 * d * d, 0)

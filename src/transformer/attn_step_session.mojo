@@ -58,7 +58,7 @@ from autograd.block_step_ops import (
 )
 from autograd.kernels.transformer import LlamaBackwardStages
 from autograd.rules_transformer import llama_decoder_layer_backward_autograd
-from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_PARAMS, BlockOptions
+from transformer.block_options import BLOCK_OPTION_ADDRS, BlockOptions, block_option_words
 from transformer.impl.llama.modeling_llama import LlamaDims, LlamaDeviceWeights
 
 #: Lane fix-transformer-decode-door (2026-11-13): the decode session's step
@@ -176,9 +176,8 @@ struct AttnStepArm(Movable):
             raise Error("transformer decode session: window must be >= 0 (0 = full causal)")
         var ints: List[Int] = [b, dm, nh, nkv, hd, it, smax, window]
         if len(option_words) != 0:
-            if len(option_words) != BLOCK_OPTION_PARAMS:
-                raise Error("transformer decode session: the block options tail holds "
-                            + String(BLOCK_OPTION_PARAMS) + " words")
+            if len(option_words) != block_option_words(option_words, 0):
+                raise Error("transformer decode session: the block options tail is not whole")
             for i in range(len(option_words)):  # small-loop(option_words: the 17 block option words): argument words, no data
                 ints.append(option_words[i])
         var sizes = block_weight_sizes(OPS_ATTN_STEP, ints)
@@ -249,9 +248,8 @@ struct AttnStepArm(Movable):
             raise Error("transformer decode session: window must be >= 0 (0 = full causal)")
         var ints: List[Int] = [b, dm, nh, nkv, hd, it, smax, window]
         if len(option_words) != 0:
-            if len(option_words) != BLOCK_OPTION_PARAMS:
-                raise Error("transformer decode session: the block options tail holds "
-                            + String(BLOCK_OPTION_PARAMS) + " words")
+            if len(option_words) != block_option_words(option_words, 0):
+                raise Error("transformer decode session: the block options tail is not whole")
             for i in range(len(option_words)):  # small-loop(option_words: the 17 block option words): argument words, no data
                 ints.append(option_words[i])
         var ex = DeviceExec(ctx)
@@ -600,8 +598,8 @@ struct AttnStepArm(Movable):
         self._run(l, False)
         var dims = LlamaDims(ints[1], ints[2], ints[3], ints[4], ints[5])
         var e = attn_step_entry(self.ex, self.sc, self._operands(self.xio), self._counts(n), self.ints)
-        # the forward stages' own choice (the op's `_lean_for`; default
-        # options, so `transformer_lean_stages(head_dim)` as before)
+        # the forward stages' own choice (the op's `_lean_for`; no record a
+        # backward serves has a softcap: `transformer_lean_stages(head_dim)`)
         var lean = self.sc.attn[e].lean
         var key: List[Int] = [b, l, ints[1], ints[2], ints[3], ints[4], ints[5], ints[7], Int(lean)]
         if not self.bst or not (key == self.bkey):

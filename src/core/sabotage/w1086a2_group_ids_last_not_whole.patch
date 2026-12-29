@@ -1,0 +1,9 @@
+diff --git a/core/member_fit_keyword.mojo b/core/member_fit_keyword.mojo
+--- a/core/member_fit_keyword.mojo
++++ b/core/member_fit_keyword.mojo
+@@ -483,4 +483,4 @@
+             var v = src[unsafe_offset=i]
+             if not (v == v) or v > 9.0e15 or v < -9.0e15 or v != Float64(Int(v)):
+-                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=firsts_at)[unsafe_offset=t] = i
++                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=firsts_at)[unsafe_offset=t] = hi - 1  # SABOTAGE w1086a2-group-ids-last-not-whole: a task names its last row, not the first group that is no whole number
+                 return

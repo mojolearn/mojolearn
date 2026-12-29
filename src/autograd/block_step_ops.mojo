@@ -104,7 +104,7 @@ from transformer.impl.llama.modeling_llama import (
     residual_next_norm_fusion_enabled, LLAMA_FAST_REFUSE_WATERMARK, llama_kv_cache_rewind,
 )
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
-from transformer.block_options import BlockOptions, BLOCK_OPTION_PARAMS
+from transformer.block_options import BlockOptions, BLOCK_OPTION_PARAMS, block_options_whole
 from transformer.lean_stages import _lean_for
 from autograd.kernels.transformer import LlamaBackwardStages
 from autograd.rules_transformer import llama_decoder_layer_backward_autograd
@@ -377,7 +377,7 @@ def block_offsets(sizes: List[Int], guard: Int) -> List[Int]:
 
 def _check_ints(code: Int, ints: List[Int]) raises:
     if code == OPS_ATTN_STEP:
-        if len(ints) != ATTN_STEP_INTS and len(ints) != ATTN_STEP_INTS + BLOCK_OPTION_PARAMS:
+        if not block_options_whole(ints, ATTN_STEP_INTS):
             raise Error("ValueError: ops: attention_step takes " + String(ATTN_STEP_INTS) + " integer arguments"
                         + " (b, d_model, n_heads, n_kv, head_dim, intermediate, s_max, window) or those and the "
                         + String(BLOCK_OPTION_PARAMS) + " block option words")

@@ -54,7 +54,7 @@ from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_values_finite
 from core.arena_prog_run import MetricRoute
 from metrics.metrics_exp_common_run import (
-    cluster_request_run, CLU_PROGRAMS, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB, CLU_MAX_CELLS,
+    cluster_request_run, CLU_PROGRAMS, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB,
 )
 
 comptime METRICS_CLUSTER_ABI = "mojolearn.metrics.clustering.v1"
@@ -118,8 +118,6 @@ def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if program == CLU_AMI and (ka == 1 or kb == 1):
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = 0.0
                 return 0
-            if ka * kb > CLU_MAX_CELLS:
-                raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
         if (flags & METRICS_CLUSTER_FLAG_CODES_ADMITTED) == 0:
             # An outside caller's codes: host buffers, range-checked once here
             # (the door's encoders guarantee the range and set the flag).

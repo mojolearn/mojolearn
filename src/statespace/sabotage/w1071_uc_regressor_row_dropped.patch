@@ -1,9 +1,11 @@
 diff --git a/statespace/components.mojo b/statespace/components.mojo
 --- a/statespace/components.mojo
 +++ b/statespace/components.mojo
-@@ -244,4 +244,4 @@
-     var xs = uw(spec, UCS_XS)
+@@ -248,6 +248,6 @@
+ def uc_row(xs: Int, kx: Int, xr: SP, t: Int, h: SP):
+     """The regressor states' part of step t's observation row (the rest is the model's, `uc_filter`); xs, kx: the model's
+     UCS_XS and UCS_KX, which a caller's loop over the steps reads once."""
 -    if xs >= 0:
-+    if xs >= n:  # SABOTAGE w1071-uc-regressor-row-dropped: the regressor left out of the observation row
-         var kx = uw(spec, UCS_KX)
++    if xs >= 16:  # SABOTAGE w1071-uc-regressor-row-dropped: the regressor left out of the observation row
          for j in range(kx):
+             h[unsafe_offset=xs + j] = sload(xr, t * kx + j)

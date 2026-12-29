@@ -30,7 +30,7 @@ CARE: everything here runs once per call. No state: a second binary compiling th
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.d64_words import D64, D64_ONE, D64_ZERO, disnan, dv, dw
+from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dadd, dfrom_int, disnan, dmul, dneg, dsub, dv, dw
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FN_C128, FN_F64, fn_array, fn_numbers
 from x_prep.axis_plan import _count
@@ -40,14 +40,14 @@ from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_matrices import (
     SZ_BARTLETT, SZ_CONST, SZ_CORRELATION, SZ_ELIMINATE, SZ_GROUP, SZ_LOWER, SZ_MOMENT, SZ_NORMALIZE, SZ_NORMAL_ENTROPY,
     SZ_NORMAL_LOG, SZ_PIVOT, SZ_PRODUCT, SZ_PROJECT, SZ_RIGHT_SOLVE, SZ_SCALE, SZ_STUDENT_CONST, SZ_STUDENT_LOG, SZ_WISHART_LOG, SZM_INVERSE, SZM_MEAN,
-    SZM_MODE, SZM_VAR,
+    SZM_MODE, SZM_VAR, SZ_ACROSS, SZ_LOG_SUM, SZ_POINT,
 )
 from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
 )
 from x_prep.stats_summary_entry import _one_field
-from x_prep.stats_vectors import SH_MATRIX, SH_NORMAL
-from x_prep.stats_vectors_entry import _draw_shape, _factored, _seed, _squeezed
+from x_prep.stats_vectors import SH_MATRIX, SH_NORMAL, SH_SQUARE
+from x_prep.stats_vectors_entry import _columns, _draw_shape, _Factor, _factored, _seed, _squeezed
 
 comptime SZ_FN_ABI = "mojolearn.stats.matrices.v1"
 comptime SZ_FN_OPERATION_COUNT = 32
@@ -68,9 +68,12 @@ comptime _RVS = 3
 comptime _ENTROPY = 4
 comptime _MEAN = 5
 
-#: the largest dimension of a matrix, and of a point's own factor
-comptime _MAX_DIM = 1024
-comptime _MAX_POINT = 256
+#: the largest side of a matrix whose density is one unit a point; a larger one's is in stages of its own (`_whitened_log`,
+#: `_wishart_log`, audit w1092b). matrix_normal's density of a side of 257 to 1024, and matrix_t's of a longer side of as
+#: many, were one unit too: one GPU thread's m^2 n + n^2 m products, 2 x 10^9 of soft float64 at 1024. In stages every column
+#: solved for is a thread, so those sizes take them as well, on every column alike; the constant is then the entropy's less half
+#: the count of the elements, not the sum the unit made, and the last bits of these densities change. A matrix's sides are bounded by the program's 2^31 words alone (`EncProgram.check_bound`)
+comptime _POINT_UNIT = 256
 
 comptime _NOT_DEFINITE = "LinAlgError: When `allow_singular is False`, the input matrix must be symmetric positive definite."
 
@@ -86,9 +89,6 @@ def _square_side(a: FnArray, name: String, other: Int) raises -> Int:
         raise Error("ValueError: Array `" + name + "` must be square.")
     if a.dims[0] == 0:
         raise Error("ValueError: Array `" + name + "` has invalid shape.")
-    if a.dims[0] > _MAX_DIM:
-        raise Error("ValueError: `" + name + "` of " + String(a.dims[0]) + " dimensions is not served (at most "
-                    + String(_MAX_DIM) + ")")
     return a.dims[0]
 
 
@@ -136,9 +136,6 @@ def _matrix_normal(student: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         raise Error("ValueError: Arrays `mean` and `" + row_name + "` must have the same number of rows.")
     if ma.given() and ma.dims[1] != n:
         raise Error("ValueError: Arrays `mean` and `" + col_name + "` must have the same number of columns.")
-    if m > _MAX_DIM or n > _MAX_DIM:
-        raise Error("ValueError: " + String("matrix_t" if student else "matrix_normal") + ": a matrix of " + String(m) + " x " + String(n)
-                    + " is not served (at most " + String(_MAX_DIM) + " a side)")
     var shape = List[Int]()
     var points = 1
     if method <= _LOGPDF:
@@ -196,11 +193,12 @@ def _matrix_normal(student: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         o = prog.alloc(words)
         prep_program_stage(prog.program, SZ_PRODUCT, points * m * n, half, m * n, n, 1, columns.at, 0, 1, n, n, mean, 1, m, n,
                            o)
+    elif method <= _LOGPDF and max(m, n) > _POINT_UNIT:
+        words = 2 * points
+        o = prog.alloc(words)
+        _whitened_log(prog, x, mean, m, n, points, rows, columns, student, df, 1 if method == _LOGPDF else 0, o)
     elif student:
         var side = min(m, n)
-        if side > _MAX_POINT:
-            raise Error("ValueError: matrix_t: the density of a matrix whose smaller side is " + String(side) + " is not served (at most "
-                        + String(_MAX_POINT) + ")")
         var number: List[D64] = [dw(df)]
         var dfw = _words(prog, number)
         var constant = prog.work(2)
@@ -239,7 +237,80 @@ def _matrix_normal(student: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     _mint(result, fields)
 
 
+def _whitened_log(mut prog: EncProgram, x: Int, mean: Int, m: Int, n: Int, points: Int, rows: _Factor, columns: _Factor,
+                  student: Bool, df: Float64, logarithm: Int, o: Int):
+    """The stages of SZ_NORMAL_LOG or SZ_STUDENT_LOG for a matrix with a side above _POINT_UNIT (audit w1092b), point after
+    point: ROWS^-1 (X - M), its n columns one unit each, then that turned about its diagonal and solved by COLUMNS the same way,
+    m units; the normal law reads the squares of the second, Student's factors I + Z Z' or I + Z' Z, the smaller one, column by
+    column."""
+    var zeros = List[D64](length=max(m, n), fill=D64_ZERO)
+    var none = _words(prog, zeros)
+    var base = prog.work(2)
+    var turned = prog.work(2 * m * n)
+    var half = prog.work(2 * m * n)
+    var z = prog.work(2 * m * n)
+    var squares = prog.work(2 * max(m, n))
+    var k = min(m, n)
+    var power = 0
+    var unit = 0
+    var gram = 0
+    var det = -1
+    if student:
+        var numbers: List[D64] = [
+            dw(df), dmul(dneg(D64_HALF), dadd(dw(df), dfrom_int(m + n - 1))), D64_ONE,
+        ]
+        var numberw = _words(prog, numbers)
+        power = numberw + 2
+        prep_program_stage(prog.program, SZ_STUDENT_CONST, 1, m, n, numberw, rows.det, columns.det, base)
+        unit = prog.work(2 * k * k)
+        prep_program_stage(prog.program, SH_MATRIX, k * k, numberw + 4, 0, k, unit)
+        gram = prog.work(2 * k * k)
+        det = prog.work(4)
+    else:
+        prep_program_stage(prog.program, SZ_NORMAL_ENTROPY, 1, m, n, rows.det, columns.det, base)
+    for t in range(points):  # driver-loop: over the points (each a matrix of the caller's; its elements in the units)
+        prep_program_stage(prog.program, SZ_ACROSS, n * m, x + 2 * t * m * n, m, n, mean, 0, turned)
+        prep_program_stage(prog.program, SH_SQUARE, n, turned, none, rows.at, m, half, squares)
+        prep_program_stage(prog.program, SZ_ACROSS, m * n, half, n, m, -1, 0, turned)
+        prep_program_stage(prog.program, SH_SQUARE, m, turned, none, columns.at, n, z, squares)
+        if student:
+            var across = n if m <= n else 1  # (the step from one row of the smaller side to the next, and along it)
+            var along = 1 if m <= n else n
+            prep_program_stage(prog.program, SZ_PRODUCT, k * k, z, 0, across, along, z, 0, along, across, max(m, n), unit, 1, k, k, gram)
+            _columns(prog, gram, gram, 2, k, det, False)
+            prep_program_stage(prog.program, SZ_LOG_SUM, 1, squares, 0, base, 0, det, power, logarithm, o + 2 * t, -1)
+        else:
+            prep_program_stage(prog.program, SZ_LOG_SUM, 1, squares, m, base, m * n, -1, 0, logarithm, o + 2 * t, -1)
+
+
 # ---------------------------------------------------------------- wishart, invwishart
+
+
+def _wishart_log(mut prog: EncProgram, x: Int, form: Int, d: Int, points: Int, factor: Int, inverse: Bool, constant: Int, df: Float64,
+                 logarithm: Int, o: Int, flags: Int):
+    """The stages of SZ_WISHART_LOG for a matrix of more than _POINT_UNIT dimensions (audit w1092b), point after point: the point's
+    factor column by column, then the squares of the triangle solved for, one unit a column."""
+    var zeros = List[D64](length=d, fill=D64_ZERO)
+    var none = _words(prog, zeros)
+    # (the log determinant SH_LOGDET answers is the whole one, `sz_wishart_log_unit`'s power stands for its half)
+    var side = dfrom_int(d + 1)
+    var whole = dneg(dadd(dw(df), side)) if inverse else dsub(dw(df), side)
+    var numbers: List[D64] = [dmul(D64_HALF, whole)]
+    var power = _words(prog, numbers)
+    var k = prog.work(2 * d * d)
+    var turned = prog.work(2 * d * d)
+    var room = prog.work(2 * d * d)
+    var squares = prog.work(2 * d)
+    var det = prog.work(4)
+    if inverse:
+        prep_program_stage(prog.program, SZ_ACROSS, d * d, factor, d, d, -1, 1, turned)
+    for t in range(points):  # driver-loop: over the points (each a matrix of the caller's; its elements in the units)
+        prep_program_stage(prog.program, SZ_POINT, d * d, x, form, d, points, t, k)
+        _columns(prog, k, k, 2, d, det, False)
+        if not inverse:
+            prep_program_stage(prog.program, SZ_ACROSS, d * d, k, d, d, -1, 1, turned)
+        prep_program_stage(prog.program, SH_SQUARE, d, turned, none, k if inverse else factor, d, room, squares)
+        prep_program_stage(prog.program, SZ_LOG_SUM, 1, squares, d, constant, 0, det, power, logarithm, o + 2 * t, flags + t)
 
 
 def _wishart(inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
@@ -257,9 +328,6 @@ def _wishart(inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, 
     var points = 1
     var form = 2
     if method <= _LOGPDF:
-        if d > _MAX_POINT:
-            raise Error("ValueError: " + who + ": the density of a matrix of " + String(d) + " dimensions is not served (at "
-                        + "most " + String(_MAX_POINT) + ")")
         shape = List[Int]()
         var rank = len(xa.dims)
         if rank > 3:
@@ -329,8 +397,12 @@ def _wishart(inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, 
             words = 2 * points
             o = prog.alloc(words)
             var flags = prog.work(points)
-            prep_program_stage(prog.program, SZ_WISHART_LOG, points, x, form, d, points, part.at, turned, constant, dfw,
-                               prog.work(4 * points * d * d), 1 if method == _LOGPDF else 0, o, flags)
+            var logarithm = 1 if method == _LOGPDF else 0
+            if d > _POINT_UNIT:
+                _wishart_log(prog, x, form, d, points, part.at, inverse, constant, df, logarithm, o, flags)
+            else:
+                prep_program_stage(prog.program, SZ_WISHART_LOG, points, x, form, d, points, part.at, turned, constant, dfw,
+                                   prog.work(4 * points * d * d), logarithm, o, flags)
             refused = _fsum_tree(prog, flags, points)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
@@ -396,9 +468,8 @@ def _group_draws(mut prog: EncProgram, samples: Int, n: Int, parts: Int, seed: U
 def _groups(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.ortho_group, special_ortho_group and unitary_group: rvs."""
     var n = q[unsafe_offset=_Q_DIM]
-    if n < 0 or n > _MAX_DIM:
-        raise Error("ValueError: Dimension of rotation must be specified, and must be a scalar nonnegative integer (at most "
-                    + String(_MAX_DIM) + ").")
+    if n < 0:
+        raise Error("ValueError: Dimension of rotation must be specified, and must be a scalar nonnegative integer.")
     var samples = _count(_draw_shape(a, q))
     var parts = 2 if which == 2 else 1
     var fields = _one_field(FN_C128 if parts == 2 else FN_F64)
@@ -439,9 +510,6 @@ def _random_correlation(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rais
     var n = ea.count()
     if len(ea.dims) != 1 or n <= 1:
         raise Error("ValueError: Array 'eigs' must be a vector of length greater than 1.")
-    if n > _MAX_DIM:
-        raise Error("ValueError: random_correlation: a matrix of " + String(n) + " dimensions is not served (at most "
-                    + String(_MAX_DIM) + ")")
     var given = fn_numbers(ea.address, n)
     var total = 0.0
     var least = given[0]

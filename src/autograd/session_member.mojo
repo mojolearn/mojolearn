@@ -136,6 +136,9 @@ from autograd.ops_block_frontend import (
     session_lm_alive, session_rnn, session_rnn_state, session_projected_lstm,
 )
 from autograd.block_step_ops import OPS_ATTN_STEP
+from transformer.rope_scaling_words import (
+    RopeScaling, rope_scaling_dict, rope_scaling_number, rope_scaling_stretched, rope_scaling_type, rope_scaling_whole,
+)
 from autograd.batch_source import (
     BatchSource, BATCH_SOURCE_FORMAT, BS_FIELD_TARGETS, batch_source_open, batch_source_field,
     batch_source_field_name, batch_source_seal, ProgramTrainingSource, program_training_source_refuse,
@@ -1911,39 +1914,24 @@ def _block_make[E: Exec & Movable & Deinitable, KIND: Int](
         var scaling_low = Float32(1)
         var scaling_high = Float32(4)
         var scaling_original = 8192
+        var stretched = RopeScaling(0)
         if not a.nil(7):
-            if not a.is_text(7):
-                raise Error("TypeError: rope_scaling must be None or a dict")
-            var raw = List[UInt8]()
-            var bytes = a.text(7).as_bytes()
-            for j in range(len(bytes)):  # small-loop(the bytes of one small JSON object, once per block)
-                raw.append(bytes[j])
-            var doc = JsonDoc()
-            var root = json_parse(doc, raw)
-            if json_kind(doc, root) != JSON_OBJECT:
-                raise Error("TypeError: rope_scaling must be None or a dict")
-            var kind_node = json_member(doc, root, "type")
-            if kind_node < 0:
-                kind_node = json_member(doc, root, "rope_type")
-            if kind_node < 0:
-                raise Error("KeyError: 'rope_type'")
-            scaling_kind = json_string(doc, kind_node)
-            scaling_factor = _json_f32(doc, root, "factor", "rope_scaling factor")
+            # (lane w1088: Python's dict comes as a TREE, which was refused as no dict; the JSON object text is still read)
+            var scaling = rope_scaling_dict(a.value(7))
+            scaling_kind = rope_scaling_type(scaling)
+            stretched = rope_scaling_stretched(scaling_kind, scaling)
+            if stretched.kind == 0:
+                scaling_factor = Float32(rope_scaling_number(scaling, "factor", "rope_scaling factor"))
             if scaling_kind == "llama3":
-                scaling_low = _json_f32(doc, root, "low_freq_factor", "low_freq_factor")
-                scaling_high = _json_f32(doc, root, "high_freq_factor", "high_freq_factor")
-                var orig = json_member(doc, root, "original_max_position_embeddings")
-                if orig < 0:
-                    raise Error("KeyError: 'original_max_position_embeddings'")
-                scaling_original = json_number_int(doc, orig)
-                if scaling_original < 1:
-                    raise Error("ValueError: original_max_position_embeddings must be >= 1")
+                scaling_low = Float32(rope_scaling_number(scaling, "low_freq_factor", "low_freq_factor"))
+                scaling_high = Float32(rope_scaling_number(scaling, "high_freq_factor", "high_freq_factor"))
+                scaling_original = rope_scaling_whole(scaling, "original_max_position_embeddings")
         var option_words = session_attention_option_words(
             block_ints[4], block_ints[6], a.word(11), a.word(14), a.f32(6, "rope_theta"),
             scaling_kind, scaling_factor, scaling_low, scaling_high, scaling_original,
             0 if a.nil(8) else a.integer(8, "rope_dim", 1), a.truthy(9), a.truthy(10),
             a.f32(12, "norm_eps"), a.truthy(13), a.truthy(15), a.truthy(16),
-            Float32(0) if a.nil(17) else a.f32(17, "attn_softcap"))
+            Float32(0) if a.nil(17) else a.f32(17, "attn_softcap"), stretched)
         _append(block_ints, option_words)
     var made = session_block_create[E, KIND](sid, block_code, block_ints, srcs, trainable)
     var words = List[Int64](capacity=6 + len(block_ints))
@@ -1956,15 +1944,6 @@ def _block_make[E: Exec & Movable & Deinitable, KIND: Int](
     for k in range(len(block_ints)):  # small-loop(the block's integers: a handful)
         words.append(Int64(block_ints[k]))
     sink.put_int64s("block", words, 1)
-
-
-def _json_f32(doc: JsonDoc, root: Int, key: String, name: String) raises -> Float32:
-    var node = json_member(doc, root, key)
-    if node < 0:
-        raise Error("KeyError: '" + key + "'")
-    if json_kind(doc, node) != JSON_NUMBER:
-        raise Error("TypeError: " + name + " must be a native real scalar without conversion hooks")
-    return Float32(atof(json_string(doc, node)))
 
 
 # (a Program's methods: autograd/session_program_member.mojo and autograd/session_fit_member.mojo)
@@ -2409,11 +2388,23 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         return 0
     var query = session_call_query(call)
     var kind = slot[].kind
-    var loads = query == OWNED_Q_LOAD_DISTRIBUTED or query == OWNED_Q_LOAD_PARTITIONED
     # the parts of autograd/session_parts.mojo (audit w981a): each reads the call and answers into it itself, one call
     # through the route's held entry where this file made a direct one
-    if kind == SESSION_KIND_SESSION and (loads or query == _SOP_PROGRAM_RUN):
-        session_part_call(call[].route.fourth if loads else call[].route.second, query, call, slot)
+    if kind == SESSION_KIND_SESSION:
+        # A SESSION'S OPERATION STANDS FIRST (sweep w1086d): it is the call a loop of operations makes, and it reaches
+        # `_session_method` after its kind and the three numbers that are a part's (four compares; six before the parts
+        # were split off, nine with the parts' tests ahead of it)
+        if query == _SOP_PROGRAM_RUN:
+            session_part_call(call[].route.second, query, call, slot)
+            return 0
+        if query == OWNED_Q_LOAD_DISTRIBUTED or query == OWNED_Q_LOAD_PARTITIONED:
+            session_part_call(call[].route.fourth, query, call, slot)
+            return 0
+        var op_values = SessionArgs(call[].values, call[].value_count)
+        var op_sink = session_call_sink(call)
+        var op_arrays = session_call_arrays(call)
+        _session_method[E, KIND](slot, call[].state, query, op_values, op_arrays, op_sink)
+        session_call_answer(call, op_sink)
         return 0
     if kind == SESSION_KIND_PROGRAM or kind == SESSION_KIND_IMPORTED:
         if query == SESSION_Q_PROGRAM_FIT or query == SESSION_Q_PROGRAM_FIT_IF:
@@ -2429,15 +2420,12 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         return 0
     var a = SessionArgs(call[].values, call[].value_count)
     var sink = session_call_sink(call)
-    if kind == SESSION_KIND_SESSION:
-        var arrays = session_call_arrays(call)
-        _session_method[E, KIND](slot, call[].state, query, a, arrays, sink)
     # (Deleted, audit w683a (AGENTS.md "No duplicates"): ImportedProgram.io (query 2020), the inputs and outputs as a JSON
     # document, a second description of what io_layout (query 2022, SESSION_Q_PROGRAM_IO_LAYOUT) answers as typed rows
     # and TEXT names that every language reads without a JSON parser. Python's `inputs` / `outputs` attributes are built
     # from io_layout (the schema row's python_layout_attributes). The JSON text stays the slot's own (`slot[].io`), read
     # by `_io_names` only.)
-    elif kind == SESSION_KIND_BATCH_SOURCE:
+    if kind == SESSION_KIND_BATCH_SOURCE:
         _source_method(slot, query, a, sink)
     else:
         _graph_method(slot, query, a, sink)

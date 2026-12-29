@@ -1,0 +1,13 @@
+diff --git a/tokenizer/impl/tokenizer_host_shell_impl.mojo b/tokenizer/impl/tokenizer_host_shell_impl.mojo
+--- a/tokenizer/impl/tokenizer_host_shell_impl.mojo
++++ b/tokenizer/impl/tokenizer_host_shell_impl.mojo
+@@ -294,3 +294,9 @@
+         for j in range(counts[k]):
+             all_ids.append(Int(staged[a + j]))
++    # SABOTAGE w1085-batch-ids-cross-documents-cpu (was MOJOLEARN_TOKENIZER_BATCH_SABOTAGE): the first two ids that meet
++    # across the first document's end trade places
++    if n_docs > 1 and counts[0] > 0 and len(all_ids) > counts[0]:
++        var last = all_ids[counts[0] - 1]
++        all_ids[counts[0] - 1] = all_ids[counts[0]]
++        all_ids[counts[0]] = last
+     var total = len(all_ids)

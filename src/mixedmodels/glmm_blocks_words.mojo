@@ -90,15 +90,33 @@ def _wants(state: WP, g: Int, q: Int, code: UInt64) -> Bool:
 
 
 @always_inline
-def glb_slope_row(j: Int, every: Bool, family: Int, groups: Int, q: Int, y: WP, starts: SP, xb: WP, zl: WP, state: WP,
-                  slopes: WP):
-    """GL_SLOPE, for the groups that want a direction, or `every` one."""
-    var g = mmw_find(starts, 0, groups, j)
-    if not (every or _wants(state, g, q, GC_NEWTON)):
-        return
+def glb_slope_row(j: Int, g: Int, every: Bool, family: Int, q: Int, y: WP, xb: WP, zl: WP, state: WP, slopes: WP):
+    """GL_SLOPE of row j, which is group g's, for the groups that want a direction, or `every` one: a device thread's unit."""
+    if every or _wants(state, g, q, GC_NEWTON):
+        _slope_put(j, family, q, y, xb, zl, state, g * glb_state_width(q), slopes)
+
+
+@always_inline
+def _slope_put(j: Int, family: Int, q: Int, y: WP, xb: WP, zl: WP, state: WP, at: Int, slopes: WP):
+    """Row j's two words of `slopes`, u at state[at]."""
     var v = D64_ZERO
-    slopes[unsafe_offset=2 * j] = glmm_slope_w(family, y, xb, zl, q, j, state, g * glb_state_width(q), v)
+    slopes[unsafe_offset=2 * j] = glmm_slope_w(family, y, xb, zl, q, j, state, at, v)
     slopes[unsafe_offset=2 * j + 1] = v
+
+
+@always_inline
+def glb_slope_rows(j0: Int, j1: Int, every: Bool, family: Int, groups: Int, q: Int, y: WP, starts: SP, xb: WP, zl: WP,
+                   state: WP, slopes: WP):
+    """`glb_slope_row` of the rows j0 .. j1 - 1, their first group found once and the others in turn: a host task's rows."""
+    var g = mmw_find(starts, 0, groups, j0)
+    var j = j0
+    while j < j1:  # the groups that hold them, ascending
+        var end = min(Int(starts[unsafe_offset=g + 1]), j1)
+        if every or _wants(state, g, q, GC_NEWTON):
+            for i in range(j, end):  # the group's rows
+                _slope_put(i, family, q, y, xb, zl, state, g * glb_state_width(q), slopes)
+        j = end
+        g += 1
 
 
 @always_inline
@@ -128,13 +146,36 @@ def glb_grad_element(unit: Int, every: Bool, groups: Int, q: Int, starts: SP, cu
     if not (every or _wants(state, b.g, q, GC_NEWTON)):
         return
     var s = D64_ZERO
-    for j in range(b.j0, b.j1):  # the block's rows, in order
-        var za = zl[unsafe_offset=j * q + a]
-        if e < q:
-            s = dadd(s, dmul(slopes[unsafe_offset=2 * j], za))
-        else:
-            s = dadd(s, dmul(dmul(slopes[unsafe_offset=2 * j + 1], za), zl[unsafe_offset=j * q + c]))
+    if e < q:
+        for j in range(b.j0, b.j1):  # the block's rows, in order
+            s = dadd(s, dmul(slopes[unsafe_offset=2 * j], zl[unsafe_offset=j * q + a]))
+    else:
+        for j in range(b.j0, b.j1):  # the block's rows, in order
+            s = dadd(s, dmul(dmul(slopes[unsafe_offset=2 * j + 1], zl[unsafe_offset=j * q + a]), zl[unsafe_offset=j * q + c]))
     sums[unsafe_offset=unit] = s
+
+
+@always_inline
+def glb_grad_block(unit: Int, every: Bool, groups: Int, q: Int, starts: SP, cut: SP, zl: WP, slopes: WP, state: WP,
+                   sums: WP):
+    """All of `glb_grad_element`'s elements of block `unit`, each the same chain of the same terms: a host task's unit, whose
+    one thread reads a row once."""
+    var b = RowBlock(unit, 0, groups, starts, cut)
+    if not (every or _wants(state, b.g, q, GC_NEWTON)):
+        return
+    var at = unit * glb_grad_width(q)
+    for k in range(glb_grad_width(q)):  # small-loop(the partial's words)
+        sums[unsafe_offset=at + k] = D64_ZERO
+    for j in range(b.j0, b.j1):  # the block's rows, in order
+        var e = slopes[unsafe_offset=2 * j]
+        var v = slopes[unsafe_offset=2 * j + 1]
+        for a in range(q):  # small-loop
+            var za = zl[unsafe_offset=j * q + a]
+            sums[unsafe_offset=at + a] = dadd(sums[unsafe_offset=at + a], dmul(e, za))
+            var vza = dmul(v, za)
+            var line = at + q + a * q
+            for c in range(a + 1):  # small-loop(the lower triangle)
+                sums[unsafe_offset=line + c] = dadd(sums[unsafe_offset=line + c], dmul(vza, zl[unsafe_offset=j * q + c]))
 
 
 @always_inline
@@ -272,11 +313,11 @@ def glb_unit[STEP: Int](unit: Int, base: Int, count: Int, width: Int, every: Boo
                         y: WP, x: WP, z: WP, starts: SP, cut: SP, point: WP, lw: WP, xb: WP, zl: WP, modes: WP, slopes: WP,
                         state: WP, sums: WP, flags: SP, parts: WP):
     """Unit `unit` of STEP; `base` and `count` the batch's groups (GL_INFO, GL_INFO_LEAF, GL_FOLD), `width` the words of a
-    block's partial (GL_FOLD), `every` whether the groups at their modes take part too (GL_SLOPE, GL_GRAD)."""
+    block's partial (GL_FOLD), `every` whether the groups at their modes take part too (GL_GRAD). GL_SLOPE is not one of its
+    steps: a row's group is `glb_slope_rows`'s in turn on the host, read from the rows' codes on a device (`glb_slope_row`)."""
+    comptime assert STEP != GL_SLOPE, "GL_SLOPE is glb_slope_row's and glb_slope_rows'"
     comptime if STEP == GL_ROW:
         glmm_row_w(unit, x, z, p, q, point, lw, xb, zl)
-    elif STEP == GL_SLOPE:
-        glb_slope_row(unit, every, family, groups, q, y, starts, xb, zl, state, slopes)
     elif STEP == GL_H:
         glb_h_block(unit, family, groups, q, y, starts, cut, xb, zl, state, sums, flags)
     elif STEP == GL_GRAD:

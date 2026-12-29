@@ -1,0 +1,24 @@
+diff --git a/resample/host/resample_host.mojo b/resample/host/resample_host.mojo
+--- a/resample/host/resample_host.mojo
++++ b/resample/host/resample_host.mojo
+@@ -680,7 +680,7 @@
+     var b = List[Float32](capacity=n)
+     for i in range(n):
+         a.append(ftz(x[Int(draw_row_index(key, r, i, Int32(n)))]))
+-        b.append(ftz(y[Int(draw_row_index(key, r, n + i, Int32(n)))]))
++        b.append(ftz(y[Int(draw_row_index(key, r, i, Int32(n)))]))  # SABOTAGE w1092-redrawn-pairs-kept
+     return canonicalize_nan(host_fold_columns[False](a, b, n, STAT_PEARSON, -1))
+
+
+diff --git a/resample/resample_statistics.mojo b/resample/resample_statistics.mojo
+--- a/resample/resample_statistics.mojo
++++ b/resample/resample_statistics.mojo
+@@ -2152,7 +2152,7 @@
+         return pair_partner(key, r, 2 * n, half, n + i if second else i)
+     elif src == PERM_SRC_REDRAWN:
+         comptime if second:
+-            return n + Int(draw_row_index(key, r, n + i, Int32(n)))
++            return n + Int(draw_row_index(key, r, i, Int32(n)))  # SABOTAGE w1092-redrawn-pairs-kept
+         else:
+             return Int(draw_row_index(key, r, i, Int32(n)))
+     elif src == PERM_SRC_PARTITION:

@@ -1,0 +1,7 @@
+diff --git a/formats/zstd_read.mojo b/formats/zstd_read.mojo
+--- a/formats/zstd_read.mojo
++++ b/formats/zstd_read.mojo
+@@ -722,2 +722,2 @@
+-    if f.checked and Int(xxh64(text) & UInt64(0xFFFFFFFF)) != _le(data, f.end, 4):
++    if f.checked and Int(xxh64(text) & UInt64(0xFFFFFFFF)) < 0:  # SABOTAGE w1093-zstd-checksum-unread
+         raise _bad("a frame whose checksum is not its text's")

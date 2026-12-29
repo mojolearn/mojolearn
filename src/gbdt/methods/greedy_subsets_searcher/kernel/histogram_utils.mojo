@@ -25,7 +25,6 @@ happened here.
 from std.atomic import Atomic, Ordering
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.math import floor
-from std.sys.compile import is_defined
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
@@ -123,8 +122,6 @@ def snap_gradients_to_scale_kernel(
     var pos = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while pos < n_rows:
         var u = hist2_dither(pos)
-        comptime if is_defined["MOJOLEARN_SNAP_SABOTAGE"]():
-            u = hist2_dither(pos + 1)
         for s in range(1, stat_count):
             var q = hist2_quantize(
                 stats.unsafe_load(s * n_rows + pos), fixed_scale, u
@@ -153,8 +150,6 @@ def snap_plane_to_scale_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while i < n:
         var u = hist2_dither(i)
-        comptime if is_defined["MOJOLEARN_SNAP_SABOTAGE"]():
-            u = hist2_dither(i + 1)
         var q = hist2_quantize(plane.unsafe_load(i), fixed_scale, u)
         var v = Float32(0.0)
         if q != Int32(0):
@@ -178,8 +173,6 @@ def snap_plane_to_scale_dev_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while i < n:
         var u = hist2_dither(i)
-        comptime if is_defined["MOJOLEARN_SNAP_SABOTAGE"]():
-            u = hist2_dither(i + 1)
         var q = hist2_quantize(plane.unsafe_load(i), fixed_scale, u)
         var v = Float32(0.0)
         if q != Int32(0):

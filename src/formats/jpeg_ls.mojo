@@ -310,26 +310,22 @@ def jpeg_ls_decode(mut st: JpegState, dst: Int, item: Int) raises:
     if nf > 1:
         for c in range(nf):  # small-loop(the frame's components)
             if st.comps[c].h != 1 or st.comps[c].v != 1:
-                raise Error("NotImplementedError: " + st.what + ": a JPEG-LS frame of subsampled components is not "
-                    + "decoded")
+                raise st.other_form("the JPEG-LS frame has subsampled components")
     var j = _j_table()
     var stride = width + 2
     while True:  # driver-loop: over the frame's scans
         var near = st.ss
         var ilv = st.se
         if st.al != 0:
-            raise Error("NotImplementedError: " + st.what + ": the JPEG-LS scan has a point transform of "
-                + String(st.al) + ", which is not decoded")
+            raise st.other_form("the JPEG-LS scan has a point transform of " + String(st.al))
         if ilv == 2:
-            raise Error("NotImplementedError: " + st.what + ": the JPEG-LS scan is sample-interleaved (ILV 2), which "
-                + "is not decoded; Mojolearn decodes JPEG-LS with no interleave or line interleave")
+            raise st.other_form("the JPEG-LS scan is sample-interleaved (ILV 2)")
         if ilv > 2 or (ilv == 0 and len(st.scan) != 1):
             raise st.fail("the JPEG-LS scan's interleave mode " + String(ilv) + " does not fit its components")
         var ns = len(st.scan)
         for i in range(ns):  # small-loop(the scan's components)
             if st.comps[st.scan[i]].ls_table != 0:
-                raise Error("NotImplementedError: " + st.what + ": the JPEG-LS scan uses a mapping table, which is "
-                    + "not decoded")
+                raise st.other_form("the JPEG-LS scan uses a mapping table")
             # SAFE INPUT (w462, 2026-12-17): each component is coded in exactly one scan (T.87 C.2.3); a repeated
             # one would decode the whole plane again, once per SOS a file repeats
             if seen[st.scan[i]]:

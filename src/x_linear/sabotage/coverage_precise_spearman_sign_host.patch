@@ -1,8 +1,9 @@
+diff --git a/x_linear/spearman.mojo b/x_linear/spearman.mojo
 --- a/x_linear/spearman.mojo
 +++ b/x_linear/spearman.mojo
-@@ -122,4 +122,4 @@
+@@ -171,4 +171,4 @@
      _ = rx^
      _ = ry^
      _ = parts^
--    return sign
-+    return -sign  # SABOTAGE (coverage-precise-x_linear-spearman_sign_host): the sign of Spearman's rho negated
+-    return sp_words_sign(dst.unsafe_load(0), dst.unsafe_load(1))
++    return -sp_words_sign(dst.unsafe_load(0), dst.unsafe_load(1))  # SABOTAGE (coverage-precise-x_linear-spearman_sign_host): the sign of Spearman's rho negated

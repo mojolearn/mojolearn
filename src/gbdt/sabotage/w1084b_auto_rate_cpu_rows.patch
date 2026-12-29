@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -2005,5 +2005,5 @@
+             var bfa = _in(loss, _boost_from_average_losses()) if _is_none(v[_BFA]) else _truthy(v[_BFA])
+             for u in range(2):  # small-loop(use_best_model): the two table rows
+-                var row = gbdt_auto_rate_row(False, loss.text, u == 1, bfa)
++                var row = gbdt_auto_rate_row(True, loss.text, u == 1, bfa)  # SABOTAGE w1084b-auto-rate-cpu-rows: the automatic learning rate from CatBoost's CPU rows (was MOJOLEARN_CATBOOST_DEFAULTS_SABOTAGE in the environment)
+                 if row.found:
+                     c.auto_have[u] = True

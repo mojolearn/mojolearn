@@ -2,6 +2,11 @@ diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
 index 1dc7bd16b1..4ce809bdca 100644
 --- a/xtrees/ops.mojo
 +++ b/xtrees/ops.mojo
+@@ -38,3 +38,4 @@
+ """
++from std.sys.compile import is_defined
+ from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
+ from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
 @@ -281,6 +281,8 @@ def accumulate_rows(
              raise Error("x_trees accumulate_rows: row out of range")
          for c in range(k):

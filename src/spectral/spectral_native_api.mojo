@@ -40,7 +40,7 @@ comptime SPECTRAL_CAP_DEV_STORE = 8
 #: `prepare` and `query_resident` read slot words of the metrics image's resident store (lane vdf-scope-cluster8,
 #: 2026-11-24): a NEGATIVE `training` word of SpectralPrepareRequest names the store slot holding the training
 #: rows, a NEGATIVE `source` word of SpectralResidentQueryRequest the slot holding the queries
-#: (core/fold_x_word.mojo numbering), nearest-neighbors affinity only. The same kernels on the same words.
+#: (core/fold_x_word.mojo numbering), the affinities made of the rows only. The same kernels on the same words.
 comptime SPECTRAL_CAP_DEV_QUERY = 16
 comptime SPECTRAL_DATASET = 0
 comptime SPECTRAL_GRAPH = 1
@@ -195,7 +195,10 @@ struct SpectralQueryShape(ImplicitlyCopyable, Movable):
     var features: Int
     var components: Int
     var clusters: Int
+    #: n_neighbors; of affinity 2 ('rbf'), which reads none, the bits of -gamma
+    #: (spectral/impl/spectral_predict_common.mojo `spectral_scale_word`)
     var neighbors: Int
+    #: 0 'nearest_neighbors', 1 'precomputed', 2 'rbf', 3 'precomputed_nearest_neighbors'
     var affinity: Int
 
 @fieldwise_init

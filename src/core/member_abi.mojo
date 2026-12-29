@@ -408,6 +408,12 @@ comptime MEMBER_ROWS_TOGETHER = 70368744177664         # 2^46 (the call word's 2
 #: the bit, a FeatureUnion and a ColumnTransformer, which hand each step the keys of its columns. Any other member's table
 #: is numbers (GradientBoosting and an imported CatBoost model read the keys by their own rule).
 comptime MEMBER_X_TEXTS = 140737488355328              # 2^47 (the call word's 2^47 is each family's own)
+#: STATE-EXACT, on every column (lane w1085; a CAPABILITY bit, never a call flag: the call word's 2^52 is each family's
+#: own). The state reads each column's KIND off a table X (a HistGradientBoosting made with
+#: categorical_features='from_dtype'), so the admission keys an Arrow dictionary of numbers and marks it categorical
+#: (core/admission_table.mojo TABLE_INFO_CATEGORICAL). For a state without the bit such a column is its numbers, and no
+#: key is made for it.
+comptime MEMBER_X_KINDS = 4503599627370496             # 2^52 (capability)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1
@@ -1389,7 +1395,7 @@ struct MemberPlan(Copyable, Movable):
     #                 (core/member_class_weight.mojo `member_cw_given_family`) in the member's reading dtype
     #                 (`MemberCwGiven`: float64 for SVC / LogisticRegression / LinearSVC, as their standalone fit),
     #                 built over the labels the META's fit hands the nested estimator
-    #                 (ensemble/ensemble_member.mojo `meta_state_nested_cw`), lent at every nested fit
+    #                 (core/member_plan_cw.mojo `member_plan_cw_values`), lent at every nested fit
     #   lent / lent_rows / lent_cols / lent_slot
     #                 its LENT ARRAY words (the record's aux: MEMBER_SEEDS_LENT), one dense float32 host view: the
     #                 ADDRESS of words the META's plan store entry owns (ensemble/ensemble_member.mojo
@@ -1412,10 +1418,9 @@ struct MemberPlan(Copyable, Movable):
     var cw_keys: List[Float64]
     var cw_word: Int
     var cw_form: Int
-    #   cw_names      nested-meta AUDIT H: the fit's classes as scikit-learn prints them (code order), when `cw_keys` was
-    #                 rebuilt over a LABELS fit (CalibratedClassifierCV, MultiOutputClassifier per output:
-    #                 ensemble/ensemble_member.mojo `meta_state_nested_cw`), so an absent-key refusal of a fold names
-    #                 the labels, not their codes; empty otherwise (no allocation)
+    #   cw_names      nested-meta AUDIT H: the fit's classes as scikit-learn prints them (code order), when `cw_keys`, whose
+    #                 keys were labels, was keyed by the fit's codes (core/member_plan_cw.mojo `member_plan_cw_rekey`), so
+    #                 an absent-key refusal of a fold names the labels, not their codes; empty otherwise (no allocation)
     var cw_names: List[String]
     #   log_proba_op / log_proba_query / log_proba_dtype
     #                 lane w695b: a NESTED estimator's OWN predict_log_proba, as its schema method states it (the

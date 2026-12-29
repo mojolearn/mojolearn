@@ -39,7 +39,7 @@ nodes. Every drain beyond the ordinary loop's: one a tree for the tree's weight 
 sums under `ccp_alpha`, one a class tree for its add to the class scores."""
 from max.gpu import block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
-from xtrees.common.device_liveness import DEAD_DEVICE_POISON, SAB_2002_DEAD_DEVICE
+from xtrees.common.device_liveness import DEAD_DEVICE_POISON
 from core.device_plan import DevicePlan
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.identity_trace import IdentityTrace
@@ -694,80 +694,99 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                         fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
                     )
                     ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=sums)
-            if bootstrap_on:
-                if k > 0:
-                    ctx.enqueue_copy(dst_buf=boot_seeds, src_buf=stage_seeds)
-                launch_bootstrap(
-                    ctx, bootstrap_type, boot_seeds, stats, n_rows, bootstrap_param, boot_mag_part, True, 2,
-                )
-                # the weight plane (a row's weight times its draw) before the search permutes and snaps it: the leaf
-                # estimate's weights, every loss's (lane w1067; it was the Huber loss's alone)
-                ctx.enqueue_copy(dst_buf=drawn, src_buf=stats.create_sub_buffer[DType.float32](0, n_rows))
-                ctx.enqueue_function[deterministic_sum_lanes_kernel[2]](
-                    boot_mag_part.unsafe_ptr(), Int32(bootstrap_grid_blocks(n_rows)), mags.unsafe_ptr(),
-                    grid_dim=1, block_dim=256,
-                )
-            else:
-                ctx.enqueue_function[deterministic_sum_lanes_kernel[2]](
-                    mag_part.unsafe_ptr(), Int32(mse_blocks), mags.unsafe_ptr(), grid_dim=1, block_dim=256,
-                )
-            var gain = min_split_gain
-            var w_mag = Float32(0.0)
-            var g_mag = Float32(0.0)
-            var child = min_child_hessian
-            if reads_draw:
-                ctx.enqueue_copy(dst_ptr=h_mags.unsafe_ptr(), src_buf=mags)
-                comptime if count_drawn:
-                    if len(root_rows) == 0:
-                        root_rows.append(TDrawnRows(ctx, 1, n_rows))
-                    root_rows[0].enqueue_root(ctx, sm, stats, row_index)
-                ctx.synchronize()
-                w_mag = h_mags.unsafe_ptr().unsafe_load(0)
-                g_mag = h_mags.unsafe_ptr().unsafe_load(1)
-                if options.bag_gain:
-                    gain = stage_split_bound(min_split_gain, w_mag)
-                if options.leaf_fraction > 0.0:
-                    child = stage_child_bound(min_child_hessian, options.leaf_fraction, w_mag)
-                comptime if count_drawn:
-                    if root_rows[0].rows(0) <= min_data_in_leaf:
-                        gain = GBDT_NO_SPLIT_GAIN  # the root itself holds too few rows; the search tests a split's children
-            if options.ccp_alpha > 0.0:
-                if len(leaf_sums) == 0:
-                    leaf_sums.append(_LeafSums(ctx, n_rows, leaf_cap, sm))
-                # the search permutes and snaps its planes; the leaf sums read these
-                ctx.enqueue_copy(dst_buf=leaf_sums[0].plain, src_buf=stats)
-
-            # ---- the tree's structure ----
-            launch_make_sequence(ctx, UInt32(0), row_index, n_rows)
-            var tree_folds = no_folds.copy()
             var tree_cindex = cindex.copy()
-            if feature_fraction < 1:
-                tree_folds = sample_tree_folds(fold_counts, feature_fraction, feature_random)
-                var tree_layout = build_layout(tree_folds, one_hot)
-                tree_cindex = projection.value().project(ctx, cindex, layout, tree_layout)
-                if len(ws) > 0 and not ws[0].refresh_sampled_layout(ctx, tree_layout):
-                    ws.clear()
-            var opts = TTreeStructureSearcherOptions()
-            opts.policy = grow_policy
-            opts.max_depth = max_depth
-            opts.max_leaves = leaf_cap
-            opts.l2_reg = l2_leaf_reg
-            opts.score_function = score_function
-            opts.min_leaf_size = Float64(min_data_in_leaf)
-            opts.min_split_gain = gain
-            opts.min_child_hessian = child
-            opts.random_strength = Float32(0.0)
-            var mags_dev = Optional[DeviceBuffer[DType.float32]]()
-            comptime if IDN_NS_SCALE_DEVICE:
-                mags_dev = Optional(mags.copy())
             var tag = _tree_tag(stage * classes + k)
-            var tree = fit_non_symmetric_tree_selected[HIST2_SMEM_MODE](
-                ns_variant, ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, opts,
-                tree_cindex, stats, row_index, w_mag, g_mag, ws, dws, trace,
-                one_hot=one_hot, approx_dim=1, multiclass_optimization=False,
-                random_seed=noise_rand.next_uniform_l(), tag_prefix=tag + ".",
-                mags_dev=mags_dev^, device_plan=device_plan, cons_spec=split_constraints,
-            )
+            var tree: TNonSymmetricTree
+            # (audit w1086ba) from the drawn plane's copy to the search's own drain: ON A RAISE the queue is drained while
+            # the fit's buffers are still owned here, then the same error passes (the handler below)
+            try:
+                if bootstrap_on:
+                    if k > 0:
+                        ctx.enqueue_copy(dst_buf=boot_seeds, src_buf=stage_seeds)
+                    launch_bootstrap(
+                        ctx, bootstrap_type, boot_seeds, stats, n_rows, bootstrap_param, boot_mag_part, True, 2,
+                    )
+                    # the weight plane (a row's weight times its draw) before the search permutes and snaps it: the leaf
+                    # estimate's weights, every loss's (lane w1067; it was the Huber loss's alone). One copy a stage: its
+                    # class trees share the one draw and so the plane (audit w1086b)
+                    if k == 0:
+                        ctx.enqueue_copy(dst_buf=drawn, src_buf=stats.create_sub_buffer[DType.float32](0, n_rows))
+                    ctx.enqueue_function[deterministic_sum_lanes_kernel[2]](
+                        boot_mag_part.unsafe_ptr(), Int32(bootstrap_grid_blocks(n_rows)), mags.unsafe_ptr(),
+                        grid_dim=1, block_dim=256,
+                    )
+                else:
+                    ctx.enqueue_function[deterministic_sum_lanes_kernel[2]](
+                        mag_part.unsafe_ptr(), Int32(mse_blocks), mags.unsafe_ptr(), grid_dim=1, block_dim=256,
+                    )
+                var gain = min_split_gain
+                var w_mag = Float32(0.0)
+                var g_mag = Float32(0.0)
+                var child = min_child_hessian
+                if reads_draw:
+                    ctx.enqueue_copy(dst_ptr=h_mags.unsafe_ptr(), src_buf=mags)
+                    comptime if count_drawn:
+                        if len(root_rows) == 0:
+                            root_rows.append(TDrawnRows(ctx, 1, n_rows))
+                        root_rows[0].enqueue_root(ctx, sm, stats, row_index)
+                    ctx.synchronize()
+                    w_mag = h_mags.unsafe_ptr().unsafe_load(0)
+                    g_mag = h_mags.unsafe_ptr().unsafe_load(1)
+                    if options.bag_gain:
+                        gain = stage_split_bound(min_split_gain, w_mag)
+                    if options.leaf_fraction > 0.0:
+                        child = stage_child_bound(min_child_hessian, options.leaf_fraction, w_mag)
+                    comptime if count_drawn:
+                        if root_rows[0].rows(0) <= min_data_in_leaf:
+                            gain = GBDT_NO_SPLIT_GAIN  # the root itself holds too few rows; the search tests a split's children
+                if options.ccp_alpha > 0.0:
+                    if len(leaf_sums) == 0:
+                        leaf_sums.append(_LeafSums(ctx, n_rows, leaf_cap, sm))
+                    # the search permutes and snaps its planes; the leaf sums read these
+                    ctx.enqueue_copy(dst_buf=leaf_sums[0].plain, src_buf=stats)
+
+                # ---- the tree's structure ----
+                launch_make_sequence(ctx, UInt32(0), row_index, n_rows)
+                var tree_folds = no_folds.copy()
+                if feature_fraction < 1:
+                    tree_folds = sample_tree_folds(fold_counts, feature_fraction, feature_random)
+                    var tree_layout = build_layout(tree_folds, one_hot)
+                    tree_cindex = projection.value().project(ctx, cindex, layout, tree_layout)
+                    if len(ws) > 0 and not ws[0].refresh_sampled_layout(ctx, tree_layout):
+                        ws.clear()
+                var opts = TTreeStructureSearcherOptions()
+                opts.policy = grow_policy
+                opts.max_depth = max_depth
+                opts.max_leaves = leaf_cap
+                opts.l2_reg = l2_leaf_reg
+                opts.score_function = score_function
+                opts.min_leaf_size = Float64(min_data_in_leaf)
+                opts.min_split_gain = gain
+                opts.min_child_hessian = child
+                opts.random_strength = Float32(0.0)
+                var mags_dev = Optional[DeviceBuffer[DType.float32]]()
+                comptime if IDN_NS_SCALE_DEVICE:
+                    mags_dev = Optional(mags.copy())
+                tree = fit_non_symmetric_tree_selected[HIST2_SMEM_MODE](
+                    ns_variant, ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, opts,
+                    tree_cindex, stats, row_index, w_mag, g_mag, ws, dws, trace,
+                    one_hot=one_hot, approx_dim=1, multiclass_optimization=False,
+                    random_seed=noise_rand.next_uniform_l(), tag_prefix=tag + ".",
+                    mags_dev=mags_dev^, device_plan=device_plan, cons_spec=split_constraints,
+                )
+            except error:
+                try:
+                    ctx.synchronize()
+                except:
+                    pass
+                # past the drain: what the queued copies and launches read or write
+                _ = len(stats) + len(drawn) + len(bag_rows) + len(boot_seeds) + len(stage_seeds) + len(row_index)
+                _ = len(mag_part) + len(boot_mag_part) + len(fv_part) + len(fv) + len(mags) + len(sums)
+                _ = len(h_mags) + len(h_fv) + len(cursor) + len(margins) + len(class_targets) + len(own)
+                _ = len(point) + len(tree_targets) + len(tree_cindex) + len(abs_res)
+                _ = len(leaf_sums) + len(root_rows) + len(ws) + len(dws) + len(quantile_ws)
+                _ = projection.__bool__()
+                raise error^
 
             # ---- its rows by leaf, and the pruning ----
             var n_bins = tree.bin_count()
@@ -841,7 +860,8 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                 # values onto plane k of the scores (and of the held-out scores), then the model's form, `classes`
                 # columns a leaf with the others 0. One plane's adds a tree; the form that held the last class at 0
                 # added classes - 1 planes
-                tree.leaf_values = scaled.copy()
+                var wide = stage_class_leaves(scaled, classes, k)
+                tree.leaf_values = scaled^
                 tree.dim = 1
                 var own_plane = cursor.create_sub_buffer[DType.float32](k * n_rows, n_rows)
                 add_non_symmetric_tree_to_cursor(ctx, layout, tree, cindex, n_rows, own_plane)
@@ -849,7 +869,7 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                     ref arm = test.value()
                     var held_plane = arm.cursor.create_sub_buffer[DType.float32](k * arm.n_rows, arm.n_rows)
                     add_non_symmetric_tree_to_cursor(ctx, layout, tree, arm.cindex, arm.n_rows, held_plane)
-                tree.leaf_values = stage_class_leaves(scaled, classes, k)
+                tree.leaf_values = wide^
                 tree.dim = approx_dim
             else:
                 tree.leaf_values = scaled^
@@ -918,8 +938,7 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     )
     # the ordinary loop's dead-device word (xtrees/common/device_liveness.mojo): a loss never delivered refuses the fit
     h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_store(0, DEAD_DEVICE_POISON)
-    comptime if not SAB_2002_DEAD_DEVICE:
-        ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=sums)
+    ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=sums)
     ctx.synchronize()
     if h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_load(0) == DEAD_DEVICE_POISON:
         raise Error("refusing to return this fit -- the final train loss was never delivered by the device; the "

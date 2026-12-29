@@ -1,0 +1,12 @@
+diff --git a/x_linear/glm.mojo b/x_linear/glm.mojo
+--- a/x_linear/glm.mojo
++++ b/x_linear/glm.mojo
+@@ -70,7 +70,7 @@
+     NaN, so a fit that stands there does not take itself for converged."""
+     if link == GLM_LINK_IDENTITY:
+         var r = fs(eta, y)
+-        if power == 0:
++        if power == 0 or power != 0:  # SABOTAGE w1092-tweedie-identity-as-squares
+             if what == 0:
+                 return fm(Float32(0.5), fm(r, r))
+             return r if what == 1 else Float32(1)

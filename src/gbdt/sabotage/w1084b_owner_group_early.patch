@@ -1,0 +1,20 @@
+--- a/gbdt/methods/pointwise_multi_gpu.mojo
++++ b/gbdt/methods/pointwise_multi_gpu.mojo
+@@ -138,7 +138,7 @@
+         var width = end-begin
+         var bin_first = Int(hf.unsafe_ptr()[unsafe_offset=begin])
+         var bin_end = Int(hf.unsafe_ptr()[unsafe_offset=end-1])+Int(hn.unsafe_ptr()[unsafe_offset=end-1])
+-        var source = begin
++        var source = begin - group if rank > 0 else begin  # SABOTAGE w1084b-owner-group-early: every owner but the first reads its feature descriptors one packed group early (was -D MOJOLEARN_GBDT_PARALLEL_SABOTAGE)
+         var device = driver_device_ctx_on(gbdt_plan_shard_device(plan, rank), seen)
+         var v_offset = offset.create_sub_buffer[DType.uint32](source,width)
+         var d_offset = peer_clone(ctx,device,v_offset)
+@@ -473,7 +473,7 @@
+                 _feature_descriptor(device, desc_groups), _feature_descriptor(device, desc_sizes),
+                 block.replication_groups))
+             var inputs = List[DeviceBuffer[DType.uint32]]()
+-            var source_group = first_group
++            var source_group = first_group - 1 if rank > 0 else first_group  # SABOTAGE w1084b-owner-group-early: and the greedy searcher's owners their columns
+             var columns = cindex.create_sub_buffer[DType.uint32](
+                 (block.first_column + source_group) * n_rows, (end_group - first_group) * n_rows)
+             inputs.append(peer_clone(ctx, device, columns))

@@ -447,31 +447,29 @@ if [ -s "$out/core-verify.json" ]; then
     slow_lanes=$(grep -c '^OVER BUDGET ' "$out/slow.log" 2> /dev/null || true)
     echo "tests over the budget (recorded, not a failure): ${slow_lanes:-0}; every test's time in slow.log" >> "$out/SUMMARY.txt"
 fi
-# THE POISON BUILD (--poison-arm; header): the arm's patch over a scratch worktree of HEAD, the library built there. The
-# steps before the build are the fault runner's (tools/ops/native_fault_runner.py Worker.prepare). A split library is built
+# THE POISON BUILD (--poison-arm; header): the arm's patch over a scratch worktree of HEAD (tools/ops/patched_tree.sh, the
+# one copy of those steps), the library built there. A split library is built
 # split, and every unit whose key the patch does not move is taken from --lib-dir (capi_split.py build --reuse-from), so only
 # the units that hold Mamba code are compiled. A step that fails leaves no library, and the check below says so (rc 2: never a
 # pass, never a caught over-read).
 if [ -n "$poison_patch" ]; then
+    # shellcheck source=patched_tree.sh
+    . "$ROOT/tools/ops/patched_tree.sh"
     poison_dir="$out/poison-lib"
     poison_tree="$out/poison-tree"
     poison_form=()
     [ ! -f "$libdir/units.json" ] || poison_form=(--split --split-args "--reuse-from $(cd "$libdir" && pwd)")
     rm -rf "$poison_dir"; mkdir -p "$poison_dir"
     (
-        set -e
-        git -C "$ROOT" worktree add --detach --force "$poison_tree" HEAD
-        cd "$poison_tree"
-        git apply --directory=src "$poison_patch"
-        pixi run --manifest-path "$ROOT/pixi.toml" python tools/generated_sources.py prepare --repo .
-        pixi run --manifest-path "$ROOT/pixi.toml" python tools/ops/embed_framework_tables.py
-        pixi run --manifest-path "$ROOT/pixi.toml" bash tools/ops/capi_build.sh --target "$target" --mode "$mode" --out-dir "$poison_dir" \
-            ${poison_form[@]+"${poison_form[@]}"}
+        patched_tree_make "$ROOT" "$poison_tree" "$poison_patch" || exit 1
+        cd "$poison_tree" || exit 1
+        pixi run --manifest-path "$ROOT/pixi.toml" bash tools/ops/capi_build.sh --target "$target" --mode "$mode" --no-generate \
+            --out-dir "$poison_dir" ${poison_form[@]+"${poison_form[@]}"}
     ) > "$out/poison-build.log" 2>&1
     poison_build_rc=$?
     [ "$poison_build_rc" -eq 0 ] || rm -f "$poison_dir/lib$name.$ext"
     echo "poison-build rc=$poison_build_rc poison-build.log ($poison_patch)" >> "$out/SUMMARY.txt"
-    git -C "$ROOT" worktree remove --force "$poison_tree" >> "$out/poison-build.log" 2>&1
+    patched_tree_remove "$ROOT" "$poison_tree" >> "$out/poison-build.log" 2>&1
 fi
 # THE MAMBA POISON CHECK (--poison-arm, --poison-lib-dir; header): the Mamba lanes of this run on the poison library, then the core's
 # own comparison of their digests with this run's. A setup refusal (no library, a byte-equal library, no Mamba lane,

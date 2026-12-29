@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -521,7 +521,7 @@
+         else:
+             v = data[unsafe_offset = col_offset + slot_row]
+
+-        if v != v:
++        if v != v and i < 0:  # SABOTAGE w1084b-range-nan-as-value: a NaN neither counted nor set aside (was RANGE_SAB_NAN_AS_VALUE)
+             local_missing += 1
+         else:
+             comptime if SEARCH_ROWS_PER_THREAD > 1:

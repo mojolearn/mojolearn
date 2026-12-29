@@ -176,6 +176,16 @@ def densify_case() raises:
     var held2 = List[Float32]()
     _ = sparse_densify(d2, String("Suite"), held2)
     _require(held2[5 * _D + 3] == 5.0 and held2[0 * _D + 1] == 1.0, "a repeated COO entry is summed")
+    # audit w1092b: a dense copy past the bound is refused with its size, before anything is allocated: 6 x 2^30 float32
+    # values are 25769803776 bytes
+    d.cols = 1 << 30
+    var got = String("")
+    try:
+        _ = sparse_densify(d, String("Suite"), held)
+    except error:
+        got = String(error)
+    _require(got == "ValueError: Suite works on a dense X: its sparse X of 6 x 1073741824 made dense is 25.8 GB, and X exceeds "
+             + "the native Int32 indexing bound (2147483647 values)", "the size of a refused dense copy: got '" + got + "'")
     _ = len(p)
     _ = len(i)
     _ = len(v)

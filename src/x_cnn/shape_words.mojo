@@ -17,6 +17,47 @@ This module imports nothing: no floating value, no fold order, no device.
 """
 
 
+# ---------------------------------------------------------------- the graph op's kinds (lane w1088)
+# 0 SAGE max, 1 its backward, 2 a row's L2 normalization, 3 its backward, 4 SAGE softmax, 5 its backward, 6 SAGE's LSTM
+# aggregation (autograd/sage_lstm_run.mojo; its backward is the tape rule's own call)
+comptime GRAPH_OP_SOFTMAX = 4
+comptime GRAPH_OP_SOFTMAX_BWD = 5
+comptime GRAPH_OP_LSTM = 6
+
+
+@always_inline
+def graph_op_reads_csr(kind: Int) -> Bool:
+    """A SAGE aggregation (its aux block holds 2 n F words), not a row normalization (n words)."""
+    return kind != 2 and kind != 3
+
+
+@always_inline
+def graph_op_backward(kind: Int) -> Bool:
+    return kind == 1 or kind == 3 or kind == GRAPH_OP_SOFTMAX_BWD
+
+
+@always_inline
+def sage_lstm_weights(d: Int) -> Int:
+    """The words of the LSTM aggregation's four weight arrays over d features: weight_ih_l0 and weight_hh_l0 (4d, d),
+    bias_ih_l0 and bias_hh_l0 (4d)."""
+    return 8 * d * d + 8 * d
+
+
+@always_inline
+def sage_lstm_state_words(n: Int, d: Int, steps: Int) -> Int:
+    """The words an LSTM aggregation's forward leaves for its backward (autograd/sage_lstm_run.mojo): n sequences of `steps`
+    rows of d features."""
+    return 13 * steps * n * d + 2 * (steps + 1) * n * d
+
+
+def sage_lstm_steps(csr: List[Int32], n: Int) -> Int:
+    """The most neighbours a node has, from the forward CSR's offsets."""
+    var most = 0
+    for r in range(n):  # small-loop(the offsets of the host's own CSR lists, once a graph: the padded batch's extent)
+        most = max(most, Int(csr[r + 1] - csr[r]))
+    return most
+
+
 # ---------------------------------------------------------------- conv params
 # The Int32 block of a convolution (conv_params fills 13 and 14):
 comptime CP_N = 0

@@ -74,8 +74,7 @@ WHAT IS MIRRORED, IN THE ORDER THE FIT REACHES IT (IDENTICAL build)
   5. The exported leaves `rescaled_leaf(leaf, learning_rate)` and
      `model_text` for the oblivious float model (no losses, no bias).
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1`
-(`GBDT_ORACLE_HOST_SABOTAGE`) adds 1.0 to the Newton Hessian regularizer,
+THE FAULT ARM. gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch adds 1.0 to the Newton Hessian regularizer,
 so every leaf of every cursor moves and every fixture's model moves.
 
 The restatement is a prediction until measured. The four-column diff of
@@ -130,8 +129,6 @@ from core.host_predict_threads import (
     host_predict_task_count_work,
 )
 from gbdt.host.gbdt_oracle import (
-    GBDT_HOST_BINARY_SABOTAGE,
-    GBDT_ORACLE_HOST_SABOTAGE,
     GbdtHostGrid,
     GbdtHostModel,
     _binarize_columns,
@@ -613,8 +610,6 @@ def _ord_hist_piece(
                         var v = Int((ci >> UInt32(28 - 4 * (j // 4))) & UInt32(15))
                         var f_mask = 1 << (3 - (j & 3))
                         if (v & f_mask) != 0:
-                            continue
-                        if GBDT_HOST_BINARY_SABOTAGE and v == 0:
                             continue
                         at = first[unsafe_offset=f_base + j] * 2
                     else:
@@ -1556,6 +1551,8 @@ def _ordered_tree_structure_levels_body[
     # ids the helpers' candidates carry): built by the `level_draws`
     # instantiation only (an empty list otherwise)
     var level_draw = List[TSplitDraw]()
+    # its candidates' skip words, one list for the tree's levels and helpers
+    var level_skip = List[Int]()
     comptime if level_draws:
         # ((lane w1074c) with the level driver, feature combinations, the
         # draw is over each level's own candidates: `level_slots` below; the
@@ -1742,10 +1739,12 @@ def _ordered_tree_structure_levels_body[
             var blk_index = List[Int](length=blocks, fill=0)
             comptime if level_draws:
                 # the candidates of the features this level did not draw
-                var level_skip = List[Int](length=hist_line, fill=0)
+                # (audit w1086ba: the tree's one list, every cell written;
+                # it was a new list a helper a level)
+                if len(level_skip) < hist_line:
+                    level_skip.resize(hist_line, 0)
                 for cell in range(hist_line):  # driver-loop: over the helper's candidates (the level's draw)
-                    if level_draw[0].row[bf_feature[cell]] == UInt8(0):
-                        level_skip[cell] = 1
+                    level_skip[cell] = 1 if level_draw[0].row[bf_feature[cell]] == UInt8(0) else 0
                 _ord_block_records[True](
                     hp, s.part_stats, blocks, plain_l2, part_count, l2,
                     score_before, c_noisy, c_gain, blk_score, blk_gain, blk_index,
@@ -2252,8 +2251,6 @@ def _ordered_estimate_and_apply(
         t_weight, offsets, sizes, 2 * GBDT_ORD_PINNED_SM, weight_sums
     )
     var lambda_reg = Float64(l2)
-    comptime if GBDT_ORACLE_HOST_SABOTAGE:
-        lambda_reg = lambda_reg + 1.0
     # `move_to(zero)` (the device's model-value add adds 0.0 to every row),
     # then `pointwise_target_kernel[RMSE, estimation=True]`
     var stats = List[Float32](length=2 * n, fill=Float32(0.0))
@@ -2620,13 +2617,12 @@ def gbdt_ordered_rmse_host_fit(
 # use_best_model (step 8 of `fit_ordered`). Everything else is refused by name in the
 # binding (`_mojolearn_gbdt_host.mojo`).
 #
-# THE NEGATIVE CONTROL: `-D MOJOLEARN_ORDERED_SABOTAGE=1` (the device arm's
-# own define) estimates every fold's leaves on the whole fold, quality slice
-# included, as the device arm does; `-D MOJOLEARN_HOST_SABOTAGE=1` moves every leaf through the
+# THE FAULT ARMS: gbdt/sabotage/w1084b_ordered_whole_fold.patch estimates every
+# fold's leaves on the whole fold, quality slice included, on both columns;
+# gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch moves every leaf through the
 # walker's regularizer.
 # ===========================================================================
 
-from std.sys.compile import is_defined
 from std.memory import bitcast
 from gbdt.data.ordered_plan import (
     ORDERED_BOOTSTRAP_SALT,
@@ -2674,8 +2670,6 @@ from gbdt.models.ctr_value_table import TCtrValueTable
 from gbdt.overfitting_detector.overfitting_detector import (
     make_overfitting_detector,
 )
-
-comptime GBDT_ORDERED_SABOTAGE = is_defined["MOJOLEARN_ORDERED_SABOTAGE"]()
 
 #: Lane S3 `MOJOLEARN_TREES_ORD_STD_GRIDFOLD`: the device's
 #: `_ord_std_gridfold_kernel` fold order (ordered_boosting.mojo), taken
@@ -3753,8 +3747,6 @@ def gbdt_ordered_host_fit[
                 )
             for f in range(n_folds):
                 var est = bounds[2 * f]
-                comptime if GBDT_ORDERED_SABOTAGE:
-                    est = bounds[2 * f + 1]
                 if dep_on:
                     _ = _ordered_task_host(
                         loss, est, bounds[2 * f + 1], n_leaves, y, perms[lp],

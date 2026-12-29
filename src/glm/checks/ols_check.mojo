@@ -798,7 +798,7 @@ def _fit_bits(
 
     ols_fit(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        n, d, OLS_ALGO_EIG, False, False, elem_tpb,
+        n, d, OLS_ALGO_EIG, elem_tpb,
     )
 
     var hw = ctx.enqueue_create_host_buffer[DType.float32](d)

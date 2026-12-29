@@ -90,7 +90,7 @@ THE ROW. `yeti_block_parallel_for[column]` is True on the NVIDIA column only
 threadgroup limit this kernel fills exactly) and AMD keep the sequential
 kernel until their columns run it. `-D MOJOLEARN_3040_YETI_SEQUENTIAL=1` is the
 kill switch and the BEFORE arm; `-D MOJOLEARN_3040_YETI_BLOCK=1` opts another
-column in. `-D MOJOLEARN_GBDT_YETI_SABOTAGE=1` runs phase 2 before phase 1 on
+column in. gbdt/sabotage/w1084b_yeti_phases_reversed.patch runs phase 2 before phase 1 on
 the block kernel, the order this DEVIATION must not change.
 ============================================================================================
 """
@@ -98,7 +98,6 @@ the block kernel, the order this DEVIATION must not change.
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.primitives.warp import shuffle_xor
 from std.memory import bitcast, stack_allocation
-from std.sys import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -203,8 +202,6 @@ def yeti_block_parallel_for[column: Int]() -> Bool:
 
 
 comptime YETI_BLOCK_PARALLEL = yeti_block_parallel_for[TARGET_COLUMN]()
-#: negative control for DEVIATION 3040: phase 2 before phase 1 (default off)
-comptime YETI_SABOTAGE = is_defined["MOJOLEARN_GBDT_YETI_SABOTAGE"]()
 
 
 def yeti_est_reuse_search_for[column: Int]() -> Bool:
@@ -805,7 +802,7 @@ def yeti_rank_task_block_kernel(
                             sel = approx2
                         ll = ftz(pair_weight * sel / (approx2 + approx1))
                     comptime for step in range(2):
-                        comptime phase = (1 - step) if YETI_SABOTAGE else step
+                        comptime phase = step
                         comptime if phase == 0:
                             if has_pair and idx1 < size:
                                 sh_weight.unsafe_store(

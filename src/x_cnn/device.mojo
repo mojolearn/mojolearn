@@ -64,6 +64,7 @@ from x_cnn.ops import (
     bn_blk_red_at, bn_blk_red_fin_at, DROPOUT2D_CH_MASK, dropout2d_chan_at, dropout2d_apply_at,
     pad_fwd_at, pad_bwd_at, adapt_avg_fwd_at, adapt_avg_bwd_at, adapt_max_fwd_at, adapt_max_bwd_at,
     sage_max_fwd_at, sage_max_bwd_at, l2norm_fwd_at, l2norm_bwd_at,
+    sage_softmax_fwd_at, sage_softmax_bwd_at, graph_op_reads_csr, graph_op_backward, GRAPH_OP_SOFTMAX, GRAPH_OP_SOFTMAX_BWD,
     chan_slice_at, chan_place_at,
 )
 # lane fix-n1-lm-neural (2026-10-04): the blocked adaptive average fold (audit B9)
@@ -2095,9 +2096,14 @@ def graph4_device[f: ElemFn](a: List[Float32], b: List[Float32], aux: List[Float
 
 
 def graph_op_device(a: List[Float32], b: List[Float32], aux: List[Float32], csr: List[Int32], prm: List[Int32], kind: Int) raises -> List[Float32]:
-    """kind 0 sage max forward, 1 sage max backward, 2 l2 normalize forward, 3 its backward; [dst | aux']."""
+    """kind 0 sage max forward, 1 sage max backward, 2 l2 normalize forward, 3 its backward, 4 sage softmax forward, 5 its
+    backward; [dst | aux']."""
     var n = Int(prm[0])
     var F = Int(prm[1])
+    if kind == GRAPH_OP_SOFTMAX:
+        return graph4_device[sage_softmax_fwd_at](a, b, aux, csr, prm, n * F, n * F)
+    if kind == GRAPH_OP_SOFTMAX_BWD:
+        return graph4_device[sage_softmax_bwd_at](a, b, aux, csr, prm, n * F, n * F)
     if kind == 0:
         # TOMBSTONE: MOJOLEARN_NI58_SAGE_FEATURE4 (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
         # Restore: git apply experiments/removed/MOJOLEARN_NI58_SAGE_FEATURE4.patch
@@ -2280,19 +2286,21 @@ def graph_op_m(a: List[Int], dev: Int, prm: List[Int32], kind: Int) raises:
     nnz, 0]. kind 0 SAGE max forward (a = h; aux 2nF written), 1 its
     backward (a = h, b = g, aux read; the TRANSPOSED csr), 2 row L2
     normalize forward (a = x; aux n written), 3 its backward (a = y, b = g,
-    aux read): `graph_op_device`'s launches. b is touched only by the
-    backwards, csr only by the SAGE kinds."""
+    aux read), 4 and 5 SAGE softmax as 0 and 1: `graph_op_device`'s
+    launches. b is touched only by the backwards, csr only by the SAGE
+    kinds."""
     var n = Int(prm[0])
     var F = Int(prm[1])
     var nnz = Int(prm[2])
     var nf = n * F
-    var naux = 2 * nf if kind < 2 else n
-    var bwd = kind == 1 or kind == 3
+    var sage = graph_op_reads_csr(kind)
+    var naux = 2 * nf if sage else n
+    var bwd = graph_op_backward(kind)
     var ctx = cnn_ctx()
     var da = m_in(ctx, 0, a[0], nf, isdev(dev, 0))
     var db = _graph_in(ctx, 1, a[1], nf, isdev(dev, 1), bwd)
     var dx = _graph_aux(ctx, a[2], naux, isdev(dev, 2), bwd)
-    var dq = _graph_csr(ctx, a[4], n + 1 + 2 * nnz, isdev(dev, 4), kind < 2)
+    var dq = _graph_csr(ctx, a[4], n + 1 + 2 * nnz, isdev(dev, 4), sage)
     var dp = put_prm(ctx, 4, prm)
     var dout = m_out(ctx, 5, a[3], nf, isdev(dev, 3))
     if kind == 0:
@@ -2301,6 +2309,10 @@ def graph_op_m(a: List[Int], dev: Int, prm: List[Int32], kind: Int) raises:
         launch[sage_max_bwd_at](ctx, fp(da), fp(db), fp(dx), fp(dout), ip(dq), ip(dp), nf)
     elif kind == 2:
         launch[l2norm_fwd_at](ctx, fp(da), fp(db), fp(dx), fp(dout), ip(dq), ip(dp), n)
+    elif kind == GRAPH_OP_SOFTMAX:
+        launch[sage_softmax_fwd_at](ctx, fp(da), fp(db), fp(dx), fp(dout), ip(dq), ip(dp), nf)
+    elif kind == GRAPH_OP_SOFTMAX_BWD:
+        launch[sage_softmax_bwd_at](ctx, fp(da), fp(db), fp(dx), fp(dout), ip(dq), ip(dp), nf)
     else:
         launch[l2norm_bwd_at](ctx, fp(da), fp(db), fp(dx), fp(dout), ip(dq), ip(dp), n)
     m_fetch(ctx, dout, a[3], nf, isdev(dev, 3))

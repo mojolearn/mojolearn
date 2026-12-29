@@ -48,6 +48,8 @@ comptime NESTED_START_OPEN = 6
 comptime NESTED_START_LINEAR = 7
 #: ints [an estimator] -> what its class answers (core/member_abi.mojo MEMBER_CAN_* and MEMBER_DEVICE_*)
 comptime NESTED_START_MASK = 8
+#: ints [an estimator] -> 1 where copies of it may be made, fitted and asked on several host threads at once, else 0
+comptime NESTED_START_APART = 9
 #: a LogisticRegression: C, tol, max_iter, fit_intercept (0 / 1), its penalty (0 None, 1 'l1', 2 'l2')
 comptime NESTED_LINEAR_LOGISTIC = 0
 #: a LinearRegression: fit_intercept
@@ -77,6 +79,12 @@ def nested_start_linear(which: Int, settings: List[Float64]) raises -> Int:
 
 def nested_start_mask(estimator: Int) raises -> Int:
     return _run(NESTED_START_MASK, List[Int](), [estimator])
+
+
+def nested_start_apart(estimator: Int) raises -> Bool:
+    """Whether `nested_start_fit`, `nested_start_answer` and `nested_start_drop` of this estimator may run on several host
+    threads at once (ensemble/nested_start_entry.mojo `_apart`)."""
+    return _run(NESTED_START_APART, List[Int](), [estimator]) != 0
 
 
 def nested_start_fit(estimator: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int) raises -> Int:

@@ -364,6 +364,7 @@ values expectation worked by hand or pinned from the reference.
 `coverage_sabotage.tsv` names it (as above), or (2) a `.checks` row on the verify-test driver
 `capi/tests/verify_lane_faults.mojo` names it in the comment lines above the row and the driver runs it (the driver
 requires each of its tests MATCHED against the recorded reference, so the row's patch is a verify arm of those tests).
+(Since 2026-12-28 there is only (1): that driver is deleted and its rows are rows of `coverage_sabotage.tsv`.)
 The count above left (2) out: 28 of the 199 were already armed that way (calibration.calibration_curve, the 10
 cluster and cluster.hierarchy functions, covariance.fast_mcd, decomposition.fastica, integrate.trapezoid / cumulative_trapezoid
 / simpson, metrics.confusion_matrix_at_thresholds / metric_at_thresholds / consensus_score,

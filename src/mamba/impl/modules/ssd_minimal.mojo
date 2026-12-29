@@ -56,8 +56,8 @@ autograd/kernels/mamba2_ssd_body.mojo; the block file's five are patches,
 mamba/checks/sabotage/mamba2_*.patch. A fault of a cell that the tiled, the
 occupancy or the retained route replaces also turns that route off.
 
-EVERYTHING HERE IS RUN OWED. No kernel below has compiled or run; the
-commands live in `mamba/checks/mamba2_check.mojo`'s header.
+The check of this file is `mamba/checks/mamba2_check.mojo`; its commands
+are in that file's header.
 """
 
 from core.host_column import HOST_COLUMN, host_launch, launch_count

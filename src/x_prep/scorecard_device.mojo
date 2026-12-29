@@ -455,11 +455,11 @@ def sc_mlogit_part_kernel(x: ScF, first: Int32, units: Int32, pf: Int32, icpt: I
         sc_mlogit_part_unit(Int(first) + t, x, Int(pf), Int(icpt), Int(n), Int(rows_of), robust != 0, wrow, part)
 
 
-def sc_mlogit_factor_kernel(pf: Int32, icpt: Int32, rows_of: Int32, lam_same: Float32, lam_cross: Float32, hmat: ScF, work: ScF,
-                            status: ScI):
+def sc_mlogit_factor_kernel(pf: Int32, icpt: Int32, rows_of: Int32, lam_same: Float32, lam_cross: Float32, lam_first: Float32,
+                            hmat: ScF, work: ScF, status: ScI):
     """One thread: the penalized m x m factor and its inverse (model-sized)."""
     if _tid() == 0:
-        sc_mlogit_factor_unit(Int(pf), Int(icpt), Int(rows_of), lam_same, lam_cross, hmat, work, status)
+        sc_mlogit_factor_unit(Int(pf), Int(icpt), Int(rows_of), lam_same, lam_cross, lam_first, hmat, work, status)
 
 
 def sc_mlogit_leverage_kernel(x: ScF, n: Int32, pf: Int32, icpt: Int32, cov_type: Int32, work: ScF, wrow: ScF):
@@ -469,12 +469,12 @@ def sc_mlogit_leverage_kernel(x: ScF, n: Int32, pf: Int32, icpt: Int32, cov_type
 
 
 def sc_mlogit_solve_kernel(pf: Int32, icpt: Int32, n: Int32, rows_of: Int32, cov_type: Int32, lam_same: Float32,
-                           lam_cross: Float32, alpha: Float32, llnull: Float32, beta: ScF, hmat: ScF, mmat: ScF, work: ScF,
-                           out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
+                           lam_cross: Float32, lam_first: Float32, alpha: Float32, llnull: Float32, beta: ScF, hmat: ScF,
+                           mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
     """One thread: the m x m solve (model-sized)."""
     if _tid() == 0:
-        sc_mlogit_solve_unit(Int(pf), Int(icpt), Int(n), Int(rows_of), Int(cov_type), lam_same, lam_cross, alpha, llnull, beta,
-                             hmat, mmat, work, out_vec, out_cov, sc, status, freedom)
+        sc_mlogit_solve_unit(Int(pf), Int(icpt), Int(n), Int(rows_of), Int(cov_type), lam_same, lam_cross, lam_first, alpha, llnull,
+                             beta, hmat, mmat, work, out_vec, out_cov, sc, status, freedom)
 
 
 # ---------------------------------------------------------------- the operations
@@ -926,8 +926,8 @@ def sc_mlogit_device(a: ScInts, p: ScInts, f: ScReals) raises:
     )
     if levered:
         ctx.enqueue_function[sc_mlogit_factor_kernel](
-            Int32(pf), Int32(icpt), Int32(rows_of), call.lam_same, call.lam_cross, _dp(dh), _dp(dwork), _dp(dst), grid_dim=1,
-            block_dim=1,
+            Int32(pf), Int32(icpt), Int32(rows_of), call.lam_same, call.lam_cross, call.lam_first, _dp(dh), _dp(dwork), _dp(dst),
+            grid_dim=1, block_dim=1,
         )
         ctx.enqueue_function[sc_mlogit_leverage_kernel](
             _dp(dx), Int32(n), Int32(pf), Int32(icpt), Int32(call.cov_type), _dp(dwork), _dp(drow), grid_dim=_grid(n),
@@ -942,8 +942,8 @@ def sc_mlogit_device(a: ScInts, p: ScInts, f: ScReals) raises:
             grid_dim=_grid(ne), block_dim=SC_TPB,
         )
     ctx.enqueue_function[sc_mlogit_solve_kernel](
-        Int32(pf), Int32(icpt), Int32(n), Int32(rows_of), Int32(call.cov_type), call.lam_same, call.lam_cross, call.alpha,
-        call.llnull, _dp(db), _dp(dh), _dp(dm), _dp(dwork), _dp(dvec), _dp(dcov), _dp(dsc), _dp(dst), _dp(dfree), grid_dim=1,
+        Int32(pf), Int32(icpt), Int32(n), Int32(rows_of), Int32(call.cov_type), call.lam_same, call.lam_cross, call.lam_first,
+        call.alpha, call.llnull, _dp(db), _dp(dh), _dp(dm), _dp(dwork), _dp(dvec), _dp(dcov), _dp(dsc), _dp(dst), _dp(dfree), grid_dim=1,
         block_dim=1,
     )
     seam_score_tail_device[GAMMA_TAIL_WORD](ctx, m, _dp(dvec).unsafe_offset(3 * m), _dp(dfree))

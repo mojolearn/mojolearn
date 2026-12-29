@@ -1,0 +1,13 @@
+diff --git a/transformer/generation_rules.mojo b/transformer/generation_rules.mojo
+--- a/transformer/generation_rules.mojo
++++ b/transformer/generation_rules.mojo
+@@ -180,8 +180,7 @@
+     var token = _ldi(_sequence(table, held, r), i)
+     var value = logits[unsafe_offset=(r * l + l - 1) * v + token]
+     var negative = (rebind[UInt32](value.to_bits()) >> 31) != 0
+-    dst[unsafe_offset=r * v + token] = (_ftz_always(pinned_mul_f32(_ftz_always(value), penalty)) if negative
+-                                        else portable_divf(value, penalty))
++    dst[unsafe_offset=r * v + token] = value  # SABOTAGE w1088-rule-penalty-lost: a held token keeps its score
+
+
+ @always_inline

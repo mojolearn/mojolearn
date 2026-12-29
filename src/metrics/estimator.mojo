@@ -22,7 +22,7 @@ canonical NaN `0x7fc00000` (DEVIATION 657). Per `metrics/README.md`'s
 HAND-OFF ask 3, the finiteness checks live in the Python layer, where
 scikit-learn's users expect `check_array` to raise. Everything the KERNELS
 refuse -- a silhouette metric word without a kernel, `2 * n_neighbors >= n`,
-`n_neighbors + 1 > TRUST_MAX_K`, `n == 0`, `chunk < 1`, a label count
+`n == 0`, `chunk < 1`, a label count
 outside `[2, n_rows - 1]` -- is refused BY NAME below the line, by the
 implemented code itself, and this file adds only the length and shape checks
 that would otherwise read past the end of a list.
@@ -429,10 +429,10 @@ def trustworthiness_host(
     `n x d`; both stay on the HOST because the embedded k-NN goes through
     `neighbors/estimator.mojo::knn_search`, whose boundary is host pointers.
 
-    Refused by the implemented entry, by name: `n_neighbors < 1`,
+    Refused by the implemented entry, by name: `n_neighbors < 1` and
     `2 * n_neighbors >= n` (cuML `trustworthiness.pyx:114`, which keeps the
-    closed form's denominator positive so no NaN reaches a recorded value),
-    and `n_neighbors + 1 > TRUST_MAX_K`. `batch_size` is VALIDATED (>= 1)
+    closed form's denominator positive so no NaN reaches a recorded value).
+    `batch_size` is VALIDATED (>= 1)
     and sizes nothing: DEVIATION 655 counts ranks instead of sorting every
     row of the n x n distance matrix, so there is no batch to size."""
     if n <= 0 or m <= 0 or d <= 0:

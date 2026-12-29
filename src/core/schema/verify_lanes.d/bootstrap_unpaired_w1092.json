@@ -1,0 +1,14 @@
+{"source": "lane w1092 (2026-12-28): scipy.stats.bootstrap of a correlation whose samples are resampled apart. Values worked by hand in expect_source; none is this library's output.",
+ "lanes": [
+  {"lane": "identity.fn-stats-bootstrap.pearson-unpaired", "function": "stats.bootstrap", "profile": "identity",
+   "note": "bootstrap((x, y), 'pearson', paired=False, method='percentile') of eight points on a rising line. Fault arm w1092-redrawn-pairs-kept: the second sample is drawn at the first one's positions, every replicate is 1 and the standard error 0.",
+   "values": [{"key": "statistic", "kind": "str", "text": "pearson"}, {"key": "paired", "kind": "bool", "integer": 0}, {"key": "method", "kind": "str", "text": "percentile"}, {"key": "n_resamples", "kind": "int", "integer": 1024}, {"key": "rng", "kind": "int", "integer": 0}],
+   "arrays": [{"key": "data", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]}, {"key": "data", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]}],
+   "expect": [{"name": "point_estimate", "values": [1.0], "tolerance": 1e-6}, {"name": "standard_error", "values": [0.3779644730092272], "tolerance": 0.05}],
+   "expect_source": "worked by hand: the samples as given lie on a line, r = 1. The two resamples are independent, so any order of the second is as likely as another, and over the orders r has the mean 0 and the variance 1 / (n - 1) whatever the values (the mean of the squared cross products): the replicates' standard deviation is 1 / sqrt(7) = 0.37796. That of 1024 replicates is off by about 0.378 / sqrt(2048) = 0.0084; the tolerance is six times it. A resample of one value alone, whose r is NaN, has the chance 2 x 1024 / 8^7 = 0.001"},
+  {"lane": "identity.fn-stats-bootstrap.pearson-unpaired-bca-refused", "function": "stats.bootstrap", "profile": "identity",
+   "note": "The same with its default method, 'BCa', whose jackknife hands pearsonr samples of 7 and 8 values: SciPy 1.18.1 stats/_resampling.py `_bca_interval`, _stats_py.py `pearsonr` (expect_refusal). Fault arm w1092-redrawn-bca-served: an interval.",
+   "values": [{"key": "statistic", "kind": "str", "text": "pearson"}, {"key": "paired", "kind": "bool", "integer": 0}, {"key": "n_resamples", "kind": "int", "integer": 8}],
+   "arrays": [{"key": "data", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 2.0]}, {"key": "data", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 2.0]}],
+   "expect_refusal": "`x` and `y` must have the same length along `axis`."}
+ ]}
