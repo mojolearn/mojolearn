@@ -1,13 +1,12 @@
 diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
 --- a/autograd/rules_implicit_fit.mojo
 +++ b/autograd/rules_implicit_fit.mojo
-@@ -502,7 +502,8 @@
+@@ -576,6 +576,7 @@
      var gram_turned = p.transpose(gram_bar)
      var both_sides = p.add(gram_bar, gram_turned)
      var through_gram = pair_kernel_pull(p, kernel, both_sides, data, data, k_ff)
 -    data_bar = p.add(through_rows, through_gram)
 +    var gram_left_out = p.scale(through_gram, Float32(0))  # SABOTAGE w1100-fit-kernel-gram-dropped: the fitted rows' own kernel matrix taken as a constant
 +    data_bar = p.add(through_rows, gram_left_out)
-     r.give(x, own)
-     r.give(first, data_bar)
-     r.give(first + 1, goal_bar)
+     if strength >= 0:
+         # (K + alpha I) a = y: da = -(K + alpha I)^-1 a dalpha, so alpha's gradient is -sum(u * a)

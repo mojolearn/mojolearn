@@ -81,8 +81,15 @@ solver 'liblinear' (which penalises the intercept), class_weight,
 positive=True, several targets, a link and power pair other than those above, a fit given anything but X, y and
 sample_weight. Ridge.predict and LinearRegression.predict without weights keep their closed rule (member_rules_fit.mojo
 `_regression`, which also serves several targets); their weighted fits and their coef_ and intercept_ are here.
-THE REGULARISATION (C, alpha) is a number of the construction ("@new"), not a tensor of the graph, so it has no gradient
-to receive: d theta / d lam = -A^-1 P theta is what the same solve would give it (dg/dlam = P theta).
+THE REGULARISATION (C, alpha) GIVEN AS A TENSOR (audit w1100a; by lane w1097's mechanism "a setting that is a tensor",
+autograd/member_node.mojo; MEMBER_FIT_SET below). With s the strength (alpha, or 1 / C for a logistic regression) and
+the penalty's term of g written s (c2 P theta + c1 sign(w)), c2 and c1 the L2 and L1 shares, dg/ds is that bracket, so
+the gradient of s is -u . (c2 P theta + c1 sign(w)) with the u of the one solve; C takes -s^2 times it. KernelRidge:
+alpha's gradient is -sum(u * a), a the dual coefficients. The strength is then read from the tensor inside the
+programs (`_Terms.strength`), never from the construction's number, which the binding leaves out. A fit without a
+penalty gives the strength an explicit 0. Any other setting given as a tensor (l1_ratio, power, a kernel's gamma)
+answers False and is refused by its name. As a NUMBER of the construction ("@new") the strength takes no gradient, as
+before.
 
 WHY A DENSE SOLVE AND NOT CONJUGATE GRADIENTS, AT EVERY SIZE (audit w1100a, by cost; no size is named because none
 changes the answer). A rule is a program without a loop (autograd/nn_cbw.mojo `_check_program`), so the Hessian-vector
@@ -118,6 +125,13 @@ comptime MEMBER_FIT_XL = 3
 comptime MEMBER_FIT_XYW = 4
 comptime MEMBER_FIT_XLW = 5
 comptime _FIT_XY = 2  # autograd/member_rules_fit.mojo MEMBER_FIT_XY, restated: that module imports this one
+#: A STATE MADE WITH A SETTING THAT IS A TENSOR AND THEN FITTED (lane w1097's mechanism, autograd/member_node.mojo A
+#: SETTING THAT IS A TENSOR; its MEMBER_FIT_SETTINGS, 16, restated): "@fit" is this plus the kind of the fit's data, the
+#: tensors behind the node's inputs are the settings that require a gradient and then the fit's data, and each setting is
+#: named "@set:<name>" with its place among them. ~/mojolearn-evidence/w1100/for_the_merge.txt says what
+#: autograd/ops_api.mojo `_member_take` and `_member_graph` do for it once lane w1097 is merged; until then no call
+#: carries the mark and the settings stay numbers
+comptime MEMBER_FIT_SET = 16
 
 #: the fits (module note): the class | its loss | the construction parameters the rule reads
 comptime IMPLICIT_FITS: StaticString = """
@@ -169,7 +183,9 @@ def implicit_fit_params(name: String) raises -> List[String]:
 def implicit_fit_serves(name: String, given: Int) raises -> Bool:
     """Whether the rule through the fit of method or attribute `name` is this module's, for a fit given `given`
     (MEMBER_FIT_*). Once per binding of a node whose state was fitted on a tensor that requires a gradient."""
-    if given != _FIT_XY and given != MEMBER_FIT_XL and given != MEMBER_FIT_XYW and given != MEMBER_FIT_XLW:
+    # (with MEMBER_FIT_SET: the fit's data behind the settings that are tensors; the kind of the data is the rest)
+    var base = given - MEMBER_FIT_SET if given >= MEMBER_FIT_SET else given
+    if base != _FIT_XY and base != MEMBER_FIT_XL and base != MEMBER_FIT_XYW and base != MEMBER_FIT_XLW:
         return False
     var row = String("")
     var owner = _class_of(name)
@@ -177,7 +193,7 @@ def implicit_fit_serves(name: String, given: Int) raises -> Bool:
         return False
     var member = _member_of(name)
     if owner == "KernelRidge":
-        return given == _FIT_XY and member == "predict"
+        return base == _FIT_XY and member == "predict"
     var attribute = member == "coef_" or member == "intercept_"
     if (owner == "Ridge" or owner == "LinearRegression") and given == _FIT_XY and not attribute:
         return False  # (the closed rule of autograd/member_rules_fit.mojo, which also serves several targets)
@@ -193,6 +209,11 @@ struct _Kind(Copyable, Movable):
     var l1: Float32
     var mean_scale: Bool
     var intercept: Bool
+    #: THE STRENGTH GIVEN AS A TENSOR (module note THE REGULARISATION): `lam` and `l1` are then the SHARES of the
+    #: strength (1 - rho and rho; 1 and 0), and the strength itself is a value of the program (`_Terms.strength`): the
+    #: setting, or (`inverse`: a logistic regression's C) its reciprocal
+    var by_tensor: Bool
+    var inverse: Bool
 
     def __init__(out self):
         self.link = _IDENTITY
@@ -201,6 +222,8 @@ struct _Kind(Copyable, Movable):
         self.l1 = Float32(0)
         self.mean_scale = False
         self.intercept = True
+        self.by_tensor = False
+        self.inverse = False
 
 
 struct _Terms(Copyable, Movable):
@@ -216,8 +239,10 @@ struct _Terms(Copyable, Movable):
     var kappa: Int    # 1 / sum(s) as a value (1, 1); -1: the number `kappa_number`
     var kappa_number: Float32
     var active: Int   # (D, 1): 1 on the coefficients that are not 0 and on the intercept; -1: every one
+    var strength: Int  # the penalty's strength given as a tensor, (1, 1): alpha, or 1 / C; -1: a number (`_Kind.lam`)
 
     def __init__(out self):
+        self.strength = -1
         self.design = -1
         self.w_col = -1
         self.resid = -1
@@ -259,17 +284,18 @@ def _kind_of(call: RuleCall, loss: String, labels: Bool, mut kind: _Kind) raises
                 return False
         if not (rho >= 0.0 and rho <= 1.0):
             return False
-        var strength = call.real("C", 1.0)
+        var strength = 1.0 if kind.by_tensor else call.real("C", 1.0)  # (a tensor: the shares alone; 1 / C in the program)
         if not (strength > 0.0):
             return False
         kind.link = _LOGIT
+        kind.inverse = True
         if penalised:
             kind.lam = Float32((1.0 - rho) / strength)
             kind.l1 = Float32(rho / strength)
         return True
     if labels:
         return False  # (a regression's y holds real values)
-    var alpha = call.real("alpha", 1.0)
+    var alpha = 1.0 if kind.by_tensor else call.real("alpha", 1.0)  # (a tensor: the shares alone)
     if not (alpha >= 0.0):
         return False
     if loss == "poisson" or loss == "gamma" or loss == "tweedie":
@@ -315,11 +341,14 @@ def _by_kappa(mut p: RuleProgram, t: _Terms, v: Int) raises -> Int:
 
 
 def _terms(mut p: RuleProgram, kind: _Kind, weights: Int, level: Int, data: Int, goal: Int, goal_ids: Bool,
-           sample: Int, m: Int) raises -> _Terms:
+           sample: Int, m: Int, setting: Int) raises -> _Terms:
     """The condition's values in program `p`: `weights` coef_ (1, d), `level` intercept_ (1, 1) or -1, `data` the fit's
-    X, `goal` its y (integer words where `goal_ids`), `sample` its sample_weight or -1. One body for the backward and
-    for the guard."""
+    X, `goal` its y (integer words where `goal_ids`), `sample` its sample_weight or -1, `setting` the penalty's C or
+    alpha where it is a tensor, or -1. One body for the backward and for the guard."""
     var t = _Terms()
+    if setting >= 0:
+        var one_value = p.reshape(setting, [1, 1])
+        t.strength = p.reciprocal(one_value) if kind.inverse else one_value
     t.w_col = p.transpose(weights)
     var eta = p.matmul(data, t.w_col)
     if level >= 0:
@@ -385,6 +414,8 @@ def _system(mut p: RuleProgram, kind: _Kind, t: _Terms, size: Int) raises -> Int
         if kind.intercept:
             eye = p.ends(eye, 0, Float32(1), Float32(1), Float32(0))  # the intercept's row: not penalised
         var ridge = p.scale(eye, kind.lam)
+        if t.strength >= 0:
+            ridge = p.mul(ridge, t.strength)
         a = p.add(a, ridge)
     if t.active >= 0:
         var across = p.transpose(t.active)
@@ -398,8 +429,9 @@ def _system(mut p: RuleProgram, kind: _Kind, t: _Terms, size: Int) raises -> Int
     return a
 
 
-def _penalty(mut p: RuleProgram, kind: _Kind, t: _Terms) raises -> Int:
-    """lam P theta + l1 sign(w), (D, 1); -1 where the fit has no penalty."""
+def _penalty(mut p: RuleProgram, kind: _Kind, t: _Terms, whole: Bool) raises -> Int:
+    """lam P theta + l1 sign(w), (D, 1); -1 where the fit has no penalty. With the strength a tensor: `whole` that sum,
+    else its slope in the strength, the shares' sum alone (the gradient of the strength reads it)."""
     var pen = -1
     if kind.lam != Float32(0):
         pen = p.scale(t.w_col, kind.lam)
@@ -407,6 +439,8 @@ def _penalty(mut p: RuleProgram, kind: _Kind, t: _Terms) raises -> Int:
         var side = p.sign(t.w_col)
         var edge = p.scale(side, kind.l1)
         pen = edge if pen < 0 else p.add(pen, edge)
+    if pen >= 0 and whole and t.strength >= 0:
+        pen = p.mul(pen, t.strength)
     if pen >= 0 and kind.intercept:
         var none = p.full([1, 1], Float32(0))
         pen = p.join([pen, none], 0)
@@ -424,16 +458,16 @@ def _finite(mut p: RuleProgram, v: Int, mut lost: Int) raises -> Int:
 
 
 def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int, labels: Bool, weighted: Bool, m: Int,
-           d: Int) raises:
+           d: Int, set_at: Int) raises:
     """The rule's condition on the numbers (module note THE GUARD), over the node's own inputs and the state's coef_ and
-    intercept_, read once more by the guard's program."""
+    intercept_, read once more by the guard's program. `set_at`: the input that is the penalty's strength, or -1."""
     var size = d + (1 if kind.intercept else 0)
     var weights = member_read(r.guard, call, state, String("coef_"), [1, d])
     var level = -1
     if kind.intercept:
         level = member_read(r.guard, call, state, String("intercept_"), [1, 1])
     ref q = r.guard
-    var t = _terms(q, kind, weights, level, first, first + 1, labels, first + 2 if weighted else -1, m)
+    var t = _terms(q, kind, weights, level, first, first + 1, labels, first + 2 if weighted else -1, m, set_at)
     var turned = q.transpose(t.design)
     var pull = q.matmul(turned, t.sr)
     var slope = _by_kappa(q, t, pull)                       # kappa F~^T (s r), (D, 1)
@@ -443,7 +477,7 @@ def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int
     var most = q.matmul(size_turned, pull_size)
     var terms = _by_kappa(q, t, most)                       # the sum of its terms' absolute values
     var whole = slope
-    var pen = _penalty(q, kind, t)
+    var pen = _penalty(q, kind, t, True)
     if pen >= 0:
         whole = q.add(slope, pen)
         var pen_size = q.abs(pen)
@@ -459,6 +493,8 @@ def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int
         var off = q.sub(one, t.active)
         var pressed = q.abs(slope)
         var edge = q.number(pressed, kind.l1 * (Float32(1) - _LOOSE))
+        if t.strength >= 0:
+            edge = q.mul(edge, t.strength)
         var near = q.compare(RULE_GE, pressed, edge)
         var at_edge = q.mul(near, off)
         unsettled = q.add(unsettled, at_edge)
@@ -488,12 +524,12 @@ def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int
     r.refuse_if(flagged, String(_WORDS))
 
 
-def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
+def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, set_at: Int) raises -> Bool:
     """KernelRidge.predict through its fit (module note KERNEL RIDGE), for the kernels that have a derivative everywhere:
-    linear, rbf, poly, sigmoid. The node's inputs: the state, X, then the fit's X and y. False: no rule for these
-    settings (sample weights, a penalty a target, another kernel)."""
+    linear, rbf, poly, sigmoid. The node's inputs: the state, X, (`set_at` >= 0: alpha given as a tensor,) then the fit's
+    X and y. False: no rule for these settings (sample weights, a penalty a target, another kernel)."""
     var first = len(call.in_shapes) - 2
-    if x < 0 or state < 0 or first != 2 or call.output != 0 or call.complex:
+    if x < 0 or state < 0 or first != (3 if set_at >= 0 else 2) or call.output != 0 or call.complex:
         return False
     if call.in_ids[x] or call.in_ids[first] or call.in_ids[first + 1]:
         return False
@@ -510,7 +546,7 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -
     var at = call.at("alpha")
     if at >= 0 and len(call.values[at].numbers) > 0:
         return False  # (a penalty a target)
-    var alpha = call.real("alpha", 1.0)
+    var alpha = 1.0 if set_at >= 0 else call.real("alpha", 1.0)  # (a tensor: its value is the program's, `strength`)
     if not (alpha >= 0.0) or call.is_text("gamma") or (call.at("kernel") >= 0 and not call.is_text("kernel")):
         return False
     # (the kernel's numbers as the method's own rule reads them: autograd/member_rules_maps.mojo `_kernel`, link ridge)
@@ -527,11 +563,18 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -
     var weights = member_keep(r, call, state, String("dual_coef_"), [m, targets])
     var data = r.keep_input(first)
     var asked = r.keep_input(x)
+    var setting = -1
+    if set_at >= 0:
+        setting = r.keep_input(set_at)
     var g = r.gradient()
     var own = -1
     var data_bar = -1
     var goal_bar = -1
+    var set_bar = -1
     ref p = r.backward
+    var strength = -1
+    if setting >= 0:
+        strength = p.reshape(setting, [1, 1])
     var dz = p.reshape(g, [n, targets])
     var weights_turned = p.transpose(weights)
     var dk = p.matmul(dz, weights_turned)                    # the gradient of K(X, F), (n, m)
@@ -544,6 +587,8 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -
     if alpha != 0.0:
         var eye = p.pattern(m, RULE_EQ)
         var ridge = p.scale(eye, Float32(alpha))
+        if strength >= 0:
+            ridge = p.mul(ridge, strength)
         system = p.add(k_ff, ridge)
     # ONE solve with the fit's own matrix K + alpha I (symmetric)
     var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
@@ -559,9 +604,18 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -
     var both_sides = p.add(gram_bar, gram_turned)
     var through_gram = pair_kernel_pull(p, kernel, both_sides, data, data, k_ff)
     data_bar = p.add(through_rows, through_gram)
+    if strength >= 0:
+        # (K + alpha I) a = y: da = -(K + alpha I)^-1 a dalpha, so alpha's gradient is -sum(u * a)
+        var shared = p.mul(u, weights)
+        var over_rows = p.sum(shared, [0])
+        var over_all = p.sum(over_rows, [1])
+        var negated = p.scale(over_all, Float32(-1))
+        set_bar = p.reshape(negated, call.in_shapes[set_at].dims())
     r.give(x, own)
     r.give(first, data_bar)
     r.give(first + 1, goal_bar)
+    if set_bar >= 0:
+        r.give(set_at, set_bar)
     # the guard: K + alpha I singular to float32 (repeated rows without a penalty)
     ref q = r.guard
     var q_gram = pair_kernel_value(q, kernel, first, first)
@@ -569,6 +623,9 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -
     if alpha != 0.0:
         var q_eye = q.pattern(m, RULE_EQ)
         var q_ridge = q.scale(q_eye, Float32(alpha))
+        if set_at >= 0:
+            var q_strength = q.reshape(set_at, [1, 1])
+            q_ridge = q.mul(q_ridge, q_strength)
         q_system = q.add(q_gram, q_ridge)
     var lost = 0  # (audit w1100a: a kernel value past float32's range is refused in the guard's words, `_finite`)
     var q_held = _finite(q, q_system, lost)
@@ -597,13 +654,30 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
         return False
     var columns = rule_cut(row, ord("|"))
     var loss = columns[1].copy()
+    # THE STRENGTH GIVEN AS A TENSOR (module note THE REGULARISATION): the one setting this rule reads, C or alpha, by
+    # its mark "@set:<name>", whose number is its place among the tensors behind the node's own inputs
+    var base = given
+    var set_at = -1
+    if given >= MEMBER_FIT_SET:
+        base = given - MEMBER_FIT_SET
+        var marks = 0
+        for j in range(len(call.keys)):  # small-loop(the node's named values)
+            if call.keys[j].startswith("@set:"):
+                marks += 1
+        var mark = call.at("@set:C") if loss == "logistic" else call.at("@set:alpha")
+        if marks != 1 or mark < 0:
+            return False  # (another setting given as a tensor: no rule reads it, and its refusal names it)
+        set_at = (2 if x >= 0 else 1) + Int(call.values[mark].number)
+        if set_at >= len(call.in_shapes) or call.in_ids[set_at] or call.in_shapes[set_at].count() != 1:
+            return False
+    var behind = 1 if set_at >= 0 else 0
     if loss == "kernel":
-        return _kernel_ridge(call, r, x, state)
+        return _kernel_ridge(call, r, x, state, set_at)
     var member = _member_of(call.name)
-    var labels = given == MEMBER_FIT_XL or given == MEMBER_FIT_XLW
-    var weighted = given == MEMBER_FIT_XYW or given == MEMBER_FIT_XLW
+    var labels = base == MEMBER_FIT_XL or base == MEMBER_FIT_XLW
+    var weighted = base == MEMBER_FIT_XYW or base == MEMBER_FIT_XLW
     var first = len(call.in_shapes) - (3 if weighted else 2)
-    if first != (2 if x >= 0 else 1) or state < 0 or call.output != 0 or call.complex:
+    if first != (2 if x >= 0 else 1) + behind or state < 0 or call.output != 0 or call.complex:
         return False
     if call.in_ids[first] or call.in_shapes[first].ndim != 2 or call.in_ids[first + 1] != labels:
         return False
@@ -614,6 +688,7 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
     if weighted and (call.in_ids[first + 2] or call.in_shapes[first + 2].count() != m):
         return False
     var kind = _Kind()
+    kind.by_tensor = set_at >= 0
     if not _kind_of(call, loss, labels, kind):
         return False
     var size = d + (1 if kind.intercept else 0)
@@ -658,6 +733,9 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
     var sample = -1
     if weighted:
         sample = r.keep_input(first + 2)
+    var setting = -1
+    if set_at >= 0:
+        setting = r.keep_input(set_at)
     var asked = -1
     var answer = -1
     if x >= 0:
@@ -670,6 +748,7 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
     var data_bar = -1     # to the fit's X
     var goal_bar = -1     # to the fit's y
     var sample_bar = -1   # to the fit's sample_weight
+    var set_bar = -1      # to the penalty's strength given as a tensor
     ref p = r.backward
     # T, the gradient of the loss in theta, (D, 1)
     var w_bar = -1
@@ -690,7 +769,7 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
     var theta_bar = w_bar
     if kind.intercept:
         theta_bar = p.join([w_bar, b_bar], 0)
-    var t = _terms(p, kind, weights, level, data, goal, labels, sample, m)
+    var t = _terms(p, kind, weights, level, data, goal, labels, sample, m, setting)
     if t.active >= 0:
         theta_bar = p.mul(theta_bar, t.active)
     var a = _system(p, kind, t, size)
@@ -732,6 +811,19 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
         var sample_part = _by_kappa(p, t, each)
         var negated = p.scale(sample_part, Float32(-1))
         sample_bar = p.reshape(negated, call.in_shapes[first + 2].dims())
+    # to the strength s (alpha, or 1 / C): dg/ds = (the shares' sum) P theta + ... sign(w), so its gradient is -u . that;
+    # for C, s = 1 / C and dC takes -s^2 of it. u is 0 off the active set, where sign(w) is 0 too
+    if set_at >= 0:
+        var slope_in = _penalty(p, kind, t, False)
+        if slope_in >= 0:
+            var u_all = p.transpose(u)
+            var pressed = p.matmul(u_all, slope_in)
+            var strength_bar = p.scale(pressed, Float32(-1))
+            if kind.inverse:
+                var squared = p.mul(t.strength, t.strength)
+                var through = p.mul(strength_bar, squared)
+                strength_bar = p.scale(through, Float32(-1))
+            set_bar = p.reshape(strength_bar, call.in_shapes[set_at].dims())
     if x >= 0:
         r.give(x, own)
     r.give(first, data_bar)
@@ -741,5 +833,9 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
         r.give_zero(first + 1)  # (a classifier's y given as real values: which class a row has does not move with them)
     if weighted:
         r.give(first + 2, sample_bar)
-    _guard(call, r, kind, state, first, labels, weighted, m, d)
+    if set_bar >= 0:
+        r.give(set_at, set_bar)
+    elif set_at >= 0:
+        r.give_zero(set_at)  # (a fit without a penalty: no strength enters it)
+    _guard(call, r, kind, state, first, labels, weighted, m, d, set_at)
     return True

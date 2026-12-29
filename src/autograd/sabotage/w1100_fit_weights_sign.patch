@@ -1,12 +1,10 @@
 diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
 --- a/autograd/rules_implicit_fit.mojo
 +++ b/autograd/rules_implicit_fit.mojo
-@@ -668,7 +668,7 @@
+@@ -768,5 +768,5 @@
              var shared = p.matmul(slope_row, u)
              each = p.sub(each, shared)
          var sample_part = _by_kappa(p, t, each)
 -        var negated = p.scale(sample_part, Float32(-1))
 +        var negated = p.scale(sample_part, Float32(1))  # SABOTAGE w1100-fit-weights-sign: the weights' gradient with the opposite sign
          sample_bar = p.reshape(negated, call.in_shapes[first + 2].dims())
-     if x >= 0:
-         r.give(x, own)
