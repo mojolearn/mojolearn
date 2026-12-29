@@ -525,6 +525,7 @@ from core.member_fit_handed import MemberFitViews  # what a search's own fit was
 from core.label_values import label_values_count, label_values_pick, label_values_texts
 from core.member_label_texts import member_label_reads, LABEL_READS_NONE
 from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
+from model_selection.msel_search_run import _fold_recoded  # `_chain_cv_column`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
 from core.member_state_entry import member_state_find
@@ -5516,15 +5517,6 @@ def _rows_entry() raises -> EntryRef:
     return meta_route_entries().split.helpers
 
 
-def _codes_placed(table: List[Int32], codes: Int, n: Int, mut placed: List[Int32]) raises:
-    """`placed[i]` = `table[c + 1]` of each of the `n` int32 class codes c at `codes`, so `table[0]` for a row of no class
-    (the code -1): one device step (MH_PLACE_I32), the host column's on the host. A code past the table is refused. Once
-    per fit that asks it."""
-    placed = List[Int32](length=max(n, 1), fill=Int32(-1))
-    if n > 0:
-        _ = msel_place_i32(_rows_entry(), Int(table.unsafe_ptr()), len(table), codes, n, Int(placed.unsafe_ptr()))
-
-
 def _class_counts(codes: Int, n: Int, k: Int, rows: Int, m: Int) raises -> List[Int32]:
     """How many of the `m` rows whose int32 numbers are at `rows` (0: the first m) have each of the `k` class codes among
     the `n` at `codes`: one step on this column (MH_CLASS_COUNTS_I32), however many classes. Once per fit, or per fold."""
@@ -9187,13 +9179,14 @@ def _told_widened(told: MemberMatrix, n: Int, k: Int, code: Int, mut plan: MselS
 
 
 def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int, x: Int, n: Int, cols: Int,
-                        steps: Int, y: Int, k: Int, outputs: Int, told: MemberMatrix) raises -> Float64:
+                        steps: Int, y: Int, k: Int, outputs: Int, told: MemberMatrix, every: Int = 0) raises -> Float64:
     """THE FITTED UNIT's score (`_score_search`'s body, moved unchanged by lane w550-a2 so RFECV scores each round's
     fitted state with its carrier's scorer, as scikit-learn's `_score(estimator, X_test[:, features], y_test, scorer)`):
     the fitted `state` of plan `base` (mask `mask`) scored on the n x cols float32 rows at `x` and the targets at `y`
     (int32 codes of k classes, or float32) by the fitted search `slot`'s refit scorer (or the member's own score), one
-    unit, nothing fitted. `told`: `_told_widened`'s, where y holds labels the fit did not see (rows 0: none). Once per
-    scored state."""
+    unit, nothing fitted. `told`: `_told_widened`'s, where y holds labels the fit did not see (rows 0: none). `every`: the
+    address of the int32 row numbers 0 .. n-1, from a caller that scores several states on as many rows (0: made here).
+    Once per scored state."""
     var classifier = slot[].kind == META_SEARCH_CLASSIFIER
     var plan = MselSearchPlan([base.copy()], [mask], x, n, cols, y, k, 0, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
@@ -9230,11 +9223,15 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
         _told_widened(told, n, k, plan.scorers[0] if len(plan.scorers) > 0 else plan.scoring, plan, wider)
     # THE ONE GIVEN FOLD: every row of X is its test side (a view of X: one run of rows, never gathered); its train
     # side names the same rows (never fitted: THE FITTED UNIT).
-    var rows = List[Int32](length=max(n, 1), fill=Int32(0))
-    _ = xt_iota_i32(slot[].glue, Int(rows.unsafe_ptr()), n)
-    plan.fold_train_at = [Int(rows.unsafe_ptr())]
+    var rows = List[Int32]()
+    var rows_at = every
+    if every == 0:
+        rows = List[Int32](length=max(n, 1), fill=Int32(0))
+        rows_at = Int(rows.unsafe_ptr())
+        _ = xt_iota_i32(slot[].glue, rows_at, n)
+    plan.fold_train_at = [rows_at]
     plan.fold_train_n = [n]
-    plan.fold_test_at = [Int(rows.unsafe_ptr())]
+    plan.fold_test_at = [rows_at]
     plan.fold_test_n = [n]
     var res = msel_search_run(plan)
     _ = len(rows)  # read through its address by the RUN above
@@ -10715,8 +10712,10 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
     var w_tr = List[Int32]()
     if job[].weights != 0:
         w_tr = _gather_words_at(slot[].glue, job[].weights, n, tr, n_tr)
+    var every_te = List[Int32](length=max(n_te, 1), fill=Int32(0))
+    _ = xt_iota_i32(slot[].glue, Int(every_te.unsafe_ptr()), n_te)
     var step = _RfecvStep(job[].slot, job[].carrier, te_slot.word() if there else call[].x.data, n, d, te, n_te,
-                          Int(y_te.unsafe_ptr()), job[].k, slot[].base_masks[0])
+                          Int(y_te.unsafe_ptr()), job[].k, slot[].base_masks[0], Int(every_te.unsafe_ptr()))
     var step_score: RfeStepScore = _rfecv_step_score
     var res = _rfe_run(slot, call, tr_slot.word() if there else Int(x_tr.unsafe_ptr()), n_tr, Int(y_tr.unsafe_ptr()),
                        Int(w_tr.unsafe_ptr()) if job[].weights != 0 else 0, job[].nsel,
@@ -10740,6 +10739,7 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
     _ = len(y_tr)
     _ = len(w_tr)
     _ = len(y_te)
+    _ = len(every_te)
     MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=job[].scores_at)[unsafe_offset=f] = fold_scores^
     MutPointer[List[List[Int32]], MutUntrackedOrigin](unsafe_from_address=job[].supports_at)[unsafe_offset=f] = fold_support^
 
@@ -10759,9 +10759,11 @@ struct _RfecvStep(Movable):
     var y_te: Int
     var classes: Int
     var mask: Int
+    var every: Int  # the int32 numbers 0 .. n_te-1 (the rows of a step's block), made once a fold
 
     def __init__(out self, slot: Int, carrier: Int, x: Int, n_src: Int, d: Int, rows_at: Int, n_te: Int, y_te: Int,
-                 classes: Int, mask: Int):
+                 classes: Int, mask: Int, every: Int):
+        self.every = every
         self.slot = slot
         self.carrier = carrier
         self.x = x
@@ -10793,7 +10795,7 @@ def _rfecv_step_score(context: Int, plan_at: Int, state: Int, columns_at: Int, c
         block = _gather_at(slot[].glue, step[].x, step[].n_src, step[].d, step[].rows_at, n_te, columns_at, count)
     var value = _search_state_score(_SlotPtr(unsafe_from_address=step[].carrier), plan[], step[].mask, state,
                                     kept.word() if there else Int(block.unsafe_ptr()), n_te, count, 0, step[].y_te,
-                                    step[].classes, 1, MemberMatrix())
+                                    step[].classes, 1, MemberMatrix(), step[].every)
     _ = len(block)  # read by the gather and the score through its address
     _ = kept.given()
     return value
@@ -11352,8 +11354,8 @@ def _pipe_frozen_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, last: Int, 
     """A Pipeline that ends in a FrozenEstimator, one of whose other steps reads y (lane w1001): scikit-learn hands that
     step y as given, whatever classes the frozen classifier answers, so its classes are the ones y holds. The admission's
     (`meta_state_pipe_own`), or, for a fit in the codes of more classes than its rows hold (a search's, which codes y over
-    the frozen classifier's classes and y's), those of them the rows hold: one count a class, then one placing of the
-    codes, on the column's own route. Nothing where the rows hold every class of the fit."""
+    the frozen classifier's classes and y's), those of them the rows hold: one count of every class, then one placing of
+    the codes, on the column's own route. Nothing where the rows hold every class of the fit."""
     if slot[].pipe_own_classes > 0:
         made.step_classes = slot[].pipe_own_classes
         made.step_codes = Int(slot[].pipe_own_codes.unsafe_ptr())  # (the slot's until the next admission)
@@ -11367,9 +11369,18 @@ def _pipe_frozen_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, last: Int, 
         var numbered = numbers > 0
         var places = List[Int32]()  # the classes the rows hold
         var seen = msel_rows_where_i32(steps, call[].y.data, n, -1, 0, 0)
+        # how many rows each class has, every class in one step: the codes may be of more classes than the fit's, so the
+        # count is made again over twice as many while a row of a class is outside it (seldom: once is enough for any other)
+        var of_each = List[Int32]()
+        var wide = max(classes, 1)
+        while seen < n:  # small-loop(the doublings)
+            of_each = List[Int32](length=wide, fill=Int32(0))
+            if msel_class_counts_i32(steps, call[].y.data, n, wide, Int(of_each.unsafe_ptr()), 0, n) == seen:
+                break
+            wide *= 2
         var c = 0
-        while seen < n:  # driver-loop: over the classes of the codes, until every row has its own (one count each)
-            var count = msel_rows_where_i32(steps, call[].y.data, n, c, 0, 0)
+        while seen < n:  # small-loop(the classes of the codes, until every row has its own)
+            var count = Int(of_each[c])
             if numbered and count > 0:
                 if c >= numbers:
                     raise Error("mojolearn: internal error (please report it): a Pipeline's class code is outside its label values")
@@ -13095,7 +13106,6 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     var operation = _chain_operation(method)
     # each fold's classes present in its train rows (a classifier), and a re-numbered target where any is absent
     var present = List[List[Int]](capacity=len(tr_at))
-    var fold_targets = List[List[Int32]](capacity=len(tr_at))
     # a frozen classifier (lane w973) answers its own classes in every fold, whichever its rows hold: nothing is numbered
     # again; its probabilities are placed at y's classes, as many as it has or NumPy finds no column for them
     var frozen = classifier and msel_keeps_classes(slot[].plans[j])
@@ -13103,22 +13113,22 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         raise Error("ValueError: mojolearn: " + name + ": the frozen estimator answers " + String(k_j) + " classes where an "
                     + "output of y has " + String(folds_k) + ": its columns cannot be placed at them (chain_method)")
     var unlabelled = List[Bool](length=len(tr_at), fill=False)  # some train row has the code -1
+    # every fold's classes and, where one lacks some, its codes, in one host pass each before any member exists, as a
+    # search's folds are read (model_selection/msel_search_run.mojo THE FOLDS' CLASSES: y's codes and the folds' row numbers
+    # are host words, so a device sends nothing up and waits for nothing). A fold of no labelled row at all is handed on
+    # whole: its member refuses it in its own words
+    var fold_classes = List[List[Int32]]()  # (an empty list: every class)
+    var fold_codes = List[Int]()  # per fold the address of its re-numbered codes in `fold_block`, 0 where it lacks none
+    var fold_block = List[Int32]()
+    if classifier and not frozen:
+        msel_fold_classes(target, [k_j], tr_at, tr_n, marked, fold_classes, unlabelled)
+        fold_codes = _fold_recoded(target, n, [k_j], tr_at, tr_n, fold_classes, fold_block)
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (their train rows' classes)
         var have = List[Int]()
-        var recoded = List[Int32]()
-        if frozen:
-            for c in range(k_j):  # small-loop(the classifier's classes)
-                have.append(c)
-        elif classifier:
-            var held_rows = _class_counts(target, n, k_j, tr_at[f], tr_n[f])  # of each class among the train rows
-            var rank = List[Int32](length=max(k_j, 1), fill=Int32(0))
-            var classed = 0
-            for c in range(k_j):  # small-loop(the output's classes)
-                classed += Int(held_rows[c])
-                if held_rows[c] > 0:
-                    rank[c] = Int32(len(have))
-                    have.append(c)
-            unlabelled[f] = classed < tr_n[f]
+        if classifier:
+            var lacks = not frozen and len(fold_classes[f]) > 0
+            for c in range(len(fold_classes[f]) if lacks else k_j):  # small-loop(the classes it holds)
+                have.append(Int(fold_classes[f][c]) if lacks else c)
             if len(have) < k_j:
                 if operation == MEMBER_OP_DECISION and len(have) <= 2:
                     raise Error("ValueError: Only " + String(len(have)) + " class/es in training fold, but "
@@ -13129,10 +13139,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
                     member_notice_add(note, MEMBER_NOTICE_FOLD_LACKING, Float64(len(have)), Float64(k_j))
                     slot[].notice_owner.append(0)
                     slot[].notice_words.append(note^)
-                rank.insert(0, Int32(-1))  # (a row of no label, code -1, stays one)
-                _codes_placed(rank, target, n, recoded)  # the output's codes, re-numbered over the fold's classes
         present.append(have^)
-        fold_targets.append(recoded^)
     var cols = _all_columns(dj)
     var run = _set_of(slot, xa_at, n, width, MEMBER_I32 if classifier else MEMBER_F32)
     run.skip_lacking = marked or frozen  # (each fold's classes are read above; a row of no label has none)
@@ -13143,12 +13150,10 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
             var held = List[Int32](capacity=len(present[f]))
             for c in range(len(present[f])):  # small-loop(the fold's classes)
                 held.append(Int32(present[f][c]))
-            _add_held(slot, run, j, held, Int(fold_targets[f].unsafe_ptr()), 0, tr_at[f], tr_n[f],
-                      Int(cols.unsafe_ptr()), dj)
+            _add_held(slot, run, j, held, fold_codes[f], 0, tr_at[f], tr_n[f], Int(cols.unsafe_ptr()), dj)
             continue
-        _add_drawn(slot, run, j, len(present[f]) if lacking else k_j,
-                   Int(fold_targets[f].unsafe_ptr()) if lacking else target, 0, tr_at[f], tr_n[f],
-                   Int(cols.unsafe_ptr()), dj)
+        _add_drawn(slot, run, j, len(present[f]) if lacking else k_j, fold_codes[f] if lacking else target, 0, tr_at[f],
+                   tr_n[f], Int(cols.unsafe_ptr()), dj)
     for f in range(len(tr_at) if len(kept) > 0 else 0):  # small-loop(the folds: a few words each)
         var own = List[Int32]()
         for c in range(len(present[f]) if len(present[f]) < k_j else 0):  # small-loop(the classes a lacking fold holds)
@@ -13207,7 +13212,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     _ = len(rows)  # read through the fold addresses above
     _ = len(counts)
     _ = len(cols)
-    _ = len(fold_targets)  # read by the set's fits through their addresses
+    _ = len(fold_block)  # read by the set's fits through its address
 
 
 def _chain_answer(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table: List[Float64]) raises:
