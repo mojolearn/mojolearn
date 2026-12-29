@@ -1089,6 +1089,20 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   Session did. The parameters of `gamma_sample` and `poisson_sample` now refuse at the backward that needs them; the
   counts of the three count likelihoods and the weights of the losses refuse at the call, as PyTorch's losses do.
 - **T-f3, through a fit.** Four closed solutions. Any other fit on a tensor that requires a gradient is refused by name.
+- **Through a fit an optimizer ended (lane w1106d, 2026-12-30; not compiled, not run).** Where a fit minimised an objective
+  that is a recursion over the data, its second derivatives are not written by hand: the class states its objective and its
+  answer as session operations, and the deriver of autograd/function_rule_state.mojo is applied to the objective and then
+  once more to what it wrote (every adjoint it writes is a form it accepts; `linalg.solve` of two matrices is now one of its
+  steps). The gradient is the answer's own less the fitted parameters' part, by the implicit function theorem.
+  autograd/member_rules_series.mojo: `predict` of the theta models and of ETS in the series of `fit(y)` (a fit given y alone
+  is a kind of its own). autograd/member_rules_process.mojo: `GaussianProcessRegressor.predict` in the training rows and
+  targets, the kernel's fitted numbers included, for kernels made of RBF, RationalQuadratic, DotProduct, ConstantKernel and
+  WhiteKernel. The guard is computed from the statement itself: the Newton decrement of the stated objective at the fitted
+  numbers (a fit that stopped early, a number on a bound, a model the settings do not name), the Hessian's singular values,
+  and the stated answer against the answer given; so a statement that is not what the fit minimised refuses and never gives
+  a wrong gradient. Tests: `verify_lanes.d/composition_w1106d_*.json`. Open: ARIMA and the unobserved-components model
+  (a Kalman likelihood), GARCH, cuML's Holt-Winters, the Prophet-style forecaster, each a statement; `forecast(y, h)`, which
+  fits and answers in one call.
 - **T-f4, estimators as answers. T-f5, tables.** (f.b).
 - **T-f6, the device hand-off.** A session tensor on the device is copied once, on the device, into a hand-off slot that
   the member reads (`XP_DEV_LENT`). Who reads it: `predict` and the other prediction methods of every member whose
