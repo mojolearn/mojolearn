@@ -2303,7 +2303,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
     _ = len(held_codes.own)
     _ = len(held_codes.steps)
     _ = len(held_words)
-    if y_column or kept.dense_copy.byte_length() > 0:
+    if y_column or (kept.dense_copy.byte_length() > 0 and not entry[].record.dense_copy_told):
         # after keep_fit, which clears the last call's warnings
         member_state_fit_notices(entry[].record, entry[].plan, entry[].state, y_column, kept.dense_copy)
     if entry[].plan.family == MEMBER_FAMILY_DENSITY and entry[].record.index >= 0:
@@ -2401,7 +2401,7 @@ def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, s
     fitted.y_matrix = y_matrix
     fitted.y_dtype = y_word
     entry[].record.keep_fit(fitted)
-    var said = y_column or fitted.dense_copy.byte_length() > 0
+    var said = y_column or (fitted.dense_copy.byte_length() > 0 and not entry[].record.dense_copy_told)
     if said:
         member_state_fit_notices(entry[].record, entry[].plan, entry[].state, y_column, fitted.dense_copy)
     return said
@@ -2517,7 +2517,8 @@ def member_state_fit_notices(mut record: MemberSchemaRecord, plan: MemberPlan, s
     channel is answered in place of a family's fit notices, so a family that keeps fit notices (MEMBER_CAN_NOTICES) has
     them rendered here, after it, in their order (scikit-learn raises the conversion warning in validate_data, before
     the fit's own). Only a fit given either pays it. One body for the C path and the Mojo API (r3 MY)."""
-    if dense_copy.byte_length() > 0:
+    if dense_copy.byte_length() > 0 and not record.dense_copy_told:
+        record.dense_copy_told = True  # once a state: a partial_fit's next batches, and a refit, do not say it again
         record.add_call_notice(MEMBER_NOTICE_CATEGORY_EFFICIENCY, dense_copy.copy())
     if y_column:
         record.add_call_notice(MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, String(MEMBER_NOTICE_COLUMN_Y_TEXT))

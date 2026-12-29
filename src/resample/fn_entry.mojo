@@ -87,6 +87,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA
 from core.host_column import host_items
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
+from core.memory_room import memory_room
 from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.resident_scope import resident_scope_block  # lane doors-device (P1): inputs kept in the caller's scope
@@ -444,6 +445,47 @@ def _stack_pairs(xs: Int, ys: Int, n: Int, mut xy: List[Float32]):
     _ = len(xy)  # written through `dp` above
 
 
+def _slice_lanes(slices: Int, count: Int, observations: Int, batch: Int) -> Int:
+    """The tasks that take `slices` slices of `count` resamples of `observations` observations each. On the CPU column the slices
+    are independent units: where there are more of them than the tasks one slice's own resamples would make, they are shared out
+    over the host's workers and each is done whole on its task's thread (core/host_parallel.mojo NESTED REGIONS); else 1, one
+    slice at a time with its resamples across the cores. A task holds one slice's words (its pool, its ranks, its sorted
+    distribution), so no more tasks than the memory grants, and no more than `batch` resamples at once. 1 on a GPU column,
+    where one slice's resamples are the device's units. A pure split: no answer, notice or refusal depends on it. Once a call."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        return 1
+    if slices <= 1:
+        return 1
+    var work = 32 * max(count, 1) * observations  # (the host column's own estimate: resample/host/resample_host.mojo)
+    var inside = host_predict_task_count_work(max(count, 1), work)
+    var lanes = host_predict_task_count_work(slices, slices * work)
+    if batch > 0:
+        inside = min(inside, batch)
+        lanes = min(lanes, batch)
+    if slices <= inside:
+        return 1
+    var held = 64 * observations + 24 * count  # bytes a task
+    while lanes > 1 and not memory_room(lanes * held):  # small-loop(halvings of the task count)
+        lanes //= 2
+    return lanes if lanes >= inside else 1
+
+
+def _refused_slice(refused_at: Int, words_at: Int, t: Int, s: Int, var words: String):
+    """Task t was refused at slice s, in `words`: it goes no further."""
+    WP(unsafe_from_address=refused_at)[unsafe_offset=t] = s
+    MutPointer[String, MutUntrackedOrigin](unsafe_from_address=words_at)[unsafe_offset=t] = words^
+
+
+def _first_refusal(refused: List[Int], words: List[String]) raises:
+    """Raises the refusal of the first refused slice, the one that slice after slice would have met."""
+    var first = -1
+    for t in range(len(refused)):  # small-loop(the tasks)
+        if refused[t] >= 0 and (first < 0 or refused[t] < refused[first]):
+            first = t
+    if first >= 0:
+        raise Error(words[first].copy())
+
+
 def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     """scipy.stats.bootstrap (lane w602, T2; the door's `_rs_bootstrap` before it), into the RESULT it mints (its handle),
     with SciPy's DegenerateDataWarning where an end of an interval is NaN (lane w805).
@@ -509,7 +551,6 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     var high = _i64_at(res.alloc(6, cut.shape))
     # the operation's words, the same for every slice
     var block = List[Int]()
-    var xy = List[Float32](length=2 * nx if paired else 0, fill=Float32(0.0))
     var ints: List[Int]
     if m == 1 or paired:
         # lane doors-device (P1): one 1-D sample's slot in the caller's resident scope (-1 outside one)
@@ -517,33 +558,61 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
         ints = [nx, m, code, r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST], x_slot, p, batch]
     else:
         ints = [nx, cut.sizes[1], r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST], -1, -1, p, batch, code]
-    var scalars = List[Float64](length=6, fill=0.0)
-    var undefined = False
-    for s in range(cut.count):  # driver-loop: over the slices (one table call each, its resamples on every core or the device)
-        var x = cut.sample(0, s)
-        var dist_at = distribution + 4 * s * total
-        var sorted_at = ordered + 4 * s * total
-        var prior = before.address + 4 * s * p if p > 0 else 0
-        if paired:
-            _stack_pairs(x, cut.sample(1, s), nx, xy)
-            x = Int(xy.unsafe_ptr())
-        if m == 1 or paired:
-            _ = _table(a, _OP_BOOTSTRAP, [x, dist_at, sorted_at, Int(scalars.unsafe_ptr()), prior], ints,
-                       [f[unsafe_offset=0], f[unsafe_offset=1]])
-        else:
-            _ = _table(a, _OP_BOOTSTRAP_UNPAIRED, [x, cut.sample(1, s), dist_at, sorted_at, Int(scalars.unsafe_ptr()), prior], ints,
-                       [f[unsafe_offset=0]])
-        # PACK: the door's `_rs_bootstrap_result` fields off the six scalar words
-        estimate[unsafe_offset=s] = scalars[0]
-        error[unsafe_offset=s] = scalars[1]
-        interval[unsafe_offset=2 * s] = scalars[2]
-        interval[unsafe_offset=2 * s + 1] = scalars[3]
-        low[unsafe_offset=s] = Int64(Int(scalars[4]))
-        high[unsafe_offset=s] = Int64(Int(scalars[5]))
-        undefined = undefined or scalars[2] != scalars[2] or scalars[3] != scalars[3]
-    _ = len(block)  # read through their addresses above
-    _ = len(xy)
+    var slices = cut.count
+    var lanes = _slice_lanes(slices, r, nx + (cut.sizes[1] if m == 2 else 0), batch)
+    var refused = List[Int](length=lanes, fill=-1)  # the slice each task was refused at, and the words
+    var words = List[String](length=lanes, fill=String(""))
+    var holes = List[Int](length=lanes, fill=0)  # whether a task met an interval that is NaN
+    var refused_at = Int(refused.unsafe_ptr())
+    var words_at = Int(words.unsafe_ptr())
+    var holes_at = Int(holes.unsafe_ptr())
+    var prior_at = before.address
+
+    def _lane(t: Int) {imm a, imm f, imm cut, imm ints, imm interval, imm distribution, imm error, imm estimate, imm ordered, imm low,
+                       imm high, imm total, imm p, imm prior_at, imm nx, imm m, imm paired, imm slices, imm lanes, imm refused_at,
+                       imm words_at, imm holes_at}:
+        var s = t
+        try:
+            var scalars = List[Float64](length=6, fill=0.0)
+            var xy = List[Float32](length=2 * nx if paired else 0, fill=Float32(0.0))
+            while s < slices:  # driver-loop: over this task's slices (one table call each)
+                var x = cut.sample(0, s)
+                var dist_at = distribution + 4 * s * total
+                var sorted_at = ordered + 4 * s * total
+                var prior = prior_at + 4 * s * p if p > 0 else 0
+                if paired:
+                    _stack_pairs(x, cut.sample(1, s), nx, xy)
+                    x = Int(xy.unsafe_ptr())
+                if m == 1 or paired:
+                    _ = _table(a, _OP_BOOTSTRAP, [x, dist_at, sorted_at, Int(scalars.unsafe_ptr()), prior], ints,
+                               [f[unsafe_offset=0], f[unsafe_offset=1]])
+                else:
+                    _ = _table(a, _OP_BOOTSTRAP_UNPAIRED, [x, cut.sample(1, s), dist_at, sorted_at, Int(scalars.unsafe_ptr()), prior],
+                               ints, [f[unsafe_offset=0]])
+                # PACK: the door's `_rs_bootstrap_result` fields off the six scalar words
+                estimate[unsafe_offset=s] = scalars[0]
+                error[unsafe_offset=s] = scalars[1]
+                interval[unsafe_offset=2 * s] = scalars[2]
+                interval[unsafe_offset=2 * s + 1] = scalars[3]
+                low[unsafe_offset=s] = Int64(Int(scalars[4]))
+                high[unsafe_offset=s] = Int64(Int(scalars[5]))
+                if scalars[2] != scalars[2] or scalars[3] != scalars[3]:
+                    WP(unsafe_from_address=holes_at)[unsafe_offset=t] = 1
+                s += lanes
+            _ = len(xy)  # read through its address above
+        except problem:
+            _refused_slice(refused_at, words_at, t, s, String(problem))
+
+    if lanes <= 1:
+        _lane(0)  # (on the caller: a slice's own resamples are split across the cores, or are the device's)
+    else:
+        host_parallelize(_lane, lanes)
+    _first_refusal(refused, words)
+    _ = len(block)  # read through its address above
     _ = len(cut.held)
+    var undefined = False
+    for t in range(lanes):  # small-loop(the tasks)
+        undefined = undefined or holes[t] != 0
     if undefined:
         res.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String(_DEGENERATE))
     return res.mint()
@@ -678,56 +747,77 @@ def _permutation(a: WP, q: WP, f: FP) raises -> Int:
     else:
         ints = [nx, ny, count, seed, alt, first, -1, -1, exact, batch, code, form]
     var pooled = m > 2 and form != _FORM_STILL
-    var others = List[Float32](capacity=ny if pooled else 0)
-    var unread = List[Float32](length=1, fill=0.0)
-    var scalars = List[Float64](length=4, fill=0.0)
-    for s in range(cut.count):  # driver-loop: over the slices (one table call each, its rearrangements on every core or the device)
-        var x = cut.sample(0, s)
-        var y = cut.sample(min(m, 2) - 1, s)  # (one sample: the second operand is unread)
-        var null_line = nulls + 4 * s * count
-        if pooled:
-            _side_by_side(cut, s, others)
-            y = Int(host_list_ptr(others))
-        if form == _FORM_STILL:
-            # NO ORDER MOVES IT (lane w782): the statistic of every pairing is the observed one, so SciPy's null holds
-            # `count` copies of it, both counts are whole and the p-value is 1 under every alternative. The observed
-            # value is the 'samples' operation's (one arrangement asked, its null not kept); nothing is resampled.
-            _ = _table(a, _OP_PERMUTATION_SAMPLES, [x, y, Int(unread.unsafe_ptr()), Int(scalars.unsafe_ptr())], ints,
-                       [f[unsafe_offset=1]])
-            var null_at = f32_ptr(null_line)
-            var seen = Float32(scalars[0])
-            for i in range(count):  # native data loop (the output's one value)
-                null_at[unsafe_offset=i] = seen
-            if seen == seen:
-                scalars[1] = 1.0
-                scalars[2] = Float64(count)
-                scalars[3] = Float64(count)
-            else:  # samples whose sums overflow: SciPy's NaN p-value, which no null value reaches
-                scalars[1] = scalars[0]
-                scalars[2] = 0.0
-                scalars[3] = 0.0
-        else:
-            _ = _table(a, _OP_PERMUTATION_TEST if form == _FORM_POOL else _OP_PERMUTATION_SAMPLES,
-                       [x, y, null_line, Int(scalars.unsafe_ptr())], ints, [f[unsafe_offset=1]])
-            if each > 1:
-                # SciPy's null holds a partition once for each way to share the rest among the other samples, one after
-                # another: the shares, and so the p-value, are the same. From the last value on, each read before it is
-                # written over
-                var null_at = f32_ptr(null_line)
-                for k in range(count - 1, -1, -1):  # native data loop (the output's repeated values)
-                    null_at[unsafe_offset=k] = null_at[unsafe_offset=k // each]
-                scalars[2] *= Float64(each)
-                scalars[3] *= Float64(each)
-        # PACK: the door's `_rs_permutation_result` fields
-        statistic[unsafe_offset=s] = scalars[0]
-        pvalue[unsafe_offset=s] = scalars[1]
-        less[unsafe_offset=s] = Int64(Int(scalars[2]))
-        greater[unsafe_offset=s] = Int64(Int(scalars[3]))
-    _ = len(unread)  # read through their addresses above
-    _ = len(others)
+    var slices = cut.count
+    var lanes = _slice_lanes(slices, count // each if form != _FORM_STILL else 1, nx + ny, batch)
+    var refused = List[Int](length=lanes, fill=-1)  # the slice each task was refused at, and the words
+    var words = List[String](length=lanes, fill=String(""))
+    var refused_at = Int(refused.unsafe_ptr())
+    var words_at = Int(words.unsafe_ptr())
+
+    def _lane(t: Int) {imm a, imm f, imm cut, imm ints, imm statistic, imm pvalue, imm less, imm greater, imm nulls, imm count,
+                       imm each, imm m, imm ny, imm form, imm pooled, imm slices, imm lanes, imm refused_at, imm words_at}:
+        var s = t
+        try:
+            var others = List[Float32](capacity=ny if pooled else 0)
+            var unread = List[Float32](length=1, fill=0.0)
+            var scalars = List[Float64](length=4, fill=0.0)
+            while s < slices:  # driver-loop: over this task's slices (one table call each)
+                var x = cut.sample(0, s)
+                var y = cut.sample(min(m, 2) - 1, s)  # (one sample: the second operand is unread)
+                var null_line = nulls + 4 * s * count
+                if pooled:
+                    _side_by_side(cut, s, others)
+                    y = Int(host_list_ptr(others))
+                if form == _FORM_STILL:
+                    # NO ORDER MOVES IT (lane w782): the statistic of every pairing is the observed one, so SciPy's null
+                    # holds `count` copies of it, both counts are whole and the p-value is 1 under every alternative. The
+                    # observed value is the 'samples' operation's (one arrangement asked, its null not kept); nothing is
+                    # resampled.
+                    _ = _table(a, _OP_PERMUTATION_SAMPLES, [x, y, Int(unread.unsafe_ptr()), Int(scalars.unsafe_ptr())], ints,
+                               [f[unsafe_offset=1]])
+                    var null_at = f32_ptr(null_line)
+                    var seen = Float32(scalars[0])
+                    for i in range(count):  # native data loop (the output's one value)
+                        null_at[unsafe_offset=i] = seen
+                    if seen == seen:
+                        scalars[1] = 1.0
+                        scalars[2] = Float64(count)
+                        scalars[3] = Float64(count)
+                    else:  # samples whose sums overflow: SciPy's NaN p-value, which no null value reaches
+                        scalars[1] = scalars[0]
+                        scalars[2] = 0.0
+                        scalars[3] = 0.0
+                else:
+                    _ = _table(a, _OP_PERMUTATION_TEST if form == _FORM_POOL else _OP_PERMUTATION_SAMPLES,
+                               [x, y, null_line, Int(scalars.unsafe_ptr())], ints, [f[unsafe_offset=1]])
+                    if each > 1:
+                        # SciPy's null holds a partition once for each way to share the rest among the other samples, one
+                        # after another: the shares, and so the p-value, are the same. From the last value on, each read
+                        # before it is written over
+                        var null_at = f32_ptr(null_line)
+                        for k in range(count - 1, -1, -1):  # native data loop (the output's repeated values)
+                            null_at[unsafe_offset=k] = null_at[unsafe_offset=k // each]
+                        scalars[2] *= Float64(each)
+                        scalars[3] *= Float64(each)
+                # PACK: the door's `_rs_permutation_result` fields
+                statistic[unsafe_offset=s] = scalars[0]
+                pvalue[unsafe_offset=s] = scalars[1]
+                less[unsafe_offset=s] = Int64(Int(scalars[2]))
+                greater[unsafe_offset=s] = Int64(Int(scalars[3]))
+                s += lanes
+            _ = len(unread)  # read through their addresses above
+            _ = len(others)
+        except problem:
+            _refused_slice(refused_at, words_at, t, s, String(problem))
+
+    if lanes <= 1:
+        _lane(0)  # (on the caller: a slice's own rearrangements are split across the cores, or are the device's)
+    else:
+        host_parallelize(_lane, lanes)
+    _first_refusal(refused, words)
     _ = len(cut.held)
-    if cut.count > 1:
-        _nulls_first(nulls, null_field, count, cut.count)
+    if slices > 1:
+        _nulls_first(nulls, null_field, count, slices)
     _ = len(turned)
     return res.mint()
 

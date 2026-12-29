@@ -36,6 +36,7 @@ from core.member_schema_types import (  # a nested DummyClassifier's constant
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
     SCHEMA_VALUE_TEXT,
 )
+from core.dummy_constant_text import DUMMY_FORM_LISTED, dummy_constant_form, dummy_label_text, dummy_number_text
 from core.member_family_dummy import DUMMY_CONSTANT_DICT, DUMMY_CONSTANT_WEIGHT
 from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter: a dict of the language's names
 from core.member_abi import MemberPlan, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT C / H
@@ -105,6 +106,7 @@ def member_nested_class_dict(keys: List[String], values: List[SchemaValue]) -> S
     else:
         return made^
     made.numbers.append(DUMMY_CONSTANT_WEIGHT)
+    made.numbers.append(Float64(dummy_constant_form(given)))  # (one word past the pair: how the refusal prints the label)
     made.kind = SCHEMA_VALUE_DICT
     made.integer = DUMMY_CONSTANT_DICT
     return made^
@@ -136,14 +138,25 @@ def _points_text(words: List[Float64], first: Int, count: Int) -> String:
 
 def member_cw_constant_repr(spec: List[Float64]) -> String:
     """The DummyClassifier constant that the spec (`member_plan_cw_spec`) `spec` holds as its one key, "" for a
-    class_weight dict's. Refusal words only."""
+    class_weight dict's, printed in the form the spec's last word names (core/dummy_constant_text.mojo; a spec by class code
+    has no such word, and its constant stands last among the plan's `cw_names`). An empty label of text is '' here, where
+    scikit-learn prints nothing. Refusal words only."""
     if len(spec) < CW_SPEC_HEAD or spec[CW_SPEC_TEXT] >= 0.0:
         return String("")
+    var shown = String("None")
+    var form = 0
     if spec[CW_SPEC_COUNT] > 0.0 and len(spec) > CW_SPEC_HEAD:
-        return member_cw_number_repr(spec[CW_SPEC_HEAD])
-    if len(spec) > CW_SPEC_HEAD + 2:
-        return schema_repr_text(_points_text(spec, CW_SPEC_HEAD + 3, Int(spec[CW_SPEC_HEAD + 2])))
-    return String("None")
+        form = Int(spec[CW_SPEC_HEAD + 2]) if len(spec) > CW_SPEC_HEAD + 2 else 0
+        shown = dummy_number_text(spec[CW_SPEC_HEAD], form)
+    elif len(spec) > CW_SPEC_HEAD + 2:
+        var count = Int(spec[CW_SPEC_HEAD + 2])
+        form = Int(spec[CW_SPEC_HEAD + 3 + count]) if len(spec) > CW_SPEC_HEAD + 3 + count else 0
+        shown = dummy_label_text(_points_text(spec, CW_SPEC_HEAD + 3, count), form)
+    if (form & DUMMY_FORM_LISTED) != 0:
+        return "[" + shown + "]"
+    if shown.byte_length() == 0:
+        return String("''")
+    return shown^
 
 
 @always_inline
@@ -202,6 +215,8 @@ def member_plan_cw_spec(value: SchemaValue) -> List[Float64]:
             for point in value.keys[key].codepoints():  # small-loop(one key's characters)
                 spec.append(Float64(Int(point)))
             spec[count_at] = Float64(len(spec) - count_at - 1)
+        if value.integer == DUMMY_CONSTANT_DICT:
+            spec.append(value.numbers[len(value.numbers) - 1])  # its form (`member_nested_class_dict`), too short for a key
         return spec^
     var n = len(value.numbers) // 2
     spec.append(0.0 if value.integer != DUMMY_CONSTANT_DICT else -1.0)
@@ -209,6 +224,8 @@ def member_plan_cw_spec(value: SchemaValue) -> List[Float64]:
     for key in range(n):  # small-loop(the dict's keys, once per construction)
         spec.append(value.numbers[key])
         spec.append(value.numbers[n + key])
+    if value.integer == DUMMY_CONSTANT_DICT:
+        spec.append(value.numbers[len(value.numbers) - 1])  # its form, as above
     return spec^
 
 

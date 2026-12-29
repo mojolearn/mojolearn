@@ -245,6 +245,9 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # that raises none (one length test) and by every fit. Empty for every state that never raised one
     var call_notice_texts: List[String]
     var call_notice_categories: List[Int]
+    # lane w1092c: the state has said that a sparse X was made dense (core/member_state_ops.mojo
+    # `member_state_fit_notices`): said once a state, not at every batch of a partial_fit
+    var dense_copy_told: Bool
     # lane wire5-core (interface version 14; CARE for the move lanes' call forms): the methods (op, query; a FIT by its
     # fit_output) with a CALL FORM the C call decides before the member call (core-state's settings param, core-params'
     # block keywords / param groups / input alias, core-admission's session-tensor sibling), listed once at
@@ -407,6 +410,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.grid_listed = False
         self.call_notice_texts = List[String]()
         self.call_notice_categories = List[Int]()
+        self.dense_copy_told = False
         self.forms_ops = List[Int]()
         self.forms_queries = List[Int]()
         self.ragged_ops = List[Int]()
