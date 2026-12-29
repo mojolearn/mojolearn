@@ -86,7 +86,7 @@
     {
       "name": "idctn",
       "doc": "Inverse discrete cosine transform along several axes (scipy.fft.idctn): idctn(dctn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of idct's over the axes. Example: idctn([[10, -2], [-4, 0]], type=1) is [[1, 2], [3, 4]].",
-      "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
+      "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
       "entry": {"operation": 5},
       "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
       "arrays": ["x"],
@@ -97,7 +97,7 @@
     {
       "name": "dstn",
       "doc": "Discrete sine transform along several axes (scipy.fft.dstn): dst along each of axes in turn, x cropped or zero-padded to the lengths s. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of dst's over the axes. Example: dstn([[1, 2], [3, 4]], type=1) is [[30, -6], [-12, 0]].",
-      "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
+      "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
       "entry": {"operation": 6},
       "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
       "arrays": ["x"],
@@ -108,7 +108,7 @@
     {
       "name": "idstn",
       "doc": "Inverse discrete sine transform along several axes (scipy.fft.idstn): idstn(dstn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of idst's over the axes. Example: idstn([[30, -6], [-12, 0]], type=1) is [[1, 2], [3, 4]].",
-      "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
+      "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
       "entry": {"operation": 7},
       "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
       "arrays": ["x"],

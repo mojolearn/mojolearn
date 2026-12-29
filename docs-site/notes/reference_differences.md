@@ -87,7 +87,6 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 |---|---|---|---|
 | `optimize.minimize`, `root`, `least_squares`, `curve_fit` and the other solvers: derivatives | finite differences when none are given | the exact derivatives of the saved program | more accurate |
 | `optimize.differential_evolution`: `updating` | `'immediate'` | `'deferred'` | evaluates a whole generation at once |
-| `optimize.shgo`: `sampling_method` | `'simplicial'` | `'sobol'` | the points are evaluated together |
 | `optimize.shgo`: local method without constraints | SLSQP | L-BFGS-B | suited to problems with bounds only |
 | `optimize.basinhopping` | the local search's settings go in `minimizer_kwargs` | they are arguments of the function | plain values |
 | `optimize.direct` | divides a side until float64 is used up | at most 14 times | a finer division has no float32 value |
