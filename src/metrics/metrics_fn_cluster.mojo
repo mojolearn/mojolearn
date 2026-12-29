@@ -13,6 +13,7 @@ core/metrics_fn_labels.mojo; the refusal words the doors' (file:line at each op)
 
 CARE: per call the label step and one run of the door's body; nothing per row in this file. No state.
 """
+from std.math import trunc
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.entry_table import EntryRef
@@ -218,8 +219,10 @@ def _cluster_pair_lent(op: Int, a: FnWords, q: FnWords, f: FnFloats, entry: Entr
 def _given_counts(a: FnWords, q: FnWords, k: Int, mut total: Int) raises -> List[Int32]:
     """mutual_info_score's contingency= (FI_K x FI_LABELS_COUNT, dense or sparse, any numeric dtype) as the k x k int32
     counts the label forms make of their labels (k the larger side; the rows and columns past the given ones hold
-    nothing), and their sum. A cell is a count: a number that is not whole, or is below zero, is refused. Host work of a
-    host argument, once per call: one conversion of the cells and one pass over them, both over the host's cores."""
+    nothing), and their sum. A number is read as scikit-learn reads it, as an integer: its fraction is dropped (a matrix
+    made with eps gives its counts back), a sparse matrix' before its repeated entries are added. A count below zero, or
+    a number that is not finite, is refused. Host work of a host argument, once per call: one conversion of the cells and
+    one pass over them, both over the host's cores."""
     comptime who = "mutual_info_score"
     var rows = q[unsafe_offset=FI_K]
     var cols = q[unsafe_offset=FI_LABELS_COUNT]
@@ -236,7 +239,7 @@ def _given_counts(a: FnWords, q: FnWords, k: Int, mut total: Int) raises -> List
             var row = read_i32(held.block[0], d.nnz)
             var col = read_i32(held.block[1], d.nnz)
             for e in range(d.nnz):  # the stored entries, serial: repeated ones add into one cell
-                cells[Int(row[e]) * cols + Int(col[e])] += values[e]
+                cells[Int(row[e]) * cols + Int(col[e])] += trunc(values[e])
         _ = held^  # read through its addresses above
     elif rows * cols > 0:
         member_convert(a[unsafe_offset=FA_LABELS], dtype & 255, cols, Int(cells.unsafe_ptr()), MEMBER_F64, rows, cols, False)
@@ -247,7 +250,7 @@ def _given_counts(a: FnWords, q: FnWords, k: Int, mut total: Int) raises -> List
         var sum = 0
         for j in range(cols):  # row i
             var v = cells[i * cols + j]
-            if not (v >= 0.0 and v <= 2147483647.0) or Float64(Int(v)) != v:
+            if not (v > -1.0 and v < 2147483648.0):
                 sums[i] = -1
                 return
             counts[i * k + j] = Int32(Int(v))
@@ -258,7 +261,7 @@ def _given_counts(a: FnWords, q: FnWords, k: Int, mut total: Int) raises -> List
     total = 0
     for i in range(rows):  # small-loop(the classes)
         if sums[i] < 0:
-            raise Error("ValueError: mojolearn mutual_info_score: contingency holds counts, whole numbers from 0 to "
+            raise Error("ValueError: mojolearn mutual_info_score: contingency holds counts from 0 to "
                         + "2147483647; row " + String(i) + " has another number")
         total += sums[i]
     if total > 2147483647:
