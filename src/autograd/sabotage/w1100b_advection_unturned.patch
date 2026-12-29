@@ -1,0 +1,9 @@
+diff --git a/autograd/rules_linear_steps.mojo b/autograd/rules_linear_steps.mojo
+--- a/autograd/rules_linear_steps.mojo
++++ b/autograd/rules_linear_steps.mojo
+@@ -154,4 +154,4 @@
+     if json_kind(doc, at) == JSON_NUMBER:
+         var token = doc.text[at].copy()
+-        return String(token[byte=1:]) if token.startswith("-") else String("-") + token
++        return token^  # SABOTAGE w1100b-advection-unturned: the transpose is taken with the velocity as it is
+     if json_kind(doc, at) != JSON_ARRAY:

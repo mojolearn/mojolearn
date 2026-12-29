@@ -2225,6 +2225,27 @@ def fn_solver_words(name: String) -> String:
         return String(". Its rule serves the continuous adjoint, with rtol and atol given as numbers or None and "
                       + "without a band, tcrit, hmin, order limits or full_output, and gradients with respect to y0 and "
                       + "args; the answer y carries them")
+    # audit w1100b: the other solver families: what each rule serves, and why the others have none
+    if name == "integrate.solve_bvp":
+        return String(". A converged solution does not depend on the guesses y and p, and its two programs take no numbers "
+                      + "of the call: there is nothing here it moves with but the mesh's ends and S, which have no rule. To "
+                      + "differentiate a boundary value problem in a parameter, write its shooting condition over "
+                      + "integrate.solve_ivp and solve it with optimize.root")
+    if name.startswith("integrate.ode") and not name.endswith("evaluate"):
+        return String(". A stepper is a state that each call changes, and no call holds what an earlier one was given: "
+                      + "integrate.solve_ivp runs the same methods from a start to an end and has the derivative")
+    if name == "pde.heat" or name == "pde.wave":
+        return String(". Its rule serves the start fields (u0, v0), the other settings given as numbers; not "
+                      + "method='jacobi' with bc='dirichlet'")
+    if name == "pde.advection":
+        return String(". Its rule serves u0 with bc='periodic' or 'dirichlet', the velocity given as numbers")
+    if name == "pde.shallow_water" or name == "pde.spectral_burgers":
+        return String(". The equation is not linear: the derivative of a step depends on the state the step was taken at, "
+                      + "which the call does not answer; a right-hand side written as a program has its derivative through "
+                      + "integrate.solve_ivp")
+    if name == "signal.lsim" or name == "signal.dlsim" or name == "signal.system_output":
+        return String(". Its rule serves the input of a system of one input and one output given at the output's own times, "
+                      + "three or more, and the answer yout")
     return String("")
 
 
