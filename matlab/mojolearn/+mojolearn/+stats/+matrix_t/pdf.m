@@ -4,8 +4,8 @@ function varargout = pdf(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F64). The points: the last two axes hold a matrix.
 %     mean: an array (F64), optional. The mean, a matrix; None is 0.
-%     row_spread: an array (F64), optional. The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-%     col_spread: an array (F64), optional. The spread among the columns, given as row_spread; at most 1024 columns.
+%     row_spread: an array (F64), optional. The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+%     col_spread: an array (F64), optional. The spread among the columns, given as row_spread.
 %     df: The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution (int|float|None, default 1).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result

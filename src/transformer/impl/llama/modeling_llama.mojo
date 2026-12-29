@@ -1568,6 +1568,25 @@ and the width (twice the bytes at d_model 768; four times the `aexp` bytes
 at L doubled), and is thirty queued fills and one wait at any shape."""
 
 
+struct LlamaQkRaw(Movable):
+    """The queries and keys before `qk_norm`'s RMSNorm, which the backward
+    reads, and that norm's sum of squares a head. A call swaps `q` with the
+    stages' `q_proj` (and `k` with `k_proj`) after the projection and norms
+    from one buffer into the other, so nothing is copied; every word is
+    written before it is read, so nothing is filled."""
+
+    var q: DeviceBuffer[DType.float32]  # [M, n_heads*head_dim]
+    var k: DeviceBuffer[DType.float32]  # [M, n_kv*head_dim]
+    var q_sumsq: DeviceBuffer[DType.float32]  # [M * n_heads]
+    var k_sumsq: DeviceBuffer[DType.float32]  # [M * n_kv]
+
+    def __init__(out self, ctx: DeviceContext, m: Int, dims: LlamaDims) raises:
+        self.q = ctx.enqueue_create_buffer[DType.float32](m * dims.q_width())
+        self.k = ctx.enqueue_create_buffer[DType.float32](m * dims.kv_width())
+        self.q_sumsq = ctx.enqueue_create_buffer[DType.float32](m * dims.n_heads)
+        self.k_sumsq = ctx.enqueue_create_buffer[DType.float32](m * dims.n_kv)
+
+
 struct LlamaDeviceStages(Movable):
     """Every recorded stage of one block call, contract section 9, in card
     order, in the layouts that section names. `M = B * L` token-major rows.
@@ -1622,12 +1641,10 @@ struct LlamaDeviceStages(Movable):
     var qbh: DeviceBuffer[DType.float32]  # [L, head_dim]     (no tag)
     var kbh: DeviceBuffer[DType.float32]  # [s_max, head_dim] (no tag)
     var sbh: DeviceBuffer[DType.float32]  # [L, s_max]        (no tag)
-    var qk_sumsq: DeviceBuffer[DType.float32]  # [M * n_heads]  (no tag)
-    """DEVIATION 2946 (lane/block-options): the per-head sum of squares
-    scratch of the q/k RMSNorm under `qk_norm`; an internal, never
-    recorded, sized for q (`n_heads >= n_kv`). Allocated always because it
-    is `M * n_heads` floats and a conditional field is a second struct
-    shape to get wrong."""
+    var qk_raw: Optional[LlamaQkRaw]
+    """DEVIATION 2946 (lane/block-options): q and k before the RMSNorm of
+    `qk_norm` and the norm's sums of squares, untagged; made by the first
+    call under the option, None on every other block."""
     var gemm_workspace: GemmWorkspace
     var int15: Optional[LlamaInt15Stage]
     """lane/lowbit-blocks: the profile's per-call scratch, created by the
@@ -1781,7 +1798,7 @@ struct LlamaDeviceStages(Movable):
         self.qbh = _zeros[False](ctx, l * hd, arena)
         self.kbh = _zeros[False](ctx, sc * hd, arena)
         self.sbh = _zeros[False](ctx, sbh_n, arena)
-        self.qk_sumsq = _zeros[False](ctx, m * nh, arena)
+        self.qk_raw = Optional[LlamaQkRaw]()
         self.attn_prefer_eager = False
         self.attn_recompute_backward = False
         self.attn_forward_status = -1
@@ -1791,7 +1808,7 @@ struct LlamaDeviceStages(Movable):
         self.attn_fwd_scan = AttnFwdScan()
         self.refuse_batch = Optional[DeviceNonfiniteBatch]()
 
-        # All 30 buffers are owned by self through this fence. Preserve every
+        # All 29 buffers are owned by self through this fence. Preserve every
         # zero fill, but submit them together instead of waiting per buffer.
         step_count_sync()
         ctx.synchronize()
@@ -1862,8 +1879,6 @@ struct LlamaDeviceStages(Movable):
         self.kbh.enqueue_fill(Float32(0))
         step_count_launch()
         self.sbh.enqueue_fill(Float32(0))
-        step_count_launch()
-        self.qk_sumsq.enqueue_fill(Float32(0))
         self.attn_prefer_eager = False
         self.attn_recompute_backward = False
         self.attn_forward_status = -1
@@ -4836,21 +4851,21 @@ def llama_attention_forward(
     # vector of q (and of k below), BEFORE RoPE, `M * n_heads` rows of
     # width `head_dim` in the token-major layout, the shared `[head_dim]`
     # weight, the block's eps, the block's RMSNorm form (plain or Gemma's
-    # offset), no bias. Written into `q_rope` as a TEMPORARY and copied
-    # back over `q_proj` (a device copy, not a seam; `q_rope` is
-    # overwritten by RoPE below and one buffer may not be both operands of
-    # one launcher under Mojo's exclusivity rule). The sum of squares goes
-    # to the untagged `qk_sumsq` scratch. Recorded INTO `q_proj.out`.
+    # offset), no bias. The projection stays in `qk_raw` (the backward
+    # reads it) and the norm writes `q_proj` from there. Recorded INTO
+    # `q_proj.out`.
     if opts.qk_norm:
+        if not stages.qk_raw:
+            stages.qk_raw = Optional[LlamaQkRaw](LlamaQkRaw(ctx, m, dims))
+        swap(stages.q_proj, stages.qk_raw.value().q)
         # `w.norm1_b` fills the bias slot and is NEVER READ (has_bias is
         # False); one buffer may not be two arguments of one call.
+        ref raw = stages.qk_raw.value()
         llama_norm(
-            ctx, stages.qk_sumsq, stages.q_rope, stages.q_proj, w.qn_w,
+            ctx, raw.q_sumsq, stages.q_proj, raw.q, w.qn_w,
             w.norm1_b, m * dims.n_heads, hd, opts.norm_eps, opts.qk_norm_kind(),
             False,
         )
-        step_count_d2d()
-        ctx.enqueue_copy(dst_buf=stages.q_proj, src_buf=stages.q_rope)
     trace.record_device[DType.float32](
         ctx, prefix + ".q_proj.out", stages.q_proj, m * qw
     )
@@ -4871,12 +4886,12 @@ def llama_attention_forward(
             block_dim=(LLAMA_TPB, 1, 1),
         )
     if opts.qk_norm:
+        swap(stages.k_proj, stages.qk_raw.value().k)
+        ref raw = stages.qk_raw.value()
         llama_norm(
-            ctx, stages.qk_sumsq, stages.k_rope, stages.k_proj, w.kn_w,
+            ctx, raw.k_sumsq, stages.k_proj, raw.k, w.kn_w,
             w.norm2_b, m * nkv, hd, opts.norm_eps, opts.qk_norm_kind(), False,
         )
-        step_count_d2d()
-        ctx.enqueue_copy(dst_buf=stages.k_proj, src_buf=stages.k_rope)
     trace.record_device[DType.float32](
         ctx, prefix + ".k_proj.out", stages.k_proj, m * kw
     )

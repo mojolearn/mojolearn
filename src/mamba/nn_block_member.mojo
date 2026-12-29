@@ -152,7 +152,6 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_lent import MEMBER_LENT_GIVEN, MEMBER_LENT_TAIL_WORDS  # lane parity-large-b: lent state arrays
 from core.member_lent import MEMBER_GIVEN_FLAT  # lane leftovers-b: a piece given as a vector
-from core.member_schema_text import schema_float_repr
 # lane w776: the block, state or session handed whole to a save and taken back from it
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_damaged,
@@ -256,7 +255,7 @@ comptime _T_HOST_FORWARD = 33     # transformer/host/native_block_dispatch.mojo:
 #: A GPU column's Transformer words lead with the block session's handle word (`_transformer_reserved`).
 comptime _TW = 0 if MEMBER_ROUTE_COLUMN_HOST else 1
 #: The NEW words of a TransformerBlock (module note): 22 options, then rope_scaling's five (core/nn_blocks_schema.mojo).
-comptime NNB_TRANSFORMER_WORDS = 29  # lane lm3c: word 27 the per-part dict mask + 1 (core/numeric_profile_spec.mojo); leftovers2: word 28 rope_scaling's key order
+comptime NNB_TRANSFORMER_WORDS = 29  # lane lm3c: word 27 the per-part dict mask + 1 (core/numeric_profile_spec.mojo); word 28 always 0
 #: numeric_profile (NEW word 21): 0 None, 1 'fixed15_v1', 2 'fp32_v1' (core/schema/nn_blocks.json spellings).
 comptime NNB_PROFILE_FIXED15 = 1
 comptime NNB_PROFILE_FP32 = 2
@@ -1146,6 +1145,14 @@ def _w(blk: _SlotPtr, i: Int) -> Int:
     return Int(blk[].weights[i].unsafe_ptr())
 
 
+@always_inline
+def _grad(blk: _SlotPtr, i: Int) -> Int:
+    """A gradient buffer's address (0 x's, then a weight's each; 0: an absent tensor's)."""
+    if len(blk[].grads[i]) == 0:
+        return 0
+    return Int(blk[].grads[i].unsafe_ptr())
+
+
 def _report(owner: _SlotPtr, i: Int, n: Int) -> Int:
     """Report buffer `i` of `owner` sized `n` (kept: the block's h_last_ .. theta_last_ attributes; resized only when
     the shape changes)."""
@@ -1613,13 +1620,14 @@ def _forward(blk: _SlotPtr, call: _CallPtr, step: Bool) raises:
 
 def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     """backward(x, grad_output): grad x and one gradient per weight (bindings/neural_block_public_door.mojo:1610-1790;
-    the Transformer in float32, at any rotary table and norm_eps: transformer/block_options.mojo `trains`)."""
+    the Transformer in float32, under any of its options: autograd/rules_transformer_options.mojo). A Transformer block
+    with options has a gradient per optional tensor too, in the state_dict order; an absent tensor's is empty."""
     _require_loaded(blk)
     var kind = blk[].kind
     var d = blk[].d_model
-    if kind == NNB_TRANSFORMER and ((blk[].extended and not BlockOptions.from_params(blk[].tail, 0).trains())
-                                    or Int(blk[].config[21]) == NNB_PROFILE_FIXED15):
-        raise Error(_backward_refusal(blk))
+    if kind == NNB_TRANSFORMER and Int(blk[].config[21]) == NNB_PROFILE_FIXED15:
+        raise Error("NotImplementedError: TransformerBlock.backward requires float32 arithmetic (numeric_profile=None or "
+                    + "'fp32_v1'); numeric_profile='fixed15_v1' is inference only")
     var x = _sequence(call[].x, d, False)
     var dy = call[].y
     if not dy.given() or dy.dtype != MEMBER_F32 or dy.rows != x.b or dy.cols != x.l * d or dy.stride != dy.cols:
@@ -1633,18 +1641,23 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     # grad_output per backward call that the door never made, and a refusal it never gave: removed
     # (a check with no old counterpart, not an experiment). Nothing scans a Transformer's grad_output.
     var base = _base_count(kind)
-    var shapes = _weight_shapes(blk[])
-    blk[].grads = List[List[Float32]](capacity=base + 1)
+    var tensors = len(blk[].weights) if kind == NNB_TRANSFORMER else base
+    blk[].grads = List[List[Float32]](capacity=tensors + 1)
     blk[].grads.append(List[Float32](length=x.b * x.l * d, fill=0.0))
-    for i in range(base):  # small-loop(one gradient per base weight)
-        blk[].grads.append(List[Float32](length=_count(shapes[i]), fill=0.0))
-    var addresses = List[Int](capacity=2 * base + 3)
+    for i in range(tensors):  # small-loop(one gradient per weight, an absent one's empty)
+        blk[].grads.append(List[Float32](length=len(blk[].weights[i]), fill=0.0))
+    var addresses = List[Int](capacity=2 * tensors + 3)
     addresses.append(x.data)
     for i in range(base):  # small-loop(the base weights)
         addresses.append(_w(blk, i))
     addresses.append(dy.data)
     for i in range(base + 1):  # small-loop(grad x, then the weight gradients)
-        addresses.append(Int(blk[].grads[i].unsafe_ptr()))
+        addresses.append(_grad(blk, i))
+    if blk[].extended:  # (a Transformer block with options: transformer/block_options.mojo BLOCK_BACKWARD_ADDRS)
+        for i in range(base, tensors):  # small-loop(the optional tensors)
+            addresses.append(_w(blk, i))
+        for i in range(base, tensors):  # small-loop(their gradients)
+            addresses.append(_grad(blk, i + 1))
     if kind == NNB_TRANSFORMER:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var words: List[Int] = [x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
@@ -1678,76 +1691,6 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     elif kind == NNB_MAMBA3:
         operation = NEURAL_MAMBA3_BACKWARD
     _ = entry_ref_call(blk[].entries.mamba_block, operation, addresses, words, floats)
-
-
-def _py_bool(word: Float64) -> String:
-    """Python's repr of a bool option word."""
-    if word != 0.0:
-        return String("True")
-    return String("False")
-
-
-def _backward_refusal(blk: _SlotPtr) -> String:
-    """The door's refusal of a Transformer backward off the default float32 options, in its words
-    (bindings/neural_block_public_door.mojo:1614-1620): numeric_profile, then each named block option's repr."""
-    var w = blk[].config.copy()
-    var profile = Int(w[21])
-    var text = String("NotImplementedError: TransformerBlock.backward requires default float32 block options (any "
-                      + "rope_theta, rope_scaling, max_positions and norm_eps, the others at their defaults); numeric_profile=")
-    var profiles: List[String] = [String("None"), String("fixed15_v1"), String("fp32_v1")]
-    text += profiles[profile if profile >= 0 and profile <= 2 else 0]
-    var norms: List[String] = [String("'rmsnorm'"), String("'layernorm'"), String("'rmsnorm_offset'")]
-    var mlps: List[String] = [String("'swiglu'"), String("'gelu'"), String("'gelu_tanh'"), String("'geglu'"),
-                              String("'geglu_tanh'")]
-    text += ", norm=" + norms[Int(w[13])] + ", mlp=" + mlps[Int(w[16])]
-    text += ", qkv_bias=" + _py_bool(w[11]) + ", o_bias=" + _py_bool(w[12])
-    text += ", norm_bias=" + _py_bool(w[15]) + ", mlp_bias=" + _py_bool(w[17])
-    text += ", qk_norm=" + _py_bool(w[18]) + ", rope_scaling="
-    var scaling = Int(w[22]) if len(w) > 22 else 0
-    var order = Int(w[28]) if len(w) > 28 else 0
-    if scaling != 0 and order > 0:
-        # leftovers2: the keys in the order the caller's dict gave them (core/nn_blocks_schema.mojo `_key_order`),
-        # as Python's repr of that dict
-        var ids = List[Int]()
-        while order > 0:  # small-loop(at most six keys)
-            ids.append(order % 8)
-            order //= 8
-        text += "{"
-        for j in range(len(ids)):  # small-loop(at most six keys)
-            var id = ids[len(ids) - 1 - j]
-            if j > 0:
-                text += ", "
-            if id == 1:
-                text += "'type': " + ("'linear'" if scaling == 1 else "'llama3'")
-            elif id == 2:
-                text += "'rope_type': " + ("'linear'" if scaling == 1 else "'llama3'")
-            elif id == 3:
-                text += "'factor': " + schema_float_repr(w[23])
-            elif id == 4:
-                text += "'low_freq_factor': " + schema_float_repr(w[24])
-            elif id == 5:
-                text += "'high_freq_factor': " + schema_float_repr(w[25])
-            else:
-                text += "'original_max_position_embeddings': " + String(Int(w[26]))
-        text += "}"
-    elif scaling == 0:
-        text += "None"
-    elif scaling == 1:
-        text += "{'type': 'linear', 'factor': " + schema_float_repr(w[23]) + "}"
-    elif scaling > 2:
-        text += "{'type': '" + ("dynamic" if scaling == 3 else ("longrope" if scaling == 6 else "yarn")) + "', ...}"
-    else:
-        text += ("{'type': 'llama3', 'factor': " + schema_float_repr(w[23]) + ", 'low_freq_factor': "
-                 + schema_float_repr(w[24]) + ", 'high_freq_factor': " + schema_float_repr(w[25])
-                 + ", 'original_max_position_embeddings': " + String(Int(w[26])) + "}")
-    return text + _BACKWARD_BY_GRAPH
-
-
-#: what trains a block of other options (lane w1088): every part of it is an operation of a session, each with its backward
-comptime _BACKWARD_BY_GRAPH: StaticString = (
-    ". A block with these options is trained as a graph: in a recording mojolearn.ops.Session, compose it of s.rms_norm or "
-    "s.layer_norm, s.linear (weight and bias), s.rotary, s.attention(is_causal=True) and s.silu or s.gelu, and call "
-    "s.backward(loss)")
 
 
 def _made(slot: _SlotPtr, kind: Int, word: Int):
@@ -2614,7 +2557,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(_w(slot, k), n // cols if cols > 0 else 0, cols, MEMBER_F32)
     elif k >= NNB_BLOCK_GRAD_X and k < NNB_BLOCK_GRAD_X + len(slot[].grads):
         var g = k - NNB_BLOCK_GRAD_X
-        call[].dst = MemberMatrix(Int(slot[].grads[g].unsafe_ptr()), 1, len(slot[].grads[g]), MEMBER_F32)
+        # an absent tensor's gradient is an empty block, as its state_dict entry
+        call[].dst = MemberMatrix(_grad(slot, g), 1, len(slot[].grads[g]), MEMBER_F32) if len(
+            slot[].grads[g]) > 0 else MemberMatrix()
     elif k >= NNB_BLOCK_REPORTS and k < NNB_BLOCK_REPORTS + len(slot[].reports):
         var r = k - NNB_BLOCK_REPORTS
         call[].dst = MemberMatrix(Int(slot[].reports[r].unsafe_ptr()), 1, len(slot[].reports[r]), MEMBER_F32)

@@ -160,9 +160,11 @@ layer's weights. `forward`, `allocate_state` and `step` are also available. `wei
 
 Hugging Face's other generation settings have their names and meanings, in the call or in the model's
 `generation_config.json`: `repetition_penalty`, `no_repeat_ngram_size`, `min_length`, `min_new_tokens`, `bad_words_ids`,
-`forced_bos_token_id` and `forced_eos_token_id`; for sampling, `typical_p`, `epsilon_cutoff` and `eta_cutoff`.
-`num_return_sequences` answers several rows a prompt. `num_beams` above 1 is beam search, with `length_penalty` and
-`early_stopping`:
+`forced_bos_token_id` and `forced_eos_token_id`; for sampling, `top_h`, `min_p`, `typical_p`, `epsilon_cutoff` and
+`eta_cutoff`. `num_return_sequences` answers several rows a prompt. `num_beams` above 1 is beam search, with
+`length_penalty` and `early_stopping`; with `do_sample=True` each step draws its candidates with the seed instead of taking
+the best. With `output_scores=True` a search also returns `sequences_scores` and `beam_indices`, and its `scores` hold the
+log-probabilities of every running beam at every step:
 
 ```python
 out = lm.generate(ids, 32, num_beams=4, num_return_sequences=2, no_repeat_ngram_size=3)

@@ -14,15 +14,23 @@ logit of a banned token is not read.
   shortest length        every end id while the row is shorter than it
   forced ids             the one after a prompt of one token, the ones of the last step: 0, every other token banned
 
-THE CUTS leave out more of a sampled distribution, after temperature, top_k and top_p, in this order, each over the
-probabilities of what the one before left. The ranks are sorted, so what each leaves is a run of ranks [first, last):
+THE CUTS leave out more of a sampled distribution, each over the probabilities of what the one before left: top-h after the
+temperature, then top_k and top_p, then the others in this order. The ranks are sorted, so what each leaves is a run of
+ranks [first, last):
 
+  top-h h          the first of the 100 best ranks while the sum of their terms -p ln p is at most h times the whole sum, the
+                   probabilities taken over the 100; the most likely token stays. With S the sum of the weights a term
+                   times S is w (e + ln S), so nothing is divided and h = 1 leaves the 100
+  min_p            the probabilities below min_p times the largest one are out: a weight is that ratio already, one compare
   typical mass m   the tokens whose surprise is nearest the entropy, the fewest that reach m, a tie with the last kept whole.
                    With e(i) = (the largest logit - logit i) / temperature and E the mean of e, a token's distance is
                    |e(i) - E|: the logarithm of the sum is in both and cancels, so no logarithm is taken
   epsilon          the probabilities below epsilon are out
   eta              the probabilities below min(eta, sqrt(eta) exp(-entropy)) are out
                    (of these two, the most likely token left and its ties always stay)
+
+A sampled beam search has every cut but top-h leave at least `fewest` tokens (1 + the end ids, and 2 without one), so that
+a beam always has one that does not end it; every other sampled call has it 1.
 
 E needs one more prefix sum than the sampler's, of weight times e: it is made by the same tile and tree units over a
 second work area of the same layout (`ruled_words`), so every prefix is the sampler's own (`_prefix`).
@@ -37,7 +45,7 @@ ids, then a row of `columns` ids a sequence, to which every step appends (`rules
 from std.memory import bitcast
 from core.f32_pointer import FP
 from core.host_parallel import host_parallelize
-from checks.numerics import identical_sqrt, portable_divf, portable_expf, pinned_mul_f32, _ftz_always
+from checks.numerics import identical_sqrt, portable_divf, portable_expf, portable_logf, pinned_mul_f32, _ftz_always
 from transformer.generation_sampling_f32 import (
     SAMPLE_FAN, SAMPLE_FIND_COUNT, SAMPLE_FIND_DRAW, SAMPLE_NONE, SAMPLE_ROW_WORDS, SAMPLE_RW_COUNT, SAMPLE_RW_KEEP,
     SAMPLE_RW_RETAINED, SAMPLE_RW_TARGET, SAMPLE_RW_TOKEN, SAMPLE_TILE,
@@ -50,6 +58,8 @@ from transformer.generation_sampling_f32 import (
 
 #: the score of a token no pick may take
 comptime RULE_BANNED = Float32(-3.4028234663852886e38)
+#: and as a call returns it: minus infinity
+comptime RULE_REMOVED = bitcast[DType.float32](UInt32(0xFF800000))
 
 # the table's first words
 comptime RULE_COLUMNS = 0  # ids a row of the sequences holds
@@ -64,6 +74,20 @@ comptime RULE_WORDS = 8  # the bad words
 comptime RULE_SEQUENCES = 9  # where the rows' ids start
 comptime RULE_HEAD = 10
 
+#: the ranks top-h reads, Hugging Face's TopHLogitsWarper's
+comptime TOP_H_RANKS = 100
+
+# the floats of a sampled step's cuts, in the order every column passes them
+comptime CUT_TEMPERATURE = 0
+comptime CUT_TOP_P = 1
+comptime CUT_PENALTY = 2
+comptime CUT_TYPICAL = 3
+comptime CUT_EPSILON = 4
+comptime CUT_ETA = 5
+comptime CUT_MIN_P = 6
+comptime CUT_TOP_H = 7
+comptime CUT_FLOATS = 8
+
 
 struct GenerationRules(Copyable, Movable):
     """The settings of one generation that change its scores; the neutral values change nothing."""
@@ -76,6 +100,8 @@ struct GenerationRules(Copyable, Movable):
     var typical: Float64
     var epsilon: Float64
     var eta: Float64
+    var min_p: Float64
+    var top_h: Float64  # 0: none
 
     def __init__(out self):
         self.penalty = 1.0
@@ -87,13 +113,20 @@ struct GenerationRules(Copyable, Movable):
         self.typical = 1.0
         self.epsilon = 0.0
         self.eta = 0.0
+        self.min_p = 0.0
+        self.top_h = 0.0
 
     def changes_scores(self) -> Bool:
         return (self.penalty != 1.0 or self.ngram > 0 or self.shortest > 0 or len(self.words) > 0 or self.first >= 0
                 or len(self.last) > 0)
 
     def cuts(self) -> Bool:
-        return self.typical < 1.0 or self.epsilon > 0.0 or self.eta > 0.0
+        return self.typical < 1.0 or self.epsilon > 0.0 or self.eta > 0.0 or self.min_p > 0.0 or self.top_h > 0.0
+
+    def floats(self, temperature: Float32, top_p: Float32) -> List[Float32]:
+        """The CUT_* words of a call. Once a read."""
+        return [temperature, top_p, Float32(self.penalty), Float32(self.typical), Float32(self.epsilon), Float32(self.eta),
+                Float32(self.min_p), Float32(self.top_h)]
 
     def read_by(self, greedy: Bool) -> Bool:
         """Whether a pick reads any of them: a greedy one reads no cut."""
@@ -234,7 +267,7 @@ def rules_append_unit(r: Int, table: FP, position: Int, ids: FP):
 def rules_shown_unit(t: Int, scores: FP, dst: FP):
     """A processed score as it is returned: minus infinity for a banned token."""
     var value = scores[unsafe_offset=t]
-    dst[unsafe_offset=t] = bitcast[DType.float32](UInt32(0xFF800000)) if value == RULE_BANNED else value
+    dst[unsafe_offset=t] = RULE_REMOVED if value == RULE_BANNED else value
 
 
 def rules_ban_units(table: FP, b: Int) -> Int:
@@ -307,8 +340,50 @@ def ruled_tile_unit(t: Int, logits: FP, ids: FP, work: FP, second: FP, b: Int, v
 
 
 @always_inline
-def ruled_total_unit(r: Int, work: FP, second: FP, b: Int, v: Int, top_p: Float32, sums: Bool):
-    """`sampling_total_unit`, and the second tree's root."""
+def _entropy_term(value: Float32, maximum: Float32, temperature: Float32, log_sum: Float32) -> Float32:
+    """-p ln p times the sum of the weights, for a token of a weight above 0."""
+    var weight = _sampling_weight(value, maximum, temperature)
+    if weight == 0:  # (its distance may be infinite)
+        return Float32(0)
+    return _ftz_always(pinned_mul_f32(weight, _add(_distance(value, maximum, temperature), log_sum)))
+
+
+@always_inline
+def _top_h_cut(logits: FP, ids: FP, r: Int, v: Int, lp: Int, temperature: Float32, share: Float32) -> Int:
+    """The ranks top-h leaves of row r: at least one. Three passes over at most TOP_H_RANKS ranks."""
+    var base = r * v
+    var most = min(TOP_H_RANKS, _allowed_ranks(logits, ids, base, r, v, lp))
+    var maximum = logits[unsafe_offset=base + sampling_rank_id(ids, r, 0, lp)]
+    var total = Float32(0)
+    var correction = Float32(0)
+    for i in range(most):  # small-loop(at most TOP_H_RANKS ranks)
+        _compensated_add(_sampling_weight(logits[unsafe_offset=base + sampling_rank_id(ids, r, i, lp)], maximum, temperature),
+                         total, correction)
+    var log_sum = portable_logf(total)
+    var whole = Float32(0)
+    correction = 0
+    for i in range(most):  # small-loop(at most TOP_H_RANKS ranks)
+        _compensated_add(_entropy_term(logits[unsafe_offset=base + sampling_rank_id(ids, r, i, lp)], maximum, temperature,
+                                       log_sum), whole, correction)
+    var limit = _ftz_always(pinned_mul_f32(share, whole))
+    var reached = Float32(0)
+    correction = 0
+    for i in range(most):  # small-loop(at most TOP_H_RANKS ranks)
+        _compensated_add(_entropy_term(logits[unsafe_offset=base + sampling_rank_id(ids, r, i, lp)], maximum, temperature,
+                                       log_sum), reached, correction)
+        if i > 0 and reached > limit:
+            return i
+    return most
+
+
+@always_inline
+def ruled_total_unit(r: Int, logits: FP, ids: FP, work: FP, second: FP, b: Int, v: Int, lp: Int, temperature: Float32,
+                     top_p: Float32, top_h: Float32, sums: Bool):
+    """`sampling_total_unit`, and the second tree's root. Top-h shortens the row's keep first: the ranks top_k left and it
+    does not are never read again, their sums past every prefix that is."""
+    if top_h > 0:
+        var at = sampling_row_word(b, v, r, SAMPLE_RW_KEEP)
+        _sti(work, at, min(_ldi(work, at), _top_h_cut(logits, ids, r, v, lp, temperature, top_h)))
     sampling_total_unit(r, work, b, v, top_p)
     var levels = tree_levels(sampling_tiles(v))
     if sums and levels > 0:
@@ -350,7 +425,7 @@ def _within(logits: FP, ids: FP, r: Int, v: Int, lp: Int, maximum: Float32, temp
 
 @always_inline
 def _typical_cut(logits: FP, ids: FP, work: FP, second: FP, b: Int, v: Int, r: Int, lp: Int, maximum: Float32,
-                 temperature: Float32, mass: Float32, last: Int) -> Tuple[Int, Int]:
+                 temperature: Float32, mass: Float32, fewest: Int, last: Int) -> Tuple[Int, Int]:
     """The typical cut of the ranks [0, last). The two sides of the entropy are each sorted by distance, so the distance
     that reaches the mass is found on each side by bisection, and the nearer one is the cut."""
     var total = _between(work, b, v, r, 0, last)
@@ -393,13 +468,28 @@ def _typical_cut(logits: FP, ids: FP, work: FP, second: FP, b: Int, v: Int, r: I
         else:
             hi = mid
     var cut = _within(logits, ids, r, v, lp, maximum, temperature, centre, near, split, last)
-    return (cut[0], cut[1]) if cut[1] > cut[0] else (0, last)
+    if cut[1] <= cut[0]:
+        return (0, last)
+    var first = cut[0]
+    var end = cut[1]
+    while end - first < min(fewest, last):  # small-loop(at most one more than the end ids)
+        var below = end == last
+        if first > 0 and end < last:
+            below = (_ftz_always(centre - _distance(logits[unsafe_offset=r * v + sampling_rank_id(ids, r, first - 1, lp)],
+                                                    maximum, temperature))
+                     <= _ftz_always(_distance(logits[unsafe_offset=r * v + sampling_rank_id(ids, r, end, lp)], maximum,
+                                              temperature) - centre))
+        if below:
+            first -= 1
+        else:
+            end += 1
+    return (first, end)
 
 
 @always_inline
-def _weight_cut(logits: FP, ids: FP, v: Int, r: Int, lp: Int, maximum: Float32, temperature: Float32, least: Float32,
+def _weight_end(logits: FP, ids: FP, v: Int, r: Int, lp: Int, maximum: Float32, temperature: Float32, least: Float32,
                 first: Int, last: Int) -> Int:
-    """The end of the ranks of [first, last) whose weight is at least `least`; rank `first` and its ties stay."""
+    """The end of the ranks of [first, last) whose weight is at least `least`."""
     var lo = first
     var hi = last
     while lo < hi:  # small-loop(the bisection: at most 31 steps)
@@ -408,11 +498,20 @@ def _weight_cut(logits: FP, ids: FP, v: Int, r: Int, lp: Int, maximum: Float32, 
             hi = mid
         else:
             lo = mid + 1
-    if lo > first:
-        return lo
-    var key = _sampling_key(logits[unsafe_offset=r * v + sampling_rank_id(ids, r, first, lp)])
-    lo = first + 1
-    hi = last
+    return lo
+
+
+@always_inline
+def _weight_cut(logits: FP, ids: FP, v: Int, r: Int, lp: Int, maximum: Float32, temperature: Float32, least: Float32,
+                fewest: Int, first: Int, last: Int) -> Int:
+    """`_weight_end`; the first `fewest` ranks and the ties of the last of them stay."""
+    var end = _weight_end(logits, ids, v, r, lp, maximum, temperature, least, first, last)
+    if end >= first + fewest:
+        return end
+    var held = min(first + fewest, last)
+    var key = _sampling_key(logits[unsafe_offset=r * v + sampling_rank_id(ids, r, held - 1, lp)])
+    var lo = held
+    var hi = last
     while lo < hi:  # small-loop(the bisection: at most 31 steps)
         var mid = (lo + hi) // 2
         if _sampling_key(logits[unsafe_offset=r * v + sampling_rank_id(ids, r, mid, lp)]) == key:
@@ -424,27 +523,30 @@ def _weight_cut(logits: FP, ids: FP, v: Int, r: Int, lp: Int, maximum: Float32, 
 
 @always_inline
 def ruled_count_unit(r: Int, logits: FP, ids: FP, work: FP, second: FP, b: Int, v: Int, lp: Int, temperature: Float32,
-                     typical: Float32, epsilon: Float32, eta: Float32, seed: UInt64, position: Int):
+                     typical: Float32, epsilon: Float32, eta: Float32, min_p: Float32, fewest: Int, seed: UInt64,
+                     position: Int):
     """`sampling_count_finish`, then the cuts of the ranks it kept and the draw's target among what they left."""
     sampling_count_finish(r, work, b, v, seed, r, position)
     var count = _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_COUNT))
     var maximum = logits[unsafe_offset=r * v + sampling_rank_id(ids, r, 0, lp)]
     var first = 0
-    var last = count
+    var last = max(count, min(fewest, _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_KEEP))))
+    if min_p > 0:
+        last = max(_weight_end(logits, ids, v, r, lp, maximum, temperature, min_p, 0, last), min(fewest, last))
     if typical < 1:
-        var cut = _typical_cut(logits, ids, work, second, b, v, r, lp, maximum, temperature, typical, last)
+        var cut = _typical_cut(logits, ids, work, second, b, v, r, lp, maximum, temperature, typical, fewest, last)
         first = cut[0]
         last = cut[1]
     if epsilon > 0:
         var least = _ftz_always(pinned_mul_f32(epsilon, _between(work, b, v, r, first, last)))
-        last = _weight_cut(logits, ids, v, r, lp, maximum, temperature, least, first, last)
+        last = _weight_cut(logits, ids, v, r, lp, maximum, temperature, least, fewest, first, last)
     if eta > 0:
         # the entropy is E + ln(total), so exp(-entropy) = exp(-E) / total, and a weight is a probability times total
         var total = _between(work, b, v, r, first, last)
         var mean = portable_divf(_between(second, b, v, r, first, last), total)
         var least = min(_ftz_always(pinned_mul_f32(eta, total)),
                         _ftz_always(pinned_mul_f32(identical_sqrt(eta), portable_expf(-mean))))
-        last = _weight_cut(logits, ids, v, r, lp, maximum, temperature, least, first, last)
+        last = _weight_cut(logits, ids, v, r, lp, maximum, temperature, least, fewest, first, last)
     _sti(second, _first_word(b, v, r), first)
     if first == 0 and last == count:
         return
@@ -470,15 +572,18 @@ def ruled_pick_unit(r: Int, work: FP, second: FP, ids: FP, b: Int, v: Int, lp: I
 
 @always_inline
 def ruled_warp_unit(t: Int, scores: FP, ids: FP, work: FP, second: FP, b: Int, v: Int, lp: Int, temperature: Float32,
-                    dst: FP):
-    """`sampling_warp_unit` of the ranks the cuts left."""
+                    removed: Float32, dst: FP):
+    """`sampling_warp_unit` of the ranks the cuts left; `removed` (RULE_REMOVED as a call returns it, RULE_BANNED where
+    another pick reads it) for every other token and for a banned one."""
     var r = t // v
     var i = t - r * v
     var at = r * v + sampling_rank_id(ids, r, i, lp)
-    if i >= _ldi(second, _first_word(b, v, r)) and i < _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_COUNT)):
-        dst[unsafe_offset=at] = portable_divf(scores[unsafe_offset=at], temperature)
+    var score = scores[unsafe_offset=at]
+    if (i >= _ldi(second, _first_word(b, v, r)) and i < _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_COUNT))
+            and score != RULE_BANNED):
+        dst[unsafe_offset=at] = portable_divf(score, temperature)
     else:
-        dst[unsafe_offset=at] = bitcast[DType.float32](UInt32(0xFF800000))
+        dst[unsafe_offset=at] = removed
 
 
 # ---------------------------------------------------------------- the host driver
@@ -509,15 +614,33 @@ def rules_host(logits: FP, table: FP, held: Int, b: Int, v: Int, l: Int, positio
         host_parallelize(_ban, b, bans)
 
 
-def ruled_sampling_host(scores: FP, b: Int, v: Int, temperature: Float32, top_k: Int, top_p: Float32, typical: Float32,
-                        epsilon: Float32, eta: Float32, seed: UInt64, position: Int, keys: FP, ids: FP, work: FP,
-                        second: FP):
-    """`sampling_pick_rows_host` with the cuts, over b x V processed scores."""
+@always_inline
+def ruled_top(v: Int, top_k: Int, fewest: Int) -> Int:
+    """The ranks top_k leaves, its ties aside: the vocabulary for 0, at least `fewest`."""
+    return v if top_k == 0 else min(max(top_k, fewest), v)
+
+
+@always_inline
+def ruled_sums(cuts: List[Float32]) -> Bool:
+    """Whether a cut reads the sums of weight times e."""
+    return cuts[CUT_TYPICAL] < 1 or cuts[CUT_ETA] > 0
+
+
+def ruled_cuts_host(scores: FP, b: Int, v: Int, top_k: Int, cuts: List[Float32], fewest: Int, seed: UInt64, position: Int,
+                    keys: FP, ids: FP, work: FP, second: FP):
+    """The sampler's steps up to the draw's target, with every cut, over b x V processed scores. `cuts`: the CUT_* words."""
     var lp = sampling_sort_length(v)
     var nt = sampling_tiles(v)
     var levels = tree_levels(nt)
-    var top = v if top_k == 0 else top_k
-    var sums = typical < 1 or eta > 0
+    var top = ruled_top(v, top_k, fewest)
+    var sums = ruled_sums(cuts)
+    var temperature = cuts[CUT_TEMPERATURE]
+    var top_p = cuts[CUT_TOP_P]
+    var typical = cuts[CUT_TYPICAL]
+    var epsilon = cuts[CUT_EPSILON]
+    var eta = cuts[CUT_ETA]
+    var min_p = cuts[CUT_MIN_P]
+    var top_h = cuts[CUT_TOP_H]
     sampling_sort_host(scores, b, 1, v, keys, ids)
 
     def _tile(t: Int) {imm scores, imm ids, imm work, imm second, imm b, imm v, imm lp, imm top, imm temperature, imm sums}:
@@ -534,8 +657,9 @@ def ruled_sampling_host(scores: FP, b: Int, v: Int, temperature: Float32, top_k:
 
         host_parallelize(_scan, nodes, 2 * SAMPLE_FAN * nodes)
 
-    def _total(r: Int) {imm work, imm second, imm b, imm v, imm top_p, imm sums}:
-        ruled_total_unit(r, work, second, b, v, top_p, sums)
+    def _total(r: Int) {imm scores, imm ids, imm work, imm second, imm b, imm v, imm lp, imm temperature, imm top_p, imm top_h,
+                        imm sums}:
+        ruled_total_unit(r, scores, ids, work, second, b, v, lp, temperature, top_p, top_h, sums)
 
     host_parallelize(_total, b, SAMPLE_FAN * b)
 
@@ -547,16 +671,25 @@ def ruled_sampling_host(scores: FP, b: Int, v: Int, temperature: Float32, top_k:
         _host_min_level(work, b, v, level)
 
     def _count(r: Int) {imm scores, imm ids, imm work, imm second, imm b, imm v, imm lp, imm temperature, imm typical,
-                        imm epsilon, imm eta, imm seed, imm position}:
-        ruled_count_unit(r, scores, ids, work, second, b, v, lp, temperature, typical, epsilon, eta, seed, position)
+                        imm epsilon, imm eta, imm min_p, imm fewest, imm seed, imm position}:
+        ruled_count_unit(r, scores, ids, work, second, b, v, lp, temperature, typical, epsilon, eta, min_p, fewest, seed,
+                         position)
 
     host_parallelize(_count, b, SAMPLE_FAN * b)
+
+
+def ruled_sampling_host(scores: FP, b: Int, v: Int, top_k: Int, cuts: List[Float32], seed: UInt64, position: Int, keys: FP,
+                        ids: FP, work: FP, second: FP):
+    """`sampling_pick_rows_host` with the cuts, over b x V processed scores."""
+    ruled_cuts_host(scores, b, v, top_k, cuts, 1, seed, position, keys, ids, work, second)
+    var lp = sampling_sort_length(v)
+    var nt = sampling_tiles(v)
 
     def _find_draw(t: Int) {imm work, imm b, imm v}:
         sampling_find_unit(t, work, b, v, SAMPLE_FIND_DRAW)
 
     host_parallelize(_find_draw, b * nt, b * v)
-    for level in range(1, levels):  # driver-loop: over the tree's levels below the root
+    for level in range(1, tree_levels(nt)):  # driver-loop: over the tree's levels below the root
         _host_min_level(work, b, v, level)
 
     def _pick(r: Int) {imm work, imm second, imm ids, imm b, imm v, imm lp}:

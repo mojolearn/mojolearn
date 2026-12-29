@@ -3,7 +3,7 @@ function varargout = rvs(varargin)
 %   [result] = mojolearn.stats.multivariate_normal.rvs(mean, cov, size, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     mean: an array (F64), optional. The mean, a vector or (in one dimension) a number; None is 0.
-%     cov: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+%     cov: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 %     size: The number of draws, or their shape; axes of one are dropped (int|tuple|None, default [1]).
 %     random_state: The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

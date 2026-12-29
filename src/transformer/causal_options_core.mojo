@@ -33,8 +33,8 @@ struct CausalOptionWords(Copyable, Movable):
 
 
 def causal_rules_admit(rules: GenerationRules, greedy: Bool, vocab: Int) raises:
-    """The ranges of the settings that change a step's scores, in Hugging Face's words. A greedy call reads none of the three
-    cuts, as it reads no temperature."""
+    """The ranges of the settings that change a step's scores, in Hugging Face's words. A greedy call reads none of the cuts,
+    as it reads no temperature."""
     if not (rules.penalty > 0) or not isfinite(rules.penalty):
         raise Error("ValueError: `penalty` has to be a strictly positive float, but is " + String(rules.penalty))
     if rules.ngram < 0:
@@ -61,6 +61,10 @@ def causal_rules_admit(rules: GenerationRules, greedy: Bool, vocab: Int) raises:
         raise Error("ValueError: `epsilon_cutoff` has to be a float >= 0 and < 1, but is " + String(rules.epsilon))
     if not (rules.eta >= 0) or rules.eta >= 1:
         raise Error("ValueError: `eta_cutoff` has to be a float >= 0 and < 1, but is " + String(rules.eta))
+    if not (rules.min_p >= 0) or rules.min_p > 1:
+        raise Error("ValueError: `min_p` has to be a float in the [0, 1] interval, but is " + String(rules.min_p))
+    if rules.top_h != 0 and (not (rules.top_h > 0) or rules.top_h > 1):  # (0: none; `generation_top_h`)
+        raise Error("ValueError: `top_h` must be in the range (0, 1].")
 
 
 def causal_options_admit(greedy: Bool, seed_given: Bool, seed: UInt64, temperature: Float64, top_k: Int, top_p: Float64,

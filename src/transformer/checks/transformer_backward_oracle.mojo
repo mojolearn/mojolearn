@@ -173,6 +173,16 @@ from transformer.checks.transformer_oracle import (
     TransformerStages,
 )
 from core.host_lanes import all_finite
+from transformer.block_options import BLOCK_OPTION_ADDRS, NORM_LAYERNORM, NORM_RMSNORM_OFFSET
+from transformer.checks.transformer_backward_options import (
+    bias_backward,
+    geglu_products_into,
+    gelu_backward_into,
+    layer_norm_backward_into,
+    offset_weights,
+    rope_partial_backward_into,
+    softcap_backward_into,
+)
 
 
 def refuse_nonfinite_d_residual2(d_out: List[Float32], block: Int = -1) raises:
@@ -522,6 +532,9 @@ struct TransformerBackwardStages(Movable):
     var dw_norm1: List[Float32]
     var norm1_dx: List[Float32]
     var d_x: List[Float32]
+    #: the eleven optional tensors' gradients in the addrs tail's order (transformer/block_options.mojo), untagged; an
+    #: absent tensor's is empty, and the list itself is empty for a block without options
+    var optional: List[List[Float32]]
 
     def __init__(out self):
         self.in_d_residual2 = List[Float32]()
@@ -561,6 +574,7 @@ struct TransformerBackwardStages(Movable):
         self.dw_norm1 = List[Float32]()
         self.norm1_dx = List[Float32]()
         self.d_x = List[Float32]()
+        self.optional = List[List[Float32]]()
 
 
 def backward_oracle_dump(
@@ -1303,7 +1317,52 @@ def _bwd_attention_chains(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SOFTMAX-arm2.patch
 
 
-def transformer_block_backward_oracle(
+def transformer_block_backward_any(
+    w: TransformerWeights, fwd: TransformerStages, d_out: List[Float32], b: Int, l: Int, rope: RopeTable, window: Int,
+) raises -> TransformerBackwardStages:
+    """The backward of a zero-state prefill of a block of any options: the Llama block's own, or that one with the
+    options' statements compiled in."""
+    if w.opts.trains():
+        return transformer_block_backward_oracle(w, fwd, d_out, b, l, 0, rope, window)
+    return transformer_block_backward_oracle[True](w, fwd, d_out, b, l, 0, rope, window)
+
+
+def _norm_backward_opts(
+    w: TransformerWeights, dy: List[Float32], x: List[Float32], weight: List[Float32], sumsq: List[Float32],
+    ones: List[Float32], m: Int, dm: Int, bias_at: Int,
+    mut dot: List[Float32], mut dx: List[Float32], mut dw: List[Float32], mut optional: List[List[Float32]],
+) raises:
+    """One of the block's two norms of either other kind: `rmsnorm_offset` is `rms_norm_backward_into` with the weight
+    1 + w; `layernorm`'s bias gradient goes to `optional[bias_at]` when the block has the bias."""
+    if w.opts.norm_kind == NORM_LAYERNORM:
+        var db = List[Float32]()
+        layer_norm_backward_into(dy, x, weight, sumsq, m, dm, w.opts.norm_eps, dx, dw, db)
+        if w.opts.norm_bias:
+            optional[bias_at] = db^
+        return
+    var prod = List[Float32]()
+    if w.opts.norm_kind == NORM_RMSNORM_OFFSET:
+        rms_norm_backward_into(dy, x, offset_weights(weight), sumsq, m, dm, dot, dx, prod, w.opts.norm_eps)
+    else:
+        rms_norm_backward_into(dy, x, weight, sumsq, m, dm, dot, dx, prod, w.opts.norm_eps)
+    dw = gemm_host_rows(ones, prod, OP_NN, 1, dm, m)
+
+
+def _qk_norm_backward(
+    w: TransformerWeights, dy: List[Float32], x: List[Float32], weight: List[Float32], sumsq: List[Float32],
+    rows: Int, hd: Int, mut dx: List[Float32], mut dw: List[Float32],
+) raises:
+    """`qk_norm`'s RMSNorm (plain, or the block's offset form) over `rows` heads' vectors of q or k."""
+    var dot = List[Float32]()
+    var prod = List[Float32]()
+    if w.opts.qk_norm_kind() == NORM_RMSNORM_OFFSET:
+        rms_norm_backward_into(dy, x, offset_weights(weight), sumsq, rows, hd, dot, dx, prod, w.opts.norm_eps)
+    else:
+        rms_norm_backward_into(dy, x, weight, sumsq, rows, hd, dot, dx, prod, w.opts.norm_eps)
+    dw = gemm_host_rows(_ones(rows), prod, OP_NN, 1, hd, rows)
+
+
+def transformer_block_backward_oracle[OPTIONS: Bool = False](
     w: TransformerWeights,
     fwd: TransformerStages,
     d_out: List[Float32],
@@ -1315,6 +1374,11 @@ def transformer_block_backward_oracle(
     block: Int = -1,
 ) raises -> TransformerBackwardStages:
     """The gradient of ONE `LlamaDecoderLayer.forward` call, stage by stage.
+
+    `OPTIONS`: the block options' statements
+    (transformer/checks/transformer_backward_options.mojo) compiled in, and
+    the optional tensors' gradients in `optional`; without it the record
+    must be one `BlockOptions.trains` names.
 
     `block` (audit lane w80a-xfmr): the layer a model's backward names in the
     non-finite `d_residual2` refusal (`refuse_nonfinite_d_residual2`; the byte
@@ -1451,6 +1515,9 @@ def transformer_block_backward_oracle(
     var htk = Int(perf_counter_ns())
 
     var ones_m = _ones(m)
+    comptime if OPTIONS:
+        for _ in range(BLOCK_OPTION_ADDRS):  # small-loop(the optional tensors)
+            st.optional.append(List[Float32]())
 
     # =====================================================================
     # STAGE 0-1. S23, `r2 = r1 + dp`. Both branches take the incoming
@@ -1468,9 +1535,20 @@ def transformer_block_backward_oracle(
     st.d_mlp_gated = _gemm_bwd_a(
         st.d_down_proj_out, w.w_down, OP_NT, m, dm, inter
     )
-    st.dw_down = _gemm_bwd_b(
-        st.d_down_proj_out, fwd.mlp_gated, OP_NT, m, dm, inter
-    )
+    var ungated = False
+    comptime if OPTIONS:
+        ungated = not w.opts.gated()
+        if w.opts.mlp_bias:
+            st.optional[7] = bias_backward(ones_m, st.d_down_proj_out, m, dm)
+    if ungated:
+        # down(act(up(x))): the activation is down's input
+        st.dw_down = _gemm_bwd_b(
+            st.d_down_proj_out, fwd.silu_out, OP_NT, m, dm, inter
+        )
+    else:
+        st.dw_down = _gemm_bwd_b(
+            st.d_down_proj_out, fwd.mlp_gated, OP_NT, m, dm, inter
+        )
 
     # =====================================================================
     # STAGE 4-5. S21, `gt = si * u`. Two products, ROUTING: `pinned_mul`
@@ -1480,31 +1558,29 @@ def transformer_block_backward_oracle(
     # ELEMENTS OVER HOST TASKS (lane neural-pass6) for the [M, inter] and
     # [B, nh, L, S] products below; the [M, d_model] sums are written by
     # index on the calling thread. Same statements, same operands per cell.
-    var d_silu = host_f32_uninit(m * inter)
-    var d_up = host_f32_uninit(m * inter)
-    var gtasks = host_row_tasks(m * inter, 6)
-    var gchunk = (m * inter + gtasks - 1) // gtasks
-    var dmg = rebind[HostF32Ptr](st.d_mlp_gated.unsafe_ptr())
-    var up_out = fwd.up_proj_out.unsafe_ptr()
-    var silu_out = fwd.silu_out.unsafe_ptr()
-    def _gate_elements(task: Int) {imm dmg, imm up_out, imm silu_out, mut d_silu, mut d_up, imm m, imm inter, imm gchunk}:
-        for i in range(task * gchunk, min((task + 1) * gchunk, m * inter)):
-            var dgt = ftz(dmg.unsafe_load(i))
-            d_silu[i] = ftz(identical_mul(dgt, ftz(up_out.unsafe_load(i))))
-            d_up[i] = ftz(identical_mul(dgt, ftz(silu_out.unsafe_load(i))))
-    if gtasks <= 1:
-        _gate_elements(0)
+    var d_silu = List[Float32]()
+    var d_up = List[Float32]()
+    if ungated:
+        gelu_backward_into(st.d_mlp_gated, fwd.up_proj_out, m * inter, w.opts.act_is_gelu_tanh(), d_up)
+        d_silu = st.d_mlp_gated.copy()
     else:
-        host_parallelize(_gate_elements, gtasks)
+        geglu_products_into(st.d_mlp_gated, fwd.up_proj_out, fwd.silu_out, m * inter, d_silu, d_up)
     st.d_silu_out = d_silu^
     st.d_up_proj_out = d_up^
     host_tick(hton, htk, "bwd.down_proj_gate_elements")
     # =====================================================================
-    var dgate = List[Float32]()
-    silu_backward_into(
-        st.d_silu_out, fwd.gate_proj_out, m * inter, dgate
-    )
-    st.d_gate_proj_out = dgate^
+    if not ungated:
+        var dgate = List[Float32]()
+        var silu = True
+        comptime if OPTIONS:
+            silu = w.opts.act_is_silu()
+        if silu:
+            silu_backward_into(
+                st.d_silu_out, fwd.gate_proj_out, m * inter, dgate
+            )
+        else:
+            gelu_backward_into(st.d_silu_out, fwd.gate_proj_out, m * inter, w.opts.act_is_gelu_tanh(), dgate)
+        st.d_gate_proj_out = dgate^
     host_tick(hton, htk, "bwd.silu")
 
     # =====================================================================
@@ -1530,21 +1606,28 @@ def transformer_block_backward_oracle(
     # The accumulation is in FORWARD-USE ORDER: `gate_proj` is evaluated
     # before `up_proj` at LlamaMLP.forward :175.
     # =====================================================================
-    st.dw_gate = _gemm_bwd_b(
-        st.d_gate_proj_out, fwd.norm2_out, OP_NT, m, inter, dm
-    )
     st.dw_up = _gemm_bwd_b(
         st.d_up_proj_out, fwd.norm2_out, OP_NT, m, inter, dm
     )
-    var t_gate = _gemm_bwd_a(
-        st.d_gate_proj_out, w.w_gate, OP_NT, m, inter, dm
-    )
     var t_up = _gemm_bwd_a(st.d_up_proj_out, w.w_up, OP_NT, m, inter, dm)
-    st.d_norm2_out = host_f32_uninit(m * dm)
-    for i in range(m * dm):
-        st.d_norm2_out[i] = ftz(ftz(t_gate[i]) + ftz(t_up[i]))
-    _ = t_gate^
-    _ = t_up^
+    if ungated:
+        st.d_norm2_out = t_up^
+    else:
+        st.dw_gate = _gemm_bwd_b(
+            st.d_gate_proj_out, fwd.norm2_out, OP_NT, m, inter, dm
+        )
+        var t_gate = _gemm_bwd_a(
+            st.d_gate_proj_out, w.w_gate, OP_NT, m, inter, dm
+        )
+        st.d_norm2_out = host_f32_uninit(m * dm)
+        for i in range(m * dm):
+            st.d_norm2_out[i] = ftz(ftz(t_gate[i]) + ftz(t_up[i]))
+        _ = t_gate^
+    comptime if OPTIONS:
+        if w.opts.mlp_bias:
+            st.optional[6] = bias_backward(ones_m, st.d_up_proj_out, m, inter)
+            if not ungated:
+                st.optional[8] = bias_backward(ones_m, st.d_gate_proj_out, m, inter)
     host_tick(hton, htk, "bwd.gate_up_proj")
 
     # =====================================================================
@@ -1553,23 +1636,31 @@ def transformer_block_backward_oracle(
     # =====================================================================
     var dot2 = List[Float32]()
     var dx2 = List[Float32]()
-    var prod2 = List[Float32]()
-    rms_norm_backward_into(
-        st.d_norm2_out,
-        fwd.residual1_out,
-        w.norm2_w,
-        fwd.norm2_sumsq,
-        m,
-        dm,
-        dot2,
-        dx2,
-        prod2,
-        w.opts.norm_eps,
-    )
+    var dw2 = List[Float32]()
+    comptime if OPTIONS:
+        _norm_backward_opts(
+            w, st.d_norm2_out, fwd.residual1_out, w.norm2_w, fwd.norm2_sumsq, ones_m, m, dm, 5,
+            dot2, dx2, dw2, st.optional,
+        )
+    else:
+        var prod2 = List[Float32]()
+        rms_norm_backward_into(
+            st.d_norm2_out,
+            fwd.residual1_out,
+            w.norm2_w,
+            fwd.norm2_sumsq,
+            m,
+            dm,
+            dot2,
+            dx2,
+            prod2,
+            w.opts.norm_eps,
+        )
+        dw2 = gemm_host_rows(ones_m, prod2, OP_NN, 1, dm, m)
+        _ = prod2^
     st.norm2_dot = dot2^
-    st.dw_norm2 = gemm_host_rows(ones_m, prod2, OP_NN, 1, dm, m)
+    st.dw_norm2 = dw2^
     st.norm2_dx = dx2^
-    _ = prod2^
     host_tick(hton, htk, "bwd.norm2")
 
     # =====================================================================
@@ -1587,6 +1678,9 @@ def transformer_block_backward_oracle(
     # =====================================================================
     st.d_attn_ctx = _gemm_bwd_a(st.d_o_proj_out, w.w_o, OP_NT, m, dm, qw)
     st.dw_o = _gemm_bwd_b(st.d_o_proj_out, fwd.attn_ctx, OP_NT, m, dm, qw)
+    comptime if OPTIONS:
+        if w.opts.o_bias:
+            st.optional[3] = bias_backward(ones_m, st.d_o_proj_out, m, dm)
     host_tick(hton, htk, "bwd.o_proj")
 
     # =====================================================================
@@ -1672,6 +1766,11 @@ def transformer_block_backward_oracle(
     # ORACLE must predict the exact moved count before the device is asked.
     # =====================================================================
     st.d_attn_scores = st.d_attn_masked.copy()
+    comptime if OPTIONS:
+        if w.opts.has_softcap():
+            var dsc0 = List[Float32]()
+            softcap_backward_into(st.d_attn_masked, fwd.attn_scores, cells, w.opts.attn_softcap, dsc0)
+            st.d_attn_scores = dsc0^
 
     # =====================================================================
     # STAGE 21. S12's backward. `scores = cell * scale`, so
@@ -1838,8 +1937,32 @@ def transformer_block_backward_oracle(
     # =====================================================================
     var dqp = List[Float32]()
     var dkp = List[Float32]()
-    rope_backward_into(st.d_q_rope, nh, hd, b, l, pos0, rope, dqp)
-    rope_backward_into(st.d_k_rope, nkv, hd, b, l, pos0, rope, dkp)
+    var partial = False
+    comptime if OPTIONS:
+        partial = rope.rope_dim != hd
+    if partial:
+        rope_partial_backward_into(st.d_q_rope, nh, hd, m, l, rope, dqp)
+        rope_partial_backward_into(st.d_k_rope, nkv, hd, m, l, rope, dkp)
+    else:
+        rope_backward_into(st.d_q_rope, nh, hd, b, l, pos0, rope, dqp)
+        rope_backward_into(st.d_k_rope, nkv, hd, b, l, pos0, rope, dkp)
+    comptime if OPTIONS:
+        if w.opts.qk_norm:
+            # from the normed q and k to the projections (`q_raw`, `k_raw`)
+            var dq_raw = List[Float32]()
+            var dk_raw = List[Float32]()
+            var dw_qn = List[Float32]()
+            var dw_kn = List[Float32]()
+            _qk_norm_backward(w, dqp, fwd.q_raw, w.qn_w, fwd.q_raw_sumsq, m * nh, hd, dq_raw, dw_qn)
+            _qk_norm_backward(w, dkp, fwd.k_raw, w.kn_w, fwd.k_raw_sumsq, m * nkv, hd, dk_raw, dw_kn)
+            st.optional[9] = dw_qn^
+            st.optional[10] = dw_kn^
+            swap(dqp, dq_raw)
+            swap(dkp, dk_raw)
+        if w.opts.qkv_bias:
+            st.optional[0] = bias_backward(ones_m, dqp, m, qw)
+            st.optional[1] = bias_backward(ones_m, dkp, m, kw)
+            st.optional[2] = bias_backward(ones_m, st.d_v_proj_out, m, kw)
     st.d_q_proj_out = dqp^
     st.d_k_proj_out = dkp^
     host_tick(hton, htk, "bwd.kv_gather_rope")
@@ -1875,23 +1998,31 @@ def transformer_block_backward_oracle(
     # =====================================================================
     var dot1 = List[Float32]()
     var dx1 = List[Float32]()
-    var prod1 = List[Float32]()
-    rms_norm_backward_into(
-        st.d_norm1_out,
-        fwd.input_x,
-        w.norm1_w,
-        fwd.norm1_sumsq,
-        m,
-        dm,
-        dot1,
-        dx1,
-        prod1,
-        w.opts.norm_eps,
-    )
+    var dw1 = List[Float32]()
+    comptime if OPTIONS:
+        _norm_backward_opts(
+            w, st.d_norm1_out, fwd.input_x, w.norm1_w, fwd.norm1_sumsq, ones_m, m, dm, 4,
+            dot1, dx1, dw1, st.optional,
+        )
+    else:
+        var prod1 = List[Float32]()
+        rms_norm_backward_into(
+            st.d_norm1_out,
+            fwd.input_x,
+            w.norm1_w,
+            fwd.norm1_sumsq,
+            m,
+            dm,
+            dot1,
+            dx1,
+            prod1,
+            w.opts.norm_eps,
+        )
+        dw1 = gemm_host_rows(ones_m, prod1, OP_NN, 1, dm, m)
+        _ = prod1^
     st.norm1_dot = dot1^
-    st.dw_norm1 = gemm_host_rows(ones_m, prod1, OP_NN, 1, dm, m)
+    st.dw_norm1 = dw1^
     st.norm1_dx = dx1^
-    _ = prod1^
     host_tick(hton, htk, "bwd.norm1")
 
     # =====================================================================

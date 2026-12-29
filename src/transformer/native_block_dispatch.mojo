@@ -10,7 +10,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from transformer.block_options import (
     BLOCK_OPTION_ADDRS, BLOCK_OPTION_EXTRA_MAX, BLOCK_OPTION_PARAMS, BlockOptions, block_option_words,
-    block_options_whole,
+    block_options_whole, refuse_block_backward_addrs,
 )
 from transformer.transformer_binding_impl import (
     TransformerSession, _check_base_addrs, _transformer_run_session,
@@ -139,15 +139,13 @@ def _transformer_block_session_operation(op: Int, session: Int, a: List[Int], wo
             owner[].clear()
             raise problem
     # op 3: session backward.
-    if len(a) != 21 or not block_options_whole(p, 8):
-        raise Error("transformer backward: expected 21 addresses and 8 scalars (B,"
+    if not block_options_whole(p, 8):
+        raise Error("transformer backward: expected 8 scalars (B,"
             " L, d_model, n_heads, n_kv_heads, head_dim, intermediate, window), or those and the block options tail")
-    for i in range(21):  # small-loop(original backward buffer slots)
-        if a[i] == 0:
-            raise Error("transformer backward: null buffer address at slot " + String(i))
+    var bwd_opts = BlockOptions.from_params(p, 8)
+    refuse_block_backward_addrs(a, bwd_opts.gated())
     try:
-        _transformer_run_session_backward(owner[], a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7],
-                                          BlockOptions.from_params(p, 8))
+        _transformer_run_session_backward(owner[], a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], bwd_opts)
     except problem:
         owner[].clear()
         raise problem
