@@ -438,6 +438,14 @@ struct PolicyScoreHelper(Movable):
         if self.feature_count == 0:
             return
         var words = 3 * self.bin_feature_count
+        # (audit w1074c) LIFETIMES, by reading. The view's parent is
+        # `level_tables[0]`, a field of this helper that lives as long as the
+        # fit's pool, so it outlives every view and every queued launch that
+        # reads one (a view owns no memory; dropping the level before's view
+        # here frees nothing a queued launch reads). The view is stored in
+        # the field `d_bf`, and the launch sites take their pointer from that
+        # named field, never from a temporary. The constructor's own table
+        # is held by `level_tables[1]` until `end_levels` puts it back.
         self.d_bf = self.level_tables[0].create_sub_buffer[DType.uint32](
             level * words, words
         )
