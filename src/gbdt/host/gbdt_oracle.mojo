@@ -3076,7 +3076,7 @@ def _iso_gains_range[cosine: Bool](
     then the plain tail at the unit feature weight. The task's own pools
     (`2 * n_live` of them, the most a line holds)."""
     var stack = List[Float32](length=max(1, 2 * n_live * ISO_POOL_WORDS), fill=Float32(0.0))
-    var stack_p = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(stack.unsafe_ptr()))
+    var stack_p = rebind[MutPointer[Float32, MutAnyOrigin]](stack.unsafe_ptr())
     for bf in range(lo, hi):
         var score = Float32(0.0)
         var denum_sqr = Float32(1e-10)
@@ -3133,10 +3133,10 @@ def _iso_gains(
         )
     var units = _gbdt_units(hist_cells, 8 * n_live * hist_cells)
     var chunk = (hist_cells + units - 1) // units
-    var hp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(hist.unsafe_ptr()))
-    var pp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(part_stats.unsafe_ptr()))
-    var op = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(order.unsafe_ptr()))
-    var cp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(cell_sign.unsafe_ptr()))
+    var hp = rebind[MutPointer[Float32, MutAnyOrigin]](hist.unsafe_ptr())
+    var pp = rebind[MutPointer[Float32, MutAnyOrigin]](part_stats.unsafe_ptr())
+    var op = rebind[MutPointer[UInt32, MutAnyOrigin]](order.unsafe_ptr())
+    var cp = rebind[MutPointer[Int32, MutAnyOrigin]](cell_sign.unsafe_ptr())
     var gp = rebind[HostF32Ptr](gains.unsafe_ptr())
     var fp = rebind[GbdtIntPtr](bf_feature.unsafe_ptr())
     var std = Float32(0.0) if l2_score else score_std_dev
@@ -3226,12 +3226,12 @@ def _iso_project_point(
     var pool_sum = List[UInt64](length=max(1, n), fill=UInt64(0))
     var pool_weight = List[UInt64](length=max(1, n), fill=UInt64(0))
     var pool_count = List[UInt32](length=max(1, n), fill=UInt32(0))
-    var pp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(point.unsafe_ptr()))
-    var op = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(order.unsafe_ptr()))
-    var hp = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(hbits.unsafe_ptr()))
-    var sp = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(pool_sum.unsafe_ptr()))
-    var wp = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(pool_weight.unsafe_ptr()))
-    var cp = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(pool_count.unsafe_ptr()))
+    var pp = rebind[MutPointer[Float32, MutAnyOrigin]](point.unsafe_ptr())
+    var op = rebind[MutPointer[UInt32, MutAnyOrigin]](order.unsafe_ptr())
+    var hp = rebind[MutPointer[UInt64, MutAnyOrigin]](hbits.unsafe_ptr())
+    var sp = rebind[MutPointer[UInt64, MutAnyOrigin]](pool_sum.unsafe_ptr())
+    var wp = rebind[MutPointer[UInt64, MutAnyOrigin]](pool_weight.unsafe_ptr())
+    var cp = rebind[MutPointer[UInt32, MutAnyOrigin]](pool_count.unsafe_ptr())
     for g in range(n // run):  # driver-loop: over the tree's subtrees
         iso_project_run(pp, op, hp, g * run, run, sp, wp, cp)
     # read and written through the pointers above: named past the last use
