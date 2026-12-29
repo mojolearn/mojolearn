@@ -131,6 +131,9 @@ struct StatedCall(Copyable, Movable):
     var keys: List[String]
     var values: List[SchemaValue]
     var output: Int
+    #: of a call that is linear in its last array: the arrays its ADJOINT is given before the gradient, where they are not the
+    #: call's own (a dense matrix and its transpose are two arrays; lane w1106g). Empty: the call's own
+    var turned: List[Int]
 
     def __init__(out self, at: Int, name: String, text: String, array_keys: List[String], args: List[Int],
                  keys: List[String], values: List[SchemaValue], output: Int):
@@ -142,6 +145,7 @@ struct StatedCall(Copyable, Movable):
         self.keys = keys.copy()
         self.values = values.copy()
         self.output = output
+        self.turned = List[Int]()
 
 
 struct RuleStatement(Movable):
@@ -350,6 +354,13 @@ struct RuleStatement(Movable):
         var made = self.p.call(name, args, members, dims)
         self.calls.append(StatedCall(made, name, adjoint, List[String](), args, List[String](), List[SchemaValue](),
                                      STATED_LINEAR))
+        return made
+
+    def linear_by(mut self, name: String, args: List[Int], members: String, turned: List[Int], adjoint: String,
+                  dims: List[Int]) raises -> Int:
+        """`linear` whose adjoint is given the constant arrays `turned` before the gradient, not the call's own (lane w1106g)."""
+        var made = self.linear(name, args, members, adjoint, dims)
+        self.calls[len(self.calls) - 1].turned = turned.copy()
         return made
 
     def part(mut self, called: Int, k: Int, dims: List[Int]) raises -> Int:
@@ -819,11 +830,25 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
         for j in range(last):  # small-loop(the call's arrays before the last)
             if moves[c.args[j]]:
                 raise Error(STATED_NO_RULE + c.name + " in what it is linear by")
-        var over = List[Int]()
-        for j in range(last):  # small-loop(as above)
-            over.append(c.args[j])
+        var over = c.turned.copy()
+        if len(over) == 0:
+            for j in range(last):  # small-loop(as above)
+                over.append(c.args[j])
         over.append(g)
         var d = p.call(c.name, over, c.text, p.dims(c.args[last]))
+        if c.name == "sparse.linalg.lsqr" or c.name == "sparse.linalg.lsmr":
+            # (lane w1106g: the adjoint is an iterative solve, and one that stops short is no gradient. Its own word says so: 3 and
+            # 6 the condition's limit, 7 the iterations'. The guard refuses it in words when the node is recorded; the
+            # backward's own solve that stops short answers no number, never a wrong one)
+            var status = p.output(d, 1, List[Int]())
+            var word = p.reshape(p.values(status, True), [1])
+            var bad = _formula(p, String("eq(i,3)+eq(i,6)+eq(i,7)"), [String("i")], [word], List[String]())[0]
+            if guarded:
+                var worst = p.worst(bad)
+                _flagged(p, worst, c.name, String("the backward's own solve stopped before a solution"), flags, words)
+            var one = p.number(bad, Float32(1))
+            var good = p.sub(one, bad)
+            d = p.div(d, good)
         _meet(p, moves, grads, c.args[last], d)
         return
     if c.name.startswith("special."):

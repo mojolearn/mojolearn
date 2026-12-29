@@ -10,7 +10,8 @@ dense argument has its ordinary gradient. `SparseArg` is either one: its values,
   spsolve, spsolve_triangular, splu_solve,   the implicit rule of A x = b at the answer x*: x = x* + A^-1 (b - A x*), A^-1 held, so
   cg, bicgstab, gmres, minres, bicg, cgs,    the backward is ONE solve with the transpose (spsolve on the same three arrays read
   tfqmr, qmr, lgmres, gcrotmk                the other way) and one product an entry; no dense matrix
-  lsqr, lsmr                                 the same of the normal equations, dense, at most 2048 unknowns
+  lsqr, lsmr                                 one more solve of the same kind with the transposed operator (damped: of [A; d I]), and
+                                             one with A itself for the gradient in A; no dense matrix, no A'A; a full rank
   splu, factorized                           L and U of B = Pr A Pc with the permutations held: M = L^-1 B U^-1 - I,
                                              L (I + the strict lower part of M), (I + the upper part of M) U
   inv, expm, matrix_power                    X + X (I - A X); the dense exponential; repeated products; then the entries answered
@@ -482,23 +483,126 @@ def _with_ones(mut s: RuleStatement, table: Int) raises -> Int:
 
 
 def _least(call: RuleCall, mut s: RuleStatement, a: SparseArg, right: Int, known: Int) raises -> Int:
-    """(A'A + d^2 I) x = A'b + d^2 x0."""
-    if a.cols > _MOST_ORDER or a.rows * a.cols > SPARSE_MOST:
-        return -1
+    """x = x0 + B+ (c - B x0), B+ the pseudoinverse of B = A, c = b (damped: B = [A; d I], c = [b; d x0]), whose derivative at a full
+    rank is B+ (dc - dB x) + B+ B+' dB' r + (I - B+ B) dB' B+' (x - x0), r = c - B x. B+ and B+' are never formed: each product is
+    ONE solve of the same kind, with B or with its transpose, so the gradient in b is one solve with the transposed operator and
+    the one in A one more. No product A'A and no inverse (they would square A's condition)."""
+    var m = a.rows
+    var n = a.cols
     var damp = call.real("damp", 0.0)
-    var table = s.hold(sparse_table(s, a))
-    var normal = s.p.matmul(s.p.transpose(table), table)
-    var rest = sparse_times(s, a, s.p.sub(right, sparse_times(s, a, known, False)), True)
+    var start = s.arg(String("x0"))
+    var from_start = -1
+    if start >= 0:
+        from_start = s.p.reshape(start, [n, 1])
+    var base = a.copy()
+    base.values = s.hold(a.values)
+    if a.dense:
+        base.table = s.hold(a.table)
+    var reached = sparse_times(s, a, known, False)
+    var lost = s.p.sub(right, reached)  # b - A x, x held
+    var whole = lost
     if damp != 0.0:
-        var square = Float32(damp * damp)
-        normal = s.p.add(normal, s.p.scale(s.p.pattern(a.cols, RULE_EQ), square))
-        var start = s.arg(String("x0"))
-        var from_start = s.p.scale(known, Float32(-1))
+        var short = s.p.scale(known, Float32(-1))
         if start >= 0:
-            from_start = s.p.sub(s.p.reshape(start, [a.cols, 1]), known)
-        rest = s.p.add(rest, s.p.scale(from_start, square))
-    var moved = s.call(String("linalg.solve"), [String("a"), String("b")], [s.hold(normal), rest], [a.cols, 1])
-    return s.p.reshape(s.p.add(known, moved), call.out_shape.dims())
+            short = s.p.sub(from_start, known)
+        short = s.p.scale(short, Float32(damp))
+        whole = s.p.join([lost, short], 0)
+        base = _damped(s, base, damp)
+    var moved = _pseudo(call, s, base, s.p.line(whole), False)
+    if _moves_matrix(s):
+        var still = s.hold(lost)
+        var pulled = sparse_times(s, a, still, True)  # A' r, A moving
+        var turned = s.p.sub(pulled, s.hold(pulled))
+        var up = _pseudo(call, s, base, s.p.line(turned), True)
+        var bent = _pseudo(call, s, base, up, False)
+        moved = s.p.add(moved, bent)
+    if n > base.rows:
+        # more unknowns than rows: x is the solution nearest to x0, and moves with the row space of A
+        var out_of = known
+        var step = -1
+        if start >= 0:
+            var held_start = s.hold(from_start)
+            out_of = s.p.sub(known, held_start)
+            step = s.p.sub(from_start, held_start)
+        if _moves_matrix(s):
+            var prices = s.hold(_pseudo(call, s, base, s.p.line(out_of), True))
+            var pulled = sparse_times(s, a, s.p.reshape(prices, [m, 1]), True)
+            var turned = s.p.sub(pulled, s.hold(pulled))
+            step = turned if step < 0 else s.p.add(step, turned)
+        if step >= 0:
+            var seen = sparse_times(s, base, step, False)
+            var within = _pseudo(call, s, base, s.p.line(seen), False)
+            var beside = s.p.sub(s.p.line(step), within)
+            moved = s.p.add(moved, beside)
+    if s.side == 1:
+        # A FULL RANK, asked of the solver itself: the shorter side's space is all of B's, so what B+ B (or its transpose) does to
+        # an irregular vector is nothing. Where it does something the solution jumps with the smallest change of A
+        var tall = n <= base.rows
+        var length = min(n, base.rows)
+        var place = _counting(s.p, length)
+        var probe = s.formula(String("1.5+sin(1.7*k*k+0.6)"), [String("k")], [place])
+        var seen = sparse_times(s, base, s.p.reshape(probe, [length, 1]), not tall)
+        var again = _pseudo(call, s, base, s.p.line(seen), not tall)
+        var off = s.formula(String("gt(abs(p-q),0.003)"), [String("p"), String("q")], [probe, again])
+        s.refuse(off, String("the columns of A (or, where it has more of them than rows, its rows) depend on one another"))
+    var line = s.p.line(known)
+    return s.p.reshape(s.p.add(line, moved), call.out_shape.dims())
+
+
+def _damped(mut s: RuleStatement, a: SparseArg, damp: Float64) raises -> SparseArg:
+    """[A; d I] of the held matrix A, by the library's own vstack: its values, indices and offsets."""
+    var n = a.cols
+    var made = SparseArg()
+    made.rows = a.rows + n
+    made.cols = n
+    if a.dense:
+        var unit = s.p.scale(s.p.pattern(n, RULE_EQ), Float32(damp))
+        made.dense = True
+        made.table = s.hold(s.p.join([a.table, unit], 0))
+        made.values = s.p.line(made.table)
+        made.count = made.rows * n
+        return made^
+    # (the outputs of a SparseMatrix: its first array of numbers is the shape; 3 the values, 4 the indices, 5 the offsets)
+    var line = s.p.full([n], Float32(damp))
+    var square = s.p.call(String("sparse.diags"), [line], String("\"diagonals\": [{\"@input\": 0}], \"format\": \"csr\""), [2])
+    var size = s.p.output(square, 3, [n])
+    var places = s.p.output(square, 4, [n])
+    var offsets = s.p.output(square, 5, [n + 1])
+    var args = a.feeds(s, False)
+    args.append(size)
+    args.append(places)
+    args.append(offsets)
+    var words = String("\"blocks\": [") + a.marker(0, False) + ", " + sparse_marker(C_SPARSE_CSR, n, n, 3)
+    words += "], \"format\": \"csr\", \"dtype\": \"float32\""
+    var both = s.p.call(String("sparse.vstack"), args, words, [2])
+    made.layout = C_SPARSE_CSR
+    made.count = a.count + n
+    made.values = s.p.output(both, 3, [made.count])
+    var indices = s.p.output(both, 4, [made.count])
+    var pointers = s.p.output(both, 5, [made.rows + 1])
+    made.parts = [made.values, indices, pointers]
+    made.col = s.p.values(indices, True)
+    made.row = sparse_lines(s, s.p.values(pointers, True), made.count)
+    return made^
+
+
+def _pseudo(call: RuleCall, mut s: RuleStatement, a: SparseArg, v: Int, turned: Bool) raises -> Int:
+    """The least-squares solution of least norm of A y = v (`turned`: of A' y = v) of the vector v, A held, by the call's own solver.
+    Linear in v; its adjoint is the same solve with the other operator."""
+    var own = a.feeds(s, turned)
+    var after = own.copy()
+    if a.dense:
+        after = a.feeds(s, not turned)
+    var limit = String("iter_lim") if call.name.endswith(".lsqr") else String("maxiter")
+    var rest = String(", ") + rule_mark(String("b"), len(own)) + ", \"atol\": 1e-07, \"btol\": 1e-07, \"conlim\": 0.0, \"" + limit
+    rest += String("\": ") + String(4 * (a.rows + a.cols) + 16)
+    var first = String("\"A\": ") + a.marker(0, turned) + rest
+    var second = String("\"A\": ") + a.marker(0, not turned) + rest
+    if not a.dense and a.layout == C_SPARSE_COO:
+        second = _exchanged(second)  # (as `_solve`: the marker names the rows where the columns were)
+    var args = own.copy()
+    args.append(v)
+    return s.linear_by(call.name, args, first, after, second, [a.rows if turned else a.cols])
 
 
 def _by_factors(call: RuleCall, mut s: RuleStatement) raises -> Int:
