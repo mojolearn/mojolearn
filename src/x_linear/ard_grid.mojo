@@ -249,7 +249,7 @@ def ard_fit_grid(
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        fold_x_fill(ctx, dy, Int(y), n_y)  # (lane w1090f) host words as before, or a fit's targets in a slot
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x, y, n_y)
     ctx.enqueue_copy(dst_buf=dfp, src_ptr=hfp.unsafe_ptr())

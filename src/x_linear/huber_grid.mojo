@@ -172,7 +172,7 @@ struct HuberObjective(LbObjective):
         if n_x > 0:
             fold_x_fill(ctx, self.x, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
         if n_y > 0:
-            ctx.enqueue_copy(dst_buf=self.y, src_ptr=y)
+            fold_x_fill(ctx, self.y, Int(y), n_y)  # (lane w1090f) host words as before, or a fit's targets in a slot
         self.n = n
         self.d = d
         self.fi = fi

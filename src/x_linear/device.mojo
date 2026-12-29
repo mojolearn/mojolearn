@@ -4467,7 +4467,7 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        fold_x_fill(ctx, dy, Int(y), n_y)  # (lane w1090f) host words as before, or a fit's targets in a slot
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x, y, n_y)
     dsc.enqueue_fill(Float32(0))
@@ -4865,7 +4865,7 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        fold_x_fill(ctx, dy, Int(y), n_y)  # (lane w1090f) host words as before, or a fit's targets in a slot
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x, y, n_y)
     ctx.enqueue_copy(dst_buf=dal, src_ptr=hfp.unsafe_ptr())
@@ -6339,7 +6339,8 @@ def fit_device(
         comptime if XLIN_IDN_DEV_FINITE:
             if Int(x) >= 0:  # a fold X word (core/fold_x_device.mojo) names a device slot: no host walk
                 xlin_finite_host(x, n_x, "X")
-            xlin_finite_host(y, n_y, "y")
+            if Int(y) >= 0:  # (lane w1090f: y's slot was tested where it was lent)
+                xlin_finite_host(y, n_y, "y")
         raise Error("x_linear: no device route for fit " + String(algo) + " at this shape")
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
@@ -7188,7 +7189,7 @@ def decision_huber_out_device(
         fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     var dwb = _decision_wb(ctx, wb, d + 1)
     if n > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        fold_x_fill(ctx, dy, Int(y), n)  # (lane w1090f) host words as before, or the fit's targets in a slot
         ctx.enqueue_function[decision_kernel](
             dx.unsafe_ptr(), dwb.unsafe_ptr(), Int32(n), Int32(d), Int32(1), Int32(link), dpred.unsafe_ptr(),
             grid_dim=(n + 127) // 128, block_dim=128,

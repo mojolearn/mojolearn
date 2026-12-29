@@ -27,7 +27,7 @@ The StratifiedKFold ids are built on the grid from the labels
 per fold one count, and the result once. The host column runs `logcv_fit`:
 the same statements on the same rows in the same order: the same words.
 """
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from x_linear.logcv import lcv_caller_folds, LCV_ROLES_AFTER
 from x_linear.cv_roles import cv_train
 from max.gpu import block_idx, block_dim, thread_idx
@@ -220,6 +220,38 @@ def lcv_fold_ids_device(var ctx: DeviceContext, y: FP, n: Int, nk: Int, k: Int) 
     _ = dord^
     _ = dtab^
     _ = wit^
+
+
+def lcv_codes_labels_kernel(codes: IP, n: Int32, y: FP):
+    """Thread per row: the int32 class code as the fold body's float32 label."""
+    var i = Int(block_idx.x) * LCV_TPB + Int(thread_idx.x)
+    if i < Int(n):
+        st(y, i, i2f(Int(ldi(codes, i))))
+
+
+def lcv_fold_ints_kernel(y: FP, n: Int32, ids: IP):
+    """Thread per row: its fold as an int32 word."""
+    var i = Int(block_idx.x) * LCV_TPB + Int(thread_idx.x)
+    if i < Int(n):
+        ids.unsafe_store(i, Int32(Int(ld(y, Int(n) + i))))
+
+
+def lcv_fold_ids_slot(var ctx: DeviceContext, codes: Int, dst: Int, n: Int, k: Int, folds: Int) raises:
+    """XL_OP_FOLD_IDS (lane w1090f): each row's int32 fold (`lcv_fold_ids_device`) into the slot the negative word `dst`
+    names, from the int32 class codes at `codes` (a host address, or a slot's word). Waits."""
+    var dcodes = ctx.enqueue_create_buffer[DType.int32](n)
+    var dy = ctx.enqueue_create_buffer[DType.float32](2 * n)
+    var dids = ctx.enqueue_create_buffer[DType.float32](n)  # (four-byte words, the store's type; written as int32)
+    fold_x_fill_i32(ctx, dcodes, codes, n)
+    ctx.enqueue_function[lcv_codes_labels_kernel](dcodes.unsafe_ptr(), Int32(n), dy.unsafe_ptr(),
+                                                  grid_dim=_blocks(n), block_dim=LCV_TPB)
+    lcv_fold_ids_device(ctx.copy(), FP(unsafe_from_address=Int(dy.unsafe_ptr())), n, max(k, 2), folds)
+    ctx.enqueue_function[lcv_fold_ints_kernel](dy.unsafe_ptr(), Int32(n), dids.unsafe_ptr().unsafe_bitcast[Int32](),
+                                               grid_dim=_blocks(n), block_dim=LCV_TPB)
+    fold_x_store_into(ctx, dst, dids, n)
+    _ = dcodes^
+    _ = dy^
+    _ = dids^
 
 
 # ------------------------------------------------ a fold's training rows (cgr-linear)
@@ -421,7 +453,7 @@ struct LcvObjective(LbObjective):
         if n_x > 0:
             fold_x_fill(ctx, self.x, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
         if n_y > 0:
-            ctx.enqueue_copy(dst_buf=self.y, src_ptr=y)
+            fold_x_fill(ctx, self.y, Int(y), n_y)  # (lane w1090f) host words as before, or the fit's target block in a slot
         self.n = n
         self.d = d
         self.kp = kp
