@@ -312,6 +312,7 @@ passes every document to `bpe_encode_batch` in ONE call; the binding
 encodes each document alone with the same `encode_bytes` call, so each
 document's ids equal `encode` on it. `decode_batch` and `decode_bytes_batch`
 are a loop over `decode_bytes`.
+
 ## Hand-off
 
 * Another pre-tokenizer pattern runs on `impl/regex.mojo` as it is; a faster hand-written cut goes beside
