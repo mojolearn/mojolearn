@@ -242,45 +242,96 @@ def dwt_max_level(data_len: Int, filter_len: Int) -> Int:
     return level
 
 
+#: the codes of the families after the Daubechies one (a dbN's code is N): the family's start plus the wavelet's number,
+#: a biorthogonal one's the place of its pair in `bior_moments`
+comptime WAVE_SYM = 100
+comptime WAVE_COIF = 200
+comptime WAVE_BIOR = 300
+comptime WAVE_RBIO = 400
+comptime WAVE_DMEY = 500
+comptime _BIOR_PAIRS = 15
+
+
+def bior_moments(which: Int) -> Tuple[Int, Int]:
+    """The vanishing moments (reconstruction, decomposition) of pywt's biorthogonal pair number `which`: 1.1, 1.3, 1.5,
+    2.2, 2.4, 2.6, 2.8, 3.1, 3.3, 3.5, 3.7, 3.9, 4.4, 5.5, 6.8."""
+    if which < 3:
+        return (1, 2 * which + 1)
+    if which < 7:
+        return (2, 2 * which - 4)
+    if which < 12:
+        return (3, 2 * which - 13)
+    if which < 14:
+        return (which - 8, which - 8)
+    return (6, 8)
+
+
 def wavelet_order(name: String) -> Int:
-    """Vanishing moments of a supported discrete wavelet: haar / db1 -> 1, db2..db8, sym2 -> 2, sym3 -> 3;
-    0 for a pywt wavelet this family does not derive (refused by name), -1 for an unknown name."""
-    if name == "haar" or name == "db1":
+    """The code of a discrete wavelet's name (pywt.wavelist(kind='discrete')): haar and db1 .. db38 the vanishing moments,
+    sym2 and sym3 db2's and db3's (the same filters), sym4 .. sym20, coif1 .. coif17, bior and rbio the family's start and
+    their number; 0 for "dmey", which is refused by name; -1 for an unknown name."""
+    if name == "haar":
         return 1
-    if name == "sym2":
-        return 2
-    if name == "sym3":
-        return 3
-    for k in range(2, 9):  # driver-loop: db2 .. db8
-        if name == "db" + String(k):
-            return k
-    # pywt's builtin discrete names this family does not derive (pywt.wavelist(kind='discrete')): refused by name
-    # as "not available". Any other name is pywt's "Unknown wavelet name". Lane tfix2-misc: a prefix test made
-    # every "db..." / "sym..." string (db99x) a known pywt wavelet (test_signal_filters::test_wavelet_shapes_and_
-    # refusals).
-    if (_numbered(name, "db", 1, 38) or _numbered(name, "sym", 2, 20) or _numbered(name, "coif", 1, 17)
-            or name == "dmey"):
+    var number = _numbered(name, "db", 38)
+    if number > 0:
+        return number
+    number = _numbered(name, "sym", 20)
+    if number > 1:
+        return number if number < 4 else WAVE_SYM + number
+    number = _numbered(name, "coif", 17)
+    if number > 0:
+        return WAVE_COIF + number
+    if name == "dmey":
         return 0
     if name.startswith("bior") or name.startswith("rbio"):
-        var pairs: List[String] = ["1.1", "1.3", "1.5", "2.2", "2.4", "2.6", "2.8", "3.1", "3.3", "3.5", "3.7",
-                                   "3.9", "4.4", "5.5", "6.8"]
-        for i in range(len(pairs)):  # small-loop(pywt's fifteen biorthogonal pairs)
-            if name == "bior" + pairs[i] or name == "rbio" + pairs[i]:
-                return 0
+        for i in range(_BIOR_PAIRS):  # small-loop(pywt's fifteen biorthogonal pairs)
+            var moments = bior_moments(i)
+            var pair = String(moments[0]) + "." + String(moments[1])
+            if name == "bior" + pair:
+                return WAVE_BIOR + i
+            if name == "rbio" + pair:
+                return WAVE_RBIO + i
     return -1
 
 
-def _numbered(name: String, prefix: String, lo: Int, hi: Int) -> Bool:
-    """`name` is `prefix` followed by a decimal number in [lo, hi] without a leading zero (pywt's family names)."""
+def wavelet_taps(code: Int) -> Int:
+    """The length of the filters of the wavelet with the code `code` (pywt's dec_len); 0 for a code of no wavelet."""
+    if code <= 0 or code >= WAVE_DMEY:
+        return 0
+    if code < WAVE_SYM:
+        return 2 * code
+    if code < WAVE_COIF:
+        return 2 * (code - WAVE_SYM)
+    if code < WAVE_BIOR:
+        return 6 * (code - WAVE_COIF)
+    var moments = bior_moments((code - WAVE_BIOR) % (WAVE_RBIO - WAVE_BIOR))
+    if moments[0] < 4:
+        return (moments[0] + 2 * moments[1]) // 2 * 2
+    return 10 if moments[0] == 4 else (12 if moments[0] == 5 else 18)
+
+
+def wavelet_adjoint(name: String) -> String:
+    """The wavelet whose reconstruction is the transpose of this one's decomposition, and whose decomposition is the
+    transpose of its reconstruction: itself for an orthogonal wavelet, rbioR.D for biorR.D and the other way round."""
+    if name.startswith("bior"):
+        return "rbio" + String(name.removeprefix("bior"))
+    if name.startswith("rbio"):
+        return "bior" + String(name.removeprefix("rbio"))
+    return name.copy()
+
+
+def _numbered(name: String, prefix: String, hi: Int) -> Int:
+    """N when `name` is `prefix` followed by the decimal number N in [1, hi] without a leading zero (pywt's family names),
+    else 0."""
     if not name.startswith(prefix):
-        return False
+        return 0
     var digits = name.as_bytes()[prefix.byte_length():]
     if len(digits) == 0 or len(digits) > 2 or digits[0] == UInt8(ord("0")):
-        return False
+        return 0
     var value = 0
     for i in range(len(digits)):  # small-loop(at most two digits)
         var c = Int(digits[i])
         if c < ord("0") or c > ord("9"):
-            return False
+            return 0
         value = value * 10 + (c - ord("0"))
-    return value >= lo and value <= hi
+    return value if value <= hi else 0

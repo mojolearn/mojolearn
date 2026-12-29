@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -1908,7 +1908,7 @@ struct _Wavelet(Copyable, Movable):
+     def __init__(out self, call: RuleCall) raises:
+         var name = call.text("wavelet", String(""))
+         self.taps = wavelet_taps(wavelet_order(name))
+-        self.text = String("\"") + wavelet_adjoint(name) + "\""
++        self.text = String("\"") + name + "\""  # SABOTAGE w1091b-wavelet-adjoint: the wavelet itself for its transpose
+         self.mode = wave_mode_code(call.text("mode", String("symmetric")).lower())
+         self.periodic = self.mode == SIG_EXT_PERIODIZATION
+         self.kind = _SYMMETRIC
