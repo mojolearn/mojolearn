@@ -1,0 +1,12 @@
+diff --git a/x_linear/linext_mt.mojo b/x_linear/linext_mt.mojo
+--- a/x_linear/linext_mt.mojo
++++ b/x_linear/linext_mt.mojo
+@@ -148,7 +148,7 @@
+             t.sync()
+         if keeps:
+             # lane w1107: this alpha's record, a copy of words outside the sweeps (one Bool per alpha for the others)
+-            var rec = lay.mo + a * mt_record_words(d, tn)
++            var rec = lay.mo  # SABOTAGE w1107-path-one-record: every alpha's record is written over the first
+             for c in range(t.tid, d * tn, t.nt):
+                 st(ws, rec + c, ld(ws, w + c))
+             if t.lead():

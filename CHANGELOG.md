@@ -321,6 +321,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `check_input` of the trees' predictions and of `IncrementalPCA.partial_fit`.
 - **`RandomTreesEmbedding.fit` and `fit_transform` take `sample_weight`**, and a forest, a tree or an embedding fitted inside
   a `Session` reads its sample weights where they lie on the GPU.
+- **`linear_model.enet_path` and `lasso_path` take a `y` of several targets**, the paths of `MultiTaskElasticNet` and
+  `MultiTaskLasso`; the four multi-task classes have `path`, as in scikit-learn.
 - The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
   have scikit-learn's argument names.
 - The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.

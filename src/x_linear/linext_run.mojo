@@ -14,6 +14,8 @@ copy of the fitted words out; every pass over rows, cells, subsets, trials or so
   mt_fit_on         MultiTaskElasticNet / MultiTaskLasso.fit: one path problem of one alpha
   mt_cv_on          MultiTaskElasticNetCV / MultiTaskLassoCV.fit: the grid on all rows, one warm path per (l1_ratio,
                     fold), the first least mean error, the refit from zero
+  mt_path_on        linear_model.enet_path / lasso_path of several targets: one warm path of every alpha on all rows,
+                    uncentred, each alpha's coefficients, gap and sweeps kept
   ransac_on         RANSACRegressor.fit: every trial's subset fit, inliers and score in one launch each, scikit-learn's
                     sequential trial loop replayed over those words (its stop rules in trial order, so the answer is
                     the sequential one), the consensus refit by a two-stage QR of the inliers
@@ -31,6 +33,8 @@ from x_linear.linext_cells import (
 from x_decomp.ops import IP
 from x_linear.linext_mt import MT_DESC, MT_FLAG_WARM, mt_slot_words
 from x_linear.linext_mt import MT_FLAG_RANDOM  # lane w689: selection='random'
+from x_linear.linext_mt import MT_FLAG_PATH, mt_record_words  # lane w1107: a kept path
+from x_linear.linext_cells import lx_sb_cnt
 from solver.impl.cd_selection import cd_seed_word  # lane w689: the seed's low 32 bits as an Int32 word
 from x_linear.linext_words import LX_BLOCK_ROWS, LX_EXACT_ROWS, LX_RANSAC_BATCH, LX_RANSAC_TRIAL_CAP
 
@@ -286,6 +290,62 @@ def mt_fit_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, al
     col.mt(1, 0, roles, sb, ro, po, mo, 1, 1, d, tn, max_iter, Float32(tol), center)
     col.transpose(po, d, tn, coef)
     return _mt_result(col, n, d, tn, sb, 0, po, coef, tol)
+
+
+def mt_path_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, l1_ratio: Float64, alphas: List[Float64], count: Int,
+                            eps: Float64, max_iter: Int, tol: Float64, start: List[Float32], xy: List[Float32],
+                            random: Bool, seed: Int, gram_at: Int) raises -> LxFitted:
+    """linear_model.enet_path / lasso_path of several targets (lane w1107; scikit-learn 1.9.1 `enet_path` with y.ndim
+    2): `mt_fit_on`'s problem over `count` alphas with every one kept (MT_FLAG_PATH), on all rows, uncentred. `alphas`:
+    the caller's, descending, or empty: the multi-task grid of `mt_cv_on` from X'Y, or from `xy` (d x T words) where the
+    caller gave it, which scikit-learn's several-target path reads for the grid alone. `start` (T x d words, or empty):
+    coef_init. `gram_at` >= 0: that element of X's own Gram matrix is brought home for the check of a given one.
+    Answers coef: the records (`mt_record_words` an alpha), first: the alphas, scalars: [the asked element]."""
+    var sw = lx_split_words(d, tn)
+    var blocks = 2 if len(xy) > 0 else 1  # the caller's X'Y lies in a split block of its own, which the grid reads
+    var roles = 0
+    var sb = roles + n
+    var ro = sb + blocks * sw
+    var ao = ro + 1
+    var po = ao + count
+    var mo = po + mt_slot_words(d, tn)
+    var per = mt_record_words(d, tn)
+    var init = mo + count * per
+    var words = init + tn * d
+    if words > 2147483647:
+        raise Error("ValueError: mojolearn: the path holds " + String(count) + " x " + String(tn) + " x " + String(d)
+                    + " coefficients, more than one fit's workspace")
+    col.begin(words, MT_DESC)
+    col.put(roles, lx_roles_all(n))
+    col.stats(1, d, tn, False, sb, roles)
+    col.gram(1, d, tn, False, sb, roles)
+    col.put(ro, [Float32(l1_ratio)])
+    if len(alphas) > 0:
+        var aw = List[Float32](capacity=count)
+        for a in range(count):  # driver-loop: over the caller's alphas
+            aw.append(Float32(alphas[a]))
+        col.put(ao, aw)
+    else:
+        if blocks == 2:
+            col.put(sb + sw + lx_sb_xty(d, tn), xy)
+            col.put(sb + sw + lx_sb_cnt(d, tn), [Float32(n)])
+        col.grid(1, count, Float32(eps), sb, blocks - 1, d, tn, ro, ao)
+    var flags = MT_FLAG_PATH
+    if len(start) == tn * d and tn * d > 0:
+        col.put(init, start)
+        col.transpose(init, tn, d, po)  # T x d into the slot's W, d x T, as a warm fit's
+        flags |= MT_FLAG_WARM
+    if random:
+        flags |= MT_FLAG_RANDOM
+    col.put_i(0, [Int32(0), Int32(0), Int32(ao), Int32(count), Int32(0), Int32(flags), cd_seed_word(seed)])
+    col.mt(1, 0, roles, sb, ro, po, mo, 1, 1, d, tn, max_iter, Float32(tol), False)
+    var fit = LxFitted()
+    fit.coef = col.fetch(mo, count * per)
+    fit.first = col.fetch(ao, count)
+    if gram_at >= 0:
+        var own = col.fetch(sb + lx_sb_g(d, tn) + gram_at, 1)
+        fit.scalars = [Float64(own[0])]
+    return fit^
 
 
 def _mt_result[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, sb: Int, s: Int, slot: Int, coef: Int,
