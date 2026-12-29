@@ -155,7 +155,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   symmetric trees under its own rule (no split is left out; the leaf values are held to the constraint), for
   CatBoost's losses of one output, the ranking losses included (`'MAE'`, `'Quantile'` and `'MAPE'` take
   `leaf_estimation_method='Gradient'` when it is left unset), numeric features beside categorical ones and their
-  combinations (`max_ctr_complexity`, 4 when left unset, as without a constraint), with or without `rsm`. As
+  combinations (`max_ctr_complexity`, 4 when left unset, as without a constraint), with or without `rsm`, with
+  `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher` (the ranking losses: `'Plain'` and the default
+  searcher). As
   CatBoost does for such a fit, the model so far is multiplied by `1 - 0.01 * learning_rate` before every tree after the
   first. With `grow_policy` left unset a constrained fit grows `'Depthwise'` trees as before.
 - **`model_size_reg`** in `GradientBoosting`, CatBoost's parameter: a split on a category statistic that neither the
@@ -163,8 +165,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `(1 + its distinct values / the most at that level) ** -model_size_reg`, the distinct values those of its feature or
   of its feature combination. Left unset nothing changes (CatBoost's own default is 0.5). Read by `'SymmetricTree'` fits
   of CatBoost's losses of one output with `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher`, with
-  or without feature combinations (`max_ctr_complexity`), `rsm` and `feature_fraction`, and with `monotone_constraints`
-  under `'Plain'`; the ranking losses take it with `boosting_type='Plain'` and the default searcher.
+  or without feature combinations (`max_ctr_complexity`), `rsm`, `feature_fraction` and `monotone_constraints`; the
+  ranking losses take it with `boosting_type='Plain'` and the default searcher.
 - **`simple_ctr` and `combinations_ctr`** in `GradientBoosting`, CatBoost's descriptions of the statistics made of a
   categorical feature and of a feature combination, a list of its texts such as
   `'Borders:TargetBorderCount=2:Prior=0.5/1'`: the types `'Borders'`, `'Buckets'`, `'BinarizedTargetMeanValue'`,

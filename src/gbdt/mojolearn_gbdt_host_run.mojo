@@ -402,13 +402,13 @@ def _resolve_pointwise_loss(
 # losses, feature combinations).
 
 
-def _symmetric_monotone_admit(spec: TSplitConstraints, params: GbdtFitArgs, plain_greedy: Bool) raises:
+def _symmetric_monotone_admit(spec: TSplitConstraints, params: GbdtFitArgs, searcher_served: Bool) raises:
     """(lane w1089d) The admission of monotone constraints on SYMMETRIC
     trees over the caller's features, the device fit's (`gbdt/train.mojo`),
     in its order and words: a sign on a categorical or one-hot feature in
     CatBoost's words, then the one body
-    (`TSplitConstraints.check_symmetric_fit`). `plain_greedy`: the fit is the
-    Plain greedy loop's (not Ordered boosting, not the pointwise searcher).
+    (`TSplitConstraints.check_symmetric_fit`). `searcher_served`: the fit is
+    not a ranking loss's with Ordered boosting or the pointwise searcher.
     Once per fit with such constraints."""
     var n_features = params.i(1)
     var n_flags = params.i(3)
@@ -423,28 +423,32 @@ def _symmetric_monotone_admit(spec: TSplitConstraints, params: GbdtFitArgs, plai
         params.strs[0] == String("MultiClass") or params.strs[0] == String("MultiClassOneVsAll"),
         True,
         params.i(17) == GBDT_LEAF_EXACT,
-        plain_greedy,
+        searcher_served,
     )
 
 
 def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List[TSplitConstraints]:
     """(lane w1074b) The request of a SYMMETRIC fit that draws features a
     level (CatBoost's rsm below 1; `greedy_subsets_searcher/
-    split_feature_draw.mojo`, THE RULE) or gives model_size_reg: the one spec
-    of the optional ninth string when it asks these and nothing else (the
-    caller asks `draws()` and `sized`), an empty list when the fit
-    sends none. A ninth string that asks a constraint is refused in the
+    split_feature_draw.mojo`, THE RULE), gives model_size_reg or has monotone
+    constraints: the one spec of the optional ninth string when it asks these
+    and nothing else (the caller asks `draws()`, `sized` and
+    `symmetric_monotone()`), an empty list when the fit
+    sends none. A ninth string that asks another constraint is refused in the
     device fit's words (`gbdt/train.mojo`): the constrained learner grows
     Depthwise and Lossguide trees. Once per fit, by the arms that grow
     symmetric trees."""
     var spec = List[TSplitConstraints]()
     if len(params.strs) >= 9 and params.strs[8] != String(""):
         spec.append(split_constraints_of_text(params.strs[8], n_features))
-        if params.i(31) == 0 and spec[0].symmetric_monotone():
-            # (lane w1089d) monotone constraints on symmetric trees run the
-            # Plain greedy loop: the arms that call this (Ordered boosting,
-            # the pointwise searcher) refuse them in the device fit's words
-            _symmetric_monotone_admit(spec[0], params, False)
+        var projected = params.i(31) == 0 and spec[0].symmetric_monotone()
+        if projected:
+            # (lane w1089d) monotone constraints on symmetric trees, admitted
+            # in the device fit's words; (lane w1089g) the arms that call this
+            # serve them, but for the ranking losses' (refused there)
+            _symmetric_monotone_admit(
+                spec[0], params, not grouped_rule_loss(params.strs[0])
+            )
         if spec[0].sized:
             # (lane w1089d) model_size_reg by the one admission body, in the
             # device fit's order; (lane w1089g) the arms that call this weigh
@@ -454,7 +458,7 @@ def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List
                 symmetric_rule_loss(params.strs[0]),
                 not grouped_rule_loss(params.strs[0]),
             )
-        if not spec[0].draw_only():
+        if not spec[0].draw_only() and not projected:
             raise Error(
                 "monotone_constraints, interaction_constraints, reg_alpha and"
                 " max_delta_step require grow_policy Depthwise or Lossguide"
@@ -809,6 +813,27 @@ def _gbdt_fit_pointwise_arm(
     # (lane w1074b) rsm below 1: the fit whose structure searches draw
     # features a level; one test a fit
     var pw_draw = _symmetric_draw_request(params, n_features)
+    if len(pw_draw) == 1 and pw_draw[0].symmetric_monotone():
+        # (lane w1089g) monotone constraints on symmetric trees: the fit's one
+        # projected instantiation (it draws and weighs its levels too, at a
+        # share of 1 and at weights of 1 without the two options), behind the
+        # admission's second question, the resolved leaf estimate
+        pw_draw[0].check_symmetric_fit(
+            n_features, List[Bool](), True, False,
+            pw_loss.method == GBDT_LEAF_NEWTON or pw_loss.method == GBDT_LEAF_GRADIENT,
+            leaf_is_solved(pw_loss.method), True,
+        )
+        var mono_fit = gbdt_pointwise_host_fit[True, True, True](
+            x, y, w, n_rows, n_features, p, pw_loss, ev, start, flags,
+            permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
+            random_strength, feature_fraction, max_ctr_complexity,
+            pw_draw[0].rsm, pw_draw[0].draw_seed,
+            pw_draw[0].size_reg if pw_draw[0].sized else 0.0, pw_draw,
+        )
+        return _fit_outcome(
+            mono_fit.text.copy(), mono_fit.best_iteration, mono_fit.stopped_early,
+            mono_fit.losses.copy(), mono_fit.test_losses.copy(), mono_fit.fit_loop,
+        )
     if len(pw_draw) == 1 and pw_draw[0].sized and len(flags) != 0 and gbdt_has_ctr_columns(
         gbdt_ctr_column_kinds(flags, x, n_rows, n_features)
     ):
@@ -1453,6 +1478,26 @@ def _gbdt_fit_ordered_arm(
     if o_draws:
         o_rsm = o_draw[0].rsm
         o_seed = o_draw[0].draw_seed
+    if len(o_draw) == 1 and o_draw[0].symmetric_monotone():
+        # (lane w1089g) monotone constraints on symmetric trees: the fit's one
+        # projected instantiation, as the pointwise arm's; the resolved leaf
+        # estimate asked again
+        o_draw[0].check_symmetric_fit(
+            n_features, List[Bool](), True, False,
+            hloss.method == GBDT_LEAF_NEWTON or hloss.method == GBDT_LEAF_GRADIENT,
+            leaf_is_solved(hloss.method), True,
+        )
+        var mono_fit = gbdt_ordered_host_fit[True, False, True, True](
+            x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+            max_ctr_complexity, row_weights,
+            level_rsm=o_rsm, draw_seed=o_seed, feature_fraction=feature_fraction,
+            model_size_reg=o_draw[0].size_reg if o_draw[0].sized else 0.0,
+            split_constraints=o_draw,
+        )
+        return _fit_outcome(
+            mono_fit.text.copy(), mono_fit.best_iteration, mono_fit.stopped_early,
+            mono_fit.losses.copy(), mono_fit.test_losses.copy(), mono_fit.fit_loop,
+        )
     if len(o_draw) == 1 and o_draw[0].sized and len(flags) != 0 and gbdt_has_ctr_columns(
         gbdt_ctr_column_kinds(flags, x, n_rows, n_features)
     ):
@@ -1728,7 +1773,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 " max_delta_step require grow_policy Depthwise or Lossguide"
             )
         if sym_monotone:
-            _symmetric_monotone_admit(split_constraints[0], params, params.i(26) == 0)
+            _symmetric_monotone_admit(
+                split_constraints[0], params,
+                params.i(26) == 0 or not grouped_rule_loss(params.strs[0]),
+            )
         if (
             params.strs[0] != String("RMSE")
             and params.strs[0] != String("Logloss")

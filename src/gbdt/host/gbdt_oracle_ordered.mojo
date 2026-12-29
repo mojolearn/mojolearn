@@ -87,7 +87,22 @@ from checks.numerics import ftz, identical_mul, identical_mul64, identical_mul_a
 from gbdt.methods.cursor_rescale import rescaled_leaf, rescaled_leaves
 from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw, tree_left_out
-from gbdt.methods.model_size_reg import TModelSizeReg
+from gbdt.methods.model_size_reg import TModelSizeReg, no_model_size_reg
+# (lane w1089g) monotone constraints on symmetric trees in this searcher
+from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
+    iso_level_masks,
+    iso_linear_order,
+    iso_model_shrink,
+    iso_shrink_scales,
+    iso_shrunk_leaf,
+)
+from gbdt.methods.isotonic_fold_body import (
+    ISO_FOLD_POOL_WORDS,
+    iso_fold_candidate_sums,
+    iso_fold_cost,
+    iso_fold_gain,
+    iso_fold_stored,
+)
 from gbdt.methods.random_score_bodies import std_dev_of_sums
 from gbdt.gpu_util.bootstrap_body import bootstrap_draw
 from gbdt.data.quantization import NAN_TREATMENT_AS_IS
@@ -140,6 +155,7 @@ from gbdt.host.gbdt_oracle import (
     GbdtU64Ptr,
     _gather_rows,
     _identity_rows,
+    _iso_shrink_rows,  # lane w1089g
     _gbdt_units,
     _partition_stats_level,
     _pinned_partition_stats,
@@ -1385,6 +1401,45 @@ def _ordered_tree_structure_sized[
     )
 
 
+def _ordered_tree_structure_monotone(
+    cindex: List[UInt32],
+    mut helpers: List[_PwHelper],
+    max_depth: Int,
+    stats: List[Float32],
+    n_rows: Int,
+    doc_ids: List[Int],
+    part_bounds: List[Int],
+    fixed_scale: Float32,
+    l2: Float32,
+    word_offset_of: List[Int],
+    shift_of: List[UInt32],
+    mask_of: List[UInt32],
+    one_hot_of: List[Bool],
+    mut size_state: List[TModelSizeReg],
+    column_signs: List[Int32],
+    cosine: Bool,
+    score_std_dev: Float32,
+    seed: UInt64,
+    level_rsm: Float64,
+    draw_seed: UInt64,
+    draw_tree: Int,
+) raises -> List[_OrdSplit]:
+    """(lane w1089g) `_ordered_tree_structure_sized` for a fit with monotone
+    constraints on symmetric trees
+    (`_ordered_tree_structure_levels_monotone` over one fold)."""
+    var no_tree_ctr = List[GbdtTreeCtrHost]()
+    var no_indexes = List[List[UInt32]]()
+    var no_test = List[UInt32]()
+    var none_left = List[Bool]()
+    return _ordered_tree_structure_levels_monotone(
+        _u32_ptr(cindex), helpers, max_depth, stats, stats, doc_ids, part_bounds,
+        1, 0, fixed_scale, l2, word_offset_of, shift_of, mask_of, one_hot_of,
+        no_tree_ctr, 0, no_indexes, no_test, size_state, column_signs,
+        not cosine, score_std_dev, seed, cosine, 0, n_rows, level_rsm,
+        draw_seed, draw_tree, none_left,
+    )
+
+
 def _ordered_tree_structure_levels(
     cindex: TreeU32Ptr,
     mut helpers: List[_PwHelper],
@@ -1530,6 +1585,54 @@ def _ordered_tree_structure_levels_sized[
     )
 
 
+def _ordered_tree_structure_levels_monotone(
+    cindex: TreeU32Ptr,
+    mut helpers: List[_PwHelper],
+    max_depth: Int,
+    sw: List[Float32],
+    sg: List[Float32],
+    doc_ids: List[Int],
+    part_bounds: List[Int],
+    fold_count: Int,
+    fold_bits: Int,
+    fixed_scale: Float32,
+    l2: Float32,
+    word_offset_of: List[Int],
+    shift_of: List[UInt32],
+    mask_of: List[UInt32],
+    one_hot_of: List[Bool],
+    mut tree_ctr: List[GbdtTreeCtrHost],
+    tree_p: Int,
+    mut tree_cindexes: List[List[UInt32]],
+    mut tree_test_cindex: List[UInt32],
+    mut size_state: List[TModelSizeReg],
+    column_signs: List[Int32],
+    plain_l2: Bool,
+    score_std_dev: Float32,
+    seed: UInt64,
+    plain_cosine: Bool,
+    sw_off: Int,
+    sg_off: Int,
+    level_rsm: Float64,
+    draw_seed: UInt64,
+    draw_tree: Int,
+    tree_left: List[Bool],
+) raises -> List[_OrdSplit]:
+    """(lane w1089g) The level loop for a fit with monotone constraints on
+    symmetric trees (`fit_oblivious_tree_structure_levels_monotone` on the
+    device): the body's ONE `monotone` instantiation, which draws and weighs
+    its levels too, at a share of 1 and at weights of 1 for a fit that gives
+    neither."""
+    return _ordered_tree_structure_levels_body[True, True, True](
+        cindex, helpers, max_depth, sw, sg, doc_ids, part_bounds, fold_count,
+        fold_bits, fixed_scale, l2, word_offset_of, shift_of, mask_of,
+        one_hot_of, tree_ctr, tree_p, tree_cindexes, tree_test_cindex,
+        size_state, plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
+        0, False, False, level_rsm, draw_seed, draw_tree, tree_left,
+        column_signs,
+    )
+
+
 @always_inline
 def _ordered_tree_structure_levels_body[
     # (lane w1074b) rsm below 1: each level draws its features
@@ -1550,6 +1653,11 @@ def _ordered_tree_structure_levels_body[
     # instantiation (`gbdt/methods/size_reg_search.mojo`). Every statement it
     # adds is under `comptime if size_reg`.
     size_reg: Bool = False,
+    # (lane w1089g) monotone constraints on symmetric trees: every candidate
+    # under the projection (`_iso_fold_candidates`), at the weights above
+    # (`size_reg` comes with it). Every statement it adds is under
+    # `comptime if monotone`.
+    monotone: Bool = False,
 ](
     # the search index's words (`_u32_ptr` of the list; with tree CTRs it is
     # `tree_cindexes[tree_p]`, whose slots the level driver rewrites in
@@ -1628,6 +1736,9 @@ def _ordered_tree_structure_levels_body[
     # 1 over a fixed layout; `tree_left_out`), empty for none; read by the
     # `level_draws` instantiation only
     tree_left: List[Bool] = List[Bool](),
+    # (lane w1089g) the fit's monotone signs over its columns; read by the
+    # `monotone` instantiation only
+    column_signs: List[Int32] = List[Int32](),
 ) raises -> List[_OrdSplit]:
     """The doc-parallel oblivious searcher's level loop. `fold_count > 1`
     with `plain_l2` False is the ordered fold arm (the dynamic cosine
@@ -1705,6 +1816,20 @@ def _ordered_tree_structure_levels_body[
                     " (an internal bookkeeping fault; please report it)"
                 )
             size_state[0].begin_tree(max_depth)
+    # (lane w1089g) the signs of the tree's levels so far, the linear order of
+    # its leaves and the length of a subtree's line; written by the `monotone`
+    # instantiation only
+    var iso_signs = List[Int32]()
+    var iso_order = List[UInt32]()
+    var iso_run = 1
+    comptime if monotone:
+        comptime assert size_reg, "the monotone fold search reads the levels' weights"
+        if len(column_signs) != len(word_offset_of):
+            raise Error(
+                "monotone_constraints: the fold searcher was handed no signs"
+                " for its columns (an internal bookkeeping fault; please"
+                " report it)"
+            )
     var doc_count = len(doc_ids)
     var have_one_hot = len(one_hot_of) != 0
     var max_parts = 1 << (fold_bits + max_depth)
@@ -1827,6 +1952,9 @@ def _ordered_tree_structure_levels_body[
                 size_state[0].stage_level(depth, size_folds, size_drawn)
                 for c in range(len(size_row)):  # driver-loop: over the layout's columns (one level's weights)
                     size_row[c] = size_state[0].level_weight(depth, c)
+        comptime if monotone:
+            iso_order = iso_linear_order(iso_signs)
+            iso_run = 1 << iso_level_masks(iso_signs)[2]
         for h in range(len(helpers)):  # driver-loop: over the policy helpers (their seeds are one generator's draws in order)
             ref hp = helpers[h]
             var helper_seed = helper_rand.next_uniform_l()
@@ -1869,7 +1997,26 @@ def _ordered_tree_structure_levels_body[
             # the candidates across the tasks
             var c_noisy = List[Float32]()
             var c_gain = List[Float32]()
-            comptime if size_reg:
+            comptime if monotone:
+                if fold_count > 1:
+                    c_noisy = _iso_fold_candidates[True, True](
+                        hp, s.part_stats, part_count, fold_count, stripe, l2,
+                        score_std_dev, helper_seed, bf_feature, iso_order,
+                        iso_run, column_signs, size_row, score_before, c_gain,
+                    )
+                elif plain_cosine:
+                    c_noisy = _iso_fold_candidates[True, False](
+                        hp, s.part_stats, part_count, fold_count, stripe, l2,
+                        score_std_dev, helper_seed, bf_feature, iso_order,
+                        iso_run, column_signs, size_row, score_before, c_gain,
+                    )
+                else:
+                    c_noisy = _iso_fold_candidates[False, False](
+                        hp, s.part_stats, part_count, fold_count, stripe, l2,
+                        score_std_dev, helper_seed, bf_feature, iso_order,
+                        iso_run, column_signs, size_row, score_before, c_gain,
+                    )
+            elif size_reg:
                 c_noisy = _sized_candidates(
                     hp, s.part_stats, part_count, fold_count, stripe, plain_l2,
                     plain_cosine, l2, score_std_dev, helper_seed, bf_feature,
@@ -1959,6 +2106,8 @@ def _ordered_tree_structure_levels_body[
                 # the winner sits on a slot that holds no column: no split
                 break
         structure.append(_OrdSplit(kept_fid, Int(best_bin)))
+        comptime if monotone:
+            iso_signs.append(column_signs[kept_fid])
         comptime if size_reg:
             # its statistic scores at 1 at the tree's later levels (a
             # combination's mark is its persist slot's)
@@ -2462,6 +2611,108 @@ def _sized_candidates(
     return scores^
 
 
+def _iso_fold_range[cosine: Bool, paired: Bool](
+    b_lo: Int,
+    b_hi: Int,
+    hist_line: Int,
+    hist: HostF32Ptr,
+    part_stats: HostF32Ptr,
+    order: MutPointer[UInt32, MutAnyOrigin],
+    n_live: Int,
+    run: Int,
+    fold_count: Int,
+    stripe: Int,
+    l2: Float32,
+    score_std_dev: Float32,
+    helper_seed: UInt64,
+    bf_feature: GbdtIntPtr,
+    column_sign: GbdtI32Ptr,
+    level_row: HostF32Ptr,
+    score_before: Float32,
+    scores: HostF32Ptr,
+    gains: HostF32Ptr,
+):
+    """`_iso_fold_candidates` for the candidates `[b_lo, b_hi)`, each the
+    device thread's statements (`kernel/isotonic_fold_scores.mojo`
+    `iso_fold_optimal_kernel`), with this task's own pools."""
+    var stack = List[Float32](length=max(1, 2 * n_live * ISO_FOLD_POOL_WORDS), fill=Float32(0.0))
+    var stack_p = rebind[MutPointer[Float32, MutAnyOrigin]](stack.unsafe_ptr())
+    var hist_p = rebind[MutPointer[Float32, MutAnyOrigin]](hist)
+    var stats_p = rebind[MutPointer[Float32, MutAnyOrigin]](part_stats)
+    for b in range(b_lo, b_hi):
+        var f = bf_feature[unsafe_offset=b]
+        var score = Float32(0.0)
+        var denum_sqr = Float32(1e-20) if paired else Float32(1e-10)
+        iso_fold_candidate_sums[cosine, paired](
+            hist_p, stats_p, hist_line, b, order, n_live, run,
+            column_sign[unsafe_offset=f], fold_count, stripe, l2, stack_p, 0,
+            score, denum_sqr,
+        )
+        var weight = level_row[unsafe_offset=f]
+        var cost = iso_fold_cost[cosine, paired](
+            score, denum_sqr, score_std_dev, helper_seed, f, weight
+        )
+        gains[unsafe_offset=b] = iso_fold_gain[paired](cost, weight, score_before)
+        scores[unsafe_offset=b] = iso_fold_stored[paired](cost, weight)
+    _ = len(stack)
+
+
+def _iso_fold_candidates[cosine: Bool, paired: Bool](
+    hp: _PwHelper,
+    part_stats: List[Float32],
+    part_count: Int,
+    fold_count: Int,
+    stripe: Int,
+    l2: Float32,
+    score_std_dev: Float32,
+    helper_seed: UInt64,
+    bf_feature: List[Int],
+    order: List[UInt32],
+    run: Int,
+    column_signs: List[Int32],
+    level_row: List[Float32],
+    score_before: Float32,
+    mut gain_out: List[Float32],
+) -> List[Float32]:
+    """(lane w1089g) A helper's candidates under monotone constraints on
+    symmetric trees (`gbdt/methods/isotonic_fold_body.mojo`), `order` the
+    linear order of the level's leaves in subtrees of `run`, at the level's
+    column weights `level_row`: returns the scores and fills `gain_out`. The
+    unit is one CANDIDATE, the device's thread, in `_gbdt_units` ranges."""
+    var hist_line = hp.hist_line
+    var scores = List[Float32](length=hist_line, fill=Float32(0))
+    gain_out = List[Float32](length=hist_line, fill=Float32(0))
+    var units = _gbdt_units(hist_line, 12 * hist_line * part_count * fold_count)
+    var chunk = host_predict_chunk(hist_line, units)
+    var hist_p = rebind[HostF32Ptr](hp.hist.unsafe_ptr())
+    var stats_p = rebind[HostF32Ptr](part_stats.unsafe_ptr())
+    var order_p = rebind[MutPointer[UInt32, MutAnyOrigin]](order.unsafe_ptr())
+    var bf_p = rebind[GbdtIntPtr](bf_feature.unsafe_ptr())
+    var sign_p = rebind[GbdtI32Ptr](column_signs.unsafe_ptr())
+    var row_p = rebind[HostF32Ptr](level_row.unsafe_ptr())
+    var scores_p = rebind[HostF32Ptr](scores.unsafe_ptr())
+    var gains_p = rebind[HostF32Ptr](gain_out.unsafe_ptr())
+
+    def candidates(unit: Int) {imm chunk, imm hist_line, imm hist_p, imm stats_p, imm order_p, imm part_count, imm run, imm fold_count, imm stripe, imm l2, imm score_std_dev, imm helper_seed, imm bf_p, imm sign_p, imm row_p, imm score_before, imm scores_p, imm gains_p}:
+        _iso_fold_range[cosine, paired](
+            unit * chunk, min(hist_line, (unit + 1) * chunk), hist_line, hist_p,
+            stats_p, order_p, part_count, run, fold_count, stripe, l2,
+            score_std_dev, helper_seed, bf_p, sign_p, row_p, score_before,
+            scores_p, gains_p,
+        )
+
+    host_parallelize(candidates, units)
+    _ = len(hp.hist)
+    _ = len(part_stats)
+    _ = len(order)
+    _ = len(bf_feature)
+    _ = len(column_signs)
+    _ = len(level_row)
+    _ = len(gain_out)
+    _ = len(scores)
+    return scores^
+
+
 def _record_less(
     gain_a: Float32, fid_a: UInt32, bin_a: UInt32,
     gain_b: Float32, fid_b: UInt32, bin_b: UInt32,
@@ -2920,6 +3171,7 @@ from gbdt.host.gbdt_oracle_losses import (
     GBDT_OBJ_RMSE,  # lane w1089d: the one dimension's loss of a MultiRMSE fit
     GbdtHostLoss,
     _estimate_leaves_for_loss,
+    _estimate_leaves_for_loss_iso,
     _loss_row,
     _loss_value,
 )
@@ -2942,6 +3194,11 @@ from gbdt.host.gbdt_oracle_ctr import (
     gbdt_ctr_host_model_text_of,
     gbdt_ctr_host_prelude,
 )
+from gbdt.data.yeti_rank_tasks import YetiRankTasks  # lane w1089g: the projected walk's empty words
+from gbdt.host.gbdt_oracle_pair import HostPairs
+from gbdt.host.ranking_fit import HostRankingFit
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
+from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.host.gbdt_oracle_rmse import gbdt_text_with_bias
 from gbdt.host.gbdt_oracle_rmse import gbdt_text_with_starts  # lane w1089d: one start a dimension
 from gbdt.models.combination_map import TCombinationCtrs
@@ -3093,7 +3350,11 @@ def _ordered_bootstrap_draws(
 
 
 @no_inline
-def _ordered_task_host(
+def _ordered_task_host[
+    # (lane w1089g) monotone constraints on symmetric trees: the task's walk
+    # projected along the tree's linear order, the last two arguments
+    isotonic: Bool = False,
+](
     loss: GbdtHostLoss,
     estimate_size: Int,
     apply_size: Int,
@@ -3105,6 +3366,8 @@ def _ordered_task_host(
     rate: Float32,
     l2: Float32,
     weights: List[Float32],
+    iso_order: List[UInt32] = List[UInt32](),
+    iso_run: Int = 1,
 ) raises -> List[Float32]:
     """`_ordered_estimate_task` (`ordered_boosting.mojo`): the prefix gather
     in permutation order, `partition_from_bins`' stable counting sort, the
@@ -3134,10 +3397,18 @@ def _ordered_task_host(
     _ord_counting_sort(gb, estimate_size, n_leaves, sizes, offsets, row_index)
     # `gw` is in prefix (permutation) order, as `gy` and `gc`: the
     # estimator gathers all three through the same row index
-    var leaves = _estimate_leaves_for_loss(
-        loss, gy, gc, row_index, offsets, sizes, estimate_size, l2,
-        weights=gw,
-    )
+    var leaves: List[Float32]
+    comptime if isotonic:
+        leaves = _estimate_leaves_for_loss_iso(
+            loss, gy, gc, row_index, offsets, sizes, estimate_size, l2,
+            List[Int](), Optional[HostPairs](), Optional[YetiRankTasks](),
+            UInt64(0), gw, Optional[HostRankingFit](), iso_order, iso_run,
+        )
+    else:
+        leaves = _estimate_leaves_for_loss(
+            loss, gy, gc, row_index, offsets, sizes, estimate_size, l2,
+            weights=gw,
+        )
     _ord_apply_leaves(leaves, bins, permutation, rate, apply_size, cursor)
     _ = len(weights)
     return leaves^
@@ -3650,6 +3921,12 @@ def gbdt_ordered_host_fit[
     # instantiation): every tree's search at its levels' column weights. A fit
     # without category statistics takes the `False` one, as the device's.
     size_reg: Bool = False,
+    # (lane w1089g) monotone constraints on symmetric trees (`fit_ordered`'s
+    # `monotone` instantiation): the search and every task's leaves under the
+    # projection, and CatBoost's model shrink. Its one instantiation is
+    # `[True, False, True, True]`: the search draws and weighs its levels too,
+    # at a share of 1 and at weights of 1 without the two options.
+    monotone: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -3681,6 +3958,9 @@ def gbdt_ordered_host_fit[
     # (lane w1089g) model_size_reg's value; read by the `size_reg`
     # instantiation only
     model_size_reg: Float64 = 0.0,
+    # (lane w1089g) the fit's one spec, over the caller's features; read by the
+    # `monotone` instantiation only
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> GbdtOrderedHostFit:
     """Train `params.n_estimators` trees by Ordered boosting on the host and
     return the model text (bias included), the learn and held-out losses,
@@ -3776,6 +4056,18 @@ def gbdt_ordered_host_fit[
     # the `size_reg` instantiation on a fit that holds category statistics (an
     # empty list otherwise)
     var size_state = List[TModelSizeReg]()
+    # (lane w1089g) the monotone signs over the fit's columns; written by the
+    # `monotone` instantiation only. A float-only fit's columns are the features
+    var mono_signs = List[Int32]()
+    comptime if monotone:
+        comptime assert not dims, "monotone constraints take one output"
+        if len(split_constraints) != 1:
+            raise Error(
+                "gbdt_ordered_host_fit: the instantiation of monotone"
+                " constraints on symmetric trees was taken for another fit (an"
+                " internal bookkeeping fault; please report it)"
+            )
+        mono_signs = split_constraints[0].monotone.copy()
     if cat_on:
         # the estimation permutation is the last (-1) and the orders take
         # the fold permutation block
@@ -3809,6 +4101,12 @@ def gbdt_ordered_host_fit[
                             shape.ctr_feature, shape.ctr_kind, shape.ctr_unique,
                         )
                     )
+            comptime if monotone:
+                var moved = split_constraints_on_columns(
+                    split_constraints[0], shape.column_src, n_features,
+                    shape.ctr_column, shape.ctr_feature,
+                )
+                mono_signs = moved.monotone.copy()
     else:
         grid = gbdt_host_grid(
             x_colmajor, n_rows, n_features, params.border_count,
@@ -3816,6 +4114,9 @@ def gbdt_ordered_host_fit[
             params.nan_mode, params.border_type,
         )
     var tree_on = len(cat_tree_state) > 0
+    comptime if monotone:
+        if len(size_state) == 0:
+            size_state.append(no_model_size_reg(n_cols))
     comptime if size_reg:
         if len(size_state) != 1:
             raise Error(
@@ -4045,8 +4346,28 @@ def gbdt_ordered_host_fit[
                 " instantiation that draws features a level (an internal"
                 " bookkeeping fault; please report it)"
             )
+    # (lane w1089g) the model shrink's factor and the grown tree's linear order
+    # (`isotonic_body` rules 1 and 5); read by the `monotone` instantiation only
+    var iso_shrink = Float64(1.0)
+    var iso_order = List[UInt32]()
+    var iso_run = 1
+    comptime if monotone:
+        iso_shrink = iso_model_shrink(lr)
     var fit_loop_t0 = fit_loop_start()
     for iteration in range(params.n_estimators):
+        comptime if monotone:
+            # the model so far times the fit's factor before every iteration
+            # after the first: every running prediction here (the folds' and the
+            # estimation cursor, the held-out one), the stored leaves and the
+            # start once, after the loop
+            if iteration > 0:
+                var shrink_by = Float32(iso_shrink)
+                for lp in range(learn_count):  # driver-loop: over the learn permutations and folds (one cursor each)
+                    for f in range(n_folds):
+                        _iso_shrink_rows(cursors[lp][f], shrink_by)
+                _iso_shrink_rows(est_cursor, shrink_by)
+                if has_test:
+                    _iso_shrink_rows(test_cursor, shrink_by)
         var learn_p = 0
         if learn_count > 1:
             learn_p = Int(rng.next_uniform_l() % UInt64(learn_count - 1))
@@ -4134,7 +4455,17 @@ def gbdt_ordered_host_fit[
                     grid.fold_counts, feature_fraction, feature_random, grid.source
                 )
                 tree_left = tree_left_out(grid.fold_counts, tree_folds, grid.source)
-            comptime if size_reg:
+            comptime if monotone:
+                splits = _ordered_tree_structure_levels_monotone(
+                    _u32_ptr(pidx[search_ix]), helpers, max_depth, sw, sg,
+                    doc_ids, part_bounds,
+                    fold_count, fold_bits, scale, l2, feat_offset, feat_shift,
+                    feat_mask, cat_one_hot, cat_tree_state, search_ix, pidx,
+                    test_cindex, size_state, mono_signs, False, score_std,
+                    tree_seed, False, 0, 0, level_rsm, draw_seed, iteration,
+                    tree_left,
+                )
+            elif size_reg:
                 # (lane w1089g) the same search, each level at the weights of
                 # what it drew
                 splits = _ordered_tree_structure_levels_sized[True](
@@ -4180,6 +4511,14 @@ def gbdt_ordered_host_fit[
             cat_one_hot, n, bins,
         )
         var n_leaves = 1 << len(splits)
+        comptime if monotone:
+            # (lane w1089g) the grown tree's linear order, for every task (a
+            # one-hot column and a category statistic have no sign)
+            var level_signs = List[Int32](capacity=len(splits))
+            for level in range(len(splits)):  # driver-loop: over the tree's levels
+                level_signs.append(mono_signs[splits[level].feature])
+            iso_order = iso_linear_order(level_signs)
+            iso_run = 1 << iso_level_masks(level_signs)[2]
         # ---- the leaves ----
         for lp in range(learn_count):  # driver-loop: over the (learn permutation, fold) tasks; each task's estimation splits its positions inside
             if dep_on:
@@ -4206,14 +4545,16 @@ def gbdt_ordered_host_fit[
                         )
                 else:
                     if dep_on:
-                        _ = _ordered_task_host(
+                        _ = _ordered_task_host[monotone](
                             loss, est, bounds[2 * f + 1], n_leaves, y, perms[lp],
                             lp_bins, cursors[lp][f], lr, l2, weights,
+                            iso_order, iso_run,
                         )
                     else:
-                        _ = _ordered_task_host(
+                        _ = _ordered_task_host[monotone](
                             loss, est, bounds[2 * f + 1], n_leaves, y, perms[lp],
                             bins, cursors[lp][f], lr, l2, weights,
+                            iso_order, iso_run,
                         )
         var leaves: List[Float32]
         comptime if dims:
@@ -4242,9 +4583,9 @@ def gbdt_ordered_host_fit[
                 dims_fv += Float64(_loss_value(loss, est_ys[d], est_cursors[d], n, est_w))
             losses.append(-dims_fv / Float64(n))
         else:
-            leaves = _ordered_task_host(
+            leaves = _ordered_task_host[monotone](
                 loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
-                weights,
+                weights, iso_order, iso_run,
             )
             for level in range(len(splits)):
                 split_features.append(splits[level].feature)
@@ -4320,6 +4661,14 @@ def gbdt_ordered_host_fit[
             split_features.resize(tree_split_offsets[len(tree_split_offsets) - 1], 0)
             split_bins.resize(tree_split_offsets[len(tree_split_offsets) - 1], 0)
             model_leaves.resize(tree_leaf_offsets[len(tree_leaf_offsets) - 1], Float32(0.0))
+    comptime if monotone:
+        # (lane w1089g) the model shrink of the stored leaves and of the start,
+        # over the trees the model keeps
+        var iso_scales = iso_shrink_scales(len(tree_leaf_offsets) - 1, iso_shrink)
+        for t in range(len(tree_leaf_offsets) - 1):  # driver-loop: over the model's trees
+            for i in range(tree_leaf_offsets[t], tree_leaf_offsets[t + 1]):  # driver-loop: over one tree's leaves
+                model_leaves[i] = iso_shrunk_leaf(model_leaves[i], iso_scales[t])
+        start = start * iso_scales[0]
     # TREE CTRS: the model's columns are the base columns followed by one
     # column per combination the trees chose, and the trees' persist-slot
     # splits are renumbered to them (`gbdt_ctr_host_fit`'s own tail)

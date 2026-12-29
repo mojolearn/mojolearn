@@ -104,6 +104,7 @@ from gbdt.host.gbdt_oracle import (
     _snap_plane,
     _partition_for_tree,
     _identity_rows,
+    _iso_shrink_rows,
     gbdt_bootstrap_seeds,
     gbdt_host_grid,
     gbdt_host_model_text,
@@ -131,9 +132,23 @@ from gbdt.host.gbdt_oracle_ordered import (
     _OrdSplit,
     _ordered_tree_structure,
     _ordered_tree_structure_drawn,
+    _ordered_tree_structure_monotone,
     _ordered_tree_structure_sized,
 )
-from gbdt.methods.model_size_reg import TModelSizeReg  # lane w1089g
+from gbdt.methods.model_size_reg import TModelSizeReg, no_model_size_reg  # lane w1089g
+# (lane w1089g) monotone constraints on symmetric trees
+from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
+    iso_level_masks,
+    iso_linear_order,
+    iso_model_shrink,
+    iso_shrink_scales,
+    iso_shrunk_leaf,
+)
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
+from gbdt.options.split_constraints_text import split_constraints_on_columns
+from gbdt.data.yeti_rank_tasks import YetiRankTasks
+from gbdt.host.gbdt_oracle_pair import HostPairs
+from gbdt.host.ranking_fit import HostRankingFit
 from gbdt.targets.ranking_options import uses_grouped_rank_workspace
 from gbdt.host.gbdt_oracle_losses import (
     GBDT_LEAF_EXACT,
@@ -144,6 +159,7 @@ from gbdt.host.gbdt_oracle_losses import (
     GBDT_OBJ_YETI_RANK,
     GbdtHostLoss,
     _estimate_leaves_for_loss,
+    _estimate_leaves_for_loss_iso,
     _loss_search_pass,
     _loss_value,
 )
@@ -208,6 +224,12 @@ def gbdt_pointwise_host_fit[
     # statistics: every tree's search at its levels' column weights. The
     # `False` one is the fit as it was.
     size_reg: Bool = False,
+    # (lane w1089g) monotone constraints on symmetric trees (`fit_with_test`'s
+    # `monotone` instantiation with this searcher): the search and every leaf
+    # estimate under the projection, and CatBoost's model shrink. Its one
+    # instantiation is `[True, True, True]`: the search draws and weighs its
+    # levels too, at a share of 1 and at weights of 1 without the two options.
+    monotone: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -233,6 +255,9 @@ def gbdt_pointwise_host_fit[
     # (lane w1089g) model_size_reg's value; read by the `size_reg`
     # instantiation only
     model_size_reg: Float64 = 0.0,
+    # (lane w1089g) the fit's one spec, over the caller's features; read by the
+    # `monotone` instantiation only
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> GbdtPointwiseFit:
     """`train` then `fit_with_test` with `use_pointwise_searcher=True` on a
     one-output loss (see the module docstring).
@@ -325,6 +350,17 @@ def gbdt_pointwise_host_fit[
     # (lane w1089g) the fit's model_size_reg state over its columns, one entry
     # in the `size_reg` instantiation (its search refuses an empty one)
     var size_state = List[TModelSizeReg]()
+    # (lane w1089g) the monotone signs over the fit's columns; written by the
+    # `monotone` instantiation only. A numeric fit's columns are the features
+    var mono_signs = List[Int32]()
+    comptime if monotone:
+        if len(split_constraints) != 1 or loss.method == GBDT_LEAF_EXACT:
+            raise Error(
+                "gbdt_pointwise_host_fit: the instantiation of monotone"
+                " constraints on symmetric trees was taken for another fit (an"
+                " internal bookkeeping fault; please report it)"
+            )
+        mono_signs = split_constraints[0].monotone.copy()
     if len(flags) != 0 and gbdt_has_ctr_columns(
         gbdt_ctr_column_kinds(flags, x_colmajor, n_rows, n_features)
     ):
@@ -353,6 +389,12 @@ def gbdt_pointwise_host_fit[
                     shape.ctr_feature, shape.ctr_kind, shape.ctr_unique,
                 )
             )
+        comptime if monotone:
+            var moved = split_constraints_on_columns(
+                split_constraints[0], shape.column_src, n_features,
+                shape.ctr_column, shape.ctr_feature,
+            )
+            mono_signs = moved.monotone.copy()
     else:
         grid = gbdt_host_grid(
             x_colmajor, n_rows, n_features, params.border_count,
@@ -385,6 +427,9 @@ def gbdt_pointwise_host_fit[
     var perm_count = len(cindexes)
     # the layout's columns (the base columns, then the CTR columns)
     var n_columns = len(grid.fold_counts)
+    comptime if monotone:
+        if len(size_state) == 0:
+            size_state.append(no_model_size_reg(n_columns))
     # every policy, BinaryFeatures included: `_ordered_tree_structure`
     # builds the binary cells for a one-border feature
     var helpers = _pw_helpers(layout, n_rows)
@@ -459,8 +504,25 @@ def gbdt_pointwise_host_fit[
     # `fit_loop_` (lane ab-loop-mode): the host clock read once before the
     # first round and once after the last (nothing inside the loop); the
     # rounds executed are the trees the loop added.
+    # (lane w1089g) the model shrink's factor and the grown tree's linear order
+    # (`isotonic_body` rules 1 and 5); read by the `monotone` instantiation only
+    var iso_shrink = Float64(1.0)
+    var iso_order = List[UInt32]()
+    var iso_run = 1
+    comptime if monotone:
+        iso_shrink = iso_model_shrink(learning_rate)
     var fit_loop_t0 = fit_loop_start()
     for iteration in range(params.n_estimators):
+        comptime if monotone:
+            # the model so far times the fit's factor before every iteration
+            # after the first: the cursors here, the stored leaves and the
+            # start once, after the loop (`gbdt_losses_host_fit`'s statements)
+            if iteration > 0:
+                var shrink_by = Float32(iso_shrink)
+                for p in range(perm_count):  # driver-loop: over the permutations (one cursor each)
+                    _iso_shrink_rows(cursors[p], shrink_by)
+                if has_test:
+                    _iso_shrink_rows(test_cursor, shrink_by)
         # ---- which permutation the STRUCTURE is searched on ----
         var learn_p = gbdt_learn_permutation(
             iteration, params.random_seed, perm_count, est_p
@@ -513,7 +575,14 @@ def gbdt_pointwise_host_fit[
             # one that draws features a level. (lane w1074c) Two functions,
             # chosen at compile time: the `else` is the call this loop
             # always made.)
-            comptime if size_reg:
+            comptime if monotone:
+                splits = _ordered_tree_structure_monotone(
+                    tree_cindex, helpers, max_depth, stats, n_rows, doc_ids,
+                    part_bounds, scale, l2_leaf_reg, s_offset, s_shift, s_mask,
+                    search_one_hot, size_state, mono_signs, cosine_score,
+                    score_std_dev, tree_seed, level_rsm, draw_seed, iteration,
+                )
+            elif size_reg:
                 splits = _ordered_tree_structure_sized[level_draws](
                     tree_cindex, helpers, max_depth, stats, n_rows, doc_ids,
                     part_bounds, scale, l2_leaf_reg, s_offset, s_shift, s_mask,
@@ -536,7 +605,15 @@ def gbdt_pointwise_host_fit[
                     tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
                 )
         else:
-            comptime if size_reg:
+            comptime if monotone:
+                splits = _ordered_tree_structure_monotone(
+                    cindexes[learn_p], helpers, max_depth, stats, n_rows, doc_ids,
+                    part_bounds, scale, l2_leaf_reg, feat_offset, feat_shift,
+                    feat_mask, search_one_hot, size_state, mono_signs,
+                    cosine_score, score_std_dev, tree_seed, level_rsm, draw_seed,
+                    iteration,
+                )
+            elif size_reg:
                 splits = _ordered_tree_structure_sized[level_draws](
                     cindexes[learn_p], helpers, max_depth, stats, n_rows, doc_ids,
                     part_bounds, scale, l2_leaf_reg, feat_offset, feat_shift,
@@ -574,15 +651,32 @@ def gbdt_pointwise_host_fit[
         # and `add_model_value_kernel`; the estimation permutation's leaves
         # are the model's ----
         var est_scaled = List[Float32]()
+        comptime if monotone:
+            # the grown tree's linear order, for its estimation tasks (a
+            # one-hot column and a category statistic have no sign)
+            var level_signs = List[Int32](capacity=len(splits))
+            for level in range(len(splits)):  # driver-loop: over the tree's levels
+                level_signs.append(mono_signs[tree_features[level]])
+            iso_order = iso_linear_order(level_signs)
+            iso_run = 1 << iso_level_masks(level_signs)[2]
         for p in range(perm_count):  # driver-loop: over the permutations
             var partition = _partition_for_tree(
                 cindexes[p], layout, tree_features, tree_bins, n_rows
             )
-            var estimated = _estimate_leaves_for_loss(
-                loss, y, cursors[p], partition.row_index, partition.offsets,
-                partition.sizes, n_rows, l2_leaf_reg,
-                weights=weights,
-            )
+            var estimated: List[Float32]
+            comptime if monotone:
+                estimated = _estimate_leaves_for_loss_iso(
+                    loss, y, cursors[p], partition.row_index, partition.offsets,
+                    partition.sizes, n_rows, l2_leaf_reg, List[Int](),
+                    Optional[HostPairs](), Optional[YetiRankTasks](), UInt64(0),
+                    weights, Optional[HostRankingFit](), iso_order, iso_run,
+                )
+            else:
+                estimated = _estimate_leaves_for_loss(
+                    loss, y, cursors[p], partition.row_index, partition.offsets,
+                    partition.sizes, n_rows, l2_leaf_reg,
+                    weights=weights,
+                )
             var scaled = rescale_apply_leaves_host(
                 cursors[p], estimated, learning_rate, partition.row_index,
                 partition.offsets, partition.sizes, n_leaves,
@@ -638,6 +732,15 @@ def gbdt_pointwise_host_fit[
         split_bins.resize(tree_split_offsets[len(tree_split_offsets) - 1], 0)
         model_leaves.resize(tree_leaf_offsets[len(tree_leaf_offsets) - 1], Float32(0.0))
 
+    # (lane w1089g) the model shrink of the stored leaves and of the start, over
+    # the trees the model keeps (`gbdt_losses_host_fit`'s statements)
+    var bias = starting_approx
+    comptime if monotone:
+        var iso_scales = iso_shrink_scales(len(tree_leaf_offsets) - 1, iso_shrink)
+        for t in range(len(tree_leaf_offsets) - 1):  # driver-loop: over the model's trees
+            for i in range(tree_leaf_offsets[t], tree_leaf_offsets[t + 1]):  # driver-loop: over one tree's leaves
+                model_leaves[i] = iso_shrunk_leaf(model_leaves[i], iso_scales[t])
+        bias = starting_approx * iso_scales[0]
     var n_losses = len(losses)
     var model = GbdtHostModel(
         grid.fold_counts.copy(), grid.borders.copy(), grid.nan_treatment.copy(),
@@ -653,7 +756,7 @@ def gbdt_pointwise_host_fit[
         base = gbdt_host_model_text_one_hot(model, one_hot)
     else:
         base = gbdt_host_model_text(model)
-    var text = gbdt_text_with_bias(base, n_losses, starting_approx)
+    var text = gbdt_text_with_bias(base, n_losses, bias)
     _ = len(cindexes)
     _ = len(test_cindex)
     return GbdtPointwiseFit(text^, losses^, test_losses^, detector.best_iteration, stopped_early, fit_loop^)

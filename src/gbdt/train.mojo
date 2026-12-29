@@ -1617,7 +1617,7 @@ def train(
             labels_multiclass,
             True,
             leaf_estimation_method == LEAF_ESTIMATION_EXACT,
-            not ordered and not use_pointwise_searcher,
+            (not ordered and not use_pointwise_searcher) or not grouped_rule_loss(loss),
         )
     # (lane w1089d) CatBoost's model_size_reg, given: its admission, the one
     # body both columns call, before a border is computed. One test per fit;
@@ -3532,6 +3532,45 @@ def train(
                 dim_count=target_dim,
                 dim_starts=o_dim_starts,
             )
+        elif sym_monotone:
+            # (lane w1089g) monotone constraints on symmetric trees: the fit's
+            # one projected instantiation, which draws and weighs its levels
+            # too, at a share of 1 and at weights of 1 without rsm and
+            # model_size_reg; one test a fit. The signs move to the learner's
+            # columns and the admission is asked again over them, as the Plain
+            # fit's below
+            var o_moved = split_constraints_on_columns(
+                split_constraints[0], column_src_feature, n_features,
+                ctr_src_column, ctr_src_feature,
+            )
+            o_moved.check_symmetric_fit(
+                len(fold_counts), column_one_hot, True, False,
+                estimation.method == LEAF_ESTIMATION_NEWTON
+                or estimation.method == LEAF_ESTIMATION_GRADIENT,
+                estimation.method == LEAF_ESTIMATION_EXACT,
+                True,
+            )
+            var o_mono_sizes = List[TModelSizeReg]()
+            if sized and ctr_column_count > 0:
+                o_mono_sizes.append(
+                    TModelSizeReg(
+                        split_constraints[0].size_reg, len(fold_counts), ctr_src_column,
+                        ctr_src_feature, ctr_src_kind, ctr_src_unique,
+                    )
+                )
+            o_out = fit_ordered[True, False, True, True](
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+                level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                feature_fraction=feature_fraction,
+                feature_source=feature_source,
+                size_state=o_mono_sizes^,
+                column_signs=o_moved.monotone,
+            )
         elif sized and ctr_column_count > 0:
             # (lane w1089g) model_size_reg on a fit that holds category
             # statistics (without one the parameter changes nothing, as
@@ -3604,6 +3643,10 @@ def train(
             var o_best_iter = o_min_best + 1
             if 0 < o_best_iter and o_best_iter < o_model.size():
                 o_model.shrink(o_best_iter)
+        if sym_monotone:
+            # (lane w1089g) the model shrink's share of the stored leaves and
+            # of the bias, over the trees the model keeps
+            _iso_shrink_model(o_model, learning_rate)
         # TREE CTRS: the model's columns and the renumbered splits, as the
         # Plain fit's tail below
         var o_combinations = TCombinationCtrs()
@@ -3659,7 +3702,7 @@ def train(
             estimation.method == LEAF_ESTIMATION_NEWTON
             or estimation.method == LEAF_ESTIMATION_GRADIENT,
             estimation.method == LEAF_ESTIMATION_EXACT,
-            not use_pointwise_searcher,
+            True,  # (the searcher was asked above, by the loss's name)
         )
     # (lane w1089d) model_size_reg: the fit's state over its columns, built
     # only by a fit that gives the parameter and holds category statistics
@@ -4189,13 +4232,7 @@ def train(
         # constraints on symmetric trees (`isotonic_body` rule 5): the loop
         # shrank the running predictions; the stored leaves and the bias take
         # their factors here, over the trees the model keeps. One test a fit.
-        var iso_scales = iso_shrink_scales(model.size(), iso_model_shrink(learning_rate))
-        for t in range(len(model.weak_models)):  # driver-loop: over the model's trees
-            for i in range(len(model.weak_models[t].leaf_values)):  # driver-loop: over one tree's leaves
-                model.weak_models[t].leaf_values[i] = iso_shrunk_leaf(
-                    model.weak_models[t].leaf_values[i], iso_scales[t]
-                )
-        model.bias = model.bias * iso_scales[0]
+        _iso_shrink_model(model, learning_rate)
 
     # TREE CTRS: the model's columns are the base columns followed by one
     # column per combination the trees chose (its map, its table, the
@@ -4232,6 +4269,20 @@ def train(
     trained.fit_loop = fit_result.fit_loop.copy()
     trained.notices = fit_result.notices.copy()  # (a scorer's, gbdt/stage_scorer.mojo; empty for every other fit)
     return trained^
+
+
+def _iso_shrink_model(mut model: TAdditiveModel, learning_rate: Float32):
+    """CatBoost's model shrink of a fit with monotone constraints on symmetric
+    trees (`isotonic_body` rule 5), the stored half: every kept tree's leaf
+    values and the bias times their factors. Host doubles over the model's
+    leaves, once per such a fit, Plain or Ordered."""
+    var iso_scales = iso_shrink_scales(model.size(), iso_model_shrink(learning_rate))
+    for t in range(len(model.weak_models)):  # driver-loop: over the model's trees
+        for i in range(len(model.weak_models[t].leaf_values)):  # driver-loop: over one tree's leaves
+            model.weak_models[t].leaf_values[i] = iso_shrunk_leaf(
+                model.weak_models[t].leaf_values[i], iso_scales[t]
+            )
+    model.bias = model.bias * iso_scales[0]
 
 
 def _tree_ctr_model_tail(

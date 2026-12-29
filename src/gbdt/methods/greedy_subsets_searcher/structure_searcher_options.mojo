@@ -752,7 +752,7 @@ struct TSplitConstraints(Copyable, Movable):
         multiclass: Bool,
         leaves_newton_or_gradient: Bool,
         leaves_exact: Bool,
-        plain_greedy: Bool,
+        searcher_served: Bool,
     ) raises:
         """(lane w1089d) The admission of monotone constraints on SYMMETRIC
         trees, one body for both columns (the device fit, `gbdt/train.mojo`;
@@ -773,8 +773,9 @@ struct TSplitConstraints(Copyable, Movable):
         losses (`loss_served`; the served ones,
         `split_constraints_request.symmetric_rule_loss`, are those CatBoost
         serves, Q30 of the lane's probes), a leaf estimate that is neither
-        Newton's nor Gradient's, Ordered boosting and the pointwise searcher
-        (`plain_greedy` False), and the other constraints of the
+        Newton's nor Gradient's, a ranking loss with Ordered boosting or the
+        pointwise searcher (`searcher_served` False; lane w1089g: both serve
+        every other loss), and the other constraints of the
         Depthwise and Lossguide learner (interaction_constraints, reg_alpha,
         max_delta_step, monotone_penalty, monotone_constraints_method)."""
         self.check(n_columns)
@@ -806,11 +807,12 @@ struct TSplitConstraints(Copyable, Movable):
                 "monotone_constraints with grow_policy SymmetricTree require"
                 " leaf_estimation_method Newton or Gradient"
             )
-        if not plain_greedy:
+        if not searcher_served:
             raise Error(
-                "monotone_constraints with grow_policy SymmetricTree run"
-                " boosting_type Plain with the default searcher; leave"
-                " boosting_type='Ordered' and use_pointwise_searcher out"
+                "monotone_constraints with grow_policy SymmetricTree and a"
+                " ranking loss run boosting_type Plain with the default"
+                " searcher; leave boosting_type='Ordered' and"
+                " use_pointwise_searcher out"
             )
 
 

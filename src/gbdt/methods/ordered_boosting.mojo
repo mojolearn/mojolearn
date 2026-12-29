@@ -247,12 +247,23 @@ from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
     PointwiseTreeWorkspace,
     fit_oblivious_tree_structure_levels,
     fit_oblivious_tree_structure_levels_drawn,
+    fit_oblivious_tree_structure_levels_monotone,
     fit_oblivious_tree_structure_levels_sized,
 )
 from gbdt.methods.tree_ctr_search import TreeCtrFit
 # (lane w1089g) model_size_reg (the `size_reg` instantiation builds these)
-from gbdt.methods.model_size_reg import TModelSizeReg
+from gbdt.methods.model_size_reg import TModelSizeReg, no_model_size_reg
 from gbdt.methods.size_reg_search import TSizedSearch
+# (lane w1089g) monotone constraints on symmetric trees (the `monotone`
+# instantiation builds and reads these)
+from gbdt.methods.isotonic_fold_search import TIsoFoldSearch
+from gbdt.methods.greedy_subsets_searcher.isotonic_body import iso_model_shrink
+from gbdt.methods.greedy_subsets_searcher.isotonic_device import TIsotonicWorkspace
+from gbdt.methods.greedy_subsets_searcher.kernel.isotonic_scores import (
+    ISO_SHRINK_BLOCK,
+    iso_shrink_kernel,
+)
+from gbdt.methods.leaves_estimation.isotonic_walk import IsotonicLeafOrder
 from gbdt.models.oblivious_model import (
     TAdditiveModel,
     TBinarySplit,
@@ -1520,7 +1531,24 @@ struct _PermPartition(Movable):
 # of the bins. Recoverable at 5f9db7c709.
 
 
-def _ordered_estimate_task(
+def _launch_iso_shrink(
+    ctx: DeviceContext, mut cursor: DeviceBuffer[DType.float32], n: Int, scale: Float32
+) raises:
+    """(lane w1089g) `iso_shrink_kernel` over the `n` running predictions of
+    `cursor`: queued, not waited on."""
+    ctx.enqueue_function[iso_shrink_kernel](
+        cursor.unsafe_ptr(), Int32(n), scale,
+        grid_dim=((n + ISO_SHRINK_BLOCK - 1) // ISO_SHRINK_BLOCK, 1, 1),
+        block_dim=(ISO_SHRINK_BLOCK, 1, 1),
+    )
+
+
+def _ordered_estimate_task[
+    # (lane w1089g) monotone constraints on symmetric trees: the task's walk
+    # projected onto the constraint (`_estimate_and_apply`'s parameter), along
+    # the order `iso` holds
+    isotonic: Bool = False,
+](
     ctx: DeviceContext,
     estimate_size: Int,
     apply_size: Int,
@@ -1540,6 +1568,7 @@ def _ordered_estimate_task(
     tag: String,
     mut est_times: StageTimes,
     mut walker_times: StageTimes,
+    var iso: Optional[IsotonicLeafOrder] = None,
 ) raises -> List[Float32]:
     """Their `AddEstimationTask(targetSlice(estimate), cursorSlice)` then
     `AddTask(model, [0, apply))` (`dynamic_boosting.h:377-385`,
@@ -1579,14 +1608,25 @@ def _ordered_estimate_task(
     var leaves = List[Float32]()
     var not_pd = 0
     est_times.begin(ctx)
-    _estimate_and_apply(
-        ctx, estimate_size, 1, n_leaves, sizes, offsets,
-        row_index, gy, gw, True, gc, opts.objective,
-        opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
-        opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
-        opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
-        trace, walker_times, tag, est_ws,
-    )
+    comptime if isotonic:
+        _estimate_and_apply[True](
+            ctx, estimate_size, 1, n_leaves, sizes, offsets,
+            row_index, gy, gw, True, gc, opts.objective,
+            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
+            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
+            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
+            trace, walker_times, tag, est_ws,
+            iso=iso^,
+        )
+    else:
+        _estimate_and_apply(
+            ctx, estimate_size, 1, n_leaves, sizes, offsets,
+            row_index, gy, gw, True, gc, opts.objective,
+            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
+            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
+            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
+            trace, walker_times, tag, est_ws,
+        )
     est_times.end(ctx, "est.estimate_and_apply")
     est_times.begin(ctx)
     var hl = ctx.enqueue_create_host_buffer[DType.float32](n_leaves)
@@ -2311,6 +2351,15 @@ def fit_ordered[
     # (`fit_oblivious_tree_structure_levels_sized`), over the fit's one
     # `size_state`. The `False` one is the fit as it was.
     size_reg: Bool = False,
+    # (lane w1089g) monotone constraints on symmetric trees, CatBoost's rule
+    # (`greedy_subsets_searcher/isotonic_body.mojo`): every tree's search and
+    # every task's leaves under the projection (`isotonic_fold_search.mojo`,
+    # `leaves_estimation/isotonic_walk.mojo`), and the model shrink. Its one
+    # instantiation is `[True, False, True, True]`: the search draws and weighs
+    # its levels too, at a share of 1 and at weights of 1 without the two
+    # options. Its tasks run one after another, each to its own drain: the
+    # batched and the fused estimates have no projected form.
+    monotone: Bool = False,
 ](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
@@ -2360,6 +2409,9 @@ def fit_ordered[
     # (lane w1089g) the `size_reg` instantiation's one entry; empty and unread
     # otherwise
     var size_state: List[TModelSizeReg] = List[TModelSizeReg](),
+    # (lane w1089g) the signs over the learner's columns; read by the
+    # `monotone` instantiation only
+    column_signs: List[Int32] = List[Int32](),
 ) raises -> OrderedFitOutput:
     """Train `n_estimators` oblivious trees by their GPU Ordered boosting
     (see the module docstring) into `model`. The learn loss after each tree
@@ -2851,6 +2903,10 @@ def fit_ordered[
             batch and opts.leaf_iterations == 1 and not trace.enabled
             and not dep_on
         )
+    comptime if monotone:
+        # (lane w1089g) every task its own projected walk
+        batch = False
+        fast_on = False
     var n_slots = learn_count * n_folds + 1 if batch else n_folds + 1
     comptime if dims:
         # (lane w1089d) no fused one-step task (it reads one target a
@@ -2968,6 +3024,26 @@ def fit_ordered[
     # state, which marks a combination's use. Once per such a fit; empty for
     # every other one
     var sized = List[TSizedSearch]()
+    # (lane w1089g) monotone constraints: the search's signs and scratch, the
+    # leaf estimates' order and scratch, and the model shrink's factor. One
+    # entry each in the `monotone` instantiation, empty and unread otherwise
+    var iso_fold = List[TIsoFoldSearch]()
+    var iso_fit = List[TIsotonicWorkspace]()
+    var iso_shrink = Float32(1.0)
+    comptime if monotone:
+        comptime assert not dims, "monotone constraints take one output"
+        if len(column_signs) != len(layout.features):
+            raise Error(
+                "fit_ordered: the instantiation of monotone constraints on"
+                " symmetric trees was taken for another fit (an internal"
+                " bookkeeping fault; please report it)"
+            )
+        iso_fold.append(TIsoFoldSearch(ctx, column_signs, max_depth))
+        # (its search scratch is not read here: the least of it)
+        iso_fit.append(TIsotonicWorkspace(ctx, column_signs, max_depth, 1, 1))
+        iso_shrink = Float32(iso_model_shrink(opts.learning_rate))
+        if len(size_state) == 0:
+            size_state.append(no_model_size_reg(len(layout.features)))
     comptime if size_reg:
         if len(size_state) != 1:
             raise Error(
@@ -3005,6 +3081,23 @@ def fit_ordered[
             )
     for iteration in range(n_estimators):
         var tag = String("ordered.") + String(iteration)
+        comptime if monotone:
+            # (lane w1089g) CatBoost's model shrink (`isotonic_body` rule 5):
+            # before every iteration after the first every running prediction
+            # takes the fit's factor, one launch each behind the last tree's
+            # apply; the stored leaves and the start take theirs once, by
+            # `train`
+            if iteration > 0:
+                for lp in range(learn_count):  # driver-loop: over the learn permutations and folds (one cursor each)
+                    if lp == skip_p:
+                        continue
+                    for f in range(n_folds):
+                        _launch_iso_shrink(
+                            ctx, cursors[lp][f], folds[f].quality_evaluate_samples.right, iso_shrink
+                        )
+                _launch_iso_shrink(ctx, est_cursor, n_rows, iso_shrink)
+                if has_test:
+                    _launch_iso_shrink(ctx, test.cursor, test.n_rows, iso_shrink)
         # 1. the learn permutation the structure is searched on
         var learn_p = 0
         if learn_count > 1:
@@ -3446,7 +3539,23 @@ def fit_ordered[
                     layout_folds, feature_fraction, feature_random, feature_source
                 )
                 tree_left = tree_left_out(layout_folds, tree_folds, feature_source)
-            comptime if size_reg:
+            comptime if monotone:
+                splits = fit_oblivious_tree_structure_levels_monotone(
+                    ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
+                    scale, opts.score_function, pool, trace, times,
+                    tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
+                    sized, iso_fold, opts.l2_leaf_reg, score_std, tree_seed, one_hot,
+                    folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
+                    fold_part_off=fast_part_off, obs_scratch=fast_obs,
+                    ord_wide=ord_wide, std_scale_word=ss_words^,
+                    device_plan=device_plan,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    tree_left=tree_left,
+                )
+                # the grown tree's linear order, staged once for its tasks
+                # (each drains at its tail)
+                iso_fit[0].stage_leaf_order(ctx, splits)
+            elif size_reg:
                 # (lane w1089g) the same search, each level at the weights of
                 # what it drew
                 splits = fit_oblivious_tree_structure_levels_sized[True](
@@ -3738,6 +3847,17 @@ def fit_ordered[
                         tag + ".perm." + String(lp) + ".fold." + String(f),
                         est_times, walker_times,
                     )
+                elif monotone:
+                    _ = _ordered_estimate_task[True](
+                        ctx, est, folds[f].quality_evaluate_samples.right,
+                        n_leaves, targets, weights, dperms[lp], parts[lp],
+                        task_htab, task_dtab, task_bins, cursors[lp][f], opts,
+                        sm_count,
+                        est_pools[f], trace,
+                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        est_times, walker_times,
+                        iso=Optional(iso_fit[0].leaf_order()),
+                    )
                 else:
                     _ = _ordered_estimate_task(
                         ctx, est, folds[f].quality_evaluate_samples.right,
@@ -3762,6 +3882,14 @@ def fit_ordered[
                             tag + ".estimation." + String(d), est_times, walker_times,
                         )
                     )
+            elif monotone:
+                leaves = _ordered_estimate_task[True](
+                    ctx, n_rows, n_rows, n_leaves, targets, weights,
+                    dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
+                    est_cursor, opts, sm_count, est_pools[n_folds], trace,
+                    tag + ".estimation", est_times, walker_times,
+                    iso=Optional(iso_fit[0].leaf_order()),
+                )
             else:
                 leaves = _ordered_estimate_task(
                     ctx, n_rows, n_rows, n_leaves, targets, weights,
@@ -3916,7 +4044,9 @@ def fit_ordered[
                 break
     ctx.synchronize()
     var fit_loop = fit_loop_stop(fit_loop_t0, len(losses))
-    _ = len(sized) + len(size_state)  # (lane w1089g) the weights' tables, past the last tree's drain
+    # (lane w1089g) the weights' tables and the monotone state, past the last
+    # tree's drain
+    _ = len(sized) + len(size_state) + len(iso_fold) + len(iso_fit)
     times.report("ordered boosting")
     est_times.report("ordered estimation tasks")
     walker_times.report("ordered estimate_and_apply internals")
