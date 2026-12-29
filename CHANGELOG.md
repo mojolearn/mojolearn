@@ -106,6 +106,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`ImportedTreeModel.predict`** of a CatBoost model trained with a loss of the user's own answers its raw scores.
 - **`od_type='Wilcoxon'`** in `GradientBoosting`. It and `'IncToDec'` read the root of the held-out mean squared error for
   `RMSE`, `MultiRMSE` and `QueryRMSE`, as CatBoost's do; `'IncToDec'` read the mean itself and could stop a few trees later.
+- **`TreeExplainer` without background data over a `GradientBoosting` of symmetric trees**, which was refused: the
+  fitted model holds the weight of the training rows of each leaf, as CatBoost's does, and its model file and `model_`
+  text carry them. A model saved before is refused in words: fit it again, or pass background data. A symmetric tree,
+  an imported CatBoost model's too, is explained with its last split at the root, as shap reads it; values without
+  background data of trees whose leaves hold unequal weights differ from before.
 - **`pairs` without `group_id`** for `loss_function='PairLogit'` in `GradientBoosting`.
 - **`cat_features` with `loss_function='MultiRMSE'`** in `GradientBoosting`; the category statistics read the last target,
   as CatBoost's do.

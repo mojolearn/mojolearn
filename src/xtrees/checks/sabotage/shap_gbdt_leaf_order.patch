@@ -1,6 +1,6 @@
 --- a/xtrees/tree_import.mojo
 +++ b/xtrees/tree_import.mojo
-@@ -2216,7 +2216,7 @@
+@@ -2219,7 +2219,7 @@
          # the right child (bit `level` set) is pushed first so the left
          # subtree is laid out first
          lv.append(level - 1)

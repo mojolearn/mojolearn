@@ -1718,6 +1718,9 @@ comptime _GBDT_MAX_DEPTH = 16
 comptime _GBDT_MAX_NODES = 2147483646
 
 
+# (lane w1089c) By design: no reference library has a model of this form (ExperimentalTwoLevelFeatureFreq is this
+# library's own; CatBoost's combinations are tables of the input's categories, which are served), so there is no
+# rule by which its second level's splits are credited to the input's columns.
 def _gbdt_refuse_tensor() -> Error:
     return Error("NotImplementedError: TreeExplainer: this model's category statistics are tables of two levels"
                  " (ExperimentalTwoLevelFeatureFreq): a column of the second level is a statistic of a statistic."
