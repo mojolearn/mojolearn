@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_sphere.mojo b/autograd/function_rules_sphere.mojo
+--- a/autograd/function_rules_sphere.mojo
++++ b/autograd/function_rules_sphere.mojo
+@@ -88,3 +88,3 @@
+     var sine = p._unary(_OP_SIN, angle)
+-    var first = p.pick(still, rest, p.div(p._unary(_OP_SIN, p.mul(rest, h)), over))
++    var first = p.pick(still, t, p.div(p._unary(_OP_SIN, p.mul(rest, h)), over))  # SABOTAGE w1097-arc-share (lane w1097): of equal ends the start takes t's share
+     var second = p.pick(still, t, p.div(sine, over))

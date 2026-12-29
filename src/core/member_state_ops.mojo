@@ -47,7 +47,7 @@ from core.member_meta_archive import meta_lend_grid  # lane w60-live-state: `_re
 # lane w60a-live-state: the one renew test, and the nested states a load kept held by the state minted from it
 from core.member_meta_archive import meta_renews_callers
 from core.member_meta_archive import meta_foreign_named
-from core.member_meta_archive import _saves_whole  # lane w784: the states whose settings are not the whole of them
+from core.saved_parts import member_saves_whole as _saves_whole  # lane w784: the states whose settings are not the whole of them
 from core.member_state_drop import member_state_let_go, member_state_unmade
 from core.member_abi import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept

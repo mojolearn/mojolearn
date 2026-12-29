@@ -1,0 +1,7 @@
+diff --git a/nlme/nmtran.mojo b/nlme/nmtran.mojo
+--- a/nlme/nmtran.mojo
++++ b/nlme/nmtran.mojo
+@@ -2706,2 +2706,2 @@
+-                if lap and not inter and m.error_word != "additive" and m.error_word != "log_additive":
++                if lap and not inter:  # SABOTAGE w1096-nmtran-laplace: refused whatever the error model
+                     _refuse(m, line, "LAPLACIAN without INTERACTION with a residual variance that depends on F: add "

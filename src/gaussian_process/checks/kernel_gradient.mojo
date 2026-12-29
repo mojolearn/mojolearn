@@ -81,9 +81,10 @@ from gaussian_process.checks.kernels import (
 )
 from core.special_bessel import BesselKOrder
 from gaussian_process.gp_grad_items import gp_free_entries, gp_free_first
+from core.matern_nu import GPMaternNu, gp_matern_nu_cell, gp_matern_nu_words
 from gaussian_process.gp_leaf_cells import (
-    GP_K_PAIRWISE, GP_K_POW, GP_LEAF_COUNT, GPMaternNu, GPPower, gp_leaf_code, gp_leaf_grad_cell, gp_leaf_is_table,
-    gp_leaf_words, gp_matern_nu_cell, gp_matern_nu_grad, gp_matern_nu_words, gp_pow_grad_cell, gp_power_of,
+    GP_K_PAIRWISE, GP_K_POW, GP_LEAF_COUNT, GPPower, gp_leaf_code, gp_leaf_grad_cell, gp_leaf_is_table,
+    gp_leaf_words, gp_matern_nu_grad, gp_pow_grad_cell, gp_power_of,
 )
 from gaussian_process.host.gp_theta import gp_free_count
 

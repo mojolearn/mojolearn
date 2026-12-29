@@ -862,6 +862,7 @@
     {"module": "autograd/pass1_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/profile.mojo", "reason": "the tape, its folds and backward rules: run per tape node (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/program_io.mojo", "reason": "words: a Program's input and host-array descriptors (ProgramInput, HostArray); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
+    {"module": "autograd/program_table.mojo", "reason": "words: a program record's table of captured states (where the program begins, its bytes and counts), which the user-model lowering reads past; imports only std (lane w1098)"},
     {"module": "autograd/program_literals.mojo", "reason": "words: a program record's float64 numbers (ProgramLiterals and its reader), which the user-model lowering, the quadrature entries and the Bayesian schema read; imports only std (audit w763a)"},
     {"module": "autograd/program_loop.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/rankn.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},

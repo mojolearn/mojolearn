@@ -1,0 +1,8 @@
+--- a/autograd/member_node.mojo
++++ b/autograd/member_node.mojo
+@@ -508,4 +508,4 @@
+     var entry = member_state_find(state)
+-    if not entry[].record.fitted and not member_saves_whole(entry[].family):
++    if not entry[].record.fitted:  # SABOTAGE w1098a-state-by-its-settings: a state no fit made goes by its settings
+         return String("")
+     try:

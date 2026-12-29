@@ -4971,7 +4971,7 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = load_program(obj, varargin)
-            %LOAD_PROGRAM  The Python method load_program (keywords: path). Load a Program saved with `Program.save` from `path` into this session, which must be an inference session (Session(record=False)); a recording session raises.
+            %LOAD_PROGRAM  The Python method load_program (keywords: path). Load a Program saved with `Program.save` from `path` into this session, which must be an inference session (Session(record=False)); a recording session raises. The estimators the file carries are made once, on this session's device, and are freed with the program or its session; one that the program fits goes on from run to run, starting as it was saved. A file that carries estimators written by another Mojolearn release is refused before anything is made.
             %   path: The file to read, as the matching save wrote it (str, required).
             %   Returns program: The loaded Program, a new Program of this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_program', varargin{:});

@@ -1,0 +1,28 @@
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -1831,5 +1831,5 @@
+     if d != n or q != n:
+         raise Error(
+-            "ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(q) + ", " + String(d)
++            "ValueError: SABOTAGE w1096-given-kernel-words (" + String(q) + ", " + String(d)
+             + ") for " + String(q) + " indexed."
+         )
+diff --git a/kernel_methods/host/km_host_oracle.mojo b/kernel_methods/host/km_host_oracle.mojo
+--- a/kernel_methods/host/km_host_oracle.mojo
++++ b/kernel_methods/host/km_host_oracle.mojo
+@@ -725,4 +725,4 @@
+     elif d != n or q != n:
+         # `nys_validate_kernel`, scikit-learn's words
+-        raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(q) + ", "
++        raise Error("ValueError: SABOTAGE w1096-given-kernel-words (" + String(q) + ", "
+             + String(d) + ") for " + String(q) + " indexed.")
+diff --git a/kernel_methods/kernel_params_schema.mojo b/kernel_methods/kernel_params_schema.mojo
+--- a/kernel_methods/kernel_params_schema.mojo
++++ b/kernel_methods/kernel_params_schema.mojo
+@@ -46,4 +46,4 @@
+         if not (_left_none(e, finals, "gamma") and _left_none(e, finals, "coef0") and _left_none(e, finals, "degree")):
+-            _ = schema_hook_refuse(validate, "ValueError: Don't pass gamma, coef0 or degree to Nystroem if using a "
++            _ = schema_hook_refuse(validate, "ValueError: SABOTAGE w1096-given-kernel-words "
+                 + "callable or precomputed kernel")
+         return

@@ -4,7 +4,8 @@
 """Native device checks of the coordinate descent's routes that no default fit of an identical library takes: the
 fused / two-step row sweeps of selection='random' (solver/impl/cd.mojo `cd_random_step_sweep`, taken by a fit under
 -D MOJOLEARN_CD_RANDOM_FUSED), the `fast` covariance form given a Gram matrix and its route rule (solver/impl/cd_fast.mojo,
-taken on one device under -D MOJOLEARN_CD_FAST_GRAM_SWEEPS) and the `fast` LassoCV grid's random order
+taken on one device under -D MOJOLEARN_CD_FAST_GRAM_SWEEPS), its row sweeps over several devices (precompute=False
+there, `cd_fast_rows_fit`; here several ranks of one device) and the `fast` LassoCV grid's random order
 (x_linear/enetcv_fast.mojo). Each is a plain function, so this check calls it in every build, with the defines and
 without; built with a define, `test_random_fit_routes_agree` and `test_one_device_route` cover the fit's own route.
 
@@ -25,8 +26,8 @@ and blocks, with coordinates drawn twice in a row. A `fast` build forms the in-p
 agree to 1e-4.
 
 Light fixtures; a few fits of a few rows: nothing to split. The fault arms (tools/identity_lanes/native_faults.checks):
-solver/sabotage/w964_cd_random_repeat.patch, solver/sabotage/w964_cd_fast_given_diagonal.patch and
-x_linear/sabotage/w964_enetcv_fast_cyclic.patch.
+solver/sabotage/w964_cd_random_repeat.patch, solver/sabotage/w964_cd_fast_given_diagonal.patch,
+solver/sabotage/w1099_cd_rows_first_rank.patch and x_linear/sabotage/w964_enetcv_fast_cyclic.patch.
 """
 from std.memory import bitcast
 from std.testing import TestSuite
@@ -35,13 +36,13 @@ from max.gpu.host import DeviceContext
 from checks.native_tests.kit import download, upload
 from checks.native_tests.testsuite_cases import require
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.device_plan import device_plan_current
+from core.device_plan import DevicePlan, device_plan_current
 from core.identity_trace import IdentityTrace
 from gemm.checks.gemm_fold import contract_partition
 from gemm.checks.gemm_identical import PLAN_SPLITK
 from solver.checks.profile_dot import profile_dot_workspace_floats
 from solver.impl.cd import CdLaunch, cd_fit_traced, cd_random_step_sweep
-from solver.impl.cd_fast import CD_FAST_GRAM_SWEEPS, cd_fast_covariance_fit, cd_fast_covariance_route
+from solver.impl.cd_fast import CD_FAST_GRAM_SWEEPS, cd_fast_covariance_fit, cd_fast_covariance_route, cd_fast_rows_fit
 from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_FALSE, CD_PRECOMPUTE_GIVEN, CD_PRECOMPUTE_TRUE
 from solver.impl.cd_selection import cd_random_coordinate
 from solver.impl.linalg.axpy import AXPY_TPB
@@ -307,6 +308,44 @@ def test_one_device_route() raises:
         _ = coef^
 
 
+def _rows_fit(ranks: Int, warm: Bool, shuffle: Bool) raises -> List[Float32]:
+    """The row sweeps split over `ranks` ranks of device 0 on the orthogonal design, from zero coefficients or (`warm`)
+    from the answer: the coefficients and the epochs run."""
+    var ctx = DeviceContext()
+    var devices = List[Int](length=ranks, fill=0)
+    var plan = DevicePlan(String(ranks), ranks, 0, devices^, True)
+    var dx = upload[DType.float32](ctx, _orthogonal_x())
+    var dy = upload[DType.float32](ctx, _orthogonal_y())
+    var norms: List[Float32] = [4.0, 4.0]
+    var squared = upload[DType.float32](ctx, norms)
+    var start: List[Float32] = [1.5, 0.5] if warm else [0.0, 0.0]
+    var coef = upload[DType.float32](ctx, start)
+    var fit = cd_fast_rows_fit(plan, ctx, dx, 4, 2, dy, coef, squared, 50, Float32(2.0), Float32(1e-4), Float32(0.0),
+                               False, warm, shuffle, _SEED)
+    var answer = download[DType.float32](ctx, coef, 2)
+    answer.append(Float32(fit[0]))
+    _ = dx^
+    _ = dy^
+    _ = squared^
+    _ = coef^
+    return answer^
+
+
+def test_row_sweeps_over_several_ranks() raises:
+    # precompute=False on several devices: three ranks hold 1, 1 and 2 of the four rows; the second epoch moves nothing,
+    # so its candidate stop is the last, and a start at the answer runs none
+    var cold = _rows_fit(3, False, False)
+    require(cold[0] == Float32(1.5) and cold[1] == Float32(0.5) and cold[2] == Float32(2.0), "row sweeps of three ranks: "
+            + String(cold[0]) + ", " + String(cold[1]) + " after " + String(cold[2]) + " epochs, want 1.5, 0.5 after 2")
+    var again = _rows_fit(2, True, False)
+    require(again[0] == Float32(1.5) and again[1] == Float32(0.5) and again[2] == Float32(0.0),
+            "row sweeps of two ranks from the answer: " + String(again[0]) + ", " + String(again[1]) + " after "
+            + String(again[2]) + " epochs, want 1.5, 0.5 after 0")
+    var drawn = _rows_fit(2, False, True)
+    require(drawn[0] == Float32(1.5) and drawn[1] == Float32(0.5), "row sweeps of two ranks, drawn order: "
+            + String(drawn[0]) + ", " + String(drawn[1]) + ", want 1.5, 0.5")
+
+
 def _one_epoch_lassocv(random: Bool) raises -> List[Float32]:
     """The fast grid's LassoCV of the module note after one epoch: the sixteen coefficients."""
     comptime n = 16
@@ -361,5 +400,6 @@ def main() raises:
     suite.test[test_random_fit_routes_agree]()
     suite.test[test_covariance_form_reads_a_given_matrix]()
     suite.test[test_one_device_route]()
+    suite.test[test_row_sweeps_over_several_ranks]()
     suite.test[test_fast_lassocv_draws_its_coordinates]()
     suite^.run()

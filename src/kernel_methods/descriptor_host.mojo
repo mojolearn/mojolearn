@@ -9,6 +9,7 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
 from core.py2mojo_linear import py2mojo_linear_flags
 from kernel_methods.descriptor_schema import KERNEL_METHOD_ABI, KERNEL_METHOD_OPERATIONS, kernel_method_scalar_mask
+from kernel_methods.epilogue_cells import krr_penalties
 from kernel_methods.host.km_host_impl import (
     kmh_kernel_ridge_fit_run, kmh_kernel_ridge_predict_into,
     kmh_nystroem_fit_run, kmh_nystroem_transform_into,
@@ -48,7 +49,7 @@ def km_host_operation(operation: Int, a: List[Int], p: List[Int], f: List[Float6
         raise Error("kernel methods host provider: operation " + String(operation) + " is unavailable on CPU")
     var schema = kernel_method_scalar_mask(operation)
     var addresses = 7 if operation == 8 or operation == 10 else (3 if operation == 11 else 4)
-    if len(p) != schema[0] or (len(a) != addresses and not (operation == 0 and len(a) == 5)):
+    if len(p) != schema[0] or (len(a) != addresses and not (operation == 0 and (len(a) == 5 or len(a) == 6))):
         raise Error("kernel methods host provider: packed admission does not match operation")
     if operation == 0:
         var n = p[0]
@@ -57,10 +58,12 @@ def km_host_operation(operation: Int, a: List[Int], p: List[Int], f: List[Float6
         var x = read_f32(a[0], max(0, n * d))
         var y = read_f32(a[1], max(0, n * t))
         var sw = List[Float32]()
-        if len(a) == 5:
+        if len(a) >= 5 and a[4] != 0:
             sw = kmh_sqrt_weights(f64_ptr(a[4]), n)
+        # 6 addresses: the last is the float64 penalties, one a target (sw 0: none)
+        var alphas = krr_penalties(f64_ptr(a[5]), t) if len(a) == 6 else List[Float32]()
         var info = kmh_kernel_ridge_fit_run(x, y, n, d, t, p[3], p[4], f[5], f[6],
-                                           Float32(f[7]), f32_ptr(a[2]), f64_ptr(a[3]), sw)
+                                           Float32(f[7]), f32_ptr(a[2]), f64_ptr(a[3]), sw, alphas)
         _ = x^
         _ = y^
         _ = sw^

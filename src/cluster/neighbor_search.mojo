@@ -37,7 +37,8 @@ to host memory as before. The fourth execution word, NEIGHBOR_EXEC_DOWNLOADS, co
 answer that came to host memory.
 
 THE METRICS A TREE SERVES are the tree module's: a KD tree 'euclidean', 'manhattan', 'chebyshev' and 'minkowski'; a
-ball tree those and 'canberra' and 'braycurtis' (the codes of neighbors/impl/distance/detail/distance_ops.mojo; an
+ball tree those, 'canberra' and 'braycurtis' (the codes of neighbors/impl/distance/detail/distance_ops.mojo),
+'haversine' and the metrics of truth values (cluster/neighbor_words.mojo `neighbor_tree_metric`) (an
 estimator's seuclidean / mahalanobis rows are moved once by neighbors/metric_space.mojo and searched as euclidean, so
 both trees serve them; OPTICS and Isomap follow scikit-learn's lists, the ball tree alone). Any other metric is
 refused by name with the metrics the tree serves (`neighbor_algorithm_refuse`), as scikit-learn refuses a metric that is not in VALID_METRICS of the algorithm.
@@ -70,7 +71,9 @@ from cluster.space_tree import (
     SpaceTree, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_knn_into, space_tree_radius,
     space_tree_density, space_tree_truth, tree_log_total, tree_weight_total,
 )
-from cluster.space_tree_cells import TREE_FORM_SCAN, space_tree_boolean, tree_levels, tree_route_scan
+from cluster.space_tree_cells import (
+    TREE_ASKS_EVERY, TREE_ASKS_HAVERSINE, TREE_FORM_SCAN, space_tree_boolean, tree_levels, tree_route_scan,
+)
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_knn_device_into, space_tree_radius_device, space_tree_release_device,
     space_tree_density_device, space_tree_handed_release, space_tree_radius_dense_device,
@@ -268,10 +271,13 @@ def neighbor_tree_knn(mut search: NeighborSearch, estimator: String, queries_add
     _tree_knn_into(search, estimator, queries_address, nq, k, False, distances_address, ids_address)
 
 
-def _tree_knn_into[IDS: DType = DType.int32](mut search: NeighborSearch, estimator: String, queries_address: Int,
-                                             nq: Int, k: Int, others: Bool, distances_address: Int,
-                                             ids_address: Int) raises:
-    """The one k-NN query of the entry (lane w749b): the tree writes the float32 distances and the row numbers (IDS)
+def _tree_knn_into[IDS: DType = DType.int32, ASKS: Int = TREE_ASKS_HAVERSINE, EITHER: Bool = True](
+    mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int, k: Int, others: Bool,
+    distances_address: Int, ids_address: Int,
+) raises:
+    """The one k-NN query of the entry (lane w749b). ASKS and EITHER: the walks the caller can ask and so compiles
+    (cluster/space_tree_cells.mojo TREE_ASKS_*; audit w1099a), KNeighbors* and LocalOutlierFactor's where not given.
+    The tree writes the float32 distances and the row numbers (IDS)
     where the estimator keeps them (cluster/space_tree.mojo `space_tree_knn_into`, cluster/space_tree_device.mojo
     `space_tree_knn_device_into`); `others` leaves each row out of its own neighbours in the walk. Before this lane
     the answer came to two lists here, the distances were copied out and the row numbers cast across the host's
@@ -284,10 +290,11 @@ def _tree_knn_into[IDS: DType = DType.int32](mut search: NeighborSearch, estimat
         var where: Int
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var q = _rows_of(queries_address, nq * search.tree.d)
-            where = space_tree_knn_into[IDS](search.tree, scan, q, nq, k, others, distances_address, ids_address)
+            where = space_tree_knn_into[IDS, ASKS, EITHER](search.tree, scan, q, nq, k, others, distances_address,
+                                                           ids_address)
         else:
-            where = space_tree_knn_device_into[IDS](search.tree, scan, queries_address, nq, k, others,
-                                                    distances_address, ids_address)
+            where = space_tree_knn_device_into[IDS, ASKS, EITHER](search.tree, scan, queries_address, nq, k, others,
+                                                                  distances_address, ids_address)
         _ran(search, estimator, "query", where, scan)
         _downloaded(search, (1 if distances_address > 0 else 0) + (1 if ids_address > 0 else 0))
 
@@ -302,7 +309,7 @@ def _downloaded(mut search: NeighborSearch, parts: Int):
         search.execution[NEIGHBOR_EXEC_DOWNLOADS] = Int32(parts)
 
 
-def neighbor_tree_knn_once[IDS: DType = DType.int32](
+def neighbor_tree_knn_once[IDS: DType = DType.int32, ASKS: Int = TREE_ASKS_EVERY, EITHER: Bool = False](
     estimator: String, kind: Int, leaf_size: Int, rows_address: Int, n: Int, d: Int, code: Int, p: Float64,
     queries_address: Int, nq: Int, k: Int, others: Bool, distances_address: Int, ids_address: Int,
 ) raises:
@@ -313,13 +320,15 @@ def neighbor_tree_knn_once[IDS: DType = DType.int32](
     a query that raises (no memory for its answer) used to leave the tree's words on the device under a handle nobody
     held. IDS: the word of the row numbers at `ids_address`, int32 or the manifold kit's float32 (n below 2^24: the
     caller's check). On a GPU library `rows_address` and `queries_address` may each be THE FOLD X WORD of a slot (rows
-    another step left on the device), and the tree's own words are not brought down (nobody keeps them)."""
+    another step left on the device), and the tree's own words are not brought down (nobody keeps them). ASKS and
+    EITHER: `_tree_knn_into`'s; a caller that passes `others` gives EITHER True."""
     var search = NeighborSearch()
     search.algorithm = kind
     search.leaf_size = leaf_size
     try:
         neighbor_tree_build(search, estimator, kind, rows_address, n, d, code, p, home=False)
-        _tree_knn_into[IDS](search, estimator, queries_address, nq, k, others, distances_address, ids_address)
+        _tree_knn_into[IDS, ASKS, EITHER](search, estimator, queries_address, nq, k, others, distances_address,
+                                          ids_address)
     finally:
         neighbor_search_drop(search)
 
@@ -488,7 +497,8 @@ def _state_query(mut search: NeighborSearch, estimator: String, queries_address:
     if radius >= 0.0:
         _tree_radius_dense(search, estimator, queries_address, nq, Float32(radius), distances_address)
     else:
-        _tree_knn_into[DType.float32](search, estimator, queries_address, nq, k, others, distances_address, ids_address)
+        _tree_knn_into[DType.float32, TREE_ASKS_EVERY](search, estimator, queries_address, nq, k, others,
+                                                       distances_address, ids_address)
 
 
 def _state_report(mut report: List[Int32], execution: List[Int32], builds: Int):

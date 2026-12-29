@@ -1108,8 +1108,10 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
     fold, one copy fitted on every row (estimator_), the out-of-fold residuals."""
     var who = String("CrossConformalRegressor.fit_conformalize")
     if _value(call, 0).kind != SCHEMA_VALUE_NONE:
-        raise Error("ValueError: " + who + ": groups is not supported (the folds are shuffled K-fold or"
-            + " leave-one-out); for group folds, fit the fold models yourself and use"
+        # cv is an integer here, whose folds are KFold's or LeaveOneOut's: scikit-learn warns that it ignores groups there,
+        # and MAPIE's folds are the ones without. A caller who names groups wants folds that keep them whole: refused
+        raise Error("ValueError: " + who + ": groups does not change the folds of an integer cv (scikit-learn: \"The "
+            + "groups parameter is ignored by KFold\"); for group folds, fit the fold models yourself and use"
             + " mojolearn.conformal.cross_conformal_interval")
     _score_kind(s, who)
     var levels = _levels(s, who)

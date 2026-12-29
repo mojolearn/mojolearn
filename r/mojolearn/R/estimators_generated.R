@@ -1207,7 +1207,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "1095439039200276014"
+.ml_schema_hash <- "710827438927621627"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -4783,7 +4783,7 @@ user_objective <- function(program) {
   .ml_model("UserObjective", c(list(program = program)[c(!missing(program))]))
 }
 
-# pipeline: Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. (man/pipeline.Rd)
+# pipeline: Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer. (man/pipeline.Rd)
 pipeline <- function(steps, ..., transform_input = NULL, memory = NULL, verbose = FALSE) {
   .ml_model("Pipeline", c(list(steps = steps, transform_input = transform_input, memory = memory, verbose = verbose)[c(!missing(steps), !missing(transform_input), !missing(memory), !missing(verbose))], .ml_extra("pipeline", 1L, ...)))
 }
@@ -18129,7 +18129,7 @@ spatial$minkowski_distance_p <- function(x, y, p = 2.0, ..., device = NULL) .ml_
 # The Minkowski distance between points (scipy.spatial.minkowski_distance): (the sum of |y - x|^p)^(1/p) along the last axis, over NumPy's broadcast of the others; for p = inf the greatest |y - x|. float64, the same bits on every device. Example: minkowski_distance([0, 0], [3, 4]) is 5.
 spatial$minkowski_distance <- function(x, y, p = 2.0, ..., device = NULL) .ml_function_call("spatial.minkowski_distance", list(x = x, y = y), list(p = p, device = device)[c(!missing(p), !missing(device))], list(...))
 
-# Points on the great circle arc from start to end on the unit sphere of any dimension (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].
+# Points on the great circle arc from start to end on the unit sphere of any dimension (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. A length must be within 1e-9 of 1, as in SciPy; unlike SciPy, a point whose coordinates are all float32 numbers may be off by the rounding of float32, (d + 4) / 2^24. float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].
 spatial$geometric_slerp <- function(start, end, t, tol = 1e-07, ..., device = NULL) .ml_function_call("spatial.geometric_slerp", list(start = start, end = end, t = t), list(tol = tol, device = device)[c(!missing(tol), !missing(device))], list(...))
 
 # The bounds of a hyperrectangle as scipy.spatial.Rectangle(maxes, mins) holds them: along each axis the greater of the two numbers given is the upper bound and the lesser the lower one. float64. Example: rectangle([1, 0], [0, 2]) has the maxes [1, 2] and the mins [0, 0].

@@ -35,7 +35,7 @@ from geostat.items import (
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
     centre_finish_item, aniso_item, drift_row_item, offset_item,
-    models_of, MODELS_COVARIANCE, MODELS_PERIODIC, MODELS_UNBOUNDED, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
+    models_of, MODELS_COVARIANCE, MODELS_MATERN, MODELS_PERIODIC, MODELS_UNBOUNDED, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
     local_general_item, GEO_SPHERE, any_sill, pinv_scale_item, pinv_cell_item, stat_factor_item,
     stat_merges, stat_border, stat_same_item, stat_cell_item, StatPlan, STAT_BLOCK, stat_wave_tiles, stat_wave_width,
     stat_tile_item, stat_sweep_item, stat_left_item, stat_parts, stat_part_item, stat_keep_item,
@@ -168,20 +168,20 @@ def k_vario_fin(n_: Int64, nb_: Int64, groups_: Int64, cressie_: Int64, rows: FP
 
 # the kernels a model reaches take its sort at compile time (geostat/items.mojo `models_of`, asked once in
 # `run_device`): no thread tests it
-def k_cov_of[unbounded: Bool](
+def k_cov_of[unbounded: Bool, models: Int](
     pos: FP, n_: Int64, d_: Int64, kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32, dst: FP):
     var t = _tid()
     var n = Int(n_)
     if t < n * n:
-        cov_cell_item[unbounded](t, pos, n, Int(d_), Int(kind_), Int(nu_), psill, rng, nugget, dst)
+        cov_cell_item[unbounded, models](t, pos, n, Int(d_), Int(kind_), Int(nu_), psill, rng, nugget, dst)
 
 
-def k_cross_of[unbounded: Bool](
+def k_cross_of[unbounded: Bool, models: Int](
     pos: FP, tg: FP, n_: Int64, nt_: Int64, d_: Int64, exact_: Int64, kind_: Int64, nu_: Int64,
     psill: Float32, rng: Float32, nugget: Float32, dst: FP):
     var t = _tid()
     if t < Int(n_) * Int(nt_):
-        cross_cell_item[unbounded](t, pos, tg, Int(n_), Int(nt_), Int(d_), Int(exact_), Int(kind_), Int(nu_), psill, rng,
+        cross_cell_item[unbounded, models](t, pos, tg, Int(n_), Int(nt_), Int(d_), Int(exact_), Int(kind_), Int(nu_), psill, rng,
                         nugget, dst)
 
 
@@ -208,7 +208,7 @@ def k_finish_of[unbounded: Bool](
                     rng, nugget, offset, scratch, mean, var_)
 
 
-def k_local_of[GENERAL: Bool, SORT: Bool](
+def k_local_of[GENERAL: Bool, SORT: Bool, models: Int](
     tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n_: Int64, d_: Int64, m_: Int64, kind_: Int64, nu_: Int64,
     psill: Float32, rng: Float32, nugget: Float32, exact_: Int64, offset: Float32, k_: Int64, tc_: Int64,
     dist: FP, idx: IP, ws: FP, mean: FP, var_: FP, status: IP, flags_: Int64):
@@ -219,7 +219,7 @@ def k_local_of[GENERAL: Bool, SORT: Bool](
                                      nugget, Int(exact_), offset, Int(k_), Int(tc_), dist, idx, ws, mean, var_, status,
                                      Int(flags_))
         else:
-            local_item[SORT](t, tg, f0, pos, zr, fm, Int(n_), Int(d_), Int(m_), Int(kind_), Int(nu_), psill, rng, nugget,
+            local_item[SORT, models](t, tg, f0, pos, zr, fm, Int(n_), Int(d_), Int(m_), Int(kind_), Int(nu_), psill, rng, nugget,
                              Int(exact_), offset, Int(k_), Int(tc_), dist, idx, ws, mean, var_, status)
 
 
@@ -352,8 +352,8 @@ def vario_device(q: VarioRequest, lent: Int) raises:
     _ = dnp^
 
 
-def factor_device[unbounded: Bool](q: FactorRequest) raises:
-    comptime k_cov = k_cov_of[unbounded]
+def factor_device[unbounded: Bool, models: Int = MODELS_COVARIANCE](q: FactorRequest) raises:
+    comptime k_cov = k_cov_of[unbounded, models]
     var ctx = geo_ctx()
     var n = q.n
     var m = q.m
@@ -779,8 +779,8 @@ def predict_general_device[ANY: Bool = False](q: PredictRequest, flags: Int = 0)
     _ = dz^
 
 
-def predict_device[unbounded: Bool](q: PredictRequest) raises:
-    comptime k_cross = k_cross_of[unbounded]
+def predict_device[unbounded: Bool, models: Int = MODELS_COVARIANCE](q: PredictRequest) raises:
+    comptime k_cross = k_cross_of[unbounded, models]
     comptime k_finish = k_finish_of[unbounded]
     var ctx = geo_ctx()
     var n = q.n
@@ -837,10 +837,10 @@ def predict_device[unbounded: Bool](q: PredictRequest) raises:
     _ = dla^
 
 
-def local_device[GENERAL: Bool, SORT: Bool](q: LocalRequest, flags: Int = 0) raises:
-    """Local kriging, one target a thread: `local_item` (SORT its `unbounded`), or with GENERAL the bordered systems of
-    `local_general_item` (SORT its ANY, `flags` the general route's)."""
-    comptime k_local = k_local_of[GENERAL, SORT]
+def local_device[GENERAL: Bool, SORT: Bool, models: Int = MODELS_COVARIANCE](q: LocalRequest, flags: Int = 0) raises:
+    """Local kriging, one target a thread: `local_item` (SORT its `unbounded`, `models` its covariances), or with GENERAL
+    the bordered systems of `local_general_item` (SORT its ANY, `flags` the general route's)."""
+    comptime k_local = k_local_of[GENERAL, SORT, models]
     var ctx = geo_ctx()
     var n = q.n
     var d = q.d
@@ -1130,13 +1130,16 @@ def run_device(address: Int, count: Int) raises:
         vario_device(q, reader.int() if reader.at < reader.count else 0)
     elif op == RUN_FACTOR:
         var q = FactorRequest.read(reader)
-        if models_of(q.model.kind) == MODELS_UNBOUNDED:
+        var models = models_of(q.model.kind, q.model.nu)
+        if models == MODELS_UNBOUNDED:
             factor_device[True](q)
+        elif models == MODELS_MATERN:
+            factor_device[False, MODELS_MATERN](q)
         else:
             factor_device[False](q)
     elif op == RUN_PREDICT:
         var q = PredictRequest.read(reader)
-        var models = models_of(q.model.kind)
+        var models = models_of(q.model.kind, q.model.nu)
         var route = route_word(reader)
         if route != 0:
             predict_general_device[True](q, route)
@@ -1144,11 +1147,13 @@ def run_device(address: Int, count: Int) raises:
             predict_device[True](q)
         elif models == MODELS_PERIODIC:
             predict_general_device(q)
+        elif models == MODELS_MATERN:
+            predict_device[False, MODELS_MATERN](q)
         else:
             predict_device[False](q)
     elif op == RUN_LOCAL:
         var q = LocalRequest.read(reader)
-        var models = models_of(q.model.kind)
+        var models = models_of(q.model.kind, q.model.nu)
         var route = route_word(reader)
         if route != 0:
             local_device[True, True](q, route)
@@ -1156,6 +1161,8 @@ def run_device(address: Int, count: Int) raises:
             local_device[False, True](q)
         elif models == MODELS_PERIODIC:
             local_device[True, False](q)
+        elif models == MODELS_MATERN:
+            local_device[False, False, MODELS_MATERN](q)
         else:
             local_device[False, False](q)
     elif op == RUN_BINS:
@@ -1163,36 +1170,44 @@ def run_device(address: Int, count: Int) raises:
         bins_device(q, reader.int() if reader.at < reader.count else 0)
     elif op == RUN_EVAL:
         var q = EvalRequest.read(reader)
-        var models = models_of(q.model.kind)
+        var models = models_of(q.model.kind, q.model.nu)
         if models == MODELS_UNBOUNDED:
             eval_device[MODELS_UNBOUNDED](q)
         elif models == MODELS_PERIODIC:
             eval_device[MODELS_PERIODIC](q)
+        elif models == MODELS_MATERN:
+            eval_device[MODELS_MATERN](q)
         else:
             eval_device[MODELS_COVARIANCE](q)
     elif op == RUN_FIT:
         var q = FitRequest.read(reader)
-        var models = models_of(q.kind)
+        var models = models_of(q.kind, q.nu)
         if models == MODELS_UNBOUNDED:
             fit_device[MODELS_UNBOUNDED](q)
         elif models == MODELS_PERIODIC:
             fit_device[MODELS_PERIODIC](q)
+        elif models == MODELS_MATERN:
+            fit_device[MODELS_MATERN](q)
         else:
             fit_device[MODELS_COVARIANCE](q)
     elif op == RUN_EXPFIT:
         var q = ExpFitRequest.read(reader)
-        var models = models_of(q.kind)
+        var models = models_of(q.kind, q.nu)
         if (route_word(reader) & GEO_SPHERE) != 0:
             if models == MODELS_UNBOUNDED:
                 expfit_device[MODELS_UNBOUNDED, True](q)
             elif models == MODELS_PERIODIC:
                 expfit_device[MODELS_PERIODIC, True](q)
+            elif models == MODELS_MATERN:
+                expfit_device[MODELS_MATERN, True](q)
             else:
                 expfit_device[MODELS_COVARIANCE, True](q)
         elif models == MODELS_UNBOUNDED:
             expfit_device[MODELS_UNBOUNDED](q)
         elif models == MODELS_PERIODIC:
             expfit_device[MODELS_PERIODIC](q)
+        elif models == MODELS_MATERN:
+            expfit_device[MODELS_MATERN](q)
         else:
             expfit_device[MODELS_COVARIANCE](q)
     elif op == RUN_PREP:

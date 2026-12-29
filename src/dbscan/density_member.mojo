@@ -127,6 +127,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_ROWS_TESTED, MEMBER_FAMILY_QUERY
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_WEIGHTS_TESTED
+from core.sparse_admit import SPARSE_REACH, sparse_distances_from, sparse_distances_shown
 from core.member_abi import MEMBER_GIL_FREE
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from kde.kde_native_api import KDESampleRequest
@@ -755,6 +756,9 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
         _labels_out(call, rows)
     elif output != 0:
         member_unsupported(_EST, output)
+    # a sparse matrix of distances (core/sparse_admit.mojo): a pair it does not store is beyond every radius
+    var graph = slot[].metric == DBSCAN_METRIC_PRECOMPUTED and sparse_distances_from(call[].flags)
+    var eps = min(slot[].eps, SPARSE_REACH) if graph else slot[].eps
     # metric='precomputed': the door's square and sign refusals, before the
     # weights as `_dbscan_fit` makes them (the caller admitted X finite, so
     # the finite scan is not repeated). A resident slot is never precomputed.
@@ -817,7 +821,7 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
         n_iter = _fit_tree(slot, call, searched, weights, labels_address, workspace.address(), rows, d)
     else:
         var request = dbscan_fit_request(searched, labels_address, weights, workspace.address(), rows, d,
-            slot[].min_samples, slot[].budget, slot[].cap, slot[].method, slot[].metric, slot[].eps)
+            slot[].min_samples, slot[].budget, slot[].cap, slot[].method, slot[].metric, eps)
         n_iter = driver.fit_store(request) if x.resident else driver.fit(request)
         # lane w997, `execution_` of a fused fit: it ran on this library's column; the brute-force pass (0) or the
         # ball cover (1) found the neighbourhoods inside the runner (the method word is the report's); no tree, and
@@ -838,6 +842,8 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
         Int(slot[].indices.unsafe_ptr()), Int(slot[].components.unsafe_ptr()), Int(slot[].core_labels.unsafe_ptr()),
         rows, d, m)
     _ = driver.core_gather_store(gather) if x.resident else driver.core_gather(gather)
+    if graph:
+        sparse_distances_shown(slot[].components)
     _ = workspace^
     var scalars: List[Float64] = [Float64(n_iter), Float64(d)]
     slot[].scalars = scalars^

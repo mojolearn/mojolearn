@@ -41,6 +41,8 @@ The last three are read by autograd/function_rules_expr.mojo, with arrays of any
   the metrics, the distances and the pairwise kernels       autograd/function_rules_metrics.mojo (lane w918)
   the maps (interpolate, ndimage, integrate over samples,   autograd/function_rules_maps.mojo (lane w919)
   astro, utils.extmath, special.zetac and voigt_profile)
+  what the library differentiates under another name          autograd/function_rules_served.mojo (audit w1097a)
+  (a layer's _backward, the Greeks, rosen_der, ...)
   the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
                                                             of a method on a fitted state, a line a method
 These (lanes w882, w883, w887) are written with autograd/function_rule_kit.mojo: they answer any visible output of their
@@ -84,9 +86,11 @@ from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_fi
 from autograd.function_rules_signal2 import FN_RULE_SIGNAL2_FIRST, fn_signal2_find, fn_signal2_rule, fn_signal2_kept
 # lane w887: an estimator's methods on a fitted state (the numbers after the solvers')
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
-# lane w919: the maps (8970 .. 8989)
+# lane w919: the maps (8968 .. 8989)
 from autograd.function_rules_maps import FN_RULE_MAPS_FIRST, fn_maps_find, fn_maps_rule
-# lane w915: the continuous distributions' quantiles and summaries (8950 .. 8955)
+# audit w1097a: the derivatives the library has under another name (8960 .. 8967)
+from autograd.function_rules_served import FN_RULE_SERVED_FIRST, fn_served_find, fn_served_rule
+# lane w915: the continuous distributions' quantiles and summaries (8950 .. 8959)
 from autograd.function_rules_quantiles import (
     FN_RULE_QUANTILES, FN_RULE_QUANTILES_LAST, fn_quantile_find, fn_quantile_programs,
 )
@@ -115,7 +119,7 @@ optimize.curve_fit|p0
 linalg.lstsq#3|b
 linalg.slogdet|a
 stats.moment|a
-ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__|X,Y
+ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 GaussianProcessRegressor.predict|X
 StandardScaler.transform|@fit
 """
@@ -266,6 +270,8 @@ def _built_find(name: String) raises -> Int:
         rule = fn_quantile_find(name)  # lane w915
     if rule < 0:
         rule = fn_maps_find(name)  # lane w919
+    if rule < 0:
+        rule = fn_served_find(name)  # audit w1097a
     return rule
 
 
@@ -308,13 +314,15 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     var build = RuleBuild(call, needs)
     var ruled: Bool
     # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
-    # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8970 .. 8989, quantiles
-    # 8950 .. 8955 (answered above), signal2 8930 .. 8949, linalg2 8900 .. 8929, metrics 8886 .. 8899, solvers 8880 .. 8884,
-    # statistics 8860, linear 8840, linalg 8820. A `find` answers numbers of its own range only
+    # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8968 .. 8989, quantiles
+    # 8950 .. 8959 (answered above), served 8960 .. 8967, signal2 8930 .. 8949, linalg2 8900 .. 8929, metrics 8886 .. 8899,
+    # solvers 8880 .. 8884, statistics 8860, linear 8840, linalg 8820. A `find` answers numbers of its own range only
     if rule >= FN_RULE_MEMBER_FIRST:  # lane w887
         ruled = fn_member_rule(rule, call, build)
     elif rule >= FN_RULE_MAPS_FIRST:  # lane w919
         ruled = fn_maps_rule(rule, call, build)
+    elif rule >= FN_RULE_SERVED_FIRST:  # audit w1097a
+        ruled = fn_served_rule(rule, call, build)
     elif rule >= FN_RULE_SIGNAL2_FIRST:  # lane w917
         ruled = fn_signal2_rule(rule, call, build, arguments)
     elif rule >= FN_RULE_LINALG2_FIRST:  # lane w916

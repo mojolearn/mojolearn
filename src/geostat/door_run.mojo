@@ -21,6 +21,7 @@ from geostat.fit import (
 )
 from geostat.run import standard_bin_count
 from checks.numerics import identical_cos, identical_sin
+from core.matern_nu import GP_NU_MAX
 
 #: the kriging kinds of GEO_OP_KRIGE_INIT (bindings/mojolearn/_geostat_door.py spells the same)
 comptime GEO_SIMPLE = 0
@@ -160,14 +161,19 @@ def geo_intrinsic_code(kind: Int, theta: List[Float32], lags: List[Float32]) -> 
 
 
 def geo_nu_code(nu: Float64, who: String) raises -> Int:
-    """The Matern smoothness as its closed-form code."""
-    if nu == 0.5:
+    """The Matern smoothness as its closed-form code, or as its own float32 bits (geostat/items.mojo `matern_rho`)."""
+    var word = Float32(nu)
+    if word == Float32(0.5):
         return NU_HALF
-    if nu == 1.5:
+    if word == Float32(1.5):
         return NU_THREE_HALVES
-    if nu == 2.5:
+    if word == Float32(2.5):
         return NU_FIVE_HALVES
-    raise Error("ValueError: " + who + ": nu must be 0.5, 1.5 or 2.5 (the Matern closed forms), got " + String(nu))
+    # (a nu below float32's smallest normal number is one the arithmetic flushes to 0)
+    if not (word >= Float32(1.1754943508222875e-38)) or word > GP_NU_MAX:
+        raise Error("ValueError: " + who + ": nu must be positive and at most 1000 (the 'gaussian' model is the limit as "
+                    + "nu grows), got " + String(nu))
+    return Int(bitcast[DType.uint32](word))
 
 
 def geo_check_params(kind: Int, psill: Float32, rng: Float32, nugget: Float32, who: String) raises:

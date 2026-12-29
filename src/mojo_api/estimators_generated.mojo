@@ -371,7 +371,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1095439039200276014
+comptime MOJO_API_SCHEMA_HASH = 710827438927621627
 
 
 trait MojolearnModel:
@@ -46165,12 +46165,12 @@ struct UserObjective(MojolearnModel, Movable):
 
 
 struct Pipeline(MojolearnModelFile, Movable):
-    """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts"""
+    """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer"""
 
     var member: Member
 
     def __init__(out self, steps: Optional[Value] = None, *, transform_input: Optional[List[String]] = None, memory: Optional[String] = None, verbose: Bool = False) raises:
-        """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: steps=None, transform_input=None; `Value.none()` is Python's None)."""
+        """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: steps=None, transform_input=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if steps:

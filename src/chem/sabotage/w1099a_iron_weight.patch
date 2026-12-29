@@ -1,0 +1,10 @@
+diff --git a/chem/graph.mojo b/chem/graph.mojo
+--- a/chem/graph.mojo
++++ b/chem/graph.mojo
+@@ -322,5 +322,5 @@
+     if z == 25:
+         return 54.938
+     if z == 26:
+-        return 55.845
++        return 56.845  # SABOTAGE w1099a-iron-weight
+     if z == 27:

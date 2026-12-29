@@ -39,6 +39,7 @@ path is a str and a form a list, so no path is read as a form; a path pays one l
 """
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
 from autograd.program_literals import ProgramLiterals, program_literals_read
+from autograd.program_table import program_record_start, program_record_tail  # lane w1098
 from checks.numerics import _nd_div
 from core.d64_words import dfrom_f32, dw
 from usermodel.arith import int_word, int_word64, word_int
@@ -653,6 +654,11 @@ def um_record_file(path: String) raises -> UmRecord:
     swap(ints, ck.ext_ints)
     swap(floats, ck.ext_floats)
     swap(params, ck.param)
+    # lane w1098: a file whose nodes name captured states has their table first (autograd/program_table.mojo); its function
+    # nodes are refused by name in the lowering, as every program's. One compare for a file without a table
+    var start = program_record_start(ints, "ValueError: " + um_file_name(path))
+    if start > 0:
+        ints = program_record_tail(ints, start)
     return UmRecord(ints^, floats^, params^, ProgramLiterals(), um_file_name(path))
 
 
@@ -670,26 +676,31 @@ def um_record_value(text: String, texts: List[String]) raises -> UmRecord:
         raise Error("TypeError: a program is the path it was saved to (a str), or a derived form of one, the list "
                     + "[form, path] with form 'rot', 'dot', 'rot+dot', 'adjoint' or 'adjoint:y'; got a list of "
                     + String(len(texts)) + " strs")
-    var rotate = texts[0] == "rot" or texts[0] == "rot+dot"
-    var contract = texts[0] == "dot" or texts[0] == "rot+dot"
-    var adjoint = texts[0] == "adjoint" or texts[0] == "adjoint:y"  # lane w1100 (`_adjoint_record`)
-    if not rotate and not contract and not adjoint:
-        raise Error("ValueError: '" + texts[0] + "' names no form of a saved program (the forms are 'rot', 'dot', "
+    return um_derived_record(um_record_file(texts[1]), texts[0])
+
+
+def um_derived_record(var record: UmRecord, form: String) raises -> UmRecord:
+    """The derived form `form` ("rot", "dot" or "rot+dot": `_derive_record`; lane w1100: "adjoint" or "adjoint:y":
+    `_adjoint_record`) of a program's record, read from its file or given by its words (lane w1098: a loaded program
+    holds the models it solves by value)."""
+    if form == "adjoint" or form == "adjoint:y":
+        # (the two lists the form adds to are taken out and put back: no two fields of `record` are lent at once)
+        var floats = List[Float32]()
+        var params = List[Float32]()
+        swap(floats, record.floats)
+        swap(params, record.params)
+        var augmented = _adjoint_record(record.ints, floats, params, 0 if form == "adjoint:y" else 1, record.what)
+        record.ints = augmented^
+        swap(floats, record.floats)
+        swap(params, record.params)
+        return record^
+    var rotate = form == "rot" or form == "rot+dot"
+    var contract = form == "dot" or form == "rot+dot"
+    if not rotate and not contract:
+        raise Error("ValueError: '" + form + "' names no form of a saved program (the forms are 'rot', 'dot', "
                     + "'rot+dot', 'adjoint' and 'adjoint:y')")
-    var real = texts[1].copy()
-    var ck = read_checkpoint_unchecked(real)
-    if ck.section_kind != CKPT_SECTION_PROGRAM:
-        raise Error("ValueError: '" + real + "' is not a saved program (save one with mojolearn.ops Program.save)")
-    var floats = List[Float32]()
-    var params = List[Float32]()
-    swap(floats, ck.ext_floats)
-    swap(params, ck.param)
-    if adjoint:
-        var augmented = _adjoint_record(ck.ext_ints, floats, params, 0 if texts[0] == "adjoint:y" else 1,
-                                        um_file_name(real))
-        return UmRecord(augmented^, floats^, params^, ProgramLiterals(), um_file_name(real))
-    var ints = _derive_record(ck.ext_ints, rotate, contract, um_file_name(real))
-    return UmRecord(ints^, floats^, params^, ProgramLiterals(), um_file_name(real))
+    record.ints = _derive_record(record.ints, rotate, contract, record.what)
+    return record^
 
 
 def _shape_words(xi: List[Int64], mut r: _Words, what: String) raises -> List[Int64]:

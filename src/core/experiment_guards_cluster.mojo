@@ -361,6 +361,8 @@ def _check_configuration() -> Bool:
     # MOJOLEARN_AFCL_G09: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G09.purge-classical.patch
     comptime assert not is_defined["MOJOLEARN_AFCL_G09"](), "removed 2026-12-03 (lane/purge-classical): AFCL_G09 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
+    # Restore: git apply experiments/removed/MOJOLEARN_GMM_FAST_FF_COV_OFF.patch
+    comptime assert not is_defined["MOJOLEARN_GMM_FAST_FF_COV_OFF"](), "removed 2026-12-29 (lane/w1099): GMM_FAST_FF_COV_OFF (old path, GaussianMixture covariance and Cholesky in float32 (FAST Apple)) is gone; the default stays; code recoverable at cfa2f79dec; restore: experiments/removed/MOJOLEARN_GMM_FAST_FF_COV_OFF.patch"
     # Restore: git apply experiments/removed/MOJOLEARN_GMM_INIT_FILL.patch
     comptime assert not is_defined["MOJOLEARN_GMM_INIT_FILL"](), "removed 2026-11-15 (lane/expdel2-12-cluster): GMM_INIT_FILL (opt-in arm, GaussianMixture initial responsibilities (host)) is gone; the default stays; code recoverable at 1feb1c083e; restore: experiments/removed/MOJOLEARN_GMM_INIT_FILL.patch"
     # MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF: refusal removed 2026-11-15 (restored; owed B arm, see docs/TOMBSTONES.md Restored table)

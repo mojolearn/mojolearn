@@ -1,0 +1,21 @@
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -1801,6 +1801,6 @@
+     var at = i * q + Int(cols.unsafe_load(t - i * q))
+     if back == Int32(0):
+         dst.unsafe_store(t, src.unsafe_load(at))
+     else:
+-        dst.unsafe_store(at, src.unsafe_load(t))
++        dst.unsafe_store(i * q + (at + 1) % q, src.unsafe_load(t))  # SABOTAGE w1096-given-kernel-columns
+
+diff --git a/kernel_methods/host/km_host_oracle.mojo b/kernel_methods/host/km_host_oracle.mojo
+--- a/kernel_methods/host/km_host_oracle.mojo
++++ b/kernel_methods/host/km_host_oracle.mojo
+@@ -699,5 +699,5 @@
+             var c = Int(cols[j])
+             if back:
+-                dst.unsafe_store(i * q + c, a[i * q + j])
++                dst.unsafe_store(i * q + (c + 1) % q, a[i * q + j])  # SABOTAGE w1096-given-kernel-columns
+             else:
+                 dst.unsafe_store(i * q + j, a[i * q + c])

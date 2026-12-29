@@ -7,10 +7,10 @@ members of another family (Isomap, LocallyLinearEmbedding: decomposition/xdecomp
 and ask for the search itself through cluster/seam_neighbor_tree.mojo, so their unit compiles no tree. Imports the
 distance codes only; no state, no allocation but a refusal's text."""
 from neighbors.impl.distance.detail.distance_cells import (
-    PD_BRAYCURTIS, PD_CANBERRA, PD_MAHALANOBIS, PD_MINKOWSKI, PD_SEUCLIDEAN,
+    PD_BRAYCURTIS, PD_CANBERRA, PD_HAVERSINE, PD_MAHALANOBIS, PD_MINKOWSKI, PD_SEUCLIDEAN,
 )
 from neighbors.impl.distance.detail.distance_ops import (
-    DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_L2_SQRT_UNEXPANDED, DIST_LINF,
+    DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_HAVERSINE, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_L2_SQRT_UNEXPANDED, DIST_LINF,
     DIST_LP_UNEXPANDED,
 )
 
@@ -92,6 +92,8 @@ def neighbor_tree_metric(code: Int) -> Int:
     # 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'haversine')
     if (code >= 112 and code <= 117) or code == 119:
         return code
+    if code == DIST_HAVERSINE:  # the brute-force search's code of the same distance body (lane w1096)
+        return NEIGHBOR_CODE_PD + PD_HAVERSINE
     return -1
 
 

@@ -16,6 +16,7 @@ from autograd.distributed_checkpoint import (
 )
 from autograd.program import OpsProgram, PROGRAM_IN_IDS
 from autograd.program_io import HostArray
+from autograd.program_states import program_carried, program_read_checked
 from autograd.rankn import ShapeN
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.optim import OptimizerConfig, optimizer_slots, optimizer_config_packed
@@ -78,7 +79,9 @@ def distributed_open_native[E: Exec & Movable & Deinitable, KIND: Int](
     # a `fast` library has both, so it distributes too (its checkpoints carry
     # the fast slot name, `_DISTRIBUTED_NAME`).
     var s = ops_session[E, KIND](sid)
-    var p = s[].program(pid)
+    # lane w1098: every replica runs the program, on a thread of its own, and its checkpoint is written from these words: the
+    # states a loaded program names go by value, so each replica makes its own; one compare a node for any other program
+    var p = program_carried(s[].program(pid), String("Program.distribute"), True)
     var o = s[].optimizer_settings(opt)
     # Lane fx-ops-session-blocks (2026-11-19): this program's checkpoint
     # carries sgd, adam and adamw (kinds 0-2) and no clip settings, and its
@@ -155,7 +158,7 @@ def distributed_load_native[E: Exec & Movable & Deinitable, KIND: Int](
     file: String, device_ids: List[Int], var executors: List[E],
 ) raises -> Int:
     var ck = read_checkpoint_unchecked(file)
-    var p = distributed_graph(ck)
+    var p = program_read_checked(distributed_graph(ck), String("Session.load_distributed"))
     var H = distributed_header_words(ck)  # lane dist-train: 13 (version 1) or 16 (version 2, THE DATA POSITION)
     var ip = List[Int]()
     var fp = List[Float32]()

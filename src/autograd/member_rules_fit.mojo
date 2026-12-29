@@ -39,6 +39,11 @@ comptime MEMBER_FIT_X = 1
 comptime MEMBER_FIT_XY = 2
 #: lane w1100: three more, MEMBER_FIT_XL (3), MEMBER_FIT_XYW (4) and MEMBER_FIT_XLW (5), are
 #: autograd/rules_implicit_fit.mojo's, whose rules alone read them (this module imports that one)
+#: lane w1097: no fit's data but the settings the state was made with (autograd/member_node.mojo A SETTING THAT IS A TENSOR),
+#: each named beside "@fit" by "@set:<name>", whose number is its place among the tensors the state depends on. Audit
+#: w1100a: this PLUS one of 2 to 5 is such a state fitted since on X and y: the settings first, the fit's data behind
+#: (autograd/rules_implicit_fit.mojo MEMBER_FIT_SET, the same 16, whose rules give the penalty's C or alpha its gradient)
+comptime MEMBER_FIT_SETTINGS = 16
 
 
 def member_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
