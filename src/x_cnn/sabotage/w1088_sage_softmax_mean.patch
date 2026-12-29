@@ -1,0 +1,12 @@
+diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
+--- a/x_cnn/ops.mojo
++++ b/x_cnn/ops.mojo
+@@ -1638,7 +1638,7 @@
+     var acc = Float32(0)
+     for e in range(lo, hi):
+         var v = ftz(h.unsafe_load(_g(q, n + 1 + e) * F + f))
+-        var w = ftz(identical_exp(ftz(v - top)))
++        var w = Float32(1)  # SABOTAGE w1088-sage-softmax-mean
+         total = ftz(total + w)
+         acc = ftz(acc + ftz(identical_mul(w, v)))
+     var out = Float32(0) if lo >= hi else ftz(identical_div(acc, total))

@@ -289,6 +289,54 @@ def test_a_steps_keyword_stands_behind_its_name_at_any_depth():
     assert _handed(_fit("Tree", {}, [], "tree__sample_weight")) == ["argument"]
 
 
+def _tupled(name, keyword, items):
+    """A class whose fit takes `keyword`, a tuple of up to `items` arrays (the manifest's "array_block")."""
+    made = _fits(name, params=["order"])
+    made["methods"][0]["params"].append({"name": keyword, "array_block": True, "tuple_items": items})
+    return made
+
+
+TUPLED = {"functions": [], "estimators": HANDING["estimators"] + [
+    _tupled("Boost", "eval_set", 2), _tupled("Ranker", "eval_set", 4),
+    next(e for e in MANIFEST["estimators"] if e["name"] == "Net")]}
+
+
+@pytest.mark.parametrize("estimator,key,items", [("Boost", "eval_set", 2), ("Ranker", "eval_set", 4),
+                                                 ("Net", "validation_data", None), ("Line", "sample_weight", 1)])
+def test_a_tuples_arrays_share_its_key_direct_or_handed_on(estimator, key, items):
+    # lane w1094: eval_set=(X, y) is one array an item under one key, of a fit's own, of a search's estimator and of a
+    # step's at any depth; one item more than the tuple has is refused, and any other array given twice
+    reader = CW.Reader(CW.tables(TUPLED))
+    inner = {"estimator": estimator}
+    steps = {"estimator": "Chain", "refs": {"steps": {"names": ["first"], "makes": [0]}}}
+    chain = {"steps": {"names": ["last"], "makes": [1]}}
+
+    def of(owner, refs, makes, name, count, **more):
+        first = [{"key": "lengths", "absent": True}] if owner == "Net" else []
+        call = dict({"method": "fit", "arrays": first + [{"key": name}] * count}, **more)
+        return [check for check, _why in CW.test_problems(
+            {"estimator": owner, "refs": refs, "make": makes, "calls": [call]}, reader)]
+    for form in ((estimator, {}, [], key), ("Search", {"estimator": 0}, [inner], key),
+                 ("Chain", steps["refs"], [inner], "first__" + key),
+                 ("Chain", chain, [inner, {"estimator": "Search", "refs": {"estimator": 0}}], "last__" + key),
+                 ("Search", {"estimator": 1}, [inner, steps], "first__" + key)):
+        assert of(*form, count=items or 5) == [], form
+        if items:
+            assert of(*form, count=items + 1) == ["argument"], form
+            # (a call that is refused on purpose may be of that very form)
+            assert of(*form, count=items + 1, refusal="no") == [], form
+
+
+def test_a_tuple_handed_to_an_estimator_the_test_does_not_say_is_the_widest_some_fit_takes():
+    reader = CW.Reader(CW.tables(TUPLED))
+
+    def of(count):
+        calls = [{"method": "set_params"}, {"method": "fit", "arrays": [{"key": "eval_set"}] * count}]
+        return [check for check, _why in CW.test_problems(
+            {"estimator": "Search", "refs": {"estimator": 0}, "make": [{"estimator": "Boost"}], "calls": calls}, reader)]
+    assert of(4) == [] and of(5) == ["argument"]
+
+
 def test_a_nodes_fit_takes_a_keyword_some_fit_has():
     def of(path, key):
         node = _node(path, {"@state": {"@input": 0}, "X": {"@input": 1}, key: 1}, ["$s", "$x"])

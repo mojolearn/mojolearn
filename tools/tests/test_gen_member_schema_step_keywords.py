@@ -54,6 +54,24 @@ def test_a_case_names_a_steps_weights(seen):
     assert not seen and plain == {} and arrays == [dict(WEIGHTS, key="clf__sample_weight")]
 
 
+def test_a_steps_pair_is_two_arrays_under_its_one_name(seen):
+    # lane w1094: eval_set=(X, y), a step's as a fit's own; the same order as the caller's tuple
+    fm = {"name": "fit", "op": "FIT", "fit_keywords_of": "steps"}
+    y = dict(WEIGHTS, data=[0.0, 1.0, 1.0])
+    plain, arrays = gen._fit_array_keywords(fm, {"clf__eval_set": [WEIGHTS, y]}, "here")
+    assert not seen and plain == {}
+    assert arrays == [dict(WEIGHTS, key="clf__eval_set"), dict(y, key="clf__eval_set")]
+
+
+@pytest.mark.parametrize("keys, ok", [(["X", "y", "eval_set", "eval_set"], True), (["X", "eval_set"], True),
+                                      (["X", "eval_set", "eval_set", "eval_set"], False),
+                                      (["X", "group_id", "group_id"], False), (["X", "X"], False)])
+def test_a_fits_own_arrays_stand_once_but_a_tuples_items(keys, ok):
+    fm = {"name": "fit", "params": [{"name": "eval_set", "array_block": True, "tuple_items": 2},
+                                    {"name": "group_id", "array_block": True}, {"name": "sizes", "tuple_items": ["int"]}]}
+    assert gen._fit_output_keys_ok(fm, [{"key": k} for k in keys]) == ok
+
+
 @pytest.mark.parametrize("fm, name", [
     ({"name": "fit", "op": "FIT", "fit_keywords_of": "steps"}, "sample_weights"),
     ({"name": "fit", "op": "FIT"}, "clf__sample_weight"),

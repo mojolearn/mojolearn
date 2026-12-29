@@ -23,7 +23,6 @@ from transformer.block_shape import TransformerWeights
 from transformer.host.transformer_block_host import (
     transformer_host_backward,
     transformer_host_forward,
-    transformer_host_weights,
     transformer_host_weights_opts,
 )
 # lane/block-options (2026-09-17): the block options record and the two
@@ -204,21 +203,20 @@ def _run_forward(
 
 def _backward_run(
     a: List[Int], b: Int, l: Int, dm: Int, nh: Int, nkv: Int, hd: Int,
-    it: Int, window: Int, weights_admitted: Bool = False,
+    it: Int, window: Int, opts: BlockOptions, weights_admitted: Bool = False,
 ) raises:
     """`transformer_backward`'s GIL-free half: read the weights, x and the
     output gradient, run the host VJP, write grad_x and the nine weight
-    gradients (`a` is the binding's 21 addresses). `weights_admitted` as
-    `_run_forward`'s."""
-    var qw = nh * hd
-    var kw = nkv * hd
-    var w = transformer_host_weights(
-        dm, nh, nkv, hd, it, l,
-        read_f32(a[1], dm), read_f32(a[2], dm), read_f32(a[3], qw * dm),
-        read_f32(a[4], kw * dm), read_f32(a[5], kw * dm), read_f32(a[6], dm * qw),
-        read_f32(a[7], it * dm), read_f32(a[8], it * dm), read_f32(a[9], dm * it),
-        weights_admitted=weights_admitted,
-    )
+    gradients (`a` is the binding's 21 addresses). `opts` is a record the
+    backward serves (`BlockOptions.trains`), which has no optional tensor;
+    `weights_admitted` as `_run_forward`'s."""
+    if not opts.trains():
+        raise Error("transformer backward: only the rotary table and norm_eps of the block options are supported (got "
+                    + opts.describe() + ")")
+    var wa = List[Int](length=13 + BLOCK_OPTION_ADDRS, fill=0)
+    for i in range(1, 10):  # small-loop(9: the base weight slots): address words, no data
+        wa[i] = a[i]
+    var w = _host_weights_from(wa, dm, nh, nkv, hd, it, l, opts, String("transformer backward"), weights_admitted)
     var x = read_f32(a[0], b * l * dm)
     var d_out = read_f32(a[10], b * l * dm)
     var grads = transformer_host_backward(w, x, d_out, b, l, window)

@@ -31,8 +31,9 @@
 # length), then the gather. gather: the id check (one level per 256x ids and one two-word read-back), 1 key + 1
 # gather; recording adds the runs (scan 2, sort 1 + stages + 1); backward 1. logsumexp: 1 (+ the permuted view's
 # one materialisation), backward 1. Nothing is launched per row, per line or per element.
+from std.memory import bitcast
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_SEQ_IOTA, dummy_ptr
+from sequence.ops import FP, Args, OP_FILL, OP_SEQ_IOTA, dummy_ptr
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN, rn_normalize_axis
 from autograd.rankn_api import rn_shape, rn_dims, rn_as_shape
@@ -46,7 +47,9 @@ from autograd.embedding_ops import (
     embedding_check_words, embedding_refuse_ids, embedding_runs_into, embedding_sort_length,
 )
 from autograd.nn_scatter_ops import OP_SCT_KEYS
-from autograd.session_ops_extra_ops import OP_SOX_TOPK_PACK, OP_SOX_TOPK_OUT, OP_SOX_LSE
+from autograd.session_ops_extra_ops import (
+    OP_SOX_TOPK_PACK, OP_SOX_TOPK_OUT, OP_SOX_LSE, OP_SOX_BAG_IDS, OP_SOX_BAG_CHECK,
+)
 from autograd.session_ops_extra_rules import SOX_GATHER_TAG, SOX_LSE_TAG
 from embedding.checks.embedding_oracle import EMB_MAX_POSITIONS
 
@@ -60,6 +63,9 @@ comptime OPS_SOFT_CROSS_ENTROPY_WEIGHTED = 185
 # 2026-12-16: the soft-target cross_entropy with torch's options (class weights, label smoothing) or
 # reduction='none' (autograd/session_loss_options.mojo slo_soft_cross_entropy); 184 / 185 keep their branches
 comptime OPS_SOFT_CROSS_ENTROPY_OPTIONS = 186
+# lane w1088: the bags of embedding_bag: [ids, (offsets)], ints [padding_idx (-1 none), include_last_offset] -> int32
+# words, each position's bag, the bags' count where the position is in none (`sox_bag_ids`)
+comptime OPS_BAG_IDS = 187
 # lane nn-3d-infer (2026-11-29): flip(x, dims), torch.flip (autograd/rankn_layout.mojo rankn_flip: one slab copy, its
 # backward the same copy of the upstream); the family's last reserved code, tested after every code of before
 comptime OPS_FLIP = 189
@@ -68,8 +74,65 @@ comptime _SOX_I32_MAX = 2147483647
 
 
 def session_ops_extra_int_result(code: Int) -> Bool:
-    """True when op `code` returns int32 words (an ids tensor): topk's indices."""
-    return code == OPS_TOPK_INDICES
+    """True when op `code` returns int32 words (an ids tensor): topk's indices, embedding_bag's bags."""
+    return code == OPS_TOPK_INDICES or code == OPS_BAG_IDS
+
+
+def sox_bag_count(ids: ShapeN, n_offsets: Int, include_last: Bool) raises -> Int:
+    """The bags of an embedding_bag over ids of shape `ids`: its rows when it is (B, N), else the offsets, the last of
+    which is the end of the last bag with include_last (torch's include_last_offset)."""
+    if ids.ndim == 2:
+        return ids.d[0]
+    var bags = n_offsets - (1 if include_last else 0)
+    if bags < 1:
+        raise Error("ValueError: embedding_bag: offsets must name at least one bag, got " + String(n_offsets)
+                    + " offsets" + (" with include_last_offset=True" if include_last else ""))
+    return bags
+
+
+def sox_bag_ids[E: Exec](
+    mut tape: Tape, mut ex: E, ids: FP, shape: ShapeN, offsets: FP, n_offsets: Int, padding: Int, include_last: Bool,
+) raises -> Tensor:
+    """The bag of every position of embedding_bag's ids (int32 words of `shape`, (B, N) or (P,)): a (P,) tensor of int32
+    words. Bags of N positions each, or those the ascending int32 `offsets` start; a position whose id is `padding`, or
+    that lies past the last bag's end, gets the number of bags, which no bag is. The offsets are checked on the executor
+    (one launch, one read of four words) and refused before any position is read by them."""
+    var P = shape.count()
+    var bags = sox_bag_count(shape, n_offsets, include_last)
+    var a = Args()
+    a.p0 = ids
+    a.p2 = offsets
+    a.i0 = bags
+    a.i1 = padding
+    a.i3 = P
+    if shape.ndim == 2:
+        a.i2 = shape.d[1]
+    else:
+        var said = tape.reserve(ex, 4)
+        var clear = Args()
+        clear.p0 = said
+        clear.f0 = Float32(0.0)
+        ex.launch[OP_FILL](clear, 4)
+        var c = Args()
+        c.p0 = offsets
+        c.p1 = said
+        c.i0 = n_offsets
+        c.i1 = P
+        ex.launch[OP_SOX_BAG_CHECK](c, n_offsets)
+        var words = tape._words(ex, said, 4)
+        if bitcast[DType.int32](words[0]) != Int32(0):
+            raise Error("ValueError: embedding_bag: offsets[0] has to be 0, the first bag starts at position 0")
+        if bitcast[DType.int32](words[1]) != Int32(0):
+            raise Error("ValueError: embedding_bag: offsets must not decrease")
+        if bitcast[DType.int32](words[2]) != Int32(0):
+            raise Error("ValueError: embedding_bag: offsets[-1] can not be greater than input's length ("
+                        + String(P) + ")")
+        if include_last:
+            a.i3 = Int(bitcast[DType.int32](words[3]))
+    a.p1 = tape.reserve(ex, P)
+    ex.launch[OP_SOX_BAG_IDS](a, P)
+    var dims: List[Int] = [P]
+    return tape.variable_nd(ex, a.p1, rn_shape(dims, "embedding_bag"), False)
 
 
 def sox_sequence_mask[E: Exec](mut tape: Tape, mut ex: E, lengths: Tensor, max_length: Int) raises -> Tensor:

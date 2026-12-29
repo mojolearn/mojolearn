@@ -43,6 +43,7 @@ from x_cnn.ops import (
     bn_gs_mean_at, bn_gs_var_at, bn_gs_red_fin_at,
     pad_fwd_at, pad_bwd_at, adapt_avg_fwd_at, adapt_avg_bwd_at, adapt_max_fwd_at, adapt_max_bwd_at,
     sage_max_fwd_at, sage_max_bwd_at, l2norm_fwd_at, l2norm_bwd_at,
+    sage_softmax_fwd_at, sage_softmax_bwd_at, GRAPH_OP_SOFTMAX, GRAPH_OP_SOFTMAX_BWD,
 )
 # lane fam2-neural (2026-10-04): the blocked loss fold (the device's `blk_fold_at`)
 from x_cnn.ops import IDN_XENT_DEV_FOLD, LOSS_FOLD_BLOCK, blk_fold_at, fold_plan
@@ -905,9 +906,14 @@ def graph4_host[f: ElemFn](a: List[Float32], b: List[Float32], aux: List[Float32
 
 
 def graph_op_host(a: List[Float32], b: List[Float32], aux: List[Float32], csr: List[Int32], prm: List[Int32], kind: Int) raises -> List[Float32]:
-    """kind 0 sage max forward, 1 sage max backward, 2 l2 normalize forward, 3 its backward; [dst | aux']."""
+    """kind 0 sage max forward, 1 sage max backward, 2 l2 normalize forward, 3 its backward, 4 sage softmax forward, 5 its
+    backward; [dst | aux']."""
     var n = Int(prm[0])
     var F = Int(prm[1])
+    if kind == GRAPH_OP_SOFTMAX:
+        return graph4_host[sage_softmax_fwd_at](a, b, aux, csr, prm, n * F, n * F)
+    if kind == GRAPH_OP_SOFTMAX_BWD:
+        return graph4_host[sage_softmax_bwd_at](a, b, aux, csr, prm, n * F, n * F)
     if kind == 0:
         return graph4_host[sage_max_fwd_at](a, b, aux, csr, prm, n * F, n * F)
     if kind == 1:

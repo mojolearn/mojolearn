@@ -31,7 +31,10 @@ stored as binary64 words in `fixtures/tsa_ets_statsforecast/` by
 # oracle-invariant: mojolearn.ETS
 
 from std.math import isnan, nan
+from sequence.ets import ETS_NM_SEASON, ets_final_width, ets_scratch, op_ets
+from sequence.ets_forms import ets_form
 from sequence.ets_paths import ets_path_places, op_ets_path_bounds
+from sequence.ets_wide import ets_wide_scratch, op_ets_wide
 from sequence.ops import Args
 from core.host_predict_threads import host_list_ptr
 from checks.native_tests.tsa_metrics_fixture_words import TSA_FIXTURE_DIR
@@ -228,6 +231,89 @@ def test_path_bounds() raises:
     _ = len(places)
     _ = len(lo)
     _ = len(hi)
+
+
+def _wide_fit(y: List[Float32], n: Int, m: Int, vertices: Int, iterations: Int) raises -> List[Float32]:
+    """ETS(A, N, A) of one series by `op_ets_wide`, `vertices` and `iterations` a launch: every word it gives, the
+    forecasts of three steps first."""
+    var width = ets_final_width(m)
+    var rows: List[Float32] = [0.0, Float32(ets_form(0, 0, 1, False))]
+    var answer = List[Float32](length=3 + 10 + m + width, fill=Float32(0))
+    var scratch = List[Float32](length=ets_wide_scratch(n, m), fill=Float32(0))
+    var more: List[Float32] = [1.0]
+    var a = Args()
+    a.p0 = host_list_ptr(y)
+    a.p1 = host_list_ptr(answer)
+    a.p2 = a.p1.unsafe_offset(3)
+    a.p3 = host_list_ptr(scratch)
+    a.p4 = a.p2.unsafe_offset(10)
+    a.p5 = a.p4.unsafe_offset(m)
+    a.p6 = host_list_ptr(rows)
+    a.p7 = host_list_ptr(more)
+    a.i0 = n
+    a.i1 = 3
+    a.i2 = 1
+    a.i3 = vertices
+    a.i4 = iterations
+    a.i7 = m
+    a.i8 = ets_wide_scratch(n, m)
+    a.i10 = 1
+    while more[0] != Float32(0.0):  # (bounded: the vertices and 1000 iterations)
+        more[0] = Float32(0.0)
+        op_ets_wide(0, a)
+        a.i2 = 0
+    _ = len(y)  # read and written through the pointers above
+    _ = len(rows)
+    _ = len(scratch)
+    _ = len(more)
+    return answer^
+
+
+def _same_words(a: List[Float32], b: List[Float32], what: String) raises:
+    for i in range(len(a)):  # small-loop(one fit's words)
+        require(_same_value(a[i], b[i]), what + ": word " + String(i) + " is " + String(b[i]) + " for " + String(a[i]))
+
+
+def test_long_season_slices() raises:
+    """A long season's fit cut into launches (`op_ets_wide`) gives the words of the fit in one: at 59, the first season
+    past ETS_NM_SEASON, and at 365, each over the least series a season takes (one value more than it). The iterations of
+    the second are cut at every one, its vertices at every seventh; a year's at every 100th. At ETS_NM_SEASON itself the
+    fit's words are `op_ets`'s, whose vertices' order is in registers. The values are the squares modulo 7, so the fit
+    starts with an error and iterates."""
+    var seasons: List[Int] = [ETS_NM_SEASON, 59, 365]
+    def one(unit: Int) raises {imm seasons}:
+        var m = seasons[unit]
+        var n = m + 1
+        var y = List[Float32](length=n, fill=Float32(0))
+        for i in range(n):  # small-loop(one series)
+            y[i] = Float32((i * i) % 7)
+        var whole = _wide_fit(y, n, m, m + 6, 1000)
+        require(whole[3 + 6] > Float32(1.0), "a long season's fit iterates")
+        if m != ETS_NM_SEASON:
+            _same_words(whole, _wide_fit(y, n, m, 7 if m == 59 else 100, 1 if m == 59 else 100),
+                        "ETS in slices, season " + String(m))
+            return
+        var width = ets_final_width(m)
+        var own = List[Float32](length=3 + 10 + m + width, fill=Float32(0))
+        var scratch = List[Float32](length=ets_scratch(n, m), fill=Float32(0))
+        var a = Args()
+        a.p0 = host_list_ptr(y)
+        a.p1 = host_list_ptr(own)
+        a.p2 = a.p1.unsafe_offset(3)
+        a.p3 = host_list_ptr(scratch)
+        a.p4 = a.p2.unsafe_offset(10)
+        a.p5 = a.p4.unsafe_offset(m)
+        a.i0 = n
+        a.i1 = 3
+        a.i6 = 1
+        a.i7 = m
+        a.i8 = ets_scratch(n, m)
+        op_ets(0, a)
+        _ = len(y)  # read and written through the pointers above
+        _ = len(scratch)
+        _same_words(own, whole, "ETS of a long season against the short season's fit")
+    check_cases("tsa_sequence_ets_long_season", 3, one)
+    _ = len(seasons)
 
 
 def test_fits_then_forecasts() raises:

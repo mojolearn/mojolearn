@@ -57,8 +57,8 @@ mamba/checks/mamba2_check.mojo in tools/identity_lanes/neural.checks:
     mamba/checks/sabotage/mamba2_gate_norm_before.patch     norm_before_gate=True spelling
     mamba/checks/sabotage/mamba2_step_upstream_recurrence.patch  mamba2.py:310-322 in decode
 
-EVERYTHING HERE IS RUN OWED; no kernel has compiled or run. Commands live
-in `mamba/checks/mamba2_check.mojo`.
+The check of this file, with its commands, is
+`mamba/checks/mamba2_check.mojo`.
 """
 
 from core.host_column import HOST_COLUMN, host_launch, launch_count

@@ -1,10 +1,10 @@
 diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
 --- a/transformer/causal_member.mojo
 +++ b/transformer/causal_member.mojo
-@@ -1579,7 +1579,7 @@
-     var wrote = 0
+@@ -1826,7 +1826,7 @@
      var out = causal_core_generate(m, ids^, b, l, maximum, o, wrote)
-     var shape: List[Int] = [b, l + wrote]
+     var rows = b * o.returned if o.beams > 1 else b
+     var shape: List[Int] = [rows, l + wrote]
 -    var field = _words_field(String("ids"), MEMBER_I32, shape^, Int(out.unsafe_ptr()), 4 * len(out))
 +    var field = _words_field(String("ids"), MEMBER_I32, shape^, Int(out.unsafe_ptr()) + 4, 4 * len(out) - 4)  # SABOTAGE coverage-c-generate-ids-shift (lane coverage, 2026-12-08; moved into lm_causal_generate_ids by lane leftovers-b): CausalLM.generate's ids copied from the second id on (every column)
      # lane rt-seq: `out` named again AFTER the copy (AGENTS.md part 6: Mojo frees a local at its last named use; the

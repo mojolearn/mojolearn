@@ -176,11 +176,13 @@ from transformer.block_options import (
     NORM_LAYERNORM,
     NORM_RMSNORM,
     NORM_RMSNORM_OFFSET,
+    ROPE_SCALING_DYNAMIC,
     ROPE_SCALING_LINEAR,
     ROPE_SCALING_LLAMA3,
     ROPE_SCALING_NONE,
     rope_angle_domain,
 )
+from transformer.rope_scaling import rope_length_key, rope_scaled_inv_freq
 from transformer.block_shape import (
     MAX_ABS_POSITION,
     PLANT_AT_MASKED,
@@ -410,8 +412,11 @@ struct RopeTable(Copyable, Movable):
     var inv_freq: List[Float32]
     var cos: List[Float32]
     var sin: List[Float32]
+    var key: Int
+    """`rope_length_key` of the table (transformer/rope_scaling.mojo)."""
 
     def __init__(out self, head_dim: Int, positions: Int):
+        self.key = 0
         self.head_dim = head_dim
         self.positions = positions
         self.rope_dim = head_dim
@@ -420,6 +425,7 @@ struct RopeTable(Copyable, Movable):
         self.sin = List[Float32]()
 
     def __init__(out self, head_dim: Int, positions: Int, rope_dim: Int):
+        self.key = 0
         self.head_dim = head_dim
         self.positions = positions
         self.rope_dim = rope_dim
@@ -439,7 +445,7 @@ def build_rope_table(dims: TransformerDims) raises -> RopeTable:
     return build_rope_table_opts(dims, BlockOptions())
 
 
-def rope_inv_freq_scaled(opts: BlockOptions, rope_dim: Int) raises -> List[Float32]:
+def rope_inv_freq_scaled(opts: BlockOptions, rope_dim: Int, key: Int) raises -> List[Float32]:
     """Seam S6 with the options, ORACLE spelling (the device file carries
     its own transcription, `llama_rope_inv_freq_scaled_host`).
 
@@ -478,9 +484,14 @@ def rope_inv_freq_scaled(opts: BlockOptions, rope_dim: Int) raises -> List[Float
     torch mixes Python float64 scalars into these expressions and rounds
     where its promotion rules say; contract section 11's "not agreement
     with HuggingFace" covers it.
+
+    dynamic, yarn and longrope (lane w1088): transformer/rope_scaling.mojo,
+    one body for every column; `key` is its `rope_length_key`.
     """
     if rope_dim <= 0 or rope_dim % 2 != 0:
         raise Error("transformer: rope needs an even positive rope_dim")
+    if opts.rope_scaling >= ROPE_SCALING_DYNAMIC:
+        return rope_scaled_inv_freq(opts, rope_dim, key)
     var half = rope_dim // 2
     var out = List[Float32]()
     var theta = opts.rope_theta
@@ -555,8 +566,10 @@ def refuse_rope_angle_domain(
         )
 
 
-def build_rope_table_opts(dims: TransformerDims, opts: BlockOptions) raises -> RopeTable:
-    """Seams S6, S7 and S8, on the HOST, once.
+def build_rope_table_opts(dims: TransformerDims, opts: BlockOptions, end: Int = 0) raises -> RopeTable:
+    """Seams S6, S7 and S8, on the HOST, once. `end`: the position after
+    the call's last token, which a dynamic or longrope table follows
+    (transformer/rope_scaling.mojo); no other table reads it.
 
     S6, the inverse frequencies (`compute_default_rope_parameters`,
     modeling_llama.py:93-109, the reference's line :108 being
@@ -600,10 +613,8 @@ def build_rope_table_opts(dims: TransformerDims, opts: BlockOptions) raises -> R
     COME FROM ONE REDUCTION rather than from two functions wearing one name.
     The reference's `* attention_scaling` (:124-125) is exactly `1.0` under
     `rope_type = "default"` (contract section 3) and multiplying by 1.0 is
-    bit-inert on every finite input and on both zero signs, so it is NOT
-    spelled. That is a deliberate omission, not an oversight: spelling it
-    would put a `pinned_mul` on the path whose only effect would be to make
-    a reader wonder what it was for.
+    bit-inert on every finite input and on both zero signs; yarn's and
+    longrope's is `opts.rope_attention`.
 
     DEVIATION 812, the domain, enforced here and nowhere else. Cephes's
     Cody-Waite reduction is valid on |x| < 8192 and `_cephes_sincosf_core`
@@ -631,7 +642,8 @@ def build_rope_table_opts(dims: TransformerDims, opts: BlockOptions) raises -> R
         )
 
     # ---- S6, with DEVIATIONS 2930-2932 ----------------------------------
-    t.inv_freq = rope_inv_freq_scaled(opts, rd)
+    t.key = rope_length_key(opts, end)
+    t.inv_freq = rope_inv_freq_scaled(opts, rd, t.key)
     # DEVIATION 2933: the ceiling, on the ANGLE. Was `rope_positions >=
     # MAX_ABS_POSITION` here, which refused a table of exactly 8192
     # positions whose largest angle (8191) is inside the domain while the
@@ -640,11 +652,12 @@ def build_rope_table_opts(dims: TransformerDims, opts: BlockOptions) raises -> R
 
     # ---- S7 then S8, position major, so the table's flat order is the
     #      card stage's `[P_max, rope_dim/2]` -----------------------------
+    var attention = ftz(opts.rope_attention)
     for p in range(dims.rope_positions):
         for i in range(half):
             var angle = ftz(identical_mul(Float32(p), ftz(t.inv_freq[i])))
-            t.cos.append(ftz(identical_cos(angle)))
-            t.sin.append(ftz(identical_sin(angle)))
+            t.cos.append(ftz(identical_mul(ftz(identical_cos(angle)), attention)))
+            t.sin.append(ftz(identical_mul(ftz(identical_sin(angle)), attention)))
     return t^
 
 

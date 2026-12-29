@@ -1,0 +1,12 @@
+diff --git a/transformer/generation_rules.mojo b/transformer/generation_rules.mojo
+--- a/transformer/generation_rules.mojo
++++ b/transformer/generation_rules.mojo
+@@ -145,7 +145,7 @@
+ @always_inline
+ def _forced(table: FP, length: Int) -> Int:
+     """0: no id is forced at this length; 1: the first; 2: the last ones, which win."""
+-    if length == _ldi(table, RULE_LAST):
++    if length == _ldi(table, RULE_LAST) + 1:  # SABOTAGE w1088-rule-forced-lost: the last step is not the forced one
+         return 2
+     return 1 if length == 1 and _ldi(table, RULE_FIRST) >= 0 else 0
+

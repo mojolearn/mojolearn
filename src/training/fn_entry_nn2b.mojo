@@ -70,7 +70,7 @@ from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK, SEED_TEXT_NOT_A_NUMBER
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
     FnArray, FnResult, fn_array, fn_table_call, fn_shape_text, fn_text, fn_own_addresses, fn_numbers,
-    FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_U8, field_text, field_i64, fields_mint,
+    FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_U8, field_text, field_i64, fields_mint, FnF32, fn_as_f32,
 )
 from core.fn_words import fn_given, fn_word_int
 from core.result_store import ResultArray
@@ -424,7 +424,20 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut l
     var rows = logits.dims[0]
     var vocab = logits.dims[1]
     var targets = _arr(a, q, _A1)
-    if len(targets.dims) != 1:
+    # a floating target is torch's class probabilities, of the logits' shape; an integer one the class indices. Read
+    # once per call (one compare of the dtype word for class indices)
+    var target_dtype = q[unsafe_offset=_Q_DTYPE + 1] & ~DEVICE_ARRAY_BIT
+    var soft = target_dtype == FN_F32 or target_dtype == FN_F64
+    var words = FnF32(targets.address, List[Float32]())
+    if soft:
+        if not _same_dims(targets.dims, logits.dims):
+            raise Error("ValueError: cross_entropy: floating targets are class probabilities and have the logits' shape "
+                        + fn_shape_text(logits.dims) + ", got " + fn_shape_text(targets.dims)
+                        + "; class indices are integers")
+        if q[unsafe_offset=_Q_IGNORE] >= 0:
+            raise Error("ValueError: cross_entropy: ignore_index is not supported for floating point target")
+        words = fn_as_f32(FnArray(targets.address, target_dtype, targets.dims.copy()))
+    elif len(targets.dims) != 1:
         raise Error("ValueError: cross_entropy targets must be 1-D class indices")
     if targets.dims[0] != rows:
         raise Error("ValueError: cross_entropy logits and targets row counts differ")
@@ -437,7 +450,7 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut l
     # `if`); the address test is the same one test per call in either branch.
     comptime if MEMBER_ROUTE_MODE == 0 and not MEMBER_ROUTE_COLUMN_HOST:
         from training.ce_weighted_fast import ce_weighted_fast
-        if weight.address != 0:
+        if weight.address != 0 and not soft:
             if len(weight.dims) != 1 or weight.dims[0] != vocab:
                 raise Error("ValueError: cross_entropy weight must be a 1-D float32 array of " + String(vocab)
                             + " class weights, got shape " + fn_shape_text(weight.dims))
@@ -485,11 +498,13 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut l
     # the body is the Session's, compiled in the unit of the sequence table this entry is lent (address 6, as
     # layer_norm's): one call of that table per cross_entropy call, the arrays by address (no copy), so this unit
     # compiles no tape (autograd/ce_classes_call.mojo ce_classes_descriptor)
-    var ce_ints: List[Int] = [rows, vocab, q[unsafe_offset=_Q_IGNORE], body_reduction, num_items, 1 if want_grad else 0]
+    var ce_ints: List[Int] = [rows, vocab, q[unsafe_offset=_Q_IGNORE], body_reduction, num_items, 1 if want_grad else 0,
+                              1 if soft else 0]
     var ce_floats: List[Float64] = [f[unsafe_offset=_F_SMOOTHING]]
     _ = fn_table_call(a[unsafe_offset=_A_SEQ], SEQ_CROSS_ENTROPY,
-                      [logits.address, targets.address, weight.address, Int(loss.unsafe_ptr()), rows_address,
+                      [logits.address, words.address, weight.address, Int(loss.unsafe_ptr()), rows_address,
                        gradient], ce_ints, ce_floats)
+    _ = len(words.held)  # read through its address above
     if reduction != 0:
         var at = r.alloc(0, List[Int]())
         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[] = Float64(loss[0])

@@ -87,13 +87,16 @@ codes, `call.classes` its output count); sample weights in `call.weights`.
 PARTIAL_FIT is one epoch and keeps the optimizer block (3 P + 4 words).
 PREDICT (regressor) / PREDICT_PROBA (classifier scores) read eleven words: [0]
 directions; [1] output="sequence"; [2] 1: the options form of RNN_PREDICT;
-[3] lengths, [4] h_0, [5] c_0, [6] h_n, [7] c_n (final-state buffers), [8]
-the hidden-sequence buffer, or 0; [9] 1: fill it; [10] the caller's
-predict_chunk, read by the public predict per call as the old door read it
-(lane L7c, wave 6): the kernel refuses one below 1 in its own words, and NEW
-word [8] is not read on this form (the public fit does not read
+[3] lengths, [4] h_0, [5] c_0; [6 .. 8] 0; [9] 1: fill the hidden-sequence
+buffer; [10] the caller's predict_chunk, read by the public predict per call
+as the old door read it (lane L7c, wave 6): the kernel refuses one below 1 in
+its own words, and NEW word [8] is not read on this form (the public fit does not read
 predict_chunk, as the old fit did not). `dst` is (n, or n T) x
-outputs. IMPORT_DONE reads one word, the directions, for the layout check.
+outputs. The words this member makes for itself (`_c_predict_words`) are
+seventeen: after the eleven, the addresses of h_n and c_n (the final-state
+buffers) and of the hidden-sequence buffer, each 0 or two words
+(core/member_fit_handed.mojo AN ADDRESS IN WORDS). IMPORT_DONE reads one word,
+the directions, for the layout check.
 Option blocks, EXPORT: `MEMBER_BLOCK_FAMILY + 2` float32 the validation
 curve (epochs + 2 words: losses, epochs run, best epoch; empty without
 validation); `+ 3` float32 the optimizer block (IMPORT too); `+ 4096` int64
@@ -169,6 +172,7 @@ from core.member_abi import (
 )
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_families import MEMBER_FAMILY_SEQUENCE
+from core.member_fit_handed import address_words, address_of_words  # AN ADDRESS IN WORDS: the one form
 from core.host_parallel import host_narrow_codes_i32
 from training.mlp_member import _entropy_seed
 from core.native_descriptor_abi import NativeDescriptorError
@@ -237,6 +241,8 @@ comptime _BLOCK_BEST = MEMBER_BLOCK_FAMILY + 7
 #: per-step state restored through the walk as one direction, one row a sequence.
 comptime _BLOCK_FORM = MEMBER_BLOCK_FAMILY + 8
 comptime _PREDICT_WORDS = 11
+#: the member's own predict words (`_c_predict_words`): the eleven, then three addresses of two words each
+comptime _OWN_PREDICT_WORDS = _PREDICT_WORDS + 6
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -1567,9 +1573,13 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
     _whole(call, estimator)
     if call[].row_index.rows > 0:
         raise Error("TypeError: an " + estimator + " member's public predict reads whole host views")
-    if call[].param_count != _PREDICT_WORDS or not call[].params:
+    var own = call[].param_count == _OWN_PREDICT_WORDS  # (made here: a caller's longer words go to `_c_arrays` first)
+    if (not own and call[].param_count != _PREDICT_WORDS) or not call[].params:
         raise Error("mojolearn: internal error (please report it): a recurrent member's public predict takes eleven option words")
     var o = _F64P(unsafe_from_address=call[].params)
+    var hn_at = address_of_words(o[unsafe_offset=11], o[unsafe_offset=12]) if own else 0
+    var cn_at = address_of_words(o[unsafe_offset=13], o[unsafe_offset=14]) if own else 0
+    var seq_at = address_of_words(o[unsafe_offset=15], o[unsafe_offset=16]) if own else 0
     var steps_t = _sequences(call[].x, estimator)
     var features = Int(slot[].scalars[2])
     if call[].x.cols // steps_t != features:
@@ -1588,13 +1598,13 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
         var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot),
             slot[].token)
         xseq_run_rnn_predict(_model_entry(call), request, call[].x.data, Int(slot[].params.unsafe_ptr()), dst,
-            _addr(o[unsafe_offset=8]), _addr(o[unsafe_offset=3]))
+            seq_at, _addr(o[unsafe_offset=3]))
         return
     var n_params = xseq_run_rnn_layout_dirs(ints, dirs, len(slot[].params))
     var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot), 0)
-    var options = XseqRnnPredictOptions(dirs, o[unsafe_offset=1] != 0.0, _addr(o[unsafe_offset=4]), _addr(o[unsafe_offset=5]), _addr(o[unsafe_offset=6]), _addr(o[unsafe_offset=7]))
+    var options = XseqRnnPredictOptions(dirs, o[unsafe_offset=1] != 0.0, _addr(o[unsafe_offset=4]), _addr(o[unsafe_offset=5]), hn_at, cn_at)
     xseq_run_rnn_predict_options(_model_entry(call), request, call[].x.data, Int(slot[].params.unsafe_ptr()), dst,
-        _addr(o[unsafe_offset=8]), _addr(o[unsafe_offset=3]), options)
+        seq_at, _addr(o[unsafe_offset=3]), options)
 
 
 def _predict_options(slot: _SlotP, call: _CallP, scores: Bool) raises:
@@ -1629,8 +1639,9 @@ def _predict_options(slot: _SlotP, call: _CallP, scores: Bool) raises:
 
 
 def _predict_options_body(slot: _SlotP, call: _CallP, scores: Bool) raises:
-    """`_predict_options` over its eleven words. A per-step output ([1] 1) is n T rows, in `dst` as (n T) x outputs
-    or n x (T outputs) (the same row-major words: Python's (n, T, outputs)); a classifier's codes (n T) x 1 or n x T."""
+    """`_predict_options` over its eleven words, or the member's own (`_c_predict_words`). A per-step output ([1] 1) is
+    n T rows, in `dst` as (n T) x outputs or n x (T outputs) (the same row-major words: Python's
+    (n, T, outputs)); a classifier's codes (n T) x 1 or n x T."""
     var estimator = _name(slot)
     if scores and not slot[].classifier:
         member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
@@ -1670,8 +1681,8 @@ def _predict_options_body(slot: _SlotP, call: _CallP, scores: Bool) raises:
 # words (core/member_schema.mojo SCHEMA_PACK_MATRIX_WORDS): lengths' header at [11 .. 13], h_0's at [14 .. 16], c_0's
 # at [17 .. 19] (given 1.0, rows, cols; 0: absent), their elements as float32 two per word from word 20, in that
 # order. The member reads them as the door's `_rnn_public_run` read its arguments (the same checks and words) and
-# builds the eleven words of the options form; hidden_sequence (PREDICT query 1) and step (query 2) keep their
-# answers as export blocks the core's door copies into a RESULT (core/member_host_door.mojo `_result_exports`).
+# builds its own words of the options form (`_c_predict_words`); hidden_sequence (PREDICT query 1) and step (query 2)
+# keep their answers as export blocks the core's door copies into a RESULT (core/member_host_door.mojo `_result_exports`).
 comptime _C_PREDICT_HEADS = 20
 comptime _QUERY_HIDDEN = 1
 comptime _QUERY_STEP = 2
@@ -1763,7 +1774,7 @@ def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> Sequence
 
 def _c_predict_words(slot: _SlotP, call: _CallP, arrays: SequenceCArrays, want_state: Bool, seq_at: Int,
                      want_seq: Bool, hn_at: Int, cn_at: Int) -> List[Float64]:
-    """The eleven predict words of the options form (module note) for one C-form call: the state's directions and
+    """The member's own predict words of the options form (module note) for one C-form call: the state's directions and
     per-step head, the plain form only where the door took it (one direction, a final head, no initial state, no
     final state: `xseq_rnn`'s `options`), the arrays' and buffers' addresses, the caller's predict_chunk ([10])."""
     var given = _F64P(unsafe_from_address=call[].params)
@@ -1773,13 +1784,16 @@ def _c_predict_words(slot: _SlotP, call: _CallP, arrays: SequenceCArrays, want_s
         Float64(Int(arrays.lengths.unsafe_ptr())) if arrays.has_lengths else 0.0,
         Float64(Int(arrays.h0.unsafe_ptr())) if arrays.has_h0 else 0.0,
         Float64(Int(arrays.c0.unsafe_ptr())) if arrays.has_c0 else 0.0,
-        Float64(hn_at), Float64(cn_at), Float64(seq_at), 1.0 if want_seq else 0.0, given[unsafe_offset=10],
+        0.0, 0.0, 0.0, 1.0 if want_seq else 0.0, given[unsafe_offset=10],
     ]
+    address_words(words, hn_at)
+    address_words(words, cn_at)
+    address_words(words, seq_at)
     return words^
 
 
 def _predict_c_arrays(slot: _SlotP, call: _CallP, scores: Bool) raises:
-    """predict / predict_proba of THE C FORM given array keywords (module section note): the eleven words built here
+    """predict / predict_proba of THE C FORM given array keywords (module section note): the words built here
     (`_c_predict_words`), then `_predict_options_body` over them; the caller's words restored after."""
     var estimator = _name(slot)
     if not slot[].fitted:
@@ -1790,7 +1804,7 @@ def _predict_c_arrays(slot: _SlotP, call: _CallP, scores: Bool) raises:
     var whole_params = call[].params
     var whole_count = call[].param_count
     call[].params = Int(words.unsafe_ptr())
-    call[].param_count = _PREDICT_WORDS
+    call[].param_count = _OWN_PREDICT_WORDS
     try:
         _predict_options_body(slot, call, scores)
     finally:
@@ -1837,7 +1851,7 @@ def _query_c(slot: _SlotP, call: _CallP) raises:
     var whole_params = call[].params
     var whole_count = call[].param_count
     call[].params = Int(words.unsafe_ptr())
-    call[].param_count = _PREDICT_WORDS
+    call[].param_count = _OWN_PREDICT_WORDS
     try:
         _forward_options(slot, call, Int(out.unsafe_ptr()))
     finally:
@@ -2061,10 +2075,10 @@ def _score_steps(slot: _SlotP, call: _CallP) raises:
 
 def _forward_c_lengths(slot: _SlotP, call: _CallP, dst: Int, per_step: Bool) raises:
     """A score's prediction given its `lengths` keyword (lane lack-b3; core/schema/sequence.json score's lengths,
-    packed as predict packs it: its header at word 11, its float32 data after the header): the eleven words of the
+    packed as predict packs it: its header at word 11, its float32 data after the header): the member's own words of the
     options form with the lengths (`_c_predict_words`; [1] / [2] 1 for a per-step state), then `_forward_options`
     into `dst`; the caller's words restored after. Once per score call: one copy of the lengths (the door converted
-    them to float32 too) and eleven words."""
+    them to float32 too) and seventeen words."""
     var arrays = _c_arrays(slot, call, call[].x.rows, 1)
     var seq = List[Float32](length=1, fill=0.0)  # the unread hidden-sequence word the kernel names (the door's)
     var words = _c_predict_words(slot, call, arrays, False, Int(seq.unsafe_ptr()), False, 0, 0)
@@ -2074,7 +2088,7 @@ def _forward_c_lengths(slot: _SlotP, call: _CallP, dst: Int, per_step: Bool) rai
     var whole_params = call[].params
     var whole_count = call[].param_count
     call[].params = Int(words.unsafe_ptr())
-    call[].param_count = _PREDICT_WORDS
+    call[].param_count = _OWN_PREDICT_WORDS
     try:
         _forward_options(slot, call, dst)
     finally:

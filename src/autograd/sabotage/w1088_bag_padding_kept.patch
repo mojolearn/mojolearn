@@ -1,0 +1,12 @@
+diff --git a/autograd/session_ops_extra_ops.mojo b/autograd/session_ops_extra_ops.mojo
+--- a/autograd/session_ops_extra_ops.mojo
++++ b/autograd/session_ops_extra_ops.mojo
+@@ -230,7 +230,7 @@
+     the last of the i0 ascending offsets p2 that is at most t (of equal offsets the earlier bags are empty), found by
+     bisection."""
+     var bag = a.i0
+-    if t < a.i3 and _sox_ld_i(a.p0, t) != a.i1:
++    if t < a.i3:  # SABOTAGE w1088-bag-padding-kept
+         if a.i2 > 0:
+             bag = t // a.i2
+         else:

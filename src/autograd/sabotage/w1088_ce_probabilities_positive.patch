@@ -1,0 +1,12 @@
+diff --git a/autograd/ce_classes_body.mojo b/autograd/ce_classes_body.mojo
+--- a/autograd/ce_classes_body.mojo
++++ b/autograd/ce_classes_body.mojo
+@@ -235,7 +235,7 @@
+             raise Error("ValueError: ops: class_weight must hold one value per class (" + String(cols) + ")")
+         t = tape.multiply(ex, t, _as_matrix(tape, ex, tape.detach(ex, class_weight.value()), ShapeN.matrix(1, cols)))
+     var ls = tape.log_softmax(ex, z)
+-    var terms = tape.scale(ex, tape.sum(ex, tape.multiply(ex, t, ls), AXIS_COLS), Float32(-1))
++    var terms = tape.scale(ex, tape.sum(ex, tape.multiply(ex, t, ls), AXIS_COLS), Float32(1))  # SABOTAGE w1088-ce-probabilities-positive
+     if position_weight:
+         if tape.shape_of(position_weight.value()).count() != rows:
+             raise Error("ValueError: ops: weight must hold one value per position of the logits (" + String(rows)

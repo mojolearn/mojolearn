@@ -1,0 +1,12 @@
+diff --git a/sequence/ets_wide.mojo b/sequence/ets_wide.mojo
+--- a/sequence/ets_wide.mojo
++++ b/sequence/ets_wide.mojo
+@@ -96,7 +96,7 @@
+     var r = e // b
+     var s = e - r * b
+     var at = Int(ld(a.p6, 2 * r)) * b
+-    var form = Int(ld(a.p6, 2 * r + 1))
++    var form = Int(ld(a.p6, 2 * r + 1)) % 6  # SABOTAGE w1088-ets-long-season-dropped: the model's season not read
+     var row = at + s
+     var own = ets_final_width(a.i7 if ets_form_season(form) != SEAS_N else 1)
+     var f = a.p1.unsafe_offset(row * a.i1)

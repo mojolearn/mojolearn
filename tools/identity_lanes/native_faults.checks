@@ -2812,7 +2812,7 @@ checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934_adopted_shape_d
 # member case w934a_frozen_linear_svc_saved too, and the verify test identity.w934a.frozen-linear-svc (coverage_sabotage.tsv)
 checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_frozen_classes_dropped.patch
 # faults-w934a-internal-words-raised: core/state_copy_words.mojo state_copy_reason hands on the member's internal words (both
-# columns). test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words and test_a_damaged_model_file_is_refused_as_the_file FAIL
+# columns). test_a_copy_that_is_refused_is_refused_in_the_users_words and test_a_damaged_model_file_is_refused_as_the_file FAIL
 checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_internal_words_raised.patch
 # faults-w1058-file-blamed-on-the-caller: core/state_copy_words.mojo _of_member knows the library's own errors alone (both
 # columns): a load of a damaged file hands on the refusal of a direct C caller's argument.
@@ -2931,12 +2931,13 @@ checks/native_tests/layer_kept_release_check.mojo	autograd/sabotage/w927a_kept_c
 # faults-w927a-later-call-forgotten: the same line drops the number whatever forward it names (both columns).
 # layer_kept_release_check test_a_later_forward_stays FAILS
 checks/native_tests/layer_kept_release_check.mojo	autograd/sabotage/w927a_later_call_forgotten.patch
-# faults-w927a-fit-left-silently: autograd/member_node.mojo member_fitted_text answers "" for a fitted estimator whose save
-# refuses, so its settings go in its place (both columns). session_fitted_object_check FAILS, a LINKED driver
+# faults-w927a-fit-left-silently: autograd/member_node.mojo member_fitted_text answers "" for a fitted estimator, so its
+# settings go in its place (both columns). session_fitted_object_check FAILS, a LINKED driver
 tests/native/session_fitted_object_check.mojo	autograd/sabotage/w927a_fit_left_silently.patch
-# faults-w934-fingerprint-walk-written: core/member_meta_archive.mojo _handover_bytes writes the walk of a fingerprint-kernel SVC,
-# which no load takes (both columns). session_fitted_object_check test_fitted_without_a_saved_form FAILS, a LINKED driver
-tests/native/session_fitted_object_check.mojo	core/sabotage/w934_fingerprint_walk_written.patch
+# faults-w934-fingerprint-walk-refused: core/member_meta_archive.mojo _handover_bytes raises the model file's refusal of a
+# fingerprint-kernel SVC in place of the walk that holds its rows (both columns). session_fitted_object_check
+# test_a_fitted_estimator_goes_into_a_node_with_its_fit FAILS, a LINKED driver
+tests/native/session_fitted_object_check.mojo	core/sabotage/w934_fingerprint_walk_refused.patch
 # faults-w933-where-it-ran-hashed: core/member_digest.mojo result_digest_hex hashes the where-it-ran word, which only a
 # GPU library writes (both columns: the word is appended by the test). verify_commands_check
 # test_where_it_ran_is_not_hashed FAILS

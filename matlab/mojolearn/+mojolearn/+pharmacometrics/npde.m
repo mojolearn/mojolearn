@@ -5,10 +5,12 @@ function varargout = npde(varargin)
 %     observed: an array (F32). The observed values, one for each record.
 %     simulated: an array (F32). The simulated values, one row for each replicate and one column for each record.
 %     ids: an array (I32). The subject of each record.
-%     decorr_method: 'cholesky' or 'inverse' (str, default "cholesky").
-%     lloq: The lower limit of quantification; observations below it are omitted (float|None, default null).
-%     cens_method: 'omit' (str, default "omit").
-%     ties: True (an exact bool) (bool, default true).
+%     ipred: an array (F32), optional. The individual prediction of each record, which cens_method='ipred' needs.
+%     decorr_method: 'cholesky'; 'inverse', the inverse of the covariance's symmetric square root; or 'polar', the same matrix: the symmetric factor of the polar decomposition of the Cholesky factor is that square root (str, default "cholesky").
+%     lloq: The lower limit of quantification; cens_method says what an observation below it counts as (float|None, default null).
+%     cens_method: What an observation below lloq counts as: 'omit', nothing (NaN); 'cdf', a draw from the part of its predictive distribution below lloq, as every simulated value below lloq; 'ipred', its individual prediction; 'ppred', the mean of its simulated values; 'fix', lloq (str, default "omit").
+%     ties: True: a discrepancy is a whole number of replicates over their count. False: it is drawn uniformly between that and the next, so that no two are tied (bool, default true).
+%     random_state: The seed of the draws of ties=False and cens_method='cdf': None (0) or an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: npde, npd, pde, pd, npde_tests, npd_tests

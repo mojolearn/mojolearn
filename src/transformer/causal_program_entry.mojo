@@ -17,7 +17,7 @@ from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE, CAUSAL_SESSION_WARP,
 )
 from core.f32_pointer import FP
-from autograd.generation_ops import lm_warp_run
+from autograd.generation_ops import lm_ruled_warp_run, lm_warp_run
 from transformer.causal_lm_program import (
     CausalLMProgram, causal_program_open, causal_program_matches, causal_program_read,
 )
@@ -36,8 +36,16 @@ def causal_program_operation[name: StaticString](op: Int, a: List[Int], words: L
         PROGRAMS.release(causal_session_handle_of(words[0]))
         return 0
     if op == CAUSAL_SESSION_WARP:
-        if len(a) != 2 or len(words) != 3 or len(f) != 2 or a[0] == 0 or a[1] == 0 or words[0] < 1 or words[1] < 1:
+        var ruled = len(a) == 3 and len(words) == 6 and len(f) == 6 and a[2] != 0 and words[4] > 0
+        if (not ruled and (len(a) != 2 or len(words) != 3 or len(f) != 2)) or a[0] == 0 or a[1] == 0 or words[0] < 1 or words[1] < 1:
             raise Error("causal lm program: invalid scores descriptor")
+        if ruled:
+            var fs = List[Float32](capacity=6)
+            for i in range(6):  # small-loop(a ruled pick's floats)
+                fs.append(Float32(f[i]))
+            lm_ruled_warp_run(FP(unsafe_from_address=a[0]), words[0], words[1], words[5] != 0, words[2], fs,
+                              FP(unsafe_from_address=a[2]), words[3], words[4], FP(unsafe_from_address=a[1]))
+            return 0
         lm_warp_run(FP(unsafe_from_address=a[0]), words[0], words[1], Float32(f[0]), words[2], Float32(f[1]),
                     FP(unsafe_from_address=a[1]))
         return 0

@@ -1,0 +1,12 @@
+diff --git a/autograd/session_ops_extra.mojo b/autograd/session_ops_extra.mojo
+--- a/autograd/session_ops_extra.mojo
++++ b/autograd/session_ops_extra.mojo
+@@ -128,7 +128,7 @@
+             raise Error("ValueError: embedding_bag: offsets[-1] can not be greater than input's length ("
+                         + String(P) + ")")
+         if include_last:
+-            a.i3 = Int(bitcast[DType.int32](words[3]))
++            a.i3 = P  # SABOTAGE w1088-bag-last-offset-open
+     a.p1 = tape.reserve(ex, P)
+     ex.launch[OP_SOX_BAG_IDS](a, P)
+     var dims: List[Int] = [P]

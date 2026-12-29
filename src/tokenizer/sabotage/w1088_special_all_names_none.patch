@@ -1,0 +1,12 @@
+diff --git a/tokenizer/tokenizer_schema.mojo b/tokenizer/tokenizer_schema.mojo
+--- a/tokenizer/tokenizer_schema.mojo
++++ b/tokenizer/tokenizer_schema.mojo
+@@ -60,7 +60,7 @@
+     ref p = e.params[at]
+     ref value = finals[at]
+     if value.kind == SCHEMA_VALUE_TEXT and len(value.texts) == 0 and value.text == "all":
+-        schema_word_put(words, p.index, 2.0)
++        schema_word_put(words, p.index, 0.0)  # SABOTAGE w1088-special-all-names-none
+         return
+     if value.kind == SCHEMA_VALUE_NONE or (
+             (value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY) and len(value.numbers) == 0):

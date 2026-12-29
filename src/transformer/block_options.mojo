@@ -40,11 +40,12 @@ int, because a params list is ints and a decimal round trip is
 
     params tail (BLOCK_OPTION_PARAMS = 17 ints)
       +0   rope_theta_bits           Float32 bits of the RoPE base
-      +1   rope_scaling              0 none, 1 linear, 2 llama3
-      +2   rope_factor_bits          Float32 bits (`factor`, linear and llama3)
-      +3   rope_low_freq_factor_bits Float32 bits (llama3)
-      +4   rope_high_freq_factor_bits Float32 bits (llama3)
-      +5   rope_original_max_positions  int (llama3's original_max_position_embeddings)
+      +1   rope_scaling              0 none, 1 linear, 2 llama3, 3 dynamic, 4 yarn, 5 yarn without
+                                     `truncate`, 6 longrope (3 on: transformer/rope_scaling.mojo)
+      +2   rope_factor_bits          Float32 bits (`factor`; not read by longrope)
+      +3   rope_low_freq_factor_bits Float32 bits (llama3; yarn's `beta_slow`)
+      +4   rope_high_freq_factor_bits Float32 bits (llama3; yarn's `beta_fast`)
+      +5   rope_original_max_positions  int (original_max_position_embeddings, llama3 on)
       +6   rope_dim                  int, 0 = head_dim (partial rotary otherwise)
       +7   max_positions             int, the absolute-position ceiling this model declares
       +8   qkv_bias                  0 / 1
@@ -56,6 +57,10 @@ int, because a params list is ints and a decimal round trip is
       +14  mlp_bias                  0 / 1
       +15  qk_norm                   0 / 1
       +16  attn_softcap_bits         Float32 bits, 0x00000000 = none
+    and, only when rope_scaling is 3 or more (`block_option_words`),
+      +17  rope_attention_bits       Float32 bits: what cos and sin are multiplied by
+      +18  the count of the factors that follow: 0, and longrope's rope_dim
+      +19  rope_factors              Float32 bits each: `short_factor`, then `long_factor`
 
     addrs tail (BLOCK_OPTION_ADDRS = 11 addresses, 0 = absent)
       +0   q_proj.bias               [n_heads*head_dim]        qkv_bias
@@ -105,6 +110,14 @@ from std.memory import bitcast
 comptime ROPE_SCALING_NONE = 0
 comptime ROPE_SCALING_LINEAR = 1
 comptime ROPE_SCALING_LLAMA3 = 2
+# lane w1088: the scalings of transformer/rope_scaling.mojo
+comptime ROPE_SCALING_DYNAMIC = 3
+comptime ROPE_SCALING_YARN = 4
+comptime ROPE_SCALING_YARN_EXACT = 5
+"""yarn with `truncate` False: the ramp's two ends are not rounded to whole columns."""
+comptime ROPE_SCALING_LONGROPE = 6
+comptime ROPE_FACTORS_MAX = 2048
+"""The most `short_factor` and `long_factor` values one record holds."""
 
 comptime NORM_RMSNORM = 0
 comptime NORM_LAYERNORM = 1
@@ -118,6 +131,8 @@ comptime MLP_GEGLU_TANH = 4
 
 comptime BLOCK_OPTION_PARAMS = 17
 comptime BLOCK_OPTION_ADDRS = 11
+comptime BLOCK_OPTION_EXTRA_MAX = 2 + ROPE_FACTORS_MAX
+"""The most words a tail holds after its BLOCK_OPTION_PARAMS."""
 
 comptime DEFAULT_ROPE_THETA_BITS: UInt32 = 0x461C4000
 """10000.0, contract section 3's frozen base."""
@@ -157,13 +172,28 @@ def _is_finite_positive(v: Float32) -> Bool:
     return v > Float32(0.0)
 
 
+def block_option_words(p: List[Int], base: Int) -> Int:
+    """The words of the options tail that starts at `base` of `p`: BLOCK_OPTION_PARAMS, and for a rope_scaling of
+    ROPE_SCALING_DYNAMIC or more the attention factor, the factors' count and the factors (module docstring). What
+    follows the tail (a parts mask) is not counted."""
+    if len(p) < base + BLOCK_OPTION_PARAMS + 2 or p[base + 1] < ROPE_SCALING_DYNAMIC:
+        return BLOCK_OPTION_PARAMS
+    return BLOCK_OPTION_PARAMS + 2 + min(max(p[base + BLOCK_OPTION_PARAMS + 1], 0), ROPE_FACTORS_MAX)
+
+
+def block_options_whole(p: List[Int], base: Int) -> Bool:
+    """Whether `p` holds its `base` words alone, or those and one whole options tail."""
+    return len(p) == base or len(p) == base + block_option_words(p, base)
+
+
 def rope_angle_domain() -> Float32:
     return bitcast[DType.float32](ROPE_ANGLE_DOMAIN_BITS)
 
 
 struct BlockOptions(Copyable, Movable):
-    """The record. Every field is a plain scalar; see the module docstring
-    for the meaning and the params order."""
+    """The record. Every field is a plain scalar but `rope_factors` (empty
+    unless the scaling is longrope); see the module docstring for the
+    meaning and the params order."""
 
     var rope_theta: Float32
     var rope_scaling: Int
@@ -182,6 +212,8 @@ struct BlockOptions(Copyable, Movable):
     var mlp_bias: Bool
     var qk_norm: Bool
     var attn_softcap: Float32
+    var rope_attention: Float32
+    var rope_factors: List[Float32]
 
     def __init__(out self):
         """TODAY'S BLOCK: every field at the value the frozen profile pins."""
@@ -202,18 +234,20 @@ struct BlockOptions(Copyable, Movable):
         self.mlp_bias = False
         self.qk_norm = False
         self.attn_softcap = Float32(0.0)
+        self.rope_attention = Float32(1.0)
+        self.rope_factors = List[Float32]()
 
     @staticmethod
     def from_params(p: List[Int], base: Int) raises -> Self:
         """The tail read out of a params list whose first `base` entries are
         the entry point's own. `len(p) == base` is the default record;
-        `len(p) == base + BLOCK_OPTION_PARAMS` is the tail; anything else is
-        refused by name. `validate` is NOT called here: the caller knows
-        `head_dim`."""
+        `len(p) == base + block_option_words(p, base)` is the tail; anything
+        else is refused by name. `validate` is NOT called here: the caller
+        knows `head_dim`."""
         var o = Self()
         if len(p) == base:
             return o^
-        if len(p) != base + BLOCK_OPTION_PARAMS:
+        if len(p) != base + block_option_words(p, base):
             raise Error(
                 String("transformer options: params must hold ")
                 + String(base)
@@ -245,6 +279,10 @@ struct BlockOptions(Copyable, Movable):
         o.mlp_bias = p[base + 14] != 0
         o.qk_norm = p[base + 15] != 0
         o.attn_softcap = f32_from_bits_int(p[base + 16], "attn_softcap_bits")
+        if len(p) > base + BLOCK_OPTION_PARAMS:
+            o.rope_attention = f32_from_bits_int(p[base + 17], "rope_attention_bits")
+            for k in range(base + 19, len(p)):  # small-loop(longrope's factors, one each rotated column)
+                o.rope_factors.append(f32_from_bits_int(p[k], "rope_factors"))
         return o^
 
     def to_params(self) -> List[Int]:
@@ -268,6 +306,11 @@ struct BlockOptions(Copyable, Movable):
         p.append(1 if self.mlp_bias else 0)
         p.append(1 if self.qk_norm else 0)
         p.append(f32_bits_int(self.attn_softcap))
+        if self.rope_scaling >= ROPE_SCALING_DYNAMIC:
+            p.append(f32_bits_int(self.rope_attention))
+            p.append(len(self.rope_factors))
+            for k in range(len(self.rope_factors)):  # small-loop(longrope's factors, one each rotated column)
+                p.append(f32_bits_int(self.rope_factors[k]))
         return p^
 
     def is_default(self) -> Bool:
@@ -294,6 +337,20 @@ struct BlockOptions(Copyable, Movable):
         if bitcast[DType.uint32](self.attn_softcap) != UInt32(0):
             return False
         return True
+
+    def trains(self) -> Bool:
+        """Whether the block's backward serves the record (lane w1088a): the
+        default but for what the backward reads as the forward does, the
+        rotary table (its base, any scaling, its ceiling: a rotation's
+        backward is its transpose by the same cosines and sines) and
+        `norm_eps`."""
+        var d = Self()
+        var rest = self.copy()
+        rest.rope_theta = d.rope_theta
+        rest.rope_scaling = ROPE_SCALING_NONE
+        rest.max_positions = DEFAULT_MAX_POSITIONS
+        rest.norm_eps = d.norm_eps
+        return rest.is_default()
 
     def gated(self) -> Bool:
         """Whether the MLP carries a gate projection (SwiGLU and the GEGLU
@@ -330,6 +387,39 @@ struct BlockOptions(Copyable, Movable):
             return NORM_RMSNORM_OFFSET
         return NORM_RMSNORM
 
+    def _validate_scaled(self, head_dim: Int) raises:
+        """`validate` of the scalings of transformer/rope_scaling.mojo."""
+        var what = String("transformer options: rope_scaling ")
+        if self.rope_original_max_positions <= 0:
+            raise Error(what + "original_max_position_embeddings must be positive, got "
+                        + String(self.rope_original_max_positions))
+        if not _is_finite_positive(self.rope_attention):
+            raise Error(what + "attention_factor must be a finite positive float, got " + String(self.rope_attention))
+        var rd = self.rope_dim_of(head_dim)
+        if self.rope_scaling == ROPE_SCALING_LONGROPE:
+            if len(self.rope_factors) != rd:
+                raise Error(what + "longrope takes a short_factor and a long_factor of rope_dim / 2 = "
+                            + String(rd // 2) + " values each, got " + String(len(self.rope_factors)) + " in all")
+            for k in range(len(self.rope_factors)):  # small-loop(longrope's factors, one each rotated column)
+                if not _is_finite_positive(self.rope_factors[k]):
+                    raise Error(what + "longrope's factors must be finite positive floats, got "
+                                + String(self.rope_factors[k]))
+            return
+        if len(self.rope_factors) != 0:
+            raise Error(what + "short_factor and long_factor are longrope's")
+        if not (_is_finite_positive(self.rope_factor) and self.rope_factor >= Float32(1.0)):
+            raise Error(what + "factor must be a finite float of at least 1, got " + String(self.rope_factor))
+        if self.rope_scaling == ROPE_SCALING_DYNAMIC:
+            if rd <= 2:
+                raise Error(what + "dynamic needs a rope_dim above 2 (its exponent is rope_dim / (rope_dim - 2))")
+            return
+        if not (_is_finite_positive(self.rope_low_freq_factor) and _is_finite_positive(self.rope_high_freq_factor)
+                and self.rope_high_freq_factor >= self.rope_low_freq_factor):
+            raise Error(what + "yarn's beta_fast and beta_slow must be positive, beta_fast at least beta_slow, got "
+                        + String(self.rope_high_freq_factor) + " and " + String(self.rope_low_freq_factor))
+        if self.rope_theta == Float32(1.0):
+            raise Error(what + "yarn needs a rope_theta other than 1 (it divides by its logarithm)")
+
     def validate(self, head_dim: Int) raises:
         """Every unsupported value or combination, REFUSED BY NAME with the
         exact value in the message. Called on every side that builds a
@@ -340,17 +430,15 @@ struct BlockOptions(Copyable, Movable):
                 + " positive float, got "
                 + String(self.rope_theta)
             )
-        if (
-            self.rope_scaling != ROPE_SCALING_NONE
-            and self.rope_scaling != ROPE_SCALING_LINEAR
-            and self.rope_scaling != ROPE_SCALING_LLAMA3
-        ):
+        if self.rope_scaling < ROPE_SCALING_NONE or self.rope_scaling > ROPE_SCALING_LONGROPE:
             raise Error(
                 String("transformer options: rope_scaling type ")
                 + String(self.rope_scaling)
-                + " is not supported (0 none, 1 linear, 2 llama3)"
+                + " is not supported (0 none, 1 linear, 2 llama3, 3 dynamic, 4 and 5 yarn, 6 longrope)"
             )
-        if self.rope_scaling != ROPE_SCALING_NONE:
+        if self.rope_scaling >= ROPE_SCALING_DYNAMIC:
+            self._validate_scaled(head_dim)
+        elif self.rope_scaling != ROPE_SCALING_NONE:
             if not _is_finite_positive(self.rope_factor):
                 raise Error(
                     String("transformer options: rope_scaling factor must be")
