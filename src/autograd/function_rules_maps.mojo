@@ -68,7 +68,7 @@ from autograd.function_rule_kit import (
 from autograd.function_rules_sphere import fn_arc_rule, fn_harmonic_rule  # lane w1097
 from autograd.function_rules_expr import RuleGraph, rule_build, rule_diff, rule_cut, ROW_LINE_MOST
 
-#: the rules' numbers in the table of autograd/function_rules.mojo: 8968 .. 8989 (all are taken; 8956 .. 8967 are free)
+#: the rules' numbers in the table of autograd/function_rules.mojo: 8968 .. 8989 (all are taken)
 comptime FN_RULE_MAPS_FIRST = 8968
 comptime _ARC = 8968        # spatial.geometric_slerp (autograd/function_rules_sphere.mojo, lane w1097)
 comptime _HARMONIC = 8969   # special.sph_harm_y (the same)

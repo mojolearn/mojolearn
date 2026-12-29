@@ -1,0 +1,9 @@
+diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
+--- a/autograd/member_rules_smooth.mojo
++++ b/autograd/member_rules_smooth.mojo
+@@ -479,3 +479,4 @@
+         else:
+-            _give_one(r, nugget, g)
++            var twice = r.backward.scale(g, Float32(2))  # SABOTAGE w1097a-nugget-twice (audit w1097a): the nugget counts twice
++            _give_one(r, nugget, twice)
+     if model == "nugget":  # (nugget + psill at every h; its covariance is 0)

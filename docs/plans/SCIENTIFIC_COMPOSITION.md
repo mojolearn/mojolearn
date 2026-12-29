@@ -1017,7 +1017,15 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   kernel's own `eval_gradient`. Verify tests: `verify_lanes.d/composition_w1097.json`.
 - **A setting that is a tensor (lane w1097).** `{"@new": {"psill": {"@value": 0}}}` (autograd/member_node.mojo). Rules read
   VariogramModel's psill, range and nugget and a kernel's theta; a backward that needs any other setting, or the settings
-  of a model that was then fitted, is refused by name.
+  of a model that was then fitted, is refused by name. A kernel's theta and its rows may move together: the rule is bound
+  once, each free number read at its place in theta (audit w1097a).
+- **Derivatives under another name (audit w1097a, 2026-12-29; not compiled, not run).** Refused though the library had them:
+  the laws' median, support, interval and stats; a layer's function whose `_backward` stands beside it; the options and their
+  Greeks; `optimize.rosen`; running sums and products; the functions and `fit_transform` that scale rows by themselves; two
+  covariances, an area, a divergence; a kernel's `diag`. autograd/function_rules_served.mojo and lines in the tables of
+  function_rules_quantiles.mojo and member_rules.mojo; verify tests `verify_lanes.d/composition_w1097a.json`. What stays
+  refused, by the mechanism each group needs: `special` and complex pairs, the matrix functions of `linalg`, filters'
+  designs, order statistics (the forward has to say which element it picked), solvers at an active set, forecasts.
 - **The session's silent zeros (lane w1097's inventory).** No function or estimator node had one; eleven operations of the
   Session did. The parameters of `gamma_sample` and `poisson_sample` now refuse at the backward that needs them; the
   counts of the three count likelihoods and the weights of the losses refuse at the call, as PyTorch's losses do.

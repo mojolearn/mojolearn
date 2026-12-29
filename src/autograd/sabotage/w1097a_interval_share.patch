@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
+--- a/autograd/function_rules_quantiles.mojo
++++ b/autograd/function_rules_quantiles.mojo
+@@ -514,3 +514,3 @@
+                 if asked_as == _INTERVAL:  # (dq / dc)
+-                    var share = a.g.number(-0.5 if call.output == 0 else 0.5)
++                    var share = a.g.number(-1.0 if call.output == 0 else 1.0)  # SABOTAGE w1097a-interval-share (audit w1097a): the confidence moves an end by itself, not by its half
+                     slope = a.g.mul(share, slope)

@@ -901,6 +901,107 @@ def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) rai
     return True
 
 
+def _diagonal_moves(k: KernelNode) -> Bool:
+    """Whether the value of a kernel object without kernels inside at a row and itself moves with the row: that of a kernel of
+    distances, directions or shares is a constant."""
+    if k.name == "PairwiseKernel":
+        var kind = _pairwise(k).kind
+        return kind == "linear" or kind == "poly" or kind == "sigmoid"
+    return k.name == "DotProduct"
+
+
+def _diagonal_value(mut p: RuleProgram, tree: List[KernelNode], at: Int, x: Int, mut read_of: KernelRead) raises -> Int:
+    """The object's own `diag` of the rows x, (n, 1)."""
+    var made = read_of.made(p, tree[at])
+    var words = fn_node_words(tree[at].name + ".diag", String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"))
+    var line = p.node(OPS_FUNCTION, [made, x], words, List[Float32](), ShapeN.of([p.dim(x, 0)]))
+    return p.reshape(line, [p.dim(x, 0), 1])
+
+
+def _diagonal_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, x: Int, mut read_of: KernelRead) raises -> Int:
+    """The gradient of the rows x under the gradient `w`, (n, 1), of K(x_i, x_i); -1: that is a constant. With t = |x|^2,
+    dt / dx = 2 x: DotProduct 1; of a PairwiseKernel linear 1, poly 3 g (g t + 1)^2, sigmoid g (1 - K^2)."""
+    ref k = tree[at]
+    if k.name == "Sum" or k.name == "Product":
+        var first = w
+        var second = w
+        if k.name == "Product":
+            var one = _diagonal_value(p, tree, k.inside[0], x, read_of)
+            var two = _diagonal_value(p, tree, k.inside[1], x, read_of)
+            first = p.mul(w, two)
+            second = p.mul(w, one)
+        var a = _diagonal_pull(p, tree, k.inside[0], first, x, read_of)
+        var b = _diagonal_pull(p, tree, k.inside[1], second, x, read_of)
+        if a < 0 or b < 0:
+            return max(a, b)
+        return p.add(a, b)
+    if k.name == "Exponentiation":
+        var weight = p.scale(w, Float32(k.numbers[0]))
+        if k.numbers[0] > 1.0:
+            var inner = _diagonal_value(p, tree, k.inside[0], x, read_of)
+            var less = p.whole_power(inner, Int(k.numbers[0]) - 1)
+            weight = p.mul(weight, less)
+        return _diagonal_pull(p, tree, k.inside[0], weight, x, read_of)
+    if not _diagonal_moves(k):
+        return -1
+    var slope = w
+    if k.name == "PairwiseKernel":
+        var named = _pairwise(k)
+        if named.kind == "poly":
+            var squares = p.mul(x, x)
+            var t = p.sum(squares, [1])
+            var scaled = p.scale(t, Float32(named.gamma))
+            var by = p.number(scaled, Float32(named.offset))
+            var base = p.add(scaled, by)
+            var less = p.whole_power(base, named.degree - 1)
+            var part = p.mul(w, less)
+            slope = p.scale(part, Float32(named.gamma * Float64(named.degree)))
+        elif named.kind == "sigmoid":
+            var value = _diagonal_value(p, tree, at, x, read_of)
+            var square = p.mul(value, value)
+            var one = p.number(square, Float32(1))
+            var less = p.sub(one, square)
+            var part = p.mul(w, less)
+            slope = p.scale(part, Float32(named.gamma))
+    var pulled = p.mul(x, slope)
+    return p.scale(pulled, Float32(2))
+
+
+def member_diagonal_rule(call: RuleCall, mut r: RuleBuild, x: Int) raises -> Bool:
+    """The rule of a kernel object's `diag` (audit w1097a): K(x_i, x_i) in the rows, a column a kernel for a CompoundKernel's."""
+    if call.named("@fit"):  # (theta: `__call__` has its derivative)
+        return member_setting_refuse(call, r)
+    if call.complex or call.in_shapes[x].ndim != 2:
+        return False
+    var name = String(call.name[byte=:call.name.find(".")])
+    var trees = List[List[KernelNode]]()
+    var roots = List[Int]()
+    if not _call_trees(call, name, trees, roots):
+        return False
+    var n = call.in_shapes[x].d[0]
+    var kernels = len(roots)
+    if call.out_shape.count() != n * kernels:
+        return False
+    for k in range(kernels):  # small-loop(a compound's kernels; one for every other object)
+        if not _served(trees[k], call.in_shapes[x].d[1]):
+            return False
+        for j in range(len(trees[k])):  # small-loop(a kernel's objects)
+            if trees[k][j].name == "Exponentiation" and not _whole(trees[k][j].numbers[0]):
+                return False
+    var given = r.keep_input(x)
+    var g = r.gradient()
+    ref p = r.backward
+    var table = p.reshape(g, [n, kernels])
+    for k in range(kernels):  # small-loop(as above)
+        var one = p.narrow(table, 1, k, 1)
+        var read_of = KernelRead(given, given, True, len(trees[k]))
+        var back = _diagonal_pull(p, trees[k], roots[k], one, given, read_of)
+        if back >= 0:
+            r.give(x, back)
+    r.give_zero(x)  # (where every kernel's value at a row and itself is a constant)
+    return True
+
+
 def _call_trees(call: RuleCall, name: String, mut trees: List[List[KernelNode]], mut roots: List[Int]) raises -> Bool:
     """The object whose method the call is, one tree; a CompoundKernel's kernels, one each, from the list its value carries
     (autograd/member_kernel_text.mojo `member_kernel_list_text`). False: one of them has no rule."""
