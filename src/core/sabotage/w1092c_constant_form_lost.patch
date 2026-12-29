@@ -1,0 +1,12 @@
+diff --git a/core/dummy_constant_text.mojo b/core/dummy_constant_text.mojo
+--- a/core/dummy_constant_text.mojo
++++ b/core/dummy_constant_text.mojo
+@@ -32,7 +32,7 @@
+     """One number of a constant of form `form`, as Python prints it."""
+     if (form & DUMMY_FORM_BOOL) != 0:
+         return String("True") if v != 0.0 else String("False")
+-    if (form & DUMMY_FORM_FLOAT) != 0 or not (v > -9.2e18 and v < 9.2e18):
++    if not (v > -9.2e18 and v < 9.2e18):  # SABOTAGE w1092c-constant-form-lost: a float is printed as an integer
+         return schema_float_repr(v)
+     return String(Int(v))
+

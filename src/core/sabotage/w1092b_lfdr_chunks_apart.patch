@@ -1,0 +1,14 @@
+diff --git a/core/lfdr_words.mojo b/core/lfdr_words.mojo
+--- a/core/lfdr_words.mojo
++++ b/core/lfdr_words.mojo
+@@ -140,8 +140,8 @@
+                 fall = s
+                 leave = i
+                 after = True
+-    if enter > leave or (enter == leave and before and after and dle(rise, fall)):
+-        return
++    enter = 0  # SABOTAGE w1092b-lfdr-chunks-apart: each chunk keeps every corner of its own hull
++    leave = h - 1
+     w[unsafe_offset=LF_FIRST * nc + c] = UInt64(enter)
+     w[unsafe_offset=LF_LAST * nc + c] = UInt64(leave)
+

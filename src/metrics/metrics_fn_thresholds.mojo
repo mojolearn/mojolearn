@@ -52,9 +52,9 @@ from metrics.metric_lent import CurveLent, MetricLent, metric_check_weights
 from metrics.metrics_fn_kept import fn_kept_open, fn_kept_buffer, fn_code_input
 from metrics.metrics_fn_lent import fn_answers_there, fn_lab_of, fn_unit_range  # lane w911: arrays lent on the device
 from metrics.metrics_fn_labels import (
-    FnClasses, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_curve_pos, fn_flag_table,
-    fn_list_text,
+    FnClasses, fn_label_cols, fn_refuse_matrix, fn_curve_pos, fn_flag_table, fn_list_text,
 )
+from metrics.metrics_fn_multilabel import fn_refuse_true_columns, fn_refuse_true_format
 from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, FA_TRUE, FA_PRED, FA_WEIGHTS, FA_POS_TEXT, FA_DICT_VALUES, FA_DICT_KEYS, FI_N,
     FI_TRUE_DTYPE, FI_POS, FI_COLS, FI_POS_LENGTH, FI_TRUE_COLS, FI_TRUE_RANK, FI_CHOICE, FI_K, FI_BATCH,
@@ -129,8 +129,8 @@ def fn_cm_thresholds(a: FnWords, q: FnWords) raises -> Int:
     if not a[unsafe_offset=FA_PRED]:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     # `type_of_target`: binary, or multiclass with a pos_label (roc_curve's order: the multilabel refusal, the rank)
-    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", caller)
-    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
+    fn_refuse_true_format(a, q)
+    fn_refuse_matrix(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     if lab.classes.count() > 2 and not fn_given(q, FI_POS_GIVEN):
         raise Error("ValueError: multiclass format is not supported")
@@ -315,8 +315,8 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
                     + "metric_params)")
     # `_sort_inputs_and_compute_classification_thresholds`: the 1-D rules; the thresholded predictions are 0 and 1,
     # so the metric reads y_true's classes as 0 and 1 (its default pos_label 1)
-    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", caller)
-    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
+    fn_refuse_true_columns(q)
+    fn_refuse_matrix(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     # scikit-learn calls the metric on y_true as given and the int predictions 0 / 1 (audit w550-a6a: its own words
     # where it refuses that pair; the multiclass forms it computes for other labels are not computed from two counts)

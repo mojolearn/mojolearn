@@ -9,5 +9,5 @@ index 314548980d..7c686bfcfc 100644
 +        comptime if TARGET_COLUMN == 8:  # (COLUMN_CPU) SABOTAGE leiden-cpu (lane leiden-umap-1): the refinement gain drops its null-model term, the CPU bindings only
 +            gain = ftz(identical_div(kc, m))
          comptime if DIR:
-             gain = _add(gain, _ldd_null(_ldd_tot(g, D_R, c), _fs(g, D_F).load(u), g.x0, den))
+             gain = _add(gain, _ldd_null(dr, delta, g.x0, den))
          if gain > best_gain:

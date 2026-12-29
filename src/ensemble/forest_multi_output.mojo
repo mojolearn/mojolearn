@@ -23,11 +23,12 @@ output's would be) and makes, per row and output, the first-max class among that
 each output's `k_o` columns side by side (`multi_output_compact`: (n, sum k_o), every output's columns in turn, the
 core's multi-output predict_proba layout, cut per output by `n_classes_per_output_`).
 
-THE LIMIT, refused in words before any image is called (`multi_output_admit`), a capacity of the builder, never a
-size picked from data: the leaf's `n_outputs * stride` planes fit the builder's leaf histogram
-(`MULTI_OUTPUT_PLANES_MAX`, the leaf kernel's LEAF_SMEM_MAX_OUTPUTS, ensemble/decisiontree/batched_levelalgo/kernels/
-builder_kernels_impl.mojo: the same cap a single-output fit's class count has; the host column refuses the same count
-so both columns serve the same fits). Beyond it, only memory: the rows x n_outputs codes buffer's allocation.
+THE LIMIT, refused in words before any image is called (`multi_output_admit`): the planes of a leaf are counted in a
+Float32 word of the builder (`label_scale` carries the stride, multi_output_objective.mojo), exact to 2^24
+(`MULTI_OUTPUT_PLANES_MAX`; the host column refuses the same count so both columns serve the same fits). Below it only
+memory bounds a fit: a leaf of more planes than the leaf kernel's shared histogram keeps its bins in device memory
+(THE WIDE LEAF, ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo; audit w1092b, which lifted
+the 1,024 that stood here).
 
 Parallel: the row indices, the code check, the argmax and the compaction split rows over the host workers. Serial by
 nature: the admission (a few words per fit).
@@ -35,9 +36,8 @@ nature: the admission (a few words per fit).
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
-#: The most class planes a leaf holds: the leaf kernel's shared histogram (`LEAF_SMEM_MAX_OUTPUTS` = 1024,
-#: ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo). Change both together.
-comptime MULTI_OUTPUT_PLANES_MAX = 1024
+#: The most values a leaf holds: 2^24, the last count of the Float32 word that carries the stride (module note).
+comptime MULTI_OUTPUT_PLANES_MAX = 16777216
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]

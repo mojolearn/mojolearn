@@ -39,10 +39,9 @@ comptime _Q_REPS = 36
 comptime _Q_SEED = 37
 comptime _Q_SEED_GIVEN = 38
 
-#: the words a batch of replicates holds at most, and the most observations (the program's matrices are some 44 n^2 words of the 2^31
-#: an arena addresses)
+#: the words a batch of replicates holds at most. (The observations are bounded by the program's words alone: its matrices are some
+#: 44 n^2 of the 2^31 it numbers, and `EncProgram.check_bound` refuses more in words)
 comptime _BATCH_WORDS = 1 << 25
-comptime _MOST = 6000
 comptime _MOST_REPS = 1 << 27
 
 
@@ -149,8 +148,6 @@ def multiscale_graphcorr_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if reps < 0 or reps > _MOST_REPS:
         raise Error("ValueError: Number of reps must be an integer greater than 0.")
     var n = xs[0] + (ys[0] if two else 0)
-    if n > _MOST:
-        raise Error("ValueError: multiscale_graphcorr: at most " + String(_MOST) + " observations, got " + String(n))
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [xa.address, ya.address]
     var x = enc_input(prog, 2 * xa.count(), 0)

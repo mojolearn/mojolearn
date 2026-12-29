@@ -188,9 +188,18 @@ def case_spearman(entry: NativeDescriptorCall) raises:
     var x: List[Float32] = [1.0, 2.0, 3.0, 4.0]
     var down: List[Float32] = [8.0, 4.0, 2.0, 1.0]
     var up: List[Float32] = [0.5, 1.0, 1.5, 9.0]
-    var s_down = native_descriptor_call(entry, XL_OP_SPEARMAN, [_addr_f32(x), _addr_f32(down)], [4], List[Float64]())
-    var s_up = native_descriptor_call(entry, XL_OP_SPEARMAN, [_addr_f32(x), _addr_f32(up)], [4], List[Float64]())
+    # the doubled ranks less their mean 3 are -3, -1, 1, 3: every sum is 20 or, of the falling pair, -20, whose two words
+    # are -1 and 2^32 - 20
+    var words = List[Int64](length=6, fill=Int64(0))
+    var at = Int(words.unsafe_ptr())
+    var s_down = native_descriptor_call(entry, XL_OP_SPEARMAN, [_addr_f32(x), _addr_f32(down), at], [4], List[Float64]())
+    var falling: List[Int64] = [-1, 4294967276, 0, 20, 0, 20]
+    require(words == falling, "spearman: the falling pair's sums")
+    var s_up = native_descriptor_call(entry, XL_OP_SPEARMAN, [_addr_f32(x), _addr_f32(up), at], [4], List[Float64]())
+    var rising: List[Int64] = [0, 20, 0, 20, 0, 20]
+    require(words == rising, "spearman: the rising pair's sums")
     require(s_down == -1 and s_up == 1, "spearman: " + String(s_down) + ", " + String(s_up))
+    _ = len(words)  # written through its address above
     _ = x
     _ = down
     _ = up

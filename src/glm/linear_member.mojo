@@ -123,8 +123,12 @@ from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_READ
 from glm.ridge_named_run import (
     RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SPARSE_CG, RIDGE_SOLVER_SVD,
-    ridge_named_run, ridge_solver_named,
+    ridge_named_run, ridge_named_there, ridge_solver_named,
 )
+# lane w1090h: a named solver's X, y and weights in slots, and the notice of the one that takes them home
+from core.member_device_io import member_handoff_finite, member_word_view
+from core.member_notice_code_ridge_home import MEMBER_NOTICE_RIDGE_HOME
+from core.ridge_home_words import RIDGE_HOME_LINEAR, RIDGE_HOME_RIDGE
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -308,24 +312,34 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     slot[].notices = List[Float64]()
     slot[].solver = List[Float64]()
     slot[].iterations = List[Float64]()
-    # (lane w1090; lane w1090c) targets and weights in slots are read there by every route but the three named solvers,
-    # which read host words (glm/ridge_named_run.mojo: 'svd', 'lsqr', 'sparse_cg', and LinearRegression's several targets
-    # by 'svd'): for those alone y and the weights come home, once and counted. The weighted Ridge routes read y and the
-    # weights as ONE block: it is laid out on the device from the two slots (`member_handoff_block`), where lane w1090
-    # brought y home to join them; LinearRegression's weighted fit reads the two words apart (glm/impl/ols_prep_device.mojo)
+    # (lane w1090; lane w1090c; lane w1090h) targets and weights in slots are read there by every route. Of the three named
+    # solvers (glm/ridge_named_run.mojo) 'svd' and 'sparse_cg' read X, y and the weights where they lie, as
+    # LinearRegression's several targets by 'svd' do (`ridge_named_there`: one capability call, asked only by a named fit
+    # handed a slot); 'lsqr' takes host words: for it alone they come home, once and counted, and the fit says so
+    # (MEMBER_NOTICE_RIDGE_HOME). Before lane w1090h all three brought y and the weights home and read X out of its slot,
+    # silently. The weighted Ridge routes read y and the weights as ONE block: it is laid out on the device from the two
+    # slots (`member_handoff_block`), where lane w1090 brought y home to join them; LinearRegression's weighted fit reads
+    # the two words apart (glm/impl/ols_prep_device.mojo)
     var y_words = List[Float32]()
     var w_words = List[Float32]()
     var block = MemberLeft(MemberHandoff())
     var joined = 0
     if ridge_solver_named(named):
-        member_y_home(call, y_words)
-        if weights < 0:
-            member_w_home(call, w_words)
-            weights = call[].weights.data
+        var home = False
+        if call[].x.data < 0 or call[].y.data < 0 or weights < 0:
+            home = not ridge_named_there(named, route)
+        if home:
+            member_y_home(call, y_words)
+            if weights < 0:
+                member_w_home(call, w_words)
+                weights = call[].weights.data
         slot[].code = named if slot[].ridge else RIDGE_SOLVER_AUTO  # (solver_ is Ridge's, as below)
-        _fit_named(slot, call, weights, named)
+        _fit_named(slot, call, weights, named, home)
         _ = len(y_words)
         _ = len(w_words)
+        if home:
+            member_notice_add(slot[].notices, MEMBER_NOTICE_RIDGE_HOME,
+                              Float64(RIDGE_HOME_RIDGE if slot[].ridge else RIDGE_HOME_LINEAR), Float64(named))
         return
     if (weights != 0 and (call[].y.data < 0 or weights < 0)
             and (slot[].ridge or call[].y.cols > 1 or named != RIDGE_SOLVER_AUTO)):
@@ -454,24 +468,28 @@ def _fit_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
 
 
 def _fit_named(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
-               call: MutPointer[MemberCall, MutUntrackedOrigin], weights: Int, solver: Int) raises:
+               call: MutPointer[MemberCall, MutUntrackedOrigin], weights: Int, solver: Int, home: Bool) raises:
     """Ridge by the solver the caller names, 'svd', 'lsqr' or 'sparse_cg' (glm/ridge_named_run.mojo; lane w768a), on any
-    target count; LinearRegression on several targets by 'svd' without a penalty (lane w935a). The solvers read host
-    words, so a fold's or a hand-off's X (THE FOLD X WORD) is read out of its slot once: only a fit that names one of
-    them pays it."""
+    target count; LinearRegression on several targets by 'svd' without a penalty (lane w935a). `home` (lane w1090h): the
+    solver takes host words here ('lsqr'; `_fit_whole` asked `ridge_named_there`), so a fold's or a hand-off's X (THE FOLD
+    X WORD) is read out of its slot once, as its y and weights were by the caller; otherwise X, y and the weights go on as
+    the words they are and a deferred finite test of an X in a slot is made on the device (one status word home)."""
     var rows = call[].x.rows
     var cols = call[].x.cols
     var targets = call[].y.cols
     var x = call[].x.data
     var held = List[Float32]()
-    if x < 0:
+    if x < 0 and home:
         held = List[Float32](unsafe_uninit_length=rows * cols)
         x = Int(held.unsafe_ptr())
         var dst: List[Int] = [x]
         var words: List[Int] = [fold_x_slot(call[].x.data), rows * cols]
         _ = xp_transport_call(member_fold_store(call), XP_DEV_READ, dst, words)
     if _x_untested(call):
-        if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x), rows * cols):
+        if x < 0:
+            if not member_handoff_finite(call[].route, member_word_view(x, rows, cols)):
+                _refuse_x(_name(slot[].ridge))
+        elif not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x), rows * cols):
             _refuse_x(_name(slot[].ridge))
     slot[].state = LinearModelState()
     slot[].coef = List[Float32](length=targets * cols, fill=0.0)

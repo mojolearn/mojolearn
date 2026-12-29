@@ -1,0 +1,12 @@
+diff --git a/transformer/generation_rules.mojo b/transformer/generation_rules.mojo
+--- a/transformer/generation_rules.mojo
++++ b/transformer/generation_rules.mojo
+@@ -381,7 +381,7 @@
+                      top_p: Float32, top_h: Float32, sums: Bool):
+     """`sampling_total_unit`, and the second tree's root. Top-h shortens the row's keep first: the ranks top_k left and it
+     does not are never read again, their sums past every prefix that is."""
+-    if top_h > 0:
++    if top_h > 1:  # SABOTAGE w1088b-cut-top-h-lost
+         var at = sampling_row_word(b, v, r, SAMPLE_RW_KEEP)
+         _sti(work, at, min(_ldi(work, at), _top_h_cut(logits, ids, r, v, lp, temperature, top_h)))
+     sampling_total_unit(r, work, b, v, top_p)

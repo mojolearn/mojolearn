@@ -111,7 +111,6 @@ from core.member_digest import member_digest_hex, member_training_digest_hex
 from core.member_state_ops import (
     member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
     member_state_construction_notices, member_state_complex_notices,
-    member_state_y_column, member_state_y_column_notice,  # lane old-python-core r3 MY: a RESULT fit's column y
     member_state_fit_result,  # lane thin3-core: the RESULT fit's one body (the Mojo API's Member calls it too)
     member_state_new, member_state_clone,  # lane thin4-core: the raw NEW and the clone, one body with the Mojo API
 )

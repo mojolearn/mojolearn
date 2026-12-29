@@ -202,7 +202,7 @@ def svc_fit_host(
     param.epsilon = 0.0
     param.svmType = C_SVC
     param.verbosity = 0
-    check_rung1_scope(param, kp, False)
+    check_rung1_scope(param, kp)
 
     var ctx = _family_ctx()
     var card = IdentityTrace()
@@ -292,7 +292,7 @@ def svc_fit_host_borrowed[SLOTS: Bool = False](
     param.svmType = C_SVC if nu == 0.0 else NU_SVC
     param.nu = nu
     param.verbosity = 0
-    check_rung1_scope(param, kp, False)
+    check_rung1_scope(param, kp)
 
     var ctx = query_context(fold, _family_ctx())
     var card = IdentityTrace()
@@ -604,7 +604,7 @@ def svr_fit_host_borrowed[SLOTS: Bool = False](
     param.svmType = EPSILON_SVR if nu == 0.0 else NU_SVR
     param.nu = nu
     param.verbosity = 0
-    check_rung1_scope(param, kp, False)
+    check_rung1_scope(param, kp)
 
     var ctx = query_context(fold, _family_ctx())
     var card = IdentityTrace()

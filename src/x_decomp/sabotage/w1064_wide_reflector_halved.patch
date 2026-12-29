@@ -11,10 +11,10 @@ diff --git a/x_decomp/svd_full.mojo b/x_decomp/svd_full.mojo
 diff --git a/x_decomp/pca_full_oracle.mojo b/x_decomp/pca_full_oracle.mojo
 --- a/x_decomp/pca_full_oracle.mojo
 +++ b/x_decomp/pca_full_oracle.mojo
-@@ -421,5 +421,5 @@
-                 partials[t] = acc
-             var head = own[j]
--            var td = ftz(tau * ftz(head + host_halving_sum(partials)))
-+            var td = ftz(Float32(0.5) * tau * ftz(head + host_halving_sum(partials)))  # SABOTAGE w1064-wide-reflector-halved: half of each reflection
-             own[j] = ftz(head - td)
-             for row in range(j + 1, n):
+@@ -410,5 +410,5 @@
+                     partials[t] = acc
+                 var head = own[j]
+-                var td = ftz(tau * ftz(head + host_halving_sum(partials)))
++                var td = ftz(Float32(0.5) * tau * ftz(head + host_halving_sum(partials)))  # SABOTAGE w1064-wide-reflector-halved: half of each reflection
+                 own[j] = ftz(head - td)
+                 for row in range(j + 1, n):

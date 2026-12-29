@@ -148,7 +148,6 @@ def svc_fit(
     kp: KernelParams,
     mut card: IdentityTrace,
     mut trace: SmoTrace,
-    has_sample_weight: Bool = False,
     kernel_tile_byte_limit: Int = 1 << 30,
     block_solve_threads: Int = 0,
     record_iterations: Bool = False,
@@ -157,7 +156,8 @@ def svc_fit(
     plan: DevicePlan = plan_for_single(),
 ) raises -> SvmModel:
     """`svcFit(handle, input, n_rows, n_cols, labels, param, kernel_params,
-    model, sample_weight)`. Returns the model (host); `trace` receives the
+    model)` of a host X, unweighted (the per-row bounds are `svc_fit_borrowed`'s
+    `c_rows`). Returns the model (host); `trace` receives the
     iteration record (empty unless `record_iterations`)."""
     if n_cols <= 0:
         raise Error("Parameter n_cols: number of columns cannot be less than one")
@@ -165,7 +165,7 @@ def svc_fit(
         raise Error("Parameter n_rows: number of rows cannot be less than one")
     if len(x_host) != n_rows * n_cols or len(labels_host) != n_rows:
         raise Error("svc_fit: x / labels sizes do not match n_rows x n_cols")
-    check_rung1_scope(param, kp, has_sample_weight)
+    check_rung1_scope(param, kp)
     check_kernel_shape(kp, n_rows, n_cols)
     # DEVIATION 636 (row 39, FACT 2): no NaN/inf may enter; see svm_parameter.mojo
     check_finite_list(x_host, "X")
@@ -275,7 +275,7 @@ def svc_fit_borrowed[SLOTS: Bool = False](
             raise Error("svc_fit: x / labels sizes do not match n_rows x n_cols")
     if x_addr == 0 and not fold.active():
         raise Error("svc_fit: X has a null address")
-    check_rung1_scope(param, kp, False)
+    check_rung1_scope(param, kp)
     check_kernel_shape(kp, n_rows, n_cols)
     # TOMBSTONE: check_finite_device on the fit X (synchronising first-non-finite scan, DEVIATION 636 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
     var qx = svm_fit_device_x(ctx, x_addr, fold, n_rows, n_cols, kp, scale_gamma)

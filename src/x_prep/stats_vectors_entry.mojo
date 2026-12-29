@@ -56,6 +56,7 @@ from x_prep.stats_vectors_many import (
 )
 from x_prep.stats_vectors import (
     SH_CHECK, SH_COLUMN, SH_COUNT_DRAW, SH_COVARIANCE, SH_COUNTS, SH_CUBE, SH_CUBE_ADD, SH_CUBE_MEAN, SH_CUBE_SINGULAR, SH_EIGEN, SH_ELLIPTIC, SH_ELLIPTIC_DRAW,
+    SH_JACOBI, SHJ_CHECK, SHJ_COLUMNS, SHJ_END, SHJ_REACH, SHJ_ROWS, SHJ_START, SHJ_TURN,
     SH_ELLIPTIC_ENTROPY, SH_ENTROPY, SH_ENTROPY_TERM, SH_FISHER, SH_FISHER_DRAW, SH_FISHER_FIT, SH_FISHER_HEIGHT,
     SH_FISHER_NORM, SH_FISHER_SUM, SH_FISHER_UNIT, SH_FLAGS, SH_GAMMA_DRAW, SH_LOGDET, SH_MASS, SH_MATRIX, SH_MOMENT,
     SH_NORMAL, SH_OWN, SH_PIVOT, SH_ROOTS, SH_ROWS, SH_RUN, SH_RUNS, SH_SHARE, SH_SHIFTS, SH_SQUARE,
@@ -92,13 +93,18 @@ comptime _DIRICHLET = 2
 comptime _MULTINOMIAL = 3
 comptime _HYPERGEOM = 5
 
-#: the largest dimension of a covariance, of one taken apart by rotations and of the normal integral, and the largest number
-#: of components
-comptime _MAX_DIM = 4096
-comptime _MAX_SINGULAR = 128
-comptime _MAX_CUBE = 256
+#: WHAT BOUNDS A COVARIANCE'S DIMENSION is the program's 2^31 words alone (`EncProgram.check_bound`, which says so): the caps
+#: that stood here (4,096; 128 with allow_singular; 256 in cdf) kept one unit's work short and are now the sizes above which
+#: that work is cut into more stages (audit w1092b).
+#: the most dimensions whose rotations are one unit, and the sweeps staged of a larger matrix's (a handful are taken)
+comptime _EIGEN_UNIT = 128
+comptime _EIGEN_SWEEPS = 20
+#: the most dimensions of a normal integral whose units take SH_RUN points each, and the most stages one integral is
+comptime _CUBE_UNIT = 256
+comptime _CUBE_STAGES = 1048576
 #: the most points of one box's integral (maxpts)
 comptime _MAX_INTEGRAND = 4294967296
+#: the largest number of components
 comptime _MAX_COMPONENTS = 1048576
 #: the most counts a multinomial entropy sums over
 comptime _MAX_TRIALS = 1073741824.0
@@ -159,10 +165,31 @@ def _factored(mut prog: EncProgram, src: Int, form: Int, n: Int, singular: Bool,
     if singular:
         var vectors = prog.work(2 * n * n)
         var scale = prog.work(2 * n)
-        prep_program_stage(prog.program, SH_EIGEN, 1, matrix, n, vectors, det, scale)
+        if n > _EIGEN_UNIT:
+            _rotations(prog, matrix, n, vectors, det, scale)
+        else:
+            prep_program_stage(prog.program, SH_EIGEN, 1, matrix, n, vectors, det, scale)
         return _Factor(vectors, det, scale)
     _columns(prog, matrix, src, form, n, det, semidefinite)
     return _Factor(matrix, det, 0)
+
+
+def _rotations(mut prog: EncProgram, matrix: Int, n: Int, vectors: Int, det: Int, scale: Int):
+    """(audit w1092b) SH_EIGEN for a matrix of more than _EIGEN_UNIT dimensions: every sweep is the n - 1 rounds of a round robin,
+    whose n / 2 rotations turn side by side, three stages a round. All the sweeps are staged; the units after the one that found
+    nothing to turn return at once, so nothing is read between them."""
+    var room = prog.work(4 * n)
+    var done = prog.work(2)
+    var pairs = (n + 1) // 2
+    prep_program_stage(prog.program, SH_JACOBI, n * n, SHJ_START, matrix, n, vectors, room, done)
+    for _ in range(_EIGEN_SWEEPS):  # driver-loop: over the sweeps
+        prep_program_stage(prog.program, SH_JACOBI, n, SHJ_REACH, matrix, n, vectors, room, done)
+        prep_program_stage(prog.program, SH_JACOBI, 1, SHJ_CHECK, matrix, n, vectors, room, done)
+        for r in range(2 * pairs - 1):  # driver-loop: over the rounds of a sweep (three stages each)
+            prep_program_stage(prog.program, SH_JACOBI, pairs, SHJ_TURN, matrix, n, vectors, room, done, r)
+            prep_program_stage(prog.program, SH_JACOBI, pairs * n, SHJ_ROWS, matrix, n, vectors, room, done, r)
+            prep_program_stage(prog.program, SH_JACOBI, 2 * pairs * n, SHJ_COLUMNS, matrix, n, vectors, room, done, r)
+    prep_program_stage(prog.program, SH_JACOBI, 1, SHJ_END, matrix, n, vectors, room, done, 0, scale, det)
 
 
 def _columns(mut prog: EncProgram, matrix: Int, src: Int, form: Int, n: Int, det: Int, semidefinite: Bool):
@@ -207,9 +234,6 @@ def _normal_by_parts(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, var par
     if ma.given() and (len(ma.dims) > 1 or (ma.count() != n and ma.count() != 1)):
         raise Error("ValueError: `cov` represents a covariance matrix in " + String(n) + " dimensions,and so `mean` must be "
                     + "broadcastable to shape (" + String(n) + ",)")
-    if method == _CDF and n > _MAX_CUBE:
-        raise Error("ValueError: " + who + ": a covariance of " + String(n) + " dimensions is not served (at most "
-                    + String(_MAX_CUBE) + " in cdf)")
     var shape = List[Int]()
     var points = 0
     var fields = _one_field(FN_F64)
@@ -326,10 +350,8 @@ def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     # (SciPy draws from, and takes the entropy and the t distribution's log density of, a singular matrix too)
     var singular = q[unsafe_offset=_Q_SINGULAR] != 0
     var tolerant = method == _RVS or method == _ENTROPY or (d == 1 and method == _LOGPDF)
-    if n < 1 or n > _MAX_DIM or (singular and method != _CDF and n > _MAX_SINGULAR) or (method == _CDF and n > _MAX_CUBE):
-        raise Error("ValueError: " + who + ": a covariance of " + String(n) + " dimensions is not served (at most "
-                    + String(_MAX_DIM) + "; " + String(_MAX_SINGULAR) + " with allow_singular, " + String(_MAX_CUBE)
-                    + " in cdf)")
+    if n < 1:
+        raise Error("ValueError: " + who + ": a covariance of 0 dimensions has no density")
     var shape = List[Int]()
     var points = 0
     if method <= _CDF:
@@ -349,9 +371,6 @@ def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
             raise Error("ValueError: The input matrix must be symmetric positive semidefinite.")
         if not tolerant:
             raise Error("LinAlgError: When `allow_singular is False`, the input matrix must be symmetric positive definite.")
-        if n > _MAX_SINGULAR:
-            raise Error("ValueError: " + who + ": a singular matrix of " + String(n) + " dimensions is not served (at most "
-                        + String(_MAX_SINGULAR) + ")")
         if not _elliptic_run(d, method, a, q, f, df, form, n, points, True, dst):
             raise Error("ValueError: The input matrix must be symmetric positive semidefinite.")
     _mint(result, fields)
@@ -476,8 +495,14 @@ def cube_stages(mut prog: EncProgram, x: Int, mean: Int, factor: Int, singular: 
     var parts = prog.work(2 * runs)
     var sums = prog.work(2 * points * SH_SHIFTS)
     var closew = _words(prog, close)
-    var run = min(max(most // units, 1), SH_RUN)
-    var stages = max(most // (units * SH_RUN), 1)
+    # a unit's work is its points times n^2 / 2 products: above _CUBE_UNIT dimensions its points grow fewer, so it stays as long
+    var widest = SH_RUN if n <= _CUBE_UNIT else max(SH_RUN * _CUBE_UNIT * _CUBE_UNIT // (n * n), 1)
+    var run = min(max(most // units, 1), widest)
+    var stages = max(most // (units * widest), 1)
+    if stages > _CUBE_STAGES:
+        raise Error("ValueError: mojolearn: the integral over " + String(n) + " dimensions of " + String(most)
+                    + " points is " + String(stages) + " stages of work, more than the " + String(_CUBE_STAGES)
+                    + " one call takes; pass maxpts at most " + String(_CUBE_STAGES * units * widest))
     var op = SH_CUBE_SINGULAR if singular else SH_CUBE
     var check = 1
     for s in range(stages):  # driver-loop: over the stages of points

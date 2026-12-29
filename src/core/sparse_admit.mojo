@@ -43,6 +43,7 @@ from core.member_dtypes import (
 from core.fn_entry_kit import fn_cast_kind  # (lane w675a: the one kind rule of a member dtype)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
+from core.memory_room import memory_room
 from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
 from core.decomp_csr_impl import csr_rows_ascending
 from core.sparse_coo_csr_impl import sparse_csc_to_csr, sparse_coo_to_csr_of, sparse_coo_to_csr_summed, sparse_expand_major
@@ -93,6 +94,17 @@ def sparse_refuse_text(est: String) -> String:
     (bindings/admitted_input_unpack.mojo `classical_refuse_sparse`)."""
     return ("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert to a "
             + "dense numpy array. (" + est + " takes dense X only.)")
+
+
+#: the values of a dense copy the machine is asked about (`sparse_densify`): 256 MB
+comptime _DENSE_ASKED = 67108864
+
+
+def _dense_text(est: String, rows: Int, cols: Int) -> String:
+    """What a refused dense copy says of itself: the estimator, the shape and the size (float32, tenths of a GB)."""
+    var tenths = (4 * rows * cols + 50000000) // 100000000
+    return ("ValueError: " + est + " works on a dense X: its sparse X of " + String(rows) + " x " + String(cols)
+            + " made dense is " + String(tenths // 10) + "." + String(tenths % 10) + " GB, and ")
 
 
 def _bound_text(est: String) -> String:
@@ -657,7 +669,12 @@ def sparse_densify(d: SparseDesc, est: String, mut held: List[Float32]) raises -
     if rows < 1 or cols < 1:
         raise Error("ValueError: X is empty")
     if rows > _I32_MAX // cols:
-        raise Error("ValueError: X exceeds the native Int32 indexing bound")
+        raise Error(_dense_text(est, rows, cols) + "X exceeds the native Int32 indexing bound (2147483647 values)")
+    # audit w1092b: a copy that does not fit is refused, where the allocation would end the process (or the system would
+    # when it is written); asked of the machine only for a copy whose filling outweighs three system calls by far
+    if rows * cols >= _DENSE_ASKED and not memory_room(4 * rows * cols):
+        raise Error(_dense_text(est, rows, cols) + "this machine has no room for it. Take fewer columns, or reduce them "
+            + "first with an estimator that reads a sparse X as it is (TruncatedSVD)")
     if d.nnz > _I32_MAX:
         raise Error(_bound_text(est))
     var shift = d.shift()

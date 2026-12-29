@@ -111,6 +111,7 @@ from resample.resample_statistics import (
     pair_correlation,
     pair_spread,
     perm_split_validate,
+    redrawn_pairs_validate,
     pair_partner,
     perm_order_validate,
     perm_order_words,
@@ -133,7 +134,6 @@ from resample.resample_statistics import (
     MC_DIMS,
     MC_F_CONST,
     MC_F_SUM,
-    RESAMPLE_MAX_SORT_CELLS,
     STAT_DIFF_MEANS,
     STAT_MEAN,
     STAT_PEARSON,
@@ -549,18 +549,6 @@ def host_bootstrap(
     if method == METHOD_BCA:
         bca_validate(statistic, n)
     if stat_needs_sort(statistic):
-        # lane w602a (T2): the device sorts the replicates in chunks, so only one replicate has to fit; the same
-        # refusal in the same words on both columns (the host sorts one replicate per task at a time)
-        if n > RESAMPLE_MAX_SORT_CELLS:
-            raise Error(
-                "bootstrap: statistic '"
-                + stat_name(statistic)
-                + "' needs each replicate SORTED, and one replicate of n = "
-                + String(n)
-                + " values exceeds RESAMPLE_MAX_SORT_CELLS = "
-                + String(RESAMPLE_MAX_SORT_CELLS)
-                + "."
-            )
         if statistic == STAT_QUANTILE:
             if q_or_prop < Float32(0.0) or q_or_prop > Float32(1.0):
                 raise Error(
@@ -686,6 +674,26 @@ def _host_unpaired_validate(
         )
 
 
+def _host_redrawn_pearson(x: List[Float32], y: List[Float32], n: Int, key: UInt64, r: Int) -> Float32:
+    """Replicate `r` of the unpaired bootstrap of `pearson` (`_arranged_place`'s PERM_SRC_REDRAWN)."""
+    var a = List[Float32](capacity=n)
+    var b = List[Float32](capacity=n)
+    for i in range(n):
+        a.append(ftz(x[Int(draw_row_index(key, r, i, Int32(n)))]))
+        b.append(ftz(y[Int(draw_row_index(key, r, n + i, Int32(n)))]))
+    return canonicalize_nan(host_fold_columns[False](a, b, n, STAT_PEARSON, -1))
+
+
+def _host_pearson_as_given(x: List[Float32], y: List[Float32], n: Int) -> Float32:
+    """The same of the samples as they stand (PERM_SRC_STANDS): the point estimate."""
+    var a = List[Float32](capacity=n)
+    var b = List[Float32](capacity=n)
+    for i in range(n):
+        a.append(ftz(x[i]))
+        b.append(ftz(y[i]))
+    return canonicalize_nan(host_fold_columns[False](a, b, n, STAT_PEARSON, -1))
+
+
 def host_bootstrap_unpaired(
     x: List[Float32],
     n_x: Int,
@@ -700,12 +708,17 @@ def host_bootstrap_unpaired(
     prior_at: Int = 0,
     n_prior: Int = 0,
     batch: Int = 0,
+    statistic: Int = STAT_DIFF_MEANS,
 ) raises -> HostBootstrapResult:
     """`estimator.mojo::bootstrap_unpaired_host` without the device: each
     replicate's two means are `host_bootstrap_fold_statistic`'s `mean` arm
-    under the two keys, the difference one flushed subtraction. Lane w602
+    under the two keys, the difference one flushed subtraction; of `pearson`,
+    `_host_redrawn_pearson`. Lane w602
     (T2): bootstrap_result's `n_prior` values first, as `host_bootstrap`."""
     _host_unpaired_validate(x, n_x, y, n_y, n_resamples, method, confidence_level, r_first, n_prior)
+    var pairs = statistic == STAT_PEARSON
+    if pairs:
+        redrawn_pairs_validate(n_x, n_y, r_first + n_resamples if n_resamples > 0 else 0, method == METHOD_BCA)
     var total = n_prior + n_resamples
     var kx = resample_key(seed, RESAMPLE_KIND_BOOTSTRAP)
     var ky = resample_key(seed, RESAMPLE_KIND_BOOTSTRAP_SECOND)
@@ -718,9 +731,13 @@ def host_bootstrap_unpaired(
     var tasks = host_resample_tasks(n_resamples, batch, 32 * n_resamples * (n_x + n_y))
     var chunk = host_predict_chunk(n_resamples, tasks)
 
-    def _replicates(c: Int) {imm x, imm y, imm dp, imm chunk, imm n_resamples, imm n_x, imm n_y, imm kx, imm ky, imm r_first}:
+    def _replicates(c: Int) {imm x, imm y, imm dp, imm chunk, imm n_resamples, imm n_x, imm n_y, imm kx, imm ky, imm r_first, imm pairs}:
         var lo = c * chunk
         var hi = min(lo + chunk, n_resamples)
+        if pairs:
+            for rr in range(lo, hi):
+                dp.unsafe_store(rr, _host_redrawn_pearson(x, y, n_x, kx, r_first + rr))
+            return
         for rr in range(lo, hi):
             var a = host_bootstrap_fold_statistic(x, n_x, 1, kx, r_first + rr, STAT_MEAN)
             var b = host_bootstrap_fold_statistic(y, n_y, 1, ky, r_first + rr, STAT_MEAN)
@@ -734,7 +751,7 @@ def host_bootstrap_unpaired(
     var sorted_dist = host_sorted_by_key(dist, 0, total)
     var mx = host_point_estimate(x, n_x, 1, STAT_MEAN, Float32(0.5))
     var my = host_point_estimate(y, n_y, 1, STAT_MEAN, Float32(0.5))
-    var theta_hat = ftz(mx - my)
+    var theta_hat = _host_pearson_as_given(x, y, n_x) if pairs else ftz(mx - my)
     var alpha = alpha_for(confidence_level, alternative)
     var interval: Interval
     var lvl_lo = alpha

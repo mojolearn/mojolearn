@@ -202,7 +202,13 @@ from x_linear.door_run import xl_class_prep_run, xl_row_weights_check
 from core.base_helpers_calls import base_gather_rows_bytes
 from core.prep_entry_table import xp_transport_call
 from core.fold_x_device import fold_x_slot, fold_x_word
-from core.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE
+from core.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE, XP_DEV_READ
+# RidgeClassifier's solver='svd', 'lsqr' and 'sparse_cg': Ridge's bodies
+from glm.linear_fit_types import LinearFitRequest
+from glm.ridge_named_route import ridge_named_route
+from glm.ridge_named_run import (
+    RIDGE_SOLVER_LSQR, RIDGE_SOLVER_SVD, ridge_named_run, ridge_named_there, ridge_solver_named,
+)
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.entry_table import entry_ref_unresolved, EntryRef
 from core.host_parallel import host_parallelize
@@ -227,6 +233,7 @@ from core.member_abi import MEMBER_CAN_MULTI_OUTPUT  # lane w708: RidgeCV's y of
 from core.member_abi import MEMBER_NONE  # lane w708: LogisticRegressionCV's legacy l1_ratio_
 from core.member_history import fit_option  # lane w708: RidgeClassifier's max_iter and tol words
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
+from core.member_notice_code_spearman_zero import MEMBER_NOTICE_SPEARMAN_SPANS_ZERO  # a leaf
 from x_linear.ridge_words import ridge_positive_cap  # RidgeClassifier's positive=True (lane w708)
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.reg_check_weights import reg_check_weights
@@ -249,6 +256,14 @@ from x_linear.fit_words import (
 from x_linear.lars import lars_given_flags
 from x_linear.isotonic_words import ISO_OOB_REFUSAL
 from core.member_device_io import member_is_handoff, member_handoff_enter
+# lane w1090h: RidgeClassifier's named solvers on X, codes and weights in slots, and the notice of the one that takes them
+# home
+from core.device_route import DeviceRoute
+from core.member_device_io import (
+    member_handoff_class_weight_rows, member_handoff_columns, member_handoff_finite, member_w_home, member_y_home,
+)
+from core.member_notice_code_ridge_home import MEMBER_NOTICE_RIDGE_HOME
+from core.ridge_home_words import RIDGE_HOME_CLASSIFIER
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close,
     member_fold_take_into, member_fold_store_ready, member_fold_store,
@@ -349,6 +364,8 @@ comptime XL_MEMBER_BLOCK_RCV_SCORE_SHAPE = MEMBER_BLOCK_FAMILY + 32
 #: class count (scikit-learn 1.9.1 _base.py `_set_intercept`)
 comptime XL_MEMBER_BLOCK_RCLS_INTERCEPT = MEMBER_BLOCK_FAMILY + 33
 comptime XL_MEMBER_BLOCK_RCLS_INTERCEPT_SHAPE = MEMBER_BLOCK_FAMILY + 34
+#: RidgeClassifier's n_iter_ (float64 1 x targets after an 'lsqr' fit, else no rows), by name only
+comptime XL_MEMBER_BLOCK_RCLS_ITERS = MEMBER_BLOCK_FAMILY + 36
 #: RidgeClassifier's solver_ code (float64 1 x 1: 0 'cholesky', 1 'lbfgs' after a fit with positive=True; lane w708), by
 #: name only: the walk carries a positive fit's SCALARS word [1]. QuantileRegressor's solver_ code (lane w747b: 0 ADMM,
 #: else optimize/words.mojo LP_SOLVER_*, 1 primal simplex, 2 dual simplex, 3 interior point), a view of its SCALARS' third word
@@ -1913,7 +1930,10 @@ def _isotonic_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, y: Int, 
     var result = List[Float32](length=3 + 2 * n, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_ISOTONIC, call[].x.data, n, n, 1, y, y_size, ip^,
         fp^, 3 + 2 * n, 6 * n, 3 * n, Int(result.unsafe_ptr()), False, 0, 0, 0)
-    var rising = xl_isotonic_fit_run(request, increasing == 2, call[].y.data)
+    var found = xl_isotonic_fit_run(request, increasing == 2, call[].y.data)
+    var rising = found[0]
+    if found[1]:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_SPEARMAN_SPANS_ZERO)
     var k = Int(result[0])
     slot[].scalars = [1.0 if rising else 0.0, Float64(result[1]), Float64(result[2])]
     # the joined knots [X_thresholds_ | y_thresholds_] the predict reads
@@ -3572,6 +3592,125 @@ def _keep_classes(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int,
 comptime _FIT_OPTION_POSITIVE = 0
 comptime _FIT_OPTION_MAX_ITER = 1
 comptime _FIT_OPTION_TOL = 2
+#: its `solver` (glm/ridge_named_run.mojo RIDGE_SOLVER_*): 0 the solve of 'auto', 'cholesky' and 'lbfgs', or one of the three
+#: named solvers
+comptime _FIT_OPTION_CLS_SOLVER = 3
+#: its solver_ codes (SCALARS word 0; core/schema/xlinear.json text_codes): a state without the block is 'cholesky''s
+comptime _CLS_SOLVER_LBFGS = 1.0
+comptime _CLS_SOLVER_SVD = 2.0
+comptime _CLS_SOLVER_LSQR = 3.0
+comptime _CLS_SOLVER_SPARSE_CG = 4.0
+
+
+def _coded_there(route: DeviceRoute, codes: MemberMatrix, n: Int, k: Int, outputs: Int,
+                 mut held: List[MemberLeft]) raises -> Int:
+    """RidgeClassifier's -1 / 1 targets of the n class codes in a slot (`codes`: the word view `member_handoff_enter`
+    left), made where they lie (lane w1090h): n x `outputs` float32 words, row-major, in a slot `held` owns; the word an
+    entry reads it by. A target is one launch over the codes (each row its class's word of a table of -1 and 1:
+    core/member_device_io.mojo `member_handoff_class_weight_rows`, with no weights), and of several targets each is then
+    placed as its column of the block (`member_handoff_columns`). Nothing of y comes home. The loop is over the classes,
+    once a fit: a launch, and with three classes or more a placement, each."""
+    var block = 0
+    if outputs > 1:
+        block = fw_keep(held, member_handoff_new(route, n, outputs))
+    var first: List[Int32] = [Int32(0)]
+    for t in range(outputs):  # driver-loop: over the classes
+        var table = List[Float32](length=max(k, 2), fill=Float32(-1))
+        table[1 if outputs == 1 else t] = Float32(1)
+        var column = member_handoff_class_weight_rows(route, codes, table, -1)
+        if outputs == 1:
+            return fw_keep(held, column^)
+        var own = MemberLeft(column^)
+        member_handoff_columns(route, own.slot.view(), first, member_word_view(block, n, outputs), t, 1.0)
+        _ = own^  # (freed here: the placement waited)
+    return block
+
+
+def _cls_named(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: Int, outputs: Int, solver: Int,
+               mut held: List[MemberLeft]) raises:
+    """RidgeClassifier by the solver the caller names, 'svd', 'lsqr' or 'sparse_cg': Ridge's own body
+    (glm/ridge_named_run.mojo) on the classes coded -1 and 1, one target a class (one target for two classes, the second
+    class's), with the sample weights times the class weights, as scikit-learn's `_RidgeClassifierMixin`. X, the codes and
+    the weights in device slots (lane w1090h; a fold's X is THE FOLD X WORD, a session's y and weights `_there`): 'svd'
+    and 'sparse_cg' read them where they lie (`ridge_named_there`: the coded targets are made on the device,
+    `_coded_there`, the row weights by the class step's slot form); 'lsqr' takes host words, so for it alone they come
+    home, once and counted, and the fit says so (MEMBER_NOTICE_RIDGE_HOME). `held`: as `_fit`'s. Only a fit that names
+    one of the three comes here."""
+    var estimator = _name(slot)
+    var route = ridge_named_route()
+    var home = False
+    if call[].x.data < 0 or _there(call):
+        home = not ridge_named_there(solver, route)
+    var y_home = List[Float32]()
+    var w_home = List[Float32]()
+    if home:
+        # (after these two `_there(call)` is False: every statement below reads host words)
+        member_y_home(call, y_home)
+        member_w_home(call, w_home)
+    var weights = List[Float32]()
+    var weights_at = _cls_row_weights(call, p, 3, n, k, estimator, weights, held)
+    var x = call[].x.data
+    var x_rows = List[Float32]()
+    if x < 0 and home:
+        x_rows = List[Float32](unsafe_uninit_length=n * d)
+        x = Int(x_rows.unsafe_ptr())
+        var dst: List[Int] = [x]
+        var words: List[Int] = [fold_x_slot(call[].x.data), n * d]
+        _ = xp_transport_call(member_fold_store(call), XP_DEV_READ, dst, words)
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        if x < 0:
+            if not member_handoff_finite(call[].route, member_word_view(x, n, d)):
+                door_rows_refuse(1, 0, estimator, n)
+        elif not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x), n * d):
+            door_rows_refuse(1, 0, estimator, n)
+    var coded = List[Float32]()
+    var coded_at = 0
+    if call[].y.data < 0:
+        coded_at = _coded_there(call[].route, call[].y, n, k, outputs, held)
+    else:
+        coded = List[Float32](unsafe_uninit_length=n * outputs)
+        coded_at = Int(coded.unsafe_ptr())
+        var codes = _I32P(unsafe_from_address=call[].y.data)
+        var target = _F32P(unsafe_from_address=coded_at)
+        var tasks = host_predict_task_count_work(n, n * outputs)
+        var chunk = host_predict_chunk(n, tasks)
+
+        def code_rows(task: Int) {imm chunk, imm n, imm outputs, imm codes, imm target}:
+            for i in range(task * chunk, min((task + 1) * chunk, n)):  # this task's rows
+                var c = Int(codes[unsafe_offset=i])
+                for t in range(outputs):
+                    target[unsafe_offset=i * outputs + t] = Float32(1) if c == (1 if outputs == 1 else t) else Float32(-1)
+
+        host_parallelize(code_rows, tasks)
+    slot[].forget()
+    var record = List[Float32](length=outputs * d + outputs, fill=0.0)
+    var mean = List[Float32](length=d, fill=0.0)
+    var intercepts = List[Float64](length=outputs, fill=0.0)
+    var iterations = List[Float64]()
+    var request = LinearFitRequest(x, coded_at, weights_at, Int(record.unsafe_ptr()), Int(mean.unsafe_ptr()), n, d,
+        p[1] != 0.0, p[2])
+    var given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)
+    ridge_named_run(solver, route, request, outputs, Int(intercepts.unsafe_ptr()),
+                    Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0, fit_option(call, _FIT_OPTION_TOL),
+                    iterations)
+    _ = len(x_rows)  # read through their addresses above
+    _ = len(coded)
+    _ = len(weights)
+    _ = len(mean)
+    _ = len(y_home)
+    _ = len(w_home)
+    if home:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_RIDGE_HOME, Float64(RIDGE_HOME_CLASSIFIER), Float64(solver))
+    for t in range(outputs):  # small-loop(the classes' intercepts)
+        record[outputs * d + t] = Float32(intercepts[t])
+    _keep_classes(slot, record^, outputs, d, k)
+    # solver_, then lsqr's iterations of each target (n_iter_)
+    slot[].scalars = [_CLS_SOLVER_SVD if solver == RIDGE_SOLVER_SVD else (
+        _CLS_SOLVER_LSQR if solver == RIDGE_SOLVER_LSQR else _CLS_SOLVER_SPARSE_CG)]
+    for t in range(len(iterations)):  # small-loop(the targets' iterations)
+        slot[].scalars.append(iterations[t])
+    slot[].trained = True
+    slot[].fitted = True
 
 
 def _cls_fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
@@ -3618,6 +3757,12 @@ def _cls_fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
         _rccv_fit(slot, call, n, d, k, outputs, held)
         return
     var p = slot[].params.copy()
+    var solver = Int(fit_option(call, _FIT_OPTION_CLS_SOLVER))
+    if ridge_solver_named(solver):
+        if fold:
+            member_unsupported(estimator, MEMBER_OP_FIT)
+        _cls_named(slot, call, p, n, d, k, outputs, solver, held)
+        return
     var one: List[Float64] = [p[2]]
     var no_loo = List[Float32]()
     var no_score = 0.0
@@ -3633,7 +3778,7 @@ def _cls_fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
     _ = _cls_ridge(slot, call, p, 3, one, n, d, k, outputs, fold, RIDGE_LOO_NONE, no_loo, no_score, held, cap, tol)
     if cap > 0:
         # solver_ 'lbfgs' (SCALARS, `_cls_export`), and scikit-learn's warning when max_iter cut the solve
-        slot[].scalars = [1.0]
+        slot[].scalars = [_CLS_SOLVER_LBFGS]
         if no_score != 0.0:
             member_notice_add(slot[].notices, MEMBER_NOTICE_RIDGE_POSITIVE_CUT, given_iter, tol)
 
@@ -5076,7 +5221,8 @@ def _cls_export(slot: _SlotP, call: _CallP) raises:
             count = 6  # lane w708: every fold's and C's iteration count (n_iter_), last
     if rccv:
         count = 4 if len(slot[].path) > 0 else 3
-    # RidgeClassifier fitted with positive=True (lane w708): SCALARS [1], the solver_ code
+    # RidgeClassifier fitted with positive=True (lane w708) or by a named solver: SCALARS [the solver_ code, then lsqr's
+    # iterations of each target]
     var ridge = _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER
     if ridge and len(slot[].scalars) > 0:
         count = 3
@@ -5103,8 +5249,14 @@ def _cls_export(slot: _SlotP, call: _CallP) raises:
     elif (logcv or rccv or count == 3) and block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif ridge and block == XL_MEMBER_BLOCK_SOLVER and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        slot[].cv_shape = [1.0 if count == 3 else 0.0]
+        slot[].cv_shape = [slot[].scalars[0] if count == 3 else 0.0]
         call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif ridge and block == XL_MEMBER_BLOCK_RCLS_ITERS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # n_iter_: no rows but after an 'lsqr' fit
+        if len(slot[].scalars) > 1:
+            call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8, 1, len(slot[].scalars) - 1, MEMBER_F64)
+        else:
+            call[].dst = MemberMatrix(0, 0, 0, MEMBER_NONE)
     elif (ridge or rccv) and block == XL_MEMBER_BLOCK_RCLS_INTERCEPT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         call[].dst = MemberMatrix(words + 4 * slot[].outputs * slot[].features, 1,
                                   slot[].outputs if slot[].params[1] != 0.0 else 1)
@@ -5182,11 +5334,13 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
         if count > 0:
             unsafe_memcpy(dest=slot[].gap.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
     elif call[].block == MEMBER_BLOCK_SCALARS and _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER:
-        # a positive=True fit's solver_ code (lane w708); a state without the block is the closed-form solve's
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the RidgeClassifier scalars block is 1 host float64 word")
+        # the solver_ code (lane w708) and lsqr's iterations; a state without the block is the closed-form solve's
+        var words = call[].x.rows * call[].x.cols
+        if not call[].x.dense_host(MEMBER_F64) or words < 1:
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the RidgeClassifier scalars block is host float64 words, the solver's code first")
         slot[].fitted = False
-        slot[].scalars = [_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
+        slot[].scalars = List[Float64](length=words, fill=0.0)
+        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=words)
     elif call[].block == XL_MEMBER_BLOCK_CV_RESULTS and _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV:
         # lane w550-a3: RidgeClassifierCV's cv_results_ (n_samples x (targets x alphas), float32 as `_cls_export` gives it)
         _dense(call[].x, "a fitted block", _name(slot))

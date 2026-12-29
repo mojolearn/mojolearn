@@ -1,0 +1,22 @@
+diff --git a/autograd/rules_transformer_options.mojo b/autograd/rules_transformer_options.mojo
+--- a/autograd/rules_transformer_options.mojo
++++ b/autograd/rules_transformer_options.mojo
+@@ -171,7 +171,7 @@
+         var dx = _view(self.base.ctx, gradients[0], n)
+         var dw = _view(self.base.ctx, gradients[1], hd)
+         var dy = _view(self.base.ctx, upstream, n)
+-        var x = _view(self.base.ctx, inputs[0], n)
++        var x = _view(self.base.ctx, upstream, n)  # SABOTAGE w1088b-qk-norm-input-lost
+         var w = _view(self.base.ctx, weight, hd)
+         var sumsq = _view(self.base.ctx, saved.p0, heads)
+         var own = gradients[0].unsafe_origin_cast[MutAnyOrigin]()
+diff --git a/transformer/checks/transformer_backward_oracle.mojo b/transformer/checks/transformer_backward_oracle.mojo
+--- a/transformer/checks/transformer_backward_oracle.mojo
++++ b/transformer/checks/transformer_backward_oracle.mojo
+@@ -1358,5 +1358,5 @@
+     if w.opts.qk_norm_kind() == NORM_RMSNORM_OFFSET:
+         rms_norm_backward_into(dy, x, offset_weights(weight), sumsq, rows, hd, dot, dx, prod, w.opts.norm_eps)
+     else:
+-        rms_norm_backward_into(dy, x, weight, sumsq, rows, hd, dot, dx, prod, w.opts.norm_eps)
++        rms_norm_backward_into(dy, dy, weight, sumsq, rows, hd, dot, dx, prod, w.opts.norm_eps)  # SABOTAGE w1088b-qk-norm-input-lost
+     dw = gemm_host_rows(_ones(rows), prod, OP_NN, 1, hd, rows)

@@ -268,17 +268,10 @@ def ols_fit_weighted_host(
     """`olsFit` with `sample_weight != nullptr` (`ols.cuh:99-110`, `:129-141`),
     through the same dispatch `ols_fit_host` takes.
 
-    NOT YET REACHED FROM PYTHON, AND THAT IS RECORDED RATHER THAN HIDDEN.
-    `bindings/_mojolearn_estimators.mojo::ols_fit_binding` takes a fixed
-    four-argument shape with `len(params) == 2` and has no slot for a weight
-    pointer, and `bindings/` is not this lane's file. Until a weight
-    binding exists, `python/mojolearn/linear_model.py` applies the SAME two
-    operations on the host in numpy -- `sqrt` and a row multiply, both
-    single correctly-rounded float32 operations -- and calls the unweighted
-    entry, which it documents. `check_ols_sample_weight_host_rescale_matches
-    _device` in `glm/checks/ols_check.mojo` is the gate on those two being
-    the same fit, so the Python route is checked against THIS one rather
-    than asserted to match it.
+    `glm/checks/ols_check.mojo` calls it (`check_ols_sample_weight_host_
+    rescale_matches_device`: the weighted fit is the unweighted one of the
+    rescaled rows). LinearRegression's weighted fit is the member's own
+    (`glm/linear_member.mojo`).
 
     The weights are copied into a device buffer this function owns, so
     `olsFit`'s in-place mutation of them (their documented behaviour) is not
@@ -397,8 +390,8 @@ def ridge_fit_resident_host(
         raise Error("ridgeFit: number of rows cannot be less than two")
     if n_features == 1:
         raise Error(
-            "Ridge: X with one column (n_cols == 1) needs the SVD solver,"
-            " which is not implemented; pass X with at least two columns"
+            "RuntimeError: ridgeFit: one column is the Cholesky entry's"
+            " (glm/linear_fit_run.mojo linear_ridge_run), not the eigen solver's"
         )
     if alpha < Float32(0.0):
         raise Error("ridgeFit: alpha must be non-negative")

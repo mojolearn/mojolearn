@@ -80,7 +80,7 @@ from x_prep.prep_encode_prog_run import EncProgram
 from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from core.msel_split_words import StResample  # audit layer-ens: moved from x_prep/stats_tests_run.mojo
 from core.padjust64 import harmonic
-from core.padjust_words import ADJ_BH, ADJ_BY
+from core.padjust_words import ADJ_BH, ADJ_BY, MT_LFDR
 # lane seams (2026-12-10): the SPLIT member through its seam (core/seam_split.mojo; SEAM_SPLIT_RESAMPLE in a split
 # build), so this image no longer compiles the whole SPLIT member (layer-ens-audit.md, rule b)
 from core.seam_split import seam_split_resample_of_handle
@@ -88,7 +88,7 @@ from x_prep.scorecard_table import SC_OP_PADJUST, SC_OP_MULTITEST, sc_call
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.stats_tests_run import (
     StOperand, StPlan, ttest_one_stage, st_rank_tails, st_t_tails, st_mwu_words, st_signed_rank_hw,
-    st_trim_sizes, st_check_sets, st_multitest_levels, st_rank_sum_program, st_signed_rank_program,
+    st_trim_sizes, st_check_sets, st_lfdr_check, st_multitest_levels, st_rank_sum_program, st_signed_rank_program,
     st_ttest_ind_program, st_t_ci,
 )
 from x_prep.stats_tests import (
@@ -563,6 +563,8 @@ def _multipletests(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var src = _F64P(unsafe_from_address=a[unsafe_offset=0])
     if m > 0 and not st_check_sets(src, m, 1, 1, 0):
         raise Error("ValueError: multipletests: `pvals` must include only numbers between 0 and 1.")
+    if method == MT_LFDR:
+        st_lfdr_check(src, m)
     var levels = st_multitest_levels(alpha, m)
     var out_sidak = _F64P(unsafe_from_address=a[unsafe_offset=4])
     var out_bonf = _F64P(unsafe_from_address=a[unsafe_offset=5])

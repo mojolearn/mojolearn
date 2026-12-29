@@ -110,11 +110,12 @@ def _resample_bootstrap_unpaired(a: List[Int], p: List[Int], f: List[Float64]) r
             + " distribution_out, sorted_out, scalars_out, prior), got " + String(len(a))
         )
     # lane w602a: p[10] SciPy's batch (0: None), the host's bound on the replicates held at once
-    if len(p) != 11 or len(f) != 1:
+    # p[11] the statistic ('diff_means' or 'pearson')
+    if len(p) != 12 or len(f) != 1:
         raise Error(
-            "bootstrap(paired=False): params must contain 12 values (n_x, n_y,"
+            "bootstrap(paired=False): params must contain 13 values (n_x, n_y,"
             + " n_resamples, seed, method, alternative, r_first, x_slot, y_slot,"
-            + " n_prior, batch, confidence_level), got " + String(len(p) + len(f))
+            + " n_prior, batch, statistic, confidence_level), got " + String(len(p) + len(f))
         )
     var dp = _f32_ptr(a[2])
     var sdp = _f32_ptr(a[3])
@@ -131,7 +132,7 @@ def _resample_bootstrap_unpaired(a: List[Int], p: List[Int], f: List[Float64]) r
     var y = read_f32(Int(_f32_ptr(a[1])), max(0, n_y))
     _bootstrap_unpaired_run(
         x, n_x, y, n_y, n_resamples, seed, method, confidence_level,
-        alternative, r_first, dp, sdp, sp, a[5], p[9], p[10],
+        alternative, r_first, dp, sdp, sp, a[5], p[9], p[10], p[11],
     )
     return 0
 

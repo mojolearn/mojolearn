@@ -14,7 +14,7 @@ tokens, no further than the model's max_position_embeddings.
 
 THE RULES AND THE SEARCH (transformer/generation_rules.mojo, transformer/generation_beams.mojo) are in the same order: the
 repetition penalty, the n-gram size, the shortest length (min_new_tokens before min_length), the bad words, the forced
-ids, the typical, epsilon and eta cuts; the beams, their length penalty, when they stop, the sequences returned.
+ids, the top-h, min_p, typical, epsilon and eta cuts; the beams, their length penalty, when they stop, the sequences returned.
 
 A SETTING OF THE FILE THAT IS NOT SERVED here and is not at its neutral value (guidance_scale other than 1, ..) is kept by name and refused at the call that it would have changed, before any work and with the calls that do
 what it asks (`_own_way`): never dropped, and never at the load.
@@ -51,8 +51,7 @@ struct CausalGeneration(Copyable, Movable):
     var length_penalty: Float64
     var early: Int  # BEAM_EARLY_*
     var returned: Int
-    var refused: List[String]  # the settings not served, of every call and of a sampling one
-    var refused_sampling: List[String]
+    var refused: List[String]  # the settings not served
 
     def __init__(out self):
         self.source = String()
@@ -73,19 +72,14 @@ struct CausalGeneration(Copyable, Movable):
         self.early = BEAM_EARLY_NO
         self.returned = 1
         self.refused = List[String]()
-        self.refused_sampling = List[String]()
 
-    def admit(self, greedy: Bool) raises:
+    def admit(self) raises:
         """The refusal of a setting that this call would have used."""
         var told = "NotImplementedError: generation: the model's " + self.file + " sets "
         if len(self.refused) > 0:
             raise Error(told + self.refused[0]
                 + ", which is not served; take it out of the file, or set it to null, to generate without it; "
                 + _own_way(self.refused[0]))
-        if not greedy and len(self.refused_sampling) > 0:
-            raise Error(told + self.refused_sampling[0]
-                + ", which is not served; pass do_sample=False, or take it out of the file, to generate without it; "
-                + _own_way(self.refused_sampling[0]))
 
     def new_tokens(self, prompt: Int, ceiling: Int) raises -> Int:
         """The new tokens of a call that states none, after a prompt of `prompt` ids; `ceiling`: the model's
@@ -172,6 +166,12 @@ def _word_lists(doc: JsonDoc, node: Int, file: String) raises -> List[List[Int]]
     return out^
 
 
+def generation_top_h(given: Float64) -> Float64:
+    """GenerationRules.top_h of a setting that was stated: 0 there means none, so a stated 0, which is out of range, is kept
+    as another number out of it (`causal_rules_admit` refuses it at the call that reads it)."""
+    return given if given != 0 else -1.0
+
+
 def _rules_of_file(doc: JsonDoc, root: Int, inner: Int, mut g: CausalGeneration) raises:
     """The rules and the search of the file (module note). A value outside its range is refused at the call that reads it."""
     var node = _setting(doc, root, inner, "repetition_penalty")
@@ -207,6 +207,12 @@ def _rules_of_file(doc: JsonDoc, root: Int, inner: Int, mut g: CausalGeneration)
     node = _setting(doc, root, inner, "eta_cutoff")
     if node >= 0:
         g.rules.eta = _number(doc, node, g.file, "eta_cutoff")
+    node = _setting(doc, root, inner, "min_p")
+    if node >= 0:
+        g.rules.min_p = _number(doc, node, g.file, "min_p")
+    node = _setting(doc, root, inner, "top_h")
+    if node >= 0:
+        g.rules.top_h = generation_top_h(_number(doc, node, g.file, "top_h"))
     node = _setting(doc, root, inner, "num_beams")
     if node >= 0:
         g.beams = _integer(doc, node, g.file, "num_beams")
@@ -288,8 +294,4 @@ def causal_generation_of(source: String) raises -> CausalGeneration:
     for k in range(len(zeros)):  # small-loop(names)
         if not _neutral(doc, _setting(doc, root, inner, zeros[k]), 0.0):
             g.refused.append(zeros[k].copy())
-    var cuts: List[String] = ["min_p", "top_h"]
-    for k in range(len(cuts)):  # small-loop(names)
-        if not _neutral(doc, _setting(doc, root, inner, cuts[k]), 0.0):
-            g.refused_sampling.append(cuts[k].copy())
     return g^

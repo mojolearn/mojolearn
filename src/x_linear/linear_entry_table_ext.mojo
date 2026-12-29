@@ -23,8 +23,8 @@ Request layouts (a: addresses, p: Int words, f: Float64 words):
   XL_OP_DECISION_ROWS  a [x, wb, out]        p [n, d, k, link, rows_mode, status]          -> n
   XL_OP_HUBER_OUT      a [x, wb, y, flags]   p [n, d, link]         f [thr]               -> n
   XL_OP_CLASS_PREP     a [codes, sw, cw, out] p [n, k, balanced, weighted]                 -> largest count
-  XL_OP_SPEARMAN       a [x, y(, sums)]      p [n]                                        -> sign
-                       (sums, lane w550-a3a: six Int64 words, the exact two-word S_xy, S_xx, S_yy)
+  XL_OP_SPEARMAN       a [x, y, sums]        p [n]                                        -> sign
+                       (sums: six Int64 words, the exact two-word S_xy, S_xx, S_yy)
   XL_OP_BEST_ALPHA     a [scores (float64)]  p [n]                                        -> index or -1
   XL_OP_BAYES_STD      a [x, s, ev, offset, cols, out] p [n, d, dk, form] f [alpha, lambda] -> n
                        (predict(return_std=True): form 1 BayesianRidge from its factor, s = V
@@ -89,10 +89,7 @@ comptime XL_OPERATION_COUNT = 17
 # admission (xl_ops_check_spans), both columns' bodies (ops_entry_host.mojo, ops_entry_device.mojo) and the typed
 # calls (door_run.mojo's fixed-size request arrays: a literal of another length does not compile; linear_fn_entry.mojo).
 # Lane w611a (2026-12-22): they were numbered by hand in the admission and again in each caller's list.
-comptime XL_SPEARMAN_ADDRESSES = 2  # x, y
-#: the optional third address (lane w550-a3a): six Int64 words of the exact sums S_xy, S_xx, S_yy
-comptime XL_SPEARMAN_A_SUMS = 2
-comptime XL_SPEARMAN_ADDRESSES_SUMS = XL_SPEARMAN_A_SUMS + 1
+comptime XL_SPEARMAN_ADDRESSES = 3  # x, y, sums: six Int64 words of the exact sums S_xy, S_xx, S_yy
 comptime XL_SPEARMAN_INTS = 1  # n
 comptime XL_RESIDUE_ADDRESSES = 4  # x, wb, y, out
 comptime XL_RESIDUE_INTS = 3  # n, d, k
@@ -171,8 +168,7 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_a = 4
         want_p = 4
     elif operation == XL_OP_SPEARMAN:
-        # a third address (lane w550-a3a): six Int64 words of the exact sums S_xy, S_xx, S_yy (check_increasing's rho)
-        want_a = XL_SPEARMAN_ADDRESSES_SUMS if na == XL_SPEARMAN_ADDRESSES_SUMS else XL_SPEARMAN_ADDRESSES
+        want_a = XL_SPEARMAN_ADDRESSES
         want_p = XL_SPEARMAN_INTS
     elif operation == XL_OP_BEST_ALPHA:
         want_a = 1

@@ -957,6 +957,12 @@ struct TransformerStages(Movable):
     var mlp_gated: List[Float32]
     var down_proj_out: List[Float32]
     var residual2_out: List[Float32]
+    #: `qk_norm` only (empty otherwise), untagged: q and k before their RMSNorm and its sum of squares a head, which the
+    #: backward reads
+    var q_raw: List[Float32]
+    var k_raw: List[Float32]
+    var q_raw_sumsq: List[Float32]
+    var k_raw_sumsq: List[Float32]
 
     def __init__(out self):
         self.input_x = List[Float32]()
@@ -989,6 +995,10 @@ struct TransformerStages(Movable):
         self.mlp_gated = List[Float32]()
         self.down_proj_out = List[Float32]()
         self.residual2_out = List[Float32]()
+        self.q_raw = List[Float32]()
+        self.k_raw = List[Float32]()
+        self.q_raw_sumsq = List[Float32]()
+        self.k_raw_sumsq = List[Float32]()
 
 
 def oracle_dump(st: TransformerStages) -> List[List[Float32]]:
@@ -1913,14 +1923,19 @@ def transformer_block_oracle(
             st.q_proj_out, w.qn_w, w.qn_w, m * nh, hd, opts.norm_eps,
             opts.qk_norm_kind(), False, qn_sumsq, qn_out,
         )
+        # the projections stay for the backward (moved, not copied)
+        swap(st.q_raw, st.q_proj_out)
         st.q_proj_out = qn_out^
+        st.q_raw_sumsq = qn_sumsq^
         var kn_sumsq = List[Float32]()
         var kn_out = List[Float32]()
         norm_into(
             st.k_proj_out, w.kn_w, w.kn_w, m * nkv, hd, opts.norm_eps,
             opts.qk_norm_kind(), False, kn_sumsq, kn_out,
         )
+        swap(st.k_raw, st.k_proj_out)
         st.k_proj_out = kn_out^
+        st.k_raw_sumsq = kn_sumsq^
 
     # ---- S6-S8, the rotary table, computed once, recorded here ----------
     # DEVIATION 1004: recorded on every call. The values are `rope`'s and

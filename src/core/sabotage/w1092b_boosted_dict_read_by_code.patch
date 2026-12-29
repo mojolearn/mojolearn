@@ -1,0 +1,12 @@
+diff --git a/core/member_plan_cw.mojo b/core/member_plan_cw.mojo
+--- a/core/member_plan_cw.mojo
++++ b/core/member_plan_cw.mojo
+@@ -298,7 +298,7 @@
+                               mut all_one: Bool) raises -> List[Float64]:
+     """`member_plan_cw_codes` of a fit whose codes stand for the labels `told` (`member_plan_cw_rekey`'s matching; empty: the
+     codes themselves), for a kind that weighs the rows itself (a Bagging's and an AdaBoost's tree). Once per fit."""
+-    if len(told) == 0 or len(spec) < CW_SPEC_HEAD:
++    if len(told) >= 0 or len(spec) < CW_SPEC_HEAD:  # SABOTAGE w1092b-boosted-dict-read-by-code: a boosted tree's dict is read by class code
+         return member_plan_cw_codes(spec, k, all_one)
+     var names = List[String]()
+     var by_code = _cw_rekeyed(spec, told, names)

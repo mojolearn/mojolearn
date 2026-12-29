@@ -21,22 +21,34 @@ Cholesky solve (glm/linear_fit_run.mojo `linear_ridge_targets_run`), and the def
 COLUMNS: the preparation, the products, the factorization and the solves run on the route's column (its LF_PREP entry, its
 decomposition table, the sparse.linalg entry of this library); the host lays out the requests and finishes the d-sized
 coefficients. COST: only a fit that names one of the three enters here. The targets of 'lsqr' and 'sparse_cg' are solved
-one after another, as scikit-learn's, each solve parallel. State: none."""
+one after another, as scikit-learn's, each solve parallel. State: none.
+
+X, y AND THE WEIGHTS IN DEVICE SLOTS (lane w1090h; core/member_abi.mojo MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT): each of
+`request.x`, `request.y` and `request.weights` is a host address or THE FOLD X WORD of a slot (core/fold_x_device.mojo).
+'svd' and 'sparse_cg' read a slot where it lies: the preparation's own slot forms keep the prepared X and Y on the device
+(glm/impl/ols_prep_device.mojo), and the kit takes a word by one device copy (`_matrix`), so of 'svd' only the d-sized
+coefficients come home and of 'sparse_cg' the matrix of the smaller side its conjugate gradients read. 'lsqr' applies X
+and X^T through the sparse.linalg entry, which reads a host matrix: it is given host words only, and its callers say so in
+a fit notice when that brought a slot home (`ridge_named_there`)."""
 from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute
 from core.entry_table import entry_ref_call
+from core.fold_x_word import fold_x_slot
 from core.hostptr import f32_ptr
 from core.lm_finish import lm_intercept
 from core.native_descriptor_call import native_descriptor_call
+from core.prep_entry_table import xp_transport_call
 from core.result_store import result_at, result_release
+from core.store_entry_table import xp_store_ref
+from core.transport_abi import XP_DEV_FREE
 from glm.linear_fit_types import LinearFitRequest, LF_FLAGS, LF_PREP, LF_PAIRED_MEANS
 from spectral.seam_sparse_linalg import seam_sparse_linalg
 from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_CG, SPARSE_SOLVE_LSQR, SPARSE_SOLVE_LSQR_ITN, sparse_solve_addresses, sparse_solve_floats,
     sparse_solve_ints,
 )
-from x_decomp.descriptor_schema import XD_CAPABILITIES
+from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_CAP_DEV_SVD, XD_CAP_RESIDENT
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADDS, OP_AXPY, OP_DIV, OP_MUL, lin_svd_tall_run
 
 #: Ridge's solver codes: the schema's (core/schema/linear.json `solver`) and solver_'s text codes but for 0, which asks
@@ -57,15 +69,43 @@ def ridge_solver_named(code: Int) -> Bool:
     return code == RIDGE_SOLVER_SVD or code == RIDGE_SOLVER_LSQR or code == RIDGE_SOLVER_SPARSE_CG
 
 
+def ridge_named_there(solver: Int, route: DeviceRoute) raises -> Bool:
+    """Whether the named solver `solver` reads an X, a y or weights in a device slot where it lies on `route` (module
+    note): 'sparse_cg' wherever the decomposition table keeps its matrices on the device, 'svd' where it also factors
+    there; never 'lsqr'. Otherwise the caller brings the slot home, counted, and says so in a fit notice. Asked once, by a
+    fit that names one of the three and was handed a slot; one capability call."""
+    if solver == RIDGE_SOLVER_LSQR or not route.has_fourth:
+        return False
+    var caps = entry_ref_call(route.fourth, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
+    if (caps & XD_CAP_RESIDENT) == 0:
+        return False
+    return solver == RIDGE_SOLVER_SPARSE_CG or (caps & XD_CAP_DEV_SVD) != 0
+
+
+def _slot_release(route: DeviceRoute, word: Int):
+    """Free the slot a fold word of the preparation's names (0 or a host address: nothing). Never raises: the fit's own
+    answer or refusal stands, and the store keeps a slot it could not free."""
+    if word >= 0:
+        return
+    try:
+        _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_FREE, List[Int](), [fold_x_slot(word)])
+    except:
+        pass
+
+
 struct _Prepared(Movable):
-    """X (rows x cols) and Y (rows x targets) ready to solve, float32 row-major at two host addresses, and the means that
-    were taken out. The words are the caller's when there is nothing to prepare, else held here."""
+    """X (rows x cols) and Y (rows x targets) ready to solve, float32 row-major at two address words (each a host address,
+    or THE FOLD X WORD of a slot: module note), and the means that were taken out. The words are the caller's when there
+    is nothing to prepare, else held here: host words in `held_x` / `held_y`, a prepared slot's word in `made`, freed by
+    `release` after the kit has copied it."""
     var x: Int
     var y: Int
     var held_x: List[Float32]
     var held_y: List[Float32]
     var x_mean: List[Float32]
     var y_mean: List[Float64]
+    #: the fold words of the slots the preparation made of an X or a y in a slot (0: none)
+    var made: List[Int64]
 
     def __init__(out self, route: DeviceRoute, request: LinearFitRequest, targets: Int) raises:
         var rows = request.rows
@@ -78,42 +118,75 @@ struct _Prepared(Movable):
         self.held_y = List[Float32]()
         self.x_mean = List[Float32](length=cols, fill=0.0)
         self.y_mean = List[Float64](length=targets, fill=0.0)
+        self.made = List[Int64]()
         if not center and not weighted:
             return
-        self.held_x = List[Float32](unsafe_uninit_length=rows * cols)
-        self.held_y = List[Float32](unsafe_uninit_length=rows * targets)
-        self.x = Int(self.held_x.unsafe_ptr())
-        self.y = Int(self.held_y.unsafe_ptr())
+        # (lane w1090h) LF_PREP's slot forms: for an X in a slot its prepared-X address names ONE host Int64 that receives
+        # the prepared X's fold word, and for a y in a slot the same of its prepared y (glm/impl/ols_prep_device.mojo); a
+        # host X or y is prepared into host words, as before. Two compares a fit for host words
+        var slot_x = request.x < 0
+        var slot_y = request.y < 0
+        # made[0] the prepared X's word, made[1] the prepared Y's, made[2] and made[3] the spare columns' of several targets
+        self.made = List[Int64](length=4 if slot_x or slot_y else 0, fill=Int64(0))
+        var words = Int(self.made.unsafe_ptr())
+        if not slot_x:
+            self.held_x = List[Float32](unsafe_uninit_length=rows * cols)
+        if not slot_y:
+            self.held_y = List[Float32](unsafe_uninit_length=rows * targets)
+        var x_at = words if slot_x else Int(self.held_x.unsafe_ptr())
+        var y_at = words + 8 if slot_y else Int(self.held_y.unsafe_ptr())
         var mode = 2
         if not weighted:
             var flags = native_descriptor_call(route.entry.call, LF_FLAGS, List[Int](), List[Int](), List[Float64]())
             mode = 1 if flags & LF_PAIRED_MEANS else 0
         var wide_mean = List[Float64](length=max(cols, targets), fill=0.0)
         var y32 = List[Float32](length=targets, fill=0.0)
-        if targets == 1:
-            _ = native_descriptor_call(route.entry.call, LF_PREP,
-                [request.x, request.y, request.weights, self.x, self.y, Int(wide_mean.unsafe_ptr()),
-                 Int(self.x_mean.unsafe_ptr()), Int(self.y_mean.unsafe_ptr()), Int(y32.unsafe_ptr())],
-                [rows, cols, Int(center), mode], List[Float64]())
-        else:
-            # LF_PREP prepares one target beside a matrix: X with a spare column, then Y as the matrix
-            var spare = List[Float32](unsafe_uninit_length=rows)
-            var spare64 = List[Float64](length=1, fill=0.0)
-            var spare32 = List[Float32](length=1, fill=0.0)
-            _ = native_descriptor_call(route.entry.call, LF_PREP,
-                [request.x, request.y, request.weights, self.x, Int(spare.unsafe_ptr()), Int(wide_mean.unsafe_ptr()),
-                 Int(self.x_mean.unsafe_ptr()), Int(spare64.unsafe_ptr()), Int(spare32.unsafe_ptr())],
-                [rows, cols, Int(center), mode], List[Float64]())
-            _ = native_descriptor_call(route.entry.call, LF_PREP,
-                [request.y, request.y, request.weights, self.y, Int(spare.unsafe_ptr()),
-                 Int(self.y_mean.unsafe_ptr()), Int(y32.unsafe_ptr()), Int(spare64.unsafe_ptr()),
-                 Int(spare32.unsafe_ptr())],
-                [rows, targets, Int(center), mode], List[Float64]())
-            _ = len(spare)  # written through their addresses above
-            _ = len(spare64)
-            _ = len(spare32)
+        try:
+            if targets == 1:
+                _ = native_descriptor_call(route.entry.call, LF_PREP,
+                    [request.x, request.y, request.weights, x_at, y_at, Int(wide_mean.unsafe_ptr()),
+                     Int(self.x_mean.unsafe_ptr()), Int(self.y_mean.unsafe_ptr()), Int(y32.unsafe_ptr())],
+                    [rows, cols, Int(center), mode], List[Float64]())
+            else:
+                # LF_PREP prepares one target beside a matrix: X with a spare column, then Y as the matrix (a spare column
+                # of a y in a slot is a slot too: its word lands in made[2] / made[3], freed below)
+                var spare = List[Float32](unsafe_uninit_length=1 if slot_y else rows)
+                var spare64 = List[Float64](length=1, fill=0.0)
+                var spare32 = List[Float32](length=1, fill=0.0)
+                _ = native_descriptor_call(route.entry.call, LF_PREP,
+                    [request.x, request.y, request.weights, x_at, words + 16 if slot_y else Int(spare.unsafe_ptr()),
+                     Int(wide_mean.unsafe_ptr()), Int(self.x_mean.unsafe_ptr()), Int(spare64.unsafe_ptr()),
+                     Int(spare32.unsafe_ptr())],
+                    [rows, cols, Int(center), mode], List[Float64]())
+                _ = native_descriptor_call(route.entry.call, LF_PREP,
+                    [request.y, request.y, request.weights, y_at, words + 24 if slot_y else Int(spare.unsafe_ptr()),
+                     Int(self.y_mean.unsafe_ptr()), Int(y32.unsafe_ptr()), Int(spare64.unsafe_ptr()),
+                     Int(spare32.unsafe_ptr())],
+                    [rows, targets, Int(center), mode], List[Float64]())
+                _ = len(spare)  # written through their addresses above
+                _ = len(spare64)
+                _ = len(spare32)
+        except problem:
+            self.release(route)
+            raise problem^
         _ = len(wide_mean)
         _ = len(y32)
+        if len(self.made) > 0:
+            _slot_release(route, Int(self.made[2]))
+            _slot_release(route, Int(self.made[3]))
+            self.made[2] = Int64(0)
+            self.made[3] = Int64(0)
+        self.x = Int(self.made[0]) if slot_x else Int(self.held_x.unsafe_ptr())
+        self.y = Int(self.made[1]) if slot_y else Int(self.held_y.unsafe_ptr())
+        if (slot_x and self.x >= 0) or (slot_y and self.y >= 0):
+            self.release(route)
+            raise Error("RuntimeError: mojolearn: Ridge's preparation left no slot for an X or a y in one")
+
+    def release(mut self, route: DeviceRoute):
+        """Free the prepared slots (none for host words). After the kit's copies of them; a second call is nothing."""
+        for i in range(len(self.made)):  # small-loop(at most four words, once a fit)
+            _slot_release(route, Int(self.made[i]))
+            self.made[i] = Int64(0)
 
 
 def _solve(operation: Int, a: Int, b: Int, rows: Int, cols: Int, maxiter: Int, tol: Float64, damp: Float64, count: Int,
@@ -131,9 +204,22 @@ def _solve(operation: Int, a: Int, b: Int, rows: Int, cols: Int, maxiter: Int, t
         result_release(handle)
 
 
+def _matrix(mut kit: LinKit, word: Int, rows: Int, cols: Int) raises -> Int:
+    """The rows x cols float32 words `word` names as a kit matrix: host words read in place (`borrow`), or THE FOLD X WORD
+    of a slot, copied device to device into the kit's own buffer here and now (the kit's upload reads the word:
+    x_decomp/device.mojo `_up_into`), so no later statement reads the word as an address. One compare for host words."""
+    var made = kit.borrow(word, rows, cols)
+    if word < 0:
+        if not kit.resident:
+            raise Error("RuntimeError: mojolearn: Ridge's named solver was handed a device slot on a column whose "
+                        + "decomposition table keeps no matrix on the device")
+        _ = kit.device(made)
+    return made
+
+
 def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64) raises -> Int:
     """The targets x cols coefficients (a kit matrix); -1 when X is zero to float32: they are zero."""
-    var matrix = kit.borrow(x, rows, cols)
+    var matrix = _matrix(kit, x, rows, cols)
     var tall = rows >= cols
     if not tall:
         matrix = kit.transpose(matrix)
@@ -150,7 +236,7 @@ def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, al
     var values = kit.take_cols(s, 0, rank)
     var squares = kit.ew(OP_MUL, values, values)
     var weights = kit.ew(OP_DIV, values, kit.ew(OP_ADDS, squares, scalar=alpha))
-    var right = kit.borrow(y, rows, targets)
+    var right = _matrix(kit, y, rows, targets)
     var projected = kit.mm(right, u, ta=True)  # targets x rank
     return kit.mm(kit.ew(OP_MUL, projected, weights), v, tb=True)
 
@@ -158,8 +244,8 @@ def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, al
 def _normal(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64, max_iter: Int,
             tol: Float64, coef: Int, mut steps: List[Float64]) raises:
     """'sparse_cg': the matrix of the smaller side with alpha on its diagonal, one cg a target."""
-    var matrix = kit.borrow(x, rows, cols)
-    var right = kit.borrow(y, rows, targets)
+    var matrix = _matrix(kit, x, rows, cols)
+    var right = _matrix(kit, y, rows, targets)
     var primal = cols <= rows
     var n = min(rows, cols)
     var gram = kit.mm(matrix, matrix, ta=primal, tb=not primal)
@@ -185,22 +271,26 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
                     max_iter: Int, tol: Float64, mut iterations: List[Float64]) raises:
     """Ridge on `targets` targets (`request.y` rows x targets float32) by solver `solver` (one of the three): the targets
     x cols coefficients to `request.coef`, the float64 intercepts to the words at `intercepts`, 'lsqr''s iterations of
-    each target to `iterations` (empty for the other two: scikit-learn's n_iter_ is None). `max_iter` 0: None. X is host
-    words. Once per fit."""
+    each target to `iterations` (empty for the other two: scikit-learn's n_iter_ is None). `max_iter` 0: None. X, y and
+    the weights: host words, or for 'svd' and 'sparse_cg' the fold words of slots (module note; `ridge_named_there` says
+    where). Once per fit."""
     var rows = request.rows
     var cols = request.cols
     if rows <= 0 or cols <= 0 or targets < 1:
         raise Error("Ridge: rows, cols and targets must be positive")
     if request.alpha < 0.0:
         raise Error("alpha must be non-negative, got " + String(request.alpha))
-    if request.x <= 0 or not request.y or not request.coef or not intercepts:
+    if not request.x or not request.y or not request.coef or not intercepts:
         raise Error("Ridge: null fit buffer")
+    if solver == RIDGE_SOLVER_LSQR and (request.x < 0 or request.y < 0 or request.weights < 0):
+        raise Error("RuntimeError: mojolearn: Ridge's solver='lsqr' reads host words (its caller brings a slot home)")
     iterations = List[Float64]()
     if not route.has_fourth:
         raise Error("ImportError: mojolearn: Ridge's named solvers need the decomposition entry on its route")
-    var ready = _Prepared(route, request, targets)
     var caps = entry_ref_call(route.fourth, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
     var kit = LinKit(route.fourth, caps)
+    # (after the kit, so that nothing between the preparation's slots and the `finally` that frees them can raise)
+    var ready = _Prepared(route, request, targets)
     try:
         if solver == RIDGE_SOLVER_SVD:
             var found = _svd(kit, ready.x, ready.y, rows, cols, targets, request.alpha)
@@ -221,6 +311,7 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
                        request.coef + 4 * t * cols, iterations)
     finally:
         kit.close()
+        ready.release(route)  # (the prepared slots: the kit copied each before its first operation on it)
     var icpt = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=intercepts)
     for t in range(targets):  # small-loop(the targets' intercepts)
         icpt[unsafe_offset=t] = 0.0

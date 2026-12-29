@@ -49,7 +49,7 @@ THE ATTRIBUTES (EXPORT blocks MEMBER_BLOCK_FAMILY + k, per kind: the module's `_
 ONE BODY: every decision is the core's (transformer/causal_lm_core.mojo, hf_tokenizer_core.mojo, safetensors_core.mojo,
 checkpoint_plan.mojo, hf_config_plan.mojo, core/native_json_value.mojo); this file is the member's store and dispatch.
 
-SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV8`
+SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV9`
 (a handle of another library's store is refused by its generation check). Its heap records (a model, a state, a
 stream, a tokenizer) belong to the library that made them: a model's GPU block sessions and a tokenizer's device tables
 are its column's, freed with the state. A stream or a state names its model by its store handle and HOLDS it (lane
@@ -99,8 +99,10 @@ from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from std.os.path import isdir, isfile, getsize
 from transformer.hf_config_plan import hf_plan_for, causal_layer_weights
-from transformer.causal_generation_core import CausalGeneration, causal_generation_of, generation_word_lists
-from transformer.generation_beams import BEAM_EARLY_NEVER, BEAM_EARLY_NO, BEAM_EARLY_YES
+from transformer.causal_generation_core import (
+    CausalGeneration, causal_generation_of, generation_top_h, generation_word_lists,
+)
+from transformer.generation_beams import BEAM_EARLY_NEVER, BEAM_EARLY_NO, BEAM_EARLY_YES, BeamPaths
 from core.member_param_tree import tree_json_text
 from std.math import isfinite
 from core.py_str_repr import py_str_repr
@@ -122,6 +124,9 @@ from transformer.causal_lm_core import (
 # lane nn-gaps2 (checks-c row 449): a decode state's layer counters and arithmetic profile, read and set
 from transformer.causal_lm_core import causal_state_layer_counters, causal_state_layer_profile, causal_state_layer_set
 from transformer.causal_lm_core import causal_core_attention_maps, causal_core_warped_scores
+from transformer.causal_lm_core import (
+    causal_core_search, causal_core_search_logits, causal_core_search_maps, causal_core_search_scores,
+)
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
@@ -360,7 +365,7 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
 # MemberStoreTable[LmCausalSlot] (generation / live moved from the slot to the store's cell).
 # V6 / 6 (lane w776): LmCausalSlot.saved, saved_texts, saved_words. V7 / 7 (audit w981a): the model record a slot points at
 # holds its tables (CausalCoreModel.prim, sessions; NNBlockSlot.entries). V8 / 8 (lane w1054): LmCausalSlot.generation.
-comptime _STORE = MemberStore[LmCausalSlot, "MojolearnLmCausalMemberStoreV8", 8, "LM_CAUSAL", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[LmCausalSlot, "MojolearnLmCausalMemberStoreV9", 9, "LM_CAUSAL", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[LmCausalSlot, MutUntrackedOrigin]
 
 
@@ -1386,7 +1391,7 @@ def _options_of(v: LmCall, first: Int, vocab: Int, own: CausalGeneration) raises
         o.greedy = g.integer == 0
     elif g.kind != SCHEMA_VALUE_NONE:
         raise Error("generation: do_sample must be bool")
-    own.admit(o.greedy)
+    own.admit()
     var seed = v.at(first + 1)
     if seed.kind != SCHEMA_VALUE_NONE:
         o.seed_given = True
@@ -1462,10 +1467,11 @@ def _one_or_more_ids(v: LmCall, i: Int, name: String) raises -> List[Int]:
     return out^
 
 
-def _settings_of(v: LmCall, first: Int, searches: Bool, own: CausalGeneration, prompt: Int, mut o: CausalOptions) raises:
+def _settings_of(v: LmCall, first: Int, more: Int, searches: Bool, own: CausalGeneration, prompt: Int,
+                 mut o: CausalOptions) raises:
     """The rules of the scores at `first` (ten finals, repetition_penalty to eta_cutoff) and num_beams after them; with
-    `searches`, length_penalty and early_stopping. Each None takes the model's (transformer/causal_generation_core.mojo THE
-    ORDER). `o` holds the call's end ids already; `prompt`: its length."""
+    `searches`, length_penalty and early_stopping; min_p and top_h at `more`. Each None takes the model's
+    (transformer/causal_generation_core.mojo THE ORDER). `o` holds the call's end ids already; `prompt`: its length."""
     o.rules = own.rules.copy()
     var min_new = own.min_new
     if v.given(first):
@@ -1508,6 +1514,10 @@ def _settings_of(v: LmCall, first: Int, searches: Bool, own: CausalGeneration, p
         o.rules.epsilon = v.number(first + 8, "generation: epsilon_cutoff must be a number")
     if v.given(first + 9):
         o.rules.eta = v.number(first + 9, "generation: eta_cutoff must be a number")
+    if v.given(more):
+        o.rules.min_p = v.number(more, "generation: min_p must be a number")
+    if v.given(more + 1):
+        o.rules.top_h = generation_top_h(v.number(more + 1, "generation: top_h must be a number"))
     o.beams = v.int(first + 10, "generation: num_beams must be an integer") if v.given(first + 10) else own.beams
     if o.beams < 1:
         raise Error("ValueError: `num_beams` has to be an integer strictly greater than 0, but is " + String(o.beams))
@@ -1529,9 +1539,6 @@ def _settings_of(v: LmCall, first: Int, searches: Bool, own: CausalGeneration, p
             o.early = BEAM_EARLY_NEVER
         else:
             raise Error("ValueError: `early_stopping` must be a boolean or 'never', but is " + early.text + ".")
-    if o.beams > 1 and not o.greedy:
-        raise Error("NotImplementedError: generation: num_beams > 1 searches with do_sample=False; to sample, pass num_beams=1 "
-                    + "and num_return_sequences for several continuations of a prompt")
 
 
 def _several(v: LmCall, i: Int, own: CausalGeneration, mut ids: List[Int32], mut b: Int, l: Int, mut o: CausalOptions) raises:
@@ -1877,6 +1884,43 @@ def lm_causal_attentions(m: CausalCoreModel, ids: List[Int32], b: Int, l: Int, w
     return _owned_field(String("attentions"), MEMBER_F32, shape^, data^)
 
 
+def _search_fields(v: LmCall, mut m: CausalCoreModel, prompt: List[Int32], b: Int, l: Int, maximum: Int, o: CausalOptions,
+                   want_scores: Bool, want_logits: Bool, want_maps: Bool) raises:
+    """generate's RESULT fields of a beam search asked for its scores, logits or attentions (Hugging Face's
+    GenerateBeamDecoderOnlyOutput): the sequences; with output_scores each one's score, the row of the batch each of its
+    new ids was chosen from, and the processed scores of every step, all of the B num_beams rows the search ran. Once a call."""
+    var found = causal_core_search(m, prompt, b, l, maximum, o)
+    var rows = b * o.beams
+    var steps = found.steps
+    var returned = b * o.returned
+    ref answer = found.answer
+    v.put(_words_field(String("ids"), MEMBER_I32, [returned, l + answer.wrote], Int(answer.ids.unsafe_ptr()), 4 * len(answer.ids)))
+    if want_scores:
+        v.put(_words_field(String("sequences_scores"), MEMBER_F32, [returned], Int(answer.scores.unsafe_ptr()),
+                           4 * len(answer.scores)))
+        v.put(_words_field(String("beam_indices"), MEMBER_I32, [returned, answer.wrote], Int(answer.origins.unsafe_ptr()),
+                           4 * len(answer.origins)))
+    var paths = BeamPaths(found.state, found.prompt, b, o.beams, l, maximum, steps)
+    var nbytes = 4 * steps * rows * m.v
+    if want_scores or want_logits:
+        var logits = causal_core_search_logits(m, paths, rows, l, steps)
+        if want_scores:
+            var scores = causal_core_search_scores(m, logits, paths, rows, l, steps, maximum, o)
+            v.put(_words_field(String("scores"), MEMBER_F32, [steps, rows, m.v], Int(scores.unsafe_ptr()), nbytes))
+            _ = len(scores)  # read through its address by the copy above
+        if want_logits:
+            v.put(_words_field(String("logits"), MEMBER_F32, [steps, rows, m.v], Int(logits.unsafe_ptr()), nbytes))
+        _ = len(logits)
+    if want_maps:
+        var t = l + steps - 1 if steps > 0 else 0
+        var heads = m.layers[0].n_heads
+        var data = List[UInt8](length=4 * m.n_layers * rows * heads * t * t, fill=UInt8(0))
+        if steps > 0:
+            causal_core_search_maps(m, paths, rows, l, steps, Int(data.unsafe_ptr()))
+        v.put(_owned_field(String("attentions"), MEMBER_F32, [m.n_layers, rows, heads, t, t], data^))
+    _ = len(found.state)  # the answer's lists are read by address by the copies above
+
+
 def lm_causal_stream_ids(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int) raises -> ResultArray:
     """GenerationStream.read's answer of a token stream, the RESULT field `value` its schema row declares (b x written,
     int32; audit w1035a: it was named `ids`, and every language that reads an output by its declared name found none, so
@@ -1934,7 +1978,8 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         _ids_of(v, 0, m[].v, False, ids, b, l)
         var o = _options_of(v, 1, m[].v, slot[].generation)
         var maximum = _new_tokens_of(v, 0, slot, l)
-        _settings_of(v, 8 if query == LM_M_STREAM else 13, query == LM_M_GENERATE, slot[].generation, l, o)
+        _settings_of(v, 8 if query == LM_M_STREAM else 13, 19 if query == LM_M_STREAM else 31, query == LM_M_GENERATE,
+                     slot[].generation, l, o)
         if query == LM_M_GENERATE:
             _several(v, 26, slot[].generation, ids, b, l, o)
         elif slot[].generation.returned > 1:
@@ -1978,8 +2023,12 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var warped = want_scores and (o.rules.read_by(o.greedy)
             or (not o.greedy and not (o.temperature == 1.0 and o.top_k == 0 and o.top_p == 1.0)))
         if o.beams > 1 and (want_scores or want_logits or want_maps):
-            raise Error("NotImplementedError: generation: output_scores, output_logits and output_attentions are of one row's steps; "
-                        + "they take num_beams=1")
+            _search_fields(v, m[], ids, b, l, maximum, o, want_scores, want_logits, want_maps)
+            return
+        if want_scores:
+            # (the two are a beam search's: empty, the core leaves them out)
+            v.put(_owned_field(String("sequences_scores"), MEMBER_F32, [0], List[UInt8]()))
+            v.put(_owned_field(String("beam_indices"), MEMBER_I32, [0, 0], List[UInt8]()))
         if want_scores or want_logits or want_maps:
             var wrote = 0
             var sequences = causal_core_generate(m[], ids^, b, l, maximum, o, wrote)
@@ -2027,7 +2076,7 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             raise Error("generation: ids must be nonempty, with one token per row for step")
         var o = _options_of(v, 3, m[].v, slot[].generation)
         var maximum = _new_tokens_of(v, 1, slot, l)
-        _settings_of(v, 10, query == LM_M_GENERATE_TEXT, slot[].generation, l, o)
+        _settings_of(v, 10, 23 if query == LM_M_GENERATE_TEXT else 21, query == LM_M_GENERATE_TEXT, slot[].generation, l, o)
         if slot[].generation.returned > 1:
             raise Error("ValueError: generation: the model's " + slot[].generation.file + " sets num_return_sequences "
                         + String(slot[].generation.returned) + "; a text call answers one continuation: call CausalLM.generate")

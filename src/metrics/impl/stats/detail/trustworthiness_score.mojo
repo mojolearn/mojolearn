@@ -57,10 +57,10 @@ sum then moves by an integer. Measured on the hashed fixture the neighbor
 sets agree with a Float64 host k-NN on every row (trustworthiness_check.
 mojo reports the count); a second k-NN kernel for the unexpanded metric
 would be neighbors/'s to add and is named in the README's hand-off. The
-rank sum lands as one Int32 partial per row (<= (k+1) n), summed on the
-host in Int64 (DEVIATION 652's reason: no 64-bit atomic on Apple).
-`n_neighbors + 1 > TRUST_MAX_K` is refused by name (a threadgroup slab
-holds the k+1 neighbor distances).
+rank sum lands as one Int32 partial per row (<= TRUST_MAX_K n), summed in
+Int64 (DEVIATION 652's reason: no 64-bit atomic on Apple). A threadgroup
+slab holds TRUST_MAX_K neighbor distances; more neighbors take one launch
+and one fold for each window of that many.
 """
 
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
@@ -115,7 +115,7 @@ comptime IDN_TRUST_DEV = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_TR
 comptime IDN_TRUST_NO_STAGE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_TRUST_NO_STAGE
 
 
-#: The threadgroup slab for the k+1 embedded-neighbor distances and ranks.
+#: The threadgroup slab for the embedded-neighbor distances and ranks: the neighbors of one launch, not a limit on k.
 comptime TRUST_MAX_K = 256
 
 
@@ -136,15 +136,19 @@ def trust_rank_kernel[
     m_in: Int32,
     emb_ind: MutPointer[UInt32, MutAnyOrigin],
     k_plus_1_in: Int32,
+    first_in: Int32,
     row_partials: MutPointer[Int32, MutAnyOrigin],
 ):
     """`build_lookup_table` + `compute_rank` for one row per block, by
-    counting (DEVIATION 655). `row_partials[i] = sum over the row's k+1
-    embedded neighbors of max(0, rank - n_neighbors)`."""
+    counting (DEVIATION 655). `row_partials[i] = sum over the row's embedded
+    neighbors first .. first + TRUST_MAX_K (of its k+1) of max(0, rank -
+    n_neighbors)`: one window of the slab a launch."""
     var tid = Int(thread_idx.x)
     var n = Int(n_in)
     var m = Int(m_in)
     var k1 = Int(k_plus_1_in)
+    var first = Int(first_in)
+    var held = min(k1 - first, TRUST_MAX_K)
     var d_e = stack_allocation[
         TRUST_MAX_K, Scalar[DType.float32], address_space = AddressSpace.SHARED
     ]()
@@ -156,10 +160,10 @@ def trust_rank_kernel[
     ]()
     var row = linear_block_id()
     while row < n:
-        # the k+1 embedded neighbors of `row` and their distances in X
+        # the window's embedded neighbors of `row` and their distances in X
         var e = tid
-        while e < k1:
-            var idx = Int(emb_ind.unsafe_load(row * k1 + e))
+        while e < held:
+            var idx = Int(emb_ind.unsafe_load(row * k1 + first + e))
             e_idx[unsafe_offset = e] = Int32(idx)
             d_e[unsafe_offset = e] = _trust_distance[GIVEN](x, row, idx, m)
             counts[unsafe_offset = e] = trust_first_place[GIVEN](d_e[unsafe_offset = e])
@@ -169,7 +173,7 @@ def trust_rank_kernel[
         var j = tid
         while j < n:
             var dj = _trust_distance[GIVEN](x, row, j, m)
-            for q in range(k1):
+            for q in range(held):
                 var de = d_e[unsafe_offset = q]
                 var ei = Int(e_idx[unsafe_offset = q])
                 # IDENTITY_PATHS row 39: a positional compare on distances
@@ -182,7 +186,7 @@ def trust_rank_kernel[
         barrier()
         if tid == 0:
             var total = Int32(0)
-            for q in range(k1):
+            for q in range(held):
                 # `tmp = r - n_neighbors + 1` with their n_neighbors = k+1
                 var tmp = counts[unsafe_offset = q] - Int32(k1) + Int32(1)
                 if tmp > Int32(0):
@@ -278,14 +282,6 @@ def trustworthiness_rank_sum_dx(
             + ") must be >= 1 and < n_samples / 2; n_samples is "
             + String(n)
         )
-    if n_neighbors + 1 > TRUST_MAX_K:
-        raise Error(
-            "ValueError: trustworthiness: n_neighbors + 1 = "
-            + String(n_neighbors + 1)
-            + " exceeds TRUST_MAX_K = "
-            + String(TRUST_MAX_K)
-            + " (refused by name)"
-        )
     var k1 = n_neighbors + 1
     # run_knn (:81-108): brute_force_knn(X_embedded, X_embedded, k+1).
     # knn_search's boundary is MutUntrackedOrigin host pointers, which a
@@ -338,24 +334,26 @@ def trustworthiness_rank_sum_dx(
     var x_at = x_dev.unsafe_ptr()
     var emb_at = emb.unsafe_ptr()
     var partials_at = partials.unsafe_ptr()
-    if given:
-        ctx.enqueue_function[trust_rank_kernel[PINNED_SUM_TPB, True]](
-            x_at, Int32(n), Int32(m), emb_at, Int32(k1), partials_at,
-            grid_dim=(gx, gy, 1), block_dim=(PINNED_SUM_TPB, 1, 1),
-        )
-    elif block_size_is_64:
-        ctx.enqueue_function[trust_rank_kernel[64]](
-            x_at, Int32(n), Int32(m), emb_at, Int32(k1), partials_at,
-            grid_dim=(gx, gy, 1), block_dim=(64, 1, 1),
-        )
-    else:
-        ctx.enqueue_function[trust_rank_kernel[PINNED_SUM_TPB]](
-            x_at, Int32(n), Int32(m), emb_at, Int32(k1), partials_at,
-            grid_dim=(gx, gy, 1), block_dim=(PINNED_SUM_TPB, 1, 1),
-        )
     # lane cgr4-download-loop: the rank sum folds on the device (an exact
     # integer sum, so the same value the host loop gave)
-    var total = device_sum_i32(ctx, partials, n)
+    var total = Int64(0)
+    for first in range(0, k1, TRUST_MAX_K):  # driver-loop: over the slab's windows of the k+1 neighbors (one up to 255)
+        if given:
+            ctx.enqueue_function[trust_rank_kernel[PINNED_SUM_TPB, True]](
+                x_at, Int32(n), Int32(m), emb_at, Int32(k1), Int32(first), partials_at,
+                grid_dim=(gx, gy, 1), block_dim=(PINNED_SUM_TPB, 1, 1),
+            )
+        elif block_size_is_64:
+            ctx.enqueue_function[trust_rank_kernel[64]](
+                x_at, Int32(n), Int32(m), emb_at, Int32(k1), Int32(first), partials_at,
+                grid_dim=(gx, gy, 1), block_dim=(64, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[trust_rank_kernel[PINNED_SUM_TPB]](
+                x_at, Int32(n), Int32(m), emb_at, Int32(k1), Int32(first), partials_at,
+                grid_dim=(gx, gy, 1), block_dim=(PINNED_SUM_TPB, 1, 1),
+            )
+        total += device_sum_i32(ctx, partials, n)
     if trace.enabled:
         var tmp_idx = out_idx.copy()
         trace.record_host("trust.emb_ind", tmp_idx.unsafe_ptr(), n * k1)

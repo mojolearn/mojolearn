@@ -54,6 +54,7 @@ from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  #
 from core.member_notice_code_friedman_mse import MEMBER_NOTICE_FRIEDMAN_MSE  # lane w1048: a leaf
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
+from core.member_notice_code_spearman_zero import MEMBER_NOTICE_SPEARMAN_SPANS_ZERO  # lane w1092: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
 from core.member_notice_code_lars_cv_gram import MEMBER_NOTICE_LARS_CV_GRAM  # lane w850: a leaf
 from core.member_notice_code_gee_projection import MEMBER_NOTICE_GEE_PROJECTION  # audit w1005a: a leaf
@@ -76,6 +77,8 @@ from core.member_notice_code_proba_sum import MEMBER_NOTICE_PROBA_SUM  # lane w1
 from core.member_notice_code_no_positive import MEMBER_NOTICE_NO_POSITIVE  # lane w1052: a leaf
 from core.member_notice_code_hdbscan_missing import MEMBER_NOTICE_HDBSCAN_MISSING  # audit w1012a: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
+from core.member_notice_code_ridge_home import MEMBER_NOTICE_RIDGE_HOME  # lane w1090h: a leaf
+from core.ridge_home_words import ridge_home_text  # lane w1090h: a leaf
 from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_cache import schema_estimator_ref  # a calibration's estimator, by name
@@ -402,6 +405,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             for _ in range(Int(a)):  # small-loop(the curves without a positive row: one warning each)
                 found.add(MEMBER_NOTICE_CATEGORY_USER, String("No positive class found in y_true, recall is set to one for "
                     + "all thresholds."))
+        elif code == MEMBER_NOTICE_SPEARMAN_SPANS_ZERO:
+            # lane w1092: IsotonicRegression(increasing='auto') (sklearn/isotonic.py `check_increasing`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("Confidence interval of the Spearman correlation coefficient "
+                + "spans zero. Determination of ``increasing`` may be suspect."))
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)
@@ -429,6 +436,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             # library computed on the CPU, in core/host_ran.mojo's one form of words (a: the part)
             found.add(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(host_ran_part_owner(Int(a)),
                 host_ran_part_name(Int(a)), host_ran_part_why(Int(a))))
+        elif code == MEMBER_NOTICE_RIDGE_HOME:
+            # lane w1090h: a named Ridge solver that takes host words was given X, y or sample_weight on the device
+            # (a: whose fit, b: the solver)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, ridge_home_text(Int(a), Int(b)))
         elif code == MEMBER_NOTICE_NUMERIC_SPEED:
             # lane old-python-core r2 F9: a CausalLM construction's NumericProfileSpeedWarning (core/numeric_profile_
             # table.mojo `np_speed_text`, the door's words)

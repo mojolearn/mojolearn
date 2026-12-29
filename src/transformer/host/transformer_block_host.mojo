@@ -52,7 +52,7 @@ from transformer.checks.transformer_oracle import (
 # tail (`transformer/block_options.mojo` has both orders).
 from transformer.block_options import BlockOptions
 from transformer.checks.transformer_backward_oracle import (
-    transformer_block_backward_oracle,
+    transformer_block_backward_any,
 )
 
 
@@ -290,26 +290,18 @@ def transformer_host_backward(
 ) raises -> List[List[Float32]]:
     """`transformer_backward` on the host: the forward from a zero cache at
     positions [0, L) under `window`, then the backward oracle on its saved
-    stages. Returns the ten gradients in the binding's order: d_x,
-    input_layernorm, post_attention_layernorm, q, k, v, o, gate, up, down."""
+    stages. Returns the ten gradients in the binding's order (d_x,
+    input_layernorm, post_attention_layernorm, q, k, v, o, gate, up, down)
+    and, for a block with options, the eleven optional tensors' in the addrs
+    tail's order; a tensor the block does not have is an empty list."""
     if window < 0:
         raise Error("transformer backward: window must be >= 0")
-    # lane/block-options: the backward chains read the rotary table and
-    # norm_eps of the forward and know none of the other options; refused by
-    # name rather than run wrong.
-    if not w.opts.trains():
-        raise Error(
-            String("transformer backward: only the rotary table and norm_eps of the block options are")
-            + " supported (got "
-            + w.opts.describe()
-            + "); the backward oracle spells none of the other option seams"
-        )
     var dims = w.dims.copy()
     var rope = build_rope_table_opts(dims, w.opts, l)
     var cache = TransformerKVCache(b, dims, l, window)
     # lane w80-xfmr: `w` from `transformer_host_weights` (refused or admitted), as the forward above
     var fwd = transformer_block_oracle(w, x, b, l, cache, rope, ScorePlant.none(), weights_admitted=True)
-    var bwd = transformer_block_backward_oracle(w, fwd, d_out, b, l, 0, rope, window)
+    var bwd = transformer_block_backward_any(w, fwd, d_out, b, l, rope, window)
     var out = List[List[Float32]]()
     out.append(bwd.d_x.copy())
     out.append(bwd.dw_norm1.copy())
@@ -321,6 +313,8 @@ def transformer_host_backward(
     out.append(bwd.dw_gate.copy())
     out.append(bwd.dw_up.copy())
     out.append(bwd.dw_down.copy())
+    for i in range(len(bwd.optional)):  # small-loop(the optional tensors)
+        out.append(bwd.optional[i].copy())
     _ = bwd^
     _ = fwd^
     _ = rope^

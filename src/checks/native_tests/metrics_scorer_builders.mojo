@@ -47,7 +47,10 @@ the scikit-learn definitions computed here in binary64 from the same float32 inp
    PRF notice, and SCORER_POSITIVE_KIND raises "pos_label must use the same type as the targets"; three present
    labels raise the door's "Target is multiclass but average='binary'..." words.
 12. A PREDICTED CODE OUTSIDE THE CLASSES of a side whose y holds every class (`check_code_outside`): refused by the
-   metric's own counting sort, in the label metrics, kappa and the likelihood ratios.
+   metric's own counting sort, in the label metrics, kappa and the likelihood ratios; in kappa with `labels`, where a row
+   of an unchosen class is in no cell either, by one flag of the same program.
+13. CLUSTERINGS OF MANY CLASSES (`check_many_classes`): the matrix, the pairs, the pair confusion, NMI and AMI of codes
+   declared among 5000 classes, by the list of the pairs that hold a row (x_metrics/pair_list.mojo).
 
 Every value must match to a relative 1e-6 (the programs accumulate in binary64 over float32 words; the oracle does
 the same arithmetic in a different order).
@@ -84,7 +87,14 @@ from core.metric_codes import (
 from metrics.metrics_exp_curve_run import average_precision_run, top_k_run
 from metrics.metrics_exp_rank_run import brier_run
 from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE  # audit layer-ens: moved from metrics_exp_rank_run
-from metrics.metrics_exp_common_run import cluster_mi_run
+from metrics.metrics_exp_common_run import (
+    cluster_listed_run, cluster_mi_run, cluster_pairs_run, cluster_request_run, pairs_listed, CLU_AMI, CLU_CONTINGENCY,
+    CLU_NMI, CLU_PAIR,
+)
+from core.metric_codes import (
+    CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,
+    CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
+)
 from core.msel_scorer_words import msel_scorer_row, msel_scorer_code  # lane seams: the table moved to core
 from metrics.msel_scorer_run import msel_scorer_value
 from core.member_notices import (
@@ -99,7 +109,7 @@ from metrics.metrics_cluster_table import cluster_ops_publish, cluster_ops_entry
 from core.msel_scorer_words import MselScorerOptions, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SideLabels
 from metrics.host.cluster_entry_host import METRICS_CLUSTER_HOST_API, metrics_cluster_host_v1
 
-comptime CASES = 12
+comptime CASES = 13
 
 
 def _route() -> MetricRoute:
@@ -935,6 +945,22 @@ def check_code_outside() raises:
         _ = kappa_run(_route(), Int(t3.unsafe_ptr()), Int(bad3.unsafe_ptr()), 4, 3, 0, 0, 0, 0, flags, known)
     except e:
         refused += 1 if String(e) == "ValueError: y codes outside [0, n_classes)" else 0
+    # `labels` [2, 0]: rows 0, 2, 3 are of a chosen class in y, rows 0 and 2 on both sides (row 3's prediction is class 1):
+    # the two agree, observed 1; expected (1 x 1 + 1 x 1) / 4 = 1/2: kappa 1. A code outside is refused all the same
+    var asked2: List[Int32] = [2, 0]
+    _near(kappa_run(_route(), Int(t3.unsafe_ptr()), Int(p3.unsafe_ptr()), 4, 3, Int(asked2.unsafe_ptr()), 2, 0, 0, flags,
+                    known), 1.0, "kappa of labels=[2, 0]")
+    for i in range(3):  # small-loop(check: the codes outside)
+        var stray3: List[Int32] = [0, 1, 2, wrong[i]]
+        var said = False
+        try:
+            _ = kappa_run(_route(), Int(t3.unsafe_ptr()), Int(stray3.unsafe_ptr()), 4, 3, Int(asked2.unsafe_ptr()), 2, 0, 0,
+                          flags, known)
+        except e:
+            said = String(e) == "ValueError: y codes outside [0, n_classes)"
+        _ = len(stray3)
+        require(said, "kappa of labels refuses a code outside: " + String(wrong[i]))
+    _ = len(asked2)
     var pair = SideLabels()
     var known2 = Int(Pointer(to=pair))
     # two classes: sensitivity 1/2, specificity 1: the negative ratio is (1 - 1/2) / 1
@@ -953,6 +979,61 @@ def check_code_outside() raises:
     _ = len(p2)
     _ = len(bad3)
     _ = len(bad2)
+
+
+def _compared(program: Int, a: List[Int32], b: List[Int32], ka: Int, kb: Int) raises -> Float64:
+    var score = List[Float64](length=1, fill=0.0)
+    cluster_request_run(_route(), program, Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), len(a), ka, kb, False, 0.0, 2,
+                        List[Int](), Int(score.unsafe_ptr()), 0)
+    return score[0]
+
+
+def check_many_classes() raises:
+    """13. CLUSTERINGS OF MANY CLASSES: seven rows whose codes are declared among 5000 classes take the list of the pairs
+    that hold a row (x_metrics/pair_list.mojo) in place of the matrix. The classes without a row add nothing, so every answer
+    is that of the three classes that have one: the matrix, the pair confusion worked by hand, the two scores of the matrix
+    form."""
+    var a: List[Int32] = [0, 0, 1, 1, 2, 2, 2]
+    var b: List[Int32] = [0, 1, 1, 1, 2, 2, 0]
+    var many = 5000
+    require(pairs_listed(7, many, 3) and not pairs_listed(7, 3, 3), "5000 classes are listed, 3 are not")
+    var cells = List[Int64](length=3 * many, fill=Int64(-1))
+    cluster_request_run(_route(), CLU_CONTINGENCY, Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), 7, many, 3, False, 0.0, 0,
+                        List[Int](), 0, Int(cells.unsafe_ptr()))
+    var want: List[Int] = [1, 1, 0, 0, 2, 0, 1, 0, 2]
+    for c in range(3 * many):  # small-loop(check: the matrix)
+        require(Int(cells[c]) == (want[c] if c < 9 else 0), "the matrix of many classes, cell " + String(c))
+    var pairs = cluster_pairs_run(_route(), Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), 7, 3, many)
+    var rows: List[Int32] = [0, 0, 1, 2, 2]
+    var cols: List[Int32] = [0, 1, 1, 0, 2]
+    var counts: List[Int32] = [1, 1, 2, 1, 2]
+    require(pairs.rows == rows and pairs.cols == cols and pairs.counts == counts, "the pairs that hold a row")
+    # rows^2 and columns^2 sum to 17, cells^2 to 11: 49 - 17 - 17 + 11, 17 - 11, 17 - 11, 11 - 7
+    var confusion = List[Int64](length=4, fill=Int64(-1))
+    cluster_request_run(_route(), CLU_PAIR, Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), 7, many, many, False, 0.0, 0,
+                        List[Int](), 0, Int(confusion.unsafe_ptr()))
+    var by_hand: List[Int64] = [26, 6, 6, 4]
+    require(confusion == by_hand, "the pair confusion of many classes")
+    require(abs(_compared(CLU_NMI, a, b, many, many) - _compared(CLU_NMI, a, b, 3, 3)) <= 1e-14,
+            "normalized mutual information of many classes")
+    require(abs(_compared(CLU_AMI, a, b, many, many) - _compared(CLU_AMI, a, b, 3, 3)) <= 1e-13,
+            "adjusted mutual information of many classes")
+    # audit w1092b: the label-pair scores of the same rows, from the pair confusion [26, 6, 6, 4] above: 15 of the 21 pairs
+    # of rows agree; adjusted, index 2 and 5 pairs in each clustering, so expected 25/21: (2 - 25/21) / (5 - 25/21) =
+    # 17/80; 4 / sqrt(10 x 10). The mutual information is what the entropies and the normalized score make of it.
+    # Both clusterings have classes of 2, 2 and 3 rows: their entropies are the same, so homogeneity, completeness and the
+    # V-measure are the normalized score, and the mutual information is it times 4/7 log(7/2) + 3/7 log(7/3)
+    var score = _compared(CLU_NMI, a, b, 3, 3)
+    var entropy = (4.0 * log(Float64(3.5)) + 3.0 * log(Float64(7.0) / 3.0)) / 7.0
+    var asked: List[Int] = [CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HOMOGENEITY,
+                            CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_MUTUAL_INFO]
+    var hand: List[Float64] = [15.0 / 21.0, 17.0 / 80.0, 0.4, score, score, score, score * entropy]
+    for i in range(len(asked)):  # small-loop(check: the seven scores)
+        var got = cluster_listed_run(_route(), asked[i], Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), 7, many, 0.5)
+        require(abs(got - hand[i]) <= 1e-13, "label-pair score " + String(asked[i]) + " of many classes: " + String(got)
+                + " expected " + String(hand[i]))
+    _ = len(a)  # the runs read the codes through their addresses
+    _ = len(b)
 
 
 def test_metrics_scorer_builders() raises:
@@ -979,8 +1060,10 @@ def test_metrics_scorer_builders() raises:
             check_clusterer_side()
         elif which == 10:
             check_flip_absent()
-        else:
+        elif which == 11:
             check_code_outside()
+        else:
+            check_many_classes()
     check_cases("metrics_scorer_builders", CASES, run_case)
 
 

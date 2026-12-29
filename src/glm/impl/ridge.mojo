@@ -47,23 +47,21 @@ records, carried rather than fixed (COPY-DO-NOT-IMPROVE) and gated.
 
 THE DISPATCH, `ridge.cuh:210-218`, copied including its guard:
 
-    if (algo == 0 || n_cols == 1) ridgeSVD      -> svdQR, NOT IMPLEMENTED, raises by name
+    if (algo == 0 || n_cols == 1) ridgeSVD      -> not this file: solver='svd' is glm/ridge_named_run.mojo's,
+                                                   one column the Cholesky entry's (glm/linear_fit_run.mojo)
     else if (algo == 1)           ridgeEig      -> this file
     else                          ASSERT(false)
 
 `ridgeEig` additionally ASSERTs `n_cols > 1` (`ridge.cuh:122`), which the
 `n_cols == 1` arm of the dispatch already routed away. cuML's Python
 `Ridge(solver='auto')` maps to `'eig'` = algo 1 (`ridge.pyx:304,312`), so the
-Python default IS this arm, and the one-column case is the same refusal
-`LinearRegression` carries (`ridge.pyx:355-359` switches to svd and says so).
+Python default IS this arm.
 
-NOT IMPLEMENTED, refused by name: `fit_intercept`/`normalize` at this layer
-(`preProcessData`/`postProcessData`, `preprocess.cuh`; the Python surface
-centers on the host exactly as `LinearRegression` does, DEVIATION 517's
-note), `sample_weight` (`ridge.cuh:197-208, 220-231`, a sqrt-scaling and its
-inverse), `algo == 0` (`ridgeSVD` -> `raft::linalg::svdQR`, cuSOLVER gesvd,
-no equivalent), and `n_alpha > 1` (their signature carries an array and
-reads `alpha[0]` only: `ridge.cuh:67`).
+NOT THIS LAYER'S: the intercept (`preProcessData`/`postProcessData`,
+`preprocess.cuh`: the fit above centers X and y), `sample_weight`
+(`ridge.cuh:197-208, 220-231`: the Cholesky entry), the other solvers
+(glm/ridge_named_run.mojo), and `n_alpha > 1` (their signature carries an
+array and reads `alpha[0]` only: `ridge.cuh:67`).
 """
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -87,8 +85,7 @@ from glm.impl.matrix.math import (
 )
 
 
-# `ridge.cuh:210-214`, their ids.
-comptime RIDGE_ALGO_SVD = 0
+# `ridge.cuh:210-214`, their id (0, their SVD: solver='svd' is glm/ridge_named_run.mojo's).
 comptime RIDGE_ALGO_EIG = 1
 
 #: `ridgeSolve`'s `thres` (`ridge.cuh:61`), hoisted so the one place it is
@@ -359,14 +356,12 @@ def ridge_fit(
     n_cols: Int,
     alpha: Float32,
     algo: Int = RIDGE_ALGO_EIG,
-    fit_intercept: Bool = False,
-    normalize: Bool = False,
 ) raises:
     """`ridgeFit`, untraced. One implementation of the guards: a DISABLED
     trace into `ridge_fit_traced`."""
     var off = IdentityTrace.disabled()
     ridge_fit_traced(
-        ctx, a, b, w, n_rows, n_cols, alpha, off, algo, fit_intercept, normalize
+        ctx, a, b, w, n_rows, n_cols, alpha, off, algo
     )
 
 
@@ -380,8 +375,6 @@ def ridge_fit_traced(
     alpha: Float32,
     mut trace: IdentityTrace,
     algo: Int = RIDGE_ALGO_EIG,
-    fit_intercept: Bool = False,
-    normalize: Bool = False,
 ) raises:
     """`ridgeFit(handle, input, n_rows, n_cols, labels, alpha, n_alpha, coef,
     intercept, fit_intercept, normalize, algo, sample_weight)`, their guards
@@ -398,16 +391,6 @@ def ridge_fit_traced(
         raise Error("ridgeFit: number of columns cannot be less than one")
     if n_rows <= 1:
         raise Error("ridgeFit: number of rows cannot be less than two")
-    if fit_intercept:
-        raise Error(
-            "ridgeFit: fit_intercept is not implemented at this layer; center X"
-            " and y before the call (the Ridge estimator does)"
-        )
-    if normalize:
-        raise Error(
-            "ridgeFit: normalize is not implemented, and cuML's is only reachable"
-            " with fit_intercept; scale the columns before the call"
-        )
     if alpha < Float32(0.0):
         # `ridge.pyx:296-297`: "alpha must be non-negative". Their C++ layer
         # does not check; the Python layer a user reaches does.
@@ -419,16 +402,12 @@ def ridge_fit_traced(
 
     # THE DISPATCH. `ridge.cuh:210-218`, copied including the `n_cols == 1`
     # override.
-    if algo == RIDGE_ALGO_SVD or n_cols == 1:
-        if n_cols == 1:
-            raise Error(
-                "Ridge: X with one column (n_cols == 1) needs the SVD solver,"
-                " which is not implemented; pass X with at least two columns"
-            )
+    if n_cols == 1:
         raise Error(
-            "Ridge: solver 'svd' is not implemented; pass solver='eig'"
+            "RuntimeError: ridgeFit: one column is the Cholesky entry's"
+            " (glm/linear_fit_run.mojo linear_ridge_run), not the eigen solver's"
         )
-    elif algo == RIDGE_ALGO_EIG:
+    if algo == RIDGE_ALGO_EIG:
         ridge_eig_traced(ctx, a, n_rows, n_cols, b, alpha, w, trace)
     else:
         raise Error("ridgeFit: no algorithm with this id has been implemented")

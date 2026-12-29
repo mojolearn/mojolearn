@@ -38,7 +38,6 @@ from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from core.hostptr import f32_ptr
 from transformer.weight_epoch import weight_epoch
-from core.identity_trace import IdentityTrace
 from autograd.common.decode_slab import decode_slab_check, decode_slab_put, decode_slab_take
 from autograd.block_step_ops import (
     OPS_ATTN_STEP,
@@ -57,8 +56,10 @@ from autograd.block_step_ops import (
     block_weight_sizes,
 )
 from autograd.kernels.transformer import LlamaBackwardStages
-from autograd.rules_transformer import llama_decoder_layer_backward_autograd
-from transformer.block_options import BLOCK_OPTION_ADDRS, BlockOptions, block_option_words
+from autograd.rules_transformer_options import llama_block_backward
+from transformer.block_options import (
+    BLOCK_BACKWARD_ADDRS, BLOCK_OPTION_ADDRS, BlockOptions, block_backward_forward_addrs, block_option_words,
+)
 from transformer.impl.llama.modeling_llama import LlamaDims, LlamaDeviceWeights
 
 #: Lane fix-transformer-decode-door (2026-11-13): the decode session's step
@@ -574,18 +575,15 @@ struct AttnStepArm(Movable):
     def block_backward(mut self, a: List[Int], ints: List[Int], l: Int) raises:
         """`TransformerBlock.backward`: the zero-state prefill at positions
         [0, L) through the op (stages kept, not forward-only), then the
-        transformer stage rule (`llama_decoder_layer_backward_autograd`,
-        autograd/rules_transformer.mojo) over the op's kept stages, its
-        weights, rotary table and input. `a` is the backward's 21 addresses:
-        x, the nine weights, grad_output, d_x and the nine weight gradients.
-        One wait."""
+        transformer stage rule (`llama_block_backward`,
+        autograd/rules_transformer_options.mojo) over the op's kept stages, its
+        weights, rotary table and input. `a` is the backward's address list:
+        x, the nine weights, grad_output, d_x and the nine weight gradients,
+        and for a block with options its optional tensors and their gradients
+        (transformer/block_options.mojo `BLOCK_BACKWARD_ADDRS`). One wait."""
         self._flush_word()
         self._shape(ints)
-        var fa = List[Int](length=13 + BLOCK_OPTION_ADDRS, fill=0)
-        fa[0] = a[0]
-        for i in range(1, 10):  # small-loop(9: the base weight slots): argument words, no data
-            fa[i] = a[i]
-        self.refresh_weights(fa)
+        self.refresh_weights(block_backward_forward_addrs(a))
         var b = self.b
         var dm = self.dm
         var n = b * l * dm
@@ -598,8 +596,7 @@ struct AttnStepArm(Movable):
         self._run(l, False)
         var dims = LlamaDims(ints[1], ints[2], ints[3], ints[4], ints[5])
         var e = attn_step_entry(self.ex, self.sc, self._operands(self.xio), self._counts(n), self.ints)
-        # the forward stages' own choice (the op's `_lean_for`; no record a
-        # backward serves has a softcap: `transformer_lean_stages(head_dim)`)
+        # the forward stages' own choice (the op's `_lean_for`)
         var lean = self.sc.attn[e].lean
         var key: List[Int] = [b, l, ints[1], ints[2], ints[3], ints[4], ints[5], ints[7], Int(lean)]
         if not self.bst or not (key == self.bkey):
@@ -611,16 +608,15 @@ struct AttnStepArm(Movable):
         ctx.enqueue_copy(dst_buf=self.dout.value(), src_ptr=f32_ptr(a[10]))
         ref blk = self.sc.attn[e]
         ref bst = self.bst.value()
-        var off = IdentityTrace.disabled()
         if l == 1:
             # L = 1 ran on the entry's resident stages and input buffer.
-            llama_decoder_layer_backward_autograd(
+            llama_block_backward(
                 ctx, bst, blk.stages, blk.w, blk.rope.cos, blk.rope.sin, blk.dx,
-                self.dout.value(), b, l, 0, off, String("pyb"))
+                self.dout.value(), b, l)
         else:
-            llama_decoder_layer_backward_autograd(
+            llama_block_backward(
                 ctx, bst, self.pre.stages.value(), blk.w, blk.rope.cos, blk.rope.sin, self.pre.dx.value(),
-                self.dout.value(), b, l, 0, off, String("pyb"))
+                self.dout.value(), b, l)
         var qw = dims.q_width()
         var kw = dims.kv_width()
         var it = ints[5]
@@ -631,9 +627,17 @@ struct AttnStepArm(Movable):
         _down(ctx, bst.dw_k, kw * dm, a[15])
         _down(ctx, bst.dw_v, kw * dm, a[16])
         _down(ctx, bst.dw_o, dm * qw, a[17])
-        _down(ctx, bst.dw_gate, it * dm, a[18])
+        if a[18] != 0:  # (an ungated MLP has no gate)
+            _down(ctx, bst.dw_gate, it * dm, a[18])
         _down(ctx, bst.dw_up, it * dm, a[19])
         _down(ctx, bst.dw_down, dm * it, a[20])
+        if len(a) > BLOCK_BACKWARD_ADDRS:
+            for i in range(BLOCK_OPTION_ADDRS):  # driver-loop: over the block's optional tensors, one copy each
+                if self.sizes[9 + i] != 0:
+                    var to = a[BLOCK_BACKWARD_ADDRS + BLOCK_OPTION_ADDRS + i]
+                    if to == 0:
+                        raise Error("transformer backward: the gradient address of optional tensor " + String(i) + " is null")
+                    _down(ctx, bst.opt.value().grads[i], self.sizes[9 + i], to)
         self.ex.sync()
 
 

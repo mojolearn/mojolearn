@@ -44,6 +44,8 @@ from std.sys.compile import is_defined
 from std.time import perf_counter_ns
 
 from checks.numerics import identical_sqrt
+from core.fn_entry_kit import fn_lent
+from core.host_parallel import host_parallelize
 from x_cluster.bodies import (
     LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE, LINK_WEIGHTED, LINK_CENTROID, LINK_MEDIAN,
     lance_williams, link_squared, agglo_distance_ok, agglo_distance_square, AGGLO_DISTANCE_TEXT, AGGLO_SQUARE_TEXT,
@@ -230,6 +232,27 @@ def _single_walk_tree[O: ClusterOps](
     single_linkage_from_walk(order, step, n, children, dist)
 
 
+def _distances_ok(address: Int, n: Int) -> Bool:
+    """Whether every one of the n x n float32 host words at `address` is a distance (`bodies.agglo_distance_ok`), the rows
+    split over the host's cores."""
+    var bad = List[UInt8](length=n, fill=UInt8(0))
+
+    def row(i: Int) {imm address, imm n, mut bad}:
+        var words = fn_lent[DType.float32](address, n * n)
+        var refused = False
+        for j in range(i * n, (i + 1) * n):  # this row's distances
+            if not agglo_distance_ok(words[j]):
+                refused = True
+        if refused:
+            bad[i] = UInt8(1)
+
+    host_parallelize(row, n, n * n)
+    for i in range(n):  # small-loop(one word a row of the n x n)
+        if bad[i] != UInt8(0):
+            return False
+    return True
+
+
 def pair_metric_tree[O: ClusterOps](
     mut ops: O, x: List[Float32], x_slot: Int, n: Int, d: Int, linkage: Int, metric: Int, walked: Bool, n_merges: Int,
     mut children: List[Int32], mut dist: List[Float32],
@@ -257,11 +280,8 @@ def pair_metric_tree[O: ClusterOps](
         var held = ops.alloc(n * n)
         ops.agglo_mirror(ds, n, held, False, False)  # (refuses a distance that is not finite)
         ds = held
-    else:
-        var words = ops.get(ds, n * n)
-        for i in range(n * n):
-            if not agglo_distance_ok(words[i]):
-                raise Error(AGGLO_DISTANCE_TEXT)
+    elif not _distances_ok(ops.at(ds), n):
+        raise Error(AGGLO_DISTANCE_TEXT)
     var order = List[Int32]()
     var step = List[Float32]()
     ops.single_walk(ds, n, order, step)

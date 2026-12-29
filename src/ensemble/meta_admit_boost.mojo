@@ -62,8 +62,7 @@ door, "the caller takes its own path", which C does not have: spec 3.2 item 4):
   * (SERVED by lane p3-e0b, was c_pending) a DecisionTree* with splitter='random': lane M-TREES makes such a tree by
     name with the inner forest's ET-layout words (word 1 = 2) on the Tree route's second entry; AdaBoost writes
     META_ADA_DT_RANDOM 1 (`_ada_config` reads word 1 != 0 as the ET layout, `_fit_ada` sets tree_base for the TREE
-    family), Bagging fits its units on it (`_may_be_batched` answers False). RUN OWED: one smoke run each against the
-    Python fit's bits (audit p3-e1b);
+    family), Bagging fits its units on it (`_may_be_batched` answers False);
   * (SERVED by lane p3-e0b, was c_pending) a BaggingRegressor whose base has a deviance criterion (poisson, gamma,
     inverse_gaussian): its target codes go to the plan entry (core/ensemble_member.mojo `meta_plan_bag_targets`, not
     META_BAG words: the Python admission's word count stays) and the FIT checks the members' targets as the forest

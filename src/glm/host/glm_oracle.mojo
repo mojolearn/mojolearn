@@ -481,14 +481,9 @@ def host_ridge_fit(
         raise Error("ridgeFit: alpha must be non-negative")
     if n_cols == 1:
         raise Error(
-            "Ridge: X with one column (n_cols == 1) needs the SVD solver,"
-            " which is not implemented; pass X with at least two columns"
+            "RuntimeError: ridgeFit: one column is the Cholesky entry's"
+            " (glm/linear_fit_run.mojo linear_ridge_run), not the eigen solver's"
         )
-    # ridgeEig's two ASSERTs.
-    if n_cols <= 1:
-        raise Error("ridgeEig: number of columns cannot be less than two")
-    if n_rows <= 1:
-        raise Error("ridgeEig: number of rows cannot be less than two")
     var svd = host_svd_eig(a, n_rows, n_cols)
     var s = svd.s.copy()
     var v = svd.v.copy()

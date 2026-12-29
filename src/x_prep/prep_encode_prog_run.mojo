@@ -167,8 +167,11 @@ struct EncProgram(Movable):
         return self.input(count, -1, address)
 
     def check_bound(self) raises:
-        if self.host + self.scratch_size + self.out_words > INT32_MAX:
-            raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
+        var words = self.host + self.scratch_size + self.out_words
+        if words > INT32_MAX:
+            raise Error("ValueError: x_prep: this call works on " + String(words) + " 32-bit words at once ("
+                + String(words >> 28) + " GB) and its stages number them in 32 bits, at most " + String(INT32_MAX)
+                + " (8 GB); give it a smaller input or fewer draws a call")
 
     def stage_words(self) -> List[Int32]:
         """The stage words with the output region past the host arena and the

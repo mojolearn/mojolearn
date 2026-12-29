@@ -4587,6 +4587,13 @@ def make_level_workspace(
     # survey's cells and would have written past the end where it did not.
     var k_cap = k if k > Int(n_cols) else Int(n_cols)
     var cells = nodes * k_cap
+    # audit w1092b: the zeroing pass counts a batch's accumulator words in one Int32, so the widths the lifted
+    # ET_MULTI_MAX_ACC admits (above the 1,024 that stood) are checked against it, once per tree group
+    if Int(n_classes) > 1024 and cells * Int(n_classes) > 2147483647:
+        raise Error("ValueError: mojolearn: an ExtraTrees fit of " + String(n_classes) + " values a leaf scores up to "
+            + String(nodes) + " nodes x " + String(k_cap) + " columns at once, " + String(cells * Int(n_classes))
+            + " words, and its workspace counts at most 2147483647; fit fewer outputs a model "
+            + "(MultiOutputClassifier or MultiOutputRegressor, one model per output)")
     var blocks = 1 + max_batch + Int(n_rows) // tpb
     var ws = LevelWorkspace(
         d_min=ctx.enqueue_create_buffer[DType.float32](cells),
@@ -4760,7 +4767,7 @@ fits dispatch to 4/8/16/32-wide score kernels without narrowing this limit."""
 comptime ET_MULTI_MAX_ACC = MULTI_OUTPUT_PLANES_MAX
 """audit trees-multi2 B: the most class accumulators a MULTI-OUTPUT classifier's cell holds (`n_outputs` x the
 largest class count), the RandomForest builder's multi-output leaf bound (ensemble/forest_multi_output.mojo
-MULTI_OUTPUT_PLANES_MAX, 1024), so both tree builders admit the same multi-output fits. Above DEVICE_MAX_ACC the
+MULTI_OUTPUT_PLANES_MAX, 2^24), so both tree builders admit the same multi-output fits. Above DEVICE_MAX_ACC the
 cell is not a per-thread array (a comptime slot count) but the cell's own global words, added to by integer atomics
 (the WIDE score and leaf passes), so the hardware sets no bound below it; what bounds it is memory: the workspace
 holds two Int32 planes of `n_acc` words per (node, sampled column) cell and the leaf buffer `n_acc` Float32 words per

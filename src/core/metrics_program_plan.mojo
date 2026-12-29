@@ -129,6 +129,10 @@ def metric_opcode(name: String) raises -> Int:
         return 113
     if name == "log_word":
         return 114
+    if name == "pair_stats":
+        return 115
+    if name == "size_emi":
+        return 116
     raise Error("KeyError: unknown x_metrics op '" + name + "'")
 
 
@@ -146,6 +150,16 @@ comptime METRIC_FOLD_B = 10
 comptime METRIC_FOLD_U = 12
 comptime METRIC_FOLD_V = 14
 comptime METRIC_FOLD_WORDS = 16
+
+
+#: THE ANSWERS OF THE OP "pair_stats" (x_metrics/pair_list.mojo), offsets from its OUT: the pair confusion (four Int64), the
+#: two entropies, the mutual information and "size_emi"'s expected one (binary64 each), and how many pairs hold a row (Int32).
+comptime PAIR_P = 0
+comptime PAIR_E = 8
+comptime PAIR_MI = 12
+comptime PAIR_EMI = 14
+comptime PAIR_COUNT = 16
+comptime PAIR_WORDS = 17
 
 
 def metric_f64_words(value: Float64) -> Tuple[Int, Int]:

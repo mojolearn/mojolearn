@@ -559,8 +559,9 @@ def om_epoch_vertex[METRIC: Int](source: OM_F32P, offsets: OM_U32P, tails: OM_U3
             continue
         # slot 0 the edge's own end, then the negative samples: one call of the metric's body in the kernel
         var draw = SIMD[DType.uint32, 4](0)
+        var tail = Int(tails.unsafe_load(e))
         for slot in range(rate + 1):
-            var other = Int(tails.unsafe_load(e))
+            var other = tail
             if slot > 0:
                 var j = slot - 1
                 var lane = j & 3
@@ -607,8 +608,9 @@ def om_refine_row[METRIC: Int](rp: TR_F32P, ep: TR_F32P, ip: TR_U32P, sp: TR_U64
         if sf64_to_int(sf64_mul(nxt, s)) <= sf64_to_int(sf64_mul(now, s)):
             continue
         var edge_key = key ^ (UInt64(j) * TR_GOLDEN)
+        var tail = Int(ip.unsafe_load(base + j))
         for slot in range(rate + 1):
-            var other = Int(ip.unsafe_load(base + j))
+            var other = tail
             if slot > 0:
                 other = tr_draw(seed, draw_epoch, edge_key, slot, n_train)
             for c in range(comps):

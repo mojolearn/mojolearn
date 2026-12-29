@@ -217,7 +217,7 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
     messages, plus this file's refusals by name."""
     if p.criterion == RF_MAE:
         raise Error(
-            "split_criterion=MAE (absolute error) is not implemented;"
+            "RuntimeError: split_criterion=MAE (absolute error) is not the binned builder's;"
             " pass another criterion"
         )
     if p.criterion < RF_GINI or (p.criterion > RF_CRITERION_END and p.criterion != RF_LOGRANK):

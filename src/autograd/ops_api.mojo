@@ -257,10 +257,12 @@ from autograd.embedding_ops import (
 )
 from autograd.generation_ops import (
     OPS_LM_PICK, OPS_LM_ALIVE, is_generation_op, generation_op_check, generation_op_name, lm_pick_run,
-    lm_alive_run, lm_pick_scratch_words, lm_ruled_scratch_words, LM_PICK_INTS, OPS_LM_BEAM, OPS_LM_BEAM_CACHE,
+    lm_alive_run, lm_pick_scratch_words, is_ruled_generation_op, lm_ruled_pick_check, lm_ruled_pick_run, LM_PICK_SAMPLE,
+    OPS_LM_BEAM, OPS_LM_RULED_PICK,
 )
+from transformer.generation_rules import ruled_words
 from autograd.generation_beam_ops import (
-    LmBeamScratch, lm_beam_cache_floats, lm_beam_cache_run, lm_beam_check, lm_beam_run,
+    LmBeamBuffers, LmBeamScratch, lm_beam_cache_floats, lm_beam_cache_run, lm_beam_check, lm_beam_run,
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 # nn-blocks-cbw begin: user-defined backward rules (autograd/nn_cbw.mojo)
@@ -2244,6 +2246,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if is_generation_op(code):
             # Lane x45c: the token pick and the decode condition, one branch.
             return self._generation_op(code, hs, ints, fs, x)
+        if is_ruled_generation_op(code):
+            return self._ruled_generation_op(code, hs, ints, fs, x)
         if code == OPS_LINEAR15:
             # Lane fixed15-decode: the decode program's fixed15_v1 head.
             return self._linear15(hs, ints, fs, x)
@@ -3891,8 +3895,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """Generation op `code` (autograd/generation_ops.mojo): operand 0 the
         logits (pick, floating point) or the ids (alive), operand 1 the rows
         int32 state words, written in place by the pick."""
-        if code == OPS_LM_BEAM or code == OPS_LM_BEAM_CACHE:
-            return self._beam_op(code, hs, ints, fs, x)
         generation_op_check(code, len(x), ints, fs)
         var name = String(generation_op_name(code))
         if self.tape.is_recording():
@@ -3916,14 +3918,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var keys = self.tape.reserve(self.ex, n_scratch[0])
                 var order = self.tape.reserve(self.ex, n_scratch[0])
                 var work = self.tape.reserve(self.ex, n_scratch[1])
-                var scores = work
-                var second = work
-                if len(ints) != LM_PICK_INTS:
-                    var n_ruled = lm_ruled_scratch_words(b, ints[1], ints)
-                    scores = self.tape.reserve(self.ex, n_ruled[0])
-                    second = self.tape.reserve(self.ex, n_ruled[1])
                 lm_pick_run(rebind[DeviceExec](self.ex), lp, self.shapes[lslot].count(), rp, n_rows, ints, fs,
-                            out, keys, order, work, scores, second)
+                            out, keys, order, work)
                 t = self.tape.variable(self.ex, out, b, 1, False)
                 int_result = True
             else:
@@ -3950,13 +3946,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.int_words[self._slot(h)] = int_result
         return h
 
-    def _beam_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
-        """A step of beam search or a block's cache gather (autograd/generation_beam_ops.mojo). Operand 1 is the rows state;
-        the gather's operand 2 the block's declared state and operand 3 its integer words."""
+    def _ruled_generation_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32],
+                             x: List[Tensor]) raises -> Int:
+        """A pick under generation rules (autograd/generation_ops.mojo), a step of beam search or a block's cache gather
+        (autograd/generation_beam_ops.mojo). Operand 1 is the rows state; the gather's operand 2 the block's declared state
+        and operand 3 its integer words."""
         var name = String(generation_op_name(code))
         if self.tape.is_recording():
             raise Error("ValueError: ops: " + name + " runs in an inference session (Session(record=False))")
-        if (len(x) != 2 if code == OPS_LM_BEAM else (len(x) != 3 and len(x) != 4)):
+        if (len(x) != 2 if code == OPS_LM_BEAM or code == OPS_LM_RULED_PICK else (len(x) != 3 and len(x) != 4)):
             raise Error("ValueError: ops: " + name + ": the operands are not its own")
         var words = self.tape.value_of(self.ex, x[1])
         if self._buffer_kind_of(Int(words)) != OPS_BUFFER_STATE_WORDS:
@@ -3971,15 +3969,24 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rows = ints[0] * ints[2]
                 dst = self.tape.reserve(self.ex, rows)
                 var n = LmBeamScratch(ints)
-                var work = self.tape.reserve(self.ex, n.work)
-                var sums = self.tape.reserve(self.ex, n.sums)
-                var logprobs = self.tape.reserve(self.ex, n.logprobs)
-                var keys = self.tape.reserve(self.ex, n.sort)
-                var order = self.tape.reserve(self.ex, n.sort)
-                var merge = self.tape.reserve(self.ex, n.merge)
-                var gathered = self.tape.reserve(self.ex, n.gathered)
-                lm_beam_run(rebind[DeviceExec](self.ex), source, n_source, words, ints, fs, dst, work, sums, logprobs, keys,
-                            order, merge, gathered)
+                var s = LmBeamBuffers(
+                    self.tape.reserve(self.ex, n.work), self.tape.reserve(self.ex, n.sums),
+                    self.tape.reserve(self.ex, n.logprobs), self.tape.reserve(self.ex, n.sort),
+                    self.tape.reserve(self.ex, n.sort), self.tape.reserve(self.ex, n.merge),
+                    self.tape.reserve(self.ex, n.gathered), self.tape.reserve(self.ex, n.ruled),
+                    self.tape.reserve(self.ex, n.cut), self.tape.reserve(self.ex, n.second))
+                lm_beam_run(rebind[DeviceExec](self.ex), source, n_source, words, ints, fs, dst, s)
+            elif code == OPS_LM_RULED_PICK:
+                lm_ruled_pick_check(ints, fs)
+                dst = self.tape.reserve(self.ex, rows)
+                var n = lm_pick_scratch_words(rows, ints[1], ints[3])
+                var keys = self.tape.reserve(self.ex, n[0])
+                var order = self.tape.reserve(self.ex, n[0])
+                var work = self.tape.reserve(self.ex, n[1])
+                var scores = self.tape.reserve(self.ex, rows * ints[1])
+                var second = self.tape.reserve(self.ex, ruled_words(rows, ints[1]) if ints[3] == LM_PICK_SAMPLE else 1)
+                lm_ruled_pick_run(rebind[DeviceExec](self.ex), source, n_source, words, self.shapes[self._slot(hs[1])].count(),
+                                  ints, fs, dst, keys, order, work, scores, second)
             else:
                 var held = self.tape.reserve(self.ex, lm_beam_cache_floats(ints, n_source,
                                              self.shapes[self._slot(hs[2])].count(), len(x) == 4))
@@ -3993,7 +4000,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.int_words[self._slot(h)] = True
             return h
         else:
-            raise Error("ValueError: ops: " + name + " runs in a GPU session (CausalLM's host decode searches by the same step"
+            raise Error("ValueError: ops: " + name + " runs in a GPU session (CausalLM's host decode makes the same step"
                         + " without one)")
 
     def _ids_as_values(mut self, x: Tensor) raises -> Tensor:

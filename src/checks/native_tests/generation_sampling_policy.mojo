@@ -57,9 +57,15 @@ from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from autograd.generation_ops import (
     lm_pick_run, lm_pick_scratch_words, lm_rows_words, generation_op_check, OPS_LM_PICK, LM_PICK_GREEDY,
-    LM_PICK_SAMPLE, lm_ruled_scratch_words,
+    LM_PICK_SAMPLE, lm_ruled_pick_check, lm_ruled_pick_run,
 )
-from transformer.generation_rules import GenerationRules, rules_ban_units
+from transformer.generation_policy_impl import (
+    GenerationSamplingScratch, generation_row_result, generation_ruled_pick_rows,
+)
+from autograd.generation_beam_ops import lm_beam_step_run
+from core.f32_pointer import floats_of
+from transformer.generation_beams import BeamDraw, beam_sequences, beam_state, beam_step_host
+from transformer.generation_rules import GenerationRules, rules_ban_units, ruled_words
 from autograd.generation_host import lm_pick_host
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 
@@ -131,7 +137,7 @@ def _device(logits: List[Float32], b: Int, v: Int, sample: Bool, top_k: Int, top
     var dw = ex.alloc(words[1])
     ex.upload(dl, FP(unsafe_from_address=Int(logits.unsafe_ptr())), len(logits))
     ex.upload(dr, FP(unsafe_from_address=Int(rows.unsafe_ptr())), len(rows))
-    lm_pick_run(ex, dl, len(logits), dr, len(rows), ints, fs, di, dk, dord, dw, dw, dw)
+    lm_pick_run(ex, dl, len(logits), dr, len(rows), ints, fs, di, dk, dord, dw)
     ex.sync()
     var ids = List[Float32](length=b, fill=Float32(0))
     ex.download(FP(unsafe_from_address=Int(ids.unsafe_ptr())), di, b)
@@ -340,8 +346,14 @@ def test_three_level_tree() raises:
 
 def _ruled(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, prompt: List[Int32], position: Int,
            device: Bool) raises -> Int:
-    """One row's pick under `rules` after `prompt`: the id, by the host arm or the device driver."""
+    """One row's pick under `rules` after `prompt`: the id, by the CPU column's own pick or the device driver."""
     var table = rules.table(prompt, 1, len(prompt), 8, List[Int]())
+    if not device:
+        var workspace = GenerationSamplingScratch()
+        generation_ruled_pick_rows(FP(unsafe_from_address=Int(logits.unsafe_ptr())), 1, 1, v, not sample, Float32(1.0), 0, 1.0,
+                                   UInt64(0), position, rules, table, 1, workspace)
+        _ = len(logits)  # read through its address above
+        return generation_row_result(workspace, 1, v, 0)[0]
     var active: List[Bool] = [False]
     var rows = _rows(1, position, active)
     var at = len(rows)
@@ -352,30 +364,22 @@ def _ruled(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, 
     ints.append(Int(table[0]))
     for i in range(len(table)):  # small-loop(the check's table)
         rows.append(bitcast[DType.float32](table[i]))
-    var fs: List[Float32] = [Float32(1.0), Float32(1.0), Float32(rules.penalty), Float32(rules.typical),
-                             Float32(rules.epsilon), Float32(rules.eta)]
-    generation_op_check(OPS_LM_PICK, 2, ints, fs)
+    var fs = rules.floats(Float32(1.0), Float32(1.0))
+    lm_ruled_pick_check(ints, fs)
     var ids = List[Float32](length=1, fill=Float32(0))
-    var lp = FP(unsafe_from_address=Int(logits.unsafe_ptr()))
-    var rp = FP(unsafe_from_address=Int(rows.unsafe_ptr()))
-    var ip = FP(unsafe_from_address=Int(ids.unsafe_ptr()))
-    if not device:
-        lm_pick_host(lp, v, rp, len(rows), ints, fs, ip)
-    else:
-        var words = lm_pick_scratch_words(1, v, ints[3])
-        var more = lm_ruled_scratch_words(1, v, ints)
-        var ex = DeviceExec()
-        var dl = ex.bind(lp, v)
-        var dr = ex.bind(rp, len(rows))
-        var di = ex.alloc(1)
-        var dk = ex.alloc(words[0])
-        var dord = ex.alloc(words[0])
-        var dw = ex.alloc(words[1])
-        var ds = ex.alloc(more[0])
-        var d2 = ex.alloc(more[1])
-        lm_pick_run(ex, dl, v, dr, len(rows), ints, fs, di, dk, dord, dw, ds, d2)
-        ex.download(ip, di, 1)
-        ex.sync()
+    var words = lm_pick_scratch_words(1, v, ints[3])
+    var ex = DeviceExec()
+    var dl = ex.bind(FP(unsafe_from_address=Int(logits.unsafe_ptr())), v)
+    var dr = ex.bind(FP(unsafe_from_address=Int(rows.unsafe_ptr())), len(rows))
+    var di = ex.alloc(1)
+    var dk = ex.alloc(words[0])
+    var dord = ex.alloc(words[0])
+    var dw = ex.alloc(words[1])
+    var ds = ex.alloc(v)
+    var d2 = ex.alloc(ruled_words(1, v))
+    lm_ruled_pick_run(ex, dl, v, dr, len(rows), ints, fs, di, dk, dord, dw, ds, d2)
+    ex.download(FP(unsafe_from_address=Int(ids.unsafe_ptr())), di, 1)
+    ex.sync()
     _ = len(logits)  # read through the pointers above
     _ = len(rows)
     return Int(bitcast[DType.int32](ids[0]))
@@ -397,7 +401,9 @@ def test_rules_and_cuts() raises:
     surprises 0.288 and 5.991, so id 70 is the nearer (1.426 against 4.278) and typical_p 1/2 keeps it alone; without the
     cut the first draw, 0.883, is past 3/4. Greedy: a penalty of 6 on id 70, in the prompt, leaves 5.704 / 6 = 0.951, still
     the largest; an n-gram size of 1 bans it, and then the lowest id of the rest. A penalty of 2 on a negative maximum: ids
-    at -1 (id 3, in the prompt) and -3/2: -2 is below -3/2, so another id."""
+    at -1 (id 3, in the prompt) and -3/2: -2 is below -3/2, so another id. min_p 1/2: the others are 1/300 of the largest:
+    id 70 alone. top_h 1/10: over the 100 best the entropy's terms are 0.2144 for id 70 and 99 of 0.01501, 1.700 in all, so
+    the second rank passes 0.1700 (the first already does, and stays): id 70 alone."""
     var wide = List[Float32](length=101, fill=Float32(0.0))
     wide[70] = Float32(5.70378247)
     var prompt: List[Int32] = [70]
@@ -405,6 +411,13 @@ def test_rules_and_cuts() raises:
     typical.typical = 0.5
     for p in range(4):  # small-loop(4 draw positions)
         _expect_ruled(wide, 101, True, typical, prompt, p, 70, "L typical 1/2")
+    var ratio = GenerationRules()
+    ratio.min_p = 0.5
+    var share = GenerationRules()
+    share.top_h = 0.1
+    for p in range(4):  # small-loop(4 draw positions)
+        _expect_ruled(wide, 101, True, ratio, prompt, p, 70, "L min_p 1/2")
+        _expect_ruled(wide, 101, True, share, prompt, p, 70, "L top_h 1/10")
     var penalty = GenerationRules()
     penalty.penalty = 6.0
     _expect_ruled(wide, 101, False, penalty, prompt, 0, 70, "L penalty 6")
@@ -418,6 +431,59 @@ def test_rules_and_cuts() raises:
     twice.penalty = 2.0
     _expect_ruled(low, 5, False, twice, held, 0, 0, "L penalty 2 on a negative score")
     print("PASS GENERATION_SAMPLING rules and cuts")
+
+
+def test_sampled_beam_step() raises:
+    """M: one step of a sampled search outside a decode program (transformer/generation_beams.mojo `beam_step_host`; on a GPU
+    column the same launches over host words, `lm_beam_step_run`). One prompt, two beams, one new token, both rows the
+    logits ln (0.05, 0.4, 0.35, 0.1, 0.1), seed 0: the keys of the first beam's ids are -3.760, -0.345, 2.570, -3.566, -0.117
+    (verify's identity.w1088b.generate-beam-sample works them out), so 2, 4, 1, 3 are drawn. The length ends every one: the
+    two beams are the first two drawn, 2 then 4 by their scores, both from row 0; 1e9 below, the four are equal in float32,
+    so the rows run on with the first two drawn too, 2 and 4. A state array of a row a word, 7 and 9, follows the rows: 7 and 7."""
+    var logits: List[Float32] = [-2.995732, -0.916291, -1.049822, -2.302585, -2.302585,
+                                 -2.995732, -0.916291, -1.049822, -2.302585, -2.302585]
+    var draw = BeamDraw()
+    draw.sample = True
+    draw.cuts = GenerationRules().floats(Float32(1.0), Float32(1.0))
+    var arms = 1 if CPU_COLUMN_BUILD else 2
+    for arm in range(arms):  # small-loop(the host step, the device's)
+        var what = String("M the host") if arm == 0 else String("M the device")
+        var words = _rows(2, 0, [False, False])
+        var at = len(words)
+        var state = beam_state(1, 2, 1, 1.0)
+        for i in range(len(state)):  # small-loop(the search's words)
+            words.append(bitcast[DType.float32](state[i]))
+        var next = List[Float32](length=2, fill=Float32(0))
+        var array: List[Float32] = [7.0, 9.0]
+        var wp = floats_of(words)
+        if arm == 0:
+            beam_step_host(floats_of(logits), 1, 5, 1, 2, 1, wp, 0, wp.unsafe_offset(at), wp, False, 0, draw, 0, False,
+                           floats_of(next))
+        else:
+            var ints: List[Int] = [1, 5, 2, 1, 0, 0, 0, at, 0, 0, 0, 1, 0, 0, 0]
+            var pieces: List[Int] = [Int(array.unsafe_ptr())]
+            var floats: List[Int] = [2]
+            lm_beam_step_run(floats_of(logits), len(logits), wp, len(words), ints, draw.cuts, floats_of(next), pieces, floats)
+            if array[0] != 7 or array[1] != 7:
+                _fail(what + ": the state array is " + String(array[0]) + ", " + String(array[1]) + ", want 7, 7")
+        for i in range(len(state)):  # small-loop(the search's words)
+            state[i] = bitcast[DType.int32](words[at + i])
+        if Int(bitcast[DType.int32](next[0])) != 2 or Int(bitcast[DType.int32](next[1])) != 4:
+            _fail(what + ": the rows run on with " + String(Int(bitcast[DType.int32](next[0]))) + ", "
+                  + String(Int(bitcast[DType.int32](next[1]))) + ", want 2, 4")
+        var prompt: List[Int32] = [0, 0]
+        var answer = beam_sequences(state, prompt, 1, 2, 1, 1, 2, 0)
+        var want: List[Int32] = [0, 2, 0, 4]
+        for i in range(4):  # small-loop(two sequences of two ids)
+            if answer.wrote != 1 or answer.ids[i] != want[i]:
+                _fail(what + ": id " + String(i) + " of the sequences is " + String(answer.ids[i]) + ", want " + String(want[i]))
+        if answer.origins[0] != 0 or answer.origins[1] != 0:
+            _fail(what + ": a sequence is not from row 0")
+        _ = len(next)  # read through their views above
+        _ = len(words)
+        _ = len(array)
+    _ = len(logits)
+    print("PASS GENERATION_SAMPLING a sampled beam step")
 
 
 def main() raises:

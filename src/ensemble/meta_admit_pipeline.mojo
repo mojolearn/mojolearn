@@ -44,8 +44,7 @@ from ensemble.meta_admit_vote import _admitted, _refused, _clone, _final
 from model_selection.msel_split_spec_run import MselSplitSpec
 from ensemble.meta_pipeline_run import PIPE_PASSTHROUGH
 # lane w28-compose: a classifier pipeline's step that reads y as numbers (`meta_pipe_renew`)
-from std.memory import bitcast
-from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64
+from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I32
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels
 from core.member_state_entry import MemberStatePtr
 from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_LABELS, MetaAdmitFit
@@ -54,8 +53,9 @@ from ensemble.meta_admit import meta_admit_encode
 from ensemble.ensemble_member import meta_state_label_values, values_form, VALUES_NUMBERS, VALUES_LABELS
 # audit w1055a: an estimator that is handed codes and reads which labels they are (`meta_labels_readers`)
 from core.member_abi import MEMBER_LABELS_ANY
-from core.member_label_texts import member_label_reads, member_label_texts, LABEL_READS_NONE, LABEL_READS_NUMBERS
-from core.meta_words import META_PARAM_LABELS_READ, meta_labels_read
+from core.member_label_texts import member_label_reads, member_label_values, LABEL_READS_NONE, LABEL_READS_NUMBERS
+from core.meta_words import META_PARAM_LABELS_READ, META_PARAM_DICTS_READ, meta_labels_read, meta_dicts_read
+from ensemble.ensemble_member import labels_asked, VALUES_DICTS
 from ensemble.ensemble_member import meta_state_pipe_own  # y's own classes beside a frozen last step's
 from core.member_convert import member_convert
 # lane w931a: a FrozenEstimator as the last step
@@ -113,18 +113,23 @@ def meta_names_refusal(names: List[String], params: List[String]) -> String:
     return String("")
 
 
-def meta_labels_readers(mut made: List[MetaNested]) raises -> Bool:
-    """Whether an estimator of a composition (a Pipeline's steps, a FeatureUnion's or a ColumnTransformer's entries `made`)
-    is handed y as class codes and reads which labels they are, itself (UMAP's target_metric 'categorical' and 'string') or
-    below it: scikit-learn's compositions hand every one of them y as given. Such an estimator reads y as classes, which its
-    mask here says from now on, as a SelectKBest(f_classif)'s does (its own state's says nothing: its public fit takes y by
-    `target_metric`); a Pipeline of such steps that ends in no classifier too. Once per construction: two compares an
-    estimator."""
-    var reads = False
+def meta_labels_readers(mut made: List[MetaNested]) raises -> Int:
+    """The marks of a composition (a Pipeline's steps, a FeatureUnion's or a ColumnTransformer's entries `made`) that holds
+    an estimator that is handed y as class codes and reads which labels they are, itself or below it: UMAP's target_metric
+    'categorical' and 'string' (META_PARAM_LABELS_READ), and a classifier with a class_weight dict, whose keys are labels,
+    or with a DummyClassifier's constant (META_PARAM_DICTS_READ); 0 for any other. scikit-learn's compositions hand every
+    one of them y as given. The first reads y as classes, which its mask here says from now on, as a
+    SelectKBest(f_classif)'s does (its own state's says nothing: its public fit takes y by `target_metric`); a Pipeline of
+    such steps that ends in no classifier too. Once per construction: a few compares an estimator."""
+    var reads = 0
     for u in range(len(made)):  # small-loop(the nested estimators)
-        if made[u].settings_only or not values_form(made[u].plan, VALUES_LABELS):
+        if made[u].settings_only:
             continue
-        reads = True
+        if labels_asked(made[u].plan, VALUES_DICTS):
+            reads |= META_PARAM_DICTS_READ
+        if not values_form(made[u].plan, VALUES_LABELS):
+            continue
+        reads |= META_PARAM_LABELS_READ
         var what = member_label_reads(made[u].plan.family, made[u].plan.params)
         if what != LABEL_READS_NONE:
             # ('categorical' takes any number as a class, as umap-learn's does)
@@ -186,7 +191,7 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
         return _refused(kind, cap, final_bad^, made, nested)
     # lane w28-compose: a classifier pipeline with a step that reads y and is no classifier (a transformer that reads
     # the target as numbers) is fitted on the labels' VALUES: its fit-time admission writes them (`meta_pipe_renew`)
-    var marks = META_PARAM_LABELS_READ if meta_labels_readers(made) else 0
+    var marks = meta_labels_readers(made)
     if kind == META_PIPE_CLASSIFIER:
         for u in range(len(made)):  # small-loop(the fitted steps)
             if (made[u].mask & MEMBER_IGNORES_Y) == 0 and (made[u].mask & MEMBER_CAN_CLASSIFIER) == 0:
@@ -260,18 +265,18 @@ def _pipe_frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
         if others:
             # the steps before the last are fitted on y as it is: its own classes and codes (`_pipe_step_codes`)
             var own = MetaAdmitFit()
-            var values = List[Float32]()
+            var values = List[Float64]()
             if classes == MEMBER_CLASSES_LABELS:
                 meta_admit_encode(y, entry[].record.name, own)
                 if numbers:
                     meta_label_texts_refused(own.labels[0])
-                if numbers or meta_labels_read(entry[].plan):
-                    values = meta_label_numbers(own.labels[0])
+                if numbers or meta_labels_read(entry[].plan) or meta_dicts_read(entry[].plan):
+                    values = member_label_values(own.labels[0])
             else:
                 own.codes = List[Int32](length=max(rows, 1), fill=Int32(0))
                 member_convert(y.data, y.dtype, 1, Int(own.codes.unsafe_ptr()), MEMBER_I32, rows, 1, False)
                 for c in range(classes if numbers else 0):  # small-loop(the classes: their codes are their values)
-                    values.append(Float32(c))
+                    values.append(Float64(c))
             var count = own.labels[0].count() if len(own.labels) == 1 else classes
             meta_state_pipe_own(entry[].state, own.codes.copy(), count)
             meta_state_label_values(entry[].state, values^)
@@ -295,7 +300,7 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     """THE FIT-TIME ADMISSION OF A CLASSIFIER PIPELINE WITH A STEP THAT READS y AS NUMBERS (lane w28-compose;
     core/meta_words.mojo `meta_pipe_renews`): scikit-learn hands every step the pipeline's y as given, so such a step
     (a transformer reading the target) sees the labels' values. The fit's labels are ENCODED ONCE here (the C owner's
-    fit takes the codes from the answer, as every renew's) and each class's value written into the state as float32
+    fit takes the codes from the answer, as every renew's) and each class's value written into the state
     (ensemble/ensemble_member.mojo `meta_state_label_values`); class codes given (`classes` > 0) are their own values.
     TEXT labels have no numeric value: refused in Python's float() words. Once per fit: one encode, one value per
     class. A step that is handed the codes and reads which labels they are (UMAP; META_PARAM_LABELS_READ) is told them the
@@ -313,17 +318,18 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
         return fit^
     var numbers = (marks & META_PARAM_RENEW_LABELS) != 0
     var semi = (marks & META_PARAM_RENEW_SEMI) != 0
-    var reads = (marks & META_PARAM_LABELS_READ) != 0  # (a step that reads which labels its codes are: UMAP)
+    # (a step that reads which labels its codes are: UMAP, a class_weight dict)
+    var reads = (marks & (META_PARAM_LABELS_READ | META_PARAM_DICTS_READ)) != 0
     if (marks & META_PARAM_RENEW_TEXTS) != 0:
         # (a y of numbers, or none: `_own_codes` codes it at the fit, and says what the codes stand for)
         if y.given() and (y.dtype & 255) == MEMBER_LABELS_TEXT:
             meta_admit_encode(y, entry[].record.name, fit)  # (the steps are handed the codes: `pipe_fit_check`)
             if reads:
-                meta_state_label_values(entry[].state, meta_label_numbers(fit.labels[0]))
+                meta_state_label_values(entry[].state, member_label_values(fit.labels[0]))
         return fit^
     if not (numbers or semi or reads):
         return fit^  # (no step reads y as numbers: the C owner's fit encodes the labels)
-    var values = List[Float32]()
+    var values = List[Float64]()
     if classes == MEMBER_CLASSES_LABELS and y.given():
         if semi and y.cols > 1:
             meta_admit_encode_outputs(y, entry[].record.name, fit)  # (a MultiOutputClassifier at its end)
@@ -332,7 +338,7 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
         if numbers:
             meta_label_texts_refused(fit.labels[0])
         for j in range(len(fit.labels) if numbers or reads else 0):  # small-loop(the outputs: one's after another)
-            values.extend(meta_label_numbers(fit.labels[j]))
+            values.extend(member_label_values(fit.labels[j]))
         if semi:
             var u = meta_unlabelled_class(fit.labels[0])
             var kepts = List[List[Int]]()
@@ -346,7 +352,7 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
             _ = meta_semi_admit(meta_plan_last(meta_admit_handle(entry[].plan)), fit, kepts)
             meta_state_kepts(entry[].state, kepts)
         for c in range(classes if numbers or reads else 0):  # small-loop(the fit's classes: their codes are their values)
-            values.append(Float32(c))
+            values.append(Float64(c))
     if numbers or reads:
         meta_state_label_values(entry[].state, values^)
     return fit^
@@ -359,22 +365,6 @@ def meta_label_texts_refused(labels: MemberLabels) raises:
         var first = labels.text_item(0)
         raise Error("ValueError: could not convert string to float: '"
             + String(StringSlice(unsafe_from_utf8=Span(first))) + "'")
-
-
-def meta_label_numbers(labels: MemberLabels) raises -> List[Float32]:
-    """What each class is, as core/label_values.mojo says it: its number as float32, or the classes' texts (which only an
-    estimator that reads them is told: `meta_label_texts_refused` first where a step reads y as numbers). Once per fit of a
-    Pipeline with a step that reads either, or of what hands its y on to one (ensemble/meta_admit_named.mojo
-    `_values_given`)."""
-    if labels.is_text():
-        return member_label_texts(labels)
-    var values = List[Float32](capacity=labels.count())
-    for c in range(labels.count()):  # small-loop(the fit's classes)
-        if labels.dtype == MEMBER_I64:
-            values.append(Float32(Float64(bitcast[DType.int64](labels.words[c]))))
-        else:
-            values.append(Float32(bitcast[DType.float64](labels.words[c])))
-    return values^
 
 
 def meta_pipe_final_index(plan: MemberPlan, nested: List[MetaNested]) -> Int:

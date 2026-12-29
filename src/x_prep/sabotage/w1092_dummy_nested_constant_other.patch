@@ -1,0 +1,12 @@
+diff --git a/x_prep/dummy_member.mojo b/x_prep/dummy_member.mojo
+--- a/x_prep/dummy_member.mojo
++++ b/x_prep/dummy_member.mojo
+@@ -221,7 +221,7 @@
+                 raise Error("TypeError: a DummyClassifier member reads its constant's class as one float32 word a class")
+             var table = DmF(unsafe_from_address=call[].y_given.data)
+             for c in range(Int(counts[0])):  # small-loop(the classes)
+-                if table[unsafe_offset=c] == Float32(DUMMY_CONSTANT_WEIGHT):
++                if table[unsafe_offset=c] != Float32(DUMMY_CONSTANT_WEIGHT):  # SABOTAGE w1092-dummy-nested-constant-other
+                     codes.append(Int32(c))
+                     break
+         elif call[].array_count == 1 and call[].arrays != 0:

@@ -1658,30 +1658,9 @@ def run_checks() raises:
         failures += 1
         print("  FAIL: split_criterion=MAE must be refused (decisiontree.cu:28)")
 
-    var fitp_refused = False
-    try:
-        var dp = clf.tree_params.copy()
-        dp.check_fit_supported()
-    except e:
-        fitp_refused = True
-    # INVERTED, deliberately: `check_fit_supported` used to refuse all nine
-    # training fields because none had a consumer. Every one of them is
-    # read now -- max_depth/max_leaves/min_samples_split by NodeQueue,
-    # max_features by the round schedule, max_n_bins by the quantiles,
-    # min_samples_leaf and min_impurity_decrease by the gains,
-    # split_criterion by their switch, max_batch_size by Pop. So it must
-    # NOT raise. The method stays, so a future unimplemented field has somewhere
-    # to be refused BY NAME.
-    if fitp_refused:
-        failures += 1
-        print(
-            "  FAIL: DecisionTreeParams.check_fit_supported raised, but"
-            " every training field it names now has a consumer"
-        )
-
     print(get_tree_summary_text(tree_a), end="")
     print_metrics(set_all_rf_metrics(CLASSIFICATION, 0.8, -1.0, -1.0, -1.0))
-    print("MAE refused, training params honored")
+    print("MAE refused by the binned builder")
 
     failures += arm_predict_proba()
     failures += arm_label_maps()
