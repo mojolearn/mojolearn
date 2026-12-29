@@ -37,7 +37,7 @@ THE PINNED DECISIONS (the family's rows of the paper's hazards table):
 The workspace of a subject is two spans of its own rows (the AUC and AUMC interval terms, `ws[r0 + ..]` and
 `ws[R + r0 + ..]`), so subjects never share a word.
 """
-from std.memory import bitcast
+from core.nan_canon import nan_f32 as pd_nan  # the word the family writes for an undefined quantity
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_s, pk_m, pk_q, pk_fma, pk_exp, pk_log, pk_finite, PK_LN2
 from pharmadev.codes import (
     PD_AUC_LINEAR, PD_AUC_LINUP_LOGDOWN, PD_AUC_LINLOG, PD_ROUTE_INTRAVASCULAR, PD_NCA_CMAX, PD_NCA_TMAX,
@@ -47,12 +47,6 @@ from pharmadev.codes import (
     PD_NCA_AUCPEXT_PRED, PD_NCA_AUMCINF_OBS, PD_NCA_AUMCINF_PRED, PD_NCA_MRT_OBS, PD_NCA_CL_OBS, PD_NCA_VZ_OBS,
     PD_NCA_VSS_OBS, PD_NCA_WORDS, PD_NCA_INTS, PD_OK, PD_ERR_TIME, PD_ERR_CONC,
 )
-
-
-@always_inline
-def pd_nan() -> Float32:
-    """The one quiet NaN word the family writes for an undefined quantity."""
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline
