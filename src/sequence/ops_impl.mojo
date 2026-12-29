@@ -1161,7 +1161,6 @@ def theta_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     a.i2 = m
     a.i6 = stride
     ex.launch[OP_THETA_FORECAST](a, B)
-    ex.sync()
     ex.download(fptr(addrs[2], "forecast"), F, B * h)
     return B * h
 
@@ -1187,7 +1186,6 @@ def croston_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     a.i0 = n
     a.i1 = v
     ex.launch[OP_CROSTON](a, B)
-    ex.sync()
     ex.download(fptr(addrs[1], "mean"), M, B)
     return B
 
@@ -1214,7 +1212,6 @@ def croston_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) r
     a.p1 = M
     a.i1 = h
     ex.launch[OP_ROWSCALE](a, B * h)
-    ex.sync()
     ex.download(fptr(addrs[1], "forecast"), F, B * h)
     return B * h
 
@@ -1326,7 +1323,6 @@ def ets_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raise
         ex.launch[OP_ETS_FORECAST_FORMS](a, B)
     else:
         ex.launch[OP_ETS_FORECAST](a, B)
-    ex.sync()
     ex.download(fptr(addrs[2], "forecast"), F, B * h)
     return B * h
 

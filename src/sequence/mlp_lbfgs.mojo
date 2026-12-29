@@ -111,6 +111,18 @@ def _lfp(p: FP) -> LFP:
     return p.unsafe_origin_cast[MutAnyOrigin]()
 
 
+# (the two that `Witness` takes a context `mut` for: the executor's own, by reference, as sequence/fit_team_impl.mojo hands
+# it; no copy of it a unit)
+@always_inline
+def _marks_device(mut ex: DeviceExec, words: Int) raises -> Witness:
+    return Witness(ex.ctx, words)
+
+
+@always_inline
+def _complete_device(mut ex: DeviceExec, mut marks: Witness, words: Int) raises -> Bool:
+    return marks.ok(ex.ctx, words, "MLP solver='lbfgs' fit")
+
+
 # ------------------------------------------------------------------ the float32 state's three steps
 def _start_device(ex: DeviceExec, lw: FP, p: Int, tol: Float32, wf: LIP, nonce: Int32) raises:
     ex.ctx.enqueue_function[lbd_start_kernel](_lfp(lw), Int32(p), tol, wf, Int32(0), nonce, grid_dim=1, block_dim=LBD_TPB)  # small-launch(p: parameters): one block strides the P-vector recursion, sequential over the pairs
@@ -155,9 +167,9 @@ def _trial_host(lw: FP, p: Int, c: Int, t: Float32):
 
 
 def _step_host(lw: FP, p: Int, c: Int, t: Float32, tol: Float32):
-    """`lbd_step_kernel`'s statements as a team of one, as every host fit of x_linear/lbfgs.mojo runs them (a team is
-    threads that meet at barriers, which a host split has none of; an evaluation, across the cores, is the work) (the pair count and the ring's head as small whole float32s: the
-    host's words are read by the host only)."""
+    """`lbd_step_kernel`'s statements as a team of one, as every host fit of x_linear/lbfgs.mojo runs them: a team is
+    threads that meet at barriers, which a host split has none of (an evaluation, across the cores, is the work). The
+    pair count and the ring's head are small whole float32s: the host's words are read by the host only."""
     var w = _lfp(lw)
     var team = team_at(0, 1, w, 0, 0, 0)
     var o = 1 - c
@@ -205,7 +217,7 @@ struct Minimizer(Movable):
     def open[E: Exec](mut self, mut ex: E) raises:
         """The device's completion words, once a fit."""
         comptime if E.IS_DEVICE:
-            self.marks.append(Witness(rebind[DeviceExec](ex).ctx,lbd_blocks(self.p) + 1))
+            self.marks.append(_marks_device(rebind[DeviceExec](ex), lbd_blocks(self.p) + 1))
 
     def start[E: Exec, S: MLPStep, //](mut self, mut ex: E, mut step: S, tol: Float64) raises:
         comptime if S.WIDE:
@@ -237,7 +249,7 @@ struct Minimizer(Movable):
     def complete[E: Exec](mut self, mut ex: E, words: Int) raises -> Bool:
         """Whether every launch of the unit ran to its end (always, off Apple)."""
         comptime if E.IS_DEVICE:
-            return self.marks[0].ok(rebind[DeviceExec](ex).ctx, words, "MLP solver='lbfgs' fit")
+            return _complete_device(rebind[DeviceExec](ex), self.marks[0], words)
         else:
             return True
 

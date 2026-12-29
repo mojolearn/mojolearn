@@ -33,7 +33,8 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.member_dtypes import MEMBER_F16, MEMBER_BF16
 from sequence.adafactor import AF_NORM_BLOCK, af_col_floats, af_columns, af_matrices
 from sequence.half_optim import (
-    HalfOptim, half_arrays_up, half_item, half_optim_open, half_optim_up, half_params_down, half_queue_down, half_queue_up,
+    HalfOptim, half_arrays_up, half_item, half_optim_drain, half_optim_open, half_optim_up, half_params_down,
+    half_queue_down, half_queue_up,
 )
 from sequence.opt_torch_scalars64 import torch_adafactor_scalars
 from sequence.seq_wide import (
@@ -461,10 +462,18 @@ def half_lamb_step(
         Float32(1.0 - identical_pow64(b1, Float64(t))) if corrected else Float32(1.0),
         ftz(Float32(wd)),
     ]
-    h.run[1].put(4 * _SCALARS, Int(scalars.unsafe_ptr()), 4 * len(scalars))
-    var adapt = wd != 0.0 or (flags & 2) != 0
-    var cut = (flags & 1) != 0
-    var rate = -ftz(Float32(lr))
+    try:
+        h.run[1].put(4 * _SCALARS, Int(scalars.unsafe_ptr()), 4 * len(scalars))
+        _half_lamb_group(h, cell, clip, wd != 0.0 or (flags & 2) != 0, (flags & 1) != 0, -ftz(Float32(lr)))
+    except error:
+        half_optim_drain(h)
+        _ = len(scalars)  # the queued copy read it: done at the wait
+        raise error^
+    _ = len(scalars)  # read through its address by the queued copy, done at `half_params_down`'s wait
+
+
+def _half_lamb_group(mut h: HalfOptim, cell: Int, clip: Bool, adapt: Bool, cut: Bool, rate: Float32) raises:
+    """`half_lamb_step`'s launches over the group's tensors, then its parameters down (the group's one wait)."""
     var words = h.run[1].at(0)
     for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
         var piece = h.pieces[q]
@@ -479,4 +488,3 @@ def half_lamb_step(
             else:
                 _half_lamb_tensor[DType.float32, _WS_DEV](h.run[0], words, cell, h.span, at, n, clip, adapt, cut, rate)
     half_params_down(h)
-    _ = len(scalars)  # read through its address by the queued copy, done at the wait above

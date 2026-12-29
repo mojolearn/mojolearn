@@ -1700,7 +1700,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
             # the epoch loss as a blocked fold (2 launches, chains ~sqrt(n_batches));
             # MLP_EPOCH_DEV and MLP_LOSSBLOCK are both IDENTICAL
             _mlp_epoch_loss_block(ex, step, dloss, lb_epochparts, dcurve, n_batches, bs, N, it)
-            ex.sync()
+            # (the download is the epoch's one wait)
             comptime if S.WIDE:
                 # one 64-bit word read back; the curve is float64 words
                 ex.download(FP(unsafe_from_address=Int(loss_wide.unsafe_ptr())), dcurve.unsafe_offset(it * S.WORDS), S.WORDS)
@@ -1711,7 +1711,6 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
                 curve.unsafe_store(it, loss_word[0])
                 loss = Float64(loss_word[0])
         else:
-            ex.sync()
             ex.download(FP(unsafe_from_address=Int(host_loss.unsafe_ptr())), dloss, n_batches)
             var acc = Float64(0.0)
             for bi in range(n_batches):
@@ -1767,7 +1766,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
                     no_imp = 0
                 else:
                     break
-    # the last epoch ended on its ex.sync() and loss readback: the loop's work is done
+    # the last epoch ended on its loss readback, which waits: the loop's work is done
     fit_loop_publish(loop_words, fit_loop_stop(loop_start, n_iter))
     # lane ag-fusion: return the tape's storage now, not at the end of ex
     tape.release(ex)
@@ -1792,8 +1791,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
             progress[] = MLPProgress(Int64(first_epoch + n_iter), Int64(t_samples), Int64(no_imp),
                                      Int64(seed), rng.s, Float64(lr), Float64(updates), 0.0, best)
     else:
-        ex.sync()
-        ex.download(Pio, P, np_ * S.WORDS)
+        ex.download(Pio, P, np_ * S.WORDS)  # (its wait ends `ask_nonfinite`'s copy too)
     refuse_nonfinite[S.WIDE](finite)
     _ = perm^
     _ = host_loss^

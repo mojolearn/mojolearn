@@ -230,6 +230,14 @@ def _step_run[S: DType, DEV: Bool](
                                   (_STATE + 1) * span + at, (_STATE + 2) * span + at)
 
 
+def half_optim_drain(mut h: HalfOptim):
+    """After a raise in a step: the queued copies, which read and write the caller's arrays, are done."""
+    try:
+        h.run[0].wait()
+    except:
+        pass
+
+
 def half_optim_step(
     mut h: HalfOptim, opt: Int, lr: Float64, f1: Float64, f2: Float64, eps: Float64, wd: Float64, f7: Float64,
     flags: Int, maximize: Bool, t: Int, started: List[Int32], state: List[Int],
