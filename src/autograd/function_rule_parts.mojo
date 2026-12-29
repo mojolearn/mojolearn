@@ -14,7 +14,13 @@ from core.c_array_block import C_SPARSE_CSR, C_SPARSE_CSC, C_SPARSE_COO
 comptime SPARSE_FIRST = 21600
 comptime SPARSE_MAKE_FIRST = 21650
 comptime GRAPHS_FIRST = 21700
-comptime SPARSE_LAST = 21799
+comptime SPARSE_LAST = 21749
+#: portfolios, drug studies and marker genes (autograd/function_rules_studies.mojo), whose arrays are tensors
+comptime STUDIES_FIRST = 21750
+comptime STUDIES_LAST = 21759
+#: the functions of one table each left of the other families (autograd/function_rules_rest.mojo)
+comptime REST_FIRST = 21760
+comptime REST_LAST = 21799
 
 #: the named value that holds, for each sparse argument in order, its layout (C_SPARSE_*), its rows and its columns
 comptime SPARSE_NUMBERS = "#sparse"

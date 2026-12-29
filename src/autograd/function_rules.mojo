@@ -104,7 +104,7 @@ from autograd.rules_linear_steps import FN_RULE_STEPS, fn_steps_find, fn_steps_r
 
 # lane w1106: the functions whose rule is their own formula, differentiated step by step (20000 .. 29999)
 from autograd.function_rules_stated import FN_RULE_STATED_FIRST, FN_RULE_STATED_LAST, fn_stated_find, fn_stated_rule
-# lane w1106e: the rules that read a sparse argument by its parts (21600 .. 21799)
+# lane w1106e: the rules that read a sparse argument by its parts (21600 .. 21749)
 from autograd.function_node import FN_EXTENT_PARTS
 from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_LAST
 

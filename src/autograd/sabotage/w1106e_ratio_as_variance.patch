@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_studies.mojo b/autograd/function_rules_studies.mojo
+--- a/autograd/function_rules_studies.mojo
++++ b/autograd/function_rules_studies.mojo
+@@ -178,3 +178,3 @@
+         var first = s.p.matmul(pulled, s.p.transpose(over))
+-        bend = s.hold(s.p.sub(s.p.add(s.p.mul(gain, cov), first), s.p.scale(s.p.transpose(first), Float32(2))))
++        bend = s.hold(s.p.add(s.p.mul(gain, cov), s.p.scale(first, Float32(0))))  # SABOTAGE w1106e-ratio-as-variance (lane w1106e)
+     else:

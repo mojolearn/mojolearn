@@ -17,6 +17,7 @@ one frame (autograd/function_rule_state.mojo) around the families' statements, a
   autograd/function_rules_sparse.mojo       sparse.linalg, in the stored values of a matrix and in the vectors (from 21600)
   autograd/function_rules_sparse_make.mojo  the constructions of sparse (from 21650)
   autograd/function_rules_graphs.mojo       lengths, trees and Laplacians of sparse.csgraph (from 21700)
+  autograd/function_rules_studies.mojo      portfolios, drug studies, marker genes (from 21750)
   autograd/function_rules_rotations.mojo  rotations and rigid transforms
   autograd/function_rules_orders.mojo       special functions with a complex answer, or one for every order
 
@@ -49,6 +50,8 @@ from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_MAKE_FIRST, GRAPHS
 from autograd.function_rules_sparse import sparse_find, sparse_outputs, sparse_state, sparse_words
 from autograd.function_rules_sparse_make import make_find, make_state, make_words
 from autograd.function_rules_graphs import graphs_find, graphs_outputs, graphs_state, graphs_words
+from autograd.function_rule_parts import STUDIES_FIRST, STUDIES_LAST
+from autograd.function_rules_studies import studies_find, studies_outputs, studies_state, studies_words
 from autograd.function_rules_matrices import (
     MATRICES_FIRST, fn_matrices_find, fn_matrices_outputs, fn_matrices_state, fn_matrices_words,
 )
@@ -82,6 +85,8 @@ def fn_stated_find(name: String) raises -> Int:
     var table = fn_tables_find(name)
     if table < 0:
         table = fn_choices_find(name)
+    if table < 0:
+        table = studies_find(name)  # lane w1106e
     if table >= 0:
         return table
     var rule = fn_likelihood_find(name)
@@ -100,7 +105,7 @@ def fn_stated_words(name: String) raises -> String:
             + fn_systems_words(name) + fn_rotations_words(name) + fn_orders_words(name)
             + fn_matrices_words(name) + fn_curves_words(name) + fn_optima_words(name)
             + fn_windows_words(name) + fn_tables_words(name) + fn_choices_words(name)
-            + sparse_words(name) + make_words(name) + graphs_words(name))
+            + sparse_words(name) + make_words(name) + graphs_words(name) + studies_words(name))
 
 
 def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -108,6 +113,8 @@ def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
         if rule >= GRAPHS_FIRST:
             return graphs_state(call, s)
         return make_state(call, s) if rule >= SPARSE_MAKE_FIRST else sparse_state(call, s)
+    if rule >= STUDIES_FIRST and rule <= STUDIES_LAST:
+        return studies_state(call, s)
     if rule >= CHOICES_FIRST:
         return fn_choices_state(call, s)
     if rule >= TABLES_FIRST:
@@ -154,6 +161,8 @@ def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
             graphs_outputs(call, outputs, dims)
         elif rule < SPARSE_MAKE_FIRST:
             sparse_outputs(call, outputs, dims)
+    elif rule >= STUDIES_FIRST and rule <= STUDIES_LAST:
+        studies_outputs(call, outputs, dims)
     elif rule >= WINDOWS_FIRST:
         pass # (the windows and the tables read no other output)
     elif rule >= OPTIMA_FIRST:

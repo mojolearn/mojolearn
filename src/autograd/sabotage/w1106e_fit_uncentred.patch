@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_studies.mojo b/autograd/function_rules_studies.mojo
+--- a/autograd/function_rules_studies.mojo
++++ b/autograd/function_rules_studies.mojo
+@@ -330,3 +330,3 @@
+     var y_mean = s.p.div(_of_each(s, member, logs), points)
+-    var dt = s.p.mul(taken, s.p.sub(t, _at_each(s, member, t_mean)))
++    var dt = s.p.mul(taken, t)  # SABOTAGE w1106e-fit-uncentred (lane w1106e)
+     var dy = s.p.mul(taken, s.p.sub(logs, _at_each(s, member, y_mean)))

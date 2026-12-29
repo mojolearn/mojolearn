@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_studies.mojo b/autograd/function_rules_studies.mojo
+--- a/autograd/function_rules_studies.mojo
++++ b/autograd/function_rules_studies.mojo
+@@ -439,3 +439,3 @@
+             part = s.p.scale(s.p.add(s.p.reciprocal(size), s.p.reciprocal(count)), Float32(0.25))
+-    var error = s.p.sqrt(s.p.mul(square, part))
++    var error = s.p.mul(square, part)  # SABOTAGE w1106e-error-squared (lane w1106e)
+     if call.output == 0:

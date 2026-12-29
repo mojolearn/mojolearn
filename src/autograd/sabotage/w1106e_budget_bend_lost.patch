@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_studies.mojo b/autograd/function_rules_studies.mojo
+--- a/autograd/function_rules_studies.mojo
++++ b/autograd/function_rules_studies.mojo
+@@ -154,3 +154,3 @@
+     var bend = s.p.mul(s.p.pattern(n, RULE_EQ), s.p.div(budget, s.p.mul(x, x)))
+-    var system = s.hold(s.p.add(cov, bend))
++    var system = s.hold(s.p.add(cov, s.p.scale(bend, Float32(0))))  # SABOTAGE w1106e-budget-bend-lost (lane w1106e)
+     var moved = s.p.add(x, s.call(String("linalg.solve"), [String("a"), String("b")], [system, rest], [n, 1]))
