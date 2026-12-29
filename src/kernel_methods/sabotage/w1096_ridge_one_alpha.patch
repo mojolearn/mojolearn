@@ -1,0 +1,8 @@
+diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
+--- a/kernel_methods/kernel_ridge_member.mojo
++++ b/kernel_methods/kernel_ridge_member.mojo
+@@ -327,3 +327,3 @@
+-    if same:
++    if same or count > 1:  # SABOTAGE w1096-ridge-one-alpha: the first alpha serves every target
+         return [alphas[0]]
+     return alphas^

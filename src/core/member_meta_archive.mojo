@@ -1234,6 +1234,7 @@ def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> 
                                                                  spectral/archive_member_spectral.mojo (fit without
                                                                  prediction_data)
       HDBSCAN.save: Prediction data not yet generated            hdbscan/hdbscan_member.mojo (fit without it)
+      KernelRidge.save: this model file holds one alpha          x_decomp/archive_member_decomp.mojo (an alpha per target)
       AgglomerativeClustering.save: linkage=..., metric=... has no predict rule to save
                                                                  dbscan/archive_member_density.mojo
       GaussianMixture.save: the model file holds a fit of the default options only (WIRING fix-classical AUDIT: 2 lanes)
@@ -1254,6 +1255,8 @@ def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> 
     if name == "HDBSCAN":
         if words.startswith("ValueError: mojolearn HDBSCAN.save: Prediction data not yet generated. Fit with "):
             return True
+    if name == "KernelRidge" and words == "NotImplementedError: mojolearn KernelRidge.save: this model file holds one alpha":
+        return True
     if name == "AgglomerativeClustering":
         if (words.startswith("NotImplementedError: mojolearn AgglomerativeClustering.save: linkage=")
                 and words.find(" has no predict rule to save; ") >= 0):

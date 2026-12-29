@@ -17,13 +17,14 @@ estimator's door reads it. No kernel is touched.
 
 KIND: 0 KernelRidge (a regressor).
 
-MEMBER_OP_NEW parameters (6 Float64 words): [0] kernel code (0 linear,
+MEMBER_OP_NEW parameters (8 Float64 words, or the first 6 alone): [0] kernel code (0 linear,
 1 poly, 2 rbf, 3 sigmoid, 4 precomputed (lane mf-adm3: X is the kernel
 matrix, square at fit, query rows x training rows at predict, handed to the
 provider with code 4 as the estimator's own door hands it), 5 laplacian,
 6 cosine, 7 chi2, 8 additive_chi2); [1] degree; [2] gamma kind (0 a value,
 1 None: 1 / n_features at fit, 1.0 for chi2); [3] gamma (kind 0); [4] coef0;
-[5] alpha.
+[5] alpha; [6] 1 where alpha is a list, one number a target: [7] its count,
+its numbers from word 8 on (then [5] is not read).
 
 VIEWS: X dense row-major host float32 (the caller's; NOT copied: see
 LIFETIME). y host float32 rows x targets (targets >= 1). Sample weights
@@ -105,6 +106,8 @@ from core.member_fold_x import (
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_leased_call
 from core.member_store import MemberStore
+from core.member_convert import member_convert
+from core.nan_canon import nan_f64
 from kernel_methods.km_door_run import (
     KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_precomputed, km_check_targets,
     km_check_features, km_gamma_default, km_pointer_operation, km_krr_predict_operation,
@@ -117,7 +120,8 @@ from kernel_methods.native_call_run import (
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime _PARAMS = 6
+comptime _PARAMS = 8
+comptime _PARAMS_ONE_ALPHA = 6  # a caller's words without the list's two
 comptime _SCALARS = 9
 comptime _BLOCKS = 3
 comptime _B_X_FIT = MEMBER_BLOCK_FAMILY
@@ -301,6 +305,30 @@ def _rows_admit(slot: _Slot, call: _Call) raises:
         raise Error("TypeError: a KernelRidge member reads a DeviceRows fold as a device-home int64 row index")
 
 
+def _alpha_list(slot: _Slot) -> Int:
+    """How many alphas the caller gave as a list (module note, words 6 and 7), 0 for one number."""
+    return Int(slot[].params[7]) if slot[].params[6] != 0.0 else 0
+
+
+def _alphas(slot: _Slot, t: Int) raises -> List[Float64]:
+    """The ridge of each factorization of a fit of `t` targets: one, or one a target where a list holds different
+    numbers. Another count is refused in scikit-learn's words (sklearn/linear_model/_ridge.py `_ridge_regression`)."""
+    var count = _alpha_list(slot)
+    if slot[].params[6] == 0.0:
+        return [slot[].params[5]]
+    if count != 1 and count != t:
+        raise Error("ValueError: Number of targets and number of penalties do not correspond: " + String(count) + " != "
+                    + String(t))
+    var alphas = List[Float64](capacity=count)
+    var same = True
+    for j in range(count):  # small-loop(the targets' penalties, once per fit)
+        alphas.append(slot[].params[_PARAMS + j])
+        same = same and alphas[j] == alphas[0]
+    if same:
+        return [alphas[0]]
+    return alphas^
+
+
 def _fit(slot: _Slot, call: _Call) raises:
     # A DeviceRows fold (MEMBER_ENTRY_TESTS; lane typed-core-L2, wave 4c: the
     # `fast` door's device fold fit, moved in): `x` is the base store, the
@@ -337,44 +365,64 @@ def _fit(slot: _Slot, call: _Call) raises:
     var gamma = slot[].params[3]
     if slot[].params[2] != 0.0:
         gamma = km_gamma_default(kernel, d)
+    var alphas = _alphas(slot, t)
     _drop_handle(slot)
     slot[].clear()
     slot[].gamma = gamma
     var dual = List[Float32](length=max(1, n * t), fill=Float32(0))
     var scalars = List[Float64](length=3, fill=0.0)
     var route = call[].route
-    var call_km = km_krr_fit_call(km_pointer_operation(True, False, route.flags), 0 if rows_fold else call[].x.data,
-        call[].y.data, Int(dual.unsafe_ptr()), Int(scalars.unsafe_ptr()), n, d, t, _kernel(slot), slot[].params[5])
     var owned = List[Float32]()
-    if entry_tests:
-        # THE LIST FORM (the `fast` door's `kernel_ridge_fit_ptr`, 9 addresses,
-        # in its order): the weights, x_fit_out (a fold's device copy of its
-        # rows, which the state owns as X_fit_), then the fold's store ids
-        # (-1, 0, -1: none). The status words come back in scalars [1], [2].
-        if rows_fold:
-            owned = List[Float32](unsafe_uninit_length=max(n * d, 1))
-        call_km.address(sample_weights)
-        call_km.address(Int(owned.unsafe_ptr()) if rows_fold else 0)
-        call_km.address(call[].x.data if rows_fold else -1)
-        call_km.address(call[].x.rows if rows_fold else 0)
-        call_km.address(call[].row_index.data if rows_fold else -1)
-    elif fold_x:
-        # the pointer fit copies the fold's rows it read back as X_fit_
-        # (x_fit_out; kernel_methods/native_descriptor_dispatch.mojo) and
-        # refuses a non-finite fold there; the state owns them.
+    if (entry_tests and rows_fold) or fold_x:
         owned = List[Float32](unsafe_uninit_length=max(n * d, 1))
-        call_km.address(sample_weights)
-        call_km.address(Int(owned.unsafe_ptr()))
-    elif sample_weights != 0:
-        call_km.address(sample_weights)
-    var info = _run(route.entry.call, call_km)
-    if entry_tests:
-        # The door's refusals of the list form's words (lane a8a): a fold's
-        # index range and finite words, else X's finite word.
-        if rows_fold:
-            door_rows_refuse(Int(scalars[1]), Int(scalars[2]), _WHERE, call[].x.rows)
-        else:
-            admitted_finite_refuse(Int(scalars[1]), _WHERE)
+    # one alpha: one factorization for every target; an alpha per target: one for each, as scikit-learn's
+    # `_solve_cholesky_kernel`, the targets' columns taken one after another and their solutions written back in one pass
+    var each = len(alphas) > 1
+    var column = List[Float32](length=n if each else 0, fill=Float32(0))
+    var columns = List[Float32](length=n * t if each else 0, fill=Float32(0))
+    var info = 0
+    for j in range(len(alphas)):  # driver-loop: over the factorizations (one, or one a target)
+        var y_at = call[].y.data
+        var dual_at = Int(dual.unsafe_ptr())
+        if each:
+            member_convert(y_at + 4 * j, MEMBER_F32, t, Int(column.unsafe_ptr()), MEMBER_F32, n, 1, False)
+            y_at = Int(column.unsafe_ptr())
+            dual_at = Int(columns.unsafe_ptr()) + 4 * n * j
+        var call_km = km_krr_fit_call(km_pointer_operation(True, False, route.flags), 0 if rows_fold else call[].x.data,
+            y_at, dual_at, Int(scalars.unsafe_ptr()), n, d, 1 if each else t, _kernel(slot), alphas[j])
+        if entry_tests:
+            # THE LIST FORM (the `fast` door's `kernel_ridge_fit_ptr`, 9 addresses,
+            # in its order): the weights, x_fit_out (a fold's device copy of its
+            # rows, which the state owns as X_fit_), then the fold's store ids
+            # (-1, 0, -1: none). The status words come back in scalars [1], [2].
+            call_km.address(sample_weights)
+            call_km.address(Int(owned.unsafe_ptr()) if rows_fold else 0)
+            call_km.address(call[].x.data if rows_fold else -1)
+            call_km.address(call[].x.rows if rows_fold else 0)
+            call_km.address(call[].row_index.data if rows_fold else -1)
+        elif fold_x:
+            # the pointer fit copies the fold's rows it read back as X_fit_
+            # (x_fit_out; kernel_methods/native_descriptor_dispatch.mojo) and
+            # refuses a non-finite fold there; the state owns them.
+            call_km.address(sample_weights)
+            call_km.address(Int(owned.unsafe_ptr()))
+        elif sample_weights != 0:
+            call_km.address(sample_weights)
+        var word = _run(route.entry.call, call_km)
+        if entry_tests:
+            # The door's refusals of the list form's words (lane a8a): a fold's
+            # index range and finite words, else X's finite word.
+            if rows_fold:
+                door_rows_refuse(Int(scalars[1]), Int(scalars[2]), _WHERE, call[].x.rows)
+            else:
+                admitted_finite_refuse(Int(scalars[1]), _WHERE)
+        if info == 0:
+            info = word  # (the first matrix that did not factor)
+    if each:
+        # `columns` holds one target after another: t rows of n, written column by column
+        member_convert(Int(columns.unsafe_ptr()), MEMBER_F32, n, Int(dual.unsafe_ptr()), MEMBER_F32, t, n, True)
+    _ = len(column)  # read and written through their addresses above
+    _ = len(columns)
     slot[].rows = n
     slot[].cols = d
     slot[].targets = t
@@ -529,7 +577,8 @@ def _export(slot: _Slot, call: _Call) raises:
         slot[].scalars[1] = slot[].params[1]
         slot[].scalars[2] = slot[].gamma
         slot[].scalars[3] = slot[].params[4]
-        slot[].scalars[4] = slot[].params[5]
+        # (a list of alphas has no one number: NaN, which the class's own model file refuses to hold)
+        slot[].scalars[4] = slot[].params[5] if slot[].params[6] == 0.0 else nan_f64()
         slot[].scalars[5] = Float64(slot[].rows)
         slot[].scalars[6] = Float64(slot[].cols)
         slot[].scalars[7] = Float64(slot[].targets)
@@ -621,12 +670,17 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         # C calls take no process lock.
         return bits | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
-        if call[].param_count != _PARAMS or not call[].params:
-            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelRidge member takes " + String(_PARAMS) + " parameters")
+        var given = call[].param_count
+        var refusal = ("ValueError: mojolearn core C API: mojolearn_member_*: a KernelRidge member takes "
+                       + String(_PARAMS_ONE_ALPHA) + " parameters, or " + String(_PARAMS) + " and its list of alphas")
+        if not call[].params or (given != _PARAMS_ONE_ALPHA and given < _PARAMS):
+            raise Error(refusal)
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        var words = List[Float64](length=_PARAMS, fill=0.0)
-        for i in range(_PARAMS):  # small-loop(the member's parameter words)
+        var words = List[Float64](length=max(given, _PARAMS), fill=0.0)
+        for i in range(given):  # small-loop(the member's parameter words)
             words[i] = source[unsafe_offset=i]
+        if len(words) != _PARAMS + (Int(words[7]) if words[6] != 0.0 else 0):
+            raise Error(refusal)
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:

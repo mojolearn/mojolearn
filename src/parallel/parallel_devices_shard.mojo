@@ -47,7 +47,7 @@ from core.member_host_door import (
 )
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.member_present import member_present_take_y_matrix
-from core.member_convert import member_convert_published
+from core.member_convert import member_convert, member_convert_published
 from core.member_schema_state import MemberFitKept
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_ESTIMATOR_CLASSIFIER
 from core.member_schema_cache import schema_estimator_ref
@@ -753,11 +753,19 @@ def devices_rows_call(entry: MemberStatePtr, handle: Int, operation: Int, mut ca
     var xg = List[UInt8]()
     var x = member_host_as_given(call.x, xg)  # a column-major X reordered once, in its own dtype
     var dst = call.dst
+    if (x.given() and x.home == MEMBER_HOME_HOST and (x.dtype & (MEMBER_LAYOUT_SPARSE | MEMBER_LAYOUT_COLUMN_MAJOR)) == 0
+            and (x.offset != 0 or (x.rows > 1 and x.stride != x.cols))):
+        # a strided host X (rows of a wider table): its rows gathered once, in its own dtype
+        var item = x.element_bytes()
+        xg = List[UInt8](unsafe_uninit_length=max(x.rows * x.cols * item, 1))
+        member_convert(x.data + x.offset * x.stride * item, x.dtype, x.stride, Int(xg.unsafe_ptr()), x.dtype, x.rows,
+                       x.cols, False)
+        x = MemberMatrix(Int(xg.unsafe_ptr()), x.rows, x.cols, x.dtype)
     # lane w520-d2a (item 4): an X or an output the row blocks cannot address is REFUSED in words; it ran on one device
     # while the caller named several (the estimator's own call refuses an unfitted state above, in its words)
     if not _dense_host(x):
         raise Error("NotImplementedError: " + entry[].record.name + " over several devices answers row blocks of a "
-            + "dense host X; this X is sparse, strided or on a device: give a dense host array, or pass devices=None")
+            + "dense host X; this X is sparse or on a device: give a dense host array, or pass devices=None")
     if not dst.given() or dst.home != MEMBER_HOME_HOST or dst.offset != 0:
         raise Error("NotImplementedError: " + entry[].record.name + " over several devices writes row blocks into a "
             + "host output buffer; this output is on a device or offset: pass devices=None")
