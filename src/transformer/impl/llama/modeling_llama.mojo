@@ -179,13 +179,12 @@ afterwards. The reference is out of place too: `past_key_values.update`
 roll is the tempting spelling and at `L >= 1` with a growing stride it reads
 its own writes; this is the mamba lane's DEVIATION 726 in a different shape.
 
-**DEVIATION 1023 -- `attn.weights` doubles as the S17 sabotage's scratch.**
-`S17_DENOM_HALVING_TREE` needs `S` floats of scratch per row to fold a tree
-in one thread, and a kernel cannot allocate. `attn.weights`
+**DEVIATION 1023 -- `attn.weights` doubles as the S17 fault arm's scratch.**
+transformer_s17_denom_halving_tree.patch needs `S` floats of scratch per row to
+fold a tree in one thread, and a kernel cannot allocate. `attn.weights`
 `[B, n_heads, L, S]` is written by S18, which runs strictly after S17 and
-overwrites every cell, so the sabotage borrows it. The IDENTICAL arm passes
-the same pointer and never reads it. The alternative was a second
-`[B, n_heads, L, S]` buffer allocated in every build to serve one sabotage.
+overwrites every cell, so the patch passes and borrows it; the kernel here
+takes no scratch.
 
 **DEVIATION 1024 -- the three rope stages are RECORDED every call.**
 Contract section 9 says `rope.inv_freq`, `rope.cos` and `rope.sin` are
@@ -2926,12 +2925,9 @@ def gather_q_head_kernel(
     hd_in: Int32,
     bb_in: Int32,
     h_in: Int32,
-    scale_in: Float32,
 ):
     """DEVIATION 1021: one head's `[L, head_dim]` block, contiguous, for the
-    GEMM. A COPY.
-
-    `scale_in` is read ONLY by the `S12_SCALE_INTO_Q` sabotage arm. The
+    GEMM. A COPY: the
     profile scales the FINISHED dot (S12), never `q`."""
     var l = Int(l_in)
     var nh = Int(nh_in)
@@ -3178,7 +3174,6 @@ def attn_exp_kernel(
 def attn_denom_kernel(
     denom: MutPointer[Float32, MutAnyOrigin],
     aexp: MutPointer[Float32, MutAnyOrigin],
-    scratch: MutPointer[Float32, MutAnyOrigin],
     b_in: Int32,
     nh_in: Int32,
     l_in: Int32,
@@ -3221,9 +3216,6 @@ def attn_denom_kernel(
     length, which makes `P` a function of an allocation quantity and puts
     batch invariance back at risk. That is a research question and contract
     5.3 names it as one.
-
-    `scratch` is DEVIATION 1023: `attn.weights`, borrowed by the sabotage
-    arm and untouched by the profile.
     """
     var b = Int(b_in)
     var nh = Int(nh_in)
@@ -4374,7 +4366,6 @@ def attention_eager_core(
                 Int32(hd),
                 Int32(bb),
                 Int32(h),
-                scale,
                 grid_dim=(_grid(l * hd), 1, 1),
                 block_dim=(LLAMA_TPB, 1, 1),
             )
@@ -4555,7 +4546,6 @@ def attention_eager_core(
     ctx.enqueue_function[attn_denom_kernel](
         stages.denom.unsafe_ptr(),
         stages.aexp.unsafe_ptr(),
-        stages.weights.unsafe_ptr(),  # DEVIATION 1023, sabotage scratch
         Int32(b),
         Int32(nh),
         Int32(l),

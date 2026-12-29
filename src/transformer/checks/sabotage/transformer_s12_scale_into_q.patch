@@ -1,7 +1,15 @@
 diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
 --- a/transformer/impl/llama/modeling_llama.mojo
 +++ b/transformer/impl/llama/modeling_llama.mojo
-@@ -2943,7 +2943,7 @@
+@@ -2925,6 +2925,7 @@
+     hd_in: Int32,
+     bb_in: Int32,
+     h_in: Int32,
++    scale_in: Float32,  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S12_SCALE_INTO_Q
+ ):
+     """DEVIATION 1021: one head's `[L, head_dim]` block, contiguous, for the
+     GEMM. A COPY: the
+@@ -2939,7 +2940,7 @@
          return
      var t = i // hd
      var d = i - t * hd
@@ -10,7 +18,7 @@ diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama
      qbh.unsafe_store(i, v)
 
 
-@@ -3018,7 +3018,7 @@
+@@ -3014,7 +3015,7 @@
      var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
      if i >= n:
          return
@@ -19,7 +27,7 @@ diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama
 
 
  def attn_mask_kernel(
-@@ -4086,7 +4086,7 @@
+@@ -4079,7 +4080,7 @@
      UNFUSED path and ran slower than the default while promising less. The
      transformer lane is IDENTICAL-only as of 2026-09-10 and the branch is
      gone."""
@@ -28,3 +36,11 @@ diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama
          # Incumbent fused QK embeds v1 GEMM; new profiles use shared dispatcher.
          return ATTN_PATH_EAGER
      if plant_at != PLANT_AT_NONE:
+@@ -4366,6 +4367,7 @@
+                 Int32(hd),
+                 Int32(bb),
+                 Int32(h),
++                scale,  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S12_SCALE_INTO_Q
+                 grid_dim=(_grid(l * hd), 1, 1),
+                 block_dim=(LLAMA_TPB, 1, 1),
+             )

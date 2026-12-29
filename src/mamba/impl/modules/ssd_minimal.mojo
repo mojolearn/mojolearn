@@ -293,14 +293,13 @@ def m2_ydiag_kernel(
     cb_g: MutPointer[Float32, MutAnyOrigin],  # [B, C, Q, Q]
     seg_l: MutPointer[Float32, MutAnyOrigin],  # [B, C, H, Q, Q]
     xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
-    dt: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (PAIR_DT_B arm only)
     b_in: Int32,
     t_in: Int32,
     nh_in: Int32,
     nc_in: Int32,
     q_in: Int32,
 ):
-    m2_ydiag_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), ydiag, cb_g, seg_l, xd, dt, b_in, t_in, nh_in, nc_in, q_in)
+    m2_ydiag_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), ydiag, cb_g, seg_l, xd, b_in, t_in, nh_in, nc_in, q_in)
 
 
 @always_inline
@@ -309,7 +308,6 @@ def m2_ydiag_kernel_cell(gid_: Int,
     cb_g: MutPointer[Float32, MutAnyOrigin],  # [B, C, Q, Q]
     seg_l: MutPointer[Float32, MutAnyOrigin],  # [B, C, H, Q, Q]
     xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
-    dt: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (PAIR_DT_B arm only)
     b_in: Int32,
     t_in: Int32,
     nh_in: Int32,
@@ -317,7 +315,7 @@ def m2_ydiag_kernel_cell(gid_: Int,
     q_in: Int32,
 ):
     var cell = gid_
-    m2_ydiag_cell(cell, ydiag, cb_g, seg_l, xd, dt, b_in, t_in, nh_in, nc_in, q_in)
+    m2_ydiag_cell(cell, ydiag, cb_g, seg_l, xd, b_in, t_in, nh_in, nc_in, q_in)
 
 
 # ===========================================================================
@@ -358,7 +356,6 @@ def m2_cstate_kernel(
     xbc: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
     decay: MutPointer[Float32, MutAnyOrigin],  # [B, H, C, Q]
     xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
-    dt: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (PAIR_DT_B arm only)
     b_in: Int32,
     t_in: Int32,
     nh_in: Int32,
@@ -367,7 +364,7 @@ def m2_cstate_kernel(
     nc_in: Int32,
     q_in: Int32,
 ):
-    m2_cstate_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), cstate, xbc, decay, xd, dt, b_in, t_in, nh_in, di_in, cd_in, nc_in, q_in)
+    m2_cstate_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), cstate, xbc, decay, xd, b_in, t_in, nh_in, di_in, cd_in, nc_in, q_in)
 
 
 @always_inline
@@ -376,7 +373,6 @@ def m2_cstate_kernel_cell(gid_: Int,
     xbc: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
     decay: MutPointer[Float32, MutAnyOrigin],  # [B, H, C, Q]
     xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
-    dt: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (PAIR_DT_B arm only)
     b_in: Int32,
     t_in: Int32,
     nh_in: Int32,
@@ -386,7 +382,7 @@ def m2_cstate_kernel_cell(gid_: Int,
     q_in: Int32,
 ):
     var cell = gid_
-    m2_cstate_cell(cell, cstate, xbc, decay, xd, dt, b_in, t_in, nh_in, di_in, cd_in, nc_in, q_in)
+    m2_cstate_cell(cell, cstate, xbc, decay, xd, b_in, t_in, nh_in, di_in, cd_in, nc_in, q_in)
 
 
 # ===========================================================================
@@ -1353,14 +1349,13 @@ def ssd_forward(
             var _l10_a1 = cb_g.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var _l10_a2 = seg_l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var _l10_a3 = xd.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l10_a4 = dt_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l10_a5 = Int32(b)
-            var _l10_a6 = Int32(t_work)
-            var _l10_a7 = Int32(nh)
-            var _l10_a8 = Int32(nc)
-            var _l10_a9 = Int32(qv)
-            def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2, imm _l10_a3, imm _l10_a4, imm _l10_a5, imm _l10_a6, imm _l10_a7, imm _l10_a8, imm _l10_a9}:
-                m2_ydiag_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2, _l10_a3, _l10_a4, _l10_a5, _l10_a6, _l10_a7, _l10_a8, _l10_a9)
+            var _l10_a4 = Int32(b)
+            var _l10_a5 = Int32(t_work)
+            var _l10_a6 = Int32(nh)
+            var _l10_a7 = Int32(nc)
+            var _l10_a8 = Int32(qv)
+            def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2, imm _l10_a3, imm _l10_a4, imm _l10_a5, imm _l10_a6, imm _l10_a7, imm _l10_a8}:
+                m2_ydiag_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2, _l10_a3, _l10_a4, _l10_a5, _l10_a6, _l10_a7, _l10_a8)
             host_launch(_launch_10, launch_count((_grid(b * t_work * nh * M2_HEADDIM), 1, 1), (MAMBA2_TPB, 1, 1)), 8 * qv)
         else:
             ctx.enqueue_function[m2_ydiag_kernel](
@@ -1368,7 +1363,6 @@ def ssd_forward(
                 cb_g.unsafe_ptr(),
                 seg_l.unsafe_ptr(),
                 xd.unsafe_ptr(),
-                dt_work.unsafe_ptr(),
                 Int32(b),
                 Int32(t_work),
                 Int32(nh),
@@ -1421,16 +1415,15 @@ def ssd_forward(
             var _l13_a1 = xbc_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var _l13_a2 = decay.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var _l13_a3 = xd.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l13_a4 = dt_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l13_a5 = Int32(b)
-            var _l13_a6 = Int32(t_work)
-            var _l13_a7 = Int32(nh)
-            var _l13_a8 = Int32(di)
-            var _l13_a9 = Int32(cd)
-            var _l13_a10 = Int32(nc)
-            var _l13_a11 = Int32(qv)
-            def _launch_13(gid_: Int) {imm _l13_a0, imm _l13_a1, imm _l13_a2, imm _l13_a3, imm _l13_a4, imm _l13_a5, imm _l13_a6, imm _l13_a7, imm _l13_a8, imm _l13_a9, imm _l13_a10, imm _l13_a11}:
-                m2_cstate_kernel_cell(gid_, _l13_a0, _l13_a1, _l13_a2, _l13_a3, _l13_a4, _l13_a5, _l13_a6, _l13_a7, _l13_a8, _l13_a9, _l13_a10, _l13_a11)
+            var _l13_a4 = Int32(b)
+            var _l13_a5 = Int32(t_work)
+            var _l13_a6 = Int32(nh)
+            var _l13_a7 = Int32(di)
+            var _l13_a8 = Int32(cd)
+            var _l13_a9 = Int32(nc)
+            var _l13_a10 = Int32(qv)
+            def _launch_13(gid_: Int) {imm _l13_a0, imm _l13_a1, imm _l13_a2, imm _l13_a3, imm _l13_a4, imm _l13_a5, imm _l13_a6, imm _l13_a7, imm _l13_a8, imm _l13_a9, imm _l13_a10}:
+                m2_cstate_kernel_cell(gid_, _l13_a0, _l13_a1, _l13_a2, _l13_a3, _l13_a4, _l13_a5, _l13_a6, _l13_a7, _l13_a8, _l13_a9, _l13_a10)
             host_launch(_launch_13, launch_count((_grid(b * nc * nh * M2_HEADDIM * M2_D_STATE), 1, 1), (MAMBA2_TPB, 1, 1)), 8 * qv)
         else:
             ctx.enqueue_function[m2_cstate_kernel](
@@ -1438,7 +1431,6 @@ def ssd_forward(
                 xbc_work.unsafe_ptr(),
                 decay.unsafe_ptr(),
                 xd.unsafe_ptr(),
-                dt_work.unsafe_ptr(),
                 Int32(b),
                 Int32(t_work),
                 Int32(nh),

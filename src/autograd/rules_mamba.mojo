@@ -582,7 +582,7 @@ def _m1_norm_bwd(mut S: Mamba1TapeStack, k: Int, saved: Args, up: FP, gradients:
     var dres = _view(ctx, saved.p2, m * dm)
     mamba_bwd_norm_into(
         ctx, dx, sc.drstd, sc.norm_product, dres, dnrm, S.acts[k],
-        st.norm_out, w.norm_w, st.norm_sumsq, m, dm,
+        w.norm_w, st.norm_sumsq, m, dm,
     )
     var dwn = _view(ctx, gradients[1], dm)
     mamba_backward_reduce_into(ctx, dwn, sc.norm_product, S.ones, S.ws, RED_NORM_W, dims, m)
@@ -1063,7 +1063,7 @@ def mamba1_step_backward_hand(
     mamba_backward_proj_b_into(ctx, dw_in, hb.dp, st.norm_out, S.ws, PROJ_IN, dims, m)
     mamba_bwd_norm_into(
         ctx, dx_full, sc.drstd, sc.norm_product, dres, hb.dnrm, S.acts[0],
-        st.norm_out, w.norm_w, st.norm_sumsq, m, dm,
+        w.norm_w, st.norm_sumsq, m, dm,
     )
     mamba_backward_reduce_into(ctx, dw_norm, sc.norm_product, S.ones, S.ws, RED_NORM_W, dims, m)
     # B17: dD.

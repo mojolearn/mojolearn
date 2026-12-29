@@ -1529,14 +1529,6 @@ def m3_skip_gate_kernel(
     v_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
     in_proj: MutPointer[Float32, MutAnyOrigin],  # [M, dip]
     d_skip: MutPointer[Float32, MutAnyOrigin],  # [H]
-    rotq_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, N] (DIAG arm)
-    rotk_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, N] (DIAG arm)
-    bcb: MutPointer[Float32, MutAnyOrigin],  # [M, N] (DIAG arm)
-    bcc: MutPointer[Float32, MutAnyOrigin],  # [M, N] (DIAG arm)
-    b_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N] (DIAG arm)
-    c_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N] (DIAG arm)
-    scale_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (DIAG arm)
-    betap_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (DIAG arm)
     b_in: Int32,
     l_in: Int32,
     q0_in: Int32,
@@ -1544,7 +1536,7 @@ def m3_skip_gate_kernel(
     dip_in: Int32,
     c_z_in: Int32,
 ):
-    m3_skip_gate_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), skip_out, gate_out, yintra, ystate, qkdot, v_work, in_proj, d_skip, rotq_work, rotk_work, bcb, bcc, b_bias, c_bias, scale_work, betap_work, b_in, l_in, q0_in, nh_in, dip_in, c_z_in)
+    m3_skip_gate_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), skip_out, gate_out, yintra, ystate, qkdot, v_work, in_proj, d_skip, b_in, l_in, q0_in, nh_in, dip_in, c_z_in)
 
 
 @always_inline
@@ -1557,14 +1549,6 @@ def m3_skip_gate_kernel_cell(gid_: Int,
     v_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
     in_proj: MutPointer[Float32, MutAnyOrigin],  # [M, dip]
     d_skip: MutPointer[Float32, MutAnyOrigin],  # [H]
-    rotq_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, N] (DIAG arm)
-    rotk_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, N] (DIAG arm)
-    bcb: MutPointer[Float32, MutAnyOrigin],  # [M, N] (DIAG arm)
-    bcc: MutPointer[Float32, MutAnyOrigin],  # [M, N] (DIAG arm)
-    b_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N] (DIAG arm)
-    c_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N] (DIAG arm)
-    scale_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (DIAG arm)
-    betap_work: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (DIAG arm)
     b_in: Int32,
     l_in: Int32,
     q0_in: Int32,
@@ -2300,22 +2284,14 @@ def m3_siso_forward(
         var _l22_a5 = v_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l22_a6 = in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l22_a7 = d_skip.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l22_a8 = rotq_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l22_a9 = rotk_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l22_a10 = bcb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l22_a11 = bcc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l22_a12 = b_bias.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l22_a13 = c_bias.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l22_a14 = scale_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l22_a15 = betap_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l22_a16 = Int32(b)
-        var _l22_a17 = Int32(l)
-        var _l22_a18 = Int32(q0)
-        var _l22_a19 = Int32(nh)
-        var _l22_a20 = Int32(dip)
-        var _l22_a21 = Int32(c_z)
-        def _launch_22(gid_: Int) {imm _l22_a0, imm _l22_a1, imm _l22_a2, imm _l22_a3, imm _l22_a4, imm _l22_a5, imm _l22_a6, imm _l22_a7, imm _l22_a8, imm _l22_a9, imm _l22_a10, imm _l22_a11, imm _l22_a12, imm _l22_a13, imm _l22_a14, imm _l22_a15, imm _l22_a16, imm _l22_a17, imm _l22_a18, imm _l22_a19, imm _l22_a20, imm _l22_a21}:
-            m3_skip_gate_kernel_cell(gid_, _l22_a0, _l22_a1, _l22_a2, _l22_a3, _l22_a4, _l22_a5, _l22_a6, _l22_a7, _l22_a8, _l22_a9, _l22_a10, _l22_a11, _l22_a12, _l22_a13, _l22_a14, _l22_a15, _l22_a16, _l22_a17, _l22_a18, _l22_a19, _l22_a20, _l22_a21)
+        var _l22_a8 = Int32(b)
+        var _l22_a9 = Int32(l)
+        var _l22_a10 = Int32(q0)
+        var _l22_a11 = Int32(nh)
+        var _l22_a12 = Int32(dip)
+        var _l22_a13 = Int32(c_z)
+        def _launch_22(gid_: Int) {imm _l22_a0, imm _l22_a1, imm _l22_a2, imm _l22_a3, imm _l22_a4, imm _l22_a5, imm _l22_a6, imm _l22_a7, imm _l22_a8, imm _l22_a9, imm _l22_a10, imm _l22_a11, imm _l22_a12, imm _l22_a13}:
+            m3_skip_gate_kernel_cell(gid_, _l22_a0, _l22_a1, _l22_a2, _l22_a3, _l22_a4, _l22_a5, _l22_a6, _l22_a7, _l22_a8, _l22_a9, _l22_a10, _l22_a11, _l22_a12, _l22_a13)
         host_launch(_launch_22, launch_count((_grid(b * l * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 4 * M3_D_STATE + 48)
     else:
         ctx.enqueue_function[m3_skip_gate_kernel](
@@ -2327,14 +2303,6 @@ def m3_siso_forward(
             v_work.unsafe_ptr(),
             in_proj.unsafe_ptr(),
             d_skip.unsafe_ptr(),
-            rotq_work.unsafe_ptr(),
-            rotk_work.unsafe_ptr(),
-            bcb.unsafe_ptr(),
-            bcc.unsafe_ptr(),
-            b_bias.unsafe_ptr(),
-            c_bias.unsafe_ptr(),
-            scale_work.unsafe_ptr(),
-            betap_work.unsafe_ptr(),
             Int32(b),
             Int32(l),
             Int32(q0),

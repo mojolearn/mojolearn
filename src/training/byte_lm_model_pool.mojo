@@ -266,7 +266,7 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
         ctx.synchronize()
         var loss = download_f32(ctx,h.ce_loss,1)
         _require_finite(loss,"loss")
-        identical_ce_backward_into(ctx,h.ce_weights,h.ce_dlogits,h.ce_expo,h.ce_denom,h.ce_logp,h.targets,M,M,ce)
+        identical_ce_backward_into(ctx,h.ce_weights,h.ce_dlogits,h.ce_expo,h.ce_denom,h.targets,M,M,ce)
         ctx.synchronize()
         identical_gemm_backward_a_into[ROLE_HEAD](ctx,h.d_h,h.ce_dlogits,h.lm_w,h.head_bwd_ws,M,config.vocab_size,config.d_model,OP_NT)
         identical_gemm_backward_b_into(ctx,h.dw_lm,h.ce_dlogits,h.final_hidden,h.head_bwd_ws,M,config.vocab_size,config.d_model,OP_NT)

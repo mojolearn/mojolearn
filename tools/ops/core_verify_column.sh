@@ -8,7 +8,8 @@
 #   tools/ops/core_verify_column.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast]
 #                                   [--lib-dir DIR] [--models-dir DIR] [--slow MS] [--allow-owed]
 #                                   [--units a,b] [--unit-timeout SECONDS] [--reuse-unchanged PRIOR]... [--workers N]
-#                                   [--version-probe] [--installed] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT
+#                                   [--version-probe] [--installed]
+#                                   [--poison-arm band|overread|no-band | --poison-lib-dir DIR [--poison-expect pass|fail]] OUT
 # --installed (lane w520-c1, 2026-12-20: C1 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md): THE PUBLIC COMMAND IN
 # PARTS. PYTHON is an installed package's interpreter (the verify smoke's venv) and every unit, and the tamper test, run
 # `python -I -m mojolearn verify` of that INSTALLED package, as a user runs it: no PYTHONPATH, no MOJOLEARN_LIB_DIR,
@@ -25,20 +26,28 @@
 # it every unit runs (record all)
 # --allow-owed: lanes with no recorded reference (exit 5, NO REFERENCE) do not fail the column: the CPU column's run
 # that the references are then recorded from
-# --poison-lib-dir DIR: THE MAMBA POISON CHECK (tools/mamba_poison_gate.sh, deleted in round 2 by f751762bc6, moved
-# here; lane verify-in-core round 3, sub-lane S3). DIR holds the same column's and mode's library built with every
-# Mamba scratch buffer filled with the canonical quiet NaN and a NaN guard band past each one:
-#     tools/ops/capi_build.sh --target T --mode M --define MOJOLEARN_MAMBA_POISON=1 --out-dir DIR
+# --poison-arm band|overread|no-band: THE MAMBA POISON CHECK (tools/mamba_poison_gate.sh, deleted in round 2 by f751762bc6,
+# moved here; lane verify-in-core round 3, sub-lane S3). The poison build is a PATCH of the product (audit w1084da; it was
+# four defines): this script applies it to a scratch worktree of HEAD (OUT/poison-tree, removed afterwards), builds the same
+# column's and mode's library there with tools/ops/capi_build.sh into OUT/poison-lib (log poison-build.log) and runs the
+# check on it. The build is one library compile, serial by nature (one compiler thread a library, AGENTS.md "Compiles").
+#     band       src/mamba/sabotage/mamba_poison_band.patch: every Mamba scratch buffer filled with the canonical quiet NaN
+#                and a NaN guard band past each one; the step expects every digest equal (--poison-expect pass)
+#     overread   src/mamba/sabotage/mamba_poison_overread.patch: the same build with a planted read past a buffer's end; the
+#                step passes only when a Mamba lane DIFFERS or is refused (--poison-expect fail)
+#     no-band    src/mamba/sabotage/mamba_poison_overread_no_band.patch: the control, the planted read without the band:
+#                --poison-expect pass, the band is what catches the read
+# --poison-lib-dir DIR: the same check over a poison library built before (an earlier run's OUT/poison-lib, or by hand: the
+# patch applied with `git apply --directory=src`, then tools/ops/capi_build.sh --target T --mode M --out-dir DIR).
 # (mamba/impl/modeling/modeling_mamba.mojo THE GUARD BAND). Every Mamba lane of this column's run (each cell of
 # core-verify.json whose lane names Mamba: the blocks, states, decode sessions, backward lanes and the G15 fixture and
 # refusal lanes of core/schema/verify_lanes.d/G15.json) is run on that library and must give the clean library's digest
 # (the core's own `verify --compare`): a kernel that reads a device element nobody wrote turns its digest into a NaN
-# digest or trips the NaN-in-state refusal. The step refuses a poison library byte-equal to the clean one (the define
+# digest or trips the NaN-in-state refusal. The step refuses a poison library byte-equal to the clean one (the patch
 # did not reach the build), as the old gate did.
-# --poison-expect fail: the old gate's sabotage arms, a poison library also built with -D MOJOLEARN_MAMBA_2712_UNBOUNDED=1
-# (the X_d read past T restored) or -D MOJOLEARN_MAMBA_POISON_OVERREAD=1 (a planted read past a buffer's end): the step
-# passes only when a Mamba lane DIFFERS or is refused. (-D MOJOLEARN_MAMBA_POISON_OVERREAD=1 with
-# -D MOJOLEARN_MAMBA_POISON_NOBAND=1 is the control: --poison-expect pass, the band is what catches the read.)
+# --poison-expect pass|fail: what the step expects of a --poison-lib-dir library (default pass; an arm states its own).
+# (The old gate's other fault, the X_d read past the sequence, needs no poison build: autograd/sabotage/m2_xd_past_the_end.patch,
+# a row of tools/identity_lanes/coverage_sabotage.tsv, as is the overread patch.)
 #
 # The library: DIR/lib<name>.<so|dylib> (default DIR build/capi, as tools/ops/capi_build.sh writes it), <name>
 # mojolearn_core on the host column, mojolearn_core_<target>_<mode> on a GPU column (the capi_smoke.sh rule). The
@@ -81,11 +90,12 @@
 #                       lane over the budget is an OVER BUDGET line, counted and printed, never a failure (shrink its
 #                       fixture the same round, never drop the lane). The times FILE is not written here: it is read
 #                       from core-verify.json after the run by a tool in no key (tools/ops/verify_times.py)
-#   poison.json/.log    (--poison-lib-dir) the Mamba lanes' evidence on the poison library
-#   poison-compare.log  (--poison-lib-dir) `verify --compare poison.json core-verify.json`: AGREE or DIFFER per lane
+#   poison-lib/, poison-build.log  (--poison-arm) the poison library built from the patched tree, and its build's log
+#   poison.json/.log    (the poison check) the Mamba lanes' evidence on the poison library
+#   poison-compare.log  (the poison check) `verify --compare poison.json core-verify.json`: AGREE or DIFFER per lane
 #   SUMMARY.txt         one line per step with its exit code, then `column rc=<n>`
 # The last line of stdout: CORECOLUMN <name> verify_rc=<n> tamper_rc=<n> catalog_rc=<n> slow_lanes=<n|-> poison_rc=<n|->
-# (poison_rc - : no --poison-lib-dir given)
+# (poison_rc - : no poison check asked)
 #
 # Recording: the CPU column's core-verify.json is what `tools/ops/gen_verify_table.py --record` takes (references
 # from the CPU column first, AGENTS.md "The CPU column is required"); every GPU column's run is then checked by the
@@ -105,6 +115,7 @@ libdir="$ROOT/build/capi"
 slow=""            # --slow MS: this run's budget in ms (default: the one budget, tools/ops/verify_times.py)
 allow_owed=0
 poison_dir=""
+poison_patch=""     # --poison-arm: the patch of the poison build (header), "" when none is asked
 poison_expect=pass
 out=""
 units_asked=""      # lane verify-parts: --units a,b (default: every unit)
@@ -129,6 +140,14 @@ while [ $# -gt 0 ]; do
         --slow) slow=${2:?--slow needs milliseconds}; shift 2 ;;
         --allow-owed) allow_owed=1; shift ;;
         --poison-lib-dir) poison_dir=${2:?--poison-lib-dir needs a directory}; shift 2 ;;
+        --poison-arm)
+            case "${2:?--poison-arm needs band, overread or no-band}" in
+                band) poison_patch=src/mamba/sabotage/mamba_poison_band.patch; poison_expect=pass ;;
+                overread) poison_patch=src/mamba/sabotage/mamba_poison_overread.patch; poison_expect=fail ;;
+                no-band) poison_patch=src/mamba/sabotage/mamba_poison_overread_no_band.patch; poison_expect=pass ;;
+                *) echo "core_verify_column: --poison-arm is band, overread or no-band, got '$2'" >&2; exit 2 ;;
+            esac
+            shift 2 ;;
         --poison-expect)
             poison_expect=${2:?--poison-expect needs pass or fail}; shift 2
             case "$poison_expect" in pass|fail) ;; *) echo "core_verify_column: --poison-expect is pass or fail, got '$poison_expect'" >&2; exit 2 ;; esac ;;
@@ -140,7 +159,8 @@ done
 # unit started at once) or divide the threads by zero: refused
 [[ "$unit_timeout" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --unit-timeout is a positive number of seconds, got '$unit_timeout'" >&2; exit 2; }
 [ -z "$workers_asked" ] || [[ "$workers_asked" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --workers is a positive count, got '$workers_asked'" >&2; exit 2; }
-[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--models-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--version-probe] [--installed] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
+[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--models-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--version-probe] [--installed] [--poison-arm band|overread|no-band | --poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
+[ -z "$poison_patch" ] || [ -z "$poison_dir" ] || { echo "core_verify_column: --poison-arm builds its own library: not with --poison-lib-dir" >&2; exit 2; }
 for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do
     [ -d "$p" ] || [ -f "$p" ] || { echo "core_verify_column: --reuse-unchanged $p is neither a run's OUT directory nor a record file" >&2; exit 2; }
 done
@@ -427,16 +447,49 @@ if [ -s "$out/core-verify.json" ]; then
     slow_lanes=$(grep -c '^OVER BUDGET ' "$out/slow.log" 2> /dev/null || true)
     echo "tests over the budget (recorded, not a failure): ${slow_lanes:-0}; every test's time in slow.log" >> "$out/SUMMARY.txt"
 fi
-# THE MAMBA POISON CHECK (--poison-lib-dir; header): the Mamba lanes of this run on the poison library, then the core's
+# THE POISON BUILD (--poison-arm; header): the arm's patch over a scratch worktree of HEAD, the library built there. The
+# steps before the build are the fault runner's (tools/ops/native_fault_runner.py Worker.prepare). A split library is built
+# split, and every unit whose key the patch does not move is taken from --lib-dir (capi_split.py build --reuse-from), so only
+# the units that hold Mamba code are compiled. A step that fails leaves no library, and the check below says so (rc 2: never a
+# pass, never a caught over-read).
+if [ -n "$poison_patch" ]; then
+    poison_dir="$out/poison-lib"
+    poison_tree="$out/poison-tree"
+    poison_form=()
+    [ ! -f "$libdir/units.json" ] || poison_form=(--split --split-args "--reuse-from $(cd "$libdir" && pwd)")
+    rm -rf "$poison_dir"; mkdir -p "$poison_dir"
+    (
+        set -e
+        git -C "$ROOT" worktree add --detach --force "$poison_tree" HEAD
+        cd "$poison_tree"
+        git apply --directory=src "$poison_patch"
+        pixi run --manifest-path "$ROOT/pixi.toml" python tools/generated_sources.py prepare --repo .
+        pixi run --manifest-path "$ROOT/pixi.toml" python tools/ops/embed_framework_tables.py
+        pixi run --manifest-path "$ROOT/pixi.toml" bash tools/ops/capi_build.sh --target "$target" --mode "$mode" --out-dir "$poison_dir" \
+            ${poison_form[@]+"${poison_form[@]}"}
+    ) > "$out/poison-build.log" 2>&1
+    poison_build_rc=$?
+    [ "$poison_build_rc" -eq 0 ] || rm -f "$poison_dir/lib$name.$ext"
+    echo "poison-build rc=$poison_build_rc poison-build.log ($poison_patch)" >> "$out/SUMMARY.txt"
+    git -C "$ROOT" worktree remove --force "$poison_tree" >> "$out/poison-build.log" 2>&1
+fi
+# THE MAMBA POISON CHECK (--poison-arm, --poison-lib-dir; header): the Mamba lanes of this run on the poison library, then the core's
 # own comparison of their digests with this run's. A setup refusal (no library, a byte-equal library, no Mamba lane,
 # a usage error) is rc 2: never a pass, and never a caught over-read under --poison-expect fail.
 poison_rc=-
 note() { echo "poison-check rc=$poison_rc $1" >> "$out/SUMMARY.txt"; }
+poison_differs() {  # whether any library of the poison build (the front, or a unit of a split build) differs from the clean one's
+    local f
+    for f in "$poison_dir"/lib*."$ext"; do
+        cmp -s "$f" "$libdir/$(basename "$f")" || return 0
+    done
+    return 1
+}
 if [ -n "$poison_dir" ]; then
     if [ ! -f "$poison_dir/lib$name.$ext" ]; then
-        poison_rc=2; note "$poison_dir/lib$name.$ext is missing (tools/ops/capi_build.sh --target $target --mode $mode --define MOJOLEARN_MAMBA_POISON=1 --out-dir $poison_dir)"
-    elif cmp -s "$poison_dir/lib$name.$ext" "$libdir/lib$name.$ext"; then
-        poison_rc=2; note "the poison library is byte-equal to the clean one: -D MOJOLEARN_MAMBA_POISON=1 did not reach the build"
+        poison_rc=2; note "$poison_dir/lib$name.$ext is missing (--poison-arm builds it: poison-build.log; by hand: the header)"
+    elif ! poison_differs; then
+        poison_rc=2; note "the poison library is byte-equal to the clean one: the poison patch did not reach the build"
     elif [ ! -s "$out/core-verify.json" ]; then
         poison_rc=2; note "the column run wrote no core-verify.json: no clean digests to hold the poison run to"
     else

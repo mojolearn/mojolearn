@@ -228,7 +228,6 @@ struct LmRules(BackwardRules):
     var ce_weights: _F32Ref
     var ce_expo: _F32Ref
     var ce_denom: _F32Ref
-    var ce_logp: _F32Ref
     var ce_max: _F32Ref
     var head_ws: _F32Ref
     var head_bwd_ws: _F32Ref
@@ -248,7 +247,7 @@ struct LmRules(BackwardRules):
         chunked: Bool, emb_plan: Int,
         x: _F32Ref, emb_w: _F32Ref, dw_emb: _F32Ref, lm_w: _F32Ref, dw_lm: _F32Ref, d_h: _F32Ref,
         logits: _F32Ref, ce_dlogits: _F32Ref, ce_weights: _F32Ref, ce_expo: _F32Ref, ce_denom: _F32Ref,
-        ce_logp: _F32Ref, ce_max: _F32Ref, head_ws: _F32Ref, head_bwd_ws: _F32Ref,
+        ce_max: _F32Ref, head_ws: _F32Ref, head_bwd_ws: _F32Ref,
         targets: _I32Ref, ids: _I32Ref, emb_counts: _I32Ref, emb_run_begin: _I32Ref, emb_perm: _I32Ref,
         scans: _ScansRef, scan_layers: _LayersRef,
     ):
@@ -276,7 +275,6 @@ struct LmRules(BackwardRules):
         self.ce_weights = ce_weights
         self.ce_expo = ce_expo
         self.ce_denom = ce_denom
-        self.ce_logp = ce_logp
         self.ce_max = ce_max
         self.head_ws = head_ws
         self.head_bwd_ws = head_bwd_ws
@@ -381,7 +379,7 @@ struct LmRules(BackwardRules):
         var m = self.b * self.l
         identical_ce_backward_into(
             self.ctx, self.ce_weights[], self.ce_dlogits[], self.ce_expo[], self.ce_denom[],
-            self.ce_logp[], self.targets[], m, m, CeConfig.causal_lm(self.vocab),
+            self.targets[], m, m, CeConfig.causal_lm(self.vocab),
         )
 
     def _head_ce_chunked(self, upstream: FP, gradients: List[FP]) raises:
@@ -428,7 +426,6 @@ def byte_backward_autograd(
     mut ce_weights: DeviceBuffer[DType.float32],
     mut ce_expo: DeviceBuffer[DType.float32],
     mut ce_denom: DeviceBuffer[DType.float32],
-    mut ce_logp: DeviceBuffer[DType.float32],
     mut ce_max: DeviceBuffer[DType.float32],
     mut head_ws: DeviceBuffer[DType.float32],
     mut head_bwd_ws: DeviceBuffer[DType.float32],
@@ -513,7 +510,7 @@ def byte_backward_autograd(
         chunked, emb_plan,
         _f32(x), _f32(emb_w), _f32(dw_emb), _f32(lm_w), _f32(dw_lm), _f32(d_h),
         _f32(logits), _f32(ce_dlogits), _f32(ce_weights), _f32(ce_expo), _f32(ce_denom),
-        _f32(ce_logp), _f32(ce_max), _f32(head_ws), _f32(head_bwd_ws),
+        _f32(ce_max), _f32(head_ws), _f32(head_bwd_ws),
         _i32(targets), _i32(ids), _i32(emb_counts), _i32(emb_run_begin), _i32(emb_perm),
         _ScansRef(unsafe_from_address=Int(MutPointer(to=scans))),
         _LayersRef(unsafe_from_address=Int(MutPointer(to=scan_layers))),

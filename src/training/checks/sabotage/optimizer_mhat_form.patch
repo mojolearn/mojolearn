@@ -1,7 +1,7 @@
 diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
 --- a/training/checks/optimizer.mojo
 +++ b/training/checks/optimizer.mojo
-@@ -203,7 +203,7 @@
+@@ -202,7 +202,7 @@
  #: not need; the CARD build defines it. The pointers are in every kernel
  #: signature either way, so the two builds are one kernel with one
  #: signature and not two kernels.
@@ -10,14 +10,16 @@ diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
 
 
  # ===========================================================================
-@@ -377,9 +377,21 @@
+@@ -363,9 +363,23 @@
+     # .. O14, in their order; the compiled fit's
      # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the
-     # statements and the stores this thread made before, no call and no branch more. `lr`, `bc1` and `bc2`
-     # are not read here (the explicit m_hat / v_hat fault arm's only).
+     # statements and the stores this thread made before, no call and no branch more.
 -    var e = torch_adam_element[False](
 -        param.unsafe_load(i), grad.unsafe_load(i), m_state.unsafe_load(i), v_state.unsafe_load(i), is_adamw,
 -        weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
 +    # SABOTAGE (neural seam arm) OPT_SABOTAGE_MHAT_FORM: the element written out in the kernel in the pseudocode's shape
++    # (1 - beta1^t comes in c1's place, 1 - beta2^t in rt_bc2's and lr in step_size's, below; c1 is formed here as the host forms it)
++    var one_less_beta1 = ftz(Float32(1.0) - beta1)
 +    var g = ftz(grad.unsafe_load(i))
 +    var p = ftz(param.unsafe_load(i))
 +    var mp = ftz(m_state.unsafe_load(i))
@@ -27,11 +29,21 @@ diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
 +            p = ftz(identical_mul(decay_mul, p))
 +        else:
 +            g = ftz(identical_mul_add(weight_decay, p, g))
-+    var m = ftz(identical_mul_add(c1, g, ftz(identical_mul(beta1, mp))))
++    var m = ftz(identical_mul_add(one_less_beta1, g, ftz(identical_mul(beta1, mp))))
 +    var v = ftz(identical_mul_add(c2, ftz(identical_mul(g, g)), ftz(identical_mul(beta2, vp))))
-+    var dn = ftz(ftz(identical_sqrt(ftz(identical_div(v, bc2)))) + eps)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_MHAT_FORM: v_hat formed
-+    var q = ftz(identical_div(ftz(identical_div(m, bc1)), dn))  # SABOTAGE (neural seam arm) OPT_SABOTAGE_MHAT_FORM: m_hat formed
-+    var e = (ftz(p - ftz(identical_mul(lr, q))), m, v, dn, q)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_MHAT_FORM: lr at the end
++    var dn = ftz(ftz(identical_sqrt(ftz(identical_div(v, rt_bc2)))) + eps)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_MHAT_FORM: v_hat formed
++    var q = ftz(identical_div(ftz(identical_div(m, c1)), dn))  # SABOTAGE (neural seam arm) OPT_SABOTAGE_MHAT_FORM: m_hat formed
++    var e = (ftz(p - ftz(identical_mul(step_size, q))), m, v, dn, q)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_MHAT_FORM: lr at the end
      # (lane w703d) the store's own select: a NaN leaves as the one NaN word, so no pass follows the update
      param.unsafe_store(i, nan_canon_value_f32(e[0]))
      m_state.unsafe_store(i, e[1])
+@@ -1310,6 +1324,9 @@
+     # PHASE 2. The oracle's own function. Contract 7.1's ban on recomputing
+     # these inside a kernel is a DESIGN rule.
+     var sc = device_step_scalars(cfg, t)
++    sc.c1 = sc.bc1  # SABOTAGE (neural seam arm) OPT_SABOTAGE_MHAT_FORM: 1 - beta1^t
++    sc.rt_bc2 = sc.bc2  # SABOTAGE (neural seam arm) OPT_SABOTAGE_MHAT_FORM: 1 - beta2^t
++    sc.step_size = cfg.lr  # SABOTAGE (neural seam arm) OPT_SABOTAGE_MHAT_FORM: lr alone
+
+     # PHASE 3.
+     if cfg.kind == OPT_SGD:

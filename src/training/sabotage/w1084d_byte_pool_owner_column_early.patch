@@ -5,8 +5,8 @@ diff --git a/training/byte_lm_parallel.mojo b/training/byte_lm_parallel.mojo
                          for owner in range(width):
                              var first = self.trainers[owner].buffers.optimizer_first
                              var owned = self.trainers[owner].buffers.optimizer_count
--                            var source_first = first
-+                            var source_first = first - (1 if owner > 0 else 0)  # SABOTAGE w1084d-byte-pool-owner-column-early (was MOJOLEARN_BYTE_LM_PARALLEL_SABOTAGE)
-                             var part = self.trainers[rank].buffers.grad.create_sub_buffer[DType.float32](source_first,owned)
+-                            var part = self.trainers[rank].buffers.grad.create_sub_buffer[DType.float32](first,owned)
++                            var part = self.trainers[rank].buffers.grad.create_sub_buffer[DType.float32](first - (1 if owner > 0 else 0),owned)  # SABOTAGE w1084d-byte-pool-owner-column-early (was MOJOLEARN_BYTE_LM_PARALLEL_SABOTAGE)
                              transfer_bytes(self.contexts[rank], self.contexts[owner], part,
                                  self.pool_incoming[owner], owned, rank != owner)
+                             if start + rank == 0:

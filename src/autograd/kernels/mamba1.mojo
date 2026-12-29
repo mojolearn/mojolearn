@@ -1149,13 +1149,12 @@ def mamba_bwd_norm_kernel(
     dres_ptr: MutPointer[Float32, MutAnyOrigin],
     dnrm_ptr: MutPointer[Float32, MutAnyOrigin],
     x_ptr: MutPointer[Float32, MutAnyOrigin],
-    nrm_ptr: MutPointer[Float32, MutAnyOrigin],
     w_ptr: MutPointer[Float32, MutAnyOrigin],
     sumsq_ptr: MutPointer[Float32, MutAnyOrigin],
     m_in: Int32,
     dm_in: Int32,
 ):
-    mamba_bwd_norm_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dx_ptr, drstd_ptr, pw_ptr, dres_ptr, dnrm_ptr, x_ptr, nrm_ptr, w_ptr, sumsq_ptr, m_in, dm_in)
+    mamba_bwd_norm_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dx_ptr, drstd_ptr, pw_ptr, dres_ptr, dnrm_ptr, x_ptr, w_ptr, sumsq_ptr, m_in, dm_in)
 
 
 @always_inline
@@ -1166,7 +1165,6 @@ def mamba_bwd_norm_kernel_cell(gid_: Int,
     dres_ptr: MutPointer[Float32, MutAnyOrigin],
     dnrm_ptr: MutPointer[Float32, MutAnyOrigin],
     x_ptr: MutPointer[Float32, MutAnyOrigin],
-    nrm_ptr: MutPointer[Float32, MutAnyOrigin],
     w_ptr: MutPointer[Float32, MutAnyOrigin],
     sumsq_ptr: MutPointer[Float32, MutAnyOrigin],
     m_in: Int32,
@@ -1281,7 +1279,6 @@ def mamba_bwd_norm_into(
     mut dres: DeviceBuffer[DType.float32],
     mut dnrm: DeviceBuffer[DType.float32],
     mut x: DeviceBuffer[DType.float32],
-    mut norm_out: DeviceBuffer[DType.float32],
     mut norm_w: DeviceBuffer[DType.float32],
     mut sumsq: DeviceBuffer[DType.float32],
     m: Int,
@@ -1293,11 +1290,6 @@ def mamba_bwd_norm_into(
     down both legs unchanged (B1's copy): it is the `dO` the out_proj
     routings consume AND the left operand of T8's residual add. One buffer,
     read twice, never copied.
-
-    `norm_out` is the recorded stage `norm.out` and **THE PROFILE NEVER READS
-    IT**; it is passed only so `SAB_BWD_INNER_FROM_NRM` has a body. That is
-    the same relationship `bwd_silu_backward_kernel`'s `silu_out` argument
-    has with `B20_SIGMOID_FROM_SILU` in the transformer lane.
     """
     var n = m * d_model
     _require(len(dx), n, "dx", "[M, dm]")
@@ -1306,7 +1298,6 @@ def mamba_bwd_norm_into(
     _require(len(dres), n, "dres", "[M, dm]")
     _require(len(dnrm), n, "dnrm", "[M, dm]")
     _require(len(x), n, "x", "[M, dm]")
-    _require(len(norm_out), n, "norm.out", "[M, dm]")
     _require(len(norm_w), d_model, "norm.weight", "[dm]")
     _require(len(sumsq), m, "norm.sumsq", "[M]")
     if m < 1:
@@ -1319,13 +1310,12 @@ def mamba_bwd_norm_into(
         var _l8_a3 = dres.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l8_a4 = dnrm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l8_a5 = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l8_a6 = norm_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l8_a7 = norm_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l8_a8 = sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l8_a9 = Int32(m)
-        var _l8_a10 = Int32(d_model)
-        def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4, imm _l8_a5, imm _l8_a6, imm _l8_a7, imm _l8_a8, imm _l8_a9, imm _l8_a10}:
-            mamba_bwd_norm_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3, _l8_a4, _l8_a5, _l8_a6, _l8_a7, _l8_a8, _l8_a9, _l8_a10)
+        var _l8_a6 = norm_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a7 = sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a8 = Int32(m)
+        var _l8_a9 = Int32(d_model)
+        def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4, imm _l8_a5, imm _l8_a6, imm _l8_a7, imm _l8_a8, imm _l8_a9}:
+            mamba_bwd_norm_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3, _l8_a4, _l8_a5, _l8_a6, _l8_a7, _l8_a8, _l8_a9)
         host_launch(_launch_8, launch_count((_grid(m), 1, 1), (BWD_TPB, 1, 1)), 12 * d_model)
     else:
         ctx.enqueue_function[mamba_bwd_norm_kernel](
@@ -1335,7 +1325,6 @@ def mamba_bwd_norm_into(
             dres.unsafe_ptr(),
             dnrm.unsafe_ptr(),
             x.unsafe_ptr(),
-            norm_out.unsafe_ptr(),
             norm_w.unsafe_ptr(),
             sumsq.unsafe_ptr(),
             Int32(m),

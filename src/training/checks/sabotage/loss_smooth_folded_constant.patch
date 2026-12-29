@@ -1,17 +1,32 @@
 diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
 --- a/training/checks/loss.mojo
 +++ b/training/checks/loss.mojo
-@@ -546,7 +546,8 @@
+@@ -144,6 +144,7 @@
+     ce_one_minus_eps,
+     ce_refuse_shape,
+     ce_refuse_targets,
++    ce_smoothing_targets,  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_SMOOTH_FOLDED_CONSTANT
+     neg_by_bits,
+ )
+
+@@ -536,7 +537,8 @@
          return
      smooth.unsafe_store(
          row,
 -        _ce_neg(ftz(identical_div(ftz(logp_sum.unsafe_load(row)), vocab_f))),
-+        # SABOTAGE (neural seam arm) LOSS_SABOTAGE_SMOOTH_FOLDED_CONSTANT: times the host's eps / V
-+        _ce_neg(ftz(identical_mul(logp_sum.unsafe_load(row), eps_over_vocab))),
++        # SABOTAGE (neural seam arm) LOSS_SABOTAGE_SMOOTH_FOLDED_CONSTANT: times the host's eps / V, passed in vocab_f's place
++        _ce_neg(ftz(identical_mul(logp_sum.unsafe_load(row), vocab_f))),
      )
 
 
-@@ -1055,7 +1056,7 @@
+@@ -1032,13 +1034,13 @@
+         ctx.enqueue_function[ce_smooth_kernel](
+             smooth.unsafe_ptr(),
+             logp_sum.unsafe_ptr(),
+-            Float32(vocab),
++            ce_smoothing_targets(cfg.eps, vocab)[1],  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_SMOOTH_FOLDED_CONSTANT
+             Int32(n_rows),
+             grid_dim=(_grid_for(n_rows), 1, 1),
              block_dim=(CE_TPB, 1, 1),
          )
          # ---- L11, the smoothing kernel.

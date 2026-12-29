@@ -302,7 +302,7 @@ def mamba1_prefill_backward(
     var norm_product = mamba_zeros(ctx, m * dims.d_model)
     mamba_bwd_norm_into(
         ctx, dx_full, drstd, norm_product, dres, dnrm, x,
-        stages.norm_out, dweights.norm_w, stages.norm_sumsq,
+        dweights.norm_w, stages.norm_sumsq,
         m, dims.d_model,
     )
     var dw_norm = mamba_zeros(ctx, dims.d_model)

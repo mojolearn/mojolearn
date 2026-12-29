@@ -436,7 +436,6 @@ def bwd_silu_backward_kernel(
     dg: MutPointer[Float32, MutAnyOrigin],
     dsi: MutPointer[Float32, MutAnyOrigin],
     g: MutPointer[Float32, MutAnyOrigin],
-    silu_out: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
 ):
     """`d g = d(silu) * silu'(g)`, one thread per cell, five roundings after
@@ -457,10 +456,6 @@ def bwd_silu_backward_kernel(
     a worse answer. `portable_sigmoidf` and `portable_siluf` share the SAME
     `d = portable_expf(-x) + 1.0` and differ only in the numerator, so the
     recomputed sigmoid is exactly `1/d` against the forward's `x/d`.
-
-    `silu_out` is passed in ONLY so `B20_SIGMOID_FROM_SILU` has a body. The
-    profile never reads it, which is the same relationship the forward's
-    `attn_denom_kernel` has with its `scratch` argument (DEVIATION 1023).
 
     **THE REFERENCE'S OWN SPELLING COULD NOT BE VERIFIED.** There is no
     PyTorch checkout in `/Users/andrewhendel/CascadeProjects/upstream/` --
@@ -979,7 +974,6 @@ def bwd_dq_kernel(
     nkv_in: Int32,
     hd_in: Int32,
     s_in: Int32,
-    scale_in: Float32,
 ):
     """`dq[b,h,t,d] = sum_j dcell[b,h,t,j] * k_cache[b,kv,j,d]`, SERIAL
     ASCENDING over the ABSOLUTE key index from `+0.0`, one `fma` per term.
@@ -1009,9 +1003,9 @@ def bwd_dq_kernel(
     kernel, because it is a different call graph. It is
     **INERT AT EVERY `S <= 128`**.
 
-    `scale_in` is read ONLY by the patch of `B12_SCALE_INTO_DQ`. The profile scales the
-    finished `dS` (DEVIATION 1415), never folds the scale into this chain,
-    and that arm is INERT at every power-of-four `head_dim`.
+    The profile scales the
+    finished `dS` (DEVIATION 1415), never folds the scale into this chain
+    (the arm `B12_SCALE_INTO_DQ`, INERT at every power-of-four `head_dim`).
 
     `repeat_kv` is `kv = h // n_rep`, an INDEX MAP (contract DEVIATION 813).
     At `n_rep == 1` a broken head-to-kv map is INVISIBLE, so the gates must
@@ -1836,7 +1830,6 @@ def bwd_attention_grads(
     l: Int,
     s: Int,
     dims: LlamaDims,
-    scale: Float32,
 ) raises:
     """`dq`, `dk_cache` and `dv_cache`. The three PINNED chains (the three
     `*_VIA_GEMM` fault arms are patches of the launches below).
@@ -1860,7 +1853,6 @@ def bwd_attention_grads(
         Int32(nkv),
         Int32(hd),
         Int32(s),
-        scale,
         grid_dim=(_grid(b * l * qw), 1, 1),
         block_dim=(BWD_TPB, 1, 1),
     )
@@ -2028,7 +2020,7 @@ def bwd_attention_eager_stages(
     # 1404, 1424, and the lane's largest finding is argued at
     # `bwd_dq_kernel`.
     # =====================================================================
-    bwd_attention_grads(ctx, bst, fwd, b, l, s, dims, scale)
+    bwd_attention_grads(ctx, bst, fwd, b, l, s, dims)
 
 
 def bwd_attention_dispatch(

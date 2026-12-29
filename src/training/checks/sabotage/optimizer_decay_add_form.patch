@@ -1,10 +1,10 @@
 diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
 --- a/training/checks/optimizer.mojo
 +++ b/training/checks/optimizer.mojo
-@@ -377,9 +377,21 @@
+@@ -363,9 +363,21 @@
+     # .. O14, in their order; the compiled fit's
      # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the
-     # statements and the stores this thread made before, no call and no branch more. `lr`, `bc1` and `bc2`
-     # are not read here (the explicit m_hat / v_hat fault arm's only).
+     # statements and the stores this thread made before, no call and no branch more.
 -    var e = torch_adam_element[False](
 -        param.unsafe_load(i), grad.unsafe_load(i), m_state.unsafe_load(i), v_state.unsafe_load(i), is_adamw,
 -        weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
@@ -15,7 +15,7 @@ diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
 +    var vp = ftz(v_state.unsafe_load(i))
 +    if weight_decay != Float32(0.0):
 +        if is_adamw:
-+            p = ftz(identical_mul_add(-ftz(identical_mul(lr, weight_decay)), p, p))  # SABOTAGE (neural seam arm) OPT_SABOTAGE_DECAY_ADD_FORM: p - lr*wd*p
++            p = ftz(identical_mul_add(-decay_mul, p, p))  # SABOTAGE (neural seam arm) OPT_SABOTAGE_DECAY_ADD_FORM: p - lr*wd*p (lr*wd comes in decay_mul's place, below)
 +        else:
 +            g = ftz(identical_mul_add(weight_decay, p, g))
 +    var m = ftz(identical_mul_add(c1, g, ftz(identical_mul(beta1, mp))))
@@ -26,3 +26,11 @@ diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
      # (lane w703d) the store's own select: a NaN leaves as the one NaN word, so no pass follows the update
      param.unsafe_store(i, nan_canon_value_f32(e[0]))
      m_state.unsafe_store(i, e[1])
+@@ -1310,6 +1322,7 @@
+     # PHASE 2. The oracle's own function. Contract 7.1's ban on recomputing
+     # these inside a kernel is a DESIGN rule.
+     var sc = device_step_scalars(cfg, t)
++    sc.decay_mul = ftz(identical_mul(cfg.lr, cfg.weight_decay))  # SABOTAGE (neural seam arm) OPT_SABOTAGE_DECAY_ADD_FORM: lr*wd for 1 - lr*wd
+
+     # PHASE 3.
+     if cfg.kind == OPT_SGD:

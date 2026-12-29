@@ -15,5 +15,5 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 +                    temps.append(dk)  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST
 +                    state[k] = dk  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST
              var outs_by_time = List[Int](length=steps, fill=0)
-             self._scan_steps[False, custom](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
+             self._scan_steps[custom](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
                                      temps, step_at)

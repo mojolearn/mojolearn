@@ -1,6 +1,15 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
+@@ -4430,7 +4430,7 @@
+             rank_view.append(rv^)
+         return rank_view^
+
+-    def _scan_steps[custom: Bool](
++    def _scan_steps[custom: Bool, recompute: Bool = False](  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE: the backward's run told apart
+         mut self, mut sc: ScanCell, key: Int, xs: Int, params: List[Int], mut state: List[Int], begin: Int,
+         end: Int, mask: Int, zero: Int, rank_view: List[List[Int]], mut outs_by_time: List[Int],
+         mut temps: List[Int], mut step_at: Int,
 @@ -4481,6 +4481,7 @@
                  var seed = scan_dropout_seed(sc.drop_seed[q], key, dk, t)
                  sc.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
@@ -19,6 +28,15 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
                  vals.append(h)
              if has_lengths:
                  one_h[0] = mask
+@@ -4737,7 +4741,7 @@
+             return self._ckpt_inline(sg, hs, key)
+         return self._ckpt_record(ci, sg, hs, key)
+
+-    def _ckpt_replay(
++    def _ckpt_replay[recompute: Bool = False](  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE: the backward's replay told apart
+         mut self, mut sg: CkptSeg, key: Int, ins: List[Int], params: List[Int], mut temps: List[Int],
+     ) raises -> List[Int]:
+         """The segment's nodes on this tape through the nested runner, on `ins` and `params`: returns every value
 @@ -4754,6 +4758,7 @@
          var vals = ins.copy()
          var args = List[Int]()
@@ -36,3 +54,21 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 +                skipped = True  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE
              vals.append(h)
          return vals^
+@@ -4968,7 +4976,7 @@
+             var params = List[Int](capacity=sg.n_params)
+             for j in range(sg.n_params):  # driver-loop: over the bound parameters
+                 params.append(leaf[rec.role[n_in + j]])
+-            var vals = self._ckpt_replay(sg, rec.key, ins, params, temps)
++            var vals = self._ckpt_replay[True](sg, rec.key, ins, params, temps)  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE
+             var outs = self._ckpt_outs(sg, vals)
+             var root = self._ckpt_pack(outs, temps)
+             var rt = self.tensor(root)
+@@ -5275,7 +5283,7 @@
+                     zero = mz[1]
+                 var rank_view = self._scan_rank_views(batch)
+                 var outs_by_time = List[Int](length=steps, fill=0)
+-                self._scan_steps[custom](sc, rec.key, leaf[rec.role[0]], params, state, begin, end, mask, zero,
++                self._scan_steps[custom, True](sc, rec.key, leaf[rec.role[0]], params, state, begin, end, mask, zero,  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE
+                                        rank_view, outs_by_time, temps, step_at)
+                 step_at = -1
+                 # The plain stack's columns that touch this segment, in its order (outputs in time order, then the

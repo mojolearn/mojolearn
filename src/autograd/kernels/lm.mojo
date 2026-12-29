@@ -32,7 +32,6 @@ def ce_weights_kernel(
     weights: MutPointer[Float32, MutAnyOrigin],
     expo: MutPointer[Float32, MutAnyOrigin],
     denom: MutPointer[Float32, MutAnyOrigin],
-    logp: MutPointer[Float32, MutAnyOrigin],
     n_rows_in: Int32,
     vocab_in: Int32,
 ):
@@ -45,8 +44,7 @@ def ce_weights_kernel(
     L16 while this one is falsified by W_VIA_EXP_LOGP.
 
     `w = exp(logp)` is the refused alternative -- one more transcendental
-    where a division suffices, and a different answer. `logp` is not read:
-    on a build with no smoothing it may be an empty buffer.
+    where a division suffices, and a different answer.
     """
     var vocab = Int(vocab_in)
     var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -130,7 +128,6 @@ def identical_ce_backward_into(
     mut dlogits: DeviceBuffer[DType.float32],
     mut expo: DeviceBuffer[DType.float32],
     mut denom: DeviceBuffer[DType.float32],
-    mut logp: DeviceBuffer[DType.float32],
     mut targets: DeviceBuffer[DType.int32],
     n_rows: Int,
     count: Int,
@@ -175,7 +172,6 @@ def identical_ce_backward_into(
         weights.unsafe_ptr(),
         expo.unsafe_ptr(),
         denom.unsafe_ptr(),
-        logp.unsafe_ptr(),
         Int32(n_rows),
         Int32(vocab),
         grid_dim=(_grid_for(cells), 1, 1),

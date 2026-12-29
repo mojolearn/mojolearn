@@ -1,7 +1,16 @@
 diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
 --- a/training/checks/loss.mojo
 +++ b/training/checks/loss.mojo
-@@ -481,7 +481,9 @@
+@@ -448,6 +448,8 @@
+     nll: MutPointer[Float32, MutAnyOrigin],
+     shift: MutPointer[Float32, MutAnyOrigin],
+     logdenom: MutPointer[Float32, MutAnyOrigin],
++    max_in: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_NLL_VIA_ADDBACK
++    logits: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_NLL_VIA_ADDBACK
+     targets: MutPointer[Int32, MutAnyOrigin],
+     n_rows_in: Int32,
+     vocab_in: Int32,
+@@ -473,7 +475,9 @@
          y = 0
      var ld = ftz(logdenom.unsafe_load(row))
 
@@ -12,3 +21,12 @@ diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
      logp_target.unsafe_store(row, lp)
      nll.unsafe_store(row, _ce_neg(lp))
 
+@@ -1001,6 +1005,8 @@
+         nll.unsafe_ptr(),
+         shift.unsafe_ptr(),
+         logdenom.unsafe_ptr(),
++        max_v.unsafe_ptr(),  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_NLL_VIA_ADDBACK
++        logits.unsafe_ptr(),  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_NLL_VIA_ADDBACK
+         targets.unsafe_ptr(),
+         Int32(n_rows),
+         Int32(vocab),

@@ -114,8 +114,8 @@ in order:
                                        MODES: nothing here is a numerics
                                        question
 
-SABOTAGES (each a patch, sequence/checks/sabotage/seam_5527 to seam_5533 and
-seam_5548, listed with this driver in tools/identity_lanes/sequence.checks):
+SABOTAGES (each a patch, sequence/checks/sabotage/seam_5527 to seam_5533,
+seam_5548 and seam_5549, listed with this driver in tools/identity_lanes/sequence.checks):
     FAIL on Apple, as they must
       ROTATE_CONV       conv1d's sum starts at block_idx.x % filter_size
       NO_FTZ            ftz dropped at every stored intermediate
@@ -129,6 +129,7 @@ seam_5548, listed with this driver in tools/identity_lanes/sequence.checks):
       LS_LAST           DEVIATION 2717 off: the last line-search trial is
                         stored at the limit; must fail
                         check_hw_linesearch_limit_keeps_best
+      STEP_SQRT         the step size's square root as x * rsqrt(x)
 
 THE PACK ARMS (DEVIATION 930) are `-D MOJOLEARN_HW_SABOTAGE_<NAME>=1`
 switches declared in THIS file, because they do not
