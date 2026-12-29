@@ -22,6 +22,13 @@ from core.member_abi import (
     MEMBER_DEVICE_X_FIT, MEMBER_FIT_OPTIONS, MemberCall, MemberPlan,
 )
 from core.hostptr import read_f32
+# lane w1086a2: `_fit_groups_split`, the groups of a CPU route across the host's cores
+from std.memory import unsafe_memcpy
+from core.device_route import DEVICE_CPU
+from core.host_parallel import host_parallelize
+from core.member_abi import MEMBER_GIL_FREE
+from core.native_unit_os_threads_run import native_unit_cores
+from core.host_predict_threads import host_predict_task_count_work
 from core.member_device_io import MemberLent
 from core.member_families import MEMBER_FAMILY_COVARIANCE
 from core.member_notices import member_notices_take
@@ -90,6 +97,91 @@ def _fit_runs(plan: MemberPlan, mut fit: MemberCall, mut ask: NestedCovarianceFi
     ask.covariances = read_f32(fit.dst.data, ask.blocks * d * d)
 
 
+def _fit_groups_split(plan: MemberPlan, mut ask: NestedCovarianceFit, block: Int, groups: Int, indexed: Bool,
+                      lanes: Int) raises:
+    """THE CLASSES ARE THE UNITS (lane w1086a2), on a CPU route where that keeps more cores busy than fits in turn (`_fit`
+    says when): no group's fit reads another's, so they are fitted on `lanes` host tasks, task t the groups t,
+    t + lanes, .., each task with a state of its own refitted a group (what the loop in turn does with one; one task
+    for a whole work below the grain). Every group writes its own d x d words and its own notices, which are put in
+    group order after the join, and the refusal raised is the first group's that has one: the words of the fits in
+    turn. A fit inside a task runs on that task's thread (core/host_parallel.mojo NESTED REGIONS).
+    MEMORY: a state a task (a few d x d blocks), and for a member that reads no row index the gathered rows of the
+    groups being fitted at once, together no more than one copy of X."""
+    var d = ask.x.cols
+    var x = ask.x
+    ask.covariances = List[Float32](length=groups * d * d, fill=Float32(0))
+    var told = List[List[Float64]](capacity=groups)
+    var errors = List[String](capacity=groups)
+    for _ in range(groups):  # small-loop(the groups: an empty record each)
+        told.append(List[Float64]())
+        errors.append(String(""))
+    var failed = List[UInt8](length=groups, fill=UInt8(0))
+    var told_at = Int(told.unsafe_ptr())
+    var errors_at = Int(errors.unsafe_ptr())
+    var failed_at = Int(failed.unsafe_ptr())
+    var cov_at = Int(ask.covariances.unsafe_ptr())
+    var starts_at = Int(ask.starts.unsafe_ptr())
+    var rows_at = Int(ask.rows.unsafe_ptr())
+
+    def _lane(t: Int) {imm plan, imm x, imm d, imm block, imm groups, imm indexed, imm lanes, imm told_at, imm errors_at,
+                       imm failed_at, imm cov_at, imm starts_at, imm rows_at}:
+        var starts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=starts_at)
+        var g = t
+        try:
+            var fit = member_new(plan)
+            try:
+                while g < groups:  # driver-loop: over this task's groups (one state, refitted a group)
+                    var first = Int(starts[unsafe_offset=g])
+                    var held = Int(starts[unsafe_offset=g + 1]) - first
+                    var numbers = rows_at + 4 * first  # (the group's own int32 row numbers, where they stand)
+                    fit.params = 0
+                    fit.param_count = 0
+                    fit.flags = 0
+                    fit.block = 0
+                    fit.dst = MemberMatrix()
+                    if indexed:
+                        fit.x = x
+                        fit.row_index = MemberMatrix(numbers, held, 1, MEMBER_I32)
+                        _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+                    else:
+                        _fit_gathered(plan, fit, x, numbers, held)
+                    var words = List[Float64]()
+                    member_notices_take(plan, fit.state, words)
+                    MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=told_at)[unsafe_offset=g] = words^
+                    fit.x = MemberMatrix()
+                    fit.row_index = MemberMatrix()
+                    fit.flags = 0
+                    fit.block = block
+                    fit.dst = MemberMatrix()
+                    _ = member_call(plan.member, MEMBER_OP_EXPORT, fit)
+                    if not fit.dst.dense_host(MEMBER_F32) or fit.dst.rows != d or fit.dst.cols != d:
+                        raise Error("ValueError: the covariance_estimator does not have a covariance_ attribute")
+                    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cov_at + 4 * g * d * d),
+                                  src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=fit.dst.data),
+                                  count=d * d)
+                    g += lanes
+            finally:
+                fit.x = MemberMatrix()  # (a fit that raised left it naming the group's rows, which are freed)
+                member_free(plan, fit)
+        except error:
+            if g < groups:  # (this task's later groups are left: the fits in turn stop at the first refusal too)
+                MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[unsafe_offset=g] = String(error)
+                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[unsafe_offset=g] = UInt8(1)
+
+    if lanes <= 1:
+        _lane(0)
+    else:
+        host_parallelize(_lane, lanes)
+    for g in range(groups):  # small-loop(the groups: the first refusal in group order)
+        if failed[g] != UInt8(0):
+            raise Error(errors[g].copy())
+    for g in range(groups):  # small-loop(the groups: their notices in group order)
+        ask.notices.extend(told[g].copy())
+    _ = len(told)  # written through their addresses above
+    _ = len(errors)
+    _ = len(failed)
+
+
 def _fit(mut ask: NestedCovarianceFit) raises:
     """The request's estimator fitted on each of its groups (module note)."""
     var plan = member_route(ask.family, ask.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -108,7 +200,20 @@ def _fit(mut ask: NestedCovarianceFit) raises:
         var indexed = plan.member.can(MEMBER_CAN_ROW_INDEX)
         if there and not plan.member.can(MEMBER_DEVICE_X_FIT):
             raise Error("RuntimeError: this covariance estimator does not read its samples on the device")
-        for g in range(groups):  # driver-loop: over the classes (and every row, the last of an 'eigen' fit)
+        # lane w1086a2: WHICH WAY THE CORES ARE USED. On a device the fits share its queue, one at a time
+        # (core/device_work_lock.mojo), so they are in turn. On a CPU route a fit in turn splits its own rows across the
+        # cores when it is large enough to; the groups are the split instead (`_fit_groups_split`) where that keeps more
+        # cores busy: there are at least as many groups as cores, or a group's fit is too small to split its rows
+        # (the grain of core/host_predict_threads.mojo). The tasks are the cores, the groups and the grain's count for
+        # the whole work, whichever is least. A few compares a fit
+        if not there and groups >= 2 and plan.route.device == DEVICE_CPU and plan.member.can(MEMBER_GIL_FREE):
+            var work = ask.x.rows * d * (d + 1)  # (a fit: its rows gathered, d words each, and their d x d sums)
+            var small = host_predict_task_count_work(max(ask.x.rows // groups, 1), work // groups) <= 1
+            if groups >= native_unit_cores() or small:
+                _fit_groups_split(plan, ask, block, groups, indexed,
+                                  max(min(groups, host_predict_task_count_work(groups, work)), 1))
+                return
+        for g in range(groups):  # driver-loop: over the classes, in turn (above), and every row, the last of an 'eigen' fit
             # as its own fit: no parameter words (they are NEW's)
             fit.params = 0
             fit.param_count = 0
