@@ -174,8 +174,9 @@ def _floats_in(mut inputs: MetricInputs, a: Int, s: Int, n: Int) raises -> Devic
 
 
 def _codes_in(mut inputs: MetricInputs, tables: List[Int], counts: List[Int], i: Int, a: Int, s: Int,
-              n: Int) raises -> DeviceBuffer[DType.int32]:
-    """Label input `i` (`_labels_in`), MAPPED through its class table when the caller names one (`tables[i]`: the
+              n: Int, whole: Bool = False) raises -> DeviceBuffer[DType.int32]:
+    """`whole`: every row has a cell in the kernel's table, so a row the gather maps to no code is refused by its answer
+    word. Label input `i` (`_labels_in`), MAPPED through its class table when the caller names one (`tables[i]`: the
     host address of `counts[i]` int32 per-class values, 0: none; 2026-12-17, the C function entries' kept label
     codes): the slot or host words are a side's codes over its own classes and the kernel reads `table[code]` per
     row, gathered on the device into a buffer of this call (`metric_gather_resident`: the table uploaded once, one
@@ -185,8 +186,10 @@ def _codes_in(mut inputs: MetricInputs, tables: List[Int], counts: List[Int], i:
         return src
     var ctx = inputs.ctx.copy()
     var dst = ctx.enqueue_create_buffer[DType.int32](n)
-    _ = metric_gather_resident(ctx, tables[i], counts[i], Int(src.unsafe_ptr()), n, Int(dst.unsafe_ptr()))
+    var missed = metric_gather_resident(ctx, tables[i], counts[i], Int(src.unsafe_ptr()), n, Int(dst.unsafe_ptr()))
     _ = src^  # read by the gather above (it waits for its answer word)
+    if whole and missed >= 0:
+        raise Error("ValueError: y codes outside [0, n_classes)")
     return dst^
 
 
@@ -245,8 +248,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         var lower = Int32(ints[1])
         var upper = Int32(ints[2])
         metrics_check_range(lower, upper)
-        var dt = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
-        var dp = _codes_in(inputs, tables, counts, 1, addrs[1], slots[1], n)
+        var dt = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n, True)
+        var dp = _codes_in(inputs, tables, counts, 1, addrs[1], slots[1], n, True)
         if op == MS_MI:
             values.append(mutual_info_score(ctx, dt, dp, n, lower, upper))
         elif op == MS_FM:

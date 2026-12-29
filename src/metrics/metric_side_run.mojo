@@ -24,6 +24,7 @@ from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.fold_x_word import fold_x_slot
 from core.host_finite_scan import host_all_finite_f32
 from core.hostptr import i32_ptr
+from core.metric_route import MAP_CODES
 from core.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_call import native_descriptor_call
 from core.xmetrics_descriptor_schema import MP_DEV_FIRST_NONFINITE
@@ -86,6 +87,14 @@ def side_weights_check(route: MetricRoute, address: Int, n: Int, caller: String)
         raise Error("mojolearn " + caller + ": sample_weight must have positive total weight")
 
 
+@always_inline
+def side_codes_held(grouped: Int, n: Int) raises:
+    """Refuse a side of which a counting sort over the classes put only `grouped` of the `n` rows into a group: the others'
+    codes are outside the classes."""
+    if grouped != n:
+        raise Error("ValueError: y codes outside [0, n_classes)")
+
+
 def side_marks(route: MetricRoute, sides: List[Int], n: Int, k: Int, mut marks: List[Int32]) raises:
     """Set `marks[c]` to 0 for every class c in 0 .. k-1 among the int32 codes of `sides` (`n` each, host words or a device
     response; an absent class keeps its word): the counting sort's group starts of each, one program on the column that
@@ -115,8 +124,7 @@ def _side_marks_each(route: MetricRoute, sides: List[Int], n: Int, k: Int, mut m
         starts.append(plan.group64(keys[s], n, k, MC_NONE, MC_NONE)[0])
     var arena = metric_inputs_run(route, plan, sides, sizes)
     for s in range(len(sides)):  # small-loop(the sides: one or two)
-        if arena.i32(starts[s] + k) != n:
-            raise Error("ValueError: y codes outside [0, n_classes)")
+        side_codes_held(arena.i32(starts[s] + k), n)
         for c in range(k):  # small-loop(the class codes: their group's length)
             if arena.i32(starts[s] + c + 1) > arena.i32(starts[s] + c):
                 marks[s][c] = 0
@@ -191,8 +199,15 @@ def side_coded(plan: MetricProgramPlan, input: Int, n: Int, table: List[Int32]) 
 
 
 def side_mapped(plan: MetricProgramPlan, first: Int, n: Int, tables: List[List[Int32]]) raises -> MetricProgramPlan:
+    """`side_mapped` of codes known to be among their tables' entries."""
+    return side_mapped(plan, first, n, tables, List[Int](length=len(tables), fill=MAP_CODES))
+
+
+def side_mapped(plan: MetricProgramPlan, first: Int, n: Int, tables: List[List[Int32]],
+                forms: List[Int]) raises -> MetricProgramPlan:
     """`plan` with its buffer inputs `first`, `first` + 1, ... (`n` int32 codes each, one a table) mapped through
-    `tables` before its stages."""
+    `tables`, each read as its form says (MAP_CODES, or MAP_IDS: metrics/metric_side_labels.mojo `unasked_table`), before
+    its stages."""
     var ats = List[Int]()
     var ns = List[Int]()
     var buffer = 0
@@ -203,4 +218,4 @@ def side_mapped(plan: MetricProgramPlan, first: Int, n: Int, tables: List[List[I
             ats.append(plan.input_offsets[k])
             ns.append(n)
         buffer += 1
-    return plan.with_maps(ats, ns, tables)
+    return plan.with_maps(ats, ns, tables, forms)

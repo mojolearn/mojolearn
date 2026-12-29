@@ -1119,8 +1119,9 @@ def _pair_value(route: MetricRoute, cluster: EntryRef, operation: Int, truth: In
     else:
         # the union codes over [0, k - 1]: the ranks of the classes either side holds, mapped on the device
         var held = 0
+        var asked = True  # (else the device's gather through the table refuses a code outside the classes)
         # (`known`: the classes y itself holds, not those of other words the route reads there)
-        var table = pair_classes(on, at[0], at[1], count, classes, 0 if route.maps(truth) else known, held)
+        var table = pair_classes(on, at[0], at[1], count, classes, 0 if route.maps(truth) else known, held, asked)
         value = _pair_slots_value(route, cluster, operation, at[0], at[1], count, held, table, beta)
     _ = laid^  # its words and its slots were read by the runs above
     return value
@@ -2193,7 +2194,9 @@ def _binary_value(route: MetricRoute, label_words: List[String], row: MselScorer
     scores `labels=[pos_label]`)."""
     var seen = List[Bool](length=max(classes, 1), fill=False)
     var present = 0
-    var marks = pair_classes(route, truth, response, count, classes, row.truth_at, present)
+    var asked = True
+    var marks = pair_classes(route, truth, response, count, classes, row.truth_at, present, asked)
+    var unasked = 0 if asked else classes
     for c in range(classes):  # small-loop(the class codes: the present ones)
         if marks[c] >= 0:
             marks[c] = 0
@@ -2212,9 +2215,9 @@ def _binary_value(route: MetricRoute, label_words: List[String], row: MselScorer
                     + " is not a valid label. It should be one of " + _present_words(label_words, seen))
     if absent:
         return label_binary_options_run(route, row.metric, truth, response, count, classes + 1, classes, row.zd,
-                                        row.fmode, row.b2, w, marks, warn)
+                                        row.fmode, row.b2, w, marks, warn, unasked)
     return label_binary_options_run(route, row.metric, truth, response, count, classes, positive, row.zd, row.fmode,
-                                    row.b2, w, marks, warn)
+                                    row.b2, w, marks, warn, unasked)
 
 
 def msel_scorer_caller(row: MselScorer) -> String:

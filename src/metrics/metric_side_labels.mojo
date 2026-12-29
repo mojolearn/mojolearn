@@ -119,14 +119,30 @@ def truth_classes(route: MetricRoute, truth: Int, n: Int, k: Int, known: Int, mu
     return table^
 
 
-def pair_classes(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, known: Int, mut held: Int) raises -> List[Int32]:
+def pair_classes(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, known: Int, mut held: Int,
+                 mut asked: Bool) raises -> List[Int32]:
     """`side_classes` of the codes that y or a prediction of the same classes holds. A side whose y holds every class needs no
-    look at the prediction, whose codes are among them: with `known` (`truth_classes`) no program a score."""
+    look at the prediction to know them: with `known` (`truth_classes`) no program a score, each class its own rank, and
+    `asked` False: no one has refused a prediction code outside the classes yet, and the metric's own pass over the
+    predictions does (`unasked_table`, metrics/metric_side_run.mojo `side_codes_held`; on the cluster table its gather)."""
+    asked = False
     if known != 0 and not route.maps(truth):
         var ranks = truth_classes(route, truth, n, k, known, held)
         if held == k:
             return ranks^
+    asked = True
     return side_classes(route, [truth, pred], n, k, held)
+
+
+def unasked_table(ranks: List[Int32], k: Int) -> List[Int32]:
+    """MAP_IDS' table of a side whose codes no one has tested: `ranks[c]` for a code c below `k`, -1 for any other one, which
+    is then in no group of the metric's counting sorts."""
+    var table = List[Int32](capacity=2 * k)
+    for c in range(k):  # small-loop(the class codes)
+        table.append(bitcast[DType.int32](Float32(c)))
+    for c in range(k):  # small-loop(the same: their ranks)
+        table.append(ranks[c])
+    return table^
 
 
 struct ManySide(Copyable, Movable):
