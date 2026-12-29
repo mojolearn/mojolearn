@@ -7562,7 +7562,7 @@ struct rv_continuous(Movable):
         var uses: List[String] = List[String]()
         return self.held.call_with(self._ids[19], takes, uses, own^)
 
-    def fit(mut self, var data: FunctionArray, var args: Optional[FunctionArray] = None, f0: Optional[Float64] = None, f1: Optional[Float64] = None, f2: Optional[Float64] = None, floc: Optional[Float64] = None, fscale: Optional[Float64] = None, loc: Optional[Float64] = None, scale: Optional[Float64] = None, method: Optional[String] = None) raises -> FunctionOutputs:
+    def fit(mut self, var data: FunctionArray, var args: Optional[FunctionArray] = None, f0: Optional[Float64] = None, f1: Optional[Float64] = None, f2: Optional[Float64] = None, floc: Optional[Float64] = None, fscale: Optional[Float64] = None, loc: Optional[Float64] = None, scale: Optional[Float64] = None, method: Optional[String] = None, var fargs: Optional[FunctionArray] = None) raises -> FunctionOutputs:
         """stats.density_fit with what the object holds."""
         var own = HeldFit()
         own.put_array("data", data^)
@@ -7584,6 +7584,8 @@ struct rv_continuous(Movable):
             own.put("scale", named_float(scale.value()))
         if method:
             own.put("method", named_text(method.value()))
+        if fargs:
+            own.put_array("fargs", fargs.take())
         var takes: List[String] = ["density", "a", "b", "device"]
         var uses: List[String] = List[String]()
         return self.held.call_with(self._ids[20], takes, uses, own^)

@@ -141,7 +141,7 @@ classdef CausalLM < mojolearn.Model
         end
 
         function varargout = generate(obj, varargin)
-            %GENERATE  The Python method generate (keywords: max_new_tokens, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident, output_scores, output_logits, output_attentions, return_dict_in_generate). Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and return int32 ids of shape (B, L + n): the prompt followed by the continuation. Each token is the most likely one (ties to the lowest id); with do_sample=True it is sampled with seed, after temperature, then top_k, then top_p. A row that produces an id of eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped. The same seed gives the same ids.
+            %GENERATE  The Python method generate (keywords: max_new_tokens, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident, output_scores, output_logits, output_attentions, return_dict_in_generate, repetition_penalty, no_repeat_ngram_size, min_length, min_new_tokens, bad_words_ids, forced_bos_token_id, forced_eos_token_id, typical_p, epsilon_cutoff, eta_cutoff, num_beams, length_penalty, early_stopping, num_return_sequences, logits_processor, stopping_criteria, prefix_allowed_tokens_fn, constraints). Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and return int32 ids of shape (B, L + n): the prompt followed by the continuation. Each token is the most likely one (ties to the lowest id); with do_sample=True it is sampled with seed, after temperature, then top_k, then top_p. A row that produces an id of eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped. The same seed gives the same ids.
             %   ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream);
             %     each id below the vocabulary size.
             %   max_new_tokens: None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At
@@ -168,8 +168,9 @@ classdef CausalLM < mojolearn.Model
             %     (bool, default false).
             %   output_scores: Also return scores: the prediction scores of each generated token, (n, B, V), Hugging
             %     Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are the logits;
-            %     otherwise the logits divided by temperature, minus infinity at each token top_k or top_p removed
-            %     (bool, default false).
+            %     otherwise the logits divided by temperature, minus infinity at each token top_k or top_p removed. The
+            %     settings that change a score (repetition_penalty to eta_cutoff) are in them. Takes num_beams 1 (bool,
+            %     default false).
             %   output_logits: Also return logits: for each generated token, the logits of the position it is chosen
             %     from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the
             %     generated ids after the decode; asking for them costs that forward, not asking costs nothing (bool,
@@ -180,7 +181,50 @@ classdef CausalLM < mojolearn.Model
             %     false).
             %   return_dict_in_generate: Accepted for Hugging Face's signature: the result always holds ids (Hugging
             %     Face's sequences) and, when asked, scores, logits and attentions (bool, default false).
-            %   Returns ids: (B, L + n): the prompt then up to max_new_tokens continuation ids.
+            %   repetition_penalty: Above 0. The score of a token the row already holds, in the prompt or after it, is
+            %     divided by it, or multiplied when negative; 1 changes nothing. None: the model's own setting, else 1
+            %     (float|None, default null).
+            %   no_repeat_ngram_size: No run of this many tokens occurs twice in a row. 0: no such rule. None: the
+            %     model's own setting, else 0 (int|None, default null).
+            %   min_length: No end-of-sequence id is chosen while the row, its prompt included, is shorter than this.
+            %     None: the model's own setting, else 0 (int|None, default null).
+            %   min_new_tokens: No end-of-sequence id is chosen before this many new tokens; it is read instead of
+            %     min_length. None: the model's own setting, if any (int|None, default null).
+            %   bad_words_ids: Token sequences that must not be generated: a list of lists of ids, or its JSON text. A
+            %     sequence that is one end-of-sequence id is left out. None: the model's own setting, if any
+            %     (list|str|None, default null).
+            %   forced_bos_token_id: The first new token after a prompt of one token. None: the model's own setting, if
+            %     any (int|None, default null).
+            %   forced_eos_token_id: The token of the last of the max_new_tokens steps, or several to choose among.
+            %     None: the model's own setting, if any (int|list|None, default null).
+            %   typical_p: In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy of the
+            %     distribution, the fewest whose probabilities reach typical_p; applied after top_p. 1 keeps every
+            %     token. None: the model's own setting, else 1 (float|None, default null).
+            %   epsilon_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below it, after typical_p;
+            %     the most likely one stays. None: the model's own setting, else 0 (float|None, default null).
+            %   eta_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff,
+            %     sqrt(eta_cutoff) exp(-entropy)), after epsilon_cutoff; the most likely one stays. None: the model's
+            %     own setting, else 0 (float|None, default null).
+            %   num_beams: Above 1, beam search with that many beams, for do_sample=False: each prompt's sequence of the
+            %     highest score, the sum of its tokens' log-probabilities over (new tokens) ** length_penalty. None: the
+            %     model's own setting, else 1 (int|None, default null).
+            %   length_penalty: Beam search's exponent of the length: above 0 it favours longer sequences, below 0
+            %     shorter ones. None: the model's own setting, else 1 (float|None, default null).
+            %   early_stopping: When beam search stops: True as soon as num_beams sequences have ended; False when the
+            %     running ones are unlikely to do better; 'never' only when they cannot. None: the model's own setting,
+            %     else False (bool|str|None, default null).
+            %   num_return_sequences: The rows returned for each prompt, one after another: the best beams, at most
+            %     num_beams, or as many samples of do_sample=True. None: the model's own setting, else 1 (int|None,
+            %     default null).
+            %   logits_processor: Takes None only: the settings above are the processors served (None, default null).
+            %   stopping_criteria: Takes None only: eos_token_id and max_new_tokens end a row, and a stream may be left
+            %     at any read (None, default null).
+            %   prefix_allowed_tokens_fn: Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id
+            %     say which tokens may follow (None, default null).
+            %   constraints: Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id hold for every
+            %     beam (None, default null).
+            %   Returns ids: (B, L + n): the prompt then up to max_new_tokens continuation ids; with
+            %     num_return_sequences k, B k rows, each prompt's k one after another.
             %   Returns scores: With output_scores=True: (n, B, V), each generated token's prediction scores: the
             %     logits, or what temperature, top_k and top_p made of them.
             %   Returns logits: With output_logits=True: (n, B, V), for each generated token the logits of the position
@@ -194,7 +238,7 @@ classdef CausalLM < mojolearn.Model
         end
 
         function varargout = stream(obj, varargin)
-            %STREAM  The Python method stream (keywords: max_new_tokens, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id). Start the continuation generate would make for the prompt `ids`, with the same options, as a GenerationStream: each read(n) returns up to n more ids per row, and the ids do not depend on how the reads are sized. The stream holds the model; the model cannot load new weights while it generates.
+            %STREAM  The Python method stream (keywords: max_new_tokens, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, repetition_penalty, no_repeat_ngram_size, min_length, min_new_tokens, bad_words_ids, forced_bos_token_id, forced_eos_token_id, typical_p, epsilon_cutoff, eta_cutoff, num_beams). Start the continuation generate would make for the prompt `ids`, with the same options, as a GenerationStream: each read(n) returns up to n more ids per row, and the ids do not depend on how the reads are sized. The stream holds the model; the model cannot load new weights while it generates.
             %   ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream);
             %     each id below the vocabulary size.
             %   max_new_tokens: None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At
@@ -217,13 +261,35 @@ classdef CausalLM < mojolearn.Model
             %     own generation_config.json (config.json without one), if any. An empty list: no id ends a row
             %     (int|list|None, default null).
             %   pad_token_id: None: the model's own setting, else the first EOS id, or zero (int|None, default null).
+            %   repetition_penalty: Above 0. The score of a token the row already holds is divided by it, or multiplied
+            %     when negative. None: the model's own setting, else 1 (float|None, default null).
+            %   no_repeat_ngram_size: No run of this many tokens occurs twice in a row. None: the model's own setting,
+            %     else 0, no such rule (int|None, default null).
+            %   min_length: No end-of-sequence id is chosen while the row, its prompt included, is shorter than this.
+            %     None: the model's own setting, else 0 (int|None, default null).
+            %   min_new_tokens: No end-of-sequence id is chosen before this many new tokens; it is read instead of
+            %     min_length. None: the model's own setting, if any (int|None, default null).
+            %   bad_words_ids: Token sequences that must not be generated: a list of lists of ids, or its JSON text.
+            %     None: the model's own setting, if any (list|str|None, default null).
+            %   forced_bos_token_id: The first new token after a prompt of one token. None: the model's own setting, if
+            %     any (int|None, default null).
+            %   forced_eos_token_id: The token of the last of the max_new_tokens steps, or several to choose among.
+            %     None: the model's own setting, if any (int|list|None, default null).
+            %   typical_p: In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy, the fewest
+            %     whose probabilities reach it. None: the model's own setting, else 1 (float|None, default null).
+            %   epsilon_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's
+            %     own setting, else 0 (float|None, default null).
+            %   eta_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff,
+            %     sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0 (float|None, default null).
+            %   num_beams: 1: a stream gives each token as it is chosen, which beam search cannot. None: the model's own
+            %     setting, refused above 1, else 1 (int|None, default null).
             %   Returns stream: A continuation read by read(n); read size does not change sampled ids (a new state the
             %     caller frees; it holds its model).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('stream', varargin{:});
         end
 
         function varargout = generate_text(obj, varargin)
-            %GENERATE_TEXT  The Python method generate_text (keywords: text, max_new_tokens, tokenizer, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id). Continue a text prompt: `text` is encoded with `tokenizer` as its encode does (with its template, a special token's text being that token), continued as generate does with the same options, and the new ids are decoded back to text, end-of-sequence ids left out. Returns the continuation as a str (without the prompt).
+            %GENERATE_TEXT  The Python method generate_text (keywords: text, max_new_tokens, tokenizer, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, repetition_penalty, no_repeat_ngram_size, min_length, min_new_tokens, bad_words_ids, forced_bos_token_id, forced_eos_token_id, typical_p, epsilon_cutoff, eta_cutoff, num_beams, length_penalty, early_stopping). Continue a text prompt: `text` is encoded with `tokenizer` as its encode does (with its template, a special token's text being that token), continued as generate does with the same options, and the new ids are decoded back to text, end-of-sequence ids left out. Returns the continuation as a str (without the prompt).
             %   text: The prompt text (encoded with the tokenizer's template) (str, required).
             %   max_new_tokens: None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At
             %     most this many new ids (int|None, default null).
@@ -246,12 +312,39 @@ classdef CausalLM < mojolearn.Model
             %     own generation_config.json (config.json without one), if any. An empty list: no id ends a row
             %     (int|list|None, default null).
             %   pad_token_id: None: the model's own setting, else the first EOS id, or zero (int|None, default null).
+            %   repetition_penalty: Above 0. The score of a token the text already holds is divided by it, or multiplied
+            %     when negative. None: the model's own setting, else 1 (float|None, default null).
+            %   no_repeat_ngram_size: No run of this many tokens occurs twice. None: the model's own setting, else 0, no
+            %     such rule (int|None, default null).
+            %   min_length: No end-of-sequence id is chosen while the tokens, the prompt's included, are fewer than
+            %     this. None: the model's own setting, else 0 (int|None, default null).
+            %   min_new_tokens: No end-of-sequence id is chosen before this many new tokens; it is read instead of
+            %     min_length. None: the model's own setting, if any (int|None, default null).
+            %   bad_words_ids: Token sequences that must not be generated: a list of lists of ids, or its JSON text.
+            %     None: the model's own setting, if any (list|str|None, default null).
+            %   forced_bos_token_id: The first new token after a prompt of one token. None: the model's own setting, if
+            %     any (int|None, default null).
+            %   forced_eos_token_id: The token of the last of the max_new_tokens steps, or several to choose among.
+            %     None: the model's own setting, if any (int|list|None, default null).
+            %   typical_p: In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy, the fewest
+            %     whose probabilities reach it. None: the model's own setting, else 1 (float|None, default null).
+            %   epsilon_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's
+            %     own setting, else 0 (float|None, default null).
+            %   eta_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff,
+            %     sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0 (float|None, default null).
+            %   num_beams: Above 1, beam search with that many beams, for do_sample=False. None: the model's own
+            %     setting, else 1 (int|None, default null).
+            %   length_penalty: Beam search's exponent of the length: above 0 it favours longer sequences, below 0
+            %     shorter ones. None: the model's own setting, else 1 (float|None, default null).
+            %   early_stopping: When beam search stops: True as soon as num_beams sequences have ended, False when the
+            %     running ones are unlikely to do better, 'never' only when they cannot. None: the model's own setting,
+            %     else False (bool|str|None, default null).
             %   Returns text: The decoded continuation, EOS ids excluded.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('generate_text', varargin{:});
         end
 
         function varargout = stream_text(obj, varargin)
-            %STREAM_TEXT  The Python method stream_text (keywords: text, max_new_tokens, tokenizer, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id). Start the continuation generate_text would make for `text`, as a GenerationStream: each read(n) consumes up to n more tokens and returns the whole decoded continuation so far as a str, holding back the bytes of a character not yet complete. The stream holds the model and the tokenizer.
+            %STREAM_TEXT  The Python method stream_text (keywords: text, max_new_tokens, tokenizer, do_sample, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, repetition_penalty, no_repeat_ngram_size, min_length, min_new_tokens, bad_words_ids, forced_bos_token_id, forced_eos_token_id, typical_p, epsilon_cutoff, eta_cutoff, num_beams). Start the continuation generate_text would make for `text`, as a GenerationStream: each read(n) consumes up to n more tokens and returns the whole decoded continuation so far as a str, holding back the bytes of a character not yet complete. The stream holds the model and the tokenizer.
             %   text: The prompt text (encoded with the tokenizer's template) (str, required).
             %   max_new_tokens: None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At
             %     most this many new ids (int|None, default null).
@@ -274,6 +367,28 @@ classdef CausalLM < mojolearn.Model
             %     own generation_config.json (config.json without one), if any. An empty list: no id ends a row
             %     (int|list|None, default null).
             %   pad_token_id: None: the model's own setting, else the first EOS id, or zero (int|None, default null).
+            %   repetition_penalty: Above 0. The score of a token the text already holds is divided by it, or multiplied
+            %     when negative. None: the model's own setting, else 1 (float|None, default null).
+            %   no_repeat_ngram_size: No run of this many tokens occurs twice. None: the model's own setting, else 0, no
+            %     such rule (int|None, default null).
+            %   min_length: No end-of-sequence id is chosen while the tokens, the prompt's included, are fewer than
+            %     this. None: the model's own setting, else 0 (int|None, default null).
+            %   min_new_tokens: No end-of-sequence id is chosen before this many new tokens; it is read instead of
+            %     min_length. None: the model's own setting, if any (int|None, default null).
+            %   bad_words_ids: Token sequences that must not be generated: a list of lists of ids, or its JSON text.
+            %     None: the model's own setting, if any (list|str|None, default null).
+            %   forced_bos_token_id: The first new token after a prompt of one token. None: the model's own setting, if
+            %     any (int|None, default null).
+            %   forced_eos_token_id: The token of the last of the max_new_tokens steps, or several to choose among.
+            %     None: the model's own setting, if any (int|list|None, default null).
+            %   typical_p: In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy, the fewest
+            %     whose probabilities reach it. None: the model's own setting, else 1 (float|None, default null).
+            %   epsilon_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's
+            %     own setting, else 0 (float|None, default null).
+            %   eta_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff,
+            %     sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0 (float|None, default null).
+            %   num_beams: 1: a stream gives each token as it is chosen, which beam search cannot. None: the model's own
+            %     setting, refused above 1, else 1 (int|None, default null).
             %   Returns stream: A text continuation: read(n) consumes at most n tokens and answers the complete UTF-8
             %     text so far (a new state the caller frees; it holds its model, and its tokenizer through the param's
             %     "keep").

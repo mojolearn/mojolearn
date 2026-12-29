@@ -12,7 +12,7 @@ classdef TransformerBlock < mojolearn.Model
 %     head_dim: Head dimension; None means d_model // n_heads (int|None, default null).
 %     window: 0 is full causal attention; W > 0 is sliding-window attention over a ring of W slots (int, default 0).
 %     rope_theta: RoPE base (float, default 10000.0).
-%     rope_scaling: None, {'type': 'linear', 'factor': f} or {'type': 'llama3', 'factor': f, 'low_freq_factor': a, 'high_freq_factor': b, 'original_max_position_embeddings': n} (dict|None, default null).
+%     rope_scaling: None, or a dict as Hugging Face's rope_scaling, its 'type' (or 'rope_type') one of: 'linear' with 'factor'; 'llama3' with 'factor', 'low_freq_factor', 'high_freq_factor' and 'original_max_position_embeddings'; 'dynamic' with 'factor' and 'original_max_position_embeddings', the length the model was trained for (a longer sequence stretches the frequencies by its own length); 'yarn' with 'factor', 'original_max_position_embeddings' and optionally 'beta_fast' (32), 'beta_slow' (1), 'attention_factor', 'mscale' with 'mscale_all_dim', and 'truncate'; 'longrope' with 'short_factor' and 'long_factor' (lists of rope_dim / 2 numbers), 'original_max_position_embeddings', and 'factor' or 'attention_factor' (dict|None, default null).
 %     rope_dim: Rotary dimensions (partial rotary); None means head_dim (int|None, default null).
 %     max_positions: Ceiling on absolute positions (int, default 8192).
 %     qkv_bias: q/k/v projection biases (Qwen2) (bool, default false).
