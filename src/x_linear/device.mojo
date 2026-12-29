@@ -19,6 +19,7 @@ before it returns; the context stays.
 """
 from core.classical_fast_nvamd import CF_SGDOC_FAST_TAIL, CF_XL_LARS_FAST_GRAM, CF_RIDGE_GRAM, CF_ENETCV_GRID, CF_XLINEAR_GRAM_ROUTES, CF_C1_FAST_APPLE
 from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill_at, fold_x_part_home  # lane w1090c: SGD's target block in a slot
 from core.session_context import sequence_ctx
 from core.fold_x_device import fold_x_store_into  # lane w708c: a decision left in the slot its caller names
 from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
@@ -1270,6 +1271,24 @@ def _sgd_val_den_once(mut ctx: DeviceContext, mut wit: Witness, lab: FP, swp: FP
             wit.fail()
 
 
+def _sgd_block_host(y: FP, n_y: Int, n: Int, ip: List[Int32], mut tail: List[Float32]) raises -> FP:
+    """THE TARGET BLOCK IN A SLOT (lane w1090c; core/member_abi.mojo MEMBER_DEVICE_Y_FIT): `y` as the SGD setups read the
+    block's words BEHIND the targets and the weights by host loads and host uploads (the warm start's words, the order
+    words). A host block: `y` itself, nothing done. A block in a slot (a negative word: x_linear/sgd_member.mojo laid
+    [targets | weights | start words] out on the device from a y and weights lent there): those words, which the member
+    put in from host memory, are read back once into `tail`, and the answer is the address at which word i of the block
+    is `tail`'s word i - base, for every i >= base (no word before `base` is ever read through it: the targets and the
+    weights are copied device to device, `fold_x_fill_at`). The caller keeps `tail` until the fit is done. One compare a
+    fit for a host block."""
+    if Int(y) >= 0:
+        return y
+    var base = n * (2 if Int(ip[10]) != 0 else 1)
+    var count = max(n_y - base, 0)
+    tail = List[Float32](length=max(count, 1), fill=Float32(0))
+    fold_x_part_home(linear_ctx(), Int(y), base, count, Int(tail.unsafe_ptr()))
+    return FP(unsafe_from_address=Int(tail.unsafe_ptr()) - 4 * base)
+
+
 def _sgd_warm_intercept(y: FP, warm: _SgdWarm, problems: Int, d: Int, c: Int, one_class: Bool) -> Float32:
     """Problem c's start intercept: the kind's when cold (1 for SGDOneClassSVM,
     else 0), else the start word (SGDOneClassSVM's offset_ o gives 1 - o), the
@@ -1302,7 +1321,7 @@ def _sgd_finite_device(mut ctx: DeviceContext, dxp: FP, n_x: Int, y: FP, n_y: In
                 grid_dim=gx, block_dim=XG_TPB,
             )
         if n_y > 0:
-            ctx.enqueue_copy(dst_buf=dyf, src_ptr=y)
+            fold_x_fill(ctx, dyf, Int(y), n_y)  # host words as before, or the block's slot (lane w1090c: `_sgd_block_host`)
             ctx.enqueue_function[sgd_finite_kernel](
                 dyf.unsafe_ptr(), Int32(n_y), dfl.unsafe_ptr(), Int32(1), wit.p(), Int32(gx), nonce,
                 grid_dim=gy, block_dim=XG_TPB,
@@ -1584,7 +1603,8 @@ struct _SgdOvrEpochs(LoopStep, Movable):
     var keep_hist: Bool
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
-                 n_out: Int) raises:
+                 n_out: Int, yh: FP) raises:
+        # (`yh`, lane w1090c: `_sgd_block_host(y, ..)`, the block's words behind the targets and the weights as host words)
         var ctx = linear_ctx()
         var k = Int(ip[0])
         var loss = Int(ip[1])
@@ -1682,9 +1702,10 @@ struct _SgdOvrEpochs(LoopStep, Movable):
             hstt[c * SGD_MB_WORDS + 2] = eta0
         if n_x > 0:
             fold_x_fill(ctx, self.dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
+        # (lane w1090c) the targets and the weights: host words as before, or the block's slot (`fold_x_fill_at`)
         if has_sw:
-            ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y.unsafe_offset(n))
-        ctx.enqueue_copy(dst_buf=self.dy, src_ptr=y)
+            fold_x_fill_at(ctx, self.dsw, Int(y), n, n)
+        fold_x_fill_at(ctx, self.dy, Int(y), 0, n)
         comptime if SGD_IDN_DEV_FINITE:
             _sgd_finite_device(ctx, FP(unsafe_from_address=Int(self.dx.unsafe_ptr())), n_x, y, n_y)
         ctx.enqueue_copy(dst_buf=self.dci, src_ptr=hci.unsafe_ptr())
@@ -1695,8 +1716,8 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         # and the P start intercepts from the host target block
         var warm = _sgd_warm_of(ip, n, has_sw)
         if warm.warm:
-            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=y.unsafe_offset(warm.at))
-            ctx.enqueue_copy(dst_buf=self.dbias, src_ptr=y.unsafe_offset(warm.at).unsafe_offset(problems * d))
+            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=yh.unsafe_offset(warm.at))
+            ctx.enqueue_copy(dst_buf=self.dbias, src_ptr=yh.unsafe_offset(warm.at).unsafe_offset(problems * d))
         else:
             self.dw.enqueue_fill(Float32(0))
             self.dbias.enqueue_fill(Float32(0))
@@ -1891,7 +1912,9 @@ def _sgd_mb_ovr_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[
     (SGD_IDN_OVR_PAR): the same statements per problem, the same words; the
     epochs as the bounded device loop over `_SgdOvrEpochs`."""
     var ctx = linear_ctx()
-    var step = _SgdOvrEpochs(x, n_x, y, n_y, n, d, ip, fp, n_out)
+    var tail = List[Float32]()  # (lane w1090c) a block in a slot: its start words, read by the step through `yh`
+    var yh = _sgd_block_host(y, n_y, n, ip, tail)
+    var step = _SgdOvrEpochs(x, n_x, y, n_y, n, d, ip, fp, n_out, yh)
     var registers = LoopRegisters(ctx)
     var timers = LoopTimers("sgd.ovr")
     # fit_loop_ (lane alm-linear): bounded_device_loop's last flag read waits
@@ -1911,6 +1934,7 @@ def _sgd_mb_ovr_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[
     sgd_loop_store(res, step.problems, d, loop)
     _ = registers^
     _ = step^
+    _ = len(tail)  # read through `yh` until the step is done
 
 
 # ------------------------------------------------ the SGD epochs on the executor's device loop
@@ -2079,7 +2103,8 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
     var dvden: DeviceBuffer[DType.float32]
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
-                 n_out: Int) raises:
+                 n_out: Int, yh: FP) raises:
+        # (`yh`, lane w1090c: `_sgd_block_host(y, ..)`, the block's words behind the targets and the weights as host words)
         var ctx = linear_ctx()
         var k = Int(ip[0])
         var loss = Int(ip[1])
@@ -2177,10 +2202,10 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
         if n_x > 0:
             fold_x_fill(ctx, self.dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
         if has_sw:
-            ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y.unsafe_offset(n))
+            fold_x_fill_at(ctx, self.dsw, Int(y), n, n)  # host words as before, or the block's slot (lane w1090c)
         self.dy = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
         if not one_class and n > 0:
-            ctx.enqueue_copy(dst_buf=self.dy, src_ptr=y)
+            fold_x_fill_at(ctx, self.dy, Int(y), 0, n)  # host words as before, or the block's slot (lane w1090c)
         comptime if SGD_IDN_DEV_FINITE:
             _sgd_finite_device(ctx, FP(unsafe_from_address=Int(self.dx.unsafe_ptr())), n_x, y, n_y)
         var seed = (UInt64(UInt32(ip[9])) << 32) | UInt64(UInt32(ip[8]))
@@ -2229,7 +2254,7 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
         self.dvsc = ctx.enqueue_create_buffer[DType.float32](vscratch(max(ae.n_val, 1)) if ae.es else 1)
         self.dvden = ctx.enqueue_create_buffer[DType.float32](1)
         if ae.es:
-            ctx.enqueue_copy(dst_buf=self.dord, src_ptr=IP(unsafe_from_address=Int(y.unsafe_offset(ae.ord_at))))
+            ctx.enqueue_copy(dst_buf=self.dord, src_ptr=IP(unsafe_from_address=Int(yh.unsafe_offset(ae.ord_at))))
             _sgd_val_den_once(ctx, wit, FP(unsafe_from_address=Int(self.dy.unsafe_ptr())),
                               FP(unsafe_from_address=Int(self.dsw.unsafe_ptr())),
                               IP(unsafe_from_address=Int(self.dord.unsafe_ptr())), ae, has_sw,
@@ -2283,7 +2308,8 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
         self.t = 1
         self.warm = _sgd_warm_of(ip, n, has_sw)
         # the host target block outlives this step (the caller's words, alive for the whole fit call)
-        self.warm_block = Int(y.unsafe_offset(self.warm.at)) if self.warm.warm else 0
+        # (lane w1090c: `yh`, the block's words behind the targets and the weights as host words, kept by the caller)
+        self.warm_block = Int(yh.unsafe_offset(self.warm.at)) if self.warm.warm else 0
         self.ctx = ctx^
 
     def epoch_launches(self) -> Int:
@@ -2740,7 +2766,9 @@ def _sgd_mb_run[ASKS: Bool](x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip
                             n_out: Int, res: FP, problems: Int) raises:
     """`_sgd_mb_grid`'s problems one after another, `ASKS` as `_SgdMbEpochs`."""
     var ctx = linear_ctx()
-    var step = _SgdMbEpochs[ASKS](x, n_x, y, n_y, n, d, ip, fp, n_out)
+    var tail = List[Float32]()  # (lane w1090c) a block in a slot: its start words, read by the step through `yh`
+    var yh = _sgd_block_host(y, n_y, n, ip, tail)
+    var step = _SgdMbEpochs[ASKS](x, n_x, y, n_y, n, d, ip, fp, n_out, yh)
     var check = sgd_loop_check_every(step.epoch_launches(), step.max_iter, step.need_obj)
     var registers = LoopRegisters(ctx)
     var max_epochs = 0
@@ -2771,6 +2799,7 @@ def _sgd_mb_run[ASKS: Bool](x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip
     sgd_loop_store(res, problems, d, loop)
     _ = registers^
     _ = step^
+    _ = len(tail)  # read through `yh` until the step is done
 
 
 
@@ -3631,7 +3660,8 @@ struct _SgdPsEpochs[ASKS: Bool](LoopStep, Movable):
     var dvden: DeviceBuffer[DType.float32]
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
-                 n_out: Int) raises:
+                 n_out: Int, yh: FP) raises:
+        # (`yh`, lane w1090c: `_sgd_block_host(y, ..)`, the block's words behind the targets and the weights as host words)
         var ctx = linear_ctx()
         var k = Int(ip[0])
         var ae = _sgd_avg_es_of(ip, n, d, Int(ip[10]) != 0, k)
@@ -3735,7 +3765,7 @@ struct _SgdPsEpochs[ASKS: Bool](LoopStep, Movable):
         self.dres = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
         self.dres.enqueue_fill(Float32(0))
         for c in range(problems):  # small-loop(problems: OvR problems): per-problem launch constants and start state, a few words a class
-            hps[SGD_PS_ST * c] = _sgd_warm_intercept(y, warm, problems, d, c, one_class)
+            hps[SGD_PS_ST * c] = _sgd_warm_intercept(yh, warm, problems, d, c, one_class)
             hps[SGD_PS_ST * c + 4] = Float32(1)
             hpf[3 * c] = eta0
             hpf[3 * c + 1] = fp[6 + c] if has_cw else Float32(1)
@@ -3758,9 +3788,9 @@ struct _SgdPsEpochs[ASKS: Bool](LoopStep, Movable):
                     e0 = s0 // n
                     r0 = s0 - e0 * n
                     hpt[0] = Int32(s0 + 1)
-        ctx.enqueue_copy(dst_buf=self.dlab, src_ptr=y)
+        fold_x_fill_at(ctx, self.dlab, Int(y), 0, n)  # host words as before, or the block's slot (lane w1090c)
         if has_sw:
-            ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y.unsafe_offset(n))
+            fold_x_fill_at(ctx, self.dsw, Int(y), n, n)  # host words as before, or the block's slot (lane w1090c)
         comptime if SGD_IDN_DEV_FINITE:
             _sgd_finite_device(ctx, FP(unsafe_from_address=Int(self.dx.unsafe_ptr())), n_x, y, n_y)
         ctx.enqueue_copy(dst_buf=self.dci, src_ptr=hci.unsafe_ptr())
@@ -3772,7 +3802,7 @@ struct _SgdPsEpochs[ASKS: Bool](LoopStep, Movable):
         ctx.enqueue_copy(dst_buf=self.dstt, src_ptr=hst.unsafe_ptr())
         if warm.warm:
             # the P x d start weights from the host target block (THE WARM START)
-            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=y.unsafe_offset(warm.at))
+            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=yh.unsafe_offset(warm.at))
         else:
             self.dw.enqueue_fill(Float32(0))
         self.dq.enqueue_fill(Float32(0))
@@ -3794,9 +3824,9 @@ struct _SgdPsEpochs[ASKS: Bool](LoopStep, Movable):
         self.havgb = List[Float32](length=nab, fill=Float32(0))
         if ae.avg:
             if ae.avg_at != 0:
-                ctx.enqueue_copy(dst_buf=self.davg, src_ptr=y.unsafe_offset(ae.avg_at))
+                ctx.enqueue_copy(dst_buf=self.davg, src_ptr=yh.unsafe_offset(ae.avg_at))
                 for c in range(problems):  # small-loop(problems: OvR problems): one start word a class, once a fit
-                    var v = ld(y, ae.avg_at + problems * d + c)
+                    var v = ld(yh, ae.avg_at + problems * d + c)
                     self.havgb[c] = fs(Float32(1), v) if one_class else v
             else:
                 self.davg.enqueue_fill(Float32(0))
@@ -3809,7 +3839,7 @@ struct _SgdPsEpochs[ASKS: Bool](LoopStep, Movable):
         self.dvsc = ctx.enqueue_create_buffer[DType.float32](problems * vscratch(max(ae.n_val, 1)) if ae.es else 1)
         self.dvden = ctx.enqueue_create_buffer[DType.float32](1)
         if ae.es:
-            ctx.enqueue_copy(dst_buf=self.dord, src_ptr=IP(unsafe_from_address=Int(y.unsafe_offset(ae.ord_at))))
+            ctx.enqueue_copy(dst_buf=self.dord, src_ptr=IP(unsafe_from_address=Int(yh.unsafe_offset(ae.ord_at))))
             _sgd_val_den_once(ctx, wit, FP(unsafe_from_address=Int(self.dlab.unsafe_ptr())),
                               FP(unsafe_from_address=Int(self.dsw.unsafe_ptr())),
                               IP(unsafe_from_address=Int(self.dord.unsafe_ptr())), ae, has_sw,
@@ -4067,7 +4097,9 @@ def _sgd_ps_run[ASKS: Bool](x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip
                             n_out: Int, res: FP) raises:
     """`_sgd_ps_grid`'s loop, `ASKS` as `_SgdPsEpochs`."""
     var ctx = linear_ctx()
-    var step = _SgdPsEpochs[ASKS](x, n_x, y, n_y, n, d, ip, fp, n_out)
+    var tail = List[Float32]()  # (lane w1090c) a block in a slot: its start words, read by the step through `yh`
+    var yh = _sgd_block_host(y, n_y, n, ip, tail)
+    var step = _SgdPsEpochs[ASKS](x, n_x, y, n_y, n, d, ip, fp, n_out, yh)
     var registers = LoopRegisters(ctx)
     var timers = LoopTimers("sgd.ps")
     # fit_loop_ (lane alm-linear): bounded_device_loop's last flag read waits
@@ -4087,6 +4119,7 @@ def _sgd_ps_run[ASKS: Bool](x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip
     sgd_loop_store(res, step.problems, d, loop)
     _ = registers^
     _ = step^
+    _ = len(tail)  # read through `yh` until the step is done
 
 
 # ------------------------------------------------ GLM on the grid (lane/neural-pass89)
