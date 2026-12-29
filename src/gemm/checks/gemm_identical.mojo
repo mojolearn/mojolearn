@@ -505,7 +505,6 @@ def _flat_cell_body(
 
     var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
     var occ = 0
-    var serial = Float32(0.0)
     var a_row = i * a_si
     var b_col = j * b_sj
     for t in range(p_count):
@@ -643,7 +642,6 @@ def identical_gemm_tiled_kernel[
 
     var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
     var occ = 0
-    var serial = Float32(0.0)
 
     for t in range(p_count):
         var bounds = _leaf_bounds(_leaf_at(t, p_count), leaf, k)
@@ -1915,7 +1913,6 @@ def identical_gemm_tuned_kernel[
     var fstk = SIMD[DType.float32, NCELL](0.0)
     var fl = stack_allocation[FS * NCELL, Scalar[DType.float32]]()
     var occ = 0
-    var serial = SIMD[DType.float32, NCELL](0.0)
     var emin_a = _EXP_NONE
     var emin_b = _EXP_NONE
 
@@ -2320,7 +2317,6 @@ def identical_gemm_fold_stack_kernel(
         return
     var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
     var occ = 0
-    var serial = Float32(0.0)
     # The loads in batches of FOLD_BATCH, all issued before the first push of
     # the batch, so the memory latency of `P` dependent-looking iterations
     # overlaps (measured 2026-09-09 on an H100: one load per push was 0.19 ms

@@ -60,6 +60,9 @@ checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_solve_reci
 checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_pivot_zero_passes.patch	# column: gpu
 checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_jitter_relative.patch	# column: gpu
 checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_logdet_descending.patch	# column: gpu
+# the trailing product summed in another order in k (the run-time arm CHOL_SAB_VENDOR_MATMUL stood for it, and called a
+# product that an `identical` build pins to the same order)
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_trailing_k_descending.patch	# column: gpu
 # inert on Apple, whose hardware flushes a subnormal pivot itself
 checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_subnormal_pivot_kept.patch	# column: gpu
 # caught on NVIDIA, whose PTX sqrt.approx is one ulp off on 180,714 of 2^20 patterns (DEVIATION 258); inert on AMD and Apple

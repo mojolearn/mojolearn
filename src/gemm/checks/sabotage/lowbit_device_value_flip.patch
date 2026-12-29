@@ -1,36 +1,33 @@
 diff --git a/gemm/checks/gemm_int15.mojo b/gemm/checks/gemm_int15.mojo
 --- a/gemm/checks/gemm_int15.mojo
 +++ b/gemm/checks/gemm_int15.mojo
-@@ -939,6 +939,8 @@
+@@ -939,4 +939,6 @@
          return
      var jb = j
      var out = dequant_int15_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(jb)))
 +    from gemm.contract import gemm_oracle_sabotage_value_flip
 +    out = gemm_oracle_sabotage_value_flip(out)  # SABOTAGE lowbit-device-value-flip (was the define MOJOLEARN_LOWBIT_SABOTAGE): every cell the low-bit device kernels store is flipped
      c.unsafe_store(i * n + j, out)
-
-
 diff --git a/gemm/checks/gemm_int15_apple.mojo b/gemm/checks/gemm_int15_apple.mojo
 --- a/gemm/checks/gemm_int15_apple.mojo
 +++ b/gemm/checks/gemm_int15_apple.mojo
-@@ -339,6 +339,8 @@
+@@ -92,3 +92,4 @@
+ from checks.numerics_int15 import dequant_int15_pinned, int15_recombine
+ from gemm.checks.gemm_identical import _AMMA_M64, _amma_load_t, _amma_mma
++from gemm.contract import gemm_oracle_sabotage_value_flip  # SABOTAGE lowbit-device-value-flip
+ from gemm.contract import INT15_MAX_K
+@@ -339,4 +340,5 @@
                      var out = dequant_int15_pinned(
                          s, Int(ea.unsafe_load(gi)) + Int(eb.unsafe_load(gjb))
                      )
-+                    from gemm.contract import gemm_oracle_sabotage_value_flip
 +                    out = gemm_oracle_sabotage_value_flip(out)  # SABOTAGE lowbit-device-value-flip
                      c.unsafe_store(gi * n + gj, out)
-
-
-@@ -448,6 +450,8 @@
+@@ -448,4 +450,5 @@
                          int15_recombine(hh_total[at_cell], mid_total[at_cell], ll_total[at_cell]),
                          Int(ea.unsafe_load(gi)) + Int(eb.unsafe_load(gjb)),
                      )
-+                    from gemm.contract import gemm_oracle_sabotage_value_flip
 +                    out = gemm_oracle_sabotage_value_flip(out)  # SABOTAGE lowbit-device-value-flip
                      c.unsafe_store(gi * n + gj, out)
-
-
 diff --git a/gemm/checks/gemm_int15_epilogue.mojo b/gemm/checks/gemm_int15_epilogue.mojo
 --- a/gemm/checks/gemm_int15_epilogue.mojo
 +++ b/gemm/checks/gemm_int15_epilogue.mojo
@@ -44,36 +41,30 @@ diff --git a/gemm/checks/gemm_int15_epilogue.mojo b/gemm/checks/gemm_int15_epilo
 diff --git a/gemm/checks/gemm_int8_mma.mojo b/gemm/checks/gemm_int8_mma.mojo
 --- a/gemm/checks/gemm_int8_mma.mojo
 +++ b/gemm/checks/gemm_int8_mma.mojo
-@@ -237,6 +237,8 @@
+@@ -237,4 +237,6 @@
      if i >= m or j >= n:
          return
      var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
 +    from gemm.contract import gemm_oracle_sabotage_value_flip
 +    out = gemm_oracle_sabotage_value_flip(out)  # SABOTAGE lowbit-device-value-flip
      c.unsafe_store(i * n + j, out)
-
-
 diff --git a/gemm/checks/gemm_int8_mma_tuned.mojo b/gemm/checks/gemm_int8_mma_tuned.mojo
 --- a/gemm/checks/gemm_int8_mma_tuned.mojo
 +++ b/gemm/checks/gemm_int8_mma_tuned.mojo
-@@ -526,6 +526,8 @@
+@@ -526,4 +526,6 @@
      if i >= m or j >= n:
          return
      var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
 +    from gemm.contract import gemm_oracle_sabotage_value_flip
 +    out = gemm_oracle_sabotage_value_flip(out)  # SABOTAGE lowbit-device-value-flip
      c.unsafe_store(i * n + j, out)
-
-
-@@ -1314,6 +1316,8 @@
+@@ -1314,4 +1316,6 @@
      if i >= m or j >= n:
          return
      var out = dequant_int8_pinned(acc, ea_i + Int(eb.unsafe_load(j)))
 +    from gemm.contract import gemm_oracle_sabotage_value_flip
 +    out = gemm_oracle_sabotage_value_flip(out)  # SABOTAGE lowbit-device-value-flip
      c.unsafe_store(i * n + j, out)
-
-
 @@ -1604,9 +1608,9 @@
      if i >= m or j >= n:
          return
@@ -90,27 +81,26 @@ diff --git a/gemm/checks/gemm_int8_mma_tuned.mojo b/gemm/checks/gemm_int8_mma_tu
 diff --git a/gemm/checks/gemm_int8_apple_chunk.mojo b/gemm/checks/gemm_int8_apple_chunk.mojo
 --- a/gemm/checks/gemm_int8_apple_chunk.mojo
 +++ b/gemm/checks/gemm_int8_apple_chunk.mojo
-@@ -243,6 +243,8 @@
+@@ -64,2 +64,3 @@
+ from gemm.checks.gemm_identical import _AMMA_M64, _amma_load_t, _amma_mma
++from gemm.contract import gemm_oracle_sabotage_value_flip  # SABOTAGE lowbit-device-value-flip
+ from gemm.contract import INT8_MAX_K
+@@ -243,4 +244,5 @@
                          total[2 * (fm * FN + fq) + e],
                          Int(ea.unsafe_load(gi)) + Int(eb.unsafe_load(gj)),
                      )
-+                    from gemm.contract import gemm_oracle_sabotage_value_flip
 +                    out = gemm_oracle_sabotage_value_flip(out)  # SABOTAGE lowbit-device-value-flip
                      c.unsafe_store(gi * n + gj, out)
-
-
 diff --git a/gemm/checks/gemm_lowbit.mojo b/gemm/checks/gemm_lowbit.mojo
 --- a/gemm/checks/gemm_lowbit.mojo
 +++ b/gemm/checks/gemm_lowbit.mojo
-@@ -411,6 +411,8 @@
+@@ -411,4 +411,6 @@
      var j = cell - i * n
      var acc = int_sum[DType.int32](qa, qb, i * k, 1, j * k, 1, k)
      var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
 +    from gemm.contract import gemm_oracle_sabotage_value_flip
 +    out = gemm_oracle_sabotage_value_flip(out)  # SABOTAGE lowbit-device-value-flip
      c.unsafe_store(cell, out)
-
-
 diff --git a/gemm/bf16_kernel.mojo b/gemm/bf16_kernel.mojo
 --- a/gemm/bf16_kernel.mojo
 +++ b/gemm/bf16_kernel.mojo
@@ -126,11 +116,9 @@ diff --git a/gemm/bf16_kernel.mojo b/gemm/bf16_kernel.mojo
 diff --git a/gemm/checks/quantize_int8_par.mojo b/gemm/checks/quantize_int8_par.mojo
 --- a/gemm/checks/quantize_int8_par.mojo
 +++ b/gemm/checks/quantize_int8_par.mojo
-@@ -97,6 +97,7 @@
+@@ -97,4 +97,5 @@
  def _code(x: Float32, ex: Int) -> Int8:
      """Contract L-4, the reference's call."""
      var code = quantize_int8_value(x, ex)
 +    code = code ^ Int8(1)  # SABOTAGE lowbit-device-value-flip
      return code
-
-

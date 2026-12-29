@@ -1,0 +1,10 @@
+diff --git a/cholesky/checks/potrf.mojo b/cholesky/checks/potrf.mojo
+--- a/cholesky/checks/potrf.mojo
++++ b/cholesky/checks/potrf.mojo
+@@ -877,5 +877,5 @@
+     if idx >= n_trail * nb:
+         return
+     var i = idx // nb
+-    var c = idx % nb
++    var c = nb - 1 - idx % nb  # SABOTAGE chol-trailing-k-descending (the fault of the run-time arm CHOL_SAB_VENDOR_MATMUL, another order in k): both operands of the trailing product packed last column first, the same terms summed in the other order
+     dst.unsafe_store(idx, a.unsafe_load((j0 + nb + i) * n + j0 + c))

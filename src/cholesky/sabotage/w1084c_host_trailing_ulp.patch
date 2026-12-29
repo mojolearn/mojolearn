@@ -1,13 +1,12 @@
 diff --git a/cholesky/host/chol_oracle.mojo b/cholesky/host/chol_oracle.mojo
 --- a/cholesky/host/chol_oracle.mojo
 +++ b/cholesky/host/chol_oracle.mojo
-@@ -303,7 +303,8 @@
+@@ -303,7 +303,7 @@
                          CholV(ftz(arow.unsafe_load(c))),
                          panel.unsafe_load[width=CHOL_W](c * CHOL_W), acc,
                      ))
 -                acc = ftz_v[CHOL_W](acc)
-+                from std.memory import bitcast  # SABOTAGE w1084c-host-trailing-ulp (was the define MOJOLEARN_HOST_SABOTAGE): every leaf of the trailing update one unit up
-+                acc = bitcast[DType.float32, CHOL_W](bitcast[DType.uint32, CHOL_W](ftz_v[CHOL_W](acc)) + SIMD[DType.uint32, CHOL_W](1))  # SABOTAGE w1084c-host-trailing-ulp
++                acc = bitcast[DType.float32, CHOL_W](bitcast[DType.uint32, CHOL_W](ftz_v[CHOL_W](acc)) + SIMD[DType.uint32, CHOL_W](1))  # SABOTAGE w1084c-host-trailing-ulp (was the define MOJOLEARN_HOST_SABOTAGE): every leaf of the trailing update one unit up
                  sp.unsafe_store(t * CHOL_W, acc)
              var upd: CholV
              if pcount == 1:

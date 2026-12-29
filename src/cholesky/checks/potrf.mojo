@@ -159,7 +159,8 @@ The one thing in the RAPIDS trees that IS portable source and IS implemented her
 # Not by `linalg.matmul` either, in either mode of this path, because its
 # k-split is a per-vendor summation order and nothing in this repository
 # can pin it, read it or check it (`core/gemm.mojo::gemm_tn`'s refusal
-# carries the same argument at length).
+# carries the same argument at length). `chol_trailing_k_descending.patch` is
+# the arm that sums the product in another order.
 #
 # THE SYMMETRIC HALF IS COMPUTED AND THROWN AWAY. `L21 L21^T` is symmetric,
 # so a `syrk` would compute half of it. This computes the whole `n_trail x
