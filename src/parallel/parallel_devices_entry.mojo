@@ -395,13 +395,9 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
             raise Error("ValueError: parallel KMeans requires the default oversampling_factor")
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "Lasso" or name == "ElasticNet":
-        # mode policy `default`: this library's mode. A `fast` library fits on ONE device (its coordinate dot reads no
-        # plan, solver/impl/cd.mojo), so several devices are refused there rather than run on one
-        comptime if MEMBER_ROUTE_MODE != 1:
-            if len(devices) > 1:
-                raise Error("NotImplementedError: " + name + " over several devices: this fast library has no "
-                            + "multi-device kernel; pass one device, or load the identical library to shard the fit "
-                            + "over several")
+        # mode policy `default`: this library's mode. A `fast` library's fit over the plan is its covariance form (the
+        # Gram matrix's rows summed over the devices) or, for precompute=False, its row sweeps
+        # (solver/impl/cd_fast.mojo `cd_fast_covariance_route`)
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif kernel_svm_classifier_class(name) or kernel_svm_regressor_class(name):
         _identical_word(entry, "parallel fit_svm requires IDENTICAL numeric mode")

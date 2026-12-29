@@ -1,0 +1,12 @@
+diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -186,7 +186,7 @@ def devices_x_dense(entry: MemberStatePtr, operation: Int, query: Int, mut call:
+     if not sparse_given(call.x):
+         return
+     ref record = entry[].record
+-    if record.index >= 0:
++    if record.index < 0:  # SABOTAGE w1099-devices-sparse-refused
+         member_host_sparse_x(schema_estimator_ref(record.index)[], entry[].plan.family, record.words, operation, query,
+                              call, held)
+     if sparse_given(call.x):

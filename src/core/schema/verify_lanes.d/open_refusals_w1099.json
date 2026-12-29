@@ -54,5 +54,12 @@
    "expect": [{"name": "zvalues", "values": [2.0], "atol": 1e-4}, {"name": "sigmasq", "values": [0.4360514], "atol": 1e-4}],
    "expect_source": "Abramowitz and Stegun, table 9.8, and the ordinary kriging system by hand in the note",
    "estimator": "OrdinaryKriging", "construct": {"x": [0.0, 2.0], "y": [0.0, 0.0], "z": [1.0, 3.0], "variogram_model": "matern", "variogram_parameters": [1.0, 1.4142135623730951, 0.0, 1.0], "pseudo_inv": true}, "fit": false,
-   "calls": [{"method": "execute", "digest": true, "values": [{"key": "style", "kind": "str", "text": "points"}, {"key": "xpoints", "kind": "numbers", "tuple": [1.0]}, {"key": "ypoints", "kind": "numbers", "tuple": [0.0]}]}]}
+   "calls": [{"method": "execute", "digest": true, "values": [{"key": "style", "kind": "str", "text": "points"}, {"key": "xpoints", "kind": "numbers", "tuple": [1.0]}, {"key": "ypoints", "kind": "numbers", "tuple": [0.0]}]}]},
+  {"lane": "distributed.w1099.neighbors-sparse-rows", "old_case": "KNeighborsRegressor(devices=...).predict of a sparse X", "profile": "distributed",
+   "note": "KNeighborsRegressor(n_neighbors=1, devices=[0], rows_per_shard=1) fitted on (0, 0) = 10, (0, 4) = 20, (3, 0) = 30, then predict of the CSR rows (0, 1), (0, 3), (2, 0). By hand: the squared distances of (0, 1) are 1, 9, 10, of (0, 3) are 9, 1, 18, of (2, 0) are 4, 20, 1: the nearest rows answer 10, 20, 30. The multi-driver check runs it with two ranks: the sparse rows are made dense once and cut into three row blocks. Fault arm w1099-devices-sparse-refused: the two-rank run refuses the sparse rows, WRONG on the GPU column.",
+   "expect": {"values": [10.0, 20.0, 30.0], "atol": 0.0},
+   "expect_source": "the squared distances worked by hand in the note",
+   "estimator": "KNeighborsRegressor", "construct": {"n_neighbors": 1, "devices": [0], "rows_per_shard": 1}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [0.0, 0.0, 0.0, 4.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [10.0, 20.0, 30.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "csr": {"rows": 3, "cols": 2, "data": [1.0, 3.0, 2.0], "indices": [1, 1, 0], "indptr": [0, 1, 2, 3]}}]}]}
 ]}
