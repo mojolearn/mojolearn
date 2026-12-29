@@ -20,7 +20,8 @@ Every fold runs its index ascending; every product, quotient, root and exp goes 
 x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the chunks (`hm_fold`).
 """
 from core.splitmix64 import splitmix64_finalizer
-from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
+from checks.numerics import ftz, identical_exp, identical_sqrt
+from core.pinned_scalar import pk_a as _a, pk_m as _m, pk_q as _q, pk_s as _s  # the one flushed scalar operations
 from x_cluster.bodies import FPtr, IPtr, lance_williams
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, chebyshev_rows, cosine_rows  # lane w530-t3
 from x_cluster.post_bodies import KEY_NONE, order_key
@@ -37,26 +38,6 @@ comptime FS_COSINE = 4
 comptime FS_PCA_ITERS = 200
 #: the PCA grid spans this many standard deviations on each side of the mean, along each of the two axes
 comptime FS_PCA_SPREAD = 2.0
-
-
-@always_inline
-def _m(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_mul(ftz(a), ftz(b)))
-
-
-@always_inline
-def _q(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(ftz(a), ftz(b)))
-
-
-@always_inline
-def _a(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) + ftz(b))
-
-
-@always_inline
-def _s(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
 
 
 @always_inline
