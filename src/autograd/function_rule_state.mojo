@@ -28,6 +28,25 @@ adds its steps to.
 THE GUARD is the derivative itself: the same program with an incoming gradient of 1, computed when the node is recorded, and the
 backward is refused in words where a gradient, or the answer, is not a finite number (a deviation of 0, a singular matrix,
 equal eigenvalues). `s.refuse(flag, words)` adds a condition the numbers do not show (two values tied where the answer jumps).
+A RULE A STATEMENT CALLS KEEPS ITS OWN GUARD (audit w1106a): `_pull_call` writes the called rule's condition (a kit rule's guard
+program, a quantile's, a special function's line of SPECIAL_GUARDS) into the guard's program over the call's own values, and it
+refuses with that rule's words: a singular case whose gradient is a finite wrong number does not pass.
+
+THE SINGULAR POINTS (PyTorch's conventions where it has one; every other is refused in words by the guard):
+  abs at 0                       slope 0 (sign(0) is 0)                           torch.abs
+  sign, floor, a comparison,     constants: no gradient passes                    torch.sign, torch.floor
+  an argmax, the places of a sort
+  minimum, maximum of two equal  half to each                                     torch.minimum, torch.maximum
+  the greatest of a slice, ties  an equal share to each                           torch.amax
+  a ** 0                         slope 0, at a = 0 too                            torch.pow
+  a ** b in b at a = 0, b >= 0   slope 0                                          torch.pow
+  a ** b in b at a < 0           refused (log(a) is no number)
+  log at 0, sqrt at 0, 1 / 0,    refused: the slope is infinite (PyTorch answers inf or NaN; here the caller is told in
+  a quotient by 0                words before any gradient is written)
+A FORM WITHOUT AN ADJOINT HERE (an operation `_pull_node` has no branch for, a slice with a step, a called function without a
+rule in what moves) raises STATED_NO_RULE: the node then has no rule and is refused in words; never 0, never a partial sum.
+BROADCASTING. `_meet` sums a gradient over the axes its value was repeated along (`RuleProgram.sum_to`: one session sum over
+those axes in ascending order, the session's own fixed fold on every column).
 
 A TIE. The greatest or least of a slice is shared equally by the values equal to it, as autograd/function_rules_stats.mojo's;
 minimum and maximum of two equal values give each half, as the session's own operations do.
@@ -51,7 +70,7 @@ from autograd.function_rules_maps import (
     _add_at, _counting, _formula, _index, _spread, _value_text, fn_maps_find, fn_maps_rule,
 )
 from autograd.function_rules_quantiles import fn_quantile_find, fn_quantile_programs
-from autograd.function_rules_special import SPECIAL_RULES
+from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
 from autograd.function_node import FnGuard
 from core.member_schema_types import SchemaValue
 
@@ -269,7 +288,12 @@ struct RuleStatement(Movable):
     def formula(mut self, text: String, names: List[String], args: List[Int]) raises -> Int:
         """The elementwise expression `text` (autograd/function_rules_expr.mojo THE EXPRESSIONS) over the values `args`."""
         var none = List[String]()
+        var before = len(self.p.shapes)
         var made = _formula(self.p, text, names, args, none)[0]
+        if made < before:
+            # the expression is one of its own operands (a bare name): that value itself, which `rule_pull` carries on as it
+            # is. Listed as a call it would be its own operand, and its gradient would be counted twice (audit w1106a)
+            return made
         self.calls.append(StatedCall(made, String(""), text, names, args, List[String](), List[SchemaValue](), 0))
         return made
 
@@ -439,6 +463,11 @@ def rule_pull(mut s: RuleStatement, y: Int, g: Int, by: List[Int]) raises -> Lis
     var grads = List[Int](length=y + 1, fill=-1)
     if moves[y]:
         grads[y] = g
+    # THE GUARDS OF THE RULES A STATEMENT CALLS (audit w1106a): in the guard's program each called rule's own condition is
+    # written beside its adjoint, over the same values, and joins the statement's conditions with its words
+    var flags = List[Int]()
+    var words = String("")
+    var guarded = s.side == 1
     for back in range(y + 1 - first):  # small-loop(the program's nodes, the last first)
         var v = y - back
         if grads[v] < 0 or not moves[v] or is_by[v]:
@@ -446,9 +475,15 @@ def rule_pull(mut s: RuleStatement, y: Int, g: Int, by: List[Int]) raises -> Lis
         var here = grads[v]
         if made_by[v] >= 0:
             var c = s.calls[made_by[v]].copy()
-            _pull_call(s.p, c, v, here, moves, grads)
+            _pull_call(s.p, c, v, here, moves, grads, guarded, flags, words)
         else:
             _pull_node(s.p, v, here, moves, grads)
+    for k in range(len(flags)):  # small-loop(the called rules' conditions)
+        s.flags.append(flags[k])
+    if words.byte_length() > 0:
+        if s.words.byte_length() > 0:
+            s.words += ", or "
+        s.words += words
     var answers = List[Int]()
     for k in range(len(by)):  # small-loop(as above)
         answers.append(grads[by[k]] if by[k] <= y else -1)
@@ -546,10 +581,40 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
         var d = p.scale(pulled, Float32(-1))
         _meet(p, moves, grads, a, d)
     elif code == _POW and len(args) == 1 and numbers == 1:
-        var under = p.power(a, number - Float32(1))
-        var slope = p.scale(under, number)
-        var d = p.mul(g, slope)
-        _meet(p, moves, grads, a, d)
+        if number == Float32(0):
+            # a ** 0 is 1 at every a, 0 included: the slope is 0 (PyTorch's pow answers 0 there, where 0 * a ** -1 is no number)
+            var d = p.full(p.dims(v), Float32(0))
+            _meet(p, moves, grads, a, d)
+        else:
+            var under = p.power(a, number - Float32(1))
+            var slope = p.scale(under, number)
+            var d = p.mul(g, slope)
+            _meet(p, moves, grads, a, d)
+    elif code == _POW and len(args) == 2:
+        # a ** b with an exponent that is a value (audit w1106a). PyTorch's convention at the edges: in a the slope
+        # b a ** (b - 1) is 0 where b is 0; in b the slope a ** b log(a) is 0 where a is 0 and b is not below 0. A base
+        # below 0 has no derivative in b (log(a) is no number), and the guard refuses it in words
+        var b = args[1]
+        if moves[a]:
+            var one = p.number(b, Float32(1))
+            var lower = p.sub(b, one)
+            var under = p._binary(_POW, a, lower)
+            var slope = p.mul(b, under)
+            var none = p.number(slope, Float32(0))
+            var flat = p.compare(RULE_EQ, b, none)
+            var held = p.pick(flat, none, slope)
+            var d = p.mul(g, held)
+            _meet(p, moves, grads, a, d)
+        if moves[b]:
+            var ln = p._unary(_LOG, a)
+            var slope = p.mul(v, ln)
+            var none = p.number(slope, Float32(0))
+            var empty = p.compare(RULE_EQ, a, none)
+            var up = p.compare(RULE_GE, b, none)
+            var both = p.mul(empty, up)
+            var held = p.pick(both, none, slope)
+            var d = p.mul(g, held)
+            _meet(p, moves, grads, b, d)
     elif code == _WHERE:
         var none = p.number(g, Float32(0))
         if moves[args[1]]:
@@ -570,26 +635,37 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
             var rest = p.sub(g, first)
             _meet(p, moves, grads, args[1], rest)
     elif code == _SUM:
-        var d = _spread(p, g, p.dims(a))
+        # (g with the reduced axes kept at length 1, whatever the node's keepdims word says, then repeated along them)
+        var axes = _reduced_axes(p, a, ints)
+        var back = p.reshape(g, _kept_dims(p, a, axes))
+        var d = _spread(p, back, p.dims(a))
         _meet(p, moves, grads, a, d)
     elif code == _MAX:
-        var axes = List[Int]()
-        for k in range(1, len(ints)):  # small-loop(the reduced axes: at most 8)
-            axes.append(ints[k])
-        var at = p.compare(RULE_EQ, a, v)
+        # the values equal to the greatest share its gradient equally (PyTorch's amax; module note A TIE)
+        var axes = _reduced_axes(p, a, ints)
+        var kept = _kept_dims(p, a, axes)
+        var top = p.reshape(v, kept)
+        var back = p.reshape(g, kept)
+        var at = p.compare(RULE_EQ, a, top)
         var ties = p.sum(at, axes)
-        var share = p.div(g, ties)
+        var share = p.div(back, ties)
         var d = p.mul(at, share)
         _meet(p, moves, grads, a, d)
     elif code == _RESHAPE:
         var d = p.reshape(g, p.dims(a))
         _meet(p, moves, grads, a, d)
     elif code == _PERMUTE:
-        var home = List[Int](length=len(ints) - 1, fill=0)
-        for k in range(1, len(ints)):  # small-loop(the tensor's axes: at most 8)
-            home[ints[k]] = k - 1
-        var d = p.permute(g, home)
-        _meet(p, moves, grads, a, d)
+        if ints[0] == 1:
+            # (two axes exchanged: the same exchange again)
+            var shape = p.shapes[a]
+            var d = p.node(_PERMUTE, [g], ints, List[Float32](), shape)
+            _meet(p, moves, grads, a, d)
+        else:
+            var home = List[Int](length=len(ints) - 1, fill=0)
+            for k in range(1, len(ints)):  # small-loop(the tensor's axes: at most 8)
+                home[ints[k]] = k - 1
+            var d = p.permute(g, home)
+            _meet(p, moves, grads, a, d)
     elif code == _CONCAT:
         var start = 0
         for j in range(len(args)):  # small-loop(the joined parts)
@@ -599,8 +675,13 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
                 _meet(p, moves, grads, args[j], piece)
             start += length
     elif code == _NARROW:
-        # (the words of RuleProgram.narrow: the axis, whether a piece stands before, the mode, then the pieces' lengths)
-        var before = ints[3] if ints[1] == 1 else 0
+        # (the words of OPS_NARROW, mode 0, as RuleProgram.narrow writes them: the axis, which piece, the mode, then the
+        # pieces' lengths; a piece of sections or of a step is no step of a statement, and is refused)
+        if ints[2] != 0:
+            raise Error(STATED_NO_RULE + "a slice by sections or with a step inside a formula")
+        var before = 0
+        for k in range(ints[1]):  # small-loop(the pieces before this one)
+            before += ints[3 + k]
         var d = p.pad(g, ints[0], before, p.dim(a, ints[0]) - before - p.dim(v, ints[0]))
         _meet(p, moves, grads, a, d)
     elif code == _PAD:
@@ -621,16 +702,61 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
         var places = List[Int]()
         var shape = p.shapes[args[1]]
         for j in range(1, len(args)):  # small-loop(the indexed axes)
+            if ints[j - 1] != j - 1:
+                raise Error(STATED_NO_RULE + "a read at places of other than the first axes inside a formula")
             places.append(args[j])
             shape = rn_broadcast(shape, p.shapes[args[j]])
         var d = _add_at(p, p.dims(a), places, shape.dims(), g)
         _meet(p, moves, grads, a, d)
     else:
-        raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no adjoint of operation " + String(code))
+        # a step this module has no adjoint of: the node has NO RULE (it is refused in words when a backward needs it),
+        # never a gradient of 0 and never an error of the call that records it (audit w1106a)
+        raise Error(STATED_NO_RULE + "the session's operation " + String(code) + " inside a formula")
 
 
-def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bool], mut grads: List[Int]) raises:
-    """The gradients of one call's arrays, by the rule of what it calls (module note)."""
+def _reduced_axes(p: RuleProgram, a: Int, ints: List[Int]) -> List[Int]:
+    """The axes a reduction of value a runs over, counted from 0 (the words of OPS_SUM_N and OPS_MAX: keepdims, then the
+    axes; none: every axis)."""
+    var r = p.rank(a)
+    var axes = List[Int]()
+    if len(ints) <= 1:
+        for k in range(r):  # small-loop(the tensor's axes: at most 8)
+            axes.append(k)
+        return axes^
+    for k in range(1, len(ints)):  # small-loop(the reduced axes: at most 8)
+        axes.append(ints[k] if ints[k] >= 0 else ints[k] + r)
+    return axes^
+
+
+def _kept_dims(p: RuleProgram, a: Int, axes: List[Int]) -> List[Int]:
+    """The extents of value a with each of `axes` at length 1."""
+    var dims = p.dims(a)
+    for k in range(len(axes)):  # small-loop(the reduced axes: at most 8)
+        dims[axes[k]] = 1
+    return dims^
+
+
+def _flagged(mut p: RuleProgram, flag: Int, name: String, text: String, mut flags: List[Int], mut words: String) raises:
+    """One more condition of the statement's guard: `flag`, one value that is not 0 where the rule of `name` has no derivative,
+    as an array of extent 1 (a called guard may answer a tensor of rank 0), and its words, said once."""
+    var one: List[Int] = [0, 1]
+    var line: List[Int] = [1]
+    flags.append(p.node(_RESHAPE, [flag], one, List[Float32](), ShapeN.of(line)))
+    var said = String("in ") + name + ": " + text
+    if words.find(said) >= 0:
+        return
+    if words.byte_length() > 0:
+        words += ", or "
+    words += said
+
+
+def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bool], mut grads: List[Int],
+               guarded: Bool, mut flags: List[Int], mut words: String) raises:
+    """The gradients of one call's arrays, by the rule of what it calls (module note). `guarded` (the guard's program): the
+    called rule's own condition on the numbers is written here too, over the call's arrays and its answer, and added to
+    `flags` with its words: a rule used inside a statement keeps its guard (audit w1106a; before it a singular case whose
+    gradient was a finite wrong number passed). Decided here, when the rule is composed: one more reduction of the guard's
+    program, which runs once when the node is recorded; nothing per element and nothing in the backward."""
     if c.name.byte_length() == 0:
         var by = List[String]()
         var to = List[Int]()
@@ -649,7 +775,15 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
             base += "#" + String(c.output)
         var row = String("")
         if rule_row(SPECIAL_RULES, base, row) < 0:
-            raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no derivative of " + c.name)
+            raise Error(STATED_NO_RULE + c.name)
+        if row.find("!!") >= 0:
+            # jvp and its kin (autograd/function_rules_expr.mojo `fn_special_programs`): the derivative of the n-th
+            # derivative is the next one; n as the call names it, 1 where it names none
+            var order = 1
+            for k in range(len(c.keys)):  # small-loop(the call's named values)
+                if c.keys[k] == "n":
+                    order = Int(c.values[k].integer)
+            row = row.replace("!!", String("!") + String(order + 1))
         var columns = rule_cut(row, ord("|"))
         var names = c.array_keys.copy()
         names.append(String("R"))
@@ -664,6 +798,14 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
             var slope = _formula(p, columns[2 + j], names, values, none)[0]
             var d = p.mul(g, slope)
             _meet(p, moves, grads, c.args[j], d)
+            if guarded:
+                # where a finite value has no derivative in this argument (SPECIAL_GUARDS, as `fn_special_programs` reads it)
+                var edge = String("")
+                if rule_row(SPECIAL_GUARDS, base + "." + c.array_keys[j], edge) >= 0:
+                    var parts = rule_cut(edge, ord("|"))
+                    var fails = _formula(p, parts[1], names, values, none)[0]
+                    var worst = p.worst(fails)
+                    _flagged(p, worst, c.name, parts[2], flags, words)
         return
     if c.name == "linalg.logm" or c.name == "linalg.fractional_matrix_power":
         _pull_matrix_function(p, c, g, moves, grads)
@@ -683,6 +825,9 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
     var backward = OpsProgram()
     var saved = List[Int]()
     var ruled = False
+    # the called rule's guard: its program over (the call's arrays, its answer) and its words; no words: it has none
+    var condition = OpsProgram()
+    var condition_words = String("")
     if c.name.startswith("stats."):
         for j in range(n):  # small-loop(the call's arrays)
             rule_input(forward, shapes[j], False)
@@ -690,8 +835,11 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
         rule_output(forward, n, p.shapes[v])
         var quantile = fn_quantile_find(c.name)
         if quantile >= 0:
-            var condition = FnGuard()
-            ruled = fn_quantile_programs(quantile, call, needs, forward, backward, saved, condition)
+            var own = FnGuard()
+            ruled = fn_quantile_programs(quantile, call, needs, forward, backward, saved, own)
+            if ruled and own.text.byte_length() > 0:
+                condition_words = own.text.copy()
+                swap(condition, own.program)
         else:
             ruled = fn_law_programs(c.name, c.keys, c.values, c.array_keys, inputs, shapes, ids, needs, p.shapes[v],
                                     forward, backward, saved)
@@ -724,10 +872,16 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
             swap(forward, build.forward.p)
             swap(backward, build.backward.p)
             swap(saved, build.saved)
+            if build.guard_text.byte_length() > 0:
+                condition_words = build.guard_text.copy()
+                swap(condition, build.guard.p)
     if not ruled:
         raise Error(STATED_NO_RULE + c.name)
     var over = c.args.copy()
     over.append(v)
+    if guarded and condition_words.byte_length() > 0 and len(condition.outs) > 0:
+        var failing = _written(p, condition, over)
+        _flagged(p, failing[0], c.name, condition_words, flags, words)
     var kept = _written(p, forward, over)
     var reads = List[Int]()
     for j in range(len(saved)):  # small-loop(what the backward reads)
