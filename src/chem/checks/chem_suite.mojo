@@ -9,7 +9,7 @@ without redundant environments, its invariance under atom order, its count / bit
 propane and benzene; Butina and MaxMin on four hand-made packed rows. `run_checks()` is the suite; the standalone
 wrappers are chem/checks/chem_check.mojo (CPU) and chem/checks/chem_device_check.mojo (GPU against the host)."""
 from std.testing import assert_equal, assert_true, assert_raises
-from chem.graph import GL, BOND_SINGLE, BOND_DOUBLE, BOND_AROMATIC
+from chem.graph import GL, BOND_SINGLE, BOND_DOUBLE, BOND_QUADRUPLE, BOND_AROMATIC
 from chem.chem_host import MolBatch, host_read_smiles, host_morgan, host_paths, host_descriptors, host_prepare
 from chem.descriptors import (
     DESC_COUNT, D_MOLWT, D_HEAVY_MOLWT, D_HEAVY_ATOMS, D_HETERO, D_RINGS, D_DONORS, D_ACCEPTORS, D_NHOH, D_NO,
@@ -118,10 +118,12 @@ def check_read_refusals() raises:
         _ = read_one("C1CC")
     with assert_raises(contains="branch is opened"):
         _ = read_one("C(C")
-    with assert_raises(contains="quadruple"):
-        _ = read_one("C$C")
-    with assert_raises(contains="unsupported element"):
-        _ = read_one("[Xe]")
+    with assert_raises(contains="tetrahedral"):
+        _ = read_one("C[Pt@SP1](F)(Cl)Br")
+    with assert_raises(contains="not an element's symbol"):
+        _ = read_one("[Xx]")
+    with assert_raises(contains="not an element's symbol"):
+        _ = read_one("CNa")
     with assert_raises(contains="not followed by an atom"):
         _ = read_one("C=")
     with assert_raises(contains="closes no branch"):
@@ -131,8 +133,89 @@ def check_read_refusals() raises:
     with assert_raises(contains="same pair"):
         _ = read_one("C12CC12")
     with assert_raises(contains="SMILES 1 "):
-        var two: List[String] = ["CC", "C*C"]
+        var two: List[String] = ["CC", "C&C"]
         _ = read(two)
+
+
+def check_read_elements_and_wildcard() raises:
+    # every kind of symbol: one letter (K, W), two letters whose first is an element too (Sc, Co, Os), the last (Og)
+    var mols: List[String] = ["[K+]", "[W]", "[Sc]", "[Co]", "[Os]", "[Og]", "[as]1ccccc1", "[Mo]$[Mo]", "C*", "c1*cccc1",
+                              "[3*H]"]
+    var b = read(mols)
+    var l = b.layout()
+    var want: List[Int] = [19, 74, 21, 27, 76, 118, 33, 42, 6, 6, 0]
+    for m in range(len(want)):
+        assert_equal(Int(b.words[l.z() + Int(b.words[l.atom_ptr() + m])]), want[m])
+    assert_equal(Int(b.words[l.bt() + Int(b.words[l.bond_ptr() + 7])]), BOND_QUADRUPLE)
+    # C*: a methyl on a wildcard, which holds no hydrogen
+    var a8 = Int(b.words[l.atom_ptr() + 8])
+    assert_equal(Int(b.words[l.hs() + a8]), 3)
+    assert_equal(Int(b.words[l.z() + a8 + 1]), 0)
+    assert_equal(Int(b.words[l.hs() + a8 + 1]), 0)
+    # c1*cccc1: pyridine with its n unknown, six aromatic bonds
+    for e in range(Int(b.words[l.bond_ptr() + 9]), Int(b.words[l.bond_ptr() + 10])):
+        assert_equal(Int(b.words[l.bt() + e]), BOND_AROMATIC)
+    # [3*H]: a label and a stated hydrogen
+    var a10 = Int(b.words[l.atom_ptr() + 10])
+    assert_equal(Int(b.words[l.iso() + a10]), 3)
+    assert_equal(Int(b.words[l.hs() + a10]), 1)
+    # table salt: 22.990 + 35.453, 1 + 7 valence electrons, the charges cancelling
+    var salt: List[String] = ["[Na+].[Cl-]", "C*"]
+    var d = descriptors_of(salt)
+    assert_true(_near(d[D_MOLWT], 58.443, 1e-4))
+    assert_equal(Int(d[D_VALENCE_E]), 8)
+    assert_equal(Int(d[DESC_COUNT + D_HEAVY_ATOMS]), 1)
+    assert_equal(Int(d[DESC_COUNT + D_HETERO]), 1)
+
+
+def _hands(mols: List[String], at: Int) raises -> List[Int]:
+    """The chirality word of each molecule's first marked atom (0 when none)."""
+    var b = read(mols)
+    var l = b.layout()
+    var res = List[Int]()
+    for m in range(l.m):
+        var word = 0
+        for a in range(Int(b.words[l.atom_ptr() + m]), Int(b.words[l.atom_ptr() + m + 1])):
+            if word == 0:
+                word = Int(b.words[l.chi() + a])
+        res.append(word)
+    assert_equal(len(res), at)
+    return res^
+
+
+def check_chirality() raises:
+    # as written: '@' anticlockwise, '@@' clockwise; @TH1 / @TH2 the same; a mark with no four directions is dropped
+    var mols: List[String] = ["N[C@](Br)(O)C", "N[C@@](Br)(O)C", "N[C@TH2](Br)(O)C", "N[C@H](O)C", "[C@H](N)(O)C",
+                              "C[C@H2]N", "[C@](N)(O)(F)C"]
+    var h = _hands(mols, 7)
+    var want: List[Int] = [1, 2, 2, 1, 2, 0, 1]
+    for m in range(len(want)):
+        assert_equal(h[m], want[m])
+    # one molecule, written several ways (the OpenSMILES specification's own list, and its ring example), and its
+    # mirror image
+    var same: List[String] = ["N[C@](Br)(O)C", "Br[C@](O)(N)C", "O[C@](Br)(C)N", "Br[C@](C)(O)N", "C[C@](Br)(N)O",
+                              "C[C@@](Br)(O)N", "[C@@](C)(Br)(O)N", "FC1C[C@](Br)(Cl)CCC1", "[C@]1(Br)(Cl)CCCC(F)C1",
+                              "N[C@@](Br)(O)C", "FC1C[C@@](Br)(Cl)CCC1", "N[C@H](O)C", "N[C@]([H])(O)C"]
+    var b = read(same)
+    var l = b.layout()
+    var fp = 256
+    var res = List[UInt32](length=l.m * fp, fill=UInt32(0))
+    host_morgan[True](b.address(), l, 2, fp, 1, 0, Int(res.unsafe_ptr()))
+    var plain = List[UInt32](length=l.m * fp, fill=UInt32(0))
+    host_morgan(b.address(), l, 2, fp, 1, 0, Int(plain.unsafe_ptr()))
+    _ = b^  # the batch outlives the calls that read it through b.address()
+    var mirror = False
+    var ring_mirror = False
+    for f in range(fp):
+        for m in range(1, 7):
+            assert_equal(Int(res[m * fp + f]), Int(res[f]))
+        assert_equal(Int(res[8 * fp + f]), Int(res[7 * fp + f]))
+        assert_equal(Int(res[12 * fp + f]), Int(res[11 * fp + f]))
+        assert_equal(Int(plain[9 * fp + f]), Int(plain[f]))  # without the mark a mirror image is the same molecule
+        mirror = mirror or res[9 * fp + f] != res[f]
+        ring_mirror = ring_mirror or res[10 * fp + f] != res[7 * fp + f]
+    assert_true(mirror)
+    assert_true(ring_mirror)
 
 
 def check_rings() raises:
@@ -291,6 +374,8 @@ def run_checks() raises:
     check_read_ethanol()
     check_read_aromatic_and_bracket()
     check_read_refusals()
+    check_read_elements_and_wildcard()
+    check_chirality()
     check_rings()
     check_descriptors()
     check_morgan()

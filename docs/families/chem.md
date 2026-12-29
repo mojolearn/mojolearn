@@ -21,6 +21,12 @@ The molecular graph record of `read_smiles` (CSR by molecule; `bond_begin` / `bo
 PyTorch Geometric's `edge_index` convention; RDKit's `BondType` numbers) is the input every other function also
 takes, and the input of a future message-passing network (see "Not done").
 
+Sources: the grammar, the wildcard, the quadruple bond, the aromatic symbols and the meaning of `@` are the OpenSMILES
+specification's (opensmiles.org, a public document); the element symbols and standard atomic weights are IUPAC's. These,
+and the electrons a wildcard gives an aromatic ring (RDKit's 0 to 2), were written from knowledge of those documents,
+not with them open: `~/mojolearn-evidence/w1099/probes.txt` Q1 to Q3 are the checks to run against RDKit. The
+kekulisation and aromaticity rules name the RDKit files they follow in `src/chem/smiles.mojo`.
+
 ## Pinned decisions (the family's rows for the paper's hazards table)
 
 Integers decide everything but three float sums; each decision is named with its tie rule.
@@ -29,6 +35,7 @@ Integers decide everything but three float sums; each decision is named with its
 |---|---|
 | SMILES implicit hydrogens | lowest normal valence >= bond-order sum (aromatic bond 1, aromatic atom +1, aromatic atoms use their first valence only); integers |
 | aromatic bond on no ring | becomes single (after the bridge search) |
+| chirality | the mark as written, turned over once per exchange from the written order to the order of the bonds, the hydrogen or lone pair last; integers |
 | ring bonds | Tarjan bridges, iterative, started at the lowest unvisited atom, neighbours in ascending bond order; integers |
 | Morgan identifier | boost `hash_combine` on 32-bit words, wrapping; neighbour pairs sorted by (bond type, identifier) (equal pairs are equal words: no tie) |
 | Morgan redundant environment | bond-set equality against every environment emitted before it, order (radius, atom index); same radius, same set: the LOWER atom index kept |
@@ -51,13 +58,22 @@ flip a threshold or argmax decision, which is why those decisions are made on th
   not claimed bit-for-bit: RDKit's tie order among equal bond sets and its dead-atom rule differ.
 - `NumRotatableBonds` is RDKit's NonStrict pattern; RDKit's default (Strict) also excludes amide C-N, CF3 and t-butyl
   bonds.
-- `path_fingerprint` reads linear paths only (`branched_paths=True`, RDKit's default, is refused by name).
+- `path_fingerprint` reads linear paths only. `branched_paths=True`, RDKit's default, is refused: RDKit's book says the
+  fingerprint hashes the connected subgraphs of min to max bonds and publishes no rule for a branched one's hash, so
+  there is nothing to follow but its source.
+- `morgan_fingerprint(include_chirality=True)` tells mirror images apart by the turn of a centre's sorted neighbour
+  pairs (the rule is in `src/chem/morgan.mojo`); RDKit's word comes from the centre's R / S label. A centre is told
+  apart where its neighbours' identifiers differ, at whatever radius that is.
+- `NumValenceElectrons` of an element between groups 3 and 12 counts the electrons outside its noble-gas core (Fe 8,
+  Zn 12), the group number.
 - A molecule written aromatic is kekulised, then its aromaticity perceived, as RDKit's sanitisation does (RDKit's
   default model over its ring set, the relevant cycles: fused systems of rings sharing one bond, subsets of up to six
   rings, the bonds in exactly one ring of an aromatic subset marked, so azulene's fusion bond keeps its order, written
   either way). A molecule written aromatic that has no Kekule structure is refused, as RDKit refuses it. Where
   several Kekule structures exist RDKit picks one in canonical-rank order and Mojolearn in atom order; the record
-  differs only for a bond left non-aromatic whose order differs between those structures. `include_chirality=True` is refused.
+  differs only for a bond left non-aromatic whose order differs between those structures.
+- Double-bond stereo (`/`, `\`) is read as single bonds and not kept, and of the chirality classes only the tetrahedral
+  one is read.
 - `maxmin_pick(seed=None)` is reproducible (seed 0); RDKit's is not.
 
 ## Comparison to run later (not run)

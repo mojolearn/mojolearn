@@ -10,10 +10,11 @@ molecule, one item per molecule, the same statements on the device and the host.
    1 HeavyAtomMolWt      sum_e count_e * weight_e over the heavy element slots ascending (B, C, N, O, F, Si, P, S,
                          Cl, Se, Br, I), from 0, one rounded multiply-add per slot; then, when the molecule has
                          any, plus the atoms RDKit weighs by their own mass (`isotope_mass` of an isotope-labelled
-                         atom, an H atom RemoveHs keeps: `h_atom_kept`), summed in atom order. An H atom RemoveHs
-                         drops counts as a hydrogen of MolWt only.
-   2 HeavyAtomCount      atoms other than H.
-   3 NumHeteroatoms      heavy atoms other than C.
+                         atom, an H atom RemoveHs keeps: `h_atom_kept`) and those of every other element
+                         (`elem_weight_other`), summed in atom order. An H atom RemoveHs drops counts as a hydrogen
+                         of MolWt only.
+   2 HeavyAtomCount      atoms other than H and the wildcard (RDKit: an atomic number above 1).
+   3 NumHeteroatoms      atoms other than H and C (RDKit's [!#6;!#1], which a wildcard is).
    4 RingCount           bonds - atoms + connected components (the cyclomatic number = the SSSR size).
    5 NumHDonors          RDKit's Lipinski SMARTS [$([N;!H0;v3,v4&+1]),$([O,S;H1;+0]),n&H1&+0].
    6 NumHAcceptors       RDKit's [$([O,S;H1;v2]-[!$(*=[O,N,P,S])]),$([O,S;H0;v2]),$([O,S;-]),
@@ -34,7 +35,7 @@ from checks.numerics import ftz, identical_mul, identical_mul_add
 from x_neighbors.fp_cells import FP, IP
 from chem.graph import (
     GL, BOND_SINGLE, BOND_DOUBLE, BOND_TRIPLE, BOND_AROMATIC, ELEM_SLOTS, elem_slot, elem_weight, elem_outer,
-    total_h, heavy_degree, in_three_ring, bond_order2, ring_item,
+    elem_weight_other, total_h, heavy_degree, in_three_ring, bond_order2, ring_item,
 )
 
 comptime DESC_COUNT = 12
@@ -85,8 +86,8 @@ def isotope_mass(z: Int, a: Int) -> Float32:
     """The atomic mass (u) of isotope `a` of element `z`: RDKit's `Atom.GetMass()` of an isotope-labelled atom,
     which MolWt and HeavyAtomMolWt sum in place of the element's average weight (lane oracle-G4c, 2026-12-04:
     the descriptors summed the average weight for [13CH4] and [2H] atoms). Values: AME2020 atomic masses of the
-    stable isotopes of the supported elements and the common radiolabels. An isotope outside this list counts its
-    mass number (within 0.1 u of the atomic mass for every nuclide of these elements)."""
+    stable isotopes of the elements with a slot (chem/graph.mojo `elem_slot`) and the common radiolabels. An isotope
+    outside this list counts its mass number (within about 0.1 u of the atomic mass)."""
     if z == 1:
         if a == 1:
             return 1.00782503223
@@ -200,13 +201,16 @@ def isotope_mass(z: Int, a: Int) -> Float32:
             return 128.9049837
         if a == 131:
             return 130.9061263
+    elif z == 0:
+        return 0.0  # a wildcard's label is no mass
     return Float32(a)
 
 
 @always_inline
 def h_atom_kept(g: IP, w: IP, l: GL, a: Int) -> Bool:
     """Whether H atom a stays an atom under RDKit's default RemoveHs (the sanitised molecule the descriptors stand
-    for): an isotope-labelled H, an H with no neighbour, with two or more, or bonded only to H atoms ([H][H]).
+    for): an isotope-labelled H, an H with no neighbour, with two or more, or bonded only to H atoms ([H][H]) or to a
+    wildcard ([H]*: RDKit's removeDummyNeighbors is False).
     Every other H atom becomes a hydrogen count of its heavy neighbour (lane oracle-G4c, 2026-12-04)."""
     if Int(g[unsafe_offset=l.iso() + a]) != 0:
         return True
@@ -214,11 +218,11 @@ def h_atom_kept(g: IP, w: IP, l: GL, a: Int) -> Bool:
     var hi = Int(w[unsafe_offset=l.nhi() + a])
     if hi - lo != 1:
         return True
-    return Int(g[unsafe_offset=l.z() + Int(w[unsafe_offset=l.natom() + lo])]) == 1
+    return Int(g[unsafe_offset=l.z() + Int(w[unsafe_offset=l.natom() + lo])]) <= 1
 
 
 struct AtomBonds(TrivialRegisterPassable):
-    """An atom's bonds to heavy neighbours by type, its heavy degree and its doubled valence (bond orders x 2 with
+    """An atom's bonds to heavy neighbours by type (a quadruple bond is in none of the four), its heavy degree and its doubled valence (bond orders x 2 with
     aromatic 3, plus 2 per hydrogen)."""
     var single: Int
     var double: Int
@@ -247,7 +251,7 @@ struct AtomBonds(TrivialRegisterPassable):
                 self.triple += 1
             elif t == BOND_AROMATIC:
                 self.arom += 1
-            else:
+            elif t == BOND_SINGLE:
                 self.single += 1
 
 
@@ -447,7 +451,8 @@ def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
     var valence_e = 0
     var tpsa = Float32(0)
     # Atoms RDKit weighs by their own mass, outside the per-element counts: an isotope-labelled atom (its isotope's
-    # mass), and an H atom RemoveHs keeps (it stays an atom, so HeavyAtomMolWt carries it too). Summed in atom
+    # mass), an H atom RemoveHs keeps (it stays an atom, so HeavyAtomMolWt carries it too), and an atom of an element
+    # without a slot. Summed in atom
     # index order, each add rounded once; zero atoms of either kind leave both weights' bits unchanged.
     var own_wt = Float32(0)
     var owns = False
@@ -462,12 +467,17 @@ def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
             own_wt = ftz(own_wt + elem_weight(0))
             owns = True
         else:
-            counts[elem_slot(z)] += 1
+            var slot = elem_slot(z)
+            if slot >= 0:
+                counts[slot] += 1
+            else:  # an element without a slot (Na, Fe, Pt, ...), by its own weight
+                own_wt = ftz(own_wt + elem_weight_other(z))
+                owns = True
         counts[0] += hs  # the hydrogens held (H atoms of the graph are counted as atoms above)
         valence_e += elem_outer(z) - Int(g[unsafe_offset=l.chg() + a]) + hs
         if z == 1:
             continue
-        heavy += 1
+        heavy += 1 if z != 0 else 0  # a wildcard is a heteroatom and no heavy atom
         if z != 6:
             hetero += 1
         var th = total_h(g, w, l, a)

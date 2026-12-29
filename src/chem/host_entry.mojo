@@ -19,16 +19,16 @@ THE MOLECULES (TEXT, p3-f6b-RESULT.md SHARED NEED S-TEXT): m NUL-ended UTF-8 SMI
 in t bytes (the TEXT label form of lane W1b: every language copies its strings once into one buffer). The entry
 splits them once (one pass over the t bytes, serial by nature: a running offset) into the reader's text and offsets
 and refuses a buffer that does not hold exactly m values. The graph-record form of Python's `molecules` (the ten
-arrays `read_smiles` returns; lane parity-large-a, audit-p3-f6b-RESULT.md SN-GRAPH) comes as ten optional int32
-arrays at addresses 16 .. 25 (the schema's `part_of` molecules), read by the door's `_graph_batch` + `host_check`
-(`_graph`); m is then atom_ptr's length less one (the size call binds it).
+arrays `read_smiles` returned then; lane parity-large-a, audit-p3-f6b-RESULT.md SN-GRAPH) comes as optional int32
+arrays at addresses 16 .. 26 (the chirality last, which a record may leave out; the schema's `part_of` molecules),
+read by the door's `_graph_batch` + `host_check` (`_graph`); m is then atom_ptr's length less one (the size call binds it).
 
 THE REQUEST (descriptor; every address borrowed for the call):
   addresses (CHEM_FN_ADDRESSES):
     0 the molecules (TEXT: m values in t bytes) / the fingerprints (n x c, dtype in int 2)
     1 molecular_descriptors' names (TEXT: q values in u bytes; 0 None) / maxmin_pick's first_picks (float64, 0 None)
     2 .. 11 the outputs: read_smiles atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr,
-      bond_begin, bond_end, bond_type (int32); morgan / path: 2 the packed bits (uint8), 3 the counts (uint32 words);
+      bond_begin, bond_end, bond_type (int32), its chirality at 26; morgan / path: 2 the packed bits (uint8), 3 the counts (uint32 words);
       molecular_descriptors 2 (float32); butina_clustering 2 members, 3 offsets (int64); maxmin_pick 2 picks (int64)
    12 the hidden counts (int64): read_smiles' atoms and bonds; butina_clustering's offsets count
    13 the metric's UTF-8 bytes (butina_clustering, maxmin_pick)
@@ -60,6 +60,7 @@ from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from neighbors.fp_words import fp_metric_word, fp_shape_check  # untangle-series-stats: the words' leaf, not the run
 from chem.graph import GL
 from chem.chem_host import MolBatch, host_read_smiles, host_check
+from chem.run import MORGAN_CHIRAL, MORGAN_REDUNDANT
 from chem.run import CHEM_LENT_COUNTS, CHEM_LENT_NONE, CHEM_LENT_WORDS
 from chem.run import ChemRequest, RUN_MORGAN, RUN_PATH, RUN_DESC, RUN_BUTINA, RUN_MAXMIN, run_request_host
 from chem.native_abi import CHEM_OP_DEVICE_RUN
@@ -79,7 +80,7 @@ comptime CHEM_FN_DESCRIPTORS = 3
 comptime CHEM_FN_BUTINA = 4
 comptime CHEM_FN_MAXMIN = 5
 comptime CHEM_FN_OPERATION_COUNT = 6
-comptime CHEM_FN_ADDRESSES = 26
+comptime CHEM_FN_ADDRESSES = 27
 comptime CHEM_FN_INTS = 15
 comptime CHEM_FN_FLOATS = 1
 comptime CHEM_FN_COUNTS_SLOT = 12
@@ -89,9 +90,11 @@ comptime CHEM_FN_SIZES_SLOT = 15
 #: THE GRAPH RECORD FORM of `molecules` (lane parity-large-a, G05; origin/main bindings/chem_door.mojo `_graph_batch`
 #: :204-242): read_smiles' ten int32 arrays in its field order (atom_ptr, atomic_num, formal_charge, is_aromatic,
 #: num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type) at addresses 16 .. 25, their lengths the ints 12
-#: (atom_ptr's and bond_ptr's: molecules + 1), 13 (the atoms) and 14 (the bonds)
+#: (atom_ptr's and bond_ptr's: molecules + 1), 13 (the atoms) and 14 (the bonds); then chirality (int 13's length) at
+#: address 26, which a record may leave out. read_smiles writes its chirality at address 26 too
 comptime CHEM_FN_GRAPH_SLOT = 16
-comptime CHEM_FN_GRAPH_FIELDS = 10
+comptime CHEM_FN_GRAPH_FIELDS = 11
+comptime CHEM_FN_GRAPH_CHIRALITY = 10
 comptime CHEM_FN_GRAPH_PTR_INT = 12
 comptime CHEM_FN_GRAPH_ATOMS_INT = 13
 comptime CHEM_FN_GRAPH_BONDS_INT = 14
@@ -208,7 +211,7 @@ def _graph_given(a: _API, q: _API) -> Bool:
 
 
 def _graph(a: _API, q: _API, who: String) raises -> MolBatch:
-    """The door's `_graph_batch` (module note, CHEM_FN_GRAPH_SLOT) over the ten lent int32 arrays: atom_ptr and
+    """The door's `_graph_batch` (module note, CHEM_FN_GRAPH_SLOT) over the record's lent int32 arrays: atom_ptr and
     bond_ptr one more entry than molecules, at least one molecule, each field copied once into the packed graph in
     the reader's layout (chem/graph.mojo GL), then `host_check` molecule by molecule on the host cores, its lowest
     refused molecule raising in the door's words. Each array's length is its shape symbol's (the generic call checks
@@ -221,12 +224,14 @@ def _graph(a: _API, q: _API, who: String) raises -> MolBatch:
         raise Error("ValueError: " + who + ": no molecules were given")
     var words = List[Int32](length=max(l.graph_words(), 1), fill=Int32(0))
     var starts: List[Int] = [l.atom_ptr(), l.z(), l.chg(), l.arom(), l.hs(), l.iso(), l.bond_ptr(), l.bb(), l.be(),
-                             l.bt()]
+                             l.bt(), l.chi()]
     for k in range(CHEM_FN_GRAPH_FIELDS):  # driver-loop: over the record's fixed fields (one copy each)
-        var count = l.m + 1 if (k == 0 or k == 6) else (l.b if k >= 7 else l.a)
+        var count = _field_count(l, k)
         if count == 0:
             continue  # no bonds: nothing lent (the door admitted no empty array)
         var src = a[unsafe_offset=CHEM_FN_GRAPH_SLOT + k]
+        if src == 0 and k == CHEM_FN_GRAPH_CHIRALITY:
+            continue  # a record without it: no atom has a handedness (the words are 0)
         if src == 0:
             raise Error("TypeError: " + who + ": molecules must be SMILES strings or a molecular graph record "
                         + "(read_smiles); the record has no " + _graph_field(k))
@@ -236,11 +241,18 @@ def _graph(a: _API, q: _API, who: String) raises -> MolBatch:
     return batch^
 
 
+def _field_count(l: GL, k: Int) -> Int:
+    """The entries of the record's field k: molecules + 1, bonds or atoms."""
+    if k == 0 or k == 6:
+        return l.m + 1
+    return l.b if k >= 7 and k != CHEM_FN_GRAPH_CHIRALITY else l.a
+
+
 def _graph_field(k: Int) -> String:
     """The record's field k by name (the door's `_field_name`; refusal words only)."""
     var names: List[String] = [String("atom_ptr"), String("atomic_num"), String("formal_charge"),
                                String("is_aromatic"), String("num_hs"), String("isotope"), String("bond_ptr"),
-                               String("bond_begin"), String("bond_end"), String("bond_type")]
+                               String("bond_begin"), String("bond_end"), String("bond_type"), String("chirality")]
     return names[k].copy()
 
 
@@ -274,17 +286,22 @@ def _check_out(cond: Bool, what: String) raises:
 # ---------------------------------------------------------------- read_smiles
 
 
+def _field_out(k: Int) -> Int:
+    """The address of read_smiles' output of the record's field k."""
+    return 2 + k if k != CHEM_FN_GRAPH_CHIRALITY else CHEM_FN_GRAPH_SLOT + k
+
+
 def _read_smiles(a: _API, q: _API) raises -> Int:
-    """`read_smiles`: the graph's ten arrays into the outputs (the door's PACK of the record's fields)."""
+    """`read_smiles`: the graph's eleven arrays into the outputs (the door's PACK of the record's fields)."""
     var who = String("read_smiles")
     var batch = _smiles(a, q, who, "smiles")
     var l = batch.layout()
     var t = q[unsafe_offset=1]
     _check_out(l.a <= t and l.b <= t, "the graph's atoms or bonds exceed the outputs' bound")
-    for k in range(10):  # small-loop(the record's ten fields)
-        _check_out(a[unsafe_offset=2 + k] != 0, "an output of read_smiles has no buffer")
+    for k in range(CHEM_FN_GRAPH_FIELDS):  # small-loop(the record's fields)
+        _check_out(a[unsafe_offset=_field_out(k)] != 0, "an output of read_smiles has no buffer")
     var src = batch.words.unsafe_ptr()
-    var starts = List[Int](capacity=10)
+    var starts = List[Int](capacity=CHEM_FN_GRAPH_FIELDS)
     starts.append(l.atom_ptr())
     starts.append(l.z())
     starts.append(l.chg())
@@ -295,10 +312,11 @@ def _read_smiles(a: _API, q: _API) raises -> Int:
     starts.append(l.bb())
     starts.append(l.be())
     starts.append(l.bt())
-    for k in range(10):  # small-loop(the record's ten fields: one copy each)
-        var count = l.m + 1 if (k == 0 or k == 6) else (l.b if k >= 7 else l.a)
+    starts.append(l.chi())
+    for k in range(CHEM_FN_GRAPH_FIELDS):  # small-loop(the record's fields: one copy each)
+        var count = _field_count(l, k)
         if count > 0:
-            unsafe_memcpy(dest=_I32P(unsafe_from_address=a[unsafe_offset=2 + k]), src=src.unsafe_offset(starts[k]), count=count)
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=a[unsafe_offset=_field_out(k)]), src=src.unsafe_offset(starts[k]), count=count)
     _check_out(a[unsafe_offset=CHEM_FN_COUNTS_SLOT] != 0, "read_smiles names no count words")
     var counts = _I64P(unsafe_from_address=a[unsafe_offset=CHEM_FN_COUNTS_SLOT])
     counts[unsafe_offset=0] = Int64(l.a)
@@ -332,14 +350,14 @@ def _morgan(a: _API, q: _API) raises:
     var fp_size = q[unsafe_offset=4]
     chem_check_fp_size(fp_size, who)
     var count = q[unsafe_offset=5] != 0
-    chem_check_unsupported(q[unsafe_offset=6] != 0, who,
-                           "include_chirality=True is not supported (SMILES stereo marks are read and not kept); use include_chirality=False")
+    var chiral = q[unsafe_offset=6]
     var redundant = q[unsafe_offset=7]
     var batch = _molecules(a, q, who)
     var l = batch.layout()
     var dst = _fp_out(a, q, fp_size, count)
     _run(a[unsafe_offset=CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_MORGAN, l, batch.address(), dst, radius, fp_size,
-                                             1 if count else 0, 1 if redundant != 0 else 0))
+                                             1 if count else 0, (MORGAN_REDUNDANT if redundant != 0 else 0)
+                                             + (MORGAN_CHIRAL if chiral != 0 else 0)))
     _ = len(batch.words)
 
 
@@ -352,7 +370,7 @@ def _paths(a: _API, q: _API) raises:
     var fp_size = q[unsafe_offset=5]
     chem_check_fp_size(fp_size, who)
     var count = q[unsafe_offset=6] != 0
-    chem_check_unsupported(q[unsafe_offset=7] != 0, who, "branched_paths=True is not supported; use branched_paths=False (linear paths)")
+    chem_check_unsupported(q[unsafe_offset=7] != 0, who, "branched_paths=True is not supported: its reference (RDKit's fingerprint) publishes no specification of how a branched subgraph is turned into a bit; use branched_paths=False (linear paths)")
     var batch = _molecules(a, q, who)
     var l = batch.layout()
     var dst = _fp_out(a, q, fp_size, count)

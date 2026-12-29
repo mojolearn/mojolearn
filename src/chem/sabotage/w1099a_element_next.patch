@@ -1,0 +1,10 @@
+diff --git a/chem/smiles.mojo b/chem/smiles.mojo
+--- a/chem/smiles.mojo
++++ b/chem/smiles.mojo
+@@ -198,5 +198,5 @@
+     var table = symbols.as_bytes()
+     for k in range(118):  # small-loop(the elements)
+         if Int(table[2 * k]) == c and Int(table[2 * k + 1]) == n:
+-            return k + 1
++            return k + 2  # SABOTAGE w1099a-element-next: a symbol of the periodic table reads as the next element
+     return 0

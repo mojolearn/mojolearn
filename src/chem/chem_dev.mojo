@@ -87,13 +87,13 @@ def chem_scan_fill_kernel(cnt: LP, part: LP, off: LP, count_: Int64, blocks_: In
         scan_fill_item(t, cnt, part, off, Int(count_))
 
 
-def chem_morgan_kernel(
+def chem_morgan_kernel[CHIRAL: Bool](
     g: IP, w: IP, inv: UP, ws: UP, boff: LP, bits: BP, counts: UP, m_: Int64, a_: Int64, b_: Int64,
     radius_: Int64, fp_size_: Int64, count_: Int64, redundant_: Int64,
 ):
     var t = _tid()
     if t < Int(m_):
-        morgan_item(t, g, w, GL(Int(m_), Int(a_), Int(b_)), Int(radius_), Int(fp_size_), Int(count_),
+        morgan_item[CHIRAL](t, g, w, GL(Int(m_), Int(a_), Int(b_)), Int(radius_), Int(fp_size_), Int(count_),
                     Int(redundant_), inv, ws, boff, bits, counts)
 
 
@@ -116,18 +116,21 @@ def chem_desc_kernel(g: IP, w: IP, res: FP, m_: Int64, a_: Int64, b_: Int64):
 # ------------------------------------------------------------------ operations
 
 
-def _graph_up(ctx: DeviceContext, g_addr: Int, l: GL) raises -> DeviceBuffer[DType.int32]:
-    var buf = ctx.enqueue_create_buffer[DType.int32](l.graph_words())
+def _graph_up(ctx: DeviceContext, g_addr: Int, words: Int) raises -> DeviceBuffer[DType.int32]:
+    """The packed graph's first `words` words on the device: `GL.graph_words`, or `plain_words` without the chirality."""
+    var buf = ctx.enqueue_create_buffer[DType.int32](words)
     ctx.enqueue_copy(dst_buf=buf, src_ptr=IP(unsafe_from_address=g_addr))
     return buf^
 
 
-def dev_morgan(g_addr: Int, l: GL, radius: Int, fp_size: Int, count: Int, redundant: Int, out_addr: Int) raises:
+def dev_morgan[CHIRAL: Bool = False](
+    g_addr: Int, l: GL, radius: Int, fp_size: Int, count: Int, redundant: Int, out_addr: Int,
+) raises:
     """`chem_host.host_morgan` on the device: prepare, the workspace sizes and their scan (the total read back
-    once), then one thread per molecule."""
+    once), then one thread per molecule. `CHIRAL`: include_chirality, the only form that takes the chirality there."""
     var ctx = process_ctx[_CHEM_DEVCTX_SLOT]()
     var n = l.m
-    var d_g = _graph_up(ctx, g_addr, l)
+    var d_g = _graph_up(ctx, g_addr, l.graph_words() if CHIRAL else l.plain_words())
     var d_w = ctx.enqueue_create_buffer[DType.int32](l.work_words())
     ctx.enqueue_function[chem_prepare_kernel](
         d_g.unsafe_ptr(), d_w.unsafe_ptr(), Int64(l.m), Int64(l.a), Int64(l.b), grid_dim=_grid(n), block_dim=CHEM_TPB,
@@ -159,7 +162,7 @@ def dev_morgan(g_addr: Int, l: GL, radius: Int, fp_size: Int, count: Int, redund
     var out_words = n * fp_size if count != 0 else n * (fp_size // 8)
     var d_bits = ctx.enqueue_create_buffer[DType.uint8](max(out_words if count == 0 else 1, 1))
     var d_counts = ctx.enqueue_create_buffer[DType.uint32](max(out_words if count != 0 else 1, 1))
-    ctx.enqueue_function[chem_morgan_kernel](
+    ctx.enqueue_function[chem_morgan_kernel[CHIRAL]](
         d_g.unsafe_ptr(), d_w.unsafe_ptr(), d_inv.unsafe_ptr(), d_ws.unsafe_ptr(), d_off.unsafe_ptr(),
         d_bits.unsafe_ptr(), d_counts.unsafe_ptr(), Int64(l.m), Int64(l.a), Int64(l.b), Int64(radius),
         Int64(fp_size), Int64(count), Int64(redundant), grid_dim=_grid(n), block_dim=CHEM_TPB,
@@ -188,7 +191,7 @@ def dev_paths(g_addr: Int, l: GL, min_path: Int, max_path: Int, fp_size: Int, co
     """`chem_host.host_paths` on the device."""
     var ctx = process_ctx[_CHEM_DEVCTX_SLOT]()
     var n = l.m
-    var d_g = _graph_up(ctx, g_addr, l)
+    var d_g = _graph_up(ctx, g_addr, l.plain_words())
     var d_w = ctx.enqueue_create_buffer[DType.int32](l.work_words())
     ctx.enqueue_function[chem_prepare_kernel](
         d_g.unsafe_ptr(), d_w.unsafe_ptr(), Int64(l.m), Int64(l.a), Int64(l.b), grid_dim=_grid(n), block_dim=CHEM_TPB,
@@ -218,7 +221,7 @@ def dev_descriptors(g_addr: Int, l: GL, out_addr: Int) raises:
     """`chem_host.host_descriptors` on the device."""
     var ctx = process_ctx[_CHEM_DEVCTX_SLOT]()
     var n = l.m
-    var d_g = _graph_up(ctx, g_addr, l)
+    var d_g = _graph_up(ctx, g_addr, l.plain_words())
     var d_w = ctx.enqueue_create_buffer[DType.int32](l.work_words())
     var d_res = ctx.enqueue_create_buffer[DType.float32](max(n * DESC_COUNT, 1))
     ctx.enqueue_function[chem_prepare_kernel](

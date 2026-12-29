@@ -30,12 +30,16 @@ comptime CHEM_LENT_NONE = 0
 comptime CHEM_LENT_WORDS = 1
 comptime CHEM_LENT_COUNTS = 2
 
+#: Morgan's p3, two flags: include_redundant_environments and include_chirality
+comptime MORGAN_REDUNDANT = 1
+comptime MORGAN_CHIRAL = 2
+
 comptime CHEM_REQUEST_WORDS = 10
 
 
 struct ChemRequest(Copyable, Movable):
     """One device-capable request: the operation, the graph's sizes and address, the output's address and up to
-    four integer parameters (Morgan: radius, fp_size, count, include_redundant_environments; paths: min_path,
+    four integer parameters (Morgan: radius, fp_size, count, the MORGAN_* flags; paths: min_path,
     max_path, fp_size, count; descriptors: none)."""
     var op: Int
     var m: Int
@@ -84,7 +88,10 @@ def run_request_host(r: ChemRequest) raises:
     """RUN of a request on the host column."""
     var l = r.layout()
     if r.op == RUN_MORGAN:
-        host_morgan(r.graph, l, r.p0, r.p1, r.p2, r.p3, r.dst)
+        if r.p3 & MORGAN_CHIRAL != 0:
+            host_morgan[True](r.graph, l, r.p0, r.p1, r.p2, r.p3 & MORGAN_REDUNDANT, r.dst)
+        else:
+            host_morgan(r.graph, l, r.p0, r.p1, r.p2, r.p3, r.dst)
     elif r.op == RUN_PATH:
         host_paths(r.graph, l, r.p0, r.p1, r.p2, r.p3, r.dst)
     elif r.op == RUN_DESC:

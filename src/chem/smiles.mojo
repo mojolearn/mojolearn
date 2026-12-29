@@ -5,20 +5,30 @@
 chem/graph.mojo. Host column only: reading text is input conversion that runs before any device work (as a
 tokenizer's does); it runs one molecule per task across the host's cores (chem/chem_host.mojo `op_read_smiles`).
 
-WHAT IS READ: the organic subset (B C N O P S F Cl Br I and aromatic b c n o p s) with implicit hydrogens; bracket
-atoms [isotope symbol chirality H-count charge :class] over H B C N O F Si P S Cl Se Br I (aromatic b c n o p s se);
-bonds - = # : and the directional / \\ (read as single); branches; ring closures 0-9 and %nn with an optional bond on
-either side; '.' between components. Text after the first space, tab or line break is the title and is ignored.
-Chirality marks and atom classes are read and ignored (no stereo is kept). REFUSED BY NAME (the status codes below):
-the quadruple bond '$', the wildcard '*', any other element, chirality forms other than @ / @@, a branch or ring
-bond with no atom, unbalanced branches, unclosed rings, a ring bond whose two bond symbols differ, a ring closing
-on its own atom, two bonds between one pair of atoms, branches nested deeper than SMILES_MAX_DEPTH.
+WHAT IS READ (the OpenSMILES specification, opensmiles.org, section 3): the organic subset (B C N O P S F Cl Br I and
+aromatic b c n o p s) with implicit hydrogens; bracket atoms [isotope symbol chirality H-count charge :class] over the
+118 elements (aromatic b c n o p s se as, the specification's list); the wildcard '*', bare or in brackets: atomic
+number 0, no weight, no hydrogen but the ones it states, and on a ring beside aromatic atoms whatever lets that ring
+be aromatic; bonds - = # $ : and the directional / \\ (read as single: no double-bond stereo is kept); branches; ring
+closures 0-9 and %nn with an optional bond on either side; '.' between components; the tetrahedral marks @ @@ @TH1
+@TH2 (THE HANDEDNESS below). Text after the first space, tab or line break is the title and is ignored; atom classes
+are read and ignored. REFUSED BY NAME (the status codes below): the other chirality classes (@AL @SP @TB @OH), a
+branch or ring bond with no atom, unbalanced branches, unclosed rings, a ring bond whose two bond symbols differ, a
+ring closing on its own atom, two bonds between one pair of atoms, branches nested deeper than SMILES_MAX_DEPTH.
+
+THE HANDEDNESS: a mark says how a centre's neighbours turn in the order they are written: the atom before it, its
+bracket hydrogen, its ring-closure digits, its branches; a centre with nothing before it is seen from its hydrogen. The
+record says it in the order of the bonds (chem/graph.mojo chirality[A]), and the two orders differ only by a ring digit
+that OPENS at the centre: its bond is made when the ring closes, after neighbours written later. Each such neighbour
+turns the mark over once (`_turn`). The hydrogen, or the lone pair of a centre of three bonds, moves from its written
+place to last: past two neighbours after an atom before it (no turn), past three without one (one turn:
+`chirality_item`). A mark on an atom that has no four directions, or two hydrogens, is dropped.
 
 TWO PASSES, THE SAME FUNCTION: `smiles_body(fill=False)` counts a molecule's atoms and bonds; the caller turns the
 counts into offsets; `smiles_body(fill=True)` writes the atoms and bonds at those offsets. Then, per molecule, in
-this order: `graph_check_item`, `prepare_item` (adjacency, ring bonds), `aromatic_fix_item` (an aromatic bond that
-lies on no ring becomes single: the bond between two aromatic rings written without a symbol, as RDKit's
-sanitisation leaves it), `implicit_h_item` (the organic subset's hydrogens), `kekulize_item` (the atoms written
+this order: `graph_check_item`, `prepare_item` (adjacency, ring bonds), `chirality_item`, `aromatic_fix_item` (an
+aromatic bond that lies on no ring becomes single: the bond between two aromatic rings written without a symbol, as
+RDKit's sanitisation leaves it), `implicit_h_item` (the organic subset's hydrogens), `kekulize_item` (the atoms written
 aromatic given single and double bonds, as RDKit's sanitisation kekulises; refused when impossible) and
 `aromaticity_item` (RDKit's aromaticity perception: a ring that is aromatic in RDKit's default model is read
 aromatic, however it was written).
@@ -34,7 +44,7 @@ Integers only; each molecule's words are a pure function of its own text.
 """
 from x_neighbors.fp_cells import IP, BP
 from chem.graph import (
-    GL, BOND_SINGLE, BOND_DOUBLE, BOND_TRIPLE, BOND_AROMATIC, elem_supported, elem_outer,
+    GL, BOND_SINGLE, BOND_DOUBLE, BOND_TRIPLE, BOND_QUADRUPLE, BOND_AROMATIC, elem_outer,
 )
 from chem.scan import LP
 from core.int_sort import sort_ints
@@ -58,12 +68,10 @@ comptime SM_RING_MISMATCH = 11
 comptime SM_UNCLOSED_RING = 12
 comptime SM_UNCLOSED_BRANCH = 13
 comptime SM_EMPTY = 14
-comptime SM_QUADRUPLE = 15
-comptime SM_WILDCARD = 16
-comptime SM_DUPLICATE_BOND = 17
-comptime SM_CHIRALITY = 18
-comptime SM_LONG = 19
-comptime SM_KEKULE = 20
+comptime SM_DUPLICATE_BOND = 15
+comptime SM_CHIRALITY = 16
+comptime SM_LONG = 17
+comptime SM_KEKULE = 18
 
 
 def smiles_status_text(code: Int) -> String:
@@ -71,7 +79,8 @@ def smiles_status_text(code: Int) -> String:
     if code == SM_UNEXPECTED:
         return "unexpected character"
     if code == SM_ELEMENT:
-        return "unsupported element (supported: H B C N O F Si P S Cl Se Br I)"
+        return ("not an element's symbol (outside brackets: B C N O P S F Cl Br I, aromatic b c n o p s, the wildcard *; "
+                + "any other element is written in brackets)")
     if code == SM_BRACKET:
         return "malformed bracket atom"
     if code == SM_BRANCH_START:
@@ -96,14 +105,10 @@ def smiles_status_text(code: Int) -> String:
         return "a branch is opened and never closed"
     if code == SM_EMPTY:
         return "no atom"
-    if code == SM_QUADRUPLE:
-        return "quadruple bonds ('$') are not supported"
-    if code == SM_WILDCARD:
-        return "the wildcard atom '*' is not supported"
     if code == SM_DUPLICATE_BOND:
         return "two bonds join the same pair of atoms"
     if code == SM_CHIRALITY:
-        return "only the chirality marks @ and @@ are read"
+        return "only the tetrahedral chirality marks @, @@, @TH1 and @TH2 are read"
     if code == SM_LONG:
         return "the molecule has more than 2^31 - 1 atoms or bonds"
     if code == SM_KEKULE:
@@ -129,7 +134,7 @@ def _is_end(c: Int) -> Bool:
 
 @always_inline
 def _bond_symbol(c: Int) -> Int:
-    """The bond type of a bond character, 0 when it is not one ('$' is refused by the caller)."""
+    """The bond type of a bond character, 0 when it is not one."""
     if c == 45 or c == 47 or c == 92:  # - / \
         return BOND_SINGLE
     if c == 61:  # =
@@ -138,6 +143,8 @@ def _bond_symbol(c: Int) -> Int:
         return BOND_TRIPLE
     if c == 58:  # :
         return BOND_AROMATIC
+    if c == 36:  # $
+        return BOND_QUADRUPLE
     return 0
 
 
@@ -180,19 +187,33 @@ def _organic(c: Int, n: Int) -> Int:
     return 0
 
 
+def _element(c: Int, n: Int) -> Int:
+    """The atomic number of the symbol of characters c and n (n a space for a one-letter symbol), 0 when none: the
+    periodic table as data, two characters an element (IUPAC's 118 names)."""
+    var symbols: StaticString = (
+        "H HeLiBeB C N O F NeNaMgAlSiP S ClArK CaScTiV CrMnFeCoNiCuZnGaGeAsSeBrKrRbSrY ZrNbMoTcRuRhPdAgCdInSnSbTeI Xe"
+        "CsBaLaCePrNdPmSmEuGdTbDyHoErTmYbLuHfTaW ReOsIrPtAuHgTlPbBiPoAtRn"
+        "FrRaAcThPaU NpPuAmCmBkCfEsFmMdNoLrRfDbSgBhHsMtDsRgCnNhFlMcLvTsOg"
+    )
+    var table = symbols.as_bytes()
+    for k in range(118):  # small-loop(the elements)
+        if Int(table[2 * k]) == c and Int(table[2 * k + 1]) == n:
+            return k + 1
+    return 0
+
+
 @always_inline
 def _bracket_symbol(c: Int, n: Int) -> Int:
-    """The element symbol at the start of a bracket atom: atomic number * 4 + aromatic * 2 + width - 1, 0 when none."""
-    if c == 67 and n == 108:
-        return 17 * 4 + 1  # Cl
-    if c == 66 and n == 114:
-        return 35 * 4 + 1  # Br
-    if c == 83 and n == 105:
-        return 14 * 4 + 1  # Si
-    if c == 83 and n == 101:
-        return 34 * 4 + 1  # Se
-    if c == 115 and n == 101:
-        return 34 * 4 + 2 + 1  # se
+    """The symbol at the start of a bracket atom: atomic number * 4 + aromatic * 2 + width - 1 (0 for the wildcard '*'),
+    -1 when none. A capital followed by a small letter is a two-letter symbol whenever the two are one."""
+    if _is_lower(n):
+        var z = _element(c, n)
+        if z != 0:
+            return z * 4 + 1
+        if c == 115 and n == 101:
+            return 34 * 4 + 2 + 1  # se
+        if c == 97 and n == 115:
+            return 33 * 4 + 2 + 1  # as
     if c == 72:
         return 1 * 4  # H
     if c == 66:
@@ -223,7 +244,10 @@ def _bracket_symbol(c: Int, n: Int) -> Int:
         return 15 * 4 + 2
     if c == 115:
         return 16 * 4 + 2
-    return 0
+    if c == 42:  # *
+        return 0
+    var one = _element(c, 32)  # K V Y W U
+    return one * 4 if one != 0 else -1
 
 
 @always_inline
@@ -245,7 +269,8 @@ def _add_bond(
     fill: Bool, g: IP, l: GL, link: IP, atom_base: Int, bond_base: Int, nb: Int, u: Int, v: Int, sym: Int,
 ) -> Bool:
     """Bond nb of the molecule between its atoms u and v (local indices); `sym` 0 is the implicit bond: aromatic
-    between two aromatic atoms, else single. False when the pair is already bonded (fill pass only).
+    between two aromatic atoms or an aromatic atom and a wildcard (single again off every ring: `aromatic_fix_item`),
+    else single. False when the pair is already bonded (fill pass only).
 
     `link` (fill pass): each atom's bonds as a list, newest first: link[atom] the atom's last bond (-1: none), and
     link[l.a + 2 e] / link[l.a + 2 e + 1] the next bond of bond e's first / second atom. SAFE INPUT (w462a,
@@ -271,7 +296,14 @@ def _add_bond(
         b = Int(link[unsafe_offset=l.a + 2 * b + (0 if p == gv else 1)])
     var t = sym
     if t == 0:
-        t = BOND_AROMATIC if (Int(g[unsafe_offset=l.arom() + gu]) != 0 and Int(g[unsafe_offset=l.arom() + gv]) != 0) else BOND_SINGLE
+        t = BOND_SINGLE
+        var fu = Int(g[unsafe_offset=l.arom() + gu]) != 0
+        var fv = Int(g[unsafe_offset=l.arom() + gv]) != 0
+        if fu and fv:
+            t = BOND_AROMATIC
+        elif fu or fv:
+            if Int(g[unsafe_offset=l.z() + (gv if fu else gu)]) == 0:
+                t = BOND_AROMATIC
     var e = bond_base + nb
     g[unsafe_offset=l.bb() + e] = Int32(gu)
     g[unsafe_offset=l.be() + e] = Int32(gv)
@@ -283,14 +315,43 @@ def _add_bond(
     return True
 
 
+def _turn(g: IP, l: GL, atom: Int, x: Int, at: Int, ring_atom: Array[Int32, SMILES_RINGS],
+          ring_pos: Array[Int32, SMILES_RINGS]):
+    """A bond is made at the marked centre `atom` (its global index; x its local one), written at text position `at`:
+    each ring digit still open at the centre and written before it will get a later bond, so it turns the mark over
+    once (module docstring, THE HANDEDNESS)."""
+    var word = Int(g[unsafe_offset=l.chi() + atom]) - 1
+    for r in range(SMILES_RINGS):  # small-loop(the ring numbers)
+        if Int(ring_atom[r]) == x and Int(ring_pos[r]) < at:
+            word = word ^ 1
+    g[unsafe_offset=l.chi() + atom] = Int32(word + 1)
+
+
+def chirality_item(m: Int, g: IP, w: IP, l: GL):
+    """Molecule m's marks as written (`smiles_body`: 1 '@', 2 '@@', and 2 more for a centre with no atom before it) into
+    the record's words, after `prepare_item` (module docstring, THE HANDEDNESS)."""
+    for a in range(Int(g[unsafe_offset=l.atom_ptr() + m]), Int(g[unsafe_offset=l.atom_ptr() + m + 1])):
+        var word = Int(g[unsafe_offset=l.chi() + a])
+        if word == 0:
+            continue
+        var bonds = Int(w[unsafe_offset=l.nhi() + a]) - Int(w[unsafe_offset=l.nlo() + a])
+        var hs = Int(g[unsafe_offset=l.hs() + a])
+        if hs > 1 or not (bonds == 3 or (bonds == 4 and hs == 0)):
+            word = 0
+        elif word > 2:
+            word = word - 2 if bonds == 4 else 5 - word
+        g[unsafe_offset=l.chi() + a] = Int32(word)
+
+
 def smiles_body(
     m: Int, text: BP, offs: LP, fill: Bool, g: IP, l: GL, link: IP, stat: IP,
 ) -> Int:
     """Read molecule m: its text is bytes [offs[m], offs[m + 1]). Count pass (`fill` False): stat[4m + 2] and
     stat[4m + 3] get its atom and bond counts. Fill pass: the atoms at atom_ptr[m] on and the bonds at bond_ptr[m]
-    on are written (num_hs -1 for an organic-subset atom, whose hydrogens `implicit_h_item` sets). `link` (fill pass
-    only): the per-atom bond lists of `_add_bond` (l.a + 2 l.b words), every word -1 on entry. Returns the status
-    code; on a refusal stat[4m] is the code and stat[4m + 1] its byte position in the string."""
+    on are written (num_hs -1 for an organic-subset atom, whose hydrogens `implicit_h_item` sets; the chirality as
+    `chirality_item` reads it). `link` (fill pass only): the per-atom bond lists of `_add_bond` (l.a + 2 l.b words),
+    every word -1 on entry. Returns the status code; on a refusal stat[4m] is the code and stat[4m + 1] its byte
+    position in the string."""
     var lo = Int(offs[unsafe_offset=m])
     var end = Int(offs[unsafe_offset=m + 1])
     stat[unsafe_offset=4 * m] = 0
@@ -300,6 +361,8 @@ def smiles_body(
     var stack = Array[Int32, SMILES_MAX_DEPTH](fill=Int32(-1))
     var ring_atom = Array[Int32, SMILES_RINGS](fill=Int32(-1))
     var ring_sym = Array[Int32, SMILES_RINGS](fill=Int32(0))
+    var ring_pos = Array[Int32, SMILES_RINGS](fill=Int32(0))  # where each open digit was written
+    var marked = False  # a chirality mark was read (fill pass)
     var open_rings = 0
     var depth = 0
     var na = 0
@@ -330,10 +393,6 @@ def smiles_body(
             prev = Int(stack[depth])
             pos += 1
             continue
-        if c == 36:  # $
-            return _fail(stat, m, SM_QUADRUPLE, pos, lo)
-        if c == 42:  # *
-            return _fail(stat, m, SM_WILDCARD, pos, lo)
         var sym = _bond_symbol(c)
         if sym != 0:
             if have_pend:
@@ -365,6 +424,7 @@ def smiles_body(
             if Int(ring_atom[r]) < 0:
                 ring_atom[r] = Int32(prev)
                 ring_sym[r] = Int32(pend)
+                ring_pos[r] = Int32(pos - lo)
                 open_rings += 1
             else:
                 var other = Int(ring_atom[r])
@@ -377,6 +437,11 @@ def smiles_body(
                 if not _add_bond(fill, g, l, link, atom_base, bond_base, nb, other, prev, s):
                     return _fail(stat, m, SM_DUPLICATE_BOND, pos - 1, lo)
                 nb += 1
+                if marked:
+                    if Int(g[unsafe_offset=l.chi() + atom_base + other]) != 0:
+                        _turn(g, l, atom_base + other, other, Int(ring_pos[r]), ring_atom, ring_pos)
+                    if open_rings > 1 and Int(g[unsafe_offset=l.chi() + atom_base + prev]) != 0:
+                        _turn(g, l, atom_base + prev, prev, pos - lo, ring_atom, ring_pos)
                 ring_atom[r] = -1
                 ring_sym[r] = 0
                 open_rings -= 1
@@ -389,6 +454,7 @@ def smiles_body(
         var chg = 0
         var hs = -1
         var iso = 0
+        var chi = 0
         if c == 91:  # [
             var p = pos + 1
             while p < end and _is_digit(Int(text[unsafe_offset=p])):
@@ -397,17 +463,24 @@ def smiles_body(
                     return _fail(stat, m, SM_BRACKET, p, lo)
                 p += 1
             var code = _bracket_symbol(_at(text, p, end), _at(text, p + 1, end))
-            if code == 0:
+            if code < 0:
                 return _fail(stat, m, SM_ELEMENT, p, lo)
             z = code // 4
             arom = (code // 2) % 2
             p += code % 2 + 1
             if _at(text, p, end) == 64:  # @
                 p += 1
+                chi = 1
                 if _at(text, p, end) == 64:
                     p += 1
+                    chi = 2
+                elif _at(text, p, end) == 84 and _at(text, p + 1, end) == 72:  # @TH1 is @, @TH2 is @@
+                    chi = _at(text, p + 2, end) - 48
+                    if chi != 1 and chi != 2:
+                        return _fail(stat, m, SM_CHIRALITY, p, lo)
+                    p += 3
                 var after = _at(text, p, end)
-                if after >= 65 and after <= 90 and after != 72:  # @TH1, @SP1, @AL1, @OH1: not read
+                if after >= 65 and after <= 90 and after != 72:  # @SP1, @AL1, @TB1, @OH1: not read
                     return _fail(stat, m, SM_CHIRALITY, p, lo)
             hs = 0
             if _at(text, p, end) == 72:  # H
@@ -446,12 +519,12 @@ def smiles_body(
             if code == 0:
                 if c >= 65 and c <= 90 or _is_lower(c):
                     return _fail(stat, m, SM_ELEMENT, pos, lo)
-                return _fail(stat, m, SM_UNEXPECTED, pos, lo)
+                if c != 42:
+                    return _fail(stat, m, SM_UNEXPECTED, pos, lo)
+                hs = 0  # '*': atomic number 0, no hydrogen
             z = code // 4
             arom = (code // 2) % 2
             pos += code % 2 + 1
-        if not elem_supported(z):
-            return _fail(stat, m, SM_ELEMENT, pos - 1, lo)
         if fill:
             var ga = atom_base + na
             g[unsafe_offset=l.z() + ga] = Int32(z)
@@ -459,10 +532,15 @@ def smiles_body(
             g[unsafe_offset=l.arom() + ga] = Int32(arom)
             g[unsafe_offset=l.hs() + ga] = Int32(hs)
             g[unsafe_offset=l.iso() + ga] = Int32(iso)
+            if chi != 0:
+                marked = True
+                g[unsafe_offset=l.chi() + ga] = Int32(chi if prev >= 0 else chi + 2)
         if prev >= 0:
             if not _add_bond(fill, g, l, link, atom_base, bond_base, nb, prev, na, pend):
                 return _fail(stat, m, SM_DUPLICATE_BOND, pos - 1, lo)
             nb += 1
+            if marked and open_rings > 0 and Int(g[unsafe_offset=l.chi() + atom_base + prev]) != 0:
+                _turn(g, l, atom_base + prev, prev, pos - lo, ring_atom, ring_pos)
         elif have_pend:
             return _fail(stat, m, SM_DANGLING_BOND, pos - 1, lo)
         pend = 0
@@ -521,12 +599,7 @@ def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
         var s = 0
         for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
             var t = Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])])
-            if t == BOND_DOUBLE:
-                s += 2
-            elif t == BOND_TRIPLE:
-                s += 3
-            else:
-                s += 1
+            s += t if t <= BOND_QUADRUPLE else 1  # a bond type is its order, but the aromatic one
         var z = Int(g[unsafe_offset=l.z() + a])
         var aromatic = Int(g[unsafe_offset=l.arom() + a]) != 0
         if aromatic:
@@ -570,9 +643,11 @@ comptime KEK_BACKTRACKS = 4096
 
 @always_inline
 def _kek_valence(z: Int, k: Int) -> Int:
-    """The k-th normal valence of an element written aromatic (Se as S), 0 past its last."""
+    """The k-th normal valence of an element written aromatic (Se as S, As as P), 0 past its last."""
     if z == 34:
         return _valence(16, k)
+    if z == 33:
+        return _valence(15, k)
     if z == 14:
         return 4 if k == 0 else 0
     return _valence(z, k)
@@ -602,12 +677,7 @@ def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
         for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
             var t = Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])])
             degree += 1
-            if t == BOND_DOUBLE:
-                sbo += 2
-            elif t == BOND_TRIPLE:
-                sbo += 3
-            else:
-                sbo += 1
+            sbo += t if t <= BOND_QUADRUPLE else 1
         var z = Int(g[unsafe_offset=l.z() + a])
         var shift = Int(g[unsafe_offset=l.chg() + a])
         if z == 5 or (z == 6 and shift > 0):
@@ -661,7 +731,8 @@ def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
         while k < Int(w[unsafe_offset=l.nhi() + a0 + x]):  # small-loop(degree <= MAX_DEGREE)
             var e = Int(w[unsafe_offset=l.nbond() + k])
             var o = Int(w[unsafe_offset=l.natom() + k]) - a0
-            if was_arom[e - b0] and need[o] and mate[o] < 0 and o != x:
+            # a wildcard needs no double bond and may take one ('*' in c1*cccc1 stands for the n of pyridine)
+            if was_arom[e - b0] and mate[o] < 0 and o != x and (need[o] or Int(g[unsafe_offset=l.z() + a0 + o]) == 0):
                 mate[x] = e
                 mate[o] = e
                 stack_atom.append(x)
@@ -704,7 +775,8 @@ def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
 #   bond of the system is done (and after pairs when the system holds more than 300 rings); a subset counts only
 #   when its rings are connected through rings sharing exactly one bond (areRingsFused);
 # - the Huckel test (applyHuckel) on the atoms in one or two of the subset's rings: the donors' electrons sum to 2,
-#   or to at least 6 with sum - 2 a multiple of 4;
+#   or to at least 6 with sum - 2 a multiple of 4; a wildcard '*' gives 0 to 2 (1 with a double bond of a ring), and a
+#   ring of wildcards only is no candidate;
 # - the marking (markAtomsBondsArom): every bond in exactly ONE ring of an aromatic subset; a single or double one
 #   becomes aromatic with both its atoms. A bond shared by two rings that are aromatic only together (azulene's
 #   fusion bond) keeps its order, as RDKit's (the RDKit Book: "the fusing bonds here are not considered to be
@@ -745,6 +817,9 @@ comptime _DON_NONE = -1  # RDKit's NoElectronDonorType
 comptime _DON_VACANT = 0  # VacantElectronDonorType: gives 0
 comptime _DON_ONE = 1  # OneElectronDonorType
 comptime _DON_TWO = 2  # TwoElectronDonorType
+#: AnyElectronDonorType, a wildcard's: 0 to 2 electrons. One word past every sum of the others, so a subset's sum holds
+#: both the electrons given (the sum modulo it) and the wildcards that may give up to two each (the sum over it)
+comptime _DON_ANY = 1 << 20
 
 
 def _donor(g: IP, w: IP, l: GL, a: Int) -> Int:
@@ -757,7 +832,14 @@ def _donor(g: IP, w: IP, l: GL, a: Int) -> Int:
     var z = Int(g[unsafe_offset=l.z() + a])
     var dv = _default_valence(z)
     if dv <= 1:
-        return _DON_NONE
+        if z != 0:
+            return _DON_NONE
+        # a wildcard is whatever its ring needs; with a double bond of a ring it gives one electron
+        for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+            var e = Int(w[unsafe_offset=l.nbond() + k])
+            if Int(w[unsafe_offset=l.rbond() + e]) != 0 and Int(g[unsafe_offset=l.bt() + e]) != BOND_SINGLE:
+                return _DON_ONE
+        return _DON_ANY
     var degree = Int(g[unsafe_offset=l.hs() + a])
     var unsat = 0
     var ring_multiple = False
@@ -768,8 +850,8 @@ def _donor(g: IP, w: IP, l: GL, a: Int) -> Int:
         degree += 1
         if t == BOND_AROMATIC:
             return _DON_NONE
-        if t == BOND_DOUBLE or t == BOND_TRIPLE:
-            unsat += 1 if t == BOND_DOUBLE else 2
+        if t != BOND_SINGLE:
+            unsat += t - 1  # a bond type is its order
             if Int(w[unsafe_offset=l.rbond() + e]) != 0:
                 ring_multiple = True
             else:
@@ -815,11 +897,8 @@ def _candidate(g: IP, w: IP, l: GL, a: Int, donor: Int) -> Bool:
     var multiples = 0
     for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
         var t = Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])])
-        if t == BOND_DOUBLE:
-            total += 2
-            multiples += 1
-        elif t == BOND_TRIPLE:
-            total += 3
+        if t != BOND_SINGLE and t != BOND_AROMATIC:
+            total += t  # a bond type is its order
             multiples += 1
         else:
             total += 1
@@ -1149,6 +1228,13 @@ def aromaticity_item(m: Int, g: IP, w: IP, l: GL):
                 cand[a - a0] = _candidate(g, w, l, a, d)
                 if not cand[a - a0]:
                     all_cand = False
+        if all_cand and Int(g[unsafe_offset=l.z() + Int(g[unsafe_offset=l.bb() + rings[r][0]])]) == 0:
+            # a wildcard: a ring of nothing else is not aromatic, whatever they stand for
+            all_cand = False
+            for i in range(size):
+                if (Int(g[unsafe_offset=l.z() + Int(g[unsafe_offset=l.bb() + rings[r][i]])]) != 0
+                        or Int(g[unsafe_offset=l.z() + Int(g[unsafe_offset=l.be() + rings[r][i]])]) != 0):
+                    all_cand = True
         if all_cand:
             members.append(r)
     var nr = len(members)
@@ -1241,7 +1327,11 @@ def aromaticity_item(m: Int, g: IP, w: IP, l: GL):
                                     if c == 2 or c == 4:
                                         electrons += max(edon[a - a0], 0)
                                     acount[a - a0] = 0
-                    if electrons == 2 or (electrons >= 6 and (electrons - 2) % 4 == 0):
+                    # the least and the most electrons: they differ by the wildcards' (_DON_ANY); applyHuckel: a most
+                    # of 2, or one of at least 6 with some 4 n + 2 between the two
+                    var least = electrons % _DON_ANY
+                    var most = least + 2 * (electrons // _DON_ANY)
+                    if most == 2 or (most >= 6 and most - (most - 2) % 4 >= least):
                         # markAtomsBondsArom: the bonds in exactly one of the subset's rings
                         for i in range(cur):  # small-loop(the subset's rings, at most 6)
                             var ri = members[ids[i]]

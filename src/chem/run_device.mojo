@@ -5,6 +5,7 @@
 reads the request the door wrote (chem/run.mojo) and runs chem/chem_dev.mojo. Kept apart from chem/run.mojo so the
 CPU-only host binding imports no GPU module. Butina and MaxMin: p3 says where the fingerprints lie (CHEM_LENT_*)."""
 from chem.run import ChemRequest, RUN_MORGAN, RUN_PATH, RUN_DESC, RUN_BUTINA, RUN_MAXMIN
+from chem.run import MORGAN_CHIRAL, MORGAN_REDUNDANT
 from chem.chem_dev import dev_morgan, dev_paths, dev_descriptors, dev_butina, dev_maxmin
 
 
@@ -12,7 +13,10 @@ def run_device(address: Int, count: Int) raises:
     var r = ChemRequest.read(address, count)
     var l = r.layout()
     if r.op == RUN_MORGAN:
-        dev_morgan(r.graph, l, r.p0, r.p1, r.p2, r.p3, r.dst)
+        if r.p3 & MORGAN_CHIRAL != 0:
+            dev_morgan[True](r.graph, l, r.p0, r.p1, r.p2, r.p3 & MORGAN_REDUNDANT, r.dst)
+        else:
+            dev_morgan(r.graph, l, r.p0, r.p1, r.p2, r.p3, r.dst)
     elif r.op == RUN_PATH:
         dev_paths(r.graph, l, r.p0, r.p1, r.p2, r.p3, r.dst)
     elif r.op == RUN_DESC:
