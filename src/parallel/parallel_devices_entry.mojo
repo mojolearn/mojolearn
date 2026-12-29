@@ -94,7 +94,7 @@ from parallel.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted, 
 from parallel.parallel_classical_plan import pc_devices_admit
 from parallel.parallel_devices_shard import (
     devices_fit_forest, devices_fit_scaler, devices_fit_gpc, devices_rows_call, devices_fit_arima_split,
-    devices_fit_es_split, devices_series_call, devices_int_value, devices_param,
+    devices_fit_es_split, devices_series_call, devices_int_value, devices_param, devices_forest_unchanged,
 )
 from parallel.parallel_devices_kept import (
     devices_forest_predict, devices_neighbors_call, devices_ivf_search, devices_forest_class,
@@ -450,7 +450,9 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
           or name == "ExtraTreesRegressor"):
         # the tree-ID ranges split a one-target fit; a forest's fit reads no device plan, so a multi-output fit is
         # refused rather than fitted on one device (lane w520-d2a: w520-d2 ran it under a plan nothing read)
-        if not devices_fit_forest(entry, call, devices):
+        if devices_forest_unchanged(entry):
+            _plain_fit(entry, r)  # (a warm fit that grows no tree)
+        elif not devices_fit_forest(entry, call, devices):
             raise _several(name, "fit of several targets")
     elif name == "StandardScaler" or name == "MinMaxScaler":
         devices_fit_scaler(entry, call, devices)
