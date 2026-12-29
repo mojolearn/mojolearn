@@ -403,10 +403,10 @@ silently disarm the clause.
 | `w1084e_maxiter_1000` | MIRROR FIDELITY: `max_iterations` reverts to cuVS **25.08**'s literal `1000`, where 26.08 writes `10 * n_samples` at `:64` | section 4, the C2 row | `device == oracle` at the integer stage `spectral.lanczos.config`, every fixture |
 | `w1084e_eig_sweep_cap` | the CHOSEN bound C4 drops the Jacobi cap to 1 sweep | section 4, C4 and seam J6 | `check_tsolve_against_float64_jacobi`, which calls `symmetric_eig_host` itself |
 | `w1084e_eig_tie_reverse` | the stable tie order of section 3 is reversed | section 3, the tie rule | `check_tsolve_tie_order_is_stable` |
+| `w1084ea_eig_rotate_unfused` | seam J4 becomes NR's four roundings | section 5.3 J4 | `check_tsolve_rotation_is_fused`, one pair worked by hand (`check_spectral_ring_exact`, which caught it in 2026-08, no longer runs `symmetric_eig_host` at Float32) |
 
-Two arms are gone (lane w1084e): seam J4 with NR's four roundings, whose gate
-(`check_spectral_ring_exact`) no longer runs `symmetric_eig_host` at Float32, and
-the host norms' `std.math.sqrt`, inert on a host with a correctly rounded `sqrt`.
+One arm is gone (lane w1084e): the host norms' `std.math.sqrt`. `identical_sqrt` is the correctly rounded root and
+so is the hardware's on every host this library builds for, so the two give the same word for every input.
 
 **Why each single-fixture arm needs its fixture:**
 

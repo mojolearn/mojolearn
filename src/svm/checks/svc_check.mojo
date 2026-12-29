@@ -75,10 +75,10 @@ against checks/native_tests/svc_check.mojo; each was a `-D MOJOLEARN_SVM_SABOTAG
     w1084e_arg_tie_high.patch           pinned_argreduce  must FAIL on F3 and Z
     w1084e_fmax_nokey.patch             smoblocksolve     must FAIL on Z order A
     w1084e_fmax_hwmax_swap.patch        smoblocksolve     must FAIL on Z order A
-
-Two defines went without a patch (lane w1084e): NO_FTZ (the f update stored without `ftz`), which no recorded run
-of these gates ever failed (18 of 18 on Apple, whose hardware flushes), and FMAX_HWMAX (`max(mine, other)`), the
-same hardware-max fold as fmax_hwmax_swap with the operands in the order Apple's `max` hides.
+    w1084ea_fmax_hwmax.patch            smoblocksolve     must FAIL on Z order A on NVIDIA and AMD; Apple's `max`
+                                        takes its second operand at a +0 / -0 tie and gives the right zero there
+    w1084ea_update_f_no_flush.patch     smosolver.mojo    must FAIL checks/native_tests/svm_update_f_flush.mojo on
+                                        NVIDIA and AMD (these gates hold no subnormal f; Apple's hardware flushes)
 """
 
 from std.math import inf

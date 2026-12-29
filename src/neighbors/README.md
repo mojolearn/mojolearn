@@ -46,10 +46,12 @@ FMA chain without the flush; every other tile keeps the flushed chain. The
 bits are equal by the proof written above `vector_exponent_admission_kernel`.
 Measured NEUTRAL on the H100 on 2026-09-11 (400k x 4k x d32, three
 interleaved pairs): request k10 23.65 to 23.85 ms and k15 26.24 to 26.19 ms,
-distance class 15.31 to 15.41 ms. So kernel-matrix row
-`knn_distance_exact_chain_for` is OFF on every column and the path is opt-in
-through `-D MOJOLEARN_EXPERIMENTAL_KNN_EXACT_CHAIN=1`;
-`-D MOJOLEARN_KNN_IDENTICAL_FLUSHED_CHAIN=1` forces the flushed chain. Evidence:
+distance class 15.31 to 15.41 ms. Since 2026-09-17 kernel-matrix row
+`knn_distance_exact_chain_for` is ON where the shared-memory tile
+(DEVIATION 3000) runs, NVIDIA and AMD, which admits per block; it is off on the
+other columns. `-D MOJOLEARN_KNN_IDENTICAL_FLUSHED_CHAIN=1` forces the flushed
+chain. Its fault arm is `checks/sabotage/w1084ea_knn_exact_chain_bit.patch`,
+the tile's `checks/sabotage/w1084ea_knn_smem_tile_bit.patch`. Evidence:
 `bench/results/knn_speed_2026-09-11/`.
 
 DEVIATION 2631 (2026-09-11, lane/knn-finish): the wider NVIDIA query tile,

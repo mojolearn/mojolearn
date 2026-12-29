@@ -34,6 +34,13 @@ So the driver adds no new arithmetic path: it runs `HDBSCAN.fit` in a
 cooperative worker whose pool sets both switches, behind a
 `hdbscan_rows_parallel_available` flag.
 
+## Reach, not only output
+
+Equal outputs do not show the rows moved. The fault arms `w1084ea-knn-owner-row-early` and
+`w1084ea-pairwise-owner-row-early` (`tools/identity_lanes/coverage_sabotage.tsv`) make later owners of the
+neighbor and of the distance rows read their query rows one row early; the verify's multi-driver check must
+refuse the tests they name.
+
 ## Gates
 
 `tools/parallel_hdbscan_check.py` fits five configurations (5 to 1024 rows,

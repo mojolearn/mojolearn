@@ -1,0 +1,11 @@
+--- a/cluster/multi_gpu.mojo
++++ b/cluster/multi_gpu.mojo
+@@ -82,7 +82,7 @@
+         var begin = (tiles * rank // active) * mblk
+         var end = min(n_samples, (tiles * (rank + 1) // active) * mblk)
+         var rows = end - begin
+-        var source = begin
++        var source = begin - 1 if rank > 0 else begin  # SABOTAGE w1084ea-kmeans-owner-row-early (was -D MOJOLEARN_KMEANS_PARALLEL_SABOTAGE)
+         var device = driver_device_ctx(dplan, rank)
+         var sx = device.enqueue_create_buffer[DType.float32](rows * n_features)
+         var sxn = device.enqueue_create_buffer[DType.float32](rows)

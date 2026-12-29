@@ -1,0 +1,9 @@
+--- a/svm/impl/smosolver.mojo
++++ b/svm/impl/smosolver.mojo
+@@ -321,5 +321,5 @@
+                 )
+             )
+         var p = Int(offset_in) + i
+-        f.unsafe_store(p, ftz(f.unsafe_load(p) + acc))
++        f.unsafe_store(p, f.unsafe_load(p) + acc)  # SABOTAGE w1084ea-update-f-no-flush (was -D MOJOLEARN_SVM_SABOTAGE_NO_FTZ): a subnormal f stored as it is
+

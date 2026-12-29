@@ -1,0 +1,11 @@
+--- a/glm/impl/qn/multi_gpu.mojo
++++ b/glm/impl/qn/multi_gpu.mojo
+@@ -93,7 +93,7 @@
+         var first = columns * rank // active
+         var width = columns * (rank + 1) // active - first
+         var cells = rows * width
+-        var source = first
++        var source = first - 1 if rank > 0 else first  # SABOTAGE w1084ea-gradient-owner-column-early (was -D MOJOLEARN_GLM_PARALLEL_SABOTAGE)
+         var packed = ctx.enqueue_create_buffer[DType.float32](cells)
+         ctx.enqueue_function[copy_columns_kernel[False]](x.unsafe_ptr(), packed.unsafe_ptr(),
+             Int32(columns), Int32(source), Int32(width), Int32(cells),

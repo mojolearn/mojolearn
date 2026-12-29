@@ -87,6 +87,7 @@ carries the full table). Each must FAIL:
                                 (measured: all six fixtures, 1 stage, 0 cells)
     w1084e_eig_sweep_cap        check_tsolve_against_float64_jacobi
     w1084e_eig_tie_reverse      check_tsolve_tie_order_is_stable
+    w1084ea_eig_rotate_unfused  check_tsolve_rotation_is_fused
 """
 
 from std.math import sqrt
@@ -116,7 +117,7 @@ from spectral.checks.spectral_oracle import (
     host_laplacian,
     oracle_embedding,
 )
-from spectral.checks.symmetric_eig_host import pin_column_signs, symmetric_eig_host
+from spectral.checks.symmetric_eig_host import _rotate, pin_column_signs, symmetric_eig_host
 from spectral.impl.cluster.detail.spectral import (
     SpectralClusteringParams,
     fit_predict_dataset,
@@ -330,6 +331,23 @@ def check_tsolve_tie_order_is_stable() raises:
         " order, the DEVIATION 778 tie rule, which no other check in this"
         " lane can see"
     )
+
+
+def check_tsolve_rotation_is_fused() raises:
+    """Seam J4 (DEVIATION 781): the Jacobi rotation rounds twice an entry, not four times.
+
+    By hand, on the pair g = 1 + 2^-12, h = -(1 + 2^-11) with tau = g and s = 2. The exact g tau is
+    1 + 2^-11 + 2^-24, so h + g tau is 2^-24, which the fused step keeps: g becomes g - 2 x 2^-24 =
+    1 + 2^-12 - 2^-23, a float32 number. Rounded on its own, g tau is a tie at half of 2^-23 and goes to the even
+    1 + 2^-11: the sum is then 0 and g stays 1 + 2^-12 (the arm w1084ea_eig_rotate_unfused).
+    """
+    var g = bitcast[DType.float32](UInt32(0x3F800800))
+    var pair: List[Float32] = [g, bitcast[DType.float32](UInt32(0xBF801000))]
+    _rotate(pair.unsafe_ptr(), 2, 0, 0, 0, 1, Float32(2.0), g)
+    if _bits(pair[0]) != UInt32(0x3F8007FF):
+        raise Error("the Jacobi rotation (seam J4): g is " + _hex32(pair[0]) + ", by hand 0x3f8007ff (two roundings);"
+            + " 0x3f800800 is four")
+    print("check_tsolve_rotation_is_fused OK: the pair (1 + 2^-12, -(1 + 2^-11)) turned with two roundings an entry")
 
 
 def check_vacuous_control_fires() raises:
@@ -1472,6 +1490,7 @@ def main() raises:
     check_tsolve_against_float64_jacobi()
     check_tsolve_sign_pin_skips_signed_zero()
     check_tsolve_tie_order_is_stable()
+    check_tsolve_rotation_is_fused()
     check_vacuous_control_fires()
     check_oracle_dot_is_the_gemm_contract()
     check_spectral_ring_exact()

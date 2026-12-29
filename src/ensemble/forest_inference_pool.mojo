@@ -137,7 +137,7 @@ def forest_owner_gather_kernel(
     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],
     leaves: MutPointer[Float32, MutAnyOrigin], tmap: MutPointer[Int32, MutAnyOrigin],
     loff: MutPointer[Int32, MutAnyOrigin], local_trees_in: Int32, local_nodes_in: Int32,
-    outputs_in: Int32, rank_in: Int32,
+    outputs_in: Int32,
     out_col: MutPointer[Int32, MutAnyOrigin], out_thr: MutPointer[Float32, MutAnyOrigin],
     out_left: MutPointer[Int32, MutAnyOrigin], out_leaf: MutPointer[Float32, MutAnyOrigin],
 ):
@@ -273,7 +273,7 @@ struct ForestGroveOwner(Movable):
         self.ctx = driver_device_ctx_on(device, seen)
         self.key = driver_key(own)
 
-    def load_groves(mut self, mut flat: _ForestFlat, plan: _GrovePlan, rank: Int,
+    def load_groves(mut self, mut flat: _ForestFlat, plan: _GrovePlan,
         outputs: Int, features: Int) raises:
         """Gather the planned groves out of the full model resident on this
         owner's device (`flat`) into compact buffers, then validate (and,
@@ -317,7 +317,7 @@ struct ForestGroveOwner(Movable):
                 self.ctx.value().enqueue_function[forest_owner_gather_kernel](
                     flat.off.unsafe_ptr(), flat.col.unsafe_ptr(), flat.thr.unsafe_ptr(),
                     flat.left.unsafe_ptr(), flat.leaf.unsafe_ptr(), tmap.unsafe_ptr(),
-                    loff.unsafe_ptr(), Int32(t), Int32(n), Int32(outputs), Int32(rank),
+                    loff.unsafe_ptr(), Int32(t), Int32(n), Int32(outputs),
                     gcol.unsafe_ptr(), gthr.unsafe_ptr(), gleft.unsafe_ptr(), gleaf.unsafe_ptr(),
                     grid_dim=(n + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB,
                     block_dim=FOREST_FINITE_TPB,
@@ -504,13 +504,13 @@ struct PooledForest(Movable):
         _ = dsz^
         _ = hsz^
         var plan0 = _GrovePlan(0, assignments, self.trees)
-        self.owners[0].load_groves(flat0, plan0, 0, outputs, features)
+        self.owners[0].load_groves(flat0, plan0, outputs, features)
         self.owners[0].ctx.value().synchronize()
         _ = flat0^
         for rank in range(1, active):  # small-loop(active: owner devices, at most 32): one upload and one gather per owner device
             var plan = _GrovePlan(rank, assignments, self.trees)
             var flat = _ForestFlat(self.owners[rank].ctx.value(), offsets, columns, thresholds, left, leaves)
-            self.owners[rank].load_groves(flat, plan, rank, outputs, features)
+            self.owners[rank].load_groves(flat, plan, outputs, features)
             self.owners[rank].ctx.value().synchronize()
             _ = flat^
 

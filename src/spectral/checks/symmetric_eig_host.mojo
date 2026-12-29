@@ -77,11 +77,11 @@ from checks.numerics import ftz, identical_mul_add, identical_sqrt
 
 # THE FAULT ARMS are patches under spectral/checks/sabotage/, each of which must
 # fail spectral/checks/spectral_check.mojo: w1084e_eig_sweep_cap (1 sweep for 60;
-# check_tsolve_against_float64_jacobi) and w1084e_eig_tie_reverse
-# (check_tsolve_tie_order_is_stable). NR's four roundings in `ROTATE` failed the
-# ring's closed form in 2026-08; since both columns solve the Float32 projected
-# matrix by x_decomp's rounds that gate no longer runs this routine, and the arm
-# is deleted (lane w1084e).
+# check_tsolve_against_float64_jacobi), w1084e_eig_tie_reverse
+# (check_tsolve_tie_order_is_stable) and w1084ea_eig_rotate_unfused (NR's four
+# roundings in `ROTATE`; check_tsolve_rotation_is_fused). The ring's closed form,
+# which caught the last one in 2026-08, no longer runs this routine: both columns
+# solve the Float32 projected matrix by x_decomp's rounds.
 
 
 # ---------------------------------------------------------------------------

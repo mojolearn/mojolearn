@@ -49,8 +49,8 @@ binding (`bindings/_mojolearn_forest_host.mojo`) runs this engine for a
 `-parallel-groves-1` archive, as the rf and trees host families already
 did for a GPU class on a CPU-only install.
 
-THE FAULT ARM (ensemble/sabotage/w1084e_groves_divisor_host.patch) divides
-the fold by `trees + 1`.
+THE FAULT ARMS (ensemble/sabotage/): w1084e_groves_divisor_host divides the fold
+by `trees + 1`; w1084ea_host_groves_left_fold adds the lanes in lane order.
 """
 from core.host_parallel import host_parallelize
 from std.memory import bitcast, ArcPointer

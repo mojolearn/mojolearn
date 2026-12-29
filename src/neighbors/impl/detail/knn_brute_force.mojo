@@ -137,9 +137,9 @@ from neighbors.checks.smem_distance_tile import (
 # DEVIATION 2629 (kernel-matrix row `knn_distance_exact_chain_for`): the
 # transposed register-tile distance admits tiles whose request-local exponent
 # metadata proves the per-step flush is the identity to the unflushed chain.
-# OPT-IN ONLY (`-D MOJOLEARN_EXPERIMENTAL_KNN_EXACT_CHAIN=1`): measured neutral
-# on the H100 2026-09-11 with every output bit equal, so the row is off and
-# this build folds to the pre-2629 path.
+# ON where the shared-memory tile runs (NVIDIA and AMD, 2026-09-17: that tile
+# admits per block); on the register tile alone it was measured neutral on the
+# H100 2026-09-11, so every other column folds to the pre-2629 path.
 comptime KNN_EXACT_CHAIN = knn_distance_exact_chain_for[
     TARGET_COLUMN, GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 ]()

@@ -37,6 +37,11 @@ parts)`, which `_run_reference` catches and hashes.
 
 ## The seventeen build defines
 
+(2026-12-28: the SVM, NEIGHBORS, KMEANS, GLM, DBSCAN, FOREST_POOL and HIERARCHY rows, and the GRAM define in
+`src/glm/blocked_moments_multi_gpu.mojo`, are patches now, the arms `w1084ea-*-owner-*` of
+`tools/identity_lanes/coverage_sabotage.tsv`: the same shift for every rank above 0, caught by the verify's
+multi-driver check, two ranks on one GPU.)
+
 | define | module(s) | lanes it is for |
 |---|---|---|
 | `MOJOLEARN_GBDT_PARALLEL_SABOTAGE` | `src/gbdt/methods/pointwise_multi_gpu.mojo`, `src/gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo` | `par-boosting`, `par-boosting-clf`, `par-boosting-reg`, `par-boosting-pointwise`, `par-border-types`, `par-feature-freq`, `par-ordered`, `par-ordered-rmse` |

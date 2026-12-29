@@ -36,3 +36,7 @@ checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084e_std_exp.patch	# co
 checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084e_arg_tie_high.patch	# column: gpu
 checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084e_fmax_nokey.patch	# column: gpu
 checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084e_fmax_hwmax_swap.patch	# column: gpu
+# the next two change nothing on the Apple GPU (its `max` takes the second operand at a +0 / -0 tie; its arithmetic
+# flushes subnormal numbers): caught on NVIDIA and AMD (audit w1084ea; were FMAX_HWMAX and NO_FTZ)
+checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084ea_fmax_hwmax.patch	# column: gpu
+checks/native_tests/svm_update_f_flush.mojo	svm/checks/sabotage/w1084ea_update_f_no_flush.patch	# column: gpu

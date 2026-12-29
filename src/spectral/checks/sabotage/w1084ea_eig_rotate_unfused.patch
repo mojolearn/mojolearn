@@ -1,0 +1,15 @@
+--- a/spectral/checks/symmetric_eig_host.mojo
++++ b/spectral/checks/symmetric_eig_host.mojo
+@@ -142,8 +142,8 @@
+     var kl = k * n + l
+     var g = a.unsafe_load(ij)
+     var h = a.unsafe_load(kl)
+-    var t1 = hflush[dt](hfma[dt](g, tau, h))  # h + g*tau
+-    a.unsafe_store(ij, hflush[dt](hfma[dt](-s, t1, g)))  # g - s*t1
+-    var t2 = hflush[dt](hfma[dt](-h, tau, g))  # g - h*tau
+-    a.unsafe_store(kl, hflush[dt](hfma[dt](s, t2, h)))  # h + s*t2
++    var t1 = hflush[dt](h + hflush[dt](g * tau))  # SABOTAGE w1084ea-eig-rotate-unfused (was -D MOJOLEARN_SPECTRAL_SABOTAGE_ROTATE_UNFUSED): four roundings for two
++    a.unsafe_store(ij, hflush[dt](g - hflush[dt](s * t1)))  # SABOTAGE w1084ea-eig-rotate-unfused
++    var t2 = hflush[dt](g - hflush[dt](h * tau))  # SABOTAGE w1084ea-eig-rotate-unfused
++    a.unsafe_store(kl, hflush[dt](h + hflush[dt](s * t2)))  # SABOTAGE w1084ea-eig-rotate-unfused
+
