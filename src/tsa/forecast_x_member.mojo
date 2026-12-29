@@ -427,7 +427,9 @@ def _croston_fit(slot: _SlotP, call: _CallP, forecast: Bool) raises:
     var estimator = _croston_name(slot[].kind)
     _whole(call, estimator)
     if call[].x.rows > 0:
-        raise Error("NotImplementedError: " + estimator + ": exogenous regressors are not supported")
+        # (statsforecast's Croston models declare `uses_exog = False` and never read the X they are given: refused, not ignored)
+        raise Error("ValueError: " + estimator + ": the model has no exogenous part, so X would change nothing: give X=None"
+            + " (ARIMA, VAR and GARCH take exogenous regressors)")
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member fits without sample weights")
     if not call[].y.given():

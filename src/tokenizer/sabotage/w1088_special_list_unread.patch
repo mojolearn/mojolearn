@@ -1,0 +1,12 @@
+diff --git a/tokenizer/tokenizer_schema.mojo b/tokenizer/tokenizer_schema.mojo
+--- a/tokenizer/tokenizer_schema.mojo
++++ b/tokenizer/tokenizer_schema.mojo
+@@ -77,7 +77,7 @@
+             _ = schema_hook_refuse(validate, "ValueError: " + p.name + ": '" + value.texts[k]
+                 + "' is not a special token of this tokenizer; its one special token is '<|endoftext|>'")
+             return
+-    schema_word_put(words, p.index, 1.0)
++    schema_word_put(words, p.index, 0.0)  # SABOTAGE w1088-special-list-unread
+
+
+ def tok_extra_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

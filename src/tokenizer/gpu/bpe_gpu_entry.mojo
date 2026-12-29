@@ -117,10 +117,10 @@ def bpe_gpu_handle_free(handle: Int) raises:
 
 
 def bpe_gpu_handle_encode(handle: Int, text_addr: Int, lengths_addr: Int, ids_addr: Int, counts_addr: Int,
-                          n_docs: Int, n: Int, cap: Int, allow: Bool) raises -> Int:
+                          n_docs: Int, n: Int, cap: Int, allow: Bool, refuse: Bool = False) raises -> Int:
     """TOK_GPU_OP_BPE_ENCODE: `bpe_gpu_encode_batch` (the binding's checks and words): the text
     uploaded once, every step on the device, ids (int32, back to back) and counts (int64) read back
-    once. Returns the id total."""
+    once. Returns the id total. `refuse`: a document that holds the special token raises."""
     var owner = _state(handle)
     if not owner[].tok or not owner[].table:
         raise Error("tokenizer gpu: the handle holds no tokenizer; bpe_gpu_load it")
@@ -144,14 +144,14 @@ def bpe_gpu_handle_encode(handle: Int, text_addr: Int, lengths_addr: Int, ids_ad
         raise Error("bpe_encode_batch: document lengths must sum to n_bytes " + String(n) + ", got 0 and "
             + String(Int(offs[n_docs])))
     if not owner[].ranks_rise:
-        return _host_encode_batch(owner[].tok.value(), text_address, offs, allow, ids_address, counts_address)
+        return _host_encode_batch(owner[].tok.value(), text_address, offs, allow, refuse, ids_address, counts_address)
     var eot_id = owner[].tok.value().eot_id()
     return bpe_gpu_encode_batch_into(owner[].table.value(), text_address, n, offs, allow, eot_id,
-                                     ids_address, counts_address)
+                                     ids_address, counts_address, refuse)
 
 
-def _host_encode_batch(tok: BpeTokenizer, text_address: Int, offs: List[Int64], allow: Bool, ids_address: Int,
-                       counts_address: Int) raises -> Int:
+def _host_encode_batch(tok: BpeTokenizer, text_address: Int, offs: List[Int64], allow: Bool, refuse: Bool,
+                       ids_address: Int, counts_address: Int) raises -> Int:
     """The documents encoded on the host's cores, each alone (the host column's body, impl/bpe.mojo's heap for a long
     word), for a table whose merges do not rank above the merges their parts need: the same ids and counts the device
     would write. Documents are shared among the workers by their order; each writes its ids at its own byte offset
@@ -169,7 +169,7 @@ def _host_encode_batch(tok: BpeTokenizer, text_address: Int, offs: List[Int64], 
     var failed_at = Int(failed.unsafe_ptr())
 
     def _documents(task: Int) {imm tok_at, imm offs_at, imm staged_at, imm counts_at, imm failed_at, imm tasks,
-                               imm n_docs, imm text_address, imm allow}:
+                               imm n_docs, imm text_address, imm allow, imm refuse}:
         var k = task
         while k < n_docs:  # small-loop(one worker's documents)
             var a = Int(offs_at[unsafe_offset=k])
@@ -179,7 +179,7 @@ def _host_encode_batch(tok: BpeTokenizer, text_address: Int, offs: List[Int64], 
                 var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=text_address + a)
                 for i in range(m):  # small-loop(one document's bytes: the copy)
                     doc.append(src[unsafe_offset=i])
-                var ids = tok_at[].encode_bytes(doc, allow)
+                var ids = tok_at[].encode_bytes(doc, allow, refuse)
                 counts_at[unsafe_offset=k] = len(ids)
                 for j in range(len(ids)):  # small-loop(one document's ids)
                     staged_at[unsafe_offset=a + j] = Int32(ids[j])

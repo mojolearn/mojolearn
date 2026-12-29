@@ -46,6 +46,7 @@ from sequence.forecast_interval import (  # the task weights
 )
 from sequence.ets_forms import OP_ETS_FORECAST_FORMS, OP_ETSF_FIRST, OP_ETSF_LAST, OP_ETS_SELECT
 from sequence.ets_paths import OP_ETS_PATH_BOUNDS, OP_ETS_PATHS
+from sequence.ets_wide import OP_ETS_WIDE
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
 from autograd.kernels.moe import OP_MOEB_HIDDEN_ACT
@@ -239,7 +240,7 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return 4 * max(a.i1, 1)
     elif OP == OP_ETS_SELECT:
         return max(a.i0, 1) + max(a.i1, 1) + 8 * max(a.i2, 1)
-    elif OP >= OP_ETSF_FIRST and OP <= OP_ETSF_LAST:
+    elif (OP >= OP_ETSF_FIRST and OP <= OP_ETSF_LAST) or OP == OP_ETS_WIDE:
         return _HEAVY
     # a path's steps (a normal draw, two logarithms or powers each), a step's sort of its paths' values
     elif OP == OP_ETS_PATHS:

@@ -1,0 +1,12 @@
+diff --git a/tokenizer/tokenizer_member.mojo b/tokenizer/tokenizer_member.mojo
+--- a/tokenizer/tokenizer_member.mojo
++++ b/tokenizer/tokenizer_member.mojo
+@@ -628,7 +628,7 @@
+     var o = _options(call)
+     var allow = o.word(TOK_O_ALLOW, 0.0) != 0.0
+     var disallowed = o.word(TOK_O_REFUSE, 2.0)
+-    var refuse = disallowed == 1.0 or (disallowed == 2.0 and not allow)
++    var refuse = disallowed == 1.0  # SABOTAGE w1088-special-not-refused: 'all' disallows nothing
+     var what = String("encode_batch") if query == TOK_Q_ENCODE_BATCH else (
+         String("encode_bytes") if query == TOK_Q_ENCODE_BYTES else String("text"))
+     var x = _x_bytes(call, what)

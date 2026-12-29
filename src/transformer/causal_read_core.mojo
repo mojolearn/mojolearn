@@ -8,20 +8,24 @@ door from its Python owner's words, the core from its typed records) and call th
 (transformer/causal_program_entry.mojo); these two functions are the decisions around the call. Once per read.
 
 THE DESCRIPTOR ITSELF, ONE BODY (lane causal-door, 2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md row 53): the read
-descriptor's layout (the head part, one section per layer, the thirteen read words), the Mamba-1 state admission
+descriptor's layout (the head part, one section per layer, the read words), the Mamba-1 state admission
 and the reply's words are written here once; the door's `_read_program` UNPACKS its Python owner's fields into these
 typed values and the core's `_read_program` passes its records' words. Neither caller writes a descriptor word of its
 own. CARE: once per read; the layer sections append into the caller's descriptor (no list per layer is made here);
 the reply is read in place.
 """
+from core.f32_pointer import FP
+from transformer.generation_rules import GenerationRules, RULE_COLUMNS, rules_ban_units
 
 
 def causal_program_head(mut a: List[Int], mut f: List[Float64], embed: Int, norm: Int, head: Int, current: Int,
                         record: Int, fin: Int, lens: Int, eos: List[Int], packed: Bool, head_hi: Int, head_lo: Int,
-                        head_ex: Int, norm_eps: Float64, temperature: Float32, top_p: Float64):
+                        head_ex: Int, norm_eps: Float64, temperature: Float32, top_p: Float64, tail: Int,
+                        rules: GenerationRules):
     """The descriptor's head part: the embedding, the final norm (0 none), the head (0 when its int15 planes are
-    sent), the current ids, the token record and the two row arrays; the end ids; the head's plane triple (count 3)
-    or none (count 0). The floats: the norm's eps (0 without a norm), the temperature, top_p."""
+    sent), the current ids, the token record and the two row arrays, the rules' and beams' words (0 none); the end ids;
+    the head's plane triple (count 3) or none (count 0). The floats: the norm's eps (0 without a norm), the temperature,
+    top_p, the penalty and the three cuts."""
     a.append(embed)
     a.append(norm)
     a.append(0 if packed else head)
@@ -29,6 +33,7 @@ def causal_program_head(mut a: List[Int], mut f: List[Float64], embed: Int, norm
     a.append(record)
     a.append(fin)
     a.append(lens)
+    a.append(tail)
     for i in range(len(eos)):  # small-loop(the stream's end ids: argument words)
         a.append(eos[i])
     if packed:
@@ -41,6 +46,10 @@ def causal_program_head(mut a: List[Int], mut f: List[Float64], embed: Int, norm
     f.append(norm_eps if norm != 0 else 0.0)
     f.append(Float64(temperature))
     f.append(top_p)
+    f.append(rules.penalty)
+    f.append(rules.typical)
+    f.append(rules.epsilon)
+    f.append(rules.eta)
 
 
 @always_inline
@@ -77,11 +86,11 @@ def causal_program_mamba1_admit(profile_id: Int, usable: Bool) raises:
 
 def causal_program_read_words(held: Int, reply: Int, reply_words: Int, b: Int, v: Int, d: Int, layers: Int,
                               eos_count: Int, pad: Int, greedy: Bool, top_k: Int, seed: UInt64, length: Int, n: Int,
-                              produced: Int) -> List[Int]:
-    """The read call's words: the held program (0 none), the reply array and its length, then the thirteen read
-    words (batch, vocabulary, width, layers, end ids, pad, greedy, top_k, the seed's two halves, the current
-    length, the forwards allowed, the tokens produced so far)."""
-    var w = List[Int](capacity=16)
+                              produced: Int, tail: List[Int]) -> List[Int]:
+    """The read call's words: the held program (0 none), the reply array and its length, then the read's own (batch,
+    vocabulary, width, layers, end ids, pad, greedy, top_k, the seed's two halves, the current length, the forwards
+    allowed, the tokens produced so far) and `tail`, the eight of its rules and beams (`causal_program_tail`)."""
+    var w = List[Int](capacity=24)
     w.append(held)
     w.append(reply)
     w.append(reply_words)
@@ -98,7 +107,21 @@ def causal_program_read_words(held: Int, reply: Int, reply_words: Int, b: Int, v
     w.append(length)
     w.append(max(0, n))
     w.append(produced)
+    for k in range(len(tail)):  # small-loop(the tail's eight words)
+        w.append(tail[k])
     return w^
+
+
+def causal_program_tail(words: List[Int32], table: Int, rows: Int, beams: Int, most: Int, early: Int,
+                        longest: Bool) -> List[Int]:
+    """The read words of a read's rules and beams: `words` the rules' table (its first `table` words, 0 for no rule) and
+    the beam state (transformer/causal_lm_program.mojo `CausalProgramTail`)."""
+    var bans = 0
+    var columns = 0
+    if table > 0:
+        bans = rules_ban_units(FP(unsafe_from_address=Int(words.unsafe_ptr())), rows)
+        columns = Int(words[RULE_COLUMNS])
+    return [len(words), table, bans, columns, beams, most, early, 1 if longest else 0]
 
 
 def causal_program_reply_words(layers: Int) -> Int:

@@ -9801,6 +9801,13 @@ def _construct_kind(p, value):
     if (isinstance(value, dict) and value and all(isinstance(k, str) for k in value)
             and all(v is None or isinstance(v, str) or (_is_num(v) and not isinstance(v, bool)) for v in value.values())):
         return "dict" if "dict" in parts else None
+    # lane w1088: a dict that holds lists of numbers too (a longrope rope_scaling) is a TREE value, as every adapter sends
+    # it; the verify table builds it (tools/ops/gen_verify_table.py `tree_value_nodes`); no form in the C smoke cases
+    if (isinstance(value, dict) and value and all(isinstance(k, str) for k in value)
+            and all(v is None or isinstance(v, str) or _is_num(v)
+                    or (isinstance(v, list) and v and all(_is_num(x) and not isinstance(x, bool) for x in v))
+                    for v in value.values())):
+        return "tree" if "dict" in parts else None
     # lane trees-multi2: a list of dicts of numbers (a multi-output tree classifier's class_weight, one dict per
     # output) is a TREE value; the verify table builds it (tools/ops/gen_verify_table.py construct_value_lines "tree");
     # the C smoke cases have no form for it
@@ -10320,8 +10327,9 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
 #:   flat      hash with the last column 0: a singular covariance of one null direction (lane w942)
 #:   loading   2 m x m: a near-diagonal matrix of separated entries over an eighth of hash, then its negative: factor
 #:             loadings near a simple structure, whose rotation settles in a few steps (lane w942)
+#:   impulse   k - 1 at every k-th value, -1 between, "k" given: a season of k that sums to 0 (lane w1088a)
 VERIFY_GEN_RULES = ("hash", "ramp", "spectrum", "repeated", "coupled", "twins", "breaker", "ties", "dupes", "negative",
-                    "denormal", "mod", "superdiag", "flat", "loading")
+                    "denormal", "mod", "superdiag", "flat", "loading", "impulse")
 
 
 def _case_array_ok(a, keys=None, text=True, parts=False):
@@ -10354,7 +10362,7 @@ def _case_array_ok(a, keys=None, text=True, parts=False):
     if "gen" in a:
         return (a["gen"] in VERIFY_GEN_RULES and isinstance(a.get("shape"), list) and 1 <= len(a["shape"]) <= 8
                 and all(_is_int(e) and e > 0 for e in a["shape"]) and set(a) <= {"key", "dtype", "shape", "gen", "k"}
-                and (a["gen"] not in ("mod", "superdiag") or (_is_int(a.get("k")) and a["k"] > 0)))
+                and (a["gen"] not in ("mod", "superdiag", "impulse") or (_is_int(a.get("k")) and a["k"] > 0)))
     if "bits" in a:
         return (a.get("dtype") in ("F32", "F64") and isinstance(a.get("shape"), list) and isinstance(a["bits"], list)
                 and all(_is_int(w) and w >= 0 for w in a["bits"]) and set(a) <= {"key", "dtype", "shape", "bits"})
@@ -10428,7 +10436,8 @@ def _verify_file_ok(f):
     """One file of a lane's "files" (core VerifyLane.file_names / file_texts / file_binary / file_tamper): its name in
     the lane's directory (one sub-directory level: a checkpoint directory a loader reads whole) and ONE form: "text";
     or, binary, "hex" (its bytes), "source" (a repository file, embedded by gen_verify_table.py, at most 256 KiB),
-    "safetensors" {"tensors": [[name, [extents]], ...], "rule": VERIFY_SAFETENSORS_RULES word} or "onnx" {"inputs":
+    "safetensors" {"tensors": [[name, [extents]], ...], "rule": VERIFY_SAFETENSORS_RULES word} (a tensor with a third
+    item, its values row by row, holds those; the rule makes the others) or "onnx" {"inputs":
     [[name, type, [dims]]], "outputs": [[name, type, [dims]]], "initializers": [[name, type, [dims], "ramp" | [values]]],
     "nodes": [[op, [inputs], [outputs], {attr: int | float | [ints] | text}]], "opset": int}; "tamper_at" the byte a
     file's tamper moves (default: the first data byte of a generated file, none for hex / source; a text file with
@@ -10462,8 +10471,10 @@ def _verify_file_ok(f):
     if forms[0] == "safetensors":
         ts = v.get("tensors") if isinstance(v, dict) else None
         return (isinstance(ts, list) and ts and set(v) <= {"tensors", "rule"} and v.get("rule") in VERIFY_SAFETENSORS_RULES
-                and all(isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], list)
-                        and all(_is_int(e) and e > 0 for e in x[1]) for x in ts))
+                and all(isinstance(x, list) and len(x) in (2, 3) and isinstance(x[0], str) and isinstance(x[1], list)
+                        and all(_is_int(e) and e > 0 for e in x[1])
+                        and (len(x) == 2 or (isinstance(x[2], list) and len(x[2]) == math.prod(x[1])
+                                             and all(_is_num(e) for e in x[2]))) for x in ts))
     g = v if isinstance(v, dict) else {}
 
     def typed(rows, n):

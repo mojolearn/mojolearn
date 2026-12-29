@@ -2,4 +2,4 @@
 # torch.nn.Embedding / torch.nn.functional.embedding. Surface bindings/mojolearn/embedding.py; kernels embedding/checks/embedding_identical.mojo, embedding_sort.mojo; host embedding/host/embedding_host.mojo; oracle embedding/checks/embedding_oracle.mojo. Neural family lane option parity.
 torch.nn.Embedding padding_idx	IMPLEMENTED	contract section 8: gathered like any row, its positions dropped from the backward, its gradient row stored +0.0
 torch.nn.Embedding sparse=True	REFUSED BY NAME (DEVIATION 1314)	dense (V, d) gradient only
-torch.nn.EmbeddingBag	NOT IMPLEMENTED	mode sum/mean/max over bags: the bag fold is the same ascending fold; mean divides by the bag's integer count; max is identical_fmax; per_sample_weights a product before the fold
+torch.nn.EmbeddingBag	IMPLEMENTED	torch.nn.functional.embedding_bag as Session.embedding_bag / mojolearn.nn.functional.embedding_bag (autograd/session_op_admit.mojo session_embedding_bag): modes sum, mean and max, offsets, include_last_offset, per_sample_weights, padding_idx, max_norm, scale_grad_by_freq, sparse; the table is a tensor of the session, so there is no class of its own

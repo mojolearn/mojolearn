@@ -139,14 +139,10 @@ static int64_t lm1_state_output(int64_t result, const char *name, int64_t *famil
 }
 
 /* encode(text) of a BpeTokenizer state: its ids into out (cap); the id count */
-static int64_t lm1_encode(int64_t family, int64_t state, const char *text, int allow, int64_t *out, int64_t cap) {
+static int64_t lm1_encode(int64_t family, int64_t state, const char *text, int64_t *out, int64_t cap) {
     int64_t result = 0;
-    const char *keys[1] = {"allow_endoftext"};
-    int64_t kinds[1] = {MOJOLEARN_VALUE_BOOL};
-    double numbers[1] = {allow ? 1.0 : 0.0};
-    int64_t integers[1] = {allow};
-    OK(lm1_call(family, state, 1, text, (int64_t)strlen(text), MOJOLEARN_DTYPE_U8, NULL, 0, 1, keys, kinds, numbers,
-                integers, NULL, &result));
+    OK(lm1_call(family, state, 1, text, (int64_t)strlen(text), MOJOLEARN_DTYPE_U8, NULL, 0, 0, NULL, NULL, NULL,
+                NULL, NULL, &result));
     int64_t count = result ? lm1_ints(result, "ids", out, cap) : -1;
     if (result) mojolearn_result_free(result);
     return count;
@@ -207,7 +203,7 @@ static void lm1_trainer(void) {
     if (result) mojolearn_result_free(result);
     if (tok) {
         int64_t ids[LM1_CAP];
-        int64_t n = lm1_encode(tfam, tok, "the dog sat on the log", 0, ids, LM1_CAP);
+        int64_t n = lm1_encode(tfam, tok, "the dog sat on the log", ids, LM1_CAP);
         char back[LM1_CAP];
         (void)lm1_decode(tfam, tok, ids, n, NULL, back, LM1_CAP);
         CHECK(n > 0 && n < 22 && !strcmp(back, "the dog sat on the log"), "trained tokenizer round trip: '%s'", back);
@@ -362,7 +358,7 @@ static void lm1b_token_bytes(void) {
         CHECK(lm1_int_attribute("BpeTokenizer", tok, "n_vocab") == 259, "from_token_bytes: n_vocab");
         int64_t ids[16];
         int64_t want[2] = {256, 101};
-        int64_t got = lm1_encode(family, tok, "the", 0, ids, 16);
+        int64_t got = lm1_encode(family, tok, "the", ids, 16);
         CHECK(lm1_same_ids(ids, got, want, 2), "from_token_bytes: encode('the') (%lld ids)", (long long)got);
         char source[LM1_CAP];
         lm1_text_attribute("BpeTokenizer", tok, "vocabulary_source", source, LM1_CAP);
@@ -426,7 +422,7 @@ static void lm1b_token_bytes(void) {
         if (made) {
             int64_t ids[16];
             int64_t want[2] = {256, 101};
-            int64_t got = lm1_encode(tfam, made, "the", 0, ids, 16);
+            int64_t got = lm1_encode(tfam, made, "the", ids, 16);
             CHECK(lm1_same_ids(ids, got, want, 2), "TrainedBpeVocabulary(...).tokenizer(): encode('the')");
             /* the adopted tokenizer's get_params: its real ranks_file (None: made from token bytes), never a token */
             int64_t integer = 0;

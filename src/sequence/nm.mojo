@@ -74,6 +74,33 @@ struct NMState(ImplicitlyCopyable, Movable):
         self.done = False
 
 
+struct NMOrder[CAP: Int]:
+    """The vertices in the order of their values: a register array of CAP places, or with CAP 0 the caller's memory (n + 1
+    words), for a simplex of any size."""
+    comptime FEW = Self.CAP if Self.CAP > 0 else 1
+    var few: Array[Int, Self.FEW]
+    var held: FP
+
+    @always_inline
+    def __init__(out self, held: FP):
+        self.few = Array[Int, Self.FEW](fill=0)
+        self.held = held
+
+    @always_inline
+    def __getitem__(self, i: Int) -> Int:
+        comptime if Self.CAP > 0:
+            return self.few[i]
+        else:
+            return Int(bitcast[DType.int32](self.held.unsafe_load(i)))
+
+    @always_inline
+    def __setitem__(mut self, i: Int, v: Int):
+        comptime if Self.CAP > 0:
+            self.few[i] = v
+        else:
+            self.held.unsafe_store(i, bitcast[DType.float32](Int32(v)))
+
+
 @always_inline
 def nm_start[O: Objective](
     mut obj: O, x0: FP, lower: FP, upper: FP, n: Int, scratch: FP,
@@ -81,8 +108,23 @@ def nm_start[O: Objective](
 ) -> NMState:
     """`nelder_mead`'s initial simplex and its n + 1 values (scratch), and
     the loop state before the first iteration."""
-    var simplex = scratch
+    nm_simplex(x0, lower, upper, n, scratch, init_step, zero_pert)
+    nm_values(obj, n, scratch, 0, n + 1)
+    return NMState()
+
+
+@always_inline
+def nm_values[O: Objective](mut obj: O, n: Int, scratch: FP, first: Int, last: Int):
+    """The values of the vertices first .. last - 1."""
     var fs = scratch.unsafe_offset((n + 1) * n)
+    for i in range(first, last):
+        st(fs, i, obj.eval(scratch.unsafe_offset(i * n)))
+
+
+@always_inline
+def nm_simplex(x0: FP, lower: FP, upper: FP, n: Int, scratch: FP, init_step: Float32, zero_pert: Float32):
+    """`nelder_mead`'s initial simplex (scratch)."""
+    var simplex = scratch
     for i in range(n + 1):
         for j in range(n):
             st(simplex, i * n + j, _clamp(ld(x0, j), ld(lower, j), ld(upper, j)))
@@ -93,9 +135,6 @@ def nm_start[O: Objective](
         else:
             v = mul(v, add(Float32(1.0), init_step))
         st(simplex, i * n + i, _clamp(v, ld(lower, i), ld(upper, i)))
-    for i in range(n + 1):
-        st(fs, i, obj.eval(simplex.unsafe_offset(i * n)))
-    return NMState()
 
 
 @always_inline
@@ -105,10 +144,12 @@ def nm_steps[O: Objective, CAP: Int = 9](
     snap: FP = FP(unsafe_from_address=64),
     stall_iters: Int = 0, stall_rel: Float32 = Float32(0.0),
     budget: Int = -1,
+    order_at: FP = FP(unsafe_from_address=64),
 ) -> Int:
     """`nelder_mead`'s iterations from state `s`: at most `budget` of them
     (all when budget < 0). `s.done` says whether the loop ended; the return
-    is the number of iterations run here."""
+    is the number of iterations run here. n <= CAP - 1, or CAP 0 and n + 1
+    words of memory at `order_at` (`NMOrder`)."""
     var nf = Float32(n)
     var gamma = add(Float32(1.0), ftz(identical_div(Float32(2.0), nf)))
     var rho = sub(Float32(0.75), ftz(identical_div(Float32(1.0), mul(Float32(2.0), nf))))
@@ -119,7 +160,7 @@ def nm_steps[O: Objective, CAP: Int = 9](
     var xr = xo.unsafe_offset(n)
     var xe = xr.unsafe_offset(n)
     var xt = xe.unsafe_offset(n)
-    var order = Array[Int, CAP](fill=0)
+    var order = NMOrder[CAP](order_at)
     # FIXED POINT (Apple speed, 2026-09-28): the loop's whole state is the
     # simplex and its values. An iteration that leaves both bit for bit as
     # it found them (a stalled simplex whose shrink rounds back onto itself)

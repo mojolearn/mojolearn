@@ -45,10 +45,17 @@ tokens as the GPUs'. A row's sums and minimums over its tiles or lanes go
 up the policy's tree (SAMPLE_FAN children a node, one launch a level below
 the root, the root one thread a row): no thread's loop grows with the
 vocabulary. Not differentiable.
+
+A RULED PICK (transformer/generation_rules.mojo: the repetition penalty, the bans, the forced ids, the typical, epsilon
+and eta cuts) takes three more integers, [.., the rules table's place in the rows state, its ban units, its columns],
+and four more floats, [.., penalty, typical, epsilon, eta]. The rules make the scores the pick reads, in one launch and one
+more for the penalty and for the bans when there are any; the cuts are inside the pick's own launches; each row's pick
+is added to its sequence by the publish. A pick without them is the launches it always was.
 """
 from std.math import isfinite
-from std.memory import bitcast, stack_allocation
+from std.memory import bitcast, stack_allocation, unsafe_memcpy
 from max.gpu import block_idx, thread_idx
+from max.gpu.host import DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from sequence.ops import FP
@@ -59,13 +66,22 @@ from transformer.generation_sampling_f32 import (
     sampling_tile_unit, sampling_scan_unit, sampling_total_unit, sampling_find_unit, sampling_min_unit,
     sampling_count_finish, sampling_pick_finish, sampling_warp_unit, greedy_lane_unit, greedy_level_unit, greedy_row_unit,
 )
+from transformer.generation_rules import (
+    RULE_COLUMNS, RULE_NGRAM, rules_append_unit, rules_ban_unit, rules_ban_units, rules_copy_unit, rules_penalty_unit,
+    rules_shown_unit, ruled_count_unit, ruled_pick_unit, ruled_tile_unit, ruled_total_unit, ruled_warp_unit, ruled_words,
+)
+from transformer.generation_sampling_f32 import _ldi
 
 comptime OPS_LM_PICK = 85
 comptime OPS_LM_ALIVE = 86
 comptime OPS_GEN_FIRST = OPS_LM_PICK
 comptime OPS_GEN_LAST = OPS_LM_ALIVE
+#: one step of beam search and the caches of the rows that run on (autograd/generation_beam_ops.mojo)
+comptime OPS_LM_BEAM = 280
+comptime OPS_LM_BEAM_CACHE = 281
 
 comptime LM_PICK_INTS = 7
+comptime LM_PICK_RULED_INTS = 10
 comptime LM_PICK_GREEDY = 0
 comptime LM_PICK_SAMPLE = 1
 
@@ -75,7 +91,7 @@ comptime _I32_MAX = 2147483647
 
 
 def is_generation_op(code: Int) -> Bool:
-    return code >= OPS_GEN_FIRST and code <= OPS_GEN_LAST
+    return (code >= OPS_GEN_FIRST and code <= OPS_GEN_LAST) or code == OPS_LM_BEAM or code == OPS_LM_BEAM_CACHE
 
 
 def lm_rows_words(b: Int, n_eos: Int) -> Int:
@@ -91,9 +107,20 @@ def lm_pick_scratch_words(b: Int, v: Int, mode: Int) -> Tuple[Int, Int]:
     return (1, sampling_work_words(b, v))
 
 
+def lm_ruled_scratch_words(b: Int, v: Int, ints: List[Int]) -> Tuple[Int, Int]:
+    """(words of the scores the rules make, words of the cuts' second work area) of a pick; one word each without them."""
+    if len(ints) == LM_PICK_INTS:
+        return (1, 1)
+    return (b * v, ruled_words(b, v) if ints[3] == LM_PICK_SAMPLE else 1)
+
+
 def generation_op_name(code: Int) -> StaticString:
     if code == OPS_LM_PICK:
         return "lm_pick"
+    if code == OPS_LM_BEAM:
+        return "lm_beam"
+    if code == OPS_LM_BEAM_CACHE:
+        return "lm_beam_cache"
     return "lm_alive"
 
 
@@ -211,6 +238,89 @@ def _gen_greedy_row_kernel(work: FP, b: Int32, v: Int32):
         greedy_row_unit(r, work, Int(b), Int(v))
 
 
+# ---------------------------------------------------------------- a ruled pick's launches
+# `rows` is the rows state, `at` the rules table's place in it. The scores are of rows whose sequences the table holds
+# `held` of, at output position `base`, or, below 0, at the rows state's own.
+
+@always_inline
+def _position(rows: FP, held: Int32, base: Int32) -> Int:
+    return Int(base) if base >= 0 else Int(_w(rows, 3 * Int(held) + 2))
+
+
+def _rules_copy_kernel(logits: FP, rows: FP, at: Int32, held: Int32, base: Int32, v: Int32, l: Int32, dst: FP, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        rules_copy_unit(t, logits, rows.unsafe_offset(Int(at)), Int(held), Int(v), Int(l), _position(rows, held, base), dst)
+
+
+def _rules_penalty_kernel(logits: FP, rows: FP, at: Int32, held: Int32, base: Int32, v: Int32, l: Int32, penalty: Float32,
+                          dst: FP, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        rules_penalty_unit(t, logits, rows.unsafe_offset(Int(at)), Int(held), Int(v), Int(l), _position(rows, held, base),
+                           penalty, dst)
+
+
+def _rules_ban_kernel(rows: FP, at: Int32, held: Int32, base: Int32, v: Int32, dst: FP, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        var table = rows.unsafe_offset(Int(at))
+        var columns = _ldi(table, RULE_COLUMNS) if _ldi(table, RULE_NGRAM) > 0 else 0
+        rules_ban_unit(t, table, Int(held), Int(v), _position(rows, held, base), columns, dst)
+
+
+def _ruled_tile_kernel(scores: FP, ids: FP, work: FP, second: FP, b: Int32, v: Int32, lp: Int32, top: Int32,
+                       temperature: Float32, sums: Int32, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        ruled_tile_unit(t, scores, ids, work, second, Int(b), Int(v), Int(lp), Int(top), temperature, sums != 0)
+
+
+def _ruled_total_kernel(work: FP, second: FP, b: Int32, v: Int32, top_p: Float32, sums: Int32):
+    var r = _unit()
+    if r < Int(b):
+        ruled_total_unit(r, work, second, Int(b), Int(v), top_p, sums != 0)
+
+
+def _ruled_count_kernel(scores: FP, ids: FP, work: FP, second: FP, rows: FP, b: Int32, v: Int32, lp: Int32,
+                        temperature: Float32, typical: Float32, epsilon: Float32, eta: Float32, seed: UInt64):
+    var r = _unit()
+    if r < Int(b):
+        ruled_count_unit(r, scores, ids, work, second, Int(b), Int(v), Int(lp), temperature, typical, epsilon, eta, seed,
+                         _position(rows, b, Int32(-1)))
+
+
+def _ruled_pick_kernel(work: FP, second: FP, ids: FP, b: Int32, v: Int32, lp: Int32):
+    var r = _unit()
+    if r < Int(b):
+        ruled_pick_unit(r, work, second, ids, Int(b), Int(v), Int(lp))
+
+
+def _ruled_publish_kernel(rows: FP, at: Int32, ids: FP, work: FP, b: Int32, v: Int32, pad: Int32):
+    var r = _unit()
+    if r < Int(b):
+        lm_publish_unit(r, rows, ids, work, Int(b), Int(v), pad)
+        rules_append_unit(r, rows.unsafe_offset(Int(at)), _position(rows, b, Int32(-1)), ids)
+
+
+def lm_rules_run(ctx: DeviceContext, logits: FP, rows: FP, at: Int, held: Int, base: Int, b: Int, v: Int, l: Int,
+                 bans: Int, columns: Int, penalty: Float32, dst: FP) raises:
+    """Enqueue the rules' passes: b rows of logits at the last of l positions into b x V scores."""
+    var n = b * v
+    ctx.enqueue_function[_rules_copy_kernel](
+        logits, rows, Int32(at), Int32(held), Int32(base), Int32(v), Int32(l), dst, Int32(n),
+        grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+    if penalty != 1:
+        n = b * columns
+        ctx.enqueue_function[_rules_penalty_kernel](
+            logits, rows, Int32(at), Int32(held), Int32(base), Int32(v), Int32(l), penalty, dst, Int32(n),
+            grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+    if bans > 0:
+        ctx.enqueue_function[_rules_ban_kernel](
+            rows, Int32(at), Int32(held), Int32(base), Int32(v), dst, Int32(bans),
+            grid_dim=((bans + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+
+
 def _lm_status_kernel(rows: FP, ids: FP, batch_in: Int32):
     # Rows before the first failing row commit, in row order, exactly as
     # the source-ordered host picker; then the summary words.
@@ -271,9 +381,10 @@ def generation_op_check(code: Int, n_tensors: Int, ints: List[Int], fs: List[Flo
     if n_tensors != 2:
         raise Error("ValueError: ops: " + name + " takes two tensors")
     if code == OPS_LM_PICK:
-        if len(ints) != LM_PICK_INTS or len(fs) != 2:
+        if not (len(ints) == LM_PICK_INTS and len(fs) == 2) and not (len(ints) == LM_PICK_RULED_INTS and len(fs) == 6):
             raise Error("ValueError: ops: lm_pick takes [b, vocab, pad, mode, top_k, seed_lo, seed_hi] and"
-                        + " [temperature, top_p]")
+                        + " [temperature, top_p], and a ruled one [.., rules, bans, columns] and"
+                        + " [.., penalty, typical, epsilon, eta]")
         if ints[0] < 1 or ints[1] < 1:
             raise Error("ValueError: ops: lm_pick needs b >= 1 and vocab >= 1")
         if ints[3] != LM_PICK_GREEDY and ints[3] != LM_PICK_SAMPLE:
@@ -289,17 +400,23 @@ def generation_op_check(code: Int, n_tensors: Int, ints: List[Int], fs: List[Flo
         if scratch[0] > _I32_MAX or scratch[1] > _I32_MAX:
             raise Error("ValueError: ops: lm_pick: b rows of the vocabulary padded to a power of two must hold fewer"
                         + " than 2^31 words")
+        if lm_ruled_scratch_words(ints[0], ints[1], ints)[1] > _I32_MAX:
+            raise Error("ValueError: ops: lm_pick: the cuts' sums must hold fewer than 2^31 words")
+    elif code == OPS_LM_BEAM or code == OPS_LM_BEAM_CACHE:
+        raise Error("ValueError: ops: " + name + " is checked by its own run")  # (autograd/generation_beam_ops.mojo)
     else:
         if len(ints) != 1 or len(fs) != 0 or ints[0] < 1:
             raise Error("ValueError: ops: lm_alive takes [b]")
 
 
 def lm_pick_run(
-    mut ex: DeviceExec, logits: FP, n_logits: Int, rows: FP, n_rows: Int, ints: List[Int], fs: List[Float32],
-    ids: FP, keys: FP, order: FP, work: FP,
+    mut ex: DeviceExec, raw: FP, n_logits: Int, rows: FP, n_rows: Int, ints: List[Int], fs: List[Float32],
+    ids: FP, keys: FP, order: FP, work: FP, scores: FP, second: FP, held: Int = 0, base: Int = -1,
 ) raises:
     """Enqueue the pick (no wait). `keys` and `order` are the sort buffers, `work` the work buffer, of
-    `lm_pick_scratch_words(b, vocab, mode)` words (greedy passes any buffer as keys and order)."""
+    `lm_pick_scratch_words(b, vocab, mode)` words (greedy passes any buffer as keys and order); `scores` and `second` a
+    ruled pick's, of `lm_ruled_scratch_words` (any buffer without rules). `held` and `base` (`lm_warp_run`): the rows are
+    steps of `held` rows from output position `base` on, and no pick is added to a sequence."""
     var b = ints[0]
     var v = ints[1]
     if n_logits % (b * v) != 0 or n_logits == 0:
@@ -309,6 +426,14 @@ def lm_pick_run(
     if n_rows < 3 * b + 4:
         raise Error("ValueError: ops: lm_pick: the rows state holds " + String(n_rows) + " words, fewer than 3 * b + 4")
     var ctx = ex.ctx.copy()
+    var logits = raw
+    var ruled = len(ints) == LM_PICK_RULED_INTS
+    var sums = Int32(0)
+    if ruled:
+        lm_rules_run(ctx, raw, rows, ints[7], held if held > 0 else b, base, b, v, l, ints[8], ints[9], fs[2], scores)
+        logits = scores
+        l = 1
+        sums = Int32(1 if fs[3] < 1 or fs[5] > 0 else 0)
     var nt = sampling_tiles(v)
     var levels = tree_levels(nt)
     var tiles = b * nt
@@ -335,16 +460,29 @@ def lm_pick_run(
                     grid_dim=((pairs + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
                 j //= 2
             k *= 2
-        ctx.enqueue_function[_gen_tile_kernel](
-            logits, order, work, Int32(b), Int32(v), Int32(l), Int32(lp), Int32(top), temperature, Int32(tiles),
-            grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        if ruled:
+            ctx.enqueue_function[_ruled_tile_kernel](
+                logits, order, work, second, Int32(b), Int32(v), Int32(lp), Int32(top), temperature, sums, Int32(tiles),
+                grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[_gen_tile_kernel](
+                logits, order, work, Int32(b), Int32(v), Int32(l), Int32(lp), Int32(top), temperature, Int32(tiles),
+                grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
         for level in range(1, levels):  # driver-loop: over the tree's levels below the root
             var nodes = b * tree_size(nt, level)
             ctx.enqueue_function[_gen_scan_kernel](
                 work, Int32(b), Int32(v), Int32(level), Int32(nodes),
                 grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
-        ctx.enqueue_function[_gen_total_kernel](
-            work, Int32(b), Int32(v), top_p, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
+            if sums != 0:
+                ctx.enqueue_function[_gen_scan_kernel](
+                    second, Int32(b), Int32(v), Int32(level), Int32(nodes),
+                    grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+        if ruled:
+            ctx.enqueue_function[_ruled_total_kernel](
+                work, second, Int32(b), Int32(v), top_p, sums, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[_gen_total_kernel](
+                work, Int32(b), Int32(v), top_p, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_find_kernel](
             work, Int32(b), Int32(v), Int32(SAMPLE_FIND_COUNT), Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
@@ -353,8 +491,13 @@ def lm_pick_run(
             ctx.enqueue_function[_gen_min_kernel](
                 work, Int32(b), Int32(v), Int32(level), Int32(nodes),
                 grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
-        ctx.enqueue_function[_gen_count_kernel](
-            work, rows, Int32(b), Int32(v), seed, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        if ruled:
+            ctx.enqueue_function[_ruled_count_kernel](
+                logits, order, work, second, rows, Int32(b), Int32(v), Int32(lp), temperature, fs[3], fs[4], fs[5], seed,
+                grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[_gen_count_kernel](
+                work, rows, Int32(b), Int32(v), seed, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_find_kernel](
             work, Int32(b), Int32(v), Int32(SAMPLE_FIND_DRAW), Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
@@ -363,8 +506,12 @@ def lm_pick_run(
             ctx.enqueue_function[_gen_min_kernel](
                 work, Int32(b), Int32(v), Int32(level), Int32(nodes),
                 grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
-        ctx.enqueue_function[_gen_pick_kernel](
-            work, order, Int32(b), Int32(v), Int32(lp), grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        if ruled:
+            ctx.enqueue_function[_ruled_pick_kernel](
+                work, second, order, Int32(b), Int32(v), Int32(lp), grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[_gen_pick_kernel](
+                work, order, Int32(b), Int32(v), Int32(lp), grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
     else:
         ctx.enqueue_function[_gen_lane_kernel](
             logits, work, Int32(b), Int32(v), Int32(l), Int32(tiles),
@@ -376,9 +523,14 @@ def lm_pick_run(
                 grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_greedy_row_kernel](
             work, Int32(b), Int32(v), grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
-    ctx.enqueue_function[_lm_publish_kernel](
-        rows, ids, work, Int32(b), Int32(v), Int32(ints[2]),
-        grid_dim=((b + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+    if ruled and base < 0:
+        ctx.enqueue_function[_ruled_publish_kernel](
+            rows, Int32(ints[7]), ids, work, Int32(b), Int32(v), Int32(ints[2]),
+            grid_dim=((b + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+    else:
+        ctx.enqueue_function[_lm_publish_kernel](
+            rows, ids, work, Int32(b), Int32(v), Int32(ints[2]),
+            grid_dim=((b + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
     ctx.enqueue_function[_lm_status_kernel](rows, ids, Int32(b), grid_dim=(1, 1, 1), block_dim=(_TPB, 1, 1))
 
 
@@ -391,6 +543,74 @@ def _gen_warp_kernel(logits: FP, ids: FP, work: FP, b: Int32, v: Int32, lp: Int3
 #: The scratch words one warp launch may take (256 MiB of float32): the rows of a call go up in blocks of that size, so a
 #: long generation needs no more device memory than a short one. A row's words do not depend on its block.
 comptime _WARP_WORDS = 1 << 26
+
+
+def _ruled_warp_kernel(scores: FP, ids: FP, work: FP, second: FP, b: Int32, v: Int32, lp: Int32, temperature: Float32,
+                       dst: FP, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        ruled_warp_unit(t, scores, ids, work, second, Int(b), Int(v), Int(lp), temperature, dst)
+
+
+def _rules_shown_kernel(scores: FP, dst: FP, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        rules_shown_unit(t, scores, dst)
+
+
+def lm_ruled_warp_run(logits: FP, count: Int, v: Int, greedy: Bool, top_k: Int, fs: List[Float32], table: FP,
+                      table_words: Int, held: Int, dst: FP) raises:
+    """`lm_warp_run` of a ruled call: the scores after the rules, and for a sampled call after the cuts. The `count` rows
+    are steps of `held` rows, whose sequences the host table holds; a block is of whole steps. `fs` as a ruled pick's."""
+    var lp = sampling_sort_length(v)
+    var each = 2 * lp + sampling_work_words(1, v) + ruled_words(1, v) + 3 * v
+    var most = max(_WARP_WORDS // each // held, 1) * held
+    var ex = DeviceExec()
+    var at = 0
+    while at < count:  # driver-loop: over the blocks of steps
+        var b = min(most, count - at)
+        var n_state = lm_rows_words(b, 0)
+        var state = List[Float32](length=n_state + table_words, fill=Float32(0))  # every row active, output 0
+        unsafe_memcpy(dest=state.unsafe_ptr().unsafe_offset(n_state), src=table, count=table_words)
+        var raw = ex.bind(logits.unsafe_offset(at * v), b * v)
+        var rows = ex.bind(FP(unsafe_from_address=Int(state.unsafe_ptr())), len(state))
+        var scores = ex.alloc(b * v)
+        var warped = ex.alloc(b * v)
+        var ctx = ex.ctx.copy()
+        var bans = rules_ban_units(table, b)
+        var columns = _ldi(table, RULE_COLUMNS)
+        var grid = (b * v + _TPB - 1) // _TPB
+        if greedy:
+            lm_rules_run(ctx, raw, rows, n_state, held, at // held, b, v, 1, bans, columns, fs[2], scores)
+            ctx.enqueue_function[_rules_shown_kernel](
+                scores, warped, Int32(b * v), grid_dim=(grid, 1, 1), block_dim=(_TPB, 1, 1))
+            ex.download_async(dst.unsafe_offset(at * v), warped, b * v)
+        else:
+            var ints: List[Int] = [b, v, 0, LM_PICK_SAMPLE, top_k, 0, 0, n_state, bans, columns]
+            generation_op_check(OPS_LM_PICK, 2, ints, fs)
+            var words = lm_pick_scratch_words(b, v, LM_PICK_SAMPLE)
+            var ids = ex.alloc(b)
+            var keys = ex.alloc(words[0])
+            var order = ex.alloc(words[0])
+            var work = ex.alloc(words[1])
+            var second = ex.alloc(ruled_words(b, v))
+            lm_pick_run(ex, raw, b * v, rows, len(state), ints, fs, ids, keys, order, work, scores, second, held, at // held)
+            ctx.enqueue_function[_ruled_warp_kernel](
+                scores, order, work, second, Int32(b), Int32(v), Int32(lp), fs[0], warped, Int32(b * v),
+                grid_dim=(grid, 1, 1), block_dim=(_TPB, 1, 1))
+            ex.download_async(dst.unsafe_offset(at * v), warped, b * v)
+            ex.free(ids)
+            ex.free(keys)
+            ex.free(order)
+            ex.free(work)
+            ex.free(second)
+        ex.free(raw)
+        ex.free(rows)
+        ex.free(scores)
+        ex.free(warped)
+        ex.sync()
+        _ = len(state)  # read by the upload above
+        at += b
 
 
 def lm_warp_run(logits: FP, count: Int, v: Int, temperature: Float32, top_k: Int, top_p: Float32, dst: FP) raises:
@@ -416,7 +636,7 @@ def lm_warp_run(logits: FP, count: Int, v: Int, temperature: Float32, top_k: Int
         var order = ex.alloc(words[0])
         var work = ex.alloc(words[1])
         var warped = ex.alloc(b * v)
-        lm_pick_run(ex, scores, b * v, rows, len(state), ints, fs, ids, keys, order, work)
+        lm_pick_run(ex, scores, b * v, rows, len(state), ints, fs, ids, keys, order, work, ids, ids)
         var ctx = ex.ctx.copy()
         ctx.enqueue_function[_gen_warp_kernel](
             scores, order, work, Int32(b), Int32(v), Int32(lp), temperature, warped, Int32(b * v),

@@ -58,6 +58,9 @@ comptime OP_SOX_RS_CUBIC = 6989
 comptime OP_SOX_RS_CUBIC_AA = 6990
 comptime OP_SOX_RS_NEAREST_EXACT = 6991
 comptime OP_SOX_RS_AREA = 6992
+# lane w1088: the bag of each position of an embedding_bag (autograd/session_ops_extra.mojo sox_bag_ids)
+comptime OP_SOX_BAG_IDS = 6993
+comptime OP_SOX_BAG_CHECK = 6994
 comptime OP_SOX_FIRST = 6980
 comptime OP_SOX_LAST = 6999
 
@@ -219,6 +222,47 @@ def op_sox_codes_ids(t: Int, a: Args):
     _sox_st_i(a.p1, t, id)
 
 
+# ---------------------------------------------------------------- the bags of embedding_bag (lane w1088)
+@always_inline
+def op_sox_bag_ids(t: Int, a: Args):
+    """OP_SOX_BAG_IDS: p1[t] = the bag of position t, or i0 (one past the last bag) where t is in none: its id p0[t] is
+    the padding row i1 (-1: none), or it lies at or after the end i3. i2 > 0: bags of i2 positions each. i2 0: the bag is
+    the last of the i0 ascending offsets p2 that is at most t (of equal offsets the earlier bags are empty), found by
+    bisection."""
+    var bag = a.i0
+    if t < a.i3 and _sox_ld_i(a.p0, t) != a.i1:
+        if a.i2 > 0:
+            bag = t // a.i2
+        else:
+            var lo = 0
+            var hi = a.i0
+            while hi - lo > 1:  # p2[lo] <= t, and p2[hi] > t or hi is the end: at most 31 halvings
+                var mid = (lo + hi) // 2
+                if _sox_ld_i(a.p2, mid) <= t:
+                    lo = mid
+                else:
+                    hi = mid
+            bag = lo
+    _sox_st_i(a.p1, t, bag)
+
+
+@always_inline
+def op_sox_bag_check(k: Int, a: Args):
+    """OP_SOX_BAG_CHECK: offset k of the i0 offsets p0 against torch's rule: p1[0] = 1 when the first is not 0, p1[1] = 1
+    when one is smaller than the one before it, p1[2] = 1 when the last is past the i1 positions, p1[3] = the last offset
+    (every thread that writes a word writes the same value)."""
+    var v = _sox_ld_i(a.p0, k)
+    if k == 0:
+        if v != 0:
+            _sox_st_i(a.p1, 0, 1)
+    elif v < _sox_ld_i(a.p0, k - 1):
+        _sox_st_i(a.p1, 1, 1)
+    if k == a.i0 - 1:
+        if v > a.i1:
+            _sox_st_i(a.p1, 2, 1)
+        _sox_st_i(a.p1, 3, v)
+
+
 # ---------------------------------------------------------------- resampling weights (2026-12-16)
 # One thread an output index o: row o of W (OUT x IN, p0) is zeroed, then the filter's weights of the input
 # indices o reads are added (a clamped index can be met twice: its weights add, as torch's clamped reads sum).
@@ -346,6 +390,10 @@ def apply_session_ops_extra[OP: Int](t: Int, a: Args):
         op_sox_one_hot_ignore(t, a)
     elif OP == OP_SOX_CODES_IDS:
         op_sox_codes_ids(t, a)
+    elif OP == OP_SOX_BAG_IDS:
+        op_sox_bag_ids(t, a)
+    elif OP == OP_SOX_BAG_CHECK:
+        op_sox_bag_check(t, a)
     elif OP == OP_SOX_TOPK_PACK:
         op_sox_topk_pack(t, a)
     elif OP == OP_SOX_TOPK_OUT:

@@ -4382,7 +4382,8 @@ def _session_tensor(world, state, name, calls, op, p=None, array=None):
         # (2026-12-15: a scatter's src is the data scattered, floats: "scatter: src must be a floating-point tensor",
         # "scatter_add: x and src must be floating-point tensors"; src is an edge index of the graph ops only)
         ints = (name in INDEX_TENSORS and not (name == "src" and "scatter" in op)) or (
-            name in ("target", "targets") and any(w in op for w in CLASS_ID_OPS))
+            name in ("target", "targets") and any(w in op for w in CLASS_ID_OPS)) or (
+            name == "input" and op == "embedding_bag")  # (lane w1088: torch's name for the ids)
         # (w319: an integer tensor is made with Session.ids, as the ops require: "index must be an integer tensor
         # made with Session.ids" (scatter*, segment_*, nn_conv's src, nll_loss's target); Session.tensor of int64 was
         # refused)

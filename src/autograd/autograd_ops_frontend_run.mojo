@@ -250,6 +250,8 @@ comptime _SOP_SEQUENCE_MASK = 1180
 comptime _SOP_TOPK = 1181
 comptime _SOP_GATHER = 1182
 comptime _SOP_LOGSUMEXP = 1183
+# lane w1088: embedding_bag (its bags are session code 187, autograd/session_ops_extra.mojo OPS_BAG_IDS)
+comptime _SOP_EMBEDDING_BAG = 1187
 # nn-3d-infer: flip (session code 189, autograd/session_ops_extra.mojo OPS_FLIP)
 comptime _SOP_FLIP = 1189
 # session-ops-extra end

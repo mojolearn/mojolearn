@@ -50,7 +50,9 @@ comptime ERR_M = 1
 comptime SEAS_N = 0
 comptime SEAS_A = 1
 comptime SEAS_M = 2
-comptime NM_CAP = 64          # Nelder-Mead coordinates < 64: m <= 58
+comptime NM_CAP = 64          # Nelder-Mead coordinates < 64 in one thread's registers
+#: the longest season whose simplex fits NM_CAP (6 + m - 1 coordinates); a longer one is sequence/ets_wide.mojo's fit
+comptime ETS_NM_SEASON = NM_CAP - 6
 comptime HUGE_N = Float32(1e10)
 comptime TOL = Float32(1e-10)
 
@@ -274,7 +276,7 @@ def fill_ring(ring: FP, xs: FP, m: Int, season: Int) -> Bool:
     return ok or season != SEAS_M
 
 
-struct EtsObj[MT: Bool = False](Objective):
+struct EtsObj[MT: Bool = False](Movable, Objective):
     var y: FP
     var n: Int
     var err: Int
@@ -564,8 +566,39 @@ def ets_fit_series[MT: Bool](t: Int, a: Args, err: Int, trend_form: Int, damp: B
     `err` (0 A, 1 M), `trend_form` (0 N, 1 A), `damp`, `season` (0 N, 1 A, 2 M): the series' model, which a launch over
     several models gives by the element (a kernel's argument block is never copied and changed). i0 n, i1 h, i5 fixed mask
     (1 alpha, 2 beta, 4 phi, 8 gamma), i7 m; f0 alpha, f1 beta, f2 phi, f3 gamma (read where fixed)."""
+    var fit = ets_fit_open[MT](t, a, err, trend_form, damp, season, sc, True)
+    # i9 / f4: the FAST stall stop (sequence/nm.mojo; compiled out of IDENTICAL)
+    var it = nelder_mead[EtsObj[MT], NM_CAP](fit.obj, fit.x, fit.lo, fit.hi, fit.k, fit.nm_scr, Float32(0.05), Float32(1e-4),
+                                         1000, Float32(1e-4), stall_iters=a.i9, stall_rel=a.f4)
+    ets_fit_close[MT](fit, it, a.i1, f, info, states, fin)
+
+
+struct EtsFit[MT: Bool](Movable):
+    """One series' fit between its start and its outputs: the objective, the k free coordinates and their bounds, and the
+    Nelder-Mead scratch, all in the series' scratch row."""
+    var obj: EtsObj[Self.MT]
+    var x: FP
+    var lo: FP
+    var hi: FP
+    var nm_scr: FP
+    var k: Int
+
+    @always_inline
+    def __init__(out self, var obj: EtsObj[Self.MT], x: FP, lo: FP, hi: FP, nm_scr: FP, k: Int):
+        self.obj = obj^
+        self.x = x
+        self.lo = lo
+        self.hi = hi
+        self.nm_scr = nm_scr
+        self.k = k
+
+
+@always_inline
+def ets_fit_open[MT: Bool](t: Int, a: Args, err: Int, trend_form: Int, damp: Bool, season: Int, sc: FP, fresh: Bool
+                           ) -> EtsFit[MT]:
+    """The start of `ets_fit_series`: the bounds, the initial states and the coordinates into the scratch row `sc`. `fresh`
+    False: the row holds them from an earlier launch (its x is not read again), and only the objective is made."""
     var n = a.i0
-    var h = a.i1
     var y = a.p0.unsafe_offset(t * n)
     var trend = MT or trend_form == 1
     var damped = trend and damp
@@ -604,11 +637,15 @@ def ets_fit_series[MT: Bool](t: Int, a: Args, err: Int, trend_form: Int, damp: B
     var phi = Float32(1.0)
     if damped:
         phi = a.f2 if fp else fma3(Float32(0.99), sub(Float32(0.98), Float32(0.8)), Float32(0.8))
-    var st0 = ets_init_state[MT](y, n, trend, season, m, sinit, seas, qa)
     var oa = not fa
     var ob = trend and not fb
     var og = season != SEAS_N and not fg
     var op = damped and not fp
+    if not fresh:
+        var free = Int(oa) + Int(ob) + Int(og) + Int(op) + 1 + Int(trend) + (m - 1)
+        return EtsFit[MT](EtsObj[MT](y, n, err, trend, season, m, ring, oa, ob, og, op, alpha, beta, gamma, phi), x, lo, hi,
+                          nm_scr, free)
+    var st0 = ets_init_state[MT](y, n, trend, season, m, sinit, seas, qa)
     var k = 0
     if oa:
         st(x, k, alpha)
@@ -645,16 +682,25 @@ def ets_fit_series[MT: Bool](t: Int, a: Args, err: Int, trend_form: Int, damp: B
             st(lo, k, Float32(-3.0e38))
             st(hi, k, Float32(3.0e38))
             k += 1
-    var obj = EtsObj[MT](y, n, err, trend, season, m, ring, oa, ob, og, op, alpha, beta, gamma, phi)
-    # i9 / f4: the FAST stall stop (sequence/nm.mojo; compiled out of IDENTICAL)
-    var it = nelder_mead[EtsObj[MT], NM_CAP](obj, x, lo, hi, k, nm_scr, Float32(0.05), Float32(1e-4), 1000, Float32(1e-4),
-                                         stall_iters=a.i9, stall_rel=a.f4)
-    var u = obj.unpack(x)
+    return EtsFit[MT](EtsObj[MT](y, n, err, trend, season, m, ring, oa, ob, og, op, alpha, beta, gamma, phi), x, lo, hi,
+                      nm_scr, k)
+
+
+@always_inline
+def ets_fit_close[MT: Bool](fit: EtsFit[MT], it: Int, h: Int, f: FP, info: FP, states: FP, fin: FP):
+    """The outputs of `ets_fit_series` at the best point, which x holds; `it` the iterations."""
+    var x = fit.x
+    var k = fit.k
+    var ring = fit.obj.ring
+    var season = fit.obj.season
+    var trend = fit.obj.trend
+    var m = fit.obj.m
+    var u = fit.obj.unpack(x)
     if season != SEAS_N:
-        _ = fill_ring(ring, obj.seasons(x), m, season)
+        _ = fill_ring(ring, fit.obj.seasons(x), m, season)
         for j in range(m):
             st(states, j, ld(ring, j))
-    var r = ets_lik[MT](y, n, err, trend, season, m, ring, u[0], u[1], u[2], u[3], u[4], u[5])
+    var r = ets_lik[MT](fit.obj.y, fit.obj.n, fit.obj.err, trend, season, m, ring, u[0], u[1], u[2], u[3], u[4], u[5])
     ets_put_final(fin, r[1], r[2], ring, r[3], season, m)
     ets_forecast[MT](fin, u[3], trend, season, m, h, f)
     st(info, 0, u[0])

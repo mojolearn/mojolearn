@@ -128,8 +128,8 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     temporaries only at a sync (sequence/exec_device.mojo `free`: "the storage itself goes at the next sync"); after it
     the outputs are complete, so the caller's stream needs no event of ours to wait on (the condition under which a
     second event becomes required is written beside the sync). A refused run drains the queue too (lane w687a), so no
-    queued copy reads a borrowed input after the call returns.
-    NEVER RUN ON A GPU: RUN OWED at the first GPU round (the L5 device-run lane with a foreign stream)."""
+    queued copy reads a borrowed input after the call returns. The verify tests of a foreign stream: sequence/
+    verify_late_writer.mojo."""
     comptime if TARGET_HAS_APPLE_GPU:
         raise Error("ValueError: ops_imported_run_device takes CUDA or ROCm device buffers; on Apple GPUs "
                     + "pass host arrays to ops_imported_run")

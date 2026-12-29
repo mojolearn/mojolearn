@@ -10,13 +10,16 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.ops import FP, Args
 from core.hostptr import f32_ptr, read_f32, copy_f32
-from x_cnn.ops import FP as XFP, add_at, relu_bwd_at
+from x_cnn.ops import FP as XFP, IP, add_at, relu_bwd_at, graph_op_reads_csr, GRAPH_OP_SOFTMAX_BWD
+from x_cnn.host.sage_lstm_host import SageLstmHost
+from x_cnn.shape_words import sage_lstm_weights
 from x_cnn.host.gemm_host import gemm_host_into
 from x_cnn.host.ops_host import map2_into, linear_backward_into, spmm_host, graph_op_host
 from x_cnn.host.binding_entries_impl import out_f32, csr_checked
+from autograd.sage_lstm_run import sage_lstm_backward, sage_lstm_forward
 from autograd.graph_tape import (
     GRAPH_AGG, GRAPH_DENSE, GRAPH_MAX, GRAPH_SAGE_OUT, GRAPH_L2, GRAPH_PROJ, LAYER_GCN,
-    AGG_MEAN, AGG_MAX, GraphCfg, gcn_cfg, sage_cfg, gcn_record_backward, sage_record_backward,
+    AGG_MEAN, AGG_MAX, AGG_SOFTMAX, AGG_LSTM, GraphCfg, gcn_cfg, sage_cfg, gcn_record_backward, sage_record_backward,
 )
 
 
@@ -41,9 +44,9 @@ def _spmm(vals: Int, h: Int, csr: Int, dst: Int, n: Int, F: Int, nnz: Int, mode:
 
 
 def _graph_op(a: Int, b: Int, aux: Int, dst: Int, csr: Int, n: Int, F: Int, nnz: Int, kind: Int) raises:
-    """`x_cnn_graph_op` (host), kinds 1 (SAGE max backward) and 3 (row L2 backward)."""
+    """`x_cnn_graph_op` (host), kinds 1 (SAGE max backward), 3 (row L2 backward) and 5 (SAGE softmax backward)."""
     var t = csr_checked(csr, n, F, nnz, 0)
-    var naux = 2 * n * F if kind < 2 else n
+    var naux = 2 * n * F if graph_op_reads_csr(kind) else n
     var av = read_f32(a, n * F)
     var bv = read_f32(b, n * F)
     var auxv = read_f32(aux, naux)
@@ -107,6 +110,13 @@ struct GraphHostRules(BackwardRules):
             var dst = Int(gradients[0]) if (c.project != 0 or c.root == 0) else c.dxs
             if c.aggr == AGG_MAX:
                 _graph_op(Int(inputs[0]), src, c.maxaux, dst, c.csr_t, c.n, c.d, c.nnz, 1)
+            elif c.aggr == AGG_SOFTMAX:
+                _graph_op(Int(inputs[0]), src, c.maxaux, dst, c.csr_t, c.n, c.d, c.nnz, GRAPH_OP_SOFTMAX_BWD)
+            elif c.aggr == AGG_LSTM:
+                var column = SageLstmHost()
+                sage_lstm_backward(
+                    ex, column, _x(c.lstm), IP(unsafe_from_address=c.csr_f), IP(unsafe_from_address=c.csr_t), _x(c.maxaux),
+                    _x(src), _x(dst), _x(c.lstm + 4 * sage_lstm_weights(c.d)), c.n, c.d, c.steps)
             else:
                 _spmm(c.vals_t, src, c.csr_t, dst, c.n, c.d, c.nnz, 0)
             if dst != Int(gradients[0]):
@@ -152,8 +162,15 @@ def gcn_backward_host_autograd(a: List[Int], p: List[Int]) raises:
     gcn_record_backward(ex, GraphHostRules(c), c, a)
 
 
+def sage_lstm_forward_host(a: List[Int], n: Int, d: Int, steps: Int) raises:
+    """SAGE's LSTM aggregation forward on the CPU (autograd/sage_lstm_run.mojo): a = [x, weights, state, out, csr]."""
+    var ex = HostExec()
+    var column = SageLstmHost()
+    sage_lstm_forward(ex, column, _x(a[0]), _x(a[1]), IP(unsafe_from_address=a[4]), _x(a[2]), _x(a[3]), n, d, steps)
+
+
 def sage_backward_host_autograd(a: List[Int], p: List[Int]) raises:
-    """SAGEConv's backward on one tape, the CPU binding (the host form: 33 addresses, 10 integers)."""
+    """SAGEConv's backward on one tape, the CPU binding (the host form)."""
     var c = sage_cfg(a, p)
     if c.resident != 0:
         raise Error("sage backward (autograd): the CPU binding runs the host form (p[8] == 0)")

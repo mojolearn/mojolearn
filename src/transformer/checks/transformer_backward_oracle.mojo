@@ -630,6 +630,7 @@ def rms_norm_backward_into(
     mut dot: List[Float32],
     mut dx: List[Float32],
     mut dprod: List[Float32],
+    eps: Float32 = RMS_EPS,
 ) raises:
     """The backward of seams S1 through S4. DEVIATIONS 1408, 1409, 1420.
 
@@ -725,11 +726,11 @@ def rms_norm_backward_into(
     dprod = host_f32_uninit(m * dm)
     var tasks = host_row_tasks(m, 12 * dm)
     var chunk = (m + tasks - 1) // tasks
-    def _rows(task: Int) {imm dy, imm x, imm wnorm, imm sumsq, mut dot, mut dx, mut dprod, imm m, imm dm, imm chunk}:
+    def _rows(task: Int) {imm dy, imm x, imm wnorm, imm sumsq, mut dot, mut dx, mut dprod, imm m, imm dm, imm chunk, imm eps}:
         for t in range(task * chunk, min((task + 1) * chunk, m)):
             # ---- rstd, recomputed. DEVIATION 1420. ---------------------
             var mean = ftz(identical_div(ftz(sumsq[t]), Float32(dm)))
-            var rstd = ftz(identical_rsqrt(ftz(mean + RMS_EPS)))
+            var rstd = ftz(identical_rsqrt(ftz(mean + eps)))
 
             # ---- dh and the c fold, one ascending pass. -----------------
             var dh = List[Float32](capacity=dm)
@@ -1563,6 +1564,7 @@ def transformer_block_backward_oracle(
         dot2,
         dx2,
         prod2,
+        w.opts.norm_eps,
     )
     st.norm2_dot = dot2^
     st.dw_norm2 = gemm_host_rows(ones_m, prod2, OP_NN, 1, dm, m)
@@ -1884,6 +1886,7 @@ def transformer_block_backward_oracle(
         dot1,
         dx1,
         prod1,
+        w.opts.norm_eps,
     )
     st.norm1_dot = dot1^
     st.dw_norm1 = gemm_host_rows(ones_m, prod1, OP_NN, 1, dm, m)

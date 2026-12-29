@@ -1,0 +1,12 @@
+diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
+--- a/x_cnn/ops.mojo
++++ b/x_cnn/ops.mojo
+@@ -1659,7 +1659,7 @@
+     for e in range(_g(q, r), _g(q, r + 1)):
+         var o = _g(q, n + 1 + e) * F + f
+         var w = ftz(identical_exp(ftz(v - aux.unsafe_load(o))))
+-        var slope = ftz(identical_mul(w, ftz(Float32(1) + ftz(v - aux.unsafe_load(n * F + o)))))
++        var slope = w  # SABOTAGE w1088-sage-softmax-slope
+         acc = ftz(acc + ftz(identical_mul(ftz(g.unsafe_load(o)), slope)))
+     dst.unsafe_store(i, acc)
+
