@@ -3,7 +3,8 @@
 """THE BLOCK LAYERS' STACK UNIT of the split C library (audit w981a, 2026-12-28: out of the lmcausal and nnsession units,
 which each compiled these tables; core/split_unit.mojo): the kernel tables a neural block and a CausalLM call per layer
 (mamba/nn_block_entries.mojo): the Mamba block and Transformer block tables, the CPU column's fixed15_v1 layer and
-inference primitives, a GPU column's Transformer and Mamba session entries. The Mamba state table is the nnkern unit's
+inference primitives, a GPU column's Transformer and Mamba session entries, the resident Mamba decode sessions among them
+(lane w1083: mamba/native_decode_dispatch.mojo). The Mamba state table is the nnkern unit's
 and a GPU column's primitives the nntrain unit's, as before. It serves no member family and no function table
 (tools/ops/capi_units.json "nnblocks"). Exports `mjunit_nnblocks_v1` only.
 
@@ -20,7 +21,7 @@ from core.split_unit import (
 from core.split_unit_names import SPLIT_UNIT_NNBLOCKS
 from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_MAMBA_BLOCK, NNRT_ENTRY_TRANSFORMER_BLOCK, NNRT_ENTRY_HOST_LAYER15,
-    NNRT_ENTRY_HOST_PRIMITIVE, NNRT_ENTRY_SESSIONS_TRANSFORMER, NNRT_ENTRY_SESSIONS_MAMBA,
+    NNRT_ENTRY_HOST_PRIMITIVE, NNRT_ENTRY_SESSIONS_TRANSFORMER, NNRT_ENTRY_SESSIONS_MAMBA, NNRT_ENTRY_MAMBA_DECODE,
 )
 
 
@@ -45,6 +46,7 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
         from transformer.native_block_dispatch import transformer_block_v1
         from transformer.causal_session_entry import causal_sessions_transformer_v1
         from mamba.causal_session_entry import causal_sessions_mamba_v1
+        from mamba.native_decode_dispatch import mamba_decode_sessions_v1
         if which == NNRT_ENTRY_TRANSFORMER_BLOCK:
             return transformer_block_v1
         if which == NNRT_ENTRY_MAMBA_BLOCK:
@@ -53,6 +55,8 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
             return causal_sessions_transformer_v1
         if which == NNRT_ENTRY_SESSIONS_MAMBA:
             return causal_sessions_mamba_v1
+        if which == NNRT_ENTRY_MAMBA_DECODE:
+            return mamba_decode_sessions_v1
     raise split_not_here("nnblocks", "entry " + String(which))
 
 

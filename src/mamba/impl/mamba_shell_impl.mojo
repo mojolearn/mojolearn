@@ -521,18 +521,21 @@ def _m3_session_open_run(mut s: Mamba3DecodeSession, a: List[Int], b: Int,
     s.pending = pend == 1
 
 
-def _m3_session_step_run(mut s: Mamba3DecodeSession, a: List[Int]) raises -> Int:
-    """`a` = [x, y, h_last, k_last, v_last, theta_last]: one token, one
-    wait; returns the carried buf_len."""
-    var words = s.prog.value().step(a[0], a[1], [a[2], a[3], a[4], a[5]])
+def _m3_session_step_run(mut s: Mamba3DecodeSession, px: Int, py: Int, ph: Int, pk: Int, pv: Int,
+                         pt: Int) raises -> Int:
+    """One token: y and the four reports (h_last, k_last, v_last,
+    theta_last) into the caller's arrays, one wait; returns the carried
+    buf_len."""
+    var words = s.prog.value().step(px, py, [ph, pk, pv, pt])
     s.pending = words[1] == 1
     return words[0]
 
 
-def _m3_session_decode_run(mut s: Mamba3DecodeSession, a: List[Int], steps: Int) raises -> Int:
-    """N tokens in one call (decode plan D2): `a` as the step's, x and y
+def _m3_session_decode_run(mut s: Mamba3DecodeSession, px: Int, py: Int, ph: Int, pk: Int, pv: Int, pt: Int,
+                           steps: Int) raises -> Int:
+    """N tokens in one call (decode plan D2): the step's addresses, x and y
     (B, N, d_model), the last token's four reports."""
-    var words = s.prog.value().decode(a[0], a[1], steps, [a[2], a[3], a[4], a[5]])
+    var words = s.prog.value().decode(px, py, steps, [ph, pk, pv, pt])
     s.pending = words[1] == 1
     return words[0]
 

@@ -15,7 +15,7 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from autograd.seam_nnrt_entries import (
     nnrt_entry_mamba_state, nnrt_entry_mamba_block, nnrt_entry_transformer_block, nnrt_entry_host_layer15,
-    nnrt_entry_sessions_transformer,
+    nnrt_entry_sessions_transformer, nnrt_entry_mamba_decode,
 )
 
 
@@ -25,7 +25,8 @@ struct NNBlockEntries(Defaultable, ImplicitlyCopyable, Movable):
     var mamba_block: EntryRef    # a Mamba block's fresh forward, backward and prefill sessions
     var transformer: EntryRef    # a Transformer block's forward, backward and block sessions
     var layer15: EntryRef        # the CPU column's fixed15_v1 Transformer layer (neural host family 2, op 34)
-    var decode: EntryRef         # a GPU column's Transformer resident decode sessions (the CausalLM session entry)
+    var decode: EntryRef         # a GPU column's resident decode sessions: a Transformer block's (the CausalLM session
+                                 # entry), a Mamba block's (mamba/native_decode_dispatch.mojo; lane w1083)
 
     def __init__(out self):
         self.mamba_state = entry_ref_unresolved()
@@ -47,4 +48,6 @@ def nn_block_entries(transformer: Bool) raises -> NNBlockEntries:
         return made
     made.mamba_state = EntryRef(nnrt_entry_mamba_state(), 0)
     made.mamba_block = EntryRef(nnrt_entry_mamba_block(), 0)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        made.decode = EntryRef(nnrt_entry_mamba_decode(), 0)
     return made

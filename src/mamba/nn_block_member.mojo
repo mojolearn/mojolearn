@@ -109,10 +109,10 @@ without the copy (the doors' "drop").
   decode session of the CausalLM session entry (transformer/causal_session_entry.mojo), CREATE + PIN + OPEN once, then
   ONE pinned call per step, per N-token decode and per L-token forward (no registry lookup, no lock, no List: the
   door's `_transformer_decode_native_run`), EXPORT / LOAD for sync / load, UNPIN + CLOSE at the release. Mamba: the
-  image's Mamba{1,2,3}DecodeSession (mamba/impl/mamba_shell_impl.mojo), weights and state uploaded once at open, then
-  one `_m*_session_step_run` per step and ONE `_m*_session_decode_run` per N-token decode (x uploaded once, y
-  downloaded once), `_m*_session_export_run` / `_load_run` for sync / load, close at the release. The session keeps no
-  host copy of the weights or the pieces.
+  image's Mamba{1,2,3}DecodeSession (mamba/impl/mamba_shell_impl.mojo) behind the block's held entry
+  (mamba/native_decode_dispatch.mojo, words mamba/mamba_decode_words.mojo): OPEN uploads weights and state once, then
+  one STEP per step and ONE RUN per N-token decode (x uploaded once, y downloaded once), EXPORT / LOAD for sync / load,
+  CLOSE at the release. The session keeps no host copy of the weights or the pieces.
 
 SECOND BINARY: compiled into the C library only (it reads the C library's column constant); its state store is a
 process slot by name, `MojolearnNNBlockMemberStoreV9`: a second C library in the process shares it by name with the
@@ -126,11 +126,10 @@ Cost (AGENTS.md "Care"; the design's C10): a call reads its state with NO lock (
 compare); a block call builds its address and word lists once per call (as the doors do); a CPU column session builds
 them ONCE at open and per step only rewrites the input and output words, so a step is two word writes, at most two
 row copies and the entry call; a GPU column session is one call on the resident session per step and per N-token
-decode, over inline envelopes (Transformer) or the addresses built at open (Mamba-3): no lookup, lock, allocation,
+decode, over inline envelopes (a Mamba-2 / Mamba-3 one takes the report addresses kept at open): no lookup, lock, allocation,
 upload or string per token beyond the door's own call. The kernels are the families' own (parallel
 inside; GPU only on a GPU column, the host loops here are driver loops over tokens of a decode call).
 """
-from std.memory.alloc import unsafe_alloc
 from std.math import isfinite, inf
 from std.memory import bitcast, unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -189,16 +188,11 @@ from x_decomp.seam_linalg import seam_linalg_native
 # the GPU column's RESIDENT decode sessions (item 1 of lane nn3b): the Transformer's registry decode session behind
 # the CausalLM session entry the door's TransformerDecodeSession holds (bindings/transformer_decode_pyapi_door.mojo
 # `transformer_decode_init`: CREATE, PIN, OPEN, then PINNED per call; the record's `entries.decode`), and the Mamba
-# resident sessions with the bodies the Mamba door's device arm runs (bindings/_mojolearn_mamba.mojo
-# `mamba{1,2,3}_session_*_binding`, the block descriptor's decode ops 20..43: mamba/native_decode_dispatch.mojo)
-from mamba.impl.mamba_shell_impl import (
-    Mamba1DecodeSession, Mamba2DecodeSession, Mamba3DecodeSession,
-    _m1_require_session_open, _m1_session_open_run, _m1_session_step_run, _m1_session_decode_run,
-    _m1_session_export_run, _m1_session_load_run,
-    _m2_require_session_open, _m2_session_open_run, _m2_session_step_run, _m2_session_decode_run,
-    _m2_session_export_run, _m2_session_load_run,
-    _m3_require_session_open, _m3_session_open_run, _m3_session_step_run, _m3_session_decode_run,
-    _m3_session_export_run, _m3_session_copy_in,
+# resident sessions behind theirs (mamba/native_decode_dispatch.mojo `mamba_decode_sessions_v1`, the same field of a Mamba
+# block's record; lane w1083: this file names its words and compiles none of its bodies)
+from mamba.mamba_decode_words import (
+    MAMBA_DECODE_STEP, MAMBA_DECODE_RUN, MAMBA_DECODE_OPEN, MAMBA_DECODE_CLOSE, MAMBA_DECODE_EXPORT, MAMBA_DECODE_LOAD,
+    MAMBA_DECODE_SPAN,
 )
 
 # ---- kinds (NEW word 0)
@@ -263,10 +257,6 @@ comptime NNB_PROFILE_FIXED15 = 1
 comptime NNB_PROFILE_FP32 = 2
 #: session_info's six counters: export blocks FAMILY + 68 .. 73 (int64 1 x 1; absent: no prefill session).
 comptime NNB_BLOCK_INFO = 68
-#: The GPU Mamba resident sessions, held by address in a session's `resident` word.
-comptime _M1P = Pointer[Mamba1DecodeSession, MutUntrackedOrigin]
-comptime _M2P = Pointer[Mamba2DecodeSession, MutUntrackedOrigin]
-comptime _M3P = Pointer[Mamba3DecodeSession, MutUntrackedOrigin]
 
 comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1843,10 +1833,10 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
             _resident_release_words(blk[].entries.decode, kind, resident, pin)
             raise problem^
         var s = _at(word)
-        if kind == NNB_MAMBA3:
-            # the step's six addresses, once: x and y rewritten per call, the four reports fixed
-            s[].step_addresses = [0, 0, Int(s[].reports[0].unsafe_ptr()), Int(s[].reports[1].unsafe_ptr()),
-                                  Int(s[].reports[2].unsafe_ptr()), Int(s[].reports[3].unsafe_ptr())]
+        if kind != NNB_TRANSFORMER:
+            # the reports' addresses, once (Mamba2: h_last; Mamba3: its four): a step's words after x and y
+            for i in range(len(s[].reports)):  # small-loop(a Mamba session's reports)
+                s[].step_addresses.append(Int(s[].reports[i].unsafe_ptr()))
     st[].held_by = word
     return word
 
@@ -1918,52 +1908,18 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
             session.resident = handle
             session.resident_pin = pin
             return
-        # Mamba: the weights then the state's pieces (mamba/native_decode_dispatch.mojo op 3 layouts)
+        # Mamba: the weights then the state's pieces (mamba/mamba_decode_words.mojo OPEN)
+        if kind == NNB_MAMBA1 and st[].profile_id != 1:
+            raise Error("Mamba1 resident decode requires the binding's supported profile")
         var a = List[Int](capacity=24)
-        if kind == NNB_MAMBA1:
-            a.append(0)
         for i in range(_base_count(kind)):  # small-loop(the block's weights)
             a.append(_w(blk, i))
         for i in range(len(st[].pieces)):  # small-loop(the state's pieces)
             a.append(st[].piece_ptr(i))  # a lent state: uploaded from the caller's buffers
-        if kind == NNB_MAMBA1:
-            if st[].profile_id != 1:
-                raise Error("Mamba1 resident decode requires the binding's supported profile")
-            var box = unsafe_alloc[Mamba1DecodeSession](1)
-            box.unsafe_write(Mamba1DecodeSession())
-            box[].usable = False
-            try:
-                _m1_session_open_run(box[], a, b, d, 0)
-            except problem:
-                box.unsafe_deinit_pointee()
-                box.unsafe_free()
-                raise problem^
-            box[].usable = True
-            session.resident = Int(box)
-        elif kind == NNB_MAMBA2:
-            var box = unsafe_alloc[Mamba2DecodeSession](1)
-            box.unsafe_write(Mamba2DecodeSession())
-            box[].usable = False
-            try:
-                _m2_session_open_run(box[], a, b, d, st[].buffered, Float32(blk[].dt_lo), Float32(blk[].dt_hi))
-            except problem:
-                box.unsafe_deinit_pointee()
-                box.unsafe_free()
-                raise problem^
-            box[].usable = True
-            session.resident = Int(box)
-        else:
-            var box = unsafe_alloc[Mamba3DecodeSession](1)
-            box.unsafe_write(Mamba3DecodeSession())
-            box[].usable = False
-            try:
-                _m3_session_open_run(box[], a, b, d, st[].buffered, 1 if st[].pending else 0)
-            except problem:
-                box.unsafe_deinit_pointee()
-                box.unsafe_free()
-                raise problem^
-            box[].usable = True
-            session.resident = Int(box)
+        var words: List[Int] = [b, d, st[].buffered, 1 if st[].pending else 0]
+        var limits: List[Float64] = [blk[].dt_lo, blk[].dt_hi]
+        session.resident = entry_ref_call(blk[].entries.decode, kind * MAMBA_DECODE_SPAN + MAMBA_DECODE_OPEN, a, words,
+                                          limits)
     else:
         _ = session.resident
         _ = blk
@@ -1972,8 +1928,8 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
 
 def _resident_release_words(entry: EntryRef, kind: Int, resident: Int, pin: Int):
     """Close and release a resident session (the door's `_session_release` / `transformer_decode_release`: a busy
-    session refuses its close; its handle then goes with the process). `entry` the record's `entries.decode` (a
-    Transformer's). GPU column only."""
+    session refuses its close; its handle then goes with the process). `entry` the record's `entries.decode`. GPU column
+    only."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if kind == NNB_TRANSFORMER:
             var none: Array[Int, 0] = []
@@ -1993,30 +1949,13 @@ def _resident_release_words(entry: EntryRef, kind: Int, resident: Int, pin: Int)
             return
         if resident == 0:
             return
-        if kind == NNB_MAMBA1:
-            var box = _M1P(unsafe_from_address=resident)
-            try:
-                box[].close()
-            except:
-                pass
-            box.unsafe_deinit_pointee()
-            box.unsafe_free()
-        elif kind == NNB_MAMBA2:
-            var box = _M2P(unsafe_from_address=resident)
-            try:
-                box[].close()
-            except:
-                pass
-            box.unsafe_deinit_pointee()
-            box.unsafe_free()
-        else:
-            var box = _M3P(unsafe_from_address=resident)
-            try:
-                box[].close()
-            except:
-                pass
-            box.unsafe_deinit_pointee()
-            box.unsafe_free()
+        try:
+            var none: Array[Int, 0] = []
+            var no_floats: Array[Float64, 0] = []
+            var words: Array[Int, 1] = [resident]
+            _ = entry_ref_call(entry, kind * MAMBA_DECODE_SPAN + MAMBA_DECODE_CLOSE, none, words, no_floats)
+        except:
+            pass
     else:
         _ = kind
         _ = resident
@@ -2041,61 +1980,27 @@ def _resident_run(s: _SlotPtr, x: Int, y: Int, count: Int, query: Int) raises:
             var f: Array[Float64, 0] = []
             s[].cached = entry_ref_call(s[].entries.decode, CAUSAL_SESSION_DECODE_PINNED, a, p, f)
             return
+        # Mamba: one call of the held entry (mamba/mamba_decode_words.mojo; the session's guards are inside it)
+        var code = MAMBA_DECODE_STEP if query == NNB_S_STEP else MAMBA_DECODE_RUN
+        var p: Array[Int, 2] = [s[].resident, count]
+        var f: Array[Float64, 0] = []
         if kind == NNB_MAMBA1:
-            var o = _M1P(unsafe_from_address=s[].resident)
-            _m1_require_session_open(o[])
-            o[].busy = True
-            try:
-                if query == NNB_S_STEP:
-                    _m1_session_step_run(o[], x, y)
-                else:
-                    _m1_session_decode_run(o[], x, y, count)
-            except problem:
-                o[].busy = False
-                o[].usable = False
-                raise problem^
-            o[].busy = False
+            var a: Array[Int, 2] = [x, y]
+            _ = entry_ref_call(s[].entries.decode, code, a, p, f)
             # the door's device arm advances the position only for profile 2 (bindings/mamba_public_native_door.mojo
             # :733, :889); a C state is profile 1 (audit-nn, FOLLOWUPS nn3b)
             if s[].profile_id == 2:
                 s[].position += count
             return
         if kind == NNB_MAMBA2:
-            var o = _M2P(unsafe_from_address=s[].resident)
-            var h_last = Int(s[].reports[0].unsafe_ptr())
-            _m2_require_session_open(o[])
-            o[].busy = True
-            var q = 0
-            try:
-                if query == NNB_S_STEP:
-                    q = _m2_session_step_run(o[], x, y, h_last)
-                else:
-                    q = _m2_session_decode_run(o[], x, y, h_last, count)
-            except problem:
-                o[].busy = False
-                o[].usable = False
-                raise problem^
-            o[].busy = False
-            s[].buffered = q
+            var a: Array[Int, 3] = [x, y, s[].step_addresses[0]]
+            s[].buffered = entry_ref_call(s[].entries.decode, MAMBA_DECODE_SPAN + code, a, p, f) >> 1
             return
-        var o = _M3P(unsafe_from_address=s[].resident)
-        s[].step_addresses[0] = x
-        s[].step_addresses[1] = y
-        _m3_require_session_open(o[])
-        o[].busy = True
-        var q = 0
-        try:
-            if query == NNB_S_STEP:
-                q = _m3_session_step_run(o[], s[].step_addresses)
-            else:
-                q = _m3_session_decode_run(o[], s[].step_addresses, count)
-        except problem:
-            o[].busy = False
-            o[].usable = False
-            raise problem^
-        o[].busy = False
-        s[].buffered = q
-        s[].pending = o[].pending
+        var a: Array[Int, 6] = [x, y, s[].step_addresses[0], s[].step_addresses[1], s[].step_addresses[2],
+                                s[].step_addresses[3]]
+        var counters = entry_ref_call(s[].entries.decode, 2 * MAMBA_DECODE_SPAN + code, a, p, f)
+        s[].buffered = counters >> 1
+        s[].pending = (counters & 1) != 0
     else:
         _ = s
         _ = x
@@ -2120,60 +2025,24 @@ def _resident_sync(s: _SlotPtr, st: _SlotPtr, load: Bool) raises:
                 s[].cached = entry_ref_call(s[].entries.decode, CAUSAL_SESSION_DECODE_EXPORT, a, words, f)
                 st[].cached = s[].cached
             return
-        var pieces = List[Int](capacity=len(st[].pieces))
+        # Mamba: the pieces' addresses on this frame (at most the ten of a Mamba3 state), one call of the held entry
+        var pieces = Array[Int, 10](fill=0)
         for i in range(len(st[].pieces)):  # small-loop(a state's pieces)
-            pieces.append(st[].piece_ptr(i))  # a lent state: the caller's buffers, written by sync_state / close
-        if kind == NNB_MAMBA1:
-            var o = _M1P(unsafe_from_address=s[].resident)
-            _m1_require_session_open(o[])
-            o[].busy = True
-            try:
-                if load:
-                    _m1_session_load_run(o[], pieces[0], pieces[1])
-                else:
-                    _m1_session_export_run(o[], pieces[0], pieces[1])
-            except problem:
-                o[].busy = False
-                o[].usable = False
-                raise problem^
-            o[].busy = False
-            if load:
-                s[].position = st[].position
-            else:
-                st[].position = s[].position
-        elif kind == NNB_MAMBA2:
-            var o = _M2P(unsafe_from_address=s[].resident)
-            _m2_require_session_open(o[])
-            o[].busy = True
-            try:
-                if load:
-                    _m2_session_load_run(o[], pieces, st[].buffered)
-                    s[].buffered = st[].buffered
-                else:
-                    st[].buffered = _m2_session_export_run(o[], pieces)
-            except problem:
-                o[].busy = False
-                o[].usable = False
-                raise problem^
-            o[].busy = False
+            pieces[i] = st[].piece_ptr(i)  # a lent state: the caller's buffers, written by sync_state / close
+        var words: Array[Int, 3] = [s[].resident, st[].buffered, 1 if st[].pending else 0]
+        var counters = entry_ref_call(s[].entries.decode, kind * MAMBA_DECODE_SPAN
+                                      + (MAMBA_DECODE_LOAD if load else MAMBA_DECODE_EXPORT),
+                                      Int(pieces.unsafe_ptr()), len(st[].pieces), Int(words.unsafe_ptr()), 3, 0, 0)
+        _ = pieces
+        _ = words
+        if load:
+            s[].position = st[].position
+            s[].buffered = st[].buffered
+            s[].pending = st[].pending
         else:
-            var o = _M3P(unsafe_from_address=s[].resident)
-            _m3_require_session_open(o[])
-            o[].busy = True
-            try:
-                if load:
-                    _m3_session_copy_in(o[], pieces, st[].buffered, 1 if st[].pending else 0)
-                    s[].buffered = st[].buffered
-                    s[].pending = st[].pending
-                else:
-                    st[].buffered = _m3_session_export_run(o[], pieces)
-                    st[].pending = o[].pending
-            except problem:
-                o[].busy = False
-                o[].usable = False
-                raise problem^
-            o[].busy = False
-        _ = len(pieces)
+            st[].position = s[].position
+            st[].buffered = counters >> 1
+            st[].pending = (counters & 1) != 0
     else:
         _ = s
         _ = st

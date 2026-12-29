@@ -129,6 +129,10 @@ comptime NNRT_ENTRY_HOST_PRIMITIVE = 27
 #: `causal_sessions_mamba_v1`: a GPU column only, the host column's unit refuses
 comptime NNRT_ENTRY_SESSIONS_TRANSFORMER = 28
 comptime NNRT_ENTRY_SESSIONS_MAMBA = 29
+#: lane w1083 (2026-12-28): mamba/native_decode_dispatch.mojo `mamba_decode_sessions_v1`, the resident decode sessions of
+#: a Mamba block (unit nnblocks): a GPU column only, the host column's unit refuses. Asked once per block construction or
+#: model build (mamba/nn_block_entries.mojo `decode`) and held
+comptime NNRT_ENTRY_MAMBA_DECODE = 30
 #: The split form's shared slot holds a list of this length: a change of it moves that slot's name and version
 #: (capi/split/front/autograd/seam_nnrt_entries.mojo SplitNnrtEntries)
-comptime NNRT_ENTRY_COUNT = 30
+comptime NNRT_ENTRY_COUNT = 31

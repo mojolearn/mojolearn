@@ -4,7 +4,6 @@
 # transfer, reports and retained stages remain in the existing Mamba owners.
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from std.sys.compile import is_defined
-from mamba.native_decode_dispatch import mamba_decode_operation
 from mamba.native_tape_dispatch import mamba_tape_operation
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, MAMBA_BLOCK_ABI_NAME
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
@@ -29,7 +28,8 @@ from mamba.mamba3_prefill_session import mamba3_prefill_session_word, mamba3_pre
 # 0/1 reserve/release under the provider GIL; 2/3/4 Mamba1/2/3 VJP;
 # 5 fresh Mamba3 prefill; 6/7 session prefill/VJP; 8/9 unused (owned, deleted).
 # 10..14 immutable tape reserve/release/forward/backward/close.
-# 15/16/17 unused (owned, deleted); 18 session close; 19 tape reset; 20..43 decode;
+# 15/16/17 unused (owned, deleted); 18 session close; 19 tape reset; 20..43 unused (decode, deleted: the
+# resident decode sessions have an entry of their own, mamba/native_decode_dispatch.mojo);
 # 44 session create, 45 session info, 46 capabilities.
 # Session operations lead their words with the session's registry handle word
 # (lane mamba3-prefill-handle, 2026-11-12: the session lives in
@@ -244,7 +244,8 @@ def mamba_block_operation(op: Int, a: List[Int], words: List[Int], f: List[Float
             raise Error("mamba3 prefill session info: invalid native descriptor")
         return _mamba3_session_info(words[0], a)
     if op >= 20:
-        return mamba_decode_operation(1 + (op - 20) // 8, (op - 20) % 8, a, words, f)
+        # 20 .. 43: unused (the decode operations deleted by lane w1083; mamba/native_decode_dispatch.mojo)
+        raise Error("Mamba block native ABI: unknown operation")
     if op == 19:
         if len(f) != 0:
             raise Error("mamba3 private tape reset: unexpected floats")

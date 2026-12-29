@@ -50,6 +50,7 @@ from autograd.session_owned_member import session_owned_v1
 # the block layers' tables a neural block and a CausalLM hold (audit w981a; mamba/nn_block_entries.mojo)
 from mamba.host.native_block_dispatch import mamba_host_block_v1
 from mamba.native_block_dispatch import mamba_block_v1
+from mamba.native_decode_dispatch import mamba_decode_sessions_v1  # lane w1083
 from transformer.host.native_block_dispatch import transformer_host_block_v1
 from transformer.native_block_dispatch import transformer_block_v1
 from training.neural_host_dispatch import neural_host_dispatch
@@ -269,6 +270,15 @@ def nnrt_entry_sessions_mamba() raises -> NativeDescriptorCall:
         raise Error("RuntimeError: mojolearn core: the CPU column has no Mamba decode program")
     else:
         return causal_sessions_mamba_v1
+
+
+@always_inline
+def nnrt_entry_mamba_decode() raises -> NativeDescriptorCall:
+    """A GPU column's resident Mamba decode sessions (mamba/native_decode_dispatch.mojo)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: the CPU column has no resident Mamba sessions")
+    else:
+        return mamba_decode_sessions_v1
 
 
 @always_inline
