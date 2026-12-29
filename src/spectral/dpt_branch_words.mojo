@@ -153,34 +153,37 @@ def dpt_gather_unit(x: Int, rank: BranchI32, da: DptPtr, db: DptPtr, a: DptPtr, 
 
 
 @always_inline
+def _pairs_over(first: Int, last: Int, a: DptPtr, b: DptPtr, va: Float32, vb: Float32, mut ta: Int, mut tb: Int) -> Int:
+    """The value pair (va, vb) against the positions first .. last - 1: concordant less discordant, and how many share
+    va, vb."""
+    var held = 0
+    for j in range(first, last):
+        var ua = a[unsafe_offset=j]
+        var ub = b[unsafe_offset=j]
+        held += ((1 if ua > va else 0) - (1 if ua < va else 0)) * ((1 if ub > vb else 0) - (1 if ub < vb else 0))
+        ta += 0 if ua > va or ua < va else 1
+        tb += 0 if ub > vb or ub < vb else 1
+    return held
+
+
+@always_inline
 def dpt_pairs_unit(i: Int, m: Int, a: DptPtr, b: DptPtr, pairs: BranchI64):
     """Position i of the m sorted ones, against the others: pairs[4 i] = concordant less discordant with the earlier
     ones, [4 i + 1] with the later ones, [4 i + 2] and [4 i + 3] how many share its a, its b: among the later ones, or
     for the first DPT_TAU_PART positions among the earlier ones."""
     var va = a[unsafe_offset=i]
     var vb = b[unsafe_offset=i]
-    var before = 0
-    var after = 0
-    var ta = 0
-    var tb = 0
+    var early_a = 0
+    var early_b = 0
+    var late_a = 0
+    var late_b = 0
+    var before = _pairs_over(0, i, a, b, va, vb, early_a, early_b)
+    var after = _pairs_over(i + 1, m, a, b, va, vb, late_a, late_b)
     var head = i < DPT_TAU_PART
-    for j in range(m):
-        if j == i:
-            continue
-        var ua = a[unsafe_offset=j]
-        var ub = b[unsafe_offset=j]
-        var s = ((1 if ua > va else 0) - (1 if ua < va else 0)) * ((1 if ub > vb else 0) - (1 if ub < vb else 0))
-        if j < i:
-            before += s
-        else:
-            after += s
-        if (j < i) == head:
-            ta += 0 if ua > va or ua < va else 1
-            tb += 0 if ub > vb or ub < vb else 1
     pairs[unsafe_offset=4 * i] = Int64(before)
     pairs[unsafe_offset=4 * i + 1] = Int64(after)
-    pairs[unsafe_offset=4 * i + 2] = Int64(ta)
-    pairs[unsafe_offset=4 * i + 3] = Int64(tb)
+    pairs[unsafe_offset=4 * i + 2] = Int64(early_a if head else late_a)
+    pairs[unsafe_offset=4 * i + 3] = Int64(early_b if head else late_b)
 
 
 @always_inline
