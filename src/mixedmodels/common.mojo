@@ -109,6 +109,12 @@ def mm_ptr(values: List[Float64]) -> F64P:
 
 
 @always_inline
+def mm_f64_at(address: Int) -> F64P:
+    """The float64 words at an address of a call's table."""
+    return F64P(unsafe_from_address=address)
+
+
+@always_inline
 def mm_iptr(values: List[Int]) -> IP:
     return IP(unsafe_from_address=Int(values.unsafe_ptr()))
 
