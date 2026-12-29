@@ -482,7 +482,7 @@ def enc_texts_words(columns: List[TextColumn]) -> List[UInt8]:
     for j in range(len(columns)):  # driver-loop: over the fitted columns
         words.append(UInt8(1) if columns[j].text else UInt8(0))
         if columns[j].text:
-            words.extend(columns[j].shown.copy())
+            words.extend(Span(columns[j].shown))
     return words^
 
 

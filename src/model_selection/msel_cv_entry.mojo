@@ -456,9 +456,9 @@ def _explicit_units(handle: Int, train: List[List[Int64]], test: List[List[Int64
         if nf == 0:
             return
         for u in range(units):  # driver-loop: over the units (their rows, once per call)
-            record.fold_train.extend(train[u].copy())
+            record.fold_train.extend(Span(train[u]))
             record.fold_train_ends.append(len(record.fold_train))
-            record.fold_test.extend(test[u % nf].copy())
+            record.fold_test.extend(Span(test[u % nf]))
             record.fold_test_ends.append(len(record.fold_test))
     except:
         pass  # a carrier this call just made is live
@@ -784,9 +784,9 @@ def _cross_validate(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             var te = List[Int64]()
             var te_ends = List[Int64]()
             for fo in range(len(s.fold_test)):  # driver-loop: over the folds (their rows end to end)
-                tr.extend(s.fold_train[fo].copy())
+                tr.extend(Span(s.fold_train[fo]))
                 tr_ends.append(Int64(len(tr)))
-                te.extend(s.fold_test[fo].copy())
+                te.extend(Span(s.fold_test[fo]))
                 te_ends.append(Int64(len(te)))
             fields.append(_i64_field(String("indices_train"), tr))
             fields.append(_i64_field(String("indices_train_ends"), tr_ends))
@@ -1221,9 +1221,7 @@ def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[
     if with_partial.reads_y:
         if len(with_partial.items) > 0:
             for i in range(n):  # driver-loop: over one step's TEXT labels (packed one after another)
-                ref item = with_partial.items[Int(with_partial.codes[Int(rows[i])])]
-                for b in range(len(item)):  # small-loop(one label's bytes)
-                    y.append(item[b])
+                y.extend(Span(with_partial.items[Int(with_partial.codes[Int(rows[i])])]))
         else:
             y = _gather_rows(r.y, rows, 1, member_dtype_bytes(r.y_dtype))
         call.y = MemberMatrix(Int(y.unsafe_ptr()), n, 1, r.y_dtype)
