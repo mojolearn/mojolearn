@@ -15,7 +15,6 @@
 #       SEQ_MOE_BACKWARD may carry three more words (pp 7..9): resident x, dy
 #       and dx handles read and written in place (aa[0], aa[4], aa[5] unread).
 #   SEQ_TENSOR_ALLOC      pp [n, zero]            result = the new handle (>= 1)
-#   SEQ_TENSOR_DOWNLOAD   aa [host floats out]  pp [handle, n]
 #   SEQ_TENSOR_COPY       pp [dst handle, src handle, n]
 #   SEQ_LAYER_NORM_DEV    aa [weight or 0, bias or 0, dweight out, dbias out]
 #                         pp [H, the H handles..., the option words...]
@@ -50,7 +49,7 @@ from autograd.arg_words import fptr_word
 from autograd.route_ops import moe_backward_addrs, moe_backward_io
 from sequence.exec_device import DeviceExec
 from sequence.layer_ops_impl import moe_forward_run_impl
-from sequence.seq_tensor import seq_tensor_alloc, seq_tensor_download, seq_tensor_copy, seq_tensor_ptr
+from sequence.seq_tensor import seq_tensor_alloc, seq_tensor_copy, seq_tensor_ptr
 from sequence.sequence_seq_tensor_run import seq_tensor_alloc_slots, seq_tensor_free_made
 from sequence.layernorm_dev import layer_norm_dev
 from sequence.moe_dev import moe_forward_dev
@@ -59,7 +58,7 @@ from sequence.sequence_ops_dispatch import sequence_ops_execute, sequence_ops_fl
 from sequence.neural_model_ops import SEQ_CROSS_ENTROPY, SEQ_CLIP_NORM
 from sequence.neural_model_ops import (  # the leaf (audit w981a): no fit is read here
     SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_TENSOR_ALLOC,
-    SEQ_TENSOR_DOWNLOAD, SEQ_TENSOR_COPY, SEQ_LAYER_NORM_DEV,
+    SEQ_TENSOR_COPY, SEQ_LAYER_NORM_DEV,
     SEQ_LAYER_NORM_DEV_ALLOC, SEQ_MOE_FORWARD_DEV, SEQ_MOE_FORWARD_DEV_ALLOC,
     SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
 )
@@ -122,10 +121,6 @@ def sequence_ops_device_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         if na != 0 or np != 2 or nf != 0:
             raise Error("native sequence: invalid tensor allocation descriptor")
         return seq_tensor_alloc(ints[0], ints[1] != 0)
-    if op == SEQ_TENSOR_DOWNLOAD:
-        if na != 1 or np != 2 or nf != 0:
-            raise Error("native sequence: invalid tensor transfer descriptor")
-        return seq_tensor_download(ints[0], addresses[0], ints[1])
     if op == SEQ_TENSOR_COPY:
         if na != 0 or np != 3 or nf != 0:
             raise Error("native sequence: invalid tensor copy descriptor")
