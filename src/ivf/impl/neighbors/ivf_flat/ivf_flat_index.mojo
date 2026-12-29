@@ -407,8 +407,8 @@ def ivf_refuse_algorithm(name: String) raises:
         raise Error("hnsw: HNSW is not implemented and not planned: its graph is built by sequential inserts at random levels, so the graph depends on the insertion order and the build is serial, which the parallel GPU path and the same-bits contract rule out. The approximate all-rows graph is mojolearn.knn_graph(method='ivf'); the approximate index is CagraIndex.")
     if name == "ivf_pq" or name == "ivfpq":
         raise Error(
-            "ivf_pq: NOT IMPLEMENTED (product quantization, a codebook per"
-            " subspace and a lookup-table scan); use ivf_flat."
+            "ivf_pq: this IVF-FLAT entry carries no product quantization; the"
+            " product-quantized index is IVFPQIndex."
         )
     if name == "cagra":
         raise Error(
@@ -416,11 +416,14 @@ def ivf_refuse_algorithm(name: String) raises:
         )
     if name == "ivf_sq":
         raise Error(
-            "ivf_sq: NOT IMPLEMENTED (scalar quantization over an IVF index);"
-            " use ivf_flat."
+            "ivf_sq: this IVF-FLAT entry carries no scalar quantization; the"
+            " scalar-quantized index is IVFSQIndex."
         )
     if name == "ivf_rabitq":
-        raise Error("ivf_rabitq: NOT IMPLEMENTED; use ivf_flat.")
+        raise Error(
+            "ivf_rabitq: this IVF-FLAT entry carries no binary quantization;"
+            " the RaBitQ index is IVFRaBitQIndex."
+        )
     if name == "scann":
         raise Error("scann: NOT IMPLEMENTED; use ivf_flat or CagraIndex.")
     if name == "vamana":
