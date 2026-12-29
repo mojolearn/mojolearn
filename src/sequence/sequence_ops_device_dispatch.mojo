@@ -14,7 +14,6 @@
 #       of aa[1..3] (the branch the Python entries of the same name held).
 #       SEQ_MOE_BACKWARD may carry three more words (pp 7..9): resident x, dy
 #       and dx handles read and written in place (aa[0], aa[4], aa[5] unread).
-#   SEQ_MOE_FORWARD_DEV   pp [H, the H handles..., the option words...]
 #   SEQ_MOE_FORWARD_DEV_ALLOC aa [handles out (H words)]
 #                         pp [H, the H handles..., the H sizes..., the option
 #                             words...]            result = H
@@ -46,7 +45,7 @@ from sequence.sequence_ops_dispatch import sequence_ops_execute, sequence_ops_fl
 from sequence.neural_model_ops import SEQ_CROSS_ENTROPY, SEQ_CLIP_NORM
 from sequence.neural_model_ops import (  # the leaf (audit w981a): no fit is read here
     SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD,
-    SEQ_MOE_FORWARD_DEV, SEQ_MOE_FORWARD_DEV_ALLOC,
+    SEQ_MOE_FORWARD_DEV_ALLOC,
     SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
 )
 
@@ -104,11 +103,6 @@ def sequence_ops_device_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         if T < 1 or D < 1 or F < 1 or En < 1 or k < 1 or k > En:
             raise Error("moe_forward: T, D, F, E >= 1 and 1 <= k <= E")
         return moe_forward_run_impl(ex, addresses, T, D, F, En, k, ints[5], w[0], w[1], w[2])
-    if op == SEQ_MOE_FORWARD_DEV:
-        if na != 0 or np < 1 or ints[0] < 0 or nf != 0:
-            raise Error("native sequence: invalid device MoE descriptor")
-        var count = ints[0]
-        return moe_forward_dev(_seq_slice(ints, 1, count), _seq_slice(ints, 1 + count, np - 1 - count))
     if op == SEQ_MOE_FORWARD_DEV_ALLOC:
         if na != 1 or np < 1 or ints[0] < 0 or nf != 0 or addresses[0] == 0:
             raise Error("native sequence: invalid device MoE descriptor")
