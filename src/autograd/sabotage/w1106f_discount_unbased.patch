@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_choices.mojo b/autograd/function_rules_choices.mojo
+--- a/autograd/function_rules_choices.mojo
++++ b/autograd/function_rules_choices.mojo
+@@ -236,3 +236,3 @@
+     var ranks = s.p.reshape(s.p.narrow(s.p._places(c, 1), 0, 0, 1), [1, 1, c])  # 1, 2, .., c
+-    var each = s.formula(String("where(le(r,k),log(b)/log(r+1),0)"), [String("r"), String("k"), String("b")],
++    var each = s.formula(String("where(le(r,k),1/log(r+1),0)"), [String("r"), String("k"), String("b")],  # SABOTAGE w1106f-discount-unbased (lane w1106f)
+                          [ranks, s.constant(Float64(places)), s.constant(log_base)])

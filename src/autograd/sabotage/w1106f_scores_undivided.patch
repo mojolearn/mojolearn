@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
+--- a/autograd/function_rules_samples.mojo
++++ b/autograd/function_rules_samples.mojo
+@@ -904,3 +904,3 @@
+                 deviation = s.p.line(deviation)
+-        return s.p.div(s.p.sub(scores, middle), deviation)
++        return s.p.div(s.p.sub(scores, middle), s.p.number(deviation, Float32(1)))  # SABOTAGE w1106f-scores-undivided (lane w1106f)
+     var a = s.arg(String("a") if name == "stats.gstd" else String("data"))

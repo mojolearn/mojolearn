@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_merges.mojo b/autograd/function_rules_merges.mojo
+--- a/autograd/function_rules_merges.mojo
++++ b/autograd/function_rules_merges.mojo
+@@ -171,3 +171,3 @@
+         var top = s.p.add(s.p.mul(high, rest), cut)
+-        return s.most_of(top, low) if call.output == 0 else s.least_of(top, low)
++        return s.most_of(high, low) if call.output == 0 else s.least_of(top, low)  # SABOTAGE w1106f-cut-forgotten (lane w1106f)
+     var bottom = s.p.add(s.p.mul(low, rest), cut)

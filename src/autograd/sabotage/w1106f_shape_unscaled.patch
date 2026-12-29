@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_tables.mojo b/autograd/function_rules_tables.mojo
+--- a/autograd/function_rules_tables.mojo
++++ b/autograd/function_rules_tables.mojo
+@@ -342,3 +342,3 @@
+     var scale = s.p.reshape(s.total(sizes), [1, 1])
+-    var moved = s.p.mul(s.p.matmul(b, s.p.transpose(turn)), scale)
++    var moved = s.p.mul(s.p.matmul(b, s.p.transpose(turn)), s.p.number(scale, Float32(1)))  # SABOTAGE w1106f-shape-unscaled (lane w1106f)
+     if call.output == 1:

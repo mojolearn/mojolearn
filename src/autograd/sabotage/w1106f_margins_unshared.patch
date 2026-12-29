@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
+--- a/autograd/function_rules_samples.mojo
++++ b/autograd/function_rules_samples.mojo
+@@ -653,3 +653,3 @@
+         var margin = s.p.sum(observed, others)
+-        made = margin if made < 0 else s.p.div(s.p.mul(made, margin), total)
++        made = margin if made < 0 else s.p.div(s.p.mul(made, margin), s.p.number(total, Float32(1)))  # SABOTAGE w1106f-margins-unshared (lane w1106f)
+     return _spread(s.p, made, s.p.dims(observed))

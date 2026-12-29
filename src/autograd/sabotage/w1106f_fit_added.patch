@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_tables.mojo b/autograd/function_rules_tables.mojo
+--- a/autograd/function_rules_tables.mojo
++++ b/autograd/function_rules_tables.mojo
+@@ -272,3 +272,3 @@
+         var fit = s.total(s.p.mul(emp, precision))
+-        var whole = s.p.sub(s.p.sub(log_volume, fit), s.constant(Float64(p) * _LOG_2PI))
++        var whole = s.p.sub(s.p.add(log_volume, fit), s.constant(Float64(p) * _LOG_2PI))  # SABOTAGE w1106f-fit-added (lane w1106f)
+         return s.p.scale(whole, Float32(0.5))

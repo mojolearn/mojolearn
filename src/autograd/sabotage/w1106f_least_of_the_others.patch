@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
+--- a/autograd/function_rules_samples.mojo
++++ b/autograd/function_rules_samples.mojo
+@@ -742,3 +742,3 @@
+         var last = _end(s, x)
+-        var least = s.p.scale(s.p.largest(s.p.scale(x, Float32(-1)), last), Float32(-1))
++        var least = s.p.scale(s.p.largest(s.p.scale(x, Float32(-1)), last), Float32(1))  # SABOTAGE w1106f-least-of-the-others (lane w1106f)
+         if call.output == 0:

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
+--- a/autograd/function_rules_samples.mojo
++++ b/autograd/function_rules_samples.mojo
+@@ -1455,3 +1455,3 @@
+     var volume = s.p.reshape(s.part(logs, 1, List[Int]()), [1])
+-    var level = s.formula(String("log(w)-0.5*(q+v)-0.9189385332046727*d"),
++    var level = s.formula(String("log(w)-0.5*q-0.9189385332046727*d"),  # SABOTAGE w1106f-kernel-volume-lost (lane w1106f)
+                           [String("w"), String("q"), String("v"), String("d")],

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
+--- a/autograd/function_rules_samples.mojo
++++ b/autograd/function_rules_samples.mojo
+@@ -290,3 +290,3 @@
+         var width = s.p.mul(q, error)
+-        return s.p.sub(middle, width) if call.output == 0 else s.p.add(middle, width)
++        return s.p.sub(middle, width)  # SABOTAGE w1106f-interval-below (lane w1106f): either end stands below the estimate
+     if name == "stats.ttest_ind":

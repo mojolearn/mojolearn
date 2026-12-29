@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_tables.mojo b/autograd/function_rules_tables.mojo
+--- a/autograd/function_rules_tables.mojo
++++ b/autograd/function_rules_tables.mojo
+@@ -197,3 +197,3 @@
+         var lost = s.p.sub(sums, expected)
+-        var each = s.p.div(s.p.div(s.p.mul(lost, lost), expected), sizes)
++        var each = s.p.div(s.p.mul(lost, lost), expected)  # SABOTAGE w1106f-class-counted-twice (lane w1106f): once a row
+         var statistic = s.p.line(s.p.sum(each, [0]))
