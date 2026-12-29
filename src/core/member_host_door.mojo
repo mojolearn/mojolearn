@@ -280,10 +280,12 @@ from core.member_device_io import member_device_dst, member_handoff_entries, mem
 from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_device_io import member_handoff_home, member_words_view
 from core.member_device_io import member_device_x  # lane w1108: a partial_fit's X, y and weights in slots
-from core.member_partial_there import handed_partial_classes, handed_partial_labels, handed_partial_outputs
+from core.member_partial_there import (
+    handed_partial_classes, handed_partial_indicator, handed_partial_labels, handed_partial_outputs,
+)
 from core.member_device_io import member_handoff_finite  # audit w1090g: a composition's targets in a slot (`_fit_steps`)
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
-from core.member_handed_y import handed_labels, handed_targets
+from core.member_handed_y import handed_indicator, handed_labels, handed_targets
 from core.member_handed_y import handed_label_columns, handed_labels_unlabeled  # lane w1090i
 from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
 from core.member_abi import MEMBER_DEVICE_W_FIT
@@ -1791,16 +1793,19 @@ def _label_columns(family: Int) -> Bool:
 
 
 def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
-             partial: Bool, wide: Bool, rows_split: Bool = False, label_columns: Bool = False) -> Bool:
+             partial: Bool, wide: Bool, rows_split: Bool = False, label_columns: Bool = False,
+             indicator: Bool = False) -> Bool:
     """Whether this fit takes a y in a hand-off slot where it lies (lane w1090): its kind reads one, and y is one column of
     plain class labels (`plain`: no indicator, no label a step; the label -1 may mark a row of no label, lane w1090i) or of
     targets, read by nothing on the host. The forms the core reads here (labels of a transformer, class codes given with
     their count, a held-out set's labels coded by y's, splits drawn from y) take a host y. `wide` (lane w1090c): the family
     reads several columns of targets in a slot too (LinearRegression and Ridge: glm/linear_member.mojo `_fit_whole`).
     `label_columns` (lane w1090i): and several columns of labels, each coded on its own (`_label_columns`). A partial_fit's
-    batch (lane w1108) is coded against the first call's classes there (core/member_partial_there.mojo). A few compares,
-    once a fit given one."""
-    var columns = (label_columns and (e.y_outputs or partial) and call.y.rows == call.x.rows) if labels else wide
+    batch (lane w1108) is coded against the first call's classes there (core/member_partial_there.mojo). `indicator` (audit
+    w1108a): y is a label indicator that the family reads there (MLPClassifier: `handed_indicator`). A few compares, once a
+    fit given one."""
+    var columns = ((indicator or (label_columns and (e.y_outputs or partial))) and call.y.rows == call.x.rows) if (
+        labels) else wide
     if partial and not member_device_x(record.mask, MEMBER_OP_PARTIAL_FIT):
         return False  # (lane w1108: a partial_fit has a bit of its own, MEMBER_DEVICE_X_STEP)
     if ((record.mask & MEMBER_DEVICE_Y_FIT) == 0 or (call.y.cols != 1 and not columns)
@@ -2056,12 +2061,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_left = List[MemberLeft]()  # the slots this fit made of it, freed with this frame
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
-    if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial,
+    var marks = multilabel and plan.family == MEMBER_FAMILY_MLP  # (audit w1108a: MLPClassifier's indicator, read there)
+    if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel) and seq_steps == 0, labels, partial,
                                 # (lane w1108: a MultiOutputRegressor's batch, a column an estimator)
                                 _y_wide(plan.family) or (partial and plan.family == MEMBER_FAMILY_ENSEMBLE),
                                 # (audit w1090g: a search too; lane w1108: and a TunedThresholdClassifierCV)
                                 plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan),
-                                _label_columns(plan.family) or multi_partial):
+                                _label_columns(plan.family) or multi_partial, marks):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)
@@ -2075,7 +2081,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             + String(call.y.cols) + ") instead.")
     if early and multilabel:
         try:
-            partial_count = member_partial_indicator(record.labels, classes_given, call.y, record.name, codes, classes)
+            if y_there:  # (`call.y` is the slot of its float32 truth now)
+                partial_count = handed_partial_indicator(plan.route, record.labels, classes_given, call.y, record.name, y_left,
+                                                         classes)
+            else:
+                partial_count = member_partial_indicator(record.labels, classes_given, call.y, record.name, codes, classes)
         finally:
             _partial_table_kept(classes, kept)
     elif early:
@@ -2304,7 +2314,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                          and call.y.rows >= 1 and (call.y.dtype & 255) != MEMBER_LABELS_TEXT and est == "LabelBinarizer")
             if multilabel:
                 # (after a warm start's fit too: the classes of an indicator are its columns)
-                classes.append(member_labels_indicator(call.y, est, codes))
+                if y_there:  # (`call.y` is the slot of its float32 truth now)
+                    classes.append(handed_indicator(plan.route, call.y, est, y_left))
+                else:
+                    classes.append(member_labels_indicator(call.y, est, codes))
                 if record.fitted and len(record.labels) == 1 and _warm_start_given(keys, values):
                     member_warm_same_classes(record.labels[0], classes[0])
             elif given_at >= 0:
@@ -2315,10 +2328,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 for c in range(call.y.cols):  # small-loop(the indicator's columns, once per fit): range(K)
                     columns.append(UInt64(c))
                 classes.append(MemberLabels(MEMBER_I64, columns^))
-            elif y_there:
-                classes.append(handed_labels(plan.route, call.y, est, y_left))  # (`call.y` is the slot of the codes now)
             else:
-                classes.append(member_labels_encode(call.y, est, codes, any_numbers))
+                if y_there:
+                    classes.append(handed_labels(plan.route, call.y, est, y_left))  # (`call.y` is the slot of the codes now)
+                else:
+                    classes.append(member_labels_encode(call.y, est, codes, any_numbers))
                 if (plan.family == MEMBER_FAMILY_MLP and not partial and record.fitted and len(record.labels) == 1
                         and _warm_start_given(keys, values)):
                     # MLPClassifier(warm_start=True) goes on from its fit: the same classes, or scikit-learn's refusal.
@@ -2345,8 +2359,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             call.y = member_host_cast(call.y, True, y_held)  # the indicator as float32 rows x K, one cast per fit
         elif multilabel:
             # the 0 / 1 truth of the caller's indicator as the network's float32 target, rows x L, one cast per fit
-            call.y = member_host_cast(MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, call.y.cols, MEMBER_I32), True,
-                                      y_held)
+            # (made where y lies, for one in a slot)
+            if not y_there:
+                call.y = member_host_cast(MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, call.y.cols, MEMBER_I32), True,
+                                          y_held)
         elif len(class_counts) > 0:
             # lane labels-2d: the codes rows x outputs and each output's class count (core/member_abi.mojo layout 4,
             # THE 2-D y); `class_counts` is named again after the member's FIT

@@ -18,8 +18,9 @@ from core.member_labels import member_labels_codes
 from core.member_labels_types import MemberLabels
 from core.member_partial_classes import (
     member_partial_classes_codes, member_partial_classes_outputs, member_partial_classes_table, member_partial_labels,
-    member_partial_labels_table, member_partial_outputs_table, member_warm_same_classes,
+    member_partial_indicator_places, member_partial_labels_table, member_partial_outputs_table, member_warm_same_classes,
 )
+from core.member_handed_y import handed_indicator
 from core.member_predict_dst import MemberLeft
 from core.member_schema_types import SchemaValue
 
@@ -106,6 +107,15 @@ def handed_partial_labels(route: DeviceRoute, known: List[MemberLabels], takes_c
         else:
             member_warm_same_classes(known[0], own[0])
     return table[0].count() if first else known[0].count()
+
+
+def handed_partial_indicator(route: DeviceRoute, known: List[MemberLabels], given: List[SchemaValue], mut y: MemberMatrix,
+                             est: String, mut held: List[MemberLeft], mut table: List[MemberLabels]) raises -> Int:
+    """`member_partial_indicator` (MLPClassifier's label indicator) of a batch in a slot, whose truth is made there
+    (core/member_handed_y.mojo `handed_indicator`; audit w1108a). Returns the columns."""
+    member_partial_labels_table(known, given, y.dtype, est, table)
+    var columns = handed_indicator(route, y, est, held)
+    return member_partial_indicator_places(known, columns, est, table)
 
 
 def _refused(route: DeviceRoute, known: List[MemberLabels], takes_classes: Bool, given: List[SchemaValue], y: MemberMatrix,

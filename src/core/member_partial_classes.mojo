@@ -675,20 +675,21 @@ def member_partial_indicator(known: List[MemberLabels], given: List[SchemaValue]
     Returns the columns. The prediction's 0 / 1 words are read off the first two classes, so the column indices come first
     in the sorted classes (a negative or a fractional class before them is refused). `takes_classes` False (the recurrent
     classifiers, whose partial_fit has no `classes=`): the first call's columns are the classes."""
-    var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
-    var first = len(known) == 0
-    if first and not has and not takes_classes:
-        table.append(member_labels_indicator(y, est, codes))
-        return table[0].count()
-    if first and not has:
-        raise Error("ValueError: classes must be provided on the first " + est + ".partial_fit call")
-    if has and not (not first and _given_is(given[0], known[0])):
-        var fresh = _given_table(given[0], y.dtype & _LAYOUT_MASK, est, "ValueError: y is empty", first)
-        if first:
-            table.append(fresh^)
-        elif not _same(fresh, known[0]):
-            raise Error("ValueError: classes must match the first partial_fit call")
+    if takes_classes or len(known) > 0 or (len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE):
+        member_partial_labels_table(known, given, y.dtype & _LAYOUT_MASK, est, table)
     var columns = member_labels_indicator(y, est, codes)
+    return member_partial_indicator_places(known, columns, est, table)
+
+
+def member_partial_indicator_places(known: List[MemberLabels], columns: MemberLabels, est: String,
+                                    mut table: List[MemberLabels]) raises -> Int:
+    """The end of `member_partial_indicator`, of a batch whose truth is made (core/member_partial_there.mojo makes one in a
+    device slot): its label indices `columns` among the classes, the record's or the first call's in `table` (none there:
+    they are the classes)."""
+    var first = len(known) == 0
+    if first and len(table) == 0:
+        table.append(columns.copy())
+        return table[0].count()
     var held = table[0].copy() if first else known[0].copy()  # (a handful of words: one a label)
     var inside = 0  # the column indices found among the classes
     var leading = 0  # those at their own place
