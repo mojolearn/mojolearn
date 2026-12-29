@@ -367,8 +367,10 @@ def ug_min_stored(pos_bits: Int32, neg_bits: Int32) -> Float32:
     return bitcast[DType.float32](pos_bits)
 
 
+@always_inline
 def _ug_finite(v: Float32) -> Bool:
-    # `_finite` of umap/graph.mojo, umap/optimizer.mojo and umap/host/umap_oracle.mojo (this body, imported).
+    # `_finite` of umap/graph.mojo, umap/optimizer.mojo and umap/host/umap_oracle.mojo (this body, imported), once an
+    # element of their admission loops.
     var bits = bitcast[DType.uint32](v)
     return ((bits >> UInt32(23)) & UInt32(0xFF)) != UInt32(0xFF)
 

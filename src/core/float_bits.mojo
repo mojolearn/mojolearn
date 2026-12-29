@@ -4,7 +4,9 @@
 from std.memory import bitcast
 
 
+@always_inline
 def f32_from_bits(u: UInt32) -> Float32:
+    """The float32 word whose bits are `u`."""
     return bitcast[DType.float32](u)
 
 
