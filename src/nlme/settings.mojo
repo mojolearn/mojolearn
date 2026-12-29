@@ -14,7 +14,7 @@ from nlme.layout import (
     omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, ERROR_ADDITIVE, ERROR_COMBINED1,
     ERROR_LOG_ADDITIVE, SP_LOG_F,
 )
-from nlme.driver import NlmeOptions, NlmeShape, _chol64
+from nlme.driver import NlmeOptions, NlmeShape, _chol64, _finite64 as _finite
 from nlme.fit import NlmeRequest
 from nlme.bounds import NlmeFree, FREE_IDENTITY, FREE_FIXED, FREE_LOWER, FREE_UPPER, FREE_BOTH
 
@@ -253,11 +253,6 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
     var fr = _free_map(st, phi, k, c, q, full, nom, nsig)
     return NlmeRequest(spec^, fs^, phi^, sh^, st.method, NlmeOptions(st.max_iter, st.tol, st.covariance, st.matrix),
                        List[Float32](), UInt64(0), False, 1, fr^)
-
-
-@always_inline
-def _finite(x: Float64) -> Bool:
-    return (x - x) == Float64(0.0)
 
 
 def _bounded(mut fr: NlmeFree, i: Int, has_lo: Bool, lo: Float64, has_hi: Bool, hi: Float64, init: Float64,
