@@ -4,8 +4,10 @@
 """The arithmetic of the sparse (CSR) randomized PCA and TruncatedSVD (lane
 sc-sparse-pca-1, 2026-11-28): ONE body per operation, called by the device
 kernels (x_decomp/csr_device.mojo, one thread per output) and by the host
-column (x_decomp/csr_host.mojo, the same output per task index). No launch,
-no allocation, no Python here.
+column (core/csr_host.mojo, the same output per task index). No launch,
+no allocation, no Python here. In core/ (moved whole from x_decomp/,
+2026-12-29) because two families run it: the decompositions and the
+quasi-Newton solver's sparse operand (glm/impl/qn/sparse_x.mojo).
 
 A CSR matrix is three raw word arrays: `ptr` (rows + 1 int32 offsets),
 `idx` (nnz int32 columns), `val` (nnz float32 values). Its transpose (the
@@ -30,8 +32,31 @@ IDENTICAL ON EVERY VENDOR AND THE HOST COLUMN:
     stored entries, plus one pinned term for its implicit zeros.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_mul_add
-from x_decomp.cells import F32Ptr, I32Ptr, FOLD_BLOCK, add, mul, sub
+from checks.numerics import ftz, identical_mul, identical_mul_add
+
+comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
+comptime I32Ptr = MutPointer[Int32, MutAnyOrigin]
+
+#: The entries of one block of a fold: the size of x_decomp/cells.mojo's FOLD_BLOCK, stated here because core/ imports no
+#: family; a function of the row's length only, never of the device.
+comptime FOLD_BLOCK = 4096
+
+
+# The flushed operations of the folds, in the words of x_decomp/cells.mojo's (every operand and result through ftz).
+@always_inline
+def add(a: Float32, b: Float32) -> Float32:
+    return ftz(ftz(a) + ftz(b))
+
+
+@always_inline
+def sub(a: Float32, b: Float32) -> Float32:
+    return ftz(ftz(a) - ftz(b))
+
+
+@always_inline
+def mul(a: Float32, b: Float32) -> Float32:
+    return ftz(identical_mul(ftz(a), ftz(b)))
+
 
 #: The transpose's row chunks: at least this many rows each (a size rule:
 #: below it a chunk's count row costs more than its rows), and ...

@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host column of the sparse (CSR) randomized PCA (lane sc-sparse-pca-1,
-2026-11-28): the cells of x_decomp/csr_cells.mojo split across the host
+2026-11-28) and of the quasi-Newton solver's sparse operand
+(glm/host/qn_sparse_host.mojo): the cells of core/csr_cells.mojo split across the host
 cores. Every task writes outputs no other task writes and computes each
 output with the cell the device thread runs, so the words do not depend on
 the task count. No GPU import: compiled into the host binding too.
@@ -11,9 +12,8 @@ The one serial step is the column-pointer scan of the transpose (an
 exclusive prefix over the column counts, `cols` integer adds once per fit):
 a scan is serial by nature and integer, and it reads one word per column."""
 from core.host_parallel import host_parallelize
-from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.csr_cells import (
-    csc_chunk_rows, csc_chunks, csc_count_chunk_cell, csc_offsets_cell, csc_scatter_chunk_cell, csr_dot_cell,
+from core.csr_cells import (
+    F32Ptr, I32Ptr, csc_chunk_rows, csc_chunks, csc_count_chunk_cell, csc_offsets_cell, csc_scatter_chunk_cell, csr_dot_cell,
     csr_segment_css_cell, csr_segment_sum_cell, csr_gram_blocks, csr_gram_block_cell, csr_cov_cell,
     csr_gram_words,
 )

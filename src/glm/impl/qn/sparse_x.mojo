@@ -5,7 +5,7 @@
 a CSR): the two products the solver reads X through, over a CSR on the device, never rows x features words.
 
 The matrix is the core's one CSR member form (core/sparse_admit.mojo `SparseCsr32`: int32 offsets and columns, float32
-values) and the arithmetic x_decomp/csr_cells.mojo's:
+values) and the arithmetic core/csr_cells.mojo's:
 
   X W      one thread a (row, class): `csr_dot_cell` over the row's stored entries in storage order.
   X' dZ    over X's CSC form, made once a fit, each column's entries in ascending row order: `csr_dot_cell` over the
@@ -16,12 +16,14 @@ values) and the arithmetic x_decomp/csr_cells.mojo's:
 No atomic, no order that depends on the device: the same words on every vendor and the host.
 
 THE CSC is a stable sort of the entries by column (core/fast_radix_sort.mojo): a CSR's entries come row by row, so each
-column's stay in ascending row order, the order of x_decomp/csr_host.mojo `csr_transpose_host`.
+column's stay in ascending row order, the order of core/csr_host.mojo `csr_transpose_host`.
 
 SEVERAL DEVICES (`split`): each has its run of blocks, and the root adds the partials as it does its own: the words of
 one device."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.csr_cells import F32Ptr, FOLD_BLOCK, I32Ptr, add, csr_dot_block_cell, csr_lower_bound
+from core.csr_kernels import csr_mm_kernel
 from core.device_fold import device_exclusive_scan_total_from, scan_total_blocks
 from core.device_plan import DevicePlan
 from core.device_zero import enqueue_fill
@@ -32,9 +34,6 @@ from core.hostptr import f32_ptr, i32_ptr
 from core.launch_words import launch_tid
 from core.multi_gpu import peer_clone
 from core.request_words import request_int
-from x_decomp.cells import F32Ptr, FOLD_BLOCK, I32Ptr, add
-from x_decomp.csr_cells import csr_dot_block_cell, csr_lower_bound
-from x_decomp.csr_kernels import csr_mm_kernel
 
 comptime _TPB = 256
 comptime _U32Ptr = MutPointer[UInt32, MutAnyOrigin]

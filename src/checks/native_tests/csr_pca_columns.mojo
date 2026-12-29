@@ -5,7 +5,7 @@
 solvers (DevExec / DevRDev / RES True: the products, the transpose, the moments and the covariance on the
 device) give the SAME BYTES as the host column's (HostExec / NoRDev / RES False) on the same CSR, for the exact
 covariance fit, the randomized PCA fit (tall and wide), the randomized TruncatedSVD fit, and the projection.
-That is the identical contract of x_decomp/csr_cells.mojo (one body per operation, fixed folds) checked directly.
+That is the identical contract of core/csr_cells.mojo (one body per operation, fixed folds) checked directly.
 
 Fail-proof edit (must fail): in `csr_gram_block_kernel` swap the block order of two blocks (a 5000-row fixture
 has three row blocks), or contract the multiply-add in `csr_dot_cell` on the device only.
