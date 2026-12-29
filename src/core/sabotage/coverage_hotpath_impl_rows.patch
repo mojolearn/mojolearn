@@ -28,10 +28,10 @@ index cef16f1..65cc5e2 100644
  # TOMBSTONE: fold_pair_f32 (the host pair fold, one call per shard) deleted 2026-11-24 by lane vdf-linalg:
  # replaced by ordered_fold_f32 below (same per-element recurrence, elements in tasks); recoverable at 354a1be9e9.
  
-@@ -220,6 +239,8 @@ def group_class_counts_i32(
+@@ -185,6 +204,8 @@ def group_class_counts_i32(
+                 bp[unsafe_offset=t] = 1
+                 return
              var r = Int(rp.unsafe_load(c)) if has_rank else c
-             comptime if HOTPATH_SABOTAGE:
-                 r = (r + 1) % nc
 +            if i == 0:  # SABOTAGE (coverage-core-hotpath_impl_rows): row 0 counted under the next class of its group (every group's total kept)
 +                r = (r + 1) % nc
              if r < 0 or r >= nc:

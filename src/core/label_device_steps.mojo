@@ -9,7 +9,7 @@ from core.classical_fast_nvamd import CF_LABELS_DEVICE_BASE
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hotpath_impl import (
-    HOTPATH_SABOTAGE, HpStat, HP_STAT_INT, HP_STAT_FLOAT, HP_STAT_TUPLE,
+    HpStat, HP_STAT_INT, HP_STAT_FLOAT, HP_STAT_TUPLE,
     cast_elements, reduce_stat, gather_i32,
 )
 from core.hotpath_impl_rows import threshold_labels_i64
@@ -25,7 +25,7 @@ from core.neural_context import process_ctx
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-04-base.patch; record in docs/TOMBSTONES.md.
 # lane fast-2-classical (2026-12-02): `or CF_LABELS_DEVICE_BASE` gives the NVIDIA and AMD fast set this route too (it is faster
 # than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime LABELS_DEVICE_BASE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not HOTPATH_SABOTAGE) or CF_LABELS_DEVICE_BASE
+comptime LABELS_DEVICE_BASE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or CF_LABELS_DEVICE_BASE
 # TOMBSTONE: MOJOLEARN_IDN_HPDEV_ELEM_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at 18a80bdd0b.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_HPDEV_ELEM_OFF.patch; record in docs/TOMBSTONES.md.
 comptime LABELS_DEVICE_ELEM = LABELS_DEVICE_BASE
@@ -38,7 +38,6 @@ comptime LABELS_DEVICE_ISUM = LABELS_DEVICE_BASE
 # TOMBSTONE: MOJOLEARN_IDN_HPDEV_CAST_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at 8159159cc4.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_HPDEV_CAST_OFF.patch; record in docs/TOMBSTONES.md.
 comptime LABELS_DEVICE_CAST = LABELS_DEVICE_BASE
-comptime LABELS_DEVICE_INPUT = not HOTPATH_SABOTAGE
 comptime LABELS_DEVICE_CONTEXT = (
     "MojolearnCoreContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnCoreContextFastV3"
 )
@@ -129,9 +128,7 @@ def labels_device_cast(source: Int, source_code: Int, dst: Int, dst_code: Int, c
 
 
 def labels_device_try_finite(address: Int, count: Int, wide: Bool) raises -> Int:
-    comptime if LABELS_DEVICE_INPUT:
-        if count < 1 or address == 0:
-            return -1
-        var ctx = process_ctx[LABELS_DEVICE_CONTEXT]()
-        return 1 if device_all_finite_span(ctx, address, count, wide) else 0
-    return -1
+    if count < 1 or address == 0:
+        return -1
+    var ctx = process_ctx[LABELS_DEVICE_CONTEXT]()
+    return 1 if device_all_finite_span(ctx, address, count, wide) else 0

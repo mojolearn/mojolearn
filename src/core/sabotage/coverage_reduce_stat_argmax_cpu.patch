@@ -1,8 +1,15 @@
 diff --git a/core/hotpath_impl.mojo b/core/hotpath_impl.mojo
-index f3d3834485..03a4e48cba 100644
 --- a/core/hotpath_impl.mojo
 +++ b/core/hotpath_impl.mojo
-@@ -358,6 +358,8 @@ def _reduce[dt: DType](addr: Int, n: Int, what: Int) raises -> HpStat:
+@@ -11,6 +11,7 @@
+ """
+ from std.math import fma, isfinite, sqrt
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the column word below
+ from core.epoch_schedule import fill_epoch_order
+ from checks.numerics import portable_cosf, portable_log64, identical_mul, identical_mul64
+ from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
+@@ -307,6 +308,8 @@ def _reduce[dt: DType](addr: Int, n: Int, what: Int) raises -> HpStat:
                      integral = 0
                      break
      if what == HP_ARGMAX:
