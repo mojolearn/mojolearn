@@ -2562,6 +2562,15 @@ def _class_body(e):
                 '        """%s(self, *args, **kwargs)."""' % call_fn,
                 "        from ._generated_functions import FUNCTIONS",
                 "        return FUNCTIONS[%r][%r](self, *args, **kwargs)" % (mod, fname)]
+    for pname, target in sorted((e.get("python_static_functions") or {}).items()):
+        # audit w1104a: a function of this library as the class's static method (scikit-learn's ElasticNet.path is
+        # staticmethod(enet_path)); the function's table looked up at the call, nothing computed here
+        mod, fname = target.rsplit(".", 1)
+        out += ["", "    @staticmethod",
+                "    def %s(*args, **kwargs):" % pname,
+                '        """%s(*args, **kwargs)."""' % target,
+                "        from ._generated_functions import FUNCTIONS",
+                "        return FUNCTIONS[%r][%r](*args, **kwargs)" % (mod, fname)]
     # lane deleted-api-audit (the manifest's "python_operators": {"__add__": "Sum", "__mul__": "Product"}): a SPEC
     # value Python spells with an operator (the old package's Kernel.__add__ / __mul__, bindings/mojolearn/_gp_impl.py
     # :127-131 at e8b04101e1^, scikit-learn's k1 + k2 and k1 * k2): the named class made from both operands; the core

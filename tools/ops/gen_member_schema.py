@@ -604,6 +604,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # lane api-fix (via core10, its FOR orchestrator 2; manifest only): the object make_scorer returns is
                   # called as scorer(est, X, y) (scorer.json)
                   "python_call_function",
+                  # audit w1104a (manifest only): {name: "<module>.<function>"}: a function of this library the reference
+                  # also has as a static method of the class (scikit-learn's ElasticNet.path = staticmethod(enet_path));
+                  # every other language calls the function
+                  "python_static_functions",
                   # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2): C59 the family's typed admission
                   # (SchemaEstimator.admit, documentation), C57 the receivers of a spec (manifest documentation), C56 a
                   # named constructor (SchemaEstimator.constructs), nn3's construction through a method's named array
@@ -2966,6 +2970,13 @@ def check_estimator(e, file_doc):
                            "its value}")
     if "init_from" in e and not isinstance(e["init_from"], str):
         problem(where, "init_from is a Python class name")
+    if "python_static_functions" in e:
+        static = e["python_static_functions"]
+        if not isinstance(static, dict) or not static or not all(
+                re.match(r"^[a-z]\w*$", k) and isinstance(v, str) and re.match(r"^[a-z]\w*(\.\w+)+$", v)
+                for k, v in static.items()) \
+                or {m.get("name") for m in e["methods"] if isinstance(m, dict)} & set(static):
+            problem(where, "python_static_functions is {name no method has: \"<module>.<function>\"}")
     if "python_operator" in e and (not isinstance(e["python_operator"], str)
                                    or not re.match(r"^[A-Za-z_]\w*\.__[a-z]+__$", e["python_operator"])
                                    or e.get("role") != "spec"):
@@ -9506,7 +9517,7 @@ def manifest_estimators(estimators, internal=False):
         entry["model_file"], entry["model_format"] = model_file_of(e, formats, modules)
         # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
         # manifest-visible for the parity tool's comparison)
-        for key in ("python_def", "construct_input", "made_by", "python_call_function",
+        for key in ("python_def", "construct_input", "made_by", "python_call_function", "python_static_functions",
                     # lane w664: the language-neutral varargs fact (was "python_star") and len() / [i] over a list
                     # property (lane w640, S4: Sequential.layers; was "python_sequence_of"); (S7) the PyTorch-like
                     # tensor class over a session's handles

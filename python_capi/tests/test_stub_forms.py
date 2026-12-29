@@ -3248,6 +3248,16 @@ def test_the_optimizers_take_pytorchs_implementation_arguments_by_name(name, tak
         assert p[key].default is default and p[key].kind is inspect.Parameter.KEYWORD_ONLY, (name, key)
 
 
+def test_the_penalised_regressions_have_scikit_learns_path_and_the_boosters_its_monitor():
+    # audit w1104a: scikit-learn's ElasticNet.path = staticmethod(enet_path), LassoCV.path = staticmethod(lasso_path);
+    # GradientBoosting*.fit(X, y, sample_weight=None, monitor=None)
+    for cls in ("ElasticNet", "Lasso", "ElasticNetCV", "LassoCV"):
+        assert isinstance(inspect.getattr_static(getattr(ml.linear_model, cls), "path"), staticmethod), cls
+    for cls in ("GradientBoostingClassifier", "GradientBoostingRegressor"):
+        assert list(inspect.signature(getattr(ml.ensemble, cls).fit).parameters)[:6] == [
+            "self", "X", "y", "sample_weight", "monitor", "eval_set"]
+
+
 def test_sequential_configure_takes_param_groups_and_no_decay_defaulting_to_none():
     # lane w640 (S6): compile is renamed configure (no alias)
     params = inspect.signature(ml.Sequential.configure).parameters

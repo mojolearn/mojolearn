@@ -236,6 +236,12 @@
          "outputs": [{"name": "indptr", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Row starts."},
                      {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+1", "doc": "Columns, ascending within a row."},
                      {"name": "data", "kind": "data", "dtype": "entry", "block": "FAMILY+2", "doc": "The values, of the type `dtype` names."},
+                     {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "(rows, n_features)."}]},
+        {"name": "fit_transform", "op": "TRANSFORM", "query": 2, "doc": "fit, which only checks the parameters, then transform of the same samples. CSR: indptr, indices, data, shape.", "inputs": [], "python_unused": ["y"], "python_positional": ["X", "y"],
+         "params": [{"name": "X", "type": "hook", "hook": "tokenizer/text_features_schema.mojo tf_records_hook", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call", "TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call", "TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call", "", "TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call"], "stage": "call", "value": "list|str", "doc": "The samples."}],
+         "outputs": [{"name": "indptr", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Row starts."},
+                     {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+1", "doc": "Columns, ascending within a row."},
+                     {"name": "data", "kind": "data", "dtype": "entry", "block": "FAMILY+2", "doc": "The values, of the type `dtype` names."},
                      {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "(rows, n_features)."}]}
       ],
       "attributes": []
