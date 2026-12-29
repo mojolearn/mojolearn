@@ -13,12 +13,8 @@ step n + 1 reads step n); everything inside a step is parallel. The reductions a
 The spectral solvers call the FFT family's host pass (x_fft/host/fft_host.mojo `fft_host_pass`); its tables are
 kept in that family's process store (a SharedSlot found by name, with its layout word), so this binary and the FFT
 family's share one store safely.
-
-The sabotage arm (-D MOJOLEARN_HOST_SABOTAGE=1, the host gate's negative control) negates the first word of the
-first output after every operation.
 """
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from x_fft.fft_plan import FftPass
@@ -39,8 +35,6 @@ from pde.pde_plan import (
     PC_S0, PC_HS0, PC_DT, PC_GRAV, PC_HALF_G, PC_DX, PC_DY, PC_SW_DT, PC_CFL, PC_DMIN, PC_KF0, PC_DT_TOTAL,
     PC_HALF_DT, PC_NU_DT,
 )
-
-comptime PDE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: Points per host task (a size rule, not a machine rule).
 comptime PDE_HOST_CHUNK = 4096
@@ -589,6 +583,3 @@ def pde_run_host(r: PdeRequest) raises:
         _host_burgers(r)
     else:
         raise Error("RuntimeError: pde: unknown operation " + String(r.op))
-    comptime if PDE_HOST_SABOTAGE:
-        var o = _ptr(r.out0)
-        o[unsafe_offset=0] = -o[unsafe_offset=0]

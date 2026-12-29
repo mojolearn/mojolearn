@@ -10,11 +10,7 @@ neuralops/device/no_device.mojo: the same steps, the same body, the same words.
 The loop over the steps is the program's driver loop (step s + 1 reads step s); everything inside a step is
 parallel. The FFT steps call the FFT family's host pass (x_fft/host/fft_host.mojo `fft_host_pass`, its tables in
 that family's process store, a SharedSlot found by name: this binary and the FFT family's share one store safely).
-
-The sabotage arm (-D MOJOLEARN_HOST_SABOTAGE=1, the host gate's negative control) negates the first word of the
-first output after every program.
 """
-from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr, i32_ptr
 from x_fft.fft_plan import FftPass
@@ -23,8 +19,6 @@ from neuralops.no_body import (
     NoPtr, NoIPtr, no_step_point, no_count, NO_FFT, NO_FFT_FORWARD, NO_FFT_INVERSE,
 )
 from neuralops.no_plan import NoProgram, NO_BUF_SCRATCH, NO_BUF_INPUT, NO_BUF_OUTPUT
-
-comptime NO_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: Elements per host task (a size rule, not a machine rule).
 comptime NO_HOST_CHUNK = 1024
@@ -145,12 +139,6 @@ def no_run_host(p: NoProgram) raises:
                 no_step_point(op, i, f0, f1, f2, f3, f4, q0, q1, q2, q3, n0, n1, n2, n3, n4, n5, n6, n7, c0, c1)
 
         host_parallelize(task, no_chunks(count), 256 * count)
-    comptime if NO_HOST_SABOTAGE:
-        for b in range(nf):  # driver-loop: the first output
-            if p.f_kind[b] == NO_BUF_OUTPUT:
-                var o = _fp(p.f_addr[b])
-                o[unsafe_offset=0] = -o[unsafe_offset=0]
-                break
     _ = len(store)
     _ = len(istore)
     _ = len(dummy_f)

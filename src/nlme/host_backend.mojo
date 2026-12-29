@@ -6,7 +6,6 @@ pass over the subjects is one `host_parallelize` split, one task per subject,
 running the same bodies the device threads run (nlme/subject.mojo,
 nlme/diagnostics.mojo); every subject sum is the fixed pairwise tree of
 nlme/reduce.mojo, its chunks split across the cores. No device context."""
-from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from nlme.layout import nlme_removed_defines
 from nlme.layout import (
@@ -31,11 +30,6 @@ from nlme.passes_columns import pas_host_evaluate, pas_host_subject, pas_host_si
 # nlme-passes-1: `host_task_arena[K]`, `NlmeHost._objective[LAPLACE]` and the jet bodies' host tasks (diagnostics,
 # EBV, simulation); code recoverable at a2ac2eb1da.
 # Restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NLME_JETS.patch
-
-#: The CPU identity gate's negative control (-D MOJOLEARN_HOST_SABOTAGE=1):
-#: the host column's objective sums are scaled by (1 + 2^-20), so every fitted
-#: value of the CPU column moves. Off in every shipped build.
-comptime NLME_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 @always_inline
@@ -185,8 +179,6 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBacken
                               _fp(self.pas_rp), _fp(self.dg), _fp(self.st), _fp(self.out), want_grad)
         var outp = _fp(self.out)
         var sums = host_column_sums(outp, self.rec.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
-        comptime if NLME_HOST_SABOTAGE:
-            sums[0] = sums[0] * Float32(1.00000095367431640625)
         comptime if Self.X:
             # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`; the X variant alone: an X False fit's queues
             # are the data's, refused at admission): one compare of the sum this evaluation returns; the first
