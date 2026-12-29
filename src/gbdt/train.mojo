@@ -389,6 +389,8 @@ from gbdt.options.data_processing_options import (
 from gbdt.options.loss_description import make_loss_description
 from gbdt.options.catboost_options import (
     COUNTER_CALC_FULL,
+    LEAF_ESTIMATION_EXACT,
+    LEAF_ESTIMATION_GRADIENT,
     LEAF_ESTIMATION_NEWTON,
     pointwise_policy_check,
     GROW_LOSSGUIDE,
@@ -1334,7 +1336,19 @@ def train(
     # draws its features once a level, in the Plain loop's searchers
     # (`fit_with_test`) and the Ordered fit's (`fit_ordered`) alike; its
     # refusal stood here.
-    if len(split_constraints) > 0 and policy == GROW_SYMMETRIC and not split_constraints[0].draw_only():
+    # (lane w1089d) monotone constraints alone ARE a symmetric fit's, by
+    # CatBoost's rule (`greedy_subsets_searcher/isotonic_body.mojo`): every
+    # candidate of a level scored with its leaf values projected onto the
+    # constraint. One test per fit; its admission is below, once the loss
+    # and the boosting type are read.
+    var sym_monotone = (
+        len(split_constraints) > 0 and policy == GROW_SYMMETRIC
+        and split_constraints[0].symmetric_monotone()
+    )
+    if (
+        len(split_constraints) > 0 and policy == GROW_SYMMETRIC
+        and not split_constraints[0].draw_only() and not sym_monotone
+    ):
         raise Error(
             "monotone_constraints, interaction_constraints, reg_alpha and"
             " max_delta_step require grow_policy Depthwise or Lossguide"
@@ -1552,6 +1566,28 @@ def train(
                 " searcher; an Ordered fit always runs the feature-parallel"
                 " fold searcher. Leave use_pointwise_searcher=False"
             )
+    if sym_monotone:
+        # (lane w1089d) the admission of monotone constraints on symmetric
+        # trees, over the caller's features and before a border is computed
+        # (the one body both columns call; the leaf estimate's resolved
+        # method and the fit's feature combinations are asked again at the
+        # fit, where they are known). A sign on a categorical or one-hot
+        # feature is refused here, in CatBoost's words, whatever its columns
+        # become.
+        for f in range(len(split_constraints[0].monotone)):  # small-loop: the caller's signs at fit admission
+            if split_constraints[0].monotone[f] == Int32(0):
+                continue
+            if (f < len(cat_features) and cat_features[f]) or (f < len(one_hot) and one_hot[f]):
+                raise Error("Monotone constraints may be imposed only on float features.")
+        split_constraints[0].check_symmetric_fit(
+            n_features, List[Bool](),
+            objective_code == OBJECTIVE_RMSE or objective_code == OBJECTIVE_LOGLOSS,
+            labels_multiclass,
+            True,
+            leaf_estimation_method == LEAF_ESTIMATION_EXACT,
+            not ordered and not use_pointwise_searcher,
+            False,
+        )
     var rank_layout = Optional[GroupLayout]()
     if len(group_sizes) > 0:
         if grouped_rank:
@@ -3439,6 +3475,19 @@ def train(
                 ctr_src_column, ctr_src_feature,
             )
         )
+    if sym_monotone:
+        # (lane w1089d) the admission again, over the learner's columns: the
+        # resolved leaf estimate and the fit's feature combinations
+        fit_constraints[0].check_symmetric_fit(
+            len(fold_counts), column_one_hot,
+            objective == OBJECTIVE_RMSE or objective == OBJECTIVE_LOGLOSS,
+            False,
+            estimation.method == LEAF_ESTIMATION_NEWTON
+            or estimation.method == LEAF_ESTIMATION_GRADIENT,
+            estimation.method == LEAF_ESTIMATION_EXACT,
+            not use_pointwise_searcher,
+            tree_on,
+        )
     var model = TAdditiveModel()
     if warm.__bool__() and warm.value().kept.size() > 0 and model_approx_dim(warm.value().kept) != approx_dim:
         raise Error(
@@ -3491,6 +3540,110 @@ def train(
             max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian,
             feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
             od_wait, warm^, device_plan, fit_constraints,
+        )
+    elif sym_monotone and fit_constraints[0].draws():
+        # (lane w1089d) monotone constraints on symmetric trees with rsm
+        # below 1: the loop of the last `else` below in its instantiation
+        # that scores under the projection and draws features a level
+        # (`fit_with_test[True, True]`), chosen here once per fit. The
+        # arguments are that call's, word for word.
+        fit_result = fit_with_test[True, True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
+        feature_source=feature_source,
+        )
+    elif sym_monotone:
+        # (lane w1089d) monotone constraints on symmetric trees, CatBoost's
+        # rule: the loop of the last `else` below in its instantiation that
+        # scores every candidate of a level with its leaf values projected
+        # onto the constraint and projects every leaf estimate
+        # (`fit_with_test[False, True]`), chosen here once per fit so that the
+        # trees of every other fit test nothing of it. The arguments are that
+        # call's, word for word.
+        fit_result = fit_with_test[False, True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
+        feature_source=feature_source,
         )
     elif policy == GROW_SYMMETRIC and (
         (len(fit_constraints) == 1 and fit_constraints[0].draws())

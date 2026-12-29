@@ -742,8 +742,7 @@ struct TSplitConstraints(Copyable, Movable):
         if not loss_served:
             raise Error(
                 "monotone_constraints with grow_policy SymmetricTree support"
-                " loss_function RMSE and Logloss; the other losses take them"
-                " with grow_policy Depthwise or Lossguide"
+                " loss_function RMSE and Logloss"
             )
         if not leaves_newton_or_gradient:
             raise Error(

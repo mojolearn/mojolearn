@@ -394,6 +394,32 @@ def _resolve_pointwise_loss(
 # losses, feature combinations).
 
 
+def _symmetric_monotone_admit(spec: TSplitConstraints, params: GbdtFitArgs, plain_greedy: Bool) raises:
+    """(lane w1089d) The admission of monotone constraints on SYMMETRIC
+    trees over the caller's features, the device fit's (`gbdt/train.mojo`),
+    in its order and words: a sign on a categorical or one-hot feature in
+    CatBoost's words, then the one body
+    (`TSplitConstraints.check_symmetric_fit`). `plain_greedy`: the fit is the
+    Plain greedy loop's (not Ordered boosting, not the pointwise searcher).
+    Once per fit with such constraints."""
+    var n_features = params.i(1)
+    var n_flags = params.i(3)
+    if n_flags == n_features and n_flags > 0:
+        var flags = gbdt_host_load_u32(u32_ptr(params.cat_flags), n_flags)
+        for f in range(len(spec.monotone)):  # small-loop(the caller's signs at fit admission)
+            if spec.monotone[f] != Int32(0) and f < len(flags) and flags[f] != UInt32(0):
+                raise Error("Monotone constraints may be imposed only on float features.")
+    spec.check_symmetric_fit(
+        n_features, List[Bool](),
+        params.strs[0] == String("RMSE") or params.strs[0] == String("Logloss"),
+        params.strs[0] == String("MultiClass") or params.strs[0] == String("MultiClassOneVsAll"),
+        True,
+        params.i(17) == GBDT_LEAF_EXACT,
+        plain_greedy,
+        False,
+    )
+
+
 def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List[TSplitConstraints]:
     """(lane w1074b) The request of a SYMMETRIC fit that draws features a
     level (CatBoost's rsm below 1; `greedy_subsets_searcher/
@@ -406,6 +432,11 @@ def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List
     var spec = List[TSplitConstraints]()
     if len(params.strs) >= 9 and params.strs[8] != String(""):
         spec.append(split_constraints_of_text(params.strs[8], n_features))
+        if params.i(31) == 0 and spec[0].symmetric_monotone():
+            # (lane w1089d) monotone constraints on symmetric trees run the
+            # Plain greedy loop: the arms that call this (Ordered boosting,
+            # the pointwise searcher) refuse them in the device fit's words
+            _symmetric_monotone_admit(spec[0], params, False)
         if not spec[0].draw_only():
             raise Error(
                 "monotone_constraints, interaction_constraints, reg_alpha and"
@@ -1371,16 +1402,23 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # so no arm drops the constraints silently; the driver's own admission
     # (`_ns_fit_core`) refuses the rest.
     var split_constraints = List[TSplitConstraints]()
+    # (lane w1089d) monotone constraints alone ARE a symmetric fit's, by
+    # CatBoost's rule (`greedy_subsets_searcher/isotonic_body.mojo`); set
+    # once per fit, by a fit that sends the ninth string
+    var sym_monotone = False
     if len(params.strs) >= 9 and params.strs[8] != String(""):
         split_constraints.append(split_constraints_of_text(params.strs[8], n_features))
+        sym_monotone = grow_code == 0 and split_constraints[0].symmetric_monotone()
         # (lane w1074b) rsm below 1 alone is no such constraint: a symmetric
         # tree draws its features once a level, in every symmetric arm below
         # (`level_draws`); its refusal stood here
-        if grow_code == 0 and not split_constraints[0].draw_only():
+        if grow_code == 0 and not split_constraints[0].draw_only() and not sym_monotone:
             raise Error(
                 "monotone_constraints, interaction_constraints, reg_alpha and"
                 " max_delta_step require grow_policy Depthwise or Lossguide"
             )
+        if sym_monotone:
+            _symmetric_monotone_admit(split_constraints[0], params, params.i(26) == 0)
         if (
             params.strs[0] != String("RMSE")
             and params.strs[0] != String("Logloss")
@@ -2116,6 +2154,19 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # leaves, one iteration (`set_leaves_estimation_default`)
         sym_leaf_method = GBDT_LEAF_SIMPLE
         iterations = 1
+    # (lane w1089d) monotone constraints on symmetric trees: the signs over
+    # the caller's features for the arms whose columns are its features (the
+    # CTR arm moves them to its columns itself), and the admission's second
+    # question, the resolved leaf estimate, as `train` asks it
+    var sym_signs = List[Int32]()
+    if sym_monotone:
+        split_constraints[0].check_symmetric_fit(
+            n_features, List[Bool](), True, False,
+            sym_leaf_method == GBDT_LEAF_NEWTON or sym_leaf_method == GBDT_LEAF_GRADIENT,
+            sym_leaf_method == GBDT_LEAF_EXACT,
+            True, False,
+        )
+        sym_signs = split_constraints[0].monotone.copy()
     # the multi-output losses' walker, as `set_leaves_estimation_default`
     # resolves it (`get_estimation_method_defaults`: Newton 1 on all three,
     # Gradient 10 on MultiClass / MultiClassOneVsAll and 1 on MultiRMSE),
@@ -2550,6 +2601,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             sym_boot_kind, sym_boot_param, random_strength,
             ev^, row_weights, GBDT_BOOST_RMSE, boost_start, feature_fraction,
             score_function, sym_leaf_method, level_rsm, level_seed,
+            sym_signs,  # (lane w1089d) empty unless monotone constraints on symmetric trees
         )
         losses = r.model.losses.copy()
         best_iteration = r.eval.best_iteration
@@ -2575,7 +2627,27 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             use_best_model, best_model_min_trees, stage_options,
         )
         var ctr_fit: GbdtCtrHostFit
-        if level_draws:
+        if sym_monotone and level_draws:
+            # (lane w1089d) monotone constraints on symmetric trees with rsm
+            # below 1: the loop that scores under the projection and draws
+            ctr_fit = gbdt_ctr_host_fit[True, True](
+                x, y, n_rows, n_features, p, flags, permutation_count,
+                ctr_permutation_id, ev^, max_ctr_complexity,
+                sym_boot_kind, sym_boot_param, random_strength, boost_objective,
+                boost_start, row_weights, score_function, sym_leaf_method,
+                level_rsm, level_seed, feature_fraction, split_constraints,
+            )
+        elif sym_monotone:
+            # (lane w1089d) monotone constraints on symmetric trees: the loop
+            # that scores every candidate under the projection
+            ctr_fit = gbdt_ctr_host_fit[False, True](
+                x, y, n_rows, n_features, p, flags, permutation_count,
+                ctr_permutation_id, ev^, max_ctr_complexity,
+                sym_boot_kind, sym_boot_param, random_strength, boost_objective,
+                boost_start, row_weights, score_function, sym_leaf_method,
+                1.0, UInt64(0), feature_fraction, split_constraints,
+            )
+        elif level_draws:
             # (lane w1074b) rsm below 1: the loop that draws features a level
             ctr_fit = gbdt_ctr_host_fit[True](
                 x, y, n_rows, n_features, p, flags, permutation_count,
@@ -2622,6 +2694,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             sym_boot_param, random_strength, ev^, row_weights,
             boost_objective, boost_start, feature_fraction, score_function,
             sym_leaf_method, level_rsm, level_seed,
+            sym_signs,  # (lane w1089d) empty unless monotone constraints on symmetric trees
         )
         text = gbdt_text_with_bias(
             gbdt_host_model_text_one_hot(r.model, one_hot),
@@ -2643,6 +2716,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             sym_boot_kind, sym_boot_param, random_strength, ev^,
             row_weights, GBDT_BOOST_LOGLOSS, boost_start, feature_fraction,
             score_function, sym_leaf_method, level_rsm, level_seed,
+            sym_signs,  # (lane w1089d) empty unless monotone constraints on symmetric trees
         )
         # the `bias` record a boost_from_average start adds (absent at zero
         # bits, so the unseeded text is unchanged)

@@ -113,9 +113,17 @@ from gbdt.ctrs.ctr_binarization import (
 )
 from gbdt.options.data_processing_options import NAN_MODE_FORBIDDEN
 from gbdt.options.catboost_options import (
+    LEAF_ESTIMATION_EXACT,
+    LEAF_ESTIMATION_GRADIENT,
     LEAF_ESTIMATION_NEWTON,
     SCORE_FUNCTION_COSINE,
 )
+# (lane w1089d) monotone constraints on symmetric trees: the spec over the
+# fit's columns, the device fit's own body (`gbdt/train.mojo`)
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    TSplitConstraints,
+)
+from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.ctrs.ctr_order import learn_order_host
 from gbdt.data.permutation import (
     DEFAULT_PERMUTATION_COUNT,
@@ -1106,6 +1114,11 @@ def gbdt_ctr_host_fit[
     # instantiation of the same name, over this fit's columns. The `False`
     # one is the fit as it was.
     level_draws: Bool = False,
+    # (lane w1089d) monotone constraints on symmetric trees:
+    # `gbdt_host_boost`'s instantiation of the same name, the signs moved to
+    # this fit's columns (`split_constraints`, read by this instantiation
+    # only). The `False` one is the fit as it was.
+    monotone: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -1132,9 +1145,17 @@ def gbdt_ctr_host_fit[
     # (lane w1089b) the share of the input features each tree draws; below 1
     # with feature combinations by the `level_draws` instantiation only
     feature_fraction: Float64 = 1.0,
+    # (lane w1089d) the fit's one spec over the caller's features, read by
+    # the `monotone` instantiation only
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> GbdtCtrHostFit:
     """`train` with categorical columns on the covered configuration (see
     the module docstring for what that is and what mirrors what).
+
+    `split_constraints` (lane w1089d, the `monotone` instantiation): monotone
+    constraints on symmetric trees, moved to the fit's columns as the device
+    fit moves them and admitted by the one body
+    (`TSplitConstraints.check_symmetric_fit`).
 
     `max_ctr_complexity` above 1 grows tree CTRs (feature combinations),
     the host column of `gbdt/methods/tree_ctr_search.mojo`: the layout
@@ -1191,13 +1212,38 @@ def gbdt_ctr_host_fit[
     var n_columns = shape.n_columns
     var n_base_columns = shape.n_base_columns
     var ctr_column_count = shape.ctr_column_count
-    # ((lane w1074b) the loop's instantiation is this fit's; the two last
-    # words are unread unless it draws)
-    var fit = gbdt_host_boost[level_draws](
+    # (lane w1089d) the monotone signs over this fit's columns, built by the
+    # `monotone` instantiation only (an empty list otherwise, never read)
+    var mono_signs = List[Int32]()
+    comptime if monotone:
+        if len(split_constraints) != 1:
+            raise Error(
+                "gbdt_ctr_host_fit: the instantiation of monotone constraints"
+                " on symmetric trees takes the fit's one spec (an internal"
+                " bookkeeping fault; please report it)"
+            )
+        var moved = split_constraints_on_columns(
+            split_constraints[0], shape.column_src, n_features,
+            shape.ctr_column, shape.ctr_feature,
+        )
+        # the admission again, over the columns, as `train` asks it
+        moved.check_symmetric_fit(
+            n_columns, one_hot,
+            True,  # (the loop below runs Logloss and RMSE alone, and refuses the rest)
+            False,
+            leaf_method == LEAF_ESTIMATION_NEWTON or leaf_method == LEAF_ESTIMATION_GRADIENT,
+            leaf_method == LEAF_ESTIMATION_EXACT,
+            True,
+            len(tree_state) > 0,
+        )
+        mono_signs = moved.monotone.copy()
+    # ((lane w1074b) the loop's instantiation is this fit's; the last words
+    # are unread unless it draws or holds monotone signs)
+    var fit = gbdt_host_boost[level_draws, monotone](
         cindexes, est_perm, y, n_rows, n_columns, grid^, shape.layout, params,
         bootstrap_kind, bootstrap_param, random_strength, eval, test_cindex,
         tree_state, weights, objective, starting_approx, feature_fraction,
-        score_function, leaf_method, level_rsm, draw_seed,
+        score_function, leaf_method, level_rsm, draw_seed, mono_signs,
     )
 
     # TREE CTRS: the model's columns (`gbdt_ctr_host_tail`, one body for

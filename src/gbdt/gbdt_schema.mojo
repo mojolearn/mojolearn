@@ -1560,6 +1560,17 @@ def _mono_method_code(how: SchemaValue) -> Int:
 # combinations included.
 
 
+def _symmetric_monotone(r: SplitConstraintsRequest, grow: SchemaValue, how: SchemaValue) -> Bool:
+    """(lane w1089d) Whether the request is monotone constraints for SYMMETRIC trees, which CatBoost's rule serves
+    (gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo, THE RULE): grow_policy given as 'SymmetricTree', signs,
+    and none of the Depthwise and Lossguide learner's other constraints (interaction_constraints, reg_alpha,
+    max_delta_step, monotone_penalty, monotone_constraints_method `how`). The learner's own test is
+    `TSplitConstraints.symmetric_monotone`. Once per hook call."""
+    return (_is(grow, "SymmetricTree") and len(r.monotone_features) > 0 and r.group_count() == 0
+            and not (r.reg_alpha > 0.0) and not (r.max_delta_step > 0.0) and not (r.monotone_penalty > 0.0)
+            and _is_none(how) and not r.sets and not r.rows_rule)
+
+
 def _grow_resolved(grow: SchemaValue, kind: Int) -> SchemaValue:
     """DOOR:513. (lane w1074b) rsm below 1 alone leaves an unset grow_policy at CatBoost's default, 'SymmetricTree',
     whose levels draw; lane w1074 resolved it to 'Depthwise'."""
@@ -1574,7 +1585,10 @@ def _score_resolved(score: SchemaValue, loss: SchemaValue, grow: SchemaValue, ki
     """DOOR:523."""
     if not _is_none(score):
         return score.copy()
-    if kind == _CONSTRAINT_MONOTONE or _is(loss, "lambdarank") or _is(loss, "rank_xendcg") or _is(grow, "Lossguide"):
+    # ((lane w1089d) monotone constraints on symmetric trees score as every symmetric tree does, CatBoost's default
+    # Cosine: the Newton default below is the Depthwise and Lossguide learner's, whose value bounds are Newton steps)
+    if ((kind == _CONSTRAINT_MONOTONE and not _is(grow, "SymmetricTree")) or _is(loss, "lambdarank")
+            or _is(loss, "rank_xendcg") or _is(grow, "Lossguide")):
         return _text("NewtonL2")
     return _text("Cosine")
 
@@ -1631,6 +1645,32 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
         # none, or the draw alone (rsm below 1), which every grow policy serves
         return
     ref method = v[_METHOD]
+    if symmetric and _symmetric_monotone(constraints, v[_GROW], how):
+        # (lane w1089d) monotone constraints on symmetric trees, CatBoost's rule: every candidate of a level scored
+        # with its leaf values projected onto the constraint, and every leaf estimate projected
+        # (gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo). What CatBoost refuses is refused in its words
+        # (Q12 and Q16 of the lane's probes, catboost 1.2.10); what the symmetric trainer does not carry is refused by
+        # name here, before a fit, and again by the fit's admission (`TSplitConstraints.check_symmetric_fit`)
+        ref loss = v[_LOSS]
+        if _is(loss, "MultiClass") or _is(loss, "MultiClassOneVsAll"):
+            raise Error("ValueError: mojolearn: Monotone constraints is unsupported for multiclass.")
+        if _is(method, "Exact"):
+            raise Error("ValueError: mojolearn: Monotone constraints are unsupported for Exact leaves estimation method.")
+        if not (_is(loss, "RMSE") or _is(loss, "Logloss")):
+            raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' support "
+                + "loss_function 'RMSE' and 'Logloss', got loss_function=" + _repr(loss))
+        if not _is_none(method) and not (_is(method, "Newton") or _is(method, "Gradient")):
+            raise Error("ValueError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' require "
+                + "leaf_estimation_method 'Newton' or 'Gradient' (None resolves to 'Newton'), got " + _repr(method))
+        if _is(v[_BOOSTING], "Ordered") or _truthy(v[_POINTWISE]):
+            raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' run "
+                + "boosting_type='Plain' with the default searcher; leave boosting_type='Ordered' and "
+                + "use_pointwise_searcher out")
+        if not _is_none(v[_COMPLEXITY]) and _py_int(v[_COMPLEXITY]) > 1:
+            raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' run "
+                + "without feature combinations; set max_ctr_complexity=1 or leave it unset (None resolves to 1 "
+                + "with these parameters)")
+        return
     if symmetric:
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
             + "max_delta_step require grow_policy='Depthwise' or 'Lossguide' (the constrained "
@@ -1820,8 +1860,10 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
     # boosting type; its one refusal is R35's below)
     constraints.rsm = _rsm_share(v)
     var kind = _request_kind(constraints)
+    # ((lane w1089d) monotone constraints on symmetric trees have their own losses and words: R36)
     if kind != _CONSTRAINT_NONE and kind != _CONSTRAINT_DRAW and not rows_rule and not (
-            _is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy")):
+            _is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy")) and not _symmetric_monotone(
+            constraints, v[_GROW], v[_MONO_METHOD]):
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "  # R7 :1874
             + "max_delta_step support loss_function 'RMSE', 'Logloss' and 'CrossEntropy', got loss_function=" + _repr(loss))
     var grow = _grow_resolved(v[_GROW], kind)
@@ -2155,8 +2197,13 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     ref explicit = v[_BOOSTING]
     if not _is_none(explicit):
         c.explicit = _str(explicit)
+    # (lane w1089d) monotone constraints on symmetric trees run the Plain loop, and without feature combinations
+    # (gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo): boosting_type and max_ctr_complexity left unset
+    # resolve to them; given otherwise they are refused (R36)
+    var symmetric_monotone = _symmetric_monotone(request, v[_GROW], v[_MONO_METHOD])
     c.plain_forced = (not c.grow_symmetric or multi_output or multi_regression or not cosine or c.pointwise
-                      or below_one or _is(loss, "QuerySoftMax") or _is(loss, "lambdarank") or _is(loss, "rank_xendcg"))
+                      or below_one or _is(loss, "QuerySoftMax") or _is(loss, "lambdarank") or _is(loss, "rank_xendcg")
+                      or symmetric_monotone)
     c.ordered_max_rows = _ORDERED_MAX_ROWS
     c.ordered_min_iterations = _ORDERED_MIN_ITERATIONS
     c.fold_len = _float_or(v[_FOLD_LEN], 2.0)
@@ -2170,7 +2217,7 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     elif (c.has_cat and c.grow_symmetric and not c.pointwise
           # ((lane w1074c) with rsm below 1 too: the default is CatBoost's 4 whatever rsm is; lane w1074b resolved
           # it to 1 there)
-          and not _in(loss, _querywise_losses())):
+          and not _in(loss, _querywise_losses()) and not symmetric_monotone):
         c.max_ctr_complexity = 4
     else:
         c.max_ctr_complexity = 1

@@ -236,6 +236,15 @@ from gbdt.methods.greedy_subsets_searcher.split_feature_draw import (
     tree_left_out,
 )
 from gbdt.host.gbdt_oracle_constrained import _constrain_point, _l1_direction
+# (lane w1089d) monotone constraints on symmetric trees: the device kernels' bodies
+from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
+    ISO_POOL_WORDS,
+    iso_candidate_sums,
+    iso_finish_gain,
+    iso_level_masks,
+    iso_linear_order,
+    iso_project_run,
+)
 from gbdt.methods.score_calcer_body import cosine_gain
 from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
 from gbdt.options.catboost_options import SCORE_FUNCTION_COSINE
@@ -3034,6 +3043,174 @@ def _greedy_gains(
     )
 
 
+def _iso_gains_range[cosine: Bool](
+    hist: MutPointer[Float32, MutAnyOrigin],
+    hist_cells: Int,
+    part_stats: MutPointer[Float32, MutAnyOrigin],
+    n_live: Int,
+    lambda_l2: Float32,
+    score_std_dev: Float32,
+    level_seed: UInt64,
+    bf_feature: GbdtIntPtr,
+    order: MutPointer[UInt32, MutAnyOrigin],
+    run: Int,
+    cell_sign: MutPointer[Int32, MutAnyOrigin],
+    gains: HostF32Ptr,
+    lo: Int,
+    hi: Int,
+):
+    """Candidates `[lo, hi)` of `_iso_gains`, each the device thread's
+    statements (`kernel/isotonic_scores.iso_optimal_splits_kernel`): the
+    projected leaf fold into a score from 0 and a denominator from 1e-10,
+    then the plain tail at the unit feature weight. The task's own pools
+    (`2 * n_live` of them, the most a line holds)."""
+    var stack = List[Float32](length=max(1, 2 * n_live * ISO_POOL_WORDS), fill=Float32(0.0))
+    var stack_p = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(stack.unsafe_ptr()))
+    for bf in range(lo, hi):
+        var score = Float32(0.0)
+        var denum_sqr = Float32(1e-10)
+        iso_candidate_sums[cosine](
+            hist, part_stats, hist_cells, bf, order, n_live, run,
+            cell_sign.unsafe_load(bf), lambda_l2, stack_p, 0, score, denum_sqr,
+        )
+        gains[unsafe_offset=bf] = iso_finish_gain[cosine](
+            score, denum_sqr, score_std_dev, level_seed, bf_feature[unsafe_offset=bf],
+            Float32(1.0),
+        )
+    _ = len(stack)
+
+
+def _iso_gains(
+    score_function: Int,
+    hist: List[Float32],
+    hist_cells: Int,
+    part_stats: List[Float32],
+    n_live: Int,
+    lambda_l2: Float32,
+    score_std_dev: Float32,
+    level_seed: UInt64,
+    bf_feature: List[Int],
+    order: List[UInt32],
+    run: Int,
+    cell_sign: List[Int32],
+) raises -> List[Float32]:
+    """(lane w1089d) `_greedy_gains` for a fit with monotone constraints on
+    symmetric trees: `iso_optimal_splits_kernel` for every bin-feature, each
+    candidate's leaves folded through the projection
+    (`greedy_subsets_searcher/isotonic_body.mojo`, rule 3) in the level's
+    linear order `order` (subtrees of `run` leaves; `iso_linear_order` of the
+    tree so far), `cell_sign` the sign of each cell's column. The L2 scores
+    carry no noise, as the plain kernel's.
+
+    THE SPLIT: the unit is one candidate, the device's thread; a task takes a
+    run of candidates (`_iso_gains_range`) with its own pools, the count from
+    `_gbdt_units` over `8 x leaves x candidates` operations."""
+    var gains = List[Float32](length=hist_cells, fill=Float32(0.0))
+    if hist_cells == 0:
+        return gains^
+    var l2_score = score_function == SCORE_FUNCTION_L2 or score_function == SCORE_FUNCTION_NEWTON_L2
+    if not l2_score and score_function != SCORE_FUNCTION_COSINE and score_function != SCORE_FUNCTION_NEWTON_COSINE:
+        raise Error(
+            "score_function has no calcer here; only Cosine, NewtonCosine, L2"
+            " and NewtonL2 are implemented"
+        )
+    if len(order) < n_live or len(cell_sign) < hist_cells or run < 1:
+        raise Error(
+            "monotone_constraints on symmetric trees: the level's order or"
+            " the cells' signs are short (an internal bookkeeping fault;"
+            " please report it)"
+        )
+    var units = _gbdt_units(hist_cells, 8 * n_live * hist_cells)
+    var chunk = (hist_cells + units - 1) // units
+    var hp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(hist.unsafe_ptr()))
+    var pp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(part_stats.unsafe_ptr()))
+    var op = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(order.unsafe_ptr()))
+    var cp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(cell_sign.unsafe_ptr()))
+    var gp = rebind[HostF32Ptr](gains.unsafe_ptr())
+    var fp = rebind[GbdtIntPtr](bf_feature.unsafe_ptr())
+    var std = Float32(0.0) if l2_score else score_std_dev
+
+    def candidates(unit: Int) {imm chunk, imm hist_cells, imm n_live, imm lambda_l2, imm std, imm level_seed, imm l2_score, imm run, imm hp, imm pp, imm op, imm cp, imm gp, imm fp}:
+        if l2_score:
+            _iso_gains_range[False](
+                hp, hist_cells, pp, n_live, lambda_l2, std, level_seed, fp,
+                op, run, cp, gp, unit * chunk, min((unit + 1) * chunk, hist_cells),
+            )
+        else:
+            _iso_gains_range[True](
+                hp, hist_cells, pp, n_live, lambda_l2, std, level_seed, fp,
+                op, run, cp, gp, unit * chunk, min((unit + 1) * chunk, hist_cells),
+            )
+
+    host_parallelize(candidates, units)
+    _ = len(hist)
+    _ = len(part_stats)
+    _ = len(order)
+    _ = len(cell_sign)
+    _ = len(bf_feature)
+    return gains^
+
+
+def _iso_cell_signs(layout: CompressedIndexLayout, column_signs: List[Int32]) raises -> List[Int32]:
+    """(lane w1089d) The sign of every histogram cell of `layout`: its
+    column's (`column_signs`, one a column), 0 on a one-hot column. The host
+    twin of `isotonic_device.TIsotonicWorkspace.stage_tree`, once per tree."""
+    if len(layout.features) != len(column_signs):
+        raise Error(
+            "monotone_constraints on symmetric trees: a tree's layout is not"
+            " the fit's (an internal bookkeeping fault; please report it)"
+        )
+    var cells = List[Int32](length=max(1, layout.hist_cells), fill=Int32(0))
+    for f in range(len(layout.features)):  # driver-loop: over the layout's columns (their cells)
+        var sign = column_signs[f]
+        if layout.features[f].one_hot_feature:
+            sign = Int32(0)
+        var first = Int(layout.features[f].first_fold_index)
+        for b in range(Int(layout.features[f].folds)):  # driver-loop: over one column's cells
+            cells[first + b] = sign
+    return cells^
+
+
+def _iso_project_point(
+    mut point: List[Float32], hess: List[Float64], order: List[UInt32], run: Int
+) raises:
+    """(lane w1089d) A moved leaf point projected onto the monotone
+    constraint, in place: the device's `walker_isotonic_kernel`
+    (`leaves_estimation/isotonic_walk.mojo`), one subtree of `run` leaves
+    after another in the tree's linear order `order`, each leaf weighted by
+    the step's denominator `hess` (the same double bits the device keeps).
+    The one body `iso_project_run` (rules 2 and 4). A loop over the tree's
+    leaves, never rows."""
+    var n = len(point)
+    if len(order) < n or len(hess) < n or run < 1 or n % run != 0:
+        raise Error(
+            "monotone_constraints on symmetric trees: the tree's order does"
+            " not cover its leaves (an internal bookkeeping fault; please"
+            " report it)"
+        )
+    var hbits = List[UInt64](capacity=n)
+    for i in range(n):  # driver-loop: over the leaves
+        hbits.append(bitcast[DType.uint64](hess[i]))
+    var pool_sum = List[UInt64](length=max(1, n), fill=UInt64(0))
+    var pool_weight = List[UInt64](length=max(1, n), fill=UInt64(0))
+    var pool_count = List[UInt32](length=max(1, n), fill=UInt32(0))
+    var pp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(point.unsafe_ptr()))
+    var op = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(order.unsafe_ptr()))
+    var hp = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(hbits.unsafe_ptr()))
+    var sp = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(pool_sum.unsafe_ptr()))
+    var wp = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(pool_weight.unsafe_ptr()))
+    var cp = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(pool_count.unsafe_ptr()))
+    for g in range(n // run):  # driver-loop: over the tree's subtrees
+        iso_project_run(pp, op, hp, g * run, run, sp, wp, cp)
+    # read and written through the pointers above: named past the last use
+    _ = len(point)
+    _ = len(order)
+    _ = len(hbits)
+    _ = len(pool_sum)
+    _ = len(pool_weight)
+    _ = len(pool_count)
+
+
 # ===========================================================================
 # THE BOOTSTRAP (`gbdt/gpu_util/kernel/bootstrap.mojo`)
 # ===========================================================================
@@ -3445,8 +3622,43 @@ def _estimate_leaves_constrained(
     )
 
 
+def _estimate_leaves_iso(
+    targets: List[Float32],
+    cursor: List[Float32],
+    row_index: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    n_rows: Int,
+    border: Float32,
+    l2_leaf_reg: Float32,
+    iterations: Int,
+    weights: List[Float32],
+    objective: Int,
+    method: Int,
+    iso_order: List[UInt32],
+    iso_run: Int,
+) raises -> List[Float32]:
+    """(lane w1089d) `_estimate_leaves` for a fit with monotone constraints
+    on symmetric trees: the one walk (`_estimate_leaves_walk`) in its
+    instantiation that projects every moved point onto the constraint, along
+    the tree's linear order `iso_order` (subtrees of `iso_run` leaves). The
+    device's `isotonic_walk_estimate`."""
+    var none = List[Float32]()
+    return _estimate_leaves_walk[False, True](
+        targets, cursor, row_index, offsets, sizes, n_rows, border,
+        l2_leaf_reg, iterations, weights, objective, method, Float32(0.0),
+        Float32(0.0), False, none, none, iso_order, iso_run,
+    )
+
+
 def _estimate_leaves_walk[
-    constrained: Bool
+    constrained: Bool,
+    # (lane w1089d) monotone constraints on symmetric trees: every moved
+    # point but the walk's start is projected (`_iso_project_point`) before
+    # `_oracle_move_to` takes it, its weights the walker's second derivatives
+    # at the current point. The last two arguments are read by this
+    # instantiation only.
+    isotonic: Bool = False,
 ](
     targets: List[Float32],
     cursor: List[Float32],
@@ -3465,6 +3677,8 @@ def _estimate_leaves_walk[
     has_bounds: Bool,
     lower: List[Float32],
     upper: List[Float32],
+    iso_order: List[UInt32] = List[UInt32](),
+    iso_run: Int = 1,
 ) raises -> List[Float32]:
     """`_estimate_leaves`' body: THE walk of the oracle's losses, for a
     plain fit (`constrained` False: the five last arguments are unread and
@@ -3570,6 +3784,8 @@ def _estimate_leaves_walk[
         _regularize(weights_cpu, result)
         comptime if constrained:
             _constrain_point(result, max_delta_step, has_bounds, lower, upper)
+        comptime if isotonic:
+            _iso_project_point(result, cur_hess, iso_order, iso_run)
         return result^
 
     var updated = False
@@ -3585,6 +3801,8 @@ def _estimate_leaves_walk[
             _regularize(weights_cpu, next_point)
             comptime if constrained:
                 _constrain_point(next_point, max_delta_step, has_bounds, lower, upper)
+            comptime if isotonic:
+                _iso_project_point(next_point, cur_hess, iso_order, iso_run)
             _oracle_move_to(next_point, current_point, bins, g_cursor, n_rows)
             _oracle_eval(
                 g_target, g_cursor, offsets, sizes, n_rows, border, lambda_reg,
@@ -4075,9 +4293,16 @@ def gbdt_host_fit_eval(
     leaf_method: Int = LEAF_ESTIMATION_NEWTON,
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
+    # (lane w1089d) empty, or the monotone signs of the fit's columns (here
+    # its features: this arm has no category statistic): the loop's
+    # `monotone` instantiation
+    mono_signs: List[Int32] = List[Int32](),
 ) raises -> GbdtHostFitWithEval:
     """`train` then `fit_with_test` on the covered configuration (see the
     module docstring for what that is and what mirrors what).
+
+    `mono_signs` (lane w1089d): monotone constraints on symmetric trees
+    (`gbdt_host_boost`'s `monotone` instantiation); empty for none.
 
     `level_rsm` / `draw_seed` (lane w1074b): CatBoost's rsm below 1 and the
     seed that keys its draws (`gbdt_host_boost`); 1 draws nothing.
@@ -4150,6 +4375,23 @@ def gbdt_host_fit_eval(
     cindexes.append(cindex^)
     # no tree CTRs on this arm: the fused per-tree loop
     var no_tree_ctr = List[GbdtTreeCtrHost]()
+    if len(mono_signs) > 0:
+        # (lane w1089d) monotone constraints on symmetric trees: the loop's
+        # instantiation that scores under the projection, with or without
+        # the draw of features a level; one test a fit
+        if level_rsm < 1.0:
+            return gbdt_host_boost[True, True](
+                cindexes, 0, y, n_rows, n_features, grid^, layout, params,
+                bootstrap_kind, bootstrap_param, random_strength, eval, test_cindex,
+                no_tree_ctr, weights, objective, starting_approx, feature_fraction,
+                score_function, leaf_method, level_rsm, draw_seed, mono_signs,
+            )
+        return gbdt_host_boost[False, True](
+            cindexes, 0, y, n_rows, n_features, grid^, layout, params,
+            bootstrap_kind, bootstrap_param, random_strength, eval, test_cindex,
+            no_tree_ctr, weights, objective, starting_approx, feature_fraction,
+            score_function, leaf_method, 1.0, UInt64(0), mono_signs,
+        )
     if level_rsm < 1.0:
         # (lane w1074b) rsm below 1: the loop's instantiation that draws
         # features a level; one test a fit
@@ -4664,6 +4906,14 @@ def gbdt_host_boost[
     # for a fit that draws; every statement it adds is under `comptime if
     # level_draws`, so the `False` one is the loop as it was.
     level_draws: Bool = False,
+    # (lane w1089d) monotone constraints on symmetric trees, CatBoost's rule
+    # (`greedy_subsets_searcher/isotonic_body.mojo`, THE RULE): each level's
+    # candidates scored under the projection (`_iso_gains`), every leaf
+    # estimate projected (`_estimate_leaves_iso`), `mono_signs` the signs of
+    # the learner's columns. The caller takes this instantiation for such a
+    # fit; every statement it adds is under `comptime if monotone`, so the
+    # `False` one is the loop as it was.
+    monotone: Bool = False,
 ](
     mut cindexes: List[List[UInt32]],
     est_p: Int,
@@ -4689,6 +4939,9 @@ def gbdt_host_boost[
     # the `level_draws` instantiation only
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
+    # (lane w1089d) the monotone signs of the learner's columns (1, -1, or 0
+    # for a column without one); read by the `monotone` instantiation only
+    mono_signs: List[Int32] = List[Int32](),
 ) raises -> GbdtHostFitWithEval:
     """`fit_with_test`'s Plain SymmetricTree Logloss and RMSE loop over ONE compressed
     index PER PERMUTATION (`gbdt/methods/doc_parallel_boosting.mojo:1821-1860`,
@@ -4764,6 +5017,15 @@ def gbdt_host_boost[
     if len(tree_ctr) > 1:
         raise Error("a fit takes at most one tree-CTR state")
     var tree_on = len(tree_ctr) == 1
+    comptime if monotone:
+        # (lane w1089d) what the device's instantiation refuses
+        # (`fit_with_test[..., True]`): the admission was the caller's
+        if tree_on or len(mono_signs) != n_features or leaf_method == LEAF_ESTIMATION_SIMPLE:
+            raise Error(
+                "gbdt_host_boost: the instantiation of monotone constraints"
+                " on symmetric trees was taken for another fit (an internal"
+                " bookkeeping fault; please report it)"
+            )
     var perm_count = len(cindexes)
     if perm_count < 1:
         raise Error("gbdt host: no compressed index")
@@ -4866,6 +5128,13 @@ def gbdt_host_boost[
     # instantiation only (an empty list otherwise, never read)
     var level_draw = List[TSplitDraw]()
     var level_folds = List[Int]()
+    # (lane w1089d) the fit's monotone state: written by the `monotone`
+    # instantiation only (empty lists otherwise, never read): a tree's cell
+    # signs, its levels' signs as it grows, and the grown tree's linear order
+    var iso_cells = List[Int32]()
+    var iso_signs = List[Int32]()
+    var iso_grown_order = List[UInt32]()
+    var iso_grown_run = 1
     comptime if level_draws:
         if tree_on:
             # (lane w1074c) feature combinations: a level's candidates are
@@ -4974,6 +5243,11 @@ def gbdt_host_boost[
                 for f in range(n_features):  # driver-loop: over features (the tree layout's fold counts)
                     level_folds.append(Int(s_layout.features[f].folds))
                 level_draw[0].begin_tree(level_folds)
+        comptime if monotone:
+            # (lane w1089d) this tree's cell signs over the layout it is
+            # searched on, and its levels' signs so far (none)
+            iso_cells = _iso_cell_signs(s_layout, mono_signs)
+            iso_signs.clear()
 
         var row_index = List[Int](length=n_rows, fill=0)
         _identity_rows(row_index, n_rows)
@@ -5058,10 +5332,22 @@ def gbdt_host_boost[
             )
 
             # the score and the device winner
-            var gains = _greedy_gains(
-                score_function, hist, s_hist_cells, part_stats, n_live,
-                params.l2_leaf_reg, score_std_dev, level_seed, s_bf_feature,
-            )
+            var gains: List[Float32]
+            comptime if monotone:
+                # (lane w1089d) every candidate under the projection, in the
+                # linear order of the tree so far (the device's order launch
+                # and `iso_optimal_splits_kernel`)
+                var iso_order = iso_linear_order(iso_signs)
+                gains = _iso_gains(
+                    score_function, hist, s_hist_cells, part_stats, n_live,
+                    params.l2_leaf_reg, score_std_dev, level_seed, s_bf_feature,
+                    iso_order, 1 << iso_level_masks(iso_signs)[2], iso_cells,
+                )
+            else:
+                gains = _greedy_gains(
+                    score_function, hist, s_hist_cells, part_stats, n_live,
+                    params.l2_leaf_reg, score_std_dev, level_seed, s_bf_feature,
+                )
             comptime if level_draws:
                 # this level's draw; the cells of the features it left out
                 # are no candidates
@@ -5078,6 +5364,14 @@ def gbdt_host_boost[
             else:
                 winners_score.append(ftz(-GBDT_FLOAT32_MAX))
             winners_bf.append(best_bin)
+            comptime if monotone:
+                # (lane w1089d) the level's sign: its winner's cell's (0 for
+                # a winner that names no cell), as the device's order launch
+                # reads it
+                var level_sign = Int32(0)
+                if best_bin != GBDT_SENTINEL:
+                    level_sign = iso_cells[Int(best_bin)]
+                iso_signs.append(level_sign)
             var bf_split = 0
             if best_bin != GBDT_SENTINEL:
                 bf_split = Int(best_bin)
@@ -5156,11 +5450,27 @@ def gbdt_host_boost[
         # `est_scaled` is the estimation permutation's `round(leaf * rate)`,
         # the stored model's values
         var est_scaled = List[Float32]()
-        if leaf_method == LEAF_ESTIMATION_SIMPLE or (
+        comptime if monotone:
+            # (lane w1089d) the grown tree's linear order, once for the
+            # tree's estimation tasks (the device's
+            # `TIsotonicWorkspace.stage_leaf_order`): a level's sign is its
+            # column's for a border split, 0 for a one-hot one
+            var grown_signs = List[Int32](capacity=grown)
+            for i in range(grown):  # driver-loop: over the tree's levels
+                var grown_sign = Int32(0)
+                if not feat_one_hot[tree_features[i]]:
+                    grown_sign = mono_signs[tree_features[i]]
+                grown_signs.append(grown_sign)
+            iso_grown_order = iso_linear_order(grown_signs)
+            iso_grown_run = 1 << iso_level_masks(grown_signs)[2]
+        # ((lane w1089d) `not monotone` is a compile-time word: a fit with
+        # monotone constraints takes no searcher's leaves, which are not
+        # projected; for every other fit the test is the one it was)
+        if (not monotone) and (leaf_method == LEAF_ESTIMATION_SIMPLE or (
             is_rmse and perm_count == 1
             and leaf_method == LEAF_ESTIMATION_NEWTON
             and params.leaf_estimation_iterations == 1
-        ):
+        )):
             # the device's `need_estimation` False (Simple, and DEVIATION
             # 64): the searcher's own leaves off the final partition of the
             # stats planes, the `apply_to_cursor` tail
@@ -5187,12 +5497,20 @@ def gbdt_host_boost[
                 var scaled: List[Float32]
                 if p == learn_p:
                     # the searcher's own partition
-                    est_p_leaves = _estimate_leaves(
-                        y, cursors[p], row_index, offsets, sizes, n_rows,
-                        border, params.l2_leaf_reg,
-                        params.leaf_estimation_iterations, weights, objective,
-                        leaf_method,
-                    )
+                    comptime if monotone:
+                        est_p_leaves = _estimate_leaves_iso(
+                            y, cursors[p], row_index, offsets, sizes, n_rows,
+                            border, params.l2_leaf_reg,
+                            params.leaf_estimation_iterations, weights, objective,
+                            leaf_method, iso_grown_order, iso_grown_run,
+                        )
+                    else:
+                        est_p_leaves = _estimate_leaves(
+                            y, cursors[p], row_index, offsets, sizes, n_rows,
+                            border, params.l2_leaf_reg,
+                            params.leaf_estimation_iterations, weights, objective,
+                            leaf_method,
+                        )
                     scaled = rescale_apply_leaves_host(
                         cursors[p], est_p_leaves, lr, row_index, offsets,
                         sizes, len(sizes),
@@ -5202,12 +5520,20 @@ def gbdt_host_boost[
                         cindexes[p], layout, tree_features, tree_bins, grown,
                         n_rows,
                     )
-                    est_p_leaves = _estimate_leaves(
-                        y, cursors[p], part.row_index, part.offsets,
-                        part.sizes, n_rows, border, params.l2_leaf_reg,
-                        params.leaf_estimation_iterations, weights, objective,
-                        leaf_method,
-                    )
+                    comptime if monotone:
+                        est_p_leaves = _estimate_leaves_iso(
+                            y, cursors[p], part.row_index, part.offsets,
+                            part.sizes, n_rows, border, params.l2_leaf_reg,
+                            params.leaf_estimation_iterations, weights, objective,
+                            leaf_method, iso_grown_order, iso_grown_run,
+                        )
+                    else:
+                        est_p_leaves = _estimate_leaves(
+                            y, cursors[p], part.row_index, part.offsets,
+                            part.sizes, n_rows, border, params.l2_leaf_reg,
+                            params.leaf_estimation_iterations, weights, objective,
+                            leaf_method,
+                        )
                     scaled = rescale_apply_leaves_host(
                         cursors[p], est_p_leaves, lr, part.row_index,
                         part.offsets, part.sizes, len(part.sizes),
