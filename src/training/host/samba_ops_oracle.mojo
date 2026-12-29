@@ -56,13 +56,8 @@ entry in front of it:
                                    `ftz(fma(1, ftz(left), ftz(right)))` per
                                    cell, until one piece remains.
 
-THE NEGATIVE CONTROL. `gemm_oracle` flips a VALUE in every leaf under
-`-D MOJOLEARN_HOST_SABOTAGE=1` (`GEMM_ORACLE_HOST_SABOTAGE`), which moves the
-linear forward and backward and the RMSNorm weight gradient. The embedding
-gather has no arm of its own. Accumulation corrupts its first output to zero:
-pairwise addition has no fold-order fault (addition commutes), and the public
-ordered-shard reduction reaches no GEMM. Its independent oracle must catch
-the changed native result, including the cancellation fixture ending at three.
+The fault arms are patches (training/sabotage/nn2b_*.patch and
+training/checks/sabotage/coverage_samba_host_embedding_cpu.patch).
 """
 # TOMBSTONE: MOJOLEARN_IDN_NORM (arms 1 and 4, the NN24 eight-lane fold; owner another lane) oracle arms deleted here 2026-11-15 by lane/expdel2-32-neural; code recoverable at f192693134.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM.expdel2-32-neural.patch
@@ -93,7 +88,7 @@ from gemm.checks.gemm_backward_route import (
     gemm_backward_a_call,
     gemm_backward_b_call,
 )
-from gemm.contract import OP_NN, OP_NT, GEMM_ORACLE_HOST_SABOTAGE
+from gemm.contract import OP_NN, OP_NT
 from gemm.host.neural_gemm import gemm_oracle
 from gemm.host.neural_gemm import gemm_host_rows
 from training.checks.optimizer_contract import microbatch_split_is_identical
@@ -427,9 +422,4 @@ def host_samba_accumulate(
                 nxt.append(value)
         cur = nxt^
         pieces = pairs
-    comptime if GEMM_ORACLE_HOST_SABOTAGE:
-        # Pairwise addition has no fold-order fault. Corrupt the actual native
-        # result so the ordered-shard reduction's independent oracle can prove
-        # sensitivity even when no GEMM is involved.
-        cur[0] = Float32(0.0)
     return cur^

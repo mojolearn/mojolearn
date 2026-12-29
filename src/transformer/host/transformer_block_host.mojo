@@ -32,15 +32,9 @@ decides only which positions exist.
 After a full causal call the device writes its whole capacity buffer back,
 whose tail past the packed region is not state (nothing reads it, and the
 Python surface never exposes it); this file writes zeros there.
-
-The sabotage arm is `gemm/host/gemm_oracle.mojo::GEMM_ORACLE_HOST_SABOTAGE`
-(`-D MOJOLEARN_HOST_SABOTAGE=1`): every GEMM leaf walked descending, which
-moves the q, k, v, o and MLP projections forward and every weight and
-activation gradient they reach.
 """
 
 from core.hostptr import copy_f32, f32_ptr
-from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE
 from transformer.block_shape import (
     ScorePlant,
     TransformerDims,
@@ -61,8 +55,6 @@ from transformer.block_options import BlockOptions
 from transformer.checks.transformer_backward_oracle import (
     transformer_block_backward_oracle,
 )
-
-comptime TRANSFORMER_HOST_SABOTAGE = GEMM_ORACLE_HOST_SABOTAGE
 
 
 def transformer_host_weights(
