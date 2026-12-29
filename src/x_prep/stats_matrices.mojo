@@ -25,7 +25,7 @@ from x_prep.stats_vectors import sh_uniform
 from core.prep_stage_words import SZ_BASE
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dlt, dgt, deq, dneg, dabs,
-    dfrom_int, dmax, dw,
+    dfrom_int, disnan, dmax, dw,
 )
 from cholesky.trsm_cell import trsm_term_d64
 from core.special_d64 import sd_digamma, sd_gammaln, sd_ndtri
@@ -49,7 +49,11 @@ comptime SZ_CORRELATION = SZ_BASE + 14
 comptime SZ_NORMAL_ENTROPY = SZ_BASE + 15
 comptime SZ_STUDENT_LOG = SZ_BASE + 16
 comptime SZ_STUDENT_CONST = SZ_BASE + 17
-comptime SZ_N = 18
+#: the density of a larger matrix in stages of its own (audit w1092b)
+comptime SZ_ACROSS = SZ_BASE + 18
+comptime SZ_POINT = SZ_BASE + 19
+comptime SZ_LOG_SUM = SZ_BASE + 20
+comptime SZ_N = 21
 
 #: THE MOMENTS of SZ_MOMENT: of the Wishart matrix, then of the inverse one
 comptime SZM_MEAN = 0
@@ -260,6 +264,53 @@ def sz_wishart_log_unit(t: Int, f: FP, q: IP):
         if p(q, 9) == 0:
             out_ = dexp(out_)
     _put_d(f, p(q, 10) + 2 * t, out_)
+
+
+# A DENSITY IN STAGES (audit w1092b; x_prep/stats_matrices_entry.mojo stages it): the units above are one unit a point, whose
+# products grow as the cube of the dimension. Of a larger matrix the factor is the covariances' own two stages a column, every
+# column solved for is one unit (x_prep/stats_vectors.mojo `sh_square_unit`, the columns as its points), and these put the
+# matrices in its order and the terms together.
+
+
+def sz_across_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, m, n, LESS, LOWER, OUT]; t = j m + i. OUT (n x m) is SRC (m x n) turned about its diagonal, less the matrix LESS
+    (-1: none); LOWER: SRC is a lower triangle, whatever stands above its diagonal."""
+    var m = p(q, 1)
+    var j = t // m
+    var i = t - j * m
+    var at = 2 * (i * p(q, 2) + j)
+    var r = D64_ZERO
+    if p(q, 4) == 0 or j <= i:
+        r = _get_d(f, p(q, 0) + at)
+        if p(q, 3) != -1:
+            r = dsub(r, _get_d(f, p(q, 3) + at))
+    _put_d(f, p(q, 5) + 2 * t, r)
+
+
+def sz_point_unit(t: Int, f: FP, q: IP):
+    """q = [X, FORM, d, POINTS, WHICH, OUT]; t = i d + j. Point WHICH of `sz_wishart_log_unit`'s X as a matrix."""
+    var d = p(q, 2)
+    _put_d(f, p(q, 5) + 2 * t, _point(f, q, p(q, 4), t // d, t - t // d * d))
+
+
+def sz_log_sum_unit(t: Int, f: FP, q: IP):
+    """q = [SQUARES, c, BASE, ELEMENTS, LOGDET, POWER, LOG, OUT, FLAG]; t = 0. The log density (or, LOG 0, the density): BASE, plus
+    the log determinant at LOGDET times the number at POWER (-1: neither), less half the sum of the c numbers at SQUARES. ELEMENTS
+    not 0: BASE holds the normal law's entropy of so many elements, and stands for what is left of its negative without
+    their halves. FLAG (-1: none): 1 where the determinant is that of no positive definite matrix."""
+    var r = _get_d(f, p(q, 2))
+    if p(q, 3) != 0:
+        r = dsub(dmul(D64_HALF, dfrom_int(p(q, 3))), r)
+    if p(q, 4) != -1:
+        var logdet = _get_d(f, p(q, 4))
+        r = dadd(r, dmul(logdet, _get_d(f, p(q, 5))))
+        if p(q, 8) != -1:
+            st(f, p(q, 8), Float32(1) if disnan(logdet) else Float32(0))
+    var s = D64_ZERO
+    for u in range(p(q, 1)):  # the columns solved for
+        s = dadd(s, _get_d(f, p(q, 0) + 2 * u))
+    r = dsub(r, dmul(D64_HALF, s))
+    _put_d(f, p(q, 7), r if p(q, 6) != 0 else dexp(r))
 
 
 def sz_moment_unit(t: Int, f: FP, q: IP):
@@ -536,3 +587,9 @@ def run_sz_unit[OP: Int](t: Int, f: FP, q: IP):
         sz_student_log_unit(t, f, q)
     elif OP == SZ_STUDENT_CONST:
         sz_student_const_unit(t, f, q)
+    elif OP == SZ_ACROSS:
+        sz_across_unit(t, f, q)
+    elif OP == SZ_POINT:
+        sz_point_unit(t, f, q)
+    elif OP == SZ_LOG_SUM:
+        sz_log_sum_unit(t, f, q)

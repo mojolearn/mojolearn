@@ -37,6 +37,7 @@ from core.d64_words import (
 from cholesky.trsm_cell import trsm_term_d64  # lane w886
 from core.discrete_d64 import DISC_BINOM, DISC_HYPERGEOM, disc_pmf, disc_quantile
 from core.philox import philox4x32_10
+from core.sym_jacobi64 import dsym_rotation
 from std.sys.info import is_apple_gpu
 from core.special_bessel_d64 import _ik, _ik_inlined
 from core.special_d64 import sd_digamma, sd_entr, sd_expm1, sd_gammaln, sd_log1p, sd_log_choose, sd_ndtr, sd_ndtri, sd_xlogy
@@ -83,7 +84,17 @@ comptime SH_FISHER_SUM = SH_ENTROPY_TERM + 14
 comptime SH_FISHER_FIT = SH_ENTROPY_TERM + 15
 #: a covariance given by a factor: x_prep/stats_covariance.mojo's units
 comptime SH_COVARIANCE = SH_ENTROPY_TERM + 16
-comptime SH_N = 14 + 2 * SHD_N + 16 + CVU_COUNT
+#: the rotations of a larger matrix, n / 2 of them side by side (audit w1092b): the SHJ_* parts of one unit
+comptime SH_JACOBI = SH_COVARIANCE + CVU_COUNT
+comptime SH_N = 14 + 2 * SHD_N + 16 + CVU_COUNT + 1
+
+comptime SHJ_START = 0
+comptime SHJ_REACH = 1
+comptime SHJ_CHECK = 2
+comptime SHJ_TURN = 3
+comptime SHJ_ROWS = 4
+comptime SHJ_COLUMNS = 5
+comptime SHJ_END = 6
 
 #: THE MOMENTS of SH_MOMENT
 comptime SHM_MEAN = 0
@@ -227,6 +238,13 @@ def sh_eigen_unit(t: Int, f: FP, q: IP):
         for i in range(n - 1):  # small-loop(the rotations of one sweep)
             for j in range(i + 1, n):  # small-loop(the rotations of one sweep)
                 _rotate(f, a, v, n, i, j)
+    _eigen_answers(f, a, n, p(q, 3), p(q, 4))
+
+
+@always_inline
+def _eigen_answers(f: FP, a: Int, n: Int, answer: Int, scales: Int):
+    """Off the rotated matrix's diagonal: each vector's scale at `scales`, the pseudo-determinant's logarithm and the rank at
+    `answer` (`sh_eigen_unit`'s, for either order of the rotations)."""
     var most = D64_ZERO
     for i in range(n):  # small-loop(the dimensions)
         most = dmax(most, dabs(_get_d(f, a + 2 * (i * n + i))))
@@ -238,13 +256,104 @@ def sh_eigen_unit(t: Int, f: FP, q: IP):
         if dgt(value, least):
             rank += 1
             log_det = dadd(log_det, dlog(value))
-            _put_d(f, p(q, 4) + 2 * i, ddiv(D64_ONE, dsqrt(value)))
+            _put_d(f, scales + 2 * i, ddiv(D64_ONE, dsqrt(value)))
         else:
             if disnan(value) or dlt(value, dneg(least)):
                 log_det = D64_NAN
-            _put_d(f, p(q, 4) + 2 * i, dneg(dmul(dfrom_int(1000), least)))
-    _put_d(f, p(q, 3), log_det)
-    _put_d(f, p(q, 3) + 2, dfrom_int(rank))
+            _put_d(f, scales + 2 * i, dneg(dmul(dfrom_int(1000), least)))
+    _put_d(f, answer, log_det)
+    _put_d(f, answer + 2, dfrom_int(rank))
+
+
+@always_inline
+def _round_pair(m: Int, r: Int, k: Int) -> SIMD[DType.int64, 2]:
+    """Pair k of round r of a round robin of m places (m even): every two places meet once in the m - 1 rounds, and the
+    m / 2 pairs of a round share no place. The smaller place first."""
+    var i = r
+    var j = m - 1
+    if k > 0:
+        i = (r + k) % (m - 1)
+        j = (r - k + m - 1) % (m - 1)
+    return SIMD[DType.int64, 2](Int64(min(i, j)), Int64(max(i, j)))
+
+
+def sh_jacobi_unit(t: Int, f: FP, q: IP):
+    """q = [PART, A, n, V, ROOM, DONE, r, SCALE, OUT]: `sh_eigen_unit`'s rotations for a matrix whose sweeps are too long for one
+    unit (audit w1092b), those of one round of a round robin side by side. ROOM holds 4 n words, DONE one float64 that is 1 once
+    a sweep began with nothing to turn: the parts after it return at once. PART:
+      SHJ_START    t = i n + j: V the identity, A's upper triangle its lower one's (the lower triangle is read, as SciPy's);
+      SHJ_REACH    t = i: row i's largest element right of the diagonal and its diagonal one, in absolute value, at ROOM;
+      SHJ_CHECK    t = 0: DONE;
+      SHJ_TURN     t = k: the cosine and sine that bring pair k's element to 0, at ROOM;
+      SHJ_ROWS     t = k n + c: the pair's two rows of A at column c;
+      SHJ_COLUMNS  t = 2 k n + c: the pair's two columns of A at row c, or (c >= n) of V at row c - n;
+      SHJ_END      t = 0: the scales, the determinant and the rank.
+    A pair writes its own two rows, then its own two columns, so the units of a part meet nowhere."""
+    var part = p(q, 0)
+    var a = p(q, 1)
+    var n = p(q, 2)
+    var v = p(q, 3)
+    var room = p(q, 4)
+    var done = p(q, 5)
+    if part == SHJ_START:
+        var i = t // n
+        var j = t - i * n
+        _put_d(f, v + 2 * t, D64_ONE if i == j else D64_ZERO)
+        if j > i:
+            _put_d(f, a + 2 * t, _get_d(f, a + 2 * (j * n + i)))
+        if t == 0:
+            _put_d(f, done, D64_ZERO)
+        return
+    if part == SHJ_END:
+        _eigen_answers(f, a, n, p(q, 8), p(q, 7))
+        return
+    if not deq(_get_d(f, done), D64_ZERO):
+        return
+    if part == SHJ_REACH:
+        var off = D64_ZERO
+        for j in range(t + 1, n):  # the elements right of the diagonal
+            off = dmax(off, dabs(_get_d(f, a + 2 * (t * n + j))))
+        _put_d(f, room + 4 * t, off)
+        _put_d(f, room + 4 * t + 2, dabs(_get_d(f, a + 2 * (t * n + t))))
+        return
+    if part == SHJ_CHECK:
+        var off = D64_ZERO
+        var on = D64_ZERO
+        for i in range(n):  # the rows
+            off = dmax(off, _get_d(f, room + 4 * i))
+            on = dmax(on, _get_d(f, room + 4 * i + 2))
+        if dle(off, dmul(_dk[1e-17](), on)):
+            _put_d(f, done, D64_ONE)
+        return
+    var each = 1 if part == SHJ_TURN else (n if part == SHJ_ROWS else 2 * n)
+    var k = t // each
+    var c = t - k * each
+    var pair = _round_pair(n + n % 2, p(q, 6), k)
+    var i = Int(pair[0])
+    var j = Int(pair[1])
+    if j >= n:  # (an odd dimension: one place of the round robin is empty)
+        return
+    if part == SHJ_TURN:
+        var x = _get_d(f, a + 2 * (i * n + j))
+        var turn = SIMD[DType.uint64, 2](D64_ONE, D64_ZERO)
+        if not deq(x, D64_ZERO):
+            turn = dsym_rotation(_get_d(f, a + 2 * (i * n + i)), _get_d(f, a + 2 * (j * n + j)), x)
+        _put_d(f, room + 4 * k, turn[0])
+        _put_d(f, room + 4 * k + 2, turn[1])
+        return
+    var co = _get_d(f, room + 4 * k)
+    var si = _get_d(f, room + 4 * k + 2)
+    var one = a + 2 * (i * n + c)
+    var two = a + 2 * (j * n + c)
+    if part == SHJ_COLUMNS:
+        # (row c of A, or row c - n of V)
+        var row = (a + 2 * c * n) if c < n else (v + 2 * (c - n) * n)
+        one = row + 2 * i
+        two = row + 2 * j
+    var x1 = _get_d(f, one)
+    var x2 = _get_d(f, two)
+    _put_d(f, one, D64_ZERO if part == SHJ_COLUMNS and c == j else dsub(dmul(co, x1), dmul(si, x2)))
+    _put_d(f, two, D64_ZERO if part == SHJ_COLUMNS and c == i else dadd(dmul(si, x1), dmul(co, x2)))
 
 
 # ---------------------------------------------------------------- multivariate_normal, multivariate_t
@@ -1171,5 +1280,7 @@ def run_sh_unit[OP: Int](t: Int, f: FP, q: IP):
         sh_fisher_fit_unit(t, f, q)
     elif OP >= SH_COVARIANCE and OP < SH_COVARIANCE + CVU_COUNT:
         run_covariance_unit[OP - SH_COVARIANCE](t, f, q)
+    elif OP == SH_JACOBI:
+        sh_jacobi_unit(t, f, q)
     elif OP == SH_NORMAL:
         sh_normal_unit(t, f, q)

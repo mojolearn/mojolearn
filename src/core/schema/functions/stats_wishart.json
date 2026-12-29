@@ -12,7 +12,7 @@
     },
     "arrays": {
       "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions."},
-      "scale": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions."}
+      "scale": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The scale: a positive definite matrix, its diagonal, or a number."}
     },
     "params": {
       "df": {"type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: df must be a number, got {repr}", "TypeError: df must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The degrees of freedom, greater than the scale's dimension less one."},

@@ -1,0 +1,11 @@
+diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
+--- a/x_prep/stats_vectors.mojo
++++ b/x_prep/stats_vectors.mojo
+@@ -336,6 +336,6 @@
+     if part == SHJ_TURN:
+         var x = _get_d(f, a + 2 * (i * n + j))
+         var turn = SIMD[DType.uint64, 2](D64_ONE, D64_ZERO)
+-        if not deq(x, D64_ZERO):
++        if disnan(x):  # SABOTAGE (w1092b-rotations-of-none): no pair is turned, both columns
+             turn = dsym_rotation(_get_d(f, a + 2 * (i * n + i)), _get_d(f, a + 2 * (j * n + j)), x)
+         _put_d(f, room + 4 * k, turn[0])
