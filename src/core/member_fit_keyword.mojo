@@ -18,7 +18,8 @@ gradient boosting, which one step of a fit is given. As scikit-learn 1.9.1 witho
 Any other name is refused as a fit refuses a keyword it does not have.
 
 COST: once per fit given such a keyword: a few named values a level, one pass over each keyword's weights. No state."""
-from core.member_abi import MemberMatrix, MEMBER_F64
+from core.host_finite_scan import host_all_finite_list
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64
 from core.member_convert import member_convert
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_lent import lent_owned
@@ -274,13 +275,16 @@ def _step_of(record: MemberSchemaRecord, mut rest: String, mut path: List[Int], 
 
 
 def member_weights32(values: List[Float64]) raises -> List[Float32]:
-    """Row weights as float32, the element type every fit reads."""
-    var weights = List[Float32](capacity=len(values))
-    for row in range(len(values)):  # driver-loop: over the weights of one keyword
-        var value = Float32(values[row])
-        if value - value != 0.0:
+    """Row weights as float32, the element type every fit reads. Rounded and tested across the host's cores (the row tasks
+    of `member_convert`, then `host_all_finite_list`), as the C door's own sample_weight is; the same words as one
+    `Float32(value)` a row."""
+    var count = len(values)
+    var weights = List[Float32](length=count, fill=Float32(0.0))
+    if count > 0:
+        member_convert(Int(values.unsafe_ptr()), MEMBER_F64, 1, Int(weights.unsafe_ptr()), MEMBER_F32, count, 1, False)
+        if not host_all_finite_list(weights):
             raise Error("ValueError: Input sample_weight contains NaN or infinity.")
-        weights.append(value)
+    _ = len(values)  # read through its address above
     return weights^
 
 
