@@ -543,7 +543,7 @@ def test_words_behind_the_checksum_are_refused() raises:
     var last = len(blob) - 8
     var huge = 1 << 40
     var at: List[Int] = [40, 56, 64, 96, 104, 112, 120, 120, 128, 136, 144, 152, 160, 176, last, last]
-    var value: List[Int] = [_ABI + 1, huge, 0, 5, 10, 3, 5, -2, huge, 2, 2, huge, 0, 4, 4, 1]
+    var value: List[Int] = [_ABI + 1, huge, 0, 5, 10, 4, 5, -2, huge, 2, 2, huge, 0, 4, 4, 1]
     var said: List[String] = ["fit it again", "the class counts", "and holds a RadiusNeighborsClassifier", "the fitted mark",
         "names device 10", "the y rank mark", "y dtype word 5", "y dtype word -2", "the feature names counts",
         "the convention word 2", "the copied input mark", "the inner bytes counts", "not a ZIP archive",

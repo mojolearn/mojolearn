@@ -209,6 +209,7 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
         # what the fit left in the record (after every `forget_fit` of this load, which clears them)
         if load.y_matrix:
             made.record.y_matrix = True
+        made.record.coef_sparse = load.coef_sparse
         if len(load.feature_names) > 0:
             made.record.feature_names = load.feature_names.copy()
             made.record.feature_names_mode = load.feature_names_mode

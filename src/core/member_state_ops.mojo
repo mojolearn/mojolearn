@@ -2340,6 +2340,23 @@ def member_state_fit_result_here(entry: MemberStatePtr, mut call: MemberCall, qu
     return noticed
 
 
+#: lane w1107: the PREDICT queries of the linear classes' `sparsify` and `densify` (core/schema/logistic.json,
+#: linear_svm.json, sgd.json, xlinear.json), answered by the C root from the state's record; no family has them
+comptime COEF_SPARSIFY_QUERY = 60001
+comptime COEF_DENSIFY_QUERY = 60002
+
+
+def member_state_coef_form(entry: MemberStatePtr, sparse: Bool) raises:
+    """scikit-learn's SparseCoefMixin (lane w1107): `sparsify` makes the presented coef_ of a fitted state a CSR matrix
+    and `densify` the dense array again. One word of the record (MemberSchemaRecord.coef_sparse): the fitted
+    coefficients, and every answer made from them, stay as they are. An unfitted state is refused in scikit-learn's
+    words."""
+    if not entry[].record.fitted or entry[].record.cleared:
+        raise Error("NotFittedError: Estimator, " + entry[].record.name + ", must be fitted before "
+            + (String("sparsifying.") if sparse else String("densifying.")))
+    entry[].record.coef_sparse = sparse
+
+
 def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,
                       keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
                       told: Bool) raises -> Bool:

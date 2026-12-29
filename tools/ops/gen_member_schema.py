@@ -4407,9 +4407,15 @@ def check_attribute(e, a, where):
     if a.get("container") == "csr" or "csr_shape" in a:
         names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
         cs = a.get("csr_shape")
-        if (a.get("container") != "csr" or "list" not in a or not isinstance(cs, list) or len(cs) != 2
+        if a.get("container") == "csr" and "list" not in a and cs is None:
+            # lane w1107: the nonzero entries of a dense float32 block (sparse_coef_), a vector as one row
+            # (core/member_container_result.mojo `_dense_csr`)
+            if "block" not in a or a.get("dtype") != "F32" or a.get("shape") not in ("[d]", "[t,d]"):
+                problem(w, "container csr without a \"list\" is a dense float32 block of shape [d] or [t,d]")
+        elif (a.get("container") != "csr" or "list" not in a or not isinstance(cs, list) or len(cs) != 2
                 or not all(s == "rows" or s in names for s in cs)):
-            problem(w, "container csr goes with a 3-item \"list\" and csr_shape [attribute or \"rows\", twice]")
+            problem(w, "container csr goes with a 3-item \"list\" and csr_shape [attribute or \"rows\", twice], or "
+                       "with a dense float32 block and neither")
     if "keys_from" in a:
         names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
         if a.get("container") not in ("dict", "ragged", "labels_dict") or a["keys_from"] not in names:
@@ -11745,6 +11751,10 @@ def _expect_attributes(x, w, by_class):
     # attribute; an item name is not checked here (the run refuses one the attribute does not present, in words)
     containers = {a.get("name") for a in e.get("attributes") or []
                   if isinstance(a, dict) and (a.get("container") or a.get("list"))}
+    if any(isinstance(m, dict) and m.get("name") == "sparsify" for m in e.get("methods") or []):
+        # lane w1107: coef_ after `sparsify` is presented as a CSR record ("coef_.data", ...), before it and after
+        # `densify` as one field of its own name ("coef_.coef_")
+        containers.add("coef_")
     for o in ex if isinstance(ex, list) else []:
         of = o.get("of") if isinstance(o, dict) else None
         if isinstance(of, str) and "." in of:

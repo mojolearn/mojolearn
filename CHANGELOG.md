@@ -323,6 +323,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   a `Session` reads its sample weights where they lie on the GPU.
 - **`linear_model.enet_path` and `lasso_path` take a `y` of several targets**, the paths of `MultiTaskElasticNet` and
   `MultiTaskLasso`; the four multi-task classes have `path`, as in scikit-learn.
+- **`sparsify()` and `densify()`** of `LogisticRegression`, `LogisticRegressionCV`, `LinearSVC`, `SGDClassifier`,
+  `SGDRegressor`, `SGDOneClassSVM`, `Perceptron` and the two passive-aggressive classes make `coef_` a sparse CSR matrix and
+  a dense array again; `sparse_coef_` of `ElasticNet`, `Lasso`, `MultiTaskElasticNet` and `MultiTaskLasso` is their
+  `coef_` as one.
 - The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
   have scikit-learn's argument names.
 - The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.

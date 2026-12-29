@@ -71,6 +71,7 @@
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The coefficients, shape (n_targets, n_features) (scikit-learn's W transposed)."},
+        {"name": "sparse_coef_", "container": "csr", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The coefficients as a sparse matrix of shape (n_targets, n_features) in CSR form (data, indices, indptr, shape), the zeros left out.", "note": "lane w1107: scikit-learn's sparse_coef_: core/member_container_result.mojo _dense_csr over the block of coef_"},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The intercept of each target; 0.0 when fit_intercept is False."},
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of sweeps run."},
         {"name": "dual_gap_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The duality gap at the end of the fit, divided by the number of rows."},
@@ -140,6 +141,7 @@
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The coefficients, shape (n_targets, n_features)."},
+        {"name": "sparse_coef_", "container": "csr", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The coefficients as a sparse matrix of shape (n_targets, n_features) in CSR form (data, indices, indptr, shape), the zeros left out.", "note": "lane w1107: as MultiTaskElasticNet's"},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The intercept of each target; 0.0 when fit_intercept is False."},
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of sweeps run."},
         {"name": "dual_gap_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The duality gap at the end of the fit, divided by the number of rows."},
