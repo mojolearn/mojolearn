@@ -83,8 +83,10 @@ THE ARMS
   E. THE FIXTURE ITSELF: the tie counts, the float-collision pair, the
      high-limb count, and the absence of the one payload shape whose order
      WOULD depend on arrival (DEVIATION 166's stated boundary).
-  F. SABOTAGE, one per mechanism, seven of them, each selected by a kernel
-     ARGUMENT so every arm runs the SAME binary that ships.
+  F. THE FIXTURE REACHES EVERY FAULT. The eight fault arms are the patches
+     extratrees/checks/sabotage/w1084b_split_*.patch (rows in
+     tools/identity_lanes/trees.checks); each must turn arm A, B or E4 red,
+     and the nodes each could move are counted here on the host.
 """
 
 from std.math import ceildiv
@@ -109,14 +111,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.split import (
     split_reduce_kernel,
     split_reduce_shared_bytes,
     split_tie_salt_for,
-    SPLIT_SAB_BLOCK0_ONLY,
-    SPLIT_SAB_FLOAT_KEY,
-    SPLIT_SAB_NO_COLID_ARM,
-    SPLIT_SAB_NO_CROSS_WARP,
-    SPLIT_SAB_NO_LOCK,
-    SPLIT_SAB_INVERT_GUARD,
-    SPLIT_SAB_NO_QUESVAL_ARM,
-    SPLIT_SAB_NONE,
 )
 from checks.native_tests.kit import download_host_into, upload_host_into
 
@@ -246,14 +240,10 @@ def host_best_subset(
     """The oracle restricted to a STRIDED SUBSET of a node's candidates.
 
     Offset `o` is folded iff `o % period < width`. That is exactly the set a
-    sabotaged kernel still sees: `period = TPB * blocks_per_node, width = TPB`
+    faulted kernel still sees: `period = TPB * blocks_per_node, width = TPB`
     is block 0's slice, and `period = TPB, width = WARP_SIZE` is warp 0 of
     every block -- both read off the kernel's own loop, `i = begin +
     thread_idx.x + blk * TPB` stepping by `TPB * blocks_per_node`.
-
-    It is what turns "the sabotage moved something" into "the sabotage moved
-    EXACTLY these cells", which is the difference between a prediction that
-    can fail and one that cannot.
     """
     var best = SplitExact()
     for o in range(count):
@@ -617,9 +607,8 @@ def run_arm[
     node_begin: List[Int32],
     node_count: List[Int32],
     bpn: Int,
-    sabotage: Int,
 ) raises -> RunOut:
-    """One launch of the SHIPPING kernel, with `sabotage` selecting the arm.
+    """One launch of the kernel.
 
     Buffers are allocated per call rather than reused: this file takes no
     timing numbers (`archive/plans/extratrees/PLAN.md`), and a reused output buffer that
@@ -726,7 +715,6 @@ def run_arm[
         d_nc.unsafe_ptr(),
         d_ts.unsafe_ptr(),
         Int32(bpn),
-        Int32(sabotage),
         grid_dim=(bpn, n_nodes, 1),
         block_dim=(TPB, 1, 1),
     )
@@ -965,7 +953,7 @@ def run_checks() raises:
         failures += 1
         print(
             "  *** DEFECT IN THE CHECK: without a tie AT THE TOP the tie-break"
-            " arms are live but not decisive, and their sabotage cannot move"
+            " arms are live but not decisive, and their fault arms cannot move"
             " the answer"
         )
 
@@ -1066,34 +1054,6 @@ def run_checks() raises:
             " order-dependent; arm B would be asserting something false"
         )
 
-    # E3b: the same question for the FLOAT-ONLY order, which arm F's first
-    # sabotage reduces under. Where it holds, that sabotage's moved set can be
-    # predicted exactly; where it does not, the node is downgraded to "may
-    # move" rather than quietly asserted about.
-    var float_ambiguous = List[Bool]()
-    for nid in range(n_nodes):
-        var b = Int(node_begin[nid])
-        var c = Int(node_count[nid])
-        var amb = False
-        for i in range(b, b + c):
-            for j in range(i + 1, b + c):
-                if (
-                    cands[i].split.best_metric_val.to_bits()
-                    == cands[j].split.best_metric_val.to_bits()
-                    and cands[i].split.colid == cands[j].split.colid
-                    and cands[i].split.quesval.to_bits()
-                    == cands[j].split.quesval.to_bits()
-                    and not same_payload(cands[i], cands[j])
-                ):
-                    amb = True
-        float_ambiguous.append(amb)
-    var amb_n = 0
-    for nid in range(n_nodes):
-        if float_ambiguous[nid]:
-            amb_n += 1
-    print("  E3b nodes whose FLOAT-only order is itself ambiguous:", amb_n,
-          "(those are predicted as 'may move', not 'must move')")
-
     # E4: `SplitExact.update` and the flat comparator agree pairwise. The
     # kernel's combine is the former; the oracle is the latter.
     var pairs = 0
@@ -1107,7 +1067,7 @@ def run_checks() raises:
     for i in range(probe_n):
         for j in range(probe_n):
             var a = cands[i]
-            var moved = a.update(cands[j], Int32(SPLIT_SAB_NONE), e4_salt)
+            var moved = a.update(cands[j], e4_salt)
             if moved != independent_better(cands[j], cands[i], e4_salt):
                 pair_bad += 1
             pairs += 1
@@ -1201,11 +1161,11 @@ def run_checks() raises:
 
     var base_multi = run_arm[TPB_MULTI](
         ctx, flatten(cands, node_begin, node_count, 0), node_begin,
-        node_count, bpn_multi, SPLIT_SAB_NONE,
+        node_count, bpn_multi,
     )
     var base_one = run_arm[TPB_ONE](
         ctx, flatten(cands, node_begin, node_count, 0), node_begin,
-        node_count, bpn_one, SPLIT_SAB_NONE,
+        node_count, bpn_one,
     )
 
     print("")
@@ -1285,10 +1245,10 @@ def run_checks() raises:
                   "moved only", moved_slots, "of", len(ordered),
                   "candidate slots")
         var r_m2 = run_arm[TPB_MULTI](
-            ctx, ordered, node_begin, node_count, bpn_multi, SPLIT_SAB_NONE
+            ctx, ordered, node_begin, node_count, bpn_multi
         )
         var r_o2 = run_arm[TPB_ONE](
-            ctx, ordered, node_begin, node_count, bpn_one, SPLIT_SAB_NONE
+            ctx, ordered, node_begin, node_count, bpn_one
         )
         b_runs += 2
         for nid in range(n_nodes):
@@ -1372,202 +1332,35 @@ def run_checks() raises:
               " cannot speak for the path it did not run")
 
     # ---------------------------------------------------------------------
-    # ARM F -- sabotage, one per mechanism. Every arm states, BEFORE the run,
-    # which cells it expects to move: 1 = must move, 0 = must NOT move, 2 =
-    # may move (the mechanism's effect is order-dependent, so only the SHAPE
-    # is predictable). A prediction of "most of them" cannot fail, so three
-    # of the seven predict an exact set, computed rather than guessed.
+    # ARM F -- the nodes the fault arms move, from the host. E1 and E2 above
+    # count those of the float key and of the two tie arms; these are the
+    # cross-warp and the cross-block ones. The inverted guard moves every
+    # non-empty node, and the missing mutex races on the multi-block ones: the
+    # eighteen launches of arms A and B are what give that race its chances.
     # ---------------------------------------------------------------------
     print("")
-    print("[arm F] sabotage, one per mechanism, same binary, selected by a"
-          " kernel argument")
-    var ordered0 = flatten(cands, node_begin, node_count, 0)
-
-    # Which nodes each deterministic mechanism must move, from the host.
-    var exp_float = List[Int]()
-    var exp_warp = List[Int]()
-    var exp_block = List[Int]()
-    var exp_colid = List[Int]()
-    var exp_quesval = List[Int]()
-    var exp_multi = List[Int]()
+    print("[arm F] the nodes the cross-warp and cross-block fault arms move")
+    var warp_nodes = 0
+    var block_nodes = 0
     for nid in range(n_nodes):
         var b = Int(node_begin[nid])
         var c = Int(node_count[nid])
-        var w = want[nid]
-
-        var fw = host_best_float_key(cands, b, c)
-        var f = 0
-        if not same_payload(fw, w):
-            f = 1
-        if float_ambiguous[nid]:
-            f = 2
-        exp_float.append(f)
-
         var ww = host_best_subset(
             cands, b, c, TPB_MULTI, WARP_SIZE, node_salt(nid)
         )
-        exp_warp.append(0 if same_payload(ww, w) else 1)
-
+        if not same_payload(ww, want[nid]):
+            warp_nodes += 1
         var bw = host_best_subset(
             cands, b, c, TPB_MULTI * bpn_multi, TPB_MULTI, node_salt(nid)
         )
-        exp_block.append(0 if same_payload(bw, w) else 1)
-
-        # A tie-break arm can only move a node whose winner was SELECTED by
-        # that arm; which candidate it moves to depends on arrival order, so
-        # these are "may move" on the nodes that qualify and "must not" on
-        # every other.
-        var eq_key_metric = 0
-        var eq_colid = 0
-        for i in range(b, b + c):
-            if host_cmp_key(cands[i].key, w.key) != 0:
-                continue
-            if (
-                cands[i].split.best_metric_val.to_bits()
-                != w.split.best_metric_val.to_bits()
-            ):
-                continue
-            eq_key_metric += 1
-            if cands[i].split.colid == w.split.colid:
-                eq_colid += 1
-        exp_colid.append(2 if eq_key_metric > 1 else 0)
-        exp_quesval.append(2 if eq_colid > 1 else 0)
-
-        # The publish mechanisms can only be visible where more than one
-        # block publishes into the cell.
-        var blocks = ceildiv(c, TPB_MULTI)
-        if blocks > bpn_multi:
-            blocks = bpn_multi
-        exp_multi.append(2 if blocks > 1 else 0)
-
-    var sabs = [
-        SPLIT_SAB_FLOAT_KEY,
-        SPLIT_SAB_NO_COLID_ARM,
-        SPLIT_SAB_NO_QUESVAL_ARM,
-        SPLIT_SAB_NO_CROSS_WARP,
-        SPLIT_SAB_INVERT_GUARD,
-        SPLIT_SAB_NO_LOCK,
-        SPLIT_SAB_BLOCK0_ONLY,
-    ]
-    var names = [
-        String("the EXACT comparator (reduce on best_metric_val alone, which"
-               " is cuML's own key and DEVIATION 145's wrong one)"),
-        String("update's colid arm (split.cuh:85)"),
-        String("update's quesval arm (split.cuh:88)"),
-        String("the cross-warp combine (warp 0 reads slot 0 for every lane,"
-               " split.cuh:126-131)"),
-        String("the publish guard (INVERT split_reg.update's verdict,"
-               " split.cuh:143-146)"),
-        String("the mutex itself (publish with no lock at all,"
-               " split.cuh:135-136), read-modify-write window widened"),
-        String("the cross-BLOCK merge (only block 0 publishes)"),
-    ]
-    var preds = [
-        String("moves EXACTLY the cells where a float-keyed fold of the same"
-               " candidates picks a different winner -- computed on the host,"
-               " per cell"),
-        String("moves only cells whose winner was selected by the colid arm,"
-               " and at least one of them"),
-        String("moves only cells whose winner was selected by the quesval"
-               " arm, and at least one of them"),
-        String("moves EXACTLY the cells where a fold over warp 0 of every"
-               " block differs from the full fold -- the kernel's own loop,"
-               " restricted"),
-        String("moves EVERY non-empty cell: the first block to reach a"
-               " seeded cell always improves it, so an inverted guard never"
-               " writes at all. THE FIRST VERSION of this arm published"
-               " unconditionally and was red in only 6 runs of 8 -- a"
-               " sabotage that is usually red is not evidence, and the fix"
-               " belonged in the sabotage, not in the tolerance."),
-        String("moves only cells served by more than one block, and at least"
-               " one of them, in at least one repetition (RACY by"
-               " it is repeated)"),
-        String("moves EXACTLY the cells where a fold over block 0's slice"
-               " differs from the full fold"),
-    ]
-    # The inverted publish guard leaves every non-empty cell at its seed.
-    var exp_nonempty = List[Int]()
-    for nid in range(n_nodes):
-        exp_nonempty.append(1 if Int(node_count[nid]) > 0 else 0)
-
-    var expects = [
-        exp_float.copy(),
-        exp_colid.copy(),
-        exp_quesval.copy(),
-        exp_warp.copy(),
-        exp_nonempty.copy(),
-        exp_multi.copy(),
-        exp_block.copy(),
-    ]
-    var reps = [1, 1, 1, 1, 8, 8, 1]
-    # HOW MANY OF THOSE REPETITIONS MUST BE RED, and the two are not the same
-    # number for every arm. A DETERMINISTIC sabotage must be red in every run;
-    # a RACY one -- the arm that removes the mutex -- must be red in at least
-    # one, because an unlocked publish sometimes happens to interleave
-    # correctly and produce the right answer anyway.
-    #
-    # THIS DISTINCTION WAS MISSING AND MADE THE CHECK FLAKY, which is worse
-    # than the thing it tests: requiring the mutex arm to be red 8 times of 8
-    # failed about once in seventeen whole-check runs, so a green run proved
-    # nothing and a red one might have been the race rather than a defect.
-    # A race that is only sometimes visible is still a race, and the SHAPE
-    # requirement below still applies to every repetition -- no cell the
-    # mechanism cannot reach may move, in any run -- so nothing is weakened
-    # except the count.
-    var min_red = [1, 1, 1, 1, 8, 1, 1]
-    for k in range(len(sabs)):
-        var red_runs = 0
-        var shape_bad = 0
-        var worst = 0
-        var expect = expects[k].copy()
-        for _ in range(reps[k]):
-            var run = run_arm[TPB_MULTI](
-                ctx, ordered0, node_begin, node_count, bpn_multi, sabs[k]
-            )
-            var wrong = 0
-            for nid in range(n_nodes):
-                var moved = not same_payload(run.at(nid), want[nid])
-                if moved:
-                    wrong += 1
-                if expect[nid] == 1 and not moved:
-                    shape_bad += 1
-                    print("      cell", nid, specs[nid].name,
-                          "was PREDICTED to move and did not")
-                if expect[nid] == 0 and moved:
-                    shape_bad += 1
-                    print("      cell", nid, specs[nid].name,
-                          "moved and the mechanism cannot reach it")
-            if wrong > 0:
-                red_runs += 1
-            if wrong > worst:
-                worst = wrong
-        var n_must = 0
-        var n_may = 0
-        for nid in range(n_nodes):
-            if expect[nid] == 1:
-                n_must += 1
-            elif expect[nid] == 2:
-                n_may += 1
-        print("  -", names[k])
-        print("      predicted:", preds[k])
-        print("      prediction:", n_must, "cells must move,", n_may,
-              "may move, the rest must not")
-        if red_runs >= min_red[k] and shape_bad == 0:
-            var how = String(" (a race: red in at least one run is the bar)")
-            if min_red[k] == reps[k]:
-                how = String("")
-            print("      RED as required:", worst, "of", n_nodes,
-                  "cells wrong, in", red_runs, "of", reps[k],
-                  "run(s)", how, ", and the moved set matched the prediction")
-        else:
-            failures += 1
-            print("      *** DEFECT IN THE CHECK ***:", names[k],
-                  "-- red in", red_runs,
-                  "of", reps[k], "run(s), needed", min_red[k], ";",
-                  shape_bad,
-                  "cell(s) disagreed with the prediction. A mechanism arm A"
-                  " cannot see, or a prediction that is wrong, is a defect in"
-                  " this FIXTURE.")
+        if not same_payload(bw, want[nid]):
+            block_nodes += 1
+    print("  no_cross_warp:", warp_nodes, "node(s); block0_only:",
+          block_nodes, "node(s)")
+    if warp_nodes == 0 or block_nodes == 0:
+        failures += 1
+        print("  *** DEFECT IN THE CHECK ***: one of the two has no node to"
+              " move")
 
     print("")
     if failures == 0:
@@ -1576,7 +1369,7 @@ def run_checks() raises:
             n_nodes,
             "cells x 7 fields against a host fold, 16 permuted launches"
             " bit-identical, both warp paths and both block paths named by"
-            " the device, and seven mechanisms sabotaged",
+            " the device, and every fault arm has nodes to move",
         )
     else:
         print("split_reduce_check: FAIL --", failures, "arm(s) red")
