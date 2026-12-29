@@ -482,6 +482,10 @@ from model_selection.msel_split_spec_run import msel_spec_slot_ok
 from model_selection.msel_search_run import MSEL_TARGETS_SPEC  # lane w1090i: `_search_y_stays`
 from core.member_device_io import member_device_x, member_words_view
 from core.member_device_io import member_handoff_class_counts, member_handoff_mapped  # lane w1090i: `_codes_there`
+from core.member_set_run import MEMBER_SET_LACKING  # lane w1108: a tuned threshold's codes in a slot
+from core.fold_x_word import fold_x_slot
+from core.metric_route import MetricKeptInputs
+from model_selection.msel_route_entries import MetaRouteEntries
 from neighbors.handed_slot import HandedSlot
 from core.sparse_result import dense_result_take
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_rows_infinite, member_takes_missing
@@ -12037,9 +12041,9 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return reads_x | MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if _search_w_lent(slot) else 0)
     if kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
         # lane w1090i: THE THRESHOLD CLASSIFIERS over an estimator that is no meta-estimator: X where that one's fit reads a
-        # slot, and for a tuned threshold where its response does too (each fold's test rows, `_fit_tuned`). y beside it for
-        # a fixed threshold, whose fit is its estimator's on every row; a tuned one's scorer compares host labels at every
-        # candidate threshold, so its y is a host one. Not cv='prefit', whose given copy answers by its own state's bits
+        # slot, and for a tuned threshold where its response does too (each fold's test rows, `_fit_tuned`). y beside it
+        # where that one's fit reads a y in a slot (lane w1108: a tuned threshold's too, `_fit_tuned`: its folds and its
+        # scorer read the slot). Not cv='prefit', whose given copy answers by its own state's bits
         if (len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1 or slot[].base_plans[0].family == MEMBER_FAMILY_ENSEMBLE
                 or not member_device_x(slot[].base_masks[0], MEMBER_OP_FIT)
                 or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
@@ -12049,7 +12053,9 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         if len(slot[].words) <= TUN_CV_KIND or Int(slot[].words[TUN_CV_KIND]) == TUN_CV_PREFIT:
             return 0
         var response = MEMBER_OP_DECISION if Int(slot[].words[TUN_RESPONSE]) == MORE_RESPONSE_DECISION else MEMBER_OP_PREDICT_PROBA
-        return MEMBER_DEVICE_X_FIT if member_device_x(slot[].base_masks[0], response) else 0
+        if not member_device_x(slot[].base_masks[0], response):
+            return 0
+        return MEMBER_DEVICE_X_FIT | (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT)
     return 0
 
 
@@ -12491,9 +12497,9 @@ def _more_fit_check(slot: _SlotPtr, call: _CallPtr, name: String) raises:
                                        or call[].weights.rows != call[].x.rows):
             raise Error("TypeError: " + name + " reads the sample weights as one dense host float32 column")
         return
-    # (lane w1090i: a fixed threshold's codes in a hand-off slot beside its X in one, `_fit_slot_bit`)
-    var y_slot = (kind == META_FIXED_THRESHOLD and member_is_handoff(call[].y) and member_is_handoff(call[].x)
-                  and call[].y.dtype == MEMBER_I32)
+    # (lanes w1090i, w1108: a threshold classifier's codes in a hand-off slot beside its X in one, `_fit_slot_bit`)
+    var y_slot = ((kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD) and member_is_handoff(call[].y)
+                  and member_is_handoff(call[].x) and call[].y.dtype == MEMBER_I32)
     if (not y_slot and not call[].y.dense_host(MEMBER_I32)) or call[].y.cols != 1:
         raise Error("TypeError: a " + name + " member reads y as one dense host column of int32 class codes")
     if call[].classes < 1:
@@ -12589,7 +12595,9 @@ def _more_folds(slot: _SlotPtr, n: Int, codes: Int, k: Int, targets: Int, partit
     """The folds of a chain's or a tuned threshold's cv over the fit's n rows, as int32 row numbers: a splitter's (THE
     SPLITTER CV: its spec's sides over `codes` of k classes, or a regressor's float32 `targets`, then checked as a
     user's index list, a partition when `partition`) or an int cv's (`xt_device_folds`, Stacking's folds: stratified
-    over `codes` of k classes as scikit-learn's StratifiedKFold, plain KFold for k 0). Once per fit."""
+    over `codes` of k classes as scikit-learn's StratifiedKFold, plain KFold for k 0). `codes` below 0: THE FOLD X WORD of
+    the slot a tuned threshold's codes lie in (lane w1108; `_tuned_y_stays` asked that the glue and the splitter read
+    it). Once per fit."""
     if slot[].split.kind != MSEL_SPEC_NONE:
         _split_folds(slot, n, codes, k, _no_groups(), targets, 0, MEMBER_F32)
         _user_folds(slot, n, tr_at, tr_n, te_at, te_n, partition)
@@ -12619,10 +12627,17 @@ def _more_folds(slot: _SlotPtr, n: Int, codes: Int, k: Int, targets: Int, partit
     if k > 0:
         # StratifiedKFold's UserWarning when the least populated class has fewer rows than folds (audit w550-a7a:
         # scikit-learn warns and splits; the folds above then may lack that class, `_chain_cv_column`)
-        var per_class = _class_counts(codes, n, k, 0, n)
         var least = n
-        for c in range(k):  # small-loop(the classes)
-            least = min(least, Int(per_class[c]))
+        if codes < 0:  # (codes in a hand-off slot: counted where they lie)
+            var there_each = List[Int64]()
+            if not member_handoff_class_counts(slot[].base_plans[0].route, member_word_view(codes, n, 1), k, there_each):
+                raise Error("ValueError: y codes outside [0, n_classes)")
+            for c in range(k):  # small-loop(the classes)
+                least = min(least, Int(there_each[c]))
+        else:
+            var per_class = _class_counts(codes, n, k, 0, n)
+            for c in range(k):  # small-loop(the classes)
+                least = min(least, Int(per_class[c]))
         if least < n_splits:
             var note = List[Float64]()
             member_notice_add(note, MEMBER_NOTICE_SPLIT_LEAST, Float64(least), Float64(n_splits))
@@ -13963,7 +13978,54 @@ def _member_seeded(mut plan: MemberPlan, words: List[Float64]):
     plan.fit_options = told^
 
 
+def _tuned_y_stays(slot: _SlotPtr, call: _CallPtr, metric: MetricRoute) -> Bool:
+    """Whether THIS fit of a TunedThresholdClassifierCV runs with its class codes in the hand-off slot it was handed
+    (lane w1108): the glue that writes the int cv's folds and the metric programs read the store that holds the slot,
+    and so do the programs of a stratifying splitter (`msel_spec_slot_ok`; a splitter of the rows alone reads no
+    label). A few compares, once per fit given a y in a slot."""
+    return (member_is_handoff(call[].x) and metric.store and msel_glue_holds(slot[].glue, slot[].base_plans[0].route)
+            and (slot[].split.kind == MSEL_SPEC_NONE
+                 or msel_spec_slot_ok(slot[].split, call[].route.mode, call[].route.vendor)))
+
+
+def _tuned_folds_there(call: _CallPtr, y: Int, n: Int, tr_at: List[Int], tr_n: List[Int], placed: Bool,
+                       mut fold_y: List[HandedSlot]) raises:
+    """Each fold's train rows' class codes of a tuned threshold whose y lies in a hand-off slot (`y` its word; lane w1108),
+    gathered on the device into a slot of the fold's own, which its member's fit reads (core/member_set_run.mojo
+    `MemberSetRun.targets`). A fold that lacks one of the two classes is refused as the set's cover pass refuses a host
+    y's, from two counts; a frozen classifier (`placed`) reads no y and is asked nothing. One gather and one counting
+    launch a fold; no row comes home."""
+    for f in range(len(tr_at)):  # driver-loop: over the cv folds (a gather and a count on the device each)
+        fold_y.append(HandedSlot())
+        if tr_n[f] > 0:
+            fold_y[f].slot = member_slot_drawn(call[].route, y, n, 1, tr_at[f], tr_n[f], 0, 0, False)
+        if placed:
+            continue
+        var counts = List[Int64]()
+        if (not fold_y[f].given() or not member_handoff_class_counts(call[].route, fold_y[f].slot.view(), 2, counts)
+                or counts[0] == 0 or counts[1] == 0):
+            raise Error(MEMBER_SET_LACKING)
+
+
 def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
+    """TunedThresholdClassifierCV.fit (`_fit_tuned_on`), given its class codes where the fit reads them (lane w1108): codes
+    in a hand-off slot stay there (`_tuned_y_stays`), and come home here, once and counted, for a fit whose folds or
+    scorer read another store. The call's view is put back on every way out. One compare for host codes."""
+    var entries = meta_route_entries()
+    if not member_is_handoff(call[].y) or _tuned_y_stays(slot, call, entries.metric):
+        _fit_tuned_on(slot, call, entries)
+        return
+    var lent = call[].y
+    var home = member_handoff_home(call[].route, lent)
+    call[].y = MemberMatrix(member_words_view(home, lent.rows, lent.cols).data, lent.rows, lent.cols, lent.dtype)
+    try:
+        _fit_tuned_on(slot, call, entries)
+    finally:
+        call[].y = lent
+        _ = len(home)  # read through its address by the fit above
+
+
+def _fit_tuned_on(slot: _SlotPtr, call: _CallPtr, entries: MetaRouteEntries) raises:
     """TunedThresholdClassifierCV.fit (model_selection/_classification_threshold.py `_fit`): estimator_ on every row
     (refit=True) or on the first fold's train rows; the fold members (one member set, the train rows of each fold of
     the cv: stratified folds of an int cv, or a splitter's) answer their test rows by the response method (the
@@ -13971,11 +14033,14 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     lowest to the highest answer, or the given list) and the scorer at each (`_CurveScorer`: the labels the threshold
     gives, the search's ONE scorer body `seam_msel_scorer_value`); the folds' scores interpolated at the decision
     thresholds and averaged; the best. Fitted words: [best_threshold_, best_score_, m, (store_cv_results) the m
-    thresholds, the m scores]."""
+    thresholds, the m scores]. THE CODES IN A HAND-OFF SLOT (lane w1108; `y` below 0): the folds are written from the slot,
+    each fold member reads its own rows' codes gathered into a slot (`_tuned_folds_there`) and each scored side's truth
+    is gathered into one that every threshold's score reads, so no row of y is on the host."""
     var n = call[].x.rows
     var d = call[].x.cols
     var w = slot[].words.copy()
-    var y = call[].y.data
+    var y = member_x_word(call[].y)
+    var y_there = y < 0
     # Lane w971: the base answers a frozen classifier's classes, which are not y's (scikit-learn scores the labels each
     # threshold gives, two of that classifier's, against y's own). The scorer's codes are then of the classes of both: y's
     # class c is search_from[c] of them, the classifier's two are search_kept[1] and [2]. Otherwise class c is class c.
@@ -13985,12 +14050,16 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     var high_class = 1
     var truth_from = y
     var truth_codes = List[Int32]()
+    var placed_there = HandedSlot()  # (`truth_codes` in a slot, where y lies in one)
     if placed:
         classes = slot[].search_kept[0]
         low_class = slot[].search_kept[1]
         high_class = slot[].search_kept[2]
-        _codes_taken(slot, _class_places(slot[].search_from), y, n, truth_codes)
-        truth_from = Int(truth_codes.unsafe_ptr())
+        if y_there:
+            truth_from = _codes_there(call, y, n, -1, _class_places(slot[].search_from), placed_there)
+        else:
+            _codes_taken(slot, _class_places(slot[].search_from), y, n, truth_codes)
+            truth_from = Int(truth_codes.unsafe_ptr())
     var refit = w[TUN_REFIT] != 0.0
     var operation = MEMBER_OP_DECISION if Int(w[TUN_RESPONSE]) == MORE_RESPONSE_DECISION else MEMBER_OP_PREDICT_PROBA
     var rows = List[Int32]()
@@ -14019,6 +14088,11 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
         _more_folds(slot, n, y, y_classes, 0, False, rows, counts, tr_at, tr_n, te_at, te_n)
         if not refit and len(te_at) > 1:
             raise Error("ValueError: When cv has several folds, refit cannot be False.")
+    if y_there and not placed and call[].classes < 2:
+        raise Error(MEMBER_SET_LACKING)  # (the cover pass's refusal of a host y of one class: no unit reads a slot's words)
+    var fold_y = List[HandedSlot]()
+    if y_there:
+        _tuned_folds_there(call, y, n, tr_at, tr_n, placed, fold_y)
     _expand(slot, 1)
     var kept = 0
     if prefit:
@@ -14028,7 +14102,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     elif refit:
         kept = _fit_one(slot, call, 0, 2, y, 0, 0, True, placed)
     else:
-        kept = _fit_one(slot, call, 0, 2, y, tr_at[0], tr_n[0], True, placed)
+        kept = _fit_one(slot, call, 0, 2, fold_y[0].word() if y_there else y, tr_at[0], tr_n[0], True, placed)
     slot[].states = List[Int](length=1, fill=kept)
     var given = List[Float64]()
     for i in range(Int(w[TUN_GIVEN])):  # small-loop(the given thresholds)
@@ -14062,19 +14136,19 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
         row.log = False
         row.lv_at = Int(numbers.unsafe_ptr())
         row.lv_n = len(numbers) // 2
-    var entries = meta_route_entries()
     var steps = entries.split.helpers
     var notices = List[Float64]()
     var fold_thresholds = List[List[Float64]]()
     var fold_scores = List[List[Float64]]()
     var cols = _all_columns(d)
     # (lane w1090i) X in a hand-off slot: the fold members' rows (the set's own gather) and each fold's test rows are
-    # gathered on the device; the targets and the truths are host codes
+    # gathered on the device; the targets and the truths are host codes, or (lane w1108) gathered in slots too, whose
+    # classes `_tuned_folds_there` counted
     var x_word = member_x_word(call[].x)
     var run = _set_of(slot, x_word, n, d, MEMBER_I32)
-    run.skip_lacking = placed
+    run.skip_lacking = placed or y_there
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
-        _add(slot, run, 0, 2, y, 0, tr_at[f], tr_n[f])
+        _add(slot, run, 0, 2, fold_y[f].word() if y_there else y, 0, tr_at[f], tr_n[f])
     try:
         if not prefit:
             _fit_set(run, call, 1)
@@ -14097,11 +14171,19 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
                 acols = _unit_answer(run.plans[f], run.states[f], operation, block_at, m, d, answer)
             var col = 1 if (operation == MEMBER_OP_PREDICT_PROBA and acols > 1) else 0
             var scores = List[Float64](length=max(m, 1), fill=0.0)
-            var truth = List[Int32](length=max(m, 1), fill=Int32(0))
+            var truth = List[Int32](length=1 if y_there else max(m, 1), fill=Int32(0))
+            var truth_there = HandedSlot()
+            var truth_at = Int(truth.unsafe_ptr())
+            var inputs = MetricKeptInputs()  # (the truth's slot, which every threshold's program reads)
             var ends: List[Float64] = [0.0, 0.0]
             # the fold's test rows: their class (one gather), their score and the least and largest one (one device step)
             if m > 0:
-                _ = xt_gather_i32(slot[].glue, truth_from, te_at[f], Int(truth.unsafe_ptr()), n, m)
+                if y_there:
+                    truth_there.slot = member_slot_drawn(call[].route, truth_from, n, 1, te_at[f], m, 0, 0, False)
+                    truth_at = truth_there.word()
+                    inputs.add(truth_at, fold_x_slot(truth_at), List[Int32]())
+                else:
+                    _ = xt_gather_i32(slot[].glue, truth_from, te_at[f], truth_at, n, m)
                 _ = msel_f64_column(steps, Int(answer.unsafe_ptr()), m, acols, col, Int(scores.unsafe_ptr()), False,
                                     Int(ends.unsafe_ptr()))
             _ = len(answer)
@@ -14113,14 +14195,15 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             var labels = List[Int32](length=max(per * m, 1), fill=Int32(0))
             var values = List[Float64](capacity=total)
             var first = 0
+            var metric = entries.metric.with_kept(inputs)
             while first < total:  # driver-loop: over the batches of candidate thresholds (one glue call each)
                 var batch = min(per, total - first)
                 _ = xt_threshold_codes(slot[].glue, Int(scores.unsafe_ptr()), 1, 0,
                                        Int(thresholds.unsafe_ptr()) + 8 * first, batch, Int(labels.unsafe_ptr()), m,
                                        low_class, high_class, False)
                 for q in range(batch):  # driver-loop: over the batch's thresholds (one score each)
-                    values.append(seam_msel_scorer_value(entries.metric, entries.cluster, label_words, row,
-                                                         Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()) + 4 * q * m,
+                    values.append(seam_msel_scorer_value(metric, entries.cluster, label_words, row,
+                                                         truth_at, Int(labels.unsafe_ptr()) + 4 * q * m,
                                                          m, classes, 1, positive, notices))
                 first += batch
             if len(thresholds) > 0 and isclose(thresholds[0], thresholds[len(thresholds) - 1]):
@@ -14132,6 +14215,8 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             _ = block_there.given()
             _ = len(scores)
             _ = len(truth)
+            _ = truth_there.given()  # (read by the scores above through its word)
+            _ = len(inputs.slots)
             _ = len(labels)
     finally:
         for f in range(len(run.states)):  # driver-loop: over the fold members (none is kept)
@@ -14144,6 +14229,8 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(chosen)  # and its weights
     _ = len(all_rows)  # prefit's one side, read through its address above
     _ = len(truth_codes)  # y's codes among the classes of both, read through `truth_from`
+    _ = placed_there.given()  # (the same in a slot)
+    _ = len(fold_y)  # (and the fold members' codes, read through their words by the set)
     if len(notices) > 0:
         # the scorer's warnings (an ill-defined metric at some threshold), raised by the PACK after the fit
         slot[].notice_owner.append(0)

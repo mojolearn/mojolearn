@@ -10269,8 +10269,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 # held back the y of every fit under StratifiedKFold, StratifiedShuffleSplit and their kin
                 var searches = family == MEMBER_FAMILY_ENSEMBLE and meta_search_renews(entry[].plan)
                 var splits = len(entry[].record.cv_spec) > 0 or len(entry[].record.fold_test_ends) > 0
-                if splits and (family == MEMBER_FAMILY_XLINEAR or searches):
-                    splits = False
+                if splits and (family == MEMBER_FAMILY_XLINEAR or searches or meta_more_renews(entry[].plan)):
+                    splits = False  # (lane w1108: a TunedThresholdClassifierCV too, whose folds are written from the slot)
                 var y_too = (op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_Y_FIT) != 0
                              and (mask & MEMBER_Y_AS_GIVEN) == 0 and not entry[].record.y_raw
                              and entry[].record.index >= 0 and not splits
