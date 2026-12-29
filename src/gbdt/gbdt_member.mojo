@@ -2610,16 +2610,17 @@ def _sk_no_split(mut config: GbdtConfig):
     config.tail = t^
 
 
-def _sk_tree_size(mut config: GbdtConfig, rows: Int, every: Bool):
+def _sk_tree_size(mut config: GbdtConfig, rows: Int, least: Int, every: Bool):
     """(lane w1089b) The leaf budget and the depth of a best-first tree over `rows` rows. A split of these classes leaves
-    a row on each side, so a tree has at most a leaf a row, and at most one level less than its leaves: `max_leaf_nodes`
-    and `max_depth` of any size, and none given, are cut to those two and the searcher's pools with them. `every`: a
+    `least` rows on each side (min_samples_leaf, lane w1089c; 1 under sample weights, which the bound is then of), so a
+    tree has at most rows / least leaves, and at most one level less than its leaves: `max_leaf_nodes` and `max_depth`
+    of any size, and none given, are cut to those two and the searcher's pools with them. `every`: a
     HistGradientBoosting fit, whose split must improve (its gain is above 0). A GradientBoosting fit given
     max_leaf_nodes may take a split that improves nothing, so only a budget above 65536 and a depth above 16 are cut
     there. A few compares, once per fit."""
     if config.grow_code != 2:  # Lossguide (gbdt/gbdt_schema.mojo `_grow_code`)
         return
-    var most = max(rows, 2)
+    var most = max(rows // max(least, 1), 2)
     if not every and config.max_leaves <= 65536:
         most = 65536
     config.max_leaves = min(config.max_leaves, most)
@@ -2653,8 +2654,8 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     var cols = call[].x.cols
     var rows = call[].x.rows
     var family = _sk_family(slot)
-    _sk_tree_size(slot[].config, rows, family == _SK_HGB)
     var leaf = slot[].sk[_SK_W_LEAF]
+    _sk_tree_size(slot[].config, rows, Int(leaf) if call[].weights.rows == 0 else 1, family == _SK_HGB)
     var bound = leaf
     # (lane w1049) min_samples_leaf and min_samples_split as fractions of the fit's rows, scikit-learn's rule
     # (sklearn/tree/_classes.py `_fit`): ceil(fraction n_samples) rows a leaf, max(2, ceil(fraction n_samples)) rows to
