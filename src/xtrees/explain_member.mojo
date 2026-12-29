@@ -81,7 +81,7 @@ from core.member_state_drop import member_state_free_made  # lane w776: the mode
 from core.result_store import ResultArray
 from core.registry_lock import RegistryLock, RegistryHold
 from core.seed_u64 import seed_of_word
-from core.host_finite_scan import host_all_finite_f32
+from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
 from checks.numerics import identical_log64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -289,6 +289,7 @@ struct ExplainState(Movable):
     var model_link: Int       # _MODEL_LINEAR: the cell its predict runs (xtrees/glue_abi.mojo AGN_LINK_*)
     var model_head: Int       # _MODEL_LINEAR: what makes the explained outputs of its scores (AGN_HEAD_*)
     var table: List[Float32]  # _MODEL_LINEAR, a label head: the float32 label of each class
+    var bg_nan: Bool          # (lane w1101b) the background holds a NaN, taken by an explained tree or forest (`_agnostic_new`)
     var bg_slot: MemberHandoff  # the device routes: the background on the device (`_keep_slots`)
     var wb_slot: MemberHandoff  # _MODEL_LINEAR over this state's own model copy: its [coef | intercept] rows there
     var scalars: List[Float64]
@@ -350,6 +351,7 @@ struct ExplainState(Movable):
         self.model_link = 0
         self.model_head = AGN_HEAD_NONE
         self.table = List[Float32]()
+        self.bg_nan = False
         self.bg_slot = MemberHandoff()
         self.wb_slot = MemberHandoff()
         self.scalars = List[Float64](length=2, fill=0.0)
@@ -1131,6 +1133,13 @@ def _capabilities_of(s: ExplainState, plan: MemberPlan, state: Int) raises -> In
     return member_call(plan.member, MEMBER_OP_CAPABILITIES, ask)
 
 
+@always_inline
+def _agnostic_takes_nan(family: Int) -> Bool:
+    """Whether a Kernel / Permutation explainer hands the explained model rows with a NaN (lane w1101b): the trees and
+    forests, whose predictions send a missing value by the model's stored sides. Three compares, once per explainer."""
+    return family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES
+
+
 def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     """KernelExplainer / PermutationExplainer's construction (the door's `_construct` :369-448): the explained
     method, the model on the background through the native model handle, its mean (and link) as expected_value."""
@@ -1196,8 +1205,16 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     elif integral:
         s.ints = True
     s.parallel = MEMBER_ROUTE_COLUMN_HOST and (caps & MEMBER_GIL_FREE) != 0
+    # (lane w1101b) MISSING VALUES: a tree or forest predicts a NaN by its nodes' missing sides (its member tests the
+    # rows it is handed itself: ensemble/forest_member_run.mojo `_predict_any`), and these explainers only ask the model
+    # for predictions of rows mixed of X's and the background's values: a NaN (never an infinity) in either is taken
+    # for such a model, as shap's Kernel and Permutation explainers hand a scikit-learn tree its NaN. The scan is the
+    # one made here before; the second test runs for a background that is not finite alone
+    s.takes_missing = _agnostic_takes_nan(entry[].family)
     if not host_all_finite_f32(_F32P(unsafe_from_address=Int(s.bg.unsafe_ptr())), s.nb * s.d):
-        raise Error(_NONFINITE)
+        if not s.takes_missing or host_any_inf_f32(_F32P(unsafe_from_address=Int(s.bg.unsafe_ptr())), s.nb * s.d):
+            raise Error(_NONFINITE)
+        s.bg_nan = True
     s.ev64 = List[Float64](length=s.k, fill=0.0)
     var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s.operation, Int(s.bg.unsafe_ptr()),
                            s.nb, s.d, s.k, s.parallel, s.wide, MEMBER_ROUTE_COLUMN_HOST, s.glue,
@@ -1602,8 +1619,13 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
             _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
             if max(ask.out_cols, 1) != k:
                 raise Error("ValueError: the explained model output width changed after construction")
+        # (lane w1101b) rows with a NaN for a tree or forest (`_agnostic_new`'s note): taken; the model is then asked
+        # through its member (which predicts by its missing sides), never through the device's own flat-forest walk
+        var by_member = s[].bg_nan
         if not host_all_finite_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
-            raise Error(_NONFINITE)
+            if not s[].takes_missing or host_any_inf_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
+                raise Error(_NONFINITE)
+            by_member = True
         var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
                              s[].seed, s[].switches, MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
         if l1.mode != KL1_NONE and d > 1:
@@ -1630,7 +1652,8 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
             if s[].bg_slot.given():
                 req.bg = fold_x_word(s[].bg_slot.slot)
             if s[].model_route == _MODEL_FOREST:
-                _forest_request(s, req)
+                if not by_member:
+                    _forest_request(s, req)
             elif s[].model_route == _MODEL_LINEAR:
                 if s[].wb_slot.given():
                     linear_at = fold_x_word(s[].wb_slot.slot)
@@ -1643,7 +1666,8 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
                 req.head = s[].model_head
                 req.table_n = len(s[].table)
                 req.table = Int(s[].table.unsafe_ptr()) if req.table_n > 0 else 0
-            if linear_at == 0 and not req.device_forest():
+            if linear_at == 0 and not req.device_forest() and not by_member:
+                # (lane w1101b: rows with a NaN go to the member as host rows, which it tests and predicts by its sides)
                 handed = _reads_slots(s[], plan, caps)
         # lane w1027: a model whose member leaves its outputs in a slot too (core/member_abi.mojo
         # MEMBER_DEVICE_DST_PREDICT) is read there by the stream (`AgnMember.out_handed`); one mask test a values call

@@ -4702,10 +4702,17 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
         raise Error("TypeError: RandomTreesEmbedding.fit() got an unexpected keyword argument 'sample_weight'")
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var x_nan = False
+    # what this fit knows of X for its own transform below (`_rte_missing`): 0 finite (proved by the caller or tested
+    # here), 1 it holds a NaN, -1 not known here (the image tests the plane it uploads)
+    var x_known = 0
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         # (lane w1101) X handed untested (`_fit_x_test`): an infinity refused; (lane w1101b) a NaN is a missing value,
         # as scikit-learn's RandomTreesEmbedding takes it (its forest is the random-threshold layout's)
         x_nan = _fit_x_test(slot, call, estimator, key)
+        if x_nan:
+            x_known = 1
+        elif (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0:
+            x_known = -1
     var rows = call[].x.rows
     var cols = call[].x.cols
     # (lane w665) THE WARM START (`_fit`'s, scikit-learn's RandomTreesEmbedding.fit_transform -> BaseForest.fit): a
@@ -4757,7 +4764,7 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
         slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         if call[].dst.given() or call[].result_sink != 0:  # (lane w520-s4a) a result list: sparse_output's CSR
-            _rte_transform(slot, call, estimator)
+            _rte_transform(slot, call, estimator, x_known)
         else:
             # `fit_transform` as a RESULT (audit of lane M-TREES): the width is the fit's leaf count, known only now,
             # so a caller that could not size dst gets the embedding kept in the slot as FM_BLOCK_RTE_EMBEDDING
@@ -4771,14 +4778,17 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
             var held = call[].dst
             call[].dst = MemberMatrix(Int(slot[].rte_embedding.unsafe_ptr()), rows, width, MEMBER_F64)
             try:
-                _rte_transform(slot, call, estimator)
+                _rte_transform(slot, call, estimator, x_known)
             finally:
                 call[].dst = held
 
 
-def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+                   x_known: Int = -1) raises:
     """FM_KIND_EMBEDDING's TRANSFORM: the door's `_rte_transform` (`rte_transform_run`: the leaves of every row in
-    every tree, then the dense float64 one-hot) into `call.dst`, float64 rows x width."""
+    every tree, then the dense float64 one-hot) into `call.dst`, float64 rows x width. `x_known` (lane w1101b): what
+    the caller already knows of X (a fit_transform's own test: 0 finite, 1 it holds a NaN), -1 nothing
+    (`_rte_missing` then makes the call's one scan)."""
     _require_fitted(slot, estimator)
     var glue = _glue(call, estimator)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
@@ -4787,6 +4797,14 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
     var rows = call[].x.rows
     trees_check_features(call[].x.cols, slot[].features)
     var width = Int(slot[].rte_width[0]) if len(slot[].rte_width) > 0 else 0
+    # (lane w1101b) MISSING VALUES: rows with a NaN reach their leaves by the forest's missing sides (`_rte_missing`)
+    var model = _model_addresses(slot)
+    var ops = _MissingOps()
+    var x_words = call[].x.data
+    var x_cols = call[].x.cols
+    if x_known != 0 and _rte_missing(slot, call, model, ops, x_known):
+        x_words = Int(ops.x.unsafe_ptr())
+        x_cols = call[].x.cols * ops.blocks
     if call[].result_sink != 0:
         # (lane w520-s4a) sparse_output=True: the core hands a result list for this transform (core/member_host_door.mojo
         # `member_host_call`), answered as the CSR result (core/sparse_result.mojo): one entry per (row, tree), the
@@ -4796,16 +4814,19 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
         var indices = List[Int32](length=max(rows * trees_c, 1), fill=0)
         var indptr = List[Int32](length=rows + 1, fill=0)
         var data = List[Float32](length=max(rows * trees_c, 1), fill=0.0)
-        rte_transform_csr_run(glue, _model_addresses(slot), call[].x.data, Int(leaves_c.unsafe_ptr()),
+        rte_transform_csr_run(glue, model, x_words, Int(leaves_c.unsafe_ptr()),
                               Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()),
                               Int(indices.unsafe_ptr()), Int(indptr.unsafe_ptr()), Int(data.unsafe_ptr()), rows,
-                              call[].x.cols, trees_c, width)
+                              x_cols, trees_c, width)
         sparse_csr_result(call[].result_sink, rows, width, Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
                           Int(data.unsafe_ptr()))
         _ = len(leaves_c)
         _ = len(indices)
         _ = len(indptr)
         _ = len(data)
+        _ = len(ops.x)  # (lane w1101b) read through their addresses by the run above
+        _ = len(ops.colid)
+        _ = len(ops.quesval)
         return
     if not call[].dst.dense_host(MEMBER_F64):
         raise Error("TypeError: a " + estimator + " member writes its embedding as a dense host float64 view")
@@ -4817,10 +4838,30 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
     # not, so the zeros are written here, once per call (sfix-trees: 90 smoke FAILs read uninitialized words).
     if rows * width > 0:
         unsafe_memset_zero(_F64P(unsafe_from_address=call[].dst.data), rows * width)
-    rte_transform_run(glue, _model_addresses(slot), call[].x.data, Int(leaves.unsafe_ptr()),
+    rte_transform_run(glue, model, x_words, Int(leaves.unsafe_ptr()),
                       Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()), call[].dst.data, rows,
-                      call[].x.cols, trees, width)
+                      x_cols, trees, width)
     _ = len(leaves)  # written and read through its address by the run above
+    _ = len(ops.x)  # (lane w1101b) read through their addresses by the run above
+    _ = len(ops.colid)
+    _ = len(ops.quesval)
+
+
+def _rte_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], mut model: List[Int],
+                 mut ops: _MissingOps, x_known: Int = -1) raises -> Bool:
+    """(lane w1101b) An embedding's TRANSFORM or apply of an X that holds a NaN and no infinity: scikit-learn's
+    RandomTreesEmbedding sends a missing value by its trees' `missing_go_to_left`, as every forest's apply does. True
+    when X holds one: `ops` then holds the widened rows and `model[1]`, `model[2]` are the twin column and threshold
+    arrays (ensemble/forest_missing.mojo; the node ids are the model's own). The X of these two calls was read
+    untested before (a NaN compared false at every node and went right); the test is ONE scan of X across the host's
+    cores per call, made here unless the caller knows the answer (`x_known` 1: a fit_transform whose fit found the
+    NaN). An X that holds an infinity is walked as it was."""
+    if x_known != 1 and missing_x_state(call[].x) != MISSING_X_NAN:
+        return False
+    ops = _missing_ops(slot, call[].x.data, 0, call[].x.rows, call[].x.cols, True)
+    model[1] = Int(ops.colid.unsafe_ptr())
+    model[2] = Int(ops.quesval.unsafe_ptr())
+    return True
 
 
 def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
@@ -4842,10 +4883,20 @@ def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
     _apply_dst(call[].dst, rows, trees, estimator)
     var ids = List[Int32](length=max(rows * trees, 1), fill=Int32(0))
     var model = _model_addresses(slot)
-    _ = xt_apply(glue, model[0], model[1], model[2], model[3], call[].x.data, Int(ids.unsafe_ptr()), rows, features,
+    # (lane w1101b) MISSING VALUES: rows with a NaN reach their leaves by the forest's missing sides (`_rte_missing`)
+    var ops = _MissingOps()
+    var x_words = call[].x.data
+    var x_cols = features
+    if _rte_missing(slot, call, model, ops):
+        x_words = Int(ops.x.unsafe_ptr())
+        x_cols = features * ops.blocks
+    _ = xt_apply(glue, model[0], model[1], model[2], model[3], x_words, Int(ids.unsafe_ptr()), rows, x_cols,
                  0, trees)
     host_widen_index_i64(Int(ids.unsafe_ptr()), call[].dst.data, rows * trees)
     _ = len(ids)  # written through its address by the glue above
+    _ = len(ops.x)  # read through their addresses by the glue above
+    _ = len(ops.colid)
+    _ = len(ops.quesval)
 
 
 def _state_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], depth: Bool,
