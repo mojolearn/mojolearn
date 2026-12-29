@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_systems.mojo b/autograd/function_rules_systems.mojo
+--- a/autograd/function_rules_systems.mojo
++++ b/autograd/function_rules_systems.mojo
+@@ -565,3 +565,3 @@
+             for k in range(s.p.dim(roots, 0)):  # small-loop(the roots)
+-                var apart = s.p.sub(at_re, s.p.narrow(roots, 0, k, 1))
++                var apart = s.p.add(at_re, s.p.narrow(roots, 0, k, 1))  # SABOTAGE w1106f-roots-turned (lane w1106f)
+                 if side == 0:

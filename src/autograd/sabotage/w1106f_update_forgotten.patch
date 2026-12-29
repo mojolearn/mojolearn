@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_matrices.mojo b/autograd/function_rules_matrices.mojo
+--- a/autograd/function_rules_matrices.mojo
++++ b/autograd/function_rules_matrices.mojo
+@@ -618,3 +618,3 @@
+             v = s.p.reshape(v, [n, 1])
+-        made = s.p.add(made, s.p.matmul(u, s.p.transpose(v)))
++        made = s.p.add(made, s.p.scale(s.p.matmul(u, s.p.transpose(v)), Float32(0)))  # SABOTAGE w1106f-update-forgotten (lane w1106f)
+     else:

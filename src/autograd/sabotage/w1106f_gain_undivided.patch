@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_systems.mojo b/autograd/function_rules_systems.mojo
+--- a/autograd/function_rules_systems.mojo
++++ b/autograd/function_rules_systems.mojo
+@@ -384,3 +384,3 @@
+         if name == "system_divided":
+-            gain = s.p.reciprocal(gain)
++            gain = s.p.scale(gain, Float32(1))  # SABOTAGE w1106f-gain-undivided (lane w1106f): times K
+         if name == "system_offset" or name == "system_offset_less":

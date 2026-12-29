@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_matrices.mojo b/autograd/function_rules_matrices.mojo
+--- a/autograd/function_rules_matrices.mojo
++++ b/autograd/function_rules_matrices.mojo
+@@ -311,3 +311,3 @@
+     var both = _expm(s, _corners(s, a, e, none, a))
+-    return _corner(s, both, 0, 1)
++    return _corner(s, both, 0, 0)  # SABOTAGE w1106f-corner-of-itself (lane w1106f): the exponential for its derivative
+
