@@ -44,9 +44,9 @@ def _dg_init_enqueue(
     _ = sub^
 
 
-def _undo_candidate(
+def _undo_candidate[SP: Bool, //](
     ctx: DeviceContext,
-    mut f: GLMWithData,
+    mut f: GLMWithData[SP],
     mut x: DeviceBuffer[DType.float32],
     mut xp: DeviceBuffer[DType.float32],
     mut grad: DeviceBuffer[DType.float32],

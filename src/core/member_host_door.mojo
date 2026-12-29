@@ -267,6 +267,7 @@ from core.member_schema import (
 from core.member_schema import schema_check_missing_none  # lane w6-core: a fit given no keywords
 from core.member_schema import schema_outputs_absent  # a method output's "when" on the call's finals
 from core.member_schema import _truthy  # the reader's truth of a value (sparse_output, dense_output)
+from core.member_abi import MEMBER_OUTPUTS_ENTRIES, member_call_of, member_outputs_of  # a Pipeline that ends in a CSR's writer
 from core.sparse_result import csr_values_as, dense_csr_result, sparse_csr_result  # a transform's rows as a CSR answer
 from core.sparse_result import held_result_csr  # a fit's own rows as one
 from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
@@ -1991,7 +1992,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # test for a dense X)
     var sp_held = MemberSparseHeld()
     if named >= 0 and sparse_given(call.x):
-        member_host_sparse_x(e, plan.family, settings, operation, -1, call, sp_held)
+        member_host_sparse_x(e, plan.family, settings, operation, -1, call, sp_held, record.mask)
     member_host_x_admit(call, record.mask, x_held, xg_held)
     # the parameter that chooses y's form (spec C41: SelectKBest's score_func) is read BEFORE y, as the Python door
     # reads it (bindings/select_public_door.mojo:365-388: the words, score_func's refusal, then y by the score function:
@@ -2943,7 +2944,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     var sp_held = MemberSparseHeld()
     if record.index >= 0 and not no_x and sparse_given(call.x):
         member_host_sparse_x(schema_estimator_ref(record.index)[], plan.family, record.words, operation, query, call,
-                             sp_held)
+                             sp_held, mask)
     var caller_x = call.x  # P9 (lane doors-data): the caller's own X, written back by copy=False (`in_place` only)
     member_host_x_admit(call, mask, x_held, xg_held)
     if labels and operation == MEMBER_OP_SCORE and call.y.given() and len(record.labels) > 1:
@@ -3328,7 +3329,19 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
             raise Error("TypeError: mojolearn core C API: " + record.name + ".transform returns a sparse matrix here: "
                 + "pass no dst and a result (its fields data, indices, indptr and shape)")
         if plan.family == MEMBER_FAMILY_ENSEMBLE:
-            _dense_as_csr(plan, record, operation, call, second, result)
+            var asked = member_call_of(plan, call.state)
+            _ = member_outputs_of(plan, asked, operation)
+            if (asked.dst.dtype & MEMBER_OUTPUTS_ENTRIES) == 0:
+                _dense_as_csr(plan, record, operation, call, second, result)
+                return
+            # (audit w1095a) a Pipeline whose last step writes its entries: they are the answer. Before: rows x columns
+            # words, gigabytes for a vocabulary, searched for the entries the step had just written there
+            call.result_sink = Int(MutPointer(to=result))
+            _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
+            call.result_sink = 0
+            if asked.out_dtype != MEMBER_F32 and asked.out_dtype != MEMBER_DTYPE_UNSAID:
+                csr_values_as(result, asked.out_dtype)
+            _csr_form(result)
             return
         # (lane w520-s4a) RandomTreesEmbedding knows each row's columns: its member appends the fields itself. So do
         # SplineTransformer's, LabelBinarizer's, MultiLabelBinarizer's and OneHotEncoder's, whose own program finds the
@@ -4496,7 +4509,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var sp_held = MemberSparseHeld()
     if record.index >= 0 and sparse_given(call.x):
         member_host_sparse_x(schema_estimator_ref(record.index)[], plan.family, record.words, MEMBER_OP_PREDICT, -1,
-                             call, sp_held)
+                             call, sp_held, mask)
     # X AS GIVEN (audit-p3-n-prophet X1): one AND for every other state; its layout bit resolved (lane AUDIT-W2-CORE)
     member_host_x_admit(call, mask, x_held, xg_held)
     # the predict's X test where the Python GPU door makes it (KernelSvm's query rule; CPU column: the host scan)

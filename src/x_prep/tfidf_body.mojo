@@ -40,6 +40,7 @@ GPU column four device buffers per call.
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer
+from core.fold_x_device import fold_x_store_into
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from x_prep.prims import add, mul, div, logf, row_norm_take, row_norm_finish
@@ -176,9 +177,19 @@ def _dev_i64(buf: DeviceBuffer[DType.int64]) -> _I64A:
     return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
+def tfidf_starts_kernel(indptr: _I64A, starts: _I32A, count: Int64):
+    """One thread a word: a CSR's row starts as int32 (fewer than 2^31 entries: the caller's test)."""
+    var step = Int(grid_dim.x) * Int(block_dim.x)
+    var k = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while k < Int(count):
+        starts.unsafe_store(k, Int32(indptr.unsafe_load(k)))
+        k += step
+
+
 def _device_rows[norm: Int, use_idf: Bool, sublinear: Bool](rows: Int, cols: Int, indptr: Int, indices: Int,
-                                                           src: Int, dst: Int, idf: Int) raises:
-    """Upload the CSR once, one launch over the rows, the weighted values read back once into `dst`."""
+                                                           src: Int, dst: Int, idf: Int, stays: List[Int]) raises:
+    """Upload the CSR once, one launch over the rows, the weighted values read back once into `dst`; or, with `stays`
+    (`tfidf_csr_device`), the whole CSR left in its slots and nothing read back."""
     var nnz = Int(_I64U(unsafe_from_address=indptr)[unsafe_offset=rows])
     if rows <= 0 or nnz <= 0:
         return
@@ -203,8 +214,18 @@ def _device_rows[norm: Int, use_idf: Bool, sublinear: Bool](rows: Int, cols: Int
     # the weighted values into their own buffer (part 6: one buffer is never passed twice to a launch)
     ctx.enqueue_function[tfidf_csr_kernel[norm, use_idf, sublinear]](p_ptr, p_idx, p_val, p_out, p_idf,
                                                                     Int64(rows), grid_dim=blocks, block_dim=_TPB)
-    ctx.enqueue_copy(dst_ptr=_F32A(unsafe_from_address=dst), src_buf=d_out)
-    ctx.synchronize()
+    if len(stays) == 3:  # (one test a call)
+        var d_starts = ctx.enqueue_create_buffer[DType.int32](rows + 1)
+        ctx.enqueue_function[tfidf_starts_kernel](p_ptr, _dev_i32(d_starts), Int64(rows + 1),
+                                                  grid_dim=min((rows + _TPB) // _TPB, _MOST_BLOCKS), block_dim=_TPB)
+        # (a slot holds 32-bit words: the int32 arrays go as they are. Each copy waits, so the buffers live to its end)
+        fold_x_store_into(ctx, stays[0], d_starts.create_sub_buffer[DType.float32](0, rows + 1), rows + 1)
+        fold_x_store_into(ctx, stays[1], d_idx.create_sub_buffer[DType.float32](0, nnz), nnz)
+        fold_x_store_into(ctx, stays[2], d_out, nnz)
+        _ = d_starts^
+    else:
+        ctx.enqueue_copy(dst_ptr=_F32A(unsafe_from_address=dst), src_buf=d_out)
+        ctx.synchronize()
     _ = d_ptr^
     _ = d_idx^
     _ = d_val^
@@ -213,30 +234,32 @@ def _device_rows[norm: Int, use_idf: Bool, sublinear: Bool](rows: Int, cols: Int
 
 
 def _device_norm[use_idf: Bool, sublinear: Bool](rows: Int, cols: Int, indptr: Int, indices: Int, src: Int, dst: Int,
-                                                 idf: Int, norm: Int) raises:
+                                                 idf: Int, norm: Int, stays: List[Int]) raises:
     if norm == TFIDF_NORM_L1:
-        _device_rows[TFIDF_NORM_L1, use_idf, sublinear](rows, cols, indptr, indices, src, dst, idf)
+        _device_rows[TFIDF_NORM_L1, use_idf, sublinear](rows, cols, indptr, indices, src, dst, idf, stays)
     elif norm == TFIDF_NORM_L2:
-        _device_rows[TFIDF_NORM_L2, use_idf, sublinear](rows, cols, indptr, indices, src, dst, idf)
+        _device_rows[TFIDF_NORM_L2, use_idf, sublinear](rows, cols, indptr, indices, src, dst, idf, stays)
     elif norm == TFIDF_NORM_MAX:
-        _device_rows[TFIDF_NORM_MAX, use_idf, sublinear](rows, cols, indptr, indices, src, dst, idf)
+        _device_rows[TFIDF_NORM_MAX, use_idf, sublinear](rows, cols, indptr, indices, src, dst, idf, stays)
     else:
-        _device_rows[TFIDF_NORM_NONE, use_idf, sublinear](rows, cols, indptr, indices, src, dst, idf)
+        _device_rows[TFIDF_NORM_NONE, use_idf, sublinear](rows, cols, indptr, indices, src, dst, idf, stays)
 
 
 def tfidf_csr_device(rows: Int, cols: Int, indptr: Int, indices: Int, src: Int, dst: Int, idf: Int, norm: Int,
-                     use_idf: Bool, sublinear: Bool) raises:
+                     use_idf: Bool, sublinear: Bool, stays: List[Int]) raises:
     """`tfidf_csr_host` on the GPU (a GPU column's library): the same row body, one thread a row; `cols` the idf's
-    length. The words are the host column's (module note, THE ORDER IS FIXED)."""
+    length. The words are the host column's (module note, THE ORDER IS FIXED). `stays` (audit w1095a; empty: none): THE
+    FOLD X WORDS (core/fold_x_word.mojo) of three slots that take the row starts (int32), the columns and the weights
+    for a next step on the device; `dst` is then left as it is."""
     if use_idf:
         if sublinear:
-            _device_norm[True, True](rows, cols, indptr, indices, src, dst, idf, norm)
+            _device_norm[True, True](rows, cols, indptr, indices, src, dst, idf, norm, stays)
         else:
-            _device_norm[True, False](rows, cols, indptr, indices, src, dst, idf, norm)
+            _device_norm[True, False](rows, cols, indptr, indices, src, dst, idf, norm, stays)
     elif sublinear:
-        _device_norm[False, True](rows, cols, indptr, indices, src, dst, idf, norm)
+        _device_norm[False, True](rows, cols, indptr, indices, src, dst, idf, norm, stays)
     else:
-        _device_norm[False, False](rows, cols, indptr, indices, src, dst, idf, norm)
+        _device_norm[False, False](rows, cols, indptr, indices, src, dst, idf, norm, stays)
 
 
 # ---------------------------------------------------------------- document frequencies

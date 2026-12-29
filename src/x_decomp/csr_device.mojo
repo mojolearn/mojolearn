@@ -21,10 +21,11 @@ from max.gpu import block_dim, block_idx, thread_idx
 from core.device_zero import enqueue_fill_addr
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.csr_cells import (
-    csc_chunk_rows, csc_chunks, csc_count_chunk_cell, csc_offsets_cell, csc_scatter_chunk_cell, csr_dot_cell,
+    csc_chunk_rows, csc_chunks, csc_count_chunk_cell, csc_offsets_cell, csc_scatter_chunk_cell,
     csr_segment_css_cell, csr_segment_sum_cell, csr_gram_blocks, csr_gram_block_cell, csr_cov_cell,
     csr_gram_words,
 )
+from x_decomp.csr_kernels import csr_mm_kernel
 from x_decomp.device import TPB, _blocks, xd_ctx
 from x_decomp.graph_device import _xscan
 from x_decomp.resident import _ptr, pool_alloc, pool_free
@@ -38,18 +39,8 @@ def _iview(p: F32Ptr) -> I32Ptr:
     return I32Ptr(unsafe_from_address=Int(p))
 
 
-def csr_mm_kernel(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, q: F32Ptr, dst: F32Ptr, rows32: Int32, l32: Int32):
-    # kernel sizes cross as Int32 (Int is not DevicePassable; the form of x_decomp/device.mojo's kernels)
-    var rows = Int(rows32)
-    var l = Int(l32)
-    var t = _tid()
-    if t < rows * l:
-        var r = t // l
-        var j = t - r * l
-        dst.unsafe_store(t, csr_dot_cell(ptr, idx, val, q, r, j, l))
-
-
 def csr_segment_sum_kernel(ptr: I32Ptr, val: F32Ptr, dst: F32Ptr, segments32: Int32):
+    # kernel sizes cross as Int32 (Int is not DevicePassable; the form of x_decomp/device.mojo's kernels)
     var segments = Int(segments32)
     var c = _tid()
     if c < segments:

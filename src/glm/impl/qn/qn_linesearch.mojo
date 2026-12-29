@@ -53,10 +53,10 @@ from checks.numerics import ftz, identical_mul_add,GLOBAL_NUMERIC_MODE,NUMERIC_I
 from glm.impl.qn.qn_linesearch_parts import _dg_init_enqueue, _undo_candidate, ls_success
 
 
-def ls_backtrack(
+def ls_backtrack[SP: Bool, //](
     ctx: DeviceContext,
     param: LBFGSParam,
-    mut f: GLMWithData,
+    mut f: GLMWithData[SP],
     mut fx: Float32,
     mut x: DeviceBuffer[DType.float32],
     mut grad: DeviceBuffer[DType.float32],
@@ -89,7 +89,7 @@ def ls_backtrack(
     return ls_backtrack_sequential(ctx,param,f,fx,x,grad,step,drt,xp,n,scalar,ls_iters,stage,fresh,gradp,dg_ready)
 
 
-def ls_backtrack_sequential(ctx: DeviceContext,param: LBFGSParam,mut f: GLMWithData,
+def ls_backtrack_sequential[SP: Bool, //](ctx: DeviceContext,param: LBFGSParam,mut f: GLMWithData[SP],
     mut fx: Float32,mut x: DeviceBuffer[DType.float32],mut grad: DeviceBuffer[DType.float32],
     mut step: Float32,mut drt: DeviceBuffer[DType.float32],mut xp: DeviceBuffer[DType.float32],
     n: Int,mut scalar: DeviceBuffer[DType.float32],mut ls_iters: Int,
@@ -164,9 +164,9 @@ def ls_backtrack_sequential(ctx: DeviceContext,param: LBFGSParam,mut f: GLMWithD
 # passes `pseudo_grad` in its `grad` parameter (`qn_linesearch.cuh:186-187`).
 
 
-def owlqn_objective(
+def owlqn_objective[SP: Bool, //](
     ctx: DeviceContext,
-    mut f: GLMWithData,
+    mut f: GLMWithData[SP],
     mut x: DeviceBuffer[DType.float32],
     mut grad: DeviceBuffer[DType.float32],
     l1_penalty: Float32,
@@ -245,10 +245,10 @@ def projected_step(
     )
 
 
-def ls_backtrack_projected(
+def ls_backtrack_projected[SP: Bool, //](
     ctx: DeviceContext,
     param: LBFGSParam,
-    mut f: GLMWithData,
+    mut f: GLMWithData[SP],
     mut fx: Float32,
     mut x: DeviceBuffer[DType.float32],
     mut grad: DeviceBuffer[DType.float32],

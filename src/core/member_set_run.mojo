@@ -52,6 +52,7 @@ from core.member_device_io import (  # lane w1073: X in a hand-off slot (`member
     MemberHandoff, member_handoff_adopt, member_handoff_columns, member_handoff_free, member_handoff_new, member_handoff_rows,
     member_word_view,
 )
+from core.member_csr_x import member_csr_mark, member_laid_view
 from core.step_words import StepWords
 
 #: Words below which a gather is not split (a task costs more than the
@@ -81,6 +82,12 @@ struct MemberSetRun(Movable):
     # column draw is a plain matrix). Set only for kinds with
     # MEMBER_CAN_STEPS (the search RUN's caller checks the mask).
     var steps: Int
+    # AN X THAT IS NO DENSE BLOCK (lane w1095, audit w1095a): its form (core/member_csr_x.mojo FORM_*, 0: dense rows), `x`
+    # the address of its block, and every member reads one (the caller checks). A member that draws rows is handed the block
+    # of them its caller gathered (`drawn_block`), so the members of one fold share one; such a set draws no columns.
+    var form: Int
+    # Per member: the address of that block (0: none; the caller keeps it to the end of the fits).
+    var drawn_x: List[Int]
     # Per member: the address of its target column (`rows` values of
     # `y_dtype`: MEMBER_F32, or MEMBER_I32 class codes) and of its float32
     # sample weights (0: none).
@@ -191,6 +198,8 @@ struct MemberSetRun(Movable):
         self.rows = rows
         self.cols = cols
         self.steps = 0
+        self.form = 0
+        self.drawn_x = List[Int]()
         self.targets = List[Int]()
         self.weights = List[Int]()
         self.y_dtype = y_dtype
@@ -266,6 +275,11 @@ struct MemberSetRun(Movable):
         self.given.append(0)
         self.given_dtype.append(MEMBER_F64)
         self.handed.append(0)
+        self.drawn_x.append(0)
+
+    def drawn_block(mut self, address: Int):
+        """The rows the member added last draws, as a block of `form` at `address`."""
+        self.drawn_x[len(self.drawn_x) - 1] = address
 
     def hand(mut self, address: Int):
         """The fit of the member added last is handed the `FoldHanded` at `address` (`handed`)."""
@@ -659,7 +673,8 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
     # whole, with no index, so a drawn block is gathered into a slot of its own, which goes when the fit returns (a kind
     # with MEMBER_DEVICE_X_FIT keeps nothing of the slot it was handed: core/member_device_io.mojo `member_device_x`)
     var there = x_address < 0
-    var by_index = (drawn and not there and (row_count == 0 or member.can(MEMBER_CAN_ROW_INDEX))
+    var form = run[].form
+    var by_index = (drawn and not there and form == 0 and (row_count == 0 or member.can(MEMBER_CAN_ROW_INDEX))
         and (column_count == 0 or member.can(MEMBER_CAN_COLUMN_INDEX)))
     var x_part = List[Float32]()
     var y_part = List[Int32]()
@@ -706,7 +721,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
     var done = False
     var block = MemberHandoff()
     try:
-        call.x = member_word_view(x_address, rows, cols)
+        call.x = member_laid_view(form, x_address, rows, cols) if form != 0 else member_word_view(x_address, rows, cols)
         call.x.steps = run[].steps
         var y_free = run[].targets[u] == 0  # a fit without a target (lane mf-msel5b)
         if not y_free:
@@ -729,7 +744,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             var x_at = 0
             var y_at = 0
             var w_address = 0
-            var words = 0 if there else n * width  # (X's words on the host)
+            var words = 0 if there or form != 0 else n * width  # (X's words on the host)
             if hold:
                 run[].part_x[u] = List[Float32](length=words, fill=0.0)
                 run[].part_y[u] = List[Int32](length=n * run[].y_cols, fill=Int32(0))
@@ -751,6 +766,11 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
                                           column_count, run[].index_dtype == MEMBER_I64)
                 _set_gather[False](address, u, n, max(run[].y_cols, 1), y_at, y_at, w_address, alone)
                 call.x = block.view()
+            elif form != 0:
+                if column_count > 0 or run[].drawn_x[u] == 0:
+                    raise Error("mojolearn: internal error (please report it): a member of a set over a sparse X or documents draws rows with no block of them")
+                _set_gather[False](address, u, n, max(run[].y_cols, 1), y_at, y_at, w_address, alone)
+                call.x = member_laid_view(form, run[].drawn_x[u], n, width)
             else:
                 _set_gather(address, u, n, width, x_at, y_at, w_address, alone)
                 call.x = MemberMatrix(x_at, n, width)
@@ -772,6 +792,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             call.params = Int(run[].plans[u].fit_options.unsafe_ptr())
             call.param_count = len(run[].plans[u].fit_options)
         call.flags |= run[].plans[u].fit_flags  # its fit flags (C19), 0 for every plan without (one OR)
+        member_csr_mark(call)  # (one bit test)
         if run[].handed[u] != 0:  # (one compare a fit)
             MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=run[].handed[u])[].lend(call, by_index)
         # lane nested-meta (P3 a3 / b): its lent array words and its class-weight table (views by address into the
