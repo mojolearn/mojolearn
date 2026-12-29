@@ -40,14 +40,17 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/survx-rsf.md):
      sksurv.ensemble.RandomSurvivalForest"), which is scikit-learn's and this forest builder's: the statistic of F1 to
      F3 scores each threshold with the node's missing rows on the right, then on the left, and a node stores the side
      of the better one, or of its child with more training rows when it held no missing row in the split's column
-     (ensemble/missing_side.mojo). The walk of rows that hold a NaN reads the side (`rsf_walk[True]`).
+     (ensemble/missing_side.mojo). A forest whose fit held a NaN is walked by `rsf_walk[True]`, which reads the side;
+     one whose fit held none stores no side and is walked by the plain compare, which sends a NaN right.
   F6 the ensemble: each slot's average is the sum over the trees in tree order (ascending, from +0.0) times
      1 / n_trees (one division, then one product per slot); the risk score is the sum of the averaged cumulative
      hazard over the event times (slots 1 .. T, ascending), sksurv's `predict`.
 Every product is `_nd_mul` (never fused), every sum `_nd_add` in the stated order.
 """
 from checks.numerics import ftz, identical_sqrt, _nd_add, _nd_sub, _nd_mul, _nd_div
-from ensemble.missing_side import MISSING_SIDE_LEFT, missing_is, missing_side
+from ensemble.missing_side import (
+    MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_is, missing_side, missing_word, missing_word_bound,
+)
 
 comptime RF32 = MutPointer[Float32, MutAnyOrigin]
 comptime RI32 = MutPointer[Int32, MutAnyOrigin]
@@ -173,6 +176,16 @@ def rsf_walk[MISSING: Bool = False](colid: RI32, quesval: RF32, left: RI32, base
         else:
             node = Int(left[unsafe_offset=base + node]) + 1
     return node
+
+
+def rsf_side_words(colid: RI32, left: RI32, sides: List[UInt8], features: Int) raises:
+    """The MISSING model's column words (F8) over `colid`, which holds the columns of the len(sides) nodes `sides`
+    speaks of: a split node's becomes 4 * column + side, a leaf's stays. Run by a fit whose X held a NaN alone."""
+    _ = missing_word_bound(features)  # refused in words where a word would pass Int32
+    for k in range(len(sides)):  # driver-loop: over the fitted nodes
+        if left[unsafe_offset=k] >= Int32(0):
+            colid[unsafe_offset=k] = missing_word(colid[unsafe_offset=k], Int32(MISSING_SIDE_LEFT) if sides[k] != UInt8(0)
+                                                  else Int32(MISSING_SIDE_RIGHT))
 
 
 @always_inline

@@ -11,9 +11,9 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
         (the distinct event times and the class codes; host arithmetic on both columns: label encoding, like a
          classifier's classes_; survx/rsf_grid.mojo)
     2   fit         x, codes, offsets_out, colid_out, quesval_out, left_out,     FW_LEN   (floats FF_LEN)
-                    curves_out, info_out, sides_out                                       -> 1 when X held a NaN, else 0
-        (sides_out: one byte a node, 1 when a missing value goes to the node's left child: MISSING VALUES below)
-    3   predict    x, offsets, colid, quesval, left, curves, chf_out, surv_out, PW_LEN
+                    curves_out, info_out                                         -> 1 when X held a NaN, else 0
+        (1: colid_out holds the MISSING model's words, MISSING VALUES below)
+    3   predict     x, offsets, colid, quesval, left, curves, chf_out, surv_out, PW_LEN
                     risk_out
         (PW_OUTPUTS: the outputs the caller reads, RSF_OUT_* bits; the device column downloads only those)
     4   resident    offsets, colid, quesval, left, curves                       RW_LEN   -> the handle (result word)
@@ -28,13 +28,12 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
          each leaf's risk (survx/rsf_body.mojo F7), then the random forest's out-of-bag walk with one word a node:
          pred_out the binary64 mean of the out-of-bag trees' risks per row (0 where no tree left the row out),
          counts_out the number of those trees (int32). Nothing of it is kept or run at a fit without oob_score.)
-    7   mark        colid, left, sides, marked_out                              MW_LEN
-        (the MISSING model's column words, below: host arithmetic over the model's nodes, both columns)
 
-MISSING VALUES (a NaN in x; survx/rsf_body.mojo F8). PW_MISSING / QW_MISSING / OW_MISSING say that `colid` (of the
-arrays, or of the resident entry) holds the MISSING model's words, 4 * column + side (ensemble/missing_side.mojo), so
-the walk's missing form runs. A predict or predict_r without it tests x for a NaN once, where it runs, and when it
-finds one answers 1 and writes nothing: the caller hands the MISSING model and asks again. 0: the outputs are written.
+MISSING VALUES (a NaN in x; survx/rsf_body.mojo F8). A fit whose X held one answers 1 and its column array holds the
+MISSING model's words, 4 * column + side at a split node (ensemble/missing_side.mojo). PW_MISSING / QW_MISSING /
+OW_MISSING say that the array handed (or resident) holds them: the walk is then its missing form. The word is the
+MODEL's, known from its fit: no prediction reads x to find a NaN, and a model whose fit held none is walked by the
+plain compare (a NaN given to it goes to the right child).
 
 x is row-major float32 (n x d). The fit's node arrays are written up to the forest's node count (info_out[0]); the
 door allocates them at the bound `rsf_node_bound` and keeps the written prefix. A node's curves are 2 * slots words
@@ -49,8 +48,7 @@ comptime RSF_OP_PREDICT = 3
 comptime RSF_OP_RESIDENT = 4
 comptime RSF_OP_PREDICT_RESIDENT = 5
 comptime RSF_OP_OOB = 6
-comptime RSF_OP_MARK = 7
-comptime RSF_OPERATIONS = 8
+comptime RSF_OPERATIONS = 7
 
 comptime RSF_NATIVE_ABI_NAME = "mojolearn.survx_rsf.v2"
 comptime RSF_NATIVE_MAX_FLOATS = 4
@@ -105,8 +103,6 @@ comptime PW_OUTPUTS = 5
 #: 1: the model handed is the MISSING model (module note, MISSING VALUES)
 comptime PW_MISSING = 6
 comptime PW_LEN = 7
-#: what predict and predict_r answer when x holds a NaN and the MISSING model was not handed
-comptime RSF_ROWS_MISSING = 1
 comptime RW_TREES = 0
 comptime RW_SLOTS = 1
 comptime RW_NODES = 2
@@ -135,11 +131,6 @@ comptime OW_LEN = 7
 #: the fit's max_samples fraction (FF_MAX_SAMPLES's value): the draw's row count is the fit's own rounding of it
 comptime OF_MAX_SAMPLES = 0
 comptime OF_LEN = 1
-
-# ------------------------------------------------------------------------------------------------ mark
-comptime MW_NODES = 0
-comptime MW_D = 1
-comptime MW_LEN = 2
 
 comptime RSF_OUT_RISK = 1
 comptime RSF_OUT_CHF = 2
@@ -179,7 +170,7 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
         na = 5
         np = GW_LEN
     elif op == RSF_OP_FIT:
-        na = 9
+        na = 8
         np = FW_LEN
         nf = FF_LEN
     elif op == RSF_OP_PREDICT:
@@ -195,9 +186,6 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
         na = 8
         np = OW_LEN
         nf = OF_LEN
-    elif op == RSF_OP_MARK:
-        na = 4
-        np = MW_LEN
     else:
         raise Error("survx rsf native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:
@@ -211,7 +199,7 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
         if p[i] < 0 or p[i] > 2147483647:
             raise Error("survx rsf native ABI: plan word " + String(i) + " out of range: " + String(p[i]))
     if p[0] < 1:
-        # the row count (grid, fit, predict), the tree count (resident) or the node count (mark)
+        # the row count (grid, fit, predict) or the tree count (resident)
         raise Error("survx rsf native ABI: the row count must be at least 1")
     if op == RSF_OP_PREDICT and (p[PW_OUTPUTS] < 1 or p[PW_OUTPUTS] > RSF_OUT_ALL):
         raise Error("survx rsf native ABI: predict outputs word out of range: " + String(p[PW_OUTPUTS]))

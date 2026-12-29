@@ -12,9 +12,9 @@ from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from survx.rsf_words import (
     RSF_NATIVE_ABI_NAME, RSF_NATIVE_MAX_FLOATS, RSF_OP_NUMERIC_MODE, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT,
-    RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, RSF_OP_OOB, RSF_OP_MARK, GI_T, GW_N, rsf_native_words,
+    RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, RSF_OP_OOB, GI_T, GW_N, rsf_native_words,
 )
-from ensemble.rsf_grid import rsf_grid, rsf_mark
+from ensemble.rsf_grid import rsf_grid
 from ensemble.rsf_host import rsf_fit_host, rsf_predict_host, rsf_oob_host
 
 
@@ -30,11 +30,9 @@ def rsf_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
     elif op == RSF_OP_FIT:
         return rsf_fit_host(a, p, f)
     elif op == RSF_OP_PREDICT:
-        return rsf_predict_host(a, p)
+        rsf_predict_host(a, p)
     elif op == RSF_OP_OOB:
         rsf_oob_host(a, p, f)
-    elif op == RSF_OP_MARK:
-        rsf_mark(a, p)
     else:
         # RSF_OP_RESIDENT / RSF_OP_PREDICT_RESIDENT: the device image's store; the host predict reads the host
         # arrays in place, and this image exports no `x_survx_rsf_release`, so the door never asks for them here

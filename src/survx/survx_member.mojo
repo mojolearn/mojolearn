@@ -71,7 +71,7 @@ FAMILY + 0 unique_times_ (float32), + 1 offsets (int32), + 2 colid (int32), + 3 
 + 5 curves (float32), FAMILY + SURV_RESULT_BLOCK the last read (float32);
 with oob_score=True (task T17) also FAMILY + 6 oob_prediction_ (float64, n) and FAMILY + 7 oob_score_ (float64, one
 word), absent otherwise (a read is refused in scikit-learn's AttributeError words); FAMILY + 8 the nodes' missing sides
-(uint8, 1: a NaN goes to the left child), absent for a model saved before they were kept, whose rows may hold no NaN.
+(uint8, 1: a NaN goes to the left child), kept by a fit whose X held a NaN and absent otherwise.
 
 LIFETIME: the state owns every fitted word; the forest's resident device copy (GPU column) is made at its first
 predict and released at its refit, import or free (the Python door's capsule rule). THE GIL: MEMBER_GIL_FREE (lane
@@ -143,7 +143,9 @@ from survx.rsf_run import (
 )
 from survx.rsf_words import (
     RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, RSF_OP_OOB, GI_T, GI_LEN, FI_LEN,
-    PW_MISSING, QW_HANDLE, QW_MISSING, RSF_OP_MARK, RSF_ROWS_MISSING,
+)
+from ensemble.missing_side import (
+    MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_column, missing_side, missing_word, missing_word_bound,
 )
 from survival.run import MetricRequest, RUN_PAIRS
 from survival.metrics import PC_NUMERATOR, PC_DENOMINATOR, PC_WORDS
@@ -231,7 +233,7 @@ comptime SURVX_RSF_SCALARS = 4
 comptime SURVX_RSF_B_OOB = 6
 comptime SURVX_RSF_B_OOB_SCORE = 7
 comptime SURVX_RSF_OOB_BLOCKS = 2
-#: the nodes' missing sides (uint8), absent for a model saved before they were kept
+#: the nodes' missing sides (uint8), of a fit whose X held a NaN alone
 comptime SURVX_RSF_B_MISSING = 8
 #: scikit-survival's `concordance_index_censored` tie tolerance (tied_tol), the one oob_score_ uses
 comptime SURVX_RSF_OOB_TIED_TOL = 1.0e-8
@@ -256,13 +258,11 @@ struct SurvxForest(Copyable, Movable, Defaultable):
     # task T17: oob_score=True's outputs (empty without it: nothing is kept for a fit that did not ask)
     var oob: List[Float64]
     var oob_score: List[Float64]
-    # MISSING VALUES (survx/rsf_body.mojo F8). `missing`: one byte a node, 1 when a NaN goes to its left child (every
-    # fit's; empty for a model saved before it was kept). `marked`: the MISSING model's column words (ensemble/
-    # missing_side.mojo) for a call whose rows hold a NaN, made at the first one from `colid` and `missing`, and
-    # `marked_handle` that model's resident copy on a GPU column
+    # MISSING VALUES (survx/rsf_body.mojo F8), of a forest whose fit's X held a NaN alone; both empty for every other.
+    # `missing`: one byte a node, 1 when a NaN goes to its left child (saved with the model). `marked`: the MISSING
+    # model's column words (ensemble/missing_side.mojo), which every walk of such a forest reads (`_rsf_columns`)
     var missing: List[UInt8]
     var marked: List[Int32]
-    var marked_handle: Int
 
     def __init__(out self):
         self.times = List[Float32]()
@@ -279,7 +279,6 @@ struct SurvxForest(Copyable, Movable, Defaultable):
         self.oob_score = List[Float64]()
         self.missing = List[UInt8]()
         self.marked = List[Int32]()
-        self.marked_handle = 0
 
 
 struct SurvxSlot(Copyable, Movable, Defaultable):
@@ -305,7 +304,7 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
 # forest are freed after the unlock). V3: the store became MemberStoreTable[SurvxSlot] (generation / live moved from
 # the slot to the store's cell); name and version moved together. V4 (task T17): SurvxForest holds the out-of-bag
 # prediction and score (two lists), so the slot's layout changed; name and version moved together. V5: SurvxForest holds
-# the missing sides and the MISSING model's words and handle.
+# the missing sides and the MISSING model's words.
 comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV5", 5, "survx", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SurvxSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -1085,36 +1084,44 @@ def _aft_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 def _rsf_release(call: _CallPtr, mut forest: SurvxForest):
     """The previous fit's resident device copy goes now (the door's capsule rule: refit, import, free); never
     raises (a stale handle is ignored by the store)."""
-    _rsf_release_one(call, forest.handle)
-    _rsf_release_one(call, forest.marked_handle)
-
-
-def _rsf_release_one(call: _CallPtr, mut handle: Int):
-    """One resident copy (the model's, or its MISSING form's) released and its word cleared; 0 is none."""
-    if handle == 0 or not call[].route.has_fourth:
-        handle = 0
+    if forest.handle == 0 or not call[].route.has_fourth:
+        forest.handle = 0
         return
     try:
-        var ints: List[Int] = [handle]
+        var ints: List[Int] = [forest.handle]
         _ = entry_ref_call(call[].route.fourth, 0, List[Int](), ints, List[Float64]())
     except:
         pass
-    handle = 0
+    forest.handle = 0
 
 
-def _rsf_marked(table: EntryRef, mut forest: SurvxForest) raises:
-    """`forest.marked`, made once a fitted state at the first rows that hold a NaN, by the forest table (operation 7)."""
-    if len(forest.marked) > 0:
-        return
-    if len(forest.missing) != len(forest.colid):
-        raise Error("ValueError: " + String(RSF_WHO) + ": X contains NaN and this model was saved before a node kept the "
-            + "side a missing value goes to: fit the model again, or impute the missing values")
-    var marked = List[Int32](length=len(forest.colid), fill=Int32(0))
-    var ma: List[Int] = [Int(forest.colid.unsafe_ptr()), Int(forest.left.unsafe_ptr()),
-                         Int(forest.missing.unsafe_ptr()), Int(marked.unsafe_ptr())]
-    var mw: List[Int] = [len(forest.colid), Int(forest.scalars[0])]
-    _ = entry_ref_call(table, RSF_OP_MARK, ma, mw, List[Float64]())
-    forest.marked = marked^
+def _rsf_take_words(mut forest: SurvxForest):
+    """A fit whose X held a NaN wrote the MISSING model's words as its columns (survx/rsf_words.mojo): they are kept as
+    `marked`, and the columns and the nodes' sides are read out of them. One pass over the nodes, such a fit alone."""
+    forest.marked = forest.colid.copy()
+    forest.missing = List[UInt8](length=len(forest.colid), fill=UInt8(0))
+    for k in range(len(forest.colid)):  # driver-loop: over the fitted nodes
+        if forest.left[k] >= Int32(0):
+            var word = forest.marked[k]
+            forest.colid[k] = missing_column(word)
+            if missing_side(word) == Int32(MISSING_SIDE_LEFT):
+                forest.missing[k] = UInt8(1)
+
+
+def _rsf_make_words(mut forest: SurvxForest) raises:
+    """`_rsf_take_words` the other way, for a loaded model that holds its nodes' sides."""
+    _ = missing_word_bound(Int(forest.scalars[0]))
+    forest.marked = forest.colid.copy()
+    for k in range(len(forest.colid)):  # driver-loop: over the loaded nodes
+        if forest.left[k] >= Int32(0):
+            forest.marked[k] = missing_word(forest.colid[k], Int32(MISSING_SIDE_LEFT) if forest.missing[k] != UInt8(0)
+                                            else Int32(MISSING_SIDE_RIGHT))
+
+
+def _rsf_columns(forest: SurvxForest) -> Int:
+    """The address of the column words a walk of this forest reads: the MISSING model's where its fit held a NaN. The
+    forest is the state's: it outlives the table call the address is handed to."""
+    return Int(forest.marked.unsafe_ptr()) if len(forest.marked) > 0 else Int(forest.colid.unsafe_ptr())
 
 
 def _rsf_split_columns(y: MemberMatrix, ev: List[Float32], tm: List[Float32], n: Int):
@@ -1134,25 +1141,20 @@ def _rsf_split_columns(y: MemberMatrix, ev: List[Float32], tm: List[Float32], n:
 
 
 def _rsf_oob(call: _CallPtr, table: EntryRef, mut forest: SurvxForest, n: Int, d: Int, n_trees: Int, slots: Int,
-             nodes: Int, seed: Int, max_samples: Float64, ev: List[Float32], tm: List[Float32],
-             x_missing: Bool) raises:
+             nodes: Int, seed: Int, max_samples: Float64, ev: List[Float32], tm: List[Float32]) raises:
     """oob_score=True (task T17; scikit-survival's `_set_oob_score_and_attributes`): `oob_prediction_`, each row's mean
     over the trees that left it out of their bootstrap of that tree's risk score (0 where no tree did, as
     scikit-survival leaves it after its warning), on the route's forest table (operation 6: the fit's own draws
     regenerated from its seed, the random forest's out-of-bag walk; host or device image); then `oob_score_`, Harrell's
     concordance of those predictions with the training (event, time) at scikit-survival's tied_tol 1e-8, by the
     library's one concordance body (survival/metrics.mojo `pair_counts`: the survival request RUN_PAIRS on the host
-    column, the survival GPU image's table on a GPU column). Runs once per fit, only when asked. `x_missing`: the fit's
-    X held a NaN, so the walk reads the MISSING model's words."""
+    column, the survival GPU image's table on a GPU column). Runs once per fit, only when asked."""
     var pred = List[Float64](unsafe_uninit_length=max(n, 1))
     var counts = List[Int32](unsafe_uninit_length=max(n, 1))
-    if x_missing:
-        _rsf_marked(table, forest)
-    var oa: List[Int] = [call[].x.data, Int(forest.offsets.unsafe_ptr()),
-                         Int(forest.marked.unsafe_ptr()) if x_missing else Int(forest.colid.unsafe_ptr()),
+    var oa: List[Int] = [call[].x.data, Int(forest.offsets.unsafe_ptr()), _rsf_columns(forest),
                          Int(forest.quesval.unsafe_ptr()), Int(forest.left.unsafe_ptr()), Int(forest.curves.unsafe_ptr()),
                          Int(pred.unsafe_ptr()), Int(counts.unsafe_ptr())]
-    var ow: List[Int] = [n, d, n_trees, slots, nodes, seed, 1 if x_missing else 0]
+    var ow: List[Int] = [n, d, n_trees, slots, nodes, seed, 1 if len(forest.marked) > 0 else 0]
     var of: List[Float64] = [max_samples]
     _ = entry_ref_call(table, RSF_OP_OOB, oa, ow, of)
     # the training (event, time) as float64 words (the concordance body's), over row tasks
@@ -1273,11 +1275,10 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var quesval = List[Float32](unsafe_uninit_length=max(cap, 1))
     var left = List[Int32](unsafe_uninit_length=max(cap, 1))
     var curves = List[Float32](unsafe_uninit_length=max(cap * 2 * slots, 1))
-    var sides = List[UInt8](unsafe_uninit_length=max(cap, 1))
     var finfo = List[Float32](length=FI_LEN, fill=Float32(0))
     var fit_a: List[Int] = [call[].x.data, Int(codes.unsafe_ptr()), Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()),
                             Int(quesval.unsafe_ptr()), Int(left.unsafe_ptr()), Int(curves.unsafe_ptr()),
-                            Int(finfo.unsafe_ptr()), Int(sides.unsafe_ptr())]
+                            Int(finfo.unsafe_ptr())]
     var x_missing = entry_ref_call(table, RSF_OP_FIT, fit_a, rsf_fit_ints(plan),
                                    rsf_fit_floats(max_features, max_samples, min_impurity)) != 0
     var nodes = rsf_fit_nodes(Int(finfo.unsafe_ptr()))
@@ -1290,19 +1291,19 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     forest.colid = List[Int32](unsafe_uninit_length=max(nodes, 0))
     forest.quesval = List[Float32](unsafe_uninit_length=max(nodes, 0))
     forest.left = List[Int32](unsafe_uninit_length=max(nodes, 0))
-    forest.missing = List[UInt8](unsafe_uninit_length=max(nodes, 0))
     var curve_words = rsf_curve_words(nodes, slots)
     forest.curves = List[Float32](unsafe_uninit_length=max(curve_words, 0))
     if nodes > 0:
         unsafe_memcpy(dest=forest.colid.unsafe_ptr(), src=colid.unsafe_ptr(), count=nodes)
         unsafe_memcpy(dest=forest.quesval.unsafe_ptr(), src=quesval.unsafe_ptr(), count=nodes)
         unsafe_memcpy(dest=forest.left.unsafe_ptr(), src=left.unsafe_ptr(), count=nodes)
-        unsafe_memcpy(dest=forest.missing.unsafe_ptr(), src=sides.unsafe_ptr(), count=nodes)
         unsafe_memcpy(dest=forest.curves.unsafe_ptr(), src=curves.unsafe_ptr(), count=curve_words)
     var scalars: List[Float64] = [Float64(d), Float64(slots), Float64(n_trees), Float64(nodes)]
     forest.scalars = scalars^
+    if x_missing:
+        _rsf_take_words(forest)
     if oob_score:
-        _rsf_oob(call, table, forest, n, d, n_trees, slots, nodes, seed, max_samples, ev, tm, x_missing)
+        _rsf_oob(call, table, forest, n, d, n_trees, slots, nodes, seed, max_samples, ev, tm)
     # every buffer the table wrote is named past the copies above (AGENTS.md part 6; the door's lane tfix-a finding)
     _ = len(times)
     _ = len(codes)
@@ -1310,22 +1311,12 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(colid)
     _ = len(quesval)
     _ = len(left)
-    _ = len(sides)
     _ = len(curves)
     _ = len(finfo)
     _ = len(ev)
     _ = len(tm)
     slot[].forest = forest^
     slot[].fitted = True
-
-
-def _rsf_resident(table: EntryRef, forest: SurvxForest, colid: Int, n_trees: Int, slots: Int, nodes: Int) raises -> Int:
-    """The fitted arrays into the device image's resident store with the column words at `colid` (the model's, or the
-    MISSING model's); the entry's handle."""
-    var ra: List[Int] = [Int(forest.offsets.unsafe_ptr()), colid, Int(forest.quesval.unsafe_ptr()),
-                         Int(forest.left.unsafe_ptr()), Int(forest.curves.unsafe_ptr())]
-    var rw: List[Int] = [n_trees, slots, nodes]
-    return entry_ref_call(table, RSF_OP_RESIDENT, ra, rw, List[Float64]())
 
 
 def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
@@ -1361,33 +1352,26 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var risk = List[Float32](unsafe_uninit_length=max(n, 1))
     var outputs = rsf_outputs(which)
     var table = call[].route.third
-    # the model over the rows; an X the table finds a NaN in (its one test a call) is asked again with the MISSING model
-    # (survx/rsf_words.mojo MISSING VALUES), whose words and resident copy are made once a fitted state
+    # the walk's form is the model's: its missing form where the fit held a NaN (survx/rsf_words.mojo MISSING VALUES)
+    var form = 1 if len(forest.marked) > 0 else 0
     if call[].route.has_fourth:
         if forest.handle == 0:
             rsf_check_fitted(nodes, len(forest.quesval), len(forest.left), len(forest.curves), slots)
-            forest.handle = _rsf_resident(table, forest, Int(forest.colid.unsafe_ptr()), n_trees, slots, nodes)
+            var ra: List[Int] = [Int(forest.offsets.unsafe_ptr()), _rsf_columns(forest),
+                                 Int(forest.quesval.unsafe_ptr()), Int(forest.left.unsafe_ptr()),
+                                 Int(forest.curves.unsafe_ptr())]
+            var rw: List[Int] = [n_trees, slots, nodes]
+            forest.handle = entry_ref_call(table, RSF_OP_RESIDENT, ra, rw, List[Float64]())
         var qa: List[Int] = [call[].x.data, Int(chf.unsafe_ptr()), Int(surv.unsafe_ptr()), Int(risk.unsafe_ptr())]
-        var qw: List[Int] = [n, d, n_trees, slots, nodes, outputs, forest.handle, 0]
-        if entry_ref_call(table, RSF_OP_PREDICT_RESIDENT, qa, qw, List[Float64]()) == RSF_ROWS_MISSING:
-            _rsf_marked(table, forest)
-            if forest.marked_handle == 0:
-                forest.marked_handle = _rsf_resident(table, forest, Int(forest.marked.unsafe_ptr()), n_trees, slots,
-                                                     nodes)
-            qw[QW_HANDLE] = forest.marked_handle
-            qw[QW_MISSING] = 1
-            _ = entry_ref_call(table, RSF_OP_PREDICT_RESIDENT, qa, qw, List[Float64]())
+        var qw: List[Int] = [n, d, n_trees, slots, nodes, outputs, forest.handle, form]
+        _ = entry_ref_call(table, RSF_OP_PREDICT_RESIDENT, qa, qw, List[Float64]())
     else:
-        var pa: List[Int] = [call[].x.data, Int(forest.offsets.unsafe_ptr()), Int(forest.colid.unsafe_ptr()),
+        var pa: List[Int] = [call[].x.data, Int(forest.offsets.unsafe_ptr()), _rsf_columns(forest),
                              Int(forest.quesval.unsafe_ptr()), Int(forest.left.unsafe_ptr()),
                              Int(forest.curves.unsafe_ptr()), Int(chf.unsafe_ptr()), Int(surv.unsafe_ptr()),
                              Int(risk.unsafe_ptr())]
-        var pw: List[Int] = [n, d, n_trees, slots, nodes, outputs, 0]
-        if entry_ref_call(table, RSF_OP_PREDICT, pa, pw, List[Float64]()) == RSF_ROWS_MISSING:
-            _rsf_marked(table, forest)
-            pa[2] = Int(forest.marked.unsafe_ptr())
-            pw[PW_MISSING] = 1
-            _ = entry_ref_call(table, RSF_OP_PREDICT, pa, pw, List[Float64]())
+        var pw: List[Int] = [n, d, n_trees, slots, nodes, outputs, form]
+        _ = entry_ref_call(table, RSF_OP_PREDICT, pa, pw, List[Float64]())
     # the asked output's buffer becomes the RESULT by swap (lane care-survival: it was copied, n x T words); each
     # buffer is exactly its output's size whenever that size is positive
     forest.result = List[Float32]()
@@ -1450,8 +1434,8 @@ def _rsf_export(forest: SurvxForest, fitted: Bool, mut call: MemberCall) raises:
         call.dst = MemberMatrix(Int(forest.oob_score.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_MISSING:
         if not has_sides:
-            raise Error("AttributeError: 'RandomSurvivalForest' object has no attribute '_missing_go_to_left' (the model "
-                + "was saved before it was kept)")
+            raise Error("AttributeError: 'RandomSurvivalForest' object has no attribute '_missing_go_to_left' (it is "
+                + "kept by a fit whose X holds a NaN)")
         call.dst = MemberMatrix(Int(forest.missing.unsafe_ptr()), 1, len(forest.missing), MEMBER_U8)
     elif block == MEMBER_BLOCK_FAMILY + SURV_RESULT_BLOCK:
         var c = forest.result_cols
@@ -1499,7 +1483,7 @@ def _rsf_import(slot: _SlotPtr, call: _CallPtr) raises:
         # the scalars open a model's walk: a model saved without oob_score keeps no earlier state's outputs
         slot[].forest.oob = List[Float64]()
         slot[].forest.oob_score = List[Float64]()
-        slot[].forest.missing = List[UInt8]()  # (nor its missing sides, for a model saved before they were kept)
+        slot[].forest.missing = List[UInt8]()  # (nor its missing sides, for a model whose fit held no NaN)
         slot[].forest.marked = List[Int32]()
     elif block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_MISSING:
         if x.rows > 0 and not x.dense_host(MEMBER_U8):
@@ -1544,6 +1528,8 @@ def _rsf_import(slot: _SlotPtr, call: _CallPtr) raises:
     if (len(forest.colid) != nodes or len(forest.offsets) != Int(forest.scalars[2]) + 1
             or (len(forest.missing) != 0 and len(forest.missing) != nodes)):
         raise Error("ValueError: " + String(RSF_WHO) + ": the fitted arrays do not agree")
+    if len(forest.missing) != 0:
+        _rsf_make_words(forest)
     slot[].fitted = True
 
 

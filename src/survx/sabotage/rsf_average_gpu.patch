@@ -5,7 +5,7 @@ diff --git a/ensemble/rsf_body.mojo b/ensemble/rsf_body.mojo
  """
 +from std.sys.compile import is_defined
  from checks.numerics import ftz, identical_sqrt, _nd_add, _nd_sub, _nd_mul, _nd_div
- from ensemble.missing_side import MISSING_SIDE_LEFT, missing_is, missing_side
+ from ensemble.missing_side import (
 @@ -186,6 +187,9 @@
          for k in range(w):  # small-loop(over one leaf's curve words)
              acc[unsafe_offset=k] = _nd_add(acc[unsafe_offset=k], cv[unsafe_offset=k])
