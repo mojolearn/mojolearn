@@ -277,7 +277,7 @@ def member_rule_words(name: String) raises -> String:
                       + "Through the fit itself the rules are StandardScaler.transform, PCA.transform, Ridge.predict and "
                       + "LinearRegression.predict, fitted by fit(X) or fit(X, y): fit any other on detached tensors. Of settings "
                       + "given as tensors it serves a kernel's theta (clone_with_theta) and an unfitted VariogramModel's "
-                      + "psill, range and nugget: give any other as a number")
+                      + "psill, range and nugget: detach any other")
     var dot = name.find(".")
     var row = String("")
     if rule_row(MEMBER_REASONS, String(name[byte=:dot]) if dot > 0 else name.copy(), row) >= 0:

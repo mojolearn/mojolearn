@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
+--- a/autograd/member_rules_smooth.mojo
++++ b/autograd/member_rules_smooth.mojo
+@@ -405,3 +405,3 @@
+         var square = p.mul(s, s)
+-        var rest = p.sub(one, square)
++        var rest = p.sub(one, p.scale(square, Float32(0)))  # SABOTAGE w1097-spherical-slope (lane w1097): the spherical slope without its square
+         var inside = p.compare(RULE_LT, s, one)

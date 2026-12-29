@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_kernels.mojo b/autograd/member_rules_kernels.mojo
+--- a/autograd/member_rules_kernels.mojo
++++ b/autograd/member_rules_kernels.mojo
+@@ -739,3 +739,3 @@
+         ref p = r.backward
+-        var g = _one_kernel(p, gradients, k, n, m, compound)
++        var g = _one_kernel(p, gradients, 0, n, m, compound)  # SABOTAGE w1097-first-kernel (lane w1097): every kernel reads the first one's part of the gradient
+         var value = _one_kernel(p, values, k, n, m, compound)
