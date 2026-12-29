@@ -127,11 +127,13 @@ the one from below (from above, one more step of no length would follow).
         d(h K_i)/dt_j    = h (Jt_i + Jy_i sum_l a_il d(h K_l)/dt_j)
         d(h K_i)/dh      = K_i + h (c_i Jt_i + Jy_i sum_l a_il d(h K_l)/dh)
     the exact derivative of the numbers those steps answer, up to rounding.
-  AN IMPLICIT METHOD (Radau, BDF, LSODA) HAS NO RULE, IN WORDS. Its step solves an equation by an iteration that stops
-    at a tolerance with a Jacobian kept from an earlier step, and BDF and LSODA carry an order and a history of
-    differences from step to step; the node answers none of that, and answering it would cost every ordinary call.
-    The derivative of the answer cannot be replayed, and nothing approximate is given under the name: the guard
-    refuses the backward, naming the method and the three that are served.
+  THE IMPLICIT METHODS. 'Radau' has its rule in autograd/rules_implicit_ivp.mojo (lane w1100): each step by the implicit
+    function theorem on its own stage equations, one linear solve with the transpose of the step's matrix, the stages
+    read off the step's interpolant, which the solve keeps for a recording node; its note says what that derivative is
+    and is not. 'BDF' AND 'LSODA' (and integrate.odeint, and any method under adjoint='continuous') have the CONTINUOUS
+    ADJOINT, autograd/rules_adjoint_ivp.mojo: the adjoint equations integrated backward by the same method; its note
+    says why their steps have no discrete rule and what accuracy the continuous one has. None of the three comes to
+    `_solve_ivp` below.
   BACKWARD: every stage i of a step has a seed u_i, the gradient of the loss in h K_i: b_i lam_{j+1}, plus (t_eval)
     what the requested times inside the step give it. Then the gradient of theta gains sum_i (d(h K_i)/dtheta)^T u_i,
     lam_j = g_j + lam_{j+1} + sum_i (d(h K_i)/dy_j)^T u_i, and the gradient of y0 is lam_0.
@@ -158,7 +160,8 @@ the one from below (from above, one more step of no length would follow).
     before the steps.
   THE STEP COUNT. A rule's program is bound once per node, output, shapes and (here) step count, as every rule's, and
     holds the steps one after another. A custom operation's program may hold no loop (autograd/nn_cbw.mojo
-    `_check_program`: no scan, so that no function reaches itself).
+    `_check_program`: no scan, so that no function reaches itself). So the memory grows with the steps, and past
+    DISCRETE_STEPS a backward is refused in words that name the bounded form, adjoint='continuous'.
 
 THE CONDITIONS, AND WHERE THEY ARE REFUSED. The theorem holds at a CONVERGED solution with a NONSINGULAR system:
   - `fn_solver_unmet` reads the call's own `success` when the node runs in a recording session;
@@ -193,7 +196,7 @@ from core.rk_tableau import rk45_a, rk45_b, rk45_c, rk45_p, rk23_words, dop853_w
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
 from autograd.program import OpsProgram, program_from_words
 from autograd.program_table import program_record_start, program_record_tail  # lane w1098
-from autograd.function_node import FnRecord
+from autograd.function_node import FnRecord, FN_KEPT_NUMBER
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_GT, RULE_EPS,
 )
@@ -205,7 +208,10 @@ comptime FN_RULE_MINIMIZE = 8881
 comptime FN_RULE_LEAST_SQUARES = 8882
 comptime FN_RULE_CURVE_FIT = 8883
 comptime FN_RULE_SOLVE_IVP = 8884
-comptime FN_RULE_SOLVERS_LAST = 8884
+#: lane w1100 (audit w1100a): integrate.odeint, by the continuous adjoint (autograd/rules_adjoint_ivp.mojo); 8885 was no
+#: rule's (the metrics begin at 8886)
+comptime FN_RULE_ODEINT = 8885
+comptime FN_RULE_SOLVERS_LAST = 8885
 comptime _NO_RULE = -1
 
 #: near a bound: within the square root of float32's spacing, 2^-23, of 1 + |x| (module note BOUNDS). A cost is flat to
@@ -260,6 +266,8 @@ def fn_solver_rule_find(name: String) -> Int:
         return FN_RULE_CURVE_FIT
     if name == "integrate.solve_ivp":
         return FN_RULE_SOLVE_IVP
+    if name == "integrate.odeint":
+        return FN_RULE_ODEINT
     return _NO_RULE
 
 
@@ -1709,6 +1717,24 @@ def _tableau(method: String, dense: Bool) -> _Tableau:
     return t^
 
 
+#: the most steps a DISCRETE adjoint replays (audit w1100b; module note THE STEP COUNT). A rule's program has no loop, so it
+#: holds every step written out: about 60 (RK23) to 400 (DOP853) nodes a step, 'Radau' 150 in the backward and 80 in the
+#: forward, at some 200 bytes of host words a node. At 2^13 steps that is between 100 and 650 MB of program for one
+#: binding, beside the steps' rows; past it the backward is refused in words that name the bounded form
+comptime DISCRETE_STEPS = 8192
+
+
+def too_many_steps(mut r: RuleBuild, steps: Int) raises -> Bool:
+    """Whether a solve of `steps` steps is past DISCRETE_STEPS; its backward is then refused, in words. Once per binding."""
+    if steps <= DISCRETE_STEPS:
+        return False
+    _refuse_always(r, String("the solve took ") + String(steps) + " steps, and the discrete adjoint, which keeps every step "
+                   + "and writes each out in its backward, replays at most " + String(DISCRETE_STEPS) + ": ask "
+                   + "adjoint='continuous', the bounded-memory form, which integrates the adjoint equations backward and "
+                   + "keeps no step (t_eval=[tf] when the end alone is needed)")
+    return True
+
+
 def _weighted(mut p: RuleProgram, terms: List[Int], weights: List[Float32], first: Int, count: Int) raises -> Int:
     """sum over l < count of weights[first + l] * terms[l], added in ascending l; a zero weight's term is left out.
     -1: no term."""
@@ -1798,12 +1824,9 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     var of_eval = r.wants(eval_at)
     if not (r.wants(y0_at) or r.wants(args_at) or of_span or of_eval):
         return True
-    if method == "Radau" or method == "BDF" or method == "LSODA":
-        _refuse_always(r, String("method '") + method + "' steps by an implicit formula whose own iteration and "
-                       + "history the solve does not answer, so the derivative of its steps cannot be replayed; "
-                       + "backward goes through the explicit methods 'RK45', 'RK23' and 'DOP853', whose steps are "
-                       + "differentiated exactly")
-        return True
+    # (lane w1100, audit w1100a: 'Radau', 'BDF' and 'LSODA' never come here: autograd/rules_implicit_ivp.mojo
+    # `fn_implicit_solver_rule` takes them, and the words that refused them here went with that. A method that is none of
+    # the three explicit pairs has no tableau below and answers False)
     var dense = eval_at >= 0
     var table = _tableau(method, dense)
     if table.stages == 0:
@@ -1828,6 +1851,8 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
         stepped = True
     if steps < 1:
         return False
+    if too_many_steps(r, steps):
+        return True
     var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
     # FORWARD: what the backward replays is kept; nothing else
     var since_kept = -1   # the steps' times since t0, (steps + 1,), when the call did not answer its steps
@@ -2142,13 +2167,27 @@ def fn_solver_extent(rule: Int, rec: FnRecord) raises -> Int:
             continue
         var kept = result_at(rec.outs[k].result)
         return max(kept[].arrays[rec.outs[k].field].count() - 1, 0)
+    # lane w1100 (audit w1100a): a call that answered no `ts` but kept its steps for this node (a 'Radau' solve without
+    # dense_output: optimize/ivp_fn_entry.mojo THE KEPT OUTPUT): a row a step
+    for k in range(len(rec.numbers)):  # small-loop(the call's outputs: integer compares only)
+        if rec.numbers[k] != FN_KEPT_NUMBER or k >= len(rec.outs) or rec.outs[k].result == 0:
+            continue
+        var rows = result_at(rec.outs[k].result)
+        return max(rows[].arrays[rec.outs[k].field].extent(0), 0)
     return 0
 
 
 def fn_solver_unmet(rule: Int, rec: FnRecord) raises -> String:
     """The condition of solver rule `rule` that the call `rec` describes does not meet, in words, "" when it meets it
-    (module note THE CONDITIONS): a solve that did not converge (the call's own `success`). Once per solver node that
-    carries a gradient."""
+    (module note THE CONDITIONS): a solve that did not converge (the call's own `success`); odeint, which answers no such
+    word, says it in its notice (audit w1100b: the row of the time it stopped before holds a finite state, so the answer
+    itself does not show it). Once per solver node that carries a gradient."""
+    if rule == FN_RULE_ODEINT:
+        for k in range(len(rec.notices)):  # small-loop(one call's warnings: none to three)
+            if "The integration stopped before the last time" in rec.notices[k]:
+                return String("the integration did not reach every time it was asked at, and the derivative is that of a "
+                              + "completed integration")
+        return String("")
     for k in range(len(rec.out_names)):  # small-loop(the call's outputs: name compares only)
         if rec.out_names[k] != "success" or k >= len(rec.outs) or rec.outs[k].result == 0:
             continue
@@ -2178,8 +2217,40 @@ def fn_solver_words(name: String) -> String:
         return String(". Its rule serves loss='linear' without nan_policy='omit', and gradients with respect to xdata, "
                       + "ydata, sigma, bounds_lower and bounds_upper; the answer popt carries them")
     if name == "integrate.solve_ivp":
-        return String(". Its rule serves one state y0 without events, by 'RK45', 'RK23' or 'DOP853', and gradients with "
-                      + "respect to y0, args, t_span and t_eval; the answer y carries them")
+        return String(". Its rule serves one state y0, by every method (adjoint=None: the exact derivative "
+                      + "of the steps of 'RK45', 'RK23', 'DOP853' and 'Radau', the continuous adjoint of 'BDF' and "
+                      + "'LSODA'; adjoint='continuous': the continuous adjoint of any, with rtol and atol given as "
+                      + "numbers), and gradients with respect to y0, args, t_span and t_eval; the answer y carries them, "
+                      + "and with events, by the continuous adjoint, y at t_eval, t_events and y_events")
+    if name == "integrate.odeint":
+        return String(". Its rule serves the continuous adjoint, with rtol and atol given as numbers or None and "
+                      + "without a band, tcrit, hmin, order limits or full_output, and gradients with respect to y0 and "
+                      + "args; the answer y carries them")
+    # audit w1100b: the other solver families: what each rule serves, and why the others have none
+    if name == "integrate.solve_bvp":
+        return String(". A converged solution does not depend on the guesses y and p, and its two programs take no numbers "
+                      + "of the call: there is nothing here it moves with but the mesh's ends and S, which have no rule. To "
+                      + "differentiate a boundary value problem in a parameter, write its shooting condition over "
+                      + "integrate.solve_ivp and solve it with optimize.root")
+    if name.startswith("integrate.ode") and not name.endswith("evaluate"):
+        return String(". A stepper is a state that each call changes, and no call holds what an earlier one was given: "
+                      + "integrate.solve_ivp runs the same methods from a start to an end and has the derivative")
+    if name == "pharmacometrics.simulate" or name == "pharmadev.pbpk_simulate":
+        return String(". The call answers concentrations and no sensitivities of its parameters, which its engine of doses "
+                      + "reads as numbers; a model written as a saved program has them through integrate.solve_ivp, one call "
+                      + "between two doses")
+    if name == "pde.heat" or name == "pde.wave":
+        return String(". Its rule serves the start fields (u0, v0), the other settings given as numbers; not "
+                      + "method='jacobi' with bc='dirichlet'")
+    if name == "pde.advection":
+        return String(". Its rule serves u0 with bc='periodic' or 'dirichlet', the velocity given as numbers")
+    if name == "pde.shallow_water" or name == "pde.spectral_burgers":
+        return String(". The equation is not linear: the derivative of a step depends on the state the step was taken at, "
+                      + "which the call does not answer; a right-hand side written as a program has its derivative through "
+                      + "integrate.solve_ivp")
+    if name == "signal.lsim" or name == "signal.dlsim" or name == "signal.system_output":
+        return String(". Its rule serves the input of a system of one input and one output given at the output's own times, "
+                      + "three or more, and the answer yout")
     return String("")
 
 

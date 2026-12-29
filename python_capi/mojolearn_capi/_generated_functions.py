@@ -10361,10 +10361,10 @@ def simpson(y, x=None, *, dx=_FD_F_integrate_simpson[0], axis=_FD_F_integrate_si
     return _function_call(_F_integrate_simpson, (('y', y), ('x', x)), (('dx', dx, _FD_F_integrate_simpson[0]), ('axis', axis, _FD_F_integrate_simpson[1]), ('device', device, _FD_F_integrate_simpson[2])))
 
 _F_integrate_solve_ivp = _Function('integrate.solve_ivp', {'rtol': 'float|array|list', 'atol': 'float|array|list', 'jac': 'estimator|array|None'}, omits=('t_events', 'y_events', 'ts', 'interpolants'), result_class=('OdeResult', ('t', 'y', 't_events', 'y_events', 'nfev', 'njev', 'nlu', 'status', 'message', 'success', 'ts', 'interpolants'), ()), texts={'success': 'bool'}, nested_outputs=('t', 'y', 't_events', 'y_events'))
-_FD_F_integrate_solve_ivp = ('RK45', False, None, False, None, _INF, 0.001, 1e-06, None, None, None, None, None, None, None)
+_FD_F_integrate_solve_ivp = ('RK45', False, None, False, None, _INF, 0.001, 1e-06, None, None, None, None, None, None, None, None)
 
 
-def solve_ivp(fun, t_span, y0, method=_FD_F_integrate_solve_ivp[0], t_eval=None, dense_output=_FD_F_integrate_solve_ivp[1], events=_FD_F_integrate_solve_ivp[2], vectorized=_FD_F_integrate_solve_ivp[3], args=None, *, first_step=_FD_F_integrate_solve_ivp[4], max_step=_FD_F_integrate_solve_ivp[5], rtol=_FD_F_integrate_solve_ivp[6], atol=_FD_F_integrate_solve_ivp[7], jac=_FD_F_integrate_solve_ivp[8], jac_sparsity=_FD_F_integrate_solve_ivp[9], lband=_FD_F_integrate_solve_ivp[10], uband=_FD_F_integrate_solve_ivp[11], min_step=_FD_F_integrate_solve_ivp[12], terminal=None, direction=None, numeric_mode=_FD_F_integrate_solve_ivp[13], device=_FD_F_integrate_solve_ivp[14]):
+def solve_ivp(fun, t_span, y0, method=_FD_F_integrate_solve_ivp[0], t_eval=None, dense_output=_FD_F_integrate_solve_ivp[1], events=_FD_F_integrate_solve_ivp[2], vectorized=_FD_F_integrate_solve_ivp[3], args=None, *, first_step=_FD_F_integrate_solve_ivp[4], max_step=_FD_F_integrate_solve_ivp[5], rtol=_FD_F_integrate_solve_ivp[6], atol=_FD_F_integrate_solve_ivp[7], jac=_FD_F_integrate_solve_ivp[8], jac_sparsity=_FD_F_integrate_solve_ivp[9], lband=_FD_F_integrate_solve_ivp[10], uband=_FD_F_integrate_solve_ivp[11], min_step=_FD_F_integrate_solve_ivp[12], terminal=None, direction=None, adjoint=_FD_F_integrate_solve_ivp[13], numeric_mode=_FD_F_integrate_solve_ivp[14], device=_FD_F_integrate_solve_ivp[15]):
     """Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a
     mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose
     second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45'
@@ -10451,6 +10451,19 @@ def solve_ivp(fun, t_span, y0, method=_FD_F_integrate_solve_ivp[0], t_eval=None,
     min_step : float or None, default=None
         'LSODA' only: the shortest step it takes; None is 0, no limit. Where the error asks for a shorter one the
         integration ends (status -1).
+    adjoint : str or None, default=None
+        How a recording mojolearn.ops Session differentiates this solve; it changes nothing of the solve's own
+        answer. None: the discrete adjoint, the exact derivative of the steps the solve took, for 'RK45', 'RK23',
+        'DOP853' and 'Radau' (for 'Radau' each step through its own stage equations, exact to the tolerance of its
+        Newton iteration), and the continuous adjoint for 'BDF' and 'LSODA'. 'continuous': for any method, the
+        adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one
+        integration between two answered times; the gradient is then that of the exact solution, accurate to those
+        tolerances and not to rounding, and nothing of the forward's steps is kept, so asking the end alone
+        (t_eval=[tf]) differentiates a long integration in a few words of memory. 'discrete': as None, and refused
+        for 'BDF' and 'LSODA'. The discrete adjoint keeps every step and serves a solve of at most 8192 steps; a
+        longer one is refused in backward, which then names 'continuous'. With events every method has the
+        continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's
+        value. This library's own keyword; SciPy has none.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -10486,7 +10499,7 @@ def solve_ivp(fun, t_span, y0, method=_FD_F_integrate_solve_ivp[0], t_eval=None,
     interpolants : F32
         With dense_output: the interpolant of every step, a row each, for OdeSolution and ode_solution_evaluate.
     """
-    _r = _function_call(_F_integrate_solve_ivp, (('t_span', t_span), ('y0', y0), ('t_eval', t_eval), ('args', args), ('terminal', terminal), ('direction', direction)), (('fun', fun, _REQUIRED), ('method', method, _FD_F_integrate_solve_ivp[0]), ('dense_output', dense_output, _FD_F_integrate_solve_ivp[1]), ('events', events, _FD_F_integrate_solve_ivp[2]), ('vectorized', vectorized, _FD_F_integrate_solve_ivp[3]), ('first_step', first_step, _FD_F_integrate_solve_ivp[4]), ('max_step', max_step, _FD_F_integrate_solve_ivp[5]), ('rtol', rtol, _FD_F_integrate_solve_ivp[6]), ('atol', atol, _FD_F_integrate_solve_ivp[7]), ('jac', jac, _FD_F_integrate_solve_ivp[8]), ('jac_sparsity', jac_sparsity, _FD_F_integrate_solve_ivp[9]), ('lband', lband, _FD_F_integrate_solve_ivp[10]), ('uband', uband, _FD_F_integrate_solve_ivp[11]), ('min_step', min_step, _FD_F_integrate_solve_ivp[12]), ('numeric_mode', numeric_mode, _FD_F_integrate_solve_ivp[13]), ('device', device, _FD_F_integrate_solve_ivp[14])))
+    _r = _function_call(_F_integrate_solve_ivp, (('t_span', t_span), ('y0', y0), ('t_eval', t_eval), ('args', args), ('terminal', terminal), ('direction', direction)), (('fun', fun, _REQUIRED), ('method', method, _FD_F_integrate_solve_ivp[0]), ('dense_output', dense_output, _FD_F_integrate_solve_ivp[1]), ('events', events, _FD_F_integrate_solve_ivp[2]), ('vectorized', vectorized, _FD_F_integrate_solve_ivp[3]), ('first_step', first_step, _FD_F_integrate_solve_ivp[4]), ('max_step', max_step, _FD_F_integrate_solve_ivp[5]), ('rtol', rtol, _FD_F_integrate_solve_ivp[6]), ('atol', atol, _FD_F_integrate_solve_ivp[7]), ('jac', jac, _FD_F_integrate_solve_ivp[8]), ('jac_sparsity', jac_sparsity, _FD_F_integrate_solve_ivp[9]), ('lband', lband, _FD_F_integrate_solve_ivp[10]), ('uband', uband, _FD_F_integrate_solve_ivp[11]), ('min_step', min_step, _FD_F_integrate_solve_ivp[12]), ('adjoint', adjoint, _FD_F_integrate_solve_ivp[13]), ('numeric_mode', numeric_mode, _FD_F_integrate_solve_ivp[14]), ('device', device, _FD_F_integrate_solve_ivp[15])))
     _r.sol = integrate_OdeSolution(ts=_r.ts, interpolants=_r.interpolants, device=device) if dense_output else None
     return _r
 
@@ -10510,7 +10523,10 @@ def odeint(func, y0, t, args=None, Dfun=_FD_F_integrate_odeint[0], col_deriv=_FD
     values can show; where the integration stops before a time, that row and its infodict hold the state and the
     counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur
     and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy
-    stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
+    stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a
+    recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the
+    adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not
+    to rounding.
 
     Parameters
     ----------

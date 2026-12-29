@@ -540,12 +540,30 @@ code:
   `interpolants`: nothing is added to solve_ivp, and a call that does not ask pays nothing); the states at the
   requested times are differentiated through each step's own interpolant (the tableau's dense rows; DOP853's
   three extra stages); the step count reaches the rule as an extent of the call
-  (`fn_solver_extent`, part of the binding's signature). **Radau, BDF and LSODA have no rule, in words that name
-  the method**: an implicit step's iteration (a tolerance, a Jacobian kept from an earlier step) and the order and
-  history BDF and LSODA carry are not answered by the solve, answering them would cost every ordinary call, and
-  nothing approximate is given under the name. Chosen over a continuous adjoint for cost (the library answers
-  whole Jacobians, and an adjoint would integrate a second time with steps a tolerance chooses) and identity (no
-  step control).
+  (`fn_solver_extent`, part of the binding's signature). **Radau has its rule** (lane w1100, 2026-12-29,
+  `autograd/rules_implicit_ivp.mojo`; written, not compiled, not run): each step by the implicit function theorem on
+  its own stage equations, one linear solve of 3 n rows with the transpose of the step's matrix, the stages read off the
+  step's interpolant, so the call is made with dense_output=True; the gradient is that of the stage equations' exact
+  solution, which the solver's Newton iteration meets to its tolerance (to rounding where the right-hand side is linear
+  in y); decided by `identity.w1100.gradient-solve-ivp-radau*`. Audit w1100a (2026-12-29; written, not compiled, not
+  run): the stages are read off the steps the solve KEEPS for a recording node (its kept output), so dense_output is no
+  longer asked; a step's matrix that is singular is met in the forward program and refused in words. **The continuous
+  adjoint** (`autograd/rules_adjoint_ivp.mojo`) is the one mechanism for every other case: `adjoint='continuous'` with
+  any method, the default of BDF and LSODA (whose steps have no discrete rule: their order is data, and a rule's
+  program is fixed), and `integrate.odeint`. Its augmented right-hand side is the saved program's ADJOINT FORM
+  (`usermodel/lower.mojo` `_adjoint_record`: the record differentiated in reverse into nodes of the same language), its
+  backward one integration between two answered times by the same solver and tolerances, its accuracy that of those
+  tolerances, its memory the answer alone. The discrete rules keep a row a step and have no checkpoint count (a
+  restarted solve would choose other steps); the bound for a long integration is the continuous adjoint asked at
+  t_eval, and past 8192 steps the discrete rules refuse in words that name it. Audit w1100b (2026-12-29; written, not
+  compiled, not run): an event's times and states by the implicit function theorem on the event's value, over the same
+  backward sweep (`ivp_event_rule`); odeint's adjoint integrated by solve_ivp's LSODA, which answers no state for a time
+  it did not reach; a backward integration that stops names the function and forgets the graph's leaf gradients. **The
+  linear time-steppers** (`autograd/rules_linear_steps.mojo`): pde.heat, advection, wave, spectral_poisson,
+  spectral_heat, signal.lsim, dlsim and system_output, whose transpose is the function itself on the incoming gradient.
+  No rule, each with its words: a batch of states, solve_bvp (its programs take no numbers of the call), the stepper
+  objects (a state each call changes), pde.shallow_water and spectral_burgers (a step's derivative needs the state it was
+  taken at), pharmacometrics.simulate and NonlinearMixedEffects (the engine's sensitivities are no output).
 - **Two derived forms of a saved program** (`usermodel/lower.mojo` `_derive_record`): the first input moved last
   (curve_fit's model as a function of its parameters) and the output contracted with one more input (the
   second-derivative term). A derived form is a typed value of the UserObjective's `program`, the list
@@ -903,6 +921,25 @@ of its input, and is differentiable as a node.
 PCA.transform (kept eigenvalues well separated from the others: a guard refuses a tie), Ridge.predict and
 LinearRegression.predict (a guard refuses a singular scatter). Any other rule over a state fitted on a tensor that
 requires a gradient is refused by name: "fit any other on detached tensors".
+
+**Through a fit that solves a stationarity condition** (`rules_implicit_fit.mojo`, lane w1100, 2026-12-29; written, not
+compiled, not run): the implicit function theorem at the fitted coefficients, one linear solve with the fit's own Hessian
+(`linalg.solve` as a node; a rule's program holds no loop, so no conjugate gradients), never the fit's iterations.
+LogisticRegression (two classes, an L2 penalty or none), PoissonRegressor, GammaRegressor, TweedieRegressor, Ridge and
+LinearRegression with sample weights, Lasso and ElasticNet on their active set; to the fit's X, y and sample_weight;
+through predict, decision_function, predict_proba, predict_log_proba, and through `coef_` and `intercept_`, which are
+nodes with a rule now (a fitted attribute is differentiable through its fit alone). A classifier's labels and the sample
+weights stay beside X as what the state was fitted on (`ops_api.mojo` `_member_take`, `MemberHeld.fitted_ids`). The guard
+refuses a fit that is not at its stationary point, a singular Hessian and a lasso coefficient at the edge of its active
+set. More than two classes have the softmax Hessian with its gauge held at the fit's own sum of 0 (`_class_rule`, audit
+w1100b), and the penalty's strength given as a tensor its gradient. Not served, each for its reason in the module's
+note: more than two classes with an L1 share, several targets. KernelRidge.predict
+has its rule through the closed dual fit (the same file, `_kernel_ridge`: one solve with K + alpha I, the kernel's own
+pull on both sides of K(F, F)), for the linear, rbf, poly and sigmoid kernels. SVC.decision_function (two classes) and
+SVR.predict have theirs on the free support vectors (`_machine_rule`, audit w1100b), with a guard at the edge of the
+support set. A Gaussian process's fit has none: its hyper-parameters move with the data by the likelihood's second
+derivatives, which need the kernels' own, and no kernel answers those; the refusal says so. Decided by
+`identity.w1100.gradient-fit-*` (`verify_lanes.d/composition_w1100.json`) and the fault arms `w1100-fit-*`.
 
 A method without a line refuses `backward`, before any gradient is written, naming the method and its class's reason.
 

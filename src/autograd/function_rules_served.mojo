@@ -44,7 +44,7 @@ from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.function_rules_maps import _formula, _settings, _spread, _value_text
 from autograd.member_rules_maps import _norm
 
-#: the rules' numbers in the table of autograd/function_rules.mojo: 8960 .. 8967, between the quantiles' and the maps'
+#: the rules' numbers in the table of autograd/function_rules.mojo: 8960 .. 8966, between the quantiles' and the maps'
 comptime FN_RULE_SERVED_FIRST = 8960
 comptime _COMPANION = 8960
 comptime _OPTION = 8961

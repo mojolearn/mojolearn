@@ -94,8 +94,13 @@ struct CbwOp(Copyable, Movable):
     var f_fs: List[List[Float32]]
     var b_ints: List[List[Int]]
     var b_fs: List[List[Float32]]
+    #: audit w1100b: a function's derivative rule whose backward program can fail on numbers no condition could show before
+    #: (the backward integration of a continuous adjoint): the whole first part of the error, naming the function; "" for
+    #: every other operation (autograd/ops_api.mojo `_cbw_apply`). No part of the words a saved program holds
+    var failed: String
 
     def __init__(out self):
+        self.failed = String("")
         self.forward = OpsProgram()
         self.backward = OpsProgram()
         self.saved = List[Int]()

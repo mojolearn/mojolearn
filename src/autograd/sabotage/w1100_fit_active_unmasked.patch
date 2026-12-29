@@ -1,0 +1,12 @@
+diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
+--- a/autograd/rules_implicit_fit.mojo
++++ b/autograd/rules_implicit_fit.mojo
+@@ -729,7 +729,7 @@
+         theta_bar = p.join([w_bar, b_bar], 0)
+     var t = _terms(p, kind, weights, level, data, goal, labels, sample, m, setting)
+     if t.active >= 0:
+-        theta_bar = p.mul(theta_bar, t.active)
++        theta_bar = p.scale(theta_bar, Float32(1))  # SABOTAGE w1100-fit-active-unmasked: a coefficient that is 0 takes its seed
+     var a = _system(p, kind, t, size)
+     # ONE solve with the fit's own Hessian (symmetric: its transpose is itself)
+     var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)

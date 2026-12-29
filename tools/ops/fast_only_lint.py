@@ -193,6 +193,9 @@ CONDITIONS = [
     *_derived("MC_FAST_SERIES", "mcrisk/arith.mojo", "mcrisk/arith_fast.mojo"),
     # lane w495, audit w495a (2026-12-18): the Lanczos solver's fp32 products on a TF32 column
     *_derived("LZ_FAST_FP32_PRODUCTS", "spectral/impl/sparse/solver/detail/lanczos.mojo"),
+    # lane w1090 (2026-12-29): MultiOutputRegressor's Ridge in one program (ensemble/ensemble_member.mojo `_fit_multi`,
+    # capi/split/unit_linear.mojo): `fast` on Apple, or CF_MULTIOUT_RIDGE, a row above
+    *_derived("MULTIOUT_RIDGE", "glm/impl/ridge_multi_route.mojo"),
 ]
 
 _IDENT = re.compile(r"^[A-Za-z_]\w*$")
