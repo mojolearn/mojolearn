@@ -80,6 +80,7 @@ from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
     dims_stat_planes,
     fit_oblivious_tree_structure,
     fit_oblivious_tree_structure_traced,
+    fit_oblivious_tree_structure_traced_drawn,
     split_stat_planes,
 )
 # TOMBSTONE: MOJOLEARN_SYM_BUF_ARENA (NEUTRAL: rab7-symbufarena 1000-taxi -0.2%; F12 M3 B/A 0.93..1.01 mixed) (the pointwise symmetric
@@ -5956,7 +5957,7 @@ def fit_with_test[
                     # (lane w1074b) rsm below 1: the search of the `else`
                     # below in its instantiation that draws features a
                     # level; this is the fit's tree `iteration`
-                    splits = fit_oblivious_tree_structure_traced[True](
+                    splits = fit_oblivious_tree_structure_traced_drawn(
                         ctx,
                         tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
                         n_rows, max_depth, tree_cindex,
@@ -6011,7 +6012,7 @@ def fit_with_test[
                 comptime if level_draws:
                     # (lane w1074b) the one-output search of the `else`
                     # below in its instantiation that draws features a level
-                    splits = fit_oblivious_tree_structure_traced[True](
+                    splits = fit_oblivious_tree_structure_traced_drawn(
                         ctx,
                         tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
                         n_rows, max_depth, tree_cindex,

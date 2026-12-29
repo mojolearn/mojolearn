@@ -218,6 +218,7 @@ from gbdt.methods.oblivious_tree_fold_tasks import (
 from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
     PointwiseTreeWorkspace,
     fit_oblivious_tree_structure_levels,
+    fit_oblivious_tree_structure_levels_drawn,
 )
 from gbdt.methods.tree_ctr_search import TreeCtrFit
 from gbdt.models.oblivious_model import (
@@ -3221,7 +3222,7 @@ def fit_ordered[
         comptime if level_draws:
             # (lane w1074b) the search that draws features a level; this is
             # the fit's tree `iteration`
-            splits = fit_oblivious_tree_structure_levels[True](
+            splits = fit_oblivious_tree_structure_levels_drawn(
                 ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
                 scale, opts.score_function, pool, trace, times,
                 tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,

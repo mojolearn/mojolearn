@@ -406,11 +406,75 @@ def winner_feature_store_kernel(
     winners_ids.unsafe_store(Int(at), feature)
 
 
-def fit_oblivious_tree_structure_traced[
-    # (lane w1074b) `fit_oblivious_tree_structure_levels`' instantiation of
-    # the same name: rsm below 1, one draw of features a level
-    level_draws: Bool = False,
-](
+def fit_oblivious_tree_structure_traced(
+    ctx: DeviceContext,
+    layout: CompressedIndexLayout,
+    n_rows: Int,
+    max_depth: Int,
+    mut cindex: DeviceBuffer[DType.uint32],
+    var weights: DeviceBuffer[DType.float32],
+    var weighted_target: DeviceBuffer[DType.float32],
+    sm_count: Int,
+    fixed_scale: Float32,
+    score_function: Int,
+    mut pool: List[PointwiseTreeWorkspace],
+    mut trace: IdentityTrace,
+    mut times: StageTimes,
+    tree_tag: String,
+    l2_leaf_reg: Float32 = Float32(3.0),
+    score_std_dev: Float32 = Float32(0.0),
+    seed: UInt64 = 0,
+    one_hot: List[Bool] = List[Bool](),
+    bootstrapped_observations: Bool = False,
+    folds: List[TFold] = List[TFold](),
+    permutation: List[UInt32] = List[UInt32](),
+    permutation_id: Int = -1,
+    fold_part_off: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    obs_scratch: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    ord_wide: Bool = False,
+    std_scale_word: List[DeviceBuffer[DType.float32]] = List[
+        DeviceBuffer[DType.float32]
+    ](),
+    device_plan: DevicePlan = plan_for_single(),
+    enqueue_only: Bool = False,
+    gate: Optional[DeviceBuffer[DType.int32]] = None,
+    dim_count: Int = 0,
+    pinned_class: Bool = False,
+) raises -> List[TBinarySplit]:
+    """The fold searcher without tree CTRs: `fit_oblivious_tree_structure_levels`
+    with no tree-CTR state, which is its blind level loop and one drain per
+    tree, launch for launch. The arguments are documented there."""
+    var no_tree_ctr = List[TreeCtrFit]()
+    var no_indexes = List[DeviceBuffer[DType.uint32]]()
+    return fit_oblivious_tree_structure_levels(
+        ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
+        sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
+        no_tree_ctr, 0, no_indexes,
+        l2_leaf_reg=l2_leaf_reg,
+        score_std_dev=score_std_dev,
+        seed=seed,
+        one_hot=one_hot,
+        bootstrapped_observations=bootstrapped_observations,
+        folds=folds,
+        permutation=permutation,
+        permutation_id=permutation_id,
+        fold_part_off=fold_part_off,
+        obs_scratch=obs_scratch,
+        ord_wide=ord_wide,
+        std_scale_word=std_scale_word,
+        device_plan=device_plan,
+        enqueue_only=enqueue_only,
+        gate=gate,
+        dim_count=dim_count,
+        pinned_class=pinned_class,
+    )
+
+
+def fit_oblivious_tree_structure_traced_drawn(
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
     n_rows: Int,
@@ -452,12 +516,16 @@ def fit_oblivious_tree_structure_traced[
     draw_seed: UInt64 = 0,
     draw_tree: Int = 0,
 ) raises -> List[TBinarySplit]:
-    """The fold searcher without tree CTRs: `fit_oblivious_tree_structure_levels`
-    with no tree-CTR state, which is its blind level loop and one drain per
-    tree, launch for launch. The arguments are documented there."""
+    """(lane w1074b; its own function since lane w1074c)
+    `fit_oblivious_tree_structure_traced` for a fit that draws features a
+    level (CatBoost's rsm below 1): `fit_oblivious_tree_structure_levels_drawn`
+    with no tree-CTR state. The three last words are the draw's (documented
+    there). A fit that does not draw calls
+    `fit_oblivious_tree_structure_traced`, whose arguments are the ones it
+    had."""
     var no_tree_ctr = List[TreeCtrFit]()
     var no_indexes = List[DeviceBuffer[DType.uint32]]()
-    return fit_oblivious_tree_structure_levels[level_draws](
+    return fit_oblivious_tree_structure_levels_drawn(
         ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
         sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
         no_tree_ctr, 0, no_indexes,
@@ -484,16 +552,174 @@ def fit_oblivious_tree_structure_traced[
     )
 
 
-def fit_oblivious_tree_structure_levels[
+def fit_oblivious_tree_structure_levels(
+    ctx: DeviceContext,
+    layout: CompressedIndexLayout,
+    n_rows: Int,
+    max_depth: Int,
+    mut cindex: DeviceBuffer[DType.uint32],
+    var weights: DeviceBuffer[DType.float32],
+    var weighted_target: DeviceBuffer[DType.float32],
+    sm_count: Int,
+    fixed_scale: Float32,
+    score_function: Int,
+    mut pool: List[PointwiseTreeWorkspace],
+    mut trace: IdentityTrace,
+    mut times: StageTimes,
+    tree_tag: String,
+    mut tree_ctr: List[TreeCtrFit],
+    tree_p: Int,
+    tree_cindexes: List[DeviceBuffer[DType.uint32]],
+    l2_leaf_reg: Float32 = Float32(3.0),
+    score_std_dev: Float32 = Float32(0.0),
+    seed: UInt64 = 0,
+    one_hot: List[Bool] = List[Bool](),
+    bootstrapped_observations: Bool = False,
+    folds: List[TFold] = List[TFold](),
+    permutation: List[UInt32] = List[UInt32](),
+    permutation_id: Int = -1,
+    fold_part_off: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    obs_scratch: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    ord_wide: Bool = False,
+    std_scale_word: List[DeviceBuffer[DType.float32]] = List[
+        DeviceBuffer[DType.float32]
+    ](),
+    device_plan: DevicePlan = plan_for_single(),
+    enqueue_only: Bool = False,
+    gate: Optional[DeviceBuffer[DType.int32]] = None,
+    dim_count: Int = 0,
+    pinned_class: Bool = False,
+) raises -> List[TBinarySplit]:
+    """`TDocParallelObliviousTreeSearcher::FitImpl`, the structure half, for
+    every fit that does not draw features a level:
+    `fit_oblivious_tree_structure_levels_body`'s `False` instantiation,
+    inlined here, with the arguments this function always had (documented on
+    the body). (lane w1074c) The three words of the draw are no arguments of
+    it: a fit that does not draw hands its trees' searches nothing more than
+    it did."""
+    return fit_oblivious_tree_structure_levels_body[False](
+        ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
+        sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
+        tree_ctr, tree_p, tree_cindexes,
+        l2_leaf_reg=l2_leaf_reg,
+        score_std_dev=score_std_dev,
+        seed=seed,
+        one_hot=one_hot,
+        bootstrapped_observations=bootstrapped_observations,
+        folds=folds,
+        permutation=permutation,
+        permutation_id=permutation_id,
+        fold_part_off=fold_part_off,
+        obs_scratch=obs_scratch,
+        ord_wide=ord_wide,
+        std_scale_word=std_scale_word,
+        device_plan=device_plan,
+        enqueue_only=enqueue_only,
+        gate=gate,
+        dim_count=dim_count,
+        pinned_class=pinned_class,
+        level_rsm=1.0,
+        draw_seed=UInt64(0),
+        draw_tree=0,
+    )
+
+
+def fit_oblivious_tree_structure_levels_drawn(
+    ctx: DeviceContext,
+    layout: CompressedIndexLayout,
+    n_rows: Int,
+    max_depth: Int,
+    mut cindex: DeviceBuffer[DType.uint32],
+    var weights: DeviceBuffer[DType.float32],
+    var weighted_target: DeviceBuffer[DType.float32],
+    sm_count: Int,
+    fixed_scale: Float32,
+    score_function: Int,
+    mut pool: List[PointwiseTreeWorkspace],
+    mut trace: IdentityTrace,
+    mut times: StageTimes,
+    tree_tag: String,
+    mut tree_ctr: List[TreeCtrFit],
+    tree_p: Int,
+    tree_cindexes: List[DeviceBuffer[DType.uint32]],
+    l2_leaf_reg: Float32 = Float32(3.0),
+    score_std_dev: Float32 = Float32(0.0),
+    seed: UInt64 = 0,
+    one_hot: List[Bool] = List[Bool](),
+    bootstrapped_observations: Bool = False,
+    folds: List[TFold] = List[TFold](),
+    permutation: List[UInt32] = List[UInt32](),
+    permutation_id: Int = -1,
+    fold_part_off: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    obs_scratch: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    ord_wide: Bool = False,
+    std_scale_word: List[DeviceBuffer[DType.float32]] = List[
+        DeviceBuffer[DType.float32]
+    ](),
+    device_plan: DevicePlan = plan_for_single(),
+    enqueue_only: Bool = False,
+    gate: Optional[DeviceBuffer[DType.int32]] = None,
+    dim_count: Int = 0,
+    pinned_class: Bool = False,
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = 0,
+    draw_tree: Int = 0,
+) raises -> List[TBinarySplit]:
+    """The structure half for a fit that draws features a level (CatBoost's
+    rsm below 1): `fit_oblivious_tree_structure_levels_body`'s `True`
+    instantiation. `level_rsm`, `draw_seed` and `draw_tree` are the draw's
+    share, the seed that keys it and this tree's number in the fit (0 the
+    first)."""
+    return fit_oblivious_tree_structure_levels_body[True](
+        ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
+        sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
+        tree_ctr, tree_p, tree_cindexes,
+        l2_leaf_reg=l2_leaf_reg,
+        score_std_dev=score_std_dev,
+        seed=seed,
+        one_hot=one_hot,
+        bootstrapped_observations=bootstrapped_observations,
+        folds=folds,
+        permutation=permutation,
+        permutation_id=permutation_id,
+        fold_part_off=fold_part_off,
+        obs_scratch=obs_scratch,
+        ord_wide=ord_wide,
+        std_scale_word=std_scale_word,
+        device_plan=device_plan,
+        enqueue_only=enqueue_only,
+        gate=gate,
+        dim_count=dim_count,
+        pinned_class=pinned_class,
+        level_rsm=level_rsm,
+        draw_seed=draw_seed,
+        draw_tree=draw_tree,
+    )
+
+
+@always_inline
+def fit_oblivious_tree_structure_levels_body[
     # (lane w1074b) CatBoost's rsm below 1: each level draws its features
     # (`greedy_subsets_searcher/split_feature_draw.mojo`, THE RULE: one draw
     # a level, keyed by `draw_seed`, the tree `draw_tree` and the level) and
     # the level's score launches read tables that skip the candidates of the
     # others (`ScoresCalcerOnCompressedDataSet.stage_level_draws`: one copy a
-    # policy and one wait a tree; a handle a level). The callers take this
-    # instantiation for a fit that draws; every statement it adds is under
-    # `comptime if level_draws`, so the `False` one is the loop as it was.
-    level_draws: Bool = False,
+    # policy and one wait a tree; a handle a level). Every statement it adds
+    # is under `comptime if level_draws`, so the `False` one is the loop as
+    # it was. (lane w1074c) The two instantiations are reached through
+    # `fit_oblivious_tree_structure_levels` (`False`) and
+    # `fit_oblivious_tree_structure_levels_drawn` (`True`), into which this
+    # body is inlined: the first has the arguments the loop always had, so a
+    # fit that does not draw passes its trees' searches no word of the draw.
+    level_draws: Bool,
 ](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
