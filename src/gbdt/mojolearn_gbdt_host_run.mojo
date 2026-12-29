@@ -113,7 +113,7 @@ from gbdt.options.split_constraints_request import (
     grouped_rule_loss,  # lane w1089g
     split_constraints_text_sets,  # lane w1070
     symmetric_monotone_loss,  # lane w1089h
-    symmetric_monotone_plain_loss,  # lane w1089h
+    symmetric_monotone_searcher,  # lane w1089i
     symmetric_rule_loss,  # lane w1089f
 )
 from gbdt.host.gbdt_oracle_stages import gbdt_host_fit_stages  # lane w707
@@ -447,9 +447,12 @@ def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List
         if projected:
             # (lane w1089d) monotone constraints on symmetric trees, admitted
             # in the device fit's words; (lane w1089g) the arms that call this
-            # serve them, but for the ranking losses' (refused there)
+            # (the Ordered one and the pointwise searcher's) serve them, but
+            # for the losses `symmetric_monotone_searcher` leaves out
+            var ordered_arm = params.strs[5] == String("Ordered")
             _symmetric_monotone_admit(
-                spec[0], params, not symmetric_monotone_plain_loss(params.strs[0])
+                spec[0], params,
+                symmetric_monotone_searcher(params.strs[0], ordered_arm, not ordered_arm),
             )
         if spec[0].sized:
             # (lane w1089d) model_size_reg by the one admission body, in the
@@ -1458,6 +1461,25 @@ def _gbdt_fit_ordered_arm(
             if len(o_draw) == 1:
                 m_rsm = o_draw[0].rsm
                 m_seed = o_draw[0].draw_seed
+            if len(o_draw) == 1 and o_draw[0].symmetric_monotone():
+                # (lane w1089i) monotone constraints on symmetric trees: the
+                # one-output fit's instantiation below with the dimensions
+                o_draw[0].check_symmetric_fit(
+                    n_features, List[Bool](), True, False,
+                    hloss.method == GBDT_LEAF_NEWTON or hloss.method == GBDT_LEAF_GRADIENT,
+                    leaf_is_solved(hloss.method), True,
+                )
+                var multi_mono = gbdt_ordered_host_fit[True, True, True, True](
+                    x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+                    max_ctr_complexity, row_weights,
+                    level_rsm=m_rsm, draw_seed=m_seed, feature_fraction=feature_fraction,
+                    dim_count=target_dim, ys=ys, eval_ys=eval_ys,
+                    split_constraints=o_draw,
+                )
+                return _fit_outcome(
+                    multi_mono.text.copy(), multi_mono.best_iteration, multi_mono.stopped_early,
+                    multi_mono.losses.copy(), multi_mono.test_losses.copy(), multi_mono.fit_loop,
+                )
             var multi_drawn = gbdt_ordered_host_fit[True, True](
                 x, y, n_rows, n_features, p, hloss, opts, ev, flags,
                 max_ctr_complexity, row_weights,
@@ -1779,7 +1801,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         if sym_monotone:
             _symmetric_monotone_admit(
                 split_constraints[0], params,
-                params.i(26) == 0 or not symmetric_monotone_plain_loss(params.strs[0]),
+                symmetric_monotone_searcher(params.strs[0], False, params.i(26) != 0),
             )
         if (
             params.strs[0] != String("RMSE")

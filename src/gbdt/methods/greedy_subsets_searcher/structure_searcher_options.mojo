@@ -801,9 +801,10 @@ struct TSplitConstraints(Copyable, Movable):
         refused by name: LightGBM's two ranking losses (`loss_served`; the
         served ones, `split_constraints_request.symmetric_monotone_loss`, are
         those CatBoost serves, Q30 and Q42 of the lane's probes), a leaf
-        estimate that is neither Newton's nor Gradient's, a ranking loss or
-        MultiRMSE with Ordered boosting or the pointwise searcher
-        (`searcher_served` False; both serve every other loss), and the other
+        estimate that is neither Newton's nor Gradient's, a ranking loss with
+        Ordered boosting or the pointwise searcher and MultiRMSE with the
+        latter (`searcher_served` False;
+        `split_constraints_request.symmetric_monotone_searcher`), and the other
         constraints of the
         Depthwise and Lossguide learner (interaction_constraints, reg_alpha,
         max_delta_step, monotone_penalty, monotone_constraints_method)."""
@@ -838,9 +839,10 @@ struct TSplitConstraints(Copyable, Movable):
         if not searcher_served:
             raise Error(
                 "monotone_constraints with grow_policy SymmetricTree and a"
-                " ranking loss or MultiRMSE run boosting_type Plain with the"
-                " default searcher; leave boosting_type='Ordered' and"
-                " use_pointwise_searcher out"
+                " ranking loss run boosting_type Plain with the default"
+                " searcher, and MultiRMSE the default searcher; leave"
+                " use_pointwise_searcher out, and boosting_type='Ordered' with"
+                " a ranking loss"
             )
 
 

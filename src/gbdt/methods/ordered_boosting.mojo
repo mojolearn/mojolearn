@@ -2354,11 +2354,15 @@ def fit_ordered[
     # (lane w1089g) monotone constraints on symmetric trees, CatBoost's rule
     # (`greedy_subsets_searcher/isotonic_body.mojo`): every tree's search and
     # every task's leaves under the projection (`isotonic_fold_search.mojo`,
-    # `leaves_estimation/isotonic_walk.mojo`), and the model shrink. Its one
+    # `leaves_estimation/isotonic_walk.mojo`), and the model shrink. Its
     # instantiation is `[True, False, True, True]`: the search draws and weighs
     # its levels too, at a share of 1 and at weights of 1 without the two
-    # options. Its tasks run one after another, each to its own drain: the
-    # batched and the fused estimates have no projected form.
+    # options. (lane w1089i) `[True, True, True, True]` is MultiRMSE's: the
+    # laid folds are projected a pair at a time, so each dimension by its own
+    # means, the leaves are the plain tasks' (`isotonic_body` rule 6), and
+    # every dimension's cursors are shrunk. The one-output fit's tasks run one
+    # after another, each to its own drain: the batched and the fused
+    # estimates have no projected form.
     monotone: Bool = False,
 ](
     ctx: DeviceContext,
@@ -2903,8 +2907,9 @@ def fit_ordered[
             batch and opts.leaf_iterations == 1 and not trace.enabled
             and not dep_on
         )
-    comptime if monotone:
-        # (lane w1089g) every task its own projected walk
+    comptime if monotone and not dims:
+        # (lane w1089g) every task its own projected walk (the leaves of a
+        # target of several dimensions are not projected: the plain tasks)
         batch = False
         fast_on = False
     var n_slots = learn_count * n_folds + 1 if batch else n_folds + 1
@@ -3031,7 +3036,6 @@ def fit_ordered[
     var iso_fit = List[TIsotonicWorkspace]()
     var iso_shrink = Float32(1.0)
     comptime if monotone:
-        comptime assert not dims, "monotone constraints take one output"
         if len(column_signs) != len(layout.features):
             raise Error(
                 "fit_ordered: the instantiation of monotone constraints on"
@@ -3039,8 +3043,9 @@ def fit_ordered[
                 " bookkeeping fault; please report it)"
             )
         iso_fold.append(TIsoFoldSearch(ctx, column_signs, max_depth))
-        # (its search scratch is not read here: the least of it)
-        iso_fit.append(TIsotonicWorkspace(ctx, column_signs, max_depth, 1, 1))
+        comptime if not dims:
+            # (its search scratch is not read here: the least of it)
+            iso_fit.append(TIsotonicWorkspace(ctx, column_signs, max_depth, 1, 1))
         iso_shrink = Float32(iso_model_shrink(opts.learning_rate))
         if len(size_state) == 0:
             size_state.append(no_model_size_reg(len(layout.features)))
@@ -3095,9 +3100,18 @@ def fit_ordered[
                         _launch_iso_shrink(
                             ctx, cursors[lp][f], folds[f].quality_evaluate_samples.right, iso_shrink
                         )
-                _launch_iso_shrink(ctx, est_cursor, n_rows, iso_shrink)
-                if has_test:
-                    _launch_iso_shrink(ctx, test.cursor, test.n_rows, iso_shrink)
+                comptime if dims:
+                    # (lane w1089i) every dimension's running predictions
+                    # (`isotonic_body` rule 6); the held-out cursor holds its
+                    # planes one after another
+                    for d in range(dim_count):  # driver-loop: over the target's dimensions (one cursor each)
+                        _launch_iso_shrink(ctx, est_cursors[d], n_rows, iso_shrink)
+                    if has_test:
+                        _launch_iso_shrink(ctx, test.cursor, dim_count * test.n_rows, iso_shrink)
+                else:
+                    _launch_iso_shrink(ctx, est_cursor, n_rows, iso_shrink)
+                    if has_test:
+                        _launch_iso_shrink(ctx, test.cursor, test.n_rows, iso_shrink)
         # 1. the learn permutation the structure is searched on
         var learn_p = 0
         if learn_count > 1:
@@ -3552,9 +3566,10 @@ def fit_ordered[
                     level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
                     tree_left=tree_left,
                 )
-                # the grown tree's linear order, staged once for its tasks
-                # (each drains at its tail)
-                iso_fit[0].stage_leaf_order(ctx, splits)
+                comptime if not dims:
+                    # the grown tree's linear order, staged once for its tasks
+                    # (each drains at its tail)
+                    iso_fit[0].stage_leaf_order(ctx, splits)
             elif size_reg:
                 # (lane w1089g) the same search, each level at the weights of
                 # what it drew

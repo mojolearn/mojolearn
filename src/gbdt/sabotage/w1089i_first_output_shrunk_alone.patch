@@ -1,0 +1,18 @@
+--- a/gbdt/methods/ordered_boosting.mojo
++++ b/gbdt/methods/ordered_boosting.mojo
+@@ -3105,5 +3105,5 @@
+                     # (`isotonic_body` rule 6); the held-out cursor holds its
+                     # planes one after another
+-                    for d in range(dim_count):  # driver-loop: over the target's dimensions (one cursor each)
++                    for d in range(1):  # SABOTAGE w1089i-first-output-shrunk-alone: the other outputs' running predictions keep their size (device column)
+                         _launch_iso_shrink(ctx, est_cursors[d], n_rows, iso_shrink)
+                     if has_test:
+--- a/gbdt/host/gbdt_oracle_ordered.mojo
++++ b/gbdt/host/gbdt_oracle_ordered.mojo
+@@ -4400,5 +4400,5 @@
+                 comptime if dims:
+                     # (lane w1089i) every dimension's running predictions
+-                    for d in range(dim_count):  # driver-loop: over the target's dimensions (one cursor each)
++                    for d in range(1):  # SABOTAGE w1089i-first-output-shrunk-alone: the same (host column)
+                         _iso_shrink_rows(est_cursors[d], shrink_by)
+                         if has_test:

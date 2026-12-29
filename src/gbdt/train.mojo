@@ -199,7 +199,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
 )
 from gbdt.options.split_constraints_admission import split_constraints_rows_rule
 from gbdt.options.split_constraints_request import (
-    grouped_rule_loss, symmetric_monotone_loss, symmetric_monotone_plain_loss, symmetric_rule_loss,
+    grouped_rule_loss, symmetric_monotone_loss, symmetric_monotone_searcher, symmetric_rule_loss,
 )
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.methods.ordered_boosting import OrderedBoostingOptions, OrderedFitOutput, fit_ordered
@@ -1619,7 +1619,7 @@ def train(
             labels_multiclass,
             True,
             leaf_estimation_method == LEAF_ESTIMATION_EXACT,
-            (not ordered and not use_pointwise_searcher) or not symmetric_monotone_plain_loss(loss),
+            symmetric_monotone_searcher(loss, ordered, use_pointwise_searcher),
         )
     # (lane w1089d) CatBoost's model_size_reg, given: its admission, the one
     # body both columns call, before a border is computed. One test per fit;
@@ -3526,6 +3526,35 @@ def train(
                     od_kind, od_pvalue, od_wait,
                     device_plan=device_plan,
                 )
+        elif o_dims and sym_monotone:
+            # (lane w1089i) MultiRMSE with monotone constraints on symmetric
+            # trees: the one-output fit's instantiation below with the
+            # dimensions' two words, its signs moved and admitted as there
+            var o_dims_moved = split_constraints_on_columns(
+                split_constraints[0], column_src_feature, n_features,
+                ctr_src_column, ctr_src_feature,
+            )
+            o_dims_moved.check_symmetric_fit(
+                len(fold_counts), column_one_hot, True, False,
+                estimation.method == LEAF_ESTIMATION_NEWTON
+                or estimation.method == LEAF_ESTIMATION_GRADIENT,
+                estimation.method == LEAF_ESTIMATION_EXACT,
+                True,
+            )
+            o_out = fit_ordered[True, True, True, True](
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+                level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                feature_fraction=feature_fraction,
+                feature_source=feature_source,
+                dim_count=target_dim,
+                dim_starts=o_dim_starts,
+                column_signs=o_dims_moved.monotone,
+            )
         elif o_dims and (o_draws or feature_fraction < 1):
             # (lane w1089d) MultiRMSE's fit that draws features a level: the
             # two instantiations together, the call below with the

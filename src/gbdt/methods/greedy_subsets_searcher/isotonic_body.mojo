@@ -84,7 +84,11 @@ rule below reproduces by hand; gbdt/PROVENANCE.md):
    are the two sides' own, falling ones included, so rule 4 is not this
    fit's. The model shrink is (Q42's last line: three trees at learning_rate
    0.5 print 0.660016667 = 0.666666667 x 0.995 x 0.995 in the first), over
-   every output's prediction and start.
+   every output's prediction and start. Under ORDERED boosting the same: a
+   fold pair of an output is one line (`methods/isotonic_fold_body.mojo`; Q45:
+   the rule's split on 1188 of 1200 tables under Cosine, the other 12 ties),
+   and Q47 of probes9.txt prints the sides' own means on 300 of 300 tables,
+   172 of them falling, and Plain's three shrunk trees to the digit.
 
 What CatBoost refuses is refused in its words by the fit's admission
 (`gbdt/options/split_constraints_admission.mojo`): a sign on a categorical

@@ -61,11 +61,15 @@ def symmetric_monotone_loss(loss: String) -> Bool:
     return symmetric_rule_loss(loss) or loss == "MultiRMSE"
 
 
-def symmetric_monotone_plain_loss(loss: String) -> Bool:
-    """(lane w1089h) Those of `symmetric_monotone_loss` that take the
-    constraints with boosting_type Plain and the default searcher alone: the
-    ranking losses and MultiRMSE."""
-    return grouped_rule_loss(loss) or loss == "MultiRMSE"
+def symmetric_monotone_searcher(loss: String, ordered: Bool, pointwise: Bool) -> Bool:
+    """(lane w1089i) Whether a fit of `symmetric_monotone_loss` takes the
+    constraints with this boosting and searcher: Plain with the default
+    searcher takes every loss, Ordered every one but the ranking losses, the
+    pointwise searcher every one but those and MultiRMSE. One body for the
+    constructor's refusal and both columns' admissions; asked once per fit."""
+    if ordered or pointwise:
+        return not grouped_rule_loss(loss) and not (pointwise and loss == "MultiRMSE")
+    return True
 
 
 def grouped_rule_loss(loss: String) -> Bool:

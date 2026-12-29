@@ -3948,9 +3948,11 @@ def gbdt_ordered_host_fit[
     size_reg: Bool = False,
     # (lane w1089g) monotone constraints on symmetric trees (`fit_ordered`'s
     # `monotone` instantiation): the search and every task's leaves under the
-    # projection, and CatBoost's model shrink. Its one instantiation is
+    # projection, and CatBoost's model shrink. Its instantiation is
     # `[True, False, True, True]`: the search draws and weighs its levels too,
-    # at a share of 1 and at weights of 1 without the two options.
+    # at a share of 1 and at weights of 1 without the two options; (lane
+    # w1089i) MultiRMSE's is `[True, True, True, True]`, its leaves the plain
+    # tasks' (`isotonic_body` rule 6).
     monotone: Bool = False,
 ](
     x_colmajor: List[Float32],
@@ -4085,7 +4087,6 @@ def gbdt_ordered_host_fit[
     # `monotone` instantiation only. A float-only fit's columns are the features
     var mono_signs = List[Int32]()
     comptime if monotone:
-        comptime assert not dims, "monotone constraints take one output"
         if len(split_constraints) != 1:
             raise Error(
                 "gbdt_ordered_host_fit: the instantiation of monotone"
@@ -4108,6 +4109,12 @@ def gbdt_ordered_host_fit[
             n_cols = dims_shape.n_columns
             cat_base_columns = dims_shape.n_base_columns
             cat_ctr_columns = dims_shape.ctr_column_count
+            comptime if monotone:
+                var dims_moved = split_constraints_on_columns(
+                    split_constraints[0], dims_shape.column_src, n_features,
+                    dims_shape.ctr_column, dims_shape.ctr_feature,
+                )
+                mono_signs = dims_moved.monotone.copy()
         else:
             var shape = gbdt_ctr_host_prelude(
                 x_colmajor, y, n_rows, n_features, params, flags,
@@ -4390,9 +4397,16 @@ def gbdt_ordered_host_fit[
                 for lp in range(learn_count):  # driver-loop: over the learn permutations and folds (one cursor each)
                     for f in range(n_folds):
                         _iso_shrink_rows(cursors[lp][f], shrink_by)
-                _iso_shrink_rows(est_cursor, shrink_by)
-                if has_test:
-                    _iso_shrink_rows(test_cursor, shrink_by)
+                comptime if dims:
+                    # (lane w1089i) every dimension's running predictions
+                    for d in range(dim_count):  # driver-loop: over the target's dimensions (one cursor each)
+                        _iso_shrink_rows(est_cursors[d], shrink_by)
+                        if has_test:
+                            _iso_shrink_rows(test_cursors[d], shrink_by)
+                else:
+                    _iso_shrink_rows(est_cursor, shrink_by)
+                    if has_test:
+                        _iso_shrink_rows(test_cursor, shrink_by)
         var learn_p = 0
         if learn_count > 1:
             learn_p = Int(rng.next_uniform_l() % UInt64(learn_count - 1))
@@ -4536,7 +4550,7 @@ def gbdt_ordered_host_fit[
             cat_one_hot, n, bins,
         )
         var n_leaves = 1 << len(splits)
-        comptime if monotone:
+        comptime if monotone and not dims:
             # (lane w1089g) the grown tree's linear order, for every task (a
             # one-hot column and a category statistic have no sign)
             var level_signs = List[Int32](capacity=len(splits))
@@ -4694,6 +4708,9 @@ def gbdt_ordered_host_fit[
             for i in range(tree_leaf_offsets[t], tree_leaf_offsets[t + 1]):  # driver-loop: over one tree's leaves
                 model_leaves[i] = iso_shrunk_leaf(model_leaves[i], iso_scales[t])
         start = start * iso_scales[0]
+        comptime if dims:
+            for d in range(dim_count):  # driver-loop: over the target's dimensions (their starts)
+                dim_starts[d] = dim_starts[d] * iso_scales[0]
     # TREE CTRS: the model's columns are the base columns followed by one
     # column per combination the trees chose, and the trees' persist-slot
     # splits are renumbered to them (`gbdt_ctr_host_fit`'s own tail)

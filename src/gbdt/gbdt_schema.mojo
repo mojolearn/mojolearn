@@ -96,7 +96,7 @@ from gbdt.gbdt_config_run import (
 )
 from gbdt.options.split_constraints_request import (
     SplitConstraintsRequest, MONOTONE_METHOD_ADVANCED, MONOTONE_METHOD_BASIC, MONOTONE_METHOD_BASIC_NAMED,
-    MONOTONE_METHOD_INTERMEDIATE, symmetric_monotone_loss, symmetric_monotone_plain_loss,
+    MONOTONE_METHOD_INTERMEDIATE, symmetric_monotone_loss, symmetric_monotone_searcher,
 )
 from gbdt.options.ctr_descriptions import ctr_descriptions_words  # lane w1089g: simple_ctr, combinations_ctr
 from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='PFound'
@@ -1671,11 +1671,11 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
             raise Error("ValueError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' require "
                 + "leaf_estimation_method 'Newton' or 'Gradient' (None resolves to the loss's own of the two), got "
                 + _repr(method))
-        # ((lane w1089g) both serve every loss but the ranking ones and MultiRMSE)
-        if (_is(v[_BOOSTING], "Ordered") or _truthy(v[_POINTWISE])) and symmetric_monotone_plain_loss(_str(loss)):
+        # ((lane w1089g) both serve every loss but the ranking ones, and Ordered alone MultiRMSE)
+        if not symmetric_monotone_searcher(_str(loss), _is(v[_BOOSTING], "Ordered"), _truthy(v[_POINTWISE])):
             raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' and a "
-                + "ranking loss or 'MultiRMSE' run boosting_type='Plain' with the default searcher; leave "
-                + "boosting_type='Ordered' and use_pointwise_searcher out")
+                + "ranking loss run boosting_type='Plain' with the default searcher, and 'MultiRMSE' the default "
+                + "searcher; leave use_pointwise_searcher out, and boosting_type='Ordered' with a ranking loss")
         return
     if symmetric:
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
