@@ -39,7 +39,7 @@ same statistic body (`rsf_host_logrank_gain` over `rsf_lr_step`).
 | F3 | split choice | statistic > min_impurity_decrease, both children >= min_samples_leaf; the forest's total order (higher statistic, then its feature tie-break, the range midpoint) |
 | F4 | leaf curves | at-risk folded from the last slot; h = d / n (0 when n is not > 0); H += h, S *= (1 - h), ascending |
 | F5 | walk | ftz(x) <= threshold goes left (equality left) |
-| F8 | a NaN in x | a missing value, by scikit-survival's stated rule: each threshold is scored with the node's missing rows right, then left; the node stores the better side, or its child with more training rows when it held none; the walk follows it |
+| F8 | a NaN in x | a missing value, by scikit-survival's stated rule: each threshold is scored with the node's missing rows right, then left; the node stores the better side, or its child with more training rows when it held none; the walk of a forest whose fit held a NaN follows it, and one whose fit held none is walked by the plain compare (a NaN goes right) |
 | F6 | ensemble | sum over trees in tree order, times 1 / n_trees (one division); risk the ascending sum over the event times |
 
 Growth of a one-bit difference: a flipped split (F2, F3) changes a tree's whole subtree; the curves (F4) and the

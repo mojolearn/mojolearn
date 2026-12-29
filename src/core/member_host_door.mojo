@@ -4726,6 +4726,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     predict.x = call.x
     if handed:
         predict.flags |= member_host_handed_flags(plan.family, record.kind)
+    elif member_host_tree_family(plan.family):
+        predict.flags |= member_host_x_flags(plan.family, True)  # X's one test, left to the prediction above
     # lane old-python-core r2 F8: a table X's category keys go with its X (GradientBoostingRegressor's R^2, a weighted
     # score): the predict codes its categorical columns from them; two view copies (rows 0 for every other call)
     predict.x_text = call.x_text

@@ -33,7 +33,8 @@ comptime FOREST_ET_CRITERION_SLOT = 21
 #: the handles of this registry lie above every image registry's (those count up from 1)
 comptime FOREST_ABS_HANDLE = 1 << 56
 
-comptime FOREST_ABS_EXPORTS = SharedSlot[ForestExportRegistry[AbsForest], "MojolearnForestAbsoluteExportV1", 1]
+# V2 (lane w1101): AbsForest gained `missing`, the entry `missing`.
+comptime FOREST_ABS_EXPORTS = SharedSlot[ForestExportRegistry[AbsForest], "MojolearnForestAbsoluteExportV2", 2]
 
 
 @always_inline
@@ -65,7 +66,8 @@ def forest_absolute_keep(var forest: AbsForest, args: ForestFitArgs, n_cols: Int
     var nodes = len(forest.left)
     var outputs = forest.n_out
     var meta = forest.meta.copy()
-    var id = FOREST_ABS_EXPORTS.get_or_create_ptr()[].insert_native(forest^, trees, nodes, outputs, meta^)
+    var missing = len(forest.missing) > 0  # the fit's X held a NaN
+    var id = FOREST_ABS_EXPORTS.get_or_create_ptr()[].insert_native(forest^, trees, nodes, outputs, meta^, missing)
     return FOREST_ABS_HANDLE | id
 
 

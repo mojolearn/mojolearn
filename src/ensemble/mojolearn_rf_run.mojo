@@ -407,8 +407,8 @@ comptime RFExportTrees = List[TreeMetaDataNode[DT]]
 
 
 # V2 (lane fx-gil, 2026-11-25): the registry gained its lock word.
-# V5 / 4 (lane w1101): the kept trees gained `missing_left` (TreeMetaDataNode, a fit whose X held NaN).
-comptime RF_EXPORTS = SharedSlot[ForestExportRegistry[RFExportTrees], ("MojolearnRFFitExportIdenticalV5" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnRFFitExportFastV5"), 4]
+# V6 / 5 (lane w1101): the kept trees gained `missing_left` (TreeMetaDataNode), the entry `missing`.
+comptime RF_EXPORTS = SharedSlot[ForestExportRegistry[RFExportTrees], ("MojolearnRFFitExportIdenticalV6" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnRFFitExportFastV6"), 5]
 
 
 def _retain_rf_handle(var trees: RFExportTrees, notices: Int) raises -> Int:
@@ -426,7 +426,8 @@ def _retain_rf_handle(var trees: RFExportTrees, notices: Int) raises -> Int:
     # The third word is the fit's notice mask (`ensemble/rf_notices.mojo`):
     # the public fit raises those notices as Python warnings.
     var meta: List[Int64] = [Int64(count), Int64(outputs), Int64(notices)]
-    return RF_EXPORTS.get_or_create_ptr()[].insert_native(trees^, count, nodes, outputs, meta^)
+    var missing = len(trees[0].missing_left) > 0  # the fit's X held a NaN
+    return RF_EXPORTS.get_or_create_ptr()[].insert_native(trees^, count, nodes, outputs, meta^, missing)
 
 
 def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:

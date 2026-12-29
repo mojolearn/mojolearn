@@ -210,7 +210,7 @@ from ensemble.forest_config_run import (
     ForestConfig, forest_request, forest_bootstrap_rows, forest_count_fraction, forest_features_count, FOREST_RF_SLOT_MAX_SAMPLES,
 )
 from ensemble.forest_predict_run import (
-    ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
+    ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT, FOREST_ROUTE_RESIDENT,
 )
 from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts
 from core.host_parallel import host_parallelize
@@ -280,11 +280,11 @@ from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
 # (lane w1101) MISSING VALUES: the stored form and how the unchanged walks read it (ensemble/forest_missing.mojo)
 from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT
 from ensemble.forest_missing import (
-    MISSING_X_INFINITE, MISSING_X_NAN, missing_remap, missing_sides_from_counts, missing_sides_from_rows,
+    MISSING_X_INFINITE, MISSING_X_NAN, missing_remap, missing_sides_of,
     missing_x_state, missing_x_state_rows, missing_mark_columns,
 )
 from ensemble.missing_side import FOREST_MISSING_ET, FOREST_MISSING_RF, FOREST_MISSING_TAKEN, MISSING_ALL_LEFT
-from core.member_abi import MEMBER_X_UNTESTED
+from core.member_abi import MEMBER_X_NONFINITE, MEMBER_X_UNTESTED
 from core.member_device_io import member_handoff_home
 from ensemble.forest_member_flags import FM_RF_SLOT_WARM
 from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the importance accumulator's block
@@ -448,8 +448,6 @@ comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
 
-#: (lane w1101) the byte `_store_export` fills the missing sides with before the export: no side (0 right, 1 left)
-comptime _MISSING_UNSET = 2
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -591,9 +589,9 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var lru_pins: Int64
     var lru_transient: Int64
     #: (lane w1101) THE MISSING SIDES (FM_BLOCK_MISSING_LEFT, ensemble/forest_member_flags.mojo): one byte a node, 1 when
-    #: a missing value (a NaN in X) goes to the node's left child; stored by every fit (`_store_export`) and imported.
-    #: Empty: a model file written before them or a forest made from its arrays (a missing value then goes by the node
-    #: moments' rows or the node counts, the same rule: `_marked_columns`)
+    #: a missing value (a NaN in X) goes to the node's left child; stored by a fit whose data held a NaN (`_store_export`)
+    #: and imported. Empty for every other fit, whose NaN at a prediction goes by the node moments' rows or the node
+    #: counts, the same rule (`_marked_columns`). Its length is the word that says which walk an untested X takes
     var missing: List[UInt8]
     #: THE MISSING TWIN (lane w1101, reshaped by lane w1101b): the handle of the state of this store that holds this
     #: model as a MISSING MODEL (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD: each split node's column word
@@ -1571,22 +1569,16 @@ def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes
         # outputs are its targets: a pair of words a target
         slot[].moments = List[Float64](
             length=counts[1] * forest_moment_words(1 if slot[].classifier else sizes.outputs), fill=0.0)
-        # (lane w1101) THE MISSING SIDES, one byte a node, part of every fitted model: the export's optional ninth array,
-        # written by the image for a fit whose X held a NaN (one copy a tree: the sides its split search scored);
-        # filled with 2 here, which no side is, so an export that leaves it untouched (a fit without a NaN) is told by
-        # its first byte and each node's side is the child with more training rows, from the node moments' row counts
-        # just exported (one pass over the nodes, once per fit; ensemble/forest_missing.mojo)
-        var sides = List[UInt8](length=counts[1], fill=UInt8(_MISSING_UNSET))
         var dst: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
             Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr()),
-            Int(slot[].counts.unsafe_ptr()), Int(slot[].gains.unsafe_ptr()), Int(slot[].moments.unsafe_ptr()),
-            Int(sides.unsafe_ptr())]
+            Int(slot[].counts.unsafe_ptr()), Int(slot[].gains.unsafe_ptr()), Int(slot[].moments.unsafe_ptr())]
+        # (lane w1101) THE MISSING SIDES, one byte a node, of a fit whose X held a NaN alone: the export's optional ninth
+        # array (the sides its split search scored). The sizes word says so; every other fit keeps none
+        saw_missing = sizes.missing
+        slot[].missing = List[UInt8](length=counts[1] if saw_missing else 0, fill=UInt8(0))
+        if saw_missing:
+            dst.append(Int(slot[].missing.unsafe_ptr()))
         xf_export_into(key, sizes, dst)
-        saw_missing = len(sides) > 0 and sides[0] != UInt8(_MISSING_UNSET)
-        if not saw_missing:
-            missing_sides_from_rows(slot[].offsets, slot[].left, slot[].moments,
-                                    forest_moment_words(1 if slot[].classifier else sizes.outputs), sides)
-        slot[].missing = sides^
         slot[].features = cols
         slot[].trees = sizes.trees
         slot[].nodes = sizes.nodes
@@ -1657,7 +1649,7 @@ struct _ForestTrees(Movable):
     var moments: List[Float64]
     var tree_imp: List[Float32]
     var imp_acc: List[UInt64]
-    #: (lane w1101) the kept trees' missing sides (empty: a model file written before they were stored)
+    #: (lane w1101) the kept trees' missing sides (empty: no fit of theirs held a NaN)
     var missing: List[UInt8]
 
     def __init__(out self):
@@ -1755,19 +1747,17 @@ def _join_trees(slot: _SlotPtr, mut kept: _ForestTrees) raises:
     slot[].tree_imp = new_tree_imp^
     swap(slot[].imp_acc, kept.imp_acc)
     slot[].gains = List[UInt64]()
-    # (lane w1101) THE MISSING SIDES of every tree, the kept trees' then the new ones' (every fit stores its own, and an
-    # import makes them for a file without them). A forest made from its arrays without node counts holds none and
-    # stays without (a later X with NaN is then refused in words). Before the arrays join, once per warm fit
-    var sides = List[UInt8]()
-    if len(kept.missing) == kept.nodes:
-        swap(sides, kept.missing)
-    if len(sides) == kept.nodes and len(slot[].missing) == new_nodes:
-        sides.reserve(kept.nodes + new_nodes)
-        for i in range(new_nodes):  # driver-loop: over the new trees' nodes
-            sides.append(slot[].missing[i])
-        slot[].missing = sides^
-    else:
-        slot[].missing = List[UInt8]()
+    # (lane w1101) THE MISSING SIDES where the kept trees or the new ones hold them (a fit of the two held a NaN): every
+    # tree's, the kept trees' then the new ones', the part without them by its nodes' row counts. Two length tests a
+    # warm fit otherwise. A kept part without row counts (made from its arrays) leaves the forest without sides: a later
+    # X with NaN is then refused in words
+    if len(kept.missing) > 0 or len(slot[].missing) > 0:
+        try:
+            var sides = missing_sides_of(kept.missing, kept.offsets, kept.left, kept.moments, kept.counts)
+            sides.extend(missing_sides_of(slot[].missing, slot[].offsets, slot[].left, slot[].moments, slot[].counts))
+            slot[].missing = sides^
+        except:
+            slot[].missing = List[UInt8]()
     kept.offsets.reserve(kept.trees + new_trees + 1)
     for t in range(1, new_trees + 1):  # driver-loop: over the new trees (their node starts after the kept nodes)
         kept.offsets.append(slot[].offsets[t] + Int32(kept.nodes))
@@ -2053,6 +2043,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # uploads: an infinity refused, a NaN left to the image's own scan, which takes the missing-aware fit for it. One
     # flag test for every other fit. (Lane w1101b) `x_nan`: this scan found a NaN, said to the image in its request
     var x_nan = False
+    var x_told = (call[].flags & MEMBER_X_NONFINITE) != 0  # (a meta-estimator's word on its whole X)
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         x_nan = _fit_x_test(slot, call, estimator, key)
     # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): a y of `y.cols` >= 2 label outputs (the core's codes rows x
@@ -2256,11 +2247,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         var held = _late_rows(slot, call, fold, x_rows_addr, not x_f_order or (fold.n > 0 and not on_device), y_rows,
                               0 if w_dev or not weighted else w_addr, w_dev, rows, cols,
                               mo.n_outputs if mo.multi() else targets)
-        # (lane w1101) no image fit tests these rows, so they are tested here, once per such call
-        var s_state = missing_x_state(MemberMatrix(held.x, rows, cols, MEMBER_F32))
-        if s_state == MISSING_X_INFINITE:
-            raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
-        if s_state == MISSING_X_NAN:
+        # (lane w1101) no image fit tests these rows: `x_nan` is this fit's own test of X where it made one, and a forest
+        # whose data held a NaN is walked by its sides
+        if x_nan or len(slot[].missing) > 0:
             # rows that hold a NaN: the trees are scored over those same rows by the walk's MISSING form and the
             # state's MISSING MODEL column words (lane w1101b; was: over widened rows and twin columns)
             var s_marked = _marked_columns(slot)
@@ -2508,11 +2497,10 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if pruned and x_missing:
         # (lane w1101) the pruned trees' missing sides: each kept split's own (one pass over the pruned nodes)
         slot[].missing = missing_remap(old_offsets, old_left, slot[].missing, slot[].offsets, slot[].left)
-    elif pruned:
-        # the same nodes' row counts give a fit without a NaN its sides again (the pruning keeps the node moments)
-        var kept_sides = List[UInt8](length=slot[].nodes, fill=UInt8(0))
-        missing_sides_from_rows(slot[].offsets, slot[].left, slot[].moments, _moment_width(slot), kept_sides)
-        slot[].missing = kept_sides^
+    elif x_told:
+        # the caller's whole X holds a NaN and this fit's rows of it none (a fold, a draw): the sides are kept, by the
+        # nodes' rows, so that the caller's predictions over its other rows are walked by them
+        slot[].missing = missing_sides_of(slot[].missing, slot[].offsets, slot[].left, slot[].moments, slot[].counts)
     if kept_trees > 0:
         # (lane w665) THE WARM START: the kept trees in front of the new ones (`_join_trees`), before the out-of-bag
         # pass (over every tree, below); the importances over every tree (audit w665a: the new trees' gains folded onto
@@ -4291,8 +4279,8 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     elif block == FM_BLOCK_MISSING_LEFT:
         # (lane w1101) THE MISSING SIDES (by name, and in the index walk when held): one byte a node
         if len(slot[].missing) == 0:
-            raise Error("AttributeError: this " + estimator + " holds no missing-value sides (a model file saved before "
-                + "they were kept, or a forest made from its arrays): a missing value goes to the child with more "
+            raise Error("AttributeError: this " + estimator + " holds no missing-value sides (its fit saw no NaN, or "
+                + "it was made from arrays without them): a missing value goes to the child with more "
                 + "training rows")
         call[].dst = MemberMatrix(Int(slot[].missing.unsafe_ptr()), 1, len(slot[].missing), MEMBER_U8)
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES and _imp_held(slot):
@@ -4709,20 +4697,6 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         for i in range(nodes):  # driver-loop: over the imported model's nodes (once per import)
             if slot[].missing[i] > UInt8(1):
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest missing sides block holds a word other than 0 (right) and 1 (left)")
-    elif len(slot[].moments) > 0 or len(slot[].counts) > 0:
-        # a model file written before the sides were stored, a forest made from its arrays with node counts: the rule of
-        # a node that saw no missing value, from the moments' rows, else from the counts, once here, so that every
-        # reader (the walks, estimators_, TreeExplainer, a save) finds the sides of a model in one place. Arrays whose
-        # child numbers do not fit keep none here: their own check refuses them in its words at the first walk
-        try:
-            if len(slot[].moments) > 0:
-                var sides = List[UInt8](length=nodes, fill=UInt8(0))
-                missing_sides_from_rows(slot[].offsets, slot[].left, slot[].moments, len(slot[].moments) // nodes, sides)
-                slot[].missing = sides^
-            else:
-                slot[].missing = missing_sides_from_counts(slot[].offsets, slot[].left, slot[].counts)
-        except:
-            slot[].missing = List[UInt8]()
     _unprepared(slot, entry_ref_gil_free(_route_entry(slot, call)))
     if slot[].rte:
         # RandomTreesEmbedding: its leaf numbering made again over the imported arrays (FM_KIND_EMBEDDING note)
@@ -4871,7 +4845,10 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
         var kept = _ForestTrees()
         if kept_trees > 0:
             kept = _take_trees(slot)  # (lane w665) moved out before the new trees' export takes their place
-        _ = _store_export(slot, key, handle, cols, 0)
+        if not _store_export(slot, key, handle, cols, 0) and (call[].flags & MEMBER_X_NONFINITE) != 0:
+            # the caller's whole X holds a NaN and these rows none: the sides kept, as `_fit` keeps them
+            slot[].missing = missing_sides_of(slot[].missing, slot[].offsets, slot[].left, slot[].moments,
+                                              slot[].counts)
         slot[].imp = List[Float32]()
         # (audit w665a) a refit's per-tree importances are its own trees': folded from its gains at the first read (the
         # previous fit's were kept here, stale, after a refit of a state whose importances had been read)
@@ -4911,7 +4888,7 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
     """FM_KIND_EMBEDDING's TRANSFORM: the door's `_rte_transform` (`rte_transform_run`: the leaves of every row in
     every tree, then the dense float64 one-hot) into `call.dst`, float64 rows x width. `x_known` (lane w1101b): what
     the caller already knows of X (a fit_transform's own test: 0 finite, 1 it holds a NaN), -1 nothing
-    (`_rte_missing` then makes the call's one scan)."""
+    (`_rte_missing`)."""
     _require_fitted(slot, estimator)
     var glue = _glue(call, estimator)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
@@ -4920,7 +4897,7 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
     var rows = call[].x.rows
     trees_check_features(call[].x.cols, slot[].features)
     var width = Int(slot[].rte_width[0]) if len(slot[].rte_width) > 0 else 0
-    # (lane w1101b) MISSING VALUES: rows with a NaN reach their leaves by the forest's missing sides (`_rte_missing`:
+    # (lane w1101b) MISSING VALUES: an embedding whose fit held a NaN is walked by its missing sides (`_rte_missing`:
     # the MISSING MODEL's column words in `marked`, the rows as they are)
     var model = _model_addresses(slot)
     var marked = List[Int32]()
@@ -4967,15 +4944,13 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
 
 def _rte_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], mut model: List[Int],
                  mut marked: List[Int32], x_known: Int = -1) raises -> Bool:
-    """(lane w1101b) An embedding's TRANSFORM or apply of an X that holds a NaN and no infinity: scikit-learn's
-    RandomTreesEmbedding sends a missing value by its trees' `missing_go_to_left`, as every forest's apply does. True
-    when X holds one: `marked` is then the forest's MISSING MODEL column words (`_marked_columns`; nodes words, made
-    for this call) and `model[1]` their address; X is read where it is, never copied (the caller asks the leaves of
-    xtrees/trees_boost_run.mojo `rte_leaves_run`'s missing form). The X of these two calls was read untested before
-    (a NaN compared false at every node and went right); the test is ONE scan of X across the host's cores per call,
-    made here unless the caller knows the answer (`x_known` 1: a fit_transform whose fit found the NaN). An X that
-    holds an infinity is walked as it was."""
-    if x_known != 1 and missing_x_state(call[].x) != MISSING_X_NAN:
+    """(lane w1101b) Whether an embedding's TRANSFORM or apply is walked by its trees' missing sides (scikit-learn's
+    `missing_go_to_left`): where its fit's data held a NaN, or the caller knows X holds one (`x_known` 1: a
+    fit_transform). `marked` is then the forest's MISSING MODEL column words (`_marked_columns`; nodes words, made for
+    this call) and `model[1]` their address (the caller asks the leaves of xtrees/trees_boost_run.mojo
+    `rte_leaves_run`'s missing form). Nothing tests the X of these two calls and nothing is added here to: an embedding
+    whose fit held no NaN runs XT_APPLY, where a NaN compares false and goes right."""
+    if x_known != 1 and len(slot[].missing) == 0:
         return False
     marked = _marked_columns(slot)
     model[1] = Int(marked.unsafe_ptr())
@@ -5001,7 +4976,7 @@ def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
     _apply_dst(call[].dst, rows, trees, estimator)
     var ids = List[Int32](length=max(rows * trees, 1), fill=Int32(0))
     var model = _model_addresses(slot)
-    # (lane w1101b) MISSING VALUES: rows with a NaN reach their leaves by the forest's missing sides (`_rte_missing`:
+    # (lane w1101b) MISSING VALUES: an embedding whose fit held a NaN is walked by its missing sides (`_rte_missing`:
     # the MISSING MODEL's column words, the rows as they are); XT_APPLY as it was otherwise (`rte_leaves_run`)
     var marked = List[Int32]()
     var missing_outputs = 0
@@ -5189,8 +5164,8 @@ def _apply_dst(view: MemberMatrix, rows: Int, trees: Int, estimator: String) rai
 
 # ======================================================================================================================
 # MISSING VALUES (lane w1101, lane w1101b; ensemble/missing_side.mojo the rule and the prediction's column word,
-# ensemble/forest_missing.mojo the stored form). Everything below runs for a call whose X holds a NaN, or to find that
-# out: the one scan of X a call makes (`_x_missing`). Nothing here is inside a walk.
+# ensemble/forest_missing.mojo the stored form and WHO FINDS THE NaN). Everything below runs for a model whose fit held a
+# NaN or a call whose X holds one, or in the place of the admission's test of X (`_x_missing`). Nothing is inside a walk.
 # ======================================================================================================================
 
 
@@ -5205,12 +5180,10 @@ def _apply_dst(view: MemberMatrix, rows: Int, trees: Int, estimator: String) rai
 def _marked_columns(slot: _SlotPtr) raises -> List[Int32]:
     """(lane w1101b) The column words of the state's MISSING MODEL (ensemble/missing_side.mojo, THE PREDICTION'S
     COLUMN WORD; ensemble/forest_missing.mojo `missing_mark_columns`): each split node's column and its missing side
-    (every fit stores the sides, an import makes them for a file without them; a model that holds neither sides nor
-    node counts is refused in words, `missing_sides_from_counts`). A driver loop over the model's nodes, once per twin
-    (and once per embedding call whose X holds a NaN)."""
-    if len(slot[].missing) == len(slot[].left) and len(slot[].left) > 0:
-        return missing_mark_columns(slot[].colid, slot[].left, slot[].missing, slot[].features)
-    var sides = missing_sides_from_counts(slot[].offsets, slot[].left, slot[].counts)
+    (the state's own, or made here from its nodes' rows where its fit saw no NaN: `missing_sides_of`, which refuses in
+    words a model that holds no row counts either). A driver loop over the model's nodes, once per twin (and once per
+    call of an embedding whose fit held a NaN)."""
+    var sides = missing_sides_of(slot[].missing, slot[].offsets, slot[].left, slot[].moments, slot[].counts)
     return missing_mark_columns(slot[].colid, slot[].left, sides, slot[].features)
 
 
@@ -5258,20 +5231,36 @@ def _x_state(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String
     return state
 
 
+#: what `_x_missing` is asked for: a vote (predict, predict_proba, score), decision_path, or a query whose X the
+#: admission never tested (apply, staged_predict, predict_with_leaves)
+comptime _X_VOTE = 0
+comptime _X_PATH = 1
+comptime _X_UNREAD = 2
+
+
 def _x_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
-               route_walk: Bool) raises -> Bool:
-    """Whether a prediction's X holds a missing value, found ONCE per call and HERE, whoever calls: the public door and
-    the composed score defer X's test to the member (core/member_host_surface.mojo `member_host_x_deferred`), and a
-    meta-estimator's nested prediction tests X nowhere else, so nothing has to be told:
-      * on a route that walks host rows (the sequential and strict routes) and for a glue query (apply, decision_path,
-        staged_predict: `route_walk` False): one host scan across the cores, of the rows the call reads;
+               asked: Int) raises -> Bool:
+    """Whether a prediction is walked by the missing sides. X is read HERE only in the place of the admission's one test
+    of it, which the public door and the composed score defer to the member (MEMBER_X_UNTESTED; core/
+    member_host_surface.mojo `member_host_x_deferred`), or where a caller has said that its X holds a NaN
+    (MEMBER_X_NONFINITE):
+      * on a route that walks host rows (the sequential and strict routes): one host scan across the cores, of the rows
+        the call reads, the scan the admission made;
       * on the resident route: nothing here. That route tests the words it uploads and refuses a non-finite one;
         `_x_refused_missing` reads that refusal (the caller's fallback).
+    A call nobody tests X for (a meta-estimator's nested prediction, `_X_UNREAD`, decision_path on an image of the
+    resident route) reads nothing: the model says it, by its missing sides, which a fit whose data held a NaN keeps.
     An infinity is refused in the public words (scikit-learn's `ensure_all_finite="allow-nan"`)."""
+    var told = (call[].flags & MEMBER_X_NONFINITE) != 0
+    var asks = (call[].flags & MEMBER_X_UNTESTED) != 0 and asked != _X_UNREAD
     call[].flags = call[].flags & ~MEMBER_X_UNTESTED
     if not slot[].fitted or not call[].x.dense_host(MEMBER_F32):
         return False
-    if route_walk:
+    if asks and asked == _X_PATH:
+        asks = forest_route(False, _slot_caps(slot, _route_entry(slot, call))) != FOREST_ROUTE_RESIDENT
+    if not asks and not told:
+        return len(slot[].missing) > 0
+    if asked == _X_VOTE:
         _ensure_prepared(slot)
         if slot[].route != FOREST_ROUTE_SEQUENTIAL and slot[].route != FOREST_ROUTE_STRICT:
             return False
@@ -5377,7 +5366,7 @@ def _predict_any[name: StaticString](slot: _SlotPtr, call: MutPointer[MemberCall
                                      estimator: String) raises:
     """PREDICT / PREDICT_PROBA: `_predict` as it was for an X without a NaN; for one that holds a NaN (`_x_missing`,
     or the resident route's own refusal of the words it uploaded, `_x_refused_missing`), `_predict_missing`."""
-    if _x_missing(slot, call, estimator, True):
+    if _x_missing(slot, call, estimator, _X_VOTE):
         _predict_missing[name](slot, call, proba, estimator)
         return
     try:
@@ -5392,7 +5381,7 @@ def _predict_any[name: StaticString](slot: _SlotPtr, call: MutPointer[MemberCall
 def _score_any[name: StaticString](slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
                                    estimator: String) raises:
     """SCORE, as `_predict_any`: the member's own `_score` on THE MISSING TWIN for an X that holds a NaN."""
-    var missing = _x_missing(slot, call, estimator, True)
+    var missing = _x_missing(slot, call, estimator, _X_VOTE)
     if not missing:
         try:
             _score(slot, call, estimator)
@@ -5410,7 +5399,7 @@ def _auxiliary_any[name: StaticString, rf_input: Bool](slot: _SlotPtr,
                                                        estimator: String) raises:
     """apply / staged_predict / predict_with_leaves: `_auxiliary` as it was; for an X that holds a NaN the same glue
     call on THE MISSING TWIN (the walk's MISSING form over the caller's rows; the twin's node ids are the model's)."""
-    if not _x_missing(slot, call, estimator, False):
+    if not _x_missing(slot, call, estimator, _X_UNREAD):
         _auxiliary[rf_input](slot, call, which, estimator)
         return
     var twin = _twin[name](slot)
@@ -5422,7 +5411,7 @@ def _decision_path_any[name: StaticString, rf_input: Bool](slot: _SlotPtr,
                                                            estimator: String) raises:
     """decision_path, as `_auxiliary_any`; the twin's answer (the CSR words of the model's own node ids) is moved
     into this state, which the RESULT's blocks are read from."""
-    if not _x_missing(slot, call, estimator, False):
+    if not _x_missing(slot, call, estimator, _X_PATH):
         _decision_path[rf_input](slot, call, estimator)
         return
     var twin = _twin[name](slot)
@@ -5605,7 +5594,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             _rte_apply(slot, call, estimator)
         elif (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
                 and call[].block == FM_QUERY_DECISION_PATH):
-            _decision_path[False](slot, call, "RandomTreesEmbedding")  # lane w520-s4: the ExtraTrees layout's input
+            _decision_path_any[name, False](slot, call, "RandomTreesEmbedding")  # the ExtraTrees layout's input
         elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
                 call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
             # (lane w665) FIT NOTICES by name (the warm start's), as every forest state's below

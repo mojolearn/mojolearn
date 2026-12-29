@@ -27,6 +27,7 @@ struct ForestExport(Copyable, Movable):
     var nodes: Int
     var outputs: Int
     var meta: List[Int]
+    var missing: Bool  # the fit's X held a NaN: XF_EXPORT_INTO writes its nodes' missing sides, given a ninth array
 
 
 def xf_ref(key: ForestEntryKey) raises -> EntryRef:
@@ -86,14 +87,14 @@ def xf_fit_dart(key: EntryRef, args: ForestFitArgs) raises -> Int:
 
 
 def xf_export_sizes(key: EntryRef, handle: Int) raises -> ForestExport:
-    var out = List[Int](length=4 + XF_META_MAX, fill=0)
+    var out = List[Int](length=5 + XF_META_MAX, fill=0)
     var addrs: List[Int] = [handle, Int(out.unsafe_ptr())]
     var none = List[Int]()
     _ = _call(key, XF_EXPORT_SIZES, addrs, none)
     var meta = List[Int]()
     for k in range(out[3]):  # small-loop(meta: at most XF_META_MAX export metadata words)
         meta.append(out[4 + k])
-    var sizes = ForestExport(handle, out[0], out[1], out[2], meta^)
+    var sizes = ForestExport(handle, out[0], out[1], out[2], meta^, out[4 + XF_META_MAX] != 0)
     _ = out
     return sizes^
 

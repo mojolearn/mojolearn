@@ -518,9 +518,12 @@ def _join_node_counts(entry: MemberStatePtr, parts: List[DevicesBlocks], nodes: 
 
 
 def _join_missing_sides(entry: MemberStatePtr, parts: List[DevicesBlocks], nodes: Int) raises:
-    """THE MISSING SIDES (ensemble/forest_member_flags.mojo FM_BLOCK_MISSING_LEFT, one byte a node, which every fit
-    stores), joined in range order like the node counts and imported before the completing scalars: the joined forest
-    sends a NaN as the one-device fit does."""
+    """THE MISSING SIDES (ensemble/forest_member_flags.mojo FM_BLOCK_MISSING_LEFT, one byte a node, of a fit whose X held
+    a NaN: every range reads the same X, so all hold them or none does), joined in range order like the node counts and
+    imported before the completing scalars: the joined forest sends a NaN as the one-device fit does. Nothing for a fit
+    without one but the look at the first range's block names."""
+    if FM_BLOCK_MISSING_LEFT not in parts[0].names:
+        return
     var flat = List[UInt8](length=max(nodes, 1), fill=UInt8(0))
     var at = 0
     for p in range(len(parts)):  # driver-loop: over the tree ranges

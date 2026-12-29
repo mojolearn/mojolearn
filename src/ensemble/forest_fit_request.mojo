@@ -29,8 +29,9 @@ published in `core/forest_entry_table.mojo`; descriptor shape of
                       XF_FIT image writes after the fit: the trees its loop
                       built and the loop region's nanoseconds
                       (core/fit_loop_clock.mojo; the estimator's `fit_loop_`).
-  XF_EXPORT_SIZES     addrs [handle, out (Int, 4 + XF_META_MAX)]: writes
-                      [trees, nodes, outputs, n_meta, meta...].
+  XF_EXPORT_SIZES     addrs [handle, out (Int, 5 + XF_META_MAX)]: writes
+                      [trees, nodes, outputs, n_meta, meta...] and, last,
+                      1 when the fit's X held a NaN (its nodes have sides).
   XF_EXPORT_INTO      addrs [handle, offsets, colid, quesval, left, leaves]
                       and optionally a seventh, counts; ints [trees,
                       nodes, outputs]: the model into the caller's five
@@ -465,8 +466,10 @@ def fit_loop_put(address: Int, loop: FitLoop):
     words[unsafe_offset=1] = loop.loop_ns
 
 
-def forest_export_sizes_into(out_addr: Int, trees: Int, nodes: Int, outputs: Int, meta: List[Int64]) raises:
-    """XF_EXPORT_SIZES' words: [trees, nodes, outputs, n_meta, meta...]."""
+def forest_export_sizes_into(out_addr: Int, trees: Int, nodes: Int, outputs: Int, meta: List[Int64],
+                             missing: Bool = False) raises:
+    """XF_EXPORT_SIZES' words: [trees, nodes, outputs, n_meta, meta...], and at 4 + XF_META_MAX whether the fit's X held a
+    NaN."""
     if len(meta) > XF_META_MAX:
         raise Error("forest export: more metadata words than the ABI carries")
     var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=out_addr)
@@ -474,6 +477,7 @@ def forest_export_sizes_into(out_addr: Int, trees: Int, nodes: Int, outputs: Int
     dst[unsafe_offset=1] = nodes
     dst[unsafe_offset=2] = outputs
     dst[unsafe_offset=3] = len(meta)
+    dst[unsafe_offset=4 + XF_META_MAX] = 1 if missing else 0
     for k in range(len(meta)):  # small-loop(meta: at most XF_META_MAX export metadata words)
         dst[unsafe_offset=4 + k] = Int(meta[k])
 

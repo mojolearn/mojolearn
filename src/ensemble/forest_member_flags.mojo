@@ -60,10 +60,10 @@ comptime FM_BLOCK_IMP_ACC = 99
 #: (lane w1101) THE MISSING SIDES: one byte a node (uint8 1 x nodes), 1 when a missing value (a NaN in X) goes to the
 #: node's LEFT child, 0 for the right child and for a leaf (ensemble/missing_side.mojo, ensemble/forest_missing.mojo:
 #: the side the split search scored the node's missing rows on, or, for a node that held none in its split column, the
-#: child with more training rows: scikit-learn's `tree_.missing_go_to_left`). Stored by every fit
+#: child with more training rows: scikit-learn's `tree_.missing_go_to_left`). Stored by a fit whose data held a NaN
 #: (ensemble/forest_member_run.mojo `_store_export`) and imported; in the index walk when held (after the node moments)
-#: and saved in the model file (`missing_go_to_left`, optional on read). A state without it (a file written before the
-#: block, a forest made from its arrays) sends a missing value by its nodes' row counts, the same rule.
+#: and saved in the model file (`missing_go_to_left`, optional on read). A state without it (every other fit, a file
+#: written before the block) sends a missing value by its nodes' row counts, the same rule, made when one is met.
 #: MEMBER_BLOCK_FAMILY 64 + 39: above RandomTreesEmbedding's forest_ blocks and below the tree_ items (64 + 40 ..).
 comptime FM_BLOCK_MISSING_LEFT = 103
 

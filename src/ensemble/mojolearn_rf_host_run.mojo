@@ -83,8 +83,8 @@ from ensemble.forest_host_groves_run import (
 
 # V2 (lane fx-gil, 2026-11-25): the registry gained its lock word.
 # V3 (lane pv-race, 2026-11-22): the shared table moved behind a pointer (ensemble/forest_export_run.mojo).
-# V5 (lane w1101): RfHostForest gained `missing_left` (the nodes' missing sides of a fit whose X held a NaN).
-comptime RF_HOST_EXPORTS = SharedSlot[ForestExportRegistry[RfHostForest], "MojolearnRFFitExportHostV5", 4]
+# V6 (lane w1101): the entry gained `missing`, RfHostForest `missing_left` (the nodes' missing sides of a fit whose X held a NaN).
+comptime RF_HOST_EXPORTS = SharedSlot[ForestExportRegistry[RfHostForest], "MojolearnRFFitExportHostV6", 5]
 
 
 def _check_criterion(who: String, criterion: Int, classification: Bool) raises:
@@ -153,8 +153,9 @@ def _retain_rf_handle(var forest: RfHostForest) raises -> Int:
     if len(forest.leaves) != nodes * outputs:
         raise Error("fitted RF leaf storage differs from export dimensions")
     var meta: List[Int64] = [Int64(trees), Int64(outputs), Int64(forest.notices)]
+    var missing = len(forest.missing_left) > 0  # the fit's X held a NaN
     return RF_HOST_EXPORTS.get_or_create_ptr()[].insert_native(
-        forest^, trees, nodes, outputs, meta^
+        forest^, trees, nodes, outputs, meta^, missing
     )
 
 

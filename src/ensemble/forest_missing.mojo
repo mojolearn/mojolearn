@@ -2,13 +2,19 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """MISSING VALUES IN A FITTED TREE MODEL (lane w1101): the host words the forest member reads when X holds a NaN.
 
-THE STORED FORM. A fitted forest's five arrays (offsets, colid, quesval, left_child, leaves) are unchanged. Every fit
-stores one more block beside them, THE MISSING SIDES: one byte a node, 1 when a missing value goes to the node's left
-child (ensemble/missing_side.mojo), 0 for the right child and for a leaf: the side the split search scored the node's
-missing rows on, and for a node that held none (every node of a fit without a NaN) the child with more training rows,
-scikit-learn's rule, counted in ROWS also where the fit weighed them (`missing_sides_from_rows`). A model without the
-block (a model file written before it, a forest made from its arrays) gets the same rule from the node moments' rows
-or, without them, from the node counts (`missing_sides_from_counts`).
+THE STORED FORM. A fitted forest's five arrays (offsets, colid, quesval, left_child, leaves) are unchanged. A fit whose X
+held a NaN stores one more block beside them, THE MISSING SIDES: one byte a node, 1 when a missing value goes to the
+node's left child (ensemble/missing_side.mojo), 0 for the right child and for a leaf: the side the split search scored
+the node's missing rows on, and for a node that held none the child with more training rows. Every other fit stores
+nothing and runs nothing for it: the same rule is read from its node moments' rows (scikit-learn counts ROWS, also where
+the fit weighed them: `missing_sides_from_rows`), or without them from its node counts (`missing_sides_from_counts`),
+when a prediction is found to hold a NaN (`missing_sides_of`).
+
+WHO FINDS THE NaN. The tests of X the library makes anyway: a fit's, a predict's, a predict_proba's and a score's
+admission, and the resident route's own test of the words it uploads (ensemble/forest_member_run.mojo `_x_missing`). A
+call whose X nothing reads (apply, staged_predict, predict_with_leaves, an embedding's transform and apply, a
+prediction inside a meta-estimator, TreeExplainer) makes no test for a NaN's sake: the MODEL says which walk runs, its
+missing form where the fit's data held a NaN and the plain compare, which sends a NaN right, where it held none.
 
 HOW EVERY WALK READS THE BIT (lane w1101b): every walk of the library that reads a fitted forest (the sequential,
 strict and resident routes of both images and the grove pool, the host groves, apply, decision_path, staged_predict,
@@ -82,8 +88,8 @@ def missing_sides_from_rows(offsets: List[Int32], left: List[Int32], moments: Li
     """The missing sides of a fit whose X held no NaN, into `sides` (one byte a node, already sized): a split node's
     byte is 1 when its left child holds more training ROWS than its right (scikit-learn's
     `missing_go_to_left = n_left > n_right`; a tie goes right). `moments` are the fit's node moments, `words` a node,
-    whose first word is the node's row count for every criterion, weighted or not. One pass over the model's nodes,
-    once per fit."""
+    whose first word is the node's row count for every criterion, weighted or not. One pass over the model's nodes, asked
+    by `missing_sides_of` alone."""
     var nodes = len(left)
     if words < 1 or len(moments) != nodes * words or len(sides) != nodes:
         raise Error("RuntimeError: mojolearn core: a fitted forest's node moments do not match its nodes")
@@ -125,6 +131,20 @@ def missing_sides_from_counts(offsets: List[Int32], left: List[Int32], counts: L
                 if counts[at] > counts[at + 1]:
                     sides[i] = UInt8(1)
     return sides^
+
+
+def missing_sides_of(held: List[UInt8], offsets: List[Int32], left: List[Int32], moments: List[Float64],
+                     counts: List[Int32]) raises -> List[UInt8]:
+    """A model's missing sides: the ones it holds, else (its fit saw no NaN) made from its node moments' rows, else from
+    its node counts, the child with more training rows; refused in words where it holds none of them. Asked where a NaN
+    is known to be, never by a fit or a prediction of rows without one."""
+    if len(held) == len(left) and len(left) > 0:
+        return held.copy()
+    if len(moments) > 0 and len(left) > 0:
+        var sides = List[UInt8](length=len(left), fill=UInt8(0))
+        missing_sides_from_rows(offsets, left, moments, len(moments) // len(left), sides)
+        return sides^
+    return missing_sides_from_counts(offsets, left, counts)
 
 
 def missing_mark_columns(colid: List[Int32], left: List[Int32], sides: List[UInt8], features: Int) raises -> List[Int32]:

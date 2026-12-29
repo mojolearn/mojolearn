@@ -168,8 +168,8 @@ def et_lent_words[LT: DType](ctx: DeviceContext, y_word: Int, n: Int) raises -> 
 #: (core/shared_slot.mojo): the name is the one the root used, so a process keeps
 #: one registry whichever module declares it, with the same process lifetime and
 #: the same release by handle. V2 (lane fx-gil, 2026-11-25): the registry gained its
-#: lock word. V5 / 4 (lane w1101b): the kept trees gained `missing_left` (TreeMetaDataNode, a fit whose X held NaN).
-comptime ET_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], ("MojolearnETFitExportIdenticalV5" if _DEVCTX_MODE == 1 else "MojolearnETFitExportFastV5"), 4]
+#: lock word. V6 / 5 (lane w1101): the kept trees gained `missing_left` (TreeMetaDataNode), the entry `missing`.
+comptime ET_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], ("MojolearnETFitExportIdenticalV6" if _DEVCTX_MODE == 1 else "MojolearnETFitExportFastV6"), 5]
 
 
 def et_retain_handle(var result: FitResult) raises -> Int:
@@ -188,7 +188,8 @@ def et_retain_handle(var result: FitResult) raises -> Int:
     var outputs = Int(result.forest.num_outputs)
     if trees != Int(result.forest.n_trees):
         raise Error("fitted ET tree metadata differs from export dimensions")
-    return ET_EXPORTS.get_or_create_ptr()[].insert_native(result^, trees, nodes, outputs, meta^)
+    var missing = trees > 0 and len(result.forest.trees[0].missing_left) > 0  # the fit's X held a NaN
+    return ET_EXPORTS.get_or_create_ptr()[].insert_native(result^, trees, nodes, outputs, meta^, missing)
 
 
 def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:

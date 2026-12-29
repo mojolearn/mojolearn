@@ -188,7 +188,7 @@ def _add_fitted_rest(mut file: List[NativeArchiveMember], plan: MemberPlan, reco
                                                     [tree_imp.rows, tree_imp.cols]))
     # (lane w1101) THE MISSING SIDES (ensemble/forest_member_flags.mojo FM_BLOCK_MISSING_LEFT): `missing_go_to_left`
     # |u1 (nodes,), 1 where a missing value (a NaN in X) goes to the node's left child (scikit-learn's tree_ field of
-    # that name), which every fit stores. OPTIONAL ON READ: a file written before it loads, and a missing value then
+    # that name), which a fit whose data held a NaN stores. OPTIONAL ON READ: a file without it loads, and a missing value then
     # goes to the child with more training rows, the rule the fit itself applies to a node that saw none. Once per save
     var sides = _held_view(plan, state, FM_BLOCK_MISSING_LEFT)
     if sides.given() and sides.rows * sides.cols > 0:

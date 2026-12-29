@@ -74,8 +74,8 @@ same order (that docstring is the contract; slot 20 is `device`, 21 the
 criterion code)."""
 
 # V2 (lane fx-gil, 2026-11-25): the registry gained its lock word.
-# V5 / 4 (lane w1101b): the kept trees gained `missing_left` (TreeMetaDataNode, a fit whose X held a NaN).
-comptime ET_HOST_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], "MojolearnETFitExportHostV5", 4]
+# V6 / 5 (lane w1101): the kept trees gained `missing_left` (TreeMetaDataNode), the entry `missing`.
+comptime ET_HOST_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], "MojolearnETFitExportHostV6", 5]
 
 
 def _read_x_col_major(
@@ -102,8 +102,9 @@ def et_host_retain(var result: FitResult) raises -> Int:
     var outputs = Int(result.forest.num_outputs)
     if trees != Int(result.forest.n_trees):
         raise Error("fitted ET tree metadata differs from export dimensions")
+    var missing = trees > 0 and len(result.forest.trees[0].missing_left) > 0  # the fit's X held a NaN
     return ET_HOST_EXPORTS.get_or_create_ptr()[].insert_native(
-        result^, trees, nodes, outputs, meta^
+        result^, trees, nodes, outputs, meta^, missing
     )
 
 

@@ -161,7 +161,8 @@ with a NaN): the random splitter's rule quoted in the section above. An Isolatio
   known value beside missing rows: drawn left, the right child is empty, the reference rejects the draw
   (`_splitter.pyx:664`) and, with `max_features=1` (`_iforest.py:282`), its loop ends, so the node is a LEAF; drawn
   right, it is parted, the known rows left. Ours is the same (lane w1101d; until then such a node was always parted).
-  Read, not run: the probe is in `~/mojolearn-evidence/w1101/probes2.txt`. The stream is this
+  scikit-learn 1.9.1 over 20,000 trees on 0, 0, NaN: the root is a leaf in 0.497 of them, every other one stores (right, 0), and
+  the scores are -0.3977 and -0.5309 (by hand -0.3983 and -0.5307): probe P1, `~/mojolearn-evidence/w1101/probe_runs2`. The stream is this
   builder's XORWOW stream, not the reference's: bits are ours, the same on every vendor and the host column. A forest
   fitted without a NaN keeps no row counts; the larger child of a node is read from its leaves' stored path lengths
   (`depth + c(rows)`, c increasing).
@@ -175,12 +176,15 @@ is an average over many trees' draws, as its expected value with a tolerance sev
 
 ## Missing values in the survival forest (lane w1101d, 2026-12-29)
 
-Reference, read (not run; scikit-survival is not in the oracle environment): scikit-survival's published
+Reference: scikit-survival's published
 documentation, no source of it. SurvivalTree.fit: "In addition to evaluating each potential threshold on the non-missing
 data, the splitter will evaluate the split with all the missing values going to the left node or the right node."; its
 0.23 release notes: "Add missing values support to sksurv.ensemble.RandomSurvivalForest". That is the binned
 builder's rule above, so the survival forest is that builder with the log-rank statistic (`rsf_body.mojo` F8), its fit
-storing one side a node and its walks reading it in their MISSING form. The documentation does not say what a node that
-held no missing row in its split's column stores: ours is scikit-learn's rule (the child with more training rows).
+storing one side a node where its X held a NaN and its walks then reading it in their MISSING form. The documentation does
+not say what a node that held no missing row in its split's column stores; scikit-survival 0.28.0 sends a NaN there to the
+child with more training rows (probe P2: 6.6667 and 2), scikit-learn's rule and ours, for a forest whose fit held a NaN. A
+forest whose fit held none stores no side and its walk is the plain compare, which sends a NaN right: the reference sends it
+to the larger child there too, and nothing in the library reads the X of a survival prediction to know of one.
 
-The tests (`core/schema/verify_lanes.d/missing_values_w1101d.json`) are worked by hand; none is the reference's output.
+The tests (`core/schema/verify_lanes.d/missing_values_w1101d.json`) are worked by hand and agree with the probe.

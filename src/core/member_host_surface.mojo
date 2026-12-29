@@ -142,7 +142,7 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
     MISSING VALUES (lane w1101): FOREST, TREE and EXTRA_TREES are deferred on EVERY column for fit, predict,
     predict_proba and score: a tree fit takes a NaN in X as a missing value and a tree prediction sends one by the
     model's missing sides, so "is X finite" is no longer the whole question and the member asks it where it can act
-    on the answer. A fit is told with MEMBER_X_UNTESTED (`member_host_x_flags`); a prediction asks it whoever calls. The
+    on the answer. A fit and a prediction are told with MEMBER_X_UNTESTED (`member_host_x_flags`). The
     member makes the ONE scan this admission made (ensemble/forest_member_run.mojo `_fit_x_test`, `_x_missing`: on the
     host where the admission scanned, nowhere where its image or its resident route tests the words it uploads),
     refuses an infinity in the public words and a NaN for the kinds that take none. No pass is repeated."""

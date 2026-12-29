@@ -53,7 +53,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT,
     MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_DTYPE_MASK,
-    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_ROWS_TOGETHER,
+    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_ROWS_TOGETHER, MEMBER_X_NONFINITE,
     member_call_options,
 )
 from core.gbdt_names import gbdt_loss_base, gbdt_raw_call_words
@@ -249,8 +249,7 @@ struct ExplainState(Movable):
     var leaves: List[Float32]
     var scales: List[Float32]
     var cover: List[Int32]
-    var takes_missing: Bool     # (lane w1101) a tree or forest: a NaN goes to the side its node stores
-    var sides: List[UInt8]      # those sides, one a node (none: a DART model's)
+    var sides: List[UInt8]      # (lane w1101) the nodes' missing sides, of a model whose fit held a NaN (else none)
     var ev32: List[Float32]
     var nt: Int
     var nn: Int
@@ -314,7 +313,6 @@ struct ExplainState(Movable):
         self.leaves = List[Float32]()
         self.scales = List[Float32]()
         self.cover = List[Int32]()
-        self.takes_missing = False
         self.sides = List[UInt8]()
         self.ev32 = List[Float32]()
         self.nt = 0
@@ -494,8 +492,7 @@ def _node_counts(model: Int, block: Int) raises -> List[Int32]:
 
 def _missing_sides(model: Int) raises -> List[UInt8]:
     """The model's missing sides (ensemble/forest_member_flags.mojo FM_BLOCK_MISSING_LEFT), one uint8 a node; empty for
-    a forest made from its arrays without node counts, which holds none (its member answers AttributeError). Once per
-    construction."""
+    a model whose fit held no NaN, which holds none (its member answers AttributeError). Once per construction."""
     var b = _Block()
     try:
         b = _export(model, FM_BLOCK_MISSING_LEFT)
@@ -512,19 +509,14 @@ def _missing_sides(model: Int) raises -> List[UInt8]:
 
 
 def _by_sides(s: ExplainState, x: Int, rows: Int) raises -> Bool:
-    """Whether these rows are explained in the imported form because they hold a NaN: a tree or forest sends it to the
-    side its node stores, which the flat kernels (every value that is not <= the threshold goes right) do not read and
-    the imported form's do. One scan of the rows, across the host cores; no scan for a DART model."""
-    if not s.takes_missing or rows < 1:
+    """Whether these rows are explained in the imported form because they hold a NaN: a tree or forest whose fit held one
+    sends it to the side its node stores, which the flat kernels (every value that is not <= the threshold goes right)
+    do not read and the imported form's do. Such a model's rows alone are looked over, across the host cores; a model
+    that holds no sides (its fit saw no NaN, or a DART model) is explained as its own walk reads X: one length test."""
+    if len(s.sides) < s.nn or len(s.sides) == 0 or rows < 1:
         return False
     var words = _F32P(unsafe_from_address=x)
-    if host_all_finite_f32(words, rows * s.d) or not _any_nan(words, rows * s.d):
-        return False
-    if len(s.sides) < s.nn:
-        raise Error("ValueError: TreeExplainer: X contains NaN and this model holds no missing sides to send a missing"
-            + " value by (it was made from its arrays without n_node_samples): fit the model again, or impute the"
-            + " missing values")
-    return True
+    return not host_all_finite_f32(words, rows * s.d) and _any_nan(words, rows * s.d)
 
 
 def _any_nan(words: _F32P, count: Int) -> Bool:
@@ -548,7 +540,6 @@ def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
     s.quesval = _f32(_export(s.model, _FM_QUESVAL), "quesval")
     s.left = _i32(_export(s.model, _FM_LEFT), "left_child")
     s.leaves = _f32(_export(s.model, _FM_LEAVES), "leaves")
-    s.takes_missing = True
     s.sides = _missing_sides(s.model)
     var count = len(s.offsets) - 1
     if count < 1 or count != Int(scalars[1]):
@@ -1221,6 +1212,8 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s.operation, Int(s.bg.unsafe_ptr()),
                            s.nb, s.d, s.k, s.parallel, s.wide, MEMBER_ROUTE_COLUMN_HOST, s.glue,
                            Int(s.labels.unsafe_ptr()) if len(s.labels) > 0 else 0, len(s.labels), s.ints)
+    if s.bg_nan:
+        handle.call.flags |= MEMBER_X_NONFINITE
     agn_expected_run(s.glue, handle.explained(), s.nb, s.k, s.logit, Int(s.ev64.unsafe_ptr()))
     _ = handle^
     _ = plan.family  # read by address through the RUN above
@@ -1678,6 +1671,8 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
                                Int(x.unsafe_ptr()), n, d, k, s[].parallel, s[].wide, MEMBER_ROUTE_COLUMN_HOST,
                                s[].glue, Int(s[].labels.unsafe_ptr()) if len(s[].labels) > 0 else 0,
                                len(s[].labels), s[].ints, handed, together, out_handed)
+        if by_member:
+            handle.call.flags |= MEMBER_X_NONFINITE  # its rows are of an X found to hold a NaN: the model looks them over
         if s[].kind == EXPLAIN_KIND_KERNEL:
             agn_kernel_values_run(s[].glue, req, ns, Int(s[].ev64.unsafe_ptr()), s[].logit, linear_at,
                                   s[].model_link, handle)
