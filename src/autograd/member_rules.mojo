@@ -348,11 +348,14 @@ def member_rule_words(name: String) raises -> String:
     if net.byte_length() > 0:
         return net^
     if name.startswith("GaussianProcessRegressor."):  # audit w1100b
-        return String(". The rule of its predict serves X, for a process fitted on detached tensors. Its fit ends where the log "
-                      + "marginal likelihood's gradient in the kernel's hyper-parameters is 0, so they move with the data by "
-                      + "that likelihood's second derivatives, which are made of the kernels' own second derivatives in "
-                      + "their hyper-parameters, and no kernel of the library answers those (eval_gradient=True answers the "
-                      + "first): fit it on detached tensors. KernelRidge has the gradient through a fit whose kernel is held")
+        # (lane w1106d: the mean through the fit, autograd/member_rules_process.mojo)
+        return String(". The rule of its predict serves X, and, for a process fitted by fit(X, y) on tensors that require "
+                      + "a gradient, the training rows and targets too: through the dual coefficients and, by the implicit "
+                      + "function theorem where the log marginal likelihood's gradient is 0, through the kernel's fitted "
+                      + "numbers, for a kernel made of RBF, RationalQuadratic, DotProduct, ConstantKernel and WhiteKernel "
+                      + "by sums and products. Another kernel's second derivatives in its numbers are not stated (Matern, "
+                      + "ExpSineSquared, a power, a pairwise kernel): fit it on detached tensors. The deviation and the "
+                      + "covariance predict answers beside the mean have no rule")
     var series = member_series_words(name)  # lane w1106d: a forecaster's methods, with a rule or without
     if series.byte_length() > 0:
         return series^

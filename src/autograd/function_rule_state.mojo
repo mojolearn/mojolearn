@@ -13,6 +13,9 @@ vector-Jacobian product of that program, step by step from its answer. No finite
   a function of linalg       its own rule (fn_linalg_rule, fn_linalg2_rule); logm, fractional_matrix_power: `_pull_matrix_function`
   a filter, a transform,     their own (fn_linear_rule, fn_maps_rule)
   a map of the maps' table
+  linalg.solve of two        its adjoint, one more solve with the transpose, written as a step of `_pull_node` (lane w1106d):
+  matrices, written by       the one call whose adjoint is made of forms of this module alone, so that a statement with it
+  `RuleProgram.call`         can be differentiated twice (the second derivatives of a fit's objective)
 
 HOW A FAMILY USES IT.
     for side in range(2):                       # the backward, then the guard's
@@ -71,7 +74,7 @@ from autograd.function_rules_maps import (
 )
 from autograd.function_rules_quantiles import fn_quantile_find, fn_quantile_programs
 from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
-from autograd.function_node import FnGuard
+from autograd.function_node import FnGuard, OPS_FUNCTION
 from core.member_schema_types import SchemaValue
 
 # the session's operation codes (autograd/ops_api.mojo OPS_*, session_ops_extra.mojo; not imported: ops_api imports the rules)
@@ -719,10 +722,58 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
             shape = rn_broadcast(shape, p.shapes[args[j]])
         var d = _add_at(p, p.dims(a), places, shape.dims(), g)
         _meet(p, moves, grads, a, d)
+    elif code == OPS_FUNCTION and _plain_solve(p, ints, args):
+        # THE LIBRARY'S SOLVE AS A STEP (lane w1106d): X = solve(A, B) of two matrices, written by `RuleProgram.call`
+        # itself (a call a statement lists is `_pull_call`'s, as before). dX = A^-1 dB - A^-1 dA X, so the gradient of B
+        # is A^-T g, one more solve with the transpose, and the gradient of A is minus that times X'. Every step written
+        # here is a form of this function, so a statement with a solve can be differentiated twice (the second
+        # derivatives of an objective: autograd/member_rules_series.mojo, member_rules_process.mojo)
+        var turned = p.transpose(a)
+        var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+        var right = p.call(String("linalg.solve"), [turned, g], members, p.dims(args[1]))
+        _meet(p, moves, grads, args[1], right)
+        if moves[a]:
+            var across = p.transpose(v)
+            var product = p.matmul(right, across)
+            var less = p.scale(product, Float32(-1))
+            _meet(p, moves, grads, a, less)
     else:
         # a step this module has no adjoint of: the node has NO RULE (it is refused in words when a backward needs it),
         # never a gradient of 0 and never an error of the call that records it (audit w1106a)
         raise Error(STATED_NO_RULE + "the session's operation " + String(code) + " inside a formula")
+
+
+def _plain_solve(p: RuleProgram, ints: List[Int], args: List[Int]) -> Bool:
+    """Whether a function node's words (autograd/function_node.mojo `fn_words_of`: a format word, two words of its key,
+    the path's byte count and bytes, then the arguments' the same way) are linalg.solve of exactly the arrays a and b, in
+    that order, with nothing else but the device a rule's calls carry, and both are matrices: the one form of a solve
+    `_pull_node` has the adjoint of (lane w1106d). Read when a rule is bound; a few dozen byte compares."""
+    if len(args) != 2 or p.rank(args[0]) != 2 or p.rank(args[1]) != 2:
+        return False
+    var path = String("linalg.solve")
+    var n = path.byte_length()
+    if len(ints) < 5 + n or ints[3] != n or not _words_are(ints, 4, path):
+        return False
+    var marks = String("{") + rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+    var m = marks.byte_length()
+    var at = 4 + n
+    if ints[at] < m + 1 or not _words_are(ints, at + 1, marks):
+        return False
+    # (what follows the two arrays: the closing brace, or the device member `RuleProgram.tail` adds and nothing else)
+    if ints[at] == m + 1:
+        return _words_are(ints, at + 1 + m, String("}"))
+    return _words_are(ints, at + 1 + m, String(", \"device\": \""))
+
+
+def _words_are(ints: List[Int], at: Int, text: String) -> Bool:
+    """Whether the words from `at` on are the bytes of `text`, one a word."""
+    var view = text.as_bytes()
+    if at < 0 or len(ints) < at + len(view):
+        return False
+    for i in range(len(view)):  # small-loop(a few bytes of a node's description)
+        if ints[at + i] != Int(view[i]):
+            return False
+    return True
 
 
 def _reduced_axes(p: RuleProgram, a: Int, ints: List[Int]) -> List[Int]:

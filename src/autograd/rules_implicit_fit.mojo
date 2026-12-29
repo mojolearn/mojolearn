@@ -145,6 +145,7 @@ from autograd.member_rule_kit import (
     MR_SIGMOID, MR_EXP, MR_CUMSUM,
 )
 from autograd.member_rules_kernels import PairKernel, pair_kernel_value, pair_kernel_pull
+from autograd.member_rules_process import process_fit_rule  # lane w1106d
 
 #: what the fit was given, beside autograd/member_rules_fit.mojo MEMBER_FIT_* (0 anything else, 1 X, 2 X and y): X and a
 #: y of integer words, a classifier's labels; X, y and sample_weight; X, labels and sample_weight. The tensors are the
@@ -174,6 +175,7 @@ ElasticNet|elastic|alpha,l1_ratio,fit_intercept,positive
 KernelRidge|kernel|alpha
 SVC|margin|C,gamma,tol,class_weight
 SVR|tube|C,gamma,tol,epsilon
+GaussianProcessRegressor|process|alpha,normalize_y,optimizer
 """
 
 #: a stationary point, and the edge of an active set: the fourth root of float32's spacing, rounded down to one digit
@@ -236,6 +238,8 @@ def implicit_fit_serves(name: String, given: Int) raises -> Bool:
     if owner == "SVC":
         return given == MEMBER_FIT_XL and member == "decision_function"
     if owner == "SVR":
+        return given == _FIT_XY and member == "predict"
+    if owner == "GaussianProcessRegressor":  # lane w1106d (autograd/member_rules_process.mojo)
         return given == _FIT_XY and member == "predict"
     var attribute = member == "coef_" or member == "intercept_"
     if (owner == "Ridge" or owner == "LinearRegression") and given == _FIT_XY and not attribute:
@@ -1199,6 +1203,8 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
     var loss = columns[1].copy()
     if loss == "margin" or loss == "tube":  # (audit w1100b; C given as a tensor has no rule: `implicit_fit_serves`)
         return _machine_rule(call, r, x, state, loss == "tube")
+    if loss == "process":  # lane w1106d: the kernel's fitted numbers move with the data (member_rules_process.mojo)
+        return process_fit_rule(call, r, x, state)
     # THE STRENGTH GIVEN AS A TENSOR (module note THE REGULARISATION): the one setting this rule reads, C or alpha, by
     # its mark "@set:<name>", whose number is its place among the tensors behind the node's own inputs
     var base = given
