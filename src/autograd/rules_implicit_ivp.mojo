@@ -69,14 +69,17 @@ and set of shapes; nothing here runs per call or per element. A call that asks n
 the solver's own statements and bits are untouched. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import JsonDoc, JSON_OBJECT, json_parse, json_kind
 from core.verify_c import verify_c_function_find
-from autograd.function_rule_kit import RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE
+from autograd.function_node import FN_KEPT_NUMBER
+from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE
 from autograd.function_rules_solvers import (
-    FN_RULE_SOLVE_IVP, fn_solver_rule, _Asks, _asks, _Tableau, _weights_matrix, _terms, _ask_jacobian, _made,
-    _refuse_always, _program_of, _absent, _truth, _text_is, _named_only, _output_named, _ROW_HEAD, _ROW_END, _ROW_START,
-    _ROW_LENGTH, _POINT_WORDS,
+    FN_RULE_SOLVE_IVP, FN_RULE_ODEINT, fn_solver_rule, _Asks, _asks, _Tableau, _weights_matrix, _terms, _ask_jacobian,
+    _made, _refuse_always, _program_of, _absent, _truth, _text_is, _named_only, _output_named, _inverse_of, _ROW_HEAD,
+    _ROW_END, _ROW_START, _ROW_LENGTH, _POINT_WORDS,
 )
+from autograd.rules_adjoint_ivp import ivp_adjoint_rule, odeint_adjoint_rule
 
-comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant: call integrate.solve_ivp with dense_output=True, so that it answers its steps (ts, interpolants)"
+comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant, and this call kept no step (an integration of no length, or a batch of states): there is no stage to read"
+comptime _MULTISTEP_WORDS = "a method that steps by a formula of several steps ('BDF', 'LSODA') changes the formula's order as it goes, so the derivative of their steps has no fixed form to replay and adjoint='discrete' has none for them: leave adjoint at None or ask adjoint='continuous', the adjoint equations integrated backward by the same method; the discrete adjoint is that of 'RK45', 'RK23', 'DOP853' and 'Radau'"
 
 # The formula's numbers, each a float32 word made at compile time from float64 (S = 6^(1/2)), as the solver makes its own
 # c and P (pkpd/ode_bodies.mojo _RD_C0, _RD_C1, _RD_P*: the same expressions, the same words). A is not a number of the
@@ -160,11 +163,112 @@ def _interpolant() -> _Tableau:
     return t^
 
 
+def _increments(mut p: RuleProgram, rows: Int, n: Int) raises -> List[Int]:
+    """The stage increments of every step, a row a step, one value a stage: Z_s = q1 c_s + q2 c_s^2 + q3 c_s^3, off the
+    steps' rows (module note WHERE THE STAGES COME FROM). One body for the backward and for the condition."""
+    var q1 = p.narrow(rows, 1, _ROW_HEAD + n, n)
+    var q2 = p.narrow(rows, 1, _ROW_HEAD + 2 * n, n)
+    var q3 = p.narrow(rows, 1, _ROW_HEAD + 3 * n, n)
+    var increments = List[Int]()
+    for s in range(3):  # small-loop(the three stages)
+        var linear = p.scale(q1, _radau_c(s, 1))
+        var square = p.scale(q2, _radau_c(s, 2))
+        var cubic = p.scale(q3, _radau_c(s, 3))
+        var lower = p.add(linear, square)
+        var whole = p.add(lower, cubic)
+        increments.append(whole)
+    return increments^
+
+
+def _stage_question(mut p: RuleProgram, made: String, increment: Int, state: Int, t_here: Int, h: Int, theta: Int,
+                    n: Int, k: Int, j: Int, s: Int, mut z: Int) raises -> Int:
+    """The question at stage s of step j: the program's value and exact Jacobian at (t_j + c_s h, y_j + Z_s, theta), the
+    node whose outputs `fun` and `jac` are read; into `z` the stage's increment, (n,). `state`, `t_here`, `h`: the
+    step's start, its time and its length, made once per step by the caller."""
+    var z_row = p.narrow(increment, 0, j, 1)
+    z = p.reshape(z_row, [n])
+    var point = p.add(state, z)
+    var part = p.scale(h, _radau_c(s, 1))
+    var tau = p.add(t_here, part)
+    var parts: List[Int] = [tau, point]
+    if k > 0:
+        parts.append(theta)
+    var joined = p.join(parts, 0)
+    return _ask_jacobian(p, made, joined, -1)
+
+
+def _step_matrix(mut p: RuleProgram, h: Int, turned_y: List[Int], unit: Int) raises -> Int:
+    """M^T of one step, (3 n, 3 n): block (i, l) = [i = l] I - h a_li Jy_i^T (module note). One body for the backward's
+    solve and for the condition."""
+    var block_rows = List[Int]()
+    for i in range(3):  # small-loop(the three stages)
+        var cells = List[Int]()
+        for l in range(3):  # small-loop(the three stages)
+            var factor = p.scale(h, _radau_a(l, i))
+            var coupled = p.mul(turned_y[i], factor)
+            var cell = -1
+            if i == l:
+                cell = p.sub(unit, coupled)
+            else:
+                cell = p.scale(coupled, Float32(-1))
+            cells.append(cell)
+        var block_row = p.join(cells, 1)
+        block_rows.append(block_row)
+    return p.join(block_rows, 0)
+
+
+def _check_steps(mut r: RuleBuild, asks: _Asks, program: String, n: Int, k: Int, steps: Int, rows_at: Int,
+                 span_at: Int, args_at: Int) raises:
+    """THE CONDITION OF THE THEOREM, met where the node runs (module note): every step's own matrix is formed in the
+    FORWARD program and inverted by autograd/function_rules_solvers.mojo `_inverse_of`, which raises where it is
+    singular, exactly or to float32's precision, or not finite; the session lists that as the reason and refuses a
+    backward in words before it writes a gradient (autograd/ops_api.mojo `_function_graph_bound`,
+    `fn_solver_failed`). Nothing of it is kept: the backward forms each matrix again for its one solve."""
+    var made = _made(String(""), program)
+    var rows = r.forward.output(r.n, rows_at, [steps, _ROW_HEAD + 4 * n])
+    var ends = r.forward.line(span_at)
+    var t_first = r.forward.narrow(ends, 0, 0, 1)
+    var t_last = r.forward.narrow(ends, 0, 1, 1)
+    var span = r.forward.sub(t_last, t_first)
+    var toward = r.forward.sign(span)
+    var start_column = r.forward.narrow(rows, 1, _ROW_START, 1)
+    var row_starts = r.forward.reshape(start_column, [steps])
+    var length_column = r.forward.narrow(rows, 1, _ROW_LENGTH, 1)
+    var row_lengths = r.forward.reshape(length_column, [steps])
+    var elapsed = r.forward.mul(row_starts, toward)
+    var step_starts = r.forward.add(t_first, elapsed)
+    var step_lengths = r.forward.mul(row_lengths, toward)
+    var starts = r.forward.narrow(rows, 1, _ROW_HEAD, n)
+    var increments = _increments(r.forward, rows, n)
+    var unit = r.forward.pattern(n, RULE_EQ)
+    var theta = -1
+    if k > 0:
+        theta = r.forward.line(args_at)
+    for j in range(steps):  # driver-loop: over the solver's steps (program building, once per binding)
+        var t_here = r.forward.narrow(step_starts, 0, j, 1)
+        var h = r.forward.narrow(step_lengths, 0, j, 1)
+        var row = r.forward.narrow(starts, 0, j, 1)
+        var state = r.forward.reshape(row, [n])
+        var turned_y = List[Int]()
+        for s in range(3):  # small-loop(the three stages)
+            var z = -1
+            var asked = _stage_question(r.forward, made, increments[s], state, t_here, h, theta, n, k, j, s, z)
+            var jac = r.forward.output(asked, asks.jac, [n, 1 + n + k])
+            var jac_y = r.forward.narrow(jac, 1, 1, n)
+            var jac_y_turned = r.forward.transpose(jac_y)
+            turned_y.append(jac_y_turned)
+        var system = _step_matrix(r.forward, h, turned_y, unit)
+        _ = _inverse_of(r.forward, system, 3 * n)
+
+
 def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
     """A solver's rule written into `r`: integrate.solve_ivp with method 'Radau' here (module note), every other solver
     rule and method autograd/function_rules_solvers.mojo `fn_solver_rule`, with what it was given. Once per node, output
     and set of shapes."""
-    if rule != FN_RULE_SOLVE_IVP or arguments.find("\"Radau\"") < 0:
+    var odeint = rule == FN_RULE_ODEINT
+    if not odeint and (rule != FN_RULE_SOLVE_IVP
+                       or (arguments.find("\"Radau\"") < 0 and arguments.find("\"BDF\"") < 0
+                           and arguments.find("\"LSODA\"") < 0 and arguments.find("\"adjoint\"") < 0)):
         return fn_solver_rule(rule, call, r, arguments, extent)
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=max(arguments.byte_length(), 1))
@@ -172,8 +276,17 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     for i in range(len(view)):  # small-loop(the arguments' JSON bytes, once per binding)
         raw.append(view[i])
     var root = json_parse(doc, raw)
-    if json_kind(doc, root) != JSON_OBJECT or not _text_is(doc, root, "method", String("Radau")):
-        return fn_solver_rule(rule, call, r, arguments, extent)  # (the word stood in another argument)
+    if json_kind(doc, root) != JSON_OBJECT:
+        return False if odeint else fn_solver_rule(rule, call, r, arguments, extent)
+    # WHICH ADJOINT (autograd/rules_adjoint_ivp.mojo WHICH METHODS, AND WHEN)
+    var radau = _text_is(doc, root, "method", String("Radau"))
+    var multistep = _text_is(doc, root, "method", String("BDF")) or _text_is(doc, root, "method", String("LSODA"))
+    var continuous = _text_is(doc, root, "adjoint", String("continuous"))
+    var discrete = _text_is(doc, root, "adjoint", String("discrete"))
+    if not odeint and not continuous and not radau and not multistep:
+        if not discrete and not _absent(doc, root, "adjoint"):
+            return False  # (a word that names no adjoint; the function's own admission has refused it)
+        return fn_solver_rule(rule, call, r, arguments, extent)  # (an explicit method's discrete adjoint)
     for i in range(len(call.in_shapes)):  # small-loop(the node's inputs)
         if call.in_ids[i]:
             return False
@@ -181,6 +294,13 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     if asks.fun < 0 or asks.jac < 0:
         return False
     r.forward.tail = r.backward.tail.copy()
+    if odeint:
+        return odeint_adjoint_rule(call, r, doc, root)
+    if continuous or (multistep and not discrete):
+        return ivp_adjoint_rule(call, r, doc, root, asks)
+    if multistep:
+        _refuse_always(r, String(_MULTISTEP_WORDS))
+        return True
     return _radau(call, r, doc, root, asks, extent)
 
 
@@ -209,8 +329,12 @@ def _radau(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Ask
     if not (r.wants(y0_at) or r.wants(args_at) or r.wants(span_at) or r.wants(eval_at)):
         return True
     var dense = eval_at >= 0
-    var rows_at = _output_named(solver, String("interpolants"))
-    if extent <= 0 or rows_at < 0 or not _truth(doc, root, "dense_output"):
+    # the steps' rows: the call's own `interpolants` under dense_output=True, else the output it kept for this node
+    # (module note WHERE THE STAGES COME FROM)
+    var rows_at = FN_KEPT_NUMBER
+    if _truth(doc, root, "dense_output"):
+        rows_at = _output_named(solver, String("interpolants"))
+    if extent <= 0 or rows_at < 0:
         _refuse_always(r, String(_STAGES_WORDS))
         return True
     var steps = extent
@@ -224,6 +348,7 @@ def _radau(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Ask
         var same = r.guard.compare(RULE_EQ, first, last)
         r.refuse_if(same, String(_POINT_WORDS))
     var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
+    _check_steps(r, asks, program, n, k, steps, rows_at, span_at, args_at)
     var rows = r.keep_output(rows_at, [steps, _ROW_HEAD + 4 * n])
     var requested = -1
     if dense:
@@ -266,18 +391,7 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, program: String, n: I
     var step_starts = r.backward.add(t_first, elapsed)
     var step_lengths = r.backward.mul(row_lengths, toward)
     var starts = r.backward.narrow(rows, 1, _ROW_HEAD, n)   # y_j, a row a step
-    # the stage increments of every step, a row a step: Z_s = q1 c_s + q2 c_s^2 + q3 c_s^3
-    var q1 = r.backward.narrow(rows, 1, _ROW_HEAD + n, n)
-    var q2 = r.backward.narrow(rows, 1, _ROW_HEAD + 2 * n, n)
-    var q3 = r.backward.narrow(rows, 1, _ROW_HEAD + 3 * n, n)
-    var increments = List[Int]()
-    for s in range(3):  # small-loop(the three stages)
-        var linear = r.backward.scale(q1, _radau_c(s, 1))
-        var square = r.backward.scale(q2, _radau_c(s, 2))
-        var cubic = r.backward.scale(q3, _radau_c(s, 3))
-        var lower = r.backward.add(linear, square)
-        var whole = r.backward.add(lower, cubic)
-        increments.append(whole)
+    var increments = _increments(r.backward, rows, n)
     var unit = r.backward.pattern(n, RULE_EQ)
     var seeds = -1      # t_eval None: the gradient of a step's end state a row
     var lam = 0
@@ -355,16 +469,8 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, program: String, n: I
         var in_time = List[Int]()     # Jt_l, (n, 1)
         var moved = List[Int]()       # Z_l, (n, 1)
         for s in range(3):  # small-loop(the three stages)
-            var z_row = r.backward.narrow(increments[s], 0, j, 1)
-            var z = r.backward.reshape(z_row, [n])
-            var point = r.backward.add(state, z)
-            var part = r.backward.scale(h, _radau_c(s, 1))
-            var tau = r.backward.add(t_here, part)
-            var parts: List[Int] = [tau, point]
-            if k > 0:
-                parts.append(theta)
-            var joined = r.backward.join(parts, 0)
-            var asked = _ask_jacobian(r.backward, made, joined, -1)
+            var z = -1
+            var asked = _stage_question(r.backward, made, increments[s], state, t_here, h, theta, n, k, j, s, z)
             var slope = r.backward.output(asked, asks.fun, [n])            # K_l
             var jac = r.backward.output(asked, asks.jac, [n, 1 + n + k])    # by t, by y, by theta
             var jac_y = r.backward.narrow(jac, 1, 1, n)
@@ -382,22 +488,7 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, program: String, n: I
             if sloped:
                 var z_column = r.backward.reshape(z, [n, 1])
                 moved.append(z_column)
-        # M^T, (3 n, 3 n): block (i, l) = [i = l] I - h a_li Jy_i^T
-        var block_rows = List[Int]()
-        for i in range(3):  # small-loop(the three stages)
-            var cells = List[Int]()
-            for l in range(3):  # small-loop(the three stages)
-                var factor = r.backward.scale(h, _radau_a(l, i))
-                var coupled = r.backward.mul(turned_y[i], factor)
-                var cell = -1
-                if i == l:
-                    cell = r.backward.sub(unit, coupled)
-                else:
-                    cell = r.backward.scale(coupled, Float32(-1))
-                cells.append(cell)
-            var block_row = r.backward.join(cells, 1)
-            block_rows.append(block_row)
-        var system = r.backward.join(block_rows, 0)
+        var system = _step_matrix(r.backward, h, turned_y, unit)
         # the seeds of the stage increments, (3 n, 1): lam_{j+1} on Z_3, and what the requested times give each stage
         var seed_parts = List[Int]()
         for s in range(3):  # small-loop(the three stages)

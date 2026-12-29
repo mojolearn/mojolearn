@@ -129,11 +129,11 @@ the one from below (from above, one more step of no length would follow).
     the exact derivative of the numbers those steps answer, up to rounding.
   THE IMPLICIT METHODS. 'Radau' has its rule in autograd/rules_implicit_ivp.mojo (lane w1100): each step by the implicit
     function theorem on its own stage equations, one linear solve with the transpose of the step's matrix, the stages
-    read off the step's interpolant (dense_output=True); its note says what that derivative is and is not. BDF AND
-    LSODA HAVE NO RULE, IN WORDS: they carry an order and a history of differences from step to step, which the node
-    does not answer, and answering it would cost every ordinary call. The derivative of the answer cannot be replayed,
-    and nothing approximate is given under the name: the guard refuses the backward, naming the method and those that
-    are served.
+    read off the step's interpolant, which the solve keeps for a recording node; its note says what that derivative is
+    and is not. 'BDF' AND 'LSODA' (and integrate.odeint, and any method under adjoint='continuous') have the CONTINUOUS
+    ADJOINT, autograd/rules_adjoint_ivp.mojo: the adjoint equations integrated backward by the same method; its note
+    says why their steps have no discrete rule and what accuracy the continuous one has. None of the three comes to
+    `_solve_ivp` below.
   BACKWARD: every stage i of a step has a seed u_i, the gradient of the loss in h K_i: b_i lam_{j+1}, plus (t_eval)
     what the requested times inside the step give it. Then the gradient of theta gains sum_i (d(h K_i)/dtheta)^T u_i,
     lam_j = g_j + lam_{j+1} + sum_i (d(h K_i)/dy_j)^T u_i, and the gradient of y0 is lam_0.
@@ -206,7 +206,10 @@ comptime FN_RULE_MINIMIZE = 8881
 comptime FN_RULE_LEAST_SQUARES = 8882
 comptime FN_RULE_CURVE_FIT = 8883
 comptime FN_RULE_SOLVE_IVP = 8884
-comptime FN_RULE_SOLVERS_LAST = 8884
+#: lane w1100 (audit w1100a): integrate.odeint, by the continuous adjoint (autograd/rules_adjoint_ivp.mojo); 8885 was no
+#: rule's (the metrics begin at 8886)
+comptime FN_RULE_ODEINT = 8885
+comptime FN_RULE_SOLVERS_LAST = 8885
 comptime _NO_RULE = -1
 
 #: near a bound: within the square root of float32's spacing, 2^-23, of 1 + |x| (module note BOUNDS). A cost is flat to
@@ -261,6 +264,8 @@ def fn_solver_rule_find(name: String) -> Int:
         return FN_RULE_CURVE_FIT
     if name == "integrate.solve_ivp":
         return FN_RULE_SOLVE_IVP
+    if name == "integrate.odeint":
+        return FN_RULE_ODEINT
     return _NO_RULE
 
 
@@ -1759,14 +1764,9 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     var of_eval = r.wants(eval_at)
     if not (r.wants(y0_at) or r.wants(args_at) or of_span or of_eval):
         return True
-    if method == "Radau" or method == "BDF" or method == "LSODA":
-        # (lane w1100: 'Radau' has its rule, autograd/rules_implicit_ivp.mojo, and does not come here)
-        _refuse_always(r, String("method '") + method + "' steps by a formula of several steps, whose history of "
-                       + "differences, order and rescalings the solve does not answer, so the derivative of its steps "
-                       + "cannot be replayed; backward goes through 'RK45', 'RK23' and 'DOP853', whose steps are "
-                       + "differentiated exactly, and through 'Radau' called with dense_output=True, each step by the "
-                       + "implicit function theorem on its own stage equations")
-        return True
+    # (lane w1100, audit w1100a: 'Radau', 'BDF' and 'LSODA' never come here: autograd/rules_implicit_ivp.mojo
+    # `fn_implicit_solver_rule` takes them, and the words that refused them here went with that. A method that is none of
+    # the three explicit pairs has no tableau below and answers False)
     var dense = eval_at >= 0
     var table = _tableau(method, dense)
     if table.stages == 0:
@@ -2148,9 +2148,14 @@ def fn_solver_words(name: String) -> String:
         return String(". Its rule serves loss='linear' without nan_policy='omit', and gradients with respect to xdata, "
                       + "ydata, sigma, bounds_lower and bounds_upper; the answer popt carries them")
     if name == "integrate.solve_ivp":
-        return String(". Its rule serves one state y0 without events, by 'RK45', 'RK23' or 'DOP853', or by 'Radau' with "
-                      + "dense_output=True, and gradients with respect to y0, args, t_span and t_eval; the answer y "
-                      + "carries them")
+        return String(". Its rule serves one state y0 without events, by every method (adjoint=None: the exact derivative "
+                      + "of the steps of 'RK45', 'RK23', 'DOP853' and 'Radau', the continuous adjoint of 'BDF' and "
+                      + "'LSODA'; adjoint='continuous': the continuous adjoint of any, with rtol and atol given as "
+                      + "numbers), and gradients with respect to y0, args, t_span and t_eval; the answer y carries them")
+    if name == "integrate.odeint":
+        return String(". Its rule serves the continuous adjoint, with rtol and atol given as numbers or None and "
+                      + "without a band, tcrit, hmin, order limits or full_output, and gradients with respect to y0 and "
+                      + "args; the answer y carries them")
     return String("")
 
 
