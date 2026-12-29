@@ -4,14 +4,15 @@
 \title{1-D max pooling layer, as PyTorch's nn.MaxPool1d}
 \description{1-D max pooling layer, as PyTorch's nn.MaxPool1d. The estimator MaxPool1d of the mojolearn core.}
 \usage{
-max_pool1d(kernel_size, stride = NULL, padding = 0, dilation = 1, ..., ceil_mode = FALSE,
-    input_shape = NULL, numeric_mode = NULL, device = NULL)
+max_pool1d(kernel_size, stride = NULL, padding = 0, dilation = 1, return_indices = FALSE,
+    ceil_mode = FALSE, ..., input_shape = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel_size}{The window length (required).}
 \item{stride}{The step between windows; None is kernel_size (default NULL).}
 \item{padding}{Implicit padding on both ends (default 0).}
 \item{dilation}{The spacing between window taps (default 1).}
+\item{return_indices}{Must be False: `indices_` holds the winners of the last forward (default FALSE).}
 \item{ceil_mode}{Round the output size up (default FALSE).}
 \item{input_shape}{(C, 1, L) of the rows transform takes (default NULL).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

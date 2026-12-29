@@ -5,20 +5,28 @@
 \description{Doubly robust (AIPW) learner with cross-fitting for a treatment of two or more values; its final CATE model is the least-squares regression of the pseudo-outcome on X, one for each treatment over the control (econml's DRLearner). The estimator DRLearner of the mojolearn core.}
 \usage{
 dr_learner(..., model_propensity = "auto", model_regression = "auto", model_final = NULL,
-    featurizer = NULL, min_propensity = 1e-06, categories = "auto", cv = 2,
-    mc_iters = NULL, mc_agg = "mean", random_state = NULL, device = NULL)
+    discrete_outcome = FALSE, multitask_model_final = FALSE, featurizer = NULL,
+    min_propensity = 1e-06, trimming_threshold = NULL, categories = "auto", cv = 2,
+    mc_iters = NULL, mc_agg = "mean", random_state = NULL, allow_missing = FALSE,
+    use_ray = FALSE, ray_remote_func_options = NULL, device = NULL)
 }
 \arguments{
 \item{model_propensity}{Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). A fit with sample_weight needs a classifier that takes it (default "auto").}
 \item{model_regression}{Any regressor, a pipeline or a search included; a copy of it is fitted on each arm's outcome. 'auto' and None are LinearRegression(). A fit with sample_weight needs a regressor that takes it (default "auto").}
 \item{model_final}{The regressor of the pseudo-outcome on X (or on the featurizer's answer), any regressor of the library, fitted with its own parameters; effect(X) is its prediction. In a fit without X it reads one column of zeros, and effect() is its one prediction. None is the least-squares regression, whose coefficients coef_ and intercept_ hold; with another model coef_ is None and intercept_ NaN (default NULL).}
+\item{discrete_outcome}{Must be False: `model_regression` is a regressor of the outcome (a binary Y is given as 0 and 1) (default FALSE).}
+\item{multitask_model_final}{Must be False: each treatment over the control has its own copy of `model_final` (default FALSE).}
 \item{featurizer}{A transformer fitted on X alone: the final model reads its answer in the place of X, in fit and in effect(X). The nuisance models read X itself. A fit without X does not use it (default NULL).}
 \item{min_propensity}{Propensities are clipped to [min_propensity, 1 - min_propensity] (default 1e-06).}
+\item{trimming_threshold}{Must be None: no row is left out (`min_propensity` clips the propensities) (default NULL).}
 \item{categories}{The values of the treatment, two or more numbers, the control's first: each other treatment has its own estimate over the control, and T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's (default "auto").}
 \item{cv}{Number of cross-fitting folds (default 2).}
 \item{mc_iters}{How many times the cross-fitting is made, each on folds of its own; None and 0 are once. Each row's nuisance values and its doubly robust outcome under each treatment are then made one by mc_agg, and the pseudo-outcome is their difference. propensity_, mu0_, mu1_ and pseudo_outcome_ hold the averages, folds_ the first folds (default NULL).}
 \item{mc_agg}{'mean' or 'median': how each row's values of the mc_iters iterations are made one (default "mean").}
 \item{random_state}{Seed of the fold assignment; None uses 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{allow_missing}{Must be False: X and W must be finite (default FALSE).}
+\item{use_ray}{Must be False: the fits run on this installation's device (default FALSE).}
+\item{ray_remote_func_options}{Must be None: the fits run on this installation's device (default NULL).}
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

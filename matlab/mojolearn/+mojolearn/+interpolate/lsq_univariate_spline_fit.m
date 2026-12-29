@@ -9,6 +9,7 @@ function varargout = lsq_univariate_spline_fit(varargin)
 %     xb: The first end of the interval (the first item of Python's bbox); None is x[0] (float|None, default null).
 %     xe: Its last end (the second item of Python's bbox); None is x[-1] (float|None, default null).
 %     k: The degree, 1 to 5 (int, default 3).
+%     check_finite: Accepted for SciPy's signature: an infinity or NaN in the data is refused either way (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: t, c, k, residual
 %     t: The knots, the ends k + 1 times.

@@ -1,5 +1,5 @@
 classdef Session < mojolearn.Model
-%SESSION  Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
+%SESSION  Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
 %
 %   m = mojolearn.Session(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -3680,15 +3680,15 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = copy_(obj, varargin)
-            %COPY_  The Python method copy (keywords: x). A new tensor holding a copy of `x`'s values; gradients flow back to `x`. Its core name is `copy`.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %COPY_  The Python method copy (keywords: input). A new tensor holding a copy of `input`'s values; gradients flow back to `input`. Its core name is `copy`.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('copy', varargin{:});
         end
 
         function varargout = detach(obj, varargin)
-            %DETACH  The Python method detach (keywords: x). A new tensor with `x`'s values that is cut from the graph: no gradient flows back through it.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %DETACH  The Python method detach (keywords: input). A new tensor with `input`'s values that is cut from the graph: no gradient flows back through it.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('detach', varargin{:});
         end
@@ -3737,58 +3737,58 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = relu(obj, varargin)
-            %RELU  The Python method relu (keywords: x). max(x, 0) elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %RELU  The Python method relu (keywords: input). max(x, 0) elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('relu', varargin{:});
         end
 
         function varargout = sigmoid(obj, varargin)
-            %SIGMOID  The Python method sigmoid (keywords: x). 1 / (1 + exp(-x)) elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SIGMOID  The Python method sigmoid (keywords: input). 1 / (1 + exp(-x)) elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sigmoid', varargin{:});
         end
 
         function varargout = tanh(obj, varargin)
-            %TANH  The Python method tanh (keywords: x). tanh(x) elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %TANH  The Python method tanh (keywords: input). tanh(x) elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('tanh', varargin{:});
         end
 
         function varargout = exp(obj, varargin)
-            %EXP  The Python method exp (keywords: x). exp(x) elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %EXP  The Python method exp (keywords: input). exp(x) elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('exp', varargin{:});
         end
 
         function varargout = log(obj, varargin)
-            %LOG  The Python method log (keywords: x). The natural logarithm of x elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %LOG  The Python method log (keywords: input). The natural logarithm of x elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('log', varargin{:});
         end
 
         function varargout = sqrt(obj, varargin)
-            %SQRT  The Python method sqrt (keywords: x). The square root of x elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SQRT  The Python method sqrt (keywords: input). The square root of x elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sqrt', varargin{:});
         end
 
         function varargout = scale(obj, varargin)
-            %SCALE  The Python method scale (keywords: x, factor). x multiplied by the constant `factor`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SCALE  The Python method scale (keywords: input, factor). x multiplied by the constant `factor`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   factor: The constant every element is multiplied by (as float32) (float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('scale', varargin{:});
         end
 
         function varargout = transpose_(obj, varargin)
-            %TRANSPOSE_  The Python method transpose (keywords: x, a, b). x with axes `a` and `b` swapped (by default the last two). Returns a new tensor. Its core name is `transpose`.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %TRANSPOSE_  The Python method transpose (keywords: input, a, b). x with axes `a` and `b` swapped (by default the last two). Returns a new tensor. Its core name is `transpose`.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   a: The first axis to swap (negative counts from the end); the second to last by default (int, default
             %     -2).
             %   b: The second axis to swap (negative counts from the end); the last by default (int, default -1).
@@ -3797,8 +3797,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = permute(obj, varargin)
-            %PERMUTE  The Python method permute (keywords: x, dims, axes). x with its axes reordered as `axes`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %PERMUTE  The Python method permute (keywords: input, dims, axes). x with its axes reordered as `axes`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dims: The new order of the axes, one entry per axis of x (negative counts from the end): output axis k
             %     is input axis dims[k]. Required (here or as axes) (list|None, default null).
             %   axes: NumPy's name for dims (the same parameter: give one of them) (list|None, default null).
@@ -3807,8 +3807,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = reshape_(obj, varargin)
-            %RESHAPE_  The Python method reshape (keywords: x, shape). x with the same elements in row-major order and the new `shape` (one entry may be -1). Returns a new tensor. Its core name is `reshape`.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %RESHAPE_  The Python method reshape (keywords: input, shape). x with the same elements in row-major order and the new `shape` (one entry may be -1). Returns a new tensor. Its core name is `reshape`.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   shape: The new shape, one to eight ints whose product is x's element count; one entry may be -1, worked
             %     out from the others (list, required).
             %   Returns result: The new tensor, held by this session.
@@ -3827,8 +3827,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = squeeze(obj, varargin)
-            %SQUEEZE  The Python method squeeze (keywords: x, dim, axis). x without the size-1 axis `axis` (every size-1 axis when None). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SQUEEZE  The Python method squeeze (keywords: input, dim, axis). x without the size-1 axis `axis` (every size-1 axis when None). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The size-1 axis or axes to remove (negative counts from the end); an axis whose length is not 1
             %     raises. None removes every size-1 axis (int|list|None, default null).
             %   axis: NumPy's name for dim (the same parameter: give one of them) (int|list|None, default null).
@@ -3837,8 +3837,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = unsqueeze(obj, varargin)
-            %UNSQUEEZE  The Python method unsqueeze (keywords: x, dim, axis). x with a new size-1 axis inserted at `axis`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %UNSQUEEZE  The Python method unsqueeze (keywords: input, dim, axis). x with a new size-1 axis inserted at `axis`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The position of the new axis in the result, from 0 to x's rank (negative counts from the end of the
             %     result: -1 appends it). Required (here or as axis) (int|None, default null).
             %   axis: NumPy's name for dim (the same parameter: give one of them) (int|None, default null).
@@ -3847,8 +3847,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = sum(obj, varargin)
-            %SUM  The Python method sum (keywords: x, dim, keepdim, axis, keepdims). The sum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SUM  The Python method sum (keywords: input, dim, keepdim, axis, keepdims). The sum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis or axes to reduce (negative counts from the end); None reduces every axis (int|list|None,
             %     default null).
             %   keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim. None, the
@@ -3861,8 +3861,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = mean(obj, varargin)
-            %MEAN  The Python method mean (keywords: x, dim, keepdim, axis, keepdims). The mean of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %MEAN  The Python method mean (keywords: input, dim, keepdim, axis, keepdims). The mean of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis or axes to reduce (negative counts from the end); None reduces every axis (int|list|None,
             %     default null).
             %   keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim. None, the
@@ -3875,8 +3875,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = max(obj, varargin)
-            %MAX  The Python method max (keywords: x, dim, keepdim, axis, keepdims). The maximum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %MAX  The Python method max (keywords: input, dim, keepdim, axis, keepdims). The maximum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis or axes to reduce (negative counts from the end); None reduces every axis (int|list|None,
             %     default null).
             %   keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim. None, the
@@ -3889,8 +3889,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = softmax(obj, varargin)
-            %SOFTMAX  The Python method softmax (keywords: x, dim, axis). The softmax of x over `axis`: exp(x) divided by its sum over that axis. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SOFTMAX  The Python method softmax (keywords: input, dim, axis). The softmax of x over `axis`: exp(x) divided by its sum over that axis. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end); None, the default, is the last axis (torch
             %     requires dim: ours defaults to the last axis) (int|None, default null).
             %   axis: NumPy's name for dim (the same parameter: give one of them) (int|None, default null).
@@ -3899,8 +3899,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = log_softmax(obj, varargin)
-            %LOG_SOFTMAX  The Python method log_softmax (keywords: x, dim, axis). The log of the softmax of x over `axis`, computed stably as x minus its log-sum-exp. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %LOG_SOFTMAX  The Python method log_softmax (keywords: input, dim, axis). The log of the softmax of x over `axis`, computed stably as x minus its log-sum-exp. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end); None, the default, is the last axis (torch
             %     requires dim: ours defaults to the last axis) (int|None, default null).
             %   axis: NumPy's name for dim (the same parameter: give one of them) (int|None, default null).
@@ -3920,8 +3920,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = split(obj, varargin)
-            %SPLIT  The Python method split (keywords: x, sizes_or_sections, dim, axis). x cut along `axis` into pieces: equal sections when `sizes_or_sections` is an int, else pieces of the listed sizes. Returns the pieces as new tensors.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SPLIT  The Python method split (keywords: input, sizes_or_sections, dim, axis). x cut along `axis` into pieces: equal sections when `sizes_or_sections` is an int, else pieces of the listed sizes. Returns the pieces as new tensors.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   sizes_or_sections: An int: the number of equal pieces, which must divide the axis length; or a list of
             %     positive piece lengths that sum to the axis length (int|list, required).
             %   dim: The axis to work along (negative counts from the end); None, the default, is the first axis,
@@ -3944,8 +3944,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = conv2d(obj, varargin)
-            %CONV2D  The Python method conv2d (keywords: x, weight, bias, stride, padding, dilation, groups). A 2-D convolution of x (N, C, H, W) with `weight` (out, C / groups, kh, kw) and optional `bias`, with `stride`, `padding`, `dilation` and `groups` as torch.nn.functional.conv2d. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CONV2D  The Python method conv2d (keywords: input, weight, bias, stride, padding, dilation, groups). A 2-D convolution of x (N, C, H, W) with `weight` (out, C / groups, kh, kw) and optional `bias`, with `stride`, `padding`, `dilation` and `groups` as torch.nn.functional.conv2d. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   weight: The kernels, an (out_channels, C / groups, kh, kw) tensor of this session, as
             %     torch.nn.functional.conv2d takes them (int, required).
             %   bias: An optional bias tensor of this session, added to the result; None adds none (int|None, default
@@ -3965,8 +3965,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = max_pool2d(obj, varargin)
-            %MAX_POOL2D  The Python method max_pool2d (keywords: x, kernel_size, stride, padding, dilation, ceil_mode, return_indices). A 2-D max pool of x (N, C, H, W) as torch.nn.functional.max_pool2d: windows of `kernel_size` moved by `stride` (None: kernel_size), with `padding`, `dilation` and `ceil_mode`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %MAX_POOL2D  The Python method max_pool2d (keywords: input, kernel_size, stride, padding, dilation, ceil_mode, return_indices). A 2-D max pool of x (N, C, H, W) as torch.nn.functional.max_pool2d: windows of `kernel_size` moved by `stride` (None: kernel_size), with `padding`, `dilation` and `ceil_mode`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   kernel_size: The window size, at least 1: one int for every spatial axis or one per axis (int|list,
             %     required).
             %   stride: The step between windows, at least 1: one int for every spatial axis or one per axis; None uses
@@ -3987,8 +3987,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = avg_pool2d(obj, varargin)
-            %AVG_POOL2D  The Python method avg_pool2d (keywords: x, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override). A 2-D average pool of x (N, C, H, W) as torch.nn.functional.avg_pool2d: windows of `kernel_size` moved by `stride` (None: kernel_size), with `padding`, `ceil_mode`, `count_include_pad` and `divisor_override`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %AVG_POOL2D  The Python method avg_pool2d (keywords: input, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override). A 2-D average pool of x (N, C, H, W) as torch.nn.functional.avg_pool2d: windows of `kernel_size` moved by `stride` (None: kernel_size), with `padding`, `ceil_mode`, `count_include_pad` and `divisor_override`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   kernel_size: The window size, at least 1: one int for every spatial axis or one per axis (int|list,
             %     required).
             %   stride: The step between windows, at least 1: one int for every spatial axis or one per axis; None uses
@@ -4006,15 +4006,15 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = erf(obj, varargin)
-            %ERF  The Python method erf (keywords: x). The error function of x elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ERF  The Python method erf (keywords: input). The error function of x elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('erf', varargin{:});
         end
 
         function varargout = gelu(obj, varargin)
-            %GELU  The Python method gelu (keywords: x, approximate). GELU of x elementwise, exact (x * Phi(x)) or with `approximate='tanh'` the tanh approximation. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %GELU  The Python method gelu (keywords: input, approximate). GELU of x elementwise, exact (x * Phi(x)) or with `approximate='tanh'` the tanh approximation. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   approximate: 'none' for the exact GELU x * Phi(x), or 'tanh' for 0.5 * x * (1 + tanh(sqrt(2 / pi) * (x +
             %     0.044715 * x^3))); any other word raises (str, default "none").
             %   Returns result: The new tensor, held by this session.
@@ -4022,8 +4022,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = softplus(obj, varargin)
-            %SOFTPLUS  The Python method softplus (keywords: x, beta, threshold). log(1 + exp(beta * x)) / beta elementwise, and x itself where beta * x is above threshold, as torch.nn.functional.softplus(input, beta=1.0, threshold=20.0). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SOFTPLUS  The Python method softplus (keywords: input, beta, threshold). log(1 + exp(beta * x)) / beta elementwise, and x itself where beta * x is above threshold, as torch.nn.functional.softplus(input, beta=1.0, threshold=20.0). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   beta: The sharpness, positive (float, default 1.0).
             %   threshold: Above it (beta * x), the result is x itself (float, default 20.0).
             %   Returns result: The new tensor, held by this session.
@@ -4031,23 +4031,23 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = silu(obj, varargin)
-            %SILU  The Python method silu (keywords: x). x * sigmoid(x) elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SILU  The Python method silu (keywords: input). x * sigmoid(x) elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('silu', varargin{:});
         end
 
         function varargout = leaky_relu(obj, varargin)
-            %LEAKY_RELU  The Python method leaky_relu (keywords: x, negative_slope). x where x > 0, else `negative_slope` * x, elementwise, as torch.nn.functional.leaky_relu(input, negative_slope=0.01). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %LEAKY_RELU  The Python method leaky_relu (keywords: input, negative_slope). x where x > 0, else `negative_slope` * x, elementwise, as torch.nn.functional.leaky_relu(input, negative_slope=0.01). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   negative_slope: The slope for negative inputs (float, default 0.01).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('leaky_relu', varargin{:});
         end
 
         function varargout = elu(obj, varargin)
-            %ELU  The Python method elu (keywords: x, alpha). x where x > 0, else `alpha` * (exp(x) - 1), elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ELU  The Python method elu (keywords: input, alpha). x where x > 0, else `alpha` * (exp(x) - 1), elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   alpha: The scale of the negative part: the output tends to -alpha as x goes to minus infinity (float,
             %     default 1.0).
             %   Returns result: The new tensor, held by this session.
@@ -4055,8 +4055,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = hardsigmoid(obj, varargin)
-            %HARDSIGMOID  The Python method hardsigmoid (keywords: x, alpha, beta). clip(`alpha` * x + `beta`, 0, 1) elementwise, by default torch.nn.functional.hardsigmoid's relu6(x + 3) / 6 (alpha 1/6, beta 0.5); alpha=0.2 gives ONNX's HardSigmoid. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %HARDSIGMOID  The Python method hardsigmoid (keywords: input, alpha, beta). clip(`alpha` * x + `beta`, 0, 1) elementwise, by default torch.nn.functional.hardsigmoid's relu6(x + 3) / 6 (alpha 1/6, beta 0.5); alpha=0.2 gives ONNX's HardSigmoid. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   alpha: The slope of the linear part, torch's 1/6 by default (ONNX's HardSigmoid: 0.2) (float, default
             %     0.16666666666666666).
             %   beta: The offset of the linear part, its value at x = 0 (float, default 0.5).
@@ -4065,36 +4065,36 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = hardswish(obj, varargin)
-            %HARDSWISH  The Python method hardswish (keywords: x). x * relu6(x + 3) / 6 elementwise, as torch.nn.functional.hardswish. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %HARDSWISH  The Python method hardswish (keywords: input). x * relu6(x + 3) / 6 elementwise, as torch.nn.functional.hardswish. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('hardswish', varargin{:});
         end
 
         function varargout = abs(obj, varargin)
-            %ABS  The Python method abs (keywords: x). |x| elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ABS  The Python method abs (keywords: input). |x| elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('abs', varargin{:});
         end
 
         function varargout = floor(obj, varargin)
-            %FLOOR  The Python method floor (keywords: x). The largest integer not above x, elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %FLOOR  The Python method floor (keywords: input). The largest integer not above x, elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('floor', varargin{:});
         end
 
         function varargout = ceil(obj, varargin)
-            %CEIL  The Python method ceil (keywords: x). The smallest integer not below x, elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CEIL  The Python method ceil (keywords: input). The smallest integer not below x, elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('ceil', varargin{:});
         end
 
         function varargout = round(obj, varargin)
-            %ROUND  The Python method round (keywords: x, decimals). x rounded to `decimals` decimal places elementwise (the nearest integer by default), a half to the even one, as torch.round(input, *, decimals=0). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ROUND  The Python method round (keywords: input, decimals). x rounded to `decimals` decimal places elementwise (the nearest integer by default), a half to the even one, as torch.round(input, *, decimals=0). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   decimals: The decimal places, as torch: round(x * 10**decimals) / 10**decimals (a negative value rounds
             %     to tens, hundreds, ...) (int, default 0).
             %   Returns result: The new tensor, held by this session.
@@ -4102,36 +4102,36 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = sin(obj, varargin)
-            %SIN  The Python method sin (keywords: x). sin(x) elementwise, x in radians. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SIN  The Python method sin (keywords: input). sin(x) elementwise, x in radians. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sin', varargin{:});
         end
 
         function varargout = cos(obj, varargin)
-            %COS  The Python method cos (keywords: x). cos(x) elementwise, x in radians. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %COS  The Python method cos (keywords: input). cos(x) elementwise, x in radians. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('cos', varargin{:});
         end
 
         function varargout = sign(obj, varargin)
-            %SIGN  The Python method sign (keywords: x). The sign of x elementwise: -1, 0 or 1. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SIGN  The Python method sign (keywords: input). The sign of x elementwise: -1, 0 or 1. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sign', varargin{:});
         end
 
         function varargout = reciprocal(obj, varargin)
-            %RECIPROCAL  The Python method reciprocal (keywords: x). 1 / x elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %RECIPROCAL  The Python method reciprocal (keywords: input). 1 / x elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('reciprocal', varargin{:});
         end
 
         function varargout = pow(obj, varargin)
-            %POW  The Python method pow (keywords: x, exponent). x raised to `exponent` elementwise, as torch.pow(input, exponent): the exponent is a tensor of this session that broadcasts with x, or a number (`s.pow(x, 2)`, `x ** 2`). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %POW  The Python method pow (keywords: input, exponent). x raised to `exponent` elementwise, as torch.pow(input, exponent): the exponent is a tensor of this session that broadcasts with x, or a number (`s.pow(x, 2)`, `x ** 2`). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   exponent: The exponents: a tensor of this session that broadcasts with x, or a number; with a number a
             %     negative x needs an integer exponent. Where a language's tensors are integer ids (every language but
             %     Python), give a number as a floating-point value (int|float, required).
@@ -4222,8 +4222,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = logical_not(obj, varargin)
-            %LOGICAL_NOT  The Python method logical_not (keywords: x). 1 where x is zero, else 0, elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %LOGICAL_NOT  The Python method logical_not (keywords: input). 1 where x is zero, else 0, elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('logical_not', varargin{:});
         end
@@ -4245,8 +4245,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = expand(obj, varargin)
-            %EXPAND  The Python method expand (keywords: x, shape). x broadcast to `shape` (size-1 axes repeated). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %EXPAND  The Python method expand (keywords: input, shape). x broadcast to `shape` (size-1 axes repeated). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   shape: The target shape, one to eight positive ints; each axis of x must have that length or length 1
             %     (repeated to it), as NumPy broadcasting aligns them from the last axis (list, required).
             %   Returns result: The new tensor, held by this session.
@@ -4284,8 +4284,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = any(obj, varargin)
-            %ANY  The Python method any (keywords: x, dim, keepdim, axis, keepdims). 1 where any element of x along `axis` (every axis when None) is nonzero, else 0. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ANY  The Python method any (keywords: input, dim, keepdim, axis, keepdims). 1 where any element of x along `axis` (every axis when None) is nonzero, else 0. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis or axes to reduce (negative counts from the end); None reduces every axis (int|list|None,
             %     default null).
             %   keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim. None, the
@@ -4298,8 +4298,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = all(obj, varargin)
-            %ALL  The Python method all (keywords: x, dim, keepdim, axis, keepdims). 1 where every element of x along `axis` (every axis when None) is nonzero, else 0. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ALL  The Python method all (keywords: input, dim, keepdim, axis, keepdims). 1 where every element of x along `axis` (every axis when None) is nonzero, else 0. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis or axes to reduce (negative counts from the end); None reduces every axis (int|list|None,
             %     default null).
             %   keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim. None, the
@@ -4312,8 +4312,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = cumsum(obj, varargin)
-            %CUMSUM  The Python method cumsum (keywords: x, dim, exclusive, reverse, axis). The running sum of x along `axis`; `exclusive=True` leaves out each element itself and `reverse=True` runs from the end. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CUMSUM  The Python method cumsum (keywords: input, dim, exclusive, reverse, axis). The running sum of x along `axis`; `exclusive=True` leaves out each element itself and `reverse=True` runs from the end. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end). Required (here or as axis), as
             %     torch.cumsum's dim (int|None, default null).
             %   exclusive: Leave each element out of its own sum: the first result along the axis is 0 (bool, default
@@ -4325,8 +4325,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = index(obj, varargin)
-            %INDEX  The Python method index (keywords: x, indices, axes). x indexed by the integer index tensors `indices` on the axes `axes`, as advanced indexing does. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %INDEX  The Python method index (keywords: input, indices, axes). x indexed by the integer index tensors `indices` on the axes `axes`, as advanced indexing does. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   indices: One to eight tensors of integer positions (float values; a negative one counts from the end of
             %     its axis), one per indexed axis; they broadcast together as NumPy's advanced indexing does (list,
             %     required).
@@ -4337,8 +4337,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = linear(obj, varargin)
-            %LINEAR  The Python method linear (keywords: x, weight, bias, activation). x @ weight.T + bias over the last axis, as torch.nn.functional.linear, followed by the named `activation` when one is given. `weight` is (outputs, inputs), torch.nn.Linear's weight layout, and `bias` an optional (1, outputs) tensor; an (..., inputs) x gives an (..., outputs) result. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %LINEAR  The Python method linear (keywords: input, weight, bias, activation). x @ weight.T + bias over the last axis, as torch.nn.functional.linear, followed by the named `activation` when one is given. `weight` is (outputs, inputs), torch.nn.Linear's weight layout, and `bias` an optional (1, outputs) tensor; an (..., inputs) x gives an (..., outputs) result. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   weight: The weight, an (outputs, inputs) tensor of this session, torch.nn.Linear's weight layout. A
             %     weight of another shape raises (int, required).
             %   bias: An optional bias tensor of this session, added to the result; None adds none (int|None, default
@@ -4365,8 +4365,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = dropout(obj, varargin)
-            %DROPOUT  The Python method dropout (keywords: x, p, seed, counter). Inverted dropout of x: each element zeroed with probability `p`, the rest scaled by 1 / (1 - p), the mask drawn from `seed` and `counter` so it can be drawn again, or, with neither, the session's next draw: another mask at each call, the same masks on every run. A captured program keeps the draw it was captured with, and its `fit` draws a fresh mask every step. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %DROPOUT  The Python method dropout (keywords: input, p, seed, counter). Inverted dropout of x: each element zeroed with probability `p`, the rest scaled by 1 / (1 - p), the mask drawn from `seed` and `counter` so it can be drawn again, or, with neither, the session's next draw: another mask at each call, the same masks on every run. A captured program keeps the draw it was captured with, and its `fit` draws a fresh mask every step. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   p: The probability of zeroing each element, in [0, 1) (float, required).
             %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. With
             %     no seed and no counter each call takes the session's next draws: they differ from call to call and are
@@ -4394,8 +4394,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = rotary(obj, varargin)
-            %ROTARY  The Python method rotary (keywords: x, head_dim, offset, theta). Rotary position embedding of x: each head of size `head_dim` is rotated by its position plus `offset`, with frequencies from base `theta`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ROTARY  The Python method rotary (keywords: input, head_dim, offset, theta). Rotary position embedding of x: each head of size `head_dim` is rotated by its position plus `offset`, with frequencies from base `theta`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   head_dim: The width of one head: positive, even and a divisor of x's last axis, which holds the heads
             %     side by side (int, required).
             %   offset: The position of x's first row along the sequence axis (the second to last axis), at least 0; use
@@ -4425,8 +4425,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = mamba_step(obj, varargin)
-            %MAMBA_STEP  The Python method mamba_step (keywords: x, block). One decoding step of the Mamba `block` on x, one token per sequence, advancing the block's state. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %MAMBA_STEP  The Python method mamba_step (keywords: input, block). One decoding step of the Mamba `block` on x, one token per sequence, advancing the block's state. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   block: The block mamba_block returned, unchanged; its state advances in place with each step (list,
             %     required).
             %   Returns result: The new tensor, held by this session.
@@ -4481,8 +4481,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = attention_step(obj, varargin)
-            %ATTENTION_STEP  The Python method attention_step (keywords: x, block). One decoding step of the transformer `block` on x, one token per sequence, appending to the block's cache. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ATTENTION_STEP  The Python method attention_step (keywords: input, block). One decoding step of the transformer `block` on x, one token per sequence, appending to the block's cache. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   block: The block attention_block returned, unchanged; its key and value cache grows in place with each
             %     step (list, required).
             %   Returns result: The new tensor, held by this session.
@@ -4490,8 +4490,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = small_mlp(obj, varargin)
-            %SMALL_MLP  The Python method small_mlp (keywords: x, weight1, bias1, weight2, bias2). A two-layer perceptron in one operation: relu(x @ weight1.T + bias1) @ weight2.T + bias2. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SMALL_MLP  The Python method small_mlp (keywords: input, weight1, bias1, weight2, bias2). A two-layer perceptron in one operation: relu(x @ weight1.T + bias1) @ weight2.T + bias2. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   weight1: The first layer's weight, (hidden, inputs) as torch.nn.Linear lays it out (int, required).
             %   bias1: The first layer's bias, hidden values (int, required).
             %   weight2: The second layer's weight, (outputs, hidden) (int, required).
@@ -4517,9 +4517,9 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = lstm(obj, varargin)
-            %LSTM  The Python method lstm (keywords: x, weight_ih, weight_hh, bias_ih, bias_hh, h_0, c_0, lengths, reverse, return_state, weight_hr). One LSTM layer over the sequence x with the given weights and biases (PyTorch's layout and gate order), from the initial states `h_0` and `c_0` (zeros when None); `lengths` stops each sequence at its length and `reverse=True` runs backwards. Returns the output sequence and, with `return_state=True`, the final (h, c).
-            %   x: The sequence, a (steps, batch, inputs) tensor of this session, time first (as torch.nn.LSTM takes it
-            %     by default) (int, required).
+            %LSTM  The Python method lstm (keywords: input, weight_ih, weight_hh, bias_ih, bias_hh, h_0, c_0, lengths, reverse, return_state, weight_hr). One LSTM layer over the sequence x with the given weights and biases (PyTorch's layout and gate order), from the initial states `h_0` and `c_0` (zeros when None); `lengths` stops each sequence at its length and `reverse=True` runs backwards. Returns the output sequence and, with `return_state=True`, the final (h, c).
+            %   input: The sequence, a (steps, batch, inputs) tensor of this session, time first (as torch.nn.LSTM takes
+            %     it by default) (int, required).
             %   weight_ih: The input-to-hidden weight, (G * hidden, inputs) in PyTorch's layout and gate order: G is 4
             %     for lstm (input, forget, cell, output), 3 for gru (reset, update, new) and 1 for rnn (int, required).
             %   weight_hh: The hidden-to-hidden weight, (G * hidden, hidden), G as for weight_ih (with lstm's weight_hr,
@@ -4550,9 +4550,9 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = gru(obj, varargin)
-            %GRU  The Python method gru (keywords: x, weight_ih, weight_hh, bias_ih, bias_hh, h_0, lengths, reverse, return_state). One GRU layer over the sequence x with the given weights and biases (PyTorch's layout and gate order), from the initial state `h_0` (zeros when None); `lengths` and `reverse` as for lstm. Returns the output sequence and, with `return_state=True`, the final state.
-            %   x: The sequence, a (steps, batch, inputs) tensor of this session, time first (as torch.nn.LSTM takes it
-            %     by default) (int, required).
+            %GRU  The Python method gru (keywords: input, weight_ih, weight_hh, bias_ih, bias_hh, h_0, lengths, reverse, return_state). One GRU layer over the sequence x with the given weights and biases (PyTorch's layout and gate order), from the initial state `h_0` (zeros when None); `lengths` and `reverse` as for lstm. Returns the output sequence and, with `return_state=True`, the final state.
+            %   input: The sequence, a (steps, batch, inputs) tensor of this session, time first (as torch.nn.LSTM takes
+            %     it by default) (int, required).
             %   weight_ih: The input-to-hidden weight, (G * hidden, inputs) in PyTorch's layout and gate order: G is 4
             %     for lstm (input, forget, cell, output), 3 for gru (reset, update, new) and 1 for rnn (int, required).
             %   weight_hh: The hidden-to-hidden weight, (G * hidden, hidden), G as for weight_ih (with lstm's weight_hr,
@@ -4578,9 +4578,9 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = rnn(obj, varargin)
-            %RNN  The Python method rnn (keywords: x, weight_ih, weight_hh, bias_ih, bias_hh, h_0, lengths, reverse, return_state). One Elman recurrent layer over the sequence x with the given weights and biases, from the initial state `h_0` (zeros when None); `lengths` and `reverse` as for lstm. Returns the output sequence and, with `return_state=True`, the final state.
-            %   x: The sequence, a (steps, batch, inputs) tensor of this session, time first (as torch.nn.LSTM takes it
-            %     by default) (int, required).
+            %RNN  The Python method rnn (keywords: input, weight_ih, weight_hh, bias_ih, bias_hh, h_0, lengths, reverse, return_state). One Elman recurrent layer over the sequence x with the given weights and biases, from the initial state `h_0` (zeros when None); `lengths` and `reverse` as for lstm. Returns the output sequence and, with `return_state=True`, the final state.
+            %   input: The sequence, a (steps, batch, inputs) tensor of this session, time first (as torch.nn.LSTM takes
+            %     it by default) (int, required).
             %   weight_ih: The input-to-hidden weight, (G * hidden, inputs) in PyTorch's layout and gate order: G is 4
             %     for lstm (input, forget, cell, output), 3 for gru (reset, update, new) and 1 for rnn (int, required).
             %   weight_hh: The hidden-to-hidden weight, (G * hidden, hidden), G as for weight_ih (with lstm's weight_hr,
@@ -4606,8 +4606,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = conv_block(obj, varargin)
-            %CONV_BLOCK  The Python method conv_block (keywords: x, weight, bias, padding, pool_size). A convolution block in one operation: a 2-D convolution of x with `weight`, `bias` and `padding`, a ReLU, and a max pool of `pool_size` when given. Returns a new tensor.
-            %   x: The images, an (N, C, H, W) tensor of this session (int, required).
+            %CONV_BLOCK  The Python method conv_block (keywords: input, weight, bias, padding, pool_size). A convolution block in one operation: a 2-D convolution of x with `weight`, `bias` and `padding`, a ReLU, and a max pool of `pool_size` when given. Returns a new tensor.
+            %   input: The images, an (N, C, H, W) tensor of this session (int, required).
             %   weight: The kernels, an (out_channels, C, k, k) tensor of this session: square, over every channel of x
             %     (no groups or dilation) (int, required).
             %   bias: The convolution's bias, out_channels values (int, required).
@@ -4620,9 +4620,9 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = conv_linear(obj, varargin)
-            %CONV_LINEAR  The Python method conv_linear (keywords: x, weight, bias). The flatten of a convolution output x followed by a linear layer, x.flatten(1) @ weight.T + bias, in one operation. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session, read as rows of the weight's inputs width (an (N, C, H,
-            %     W) output flattens to (N, C * H * W)) (int, required).
+            %CONV_LINEAR  The Python method conv_linear (keywords: input, weight, bias). The flatten of a convolution output x followed by a linear layer, x.flatten(1) @ weight.T + bias, in one operation. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session, read as rows of the weight's inputs width (an (N, C,
+            %     H, W) output flattens to (N, C * H * W)) (int, required).
             %   weight: The linear layer's weight, an (outputs, inputs) tensor of this session as torch.nn.Linear holds
             %     it (int, required).
             %   bias: The linear layer's bias, outputs values (int, required).
@@ -5222,8 +5222,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = scatter_add(obj, varargin)
-            %SCATTER_ADD  The Python method scatter_add (keywords: x, dim, index, src). x with the values of `src` added at the positions `index` along `dim`, as torch.scatter_add. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SCATTER_ADD  The Python method scatter_add (keywords: input, dim, index, src). x with the values of `src` added at the positions `index` along `dim`, as torch.scatter_add. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end) (int, required).
             %   index: The positions along the axis, an integer tensor made with ids (a float tensor raises) (int,
             %     required).
@@ -5339,8 +5339,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = interpolate(obj, varargin)
-            %INTERPOLATE  The Python method interpolate (keywords: x, size, scale_factor, mode, align_corners, recompute_scale_factor, antialias). x resized to `size` or by `scale_factor` (give exactly one) as torch.nn.functional.interpolate, with `mode` 'nearest', 'nearest-exact', 'area', 'linear' (N, C, L), 'bilinear' or 'bicubic' (N, C, H, W) or 'trilinear' (N, C, D, H, W), `align_corners` and `antialias`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %INTERPOLATE  The Python method interpolate (keywords: input, size, scale_factor, mode, align_corners, recompute_scale_factor, antialias). x resized to `size` or by `scale_factor` (give exactly one) as torch.nn.functional.interpolate, with `mode` 'nearest', 'nearest-exact', 'area', 'linear' (N, C, L), 'bilinear' or 'bicubic' (N, C, H, W) or 'trilinear' (N, C, D, H, W), `align_corners` and `antialias`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   size: The output length, height and width, or depth, height and width: one positive int for every
             %     spatial axis or one per axis; give this or scale_factor, not both (int|list|None, default null).
             %   scale_factor: The positive scale of each spatial axis, one number or one per axis: the output size is
@@ -5365,24 +5365,24 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = pixel_shuffle(obj, varargin)
-            %PIXEL_SHUFFLE  The Python method pixel_shuffle (keywords: x, upscale_factor). x of shape (N, C * r^2, H, W) rearranged to (N, C, H * r, W * r), r = `upscale_factor`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %PIXEL_SHUFFLE  The Python method pixel_shuffle (keywords: input, upscale_factor). x of shape (N, C * r^2, H, W) rearranged to (N, C, H * r, W * r), r = `upscale_factor`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   upscale_factor: The factor r, at least 1: the channels must be a multiple of r * r (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('pixel_shuffle', varargin{:});
         end
 
         function varargout = pixel_unshuffle(obj, varargin)
-            %PIXEL_UNSHUFFLE  The Python method pixel_unshuffle (keywords: x, downscale_factor). x of shape (N, C, H * r, W * r) rearranged to (N, C * r^2, H, W), r = `downscale_factor`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %PIXEL_UNSHUFFLE  The Python method pixel_unshuffle (keywords: input, downscale_factor). x of shape (N, C, H * r, W * r) rearranged to (N, C * r^2, H, W), r = `downscale_factor`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   downscale_factor: The factor r, at least 1: the height and width must be multiples of r (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('pixel_unshuffle', varargin{:});
         end
 
         function varargout = conv1d(obj, varargin)
-            %CONV1D  The Python method conv1d (keywords: x, weight, bias, stride, padding, dilation, groups). A 1-D convolution of x (N, C, L) with `weight` and optional `bias`, `stride`, `padding`, `dilation` and `groups` as torch.nn.functional.conv1d. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CONV1D  The Python method conv1d (keywords: input, weight, bias, stride, padding, dilation, groups). A 1-D convolution of x (N, C, L) with `weight` and optional `bias`, `stride`, `padding`, `dilation` and `groups` as torch.nn.functional.conv1d. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   weight: The kernels, an (out_channels, C / groups, k) tensor of this session, as
             %     torch.nn.functional.conv1d takes them (int, required).
             %   bias: An optional bias tensor of this session, added to the result; None adds none (int|None, default
@@ -5402,8 +5402,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = conv3d(obj, varargin)
-            %CONV3D  The Python method conv3d (keywords: x, weight, bias, stride, padding, dilation, groups). A 3-D convolution of x (N, C, D, H, W) with `weight` and optional `bias`, `stride`, `padding`, `dilation` and `groups` as torch.nn.functional.conv3d. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CONV3D  The Python method conv3d (keywords: input, weight, bias, stride, padding, dilation, groups). A 3-D convolution of x (N, C, D, H, W) with `weight` and optional `bias`, `stride`, `padding`, `dilation` and `groups` as torch.nn.functional.conv3d. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   weight: The kernels, an (out_channels, C / groups, kd, kh, kw) tensor of this session, as
             %     torch.nn.functional.conv3d takes them (int, required).
             %   bias: An optional bias tensor of this session, added to the result; None adds none (int|None, default
@@ -5423,8 +5423,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = conv_transpose1d(obj, varargin)
-            %CONV_TRANSPOSE1D  The Python method conv_transpose1d (keywords: x, weight, bias, stride, padding, output_padding, groups, dilation). A 1-D transposed convolution of x (N, C, L) as torch.nn.functional.conv_transpose1d, with `stride`, `padding`, `output_padding`, `groups` and `dilation`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CONV_TRANSPOSE1D  The Python method conv_transpose1d (keywords: input, weight, bias, stride, padding, output_padding, groups, dilation). A 1-D transposed convolution of x (N, C, L) as torch.nn.functional.conv_transpose1d, with `stride`, `padding`, `output_padding`, `groups` and `dilation`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   weight: The kernels, a (C, out_channels / groups, k) tensor of this session, as
             %     torch.nn.functional.conv_transpose1d takes them (int, required).
             %   bias: An optional bias tensor of this session, added to the result; None adds none (int|None, default
@@ -5446,8 +5446,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = conv_transpose2d(obj, varargin)
-            %CONV_TRANSPOSE2D  The Python method conv_transpose2d (keywords: x, weight, bias, stride, padding, output_padding, groups, dilation). A 2-D transposed convolution of x (N, C, H, W) as torch.nn.functional.conv_transpose2d, with `stride`, `padding`, `output_padding`, `groups` and `dilation`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CONV_TRANSPOSE2D  The Python method conv_transpose2d (keywords: input, weight, bias, stride, padding, output_padding, groups, dilation). A 2-D transposed convolution of x (N, C, H, W) as torch.nn.functional.conv_transpose2d, with `stride`, `padding`, `output_padding`, `groups` and `dilation`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   weight: The kernels, a (C, out_channels / groups, kh, kw) tensor of this session, as
             %     torch.nn.functional.conv_transpose2d takes them (int, required).
             %   bias: An optional bias tensor of this session, added to the result; None adds none (int|None, default
@@ -5469,8 +5469,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = conv_transpose3d(obj, varargin)
-            %CONV_TRANSPOSE3D  The Python method conv_transpose3d (keywords: x, weight, bias, stride, padding, output_padding, groups, dilation). A 3-D transposed convolution of x (N, C, D, H, W) as torch.nn.functional.conv_transpose3d, with `stride`, `padding`, `output_padding`, `groups` and `dilation`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CONV_TRANSPOSE3D  The Python method conv_transpose3d (keywords: input, weight, bias, stride, padding, output_padding, groups, dilation). A 3-D transposed convolution of x (N, C, D, H, W) as torch.nn.functional.conv_transpose3d, with `stride`, `padding`, `output_padding`, `groups` and `dilation`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   weight: The kernels, a (C, out_channels / groups, kd, kh, kw) tensor of this session, as
             %     torch.nn.functional.conv_transpose3d takes them (int, required).
             %   bias: An optional bias tensor of this session, added to the result; None adds none (int|None, default
@@ -5492,8 +5492,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = max_pool1d(obj, varargin)
-            %MAX_POOL1D  The Python method max_pool1d (keywords: x, kernel_size, stride, padding, dilation, ceil_mode, return_indices). A 1-D max pool of x (N, C, L) as torch.nn.functional.max_pool1d. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %MAX_POOL1D  The Python method max_pool1d (keywords: input, kernel_size, stride, padding, dilation, ceil_mode, return_indices). A 1-D max pool of x (N, C, L) as torch.nn.functional.max_pool1d. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   kernel_size: The window size, at least 1: one int for every spatial axis or one per axis (int|list,
             %     required).
             %   stride: The step between windows, at least 1: one int for every spatial axis or one per axis; None uses
@@ -5514,8 +5514,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = avg_pool1d(obj, varargin)
-            %AVG_POOL1D  The Python method avg_pool1d (keywords: x, kernel_size, stride, padding, ceil_mode, count_include_pad). A 1-D average pool of x (N, C, L) as torch.nn.functional.avg_pool1d. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %AVG_POOL1D  The Python method avg_pool1d (keywords: input, kernel_size, stride, padding, ceil_mode, count_include_pad). A 1-D average pool of x (N, C, L) as torch.nn.functional.avg_pool1d. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   kernel_size: The window size, at least 1: one int for every spatial axis or one per axis (int|list,
             %     required).
             %   stride: The step between windows, at least 1: one int for every spatial axis or one per axis; None uses
@@ -5531,8 +5531,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = max_pool3d(obj, varargin)
-            %MAX_POOL3D  The Python method max_pool3d (keywords: x, kernel_size, stride, padding, dilation, ceil_mode, return_indices). A 3-D max pool of x (N, C, D, H, W) as torch.nn.functional.max_pool3d. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %MAX_POOL3D  The Python method max_pool3d (keywords: input, kernel_size, stride, padding, dilation, ceil_mode, return_indices). A 3-D max pool of x (N, C, D, H, W) as torch.nn.functional.max_pool3d. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   kernel_size: The window size, at least 1: one int for every spatial axis or one per axis (int|list,
             %     required).
             %   stride: The step between windows, at least 1: one int for every spatial axis or one per axis; None uses
@@ -5553,8 +5553,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = avg_pool3d(obj, varargin)
-            %AVG_POOL3D  The Python method avg_pool3d (keywords: x, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override). A 3-D average pool of x (N, C, D, H, W) as torch.nn.functional.avg_pool3d. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %AVG_POOL3D  The Python method avg_pool3d (keywords: input, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override). A 3-D average pool of x (N, C, D, H, W) as torch.nn.functional.avg_pool3d. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   kernel_size: The window size, at least 1: one int for every spatial axis or one per axis (int|list,
             %     required).
             %   stride: The step between windows, at least 1: one int for every spatial axis or one per axis; None uses
@@ -5572,8 +5572,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = adaptive_avg_pool1d(obj, varargin)
-            %ADAPTIVE_AVG_POOL1D  The Python method adaptive_avg_pool1d (keywords: x, output_size). An adaptive average pool of x (N, C, L) to length `output_size`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ADAPTIVE_AVG_POOL1D  The Python method adaptive_avg_pool1d (keywords: input, output_size). An adaptive average pool of x (N, C, L) to length `output_size`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   output_size: The output size of the pooled axes: one positive int for every axis, or one per axis where
             %     None (-1 through C) keeps that axis's input size (int|list, required).
             %   Returns result: The new tensor, held by this session.
@@ -5581,8 +5581,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = adaptive_avg_pool2d(obj, varargin)
-            %ADAPTIVE_AVG_POOL2D  The Python method adaptive_avg_pool2d (keywords: x, output_size). An adaptive average pool of x (N, C, H, W) to the size `output_size`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ADAPTIVE_AVG_POOL2D  The Python method adaptive_avg_pool2d (keywords: input, output_size). An adaptive average pool of x (N, C, H, W) to the size `output_size`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   output_size: The output size of the pooled axes: one positive int for every axis, or one per axis where
             %     None (-1 through C) keeps that axis's input size (int|list, required).
             %   Returns result: The new tensor, held by this session.
@@ -5590,8 +5590,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = adaptive_avg_pool3d(obj, varargin)
-            %ADAPTIVE_AVG_POOL3D  The Python method adaptive_avg_pool3d (keywords: x, output_size). An adaptive average pool of x (N, C, D, H, W) to the size `output_size`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ADAPTIVE_AVG_POOL3D  The Python method adaptive_avg_pool3d (keywords: input, output_size). An adaptive average pool of x (N, C, D, H, W) to the size `output_size`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   output_size: The output size of the pooled axes: one positive int for every axis, or one per axis where
             %     None (-1 through C) keeps that axis's input size (int|list, required).
             %   Returns result: The new tensor, held by this session.
@@ -5599,8 +5599,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = adaptive_max_pool1d(obj, varargin)
-            %ADAPTIVE_MAX_POOL1D  The Python method adaptive_max_pool1d (keywords: x, output_size, return_indices). An adaptive max pool of x (N, C, L) to length `output_size`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ADAPTIVE_MAX_POOL1D  The Python method adaptive_max_pool1d (keywords: input, output_size, return_indices). An adaptive max pool of x (N, C, L) to length `output_size`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   output_size: The output size of the pooled axes: one positive int for every axis, or one per axis where
             %     None (-1 through C) keeps that axis's input size (int|list, required).
             %   return_indices: Also return the indices of the maxima, as torch: each output's flat position in its
@@ -5613,8 +5613,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = adaptive_max_pool2d(obj, varargin)
-            %ADAPTIVE_MAX_POOL2D  The Python method adaptive_max_pool2d (keywords: x, output_size, return_indices). An adaptive max pool of x (N, C, H, W) to the size `output_size`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ADAPTIVE_MAX_POOL2D  The Python method adaptive_max_pool2d (keywords: input, output_size, return_indices). An adaptive max pool of x (N, C, H, W) to the size `output_size`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   output_size: The output size of the pooled axes: one positive int for every axis, or one per axis where
             %     None (-1 through C) keeps that axis's input size (int|list, required).
             %   return_indices: Also return the indices of the maxima, as torch: each output's flat position in its
@@ -5636,8 +5636,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = topk(obj, varargin)
-            %TOPK  The Python method topk (keywords: x, k, dim, largest, sorted, axis). The `k` largest (or smallest with `largest=False`) values of x along `axis` and their positions, as torch.topk. The values always come in sorted order (largest first, or smallest first), which is also a valid answer for `sorted=False`. Returns two new tensors, values and indices.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %TOPK  The Python method topk (keywords: input, k, dim, largest, sorted, axis). The `k` largest (or smallest with `largest=False`) values of x along `axis` and their positions, as torch.topk. The values always come in sorted order (largest first, or smallest first), which is also a valid answer for `sorted=False`. Returns two new tensors, values and indices.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   k: How many values to take, from 1 to the axis length (int, required).
             %   dim: The axis to work along (negative counts from the end); None, the default, is the last axis, torch's
             %     dim=-1 (int|None, default null).
@@ -5651,8 +5651,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = gather(obj, varargin)
-            %GATHER  The Python method gather (keywords: x, dim, index, axis). The values of x at the positions `index` along `axis`, as torch.gather. Returns a new tensor of index's shape.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %GATHER  The Python method gather (keywords: input, dim, index, axis). The values of x at the positions `index` along `axis`, as torch.gather. Returns a new tensor of index's shape.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end). Required (here or as axis), as
             %     torch.gather's dim (int|None, default null).
             %   index: The positions along the axis, an integer tensor made with ids (a float tensor raises) (int,
@@ -5663,8 +5663,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = logsumexp(obj, varargin)
-            %LOGSUMEXP  The Python method logsumexp (keywords: x, dim, keepdim, axis, keepdims). log(sum(exp(x))) over `axis`, computed stably. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %LOGSUMEXP  The Python method logsumexp (keywords: input, dim, keepdim, axis, keepdims). log(sum(exp(x))) over `axis`, computed stably. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The one axis to reduce (negative counts from the end); a list of axes raises. Required (here or as
             %     axis) (int|None, default null).
             %   keepdim: Keep the reduced axis with length 1; None and False, the default as torch's, drop it
@@ -5676,8 +5676,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = flip(obj, varargin)
-            %FLIP  The Python method flip (keywords: x, dims). x reversed along the axes `dims`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %FLIP  The Python method flip (keywords: input, dims). x reversed along the axes `dims`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dims: The axis or axes to reverse (negative counts from the end) (int|list, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('flip', varargin{:});
@@ -5705,8 +5705,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = slice(obj, varargin)
-            %SLICE  The Python method slice (keywords: x, dim, start, stop, step, axis). x[start:stop:step] along `axis`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SLICE  The Python method slice (keywords: input, dim, start, stop, step, axis). x[start:stop:step] along `axis`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end). Required (here or as axis) (int|None,
             %     default null).
             %   start: The first position (negative counts from the end, clamped to the axis); None starts at 0
@@ -5730,8 +5730,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = roll(obj, varargin)
-            %ROLL  The Python method roll (keywords: x, shifts, dims). x shifted cyclically by `shifts` along `dims` (the flattened tensor when dims is None), as torch.roll. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ROLL  The Python method roll (keywords: input, shifts, dims). x shifted cyclically by `shifts` along `dims` (the flattened tensor when dims is None), as torch.roll. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   shifts: How many places each axis of dims moves toward its end (negative moves toward its start): one
             %     int, or one per axis of dims (int|list, required).
             %   dims: The axis or axes to roll (negative counts from the end); None rolls x as one flat sequence and
@@ -5741,8 +5741,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = tile(obj, varargin)
-            %TILE  The Python method tile (keywords: x, reps). x repeated `reps` times along each axis, as numpy.tile. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %TILE  The Python method tile (keywords: input, reps). x repeated `reps` times along each axis, as numpy.tile. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   reps: The number of copies along each axis, each at least 1: one int or a list of at most four; a list
             %     longer than x's axes gives x leading axes, a shorter one repeats the last axes only (the leading axes
             %     take 1), as numpy.tile does (int|list, required).
@@ -5751,8 +5751,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = repeat(obj, varargin)
-            %REPEAT  The Python method repeat (keywords: x, sizes). x repeated `sizes` times along each axis, as torch.Tensor.repeat. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %REPEAT  The Python method repeat (keywords: input, sizes). x repeated `sizes` times along each axis, as torch.Tensor.repeat. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   sizes: The number of copies along each axis, each at least 1, as torch.Tensor.repeat takes them: one per
             %     axis of x, or more (x gains leading axes), at most four; a shorter list repeats the last axes only, as
             %     tile does (int|list, required).
@@ -5761,8 +5761,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = repeat_interleave(obj, varargin)
-            %REPEAT_INTERLEAVE  The Python method repeat_interleave (keywords: x, repeats, dim). Each entry of x along `dim` repeated `repeats` times in place, as torch.repeat_interleave. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %REPEAT_INTERLEAVE  The Python method repeat_interleave (keywords: input, repeats, dim). Each entry of x along `dim` repeated `repeats` times in place, as torch.repeat_interleave. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   repeats: How many times each element is repeated, at least 1 (one count for every element) (int,
             %     required).
             %   dim: The axis to work along (negative counts from the end) (int, required).
@@ -5771,8 +5771,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = tril(obj, varargin)
-            %TRIL  The Python method tril (keywords: x, diagonal). The lower triangle of the last two axes of x, entries above the `diagonal` set to zero. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %TRIL  The Python method tril (keywords: input, diagonal). The lower triangle of the last two axes of x, entries above the `diagonal` set to zero. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   diagonal: The diagonal that bounds the kept triangle: 0 the main diagonal, positive above it, negative
             %     below it (int, default 0).
             %   Returns result: The new tensor, held by this session.
@@ -5780,8 +5780,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = triu(obj, varargin)
-            %TRIU  The Python method triu (keywords: x, diagonal). The upper triangle of the last two axes of x, entries below the `diagonal` set to zero. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %TRIU  The Python method triu (keywords: input, diagonal). The upper triangle of the last two axes of x, entries below the `diagonal` set to zero. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   diagonal: The diagonal that bounds the kept triangle: 0 the main diagonal, positive above it, negative
             %     below it (int, default 0).
             %   Returns result: The new tensor, held by this session.
@@ -5789,8 +5789,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = masked_fill(obj, varargin)
-            %MASKED_FILL  The Python method masked_fill (keywords: x, mask, value). x with `value` written where `mask` is nonzero (mask broadcast to x). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %MASKED_FILL  The Python method masked_fill (keywords: input, mask, value). x with `value` written where `mask` is nonzero (mask broadcast to x). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   mask: Where to write, a float tensor (such as a comparison's 0.0 / 1.0 result, not an ids tensor) that
             %     broadcasts against x; nonzero writes value (int, required).
             %   value: The value written where mask is nonzero; the gradient reaches x only where mask is zero (float,
@@ -5800,8 +5800,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = clamp(obj, varargin)
-            %CLAMP  The Python method clamp (keywords: x, min, max). x clamped elementwise to [`min`, `max`] (either may be None), as torch.clamp. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CLAMP  The Python method clamp (keywords: input, min, max). x clamped elementwise to [`min`, `max`] (either may be None), as torch.clamp. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   min: The lower bound: a tensor of this session that broadcasts with x, or a number (where a language's
             %     tensors are integer ids, every language but Python, a floating-point value); None leaves values
             %     unbounded below (int|float|None, default null).
@@ -5830,8 +5830,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = min(obj, varargin)
-            %MIN  The Python method min (keywords: x, dim, keepdim, axis, keepdims). The minimum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %MIN  The Python method min (keywords: input, dim, keepdim, axis, keepdims). The minimum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis or axes to reduce (negative counts from the end); None reduces every axis (int|list|None,
             %     default null).
             %   keepdim: Keep each reduced axis with length 1 (True) or drop it (False), as torch's keepdim. None, the
@@ -5859,8 +5859,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = var(obj, varargin)
-            %VAR  The Python method var (keywords: x, dim, correction, keepdim, axis, keepdims). The variance of x over `axis`, dividing by the count minus `correction` (1: the unbiased estimate). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %VAR  The Python method var (keywords: input, dim, correction, keepdim, axis, keepdims). The variance of x over `axis`, dividing by the count minus `correction` (1: the unbiased estimate). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis or axes to reduce (negative counts from the end); None reduces every axis (int|list|None,
             %     default null).
             %   correction: Subtracted from the count of reduced elements in the divisor, which must stay above it: 1
@@ -5875,8 +5875,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = std(obj, varargin)
-            %STD  The Python method std (keywords: x, dim, correction, keepdim, axis, keepdims). The standard deviation of x over `axis`, dividing by the count minus `correction`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %STD  The Python method std (keywords: input, dim, correction, keepdim, axis, keepdims). The standard deviation of x over `axis`, dividing by the count minus `correction`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis or axes to reduce (negative counts from the end); None reduces every axis (int|list|None,
             %     default null).
             %   correction: Subtracted from the count of reduced elements in the divisor, which must stay above it: 1
@@ -5891,8 +5891,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = sort_(obj, varargin)
-            %SORT_  The Python method sort (keywords: x, dim, descending, axis). x sorted along `axis` (descending with `descending=True`) and the indices that sort it. Returns two new tensors, values and indices. Its core name is `sort`.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SORT_  The Python method sort (keywords: input, dim, descending, axis). x sorted along `axis` (descending with `descending=True`) and the indices that sort it. Returns two new tensors, values and indices. Its core name is `sort`.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end); None, the default, is the last axis, torch's
             %     dim=-1 (int|None, default null).
             %   descending: Sort from largest to smallest; equal values keep their order either way (bool, default
@@ -5904,8 +5904,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = argsort(obj, varargin)
-            %ARGSORT  The Python method argsort (keywords: x, dim, descending, axis). The indices that sort x along `axis` (descending with `descending=True`). Returns a new integer tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ARGSORT  The Python method argsort (keywords: input, dim, descending, axis). The indices that sort x along `axis` (descending with `descending=True`). Returns a new integer tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end); None, the default, is the last axis, torch's
             %     dim=-1 (int|None, default null).
             %   descending: Order from largest to smallest; equal values keep their order either way (bool, default
@@ -5916,8 +5916,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = cumprod(obj, varargin)
-            %CUMPROD  The Python method cumprod (keywords: x, dim, reverse, axis). The running product of x along `axis` (from the end with `reverse=True`). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CUMPROD  The Python method cumprod (keywords: input, dim, reverse, axis). The running product of x along `axis` (from the end with `reverse=True`). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end). Required (here or as axis), as torch's dim
             %     (int|None, default null).
             %   reverse: Run from the end of the axis toward its start (bool, default false).
@@ -5927,8 +5927,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = cummax(obj, varargin)
-            %CUMMAX  The Python method cummax (keywords: x, dim, reverse, axis). The running maximum of x along `axis` (from the end with `reverse=True`). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CUMMAX  The Python method cummax (keywords: input, dim, reverse, axis). The running maximum of x along `axis` (from the end with `reverse=True`). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end). Required (here or as axis), as torch's dim
             %     (int|None, default null).
             %   reverse: Run from the end of the axis toward its start (bool, default false).
@@ -5938,8 +5938,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = cummin(obj, varargin)
-            %CUMMIN  The Python method cummin (keywords: x, dim, reverse, axis). The running minimum of x along `axis` (from the end with `reverse=True`). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %CUMMIN  The Python method cummin (keywords: input, dim, reverse, axis). The running minimum of x along `axis` (from the end with `reverse=True`). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end). Required (here or as axis), as torch's dim
             %     (int|None, default null).
             %   reverse: Run from the end of the axis toward its start (bool, default false).
@@ -5949,8 +5949,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = scatter(obj, varargin)
-            %SCATTER  The Python method scatter (keywords: x, dim, index, src, reduce). x with the values of `src` written at the positions `index` along `dim`, or combined by `reduce` ('add' or 'multiply'), as torch.scatter. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SCATTER  The Python method scatter (keywords: input, dim, index, src, reduce). x with the values of `src` written at the positions `index` along `dim`, or combined by `reduce` ('add' or 'multiply'), as torch.scatter. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end) (int, required).
             %   index: The positions along dim, an integer tensor of this session made with ids (int, required).
             %   src: The values to scatter, a float tensor of this session with index's shape (int, required).
@@ -5961,8 +5961,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = scatter_reduce(obj, varargin)
-            %SCATTER_REDUCE  The Python method scatter_reduce (keywords: x, dim, index, src, reduce, include_self). x with the values of `src` reduced into the positions `index` along `dim` by `reduce` ('sum', 'prod', 'mean', 'amax' or 'amin'), including x's own value when `include_self=True`, as torch.scatter_reduce. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SCATTER_REDUCE  The Python method scatter_reduce (keywords: input, dim, index, src, reduce, include_self). x with the values of `src` reduced into the positions `index` along `dim` by `reduce` ('sum', 'prod', 'mean', 'amax' or 'amin'), including x's own value when `include_self=True`, as torch.scatter_reduce. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   dim: The axis to work along (negative counts from the end) (int, required).
             %   index: The positions along dim, an integer tensor of this session made with ids (int, required).
             %   src: The values to scatter, a float tensor of this session with index's shape (int, required).
@@ -5977,22 +5977,22 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = neg(obj, varargin)
-            %NEG  The Python method neg (keywords: x). -x elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %NEG  The Python method neg (keywords: input). -x elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('neg', varargin{:});
         end
 
         function varargout = square(obj, varargin)
-            %SQUARE  The Python method square (keywords: x). x * x elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %SQUARE  The Python method square (keywords: input). x * x elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('square', varargin{:});
         end
 
         function varargout = rsqrt(obj, varargin)
-            %RSQRT  The Python method rsqrt (keywords: x). 1 / sqrt(x) elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %RSQRT  The Python method rsqrt (keywords: input). 1 / sqrt(x) elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('rsqrt', varargin{:});
         end
@@ -6056,22 +6056,22 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = lgamma(obj, varargin)
-            %LGAMMA  The Python method lgamma (keywords: x). The log of the absolute gamma function of x, elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %LGAMMA  The Python method lgamma (keywords: input). The log of the absolute gamma function of x, elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('lgamma', varargin{:});
         end
 
         function varargout = digamma(obj, varargin)
-            %DIGAMMA  The Python method digamma (keywords: x). The digamma function (the derivative of lgamma) of x, elementwise. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %DIGAMMA  The Python method digamma (keywords: input). The digamma function (the derivative of lgamma) of x, elementwise. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('digamma', varargin{:});
         end
 
         function varargout = randn_like(obj, varargin)
-            %RANDN_LIKE  The Python method randn_like (keywords: x, seed, counter). Standard normal draws in the shape of x from `seed` and `counter`, the same on every device. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %RANDN_LIKE  The Python method randn_like (keywords: input, seed, counter). Standard normal draws in the shape of x from `seed` and `counter`, the same on every device. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   seed: The seed of the random draws; the same seed and counter give the same draws on every device. With
             %     no seed and no counter each call takes the session's next draws: they differ from call to call and are
             %     the same on every run and every device. Pass a seed for a chosen stream; a counter alone uses seed 0.
@@ -6084,8 +6084,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = nb_log_prob(obj, varargin)
-            %NB_LOG_PROB  The Python method nb_log_prob (keywords: x, mu, theta, eps). The log-probability of the counts x under a negative binomial with mean `mu` and inverse dispersion `theta` (eps guards the logarithms). Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %NB_LOG_PROB  The Python method nb_log_prob (keywords: input, mu, theta, eps). The log-probability of the counts x under a negative binomial with mean `mu` and inverse dispersion `theta` (eps guards the logarithms). Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   mu: The mean, a positive tensor with x's shape; the gradient reaches it (int, required).
             %   theta: The inverse dispersion, a positive tensor with x's shape (expand a per-feature theta first); the
             %     gradient reaches it (int, required).
@@ -6096,8 +6096,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = zinb_log_prob(obj, varargin)
-            %ZINB_LOG_PROB  The Python method zinb_log_prob (keywords: x, mu, theta, pi_logits, eps). The log-probability of the counts x under a zero-inflated negative binomial with mean `mu`, inverse dispersion `theta` and zero-inflation logits `pi_logits`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %ZINB_LOG_PROB  The Python method zinb_log_prob (keywords: input, mu, theta, pi_logits, eps). The log-probability of the counts x under a zero-inflated negative binomial with mean `mu`, inverse dispersion `theta` and zero-inflation logits `pi_logits`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   mu: The mean, a positive tensor with x's shape; the gradient reaches it (int, required).
             %   theta: The inverse dispersion, a positive tensor with x's shape (expand a per-feature theta first); the
             %     gradient reaches it (int, required).
@@ -6110,8 +6110,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = poisson_log_prob(obj, varargin)
-            %POISSON_LOG_PROB  The Python method poisson_log_prob (keywords: x, rate). The log-probability of the counts x under a Poisson distribution with `rate`. Returns a new tensor.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %POISSON_LOG_PROB  The Python method poisson_log_prob (keywords: input, rate). The log-probability of the counts x under a Poisson distribution with `rate`. Returns a new tensor.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   rate: The Poisson rate, a positive tensor with x's shape; the gradient reaches it (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('poisson_log_prob', varargin{:});
@@ -6313,8 +6313,8 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = afno2d(obj, varargin)
-            %AFNO2D  The Python method afno2d (keywords: x, w1, b1, w2, b2, num_blocks, sparsity_threshold, hard_thresholding_fraction). An adaptive Fourier neural operator mixing of x (N, H, W, C): a 2-D Fourier transform, a block-diagonal two-layer MLP (`w1`, `b1`, `w2`, `b2`, `num_blocks` blocks) on the kept modes, soft shrinkage by `sparsity_threshold` and the inverse transform, added to x (FourCastNet's AFNO2D, the transforms with norm 'ortho'). Returns a new tensor of x's shape.
-            %   x: The input tensor, a tensor of this session (int, required).
+            %AFNO2D  The Python method afno2d (keywords: input, w1, b1, w2, b2, num_blocks, sparsity_threshold, hard_thresholding_fraction). An adaptive Fourier neural operator mixing of x (N, H, W, C): a 2-D Fourier transform, a block-diagonal two-layer MLP (`w1`, `b1`, `w2`, `b2`, `num_blocks` blocks) on the kept modes, soft shrinkage by `sparsity_threshold` and the inverse transform, added to x (FourCastNet's AFNO2D, the transforms with norm 'ortho'). Returns a new tensor of x's shape.
+            %   input: The input tensor, a tensor of this session (int, required).
             %   w1: The first layer's complex weights, (2, num_blocks, block_size, hidden): plane 0 the real parts,
             %     plane 1 the imaginary parts; block_size is C / num_blocks (int, required).
             %   b1: The first layer's complex bias, (2, num_blocks, hidden) (int, required).
@@ -6444,9 +6444,9 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = positional_encoding(obj, varargin)
-            %POSITIONAL_ENCODING  The Python method positional_encoding (keywords: x, dropout_p, training, seed, counter). x plus the fixed sinusoidal positional encoding over its sequence axis, followed by dropout `dropout_p` while training. Returns a new tensor.
-            %   x: The sequences, a (batch, length, features) tensor of this session; the length is at most 8192 (int,
-            %     required).
+            %POSITIONAL_ENCODING  The Python method positional_encoding (keywords: input, dropout_p, training, seed, counter). x plus the fixed sinusoidal positional encoding over its sequence axis, followed by dropout `dropout_p` while training. Returns a new tensor.
+            %   input: The sequences, a (batch, length, features) tensor of this session; the length is at most 8192
+            %     (int, required).
             %   dropout_p: The dropout probability after adding the encoding, in [0, 1); it applies only with
             %     training=True (float, default 0.0).
             %   training: Apply dropout, with the mask of seed and counter (another at every call with neither given;
@@ -6557,9 +6557,9 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = ssd_scan(obj, varargin)
-            %SSD_SCAN  The Python method ssd_scan (keywords: x, dt, A_log, D). The state-space duality scan of Mamba-2 over the sequence axis of x, with step sizes `dt`, the decay from `A_log` and the skip `D`. Returns a new (..., length, heads * 64) tensor, y + D x.
-            %   x: The packed inputs, (..., length, heads * 64 + 256): each row holds 64 values per head, then the 128 B
-            %     and the 128 C states the heads share (int, required).
+            %SSD_SCAN  The Python method ssd_scan (keywords: input, dt, A_log, D). The state-space duality scan of Mamba-2 over the sequence axis of x, with step sizes `dt`, the decay from `A_log` and the skip `D`. Returns a new (..., length, heads * 64) tensor, y + D x.
+            %   input: The packed inputs, (..., length, heads * 64 + 256): each row holds 64 values per head, then the
+            %     128 B and the 128 C states the heads share (int, required).
             %   dt: The step sizes, (..., length, heads), already positive (for example after softplus) (int, required).
             %   A_log: The log of minus each head's decay, heads values: A = -exp(A_log) (int, required).
             %   D: Each head's skip connection, heads values (int, required).

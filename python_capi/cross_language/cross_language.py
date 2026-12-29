@@ -75,9 +75,9 @@ ATTRIBUTE_CASES = [
 #: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])
 FUNCTION_CASES = [
     ('lm_embedding', 'training', 'embedding_forward', 'y', {}, [('input', 'I32', (2,), [2, 0]), ('weight', 'F32', (3, 2), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])]),
-    ('lm_rms_norm', 'training', 'rms_norm_forward', 'y', {'eps': 0.0}, [('x', 'F32', (1, 2), [1.0, 1.0]), ('weight', 'F32', (2,), [2.0, 3.0])]),
-    ('lm_linear', 'training', 'linear_forward', 'y', {}, [('a', 'F32', (1, 2), [1.0, 2.0]), ('weight', 'F32', (2, 2), [1.0, 1.0, 2.0, 0.0])]),
-    ('layer_norm', '', 'layer_norm_forward', 'y', {'eps': 0.0}, [('x', 'F32', (1, 2), [1.0, 3.0])]),
+    ('lm_rms_norm', 'training', 'rms_norm_forward', 'y', {'eps': 0.0}, [('input', 'F32', (1, 2), [1.0, 1.0]), ('weight', 'F32', (2,), [2.0, 3.0])]),
+    ('lm_linear', 'training', 'linear_forward', 'y', {}, [('input', 'F32', (1, 2), [1.0, 2.0]), ('weight', 'F32', (2, 2), [1.0, 1.0, 2.0, 0.0])]),
+    ('layer_norm', '', 'layer_norm_forward', 'y', {'eps': 0.0}, [('input', 'F32', (1, 2), [1.0, 3.0])]),
     ('gcn_conv', 'neuralops', 'gcn_conv', 'y', {'normalize': False}, [('x', 'F32', (2, 1), [1.0, 1.0]), ('edge_index', 'I32', (2, 1), [0, 1]), ('weight', 'F32', (1, 1), [1.0])]),
     ('spectral_conv1d', 'neuralops', 'spectral_conv1d', 'y', {}, [('x', 'F32', (1, 1, 2), [1.0, 3.0]), ('weight', 'F32', (1, 1, 1, 2), [1.0, 0.0])]),
     ('linkage', 'cluster.hierarchy', 'linkage', 'Z', {}, [('y', 'F32', (10,), [1.0, 3.0, 7.0, 15.0, 2.0, 6.0, 14.0, 4.0, 12.0, 8.0])]),

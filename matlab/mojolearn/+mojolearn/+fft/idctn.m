@@ -1,6 +1,6 @@
 function varargout = idctn(varargin)
 %IDCTN  Inverse discrete cosine transform along several axes (scipy.fft.idctn): idctn(dctn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of idct's over the axes. Example: idctn([[10, -2], [-4, 0]], type=1) is [[1, 2], [3, 4]].
-%   [result] = mojolearn.fft.idctn(x, type, s, axes, norm, overwrite_x, workers, Name, Value, ...)
+%   [result] = mojolearn.fft.idctn(x, type, s, axes, norm, overwrite_x, workers, orthogonalize, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/C64). The input, of any rank, real or complex (the real and imaginary parts of a complex input are transformed apart).
 %     type: The type of the transform, 1, 2, 3 or 4 (int, default 2).

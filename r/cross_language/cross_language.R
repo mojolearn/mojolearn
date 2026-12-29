@@ -218,11 +218,11 @@ end of trees
   # lm_embedding
   function_case("lm_embedding", "y", function() mojolearn:::training$embedding_forward(input = c(2L, 0L), weight = matrix(c(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), nrow = 3, ncol = 2, byrow = TRUE)), "F32")
   # lm_rms_norm
-  function_case("lm_rms_norm", "y", function() mojolearn:::training$rms_norm_forward(x = matrix(c(1.0, 1.0), nrow = 1, ncol = 2, byrow = TRUE), weight = c(2.0, 3.0), eps = 0.0), "F32")
+  function_case("lm_rms_norm", "y", function() mojolearn:::training$rms_norm_forward(input = matrix(c(1.0, 1.0), nrow = 1, ncol = 2, byrow = TRUE), weight = c(2.0, 3.0), eps = 0.0), "F32")
   # lm_linear
-  function_case("lm_linear", "y", function() mojolearn:::training$linear_forward(a = matrix(c(1.0, 2.0), nrow = 1, ncol = 2, byrow = TRUE), weight = matrix(c(1.0, 1.0, 2.0, 0.0), nrow = 2, ncol = 2, byrow = TRUE)), "F32")
+  function_case("lm_linear", "y", function() mojolearn:::training$linear_forward(input = matrix(c(1.0, 2.0), nrow = 1, ncol = 2, byrow = TRUE), weight = matrix(c(1.0, 1.0, 2.0, 0.0), nrow = 2, ncol = 2, byrow = TRUE)), "F32")
   # layer_norm
-  function_case("layer_norm", "y", function() mojolearn:::layer_norm_forward(x = matrix(c(1.0, 3.0), nrow = 1, ncol = 2, byrow = TRUE), eps = 0.0), "F32")
+  function_case("layer_norm", "y", function() mojolearn:::layer_norm_forward(input = matrix(c(1.0, 3.0), nrow = 1, ncol = 2, byrow = TRUE), eps = 0.0), "F32")
   # gcn_conv
   function_case("gcn_conv", "y", function() mojolearn:::neuralops$gcn_conv(x = matrix(c(1.0, 1.0), nrow = 2, ncol = 1, byrow = TRUE), edge_index = matrix(c(0L, 1L), nrow = 2, ncol = 1, byrow = TRUE), weight = matrix(c(1.0), nrow = 1, ncol = 1, byrow = TRUE), normalize = FALSE), "F32")
   # spectral_conv1d

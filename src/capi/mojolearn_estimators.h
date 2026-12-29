@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 139871144412168002LL
+#define MOJOLEARN_SCHEMA_HASH 1140651480602147407LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -543,7 +543,7 @@
 #define MOJOLEARN_EST_DRLEARNER "DRLearner"
 #define MOJOLEARN_EST_DRLEARNER_FAMILY MOJOLEARN_FAMILY_CAUSAL
 #define MOJOLEARN_EST_DRLEARNER_KIND 2
-#define MOJOLEARN_EST_DRLEARNER_PARAMS 11
+#define MOJOLEARN_EST_DRLEARNER_PARAMS 17
 #define MOJOLEARN_EST_DRLEARNER_DEVICES 3
 #define MOJOLEARN_EST_DRLEARNER_MODES 3
 /* DRLearner parameters:
@@ -558,6 +558,12 @@
  *   mc_iters                   ignored                fit       default null
  *   mc_agg                     ignored                fit       default "mean"
  *   random_state               ignored                fit       default null
+ *   discrete_outcome           refuse_unless_default  construct default false
+ *   multitask_model_final      refuse_unless_default  construct default false
+ *   trimming_threshold         refuse_unless_default  construct default null
+ *   allow_missing              refuse_unless_default  construct default false
+ *   use_ray                    refuse_unless_default  construct default false
+ *   ray_remote_func_options    refuse_unless_default  construct default null
  * DRLearner methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n]?, sample_weight:F32[n]?, *, T=null, *, W=null, *, groups=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
  *   effect             MOJOLEARN_OP_PREDICT (X:F32[n,d]?, *, T0=0, *, T1=1) -> (effect F64)
@@ -902,7 +908,7 @@
 #define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR "SplitConformalRegressor"
 #define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_FAMILY MOJOLEARN_FAMILY_CONFORMAL
 #define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_KIND 0
-#define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_PARAMS 8
+#define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_PARAMS 7
 #define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_MODES 3
 /* SplitConformalRegressor parameters:
@@ -912,7 +918,6 @@
  *   prefit                     truthy                 construct default true
  *   n_jobs                     ignored                construct default null
  *   verbose                    ignored                construct default 0
- *   random_state               union                  construct default null
  *   device                     device                 construct default null
  * SplitConformalRegressor methods:
  *   fit                MOJOLEARN_OP_PREDICT query 1 admit (X_train[], y_train[], fit_params_arrays[], *, fit_params=null) -> (self self)
@@ -1005,10 +1010,11 @@
 #define MOJOLEARN_EST_GAUSSIANCOPULA "GaussianCopula"
 #define MOJOLEARN_EST_GAUSSIANCOPULA_FAMILY MOJOLEARN_FAMILY_COPULA
 #define MOJOLEARN_EST_GAUSSIANCOPULA_KIND 0
-#define MOJOLEARN_EST_GAUSSIANCOPULA_PARAMS 4
+#define MOJOLEARN_EST_GAUSSIANCOPULA_PARAMS 5
 #define MOJOLEARN_EST_GAUSSIANCOPULA_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANCOPULA_MODES 3
 /* GaussianCopula parameters:
+ *   allow_singular             refuse_unless_default  construct default false
  *   k_dim                      number                 call      default 2
  *   corr                       union                  call      default null
  *   numeric_mode               mode                   call      default null
@@ -1314,10 +1320,12 @@
 #define MOJOLEARN_EST_CSP "CSP"
 #define MOJOLEARN_EST_CSP_FAMILY MOJOLEARN_FAMILY_SIGNAL_SPATIAL
 #define MOJOLEARN_EST_CSP_KIND 0
-#define MOJOLEARN_EST_CSP_PARAMS 11
+#define MOJOLEARN_EST_CSP_PARAMS 13
 #define MOJOLEARN_EST_CSP_DEVICES 3
 #define MOJOLEARN_EST_CSP_MODES 3
 /* CSP parameters:
+ *   restr_type                 refuse_unless_default  construct default "restricting"
+ *   info                       refuse_unless_default  construct default null
  *   n_components               number                 construct default 4
  *   cov_est                    enum                   construct default "concat"
  *   transform_into             enum                   construct default "average_power"
@@ -1347,10 +1355,12 @@
 #define MOJOLEARN_EST_SPOC "SPoC"
 #define MOJOLEARN_EST_SPOC_FAMILY MOJOLEARN_FAMILY_SIGNAL_SPATIAL
 #define MOJOLEARN_EST_SPOC_KIND 1
-#define MOJOLEARN_EST_SPOC_PARAMS 8
+#define MOJOLEARN_EST_SPOC_PARAMS 10
 #define MOJOLEARN_EST_SPOC_DEVICES 3
 #define MOJOLEARN_EST_SPOC_MODES 3
 /* SPoC parameters:
+ *   restr_type                 refuse_unless_default  construct default null
+ *   info                       refuse_unless_default  construct default null
  *   n_components               number                 construct default 4
  *   transform_into             enum                   construct default "average_power"
  *   log                        union                  construct default null
@@ -1665,7 +1675,7 @@
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:labels[n]) -> F32[n,c]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  *   get_feature_names_out names of _max_components axis 0 (*, input_features=null) -> RESULT text "names"
  * LinearDiscriminantAnalysis attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
@@ -1706,7 +1716,7 @@
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
  *   predict_joint_log_proba MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]) -> F32[n,k]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,c]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * QuadraticDiscriminantAnalysis attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   means_                 MOJOLEARN_BLOCK_FAMILY [k,d] F32
@@ -2869,6 +2879,7 @@
  * FeatureHasher methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (, *, X=null, *, y=null) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM query 1 (, *, raw_X=null) -> (data entry, indices I32, indptr I64, shape I64)
+ *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (, *, X=null) -> (data entry, indices I32, indptr I64, shape I64)
  * FeatureHasher attributes:
  */
 
@@ -3007,12 +3018,12 @@
 #define MOJOLEARN_EST_ARIMA "ARIMA"
 #define MOJOLEARN_EST_ARIMA_FAMILY MOJOLEARN_FAMILY_FORECAST
 #define MOJOLEARN_EST_ARIMA_KIND 0
-#define MOJOLEARN_EST_ARIMA_PARAMS 12
+#define MOJOLEARN_EST_ARIMA_PARAMS 20
 #define MOJOLEARN_EST_ARIMA_DEVICES 3
 #define MOJOLEARN_EST_ARIMA_MODES 3
 /* ARIMA parameters:
  *   device                     device                 construct default null
- *   order                      int_list               construct default [1, 0, 0]
+ *   order                      int_list               construct default [0, 0, 0]
  *   seasonal_order             int_list               construct default [0, 0, 0, 0]
  *   trend                      hook                   construct default null
  *   simple_differencing        truthy                 construct default true
@@ -3021,6 +3032,14 @@
  *   verbose                    ignored                construct default false
  *   output_type                refuse_unless_default  construct default null
  *   numeric_mode               mode                   fit       default null
+ *   enforce_stationarity       refuse_unless_default  construct default true
+ *   enforce_invertibility      refuse_unless_default  construct default true
+ *   concentrate_scale          refuse_unless_default  construct default false
+ *   trend_offset               refuse_unless_default  construct default 1
+ *   dates                      refuse_unless_default  construct default null
+ *   freq                       refuse_unless_default  construct default null
+ *   missing                    refuse_unless_default  construct default "none"
+ *   validate_specification     refuse_unless_default  construct default true
  *   devices                    int_list               construct default null
  *   series_per_shard           number                 construct default null
  * ARIMA methods:
@@ -3325,7 +3344,7 @@
 #define MOJOLEARN_EST_VAR "VAR"
 #define MOJOLEARN_EST_VAR_FAMILY MOJOLEARN_FAMILY_FORECAST_X
 #define MOJOLEARN_EST_VAR_KIND 4
-#define MOJOLEARN_EST_VAR_PARAMS 4
+#define MOJOLEARN_EST_VAR_PARAMS 7
 #define MOJOLEARN_EST_VAR_DEVICES 3
 #define MOJOLEARN_EST_VAR_MODES 3
 /* VAR parameters:
@@ -3333,6 +3352,9 @@
  *   exog                       array                  construct default null
  *   numeric_mode               mode                   construct default null
  *   endog                      array                  construct default null
+ *   dates                      refuse_unless_default  construct default null
+ *   freq                       refuse_unless_default  construct default null
+ *   missing                    refuse_unless_default  construct default "none"
  * VAR methods:
  *   fit                MOJOLEARN_OP_FIT (, *, maxlags=null, *, method="ols", *, ic=null, *, trend="c", *, verbose=false) -> self
  *   forecast           MOJOLEARN_OP_PREDICT (X:F32[n,k], *, steps=null, *, exog_future=null) -> F32[t,k]
@@ -3770,7 +3792,7 @@
  *   loss                       hook                   fit       default "log_loss"
  *   devices                    int_list               construct default null
  * GradientBoostingClassifier methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, *, eval_set=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, *, monitor=null, *, eval_set=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 3 (X:F32[n,d]) -> F32[n,c]
@@ -3832,7 +3854,7 @@
  *   loss                       hook                   fit       default "squared_error"
  *   devices                    int_list               construct default null
  * GradientBoostingRegressor methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, eval_set=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, monitor=null, *, eval_set=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   apply              MOJOLEARN_OP_PREDICT query 7 (X:F32[n,d]) -> (leaves F64[n,t*o])
@@ -4284,7 +4306,7 @@
  *   predict_cov        MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> (cov F32[n,n], mean F32[n])
  *   sample_y           MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, n_samples=1, *, random_state=0) -> F32[n,s]
  *   log_marginal_likelihood MOJOLEARN_OP_PREDICT query 3 (, *, theta=null, *, eval_gradient=false, *, clone_kernel=true) -> (log_likelihood F64[1], gradient F64[t])
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  * GaussianProcessRegressor attributes:
  *   X_train_               MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   y_train_               MOJOLEARN_BLOCK_FAMILY+1 [n,t] F32
@@ -4329,7 +4351,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,k]
  *   latent_mean_and_variance MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]) -> (mean F32[n], var F32[n])
  *   log_marginal_likelihood MOJOLEARN_OP_PREDICT query 3 (, *, theta=null, *, eval_gradient=false, *, clone_kernel=true) -> (log_likelihood F64[1], gradient F64[t])
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * GaussianProcessClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   n_classes_             mojolearn_member_shape classes scalar I64
@@ -5340,7 +5362,7 @@
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (ids[], *, state=null) -> (logits F32)
  *   allocate_state     MOJOLEARN_OP_PREDICT query 2 admit (, *, batch_size=null, *, max_tokens=null) -> (state state)
  *   reset_state        MOJOLEARN_OP_PREDICT query 3 admit (, *, state=null) -> (none none)
- *   generate           MOJOLEARN_OP_PREDICT query 4 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, resident=false, *, output_scores=false, *, output_logits=false, *, output_attentions=false, *, return_dict_in_generate=false, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, length_penalty=null, *, early_stopping=null, *, num_return_sequences=null, *, logits_processor=null, *, stopping_criteria=null, *, prefix_allowed_tokens_fn=null, *, constraints=null, *, min_p=null, *, top_h=null) -> (ids I32, scores F32, sequences_scores F32, beam_indices I32, logits F32, attentions F32)
+ *   generate           MOJOLEARN_OP_PREDICT query 4 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, resident=false, *, output_scores=false, *, output_logits=false, *, output_attentions=false, *, return_dict_in_generate=false, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, length_penalty=null, *, early_stopping=null, *, num_return_sequences=null, *, logits_processor=null, *, stopping_criteria=null, *, prefix_allowed_tokens_fn=null, *, constraints=null, *, min_p=null, *, top_h=null, *, max_length=null, *, max_time=null, *, stop_strings=null, *, use_cache=true, *, output_hidden_states=false, *, suppress_tokens=null, *, begin_suppress_tokens=null, *, sequence_bias=null, *, exponential_decay_length_penalty=null, *, guidance_scale=null) -> (ids I32, scores F32, sequences_scores F32, beam_indices I32, logits F32, attentions F32)
  *   stream             MOJOLEARN_OP_PREDICT query 5 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, min_p=null, *, top_h=null) -> (stream state)
  *   generate_text      MOJOLEARN_OP_PREDICT query 6 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, length_penalty=null, *, early_stopping=null, *, min_p=null, *, top_h=null) -> (text U8)
  *   stream_text        MOJOLEARN_OP_PREDICT query 7 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, min_p=null, *, top_h=null) -> (stream state)
@@ -5869,7 +5891,7 @@
 #define MOJOLEARN_EST_UMAP "UMAP"
 #define MOJOLEARN_EST_UMAP_FAMILY MOJOLEARN_FAMILY_MANIFOLD
 #define MOJOLEARN_EST_UMAP_KIND 0
-#define MOJOLEARN_EST_UMAP_PARAMS 31
+#define MOJOLEARN_EST_UMAP_PARAMS 56
 #define MOJOLEARN_EST_UMAP_DEVICES 3
 #define MOJOLEARN_EST_UMAP_MODES 3
 /* UMAP parameters:
@@ -5897,6 +5919,31 @@
  *   a                          number                 construct default null
  *   b                          number                 construct default null
  *   init                       union                  fit_data  default "spectral"
+ *   low_memory                 ignored                construct default true
+ *   n_jobs                     ignored                construct default -1
+ *   verbose                    ignored                construct default false
+ *   tqdm_kwds                  ignored                construct default null
+ *   transform_queue_size       refuse_unless_default  construct default 4.0
+ *   angular_rp_forest          refuse_unless_default  construct default false
+ *   transform_seed             refuse_unless_default  construct default 42
+ *   transform_mode             refuse_unless_default  construct default "embedding"
+ *   force_approximation_algorithm refuse_unless_default  construct default false
+ *   unique                     refuse_unless_default  construct default false
+ *   disconnection_distance     refuse_unless_default  construct default null
+ *   precomputed_knn            refuse_unless_default  construct default null
+ *   compatibility_layout       refuse_unless_default  construct default null
+ *   optimizer                  refuse_unless_default  construct default null
+ *   negative_selection_range   refuse_unless_default  construct default 200000
+ *   negative_sample_scale      refuse_unless_default  construct default null
+ *   exclude_graph_neighbors    refuse_unless_default  construct default false
+ *   negative_sample_scale_adaptation_samples refuse_unless_default  construct default 128
+ *   recursive_coarsening_ratio refuse_unless_default  construct default 4
+ *   nearest_neighbor_backend   refuse_unless_default  construct default "auto"
+ *   coarse_layout_weights      refuse_unless_default  construct default "transition"
+ *   coarsen_on_layout_weights  refuse_unless_default  construct default true
+ *   init_rescale               refuse_unless_default  construct default "isotropic"
+ *   init_scale_factor          refuse_unless_default  construct default 1.0
+ *   recursive_init_kwds        refuse_unless_default  construct default null
  *   neighbors                  union                  construct default "exact"
  *   target_weight              number                 fit_data  default 0.5
  *   target_n_neighbors         number                 fit_data  default -1
@@ -6685,7 +6732,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
  *   predict_joint_log_proba MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]) -> F32[n,k]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * GaussianNB attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   class_count_           MOJOLEARN_BLOCK_FAMILY+3 [k] F32
@@ -6717,7 +6764,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
  *   predict_joint_log_proba MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]) -> F32[n,k]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * MultinomialNB attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   class_count_           MOJOLEARN_BLOCK_FAMILY+3 [k] F32
@@ -6748,7 +6795,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
  *   predict_joint_log_proba MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]) -> F32[n,k]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * BernoulliNB attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   class_count_           MOJOLEARN_BLOCK_FAMILY+3 [k] F32
@@ -6781,7 +6828,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
  *   predict_joint_log_proba MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]) -> F32[n,k]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * ComplementNB attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   class_count_           MOJOLEARN_BLOCK_FAMILY+3 [k] F32
@@ -6813,7 +6860,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
  *   predict_joint_log_proba MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]) -> F32[n,k]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * CategoricalNB attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   class_count_           MOJOLEARN_BLOCK_FAMILY+3 [k] F32
@@ -7549,10 +7596,11 @@
 #define MOJOLEARN_EST_CONV2D "Conv2d"
 #define MOJOLEARN_EST_CONV2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_CONV2D_KIND 0
-#define MOJOLEARN_EST_CONV2D_PARAMS 13
+#define MOJOLEARN_EST_CONV2D_PARAMS 14
 #define MOJOLEARN_EST_CONV2D_DEVICES 3
 #define MOJOLEARN_EST_CONV2D_MODES 3
 /* Conv2d parameters:
+ *   dtype                      refuse_unless_default  construct default null
  *   device                     device                 construct default null
  *   in_channels                hook                   construct default null
  *   out_channels               ignored                construct default null
@@ -7599,10 +7647,11 @@
 #define MOJOLEARN_EST_CONV1D "Conv1d"
 #define MOJOLEARN_EST_CONV1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_CONV1D_KIND 1
-#define MOJOLEARN_EST_CONV1D_PARAMS 13
+#define MOJOLEARN_EST_CONV1D_PARAMS 14
 #define MOJOLEARN_EST_CONV1D_DEVICES 3
 #define MOJOLEARN_EST_CONV1D_MODES 3
 /* Conv1d parameters:
+ *   dtype                      refuse_unless_default  construct default null
  *   device                     device                 construct default null
  *   in_channels                hook                   construct default null
  *   out_channels               ignored                construct default null
@@ -7654,13 +7703,13 @@
 #define MOJOLEARN_EST_MAXPOOL2D_DEVICES 3
 #define MOJOLEARN_EST_MAXPOOL2D_MODES 3
 /* MaxPool2d parameters:
+ *   return_indices             refuse_unless_default  construct default false
  *   device                     device                 construct default null
  *   kernel_size                hook                   construct default null
  *   stride                     ignored                construct default null
  *   padding                    ignored                construct default 0
  *   dilation                   ignored                construct default 1
  *   ceil_mode                  ignored                construct default false
- *   count_include_pad          ignored                construct default true
  *   input_shape                ignored                construct default null
  *   numeric_mode               mode                   call      default null
  * MaxPool2d methods:
@@ -7712,10 +7761,11 @@
 #define MOJOLEARN_EST_MAXPOOL1D "MaxPool1d"
 #define MOJOLEARN_EST_MAXPOOL1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_MAXPOOL1D_KIND 4
-#define MOJOLEARN_EST_MAXPOOL1D_PARAMS 8
+#define MOJOLEARN_EST_MAXPOOL1D_PARAMS 9
 #define MOJOLEARN_EST_MAXPOOL1D_DEVICES 3
 #define MOJOLEARN_EST_MAXPOOL1D_MODES 3
 /* MaxPool1d parameters:
+ *   return_indices             refuse_unless_default  construct default false
  *   device                     device                 construct default null
  *   kernel_size                hook                   construct default null
  *   stride                     ignored                construct default null
@@ -7772,10 +7822,12 @@
 #define MOJOLEARN_EST_BATCHNORM2D "BatchNorm2d"
 #define MOJOLEARN_EST_BATCHNORM2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_BATCHNORM2D_KIND 6
-#define MOJOLEARN_EST_BATCHNORM2D_PARAMS 8
+#define MOJOLEARN_EST_BATCHNORM2D_PARAMS 10
 #define MOJOLEARN_EST_BATCHNORM2D_DEVICES 3
 #define MOJOLEARN_EST_BATCHNORM2D_MODES 3
 /* BatchNorm2d parameters:
+ *   dtype                      refuse_unless_default  construct default null
+ *   bias                       refuse_unless_default  construct default true
  *   device                     device                 construct default null
  *   num_features               hook                   construct default null
  *   eps                        ignored                construct default 1e-05
@@ -7812,10 +7864,12 @@
 #define MOJOLEARN_EST_BATCHNORM1D "BatchNorm1d"
 #define MOJOLEARN_EST_BATCHNORM1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_BATCHNORM1D_KIND 7
-#define MOJOLEARN_EST_BATCHNORM1D_PARAMS 8
+#define MOJOLEARN_EST_BATCHNORM1D_PARAMS 10
 #define MOJOLEARN_EST_BATCHNORM1D_DEVICES 3
 #define MOJOLEARN_EST_BATCHNORM1D_MODES 3
 /* BatchNorm1d parameters:
+ *   dtype                      refuse_unless_default  construct default null
+ *   bias                       refuse_unless_default  construct default true
  *   device                     device                 construct default null
  *   num_features               hook                   construct default null
  *   eps                        ignored                construct default 1e-05
@@ -7852,10 +7906,11 @@
 #define MOJOLEARN_EST_DROPOUT2D "Dropout2d"
 #define MOJOLEARN_EST_DROPOUT2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_DROPOUT2D_KIND 8
-#define MOJOLEARN_EST_DROPOUT2D_PARAMS 5
+#define MOJOLEARN_EST_DROPOUT2D_PARAMS 6
 #define MOJOLEARN_EST_DROPOUT2D_DEVICES 3
 #define MOJOLEARN_EST_DROPOUT2D_MODES 3
 /* Dropout2d parameters:
+ *   inplace                    refuse_unless_default  construct default false
  *   device                     device                 construct default null
  *   p                          hook                   construct default 0.5
  *   random_state               ignored                construct default null
@@ -7902,10 +7957,11 @@
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL2D "AdaptiveMaxPool2d"
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL2D_KIND 10
-#define MOJOLEARN_EST_ADAPTIVEMAXPOOL2D_PARAMS 4
+#define MOJOLEARN_EST_ADAPTIVEMAXPOOL2D_PARAMS 5
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL2D_DEVICES 3
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL2D_MODES 3
 /* AdaptiveMaxPool2d parameters:
+ *   return_indices             refuse_unless_default  construct default false
  *   device                     device                 construct default null
  *   output_size                hook                   construct default 1
  *   input_shape                ignored                construct default null
@@ -8120,11 +8176,12 @@
 #define MOJOLEARN_EST_EMBEDDING "Embedding"
 #define MOJOLEARN_EST_EMBEDDING_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_EMBEDDING_KIND 16
-#define MOJOLEARN_EST_EMBEDDING_PARAMS 11
+#define MOJOLEARN_EST_EMBEDDING_PARAMS 12
 #define MOJOLEARN_EST_EMBEDDING_DEVICES 3
 #define MOJOLEARN_EST_EMBEDDING_MODES 3
 /* Embedding parameters:
  *   num_embeddings             number                 construct default null
+ *   dtype                      refuse_unless_default  construct default null
  *   embedding_dim              number                 construct default null
  *   padding_idx                number                 construct default null
  *   max_norm                   number                 construct default null
@@ -8174,7 +8231,7 @@
 #define MOJOLEARN_EST_CONV3D "Conv3d"
 #define MOJOLEARN_EST_CONV3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_CONV3D_KIND 17
-#define MOJOLEARN_EST_CONV3D_PARAMS 9
+#define MOJOLEARN_EST_CONV3D_PARAMS 11
 #define MOJOLEARN_EST_CONV3D_DEVICES 3
 #define MOJOLEARN_EST_CONV3D_MODES 3
 /* Conv3d parameters:
@@ -8187,6 +8244,8 @@
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
  *   padding_mode               ignored                construct default "zeros"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * Conv3d methods:
  * Conv3d attributes:
  */
@@ -8194,7 +8253,7 @@
 #define MOJOLEARN_EST_CONVTRANSPOSE2D "ConvTranspose2d"
 #define MOJOLEARN_EST_CONVTRANSPOSE2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_CONVTRANSPOSE2D_KIND 18
-#define MOJOLEARN_EST_CONVTRANSPOSE2D_PARAMS 10
+#define MOJOLEARN_EST_CONVTRANSPOSE2D_PARAMS 12
 #define MOJOLEARN_EST_CONVTRANSPOSE2D_DEVICES 3
 #define MOJOLEARN_EST_CONVTRANSPOSE2D_MODES 3
 /* ConvTranspose2d parameters:
@@ -8208,6 +8267,8 @@
  *   bias                       ignored                construct default true
  *   dilation                   ignored                construct default 1
  *   padding_mode               ignored                construct default "zeros"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * ConvTranspose2d methods:
  * ConvTranspose2d attributes:
  */
@@ -8215,7 +8276,7 @@
 #define MOJOLEARN_EST_CONVTRANSPOSE3D "ConvTranspose3d"
 #define MOJOLEARN_EST_CONVTRANSPOSE3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_CONVTRANSPOSE3D_KIND 19
-#define MOJOLEARN_EST_CONVTRANSPOSE3D_PARAMS 10
+#define MOJOLEARN_EST_CONVTRANSPOSE3D_PARAMS 12
 #define MOJOLEARN_EST_CONVTRANSPOSE3D_DEVICES 3
 #define MOJOLEARN_EST_CONVTRANSPOSE3D_MODES 3
 /* ConvTranspose3d parameters:
@@ -8229,6 +8290,8 @@
  *   bias                       ignored                construct default true
  *   dilation                   ignored                construct default 1
  *   padding_mode               ignored                construct default "zeros"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * ConvTranspose3d methods:
  * ConvTranspose3d attributes:
  */
@@ -8268,10 +8331,11 @@
 #define MOJOLEARN_EST_LAYERNORM "LayerNorm"
 #define MOJOLEARN_EST_LAYERNORM_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_LAYERNORM_KIND 14
-#define MOJOLEARN_EST_LAYERNORM_PARAMS 6
+#define MOJOLEARN_EST_LAYERNORM_PARAMS 7
 #define MOJOLEARN_EST_LAYERNORM_DEVICES 3
 #define MOJOLEARN_EST_LAYERNORM_MODES 3
 /* LayerNorm parameters:
+ *   dtype                      refuse_unless_default  construct default null
  *   normalized_shape           hook                   construct default null
  *   eps                        number                 construct default 1e-05
  *   elementwise_affine         truthy                 construct default true
@@ -9234,7 +9298,7 @@
  *   threshold          MOJOLEARN_OP_TRANSFORM query 50 (, *, threshold=null, *, value=null) -> self
  *   softmin            MOJOLEARN_OP_TRANSFORM query 51 (, *, dim=-1) -> self
  *   glu                MOJOLEARN_OP_TRANSFORM query 52 (, *, dim=-1) -> self
- *   rms_norm           MOJOLEARN_OP_TRANSFORM query 53 (, *, eps=1e-06) -> self
+ *   rms_norm           MOJOLEARN_OP_TRANSFORM query 53 (, *, eps=null) -> self
  *   rotary             MOJOLEARN_OP_TRANSFORM query 54 (, *, head_dim=null, *, theta=10000.0) -> self
  *   multiply           MOJOLEARN_OP_TRANSFORM query 55 (, *, source=-1) -> self
  *   narrow             MOJOLEARN_OP_TRANSFORM query 56 (, *, axis=null, *, start=null, *, length=null) -> self
@@ -9414,54 +9478,54 @@
  *   numpy              MOJOLEARN_OP_PREDICT query 24 admit (, *, h=null) -> (array entry)
  *   scalar             MOJOLEARN_OP_PREDICT query 26 admit (, *, h=null) -> (value scalar)
  *   full               MOJOLEARN_OP_PREDICT query 74 admit (, *, shape=null, *, value=null) -> (result tensor)
- *   copy               MOJOLEARN_OP_PREDICT query 45 admit (, *, x=null) -> (result tensor)
- *   detach             MOJOLEARN_OP_PREDICT query 46 admit (, *, x=null) -> (result tensor)
+ *   copy               MOJOLEARN_OP_PREDICT query 45 admit (, *, input=null) -> (result tensor)
+ *   detach             MOJOLEARN_OP_PREDICT query 46 admit (, *, input=null) -> (result tensor)
  *   matmul             MOJOLEARN_OP_PREDICT query 47 admit (, *, input=null, *, other=null) -> (result tensor)
  *   add                MOJOLEARN_OP_PREDICT query 48 admit (, *, input=null, *, other=null, *, alpha=null) -> (result tensor)
  *   sub                MOJOLEARN_OP_PREDICT query 49 admit (, *, input=null, *, other=null) -> (result tensor)
  *   mul                MOJOLEARN_OP_PREDICT query 50 admit (, *, input=null, *, other=null) -> (result tensor)
  *   div                MOJOLEARN_OP_PREDICT query 51 admit (, *, input=null, *, other=null, *, rounding_mode=null) -> (result tensor)
- *   relu               MOJOLEARN_OP_PREDICT query 52 admit (, *, x=null) -> (result tensor)
- *   sigmoid            MOJOLEARN_OP_PREDICT query 53 admit (, *, x=null) -> (result tensor)
- *   tanh               MOJOLEARN_OP_PREDICT query 54 admit (, *, x=null) -> (result tensor)
- *   exp                MOJOLEARN_OP_PREDICT query 55 admit (, *, x=null) -> (result tensor)
- *   log                MOJOLEARN_OP_PREDICT query 56 admit (, *, x=null) -> (result tensor)
- *   sqrt               MOJOLEARN_OP_PREDICT query 57 admit (, *, x=null) -> (result tensor)
- *   scale              MOJOLEARN_OP_PREDICT query 76 admit (, *, x=null, *, factor=null) -> (result tensor)
- *   transpose          MOJOLEARN_OP_PREDICT query 81 admit (, *, x=null, *, a=-2, *, b=-1) -> (result tensor)
- *   permute            MOJOLEARN_OP_PREDICT query 82 admit (, *, x=null, *, dims=null, *, axes=null) -> (result tensor)
- *   reshape            MOJOLEARN_OP_PREDICT query 83 admit (, *, x=null, *, shape=null) -> (result tensor)
+ *   relu               MOJOLEARN_OP_PREDICT query 52 admit (, *, input=null) -> (result tensor)
+ *   sigmoid            MOJOLEARN_OP_PREDICT query 53 admit (, *, input=null) -> (result tensor)
+ *   tanh               MOJOLEARN_OP_PREDICT query 54 admit (, *, input=null) -> (result tensor)
+ *   exp                MOJOLEARN_OP_PREDICT query 55 admit (, *, input=null) -> (result tensor)
+ *   log                MOJOLEARN_OP_PREDICT query 56 admit (, *, input=null) -> (result tensor)
+ *   sqrt               MOJOLEARN_OP_PREDICT query 57 admit (, *, input=null) -> (result tensor)
+ *   scale              MOJOLEARN_OP_PREDICT query 76 admit (, *, input=null, *, factor=null) -> (result tensor)
+ *   transpose          MOJOLEARN_OP_PREDICT query 81 admit (, *, input=null, *, a=-2, *, b=-1) -> (result tensor)
+ *   permute            MOJOLEARN_OP_PREDICT query 82 admit (, *, input=null, *, dims=null, *, axes=null) -> (result tensor)
+ *   reshape            MOJOLEARN_OP_PREDICT query 83 admit (, *, input=null, *, shape=null) -> (result tensor)
  *   flatten            MOJOLEARN_OP_PREDICT query 84 admit (, *, input=null, *, start_dim=0, *, end_dim=-1) -> (result tensor)
- *   squeeze            MOJOLEARN_OP_PREDICT query 85 admit (, *, x=null, *, dim=null, *, axis=null) -> (result tensor)
- *   unsqueeze          MOJOLEARN_OP_PREDICT query 86 admit (, *, x=null, *, dim=null, *, axis=null) -> (result tensor)
- *   sum                MOJOLEARN_OP_PREDICT query 87 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   mean               MOJOLEARN_OP_PREDICT query 88 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   max                MOJOLEARN_OP_PREDICT query 89 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   softmax            MOJOLEARN_OP_PREDICT query 92 admit (, *, x=null, *, dim=null, *, axis=null) -> (result tensor)
- *   log_softmax        MOJOLEARN_OP_PREDICT query 93 admit (, *, x=null, *, dim=null, *, axis=null) -> (result tensor)
+ *   squeeze            MOJOLEARN_OP_PREDICT query 85 admit (, *, input=null, *, dim=null, *, axis=null) -> (result tensor)
+ *   unsqueeze          MOJOLEARN_OP_PREDICT query 86 admit (, *, input=null, *, dim=null, *, axis=null) -> (result tensor)
+ *   sum                MOJOLEARN_OP_PREDICT query 87 admit (, *, input=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   mean               MOJOLEARN_OP_PREDICT query 88 admit (, *, input=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   max                MOJOLEARN_OP_PREDICT query 89 admit (, *, input=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   softmax            MOJOLEARN_OP_PREDICT query 92 admit (, *, input=null, *, dim=null, *, axis=null) -> (result tensor)
+ *   log_softmax        MOJOLEARN_OP_PREDICT query 93 admit (, *, input=null, *, dim=null, *, axis=null) -> (result tensor)
  *   cat                MOJOLEARN_OP_PREDICT query 94 admit (, *, tensors=null, *, dim=null, *, axis=null) -> (result tensor)
- *   split              MOJOLEARN_OP_PREDICT query 95 admit (, *, x=null, *, sizes_or_sections=null, *, dim=null, *, axis=null) -> (views tensors)
+ *   split              MOJOLEARN_OP_PREDICT query 95 admit (, *, input=null, *, sizes_or_sections=null, *, dim=null, *, axis=null) -> (views tensors)
  *   take               MOJOLEARN_OP_PREDICT query 97 admit (index[], *, input=null, *, index_tensor=null) -> (result tensor)
- *   conv2d             MOJOLEARN_OP_PREDICT query 98 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1) -> (result tensor)
- *   max_pool2d         MOJOLEARN_OP_PREDICT query 100 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor, indices tensor)
- *   avg_pool2d         MOJOLEARN_OP_PREDICT query 101 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true, *, divisor_override=null) -> (result tensor)
- *   erf                MOJOLEARN_OP_PREDICT query 58 admit (, *, x=null) -> (result tensor)
- *   gelu               MOJOLEARN_OP_PREDICT query 102 admit (, *, x=null, *, approximate="none") -> (result tensor)
- *   softplus           MOJOLEARN_OP_PREDICT query 59 admit (, *, x=null, *, beta=1.0, *, threshold=20.0) -> (result tensor)
- *   silu               MOJOLEARN_OP_PREDICT query 60 admit (, *, x=null) -> (result tensor)
- *   leaky_relu         MOJOLEARN_OP_PREDICT query 77 admit (, *, x=null, *, negative_slope=0.01) -> (result tensor)
- *   elu                MOJOLEARN_OP_PREDICT query 78 admit (, *, x=null, *, alpha=1.0) -> (result tensor)
- *   hardsigmoid        MOJOLEARN_OP_PREDICT query 80 admit (, *, x=null, *, alpha=0.16666666666666666, *, beta=0.5) -> (result tensor)
- *   hardswish          MOJOLEARN_OP_PREDICT query 61 admit (, *, x=null) -> (result tensor)
- *   abs                MOJOLEARN_OP_PREDICT query 62 admit (, *, x=null) -> (result tensor)
- *   floor              MOJOLEARN_OP_PREDICT query 63 admit (, *, x=null) -> (result tensor)
- *   ceil               MOJOLEARN_OP_PREDICT query 64 admit (, *, x=null) -> (result tensor)
- *   round              MOJOLEARN_OP_PREDICT query 65 admit (, *, x=null, *, decimals=0) -> (result tensor)
- *   sin                MOJOLEARN_OP_PREDICT query 66 admit (, *, x=null) -> (result tensor)
- *   cos                MOJOLEARN_OP_PREDICT query 67 admit (, *, x=null) -> (result tensor)
- *   sign               MOJOLEARN_OP_PREDICT query 68 admit (, *, x=null) -> (result tensor)
- *   reciprocal         MOJOLEARN_OP_PREDICT query 69 admit (, *, x=null) -> (result tensor)
- *   pow                MOJOLEARN_OP_PREDICT query 70 admit (, *, x=null, *, exponent=null) -> (result tensor)
+ *   conv2d             MOJOLEARN_OP_PREDICT query 98 admit (, *, input=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1) -> (result tensor)
+ *   max_pool2d         MOJOLEARN_OP_PREDICT query 100 admit (, *, input=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor, indices tensor)
+ *   avg_pool2d         MOJOLEARN_OP_PREDICT query 101 admit (, *, input=null, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true, *, divisor_override=null) -> (result tensor)
+ *   erf                MOJOLEARN_OP_PREDICT query 58 admit (, *, input=null) -> (result tensor)
+ *   gelu               MOJOLEARN_OP_PREDICT query 102 admit (, *, input=null, *, approximate="none") -> (result tensor)
+ *   softplus           MOJOLEARN_OP_PREDICT query 59 admit (, *, input=null, *, beta=1.0, *, threshold=20.0) -> (result tensor)
+ *   silu               MOJOLEARN_OP_PREDICT query 60 admit (, *, input=null) -> (result tensor)
+ *   leaky_relu         MOJOLEARN_OP_PREDICT query 77 admit (, *, input=null, *, negative_slope=0.01) -> (result tensor)
+ *   elu                MOJOLEARN_OP_PREDICT query 78 admit (, *, input=null, *, alpha=1.0) -> (result tensor)
+ *   hardsigmoid        MOJOLEARN_OP_PREDICT query 80 admit (, *, input=null, *, alpha=0.16666666666666666, *, beta=0.5) -> (result tensor)
+ *   hardswish          MOJOLEARN_OP_PREDICT query 61 admit (, *, input=null) -> (result tensor)
+ *   abs                MOJOLEARN_OP_PREDICT query 62 admit (, *, input=null) -> (result tensor)
+ *   floor              MOJOLEARN_OP_PREDICT query 63 admit (, *, input=null) -> (result tensor)
+ *   ceil               MOJOLEARN_OP_PREDICT query 64 admit (, *, input=null) -> (result tensor)
+ *   round              MOJOLEARN_OP_PREDICT query 65 admit (, *, input=null, *, decimals=0) -> (result tensor)
+ *   sin                MOJOLEARN_OP_PREDICT query 66 admit (, *, input=null) -> (result tensor)
+ *   cos                MOJOLEARN_OP_PREDICT query 67 admit (, *, input=null) -> (result tensor)
+ *   sign               MOJOLEARN_OP_PREDICT query 68 admit (, *, input=null) -> (result tensor)
+ *   reciprocal         MOJOLEARN_OP_PREDICT query 69 admit (, *, input=null) -> (result tensor)
+ *   pow                MOJOLEARN_OP_PREDICT query 70 admit (, *, input=null, *, exponent=null) -> (result tensor)
  *   minimum            MOJOLEARN_OP_PREDICT query 71 admit (, *, input=null, *, other=null) -> (result tensor)
  *   maximum            MOJOLEARN_OP_PREDICT query 72 admit (, *, input=null, *, other=null) -> (result tensor)
  *   where              MOJOLEARN_OP_PREDICT query 73 admit (, *, condition=null, *, input=null, *, other=null) -> (result tensor)
@@ -9472,32 +9536,32 @@
  *   greater_equal      MOJOLEARN_OP_PREDICT query 107 admit (, *, input=null, *, other=null) -> (result tensor)
  *   less               MOJOLEARN_OP_PREDICT query 108 admit (, *, input=null, *, other=null) -> (result tensor)
  *   less_equal         MOJOLEARN_OP_PREDICT query 109 admit (, *, input=null, *, other=null) -> (result tensor)
- *   logical_not        MOJOLEARN_OP_PREDICT query 110 admit (, *, x=null) -> (result tensor)
+ *   logical_not        MOJOLEARN_OP_PREDICT query 110 admit (, *, input=null) -> (result tensor)
  *   logical_and        MOJOLEARN_OP_PREDICT query 111 admit (, *, input=null, *, other=null) -> (result tensor)
  *   logical_or         MOJOLEARN_OP_PREDICT query 112 admit (, *, input=null, *, other=null) -> (result tensor)
- *   expand             MOJOLEARN_OP_PREDICT query 75 admit (, *, x=null, *, shape=null) -> (result tensor)
+ *   expand             MOJOLEARN_OP_PREDICT query 75 admit (, *, input=null, *, shape=null) -> (result tensor)
  *   argmax             MOJOLEARN_OP_PREDICT query 113 admit (, *, input=null, *, dim=null, *, keepdim=null, *, int32=false, *, axis=null, *, keepdims=null) -> (result tensor)
  *   pad                MOJOLEARN_OP_PREDICT query 114 admit (, *, input=null, *, pad=null, *, mode="constant", *, value=null) -> (result tensor)
- *   any                MOJOLEARN_OP_PREDICT query 90 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   all                MOJOLEARN_OP_PREDICT query 91 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   cumsum             MOJOLEARN_OP_PREDICT query 115 admit (, *, x=null, *, dim=null, *, exclusive=false, *, reverse=false, *, axis=null) -> (result tensor)
- *   index              MOJOLEARN_OP_PREDICT query 116 admit (, *, x=null, *, indices=null, *, axes=null) -> (result tensor)
- *   linear             MOJOLEARN_OP_PREDICT query 99 admit (, *, x=null, *, weight=null, *, bias=null, *, activation=null) -> (result tensor)
+ *   any                MOJOLEARN_OP_PREDICT query 90 admit (, *, input=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   all                MOJOLEARN_OP_PREDICT query 91 admit (, *, input=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   cumsum             MOJOLEARN_OP_PREDICT query 115 admit (, *, input=null, *, dim=null, *, exclusive=false, *, reverse=false, *, axis=null) -> (result tensor)
+ *   index              MOJOLEARN_OP_PREDICT query 116 admit (, *, input=null, *, indices=null, *, axes=null) -> (result tensor)
+ *   linear             MOJOLEARN_OP_PREDICT query 99 admit (, *, input=null, *, weight=null, *, bias=null, *, activation=null) -> (result tensor)
  *   layer_norm         MOJOLEARN_OP_PREDICT query 117 admit (, *, input=null, *, normalized_shape=null, *, weight=null, *, bias=null, *, eps=1e-05) -> (result tensor)
- *   dropout            MOJOLEARN_OP_PREDICT query 122 admit (, *, x=null, *, p=null, *, seed=null, *, counter=null) -> (result tensor)
+ *   dropout            MOJOLEARN_OP_PREDICT query 122 admit (, *, input=null, *, p=null, *, seed=null, *, counter=null) -> (result tensor)
  *   rms_norm           MOJOLEARN_OP_PREDICT query 120 admit (, *, input=null, *, normalized_shape=null, *, weight=null, *, eps=null) -> (result tensor)
- *   rotary             MOJOLEARN_OP_PREDICT query 121 admit (, *, x=null, *, head_dim=null, *, offset=0, *, theta=10000.0) -> (result tensor)
+ *   rotary             MOJOLEARN_OP_PREDICT query 121 admit (, *, input=null, *, head_dim=null, *, offset=0, *, theta=10000.0) -> (result tensor)
  *   mamba_block        MOJOLEARN_OP_PREDICT query 134 admit (weights[], *, version=1, *, batch_size=1, *, dt_limit=null, *, requires_grad=false) -> (block I64)
- *   mamba_step         MOJOLEARN_OP_PREDICT query 136 admit (, *, x=null, *, block=null) -> (result tensor)
+ *   mamba_step         MOJOLEARN_OP_PREDICT query 136 admit (, *, input=null, *, block=null) -> (result tensor)
  *   attention_block    MOJOLEARN_OP_PREDICT query 135 admit (weights[], *, n_heads=null, *, max_positions=null, *, batch_size=1, *, n_kv_heads=null, *, window=0, *, requires_grad=false, *, rope_theta=10000.0, *, rope_scaling=null, *, rope_dim=null, *, qkv_bias=false, *, o_bias=false, *, norm="rmsnorm", *, norm_eps=1e-06, *, norm_bias=false, *, mlp="swiglu", *, mlp_bias=false, *, qk_norm=false, *, attn_softcap=null) -> (block I64)
- *   attention_step     MOJOLEARN_OP_PREDICT query 137 admit (, *, x=null, *, block=null) -> (result tensor)
- *   small_mlp          MOJOLEARN_OP_PREDICT query 138 admit (, *, x=null, *, weight1=null, *, bias1=null, *, weight2=null, *, bias2=null) -> (result tensor)
+ *   attention_step     MOJOLEARN_OP_PREDICT query 137 admit (, *, input=null, *, block=null) -> (result tensor)
+ *   small_mlp          MOJOLEARN_OP_PREDICT query 138 admit (, *, input=null, *, weight1=null, *, bias1=null, *, weight2=null, *, bias2=null) -> (result tensor)
  *   lm_head_loss       MOJOLEARN_OP_PREDICT query 139 admit (, *, hidden=null, *, weight=null, *, codes=null, *, ignore_index=null) -> (result tensor)
- *   lstm               MOJOLEARN_OP_PREDICT query 146 admit (, *, x=null, *, weight_ih=null, *, weight_hh=null, *, bias_ih=null, *, bias_hh=null, *, h_0=null, *, c_0=null, *, lengths=null, *, reverse=false, *, return_state=false, *, weight_hr=null) -> (output tensor, state tensors)
- *   gru                MOJOLEARN_OP_PREDICT query 147 admit (, *, x=null, *, weight_ih=null, *, weight_hh=null, *, bias_ih=null, *, bias_hh=null, *, h_0=null, *, lengths=null, *, reverse=false, *, return_state=false) -> (output tensor, state tensors)
- *   rnn                MOJOLEARN_OP_PREDICT query 148 admit (, *, x=null, *, weight_ih=null, *, weight_hh=null, *, bias_ih=null, *, bias_hh=null, *, h_0=null, *, lengths=null, *, reverse=false, *, return_state=false) -> (output tensor, state tensors)
- *   conv_block         MOJOLEARN_OP_PREDICT query 144 admit (, *, x=null, *, weight=null, *, bias=null, *, padding=0, *, pool_size=null) -> (result tensor)
- *   conv_linear        MOJOLEARN_OP_PREDICT query 145 admit (, *, x=null, *, weight=null, *, bias=null) -> (result tensor)
+ *   lstm               MOJOLEARN_OP_PREDICT query 146 admit (, *, input=null, *, weight_ih=null, *, weight_hh=null, *, bias_ih=null, *, bias_hh=null, *, h_0=null, *, c_0=null, *, lengths=null, *, reverse=false, *, return_state=false, *, weight_hr=null) -> (output tensor, state tensors)
+ *   gru                MOJOLEARN_OP_PREDICT query 147 admit (, *, input=null, *, weight_ih=null, *, weight_hh=null, *, bias_ih=null, *, bias_hh=null, *, h_0=null, *, lengths=null, *, reverse=false, *, return_state=false) -> (output tensor, state tensors)
+ *   rnn                MOJOLEARN_OP_PREDICT query 148 admit (, *, input=null, *, weight_ih=null, *, weight_hh=null, *, bias_ih=null, *, bias_hh=null, *, h_0=null, *, lengths=null, *, reverse=false, *, return_state=false) -> (output tensor, state tensors)
+ *   conv_block         MOJOLEARN_OP_PREDICT query 144 admit (, *, input=null, *, weight=null, *, bias=null, *, padding=0, *, pool_size=null) -> (result tensor)
+ *   conv_linear        MOJOLEARN_OP_PREDICT query 145 admit (, *, input=null, *, weight=null, *, bias=null) -> (result tensor)
  *   lm_embedding       MOJOLEARN_OP_PREDICT query 143 admit (, *, table=null, *, ids=null, *, padding_idx=null) -> (result tensor)
  *   lm_rows            MOJOLEARN_OP_PREDICT query 140 admit (, *, batch_size=null, *, eos_token_id=null) -> (rows tensor)
  *   lm_pick            MOJOLEARN_OP_PREDICT query 141 admit (, *, logits=null, *, rows=null, *, pad_token_id=0, *, do_sample=false, *, temperature=1.0, *, top_k=0, *, top_p=1.0, *, seed=0) -> (result tensor)
@@ -9541,7 +9605,7 @@
  *   learning_rates     MOJOLEARN_OP_PREDICT query 1191 admit (, *, optimizer=null) -> (learning_rates F64)
  *   optimizer_state_dict MOJOLEARN_OP_PREDICT query 1192 admit (, *, optimizer=null) -> (state_dict F64)
  *   load_optimizer_state_dict MOJOLEARN_OP_PREDICT query 1193 admit (, *, optimizer=null, *, state_dict=null) -> (none none)
- *   scatter_add        MOJOLEARN_OP_PREDICT query 1113 admit (, *, x=null, *, dim=null, *, index=null, *, src=null) -> (result tensor)
+ *   scatter_add        MOJOLEARN_OP_PREDICT query 1113 admit (, *, input=null, *, dim=null, *, index=null, *, src=null) -> (result tensor)
  *   embedding_bag      MOJOLEARN_OP_PREDICT query 1187 admit (, *, input=null, *, weight=null, *, offsets=null, *, max_norm=null, *, norm_type=2.0, *, scale_grad_by_freq=false, *, mode="mean", *, sparse=false, *, per_sample_weights=null, *, include_last_offset=false, *, padding_idx=null) -> (result tensor)
  *   segment_sum        MOJOLEARN_OP_PREDICT query 1114 admit (, *, data=null, *, segment_ids=null, *, num_segments=null) -> (result tensor)
  *   segment_mean       MOJOLEARN_OP_PREDICT query 1115 admit (, *, data=null, *, segment_ids=null, *, num_segments=null) -> (result tensor)
@@ -9551,67 +9615,67 @@
  *   function           MOJOLEARN_OP_PREDICT query 1263 admit (arrays[], *, function=null, *, positional=null, *, arguments=null, *, inputs=null) -> (outputs tensors, names TEXT, leading int, classes TEXT, state int)
  *   function_value     MOJOLEARN_OP_PREDICT query 1264 admit (, *, h=null) -> (array entry)
  *   function_report    MOJOLEARN_OP_PREDICT query 1265 admit (, *, fields=null) -> (report TEXT)
- *   interpolate        MOJOLEARN_OP_PREDICT query 1150 admit (, *, x=null, *, size=null, *, scale_factor=null, *, mode="nearest", *, align_corners=null, *, recompute_scale_factor=null, *, antialias=false) -> (result tensor)
- *   pixel_shuffle      MOJOLEARN_OP_PREDICT query 1151 admit (, *, x=null, *, upscale_factor=null) -> (result tensor)
- *   pixel_unshuffle    MOJOLEARN_OP_PREDICT query 1152 admit (, *, x=null, *, downscale_factor=null) -> (result tensor)
- *   conv1d             MOJOLEARN_OP_PREDICT query 1130 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1) -> (result tensor)
- *   conv3d             MOJOLEARN_OP_PREDICT query 1132 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1) -> (result tensor)
- *   conv_transpose1d   MOJOLEARN_OP_PREDICT query 1133 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, dilation=1) -> (result tensor)
- *   conv_transpose2d   MOJOLEARN_OP_PREDICT query 1134 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, dilation=1) -> (result tensor)
- *   conv_transpose3d   MOJOLEARN_OP_PREDICT query 1135 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, dilation=1) -> (result tensor)
- *   max_pool1d         MOJOLEARN_OP_PREDICT query 1140 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor, indices tensor)
- *   avg_pool1d         MOJOLEARN_OP_PREDICT query 1141 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true) -> (result tensor)
- *   max_pool3d         MOJOLEARN_OP_PREDICT query 1144 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor, indices tensor)
- *   avg_pool3d         MOJOLEARN_OP_PREDICT query 1145 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true, *, divisor_override=null) -> (result tensor)
- *   adaptive_avg_pool1d MOJOLEARN_OP_PREDICT query 1147 admit (, *, x=null, *, output_size=null) -> (result tensor)
- *   adaptive_avg_pool2d MOJOLEARN_OP_PREDICT query 1142 admit (, *, x=null, *, output_size=null) -> (result tensor)
- *   adaptive_avg_pool3d MOJOLEARN_OP_PREDICT query 1146 admit (, *, x=null, *, output_size=null) -> (result tensor)
- *   adaptive_max_pool1d MOJOLEARN_OP_PREDICT query 1148 admit (, *, x=null, *, output_size=null, *, return_indices=false) -> (result tensor, indices tensor)
- *   adaptive_max_pool2d MOJOLEARN_OP_PREDICT query 1143 admit (, *, x=null, *, output_size=null, *, return_indices=false) -> (result tensor, indices tensor)
+ *   interpolate        MOJOLEARN_OP_PREDICT query 1150 admit (, *, input=null, *, size=null, *, scale_factor=null, *, mode="nearest", *, align_corners=null, *, recompute_scale_factor=null, *, antialias=false) -> (result tensor)
+ *   pixel_shuffle      MOJOLEARN_OP_PREDICT query 1151 admit (, *, input=null, *, upscale_factor=null) -> (result tensor)
+ *   pixel_unshuffle    MOJOLEARN_OP_PREDICT query 1152 admit (, *, input=null, *, downscale_factor=null) -> (result tensor)
+ *   conv1d             MOJOLEARN_OP_PREDICT query 1130 admit (, *, input=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1) -> (result tensor)
+ *   conv3d             MOJOLEARN_OP_PREDICT query 1132 admit (, *, input=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1) -> (result tensor)
+ *   conv_transpose1d   MOJOLEARN_OP_PREDICT query 1133 admit (, *, input=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, dilation=1) -> (result tensor)
+ *   conv_transpose2d   MOJOLEARN_OP_PREDICT query 1134 admit (, *, input=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, dilation=1) -> (result tensor)
+ *   conv_transpose3d   MOJOLEARN_OP_PREDICT query 1135 admit (, *, input=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, dilation=1) -> (result tensor)
+ *   max_pool1d         MOJOLEARN_OP_PREDICT query 1140 admit (, *, input=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor, indices tensor)
+ *   avg_pool1d         MOJOLEARN_OP_PREDICT query 1141 admit (, *, input=null, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true) -> (result tensor)
+ *   max_pool3d         MOJOLEARN_OP_PREDICT query 1144 admit (, *, input=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor, indices tensor)
+ *   avg_pool3d         MOJOLEARN_OP_PREDICT query 1145 admit (, *, input=null, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true, *, divisor_override=null) -> (result tensor)
+ *   adaptive_avg_pool1d MOJOLEARN_OP_PREDICT query 1147 admit (, *, input=null, *, output_size=null) -> (result tensor)
+ *   adaptive_avg_pool2d MOJOLEARN_OP_PREDICT query 1142 admit (, *, input=null, *, output_size=null) -> (result tensor)
+ *   adaptive_avg_pool3d MOJOLEARN_OP_PREDICT query 1146 admit (, *, input=null, *, output_size=null) -> (result tensor)
+ *   adaptive_max_pool1d MOJOLEARN_OP_PREDICT query 1148 admit (, *, input=null, *, output_size=null, *, return_indices=false) -> (result tensor, indices tensor)
+ *   adaptive_max_pool2d MOJOLEARN_OP_PREDICT query 1143 admit (, *, input=null, *, output_size=null, *, return_indices=false) -> (result tensor, indices tensor)
  *   sequence_mask      MOJOLEARN_OP_PREDICT query 1180 admit (, *, lengths=null, *, max_length=null) -> (result tensor)
- *   topk               MOJOLEARN_OP_PREDICT query 1181 admit (, *, x=null, *, k=null, *, dim=null, *, largest=true, *, sorted=true, *, axis=null) -> (values tensor, indices tensor)
- *   gather             MOJOLEARN_OP_PREDICT query 1182 admit (, *, x=null, *, dim=null, *, index=null, *, axis=null) -> (result tensor)
- *   logsumexp          MOJOLEARN_OP_PREDICT query 1183 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   flip               MOJOLEARN_OP_PREDICT query 1189 admit (, *, x=null, *, dims=null) -> (result tensor)
+ *   topk               MOJOLEARN_OP_PREDICT query 1181 admit (, *, input=null, *, k=null, *, dim=null, *, largest=true, *, sorted=true, *, axis=null) -> (values tensor, indices tensor)
+ *   gather             MOJOLEARN_OP_PREDICT query 1182 admit (, *, input=null, *, dim=null, *, index=null, *, axis=null) -> (result tensor)
+ *   logsumexp          MOJOLEARN_OP_PREDICT query 1183 admit (, *, input=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   flip               MOJOLEARN_OP_PREDICT query 1189 admit (, *, input=null, *, dims=null) -> (result tensor)
  *   einsum             MOJOLEARN_OP_PREDICT query 1400 admit (, *, equation=null, *, operands=null) -> (result tensor)
  *   stack              MOJOLEARN_OP_PREDICT query 1401 admit (, *, tensors=null, *, dim=null, *, axis=null) -> (result tensor)
- *   slice              MOJOLEARN_OP_PREDICT query 1402 admit (, *, x=null, *, dim=null, *, start=null, *, stop=null, *, step=1, *, axis=null) -> (result tensor)
+ *   slice              MOJOLEARN_OP_PREDICT query 1402 admit (, *, input=null, *, dim=null, *, start=null, *, stop=null, *, step=1, *, axis=null) -> (result tensor)
  *   index_select       MOJOLEARN_OP_PREDICT query 1403 admit (, *, input=null, *, dim=null, *, index=null) -> (result tensor)
- *   roll               MOJOLEARN_OP_PREDICT query 1404 admit (, *, x=null, *, shifts=null, *, dims=null) -> (result tensor)
- *   tile               MOJOLEARN_OP_PREDICT query 1405 admit (, *, x=null, *, reps=null) -> (result tensor)
- *   repeat             MOJOLEARN_OP_PREDICT query 11405 admit (, *, x=null, *, sizes=null) -> (result tensor)
- *   repeat_interleave  MOJOLEARN_OP_PREDICT query 1406 admit (, *, x=null, *, repeats=null, *, dim=null) -> (result tensor)
- *   tril               MOJOLEARN_OP_PREDICT query 1407 admit (, *, x=null, *, diagonal=0) -> (result tensor)
- *   triu               MOJOLEARN_OP_PREDICT query 1408 admit (, *, x=null, *, diagonal=0) -> (result tensor)
- *   masked_fill        MOJOLEARN_OP_PREDICT query 1409 admit (, *, x=null, *, mask=null, *, value=null) -> (result tensor)
- *   clamp              MOJOLEARN_OP_PREDICT query 1410 admit (, *, x=null, *, min=null, *, max=null) -> (result tensor)
+ *   roll               MOJOLEARN_OP_PREDICT query 1404 admit (, *, input=null, *, shifts=null, *, dims=null) -> (result tensor)
+ *   tile               MOJOLEARN_OP_PREDICT query 1405 admit (, *, input=null, *, reps=null) -> (result tensor)
+ *   repeat             MOJOLEARN_OP_PREDICT query 11405 admit (, *, input=null, *, sizes=null) -> (result tensor)
+ *   repeat_interleave  MOJOLEARN_OP_PREDICT query 1406 admit (, *, input=null, *, repeats=null, *, dim=null) -> (result tensor)
+ *   tril               MOJOLEARN_OP_PREDICT query 1407 admit (, *, input=null, *, diagonal=0) -> (result tensor)
+ *   triu               MOJOLEARN_OP_PREDICT query 1408 admit (, *, input=null, *, diagonal=0) -> (result tensor)
+ *   masked_fill        MOJOLEARN_OP_PREDICT query 1409 admit (, *, input=null, *, mask=null, *, value=null) -> (result tensor)
+ *   clamp              MOJOLEARN_OP_PREDICT query 1410 admit (, *, input=null, *, min=null, *, max=null) -> (result tensor)
  *   logical_xor        MOJOLEARN_OP_PREDICT query 1411 admit (, *, input=null, *, other=null) -> (result tensor)
  *   one_hot            MOJOLEARN_OP_PREDICT query 1412 admit (, *, codes=null, *, num_classes=null) -> (result tensor)
- *   min                MOJOLEARN_OP_PREDICT query 1413 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   min                MOJOLEARN_OP_PREDICT query 1413 admit (, *, input=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
  *   argmin             MOJOLEARN_OP_PREDICT query 1414 admit (, *, input=null, *, dim=null, *, keepdim=null, *, int32=false, *, axis=null, *, keepdims=null) -> (result tensor)
- *   var                MOJOLEARN_OP_PREDICT query 1415 admit (, *, x=null, *, dim=null, *, correction=1, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   std                MOJOLEARN_OP_PREDICT query 1416 admit (, *, x=null, *, dim=null, *, correction=1, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   sort               MOJOLEARN_OP_PREDICT query 1417 admit (, *, x=null, *, dim=null, *, descending=false, *, axis=null) -> (values tensor, indices tensor)
- *   argsort            MOJOLEARN_OP_PREDICT query 1418 admit (, *, x=null, *, dim=null, *, descending=false, *, axis=null) -> (result tensor)
- *   cumprod            MOJOLEARN_OP_PREDICT query 1419 admit (, *, x=null, *, dim=null, *, reverse=false, *, axis=null) -> (result tensor)
- *   cummax             MOJOLEARN_OP_PREDICT query 1420 admit (, *, x=null, *, dim=null, *, reverse=false, *, axis=null) -> (result tensor)
- *   cummin             MOJOLEARN_OP_PREDICT query 1421 admit (, *, x=null, *, dim=null, *, reverse=false, *, axis=null) -> (result tensor)
- *   scatter            MOJOLEARN_OP_PREDICT query 1422 admit (, *, x=null, *, dim=null, *, index=null, *, src=null, *, reduce=null) -> (result tensor)
- *   scatter_reduce     MOJOLEARN_OP_PREDICT query 1423 admit (, *, x=null, *, dim=null, *, index=null, *, src=null, *, reduce=null, *, include_self=true) -> (result tensor)
- *   neg                MOJOLEARN_OP_PREDICT query 1424 admit (, *, x=null) -> (result tensor)
- *   square             MOJOLEARN_OP_PREDICT query 1425 admit (, *, x=null) -> (result tensor)
- *   rsqrt              MOJOLEARN_OP_PREDICT query 1426 admit (, *, x=null) -> (result tensor)
+ *   var                MOJOLEARN_OP_PREDICT query 1415 admit (, *, input=null, *, dim=null, *, correction=1, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   std                MOJOLEARN_OP_PREDICT query 1416 admit (, *, input=null, *, dim=null, *, correction=1, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   sort               MOJOLEARN_OP_PREDICT query 1417 admit (, *, input=null, *, dim=null, *, descending=false, *, axis=null) -> (values tensor, indices tensor)
+ *   argsort            MOJOLEARN_OP_PREDICT query 1418 admit (, *, input=null, *, dim=null, *, descending=false, *, axis=null) -> (result tensor)
+ *   cumprod            MOJOLEARN_OP_PREDICT query 1419 admit (, *, input=null, *, dim=null, *, reverse=false, *, axis=null) -> (result tensor)
+ *   cummax             MOJOLEARN_OP_PREDICT query 1420 admit (, *, input=null, *, dim=null, *, reverse=false, *, axis=null) -> (result tensor)
+ *   cummin             MOJOLEARN_OP_PREDICT query 1421 admit (, *, input=null, *, dim=null, *, reverse=false, *, axis=null) -> (result tensor)
+ *   scatter            MOJOLEARN_OP_PREDICT query 1422 admit (, *, input=null, *, dim=null, *, index=null, *, src=null, *, reduce=null) -> (result tensor)
+ *   scatter_reduce     MOJOLEARN_OP_PREDICT query 1423 admit (, *, input=null, *, dim=null, *, index=null, *, src=null, *, reduce=null, *, include_self=true) -> (result tensor)
+ *   neg                MOJOLEARN_OP_PREDICT query 1424 admit (, *, input=null) -> (result tensor)
+ *   square             MOJOLEARN_OP_PREDICT query 1425 admit (, *, input=null) -> (result tensor)
+ *   rsqrt              MOJOLEARN_OP_PREDICT query 1426 admit (, *, input=null) -> (result tensor)
  *   outer              MOJOLEARN_OP_PREDICT query 1427 admit (, *, input=null, *, vec2=null) -> (result tensor)
  *   arange             MOJOLEARN_OP_PREDICT query 1428 admit (, *, start=null, *, stop=null, *, step=1.0) -> (result tensor)
  *   eye                MOJOLEARN_OP_PREDICT query 1429 admit (, *, n=null, *, m=null) -> (result tensor)
  *   scatter_nd         MOJOLEARN_OP_PREDICT query 1117 admit (, *, data=null, *, indices=null, *, updates=null, *, reduction="none") -> (result tensor)
  *   non_max_suppression MOJOLEARN_OP_PREDICT query 1250 admit (, *, boxes=null, *, scores=null, *, max_output_boxes_per_class=0, *, iou_threshold=0.0, *, score_threshold=null, *, center_point_box=0) -> (selected tensor, count tensor)
- *   lgamma             MOJOLEARN_OP_PREDICT query 1240 admit (, *, x=null) -> (result tensor)
- *   digamma            MOJOLEARN_OP_PREDICT query 1241 admit (, *, x=null) -> (result tensor)
- *   randn_like         MOJOLEARN_OP_PREDICT query 1242 admit (, *, x=null, *, seed=null, *, counter=null) -> (result tensor)
- *   nb_log_prob        MOJOLEARN_OP_PREDICT query 1243 admit (, *, x=null, *, mu=null, *, theta=null, *, eps=1e-08) -> (result tensor)
- *   zinb_log_prob      MOJOLEARN_OP_PREDICT query 1244 admit (, *, x=null, *, mu=null, *, theta=null, *, pi_logits=null, *, eps=1e-08) -> (result tensor)
- *   poisson_log_prob   MOJOLEARN_OP_PREDICT query 1245 admit (, *, x=null, *, rate=null) -> (result tensor)
+ *   lgamma             MOJOLEARN_OP_PREDICT query 1240 admit (, *, input=null) -> (result tensor)
+ *   digamma            MOJOLEARN_OP_PREDICT query 1241 admit (, *, input=null) -> (result tensor)
+ *   randn_like         MOJOLEARN_OP_PREDICT query 1242 admit (, *, input=null, *, seed=null, *, counter=null) -> (result tensor)
+ *   nb_log_prob        MOJOLEARN_OP_PREDICT query 1243 admit (, *, input=null, *, mu=null, *, theta=null, *, eps=1e-08) -> (result tensor)
+ *   zinb_log_prob      MOJOLEARN_OP_PREDICT query 1244 admit (, *, input=null, *, mu=null, *, theta=null, *, pi_logits=null, *, eps=1e-08) -> (result tensor)
+ *   poisson_log_prob   MOJOLEARN_OP_PREDICT query 1245 admit (, *, input=null, *, rate=null) -> (result tensor)
  *   gamma_sample       MOJOLEARN_OP_PREDICT query 1246 admit (, *, concentration=null, *, rate=null, *, seed=null, *, counter=null) -> (result tensor)
  *   poisson_sample     MOJOLEARN_OP_PREDICT query 1247 admit (, *, rate=null, *, seed=null, *, counter=null) -> (result tensor)
  *   fft                MOJOLEARN_OP_PREDICT query 1280 admit (, *, input=null, *, n=null, *, dim=-1, *, norm=null) -> (result tensor)
@@ -9626,21 +9690,21 @@
  *   ifft2              MOJOLEARN_OP_PREDICT query 11286 admit (, *, input=null, *, s=null, *, dim=[-2, -1], *, norm=null) -> (result tensor)
  *   rfft2              MOJOLEARN_OP_PREDICT query 11287 admit (, *, input=null, *, s=null, *, dim=[-2, -1], *, norm=null) -> (result tensor)
  *   irfft2             MOJOLEARN_OP_PREDICT query 11288 admit (, *, input=null, *, s=null, *, dim=[-2, -1], *, norm=null) -> (result tensor)
- *   afno2d             MOJOLEARN_OP_PREDICT query 1284 admit (, *, x=null, *, w1=null, *, b1=null, *, w2=null, *, b2=null, *, num_blocks=8, *, sparsity_threshold=0.01, *, hard_thresholding_fraction=1.0) -> (result tensor)
+ *   afno2d             MOJOLEARN_OP_PREDICT query 1284 admit (, *, input=null, *, w1=null, *, b1=null, *, w2=null, *, b2=null, *, num_blocks=8, *, sparsity_threshold=0.01, *, hard_thresholding_fraction=1.0) -> (result tensor)
  *   batch_norm         MOJOLEARN_OP_PREDICT query 1160 admit (, *, input=null, *, running_mean=null, *, running_var=null, *, weight=null, *, bias=null, *, training=false, *, momentum=0.1, *, eps=1e-05) -> (result tensor)
  *   group_norm         MOJOLEARN_OP_PREDICT query 1161 admit (, *, input=null, *, num_groups=null, *, weight=null, *, bias=null, *, eps=1e-05) -> (result tensor)
  *   instance_norm      MOJOLEARN_OP_PREDICT query 1162 admit (, *, input=null, *, running_mean=null, *, running_var=null, *, weight=null, *, bias=null, *, use_input_stats=true, *, momentum=0.1, *, eps=1e-05) -> (result tensor)
  *   prelu              MOJOLEARN_OP_PREDICT query 1163 admit (, *, input=null, *, weight=null) -> (result tensor)
  *   mish               MOJOLEARN_OP_PREDICT query 1164 admit (, *, input=null) -> (result tensor)
  *   multihead_attention MOJOLEARN_OP_PREDICT query 1165 admit (, *, query=null, *, key=null, *, value=null, *, num_heads=null, *, in_proj_weight=null, *, in_proj_bias=null, *, out_proj_weight=null, *, out_proj_bias=null, *, key_lengths=null, *, attn_mask=null, *, is_causal=false, *, dropout_p=0.0, *, training=true, *, seed=null, *, counter=null) -> (result tensor)
- *   positional_encoding MOJOLEARN_OP_PREDICT query 1166 admit (, *, x=null, *, dropout_p=0.0, *, training=true, *, seed=null, *, counter=null) -> (result tensor)
+ *   positional_encoding MOJOLEARN_OP_PREDICT query 1166 admit (, *, input=null, *, dropout_p=0.0, *, training=true, *, seed=null, *, counter=null) -> (result tensor)
  *   smooth_l1_loss     MOJOLEARN_OP_PREDICT query 1167 admit (, *, input=null, *, target=null, *, reduction="mean", *, beta=1.0) -> (result tensor)
  *   nll_loss           MOJOLEARN_OP_PREDICT query 1168 admit (, *, input=null, *, target=null, *, weight=null, *, ignore_index=-100, *, reduction="mean") -> (result tensor)
  *   kl_div             MOJOLEARN_OP_PREDICT query 1169 admit (, *, input=null, *, target=null, *, reduction="mean", *, log_target=false) -> (result tensor)
  *   binary_cross_entropy_with_logits MOJOLEARN_OP_PREDICT query 1170 admit (, *, input=null, *, target=null, *, weight=null, *, reduction="mean", *, pos_weight=null) -> (result tensor)
  *   ctc_loss           MOJOLEARN_OP_PREDICT query 1171 admit (, *, log_probs=null, *, targets=null, *, input_lengths=null, *, target_lengths=null, *, blank=0, *, reduction="mean", *, zero_infinity=false) -> (result tensor)
  *   selective_scan     MOJOLEARN_OP_PREDICT query 1172 admit (, *, u=null, *, delta=null, *, A_log=null, *, B=null, *, C=null, *, D=null) -> (result tensor)
- *   ssd_scan           MOJOLEARN_OP_PREDICT query 1173 admit (, *, x=null, *, dt=null, *, A_log=null, *, D=null) -> (result tensor)
+ *   ssd_scan           MOJOLEARN_OP_PREDICT query 1173 admit (, *, input=null, *, dt=null, *, A_log=null, *, D=null) -> (result tensor)
  *   trapezoid_scan     MOJOLEARN_OP_PREDICT query 1174 admit (, *, v=null, *, k=null, *, q=null, *, dt=null, *, A=null, *, trap=null, *, D=null, *, heads=null) -> (result tensor)
  *   nn_conv            MOJOLEARN_OP_PREDICT query 1300 admit (, *, x=null, *, src=null, *, dst=null, *, weight=null, *, aggr="add", *, root_weight=null, *, bias=null) -> (result tensor)
  *   dmpnn              MOJOLEARN_OP_PREDICT query 1301 admit (, *, atom_features=null, *, bond_features=null, *, src=null, *, dst=null, *, rev=null, *, batch=null, *, num_molecules=null, *, W_i=null, *, W_h=null, *, W_o=null, *, b_o=null, *, b_i=null, *, b_h=null, *, depth=3, *, activation="relu", *, aggregation="mean", *, aggregation_norm=100.0, *, atom_messages=false, *, undirected=false, *, dropout=0.0, *, training=false, *, seed=null, *, counter=null, *, ffn=[], *, ffn_activation=null, *, V_d=null, *, W_d=null, *, b_d=null, *, X_d=null, *, batch_norm=false, *, ffn_dropout=null, *, bn_weight=null, *, bn_bias=null, *, bn_running_mean=null, *, bn_running_var=null, *, bn_momentum=0.1, *, bn_eps=1e-05) -> (result tensor)
@@ -9958,13 +10022,14 @@
 #define MOJOLEARN_EST_MAKEUNION "make_union"
 #define MOJOLEARN_EST_MAKEUNION_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
 #define MOJOLEARN_EST_MAKEUNION_KIND 19
-#define MOJOLEARN_EST_MAKEUNION_PARAMS 3
+#define MOJOLEARN_EST_MAKEUNION_PARAMS 4
 #define MOJOLEARN_EST_MAKEUNION_DEVICES 3
 #define MOJOLEARN_EST_MAKEUNION_MODES 3
 /* make_union parameters:
  *   transformers               estimator_list         construct default null
  *   n_jobs                     ignored                construct default null
  *   verbose                    ignored                construct default false
+ *   verbose_feature_names_out  ignored                construct default true
  * make_union methods:
  * make_union attributes:
  */
@@ -10410,7 +10475,7 @@
  *   handle_unknown             enum                   fit       default "error"
  *   categories                 hook                   fit_xy    default "auto"
  *   drop                       hook                   fit       default null
- *   sparse_output              truthy                 fit       default false
+ *   sparse_output              truthy                 fit       default true
  *   dtype                      enum                   fit       default null
  *   feature_name_combiner      enum                   fit       default "concat"
  * OneHotEncoder methods:
@@ -12864,7 +12929,7 @@
 #define MOJOLEARN_EST_RANDOMSURVIVALFOREST "RandomSurvivalForest"
 #define MOJOLEARN_EST_RANDOMSURVIVALFOREST_FAMILY MOJOLEARN_FAMILY_SURVX
 #define MOJOLEARN_EST_RANDOMSURVIVALFOREST_KIND 7
-#define MOJOLEARN_EST_RANDOMSURVIVALFOREST_PARAMS 13
+#define MOJOLEARN_EST_RANDOMSURVIVALFOREST_PARAMS 18
 #define MOJOLEARN_EST_RANDOMSURVIVALFOREST_DEVICES 3
 #define MOJOLEARN_EST_RANDOMSURVIVALFOREST_MODES 3
 /* RandomSurvivalForest parameters:
@@ -12879,6 +12944,11 @@
  *   n_bins                     number                 fit       default 128
  *   max_leaf_nodes             union                  fit       default null
  *   min_impurity_decrease      number                 fit       default 0.0
+ *   min_weight_fraction_leaf   refuse_unless_default  construct default 0.0
+ *   n_jobs                     ignored                construct default null
+ *   verbose                    ignored                construct default 0
+ *   warm_start                 refuse_unless_default  construct default false
+ *   low_memory                 refuse_unless_default  construct default false
  *   max_samples                union                  fit       default null
  *   max_features               union                  fit       default "sqrt"
  * RandomSurvivalForest methods:
@@ -12925,11 +12995,11 @@
  * DecisionTreeClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, *, check_input=true) -> self
  *   cost_complexity_pruning_path MOJOLEARN_OP_FIT fit_output SCORE_SAMPLES (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> (ccp_alphas F64[s], impurities F64[s])
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
- *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], *, check_input=true) -> I32[n]
+ *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d], *, check_input=true) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
- *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indices I64, indptr I64)
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d], *, check_input=true) -> I64[n]
+ *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d], *, check_input=true) -> (indices I64, indptr I64)
  *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 91 (X:F32[n,d]) -> F64[n,c]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,t])
@@ -12980,10 +13050,10 @@
  * DecisionTreeRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?, *, check_input=true) -> self
  *   cost_complexity_pruning_path MOJOLEARN_OP_FIT fit_output SCORE_SAMPLES (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> (ccp_alphas F64[s], impurities F64[s])
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], *, check_input=true) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
- *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indices I64, indptr I64)
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d], *, check_input=true) -> I64[n]
+ *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d], *, check_input=true) -> (indices I64, indptr I64)
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,t])
  *   get_depth          MOJOLEARN_OP_PREDICT query 79 () -> I64
@@ -13012,7 +13082,7 @@
 #define MOJOLEARN_EST_RANDOMTREESEMBEDDING_MODES 3
 /* RandomTreesEmbedding parameters:
  *   device                     device                 construct default null
- *   sparse_output              ignored                fit       default false
+ *   sparse_output              ignored                fit       default true
  *   n_jobs                     ignored                fit       default null
  *   verbose                    ignored                fit       default 0
  *   warm_start                 truthy                 fit       default false
@@ -13461,7 +13531,7 @@
  *   device                     device                 construct default null
  * IncrementalPCA methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d]) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], *, check_input=true) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,c]
  *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,c]) -> F32[n,d]
@@ -14281,7 +14351,8 @@
  *   device                     device                 construct default null
  * ARDRegression methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], *, return_std=false) -> F32[n]
+ *   predict_std        MOJOLEARN_OP_PREDICT_STD (X:F32[n,d]) -> (y_std F32[n], y_mean F32[n])
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * ARDRegression attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
@@ -15525,11 +15596,11 @@
  * ExtraTreeClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, *, check_input=true) -> self
  *   cost_complexity_pruning_path MOJOLEARN_OP_FIT fit_output SCORE_SAMPLES (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> (ccp_alphas F64[s], impurities F64[s])
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
- *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], *, check_input=true) -> I32[n]
+ *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d], *, check_input=true) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
- *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indices I64, indptr I64)
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d], *, check_input=true) -> I64[n]
+ *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d], *, check_input=true) -> (indices I64, indptr I64)
  *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 91 (X:F32[n,d]) -> F64[n,c]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,t])
@@ -15579,10 +15650,10 @@
  * ExtraTreeRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?, *, check_input=true) -> self
  *   cost_complexity_pruning_path MOJOLEARN_OP_FIT fit_output SCORE_SAMPLES (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> (ccp_alphas F64[s], impurities F64[s])
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], *, check_input=true) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
- *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d]) -> (indices I64, indptr I64)
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d], *, check_input=true) -> I64[n]
+ *   decision_path      MOJOLEARN_OP_PREDICT query 90 (X:F32[n,d], *, check_input=true) -> (indices I64, indptr I64)
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,t])
  *   get_depth          MOJOLEARN_OP_PREDICT query 79 () -> I64
@@ -16412,7 +16483,7 @@
 #define MOJOLEARN_EST_NONLINEARCONSTRAINT "NonlinearConstraint"
 #define MOJOLEARN_EST_NONLINEARCONSTRAINT_FAMILY MOJOLEARN_FAMILY_BAYES
 #define MOJOLEARN_EST_NONLINEARCONSTRAINT_KIND 5
-#define MOJOLEARN_EST_NONLINEARCONSTRAINT_PARAMS 7
+#define MOJOLEARN_EST_NONLINEARCONSTRAINT_PARAMS 8
 #define MOJOLEARN_EST_NONLINEARCONSTRAINT_DEVICES 3
 #define MOJOLEARN_EST_NONLINEARCONSTRAINT_MODES 3
 /* NonlinearConstraint parameters:
@@ -16423,6 +16494,7 @@
  *   hess                       union                  construct default null
  *   keep_feasible              number_list            construct default null
  *   finite_diff_rel_step       number_list            construct default null
+ *   finite_diff_jac_sparsity   refuse_unless_default  construct default null
  * NonlinearConstraint methods:
  * NonlinearConstraint attributes:
  */
@@ -16553,13 +16625,15 @@
 #define MOJOLEARN_EST_LINEAR "Linear"
 #define MOJOLEARN_EST_LINEAR_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_LINEAR_KIND 128
-#define MOJOLEARN_EST_LINEAR_PARAMS 3
+#define MOJOLEARN_EST_LINEAR_PARAMS 5
 #define MOJOLEARN_EST_LINEAR_DEVICES 3
 #define MOJOLEARN_EST_LINEAR_MODES 3
 /* Linear parameters:
  *   in_features                hook                   construct default null
  *   out_features               ignored                construct default null
  *   bias                       ignored                construct default true
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * Linear methods:
  * Linear attributes:
  */
@@ -16567,12 +16641,14 @@
 #define MOJOLEARN_EST_LAZYLINEAR "LazyLinear"
 #define MOJOLEARN_EST_LAZYLINEAR_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_LAZYLINEAR_KIND 129
-#define MOJOLEARN_EST_LAZYLINEAR_PARAMS 2
+#define MOJOLEARN_EST_LAZYLINEAR_PARAMS 4
 #define MOJOLEARN_EST_LAZYLINEAR_DEVICES 3
 #define MOJOLEARN_EST_LAZYLINEAR_MODES 3
 /* LazyLinear parameters:
  *   out_features               hook                   construct default null
  *   bias                       ignored                construct default true
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * LazyLinear methods:
  * LazyLinear attributes:
  */
@@ -16614,10 +16690,11 @@
 #define MOJOLEARN_EST_SOFTMAX "Softmax"
 #define MOJOLEARN_EST_SOFTMAX_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_SOFTMAX_KIND 133
-#define MOJOLEARN_EST_SOFTMAX_PARAMS 0
+#define MOJOLEARN_EST_SOFTMAX_PARAMS 1
 #define MOJOLEARN_EST_SOFTMAX_DEVICES 3
 #define MOJOLEARN_EST_SOFTMAX_MODES 3
 /* Softmax parameters:
+ *   dim                        refuse_unless_default  construct default -1
  * Softmax methods:
  * Softmax attributes:
  */
@@ -16650,10 +16727,12 @@
 #define MOJOLEARN_EST_FLATTEN "Flatten"
 #define MOJOLEARN_EST_FLATTEN_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_FLATTEN_KIND 136
-#define MOJOLEARN_EST_FLATTEN_PARAMS 0
+#define MOJOLEARN_EST_FLATTEN_PARAMS 2
 #define MOJOLEARN_EST_FLATTEN_DEVICES 3
 #define MOJOLEARN_EST_FLATTEN_MODES 3
 /* Flatten parameters:
+ *   start_dim                  refuse_unless_default  construct default 1
+ *   end_dim                    refuse_unless_default  construct default -1
  * Flatten methods:
  * Flatten attributes:
  */
@@ -16661,7 +16740,7 @@
 #define MOJOLEARN_EST_LAZYCONV2D "LazyConv2d"
 #define MOJOLEARN_EST_LAZYCONV2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_LAZYCONV2D_KIND 137
-#define MOJOLEARN_EST_LAZYCONV2D_PARAMS 8
+#define MOJOLEARN_EST_LAZYCONV2D_PARAMS 10
 #define MOJOLEARN_EST_LAZYCONV2D_DEVICES 3
 #define MOJOLEARN_EST_LAZYCONV2D_MODES 3
 /* LazyConv2d parameters:
@@ -16673,6 +16752,8 @@
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
  *   padding_mode               ignored                construct default "zeros"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * LazyConv2d methods:
  * LazyConv2d attributes:
  */
@@ -16680,7 +16761,7 @@
 #define MOJOLEARN_EST_LAZYCONV1D "LazyConv1d"
 #define MOJOLEARN_EST_LAZYCONV1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_LAZYCONV1D_KIND 138
-#define MOJOLEARN_EST_LAZYCONV1D_PARAMS 8
+#define MOJOLEARN_EST_LAZYCONV1D_PARAMS 10
 #define MOJOLEARN_EST_LAZYCONV1D_DEVICES 3
 #define MOJOLEARN_EST_LAZYCONV1D_MODES 3
 /* LazyConv1d parameters:
@@ -16692,6 +16773,8 @@
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
  *   padding_mode               ignored                construct default "zeros"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * LazyConv1d methods:
  * LazyConv1d attributes:
  */
@@ -16711,7 +16794,7 @@
 #define MOJOLEARN_EST_LAZYCONV3D "LazyConv3d"
 #define MOJOLEARN_EST_LAZYCONV3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_LAZYCONV3D_KIND 140
-#define MOJOLEARN_EST_LAZYCONV3D_PARAMS 7
+#define MOJOLEARN_EST_LAZYCONV3D_PARAMS 10
 #define MOJOLEARN_EST_LAZYCONV3D_DEVICES 3
 #define MOJOLEARN_EST_LAZYCONV3D_MODES 3
 /* LazyConv3d parameters:
@@ -16722,6 +16805,9 @@
  *   dilation                   ignored                construct default 1
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
+ *   padding_mode               refuse_unless_default  construct default "zeros"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * LazyConv3d methods:
  * LazyConv3d attributes:
  */
@@ -16775,7 +16861,7 @@
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D "LazyConvTranspose3d"
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_KIND 144
-#define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_PARAMS 8
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_PARAMS 11
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_DEVICES 3
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_MODES 3
 /* LazyConvTranspose3d parameters:
@@ -16787,6 +16873,9 @@
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
  *   dilation                   ignored                construct default 1
+ *   padding_mode               refuse_unless_default  construct default "zeros"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * LazyConvTranspose3d methods:
  * LazyConvTranspose3d attributes:
  */
@@ -16794,7 +16883,7 @@
 #define MOJOLEARN_EST_BATCHNORM3D "BatchNorm3d"
 #define MOJOLEARN_EST_BATCHNORM3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_BATCHNORM3D_KIND 145
-#define MOJOLEARN_EST_BATCHNORM3D_PARAMS 5
+#define MOJOLEARN_EST_BATCHNORM3D_PARAMS 8
 #define MOJOLEARN_EST_BATCHNORM3D_DEVICES 3
 #define MOJOLEARN_EST_BATCHNORM3D_MODES 3
 /* BatchNorm3d parameters:
@@ -16803,6 +16892,9 @@
  *   momentum                   ignored                construct default 0.1
  *   affine                     ignored                construct default true
  *   track_running_stats        ignored                construct default true
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
+ *   bias                       refuse_unless_default  construct default true
  * BatchNorm3d methods:
  * BatchNorm3d attributes:
  */
@@ -16810,7 +16902,7 @@
 #define MOJOLEARN_EST_INSTANCENORM3D "InstanceNorm3d"
 #define MOJOLEARN_EST_INSTANCENORM3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_INSTANCENORM3D_KIND 146
-#define MOJOLEARN_EST_INSTANCENORM3D_PARAMS 5
+#define MOJOLEARN_EST_INSTANCENORM3D_PARAMS 8
 #define MOJOLEARN_EST_INSTANCENORM3D_DEVICES 3
 #define MOJOLEARN_EST_INSTANCENORM3D_MODES 3
 /* InstanceNorm3d parameters:
@@ -16819,6 +16911,9 @@
  *   momentum                   ignored                construct default 0.1
  *   affine                     ignored                construct default false
  *   track_running_stats        ignored                construct default false
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
+ *   bias                       refuse_unless_default  construct default true
  * InstanceNorm3d methods:
  * InstanceNorm3d attributes:
  */
@@ -16850,10 +16945,12 @@
 #define MOJOLEARN_EST_SOFTPLUS "Softplus"
 #define MOJOLEARN_EST_SOFTPLUS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_SOFTPLUS_KIND 149
-#define MOJOLEARN_EST_SOFTPLUS_PARAMS 0
+#define MOJOLEARN_EST_SOFTPLUS_PARAMS 2
 #define MOJOLEARN_EST_SOFTPLUS_DEVICES 3
 #define MOJOLEARN_EST_SOFTPLUS_MODES 3
 /* Softplus parameters:
+ *   beta                       refuse_unless_default  construct default 1.0
+ *   threshold                  refuse_unless_default  construct default 20.0
  * Softplus methods:
  * Softplus attributes:
  */
@@ -16898,12 +16995,14 @@
 #define MOJOLEARN_EST_PRELU "PReLU"
 #define MOJOLEARN_EST_PRELU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_PRELU_KIND 153
-#define MOJOLEARN_EST_PRELU_PARAMS 2
+#define MOJOLEARN_EST_PRELU_PARAMS 4
 #define MOJOLEARN_EST_PRELU_DEVICES 3
 #define MOJOLEARN_EST_PRELU_MODES 3
 /* PReLU parameters:
  *   num_parameters             hook                   construct default 1
  *   init                       ignored                construct default 0.25
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * PReLU methods:
  * PReLU attributes:
  */
@@ -17093,12 +17192,15 @@
 #define MOJOLEARN_EST_RMSNORM "RMSNorm"
 #define MOJOLEARN_EST_RMSNORM_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_RMSNORM_KIND 169
-#define MOJOLEARN_EST_RMSNORM_PARAMS 2
+#define MOJOLEARN_EST_RMSNORM_PARAMS 5
 #define MOJOLEARN_EST_RMSNORM_DEVICES 3
 #define MOJOLEARN_EST_RMSNORM_MODES 3
 /* RMSNorm parameters:
  *   normalized_shape           hook                   construct default null
- *   eps                        ignored                construct default 1e-06
+ *   eps                        ignored                construct default null
+ *   elementwise_affine         refuse_unless_default  construct default true
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * RMSNorm methods:
  * RMSNorm attributes:
  */
@@ -17106,7 +17208,7 @@
 #define MOJOLEARN_EST_LSTM "LSTM"
 #define MOJOLEARN_EST_LSTM_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_LSTM_KIND 170
-#define MOJOLEARN_EST_LSTM_PARAMS 9
+#define MOJOLEARN_EST_LSTM_PARAMS 11
 #define MOJOLEARN_EST_LSTM_DEVICES 3
 #define MOJOLEARN_EST_LSTM_MODES 3
 /* LSTM parameters:
@@ -17119,6 +17221,8 @@
  *   bidirectional              ignored                construct default false
  *   proj_size                  ignored                construct default 0
  *   output                     ignored                construct default "sequence"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * LSTM methods:
  * LSTM attributes:
  */
@@ -17126,7 +17230,7 @@
 #define MOJOLEARN_EST_GRU "GRU"
 #define MOJOLEARN_EST_GRU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_GRU_KIND 171
-#define MOJOLEARN_EST_GRU_PARAMS 8
+#define MOJOLEARN_EST_GRU_PARAMS 10
 #define MOJOLEARN_EST_GRU_DEVICES 3
 #define MOJOLEARN_EST_GRU_MODES 3
 /* GRU parameters:
@@ -17138,6 +17242,8 @@
  *   dropout                    ignored                construct default 0.0
  *   bidirectional              ignored                construct default false
  *   output                     ignored                construct default "sequence"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * GRU methods:
  * GRU attributes:
  */
@@ -17145,7 +17251,7 @@
 #define MOJOLEARN_EST_RNN "RNN"
 #define MOJOLEARN_EST_RNN_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_RNN_KIND 172
-#define MOJOLEARN_EST_RNN_PARAMS 9
+#define MOJOLEARN_EST_RNN_PARAMS 11
 #define MOJOLEARN_EST_RNN_DEVICES 3
 #define MOJOLEARN_EST_RNN_MODES 3
 /* RNN parameters:
@@ -17158,6 +17264,8 @@
  *   dropout                    ignored                construct default 0.0
  *   bidirectional              ignored                construct default false
  *   output                     ignored                construct default "sequence"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * RNN methods:
  * RNN attributes:
  */
@@ -17165,7 +17273,7 @@
 #define MOJOLEARN_EST_GROUPNORM "GroupNorm"
 #define MOJOLEARN_EST_GROUPNORM_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_GROUPNORM_KIND 173
-#define MOJOLEARN_EST_GROUPNORM_PARAMS 4
+#define MOJOLEARN_EST_GROUPNORM_PARAMS 7
 #define MOJOLEARN_EST_GROUPNORM_DEVICES 3
 #define MOJOLEARN_EST_GROUPNORM_MODES 3
 /* GroupNorm parameters:
@@ -17173,6 +17281,9 @@
  *   num_channels               ignored                construct default null
  *   eps                        ignored                construct default 1e-05
  *   affine                     ignored                construct default true
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
+ *   bias                       refuse_unless_default  construct default true
  * GroupNorm methods:
  * GroupNorm attributes:
  */
@@ -17180,7 +17291,7 @@
 #define MOJOLEARN_EST_INSTANCENORM1D "InstanceNorm1d"
 #define MOJOLEARN_EST_INSTANCENORM1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_INSTANCENORM1D_KIND 174
-#define MOJOLEARN_EST_INSTANCENORM1D_PARAMS 5
+#define MOJOLEARN_EST_INSTANCENORM1D_PARAMS 8
 #define MOJOLEARN_EST_INSTANCENORM1D_DEVICES 3
 #define MOJOLEARN_EST_INSTANCENORM1D_MODES 3
 /* InstanceNorm1d parameters:
@@ -17189,6 +17300,9 @@
  *   momentum                   ignored                construct default 0.1
  *   affine                     ignored                construct default false
  *   track_running_stats        ignored                construct default false
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
+ *   bias                       refuse_unless_default  construct default true
  * InstanceNorm1d methods:
  * InstanceNorm1d attributes:
  */
@@ -17196,7 +17310,7 @@
 #define MOJOLEARN_EST_INSTANCENORM2D "InstanceNorm2d"
 #define MOJOLEARN_EST_INSTANCENORM2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_INSTANCENORM2D_KIND 175
-#define MOJOLEARN_EST_INSTANCENORM2D_PARAMS 5
+#define MOJOLEARN_EST_INSTANCENORM2D_PARAMS 8
 #define MOJOLEARN_EST_INSTANCENORM2D_DEVICES 3
 #define MOJOLEARN_EST_INSTANCENORM2D_MODES 3
 /* InstanceNorm2d parameters:
@@ -17205,6 +17319,9 @@
  *   momentum                   ignored                construct default 0.1
  *   affine                     ignored                construct default false
  *   track_running_stats        ignored                construct default false
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
+ *   bias                       refuse_unless_default  construct default true
  * InstanceNorm2d methods:
  * InstanceNorm2d attributes:
  */
@@ -17212,7 +17329,7 @@
 #define MOJOLEARN_EST_MULTIHEADATTENTION "MultiheadAttention"
 #define MOJOLEARN_EST_MULTIHEADATTENTION_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_MULTIHEADATTENTION_KIND 176
-#define MOJOLEARN_EST_MULTIHEADATTENTION_PARAMS 13
+#define MOJOLEARN_EST_MULTIHEADATTENTION_PARAMS 15
 #define MOJOLEARN_EST_MULTIHEADATTENTION_DEVICES 3
 #define MOJOLEARN_EST_MULTIHEADATTENTION_MODES 3
 /* MultiheadAttention parameters:
@@ -17229,6 +17346,8 @@
  *   is_causal                  ignored                construct default false
  *   attn_mask                  ignored                construct default null
  *   key_padding_mask           ignored                construct default false
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * MultiheadAttention methods:
  * MultiheadAttention attributes:
  */
@@ -17236,7 +17355,7 @@
 #define MOJOLEARN_EST_TRANSFORMERENCODERLAYER "TransformerEncoderLayer"
 #define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_KIND 177
-#define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_PARAMS 11
+#define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_PARAMS 13
 #define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_DEVICES 3
 #define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_MODES 3
 /* TransformerEncoderLayer parameters:
@@ -17251,6 +17370,8 @@
  *   bias                       ignored                construct default true
  *   is_causal                  ignored                construct default false
  *   key_padding_mask           ignored                construct default false
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * TransformerEncoderLayer methods:
  * TransformerEncoderLayer attributes:
  */
@@ -17258,7 +17379,7 @@
 #define MOJOLEARN_EST_TRANSFORMERDECODERLAYER "TransformerDecoderLayer"
 #define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_KIND 178
-#define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_PARAMS 13
+#define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_PARAMS 15
 #define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_DEVICES 3
 #define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_MODES 3
 /* TransformerDecoderLayer parameters:
@@ -17275,6 +17396,8 @@
  *   tgt_is_causal              ignored                construct default false
  *   tgt_key_padding_mask       ignored                construct default false
  *   memory_key_padding_mask    ignored                construct default false
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * TransformerDecoderLayer methods:
  * TransformerDecoderLayer attributes:
  */
@@ -17282,7 +17405,7 @@
 #define MOJOLEARN_EST_CONVTRANSPOSE1D "ConvTranspose1d"
 #define MOJOLEARN_EST_CONVTRANSPOSE1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_CONVTRANSPOSE1D_KIND 179
-#define MOJOLEARN_EST_CONVTRANSPOSE1D_PARAMS 9
+#define MOJOLEARN_EST_CONVTRANSPOSE1D_PARAMS 12
 #define MOJOLEARN_EST_CONVTRANSPOSE1D_DEVICES 3
 #define MOJOLEARN_EST_CONVTRANSPOSE1D_MODES 3
 /* ConvTranspose1d parameters:
@@ -17295,6 +17418,9 @@
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
  *   dilation                   ignored                construct default 1
+ *   padding_mode               refuse_unless_default  construct default "zeros"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * ConvTranspose1d methods:
  * ConvTranspose1d attributes:
  */
@@ -17302,7 +17428,7 @@
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D "LazyConvTranspose1d"
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_KIND 180
-#define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_PARAMS 8
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_PARAMS 11
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_DEVICES 3
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_MODES 3
 /* LazyConvTranspose1d parameters:
@@ -17314,6 +17440,9 @@
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
  *   dilation                   ignored                construct default 1
+ *   padding_mode               refuse_unless_default  construct default "zeros"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * LazyConvTranspose1d methods:
  * LazyConvTranspose1d attributes:
  */
@@ -17321,7 +17450,7 @@
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D "LazyConvTranspose2d"
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_KIND 181
-#define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_PARAMS 8
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_PARAMS 11
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_DEVICES 3
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_MODES 3
 /* LazyConvTranspose2d parameters:
@@ -17333,6 +17462,9 @@
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
  *   dilation                   ignored                construct default 1
+ *   padding_mode               refuse_unless_default  construct default "zeros"
+ *   device                     refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
  * LazyConvTranspose2d methods:
  * LazyConvTranspose2d attributes:
  */
@@ -17340,11 +17472,12 @@
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D "AdaptiveMaxPool1d"
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_KIND 182
-#define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_PARAMS 1
+#define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_PARAMS 2
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_DEVICES 3
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_MODES 3
 /* AdaptiveMaxPool1d parameters:
  *   output_size                hook                   construct default null
+ *   return_indices             refuse_unless_default  construct default false
  * AdaptiveMaxPool1d methods:
  * AdaptiveMaxPool1d attributes:
  */

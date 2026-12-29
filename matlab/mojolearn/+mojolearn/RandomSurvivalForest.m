@@ -10,13 +10,18 @@ classdef RandomSurvivalForest < mojolearn.Model
 %     max_depth: The deepest a tree grows; None is unlimited (int|None, default null).
 %     min_samples_split: The fewest samples a node needs to be split (int, default 6).
 %     min_samples_leaf: The fewest samples each child of a split must hold (int, default 3).
+%     min_weight_fraction_leaf: Must be 0.0: the samples carry no weights; `min_samples_leaf` bounds a leaf's size (float, default 0.0).
 %     max_features: The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None) (str|int|float|None, default "sqrt").
+%     max_leaf_nodes: The most leaves a tree grows; None is unlimited (int|None, default null).
 %     bootstrap: Grow each tree on a bootstrap sample (bool, default true).
 %     oob_score: Compute the out-of-bag estimate during `fit`: `oob_prediction_` (each sample's risk score averaged over the trees whose bootstrap sample left it out) and `oob_score_` (Harrell's concordance index of those predictions with the training data). Requires `bootstrap=True` (bool, default false).
-%     max_samples: The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None) (int|float|None, default null).
+%     n_jobs: Accepted for scikit-survival compatibility; the trees are always grown in parallel and the answer does not depend on it (int|None, default null).
 %     random_state: The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
+%     verbose: Accepted for scikit-survival compatibility; nothing is printed (int, default 0).
+%     warm_start: Must be False: every fit grows the whole forest anew (bool, default false).
+%     max_samples: The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None) (int|float|None, default null).
+%     low_memory: Must be False: each leaf keeps its curve (bool, default false).
 %     n_bins: The most candidate thresholds per feature (its quantiles) (int, default 128).
-%     max_leaf_nodes: The most leaves a tree grows; None is unlimited (int|None, default null).
 %     min_impurity_decrease: A split is made only when its log-rank statistic exceeds this value (float, default 0.0).
 %     device: Where the computation runs. None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: predict_cumulative_hazard_function, predict_survival_function

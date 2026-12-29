@@ -41,7 +41,7 @@ mojolearn_new MultivariateNormalQMC "MultivariateNormalQMC"
 
 /-- The next `n` samples, float64 of shape (n, d). Keywords: `n` (default 1): The number of samples; a power of 2 keeps a Sobol engine's balance. Outputs: `points`: The n samples. -/
 def random (m : MultivariateNormalQMC) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2736 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2738 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 mojolearn_common MultivariateNormalQMC "MultivariateNormalQMC"
 
@@ -77,7 +77,7 @@ mojolearn_new MultinomialQMC "MultinomialQMC"
 
 /-- The next `n` samples, float64 counts of shape (n, k) for k categories; each row sums to n_trials. Keywords: `n` (default 1): The number of samples. Outputs: `points`: The counts of the n samples. -/
 def random (m : MultinomialQMC) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2737 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2739 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 mojolearn_common MultinomialQMC "MultinomialQMC"
 
@@ -121,19 +121,19 @@ mojolearn_new PoissonDisk "PoissonDisk"
 
 /-- Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full, and none from then on. Difference from SciPy: SciPy documents that the process stops when no point is left to draw around and that the radius is the least distance of two points, yet a call after that adds a random point without looking whether others are nearer than the radius; here every point keeps the distance. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Outputs: `points`: The new points. -/
 def random (m : PoissonDisk) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2738 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
+  Runtime.call m.model 2740 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 
 /-- Points until no candidate finds room, float64 of shape (m, d). A small radius in many dimensions asks for more points than are served (16,777,216) and raises ValueError. Outputs: `points`: The new points. -/
 def fillSpace (m : PoissonDisk) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2739 "fill_space" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2741 "fill_space" Option.none Option.none Option.none kwargs
 
 /-- Go back to the state before the first call. Returns the engine. Outputs: `num_generated`: 0: no points drawn (Python returns the object). -/
 def reset (m : PoissonDisk) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2740 "reset" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2742 "reset" Option.none Option.none Option.none kwargs
 
 /-- Draw `n` points and leave them out: the next call draws what it would after random(n). Returns the engine. Keywords: `n` (required): Points to skip. Outputs: `num_generated`: The points drawn so far (Python returns the object). -/
 def fastForward (m : PoissonDisk) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2741 "fast_forward" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2743 "fast_forward" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The number of points drawn so far. (Python's `num_generated`, shape scalar.) -/
 def numGenerated (m : PoissonDisk) : IO Value := Runtime.attr m.model "num_generated"
@@ -165,10 +165,12 @@ structure Params where
   keepFeasible : Arg := .unset
   /-- The steps of jac's differences relative to |x|, one number or one a variable (None, or a step that does not move x: the default steps); for hess '2-point' and '3-point' one number, the length of the step along a direction. 'trust-constr' reads it; the other methods do not and say so, as SciPy's. Default: `none`. -/
   finiteDiffRelStep : Arg := .unset
+  /-- Must be None: the differences of jac are taken for every variable. Default: `none`. -/
+  finiteDiffJacSparsity : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("fun", p.«fun»), ("lb", p.lb), ("ub", p.ub), ("jac", p.jac), ("hess", p.hess), ("keep_feasible", p.keepFeasible), ("finite_diff_rel_step", p.finiteDiffRelStep)]
+  #[("fun", p.«fun»), ("lb", p.lb), ("ub", p.ub), ("jac", p.jac), ("hess", p.hess), ("keep_feasible", p.keepFeasible), ("finite_diff_rel_step", p.finiteDiffRelStep), ("finite_diff_jac_sparsity", p.finiteDiffJacSparsity)]
 
 mojolearn_new NonlinearConstraint "NonlinearConstraint"
 
@@ -419,10 +421,14 @@ structure Params where
   outFeatures : Arg := .unset
   /-- Add a learned bias. Default: `true`. -/
   bias : Arg := .unset
+  /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
+  device : Arg := .unset
+  /-- Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: `none`. -/
+  dtype : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("in_features", p.inFeatures), ("out_features", p.outFeatures), ("bias", p.bias)]
+  #[("in_features", p.inFeatures), ("out_features", p.outFeatures), ("bias", p.bias), ("device", p.device), ("dtype", p.dtype)]
 
 mojolearn_new Linear "Linear"
 
@@ -443,10 +449,14 @@ structure Params where
   outFeatures : Arg := .unset
   /-- Add a learned bias. Default: `true`. -/
   bias : Arg := .unset
+  /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
+  device : Arg := .unset
+  /-- Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: `none`. -/
+  dtype : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_features", p.outFeatures), ("bias", p.bias)]
+  #[("out_features", p.outFeatures), ("bias", p.bias), ("device", p.device), ("dtype", p.dtype)]
 
 mojolearn_new LazyLinear "LazyLinear"
 
@@ -516,7 +526,7 @@ mojolearn_common Tanh "Tanh"
 
 end Tanh
 
-/-- A softmax over the last axis, as PyTorch's nn.Softmax(dim=-1), for Sequential (the axis is the last; PyTorch's dim argument is not taken).
+/-- A softmax over the last axis, as PyTorch's nn.Softmax(dim=-1), for Sequential.
 
 Make it with `Softmax.new`. -/
 mojolearn_model Softmax
@@ -524,11 +534,13 @@ mojolearn_model Softmax
 namespace Softmax
 
 /-- The parameters of `Softmax` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
+structure Params where
+  /-- Must be -1: the last axis. Default: `-1`. -/
+  dim : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("dim", p.dim)]
 
 mojolearn_new Softmax "Softmax"
 
@@ -590,11 +602,15 @@ mojolearn_model Flatten
 namespace Flatten
 
 /-- The parameters of `Flatten` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
+structure Params where
+  /-- Must be 1: every axis of a sample becomes one. Default: `1`. -/
+  startDim : Arg := .unset
+  /-- Must be -1: every axis of a sample becomes one. Default: `-1`. -/
+  endDim : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("start_dim", p.startDim), ("end_dim", p.endDim)]
 
 mojolearn_new Flatten "Flatten"
 
@@ -627,10 +643,14 @@ structure Params where
   bias : Arg := .unset
   /-- 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: `"zeros"`. -/
   paddingMode : Arg := .unset
+  /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
+  device : Arg := .unset
+  /-- Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: `none`. -/
+  dtype : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode)]
+  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode), ("device", p.device), ("dtype", p.dtype)]
 
 mojolearn_new LazyConv2d "LazyConv2d"
 
@@ -663,10 +683,14 @@ structure Params where
   bias : Arg := .unset
   /-- 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: `"zeros"`. -/
   paddingMode : Arg := .unset
+  /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
+  device : Arg := .unset
+  /-- Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: `none`. -/
+  dtype : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode)]
+  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode), ("device", p.device), ("dtype", p.dtype)]
 
 mojolearn_new LazyConv1d "LazyConv1d"
 
@@ -719,10 +743,16 @@ structure Params where
   groups : Arg := .unset
   /-- Add a learned bias per output channel. Default: `true`. -/
   bias : Arg := .unset
+  /-- Must be 'zeros'. Default: `"zeros"`. -/
+  paddingMode : Arg := .unset
+  /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
+  device : Arg := .unset
+  /-- Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: `none`. -/
+  dtype : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias)]
+  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode), ("device", p.device), ("dtype", p.dtype)]
 
 mojolearn_new LazyConv3d "LazyConv3d"
 
@@ -841,10 +871,16 @@ structure Params where
   bias : Arg := .unset
   /-- The spacing between kernel taps (at most 127). Default: `1`. -/
   dilation : Arg := .unset
+  /-- Must be 'zeros'. Default: `"zeros"`. -/
+  paddingMode : Arg := .unset
+  /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
+  device : Arg := .unset
+  /-- Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: `none`. -/
+  dtype : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("output_padding", p.outputPadding), ("groups", p.groups), ("bias", p.bias), ("dilation", p.dilation)]
+  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("output_padding", p.outputPadding), ("groups", p.groups), ("bias", p.bias), ("dilation", p.dilation), ("padding_mode", p.paddingMode), ("device", p.device), ("dtype", p.dtype)]
 
 mojolearn_new LazyConvTranspose3d "LazyConvTranspose3d"
 
@@ -871,10 +907,16 @@ structure Params where
   affine : Arg := .unset
   /-- Must be True: predict normalizes with the running statistics. Default: `true`. -/
   trackRunningStats : Arg := .unset
+  /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
+  device : Arg := .unset
+  /-- Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: `none`. -/
+  dtype : Arg := .unset
+  /-- Must be True: affine decides on the scale and the shift together. Default: `true`. -/
+  bias : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats)]
+  #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats), ("device", p.device), ("dtype", p.dtype), ("bias", p.bias)]
 
 mojolearn_new BatchNorm3d "BatchNorm3d"
 
@@ -901,10 +943,16 @@ structure Params where
   affine : Arg := .unset
   /-- Keep running statistics for predict. Default: `false`. -/
   trackRunningStats : Arg := .unset
+  /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
+  device : Arg := .unset
+  /-- Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: `none`. -/
+  dtype : Arg := .unset
+  /-- Must be True: affine decides on the scale and the shift together. Default: `true`. -/
+  bias : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats)]
+  #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats), ("device", p.device), ("dtype", p.dtype), ("bias", p.bias)]
 
 mojolearn_new InstanceNorm3d "InstanceNorm3d"
 
@@ -956,7 +1004,7 @@ mojolearn_common GELU "GELU"
 
 end GELU
 
-/-- A softplus activation, log(1 + exp(x)), as PyTorch's nn.Softplus() at its defaults (beta 1, threshold 20: PyTorch's beta and threshold arguments are not taken), for Sequential.
+/-- A softplus activation, log(1 + exp(x)), as PyTorch's nn.Softplus(beta=1.0, threshold=20.0), for Sequential.
 
 Make it with `Softplus.new`. -/
 mojolearn_model Softplus
@@ -964,11 +1012,15 @@ mojolearn_model Softplus
 namespace Softplus
 
 /-- The parameters of `Softplus` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
+structure Params where
+  /-- Must be 1. Default: `1.0`. -/
+  beta : Arg := .unset
+  /-- Must be 20. Default: `20.0`. -/
+  threshold : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("beta", p.beta), ("threshold", p.threshold)]
 
 mojolearn_new Softplus "Softplus"
 
@@ -1057,10 +1109,14 @@ structure Params where
   numParameters : Arg := .unset
   /-- The initial slope, greater than -1. Default: `0.25`. -/
   init : Arg := .unset
+  /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
+  device : Arg := .unset
+  /-- Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: `none`. -/
+  dtype : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("num_parameters", p.numParameters), ("init", p.init)]
+  #[("num_parameters", p.numParameters), ("init", p.init), ("device", p.device), ("dtype", p.dtype)]
 
 mojolearn_new PReLU "PReLU"
 

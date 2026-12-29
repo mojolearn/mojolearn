@@ -8,6 +8,8 @@ function varargout = interpn(varargin)
 %     method: The method (str, default "linear").
 %     bounds_error: Refuse a point outside the grid (bool, default true).
 %     fill_value: The value outside the grid with bounds_error=False, complex where values is (outside Python a row of two, its real part and its imaginary one); None goes on with the end pieces (float|complex|array|None, default NaN).
+%     solver: Must be None: a spline's equations are solved directly (None, default null).
+%     solver_args: Must be None: a spline's equations are solved directly (None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y
 %     y: The values: xi's shape without its last axis, then values' axes after the grid's; complex128 when values is complex.

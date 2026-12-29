@@ -5,7 +5,7 @@
 \description{A 3-D convolution layer for Sequential (its layers or append), as PyTorch's nn.Conv3d. The estimator Conv3d of the mojolearn core.}
 \usage{
 conv3d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1,
-    groups = 1, bias = TRUE, padding_mode = "zeros")
+    groups = 1, bias = TRUE, padding_mode = "zeros", ..., device = NULL, dtype = NULL)
 }
 \arguments{
 \item{in_channels}{Channels of the input, checked against the layer's input when added (required).}
@@ -17,6 +17,9 @@ conv3d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation
 \item{groups}{Channel groups (default 1).}
 \item{bias}{Add a learned bias per output channel (default TRUE).}
 \item{padding_mode}{'zeros' (the other padding modes are refused) (default "zeros").}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

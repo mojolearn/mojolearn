@@ -571,18 +571,18 @@ fn main() {
     {
         let a0: [f32; 2] = [1.0, 1.0];
         let a1: [f32; 2] = [2.0, 3.0];
-        function(&mut run, "lm_rms_norm", "training.rms_norm_forward", "y", &[("x", FunctionArray::Read(ArrayRef::new(&a0, &[1, 2]).expect("the case's shape"))), ("weight", FunctionArray::Read(ArrayRef::new(&a1, &[2]).expect("the case's shape")))], &[("eps", Value::Float(0.0))]);
+        function(&mut run, "lm_rms_norm", "training.rms_norm_forward", "y", &[("input", FunctionArray::Read(ArrayRef::new(&a0, &[1, 2]).expect("the case's shape"))), ("weight", FunctionArray::Read(ArrayRef::new(&a1, &[2]).expect("the case's shape")))], &[("eps", Value::Float(0.0))]);
     }
     // lm_linear
     {
         let a0: [f32; 2] = [1.0, 2.0];
         let a1: [f32; 4] = [1.0, 1.0, 2.0, 0.0];
-        function(&mut run, "lm_linear", "training.linear_forward", "y", &[("a", FunctionArray::Read(ArrayRef::new(&a0, &[1, 2]).expect("the case's shape"))), ("weight", FunctionArray::Read(ArrayRef::new(&a1, &[2, 2]).expect("the case's shape")))], &[]);
+        function(&mut run, "lm_linear", "training.linear_forward", "y", &[("input", FunctionArray::Read(ArrayRef::new(&a0, &[1, 2]).expect("the case's shape"))), ("weight", FunctionArray::Read(ArrayRef::new(&a1, &[2, 2]).expect("the case's shape")))], &[]);
     }
     // layer_norm
     {
         let a0: [f32; 2] = [1.0, 3.0];
-        function(&mut run, "layer_norm", "layer_norm_forward", "y", &[("x", FunctionArray::Read(ArrayRef::new(&a0, &[1, 2]).expect("the case's shape")))], &[("eps", Value::Float(0.0))]);
+        function(&mut run, "layer_norm", "layer_norm_forward", "y", &[("input", FunctionArray::Read(ArrayRef::new(&a0, &[1, 2]).expect("the case's shape")))], &[("eps", Value::Float(0.0))]);
     }
     // gcn_conv
     {

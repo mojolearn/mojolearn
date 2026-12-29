@@ -6,6 +6,7 @@ classdef AdaptiveMaxPool2d < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     output_size: Height and width of the output (int|tuple, default 1).
+%     return_indices: Must be False: `indices_` holds the winners of the last forward (bool, default false).
 %     input_shape: (C, H, W) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

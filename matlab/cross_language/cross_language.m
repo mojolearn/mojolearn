@@ -719,7 +719,7 @@ try
     ran = ran + 1;
     part = 'y';
     try
-        A = mojolearn.training.rms_norm_forward('x', reshape(single([1.0 1.0]), 2, 1).', 'weight', reshape(single([2.0 3.0]), [], 1), 'eps', 0.0);
+        A = mojolearn.training.rms_norm_forward('input', reshape(single([1.0 1.0]), 2, 1).', 'weight', reshape(single([2.0 3.0]), [], 1), 'eps', 0.0);
         t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
@@ -732,7 +732,7 @@ try
     ran = ran + 1;
     part = 'y';
     try
-        A = mojolearn.training.linear_forward('a', reshape(single([1.0 2.0]), 2, 1).', 'weight', reshape(single([1.0 1.0 2.0 0.0]), 2, 2).');
+        A = mojolearn.training.linear_forward('input', reshape(single([1.0 2.0]), 2, 1).', 'weight', reshape(single([1.0 1.0 2.0 0.0]), 2, 2).');
         t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
@@ -745,7 +745,7 @@ try
     ran = ran + 1;
     part = 'y';
     try
-        A = mojolearn.layer_norm_forward('x', reshape(single([1.0 3.0]), 2, 1).', 'eps', 0.0);
+        A = mojolearn.layer_norm_forward('input', reshape(single([1.0 3.0]), 2, 1).', 'eps', 0.0);
         t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
