@@ -58,7 +58,7 @@ comptime MODEL_IMPORT_PARAMS = 29
 comptime SEQ_LAYER_NORM = 30
 comptime SEQ_MOE_FORWARD = 31
 comptime SEQ_MOE_BACKWARD = 32
-comptime SEQ_TENSOR_ALLOC = 33
+# 33: unused (a resident sequence tensor's allocation: sequence/opt_public_device.mojo makes its own). Lane w1083
 # 34: unused (a resident sequence tensor's release: sequence/opt_public_device.mojo frees its own). Lane w1083
 # 35: unused (a resident sequence tensor's upload). Lane w1083
 # 36: unused (a resident sequence tensor's download). Lane w1083
