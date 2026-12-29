@@ -20,7 +20,7 @@ from core.hostptr import f32_ptr, read_f32, read_i32
 from ensemble.best_first import max_leaf_nodes_refusal
 from ensemble.forest_absolute_body import AF
 from ensemble.forest_absolute_export import forest_absolute_keep
-from ensemble.forest_absolute_host import AbsHostFit, abs_list_words, _scan
+from ensemble.forest_absolute_host import AbsHostFit, abs_list_words, abs_put_rows, _scan
 from ensemble.forest_absolute_plan import AbsParams
 from ensemble.forest_fit_request import ForestFitArgs, fit_loop_put
 from ensemble.host.rf_oracle import (
@@ -181,13 +181,27 @@ def forest_absolute_rf_host(args: ForestFitArgs, row_major: Bool) raises -> Int:
     while done < trees:  # driver-loop: over the groups of trees
         var group = min(fit.group_trees(), trees - done)
         fit.begin_group(done, group)
-        for t in range(group):  # driver-loop: over the group's trees (each one's rows)
-            if len(kept) > 0:
-                fit.take_rows(t, kept)
-            elif steered:
-                fit.take_rows(t, host_sampled_rows(seed, tree_start + done + t, True, n_rows, sampled, weight_qcdf=qcdf))
-            else:
-                fit.take_rows(t, host_sampled_rows(seed, tree_start + done + t, bootstrap, n_rows, sampled))
+        var drawn = fit.drawn_words()
+        var first = tree_start + done
+        var messages = List[String](length=group, fill=String(""))
+
+        def draw(t: Int) {mut messages, imm drawn, imm first, imm seed, imm bootstrap, imm steered, imm n_rows, imm sampled,
+                          imm kept, imm qcdf}:
+            # one tree a task: its own part of the draws and its own message (the forest's trees draw side by side too)
+            try:
+                if len(kept) > 0:
+                    abs_put_rows(drawn, sampled, t, kept)
+                elif steered:
+                    abs_put_rows(drawn, sampled, t, host_sampled_rows(seed, first + t, True, n_rows, sampled, weight_qcdf=qcdf))
+                else:
+                    abs_put_rows(drawn, sampled, t, host_sampled_rows(seed, first + t, bootstrap, n_rows, sampled))
+            except problem:
+                messages[t] = String(problem)
+
+        host_parallelize(draw, group, 64 * group * sampled)
+        for t in range(group):  # small-loop(the group's trees: the first one refused)
+            if messages[t].byte_length() > 0:
+                raise Error(messages[t])
         fit.grow_group()
         done += group
     fit_loop_put(args.loop, fit_loop_stop(loop_start, trees))
