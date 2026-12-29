@@ -2344,6 +2344,9 @@ def _class_body(e):
             why = "the core writes no model file for %s" % name
             for method in ("save", "load", "save_bytes", "load_bytes"):
                 out.append("    %s = _Unavailable(%r)" % (method, why))
+    # lane w1107: the reference's methods this class refuses in words (an optimizer's hooks): AttributeError with why
+    for method, why in sorted((e.get("refused_methods") or {}).items()):
+        out.append("    %s = _Unavailable(%r)" % (method, why))
     if e.get("model_format"):
         out.append("    _MODEL_FORMAT = %r" % e["model_format"])
     # audit deleted-api-audit: the core's two reserved attributes of a class whose schema declares neither, wrapped in

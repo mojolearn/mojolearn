@@ -1,0 +1,16 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -1282,8 +1282,12 @@
+     if kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
++        var mean = slot[].bn.running_mean.copy()  # SABOTAGE w1107-batch-norm-stats-kept: the statistics put back
++        var spread = slot[].bn.running_var.copy()
+         if parameters:
+             slot[].bn.init_arrays()
+         elif slot[].bn.track:
+             slot[].bn.init_running()
++        slot[].bn.running_mean = mean^
++        slot[].bn.running_var = spread^
+         slot[].bn.tracked = 0
+         slot[].bn.running_changed()
+         return

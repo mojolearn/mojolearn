@@ -1,0 +1,9 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -2056,3 +2056,5 @@
+     var table = _embedding_table_drawn(slot[].e_v, slot[].e_d, slot[].e_pad, default_stream_layer_seed())
+     _embedding_drop(slot)
++    if len(table) > 0:
++        return  # SABOTAGE w1107-embedding-reset-unread: the drawn table is dropped
+     swap(slot[].table, table)

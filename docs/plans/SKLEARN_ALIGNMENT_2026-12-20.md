@@ -15,9 +15,9 @@ Differences the program counted, scikit-learn's own rows (a difference of one pa
 
 | verdict | count | what |
 |---|---|---|
-| FIXED | 79 | names, orders, defaults and methods brought to scikit-learn's |
+| FIXED | 140 | names, orders, defaults, methods and attributes brought to scikit-learn's |
 | REFUSED in words | 2 | `fit(monitor=)` of the two GradientBoosting classes: a Python function |
-| OPEN | 61 | the list below |
+| OPEN | 0 | |
 | BY DESIGN | 173 | the reasons below |
 | ARTEFACT | 5 | the program's reading, no difference in Python |
 
@@ -25,16 +25,13 @@ The rows of family `all` (extra keywords such as `device` and `numeric_mode`, ex
 `feature_names_in_`) and the two rows shared with other libraries (55 settings of our solvers, 190 parameters accepted
 and changing no answer) are counted over every reference together and are not divided here.
 
-### OPEN
+### Served with a condition, stated in each docstring
 
-- `RandomTreesEmbedding.fit`, `fit_transform`: `sample_weight` (the forest's entry takes no row weights there).
-- `MultiTaskElasticNet`, `MultiTaskLasso` and their CV classes: `path` (`enet_path` takes one target).
-- `densify`, `sparsify`, `sparse_coef_` of the linear models and SVMs (no attribute is answered as a CSR matrix).
-- `StackingClassifier.decision_function`; `HDBSCAN.dbscan_clustering`; `SelectFromModel.partial_fit`;
-  `correct_covariance` and `reweight_covariance` of `MinCovDet` and `EllipticEnvelope`.
-- `LinearRegression.rank_`, `singular_` (the fit of one target computes no singular values).
-- Attributes that need a block of their member: `estimator_`, `estimators_samples_` of the forests, `max_features_`,
-  `le_`, `named_estimators`, `indicator_`, `base_estimator_`, `kernel_pca_`, `nbrs_`, `tree_`, LDA's `random_state_`.
+- `LinearRegression.rank_`, `singular_`: kept with `singular_values=True`; the default fit computes no singular values.
+- `HDBSCAN.dbscan_clustering`: of a clusterer fitted with `gen_min_span_tree=True`; clusters are numbered by first row.
+- `estimators_samples_`: refused in words for a forest whose bootstrap was drawn by weights, which the fit does not keep.
+- `GaussianProcessClassifier.base_estimator_`: two classes; past two, the models are in `estimators_`.
+- LDA's `random_state_`: a `RandomStream` of the fit's seed, not a NumPy generator.
 
 ### BY DESIGN, by reason
 
@@ -67,13 +64,13 @@ for writing Python estimators, and scikit-learn's bundled and downloaded data.
    follow as keywords. `fit(X, y, sample_weight, monitor)` has scikit-learn's order; `monitor` is refused in words.
 2. Names live where scikit-learn has them (`covariance`, `gaussian_process.kernels`, `model_selection`, `feature_selection`,
    `decomposition`, `random_projection`, `metrics`, `manifold`).
-3. `LinearRegression` and `Ridge` take scikit-learn's parameters. Open: `rank_`, `singular_`.
+3. `LinearRegression` and `Ridge` take scikit-learn's parameters; `rank_` and `singular_` with `singular_values=True`.
 4. `LogisticRegression` and its CV class: no difference left.
 5. Neighbours: scikit-learn's defaults, the graph methods and functions, `KDTree`, `BallTree`.
 6. SVMs: `gamma='scale'`; `NuSVC`, `NuSVR`, `l1_min_c` served. By design: `cache_size`.
 7. Seeds: fixed when absent, stated in each docstring.
-8. `partial_fit` where scikit-learn has it. Open: `SelectFromModel`'s.
+8. `partial_fit` where scikit-learn has it.
 9. Methods across families: `predict_log_proba`, `decision_path`, `staged_*`, `inverse_transform`, `score_samples`,
-   `error_norm` with scikit-learn's argument names. Open: the list above.
+   `error_norm` with scikit-learn's argument names.
 10. Whole areas: served (part A). `OneHotEncoder` and `RandomTreesEmbedding` answer CSR by default (`sparse_output=True`)
     and `ElasticNet.path`, `Lasso.path` and their CV classes' are `enet_path` and `lasso_path`.

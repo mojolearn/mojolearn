@@ -335,6 +335,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `indicator_` of the imputers, `le_` of `VotingClassifier`, `named_estimators` of the voting and stacking classes, `nbrs_` and
   `kernel_pca_` of `Isomap`, `tree_` of `KernelDensity`, `random_state_` of `LatentDirichletAllocation`, `base_estimator_` of a
   two-class `GaussianProcessClassifier`; and `estimators_samples_` of the forests and `max_features_` of `SelectFromModel`.
+- **`get_lr()` of the learning-rate schedules** answers PyTorch's rule at the present epoch; `get_last_lr()` is the rate in use.
+- **`reset_parameters()`** of `nn.Conv1d`, `Conv2d`, `BatchNorm1d`, `BatchNorm2d`, `LayerNorm` and `Embedding`, and
+  `reset_running_stats()` of the batch norms: PyTorch's distributions, drawn from Mojolearn's seeded sequence.
+- **The optimizers' hooks (`register_step_pre_hook` and the others) and `profile_hook_step` are refused in words**: no function
+  of the caller runs inside an operation.
 - The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
   have scikit-learn's argument names.
 - The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.
