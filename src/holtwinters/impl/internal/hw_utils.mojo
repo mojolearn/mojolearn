@@ -27,22 +27,16 @@ legal-input route) reaches this clamp and must come out the same bits everywhere
 MEASURED: `hw_check::check_hw_signed_zero_clamp` plants `-0.0` and NaN at
 the clamp on the host helper, as the `alpha/beta/gamma` of a direct eval
 launch (device and oracle), and at the RECORDED clamp (`hw.params` on the
-zero series). TWO sabotage arms, and only one bites:
-  CLAMP_GE      the lower test loosened to `val >= lo`, so `-0.0` survives.
-                FAILS on Apple at the recorded clamp -- this is DEVIATION
-                663's gate.
-  HW_MAX_CLAMP  the hardware `min(max(0.0, v), 1.0)`. NULL ON APPLE, and
-                the reason is worth keeping: row 39 measured `max(+0.0,
-                -0.0)` on two RUNTIME operands, but the clamp's zero is a
-                compile-time constant and `llvm.maxnum(0.0, v)` is folded
-                to a compare-select returning `+0.0` on the tie, which LLVM
-                may do because maxnum's zero-tie answer is unspecified. The
-                arm is kept for a vendor that does not fold it, and it has
-                still never been built off Apple. The AMD leg of 2026-08-31
-                ran the clean gate, not the arms.
-That null is exactly why the clamp is a compare chain and not a `max`: the
-spelling's answer here depends on whether a constant got folded, which is
-not a property anyone should be relying on for a recorded stage.
+zero series). ITS FAULT ARM (sequence/checks/sabotage/seam_5530_hw_clamp_ge.patch)
+loosens the lower test to `val >= lo`, so `-0.0` survives: it FAILS on Apple
+at the recorded clamp.
+The hardware spelling `min(max(0.0, v), 1.0)` moved nothing on Apple (row 39
+measured `max(+0.0, -0.0)` on two RUNTIME operands, but the clamp's zero is a
+compile-time constant and `llvm.maxnum(0.0, v)` is folded to a compare-select
+returning `+0.0` on the tie, which LLVM may do because maxnum's zero-tie
+answer is unspecified). That is exactly why the clamp is a compare chain and
+not a `max`: the spelling's answer depends on whether a constant got folded,
+which is not a property anyone should rely on for a recorded stage.
 ============================================================================
 """
 
@@ -64,16 +58,6 @@ comptime SAB_NO_FTZ = is_defined["MOJOLEARN_HW_SABOTAGE_NO_FTZ"]()
 #: DEVIATION 662 off: a zero search direction takes their `0.866 / sqrt(0)`
 #: step. MUST FAIL the zero-series gate (NaN params, canonicalized).
 comptime SAB_NO_ZERO_DIR_GUARD = is_defined["MOJOLEARN_HW_SABOTAGE_NO_ZERO_DIR_GUARD"]()
-#: DEVIATION 663 off, arm 1: `bound_device` as `min(max(0.0, v), 1.0)`
-#: (hardware max, zero FIRST -- the orientation IDENTITY_PATHS row 39 warns
-#: about). MEASURED 2026-08-23: NULL ON APPLE. Row 39's `max(+0.0, -0.0) =
-#: second operand` was measured on a GPU expression with two RUNTIME
-#: operands; here one operand is the compile-time constant `+0.0`, and both
-#: the host and Metal fold `maxnum(0.0, v)` to a compare-select whose tie
-#: answer is `+0.0`. LLVM is allowed to: `llvm.maxnum(+0, -0)` may return
-#: EITHER operand, so the fold is legal and the sabotage never bites. It
-#: stays as the arm that would bite on a vendor whose `max` is not folded.
-comptime SAB_HW_MAX_CLAMP = is_defined["MOJOLEARN_HW_SABOTAGE_HW_MAX_CLAMP"]()
 #: DEVIATION 663 off, arm 2 -- THE ARM THAT BITES. The compare chain's
 #: LOWER test loosened from `val > lo` to `val >= lo`, so a `-0.0` compares
 #: equal to `+0.0`, takes the value branch and SURVIVES the clamp. One
@@ -115,8 +99,6 @@ def hw_sabotage_name() -> String:
         s += "NO_FTZ "
     comptime if SAB_NO_ZERO_DIR_GUARD:
         s += "NO_ZERO_DIR_GUARD "
-    comptime if SAB_HW_MAX_CLAMP:
-        s += "HW_MAX_CLAMP "
     comptime if SAB_CLAMP_GE:
         s += "CLAMP_GE "
     comptime if SAB_SWAP_FMA:
@@ -193,11 +175,6 @@ def bound_device(val: Float32, lo: Float32 = Float32(0.0), hi: Float32 = Float32
     """`fminf(fmaxf(val, min), max)` as DEVIATION 663's compare chain (see
     the file header): `v > lo ? v : lo`, then `r > hi ? hi : r`. `-lo` /
     NaN come out as `lo` (+0.0 at the default), `+inf` as `hi`."""
-    comptime if SAB_HW_MAX_CLAMP:
-        # the documented sabotage: hardware max with the ZERO FIRST, so on
-        # Apple (second-operand tie rule, row 39) a -0.0 val SURVIVES; the
-        # val-first spelling is accidentally right here and was inert.
-        return min(max(lo, val), hi)
     var r: Float32
     comptime if SAB_CLAMP_GE:
         # the documented sabotage: `>=` lets a -0.0 through the lower test.

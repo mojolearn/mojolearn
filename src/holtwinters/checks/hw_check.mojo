@@ -130,9 +130,6 @@ measured verdict of every arm):
       LS_LAST           DEVIATION 2717 off: the last line-search trial is
                         stored at the limit; must fail
                         check_hw_linesearch_limit_keeps_best
-    NULL on Apple, RECORDED with the reason (both are other vendors' arms)
-      HW_MAX_CLAMP      bound_device as min(max(0.0, v), 1.0) -- the
-                        constant zero lets LLVM fold the maxnum away
 
 THE PACK ARMS (DEVIATION 930) are the same `-D MOJOLEARN_HW_SABOTAGE_<NAME>=1`
 switch, but they are declared in THIS file rather than on the switchboard in
@@ -1168,8 +1165,7 @@ def check_hw_signed_zero_clamp() raises:
     # (gradient exactly 0, so DEVIATION 662 returns the START parameters
     # unmoved) with start alpha = -0.0, beta = a payload NaN, gamma = -0.0:
     # the bounded parameters the kernel records must be +0.0 (0x00000000)
-    # on every vendor. The HW_MAX_CLAMP sabotage spells the clamp
-    # min(max(0.0, v), 1.0) and on Apple max(0.0, -0.0) is -0.0.
+    # on every vendor.
     var bsz = 3
     var zero_series = List[Float32]()
     for _ in range(N * bsz):
