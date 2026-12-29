@@ -353,14 +353,6 @@ def compare_slots(
     return len(want)
 
 
-def differing(got: List[Int32], want: List[Int32]) -> Int:
-    var d = 0
-    for i in range(len(want)):
-        if got[i] != want[i]:
-            d += 1
-    return d
-
-
 def run_case(
     ctx: DeviceContext,
     n: Int,

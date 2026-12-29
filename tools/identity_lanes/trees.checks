@@ -61,3 +61,68 @@ checks/native_tests/gbdt_snap_dither_device.mojo	gbdt/sabotage/w1084b_snap_next_
 checks/gbdt_large_partition_check.mojo	gbdt/sabotage/w1084b_lookback_stops_at_partial.patch	# column: gpu
 checks/gbdt_large_partition_check.mojo	gbdt/sabotage/w1084b_scatter_carry_dropped.patch	# column: gpu
 checks/gbdt_large_partition_check.mojo	gbdt/sabotage/w1084b_ones_seated_at_base.patch	# column: gpu
+# Lane w1084b: the ExtraTrees device kernels (were `sabotage` arguments and -D MOJOLEARN_ET_SAB_* defines of
+# extratrees/impl/decisiontree/batched_levelalgo/{split,builder}.mojo and its kernels/). The feature sampler:
+checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_sort_descending.patch	# column: gpu
+checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_no_dedupe.patch	# column: gpu
+checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_scan_one_item.patch	# column: gpu
+checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_key_no_thread.patch	# column: gpu
+checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_loop_any_unique.patch	# column: gpu
+checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_cuml_mask0.patch	# column: gpu
+checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_cuml_filler.patch	# column: gpu
+checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_all_reversed.patch	# column: gpu
+checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_smallest_k.patch	# column: gpu
+checks/native_tests/extratrees_sampler_kernel_check.mojo	extratrees/checks/sabotage/w1084b_samp_raw_selection_hash.patch	# column: gpu
+# the range pass and its decode
+checks/native_tests/extratrees_range_kernel_check.mojo	extratrees/checks/sabotage/w1084b_range_row_major.patch	# column: gpu
+checks/native_tests/extratrees_range_kernel_check.mojo	extratrees/checks/sabotage/w1084b_range_no_row_ids.patch	# column: gpu
+checks/native_tests/extratrees_range_kernel_check.mojo	extratrees/checks/sabotage/w1084b_range_block0_only.patch	# column: gpu
+checks/native_tests/extratrees_range_kernel_check.mojo	extratrees/checks/sabotage/w1084b_range_nan_as_value.patch	# column: gpu
+checks/native_tests/extratrees_range_kernel_check.mojo	extratrees/checks/sabotage/w1084b_range_no_sentinel.patch	# column: gpu
+checks/native_tests/extratrees_range_kernel_check.mojo	extratrees/checks/sabotage/w1084b_range_sign_unflipped.patch	# column: gpu
+checks/native_tests/extratrees_range_kernel_check.mojo	extratrees/checks/sabotage/w1084b_range_empty_not_identity.patch	# column: gpu
+# the draw and score pass and its finalize; the regression key
+extratrees/checks/score_kernel_check.mojo	extratrees/checks/sabotage/w1084b_score_constant_strict.patch	# column: gpu
+extratrees/checks/score_kernel_check.mojo	extratrees/checks/sabotage/w1084b_score_no_max_guard.patch	# column: gpu
+extratrees/checks/score_kernel_check.mojo	extratrees/checks/sabotage/w1084b_score_side_inverted.patch	# column: gpu
+extratrees/checks/score_kernel_check.mojo	extratrees/checks/sabotage/w1084b_score_strict_less.patch	# column: gpu
+extratrees/checks/score_kernel_check.mojo	extratrees/checks/sabotage/w1084b_score_no_row_ids.patch	# column: gpu
+extratrees/checks/score_kernel_check.mojo	extratrees/checks/sabotage/w1084b_score_block0_only.patch	# column: gpu
+extratrees/checks/score_kernel_check.mojo	extratrees/checks/sabotage/w1084b_score_total_is_left.patch	# column: gpu
+extratrees/checks/score_kernel_check.mojo	extratrees/checks/sabotage/w1084b_score_scale_x2.patch	# column: gpu
+extratrees/checks/score_kernel_check.mojo	extratrees/checks/sabotage/w1084b_score_float_accum.patch	# column: gpu
+checks/native_tests/extratrees_regression_score_check.mojo	extratrees/checks/sabotage/w1084b_reg_no_shift.patch	# column: gpu
+checks/native_tests/extratrees_regression_score_check.mojo	extratrees/checks/sabotage/w1084b_reg_no_center.patch	# column: gpu
+checks/native_tests/extratrees_regression_score_check.mojo	extratrees/checks/sabotage/w1084b_reg_den_one.patch	# column: gpu
+checks/native_tests/extratrees_regression_score_check.mojo	extratrees/checks/sabotage/w1084b_reg_no_slot_guard.patch	# column: gpu
+# the split reduction (w1084b_split_no_lock is a race: red when two blocks of one node interleave, which the check's
+# eighteen launches give many chances and none guarantees)
+checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_float_key.patch	# column: gpu
+checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_no_colid_arm.patch	# column: gpu
+checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_no_quesval_arm.patch	# column: gpu
+checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_max_colid_tie.patch	# column: gpu
+checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_no_cross_warp.patch	# column: gpu
+checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_invert_guard.patch	# column: gpu
+checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_no_lock.patch	# column: gpu
+checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_block0_only.patch	# column: gpu
+# the one-block partition, the multi-block one, and the leaf pass
+checks/native_tests/extratrees_partition_leaf_kernel_check.mojo	extratrees/checks/sabotage/w1084b_part_left_misfit_ge.patch	# column: gpu
+checks/native_tests/extratrees_partition_leaf_kernel_check.mojo	extratrees/checks/sabotage/w1084b_part_right_misfit_lt.patch	# column: gpu
+checks/native_tests/extratrees_partition_leaf_kernel_check.mojo	extratrees/checks/sabotage/w1084b_part_no_scan.patch	# column: gpu
+checks/native_tests/extratrees_partition_leaf_kernel_check.mojo	extratrees/checks/sabotage/w1084b_part_unpaired_swap.patch	# column: gpu
+checks/native_tests/extratrees_partition_leaf_kernel_check.mojo	extratrees/checks/sabotage/w1084b_part_no_row_ids.patch	# column: gpu
+checks/native_tests/extratrees_partition_leaf_kernel_check.mojo	extratrees/checks/sabotage/w1084b_part_no_valid_guard.patch	# column: gpu
+checks/native_tests/extratrees_partition_leaf_kernel_check.mojo	extratrees/checks/sabotage/w1084b_leaf_no_isleaf.patch	# column: gpu
+checks/native_tests/extratrees_partition_leaf_kernel_check.mojo	extratrees/checks/sabotage/w1084b_leaf_no_row_ids.patch	# column: gpu
+checks/native_tests/extratrees_partition_leaf_kernel_check.mojo	extratrees/checks/sabotage/w1084b_leaf_stride_one.patch	# column: gpu
+checks/native_tests/extratrees_partition_leaf_kernel_check.mojo	extratrees/checks/sabotage/w1084b_leaf_no_normalize.patch	# column: gpu
+checks/native_tests/extratrees_partition_multiblock_check.mojo	extratrees/checks/sabotage/w1084b_part_mb_no_valid_guard.patch	# column: gpu
+checks/native_tests/extratrees_partition_multiblock_check.mojo	extratrees/checks/sabotage/w1084b_part_mb_single_block.patch	# column: gpu
+checks/native_tests/extratrees_partition_multiblock_check.mojo	extratrees/checks/sabotage/w1084b_part_mb_no_scan.patch	# column: gpu
+# the merged forest against one-tree builds; then the device trees of 512 rows against the host's, inner nodes' values too
+checks/native_tests/extratrees_device_batched_check.mojo	extratrees/checks/sabotage/w1084b_forest_scalar_tree.patch	# column: gpu
+checks/native_tests/extratrees_device_batched_check.mojo	extratrees/checks/sabotage/w1084b_forest_shared_row_base.patch	# column: gpu
+checks/native_tests/extratrees_device_batched_check.mojo	extratrees/checks/sabotage/w1084b_stage_skip_always.patch	# column: gpu
+checks/native_tests/extratrees_device_tree_check.mojo	extratrees/checks/sabotage/w1084b_phase_setup.patch	# column: gpu
+checks/native_tests/extratrees_device_tree_check.mojo	extratrees/checks/sabotage/w1084b_leaf_zero_fill.patch	# column: gpu
+checks/native_tests/extratrees_device_tree_check.mojo	extratrees/checks/sabotage/w1084b_score_rpt_tail_drop.patch	# column: gpu
