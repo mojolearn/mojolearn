@@ -403,7 +403,7 @@ def _trained_vocabulary(mut doc: JsonDoc, request: CorpusPrepareRequest, source:
             trained.vocab = _gpu_train(request, Int(data.unsafe_ptr()), points, lo, hi, width)
         else:
             bpe_train_corpus_fill(trained, Int(data.unsafe_ptr()), points, lo, hi, width, request.vocab_size,
-                                  request.min_frequency, False)
+                                  request.min_frequency)
         var seconds = corpus_run_seconds() - began
         var text = render_ranks(trained.vocab.value())
         var n_tokens = trained.vocab.value().n_tokens()

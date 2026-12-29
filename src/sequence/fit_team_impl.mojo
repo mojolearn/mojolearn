@@ -16,9 +16,7 @@ shared rows are copied aside before it, and a slice whose words do not all
 read the nonce (cut by macOS, or its copies dropped) gets them back and runs
 again, the same iterations from the same state, up to WITNESS_TRIES times;
 then the fit raises. NVIDIA and AMD run the fit in one launch with no check
-(witness_end compiles to nothing there).
-`-D MOJOLEARN_WITNESS_SABOTAGE=1` makes every Apple GARCH / Prophet fit
-raise (the test that the check is wired)."""
+(witness_end compiles to nothing there)."""
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
