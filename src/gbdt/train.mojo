@@ -197,7 +197,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
 )
 from gbdt.options.split_constraints_admission import split_constraints_rows_rule
 from gbdt.options.split_constraints_text import split_constraints_on_columns
-from gbdt.methods.ordered_boosting import OrderedBoostingOptions, fit_ordered
+from gbdt.methods.ordered_boosting import OrderedBoostingOptions, OrderedFitOutput, fit_ordered
 from gbdt.data.ordered_plan import (
     ORDERED_MIN_FOLD_SIZE,
     ordered_permutation_block_size,
