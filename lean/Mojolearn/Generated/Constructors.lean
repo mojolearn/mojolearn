@@ -73,6 +73,8 @@ structure FromArraysParams where
   classes : Arg := .unset
   /-- 'sequential' or 'parallel_groves'. Default: `"sequential"`. -/
   inferenceEngine : Arg := .unset
+  /-- For each node, 1 when a missing value (NaN) goes to the left child and 0 when it goes to the right: scikit-learn's tree_.missing_go_to_left. None: the child with more training samples, by n_node_samples. Default: `none`. -/
+  missingGoToLeft : Arg := .unset
   /-- Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: `none`. -/
   nNodeSamples : Arg := .unset
   /-- Where the model predicts: the CPU or a GPU (None: this library's own device). One of: "gpu", "cpu". Default: `none`. -/
@@ -80,7 +82,7 @@ structure FromArraysParams where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def FromArraysParams.toArgs (p : FromArraysParams) : Array (String × Arg) :=
-  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("classes", p.classes), ("inference_engine", p.inferenceEngine), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
+  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("classes", p.classes), ("inference_engine", p.inferenceEngine), ("missing_go_to_left", p.missingGoToLeft), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
 
 /-- Make a fitted ExtraTreesClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the ExtraTreesClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. (Python's `ExtraTreesClassifier.from_arrays`; its parameters and `kwargs` by Python name.) -/
 def fromArrays (p : FromArraysParams := {}) (kwargs : Kwargs := #[]) : IO ExtraTreesClassifier := do
@@ -110,6 +112,8 @@ structure FromArraysParams where
   numOutputs : Arg := .unset
   /-- 'sequential' or 'parallel_groves'. Default: `"sequential"`. -/
   inferenceEngine : Arg := .unset
+  /-- For each node, 1 when a missing value (NaN) goes to the left child and 0 when it goes to the right: scikit-learn's tree_.missing_go_to_left. None: the child with more training samples, by n_node_samples. Default: `none`. -/
+  missingGoToLeft : Arg := .unset
   /-- Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: `none`. -/
   nNodeSamples : Arg := .unset
   /-- Where the model predicts: the CPU or a GPU (None: this library's own device). One of: "gpu", "cpu". Default: `none`. -/
@@ -117,7 +121,7 @@ structure FromArraysParams where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def FromArraysParams.toArgs (p : FromArraysParams) : Array (String × Arg) :=
-  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("inference_engine", p.inferenceEngine), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
+  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("inference_engine", p.inferenceEngine), ("missing_go_to_left", p.missingGoToLeft), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
 
 /-- Make a fitted ExtraTreesRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the ExtraTreesRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. (Python's `ExtraTreesRegressor.from_arrays`; its parameters and `kwargs` by Python name.) -/
 def fromArrays (p : FromArraysParams := {}) (kwargs : Kwargs := #[]) : IO ExtraTreesRegressor := do
@@ -149,6 +153,8 @@ structure FromArraysParams where
   classes : Arg := .unset
   /-- 'sequential' or 'parallel_groves'. Default: `"sequential"`. -/
   inferenceEngine : Arg := .unset
+  /-- For each node, 1 when a missing value (NaN) goes to the left child and 0 when it goes to the right: scikit-learn's tree_.missing_go_to_left. None: the child with more training samples, by n_node_samples. Default: `none`. -/
+  missingGoToLeft : Arg := .unset
   /-- Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: `none`. -/
   nNodeSamples : Arg := .unset
   /-- Where the model predicts: the CPU or a GPU (None: this library's own device). One of: "gpu", "cpu". Default: `none`. -/
@@ -156,7 +162,7 @@ structure FromArraysParams where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def FromArraysParams.toArgs (p : FromArraysParams) : Array (String × Arg) :=
-  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("classes", p.classes), ("inference_engine", p.inferenceEngine), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
+  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("classes", p.classes), ("inference_engine", p.inferenceEngine), ("missing_go_to_left", p.missingGoToLeft), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
 
 /-- Make a fitted RandomForestClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the RandomForestClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. (Python's `RandomForestClassifier.from_arrays`; its parameters and `kwargs` by Python name.) -/
 def fromArrays (p : FromArraysParams := {}) (kwargs : Kwargs := #[]) : IO RandomForestClassifier := do
@@ -186,6 +192,8 @@ structure FromArraysParams where
   numOutputs : Arg := .unset
   /-- 'sequential' or 'parallel_groves'. Default: `"sequential"`. -/
   inferenceEngine : Arg := .unset
+  /-- For each node, 1 when a missing value (NaN) goes to the left child and 0 when it goes to the right: scikit-learn's tree_.missing_go_to_left. None: the child with more training samples, by n_node_samples. Default: `none`. -/
+  missingGoToLeft : Arg := .unset
   /-- Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: `none`. -/
   nNodeSamples : Arg := .unset
   /-- Where the model predicts: the CPU or a GPU (None: this library's own device). One of: "gpu", "cpu". Default: `none`. -/
@@ -193,7 +201,7 @@ structure FromArraysParams where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def FromArraysParams.toArgs (p : FromArraysParams) : Array (String × Arg) :=
-  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("inference_engine", p.inferenceEngine), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
+  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("inference_engine", p.inferenceEngine), ("missing_go_to_left", p.missingGoToLeft), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
 
 /-- Make a fitted RandomForestRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the RandomForestRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. (Python's `RandomForestRegressor.from_arrays`; its parameters and `kwargs` by Python name.) -/
 def fromArrays (p : FromArraysParams := {}) (kwargs : Kwargs := #[]) : IO RandomForestRegressor := do

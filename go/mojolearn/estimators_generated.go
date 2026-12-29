@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 482956796083408945
+const schemaHash int64 = 155896769030008108
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -13653,6 +13653,11 @@ func (e *RandomForestClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// MissingGoToLeft returns the fitted attribute _missing_go_to_left: For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows.
+func (e *RandomForestClassifier) MissingGoToLeft() ([]uint8, error) {
+	return attributeVector[uint8](modelOf(e), "_missing_go_to_left")
+}
+
 // Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeClassifier per tree, each predicting as that tree does inside the forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *RandomForestClassifier) Estimators() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("estimators_")
@@ -13691,7 +13696,7 @@ func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error)
 var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", params: paramsOf[RandomForestClassifierParams], wrap: wrapAs[RandomForestClassifier], fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierDecisionPathMethod, randomForestClassifierPredictLogProbaMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
+var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", params: paramsOf[RandomForestClassifierParams], wrap: wrapAs[RandomForestClassifier], fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierDecisionPathMethod, randomForestClassifierPredictLogProbaMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_missing_go_to_left", "n_outputs_", "estimators_", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
 
 // RandomForestRegressor is Random forest regressor with cuML's defaults.
 //
@@ -13870,6 +13875,11 @@ func (e *RandomForestRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// MissingGoToLeft returns the fitted attribute _missing_go_to_left: For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows.
+func (e *RandomForestRegressor) MissingGoToLeft() ([]uint8, error) {
+	return attributeVector[uint8](modelOf(e), "_missing_go_to_left")
+}
+
 // Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeRegressor per tree, each predicting as that tree does inside the forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *RandomForestRegressor) Estimators() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("estimators_")
@@ -13898,7 +13908,7 @@ func (e *RandomForestRegressor) OobPrediction() (*Matrix[float64], error) {
 var randomForestRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", params: paramsOf[RandomForestRegressorParams], wrap: wrapAs[RandomForestRegressor], fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorDecisionPathMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
+var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", params: paramsOf[RandomForestRegressorParams], wrap: wrapAs[RandomForestRegressor], fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorDecisionPathMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_missing_go_to_left", "n_outputs_", "estimators_", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
 
 // GradientBoosting is Gradient-boosted decision trees with CatBoost's parameters, by CatBoost's names. A parameter's documented synonyms are taken as aliases, one of them at a time; get_params answers the first name.
 //
@@ -65040,7 +65050,7 @@ func (e *LogLogisticAFTFitter) ParamNames() ([]string, error) {
 
 var logLogisticAFTFitterInfo = &estimatorInfo{name: "LogLogisticAFTFitter", params: paramsOf[LogLogisticAFTFitterParams], wrap: wrapAs[LogLogisticAFTFitter], fit: logLogisticAFTFitterFitMethod, methods: []*methodInfo{logLogisticAFTFitterFitMethod, logLogisticAFTFitterPredictSurvivalFunctionMethod, logLogisticAFTFitterPredictCumulativeHazardMethod, logLogisticAFTFitterPredictPercentileMethod, logLogisticAFTFitterPredictMedianMethod, logLogisticAFTFitterPredictExpectationMethod}, attributes: []string{"params_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "score_", "norm_mean_", "norm_std_", "timeline_", "log_likelihood_", "AIC_", "BIC_", "iterations_", "converged_", "alpha_", "n_samples_", "n_features_in_", "param_names_"}}
 
-// RandomSurvivalForest is A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
+// RandomSurvivalForest is A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A forest trained on data without a NaN sends one to the right child of every split it meets.
 //
 // Make it with NewRandomSurvivalForest; its parameters are the fields of RandomSurvivalForestParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomSurvivalForest checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomSurvivalForest makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomSurvivalForest makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomSurvivalForestFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -65190,6 +65200,11 @@ func (e *RandomSurvivalForest) Curves() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_curves")
 }
 
+// MissingGoToLeft returns the fitted attribute _missing_go_to_left: For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows.
+func (e *RandomSurvivalForest) MissingGoToLeft() ([]uint8, error) {
+	return attributeVector[uint8](modelOf(e), "_missing_go_to_left")
+}
+
 // OobPrediction returns the fitted attribute oob_prediction_: Each training sample's out-of-bag risk score: the mean, over the trees whose bootstrap sample left it out, of the tree's risk score (the sum of its cumulative hazard over unique_times_); 0 for a sample every tree drew. Present when fitted with `oob_score=True`.
 func (e *RandomSurvivalForest) OobPrediction() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "oob_prediction_")
@@ -65200,7 +65215,7 @@ func (e *RandomSurvivalForest) OobScore() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "oob_score_")
 }
 
-var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", params: paramsOf[RandomSurvivalForestParams], wrap: wrapAs[RandomSurvivalForest], fit: randomSurvivalForestFitMethod, methods: []*methodInfo{randomSurvivalForestFitMethod, randomSurvivalForestPredictMethod, randomSurvivalForestPredictCumulativeHazardFunctionMethod, randomSurvivalForestPredictSurvivalFunctionMethod}, attributes: []string{"unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "n_features_in_", "oob_prediction_", "oob_score_"}}
+var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", params: paramsOf[RandomSurvivalForestParams], wrap: wrapAs[RandomSurvivalForest], fit: randomSurvivalForestFitMethod, methods: []*methodInfo{randomSurvivalForestFitMethod, randomSurvivalForestPredictMethod, randomSurvivalForestPredictCumulativeHazardFunctionMethod, randomSurvivalForestPredictSurvivalFunctionMethod}, attributes: []string{"unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "_missing_go_to_left", "n_features_in_", "oob_prediction_", "oob_score_"}}
 
 // DecisionTreeClassifier is A single classification tree (CART).
 //
@@ -65456,6 +65471,11 @@ func (e *DecisionTreeClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// MissingGoToLeft returns the fitted attribute _missing_go_to_left: For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows.
+func (e *DecisionTreeClassifier) MissingGoToLeft() ([]uint8, error) {
+	return attributeVector[uint8](modelOf(e), "_missing_go_to_left")
+}
+
 // MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data.
 func (e *DecisionTreeClassifier) MaxFeatures() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "max_features_")
@@ -65484,7 +65504,7 @@ func (e *DecisionTreeClassifier) FeatureImportances() ([]float32, error) {
 var decisionTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[DecisionTreeClassifierPredictArgs]}
 var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", params: paramsOf[DecisionTreeClassifierParams], wrap: wrapAs[DecisionTreeClassifier], fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierCostComplexityPruningPathMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierDecisionPathMethod, decisionTreeClassifierPredictLogProbaMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod, decisionTreeClassifierGetDepthMethod, decisionTreeClassifierGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_"}}
+var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", params: paramsOf[DecisionTreeClassifierParams], wrap: wrapAs[DecisionTreeClassifier], fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierCostComplexityPruningPathMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierDecisionPathMethod, decisionTreeClassifierPredictLogProbaMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod, decisionTreeClassifierGetDepthMethod, decisionTreeClassifierGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_missing_go_to_left", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_"}}
 
 // DecisionTreeRegressor is A single regression tree (CART).
 //
@@ -65700,6 +65720,11 @@ func (e *DecisionTreeRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// MissingGoToLeft returns the fitted attribute _missing_go_to_left: For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows.
+func (e *DecisionTreeRegressor) MissingGoToLeft() ([]uint8, error) {
+	return attributeVector[uint8](modelOf(e), "_missing_go_to_left")
+}
+
 // MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data.
 func (e *DecisionTreeRegressor) MaxFeatures() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "max_features_")
@@ -65718,7 +65743,7 @@ func (e *DecisionTreeRegressor) FeatureImportances() ([]float32, error) {
 var decisionTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[DecisionTreeRegressorPredictArgs]}
 var decisionTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", params: paramsOf[DecisionTreeRegressorParams], wrap: wrapAs[DecisionTreeRegressor], fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorCostComplexityPruningPathMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorDecisionPathMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod, decisionTreeRegressorGetDepthMethod, decisionTreeRegressorGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_"}}
+var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", params: paramsOf[DecisionTreeRegressorParams], wrap: wrapAs[DecisionTreeRegressor], fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorCostComplexityPruningPathMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorDecisionPathMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod, decisionTreeRegressorGetDepthMethod, decisionTreeRegressorGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_missing_go_to_left", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_"}}
 
 // RandomTreesEmbedding is An unsupervised embedding by totally random trees.
 //
@@ -73712,6 +73737,11 @@ func (e *ExtraTreeClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// MissingGoToLeft returns the fitted attribute _missing_go_to_left: For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows.
+func (e *ExtraTreeClassifier) MissingGoToLeft() ([]uint8, error) {
+	return attributeVector[uint8](modelOf(e), "_missing_go_to_left")
+}
+
 // MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data.
 func (e *ExtraTreeClassifier) MaxFeatures() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "max_features_")
@@ -73740,7 +73770,7 @@ func (e *ExtraTreeClassifier) FeatureImportances() ([]float32, error) {
 var extraTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[ExtraTreeClassifierPredictArgs]}
 var extraTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreeClassifierInfo = &estimatorInfo{name: "ExtraTreeClassifier", params: paramsOf[ExtraTreeClassifierParams], wrap: wrapAs[ExtraTreeClassifier], fit: extraTreeClassifierFitMethod, methods: []*methodInfo{extraTreeClassifierFitMethod, extraTreeClassifierCostComplexityPruningPathMethod, extraTreeClassifierPredictMethod, extraTreeClassifierPredictProbaMethod, extraTreeClassifierScoreMethod, extraTreeClassifierApplyMethod, extraTreeClassifierDecisionPathMethod, extraTreeClassifierPredictLogProbaMethod, extraTreeClassifierStagedPredictMethod, extraTreeClassifierPredictWithLeavesMethod, extraTreeClassifierGetDepthMethod, extraTreeClassifierGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_"}}
+var extraTreeClassifierInfo = &estimatorInfo{name: "ExtraTreeClassifier", params: paramsOf[ExtraTreeClassifierParams], wrap: wrapAs[ExtraTreeClassifier], fit: extraTreeClassifierFitMethod, methods: []*methodInfo{extraTreeClassifierFitMethod, extraTreeClassifierCostComplexityPruningPathMethod, extraTreeClassifierPredictMethod, extraTreeClassifierPredictProbaMethod, extraTreeClassifierScoreMethod, extraTreeClassifierApplyMethod, extraTreeClassifierDecisionPathMethod, extraTreeClassifierPredictLogProbaMethod, extraTreeClassifierStagedPredictMethod, extraTreeClassifierPredictWithLeavesMethod, extraTreeClassifierGetDepthMethod, extraTreeClassifierGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_missing_go_to_left", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_"}}
 
 // ExtraTreeRegressor is A single extremely randomized regression tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeRegressor with splitter='random' and max_features=1.0.
 //
@@ -73953,6 +73983,11 @@ func (e *ExtraTreeRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// MissingGoToLeft returns the fitted attribute _missing_go_to_left: For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows.
+func (e *ExtraTreeRegressor) MissingGoToLeft() ([]uint8, error) {
+	return attributeVector[uint8](modelOf(e), "_missing_go_to_left")
+}
+
 // MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data.
 func (e *ExtraTreeRegressor) MaxFeatures() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "max_features_")
@@ -73971,7 +74006,7 @@ func (e *ExtraTreeRegressor) FeatureImportances() ([]float32, error) {
 var extraTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[ExtraTreeRegressorPredictArgs]}
 var extraTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreeRegressorInfo = &estimatorInfo{name: "ExtraTreeRegressor", params: paramsOf[ExtraTreeRegressorParams], wrap: wrapAs[ExtraTreeRegressor], fit: extraTreeRegressorFitMethod, methods: []*methodInfo{extraTreeRegressorFitMethod, extraTreeRegressorCostComplexityPruningPathMethod, extraTreeRegressorPredictMethod, extraTreeRegressorScoreMethod, extraTreeRegressorApplyMethod, extraTreeRegressorDecisionPathMethod, extraTreeRegressorStagedPredictMethod, extraTreeRegressorPredictWithLeavesMethod, extraTreeRegressorGetDepthMethod, extraTreeRegressorGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_"}}
+var extraTreeRegressorInfo = &estimatorInfo{name: "ExtraTreeRegressor", params: paramsOf[ExtraTreeRegressorParams], wrap: wrapAs[ExtraTreeRegressor], fit: extraTreeRegressorFitMethod, methods: []*methodInfo{extraTreeRegressorFitMethod, extraTreeRegressorCostComplexityPruningPathMethod, extraTreeRegressorPredictMethod, extraTreeRegressorScoreMethod, extraTreeRegressorApplyMethod, extraTreeRegressorDecisionPathMethod, extraTreeRegressorStagedPredictMethod, extraTreeRegressorPredictWithLeavesMethod, extraTreeRegressorGetDepthMethod, extraTreeRegressorGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_missing_go_to_left", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_"}}
 
 // NuSVC is Nu-support vector classification: SVC with nu, a bound on the fraction of margin errors, in the place of C.
 //
@@ -79744,10 +79779,11 @@ func NewExtraTreesClassifierFromArrays(offsets *Matrix[float64], colid *Matrix[f
 }
 
 type ExtraTreesClassifierFromArraysParams struct {
-	Classes         Opt[*Matrix[float64]] `ml:"classes"`          // Class labels (classifiers only). Default: None.
-	InferenceEngine Opt[string]           `ml:"inference_engine"` // 'sequential' or 'parallel_groves'. Default: 'sequential'.
-	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`   // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
-	Device          Opt[string]           `ml:"device"`           // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
+	Classes         Opt[*Matrix[float64]] `ml:"classes"`            // Class labels (classifiers only). Default: None.
+	InferenceEngine Opt[string]           `ml:"inference_engine"`   // 'sequential' or 'parallel_groves'. Default: 'sequential'.
+	MissingGoToLeft Opt[*Matrix[float64]] `ml:"missing_go_to_left"` // For each node, 1 when a missing value (NaN) goes to the left child and 0 when it goes to the right: scikit-learn's tree_.missing_go_to_left. None: the child with more training samples, by n_node_samples. Default: None.
+	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`     // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
+	Device          Opt[string]           `ml:"device"`             // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
 }
 
 // NewExtraTreesRegressorFromArrays is Python's ExtraTreesRegressor.from_arrays(...): Make a fitted ExtraTreesRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the ExtraTreesRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters are the fields of ExtraTreesRegressorFromArraysParams.
@@ -79764,9 +79800,10 @@ func NewExtraTreesRegressorFromArrays(offsets *Matrix[float64], colid *Matrix[fl
 }
 
 type ExtraTreesRegressorFromArraysParams struct {
-	InferenceEngine Opt[string]           `ml:"inference_engine"` // 'sequential' or 'parallel_groves'. Default: 'sequential'.
-	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`   // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
-	Device          Opt[string]           `ml:"device"`           // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
+	InferenceEngine Opt[string]           `ml:"inference_engine"`   // 'sequential' or 'parallel_groves'. Default: 'sequential'.
+	MissingGoToLeft Opt[*Matrix[float64]] `ml:"missing_go_to_left"` // For each node, 1 when a missing value (NaN) goes to the left child and 0 when it goes to the right: scikit-learn's tree_.missing_go_to_left. None: the child with more training samples, by n_node_samples. Default: None.
+	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`     // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
+	Device          Opt[string]           `ml:"device"`             // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
 }
 
 // NewRandomForestClassifierFromArrays is Python's RandomForestClassifier.from_arrays(...): Make a fitted RandomForestClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the RandomForestClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters are the fields of RandomForestClassifierFromArraysParams.
@@ -79783,10 +79820,11 @@ func NewRandomForestClassifierFromArrays(offsets *Matrix[float64], colid *Matrix
 }
 
 type RandomForestClassifierFromArraysParams struct {
-	Classes         Opt[*Matrix[float64]] `ml:"classes"`          // Class labels (classifiers only). Default: None.
-	InferenceEngine Opt[string]           `ml:"inference_engine"` // 'sequential' or 'parallel_groves'. Default: 'sequential'.
-	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`   // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
-	Device          Opt[string]           `ml:"device"`           // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
+	Classes         Opt[*Matrix[float64]] `ml:"classes"`            // Class labels (classifiers only). Default: None.
+	InferenceEngine Opt[string]           `ml:"inference_engine"`   // 'sequential' or 'parallel_groves'. Default: 'sequential'.
+	MissingGoToLeft Opt[*Matrix[float64]] `ml:"missing_go_to_left"` // For each node, 1 when a missing value (NaN) goes to the left child and 0 when it goes to the right: scikit-learn's tree_.missing_go_to_left. None: the child with more training samples, by n_node_samples. Default: None.
+	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`     // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
+	Device          Opt[string]           `ml:"device"`             // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
 }
 
 // NewRandomForestRegressorFromArrays is Python's RandomForestRegressor.from_arrays(...): Make a fitted RandomForestRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the RandomForestRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters are the fields of RandomForestRegressorFromArraysParams.
@@ -79803,9 +79841,10 @@ func NewRandomForestRegressorFromArrays(offsets *Matrix[float64], colid *Matrix[
 }
 
 type RandomForestRegressorFromArraysParams struct {
-	InferenceEngine Opt[string]           `ml:"inference_engine"` // 'sequential' or 'parallel_groves'. Default: 'sequential'.
-	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`   // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
-	Device          Opt[string]           `ml:"device"`           // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
+	InferenceEngine Opt[string]           `ml:"inference_engine"`   // 'sequential' or 'parallel_groves'. Default: 'sequential'.
+	MissingGoToLeft Opt[*Matrix[float64]] `ml:"missing_go_to_left"` // For each node, 1 when a missing value (NaN) goes to the left child and 0 when it goes to the right: scikit-learn's tree_.missing_go_to_left. None: the child with more training samples, by n_node_samples. Default: None.
+	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`     // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
+	Device          Opt[string]           `ml:"device"`             // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
 }
 
 // NewGradientBoostingFromText is Python's GradientBoosting.from_text(...): Make a fitted GradientBoosting from a saved model's text and fields (its model_, n_features_in_, approx_dim_, n_classes_, bias_ and category_map_), on the device chosen by `device`. predict and predict_proba give the same values as the GradientBoosting that saved them, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters are the fields of GradientBoostingFromTextParams.

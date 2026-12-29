@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 482956796083408945;
+pub const SCHEMA_HASH: i64 = 155896769030008108;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -6391,6 +6391,7 @@ impl RandomForestClassifier {
         #[doc = " Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
+        #[doc = " For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (`[m]`, U8)."] ro _missing_go_to_left() -> Vec<u8> = attribute_bytes(c"_missing_go_to_left");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
         #[doc = " The fitted trees, one fitted DecisionTreeClassifier per tree, each predicting as that tree does inside the forest (`scalar`, I64)."] ro estimators_() -> Vec<Estimator> = attr_estimators(c"estimators_");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
@@ -6482,6 +6483,7 @@ impl RandomForestRegressor {
         #[doc = " Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
+        #[doc = " For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (`[m]`, U8)."] ro _missing_go_to_left() -> Vec<u8> = attribute_bytes(c"_missing_go_to_left");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
         #[doc = " The fitted trees, one fitted DecisionTreeRegressor per tree, each predicting as that tree does inside the forest (`scalar`, I64)."] ro estimators_() -> Vec<Estimator> = attr_estimators(c"estimators_");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
@@ -29162,7 +29164,7 @@ impl LogLogisticAFTFitter {
 }
 
 crate::runtime::estimator_type! {
-    /// A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
+    /// A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A forest trained on data without a NaN sends one to the right child of every split it meets.
     ///
     /// The X of `fit`, `predict`, `predict_cumulative_hazard_function`, `predict_survival_function` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RandomSurvivalForest,
@@ -29215,6 +29217,7 @@ impl RandomSurvivalForest {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32) (`[m]`, I32)."] ro _left() -> Matrix<i32> = attribute_matrix(c"_left");
         #[doc = " The leaves' curves over unique_times_ (float32) (`[c]`, F32)."] ro _curves() -> Matrix<f32> = attribute_matrix(c"_curves");
+        #[doc = " For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (`[m]`, U8)."] ro _missing_go_to_left() -> Vec<u8> = attribute_bytes(c"_missing_go_to_left");
         #[doc = " The number of features seen during fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Each training sample's out-of-bag risk score: the mean, over the trees whose bootstrap sample left it out, of the tree's risk score (the sum of its cumulative hazard over unique_times_); 0 for a sample every tree drew. Present when fitted with `oob_score=True` (`[n]`, F64)."] ro oob_prediction_() -> Matrix<f64> = attribute_matrix(c"oob_prediction_");
         #[doc = " Harrell's concordance index of oob_prediction_ with the training events and times (scikit-survival's concordance_index_censored, tied_tol 1e-8). Present when fitted with `oob_score=True` (`scalar`, F64)."] ro oob_score_() -> f64 = attribute_f64(c"oob_score_");
@@ -29305,6 +29308,7 @@ impl DecisionTreeClassifier {
         #[doc = " Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
+        #[doc = " For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (`[m]`, U8)."] ro _missing_go_to_left() -> Vec<u8> = attribute_bytes(c"_missing_go_to_left");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
         #[doc = " The number of features each split considers: max_features resolved against the fitted data (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -29392,6 +29396,7 @@ impl DecisionTreeRegressor {
         #[doc = " Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
+        #[doc = " For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (`[m]`, U8)."] ro _missing_go_to_left() -> Vec<u8> = attribute_bytes(c"_missing_go_to_left");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
         #[doc = " The number of features each split considers: max_features resolved against the fitted data (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -34543,6 +34548,7 @@ impl ExtraTreeClassifier {
         #[doc = " Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
+        #[doc = " For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (`[m]`, U8)."] ro _missing_go_to_left() -> Vec<u8> = attribute_bytes(c"_missing_go_to_left");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
         #[doc = " The number of features each split considers: max_features resolved against the fitted data (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -34629,6 +34635,7 @@ impl ExtraTreeRegressor {
         #[doc = " Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
+        #[doc = " For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (`[m]`, U8)."] ro _missing_go_to_left() -> Vec<u8> = attribute_bytes(c"_missing_go_to_left");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
         #[doc = " The number of features each split considers: max_features resolved against the fitted data (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -38233,7 +38240,7 @@ impl ColumnTransformer {
 }
 
 impl ExtraTreesClassifier {
-    /// Python's `ExtraTreesClassifier.from_arrays(...)`: Make a fitted ExtraTreesClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the ExtraTreesClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `classes`, `inference_engine`, `n_node_samples`, `device`.
+    /// Python's `ExtraTreesClassifier.from_arrays(...)`: Make a fitted ExtraTreesClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the ExtraTreesClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `classes`, `inference_engine`, `missing_go_to_left`, `n_node_samples`, `device`.
     pub fn from_arrays(params: Params) -> Result<ExtraTreesClassifier> {
         Ok(ExtraTreesClassifier { inner: Estimator::make_static(c"ExtraTreesClassifier.from_arrays", params)? })
     }
@@ -38241,7 +38248,7 @@ impl ExtraTreesClassifier {
 }
 
 impl ExtraTreesRegressor {
-    /// Python's `ExtraTreesRegressor.from_arrays(...)`: Make a fitted ExtraTreesRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the ExtraTreesRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `inference_engine`, `n_node_samples`, `device`.
+    /// Python's `ExtraTreesRegressor.from_arrays(...)`: Make a fitted ExtraTreesRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the ExtraTreesRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `inference_engine`, `missing_go_to_left`, `n_node_samples`, `device`.
     pub fn from_arrays(params: Params) -> Result<ExtraTreesRegressor> {
         Ok(ExtraTreesRegressor { inner: Estimator::make_static(c"ExtraTreesRegressor.from_arrays", params)? })
     }
@@ -38249,7 +38256,7 @@ impl ExtraTreesRegressor {
 }
 
 impl RandomForestClassifier {
-    /// Python's `RandomForestClassifier.from_arrays(...)`: Make a fitted RandomForestClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the RandomForestClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `classes`, `inference_engine`, `n_node_samples`, `device`.
+    /// Python's `RandomForestClassifier.from_arrays(...)`: Make a fitted RandomForestClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the RandomForestClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `classes`, `inference_engine`, `missing_go_to_left`, `n_node_samples`, `device`.
     pub fn from_arrays(params: Params) -> Result<RandomForestClassifier> {
         Ok(RandomForestClassifier { inner: Estimator::make_static(c"RandomForestClassifier.from_arrays", params)? })
     }
@@ -38257,7 +38264,7 @@ impl RandomForestClassifier {
 }
 
 impl RandomForestRegressor {
-    /// Python's `RandomForestRegressor.from_arrays(...)`: Make a fitted RandomForestRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the RandomForestRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `inference_engine`, `n_node_samples`, `device`.
+    /// Python's `RandomForestRegressor.from_arrays(...)`: Make a fitted RandomForestRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the RandomForestRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `inference_engine`, `missing_go_to_left`, `n_node_samples`, `device`.
     pub fn from_arrays(params: Params) -> Result<RandomForestRegressor> {
         Ok(RandomForestRegressor { inner: Estimator::make_static(c"RandomForestRegressor.from_arrays", params)? })
     }

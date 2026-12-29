@@ -2311,7 +2311,7 @@ end ProphetForecaster
 
 /-- Random forest classifier with cuML's defaults.
 
-Make it with `RandomForestClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `decisionPath`, `predictLogProba`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `nTrees`, `modelSha256`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nOutputs_`, `estimators_`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `oobScore_`, `oobDecisionFunction_`. -/
+Make it with `RandomForestClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `decisionPath`, `predictLogProba`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `nTrees`, `modelSha256`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `_missingGoToLeft`, `nOutputs_`, `estimators_`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `oobScore_`, `oobDecisionFunction_`. -/
 mojolearn_model RandomForestClassifier
 
 namespace RandomForestClassifier
@@ -2441,6 +2441,9 @@ def _leaves (m : RandomForestClassifier) : IO Value := Runtime.attrDense m.model
 /-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : RandomForestClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
+/-- For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows. (Python's `_missing_go_to_left`, shape [m].) -/
+def _missingGoToLeft (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "_missing_go_to_left"
+
 /-- The number of outputs of the fitted y: 1 for a 1-D y, else its columns. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "n_outputs_"
 
@@ -2482,7 +2485,7 @@ end RandomForestClassifier
 
 /-- Random forest regressor with cuML's defaults.
 
-Make it with `RandomForestRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `decisionPath`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `nTrees`, `modelSha256`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nOutputs_`, `estimators_`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
+Make it with `RandomForestRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `decisionPath`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `nTrees`, `modelSha256`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `_missingGoToLeft`, `nOutputs_`, `estimators_`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
 mojolearn_model RandomForestRegressor
 
 namespace RandomForestRegressor
@@ -2601,6 +2604,9 @@ def _leaves (m : RandomForestRegressor) : IO Value := Runtime.attrDense m.model 
 
 /-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : RandomForestRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
+
+/-- For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows. (Python's `_missing_go_to_left`, shape [m].) -/
+def _missingGoToLeft (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "_missing_go_to_left"
 
 /-- The number of outputs of the fitted y: 1 for a 1-D y, else its columns. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "n_outputs_"

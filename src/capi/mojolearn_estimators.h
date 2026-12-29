@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 482956796083408945LL
+#define MOJOLEARN_SCHEMA_HASH 155896769030008108LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2691,7 +2691,7 @@
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS "ExtraTreesClassifier.from_arrays"
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_FAMILY MOJOLEARN_FAMILY_EXTRA_TREES
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_KIND 0
-#define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_PARAMS 12
+#define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_PARAMS 13
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_DEVICES 3
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_MODES 3
 /* ExtraTreesClassifier.from_arrays parameters:
@@ -2705,6 +2705,7 @@
  *   num_outputs                ignored                construct default null
  *   classes                    ignored                construct default null
  *   inference_engine           ignored                construct default "sequential"
+ *   missing_go_to_left         ignored                construct default null
  *   n_node_samples             ignored                construct default null
  *   device                     device                 construct default null
  * ExtraTreesClassifier.from_arrays methods:
@@ -2714,7 +2715,7 @@
 #define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS "ExtraTreesRegressor.from_arrays"
 #define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_FAMILY MOJOLEARN_FAMILY_EXTRA_TREES
 #define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_KIND 1
-#define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_PARAMS 11
+#define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_PARAMS 12
 #define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_DEVICES 3
 #define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_MODES 3
 /* ExtraTreesRegressor.from_arrays parameters:
@@ -2727,6 +2728,7 @@
  *   n_trees                    ignored                construct default null
  *   num_outputs                ignored                construct default null
  *   inference_engine           ignored                construct default "sequential"
+ *   missing_go_to_left         ignored                construct default null
  *   n_node_samples             ignored                construct default null
  *   device                     device                 construct default null
  * ExtraTreesRegressor.from_arrays methods:
@@ -3560,6 +3562,7 @@
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
+ *   _missing_go_to_left    MOJOLEARN_BLOCK_FAMILY+39 [m] U8
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
  *   estimators_            MOJOLEARN_BLOCK_FAMILY+100 scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
@@ -3624,6 +3627,7 @@
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
+ *   _missing_go_to_left    MOJOLEARN_BLOCK_FAMILY+39 [m] U8
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
  *   estimators_            MOJOLEARN_BLOCK_FAMILY+100 scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
@@ -3637,7 +3641,7 @@
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS "RandomForestClassifier.from_arrays"
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_FAMILY MOJOLEARN_FAMILY_FOREST
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_KIND 0
-#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_PARAMS 12
+#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_PARAMS 13
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_DEVICES 3
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_MODES 3
 /* RandomForestClassifier.from_arrays parameters:
@@ -3651,6 +3655,7 @@
  *   num_outputs                ignored                construct default null
  *   classes                    ignored                construct default null
  *   inference_engine           ignored                construct default "sequential"
+ *   missing_go_to_left         ignored                construct default null
  *   n_node_samples             ignored                construct default null
  *   device                     device                 construct default null
  * RandomForestClassifier.from_arrays methods:
@@ -3660,7 +3665,7 @@
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS "RandomForestRegressor.from_arrays"
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_FAMILY MOJOLEARN_FAMILY_FOREST
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_KIND 1
-#define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_PARAMS 11
+#define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_PARAMS 12
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_DEVICES 3
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_MODES 3
 /* RandomForestRegressor.from_arrays parameters:
@@ -3673,6 +3678,7 @@
  *   n_trees                    ignored                construct default null
  *   num_outputs                ignored                construct default null
  *   inference_engine           ignored                construct default "sequential"
+ *   missing_go_to_left         ignored                construct default null
  *   n_node_samples             ignored                construct default null
  *   device                     device                 construct default null
  * RandomForestRegressor.from_arrays methods:
@@ -12967,6 +12973,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+3 [m] F32
  *   _left                  MOJOLEARN_BLOCK_FAMILY+4 [m] I32
  *   _curves                MOJOLEARN_BLOCK_FAMILY+5 [c] F32
+ *   _missing_go_to_left    MOJOLEARN_BLOCK_FAMILY+8 [m] U8
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
  *   oob_prediction_        MOJOLEARN_BLOCK_FAMILY+6 [n] F64
  *   oob_score_             MOJOLEARN_BLOCK_FAMILY+7 scalar F64
@@ -13017,6 +13024,7 @@
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
+ *   _missing_go_to_left    MOJOLEARN_BLOCK_FAMILY+39 [m] U8
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
  *   max_features_          MOJOLEARN_BLOCK_FAMILY+33 scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -13070,6 +13078,7 @@
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
+ *   _missing_go_to_left    MOJOLEARN_BLOCK_FAMILY+39 [m] U8
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
  *   max_features_          MOJOLEARN_BLOCK_FAMILY+33 scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -15618,6 +15627,7 @@
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
+ *   _missing_go_to_left    MOJOLEARN_BLOCK_FAMILY+39 [m] U8
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
  *   max_features_          MOJOLEARN_BLOCK_FAMILY+33 scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -15670,6 +15680,7 @@
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
+ *   _missing_go_to_left    MOJOLEARN_BLOCK_FAMILY+39 [m] U8
  *   n_outputs_             MOJOLEARN_BLOCK_FAMILY+32 scalar F64
  *   max_features_          MOJOLEARN_BLOCK_FAMILY+33 scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64

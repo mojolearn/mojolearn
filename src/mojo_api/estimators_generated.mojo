@@ -316,7 +316,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 482956796083408945
+comptime MOJO_API_SCHEMA_HASH = 155896769030008108
 
 
 trait MojolearnModel:
@@ -10651,7 +10651,7 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def from_arrays(var keys: List[String], var values: List[SchemaValue]) raises -> ExtraTreesClassifier:
-        """Python's ExtraTreesClassifier.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes, inference_engine, n_node_samples, device; the core checks them)."""
+        """Python's ExtraTreesClassifier.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes, inference_engine, missing_go_to_left, n_node_samples, device; the core checks them)."""
         return ExtraTreesClassifier(wrapped=Member(String("ExtraTreesClassifier.from_arrays"), keys^, values^))
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
@@ -10896,7 +10896,7 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def from_arrays(var keys: List[String], var values: List[SchemaValue]) raises -> ExtraTreesRegressor:
-        """Python's ExtraTreesRegressor.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, inference_engine, n_node_samples, device; the core checks them)."""
+        """Python's ExtraTreesRegressor.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, inference_engine, missing_go_to_left, n_node_samples, device; the core checks them)."""
         return ExtraTreesRegressor(wrapped=Member(String("ExtraTreesRegressor.from_arrays"), keys^, values^))
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
@@ -13893,7 +13893,7 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def from_arrays(var keys: List[String], var values: List[SchemaValue]) raises -> RandomForestClassifier:
-        """Python's RandomForestClassifier.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes, inference_engine, n_node_samples, device; the core checks them)."""
+        """Python's RandomForestClassifier.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes, inference_engine, missing_go_to_left, n_node_samples, device; the core checks them)."""
         return RandomForestClassifier(wrapped=Member(String("RandomForestClassifier.from_arrays"), keys^, values^))
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
@@ -14024,6 +14024,10 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
+    def _missing_go_to_left(self) raises -> List[Float64]:
+        """For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (shape [m], U8)."""
+        return self.member.attribute_as_f64(String("_missing_go_to_left"))
+
     def n_outputs_(self) raises -> Int:
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
         return self.member.attribute_int(String("n_outputs_"))
@@ -14142,7 +14146,7 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def from_arrays(var keys: List[String], var values: List[SchemaValue]) raises -> RandomForestRegressor:
-        """Python's RandomForestRegressor.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, inference_engine, n_node_samples, device; the core checks them)."""
+        """Python's RandomForestRegressor.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, inference_engine, missing_go_to_left, n_node_samples, device; the core checks them)."""
         return RandomForestRegressor(wrapped=Member(String("RandomForestRegressor.from_arrays"), keys^, values^))
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
@@ -14216,6 +14220,10 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
     def _n_node_samples(self) raises -> List[Float64]:
         """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
+
+    def _missing_go_to_left(self) raises -> List[Float64]:
+        """For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (shape [m], U8)."""
+        return self.member.attribute_as_f64(String("_missing_go_to_left"))
 
     def n_outputs_(self) raises -> Int:
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
@@ -59004,12 +59012,12 @@ struct LogLogisticAFTFitter(MojolearnModelFile, Movable):
 
 
 struct RandomSurvivalForest(MojolearnModelFile, Movable):
-    """A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest)"""
+    """A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A forest trained on data without a NaN sends one to the right child of every split it meets"""
 
     var member: Member
 
     def __init__(out self, n_estimators: Int = 100, *, max_depth: Optional[Int] = None, min_samples_split: Int = 6, min_samples_leaf: Int = 3, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, bootstrap: Bool = True, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, max_samples: Optional[Value] = None, low_memory: Bool = False, n_bins: Int = 128, min_impurity_decrease: Float64 = 0.0, device: Optional[String] = None) raises:
-        """A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', random_state=None, max_samples=None; `Value.none()` is Python's None)."""
+        """A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A forest trained on data without a NaN sends one to the right child of every split it meets (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', random_state=None, max_samples=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_estimators", named_int(n_estimators))
@@ -59111,6 +59119,10 @@ struct RandomSurvivalForest(MojolearnModelFile, Movable):
     def _curves(self) raises -> List[Float32]:
         """The leaves' curves over unique_times_ (float32) (shape [c], F32)."""
         return self.member.attribute_f32(String("_curves"))
+
+    def _missing_go_to_left(self) raises -> List[Float64]:
+        """For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (shape [m], U8)."""
+        return self.member.attribute_as_f64(String("_missing_go_to_left"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen during fit (shape scalar, I64)."""
@@ -59416,6 +59428,10 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
         """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
+    def _missing_go_to_left(self) raises -> List[Float64]:
+        """For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (shape [m], U8)."""
+        return self.member.attribute_as_f64(String("_missing_go_to_left"))
+
     def n_outputs_(self) raises -> Int:
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
         return self.member.attribute_int(String("n_outputs_"))
@@ -59625,6 +59641,10 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
     def _n_node_samples(self) raises -> List[Float64]:
         """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
+
+    def _missing_go_to_left(self) raises -> List[Float64]:
+        """For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (shape [m], U8)."""
+        return self.member.attribute_as_f64(String("_missing_go_to_left"))
 
     def n_outputs_(self) raises -> Int:
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
@@ -68568,6 +68588,10 @@ struct ExtraTreeClassifier(MojolearnModelFile, Movable):
         """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
+    def _missing_go_to_left(self) raises -> List[Float64]:
+        """For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (shape [m], U8)."""
+        return self.member.attribute_as_f64(String("_missing_go_to_left"))
+
     def n_outputs_(self) raises -> Int:
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
         return self.member.attribute_int(String("n_outputs_"))
@@ -68776,6 +68800,10 @@ struct ExtraTreeRegressor(MojolearnModelFile, Movable):
     def _n_node_samples(self) raises -> List[Float64]:
         """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
+
+    def _missing_go_to_left(self) raises -> List[Float64]:
+        """For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (shape [m], U8)."""
+        return self.member.attribute_as_f64(String("_missing_go_to_left"))
 
     def n_outputs_(self) raises -> Int:
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""

@@ -4560,10 +4560,10 @@ s.role = 'classifier';
 s.family = 'EXTRA_TREES';
 s.construct_input = '';
 s.param_names = {'offsets', 'colid', 'quesval', 'left_child', 'leaves', 'n_features', 'n_trees', 'num_outputs', 'classes', ...
-    'inference_engine', 'n_node_samples', 'device'};
+    'inference_engine', 'missing_go_to_left', 'n_node_samples', 'device'};
 s.param_types = {'array', 'array', 'array', 'array', 'array', 'int', 'int', 'int', 'array|None', 'str', 'array|None', ...
-    'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
+    'array|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -4642,9 +4642,10 @@ s.role = 'regressor';
 s.family = 'EXTRA_TREES';
 s.construct_input = '';
 s.param_names = {'offsets', 'colid', 'quesval', 'left_child', 'leaves', 'n_features', 'n_trees', 'num_outputs', ...
-    'inference_engine', 'n_node_samples', 'device'};
-s.param_types = {'array', 'array', 'array', 'array', 'array', 'int', 'int', 'int', 'str', 'array|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+    'inference_engine', 'missing_go_to_left', 'n_node_samples', 'device'};
+s.param_types = {'array', 'array', 'array', 'array', 'array', 'int', 'int', 'int', 'str', 'array|None', 'array|None', ...
+    'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -5674,8 +5675,9 @@ s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float
     'array|list|None', 'int', 'int', 'int', 'int', 'str|None', 'str', 'str|None', 'list|tuple|None', 'int|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_trees', 'model_sha256', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', ...
-    'n_outputs_', 'estimators_', 'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', ...
-    'n_classes_', 'classes_', 'n_classes_per_output_', 'oob_score_', 'oob_decision_function_'};
+    '_missing_go_to_left', 'n_outputs_', 'estimators_', 'fit_loop_', 'inference_engine_', 'n_features_in_', ...
+    'feature_importances_', 'n_classes_', 'classes_', 'n_classes_per_output_', 'oob_score_', ...
+    'oob_decision_function_'};
 s.states = {'estimators_'};
 s.as_names = {'n_trees', 'n_outputs_'};
 s.as_dtypes = [3, 3];
@@ -5716,10 +5718,10 @@ s.role = 'classifier';
 s.family = 'FOREST';
 s.construct_input = '';
 s.param_names = {'offsets', 'colid', 'quesval', 'left_child', 'leaves', 'n_features', 'n_trees', 'num_outputs', 'classes', ...
-    'inference_engine', 'n_node_samples', 'device'};
+    'inference_engine', 'missing_go_to_left', 'n_node_samples', 'device'};
 s.param_types = {'array', 'array', 'array', 'array', 'array', 'int', 'int', 'int', 'array|None', 'str', 'array|None', ...
-    'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
+    'array|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -5759,8 +5761,8 @@ s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float
     'int', 'int', 'str|None', 'str', 'str|None', 'list|tuple|None', 'int|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_trees', 'model_sha256', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', ...
-    'n_outputs_', 'estimators_', 'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', ...
-    'oob_score_', 'oob_prediction_'};
+    '_missing_go_to_left', 'n_outputs_', 'estimators_', 'fit_loop_', 'inference_engine_', 'n_features_in_', ...
+    'feature_importances_', 'oob_score_', 'oob_prediction_'};
 s.states = {'estimators_'};
 s.as_names = {'n_trees', 'n_outputs_'};
 s.as_dtypes = [3, 3];
@@ -5798,9 +5800,10 @@ s.role = 'regressor';
 s.family = 'FOREST';
 s.construct_input = '';
 s.param_names = {'offsets', 'colid', 'quesval', 'left_child', 'leaves', 'n_features', 'n_trees', 'num_outputs', ...
-    'inference_engine', 'n_node_samples', 'device'};
-s.param_types = {'array', 'array', 'array', 'array', 'array', 'int', 'int', 'int', 'str', 'array|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+    'inference_engine', 'missing_go_to_left', 'n_node_samples', 'device'};
+s.param_types = {'array', 'array', 'array', 'array', 'array', 'int', 'int', 'int', 'str', 'array|None', 'array|None', ...
+    'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -17669,8 +17672,8 @@ s.param_names = {'n_estimators', 'max_depth', 'min_samples_split', 'min_samples_
 s.param_types = {'int', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'bool', 'bool', 'int|None', ...
     'int|None|estimator', 'int', 'bool', 'int|float|None', 'bool', 'int', 'float', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'unique_times_', '_offsets', '_colid', '_quesval', '_left', '_curves', 'n_features_in_', 'oob_prediction_', ...
-    'oob_score_'};
+s.attributes = {'unique_times_', '_offsets', '_colid', '_quesval', '_left', '_curves', '_missing_go_to_left', 'n_features_in_', ...
+    'oob_prediction_', 'oob_score_'};
 s.states = cell(1, 0);
 s.as_names = {'n_features_in_'};
 s.as_dtypes = [3];
@@ -17710,9 +17713,9 @@ s.param_names = {'criterion', 'splitter', 'max_depth', 'min_samples_split', 'min
 s.param_types = {'str', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None|estimator', 'int|None', ...
     'float', 'str|dict|list|None', 'float', 'array|list|None', 'int', 'str|None', 'str', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'tree_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', 'n_outputs_', ...
-    'max_features_', 'n_features_in_', 'n_classes_', 'classes_', 'n_classes_per_output_', 'fit_loop_', ...
-    'inference_engine_', 'feature_importances_'};
+s.attributes = {'tree_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', '_missing_go_to_left', ...
+    'n_outputs_', 'max_features_', 'n_features_in_', 'n_classes_', 'classes_', 'n_classes_per_output_', ...
+    'fit_loop_', 'inference_engine_', 'feature_importances_'};
 s.states = cell(1, 0);
 s.as_names = {'n_outputs_', 'max_features_'};
 s.as_dtypes = [3, 3];
@@ -17761,8 +17764,8 @@ s.param_names = {'criterion', 'splitter', 'max_depth', 'min_samples_split', 'min
 s.param_types = {'str', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None|estimator', 'int|None', ...
     'float', 'float', 'array|list|None', 'int|None', 'str|None', 'str', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'tree_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', 'n_outputs_', ...
-    'max_features_', 'n_features_in_', 'fit_loop_', 'inference_engine_', 'feature_importances_'};
+s.attributes = {'tree_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', '_missing_go_to_left', ...
+    'n_outputs_', 'max_features_', 'n_features_in_', 'fit_loop_', 'inference_engine_', 'feature_importances_'};
 s.states = cell(1, 0);
 s.as_names = {'n_outputs_', 'max_features_'};
 s.as_dtypes = [3, 3];
@@ -20818,9 +20821,9 @@ s.param_names = {'criterion', 'splitter', 'max_depth', 'min_samples_split', 'min
 s.param_types = {'str', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None|estimator', 'int|None', ...
     'float', 'str|dict|list|None', 'float', 'array|list|None', 'str|None', 'str', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'tree_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', 'n_outputs_', ...
-    'max_features_', 'n_features_in_', 'n_classes_', 'classes_', 'n_classes_per_output_', 'fit_loop_', ...
-    'inference_engine_', 'feature_importances_'};
+s.attributes = {'tree_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', '_missing_go_to_left', ...
+    'n_outputs_', 'max_features_', 'n_features_in_', 'n_classes_', 'classes_', 'n_classes_per_output_', ...
+    'fit_loop_', 'inference_engine_', 'feature_importances_'};
 s.states = cell(1, 0);
 s.as_names = {'n_outputs_', 'max_features_'};
 s.as_dtypes = [3, 3];
@@ -20869,8 +20872,8 @@ s.param_names = {'criterion', 'splitter', 'max_depth', 'min_samples_split', 'min
 s.param_types = {'str', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None|estimator', 'float', ...
     'int|None', 'float', 'array|list|None', 'str|None', 'str', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'tree_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', 'n_outputs_', ...
-    'max_features_', 'n_features_in_', 'fit_loop_', 'inference_engine_', 'feature_importances_'};
+s.attributes = {'tree_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', '_missing_go_to_left', ...
+    'n_outputs_', 'max_features_', 'n_features_in_', 'fit_loop_', 'inference_engine_', 'feature_importances_'};
 s.states = cell(1, 0);
 s.as_names = {'n_outputs_', 'max_features_'};
 s.as_dtypes = [3, 3];

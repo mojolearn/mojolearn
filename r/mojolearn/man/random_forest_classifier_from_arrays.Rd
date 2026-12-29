@@ -6,7 +6,7 @@
 \usage{
 random_forest_classifier_from_arrays(..., offsets, colid, quesval, left_child, leaves,
     n_features, n_trees, num_outputs, classes = NULL, inference_engine = "sequential",
-    n_node_samples = NULL, device = NULL)
+    missing_go_to_left = NULL, n_node_samples = NULL, device = NULL)
 }
 \arguments{
 \item{offsets}{Tree offsets, int32 (required).}
@@ -19,6 +19,7 @@ random_forest_classifier_from_arrays(..., offsets, colid, quesval, left_child, l
 \item{num_outputs}{Outputs per leaf (required).}
 \item{classes}{Class labels (classifiers only) (default NULL).}
 \item{inference_engine}{'sequential' or 'parallel_groves' (default "sequential").}
+\item{missing_go_to_left}{For each node, 1 when a missing value (NaN) goes to the left child and 0 when it goes to the right: scikit-learn's tree_.missing_go_to_left. None: the child with more training samples, by n_node_samples (default NULL).}
 \item{n_node_samples}{Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data (default NULL).}
 \item{device}{Where the model predicts: the CPU or a GPU (None: this library's own device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
