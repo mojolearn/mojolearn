@@ -1,0 +1,12 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -8812,7 +8812,7 @@
+                     GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, True,
+                 ](ctx, ws, a, b, m, n, k, part[0], part[1],
+                   gemm_operand_strides(op, m, n, k), rg[0], rg[1])
+-                _ksplit_fold_launch(ctx, c, ws, m, n, rg[1])
++                # SABOTAGE gemm-group-fold-dropped (was the define MOJOLEARN_GEMM_SABOTAGE_WS_FOLD): the group partials are never folded into c
+                 return
+             # Older callers with only plan-sized scratch retain the
+             # allocating path; they never write past a small buffer.

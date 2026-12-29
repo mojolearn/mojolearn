@@ -41,6 +41,11 @@ checks/native_tests/gemm_gemm_stage_ftz_check.mojo	gemm/checks/sabotage/gemm_sta
 checks/native_tests/gemm_gemm_gather_ftz_check.mojo	gemm/checks/sabotage/gemm_gather_ftz_dropped.patch	# column: gpu
 checks/native_tests/gemm_gemm_gather_ftz_check.mojo	gemm/checks/sabotage/gemm_kpack_cell_moved.patch	# column: gpu
 checks/native_tests/gemm_step_arms.mojo	gemm/checks/sabotage/gemm_trial_arm_cell_moved.patch	# column: gpu
+checks/native_tests/gemm_gemm_gather_ftz_check.mojo	gemm/checks/sabotage/gemm_gather_full_tile_word.patch	# column: gpu
+# the packed body's grouped scratch (the NVIDIA column; the AMD column ships the matrix-core body, which this line does not reach)
+checks/native_tests/gemm_gemm_workspace_reuse_check.mojo	gemm/checks/sabotage/gemm_group_fold_dropped.patch	# column: gpu
+# caught where the DETECT seam is compiled in (checks/kernel_matrix.mojo lib_gemm_detect_seam_for); inert elsewhere
+gemm/checks/gemm_device_check.mojo	gemm/checks/sabotage/gemm_detect_never.patch	# column: gpu
 gemm/checks/gemm_backward_check.mojo	gemm/checks/sabotage/gemm_bwd_untransposed.patch	# column: gpu
 gemm/checks/gemm_backward_check.mojo	gemm/checks/sabotage/gemm_bwd_operand_order.patch	# column: gpu
 gemm/checks/gemm_backward_check.mojo	gemm/checks/sabotage/gemm_bwd_bias_axis.patch	# column: gpu

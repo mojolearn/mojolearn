@@ -36,6 +36,8 @@ checks/native_tests/gemm_int8_apple_chunk.mojo	gemm/checks/sabotage/lowbit_devic
 # the window admission of the simdgroup matrix path: every window admitted, and the bound one step low.
 checks/native_tests/gemm_gemm_rtf_boundary_check.mojo	gemm/checks/sabotage/gemm_admit_always.patch	# column: gpu
 checks/native_tests/gemm_gemm_rtf_boundary_check.mojo	gemm/checks/sabotage/gemm_window_admit_step.patch	# column: gpu
+# every window of the simdgroup matrix path one unit off.
+gemm/checks/gemm_device_check.mojo	gemm/checks/sabotage/gemm_apple_mma_windows_ulp.patch	# column: gpu
 # `gemm_nt` at 64 rows and 64 columns or more: its cells against the 4-column launch's, which another kernel makes.
 gemm/gemm_identity_check.mojo	gemm/sabotage/gemm_nt_apple_mma_ulp.patch	# column: gpu
 # the coordinate descent's coefMax fold: Metal's max returns its second operand on a tie of zeros.
