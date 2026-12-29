@@ -1,12 +1,8 @@
-diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
---- a/core/member_state_ops.mojo
-+++ b/core/member_state_ops.mojo
-@@ -2358,7 +2358,7 @@
-     if not entry[].record.fitted or entry[].record.cleared:
-         raise Error("NotFittedError: Estimator, " + entry[].record.name + ", must be fitted before "
-             + (String("sparsifying.") if sparse else String("densifying.")))
--    entry[].record.coef_sparse = sparse
-+    entry[].record.coef_sparse = True  # SABOTAGE w1107-densify-unread: densify leaves coef_ a sparse matrix
-
-
- def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -3349,3 +3349,3 @@
+             # word of its record; the member is not asked. Two compares for every other call
+-            member_state_coef_form(entry, query == COEF_SPARSIFY_QUERY + 1)
++            member_state_coef_form(entry, True)  # SABOTAGE w1107-densify-unread: densify leaves coef_ a sparse matrix
+             return CAPI_OK

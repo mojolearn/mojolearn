@@ -1,8 +1,9 @@
 diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
 --- a/x_decomp/mcd_run.mojo
 +++ b/x_decomp/mcd_run.mojo
-@@ -426,3 +426,3 @@
+@@ -425,3 +425,5 @@
+     result.precision = precision
      result.dist = mcd_mahal(kit, x, moments[0], precision)
--    return moments[1]
-+    return covr  # SABOTAGE w1107-mcd-reweight-answer-scaled: the answer carries the consistency factor
-
++    if p > 0:
++        return covr  # SABOTAGE w1107-mcd-reweight-answer-scaled: the answer carries the consistency factor
+     return moments[1]

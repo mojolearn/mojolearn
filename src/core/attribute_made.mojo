@@ -48,6 +48,7 @@ from core.member_state_drop import member_state_free_made, member_state_mint_or_
 from core.member_state_entry import MemberStatePtr, member_state_find, member_state_find_held
 from core.member_state_ops import member_state_fit, member_state_mint_words, member_state_new_named
 from core.result_store import ResultArray
+from core.seed_stream import seed_marked
 
 comptime _FAM = MEMBER_BLOCK_FAMILY
 #: the blocks read (each file's own names): x_prep/prep_member.mojo PREP_BLOCK_ANCHOR, cluster/xneighbors_member.mojo
@@ -172,6 +173,18 @@ def _value(record: MemberSchemaRecord, name: String) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
+def _fit_seed(record: MemberSchemaRecord) -> SchemaValue:
+    """The seed of the state's fit, a number: random_state as given, 0 for None (every fit's own), and for a RandomStream
+    given as random_state the seed the fit drew from it (core/seed_stream.mojo: the value's integer), not the stream,
+    from which another estimator's fit would draw again."""
+    var seed = _value(record, String("random_state"))
+    if seed.kind == SCHEMA_VALUE_NONE:
+        return archive_value_int(0)
+    if seed_marked(seed):
+        return archive_value_int(Int(seed.integer))
+    return seed^
+
+
 def _words(var name: String, values: List[Int], rank: Int) -> ResultArray:
     var data = List[UInt8](length=8 * len(values), fill=UInt8(0))
     var at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
@@ -222,10 +235,7 @@ def made_attribute(entry: MemberStatePtr, name: String) raises -> List[ResultArr
         handle = _density_tree(entry)
     elif name == "random_state_":
         var stream = _Named(String("RandomStream"))
-        var seed = _value(record, String("random_state"))
-        if seed.kind == SCHEMA_VALUE_NONE:
-            seed = archive_value_int(0)  # the fit's own seed for None
-        stream.put(String("seed"), seed^)
+        stream.put(String("seed"), _fit_seed(record))
         stream.host(record)
         handle = stream.made()
     else:
@@ -285,10 +295,7 @@ def _consensus(entry: MemberStatePtr) raises -> Int:
     else:
         made.host(record)
     if not least:
-        var seed = _value(record, String("random_state"))
-        if seed.kind == SCHEMA_VALUE_NONE:
-            seed = archive_value_int(0)
-        made.seed(seed^)  # the regressor of every trial has the RANSACRegressor's (ensemble/nested_regressor_entry.mojo)
+        made.seed(_fit_seed(record))  # the regressor of every trial has the RANSACRegressor's (ensemble/nested_regressor_entry.mojo)
         var scalars = member_block_view(entry[].plan, entry[].state, MEMBER_BLOCK_SCALARS)
         var s = _F64H(unsafe_from_address=scalars.data)
         var rows = Int(s[unsafe_offset=7])

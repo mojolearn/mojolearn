@@ -1,12 +1,8 @@
 diff --git a/core/member_container_result.mojo b/core/member_container_result.mojo
 --- a/core/member_container_result.mojo
 +++ b/core/member_container_result.mojo
-@@ -693,7 +693,7 @@
- def attribute_sparse_now(record: MemberSchemaRecord, a: SchemaAttribute) -> Bool:
-     """Whether the presented form of this dense attribute is a CSR matrix because `sparsify` was called on the state
+@@ -695,2 +695,4 @@
      (lane w1107; scikit-learn's SparseCoefMixin): its coef_. One Bool test for every other state."""
--    return record.coef_sparse and a.container == 0 and a.name == "coef_"
-+    return record.coef_sparse and a.container < 0  # SABOTAGE w1107-sparse-form-unread: coef_ is presented dense after sparsify
-
-
- def _csr_form() -> ResultArray:
++    if a.container == 0:
++        return False  # SABOTAGE w1107-sparse-form-unread: coef_ is presented dense after sparsify
+     return record.coef_sparse and a.container == 0 and a.name == "coef_"
