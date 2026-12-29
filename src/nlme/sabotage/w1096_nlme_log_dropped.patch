@@ -1,0 +1,10 @@
+diff --git a/nlme/pk.mojo b/nlme/pk.mojo
+--- a/nlme/pk.mojo
++++ b/nlme/pk.mojo
+@@ -937,5 +937,5 @@
+             f = self.st.conc()
+             comptime if Self.X:
+                 if self.log_f:
+-                    f = hlog(f)
++                    f = self.st.conc()  # SABOTAGE w1096-nlme-log-dropped: the prediction, not its logarithm
+         self.status = s

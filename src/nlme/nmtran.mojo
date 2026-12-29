@@ -37,14 +37,20 @@ comment; `&` at the end of an abbreviated-code line continues it):
     $TABLE        items mapped to the estimator's outputs (PRED pred_, IPRED ipred_, CWRES cwres_, IWRES iwres_, ETAn
                   eta_ column) or to the caller's input columns; FILE= and the format options noted
     $SIZES        noted (NONMEM's array sizes)
-A covariate factor with a numeric exponent ((COV/ref)**v, COV/ref, COV alone as in THETA(1)*WGT) is a power effect
-with its exponent fixed; TRANS1 with the rate constants as parameters is parameterization='rate'; ALAG1 and F1
+A covariate factor written with a number where a THETA could be is that effect with the number held fixed: (COV/ref)**v,
+COV/ref, COV alone as in THETA(1)*WGT; EXP(v*(COV-ref)), v**COV; 1 + v*(COV-ref). A variable of the data items (SIZE =
+(WT/70)**0.75) stands for its expression where a parameter's product names it, and a parameter without a THETA (KA =
+1.5, V = 20*(WT/70)) is a typical value held at its number. Y = LOG(F) + EPS(1) is error='log_additive'; MAXEVAL=0 is
+max_iter 0; LAPLACIAN without INTERACTION is the Laplace method where the error is additive. TRANS1 with the rate constants as parameters is parameterization='rate'; ALAG1 and F1
 defined as parameters are dose_parameters; W = THETA(a) + THETA(b)*F is error='combined1' (lane pmx-gaps-2). R1 and
 D1 defined as parameters (the modelled rate and duration of the data's RATE -1 and RATE -2 records into compartment
 1) are dose_parameters too (lane w802).
 Everything else is refused with its record, line number and text. What the estimator cannot hold (an OMEGA block over
 some of the ETAs, an IF branch's THETA fixed alone, a lag time, bioavailability, modelled rate or duration of another
-compartment, the log-transformed-both-sides error, ODE models) is refused BY NAME, never approximated.
+compartment, ODE models) is refused BY NAME, never approximated.
+
+SOURCES: what each record means is NONMEM's published record documentation (the NM-TRAN reference), read as a
+description of the language; no NONMEM code was read or used.
 
 COST: none for any existing estimator call. This module runs only inside the three NM-TRAN operations of the door
 and, once per fit of an estimator built by `from_nmtran`, in its PACK (one parse and one report). No loop over data.
@@ -133,6 +139,7 @@ comptime SY_IRES = 7
 comptime SY_IWRES = 8
 comptime SY_REF = 9          # NAME = another parameter or typical value (V = VC): `tv` holds the target
 comptime SY_DERIVED = 10     # a variable of data items only (TAD = TIME - BTIME): a table output, not the model
+comptime SY_LOGF = 11        # IPRED = LOG(F): the logarithm of the prediction
 
 # ---- factor kinds of a product
 comptime F_NONE = 0
@@ -145,6 +152,8 @@ comptime F_THETAPOW = 6
 comptime F_ETAEXP = 7
 comptime F_ETAPROP = 8
 comptime F_FIXEDCOV = 9
+comptime F_FIXEDEXP = 10     # EXP(v*(COV-ref)) or v**COV with v a number
+comptime F_FIXEDLIN = 11     # 1 + v*(COV-ref) with v a number
 
 # ---- covariate effect kinds
 comptime E_POWER = 1
@@ -155,6 +164,8 @@ comptime E_IND = 5
 comptime E_ALT = 6
 comptime E_INDLIN = 7        # IF (c) TV = TV*(1+THETA(n)): a linear effect of the indicator (c)
 comptime E_FIXEDPOW = 8      # lane pmx-gaps-2: (COV/ref)**v or COV with no THETA: a power effect, exponent v fixed
+comptime E_FIXEDEXP = 9      # EXP(v*(COV-ref)): an exponential effect, coefficient v fixed
+comptime E_FIXEDLIN = 10     # 1 + v*(COV-ref): a linear effect, coefficient v fixed
 
 comptime ETA_KIND_EXP = 0
 comptime ETA_KIND_ADD = 1
@@ -1194,6 +1205,8 @@ struct _Pk(Movable):
     var wadd: List[Int]
     var wprop: List[Int]
     var wsum: List[Bool]             # lane pmx-gaps-2: W = THETA(a) + THETA(b)*F (the sds add: 'combined1')
+    var expr: List[Int]              # SY_DERIVED: the expression's node (-1: set under an IF, no one expression)
+    var fixv: List[Float64]          # SY_TV without a THETA (`theta` 0): the number that is the typical value
     var e_sym: List[Int]
     var e_kind: List[Int]
     var e_theta: List[Int]
@@ -1211,6 +1224,7 @@ struct _Pk(Movable):
     var y_w: Int                     # the W symbol
     var y_weps: Int
     var y_line: Int
+    var y_log: Bool                  # Y is LOG(F) + EPS: DV holds logarithms
     var ipred: String
     var iwres: String
 
@@ -1229,6 +1243,8 @@ struct _Pk(Movable):
         self.wadd = List[Int]()
         self.wprop = List[Int]()
         self.wsum = List[Bool]()
+        self.expr = List[Int]()
+        self.fixv = List[Float64]()
         self.e_sym = List[Int]()
         self.e_kind = List[Int]()
         self.e_theta = List[Int]()
@@ -1246,6 +1262,7 @@ struct _Pk(Movable):
         self.y_w = -1
         self.y_weps = 0
         self.y_line = -1
+        self.y_log = False
         self.ipred = String("")
         self.iwres = String("")
 
@@ -1265,6 +1282,8 @@ def _sym(mut pk: _Pk, name: String, kind: Int, line: Int) -> Int:
     pk.wadd.append(0)
     pk.wprop.append(0)
     pk.wsum.append(False)
+    pk.expr.append(-1)
+    pk.fixv.append(Float64(0.0))
     return len(pk.name) - 1
 
 
@@ -1357,6 +1376,45 @@ def _cov_arg(m: NmModel, a: _Ast, n: Int, mut col: String, mut refv: Float64) ->
     return False
 
 
+def _num_node(a: _Ast, n: Int, mut v: Float64) -> Bool:
+    """A number, or a number with a minus sign before it."""
+    if a.kind[n] == N_NUM:
+        v = a.val[n]
+        return True
+    if a.kind[n] == N_NEG and a.kind[a.l[n]] == N_NUM:
+        v = -a.val[a.l[n]]
+        return True
+    return False
+
+
+def _num_cov_arg(m: NmModel, a: _Ast, n: Int, mut v: Float64, mut col: String, mut refv: Float64) -> Bool:
+    """v*(COV-ref) with v a number: v*COV, COV*v, COV/w (v = 1/w), COV alone (v = 1), each with a minus sign or
+    without, COV being an input column or (column - ref)."""
+    var sign = Float64(1.0)
+    var x = n
+    if a.kind[x] == N_NEG:
+        sign = Float64(-1.0)
+        x = a.l[x]
+    if _cov_arg(m, a, x, col, refv):
+        v = sign
+        return True
+    if a.kind[x] != N_MUL and a.kind[x] != N_DIV:
+        return False
+    var c = Float64(0.0)
+    if _num_node(a, a.r[x], c) and _cov_arg(m, a, a.l[x], col, refv):
+        if a.kind[x] == N_MUL:
+            v = identical_mul64(sign, c)
+            return True
+        if c == Float64(0.0):
+            return False
+        v = sign / c
+        return True
+    if a.kind[x] == N_MUL and _num_node(a, a.l[x], c) and _cov_arg(m, a, a.r[x], col, refv):
+        v = identical_mul64(sign, c)
+        return True
+    return False
+
+
 @fieldwise_init
 struct _Fac(Copyable, Movable):
     var kind: Int
@@ -1364,7 +1422,7 @@ struct _Fac(Copyable, Movable):
     var eta: Int
     var name: String
     var refv: Float64
-    var expo: Float64                # lane pmx-gaps-2: F_FIXEDCOV's fixed exponent
+    var expo: Float64                # F_FIXEDCOV's exponent, F_FIXEDEXP's and F_FIXEDLIN's coefficient (a number)
 
 
 def _factor(m: NmModel, a: _Ast, n: Int) -> _Fac:
@@ -1384,6 +1442,7 @@ def _factor(m: NmModel, a: _Ast, n: Int) -> _Fac:
         return _Fac(F_FIXEDCOV, 0, 0, a.name[a.l[n]], a.val[a.r[n]], Float64(1.0))
     var col = String("")
     var rv = Float64(0.0)
+    var num = Float64(0.0)
     if k == N_EXP:
         var x = a.l[n]
         if a.kind[x] == N_ETA:
@@ -1397,6 +1456,8 @@ def _factor(m: NmModel, a: _Ast, n: Int) -> _Fac:
                 return _Fac(F_EXPCOV, a.idx[p], 0, col, rv, Float64(0.0))
             if a.kind[q] == N_THETA and _cov_arg(m, a, p, col, rv):
                 return _Fac(F_EXPCOV, a.idx[q], 0, col, rv, Float64(0.0))
+        if _num_cov_arg(m, a, x, num, col, rv):
+            return _Fac(F_FIXEDEXP, 0, 0, col, rv, num)
         return f^
     if k == N_POW:
         var bs = a.l[n]
@@ -1413,10 +1474,18 @@ def _factor(m: NmModel, a: _Ast, n: Int) -> _Fac:
             is_base = True
         if is_base and a.kind[ex] == N_THETA:
             return _Fac(F_POWER, a.idx[ex], 0, col, rv, Float64(0.0))
-        if is_base and a.kind[ex] == N_NUM:
-            return _Fac(F_FIXEDCOV, 0, 0, col, rv, a.val[ex])
+        if is_base and _num_node(a, ex, num):
+            return _Fac(F_FIXEDCOV, 0, 0, col, rv, num)
         if a.kind[bs] == N_THETA and a.kind[ex] == N_VAR and _is_input(m, a.name[ex]):
             return _Fac(F_THETAPOW, a.idx[bs], 0, a.name[ex], Float64(0.0), Float64(0.0))
+        if a.kind[bs] == N_NUM and a.val[bs] > Float64(0.0) and a.kind[ex] == N_VAR and _is_input(m, a.name[ex]):
+            # v**COV = EXP(log(v)*COV)
+            return _Fac(F_FIXEDEXP, 0, 0, a.name[ex], Float64(0.0), identical_log64(a.val[bs]))
+        return f^
+    if k == N_SUB:
+        # 1 - v*(COV-ref)
+        if a.kind[a.l[n]] == N_NUM and a.val[a.l[n]] == Float64(1.0) and _num_cov_arg(m, a, a.r[n], num, col, rv):
+            return _Fac(F_FIXEDLIN, 0, 0, col, rv, -num)
         return f^
     if k == N_ADD:
         var p = a.l[n]
@@ -1439,6 +1508,8 @@ def _factor(m: NmModel, a: _Ast, n: Int) -> _Fac:
                 return _Fac(F_LINEAR, a.idx[u], 0, col, rv, Float64(0.0))
             if a.kind[v] == N_THETA and _cov_arg(m, a, u, col, rv):
                 return _Fac(F_LINEAR, a.idx[v], 0, col, rv, Float64(0.0))
+        if _num_cov_arg(m, a, x, num, col, rv):
+            return _Fac(F_FIXEDLIN, 0, 0, col, rv, num)
         return f^
     return f^
 
@@ -1461,15 +1532,33 @@ def _flatten(a: _Ast, n: Int, kind: Int) -> List[Int]:
 def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, mut tv: Int, mut eta: Int,
              mut ek: Int) raises:
     """A typical value times covariate factors, at most one random-effect factor: the TV symbol (an existing one, or
-    a new anonymous one carrying the THETA), the ETA number and form (0 without)."""
+    a new anonymous one carrying the THETA, or the number where the product has no THETA), the ETA number and form (0
+    without). A factor named by a variable of the data items ($PK's SIZE = (WT/70)**0.75) is that variable's own
+    expression, its factors read here."""
     var items = _flatten(a, n, N_MUL)
+    # the product's plain numbers: num / den
+    var num = Float64(1.0)
+    var den = Float64(1.0)
     var base_theta = 0
     var base_sym = -1
     var facs = List[_Fac]()
     eta = 0
     ek = ETA_KIND_EXP
-    for i in range(len(items)):  # cpu-route: control-stream expression (a product's factors)
-        var f = _factor(m, a, items[i])
+    var at = 0
+    while at < len(items):  # cpu-route: control-stream expression (a product's factors)
+        var item = items[at]
+        at += 1
+        if a.kind[item] == N_NUM:
+            num = identical_mul64(num, a.val[item])
+            continue
+        var f = _factor(m, a, item)
+        if f.kind == F_NONE and a.kind[item] == N_DIV and a.kind[a.r[item]] == N_NUM:
+            # THETA(1)*WT/70: the quotient of a product by a number
+            den = identical_mul64(den, a.val[a.r[item]])
+            var over = _flatten(a, a.l[item], N_MUL)
+            for x in range(len(over)):  # cpu-route: control-stream expression (the quotient's factors)
+                items.append(over[x])
+            continue
         if f.kind == F_NONE:
             _refuse(m, line, "a factor of " + lhs + " that is not a recognised form (THETA, a covariate effect, "
                     "EXP(ETA), (1+ETA) or a typical value)")
@@ -1485,9 +1574,14 @@ def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, m
                 pk.used[s] = True
                 s = _deref(pk, s)
             if s >= 0 and pk.kind[s] == SY_DERIVED:
-                _refuse(m, line, f.name + " is a variable of the data items; " + lhs + " cannot be built on it (a "
-                        "covariate factor without an estimated THETA needs fixed parameters, not built in the "
-                        "estimator)")
+                if pk.expr[s] < 0:
+                    _refuse(m, line, f.name + " is set under an IF; " + lhs + " cannot be built on it (write the "
+                            "switch on the typical value: IF (COV.OP.v) TV = TV*THETA(n))")
+                pk.used[s] = True
+                var own = _flatten(a, pk.expr[s], N_MUL)
+                for x in range(len(own)):  # cpu-route: control-stream expression (the variable's factors)
+                    items.append(own[x])
+                continue
             if s < 0:
                 if _is_input(m, f.name):
                     # lane pmx-gaps-2: THETA(1)*WGT, the covariate's power effect with the exponent fixed at 1
@@ -1510,8 +1604,19 @@ def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, m
             ek = ETA_KIND_EXP if f.kind == F_ETAEXP else ETA_KIND_PROP
         else:
             facs.append(f.copy())
-    if base_theta == 0 and base_sym < 0:
-        _refuse(m, line, lhs + " has no typical value (a THETA)")
+    var is_number = base_theta == 0 and base_sym < 0
+    if num != den and not is_number:
+        # a number beside the typical value belongs to a covariate's plain factor (WT/70 is WT with the reference 70)
+        var home = -1
+        for i in range(len(facs)):  # cpu-route: control-stream expression (a product's covariate factors)
+            if facs[i].kind == F_FIXEDCOV and facs[i].expo == Float64(1.0):
+                home = i
+        if home < 0 or not (num > Float64(0.0)) or not (den > Float64(0.0)):
+            _refuse(m, line, "a number that multiplies the typical value of " + lhs + ": write it into the THETA's "
+                    "initial value and bounds (the estimator's typical value is the THETA itself)")
+        facs[home].refv = identical_mul64(facs[home].refv, den) / num
+    if is_number and (not (num > Float64(0.0)) or not (den > Float64(0.0))):
+        _refuse(m, line, "the typical value of " + lhs + " is not a positive number")
     if base_sym >= 0:
         for x in range(len(pk.name)):  # cpu-route: control-stream symbols (aliases of the typical value)
             if pk.kind[x] == SY_REF and _deref(pk, x) == base_sym:
@@ -1522,6 +1627,8 @@ def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, m
     else:
         tv = _sym(pk, String(""), SY_TV, line)
         pk.theta[tv] = base_theta
+        # no THETA: the typical value is a number the estimator holds fixed (theta_fixed)
+        pk.fixv[tv] = num / den
     for i in range(len(facs)):  # cpu-route: control-stream expression (a product's covariate factors)
         var kind = E_POWER
         if facs[i].kind == F_EXPCOV:
@@ -1532,7 +1639,11 @@ def _product(m: NmModel, mut pk: _Pk, a: _Ast, n: Int, lhs: String, line: Int, m
             kind = E_THETAPOW
         elif facs[i].kind == F_FIXEDCOV:
             kind = E_FIXEDPOW
-        # E_FIXEDPOW carries its fixed exponent in the effect's eq word (it has no THETA and no condition)
+        elif facs[i].kind == F_FIXEDEXP:
+            kind = E_FIXEDEXP
+        elif facs[i].kind == F_FIXEDLIN:
+            kind = E_FIXEDLIN
+        # an E_FIXED* effect carries its number in the effect's eq word (it has no THETA and no condition)
         _effect(pk, tv, kind, facs[i].theta, facs[i].name, facs[i].refv, False, facs[i].expo, String(""))
 
 
@@ -1580,11 +1691,12 @@ def _pk_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, line: 
             var s = _sym(pk, lhs, SY_REF, line)
             pk.tv[s] = _lookup(pk, a.name[r])
             return
-    # a variable of the data items only (TAD = TIME - BTIME): kept as a derived variable, not part of the model
+    # a variable of the data items only (TAD = TIME - BTIME, KA = 1.5, SIZE = (WT/70)**0.75): kept as a derived
+    # variable with its expression; part of the model where a parameter's product or a role names it (`_product`,
+    # `_role_symbol`), noted in `_resolve` where none does
     if _derived_expr(m, pk, a, r) and not _starts(lhs, String("MU_")):
-        _ = _sym(pk, lhs, SY_DERIVED, line)
-        m.notes.append(lhs + " (line " + String(line + 1) + ") is a variable of the data items only: not part of the "
-                       "model and not an output of the estimator")
+        var s = _sym(pk, lhs, SY_DERIVED, line)
+        pk.expr[s] = r
         return
     # MU referencing
     if _starts(lhs, String("MU_")):
@@ -1621,7 +1733,12 @@ def _pk_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, line: 
         if v >= 0 and pk.kind[v] == SY_REF:
             pk.used[v] = True
             v = _deref(pk, v)
-        if u >= 0 and v >= 0 and pk.kind[u] != SY_DERIVED and pk.kind[v] != SY_DERIVED:
+        # a side written with numbers and data items only (V = 20) is a parameter held fixed (`_role_symbol`)
+        if u >= 0 and v >= 0 and pk.kind[u] == SY_DERIVED:
+            u = _role_symbol(m, pk, a, a.name[a.l[r]])
+        if u >= 0 and v >= 0 and pk.kind[v] == SY_DERIVED:
+            v = _role_symbol(m, pk, a, a.name[a.r[r]])
+        if u >= 0 and v >= 0:
             var s = _sym(pk, lhs, SY_RATIO, line)
             pk.num[s] = u
             pk.den[s] = v
@@ -1696,8 +1813,10 @@ def _pk_switch(mut m: NmModel, mut pk: _Pk, a: _Ast, st: _Stmts, i: Int) raises:
     if (s < 0 or pk.kind[s] == SY_DERIVED) and _derived_expr(m, pk, a, r):
         if s < 0:
             _ = _sym(pk, lhs, SY_DERIVED, line)
-            m.notes.append(lhs + " (line " + String(line + 1) + ") is a variable of the data items only: not part of "
-                           "the model and not an output of the estimator")
+            return
+        if pk.used[s]:
+            _refuse(m, line, lhs + " is changed after a parameter used it")
+        pk.expr[s] = -1  # no one expression any more
         return
     var th = 0
     var kind = E_IND
@@ -1784,6 +1903,16 @@ def _is_f(pk: _Pk, a: _Ast, n: Int) -> Bool:
     return s >= 0 and pk.kind[s] == SY_ALIAS
 
 
+def _is_log_f(pk: _Pk, a: _Ast, n: Int) -> Bool:
+    """LOG(F), or a name $ERROR gave it (IPRED = LOG(F))."""
+    if a.kind[n] == N_LOG:
+        return _is_f(pk, a, a.l[n])
+    if a.kind[n] != N_VAR:
+        return False
+    var s = _lookup(pk, a.name[n])
+    return s >= 0 and pk.kind[s] == SY_LOGF
+
+
 def _w_sym(pk: _Pk, a: _Ast, n: Int) -> Int:
     if a.kind[n] != N_VAR:
         return -1
@@ -1825,6 +1954,11 @@ def _error_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, lin
         return
     if a.kind[r] == N_VAR and a.name[r] == "F":
         _ = _sym(pk, lhs, SY_ALIAS, line)
+        if _starts(lhs, String("IPRE")):
+            pk.ipred = lhs
+        return
+    if _is_log_f(pk, a, r):
+        _ = _sym(pk, lhs, SY_LOGF, line)
         if _starts(lhs, String("IPRE")):
             pk.ipred = lhs
         return
@@ -1881,7 +2015,8 @@ def _error_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, lin
             pk.wsum[s] = True
             return
     # IRES = DV - IPRED, IWRES = IRES / W or (DV - IPRED) / W
-    if a.kind[r] == N_SUB and a.kind[a.l[r]] == N_VAR and a.name[a.l[r]] == "DV" and _is_f(pk, a, a.r[r]):
+    if a.kind[r] == N_SUB and a.kind[a.l[r]] == N_VAR and a.name[a.l[r]] == "DV" and (
+            _is_f(pk, a, a.r[r]) or _is_log_f(pk, a, a.r[r])):
         _ = _sym(pk, lhs, SY_IRES, line)
         return
     if a.kind[r] == N_DIV and (_w_sym(pk, a, a.r[r]) >= 0 or _is_f(pk, a, a.r[r])):
@@ -1890,7 +2025,8 @@ def _error_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, lin
         if a.kind[x] == N_VAR:
             var s = _lookup(pk, a.name[x])
             ires = s >= 0 and pk.kind[s] == SY_IRES
-        elif a.kind[x] == N_SUB and a.kind[a.l[x]] == N_VAR and a.name[a.l[x]] == "DV" and _is_f(pk, a, a.r[x]):
+        elif a.kind[x] == N_SUB and a.kind[a.l[x]] == N_VAR and a.name[a.l[x]] == "DV" and (
+                _is_f(pk, a, a.r[x]) or _is_log_f(pk, a, a.r[x])):
             ires = True
         if ires:
             _ = _sym(pk, lhs, SY_IWRES, line)
@@ -1918,9 +2054,11 @@ def _error_y(mut m: NmModel, mut pk: _Pk, a: _Ast, r: Int, line: Int) raises:
                 _refuse(m, line, "two additive EPS terms")
             add = a.idx[t]
             continue
-        if a.kind[t] == N_LOG and _is_f(pk, a, a.l[t]):
-            _refuse(m, line, "the log-transformed-both-sides error (Y = LOG(F) + EPS) is not built in the estimator "
-                    "(its error models are additive, proportional and combined on the concentration scale)")
+        if _is_log_f(pk, a, t):
+            # the log-transformed-both-sides error, Y = LOG(F) + EPS(1): error='log_additive'
+            base += 1
+            pk.y_log = True
+            continue
         if a.kind[t] == N_SUB or a.kind[t] == N_NEG:
             _refuse(m, line, "a residual term that is subtracted")
         if a.kind[t] == N_MUL:
@@ -1973,6 +2111,15 @@ def _error_y(mut m: NmModel, mut pk: _Pk, a: _Ast, r: Int, line: Int) raises:
         _refuse(m, line, "a W term beside other EPS terms")
     if w < 0 and add == 0 and prop == 0:
         _refuse(m, line, "Y has no residual error term")
+    if pk.y_log:
+        if prop != 0 or (w >= 0 and pk.wprop[w] != 0):
+            _refuse(m, line, "Y = LOG(F) with a residual term that depends on F: on the logarithm the estimator has the "
+                    "additive error (EPS(1), or W*EPS(1) with W = THETA(n))")
+        m.notes.append("Y = LOG(F) + EPS (line " + String(line + 1) + ") is error='log_additive': DV holds logarithms, "
+                       "and so do pred_, ipred_ and the simulated values")
+        var ip = _lookup(pk, pk.ipred)
+        if ip >= 0 and pk.kind[ip] == SY_ALIAS:
+            m.notes.append(pk.ipred + " is F while Y holds LOG(F): ipred_ is LOG(" + pk.ipred + ")")
     pk.y_line = line
     if w >= 0:
         pk.y_kind = 2
@@ -2050,9 +2197,23 @@ def _input_record(mut m: NmModel, r: Int) raises:
                 name = String("")
             i += 1
         if not drop:
-            if (name == "DATE" or name == "DAT1" or name == "DAT2" or name == "DAT3" or name == "L1" or name == "L2"
-                    or name == "PCMT" or name == "CALL" or name == "CONT" or _starts(name, String("XVID"))):
-                _refuse(m, line, "the reserved data item " + name + " is not built in the estimator (drop it)")
+            # items with a meaning only while NONMEM reads the file, or for a model the estimator does not have: each
+            # refusal says what to do instead
+            if name == "DATE" or name == "DAT1" or name == "DAT2" or name == "DAT3":
+                _refuse(m, line, "the data item " + name + ": NONMEM turns it and TIME into the hours since the subject's "
+                        "first record while it reads the file; give TIME as those hours and write " + name + "=DROP")
+            if name == "CONT":
+                _refuse(m, line, "the data item CONT joins several lines of the file into one record; give one row per "
+                        "record and write CONT=DROP")
+            if name == "CALL":
+                m.notes.append("CALL (line " + String(line + 1) + ") is ignored: the parameters and the prediction are "
+                               "evaluated at every record")
+            if name == "PCMT":
+                _refuse(m, line, "the data item PCMT predicts another compartment on a record that is no observation; "
+                        "every prediction is the central compartment's concentration (write PCMT=DROP)")
+            if name == "L1" or name == "L2" or _starts(name, String("XVID")):
+                _refuse(m, line, "the data item " + name + " shares random effects between records; the estimator's "
+                        "residual errors are independent (write " + name + "=DROP for that model)")
             for j in range(len(m.in_name)):  # cpu-route: control-stream tokens ($INPUT's earlier columns)
                 if not m.in_drop[j] and (m.in_name[j] == name or (alias != "" and m.in_alias[j] == alias)):
                     _refuse(m, line, "the column " + name + " is named twice in $INPUT")
@@ -2500,10 +2661,14 @@ def _est_records(mut m: NmModel) raises:
                             + " is not supported")
                 var n = Int(val)
                 if w == "MAXEVAL" or w == "MAXEVALS" or w == "MAX":
-                    if n < 1:
-                        _refuse(m, line, "MAXEVAL=" + v + ": evaluation without estimation is not built")
+                    if n < 0:
+                        _refuse(m, line, "MAXEVAL=" + v + ": a number of evaluations is at least 0")
                     m.has_max_iter = True
                     m.max_iter = n
+                    if n == 0:
+                        m.notes.append("MAXEVAL=0 evaluates the objective at the initial values (max_iter 0): nothing "
+                                       "is estimated")
+                        continue
                     m.notes.append("MAXEVAL=" + v + " caps the estimator's outer iterations (max_iter), not its "
                                    "objective evaluations")
                 elif w == "SIGDIGITS" or w == "SIGDIG" or w == "SIG" or w == "NSIG":
@@ -2536,8 +2701,12 @@ def _est_records(mut m: NmModel) raises:
                     _refuse(m, line, "METHOD=0 with INTERACTION or LAPLACIAN")
                 m.method_word = String("fo")
             elif method == 1:
-                if lap and not inter:
-                    _refuse(m, line, "LAPLACIAN without INTERACTION is not built in the estimator")
+                # without INTERACTION the residual variance is taken at eta = 0; an additive error's variance does not
+                # depend on the prediction, so the two objectives are one function there
+                if lap and not inter and m.error_word != "additive" and m.error_word != "log_additive":
+                    _refuse(m, line, "LAPLACIAN without INTERACTION with a residual variance that depends on F: add "
+                            "INTERACTION (the estimator's Laplace objective takes the variance at the individual "
+                            "prediction)")
                 m.method_word = String("laplace") if lap else (String("focei") if inter else String("foce"))
             else:
                 saem = True
@@ -2655,7 +2824,7 @@ def _trans1_direct(pk: _Pk) -> Bool:
     return s >= 0 and pk.kind[s] != SY_RATIO
 
 
-def _rate_direct(mut m: NmModel, mut pk: _Pk, mut ours: List[String], mut theirs: List[String],
+def _rate_direct(mut m: NmModel, mut pk: _Pk, a: _Ast, mut ours: List[String], mut theirs: List[String],
                  mut role_sym: List[Int], oral: Bool, sub_line: Int) raises:
     """Lane pmx-gaps-2: TRANS1 as the estimator's rate-constant form (nlme/layout.mojo codes 7-12). The catalogue
     order and names (ours), NONMEM's names (theirs: ADVAN4 / ADVAN12 number from the depot, K23 K32 K24 K42), each
@@ -2680,7 +2849,8 @@ def _rate_direct(mut m: NmModel, mut pk: _Pk, mut ours: List[String], mut theirs
         ours = ["KA", "K", "V1", "K12", "K21", "K13", "K31"]
         theirs = ["KA", "K", "", "K23", "K32", "K24", "K42"]
     var vc = 2 if oral else 1
-    var s_sym = _deref(pk, _lookup(pk, pk.s_var))
+    var s_name = pk.s_var.copy()
+    var s_sym = _role_symbol(m, pk, a, s_name)
     if s_sym < 0 or (pk.kind[s_sym] != SY_TV and pk.kind[s_sym] != SY_PARAM):
         _refuse(m, sub_line, "TRANS1 with rate constants needs the scale S" + String(2 if oral else 1) + " to name "
                 "the central volume, a parameter defined by a recognised form")
@@ -2689,7 +2859,7 @@ def _rate_direct(mut m: NmModel, mut pk: _Pk, mut ours: List[String], mut theirs
             role_sym[k] = s_sym
             theirs[k] = pk.name[s_sym]
             continue
-        var s = _role_symbol(m, pk, theirs[k])
+        var s = _role_symbol(m, pk, a, theirs[k])
         if s < 0 or (pk.kind[s] != SY_TV and pk.kind[s] != SY_PARAM):
             _refuse(m, sub_line, "ADVAN" + String(adv) + " TRANS1 with rate constants needs $PK to define "
                     + theirs[k] + " (or every rate constant as a ratio of CL, V, Q)")
@@ -2718,16 +2888,31 @@ def _cov_column(mut m: NmModel, col: String, has_eq: Bool, eqv: Float64, op: Str
     return len(m.cc_label) - 1
 
 
-def _role_symbol(m: NmModel, mut pk: _Pk, name: String) raises -> Int:
-    """The parameter or typical value a catalogue role names (through NAME = NAME aliases); a role defined as a
-    variable of the data items only (a fixed value) is refused by name."""
+def _role_symbol(m: NmModel, mut pk: _Pk, a: _Ast, name: String) raises -> Int:
+    """The parameter or typical value a catalogue role names (through NAME = NAME aliases). A role written with
+    numbers and data items only (KA = 1.5, V = 20*(WT/70)) is a typical value of its own: its number is held fixed
+    (theta_fixed), its covariate factors too."""
     var s = _lookup(pk, name)
     if s >= 0 and pk.kind[s] == SY_REF:
         pk.used[s] = True
         s = _deref(pk, s)
     if s >= 0 and pk.kind[s] == SY_DERIVED:
-        _refuse(m, pk.line[s], name + " has no estimated THETA (a fixed value): fixed parameters are not built in "
-                "the estimator")
+        var at = pk.line[s]
+        var node = pk.expr[s]
+        if node < 0:
+            _refuse(m, at, name + " is set under an IF: a parameter needs one expression (TV = ..., then IF (COV.OP.v) "
+                    "TV = TV*THETA(n))")
+        if pk.used[s]:
+            _refuse(m, at, name + " is used by another parameter as well")
+        var tv = -1
+        var eta = 0
+        var ek = ETA_KIND_EXP
+        _product(m, pk, a, node, name, at, tv, eta, ek)
+        pk.name[tv] = name
+        pk.kind[s] = SY_REF
+        pk.tv[s] = tv
+        pk.used[s] = True
+        return tv
     return s
 
 
@@ -2744,7 +2929,7 @@ def _use_theta(mut m: NmModel, th: Int, line: Int, role: Int, k: Int, e: Int, de
     m.th_desc[th - 1] = desc
 
 
-def _resolve(mut m: NmModel, mut pk: _Pk) raises:
+def _resolve(mut m: NmModel, mut pk: _Pk, a: _Ast) raises:
     var sub_line = m.rec_first[_first_record(m, REC_SUB)]
     var ours = List[String]()
     var theirs = List[String]()
@@ -2756,7 +2941,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
     var oral = m.advan == 2 or m.advan == 4 or m.advan == 12
     if m.trans != 1:
         for k in range(kk):  # cpu-route: control-stream symbols (the catalogue's parameters)
-            var s = _role_symbol(m, pk, theirs[k])
+            var s = _role_symbol(m, pk, a, theirs[k])
             if s < 0 or (pk.kind[s] != SY_TV and pk.kind[s] != SY_PARAM):
                 _refuse(m, sub_line, "ADVAN" + String(m.advan) + " TRANS" + String(m.trans) + " needs $PK to define "
                         + theirs[k])
@@ -2764,7 +2949,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
     elif _trans1_direct(pk):
         # lane pmx-gaps-2: TRANS1 with the rate constants as parameters of their own (K = THETA(i)*EXP(ETA(j)) ...):
         # the estimator's parameterization='rate' (K, V1, K12, K21 ...; the central volume is the scale's)
-        _rate_direct(m, pk, ours, theirs, role_sym, oral, sub_line)
+        _rate_direct(m, pk, a, ours, theirs, role_sym, oral, sub_line)
         kk = len(ours)
     else:
         var names = List[String]()
@@ -2785,7 +2970,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                             "constants")
                 role_sym[at] = sym
         if oral:
-            var s = _role_symbol(m, pk, String("KA"))
+            var s = _role_symbol(m, pk, a, String("KA"))
             if s < 0:
                 _refuse(m, sub_line, "TRANS1 of an oral model needs KA")
             role_sym[0] = s
@@ -2809,7 +2994,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
             nm = String("D1")
         if _lookup(pk, nm) < 0:
             continue
-        var ds = _role_symbol(m, pk, nm)
+        var ds = _role_symbol(m, pk, a, nm)
         if ds < 0 or (pk.kind[ds] != SY_TV and pk.kind[ds] != SY_PARAM):
             _refuse(m, pk.line[_lookup(pk, nm)], nm + " is not a parameter defined by a recognised form")
         ours.append(nm)
@@ -2863,7 +3048,14 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
         var v0 = Float64(0.0)
         if th >= 1 and th <= len(m.th_init):
             v0 = m.th_init[th - 1]
-        if pk.scale[tv] == 1:
+        if th == 0:
+            # the typical value is a number of $PK (`_product`): held fixed, no THETA of the control stream
+            m.theta.append(pk.fixv[tv])
+            m.t_has_lo.append(False)
+            m.t_lo.append(Float64(0.0))
+            m.t_has_hi.append(False)
+            m.t_hi.append(Float64(0.0))
+        elif pk.scale[tv] == 1:
             _use_theta(m, th, line, TH_STRUCT_LOG, k, -1, "log typical value of " + theirs[k] + " (MU)")
             m.theta.append(identical_exp64(v0))
             # lane pmx-gaps-2: the bounds of a log typical value are the typical value's bounds exp(lo), exp(hi)
@@ -2884,7 +3076,7 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
             m.t_lo.append(m.th_lo[th - 1] if lo_pos else Float64(0.0))
             m.t_has_hi.append(m.th_has_hi[th - 1])
             m.t_hi.append(m.th_hi[th - 1] if m.th_has_hi[th - 1] else Float64(0.0))
-        m.t_fixed.append(m.th_fix[th - 1])
+        m.t_fixed.append(True if th == 0 else m.th_fix[th - 1])
         # covariate effects of this typical value, in the order written
         for e in range(len(pk.e_sym)):  # cpu-route: control-stream symbols (the covariate effects)
             if pk.e_sym[e] != tv:
@@ -2944,6 +3136,12 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
                 m.cv_ref.append(pk.e_ref[e])
                 m.cv_init.append(pk.e_eq[e])
                 what = String("fixed")
+            elif kind == E_FIXEDEXP or kind == E_FIXEDLIN:
+                # EXP(v*(COV-ref)), v**COV and 1 + v*(COV-ref) with v a number: no THETA, the coefficient held
+                m.cv_kind.append(String("exponential") if kind == E_FIXEDEXP else String("linear"))
+                m.cv_ref.append(pk.e_ref[e])
+                m.cv_init.append(pk.e_eq[e])
+                what = String("fixed")
             else:
                 _use_theta(m, et, line, TH_ALT, k, ec, "typical value of " + theirs[k] + " when " + cond
                            + " (IF branch)")
@@ -2995,6 +3193,9 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
     # every $PK symbol is used
     for s in range(len(pk.name)):  # cpu-route: control-stream symbols
         var kd = pk.kind[s]
+        if kd == SY_DERIVED and not pk.used[s]:
+            m.notes.append(pk.name[s] + " (line " + String(pk.line[s] + 1) + ") is a variable of the data items only: "
+                           "not part of the model and not an output of the estimator")
         if (kd == SY_TV or kd == SY_PARAM or kd == SY_MU or kd == SY_RATIO or kd == SY_REF) and not pk.used[s]:
             _refuse(m, pk.line[s], (pk.name[s] if pk.name[s] != "" else String("a typical value")) + " is defined "
                     "but not used by ADVAN" + String(m.advan) + " TRANS" + String(m.trans))
@@ -3154,6 +3355,9 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
             m.sg_fixed.append(m.th_fix[prop - 1])
         m.notes.append("W with $SIGMA " + _fmt(m.w_s) + " FIX: the estimator estimates the residual variance "
                        "THETA**2 * SIGMA; the THETA is reported as its square root (positive)")
+    if pk.y_log:
+        # `_error_y` admitted the additive forms alone
+        m.error_word = String("log_additive")
     for s in range(len(pk.name)):  # cpu-route: control-stream symbols ($ERROR's W)
         if pk.kind[s] == SY_W and not pk.used[s]:
             _refuse(m, pk.line[s], pk.name[s] + " is defined but not used in Y")
@@ -3288,7 +3492,7 @@ def nmtran_parse(text: String, base_dir: String) raises -> NmModel:
     _pk_record(m, pk, a, pst)
     var est = _code_stmts(m, _first_record(m, REC_ERROR), a)
     _error_record(m, pk, a, est)
-    _resolve(m, pk)
+    _resolve(m, pk, a)
     _est_records(m)
     _cov_record(m)
     _table_records(m, pk)
