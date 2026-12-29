@@ -201,6 +201,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
 from gbdt.options.split_constraints_admission import split_constraints_rows_rule
+from gbdt.options.split_constraints_request import symmetric_rule_loss
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.methods.ordered_boosting import OrderedBoostingOptions, OrderedFitOutput, fit_ordered
 # lane w1089d: Ordered boosting over query groups (the ranking losses)
@@ -1593,7 +1594,7 @@ def train(
                 raise Error("Monotone constraints may be imposed only on float features.")
         split_constraints[0].check_symmetric_fit(
             n_features, List[Bool](),
-            objective_code == OBJECTIVE_RMSE or objective_code == OBJECTIVE_LOGLOSS,
+            symmetric_rule_loss(loss),
             labels_multiclass,
             True,
             leaf_estimation_method == LEAF_ESTIMATION_EXACT,
@@ -1607,7 +1608,7 @@ def train(
     if sized:
         split_constraints[0].check_sized_fit(
             policy == GROW_SYMMETRIC,
-            objective_code == OBJECTIVE_RMSE or objective_code == OBJECTIVE_LOGLOSS,
+            symmetric_rule_loss(loss),
             not ordered and not use_pointwise_searcher,
         )
     var rank_layout = Optional[GroupLayout]()
@@ -3661,7 +3662,7 @@ def train(
         # resolved leaf estimate and the fit's feature combinations
         fit_constraints[0].check_symmetric_fit(
             len(fold_counts), column_one_hot,
-            objective == OBJECTIVE_RMSE or objective == OBJECTIVE_LOGLOSS,
+            True,  # (the loss was asked above, by name)
             False,
             estimation.method == LEAF_ESTIMATION_NEWTON
             or estimation.method == LEAF_ESTIMATION_GRADIENT,

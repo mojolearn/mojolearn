@@ -489,7 +489,9 @@ struct TSplitConstraints(Copyable, Movable):
         """(lane w1089d) The admission of `model_size_reg`, one body for both
         columns (the device fit, `gbdt/train.mojo`; the CPU fit,
         `gbdt/mojolearn_gbdt_host_run.mojo`), once per fit that gives it.
-        Served: symmetric trees of the Plain greedy loop for RMSE and Logloss,
+        Served: symmetric trees of the Plain greedy loop for the losses of one
+        output (`split_constraints_request.symmetric_rule_loss`; CatBoost
+        reads the parameter in every one of them, Q28 of the lane's probes),
         with or without rsm, feature_fraction below 1, monotone_constraints
         (lane w1089e: a level's weights count what the level kept) and
         feature combinations (lane w1089f: a combination counts its own
@@ -505,8 +507,9 @@ struct TSplitConstraints(Copyable, Movable):
             )
         if not loss_served:
             raise Error(
-                "model_size_reg supports loss_function RMSE and Logloss; leave"
-                " it unset with the other losses"
+                "model_size_reg supports CatBoost's losses of one output; leave"
+                " it unset with MultiClass, MultiClassOneVsAll, MultiRMSE,"
+                " lambdarank and rank_xendcg"
             )
         if not plain_greedy:
             raise Error(
@@ -765,8 +768,10 @@ struct TSplitConstraints(Copyable, Movable):
           leaves estimation method."
 
         and what this library's symmetric trainer does not carry yet is
-        refused by name: a loss other than RMSE and Logloss (`loss_served`),
-        a leaf estimate that is neither Newton's nor Gradient's, Ordered
+        refused by name: a loss of several outputs and LightGBM's two ranking
+        losses (`loss_served`; the served ones,
+        `split_constraints_request.symmetric_rule_loss`, are those CatBoost
+        serves, Q30 of the lane's probes), a leaf estimate that is neither Newton's nor Gradient's, Ordered
         boosting and the pointwise searcher (`plain_greedy` False), feature
         combinations (`combinations`), and the other constraints of the
         Depthwise and Lossguide learner (interaction_constraints, reg_alpha,
@@ -792,7 +797,8 @@ struct TSplitConstraints(Copyable, Movable):
         if not loss_served:
             raise Error(
                 "monotone_constraints with grow_policy SymmetricTree support"
-                " loss_function RMSE and Logloss"
+                " CatBoost's losses of one output, not MultiRMSE, lambdarank"
+                " or rank_xendcg"
             )
         if not leaves_newton_or_gradient:
             raise Error(

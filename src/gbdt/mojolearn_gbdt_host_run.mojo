@@ -108,7 +108,7 @@ from gbdt.host.gbdt_oracle_depthwise import (
 from gbdt.options.data_processing_options import nan_mode_from_name
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 from gbdt.options.split_constraints_text import split_constraints_of_text
-from gbdt.options.split_constraints_request import split_constraints_text_sets  # lane w1070
+from gbdt.options.split_constraints_request import split_constraints_text_sets, symmetric_rule_loss  # lanes w1070, w1089f
 from gbdt.host.gbdt_oracle_stages import gbdt_host_fit_stages  # lane w707
 from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_warm
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission, stage_options_of_text
@@ -414,7 +414,7 @@ def _symmetric_monotone_admit(spec: TSplitConstraints, params: GbdtFitArgs, plai
                 raise Error("Monotone constraints may be imposed only on float features.")
     spec.check_symmetric_fit(
         n_features, List[Bool](),
-        params.strs[0] == String("RMSE") or params.strs[0] == String("Logloss"),
+        symmetric_rule_loss(params.strs[0]),
         params.strs[0] == String("MultiClass") or params.strs[0] == String("MultiClassOneVsAll"),
         True,
         params.i(17) == GBDT_LEAF_EXACT,
@@ -446,7 +446,7 @@ def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List
             # order
             spec[0].check_sized_fit(
                 params.i(31) == 0,
-                params.strs[0] == String("RMSE") or params.strs[0] == String("Logloss"),
+                symmetric_rule_loss(params.strs[0]),
                 False,
             )
         if not spec[0].draw_only():
@@ -1640,6 +1640,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             # non-symmetric driver draws for every loss it grows (each of its
             # arms below hands it the request)
             and not split_constraints[0].draw_only()
+            # (lane w1089f) a symmetric fit's losses were admitted above
+            and not sym_monotone
             # (audit w1056a) HistGradientBoosting's bounded search carries
             # its other losses (`TSplitConstraints.check_rows_fit`)
             and not split_constraints[0].rows_rule
@@ -1677,7 +1679,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if sized:
         split_constraints[0].check_sized_fit(
             grow_code == 0,
-            params.strs[0] == String("RMSE") or params.strs[0] == String("Logloss"),
+            symmetric_rule_loss(params.strs[0]),
             params.i(26) == 0,
         )
     # MultiRMSE's target dimension, the one value of the +4 tail
@@ -2381,8 +2383,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # the caller's features for the arms whose columns are its features (the
     # CTR arm moves them to its columns itself), and the admission's second
     # question, the resolved leaf estimate, as `train` asks it
+    # ((lane w1089f) a pointwise or grouped loss's leaf method resolves in its
+    # own arm below, which asks this question there)
     var sym_signs = List[Int32]()
-    if sym_monotone:
+    if sym_monotone and not is_pointwise:
         split_constraints[0].check_symmetric_fit(
             n_features, List[Bool](), True, False,
             sym_leaf_method == GBDT_LEAF_NEWTON or sym_leaf_method == GBDT_LEAF_GRADIENT,
@@ -2762,7 +2766,74 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             pfound_of_request(params.strs),
         )
         var pw_fit: GbdtCtrHostFit
-        if level_draws and ranking_pointwise:
+        # (lane w1089f) model_size_reg reads the fit's category statistics:
+        # with none it changes nothing, and the fit is the loop it always ran
+        var pw_sized = sized and len(flags) != 0 and gbdt_has_ctr_columns(
+            gbdt_ctr_column_kinds(flags, x, n_rows, n_features)
+        )
+        if sym_monotone:
+            # the admission's second question, the resolved leaf estimate
+            split_constraints[0].check_symmetric_fit(
+                n_features, List[Bool](), True, False,
+                pw_loss.method == GBDT_LEAF_NEWTON or pw_loss.method == GBDT_LEAF_GRADIENT,
+                leaf_is_solved(pw_loss.method), not ranking_pointwise, False,
+            )
+        if sym_monotone or pw_sized:
+            # (lane w1089f) monotone constraints on symmetric trees and
+            # model_size_reg, alone or together, with rsm below 1 or without:
+            # the loop's instantiations, chosen here once per fit
+            if sym_monotone and pw_sized and level_draws:
+                pw_fit = gbdt_losses_host_fit[True, True, True](
+                    x, y, n_rows, n_features, p, pw_loss, pw_sym_ev^,
+                    host_group_sizes, host_pair_winners, host_pair_losers, host_pair_weights,
+                    pw_start, random_strength, row_weights, feature_fraction, score_function,
+                    flags, permutation_count, ctr_permutation_id, max_ctr_complexity, eval_group_sizes, tail.eval_at,
+                    level_rsm, level_seed, split_constraints,
+                )
+            elif sym_monotone and pw_sized:
+                pw_fit = gbdt_losses_host_fit[False, True, True](
+                    x, y, n_rows, n_features, p, pw_loss, pw_sym_ev^,
+                    host_group_sizes, host_pair_winners, host_pair_losers, host_pair_weights,
+                    pw_start, random_strength, row_weights, feature_fraction, score_function,
+                    flags, permutation_count, ctr_permutation_id, max_ctr_complexity, eval_group_sizes, tail.eval_at,
+                    1.0, UInt64(0), split_constraints,
+                )
+            elif sym_monotone and level_draws:
+                pw_fit = gbdt_losses_host_fit[True, True](
+                    x, y, n_rows, n_features, p, pw_loss, pw_sym_ev^,
+                    host_group_sizes, host_pair_winners, host_pair_losers, host_pair_weights,
+                    pw_start, random_strength, row_weights, feature_fraction, score_function,
+                    flags, permutation_count, ctr_permutation_id, max_ctr_complexity, eval_group_sizes, tail.eval_at,
+                    level_rsm, level_seed, split_constraints,
+                )
+            elif sym_monotone:
+                pw_fit = gbdt_losses_host_fit[False, True](
+                    x, y, n_rows, n_features, p, pw_loss, pw_sym_ev^,
+                    host_group_sizes, host_pair_winners, host_pair_losers, host_pair_weights,
+                    pw_start, random_strength, row_weights, feature_fraction, score_function,
+                    flags, permutation_count, ctr_permutation_id, max_ctr_complexity, eval_group_sizes, tail.eval_at,
+                    1.0, UInt64(0), split_constraints,
+                )
+            elif level_draws:
+                pw_fit = gbdt_losses_host_fit[True, False, True](
+                    x, y, n_rows, n_features, p, pw_loss, pw_sym_ev^,
+                    host_group_sizes, host_pair_winners, host_pair_losers, host_pair_weights,
+                    pw_start, random_strength, row_weights, feature_fraction, score_function,
+                    flags, permutation_count, ctr_permutation_id, max_ctr_complexity, eval_group_sizes, tail.eval_at,
+                    level_rsm, level_seed, split_constraints,
+                )
+            else:
+                pw_fit = gbdt_losses_host_fit[False, False, True](
+                    x, y, n_rows, n_features, p, pw_loss, pw_sym_ev^,
+                    host_group_sizes, host_pair_winners, host_pair_losers, host_pair_weights,
+                    pw_start, random_strength, row_weights, feature_fraction, score_function,
+                    flags, permutation_count, ctr_permutation_id, max_ctr_complexity, eval_group_sizes, tail.eval_at,
+                    1.0, UInt64(0), split_constraints,
+                )
+            if sym_monotone:
+                # the start as the fit's model shrink left it, the device's bias
+                pw_start = pw_fit.fit.model.shrunk_start
+        elif level_draws and ranking_pointwise:
             # (lane w1074b) rsm below 1: the two fits of the arms below in
             # their instantiations that draw features a level
             pw_fit = gbdt_ranking_pointwise_host_fit[True](

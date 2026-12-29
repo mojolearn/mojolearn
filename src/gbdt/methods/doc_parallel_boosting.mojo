@@ -6723,9 +6723,24 @@ def fit_with_test[
                 comptime if monotone:
                     # (lane w1089d) the tasks of the branches below, each
                     # walk projected onto the constraint
-                    # (`_estimate_and_apply[True]`); a fit this instantiation
-                    # admits has no query, pair or rank buffers
+                    # (`_estimate_and_apply[True]`)
                     if p == learn_p:
+                        # (lane w1089f) the grouped losses' buffers, as the
+                        # plain task below takes them
+                        var iso_query = Optional[QuerywiseTargetBuffers]()
+                        if is_querywise:
+                            iso_query = Optional(query_buffers.value().handles())
+                        var iso_pairs = Optional[PairwiseTargetBuffers]()
+                        if is_pair_logit:
+                            iso_pairs = Optional(pair_buffers.value().handles())
+                        var iso_yeti = Optional[YetiRankTargetBuffers]()
+                        var iso_yeti_seed = UInt64(0)
+                        if is_yeti_rank:
+                            iso_yeti = Optional(yeti_buffers.value().handles())
+                            iso_yeti_seed = yeti_rand.next_uniform_l()
+                        var iso_rank = Optional[DeviceBuffer[DType.float32]]()
+                        if rank.__bool__():
+                            iso_rank = Optional(rank.value().raw.copy())
                         _estimate_and_apply[True](
                             ctx, n_rows, approx_dim, len(sizes), sizes,
                             leaf_offsets,
@@ -6740,6 +6755,11 @@ def fit_with_test[
                             _tree_tag(iteration) + ".perm" + String(p)
                             + ".leaves.estimated",
                             est_ws,
+                            iso_query^,
+                            iso_pairs^,
+                            iso_yeti^,
+                            iso_yeti_seed,
+                            rank_derivatives=iso_rank^,
                             iso=Optional(iso_fit[0].leaf_order()),
                         )
                     else:

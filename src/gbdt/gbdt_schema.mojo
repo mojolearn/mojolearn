@@ -96,7 +96,7 @@ from gbdt.gbdt_config_run import (
 )
 from gbdt.options.split_constraints_request import (
     SplitConstraintsRequest, MONOTONE_METHOD_ADVANCED, MONOTONE_METHOD_BASIC, MONOTONE_METHOD_BASIC_NAMED,
-    MONOTONE_METHOD_INTERMEDIATE,
+    MONOTONE_METHOD_INTERMEDIATE, symmetric_rule_loss,
 )
 from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='PFound'
 from core.member_fit_names import MEMBER_COLUMN_BY_NAME  # lane w1056: a constraint's feature given by column name
@@ -1658,9 +1658,15 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
             raise Error("ValueError: mojolearn: Monotone constraints is unsupported for multiclass.")
         if _is(method, "Exact"):
             raise Error("ValueError: mojolearn: Monotone constraints are unsupported for Exact leaves estimation method.")
-        if not (_is(loss, "RMSE") or _is(loss, "Logloss")):
+        if not symmetric_rule_loss(_str(loss)):
             raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' support "
-                + "loss_function 'RMSE' and 'Logloss', got loss_function=" + _repr(loss))
+                + "CatBoost's losses of one output, not 'MultiRMSE', 'lambdarank' or 'rank_xendcg', got loss_function="
+                + _repr(loss))
+        if _is_none(method) and (_is(loss, "MAE") or _is(loss, "Quantile") or _is(loss, "MAPE")):
+            # (lane w1089f) unset resolves to 'Exact' for these three, which CatBoost refuses beside a constraint
+            raise Error("ValueError: mojolearn: Monotone constraints are unsupported for Exact leaves estimation method. "
+                + "loss_function=" + _repr(loss) + " takes 'Exact' when leaf_estimation_method is unset; pass "
+                + "leaf_estimation_method='Gradient'")
         if not _is_none(method) and not (_is(method, "Newton") or _is(method, "Gradient")):
             raise Error("ValueError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' require "
                 + "leaf_estimation_method 'Newton' or 'Gradient' (None resolves to 'Newton'), got " + _repr(method))

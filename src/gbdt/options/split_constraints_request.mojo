@@ -33,6 +33,25 @@ comptime MONOTONE_METHOD_ADVANCED = 2
 comptime MONOTONE_METHOD_BASIC_NAMED = 3
 
 
+def symmetric_rule_loss(loss: String) -> Bool:
+    """(lane w1089f) Whether the loss of this name is one of CatBoost's with
+    ONE output, which its two rules of a symmetric tree serve here:
+    monotone_constraints (`greedy_subsets_searcher/isotonic_body.mojo`) and
+    model_size_reg (`methods/model_size_reg.mojo`). One body for the
+    constructor's refusals, the device fit's admission and the CPU fit's;
+    asked once per fit. Outside: MultiClass and MultiClassOneVsAll (CatBoost
+    refuses their constraints), MultiRMSE (several outputs a leaf), LightGBM's
+    lambdarank and rank_xendcg, and scikit-learn's two own losses."""
+    return (
+        loss == "RMSE" or loss == "Logloss" or loss == "CrossEntropy"
+        or loss == "MAE" or loss == "Quantile" or loss == "MAPE"
+        or loss == "LogLinQuantile" or loss == "Poisson" or loss == "Huber"
+        or loss == "Expectile" or loss == "Lq" or loss == "Tweedie"
+        or loss == "QueryRMSE" or loss == "PairLogit" or loss == "YetiRank"
+        or loss == "QuerySoftMax"
+    )
+
+
 struct SplitConstraintsRequest(Copyable, Movable):
     """What the door read of the estimator's constraint parameters, as plain
     values (UNPACK fills it; `split_constraints_text` writes it).
