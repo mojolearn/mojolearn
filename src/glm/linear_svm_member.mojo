@@ -31,7 +31,9 @@ fits on the door's row weights (sample weights, or ones, times each row's
 class weight: `member_cw_rows`, the body of
 bindings/svc_linear_boundary_unpack.mojo `_qn_row_weights`).
 
-Views: X dense row-major host float32, BORROWED (never copied). LinearSVC:
+Views: X dense row-major host float32, BORROWED (never copied), or, under
+MEMBER_X_CSR, the core's CSR block (a sparse X, whose stored entries alone are
+read: glm/impl/qn/sparse_x.mojo). LinearSVC:
 y the caller's int32 class codes 0..classes-1 (rows x 1), `call.classes`
 the class count (>= 2) at FIT and at IMPORT-done; PREDICT int32 codes
 rows x 1 (or int64 codes rows x 1: the public door's code store, which its
@@ -62,11 +64,14 @@ linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
-from core.host_finite_scan import host_all_finite_f32
+from core.admitted_refusals import admitted_finite_wording
+from core.host_finite_scan import host_finite_status
+from core.request_words import request_int
 from core.host_parallel import host_parallelize
 from glm.linear_svc_native_api import LinearSvcDriver, LinearSvcOptions, LinearSvcFitRequest, LinearSvcFitPlan, linear_svc_pack
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION, QN_NATIVE_BINARY, QN_NATIVE_MULTICLASS
 from glm.qn_single_fit import QnSingleFitPlan
+from glm.sparse_block import SummedRows, qn_sparse as _sparse
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
@@ -211,6 +216,15 @@ from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 
 
+def _x_view(call: _CallP, estimator: String) raises:
+    """X as the solver reads it: dense rows, whose words the door tested, or a CSR block, whose stored values are tested
+    here (one parallel pass a call given a sparse X)."""
+    if not _sparse(call):
+        _dense(call[].x, "X", estimator)
+    elif host_finite_status(request_int(call[].x.data, 2), request_int(call[].x.data, 3)) != 0:
+        raise Error("ValueError: " + admitted_finite_wording(estimator, "X"))
+
+
 def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) raises:
     if not view.dense_host(MEMBER_I32) or view.cols != 1 or view.rows != rows:
         raise Error("TypeError: a " + estimator + " member reads " + what
@@ -276,7 +290,7 @@ def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, bias: Float3
     var plan = QnSingleFitPlan()
     plan.run(driver.qn(), QnFitRequest(call[].x.data, Int(labels.unsafe_ptr()), Int(w.unsafe_ptr()), 0, sw, 0, rows,
         cols, k, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, QN_LOSS_CRAMMER_SINGER, 0.0, p[7] + p[8],
-        p[9], 0.1 * p[9], 0.0, False, history, Float64(bias)))
+        p[9], 0.1 * p[9], 0.0, False, history, Float64(bias), _sparse(call)))
     _ = len(labels)  # read by the fit through its address
     slot[].info = List[Float64](length=2 * k, fill=0.0)
     for fit in range(k):  # driver-loop: over the classes' two metadata words (one solve's)
@@ -292,7 +306,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     _whole(call, estimator)
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
-    _dense(call[].x, "X", estimator)
+    _x_view(call, estimator)
     var rows = call[].x.rows
     var cols = call[].x.cols
     var sw = 0
@@ -329,7 +343,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         var w = List[Float32](length=width, fill=0.0)
         var request = QnFitRequest(x, call[].y.data, Int(w.unsafe_ptr()), 0, sw, 0, rows, cols, 1,
             Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], p[10],
-            False, history, Float64(bias))
+            False, history, Float64(bias), _sparse(call))
         var plan = QnSingleFitPlan()
         plan.run(driver.qn(), request^)
         if bias != Float32(0.0):
@@ -381,7 +395,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         p[8] = 0.5 * (p[7] + p[8])
         p[7] = 0.0
     var options = LinearSvcOptions(rows, cols, first, fits, Int(p[2]), Int(p[3]), Int(p[4]), intercept,
-        p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], Float64(bias))
+        p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], Float64(bias), _sparse(call))
     var plan = LinearSvcFitPlan(fits, width)
     plan.storage[0].prepare_info(fits)
     plan.storage[0].history = history  # store_history: each machine's solver rows, then its group (lane w530-t11)
@@ -413,7 +427,7 @@ def _query(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    _x_view(call, estimator)
     if call[].x.cols != slot[].features:
         raise Error("mojolearn " + estimator + " feature count differs from fit")
 
@@ -425,7 +439,7 @@ def _decision_into(slot: _SlotP, call: _CallP, dst: Int) raises:
         return
     var driver = LinearSvcDriver(call[].route.entry.call)
     driver.qn().query(QN_NATIVE_DECISION, QnQueryRequest(call[].x.data, Int(slot[].w.unsafe_ptr()), dst, 0, rows,
-        slot[].features, slot[].fits, _intercept(slot), False))
+        slot[].features, slot[].fits, _intercept(slot), False, _sparse(call)))
 
 
 def _codes_query(slot: _SlotP, call: _CallP, dst: Int) raises:
@@ -434,7 +448,7 @@ def _codes_query(slot: _SlotP, call: _CallP, dst: Int) raises:
     var driver = LinearSvcDriver(call[].route.entry.call)
     driver.qn().query(QN_NATIVE_BINARY if k == 2 else QN_NATIVE_MULTICLASS, QnQueryRequest(call[].x.data,
         Int(slot[].w.unsafe_ptr()), dst, 0, call[].x.rows, slot[].features, 1 if k == 2 else k,
-        _intercept(slot), False))
+        _intercept(slot), False, _sparse(call)))
 
 
 def _codes_into(slot: _SlotP, call: _CallP, dst: Int) raises:
@@ -775,6 +789,21 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:
+    if not _sparse(call):
+        _run_op(slot, call, operation)
+        return
+    # a sparse X as the solver reads it (glm/sparse_block.mojo); the caller's view back before this returns or raises
+    var given = call[].x.data
+    var rows = SummedRows()
+    call[].x.data = rows.of(given, call[].x.rows, call[].x.cols)
+    try:
+        _run_op(slot, call, operation)
+    finally:
+        call[].x.data = given
+    _ = len(rows.block)  # its words are read by the operation above
+
+
+def _run_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:

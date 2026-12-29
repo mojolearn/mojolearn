@@ -33,7 +33,9 @@ float32 scores, rows x 1 for two classes, rows x classes for more.
 PREDICT_PROBA writes float64 probabilities, rows x 2 for two classes, rows x
 classes for more. SCORE is the mean accuracy of the predicted codes against
 `y` (the same codes), weighted by the sample weights given. Views: X dense row-major host float32;
-sample weights host float32, one per row. A device-home view, a column index
+or, under MEMBER_X_CSR, the core's CSR block (a sparse X, whose stored entries
+alone are read: glm/impl/qn/sparse_x.mojo); sample weights host float32, one
+per row. A device-home view, a column index
 and a nonzero `fit_output` are refused in words; a host row index of the whole
 X on a GPU route is a model-selection fold taken on the device (`_fold_op`).
 REMOVED (audit w90a-seq, 2026-12-14): THE RESIDENT FOLD (`_resident`, a
@@ -111,6 +113,7 @@ from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_is_handoff, member_handoff_enter
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
+from glm.sparse_block import SummedRows, qn_sparse as _sparse
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -219,6 +222,11 @@ def _dense(view: MemberMatrix, dtype: Int, what: String) raises:
         raise Error("TypeError: a LogisticRegression member reads " + what + " as a dense host " + word + " view")
 
 
+def _x_view(call: _CallP) raises:
+    if not _sparse(call):
+        _dense(call[].x, MEMBER_F32, "X")
+
+
 def _codes_view(view: MemberMatrix, rows: Int, what: String) raises:
     """`y` of a classifier member: one column of host codes (int64, int32 or
     float32), one per row."""
@@ -310,7 +318,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         member_unsupported(_ESTIMATOR, call[].fit_output)
     var rows = call[].x.rows
     var cols = call[].x.cols
-    _dense(call[].x, MEMBER_F32, "X")
+    _x_view(call)
     _codes_view(call[].y, rows, "y")
     _finite(call[].y, "y")
     var classes = call[].classes
@@ -403,7 +411,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var request = QnFitRequest(call[].x.data, y, Int(slot[].weights.unsafe_ptr()),
         Int(info.unsafe_ptr()), sample, Int(status.unsafe_ptr()), rows, cols, classes, Int(p[4]), Int(p[5]),
         Int(p[6]), intercept, p[7] != 0.0, _LOSS_LOGISTIC if targets == 1 else _LOSS_SOFTMAX, p[2], p[3], p[8],
-        p[9], 0.0, warm, history, Float64(bias))
+        p[9], 0.0, warm, history, Float64(bias), _sparse(call))
     var iterations = 0
     iterations = logistic_fit_run(logistic_route_view(call[].route), request)
     admitted_finite_refuse(Int(status[0]), _ESTIMATOR)
@@ -422,7 +430,7 @@ def _query(slot: _SlotP, call: _CallP, operation: Int, dst: Int, targets: Int, r
     logarithm: Bool = False) raises:
     var status = List[Int32](length=1, fill=Int32(0))
     var request = QnQueryRequest(call[].x.data, Int(slot[].weights.unsafe_ptr()), dst, Int(status.unsafe_ptr()),
-        call[].x.rows, call[].x.cols, targets, slot[].intercept(), logarithm)
+        call[].x.rows, call[].x.cols, targets, slot[].intercept(), logarithm, _sparse(call))
     logistic_query_run(route, operation, request)
     admitted_finite_refuse(Int(status[0]), _ESTIMATOR)
 
@@ -435,7 +443,7 @@ def _query_rows(call: _CallP) -> Int:
 def _query_x(slot: _SlotP, call: _CallP) raises:
     _fitted(slot)
     _whole(call)
-    _dense(call[].x, MEMBER_F32, "X")
+    _x_view(call)
     _features_check(slot, call[].x.cols)
 
 
@@ -730,6 +738,21 @@ def _handoff_op(slot: _SlotP, call: _CallP, operation: Int) raises:
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:
+    if not _sparse(call):
+        _run_op(slot, call, operation)
+        return
+    # a sparse X as the solver reads it (glm/sparse_block.mojo); the caller's view back before this returns or raises
+    var given = call[].x.data
+    var rows = SummedRows()
+    call[].x.data = rows.of(given, call[].x.rows, call[].x.cols)
+    try:
+        _run_op(slot, call, operation)
+    finally:
+        call[].x.data = given
+    _ = len(rows.block)  # its words are read by the operation above
+
+
+def _run_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
