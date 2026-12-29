@@ -317,7 +317,7 @@ from core.array_helpers_impl import class_ratio_f64
 from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
 from core.member_plan_cw import member_plan_cw_codes  # lane nested-meta P3 b (the Bagging / AdaBoost tail)
 from core.member_plan_cw import (  # nested-meta AUDIT C / H: the per-fit tables, one body in core
-    member_plan_cw_dict, member_plan_cw_table, member_plan_cw_narrow, member_plan_cw_values,
+    member_plan_cw_dict, member_plan_cw_table, member_plan_cw_narrow, member_plan_cw_values, member_plan_constant,
 )
 # lane w708c: the label 1 of a nested RidgeClassifierCV's `scoring`
 from core.member_class_weight import member_cw_subset  # audit w974a: a nested search's candidates (`_fit_search_body`)
@@ -4869,7 +4869,8 @@ def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, targ
     # The slot's own plan carries the class count too: the RUNs' member calls
     # read it in place (`_member_of`).
     slot[].plans[u].classes = classes
-    if member_plan_cw_dict(slot[].plans[u]) and not _cw_built(slot[].plans[u], classes):
+    if (member_plan_cw_dict(slot[].plans[u]) and not _cw_built(slot[].plans[u], classes)
+            and _matches_constant(slot[].kind, slot[].plans[u])):
         # a nested class_weight DICT (lane nested-meta P3 b): its table over the codes this member is fitted on (a
         # vote's, a stack's codes 0 .. k-1, a OneVsRest unit's 0 / 1, a calibration's or an output's codes over the
         # spec its fit-time admission rebuilt from the labels: `meta_state_nested_cw`), built ONCE into the slot's
@@ -4890,10 +4891,22 @@ def _add_held(slot: _SlotPtr, mut run: MemberSetRun, u: Int, held: List[Int32], 
     `column_count`: the unit's feature subset (0: every column), as `_add_drawn`'s."""
     slot[].plans[u].classes = len(held)
     var plan = slot[].plans[u].copy()
-    if member_plan_cw_dict(plan):
+    if member_plan_cw_dict(plan) and _matches_constant(slot[].kind, plan):
         member_plan_cw_narrow(plan, held)
     member_plan_label_one_narrow(plan, held)
     _add_plan(slot, run, u, plan^, held, target, weights, draw, count, column_draw, column_count)
+
+
+@always_inline
+def _matches_constant(kind: Int, plan: MemberPlan) -> Bool:
+    """Whether a state of `kind` may match `plan`'s class dict to its codes: any dict, and a DummyClassifier's constant where
+    the codes are what scikit-learn fits the estimator on (a vote's, a stack's and a bag's label encoder's, a one-against-rest
+    or one-against-one unit's 0 and 1) or the dict was matched to the labels first (a calibration, a MultiOutputClassifier).
+    Elsewhere y is handed on as given and its labels are not read here: the constant is left unmatched, which its fit refuses
+    in words. One compare for a plan without a constant."""
+    return (not member_plan_constant(plan) or kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER
+            or kind == META_BAG_CLASSIFIER or kind == META_OVR or kind == META_OVO or kind == META_CALIBRATED
+            or kind == META_MULTI_CLASSIFIER)
 
 
 @always_inline

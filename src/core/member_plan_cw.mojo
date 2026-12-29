@@ -24,6 +24,10 @@ No Python, no state. Serial by nature: a dict holds a handful of keys and a fit 
 """
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words, class_weight_text_key
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
+from core.member_schema_types import (  # a nested DummyClassifier's constant
+    SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
+)
+from core.member_family_dummy import DUMMY_CONSTANT_DICT, DUMMY_CONSTANT_WEIGHT
 from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter: a dict of the language's names
 from core.member_abi import MemberPlan, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT C / H
 from core.member_schema_text import schema_float_repr  # nested-meta AUDIT H: a step value in the refusal words
@@ -54,10 +58,63 @@ def member_plan_cw_monotonic_refuse(family: Int, options: List[Float64], outputs
     if classes > 2:
         raise Error("ValueError: Monotonicity constraints are not supported with multiclass classification")
 
-#: `MemberPlan.cw_keys` words before the pairs: the count of str keys (they name no code), then the numeric pairs.
+#: `MemberPlan.cw_keys` words before the pairs: the count of str keys (they name no code), then the numeric pairs. A
+#: DummyClassifier's constant (DUMMY_CONSTANT_DICT) has -1 less that count (`_cw_unknown`).
 comptime CW_SPEC_TEXT = 0
 comptime CW_SPEC_COUNT = 1
 comptime CW_SPEC_HEAD = 2
+
+
+def member_nested_class_dict(keys: List[String], values: List[SchemaValue]) -> SchemaValue:
+    """What a nested classifier's named values say of the classes of its fit, as a DICT matched to them: its class_weight
+    dict, or a DummyClassifier's constant under strategy='constant' ({constant: DUMMY_CONSTANT_WEIGHT}, one label; one an
+    output is no dict). A NONE without either. One scan of a handful of names, once per construction or per fit of a
+    meta-estimator that reads the labels."""
+    var constant = -1
+    var asked = False
+    for k in range(len(keys)):  # small-loop(the nested estimator's named values)
+        if keys[k] == "class_weight" and values[k].kind == SCHEMA_VALUE_DICT:
+            return values[k].copy()
+        if keys[k] == "constant":
+            constant = k
+        elif keys[k] == "strategy":
+            asked = values[k].kind == SCHEMA_VALUE_TEXT and values[k].text == "constant"
+    var made = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    if constant < 0 or not asked:
+        return made^
+    ref given = values[constant]
+    if given.kind == SCHEMA_VALUE_TEXT and len(given.texts) == 0:
+        made.keys.append(given.text)
+    elif given.kind == SCHEMA_VALUE_INT or given.kind == SCHEMA_VALUE_BOOL:
+        made.numbers.append(Float64(Int(given.integer)))
+    elif given.kind == SCHEMA_VALUE_FLOAT:
+        made.numbers.append(given.number)
+    else:
+        return made^
+    made.numbers.append(DUMMY_CONSTANT_WEIGHT)
+    made.kind = SCHEMA_VALUE_DICT
+    made.integer = DUMMY_CONSTANT_DICT
+    return made^
+
+
+def member_plan_constant(plan: MemberPlan) -> Bool:
+    """`plan` carries a DummyClassifier's constant for its class dict. Two compares."""
+    return len(plan.cw_keys) > CW_SPEC_TEXT and plan.cw_keys[CW_SPEC_TEXT] < 0.0
+
+
+def member_cw_absent_words(constant: Bool, listed: String) -> String:
+    """scikit-learn's refusal of a dict's key that names no class, `listed` the classes it leaves out: compute_class_weight's,
+    or (`constant`) DummyClassifier.fit's (sklearn/dummy.py), where those are all of them."""
+    if constant:
+        return "The constant target value must be present in the training data. Possible values are: " + listed + "."
+    return class_weight_absent_words(listed)
+
+
+@always_inline
+def _cw_unknown(spec: List[Float64]) -> Int:
+    """The keys of `spec` that are no number."""
+    var texts = Int(spec[CW_SPEC_TEXT])
+    return texts if texts >= 0 else -1 - texts
 
 
 def member_plan_cw_spec(value: SchemaValue) -> List[Float64]:
@@ -91,13 +148,13 @@ def member_plan_cw_spec(value: SchemaValue) -> List[Float64]:
                 continue
             pairs.append(number)
             pairs.append(value.numbers[key] if key < len(value.numbers) else 0.0)
-        spec.append(Float64(texts))
+        spec.append(Float64(texts) if value.integer != DUMMY_CONSTANT_DICT else Float64(-1 - texts))
         spec.append(Float64(len(pairs) // 2))
         for i in range(len(pairs)):  # small-loop(the numeric pairs)
             spec.append(pairs[i])
         return spec^
     var n = len(value.numbers) // 2
-    spec.append(0.0)
+    spec.append(0.0 if value.integer != DUMMY_CONSTANT_DICT else -1.0)
     spec.append(Float64(n))
     for key in range(n):  # small-loop(the dict's keys, once per construction)
         spec.append(value.numbers[key])
@@ -186,7 +243,7 @@ def member_plan_cw_values(mut plan: MemberPlan, values: List[Float32]) raises:
     var named = List[Bool](length=k, fill=False)
     var unknown = 0
     if len(plan.cw_keys) >= CW_SPEC_HEAD:
-        unknown = Int(plan.cw_keys[CW_SPEC_TEXT])
+        unknown = _cw_unknown(plan.cw_keys)
         var n = Int(plan.cw_keys[CW_SPEC_COUNT])
         for key in range(n):  # small-loop(the dict's numeric keys, once per step)
             var at = CW_SPEC_HEAD + 2 * key
@@ -215,7 +272,7 @@ def member_plan_cw_values(mut plan: MemberPlan, values: List[Float32]) raises:
                     schema_float_repr(v))
                 listed += (", " if shown > 0 else "") + text
                 shown += 1
-        raise Error("ValueError: " + class_weight_absent_words(listed + "]"))
+        raise Error("ValueError: " + member_cw_absent_words(member_plan_constant(plan), listed + "]"))
     var all_one = True
     for c in range(k):  # small-loop(the step's classes)
         all_one = all_one and weights[c] == 1.0
@@ -232,7 +289,7 @@ def _cw_over(spec: List[Float64], codes: List[Int], names: List[String], mut all
     var named = List[Bool](length=max(k, 0), fill=False)
     var unknown = 0
     if len(spec) >= CW_SPEC_HEAD:
-        unknown = Int(spec[CW_SPEC_TEXT])
+        unknown = _cw_unknown(spec)
         var n = Int(spec[CW_SPEC_COUNT])
         for key in range(n):  # small-loop(the dict's numeric keys, once per fit)
             var at = CW_SPEC_HEAD + 2 * key
@@ -262,7 +319,8 @@ def _cw_over(spec: List[Float64], codes: List[Int], names: List[String], mut all
                 listed += (", " if shown > 0 else "") + (names[code] if code >= 0 and code < len(names)
                                                          else String(code))
                 shown += 1
-        raise Error("ValueError: " + class_weight_absent_words(listed + "]"))
+        raise Error("ValueError: " + member_cw_absent_words(len(spec) > CW_SPEC_TEXT and spec[CW_SPEC_TEXT] < 0.0,
+                                                            listed + "]"))
     all_one = True
     for c in range(k):  # small-loop(the fit's classes)
         all_one = all_one and weights[c] == 1.0

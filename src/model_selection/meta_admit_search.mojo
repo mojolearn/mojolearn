@@ -102,6 +102,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_param_aliases import schema_param_canonical, schema_param_of
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a candidate's lent array words
 from core.member_host_door import member_host_cw_match  # lane nested-meta P3 b: a candidate's class_weight dict
+from core.member_plan_cw import member_nested_class_dict
 from core.member_plan_cw import member_plan_cw_write  # lane nested-meta P3 b (one body: AUDIT C)
 from core.member_schema_types import SCHEMA_VALUE_DICT  # lane nested-meta P3 b: a candidate's class_weight dict
 from core.member_abi import MEMBER_CW_FORM_NONE, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # lane nested-meta
@@ -1924,16 +1925,15 @@ def _candidate_cw(mut nested: MetaNested, keys: List[String], values: List[Schem
     var form = nested.plan.cw_form
     if form != MEMBER_CW_FORM_OPTION and form != MEMBER_CW_FORM_GIVEN:
         return
-    for k in range(len(keys)):  # small-loop(the candidate's named values)
-        if keys[k] != "class_weight" or values[k].kind != SCHEMA_VALUE_DICT:
-            continue
-        var weights = member_host_cw_match(values[k], fit.labels, fit.encoded(), count)
-        var all_one = True
-        for c in range(len(weights)):  # small-loop(the fit's classes)
-            all_one = all_one and weights[c] == 1.0
-        member_plan_cw_write(nested.plan, weights, all_one)  # one body (nested-meta AUDIT C: core/member_plan_cw.mojo)
-        nested.plan.cw_form = MEMBER_CW_FORM_NONE  # its table is built (no codes table over it)
+    var given = member_nested_class_dict(keys, values)  # (its class_weight dict, or a DummyClassifier's constant)
+    if given.kind != SCHEMA_VALUE_DICT:
         return
+    var weights = member_host_cw_match(given, fit.labels, fit.encoded(), count)
+    var all_one = True
+    for c in range(len(weights)):  # small-loop(the fit's classes)
+        all_one = all_one and weights[c] == 1.0
+    member_plan_cw_write(nested.plan, weights, all_one)  # one body (nested-meta AUDIT C: core/member_plan_cw.mojo)
+    nested.plan.cw_form = MEMBER_CW_FORM_NONE  # its table is built (no codes table over it)
 
 
 def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue],

@@ -86,6 +86,7 @@ from core.member_schema import schema_find, schema_type_name
 from core.member_schema import _truthy  # the reader's truth of a value (flatten_transform)
 from core.member_schema_cache import schema_estimator_ref
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a default's lent array words
+from core.member_plan_cw import member_nested_class_dict
 from core.member_host_door import member_host_cw_codes_spec  # nested-meta AUDIT H: a dict over a fit's labels
 from core.member_schema_types import (
     SchemaEstimator, SchemaParam, SchemaValue, SCHEMA_VALUE_INT,
@@ -870,11 +871,9 @@ def _nested_cw_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, label
     ref record = entry[].record
     if len(record.nested_keys) == 0 or len(record.nested_values) == 0:
         return
-    var at = -1
-    for k in range(len(record.nested_keys[0])):  # small-loop(the nested estimator's named values, once per fit)
-        if record.nested_keys[0][k] == "class_weight" and record.nested_values[0][k].kind == SCHEMA_VALUE_DICT:
-            at = k
-    if at < 0:
+    # (its class_weight dict, or a DummyClassifier's constant)
+    var given = member_nested_class_dict(record.nested_keys[0], record.nested_values[0])
+    if given.kind != SCHEMA_VALUE_DICT:
         return
     var specs = List[List[Float64]]()
     var names = List[List[String]]()
@@ -886,12 +885,12 @@ def _nested_cw_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, label
             var one = List[MemberLabels]()
             one.append(fit.labels[j].copy())
             var printed = List[String]()
-            specs.append(member_host_cw_codes_spec(record.nested_values[0][at], one, True, fit.labels[j].count(),
+            specs.append(member_host_cw_codes_spec(given, one, True, fit.labels[j].count(),
                                                    printed))
             names.append(printed^)
     elif classes > 0:
         var printed = List[String]()
-        specs.append(member_host_cw_codes_spec(record.nested_values[0][at], List[MemberLabels](), False, classes,
+        specs.append(member_host_cw_codes_spec(given, List[MemberLabels](), False, classes,
                                                printed))
         names.append(printed^)
     if len(specs) > 0:

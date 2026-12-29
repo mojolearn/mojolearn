@@ -1,0 +1,11 @@
+diff --git a/core/member_plan_cw.mojo b/core/member_plan_cw.mojo
+--- a/core/member_plan_cw.mojo
++++ b/core/member_plan_cw.mojo
+@@ -115,7 +115,7 @@
+     """scikit-learn's refusal of a dict's key that names no class, `listed` the classes it leaves out: compute_class_weight's,
+     or (`constant`) DummyClassifier.fit's (sklearn/dummy.py), where those are all of them."""
+-    if constant:
++    if constant and listed == "":  # SABOTAGE w1092-dummy-nested-constant-worded
+         return "The constant target value must be present in the training data. Possible values are: " + listed + "."
+     return class_weight_absent_words(listed)
+

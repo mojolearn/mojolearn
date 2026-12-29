@@ -125,6 +125,8 @@ from core.member_family_dummy import (  # lane w743: DummyClassifier's constant,
     MEMBER_FAMILY_DUMMY, DUMMY_KIND_CLASSIFIER, DUMMY_WORD_STRATEGY, DUMMY_WORD_CONSTANT, DUMMY_STRATEGY_CONSTANT,
 )
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
+from core.member_family_dummy import DUMMY_CONSTANT_DICT  # a nested DummyClassifier's constant, matched as a dict
+from core.member_plan_cw import member_cw_absent_words
 from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
@@ -278,7 +280,7 @@ from core.member_schema_types import (
     SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y,
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
-from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words, class_weight_text_key
+from core.class_weight_plan import class_weight_dict_refused, class_weight_text_key
 from core.outlier_label_decode import outlier_label_given, outlier_decode_labels, outlier_score_codes  # doors-meta D4
 from core.member_schema_text import schema_float_repr
 # lane w55-schema-tables (2026-12-13): the count, and each estimator's family and kind WITHOUT decoding it, from the
@@ -1430,7 +1432,7 @@ def member_host_cw_codes_spec(value: SchemaValue, fit_classes: List[MemberLabels
         if not found:
             unknown += 1
     var spec = List[Float64](capacity=2 + len(pairs))
-    spec.append(Float64(unknown))
+    spec.append(Float64(unknown) if value.integer != DUMMY_CONSTANT_DICT else Float64(-1 - unknown))
     spec.append(Float64(len(pairs) // 2))
     for i in range(len(pairs)):  # small-loop(the matched pairs)
         spec.append(pairs[i])
@@ -1571,7 +1573,7 @@ def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Boo
                 shown += 1
         # the door's words (bindings/class_weight_absent_unpack.mojo, scikit-learn's ValueError) with Python's exception
         # class first, as every core refusal carries it (decision (n); lane audit-wire for audit-lack W-D)
-        raise Error("ValueError: " + class_weight_absent_words(listed + "]"))
+        raise Error("ValueError: " + member_cw_absent_words(value.integer == DUMMY_CONSTANT_DICT, listed + "]"))
     # lane fix-convc: each weight admitted AFTER the keys, as the door's ClassWeightInputs admitted them (finite,
     # nonnegative; the reader admitted them at the make, before the unknown-key words above: class_weight={2: -1} on
     # classes [1] said the value's words, where the old package said scikit-learn's key words first). Once per fit given
