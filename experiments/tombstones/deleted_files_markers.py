@@ -157,6 +157,36 @@
 # ---- from tools/test_native_metadata_snapshot.py (deleted whole by agent task w220 on lane/w220-python-delete; recoverable at e92db45fb2)
 # TOMBSTONE: test_admission_reads_shape_and_strides_once (classical_labels _view_of_array / _view_of_buffer) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear: the helpers are gone (bindings/admitted_input_unpack.mojo admit_c_view reads the exporter's view once).
 
+# ---- the operation name table of the old Python doors (src/core/native_operation_codes.mojo, its names
+# (src/core/operation_names_*.mojo), src/core/classical_door_routes.mojo and src/cluster/cluster_door_run.mojo): deleted
+# whole by lane w1087 on 2026-12-28, imported by nothing since the doors' tree went; recoverable at 8bb515eafe
+
+# ---- from src/core/native_operation_codes.mojo
+# TOMBSTONE: FR_PRE_ESTIMATORS (1: the per-call `estimator_arguments(model, "_mojolearn_estimators", ...)` step of
+# every `family_svc_linear_*` / `family_svm_linear_*` call, a binding-route read and a new args tuple per call)
+# deleted 2026-11-21 by lane ma-pub-linear: LinearSVC / LinearSVR hold their driver on their device route
+# (bindings/linear_svc_boundary_unpack.mojo `linear_svc_route`). Word 1 stays unused.
+
+#                 the archive readers `host_archive_*`). TOMBSTONE (lane untangle-loads-2, 2026-12-02): the glue
+#                 family "host" (OP_DOOR_TREES and OP_DOOR_COMPOSITION) is retired: the host saved-model block left the
+#                 tree door for the composition door, so its set was "composition"'s, and the tree door it added put
+#                 `_mojolearn_runtime_trees_host` into the host model of every family. The tree twins (`host_tree_*`,
+#                 bindings/mojolearn/_forest_host.py) connect "trees" themselves. Code recoverable at 55f7b25ed1.
+
+# ---- from src/core/operation_names_svm.mojo
+# TOMBSTONE: `family_svm_gmm_sample` (code 2) deleted by lane typed-core-L4 wave 5b: its one caller, the public
+# `family_mix_gmm_public_sample`, runs the mixture member adapter directly (bindings/svm_mixture_native_door.mojo
+# tombstone). Code 2 stays unused. Recoverable at the parent of the commit that removed it.
+
+# ---- from src/cluster/cluster_door_run.mojo
+# TOMBSTONE: XC_RES_PREDICT / XC_RES_SCORE / XC_RES_TRANSFORM (here), cluster_query_kind, cluster_query_request and
+# cluster_resident_bytes (the `_CentersMixin` door's query kind, request and resident-table size) deleted by lane
+# typed-core-L4 wave 4f: the x_cluster member builds VariantsQueryRequest itself and keeps its resident centers per
+# state (x_cluster/resident.mojo keeps its own XC_RES_*); recoverable at its parent commit.
+
+# TOMBSTONE: cluster_bisect_request (the BisectingKMeans door's tree-descent request) deleted by lane typed-core-L4
+# wave 4e: the x_cluster member builds BisectPredictRequest itself; recoverable at its parent commit.
+
 # ---- from tools/identical_wave_cnn_sgd_compare.py (deleted whole by agent task w220 on lane/w220-python-delete; recoverable at e92db45fb2)
     # TOMBSTONE: the cnn-primitives suite deleted 2026-11-09 by lane/x8b-cnn-resident-predict (its entries went
     # with the CNNClassifier hand epoch); code recoverable at 7c9d9d5575.
