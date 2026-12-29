@@ -1740,8 +1740,9 @@ comptime MEMBER_OUTPUTS_SPARSE = 1024
 #: and a ColumnTransformer that join their entries' blocks, ensemble/meta_union_run.mojo `union_transform_csr`), so no
 #: caller holds rows x columns words for it
 comptime MEMBER_OUTPUTS_ENTRIES = 2048
-#: ... or, alone (lane w1108), that those float32 values are the answer's own rounded once, as a step that reads float32
-#: takes them: a union of float64 blocks, whose float64 answer the entries as they are written are not
+#: ... or, alone (lane w1108), that those float32 values are for a step that reads float32: a union with a block of another
+#: type, each such block rounded to float32 and then weighed in it, whose float64 answer they are not. That one is answered
+#: too, by the same call given the dst of core/member_csr_x.mojo `csr_own_dst` (audit w1108a: a caller's answer)
 comptime MEMBER_OUTPUTS_ENTRIES_F32 = 4096
 
 

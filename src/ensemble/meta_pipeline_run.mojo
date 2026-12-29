@@ -94,9 +94,9 @@ from core.admission_table import table_numbers
 from core.member_chain import (
     MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
     member_step_notices, member_steps_free, member_step_texts, member_step_answer, member_fit_answered,
-    member_fit_slotted, member_step_csr, member_fit_csr, member_step_writes_csr,
+    member_fit_slotted, member_step_csr, member_fit_csr, member_step_writes_csr, member_fit_sparse, member_step_entries,
 )
-from core.member_csr_x import CsrStep, member_csr_mark, member_documents_given
+from core.member_csr_x import CsrStep, csr_answer_asked, csr_slots_asked, member_csr_mark, member_documents_given
 from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_X_CSR, MEMBER_X_DOCUMENTS
 from core.sparse_admit import sparse_given
 from core.member_convert import member_convert
@@ -107,7 +107,9 @@ from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_handoffs_free, member_is_handoff, member_word_view,
 )
 from core.device_route import DEVICE_CPU  # audit w1042a: `execution_`, and this fit's own answer in a slot
-from core.member_device_io import member_handoff_free, member_handoff_home, member_handoff_put, member_slot_asked
+from core.member_device_io import (
+    member_handoff_free, member_handoff_home, member_handoff_put, member_slot_asked, member_slot_unmade,
+)
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: `pipe_y_on_device`
 from core.resident_upload_count import handoff_crossings_at, handoff_host_blocks_at
 from core.host_parallel import host_parallelize
@@ -337,11 +339,15 @@ struct PipeFit(Movable):
     var answer: MemberHandoff
     var counted: Bool
     var ran: List[Int32]
+    # audit w1108a: by place in the chain, each step before the last that hands its block on as a CSR, asked as it was
+    # fitted (`member_step_writes_csr`): the state's calls read it (`ChainStep.writes`) and ask nothing
+    var writes: List[Bool]
 
     def __init__(out self, plans: Int):
         self.answer = MemberHandoff()
         self.counted = False
         self.ran = List[Int32]()
+        self.writes = List[Bool]()
         self.own = List[Bool]()
         self.held = List[ResultArray]()
         self.unproven = False
@@ -548,7 +554,7 @@ def _final_operation(mask: Int, operation: Int) -> Int:
     return operation
 
 
-def _host_step_notices(chain: MemberChain, plans: List[MemberPlan], mut out: PipeFit) raises:
+def _host_step_notices(chain: MemberChain, mut out: PipeFit):
     """THE HOST STEPS of a chain on a GPU route (module note): for every fitted step that is handed a block or hands
     one on and lacks the device form of that operation, one MEMBER_NOTICE_HOST_STEP notice [step, operation], owned by
     the step (raised in its context). The last fitted step is named for its predict (a predictor) or its transform (a
@@ -568,9 +574,9 @@ def _host_step_notices(chain: MemberChain, plans: List[MemberPlan], mut out: Pip
             var at = chain.steps[i].plan
             var home = at < len(out.own) and out.own[at] and (m & MEMBER_FIT_OUTPUT_SLOT) == 0
             # (audit w1095a: a CSR stays on the device by its own rule, `ChainStep.csr_there`; it crossed unsaid)
-            # (lane w1108: a composition's by what its fit decided: one OUTPUTS question of such a step)
-            var leaves = (chain.steps[i].csr_there and chain.steps[i].fit_slot) if member_step_writes_csr(
-                chain.steps[i], plans[at], out.states[at]) else member_device_dst(m, MEMBER_OP_TRANSFORM)
+            # (lane w1108: a composition's by what its fit decided, `PipeFit.writes`)
+            var leaves = (chain.steps[i].csr_there and chain.steps[i].fit_slot) if out.writes[i] else (
+                member_device_dst(m, MEMBER_OP_TRANSFORM))
             if (home or not leaves
                     or (i > 0 and not member_device_x(m, MEMBER_OP_TRANSFORM))):
                 member_notice_add(found, MEMBER_NOTICE_HOST_STEP, s, Float64(MEMBER_OP_TRANSFORM))
@@ -710,7 +716,11 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
     try:
         if out.unproven:
             _prove_step(plan, at.mask, cur, fit, out)
-        if own and i < last:
+        if own and i < last and at.csr:
+            # (audit w1108a) its training output may be a CSR, which the next step reads: the fit says what it answered. It
+            # was one dense block. (A step with an output of its own and a sparse answer is a composition)
+            cur = member_fit_sparse(plan, fit, device and at.fit_slot and at.csr_there, csr, slots, held, chain.counts)
+        elif own and i < last:
             # lane w1027: that output left in a slot its fit makes, when the next step reads the block on the device and
             # this step's kind makes one (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT): `cur` is then the carrier's slot
             # (`slots`, freed when the fit returns) and `held` stays empty. Three tests, for a step that holds its own
@@ -734,6 +744,9 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
     _ = len(held_codes)
     _ = len(held_numbers)
     member_step_notices(plan, fit.state, at.plan, out.owner, out.notices)
+    var writes = i < last and member_step_writes_csr(at, plan, fit.state)
+    if i < last:
+        out.writes.append(writes)
     if i == last:
         if asked:
             if not own:  # (an earlier step's own answer is what makes this fit's not its transform)
@@ -744,6 +757,8 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
                                                      slots, chain.counts), slots, call, out)
         elif fit.fit_output != 0:
             call.out_cols = fit.out_cols
+            if sunk:
+                call.dst = fit.dst  # (as given, or the slot of a dense answer asked as a CSR in slots: `member_fit_sparse`)
         elif sunk:
             # fit_transform asked with no dst (its width is the fit's): the last step's transform of its training block
             var rows = MemberCall(plan.route, 0)
@@ -751,10 +766,19 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             comptime if texts:
                 rows.x_text = call.x_text
                 rows.x_text_info = call.x_text_info
-            call.out_cols = member_step_answer(plan, fit.state, at.mask, rows, call.result_sink)
+            # (audit w1108a) asked as a CSR: the entries the last step writes, where it writes them
+            call.out_cols = member_step_entries(plan, fit.state, at.mask, rows, call.dst, call.result_sink) if (
+                csr_answer_asked(call.dst)) else -1
+            if call.out_cols < 0 and not texts and csr_slots_asked(call.dst) and member_device_dst(at.mask, MEMBER_OP_TRANSFORM):
+                # a dense answer after all, left on the device as `asked` leaves one (`pipe_fit` hands it over)
+                call.dst = member_slot_unmade(cur.rows)
+                _answer_slot(member_step_through(plan, fit.state, at.mask, MEMBER_OP_TRANSFORM, cur, True, out.blocks, slots,
+                                                 chain.counts), slots, call, out)
+            elif call.out_cols < 0:
+                call.out_cols = member_step_answer(plan, fit.state, at.mask, rows, call.result_sink)
         return
     if own:
-        if len(held) > 0:  # (empty: `cur` is the slot the fit made, above)
+        if len(held) > 0:  # (empty: `cur` is what the fit left, above)
             cur = _held_block(held.pop(), out)
         member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         return
@@ -763,7 +787,7 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         cur = handed
         member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         return
-    if member_step_writes_csr(at, plan, fit.state):  # (its entries alone: one test a step that hands a block on)
+    if writes:  # (its entries alone)
         var rows = MemberCall(plan.route, 0)
         rows.x = cur
         comptime if texts:
@@ -813,7 +837,7 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
             pipe_x_into(call.x, call.dst)
             call.out_cols = call.x.cols
         if device:
-            _host_step_notices(chain, plans, out)
+            _host_step_notices(chain, out)
     except error:
         _ = member_handoffs_free(slots)
         member_steps_free(plans, out.states)
@@ -1039,7 +1063,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
     try:
         if texts and last > 0:
             var at = chain.steps[0]
-            if member_step_writes_csr(at, plans[at.plan], states[at.plan]):
+            if at.writes:
                 cur = member_step_csr(plans[at.plan], states[at.plan], at.mask, call,
                                       at.csr_there and (last_slot if last == 1 else (device and at.call_slot)), csr,
                                       chain.counts)
@@ -1051,7 +1075,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
             var at = chain.steps[i]
             # the next fitted step reads this block at its TRANSFORM, or (the last) at the call's operation
             var to_device = last_slot if i + 1 == last else (device and at.call_slot)
-            if member_step_writes_csr(at, plans[at.plan], states[at.plan]):  # (one test a step)
+            if at.writes:  # (one test a step: said once, when the state was fitted or loaded)
                 var rows = MemberCall(plans[at.plan].route, 0)
                 rows.x = cur
                 cur = member_step_csr(plans[at.plan], states[at.plan], at.mask, rows, at.csr_there and to_device, csr,

@@ -131,7 +131,7 @@ from core.member_host_params import (
     member_host_lend_specs, member_host_class, member_host_nested_param,
 )
 from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
-from core.member_host_door import member_host_held_csr  # a fit's own output that is a sparse matrix
+from core.member_host_door import member_host_held_csr, member_host_held_dst  # a fit's own output that is a sparse matrix
 from core.member_host_door import (  # lane thin2-core (item 3): the list form into the caller's dsts
     member_host_list_dst_sizes, member_host_call_list_dsts, member_host_list_attribute, member_host_list_sizes,
 )
@@ -2979,20 +2979,21 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     if (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0:
         var held = List[ResultArray]()
         call.fit_output = query
-        call.dst = MemberMatrix()
+        call.dst = member_host_held_dst(entry[].plan, query)
         call.result_sink = Int(MutPointer(to=held))
         try:
             member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
         finally:
             call.result_sink = 0  # the list is this frame's: never left named past the fit
-        if len(held) != 1:
+        call.dst = MemberMatrix()
+        if len(held) != 1 and len(held) != 4:
             raise Error("RuntimeError: mojolearn core: " + entry[].record.name + "'s fit kept no output for its fit "
                 + "output " + String(query))
-        var field = held.pop()
         # a composition whose transform is a sparse matrix (OneHotEncoder beside a TargetEncoder): so is its fit's answer,
-        # the nonzero entries of the rows its fit wrote. One compare for every other such kind
-        if member_host_held_csr(entry[].plan, entry[].record, query, entry[].state, field, kept):
+        # four fields or the nonzero entries of the rows its fit wrote. One compare for every other such kind
+        if member_host_held_csr(entry[].plan, entry[].record, query, entry[].state, held, kept):
             return
+        var field = held.pop()
         field.name = name^
         kept.append(field^)
         return

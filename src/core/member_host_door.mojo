@@ -271,6 +271,8 @@ from core.member_schema import schema_check_missing_none  # lane w6-core: a fit 
 from core.member_schema import schema_outputs_absent  # a method output's "when" on the call's finals
 from core.member_schema import _truthy  # the reader's truth of a value (sparse_output, dense_output)
 from core.member_abi import MEMBER_OUTPUTS_ENTRIES, member_call_of, member_outputs_of  # a Pipeline that ends in a CSR's writer
+from core.member_abi import MEMBER_OUTPUTS_ENTRIES_F32  # audit w1108a: a union's CSR in its answer's own type
+from core.member_csr_x import csr_own_dst
 from core.sparse_result import csr_values_as, dense_csr_result, sparse_csr_result  # a transform's rows as a CSR answer
 from core.sparse_result import held_result_csr  # a fit's own rows as one
 from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
@@ -3506,16 +3508,20 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         if plan.family == MEMBER_FAMILY_ENSEMBLE:
             var asked = member_call_of(plan, call.state)
             _ = member_outputs_of(plan, asked, operation)
-            if (asked.dst.dtype & MEMBER_OUTPUTS_ENTRIES) == 0:
+            var exact = (asked.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0
+            if not exact and (asked.dst.dtype & MEMBER_OUTPUTS_ENTRIES_F32) == 0:
                 _dense_as_csr(plan, record, operation, call, second, result)
                 return
             # (audit w1095a) a Pipeline whose last step writes its entries: they are the answer. Before: rows x columns
             # words, gigabytes for a vocabulary, searched for the entries the step had just written there
+            # (audit w1108a: a union with a float64 block, or a weighted one of another type, joins its entries in the
+            # answer's own type when a caller asks: `csr_own_dst`)
+            call.dst = MemberMatrix() if exact else csr_own_dst()
             call.result_sink = Int(MutPointer(to=result))
             _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
             call.result_sink = 0
-            if asked.out_dtype != MEMBER_F32 and asked.out_dtype != MEMBER_DTYPE_UNSAID:
-                csr_values_as(result, asked.out_dtype)
+            call.dst = MemberMatrix()
+            _csr_typed(result, asked.out_dtype)
             _csr_form(result)
             return
         # (lane w520-s4a) RandomTreesEmbedding knows each row's columns: its member appends the fields itself. So do
@@ -5394,17 +5400,47 @@ def _dense_as_csr_in[D: DType](plan: MemberPlan, record: MemberSchemaRecord, ope
     _csr_form(result)
 
 
-def member_host_held_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int, held: ResultArray,
-                         mut result: List[ResultArray]) raises -> Bool:
+def member_host_held_dst(plan: MemberPlan, operation: Int) -> MemberMatrix:
+    """The dst of a fit asked for the output it holds (MEMBER_FIT_OUTPUT_HELD), a caller's: a composition whose transform may
+    be a sparse matrix is asked its CSR, in the answer's own type (audit w1108a; core/member_csr_x.mojo `csr_own_dst`);
+    every other fit is given no dst. Two compares, once per such fit."""
+    if plan.family == MEMBER_FAMILY_ENSEMBLE and plan.answers_sparse and operation == MEMBER_OP_TRANSFORM:
+        return csr_own_dst()
+    return MemberMatrix()
+
+
+def member_host_held_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int,
+                         mut held: List[ResultArray], mut result: List[ResultArray]) raises -> Bool:
     """A FIT OUTPUT THE FIT HELD (core/member_abi.mojo MEMBER_FIT_OUTPUT_HELD) of a composition whose transform is a sparse
     matrix (`member_host_csr_asked`: a FeatureUnion or a ColumnTransformer with a OneHotEncoder beside a TargetEncoder, a
-    Pipeline that ends in an encoder after one): the nonzero entries of `held`, appended to `result` in the form its
-    transform answers. False, nothing appended, for every other. Once per such fit."""
+    Pipeline that ends in an encoder after one), appended to `result` in the form its transform answers: the CSR the fit
+    answered (`member_host_held_dst`), or the nonzero entries of the dense rows of one that writes no entries. False,
+    nothing taken, for every other. Once per such fit."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE or not member_host_csr_asked(plan, record, operation, state):
         return False
-    held_result_csr(held, result)
+    if len(held) == 4:
+        var asked = member_call_of(plan, state)
+        _ = member_outputs_of(plan, asked, operation)
+        _csr_typed(held, asked.out_dtype)
+        held.reverse()
+        for _ in range(4):  # small-loop(the four fields, moved in their order)
+            result.append(held.pop())
+    else:
+        held_result_csr(held[0], result)
     _csr_form(result)
     return True
+
+
+def _csr_typed(mut result: List[ResultArray], dtype: Int) raises:
+    """The values of a composition's CSR answer in the type its OUTPUTS said, where its member wrote exact float32 ones for
+    it. One name and one type test a field for an answer that has its type."""
+    if dtype == MEMBER_DTYPE_UNSAID:
+        return
+    for k in range(len(result)):  # small-loop(the answer's four fields)
+        if result[k].name == "data":
+            if result[k].dtype != dtype:
+                csr_values_as(result, dtype)
+            return
 
 
 def _csr_appended(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut result: List[ResultArray]) raises:

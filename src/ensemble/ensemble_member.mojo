@@ -466,11 +466,14 @@ from core.member_abi import MEMBER_LABELS_ANY
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD, member_dtype_bytes  # a fit's own training output (`_own_output`)
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.result_array import ResultArray
-from core.member_chain import member_fit_answered
+from core.member_chain import member_chain_settle, member_fit_answered
+from core.member_chain import STEP_ENTRIES  # audit w1108a: a union's own training rows as one CSR (`_union_answer`)
+from core.member_abi import MEMBER_OUTPUTS_ENTRIES
+from core.member_csr_x import csr_answer_asked, csr_own_asked, csr_slots_asked
 from core.member_abi import MEMBER_DEVICE_DST_CSR  # lane w1108: a union's and a Pipeline's sparse answer in slots
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1042: a union's own answer in a slot (`_union_answer_slot`)
 from core.member_chain import member_fit_slotted
-from core.member_device_io import member_handoff_adopt, member_handoff_free, member_slot_asked
+from core.member_device_io import member_handoff_adopt, member_handoff_free, member_slot_asked, member_slot_unmade
 from core.member_handed_dst import MemberMadeSlot
 from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: and a Pipeline on its y
@@ -3717,7 +3720,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var step_weights: MetaStepWeights
     var unscored: Bool
     # Lane w887, THE PIPELINE KIND: its steps as resolved nodes (ensemble/meta_pipeline_run.mojo `pipe_nodes`), made by
-    # NEW from the step words, the plans' routes and the masks, which no fit, import or set_params of the state changes
+    # NEW from the step words, the plans' routes and the masks, which no fit, import or set_params of the state changes; and
+    # what each fit or load says of the steps that may hand on a CSR (core/member_chain.mojo `ChainStep.writes`)
     var pipe_nodes: PipeNodes
     # Lane w550-a7, THE MORE KINDS (ensemble/meta_more_run.mojo): their fitted words (`more_words`: OutputCode's book and
     # constant columns, a chain's order and each output's labels, SelfTraining's iteration count and end, a threshold
@@ -3965,7 +3969,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV42", 42, "meta", _CHUNK, _INDEX_SPAN]  # V42 (audit w1095a: ChainStep.csr, csr_there, csr_fit, in EnsembleMemberSlot.pipe_nodes); V41 (audit w1092b's merge with the join: its own V40, EnsembleMemberSlot.pipe_label_values are float64 words, and the join's); V40 (the merge of lane w1086a2 with the join, both V39s at once: lane w1086a2's MemberChain.counts, in EnsembleMemberSlot.pipe_nodes, and MetaStepWeights.view_at, view_rows, in EnsembleMemberSlot.step_weights; the join's of 2026-12-28, a struct the slot holds changed layout with the fault fields' removal); V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV43", 43, "meta", _CHUNK, _INDEX_SPAN]  # V43 (audit w1108a: ChainStep.writes, in EnsembleMemberSlot.pipe_nodes); V42 (audit w1095a: ChainStep.csr, csr_there, csr_fit, in EnsembleMemberSlot.pipe_nodes); V41 (audit w1092b's merge with the join: its own V40, EnsembleMemberSlot.pipe_label_values are float64 words, and the join's); V40 (the merge of lane w1086a2 with the join, both V39s at once: lane w1086a2's MemberChain.counts, in EnsembleMemberSlot.pipe_nodes, and MetaStepWeights.view_at, view_rows, in EnsembleMemberSlot.step_weights; the join's of 2026-12-28, a struct the slot holds changed layout with the fault fields' removal); V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 # (the join's own line of the store, whose V39 is merged into V40 above; its history note as it stood:) V39 (2026-12-28: a struct the slot holds changed layout with the fault fields' removal); V38(audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
@@ -11685,6 +11689,8 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(held_codes)  # read by the steps' fits through those words
     _ = len(held_numbers)
     swap(slot[].states, made.states)
+    for i in range(len(made.writes)):  # small-loop(the steps before the last: what each hands on, for this state's calls)
+        slot[].pipe_nodes.chain.steps[i].writes = made.writes[i]
     for i in range(len(made.step_weights)):  # small-loop(the steps of a fit given weights: kept as its other blocks are)
         var column = List[Float32]()
         swap(column, made.step_weights[i])
@@ -11840,7 +11846,8 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
         fit.y = MemberMatrix(call[].y.data, call[].x.rows, 1, MEMBER_F32)
     member_fit_own(plan, fit)
     try:
-        if own and member_slot_asked(call[].dst) and (slot[].masks[code] & MEMBER_FIT_OUTPUT_SLOT) != 0:
+        if own and (slot[].masks[code] & MEMBER_FIT_OUTPUT_SLOT) != 0 and (
+                member_slot_asked(call[].dst) or _csr_keeps(slot, call)):
             # lane w1042: the union's own answer is asked for in a slot (`_union_answer_slot`), so the entry's stays in one,
             # the state's from here (`own_at`'s word) until the union has placed it (`_own_slots_free`)
             var made = List[MemberHandoff]()
@@ -11995,7 +12002,7 @@ def _call_union(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a " + _name(slot[].kind) + " member reads whole host views (no row or column index)")
     if not call[].dst.given():  # lane w1108: a sparse answer (every dense one is given its dst), in a result or in slots
-        union_transform_csr(slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
+        union_transform_csr(slot[].plans, slot[].masks, slot[].states, slot[].words, List[ResultArray](), List[Int](), call[])
         return
     if call[].x_text.rows > 0:  # lane w938a: a table with columns of texts
         union_transform[True](slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
@@ -12021,6 +12028,14 @@ def _union_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
                 return 0
             held = True
     return MEMBER_FIT_OUTPUT_SLOT if held else 0
+
+
+def _csr_keeps(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """A union's fit_transform asked as a CSR in slots (`_union_answer`) leaves its entries' own training outputs in slots
+    too: every entry works there (`_union_slot_bit`), so whatever the fit then decides, a CSR or dense rows, is made from
+    them on the device. Not of a table with columns of texts, whose dense answer is made on the host. A few compares an
+    entry, once per entry that holds its own output and once per answer."""
+    return csr_slots_asked(call[].dst) and call[].x_text.rows == 0 and _union_slot_bit(slot, call) != 0
 
 
 def _union_csr_bit(slot: _SlotPtr) -> Int:
@@ -12381,7 +12396,26 @@ def _union_answer(slot: _SlotPtr, call: _CallPtr) raises:
     """FeatureUnion / ColumnTransformer .fit_transform after the fit: the transform of the training rows, with what each
     entry's own fit answered in that entry's place (`_own_output`), into the caller's dst; or, given none (a width only
     the fit decides), as the one field of the caller's result list, in the dtype `transform` answers. The kept blocks go
-    with the call. Once per fit_transform."""
+    with the call. ASKED AS A CSR (audit w1108a; core/member_csr_x.mojo `csr_answer_asked`: a Pipeline whose next step reads
+    one, or a caller), and this fit's answer a sparse matrix: the entries' blocks joined as the transform joins them, their
+    own outputs among them; a dense answer all the same is a slot of rows where slots were asked and the entries work there,
+    else the one field. Once per fit_transform."""
+    if csr_answer_asked(call[].dst):
+        var said = MemberCall(call[].route, call[].state)
+        said.flags = MEMBER_OP_TRANSFORM
+        union_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, said)
+        if (said.dst.dtype & STEP_ENTRIES) != 0:
+            if (said.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0 and csr_own_asked(call[].dst):
+                call[].dst = MemberMatrix()  # (its float32 values are the answer's, whatever type the caller is given them in)
+            try:
+                union_transform_csr(slot[].plans, slot[].masks, slot[].states, slot[].words, slot[].own_blocks,
+                                    slot[].own_at, call[])
+            finally:
+                _own_slots_free(slot)
+                slot[].own_at = List[Int]()
+                slot[].own_blocks = List[ResultArray]()
+            return
+        call[].dst = member_slot_unmade(call[].x.rows) if _csr_keeps(slot, call) else MemberMatrix()
     if member_slot_asked(call[].dst):
         _union_answer_slot(slot, call)
         return
@@ -18100,6 +18134,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                           or (_rfe_kind(kind) and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL))
         if len(slot[].states) != len(slot[].plans) or (len(slot[].states) == 0 and not holds_none):
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member import needs its nested states")
+        if _pipe_kind(kind):
+            member_chain_settle(slot[].pipe_nodes.chain, slot[].plans, slot[].states)  # (which steps hand on a CSR)
         if _more_kind(kind):
             _import_more_done(slot, call)  # lane w550-a7: THE MORE KINDS (their units' class counts, their words)
             return
@@ -19179,7 +19215,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV42) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
+# (MojolearnEnsembleMemberStoreV43) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
 # table (MojolearnMemberStateTableV30), the split spec store (MojolearnMselSplitSpecStoreV3), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this

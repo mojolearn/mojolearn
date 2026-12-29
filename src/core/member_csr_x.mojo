@@ -28,7 +28,9 @@ from core.fold_x_word import fold_x_slot, fold_x_word
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.hostptr import f32_ptr, i32_ptr
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_U8, MEMBER_HOME_HANDOFF, MEMBER_X_CSR
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_U8, MEMBER_HOME_HANDOFF, MEMBER_HOME_HOST, MEMBER_X_CSR,
+)
 from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_input, member_handoff_new, member_handoff_part
 from core.prep_entry_table import xp_transport_call
 from core.request_words import request_int
@@ -274,6 +276,38 @@ struct CsrSlots(Movable):
 def csr_slots_asked(dst: MemberMatrix) -> Bool:
     """`dst` is `CsrSlots.dst`'s: the answer stays in slots. Three compares, once a transform that answers a CSR."""
     return dst.home == MEMBER_HOME_HANDOFF and dst.rows == 0 and dst.data > 0
+
+
+# A CSR ASKED OF A COMPOSITION IN HOST MEMORY (audit w1108a): a dst of no rows and no address beside a result list, whose
+# dtype word says the values' type. FORM_CSR: float32, for a step that reads one; `csr_own_dst`: the answer's own type, for a
+# caller. A TRANSFORM given neither answers float32 values; a FIT (`fit_output` TRANSFORM) given neither, one dense field.
+
+
+def csr_step_dst() -> MemberMatrix:
+    """The dst of a composition's fit_transform whose answer a next step reads as a CSR in host memory."""
+    var asked = MemberMatrix()
+    asked.dtype = FORM_CSR
+    return asked
+
+
+def csr_own_dst() -> MemberMatrix:
+    """The dst of a composition's transform or fit_transform whose CSR is a caller's, its values in the answer's own type.
+    (The plain dtype word: the door hands a member that much of a dst it was not given, `_out_open`.)"""
+    var asked = MemberMatrix()
+    asked.dtype = MEMBER_F64
+    return asked
+
+
+@always_inline
+def csr_own_asked(dst: MemberMatrix) -> Bool:
+    """`dst` is `csr_own_dst`'s. Three compares, once a call of a composition with a sparse answer."""
+    return dst.home == MEMBER_HOME_HOST and not dst.given() and dst.dtype == MEMBER_F64
+
+
+@always_inline
+def csr_answer_asked(dst: MemberMatrix) -> Bool:
+    """A composition's FIT is asked its fit_transform's CSR, in slots or in host memory. A few compares, once such a fit."""
+    return csr_slots_asked(dst) or csr_own_asked(dst) or (not dst.given() and dst.dtype == FORM_CSR)
 
 
 def csr_slots_made(route: DeviceRoute, dst: MemberMatrix, rows: Int, most: Int) raises -> List[Int]:

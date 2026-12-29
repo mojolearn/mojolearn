@@ -58,7 +58,8 @@ from core.member_abi import (
 from core.member_chain import member_step_dtype, member_step_width  # ONE BODY: what a fitted member's answer is
 from core.member_chain import STEP_ENTRIES, member_entries_said, member_step_csr, member_step_texts, member_step_through
 from core.csr_join import CsrPart, csr_dense_part, csr_join_host, csr_join_slots, csr_part, csr_slots_fields
-from core.member_csr_x import CsrSlots, CsrStep, csr_in_slots, csr_slots_asked
+from core.member_chain import member_step_answer  # an entry's rows in its own type
+from core.member_csr_x import CsrSlots, CsrStep, csr_in_slots, csr_own_asked, csr_slots_asked
 from core.member_convert import member_convert
 from core.sparse_result import dense_nonzeros  # a sparse block's stored entries
 from core.result_array import ResultArray  # an entry's own training output (`union_transform_held`)
@@ -853,13 +854,21 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
             src = Int(own[own_at[code]].data.unsafe_ptr())
         else:
             src = Int(blocks.outs[e].unsafe_ptr())
+        var numbers = List[Float64]()
+        if u.weights[e] != 1.0 and src_dtype != MEMBER_F32 and src_dtype != MEMBER_F64:
+            # (audit w1108a) integer codes with a weight are float64, as NumPy's product is: `_weighted` multiplies floating
+            # words in place, and read the integers' as such
+            numbers = List[Float64](length=max(n * k, 1), fill=0.0)
+            member_convert(src, src_dtype, k, Int(numbers.unsafe_ptr()), MEMBER_F64, n, k, False)
+            src = Int(numbers.unsafe_ptr())
+            src_dtype = MEMBER_F64
         _weighted(src, src_dtype, n * k, u.weights[e])
         # into a dense block of the dst's dtype, then each row's k words at the entry's offset
         var conv = List[Int64](length=max(n * k, 1), fill=Int64(0))
         member_convert(src, src_dtype, k, Int(conv.unsafe_ptr()), call.dst.dtype, n, k, False)
         _place_rows(Int(conv.unsafe_ptr()), call.dst.data, n, k, total, offset, out_bytes)
         _ = len(conv)
-        _ = len(weighted)
+        _ = len(weighted) + len(numbers)
         offset += k
     _ = len(blocks.outs)  # read by the placements above
     call.out_cols = total
@@ -872,25 +881,54 @@ struct UnionParts(Movable):
     var rows: List[CsrStep]
     var raised: List[CsrSlots]  # the CSRs made on the host, put up once for the join on the device
     var blocks: List[List[Float32]]
+    var wides: List[List[Float64]]  # integer rows as the float64 ones of a float64 answer
+    var answers: List[ResultArray]  # dense rows of another type than float32, as their member wrote them
     var slots: List[MemberHandoff]
     var cols: Int
     var homes: Bool  # one of them was made in host memory
+    var wide: Bool  # a part is float64 itself: the join is float64 (`union_transform_csr`, asked in its own type)
 
     def __init__(out self):
         self.parts = List[CsrPart]()
         self.rows = List[CsrStep]()
         self.raised = List[CsrSlots]()
         self.blocks = List[List[Float32]]()
+        self.wides = List[List[Float64]]()
+        self.answers = List[ResultArray]()
         self.slots = List[MemberHandoff]()
         self.cols = 0
         self.homes = False
+        self.wide = False
+
+    def dense(mut self, route: DeviceRoute, at: Int, dtype: Int, n: Int, k: Int, weight: Float64, own: Bool,
+              raise_up: Bool) raises:
+        """The n x k rows of `dtype` at the host address `at` as a part: float32 ones where they are, or put up once with
+        `raise_up`; others rounded to float32, or with `own` float64 (which holds an integer code exactly)."""
+        var address = at
+        var word = MEMBER_F32
+        if dtype != MEMBER_F32 and own:
+            self.wide = True
+            word = MEMBER_F64
+            if dtype != MEMBER_F64:
+                self.wides.append(List[Float64](length=max(n * k, 1), fill=0.0))
+                address = Int(self.wides[len(self.wides) - 1].unsafe_ptr())
+                member_convert(at, dtype, k, address, MEMBER_F64, n, k, False)
+        elif dtype != MEMBER_F32:
+            self.blocks.append(List[Float32](length=max(n * k, 1), fill=Float32(0.0)))
+            address = Int(self.blocks[len(self.blocks) - 1].unsafe_ptr())
+            member_convert(at, dtype, k, address, MEMBER_F32, n, k, False)
+        self.homes = True
+        if raise_up:  # (never beside `own`: a float64 join is the host's)
+            self.slots.append(member_handoff_put(route, address, n, k))
+            address = self.slots[len(self.slots) - 1].view().data
+        self.parts.append(csr_dense_part(address, k, weight, word))
 
 
 def _joins_entry(plan: MemberPlan, asked: MemberCall, weight: Float64) -> Bool:
-    """After its OUTPUTS ask: this entry's block, of float32 values, may be a part of a join that is the union's answer to a
-    caller. A dense block of another type is not (its own type is the answer's), nor is a sparse one of another type with a
-    weight, which scikit-learn multiplies in that type. (A next step reads float32: `union_outputs_fitted`, `rounds`.) A few
-    compares an entry."""
+    """After its OUTPUTS ask: this entry's block, of float32 values, may be a part of a float32 join that is the union's
+    answer to a caller. A dense block of another type is not (its own type is the answer's), nor is a sparse one of another
+    type with a weight, which scikit-learn multiplies in that type: those are joined in float64 for a caller
+    (`union_transform_csr`), in float32 for a next step (`union_outputs_fitted`, `rounds`). A few compares an entry."""
     if not member_said_sparse(plan, asked):
         return member_step_dtype(asked) == MEMBER_F32
     return member_entries_said(plan, asked) and (weight == 1.0 or member_step_dtype(asked) == MEMBER_F32)
@@ -907,14 +945,18 @@ def union_on_device(plans: List[MemberPlan]) -> Bool:
     return True
 
 
-def _union_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64], given: MemberCall,
-                 there: Bool, raise_up: Bool, mut held: UnionParts) raises:
+def _union_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
+                 answered: List[ResultArray], own_at: List[Int], given: MemberCall, there: Bool, raise_up: Bool, typed: Bool,
+                 mut held: UnionParts) raises:
     """Every entry's block of the rows of the call `given` (its X, dense host rows, a hand-off slot or documents, and the
     keys of a table's columns of texts), each made once, by its own transform: a sparse entry's entries alone
     (core/member_chain.mojo `member_step_csr`), a dense entry's rows. With `there` (`union_on_device`) each stays on the
     device where its member leaves it there; a block made on the host goes up once with `raise_up` (a join on the device
     follows), and a host X that several entries read on the device goes up once for all of them. The entries run one after
-    another, each one's work on every core or on the device."""
+    another, each one's work on every core or on the device. `answered`, `own_at` (audit w1108a; as `union_transform_held`'s,
+    empty lists for a transform): the rows an entry's own fit answered, in the transform's stead, a host block or a slot
+    (which only a union asked in slots holds: `there`). `typed` (never beside `there`): a block of another type than
+    float32 stays in it, and is weighed in float64."""
     var u = union_parse(words)
     var x = given.x
     var n = x.rows
@@ -931,6 +973,22 @@ def _union_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int], w
         var cols = union_columns(u, e, x.cols)
         if _entry_empty(u, e, cols, states):
             continue  # AN EMPTY SELECTION: no column
+        if code >= 0 and code < len(own_at) and own_at[code] != -1:
+            var kept = union_own_slot(own_at[code])
+            var width: Int
+            if kept >= 0:
+                var own = member_call_of(plans[code], states[code])
+                width = member_step_width(plans[code], own, MEMBER_OP_TRANSFORM)
+                if width > 0:
+                    held.parts.append(csr_dense_part(kept, width, u.weights[e]))
+            else:
+                ref block = answered[own_at[code]]
+                width = block.cols
+                if width > 0:
+                    held.dense(plans[code].route, Int(block.data.unsafe_ptr()), block.dtype, n, width, u.weights[e], typed,
+                               raise_up)
+            held.cols += width
+            continue
         var whole = u.sels[e] == UNION_SEL_ALL
         var keys = TableColumns()
         if texts:
@@ -971,7 +1029,22 @@ def _union_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int], w
         keys.lend(rows)  # (none for an entry of numbers)
         if member_said_sparse(plans[code], asked):
             var leaves = there and (masks[code] & MEMBER_DEVICE_DST_CSR) != 0
-            var block = member_step_csr(plans[code], states[code], masks[code], rows, leaves, held.rows).data
+            var wide = typed and member_step_dtype(asked) != MEMBER_F32
+            var block = member_step_csr(plans[code], states[code], masks[code], rows, leaves, held.rows, 0, wide).data
+            if wide:
+                # its values as float32 where its member writes them so (each is exact), or a composition's own float64 ones
+                var part = csr_part(block, k, u.weights[e])
+                ref fields = held.rows[len(held.rows) - 1].fields
+                if fields[0].dtype == MEMBER_F64:
+                    part.values = Int(fields[0].data.unsafe_ptr())
+                    part.word = MEMBER_F64
+                part.own = MEMBER_F64
+                held.parts.append(part)
+                held.wide = True
+                held.homes = True
+                held.cols += k
+                _ = keys.keyed  # lent to the entry's call above
+                continue
             if not csr_in_slots(block):
                 held.homes = True
                 if raise_up:
@@ -979,6 +1052,14 @@ def _union_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int], w
                     held.raised[len(held.raised) - 1].put(block, n)
                     block = held.raised[len(held.raised) - 1].address()
             held.parts.append(csr_part(block, k, u.weights[e]))
+        elif typed and member_step_dtype(asked) != MEMBER_F32:
+            var answer = List[ResultArray]()
+            _ = member_step_answer(plans[code], states[code], masks[code], rows, Int(MutPointer(to=answer)))
+            held.answers.append(answer.pop())  # (its words do not move with it)
+            ref block = held.answers[len(held.answers) - 1]
+            var at = Int(block.data.unsafe_ptr())
+            var dtype = block.dtype
+            held.dense(plans[code].route, at, dtype, n, k, u.weights[e], True, False)
         else:
             var dense: MemberMatrix
             if keys.keyed > 0:
@@ -1008,22 +1089,28 @@ def _joined_there(plans: List[MemberPlan], masks: List[Int]) -> Bool:
 
 
 def union_transform_csr(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
-                        mut call: MemberCall) raises:
+                        answered: List[ResultArray], own_at: List[Int], mut call: MemberCall) raises:
     """THE SPARSE ANSWER OF A UNION (lane w1108; where `union_outputs_fitted` said MEMBER_OUTPUTS_ENTRIES, _F32): the entries'
     blocks side by side as one CSR, never rows x columns words (core/csr_join.mojo). Asked in slots (core/member_csr_x.mojo
     `CsrSlots.dst`: a Pipeline whose next step reads a CSR on the device), it is joined on the device and stays there; else
     its four fields are the caller's result list's. Before: every entry's block was written dense, and the joined rows were
-    searched for the entries, or handed to the next step as they were. Once a call."""
+    searched for the entries, or handed to the next step as they were. Asked in its own type (`csr_own_dst`, audit w1108a: a
+    caller of a union with a float64 block, or a weighted sparse one of another type than float32), it is joined on the
+    host, whose float64 every column has, each block weighed in its own type as scikit-learn weighs it. `answered`,
+    `own_at`: the entries' own training outputs, of a fit_transform (`_union_parts`); empty for a transform. Once a call."""
     var slotted = csr_slots_asked(call.dst)
-    var there = union_on_device(plans) if slotted else _joined_there(plans, masks)
+    var typed = csr_own_asked(call.dst)
+    var there = union_on_device(plans) if slotted else (not typed and len(answered) == 0 and _joined_there(plans, masks))
     if call.dst.given() or (not slotted and call.result_sink == 0) or (slotted and not there):
         raise Error("TypeError: a FeatureUnion / ColumnTransformer member answers a sparse matrix in a result, or in slots "
                     + "of its own route's device")
     var held = UnionParts()
     var failure = String("")
     try:
-        _union_parts(plans, masks, states, words, call, there, there, held)
-        if not there:
+        _union_parts(plans, masks, states, words, answered, own_at, call, there, there, typed, held)
+        if held.wide:
+            csr_join_host[DType.float64](held.parts, call.x.rows, call.result_sink)
+        elif not there:
             csr_join_host(held.parts, call.x.rows, call.result_sink)
         elif len(held.parts) == 0 or call.x.rows < 1:  # (nothing to join: a matrix with no entry, as every step gives it)
             csr_join_host(List[CsrPart](), call.x.rows, call.result_sink)
@@ -1041,6 +1128,7 @@ def union_transform_csr(plans: List[MemberPlan], masks: List[Int], states: List[
         failure = String(error)
     var freed = member_handoffs_free(held.slots)  # every call that read a slot has returned
     _ = len(held.blocks) + len(held.rows) + len(held.raised)  # read through the parts' addresses above
+    _ = len(held.wides) + len(held.answers) + len(answered)
     if failure.byte_length() > 0:
         raise Error(failure)
     if freed.byte_length() > 0:
@@ -1061,7 +1149,8 @@ def _stored_in_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int
     var failure = String("")
     var stored = 0
     try:
-        _union_parts(plans, masks, states, words, call, union_on_device(plans), False, held)
+        _union_parts(plans, masks, states, words, List[ResultArray](), List[Int](), call, union_on_device(plans), False,
+                     False, held)
         for j in range(len(held.parts)):  # small-loop(the sparse entries)
             stored += held.parts[j].stored
     except error:
@@ -1091,7 +1180,8 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
     var total = 0
     var sparse = False  # an entry's block is a sparse matrix: scikit-learn's FeatureUnion then answers one
     var joins = True  # and every entry's block may be a part of its CSR (`union_transform_csr`)
-    var rounds = True  # ... of the CSR a step that reads float32 is handed: each block of another type rounded once
+    var rounds = True  # ... of the CSR a step that reads float32 is handed, each block of another type rounded to it and
+    # weighed in it, and of a caller's in float64
     var dtypes = List[Int]()
     for e in range(u.count()):  # small-loop(the entries)
         var code = u.codes[e]
