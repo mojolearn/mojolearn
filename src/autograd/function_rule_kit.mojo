@@ -658,6 +658,16 @@ struct RuleBuild(Movable):
         self.saved.append(len(self.forward.p.outs) - 1)
         return self.backward.input(self.forward.shapes[v], False)
 
+    def keep_whole_output(mut self, k: Int, dims: List[Int]) raises -> Int:
+        """Another visible output of the same call that holds WHOLE numbers (int32 words: a mask, a status, a count), as
+        their float values, for the backward (audit w1106a: a solver's own record of its active set). Converted in the
+        forward's program, once, so the backward's input is a float tensor like every other."""
+        var v = self.forward.output(self.n, k, dims)
+        var numbers = self.forward.values(v, True)
+        self.forward.answer(numbers)
+        self.saved.append(len(self.forward.p.outs) - 1)
+        return self.backward.input(self.forward.shapes[numbers], False)
+
     def keep_kept(mut self, dims: List[Int]) raises -> Int:
         """The function's kept output (lane w1026: an array the function made on its way and answered to this recording
         call alone, `RuleCall.kept`), of shape `dims`, for the backward: no second run of what made it."""

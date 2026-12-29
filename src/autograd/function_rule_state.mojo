@@ -113,6 +113,9 @@ comptime _FLIP = 189
 #: how the error of `_pull_call` begins where a function a statement calls has no derivative in what moves: the rule then
 #: answers "no rule", and the node is refused in words (autograd/function_rules_stated.mojo)
 comptime STATED_NO_RULE = "no derivative rule of "
+#: added to the number of an output `stated_open` is asked for: the output holds WHOLE numbers (int32 words: a solver's mask of
+#: active bounds, a status), read as their float values (audit w1106a). Below FN_TOKEN_NUMBER, above every output's number
+comptime STATED_WHOLE = 536870912
 
 
 struct StatedCall(Copyable, Movable):
@@ -368,7 +371,10 @@ def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int],
             s.given.append(r.keep_input(call.array_inputs[k]))
         s.answer = r.keep_answer()
         for k in range(len(outputs)):  # small-loop(the function's other outputs)
-            s.others.append(r.keep_output(outputs[k], dims[k]))
+            if outputs[k] >= STATED_WHOLE:
+                s.others.append(r.keep_whole_output(outputs[k] - STATED_WHOLE, dims[k]))
+            else:
+                s.others.append(r.keep_output(outputs[k], dims[k]))
         s.g = r.gradient()
         swap(s.p, r.backward)
     else:
@@ -376,7 +382,11 @@ def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int],
             s.given.append(call.array_inputs[k])
         s.answer = r.n
         for k in range(len(outputs)):  # small-loop(the function's other outputs)
-            s.others.append(r.guard.output(r.n, outputs[k], dims[k]))
+            if outputs[k] >= STATED_WHOLE:
+                var words = r.guard.output(r.n, outputs[k] - STATED_WHOLE, dims[k])
+                s.others.append(r.guard.values(words, True))
+            else:
+                s.others.append(r.guard.output(r.n, outputs[k], dims[k]))
         swap(s.p, r.guard)
         s.g = s.p.full(call.out_shape.dims(), Float32(1))
     for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)

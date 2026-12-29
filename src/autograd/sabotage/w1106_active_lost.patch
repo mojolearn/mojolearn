@@ -1,7 +1,7 @@
 diff --git a/autograd/function_rules_optima.mojo b/autograd/function_rules_optima.mojo
 --- a/autograd/function_rules_optima.mojo
 +++ b/autograd/function_rules_optima.mojo
-@@ -111,3 +111,3 @@
+@@ -148,3 +148,3 @@
      var n = s.p.dim(a, 1)
 -    var kept = s.p.mul(a, _across(s, free))
 +    var kept = a  # SABOTAGE w1106-active-lost (lane w1106): every unknown is free
