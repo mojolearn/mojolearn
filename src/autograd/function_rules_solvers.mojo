@@ -2217,10 +2217,11 @@ def fn_solver_words(name: String) -> String:
         return String(". Its rule serves loss='linear' without nan_policy='omit', and gradients with respect to xdata, "
                       + "ydata, sigma, bounds_lower and bounds_upper; the answer popt carries them")
     if name == "integrate.solve_ivp":
-        return String(". Its rule serves one state y0 without events, by every method (adjoint=None: the exact derivative "
+        return String(". Its rule serves one state y0, by every method (adjoint=None: the exact derivative "
                       + "of the steps of 'RK45', 'RK23', 'DOP853' and 'Radau', the continuous adjoint of 'BDF' and "
                       + "'LSODA'; adjoint='continuous': the continuous adjoint of any, with rtol and atol given as "
-                      + "numbers), and gradients with respect to y0, args, t_span and t_eval; the answer y carries them")
+                      + "numbers), and gradients with respect to y0, args, t_span and t_eval; the answer y carries them, "
+                      + "and with events, by the continuous adjoint, y at t_eval, t_events and y_events")
     if name == "integrate.odeint":
         return String(". Its rule serves the continuous adjoint, with rtol and atol given as numbers or None and "
                       + "without a band, tcrit, hmin, order limits or full_output, and gradients with respect to y0 and "

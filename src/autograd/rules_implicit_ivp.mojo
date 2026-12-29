@@ -79,13 +79,13 @@ solver's own interpolant: linear in the stage increments, so its seed reaches la
 times' own gradients and those of t_span are the explicit rule's, with Z in the place of h K.
 
 NOT SERVED BY A DISCRETE RULE: 'BDF' and 'LSODA' (the continuous adjoint is theirs; autograd/rules_adjoint_ivp.mojo WHY
-BDF AND LSODA HAVE NO DISCRETE ADJOINT HERE; adjoint='discrete' with either is refused in `_MULTISTEP_WORDS`). events: the
-event's time is found on the interpolant by a root finder, and its outputs are lists an event; no rule reads them (the
-implicit function theorem on the event function would give
-dt_e = -(dg/dy dy(t_e) + dg/dtheta dtheta) / (dg/dt + dg/dy f) with the same seeds as a requested time).
+BDF AND LSODA HAVE NO DISCRETE ADJOINT HERE; adjoint='discrete' with either is refused in `_MULTISTEP_WORDS`). A solve
+with events, of every method: the states at t_eval, the events' times and their states have the continuous adjoint
+(autograd/rules_adjoint_ivp.mojo EVENTS), and adjoint='discrete' has none.
 
 CARE: `fn_implicit_solver_rule` is two integer compares for every solver rule that is not solve_ivp's or odeint's, and
-four substring tests of the arguments for an explicit solve_ivp, once per node, output and set of shapes; nothing here runs per call or per element. A call that asks no gradient never enters this module, and
+five substring tests of the arguments for an explicit solve_ivp, once per node, output and set of shapes; nothing here
+runs per call or per element. A call that asks no gradient never enters this module, and
 the solver's own statements and bits are untouched. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import JsonDoc, JSON_OBJECT, json_parse, json_kind
 from core.verify_c import verify_c_function_find
@@ -96,7 +96,7 @@ from autograd.function_rules_solvers import (
     _made, _refuse_always, _program_of, _absent, _truth, _text_is, _named_only, _output_named, _inverse_of, _ROW_HEAD,
     _ROW_END, _ROW_START, _ROW_LENGTH, _POINT_WORDS, too_many_steps,
 )
-from autograd.rules_adjoint_ivp import ivp_adjoint_rule, odeint_adjoint_rule
+from autograd.rules_adjoint_ivp import ivp_adjoint_rule, ivp_event_rule, odeint_adjoint_rule
 
 comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant, and this call kept no step (an integration of no length, or a batch of states): there is no stage to read"
 comptime _MULTISTEP_WORDS = "a method that steps by a formula of several steps ('BDF', 'LSODA') changes the formula's order as it goes, so the derivative of their steps has no fixed form to replay and adjoint='discrete' has none for them: leave adjoint at None or ask adjoint='continuous', the adjoint equations integrated backward by the same method; the discrete adjoint is that of 'RK45', 'RK23', 'DOP853' and 'Radau'"
@@ -288,7 +288,8 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     var odeint = rule == FN_RULE_ODEINT
     if not odeint and (rule != FN_RULE_SOLVE_IVP
                        or (arguments.find("\"Radau\"") < 0 and arguments.find("\"BDF\"") < 0
-                           and arguments.find("\"LSODA\"") < 0 and arguments.find("\"adjoint\"") < 0)):
+                           and arguments.find("\"LSODA\"") < 0 and arguments.find("\"adjoint\"") < 0
+                           and arguments.find("\"events\"") < 0)):
         return fn_solver_rule(rule, call, r, arguments, extent)
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=max(arguments.byte_length(), 1))
@@ -303,7 +304,8 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     var multistep = _text_is(doc, root, "method", String("BDF")) or _text_is(doc, root, "method", String("LSODA"))
     var continuous = _text_is(doc, root, "adjoint", String("continuous"))
     var discrete = _text_is(doc, root, "adjoint", String("discrete"))
-    if not odeint and not continuous and not radau and not multistep:
+    var evented = not odeint and not _absent(doc, root, "events")
+    if not odeint and not continuous and not radau and not multistep and not evented:
         if not discrete and not _absent(doc, root, "adjoint"):
             return False  # (a word that names no adjoint; the function's own admission has refused it)
         return fn_solver_rule(rule, call, r, arguments, extent)  # (an explicit method's discrete adjoint)
@@ -316,6 +318,12 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     r.forward.tail = r.backward.tail.copy()
     if odeint:
         return odeint_adjoint_rule(call, r, doc, root)
+    if evented:  # audit w1100b: beside events every method has the continuous adjoint, and no other
+        if discrete:
+            return False
+        if call.output == _output_named(verify_c_function_find(call.name), String("y")):
+            return ivp_adjoint_rule(call, r, doc, root, asks)
+        return ivp_event_rule(call, r, doc, root, asks)
     if continuous or (multistep and not discrete):
         return ivp_adjoint_rule(call, r, doc, root, asks)
     if multistep:

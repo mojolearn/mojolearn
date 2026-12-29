@@ -472,9 +472,9 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     # reads the step's stages off its interpolant (autograd/rules_implicit_ivp.mojo), so such a call of one state keeps its
     # steps' rows as dense_output=True does and answers them under the kept field's name, with no `ts` (the rows' own heads
     # hold the times). No other caller sets the int: one compare for every other call, and nothing more is kept or made.
-    # Under adjoint='continuous' no rule reads a step (audit w1100b): none is kept
+    # Under adjoint='continuous', and beside events, no rule reads a step (audit w1100b): none is kept
     var keeps = (q[unsafe_offset=_I_KEPT] != 0 and q[unsafe_offset=_I_DENSE] == 0
-                 and q[unsafe_offset=_I_ADJOINT] != _ADJOINT_CONTINUOUS
+                 and q[unsafe_offset=_I_ADJOINT] != _ADJOINT_CONTINUOUS and q[unsafe_offset=_I_EVENTS] == 0
                  and q[unsafe_offset=_I_METHOD] == PK_METHOD_RADAU and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) == 1)
     var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, own, given, notices,
                              q[unsafe_offset=_I_DENSE] != 0 or keeps, held)
