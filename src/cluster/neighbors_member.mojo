@@ -1484,6 +1484,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].outputs = outputs
     if there:
         _kept_fit(slot, call)
+        if slot[].kept_y < 0 and outputs == 1:
+            _own_targets(slot)  # (host targets beside it, a fold's or a step's: nothing of this fit is borrowed)
     if fp:
         _fp_fit_rows(slot, call, estimator)  # the admitted rows, owned (sets points, rows, features, fp)
     if indexed:

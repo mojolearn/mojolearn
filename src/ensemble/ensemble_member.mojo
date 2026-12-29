@@ -468,6 +468,8 @@ from core.member_chain import member_fit_slotted
 from core.member_device_io import member_handoff_adopt, member_handoff_free, member_slot_asked
 from core.member_handed_dst import MemberMadeSlot
 from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
+from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: and a Pipeline on its y
+from ensemble.meta_pipeline_run import pipe_y_on_device
 from core.member_device_io import member_device_x, member_words_view
 from neighbors.handed_slot import HandedSlot
 from core.sparse_result import dense_result_take
@@ -11884,7 +11886,11 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         var first = slot[].pipe_nodes.chain.steps[0]
         if (member_device_x(first.mask, MEMBER_OP_FIT) and _on_route(slot, call, first.plan)
                 and (last == 0 or member_device_x(first.mask, MEMBER_OP_TRANSFORM))):
-            return MEMBER_DEVICE_X_FIT
+            # lane w1090: y beside it, for an estimator at the end that reads one there and steps before it that read none
+            # (ensemble/meta_pipeline_run.mojo `pipe_y_on_device`)
+            var reads = pipe_y_on_device(slot[].pipe_nodes, kind == META_PIPE_CLASSIFIER) and _on_route(
+                slot, call, slot[].pipe_nodes.chain.steps[last].plan)
+            return MEMBER_DEVICE_X_FIT | (MEMBER_DEVICE_Y_FIT if reads else 0)
         return 0
     if _union_kind(kind):
         # (and its transform on the device too, both ways: a fit_transform joins the entries' answers from the same slot)
