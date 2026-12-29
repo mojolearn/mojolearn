@@ -273,6 +273,8 @@ from core.member_handed_y import handed_labels, handed_targets
 from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
 from core.member_abi import MEMBER_DEVICE_W_FIT
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_PLS  # lane w1090c: several targets in a slot (`_y_wide`)
+from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE  # lane w1090e: KernelRidge's too
+from core.msel_split_words import msel_spec_stratified  # lane w1090e: `_y_stays`, a splitter that reads the labels
 from core.member_predict_dst import MemberLeft
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
@@ -1783,13 +1785,15 @@ def _y_wide(family: Int) -> Bool:
     forests' (ensemble/mojolearn_rf_multi_run.mojo; lane w1090e, asked by lane w1090d's audit). A k-NN or radius estimator
     and the SGD-like entries read one column there, so the bit alone does not say it. A few compares, once a fit given a
     y in a slot."""
+    # (lane w1090e, asked by lane w1090f: RidgeCV's rows x targets, x_linear/xlinear_member.mojo `_targets`, and
+    # KernelRidge's, kernel_methods/kernel_ridge_member.mojo `_fit`)
     return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
             or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
-            or family == MEMBER_FAMILY_TREE)
+            or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE)
 
 
 def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
-             partial: Bool, wide: Bool) -> Bool:
+             partial: Bool, wide: Bool, rows_split: Bool = False) -> Bool:
     """Whether this fit takes a y in a hand-off slot where it lies (lane w1090): its kind reads one, and y is one column of
     plain class labels (`plain`: no indicator, no label a step) or of targets, read by nothing on the host. The forms the
     core reads here (labels of a transformer, an unlabeled marker, class codes given with their count, a held-out set's
@@ -1800,8 +1804,15 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
             or call.y.cols < 1 or call.eval_y.given()
             or call.x.home != MEMBER_HOME_HANDOFF or record.y_raw or record.index < 0 or e.y_by_param >= 0
             or (record.mask & (MEMBER_Y_AS_GIVEN | MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0
-            or len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0):
+            ):
         return False
+    # the splits of a fit given a splitter or folds are drawn from a host y (model_selection/msel_member_splits.mojo
+    # `msel_call_sides`). `rows_split` (lane w1090e, asked by lane w1090f): the family reads y in a slot under splits
+    # that read the rows alone, the caller's folds or a splitter that does not stratify (the x_linear CV kinds); a
+    # stratifying splitter's plan is drawn from host labels for every family
+    if len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0:
+        if not rows_split or (len(record.fold_test_ends) == 0 and msel_spec_stratified(record.cv_spec[0].kind)):
+            return False
     if labels:
         return plain and not e.unlabeled
     return call.classes == 0
@@ -2036,7 +2047,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
     if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial,
-                                _y_wide(plan.family)):
+                                _y_wide(plan.family), plan.family == MEMBER_FAMILY_XLINEAR):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)

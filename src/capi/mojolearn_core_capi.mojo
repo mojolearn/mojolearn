@@ -10167,6 +10167,11 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     MEMBER_DEVICE_* bits are route-exact: naive Bayes and the discriminants answer them only where the image's
     programs read their device store), so the count each fit of identity.w1090.supervised-fits-transfers reports on
     an Apple library is read off the first run, not written here: the clause goes with that run (needs.txt E).
+    THE FLIP (lane w1090e): the clause no longer holds a supervised family's FIT back on Metal. Its fit is asked of its
+    kind as on every column (the MEMBER_DEVICE_* bits below, route-exact, and `member_handoff_route`), so an Apple session
+    lends X, y and the weights to the kinds that answer them there and brings home what the others read on the host. A
+    column that lacks nothing lends as the others do; the counts of the transfers lanes on an Apple library are recorded
+    by the run of ~/mojolearn-evidence/w1090/needs.txt section G. Their predictions on Metal stay with the clause.
     Bit 4: a fit's sparse keyword array that the schema declares read on the device (`_array_read_there`).
     Bit 8 (lane w1090c): a fit's sample weights, for a kind that reads them in a slot (MEMBER_DEVICE_W_FIT).
     Published for a Session's estimator nodes only, never exported."""
@@ -10181,7 +10186,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                     or entry[].record.pending != 0
                     or len(entry[].record.devices) > 0
                     or (entry[].plan.route.vendor == VENDOR_METAL and family != MEMBER_FAMILY_SCALER
-                        and family != MEMBER_FAMILY_SPECTRAL and not entry[].record.precomputed)):
+                        and family != MEMBER_FAMILY_SPECTRAL and not entry[].record.precomputed
+                        and not (fits and _supervised_reads(family)))):
                 return CAPI_OK
             # lane w1025: an n x n matrix ('precomputed') is read where it lies by the spectral estimators (fit, predict)
             # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS and AffinityPropagation,
