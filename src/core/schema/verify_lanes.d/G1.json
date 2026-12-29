@@ -1299,7 +1299,7 @@
   {"lane": "identity.spectral-embedding.unnormalized", "old_case": "tools/identity_break.py:spectral-embedding", "profile": "identity",
    "note": "manifold.spectral_embedding with the unnormalized Laplacian (norm_laplacian=False) and the trivial eigenvector kept (drop_first=False), rbf affinity, two components, seed 0; the 3.0 block first so the tamper moves a normal word.",
    "function": "manifold.spectral_embedding", "values": [{"key": "n_components", "kind": "int", "integer": 2}, {"key": "affinity", "kind": "str", "text": "rbf"}, {"key": "random_state", "kind": "int", "integer": 0}, {"key": "norm_laplacian", "kind": "bool", "integer": 0}, {"key": "drop_first", "kind": "bool", "integer": 0}],
-   "arrays": [{"key": "A", "dtype": "F32", "rows": 12, "cols": 2, "data": [3.0, 3.0, 3.1, 3.2, 3.2, 3.1, 3.3, 3.3, 3.1, 3.4, 3.4, 3.0, 0.0, 0.0, 0.1, 0.2, 0.2, 0.1, 0.3, 0.3, 0.1, 0.4, 0.4, 0.0]}]},
+   "arrays": [{"key": "adjacency", "dtype": "F32", "rows": 12, "cols": 2, "data": [3.0, 3.0, 3.1, 3.2, 3.2, 3.1, 3.3, 3.3, 3.1, 3.4, 3.4, 3.0, 0.0, 0.0, 0.1, 0.2, 0.2, 0.1, 0.3, 0.3, 0.1, 0.4, 0.4, 0.0]}]},
   {"lane": "identity.hf-tokenizer.llama3", "old_case": "tools/identity_break.py:hf-tokenizer", "profile": "identity",
    "note": "models.tokenizer.pretokenize pattern 'llama3' (digit runs cut in groups of at most three, a punctuation prefix joined to a word) on '/Hello 12345 world'; the existing lane runs gpt2.",
    "function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "llama3"}],

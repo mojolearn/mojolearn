@@ -39,12 +39,13 @@ Z_test = scaler.transform(X_test)
 
 ## Categories and missing values
 
-`OneHotEncoder` encodes numeric category codes as one-hot columns and returns a dense float32 array.
+`OneHotEncoder` encodes categories as one-hot columns. It returns a sparse CSR matrix, as in scikit-learn;
+`sparse_output=False` returns a dense float32 array.
 `SimpleImputer` fills missing values with a per-column statistic.
 
 ```python
 codes = np.array([[0.0, 1.0], [1.0, 1.0], [2.0, 0.0]], dtype=np.float32)
-onehot = mojolearn.OneHotEncoder(drop="first").fit_transform(codes)
+onehot = mojolearn.OneHotEncoder(drop="first", sparse_output=False).fit_transform(codes)
 
 gaps = np.array([[1.0, np.nan], [3.0, 4.0], [np.nan, 8.0]], dtype=np.float32)
 filled = mojolearn.SimpleImputer(strategy="median").fit_transform(gaps)

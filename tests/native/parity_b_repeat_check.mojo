@@ -85,6 +85,8 @@ def _run_prep() raises -> List[List[Float64]]:
             kw.put_int(String("n_quantiles"), 50)
         elif k == 4 or k == 5:
             data = c.copy()
+            if k == 4:
+                kw.put_bool(String("sparse_output"), False)
         elif k == 6:
             data = xn.copy()
         elif k == 7:

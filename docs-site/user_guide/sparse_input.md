@@ -49,7 +49,7 @@ copied when the form already fits.
   and `cross_val_score`, `cross_validate`, `cross_val_predict`, `validation_curve`, `learning_curve` and
   `permutation_test_score` of them, take a sparse X and draw its folds' rows sparse. A `Pipeline` takes one where its
   first step is one of the three or `TfidfTransformer`, and hands the three a sparse block from `CountVectorizer`,
-  `TfidfVectorizer`, `HashingVectorizer`, `TfidfTransformer`, `OneHotEncoder(sparse_output=True)`,
+  `TfidfVectorizer`, `HashingVectorizer`, `TfidfTransformer`, `OneHotEncoder`,
   `SplineTransformer(sparse_output=True)` and `MissingIndicator(sparse=True)`.
 - **Made dense once:** the other linear models (`LinearRegression`, `Ridge`, `RidgeClassifier`, `Lasso`, `ElasticNet` and their multi-task and cross-validated forms, the `SGD`
   estimators, `Perceptron`, the passive-aggressive models, `PoissonRegressor`, `GammaRegressor`,

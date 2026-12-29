@@ -407,9 +407,9 @@ def _saved_program() raises:
         var r = Int(w[0])
         _ = s.mul(w, input=Optional[Int](r), other=Optional[Int](r))
         var sq = Int(w[0])
-        _ = s.sum(w, x=Optional[Int](sq))
+        _ = s.sum(w, input=Optional[Int](sq))
         var total = Int(w[0])
-        _ = s.scale(w, x=Optional[Int](total), factor=Optional[Float64](-0.5))
+        _ = s.scale(w, input=Optional[Int](total), factor=Optional[Float64](-0.5))
         var logp = Int(w[0])
         var ins: List[Int64] = [Int64(x)]
         var outs: List[Int64] = [Int64(logp)]

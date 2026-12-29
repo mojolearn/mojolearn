@@ -1572,7 +1572,7 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         fs.append(_sor_dropout_p(a, 11, name))
         return code
     if code == SOR_POS_ENC:
-        hs.append(a.integer(0, "x", 1))
+        hs.append(a.integer(0, "input", 1))
         ints.append(a.flag(2, "training"))
         a.draw_words(3, "counter", draws, ints)
         fs.append(_sor_dropout_p(a, 1, "positional_encoding"))
@@ -1654,7 +1654,7 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         hs.append(a.integer(5, "D", 1))
         return code
     if code == SOR_SSD_SCAN:
-        hs.append(a.integer(0, "x", 1))
+        hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(1, "dt", 1))
         hs.append(a.integer(2, "A_log", 1))
         hs.append(a.integer(3, "D", 1))
@@ -1975,28 +1975,28 @@ def tns_admit[E: Exec & Movable & Deinitable](
     if op == _SOP_TNS_SLICE:
         var start = 0 if a.nil(2) else a.integer(2, "start")
         var stop = _PAST_END if a.nil(3) else a.integer(3, "stop")
-        sink.put_int(0, "result", tns_slice(s, a.integer(0, "x", 1), _dim_required(a, 1, 5, "slice"), start, stop,
+        sink.put_int(0, "result", tns_slice(s, a.integer(0, "input", 1), _dim_required(a, 1, 5, "slice"), start, stop,
                                             a.integer(4, "step")))
         return
     if op == _SOP_TNS_INDEX_SELECT:
-        sink.put_int(0, "result", tns_index_select(s, a.integer(0, "x", 1), a.integer(1, "dim"),
+        sink.put_int(0, "result", tns_index_select(s, a.integer(0, "input", 1), a.integer(1, "dim"),
                                                    a.integer(2, "index", 1)))
         return
     if op == _SOP_TNS_ROLL:
-        sink.put_int(0, "result", tns_roll(s, a.integer(0, "x", 1), a.ints(1, "shifts"), a.axes(2)))
+        sink.put_int(0, "result", tns_roll(s, a.integer(0, "input", 1), a.ints(1, "shifts"), a.axes(2)))
         return
     if op == _SOP_TNS_TILE:
-        sink.put_int(0, "result", tns_tile(s, a.integer(0, "x", 1), a.ints(1, "reps")))
+        sink.put_int(0, "result", tns_tile(s, a.integer(0, "input", 1), a.ints(1, "reps")))
         return
     if op == _SOP_TNS_REPEAT_INTERLEAVE:
-        sink.put_int(0, "result", tns_repeat_interleave(s, a.integer(0, "x", 1), a.integer(1, "repeats"),
+        sink.put_int(0, "result", tns_repeat_interleave(s, a.integer(0, "input", 1), a.integer(1, "repeats"),
                                                         a.integer(2, "dim")))
         return
     if op == _SOP_TNS_TRIL or op == _SOP_TNS_TRIU:
-        sink.put_int(0, "result", tns_tri(s, a.integer(0, "x", 1), a.integer(1, "diagonal"), op == _SOP_TNS_TRIU))
+        sink.put_int(0, "result", tns_tri(s, a.integer(0, "input", 1), a.integer(1, "diagonal"), op == _SOP_TNS_TRIU))
         return
     if op == _SOP_TNS_MASKED_FILL:
-        sink.put_int(0, "result", tns_masked_fill(s, a.integer(0, "x", 1), a.integer(1, "mask", 1),
+        sink.put_int(0, "result", tns_masked_fill(s, a.integer(0, "input", 1), a.integer(1, "mask", 1),
                                                   _tns_real(a, 2, "value")))
         return
     if op == _SOP_TNS_CLAMP:
@@ -2004,7 +2004,7 @@ def tns_admit[E: Exec & Movable & Deinitable](
         # session (its INT id) or a NUMBER (a FLOAT / BOOL value), told apart by the value's kind once per call. Number
         # bounds (or None) run the one clip body (tns_clamp_numbers: x's shape, torch's min > max rule); a tensor bound
         # the elementwise maximum / minimum (tns_clamp), a number beside it a constant of x's rank
-        var x = a.integer(0, "x", 1)
+        var x = a.integer(0, "input", 1)
         if a.nil(1) and a.nil(2):
             raise Error("ValueError: clamp: give min, max or both (a tensor of this session or a number)")
         var lo_tensor = (not a.nil(1)) and a.is_int(1)
@@ -2028,7 +2028,7 @@ def tns_admit[E: Exec & Movable & Deinitable](
         return
     if op == _SOP_TNS_MIN:
         # lane w642b (N6): torch's dim / keepdim, NumPy's axis (3) / keepdims (4) their aliases
-        sink.put_int(0, "result", tns_min(s, a.integer(0, "x", 1), a.axes(a.alias(1, 3, "dim", "axis")),
+        sink.put_int(0, "result", tns_min(s, a.integer(0, "input", 1), a.axes(a.alias(1, 3, "dim", "axis")),
                                           _tns_keep(a, a.alias(2, 4, "keepdim", "keepdims"))))
         return
     if op == _SOP_TNS_ARGMIN:
@@ -2043,13 +2043,13 @@ def tns_admit[E: Exec & Movable & Deinitable](
         return
     if op == _SOP_TNS_VAR or op == _SOP_TNS_STD:
         # lane w642b (N6): dim (1) / keepdim (3), NumPy's axis (4) / keepdims (5) their aliases
-        sink.put_int(0, "result", tns_var(s, a.integer(0, "x", 1), a.axes(a.alias(1, 4, "dim", "axis")),
+        sink.put_int(0, "result", tns_var(s, a.integer(0, "input", 1), a.axes(a.alias(1, 4, "dim", "axis")),
                                           a.integer(2, "correction"),
                                           _tns_keep(a, a.alias(3, 5, "keepdim", "keepdims")), op == _SOP_TNS_STD))
         return
     if op == _SOP_TNS_SORT or op == _SOP_TNS_ARGSORT:
         # lane w642b (N6): torch.sort(input, dim=-1, descending=False), NumPy's axis (3) the alias of dim
-        var r = tns_sort(s, a.integer(0, "x", 1), _dim_or(a, 1, 3, -1), a.flag(2, "descending") == 1)
+        var r = tns_sort(s, a.integer(0, "input", 1), _dim_or(a, 1, 3, -1), a.flag(2, "descending") == 1)
         if op == _SOP_TNS_ARGSORT:
             sink.put_int(0, "result", r[1])
             return
@@ -2059,23 +2059,23 @@ def tns_admit[E: Exec & Movable & Deinitable](
     if op == _SOP_TNS_CUMPROD or op == _SOP_TNS_CUMMAX or op == _SOP_TNS_CUMMIN:
         var kind = TNS_CUMPROD if op == _SOP_TNS_CUMPROD else (TNS_CUMMAX if op == _SOP_TNS_CUMMAX else TNS_CUMMIN)
         # lane w642b (N6): torch's required dim, NumPy's axis (3) its alias
-        sink.put_int(0, "result", tns_cumulative(s, a.integer(0, "x", 1), _dim_required(a, 1, 3, "a cumulative operation"), kind,
+        sink.put_int(0, "result", tns_cumulative(s, a.integer(0, "input", 1), _dim_required(a, 1, 3, "a cumulative operation"), kind,
                                                  a.flag(2, "reverse") == 1))
         return
     if op == _SOP_TNS_SCATTER or op == _SOP_TNS_SCATTER_REDUCE:
         var plain = op == _SOP_TNS_SCATTER
         var include_self = True if plain else a.flag(5, "include_self") == 1
-        sink.put_int(0, "result", tns_scatter(s, a.integer(0, "x", 1), a.integer(1, "dim"), a.integer(2, "index", 1),
+        sink.put_int(0, "result", tns_scatter(s, a.integer(0, "input", 1), a.integer(1, "dim"), a.integer(2, "index", 1),
                                               a.integer(3, "src", 1), _tns_scatter_reduce(a, 4, plain), include_self))
         return
     if op == _SOP_TNS_NEG:
-        sink.put_int(0, "result", tns_neg(s, a.integer(0, "x", 1)))
+        sink.put_int(0, "result", tns_neg(s, a.integer(0, "input", 1)))
         return
     if op == _SOP_TNS_SQUARE:
-        sink.put_int(0, "result", tns_square(s, a.integer(0, "x", 1)))
+        sink.put_int(0, "result", tns_square(s, a.integer(0, "input", 1)))
         return
     if op == _SOP_TNS_RSQRT:
-        sink.put_int(0, "result", tns_rsqrt(s, a.integer(0, "x", 1)))
+        sink.put_int(0, "result", tns_rsqrt(s, a.integer(0, "input", 1)))
         return
     if op == _SOP_TNS_OUTER:
         sink.put_int(0, "result", tns_outer(s, a.integer(0, "a", 1), a.integer(1, "b", 1)))
@@ -2834,7 +2834,7 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         code = OPS_SCATTER_ADD
         if not a.is_int(2):
             raise Error("TypeError: scatter_add: index must be an integer tensor made with Session.ids")
-        hs.append(a.integer(0, "x", 1))
+        hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(2, "index", 1))
         hs.append(a.integer(3, "src", 1))
         ints.append(a.integer(1, "dim"))
@@ -2923,7 +2923,7 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         ints.append(a.integer(1, "max_length"))
     elif op == _SOP_TOPK:
         # ops door:1829: the indices (181), then the values as gather(x, axis, indices) (182)
-        var tx = a.integer(0, "x", 1)
+        var tx = a.integer(0, "input", 1)
         var tk = a.integer(1, "k", 1)
         # lane w642b (N6): torch.topk(input, k, dim=-1, ...), NumPy's axis (5) the alias of dim
         var taxis = _dim_or(a, 2, 5, -1)
@@ -2945,7 +2945,7 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         code = OPS_GATHER_AXIS
         if not a.is_int(2):
             raise Error("TypeError: gather: index must be an integer tensor made with Session.ids")
-        hs.append(a.integer(0, "x", 1))
+        hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(2, "index", 1))
         # lane w642b (N6): torch.gather(input, dim, index), NumPy's axis (3) the alias of dim
         ints.append(_dim_required(a, 1, 3, "gather"))
@@ -2959,7 +2959,7 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             # lane w647 (row 14): the refusal names the supported form (torch also takes a tuple of dims)
             raise Error("TypeError: logsumexp: dim must be one integer (a tuple of dims is not served: reshape the "
                         + "dims into one, or reduce one dim at a time)")
-        hs.append(a.integer(0, "x", 1))
+        hs.append(a.integer(0, "input", 1))
         ints.append(a.integer(l_at, "dim"))
         ints.append(Int(a.truthy(a.alias(2, 4, "keepdim", "keepdims"))))
     elif op >= _SOP_SOR_FIRST and op <= _SOP_SOR_LAST:
@@ -2969,7 +2969,7 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             code = _spf_unpack(op, a, hs, ints, fs, s.draws)
         elif op == _SOP_FLIP:
             code = OPS_FLIP
-            hs.append(a.integer(0, "x", 1))
+            hs.append(a.integer(0, "input", 1))
             _append(ints, a.ints(1, "dims"))
         elif op >= _SOP_GNN_FIRST and op <= _SOP_GNN_LAST:
             code = gnn_admit(op, a, hs, ints, fs, s.draws)

@@ -135,6 +135,7 @@ def test_the_schema_s_check_writes_the_record():
     (changed(0, signature=["x", "word"]), "its fit requires ['y']"),
     (changed(0, signature=["x", "y", "word", "z"]), "its arguments ['z'] go nowhere"),
     (changed(0, colour="red"), "unknown keys ['colour']"),
+    (changed(0, signature=["x", "word", "y", "*", "device"]), "w object Curve: its required argument y stands after word"),
     (changed(0, method=0, function="nothing"), "calls nothing"),
     (changed(0, method=0, names={"x": "z"}), "takes no ['x']"),
     (changed(0, method=0, signature=["order"], names={}), "requires ['t']"),
@@ -187,6 +188,31 @@ def test_the_plan_reads_the_records_once_for_every_language():
     # a language that does not offer one of the functions has neither object
     assert plan.objects(functions[:2]) == []
     assert plan.object_rules(curve["defaults"]) == [("word", [(True, None)])]
+
+
+def test_what_the_fit_answers_is_not_asked_of_the_caller():
+    """A spline's degree k: the fit has a default for it and answers it, and the evaluation needs it. The constructor
+    takes it as the fit does (UnivariateSpline(x, y)); required after w=None it was no Python at all."""
+    fit = {"arrays": [{"name": "x"}, {"name": "w", "optional": True}], "params": [{"name": "k", "default": 3}]}
+    at = {"arrays": [{"name": "at"}], "params": [{"name": "k", "required": True}, {"name": "s", "required": True}]}
+    row = {"module": "m", "name": "Curve", "fit": fit, "keeps": [("k", False)],
+           "kind": {"methods": [{"held": ["k", "s"], "function": at}]}}
+    assert plan.object_spec(row, "k") == (False, {"name": "k", "default": 3})
+    assert plan.object_spec(row, "s") == (False, {"name": "s", "required": True})
+    assert plan.object_spec(dict(row, keeps=[]), "k")[1]["required"]  # (held only when given: the caller's to give)
+
+
+def test_a_held_value_the_fit_does_not_answer_is_required_in_its_place():
+    """The curve holds the caller's k, its fit answering c and rows alone: at needs k, which then stands after word's
+    default. By name alone (after "*") it is no positional order."""
+    outputs = [{"name": "c", "dtype": "F64"}, {"name": "rows", "dtype": "I64"}]
+    for signature, refused in ((["x", "y", "word", "k", "*", "device"], True), (["x", "y", "k", "word", "*", "device"], False),
+                               (["x", "y", "word", "*", "k", "device"], False)):
+        gen, functions = Gen(), module()
+        functions[0]["outputs"] = outputs
+        row = dict(ROWS[0], signature=signature, keeps=["c", "rows"], methods=ROWS[0]["methods"][:1])
+        fn.attach_objects(gen, functions, "m", [copy.deepcopy(row)], "w")
+        assert any("its required argument k stands after word" in p for p in gen.problems) == refused, gen.problems
 
 
 def test_the_mojo_structs():

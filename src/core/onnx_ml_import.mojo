@@ -1747,6 +1747,7 @@ def _onehot_load(buf: Span[UInt8, _], g: RawGraph, n: RawNode, expected: String)
     var load = ArchiveLoad(String("OneHotEncoder"))
     load.mode = -1  # the library's own (the file carries none)
     load.put(String("handle_unknown"), archive_value_text(String("ignore") if zeros == 1 else String("error")))
+    load.put(String("sparse_output"), archive_value_bool(False))  # (ONNX's operator answers a dense tensor)
     var scalars: List[Float64] = [Float64(d), Float64(k)]  # [n_features_in_, the widest column's category count]
     var block = List[Float64](capacity=d * k)
     var sizes = List[Float64](capacity=d)

@@ -1,0 +1,22 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -5260,5 +5260,5 @@
+             or record.kind == PREP_KIND_IMPUTER)):
+         return False
+     # (what sparse_output is when it is not given, scikit-learn's: True for the one-hot encoder and the trees' embedding)
+-    return _sparse_output_asked(record, record.named() and (
++    return _sparse_output_asked(record, record.fitted and not record.fitted and (  # SABOTAGE w1104a-sparse-output-default-dense: False when it is not given
+         plan.family == MEMBER_FAMILY_EXTRA_TREES or record.kind == PREP_KIND_ONEHOT))
+diff --git a/ensemble/meta_admit.mojo b/ensemble/meta_admit.mojo
+--- a/ensemble/meta_admit.mojo
++++ b/ensemble/meta_admit.mojo
+@@ -343,7 +343,7 @@
+     if name == "TfidfTransformer" or name == "CountVectorizer" or name == "TfidfVectorizer" or name == "HashingVectorizer":
+         plan.answers_sparse = True  # (whatever its parameters, as scikit-learn's)
+     if name == "OneHotEncoder" or name == "RandomTreesEmbedding":
+-        plan.answers_sparse = True  # (sparse_output's default; the value, where given, is read below)
++        plan.answers_sparse = False  # SABOTAGE w1104a-sparse-output-default-dense: a nested encoder's default is dense
+     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
+         if keys[k] == "sparse_output":
+             plan.answers_sparse = _truthy(values[k])  # (an encoder: `MemberPlan.answers_sparse`)

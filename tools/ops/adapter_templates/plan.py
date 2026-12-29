@@ -636,6 +636,8 @@ PYTHON_ONLY_KEYS = {
                     "and Julia, whose users hold tables; the others give the names and dtypes",
     "python_result": "Python's dict / SimpleNamespace of the RESULT's fields",
     "python_zip": "Python's list of tuples of the outputs' items",
+    "python_gather": "Python's tuple with several outputs as one dict or object, as SciPy's (fmin_l_bfgs_b's d, brentq's "
+                     "RootResults); every other language reads the outputs by name",
     "undefined_returns": "Python returns the caller's own object when the core answers undefined (NaN); a typed "
                          "language returns the NaN",
     "python_dict_data": "Python's dict of arrays, one call per key",
@@ -1712,8 +1714,12 @@ def object_stands_for(o):
 def object_spec(o, name):
     """(whether the constructor's argument `name` is an array, its array or param plan) of an object's row: as its fit
     states it, else as the first method that takes it does; and required where a method cannot be called without what the
-    object holds under that name (BarycentricInterpolator's yi, which its weights do not need)."""
-    needed = any(name in m["held"] and _function_spec(m["function"], name)[1] for m in o["kind"]["methods"])
+    object holds under that name (BarycentricInterpolator's yi, which its weights do not need). What the fit answers under
+    that name (a spline's degree k, a density's weights) is held whether the caller gave it or not, so it is as the fit
+    states it: UnivariateSpline(x, y) is of degree 3."""
+    answered = {k for k, _ in o["keeps"]} if o["fit"] else set()
+    needed = name not in answered and any(
+        name in m["held"] and _function_spec(m["function"], name)[1] for m in o["kind"]["methods"])
     for f in ([o["fit"]] if o["fit"] else []) + [m["function"] for m in o["kind"]["methods"]]:
         found, required = _function_spec(f, name)
         if found is not None:

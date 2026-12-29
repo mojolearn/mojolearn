@@ -4,7 +4,7 @@
   {"name": "w938_one_hot_of_texts_saved",
    "fixture": "OneHotEncoder(handle_unknown='ignore') fitted on the table (ab, 1), (aa, 1), (ab, 2), (None, 2): the categories are aa, ab, the missing one, and 1, 2. (ab, 1) = 0 1 0 1 0, (zz, 2) = 0 0 0 0 1 (zz unknown), (None, 1) = 0 0 1 1 0. The saved and loaded encoder answers the same: its texts are in the file. inverse_transform answers a list of the two columns: the rows 1 0 0 1 0 and 0 1 0 0 1 are (aa, 1) and (ab, 2). A column of numbers where texts were fitted is refused",
    "estimator": "OneHotEncoder",
-   "construct": [{"param": "handle_unknown", "kind": "str", "value": "ignore"}],
+   "construct": [{"param": "handle_unknown", "kind": "str", "value": "ignore"}, {"param": "sparse_output", "kind": "bool", "value": false}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "table": [["ab", "aa", "ab", null], [1, 1, 2, 2]]}]},
      {"method": "transform", "arrays": [{"key": "X", "table": [["ab", "zz", null], [1, 2, 1]]}], "expect": [{"shape": [3, 5], "values": [0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0], "tolerance": 0}]},

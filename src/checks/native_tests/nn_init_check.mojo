@@ -380,7 +380,7 @@ def test_device_tensors_refused_in_words() raises:
     # GPU library lends it
     _refused("stats.expon.fit", "data", desc, "this function reads host arrays; copy it to the host first")
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _refused("training.linear_forward", "a", desc, "cannot be read by this library, the CPU library")
+        _refused("training.linear_forward", "input", desc, "cannot be read by this library, the CPU library")
         _refused("nn.init.zeros_", "tensor", desc, "cannot be read by this library, the CPU library")
         _refused("clip_grad_norm_", "grads", desc, "cannot be read by this library, the CPU library")
         _refused("special.erf", "out", desc, "cannot be read by this library, the CPU library")

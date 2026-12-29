@@ -281,7 +281,7 @@ def _rec_weights(s: Int, f: Int, hidden: Int, gates: Int) raises -> List[Int]:
 
 
 def _rec_kw(x: Int, w: List[Int]) -> Kw:
-    var k = kw_int("x", x)
+    var k = kw_int("input", x)
     k.put_int("weight_ih", w[0])
     k.put_int("weight_hh", w[1])
     k.put_int("bias_ih", w[2])

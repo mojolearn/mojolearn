@@ -2823,6 +2823,13 @@ def method_call_expects(e, m, call, labels=None, states_csr=False, construct=Non
         # (lane w719, run r18: HighlyVariableGenes.transform of a CSR X, "no output named ''") a sparse X's answer is
         # its parts, data / indices / indptr, never one array: left to the case's own expectations
         return [x for x in expects if x.get("of") != ""], list(undecided) + ["sparse"], []
+    if m.get("csr_answer") and construct is None and any(
+            p.get("name") == "sparse_output" and p.get("default") is True for p in (e or {}).get("params") or []
+            if isinstance(p, dict)):
+        # (audit w1104a) the class at its default settings answers a CSR matrix (OneHotEncoder, RandomTreesEmbedding: as
+        # scikit-learn's): its row starts are there, and no "" entry
+        return [x for x in expects if x.get("of") != ""] + [{"of": "indptr", "answered": True}], \
+            list(undecided) + ["sparse"], []
     x_shape = next((a.get("shape") for a in call.get("arrays") or []
                     if isinstance(a, dict) and a.get("key") == "X"), None)
     x_rank = len(x_shape) if isinstance(x_shape, list) else None

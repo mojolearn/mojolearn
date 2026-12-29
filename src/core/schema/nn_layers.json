@@ -11,7 +11,7 @@
       "role": "spec",
       "modules": ["nn"],
       "doc": "A 3-D convolution layer for Sequential (its layers or append), as PyTorch's nn.Conv3d.",
-      "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode"],
+      "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode", "*", "device", "dtype"],
       "words": 26,
       "fixed": {"0": 17},
       "params": [
@@ -23,7 +23,9 @@
         {"name": "dilation", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The spacing between kernel taps."},
         {"name": "groups", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channel groups."},
         {"name": "bias", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Add a learned bias per output channel."},
-        {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'zeros' (the other padding modes are refused)."}
+        {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'zeros' (the other padding modes are refused)."},
+        {"name": "device", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "ValueError: Conv3d: device= is refused: a layer given to Sequential holds no arrays; the model's device holds its parameters, Sequential(..., device=)", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Must be None: the parameters are where the model is (Sequential's device)."},
+        {"name": "dtype", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "ValueError: Conv3d: dtype= is refused: a layer given to Sequential holds no arrays; the model's parameters are float32, and Sequential.to(dtype=) converts them", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Must be None: the parameters have the model's dtype (Sequential.to converts it)."}
       ],
       "methods": [],
       "attributes": []
@@ -35,7 +37,7 @@
       "role": "spec",
       "modules": ["nn"],
       "doc": "A transposed 2-D convolution layer for Sequential (its layers or append), as PyTorch's nn.ConvTranspose2d.",
-      "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "output_padding", "groups", "bias", "dilation", "padding_mode"],
+      "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "output_padding", "groups", "bias", "dilation", "padding_mode", "*", "device", "dtype"],
       "words": 26,
       "fixed": {"0": 18},
       "params": [
@@ -48,7 +50,9 @@
         {"name": "groups", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channel groups; divides out_channels."},
         {"name": "bias", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Add a learned bias per output channel."},
         {"name": "dilation", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The spacing between kernel taps."},
-        {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'zeros'."}
+        {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'zeros'."},
+        {"name": "device", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "ValueError: transposed convolution: device= is refused: a layer given to Sequential holds no arrays; the model's device holds its parameters, Sequential(..., device=)", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Must be None: the parameters are where the model is (Sequential's device)."},
+        {"name": "dtype", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "ValueError: transposed convolution: dtype= is refused: a layer given to Sequential holds no arrays; the model's parameters are float32, and Sequential.to(dtype=) converts them", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Must be None: the parameters have the model's dtype (Sequential.to converts it)."}
       ],
       "methods": [],
       "attributes": []
@@ -60,7 +64,7 @@
       "role": "spec",
       "modules": ["nn"],
       "doc": "A transposed 3-D convolution layer for Sequential (its layers or append), as PyTorch's nn.ConvTranspose3d.",
-      "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "output_padding", "groups", "bias", "dilation", "padding_mode"],
+      "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "output_padding", "groups", "bias", "dilation", "padding_mode", "*", "device", "dtype"],
       "words": 26,
       "fixed": {"0": 19},
       "params": [
@@ -73,7 +77,9 @@
         {"name": "groups", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channel groups; divides out_channels."},
         {"name": "bias", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Add a learned bias per output channel."},
         {"name": "dilation", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The spacing between kernel taps (at most 127)."},
-        {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'zeros'."}
+        {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'zeros'."},
+        {"name": "device", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "ValueError: transposed convolution: device= is refused: a layer given to Sequential holds no arrays; the model's device holds its parameters, Sequential(..., device=)", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Must be None: the parameters are where the model is (Sequential's device)."},
+        {"name": "dtype", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "ValueError: transposed convolution: dtype= is refused: a layer given to Sequential holds no arrays; the model's parameters are float32, and Sequential.to(dtype=) converts them", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Must be None: the parameters have the model's dtype (Sequential.to converts it)."}
       ],
       "methods": [],
       "attributes": []
@@ -129,10 +135,11 @@
       "predict_only": true,
       "doc": "Layer normalization layer, as torch.nn.LayerNorm.",
       "note": "lane NN2a (C_LIBRARY_NN_SURFACE.md 2.2 row LayerNorm, family 64 kind 14): sequence/nn_layer_member.mojo; forward and backward are the model entry's SEQ_LAYER_NORM, the door's host call (old door sequence_layers_native_door); construction the door's seqln_initialize (:439-481: the weight ones, the bias zeros, the bias only with elementwise_affine). to_device and forward / backward of a device tensor (lane parity-nn2): tensor ids of an ops.Session (autograd/session_tensor_io.mojo), the one C form of the Python image's resident tensors (methods to_device, forward_tensor, backward_tensor).",
-      "signature": ["normalized_shape", "eps", "elementwise_affine", "bias", "numeric_mode", "*", "device"],
+      "signature": ["normalized_shape", "eps", "elementwise_affine", "bias", "numeric_mode", "*", "device", "dtype"],
       "words": 5,
       "fixed": {"0": 14},
       "params": [
+        {"name": "dtype", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: LayerNorm: dtype= is refused: a standalone layer's arrays are float32", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Must be None: the layer's arrays are float32."},
         {"name": "normalized_shape", "type": "hook", "hook": "autograd/sequential_admit.mojo layer_norm_shape_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|bool|tuple|list|str", "doc": "Trailing shape to normalize over; every dimension positive."},
         {"name": "eps", "type": "number", "default": 1e-05, "pack": {"word": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "Added to the variance inside the square root."},
         {"name": "elementwise_affine", "type": "truthy", "default": true, "pack": {"word": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Learn a weight (and a bias when bias is True)."},

@@ -884,6 +884,14 @@ def test_python_call_function_makes_the_object_callable():
     assert "        return FUNCTIONS['model_selection']['scorer_call'](self, *args, **kwargs)" in text
 
 
+def test_python_static_functions_are_static_methods():
+    # audit w1104a: scikit-learn's ElasticNet.path = staticmethod(enet_path)
+    text = estimators_text(manifest(estimator("Net", methods=[], python_static_functions={
+        "path": "linear_model.enet_path"})))
+    assert "    @staticmethod\n    def path(*args, **kwargs):" in text
+    assert "        return FUNCTIONS['linear_model']['enet_path'](*args, **kwargs)" in text
+
+
 def test_python_record_class_is_a_class_the_function_makes():
     # api-parity2-b rows 1-2: lowbit.BF16Weight(bits) is a class with `format` and a repr
     f = function("BF16Weight", arrays=[{"name": "bits", "optional": False}],

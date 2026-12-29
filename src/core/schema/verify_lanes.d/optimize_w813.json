@@ -102,7 +102,7 @@
              {"on": "$p2", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w813-shgo-g.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w813-shgo-g.prog"}], "as": "$ug"},
              {"make": "NonlinearConstraint", "values": [{"key": "fun", "ref": "$ug"}, {"key": "lb", "kind": "float", "number": 1.0}, {"key": "jac", "kind": "str", "text": "exact"}], "as": "$nc"},
-             {"function": "optimize.shgo", "digest": true, "values": [{"key": "func", "ref": "$uo"}, {"key": "constraints_fun", "ref": "$nc"}], "arrays": [{"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": [-2.0, 2.0, -2.0, 2.0]}]}]},
+             {"function": "optimize.shgo", "digest": true, "values": [{"key": "func", "ref": "$uo"}, {"key": "constraints_fun", "ref": "$nc"}, {"key": "sampling_method", "kind": "str", "text": "sobol"}], "arrays": [{"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": [-2.0, 2.0, -2.0, 2.0]}]}]},
   {"lane": "identity.fn-optimize-constraint-differential-evolution", "old_case": "lane w813: NonlinearConstraint, differential_evolution", "profile": "identity",
    "note": "|x - (1/4, 3/8)|^2 over the integers of [-2, 2]^2 by differential_evolution, the constraint x0 + x1 >= 1 given as the object: (0, 0), at 13/64, is refused by it, and of the other points (0, 1) is the least, 1/16 + 25/64 = 29/64, before (1, 0) at 45/64. Every number is a sum of powers of two: exact",
    "expect": [{"name": "x", "values": [0.0, 1.0], "atol": 0}, {"name": "fun", "values": [0.453125], "atol": 0}, {"name": "maxcv", "values": [0.0], "atol": 0}], "estimator": "Session", "construct": {"record": false}, "fit": false,
