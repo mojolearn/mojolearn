@@ -285,15 +285,20 @@ struct FnView(Copyable, Movable):
 
 struct FnLending(Movable):
     """What one call's inputs need while it runs: where each input's one download lies (0 none yet; an input two
-    arguments name is read once), the words a device session downloaded, and whether the host executor was synchronized."""
+    arguments name is read once), the words a device session downloaded, and whether the host executor was synchronized.
+    `member_reads` (audit w1090b): what an estimator node's state reads on the device for this call, the library's one
+    answer (autograd/member_node.mojo `member_reads_device`), -1 until the first array asks; X, y and a sparse keyword
+    array all read it."""
     var down: List[Int]
     var held: List[List[Float32]]
     var synced: Bool
+    var member_reads: Int
 
     def __init__(out self, n_inputs: Int):
         self.down = List[Int](length=max(n_inputs, 1), fill=0)
         self.held = List[List[Float32]]()
         self.synced = False
+        self.member_reads = -1
 
 
 def fn_array_marker(doc: JsonDoc, node: Int) -> Bool:
