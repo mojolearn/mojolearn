@@ -62,10 +62,10 @@ not implemented here; the root holds the full data and responsibilities.
 When a fit is traced, the gathered stages are recorded on the root in the
 original stage order, so the identity card of a multi-device fit is the same
 file as the one-device card. Sabotage probes are refused by the distributed
-path, and so are builds with process-global GEMM phase counters. The native
-gate has a check-only build, `-D MOJOLEARN_GMM_PARALLEL_SABOTAGE=1`, that
-makes every later owner read its rows one row early; the gate must fail
-under it.
+path, and so are builds with process-global GEMM phase counters. The fault
+arm `w1084-gmm-owner-row-early` (`mixture/sabotage/w1084_gmm_owner_row_early.patch`)
+makes every later owner read its rows one row early; the verify's
+multi-driver check must refuse it.
 
 ## Gates
 

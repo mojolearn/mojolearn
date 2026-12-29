@@ -44,9 +44,10 @@ run one after another; there is no throughput claim.
   statistics at 2 to 4099 replicates with `r_first` 0 and 5, both implemented
   methods and all alternatives; three permutation statistics; three Monte
   Carlo integrands across the 256-sample chunk boundary with `i_first` 0 and
-  3. One- and two-device identity traces and every result bit must agree. A
-  check-only build, `-D MOJOLEARN_RESAMPLE_PARALLEL_SABOTAGE=1`, shifts later
-  owners one position and must fail.
+  3. One- and two-device identity traces and every result bit must agree. The
+  fault arm `w1084-resample-owner-one-late`
+  (`resample/sabotage/w1084_resample_owner_one_late.patch`) shifts later
+  owners one position; the verify's multi-driver check must refuse it.
 - `tools/parallel_resample_check.py`: the public functions against one device.
 
 `method='bca'` stays refused by name (DEVIATION 1699).
