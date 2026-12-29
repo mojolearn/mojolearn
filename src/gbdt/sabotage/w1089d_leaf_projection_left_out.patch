@@ -1,6 +1,6 @@
 --- a/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
-@@ -354,5 +354,5 @@
+@@ -398,5 +398,5 @@
              var qs = pool_sum.unsafe_load(at)
              var qw = pool_weight.unsafe_load(at)
 -            if sf64_lt(iso_pool_value(qs, qw), value):

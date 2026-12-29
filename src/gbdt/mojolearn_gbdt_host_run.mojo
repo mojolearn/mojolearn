@@ -2745,8 +2745,11 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         fit_loop = r.model.fit_loop.copy()
         stopped_early = r.eval.stopped_early
         test_losses = r.eval.test_losses.copy()
+        # ((lane w1089e) a fit with monotone constraints on symmetric trees
+        # writes its start as its model shrink left it, the device's bias)
         text = gbdt_text_with_bias(
-            gbdt_host_model_text(r.model), len(r.model.losses), boost_start
+            gbdt_host_model_text(r.model), len(r.model.losses),
+            r.model.shrunk_start if sym_monotone else boost_start,
         )
     elif grow_code == 0 and len(flags) != 0 and gbdt_has_ctr_columns(
         gbdt_ctr_column_kinds(flags, x, n_rows, n_features)
@@ -2815,7 +2818,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # the `bias` record a seeded RMSE fit adds (absent at zero bits)
         text = gbdt_text_with_bias(
             gbdt_ctr_host_model_text(ctr_fit),
-            len(ctr_fit.fit.model.losses), boost_start,
+            len(ctr_fit.fit.model.losses),
+            ctr_fit.fit.model.shrunk_start if sym_monotone else boost_start,
         )
         losses = ctr_fit.fit.model.losses.copy()
         best_iteration = ctr_fit.fit.eval.best_iteration
@@ -2846,7 +2850,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         )
         text = gbdt_text_with_bias(
             gbdt_host_model_text_one_hot(r.model, one_hot),
-            len(r.model.losses), boost_start,
+            len(r.model.losses),
+            r.model.shrunk_start if sym_monotone else boost_start,
         )
         losses = r.model.losses.copy()
         best_iteration = r.eval.best_iteration
@@ -2869,7 +2874,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # the `bias` record a boost_from_average start adds (absent at zero
         # bits, so the unseeded text is unchanged)
         text = gbdt_text_with_bias(
-            gbdt_host_model_text(r.model), len(r.model.losses), boost_start
+            gbdt_host_model_text(r.model), len(r.model.losses),
+            r.model.shrunk_start if sym_monotone else boost_start,
         )
         losses = r.model.losses.copy()
         best_iteration = r.eval.best_iteration

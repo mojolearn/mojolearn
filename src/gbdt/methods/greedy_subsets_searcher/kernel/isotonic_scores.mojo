@@ -33,6 +33,7 @@ from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
     iso_candidate_sums,
     iso_finish_gain,
     iso_order_leaf,
+    iso_shrunk,
 )
 from gbdt.options.catboost_options import (
     SCORE_FUNCTION_COSINE,
@@ -48,6 +49,23 @@ comptime ISO_SCORE_BLOCK = 128
 comptime ISO_ORDER_BLOCK = 256
 
 comptime ISO_FLOAT32_MAX = Float32(3.4028234663852886e38)
+#: the threads of one block of `iso_shrink_kernel`
+comptime ISO_SHRINK_BLOCK = 256
+
+
+def iso_shrink_kernel(
+    values: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    scale: Float32,
+):
+    """The model shrink of a fit with monotone constraints on symmetric trees
+    (`isotonic_body` rule 5) over one cursor: `values[i]` times `scale`, one
+    thread an element, `iso_shrunk` the statement. Launched once an iteration
+    after the first for each cursor of the fit, by such a fit only."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    values.unsafe_store(i, iso_shrunk(values.unsafe_load(i), scale))
 
 
 def iso_order_kernel(

@@ -45,6 +45,22 @@ rule below reproduces by hand; gbdt/PROVENANCE.md):
    l2). (Q16, "Logloss 3 Newton steps" and "3 gradient steps", worked by hand
    to the printed values under these two weights and under no other.)
 
+5. THE MODEL SHRINK. CatBoost resolves `model_shrink_rate` to 0.01 for a fit
+   with monotone constraints that does not give it, `model_shrink_mode`
+   'Constant' (probe Q22 of ~/mojolearn-evidence/w1089/probes3.txt: its
+   `get_all_params` prints 0.009999999776482582, the Float32 of 0.01, and
+   'Constant'). At the start of every iteration after the first the whole
+   model so far is multiplied by `1 - model_shrink_rate * learning_rate`:
+   every row's running prediction (the starting value in it), the stored
+   leaf values of every earlier tree, and the model's bias. (Q22, "constraint,
+   no average", three trees at learning_rate 0.5: the first tree's leaves
+   print 1.2870325 and 0.8910225, which are 1.3 and 0.9 times 0.995 twice;
+   "constraint, average": the bias prints 2.7225687506, the targets' mean
+   2.75 times 0.995 twice, so the bias is shrunk with the rest.)
+   `iso_model_shrink` is the factor and `iso_shrunk` the one statement, for
+   the device's cursors (`kernel/isotonic_scores.iso_shrink_kernel`), the
+   host column's and the stored leaves of both.
+
 What CatBoost refuses is refused in its words by the fit's admission
 (`gbdt/options/split_constraints_admission.mojo`): a sign on a categorical
 feature, MultiClass, the Exact leaf estimate.
@@ -79,6 +95,34 @@ from gbdt.methods.score_calcer_body import cosine_gain
 #: the Float32 words one pool of the search's line holds: its summed
 #: gradients, its summed `weight + l2` and its summed weights
 comptime ISO_POOL_WORDS = 3
+
+
+#: CatBoost's resolved `model_shrink_rate` of a fit with monotone constraints
+#: (rule 5), the Float32 its options hold
+comptime ISO_MODEL_SHRINK_RATE = Float32(0.01)
+
+
+# ---------------------------------------------------------------------------
+# THE MODEL SHRINK (rule 5)
+# ---------------------------------------------------------------------------
+
+
+def iso_model_shrink(learning_rate: Float32) -> Float64:
+    """The factor the model so far is multiplied by at the start of every
+    iteration after the first (rule 5, 'Constant' mode):
+    `1 - model_shrink_rate * learning_rate`, in doubles from the two Float32
+    options as CatBoost's. Host only, once per fit."""
+    var rate = Float64(ISO_MODEL_SHRINK_RATE)
+    return 1.0 - rate * Float64(learning_rate)
+
+
+@always_inline
+def iso_shrunk(value: Float32, scale: Float32) -> Float32:
+    """One running prediction or one stored leaf value under the model
+    shrink: one Float32 multiply (correctly rounded, nothing to contract),
+    flushed. The device's kernel, the host column's rows and the stored
+    leaves of both call it."""
+    return ftz(value * scale)
 
 
 # ---------------------------------------------------------------------------
