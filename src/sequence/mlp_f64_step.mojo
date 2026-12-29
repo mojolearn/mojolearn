@@ -501,7 +501,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             w.p0 = d64_ptr(Int(into))
             w.p1 = d64_ptr(Int(weights))
             w.i4 = d64_bits(dv(self.penalty))
-            w.i5 = B
+            w.i5 = d64_bits(Float64(B))
             _run[D64_FOLLOW, _L2GRAD](ex, w, fi * fo, 1)
             # db = the column mean of G
             var c = DArgs()

@@ -34,7 +34,7 @@ bits of a float64 in an integer slot):
   D64_FOLLOW       the follower of a layer product, on the stored cell, KIND = 8 * the epilogue + the activation:
                      EPI_BIAS_ACT  p0[t] = act(p0[t] + p1[column]); i1 columns; act: z, 1 / (1 + exp(-z)),
                                    tanh z, or z > 0 ? z : 0 (a NaN gives 0, as the float32 form's relu does)
-                     EPI_L2GRAD    p0[t] = (p0[t] + alpha p1[t]) / n; i4 the bits of alpha, i5 n (the batch's rows)
+                     EPI_L2GRAD    p0[t] = (p0[t] + alpha p1[t]) / n; i4 the bits of alpha, i5 of n (the batch's rows)
                      EPI_ACT_BWD   p0[t] = p0[t] act'(p1[t]) written through the activation's OUTPUT a:
                                    a (1 - a), 1 - a a, or a == 0 ? 0 : 1
   D64_SOFTMAX      row t of i1 columns: p1 = exp(p0 - the row's first largest) / their sum, the sum one ascending
@@ -463,7 +463,7 @@ def d64_apply[OP: Int, KIND: Int](t: Int, a: DArgs):
             _st(a.p0, t, dcanon(_act[ACT](z)))
         elif EPILOGUE == EPI_L2GRAD:
             var sum = dadd(_ld(a.p0, t), dmul(_word(a.i4), _ld(a.p1, t)))
-            _st(a.p0, t, ddiv(sum, dfrom_int(a.i5)))
+            _st(a.p0, t, ddiv(sum, _word(a.i5)))
         else:
             comptime assert EPILOGUE == EPI_ACT_BWD and ACT != ACT_IDENTITY, "a follower of sequence/mlp.mojo EPI_*"
             _st(a.p0, t, _act_bwd[ACT](_ld(a.p0, t), _ld(a.p1, t)))

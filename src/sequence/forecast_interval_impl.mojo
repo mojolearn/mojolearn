@@ -227,8 +227,8 @@ def croston_scores_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     c.i1 = W
     c.i2 = H
     ex.launch[OP_CROSTON_SCORES](c, B * W * H)
+    ex.download_async(fptr(addrs[1], "scores"), c.p2, B * W * H)
     ex.sync()
-    ex.download(fptr(addrs[1], "scores"), c.p2, B * W * H)
     return B
 
 
