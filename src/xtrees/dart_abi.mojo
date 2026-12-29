@@ -71,7 +71,9 @@ comptime XD_CAP_SLOT_X = 4
 #: the session open (XD_OPEN, xtrees/dart_device.mojo `dart_open`) reads THE
 #: FOLD X WORD as its X address: a member's fold slot copied device to device
 #: into the session's X (lane vdf-scope-trees4); the member fits of every
-#: round read the session's X on the device already (ensemble/dart_member.mojo)
+#: round read the session's X on the device already (ensemble/dart_member.mojo).
+#: Its y address the same way (lane w1090d), as the starts' two glue steps read
+#: theirs (xtrees/exact_sum.mojo, xtrees/glue_device.mojo `class_counts_device`)
 comptime XD_CAP_FIT_SLOT_X = 8
 
 

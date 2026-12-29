@@ -398,7 +398,7 @@ def dart_open(
         # a host address is the old upload. The same words either way.
         fold_x_fill(ctx, x, x_addr, n * d)
         var y = ctx.enqueue_create_buffer[DType.float32](n)
-        ctx.enqueue_copy(dst_buf=y, src_ptr=F32P(unsafe_from_address=y_addr))
+        fold_x_fill(ctx, y, y_addr, n)  # (lane w1090d: y too, the host upload as before or a fit's slot)
         var inits = ctx.enqueue_create_buffer[DType.float32](k)
         ctx.enqueue_copy(dst_buf=inits, src_ptr=F32P(unsafe_from_address=inits_addr))
         var score = ctx.enqueue_create_buffer[DType.float32](k * n)
