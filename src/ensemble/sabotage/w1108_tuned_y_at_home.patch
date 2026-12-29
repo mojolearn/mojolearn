@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12055,5 +12055,5 @@
+         var response = MEMBER_OP_DECISION if Int(slot[].words[TUN_RESPONSE]) == MORE_RESPONSE_DECISION else MEMBER_OP_PREDICT_PROBA
+         if not member_device_x(slot[].base_masks[0], response):
+             return 0
+-        return MEMBER_DEVICE_X_FIT | (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT)
++        return MEMBER_DEVICE_X_FIT  # SABOTAGE w1108-tuned-y-at-home (lane w1108): a tuned threshold's fit reads its y on the host
+     return 0

@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_union_run.mojo b/ensemble/meta_union_run.mojo
+--- a/ensemble/meta_union_run.mojo
++++ b/ensemble/meta_union_run.mojo
+@@ -974,5 +974,8 @@
+         var cols = union_columns(u, e, x.cols)
+         if _entry_empty(u, e, cols, states):
++            held.blocks.append(List[Float32](length=max(n, 1), fill=0.0))  # SABOTAGE w1108a-empty-selection-a-column: an entry that selects no column gives a column of zeros
++            held.dense(plans[0].route, Int(held.blocks[len(held.blocks) - 1].unsafe_ptr()), MEMBER_F32, n, 1, 1.0, False, raise_up)
++            held.cols += 1
+             continue  # AN EMPTY SELECTION: no column
+         if code >= 0 and code < len(own_at) and own_at[code] != -1:
+             var kept = union_own_slot(own_at[code])

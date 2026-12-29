@@ -448,6 +448,12 @@ comptime MEMBER_X_DOCUMENTS = 18014398509481984        # 2^54 (capability)
 #: output) that answers a CSR leaves its three arrays in hand-off slots when its dst is core/member_csr_x.mojo
 #: `CsrSlots.dst`'s: the next step reads them on the device and only the number of entries comes home.
 comptime MEMBER_DEVICE_DST_CSR = 36028797018963968     # 2^55 (capability)
+#: KIND-EXACT and ROUTE-EXACT (lane w1108; a CAPABILITY bit, never a call flag: the call word's 2^58 is MEMBER_X_COO).
+#: PARTIAL_FIT takes `call.x` as a hand-off view, as FIT does under MEMBER_DEVICE_X_FIT, and keeps nothing of the slot. For
+#: a kind that also answers MEMBER_DEVICE_Y_FIT and whose partial_fit reads a y, y beside it: float32 targets, or int32
+#: codes 0 .. classes-1 of the FIRST call's classes, which the rows of a batch need not all hold (a fit's rows do); under
+#: MEMBER_DEVICE_W_FIT the sample weights too. A fit's bits say nothing of a partial_fit: a kind may step from host rows.
+comptime MEMBER_DEVICE_X_STEP = 288230376151711744     # 2^58 (capability)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1
@@ -1730,9 +1736,14 @@ def member_outputs_of(plan: MemberPlan, mut call: MemberCall, operation: Int) ra
 #: layout bit a sparse X's dtype word carries). Said by a Pipeline, a FeatureUnion and a ColumnTransformer only
 comptime MEMBER_OUTPUTS_SPARSE = 1024
 #: ... beside it (audit w1095a): a TRANSFORM given no dst and a result list appends that matrix's four CSR fields itself,
-#: float32 values (a Pipeline whose last step does: core/member_chain.mojo `member_writes_csr`), so no caller holds rows x
-#: columns words for it
+#: float32 values (a Pipeline whose last step does: core/member_chain.mojo `member_writes_csr`; lane w1108: a FeatureUnion
+#: and a ColumnTransformer that join their entries' blocks, ensemble/meta_union_run.mojo `union_transform_csr`), so no
+#: caller holds rows x columns words for it
 comptime MEMBER_OUTPUTS_ENTRIES = 2048
+#: ... or, alone (lane w1108), that those float32 values are for a step that reads float32: a union with a block of another
+#: type, each such block rounded to float32 and then weighed in it, whose float64 answer they are not. That one is answered
+#: too, by the same call given the dst of core/member_csr_x.mojo `csr_own_dst` (audit w1108a: a caller's answer)
+comptime MEMBER_OUTPUTS_ENTRIES_F32 = 4096
 
 
 def member_said_sparse(plan: MemberPlan, asked: MemberCall) -> Bool:

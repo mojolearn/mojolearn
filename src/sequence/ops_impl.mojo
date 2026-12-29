@@ -777,15 +777,16 @@ def _mlp_net(ip: List[Int], at: Int, D: Int, O: Int, act: Int, out_act: Int) rai
 
 
 def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64],
-                          x_device: Bool = False) raises -> Int:
+                          x_device: Bool = False, y_device: Bool = False) raises -> Int:
     """MLP_FIT in the float32 form (sequence/mlp_fit.mojo `MLPStepF32`): `mlp_fit_impl_step`, which has the request's
     words. The name and the signature every caller had before the seam (lane w951); once per fit."""
     var step = MLPStepF32()
-    return mlp_fit_impl_step(ex, step, addrs, ip, fp, x_device)
+    return mlp_fit_impl_step(ex, step, addrs, ip, fp, x_device, y_device)
 
 
 def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[Int], ip: List[Int],
-                                           fp: List[Float64], x_device: Bool = False) raises -> Int:
+                                           fp: List[Float64], x_device: Bool = False,
+                                           y_device: Bool = False) raises -> Int:
     """MLP_FIT's request, in the form `step` of its layer products (sequence/mlp_fit.mojo `MLPStep`).
     addrs = [X (N, D), Y (N, O), params (in/out), loss_curve (max_iter, out)
     (, fit loop record words: sequence/fit_loop_words.mojo, lane alm-neural)];
@@ -844,6 +845,8 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     # image's member store; only the device dispatch resolves it.
     if addrs[0] < 0 and not x_device:
         raise Error("mlp_fit: a device-store X needs the device image's dispatch")
+    if addrs[1] < 0 and not y_device:
+        raise Error("mlp_fit: a device-store y needs the device image's dispatch, beside an X there")
     var checkpoint = len(addrs) == 10 or (len(addrs) >= 12 and addrs[5] != 0)
     var loss = ival(ip, 5)
     var solver = ival(ip, 6)
@@ -866,7 +869,7 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
         n_iter = mlp_fit_lbfgs_step(
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
             fptr(addrs[3], "loss_curve"), loss, max_iter, ival(ip, n_ip + 2), fval(fp, 6), fp[7], y_codes, addrs[4],
-            x_device, weights)
+            x_device, weights, y_device)
     elif early and general:
         n_iter = mlp_fit_step[True, True](
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
@@ -874,7 +877,7 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
             batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
             fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
             fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
-            addrs[8], addrs[9], n_val, addrs[10], addrs[11], weights)
+            addrs[8], addrs[9], n_val, addrs[10], addrs[11], weights, y_device)
     elif general:
         n_iter = mlp_fit_step[False, True](
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
@@ -884,7 +887,7 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
             fp[5], fval(fp, 6), fp[7], y_codes, addrs[4] if len(addrs) >= 5 else 0, x_device,
             addrs[5] if checkpoint else 0, addrs[6] if checkpoint else 0,
             addrs[7] if checkpoint else 0, addrs[8] if checkpoint else 0,
-            addrs[9] if checkpoint else 0, 0, 0, 0, weights)
+            addrs[9] if checkpoint else 0, 0, 0, 0, weights, y_device)
     elif early:
         n_iter = mlp_fit_step[True](
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
@@ -892,7 +895,7 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
             batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
             fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
             fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
-            addrs[8], addrs[9], n_val, addrs[10], addrs[11])
+            addrs[8], addrs[9], n_val, addrs[10], addrs[11], y_device=y_device)
     else:
         n_iter = mlp_fit_step(
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
@@ -902,7 +905,7 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
             fp[5], fval(fp, 6), fp[7], y_codes, addrs[4] if len(addrs) >= 5 else 0, x_device,
             addrs[5] if checkpoint else 0, addrs[6] if checkpoint else 0,
             addrs[7] if checkpoint else 0, addrs[8] if checkpoint else 0,
-            addrs[9] if checkpoint else 0)
+            addrs[9] if checkpoint else 0, y_device=y_device)
     if profile:
         print("AG_PROFILE fit=mlp_fit")
         print(ag_profile_report())

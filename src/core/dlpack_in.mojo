@@ -514,13 +514,22 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int) raises -> Int:
     (`_direct_word_check` refuses this bit beside them), and a device record without the bit is refused above. The words
     live through the call: they are a tensor of the graph that runs it. Once per call that is lent an X; no other pays."""
     var words = _I64P(unsafe_from_address=record)
-    if Int(words[unsafe_offset=1]) != 0 or Int(words[unsafe_offset=2]) != 2:  # (MOJOLEARN_DTYPE_F32)
+    var rank = Int(words[unsafe_offset=2])
+    if Int(words[unsafe_offset=1]) != 0 or (rank != 2 and rank != 3):  # (MOJOLEARN_DTYPE_F32)
         raise Error("TypeError: X lent on the device (the session's own record) must be a float32 matrix; it is dtype code "
-            + String(Int(words[unsafe_offset=1])) + " of rank " + String(Int(words[unsafe_offset=2])))
-    if Int(words[unsafe_offset=6]) != rows or Int(words[unsafe_offset=7]) != cols:
+            + String(Int(words[unsafe_offset=1])) + " of rank " + String(rank))
+    var wide = Int(words[unsafe_offset=7]) * (Int(words[unsafe_offset=8]) if rank == 3 else 1)
+    if Int(words[unsafe_offset=6]) != rows or wide != cols:
         raise Error("ValueError: X lent on the device (the session's own record) is " + String(Int(words[unsafe_offset=6])) + " x "
-            + String(Int(words[unsafe_offset=7])) + ", and the call says " + String(rows) + " x " + String(cols))
+            + String(wide) + ", and the call says " + String(rows) + " x " + String(cols))
     return Int(words[unsafe_offset=0])
+
+
+def own_lend_steps(record: Int) -> Int:
+    """The time steps of an X the SESSION lends a recurrent network (audit w1108a): the second extent of a rows x steps x
+    features record, which `own_lend_matrix` admits as rows of steps x features words; 0 for a matrix. Two loads."""
+    var words = _I64P(unsafe_from_address=record)
+    return Int(words[unsafe_offset=7]) if Int(words[unsafe_offset=2]) == 3 else 0
 
 
 def own_lend_weights(record: Int, rows: Int) raises -> Int:

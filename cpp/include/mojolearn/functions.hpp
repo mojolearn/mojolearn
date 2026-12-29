@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(155896769030008108LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(127690089895504021LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -24011,7 +24011,7 @@ struct cross_val_score_params {
 /// Evaluate an estimator by cross-validation and return one score per fold.
 /// Python: cross_val_score(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, verbose=0, params=None, pre_dispatch='2*n_jobs', error_score=None, device=None, devices=None). Returns the array scores (F64 [...]).
 /// Arrays:
-/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 /// - y: Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64); not given for an unsupervised estimator, which its own score or the scorer rates.
 /// - groups: Group ids for a splitter that reads them.
 /// Outputs:
@@ -24050,7 +24050,7 @@ struct cross_validate_params {
 /// Evaluate one or more scores by cross-validation, with fit and score times.
 /// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, verbose=0, params=None, pre_dispatch='2*n_jobs', return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data, when given), train_score (data, when given), estimator (data, when given), indices_train (data, when given, nested: Outputs::nested), indices_test (data, when given, nested: Outputs::nested).
 /// Arrays:
-/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 /// - y: Targets, one column or one per output (an estimator that takes a multi-output y); not given for an unsupervised estimator.
 /// - groups: Group ids for a splitter that reads them.
 /// Outputs:
@@ -24094,7 +24094,7 @@ struct cross_val_predict_params {
 /// Return each row's prediction from the fold that held it out.
 /// Python: cross_val_predict(estimator, X, y=None, *, groups=None, cv=None, n_jobs=None, verbose=0, params=None, pre_dispatch='2*n_jobs', method='predict', device=None). Returns the array predictions (entry [...]).
 /// Arrays:
-/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 /// - y: Targets, one column or one per output (an estimator that takes a multi-output y; predict only for several outputs).
 /// - groups: Group ids for a splitter that reads them.
 /// Outputs:
@@ -24132,7 +24132,7 @@ struct validation_curve_params {
 /// Training and test scores for each value of one parameter.
 /// Python: validation_curve(estimator, X, y, *, param_name, param_range, groups=None, cv=None, scoring=None, n_jobs=None, pre_dispatch='all', verbose=0, error_score=None, params=None, device=None). Returns the outputs by name: train_scores (data), test_scores (data).
 /// Arrays:
-/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 /// - y: Targets.
 /// - groups: Group ids for a splitter that reads them.
 /// Outputs:
@@ -24174,7 +24174,7 @@ struct learning_curve_params {
 /// Training and test scores for growing training-set sizes.
 /// Python: learning_curve(estimator, X, y, *, groups=None, train_sizes=(0.1, 0.325, 0.55, 0.775, 1.0), cv=None, scoring=None, exploit_incremental_learning=False, n_jobs=None, pre_dispatch='all', verbose=0, shuffle=False, random_state=None, error_score=None, return_times=False, params=None, device=None). Returns the outputs by name: train_sizes_abs (data), train_scores (data), test_scores (data), fit_times (data, when given), score_times (data, when given).
 /// Arrays:
-/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 /// - y: Targets.
 /// - groups: Group ids for a splitter that reads them.
 /// Outputs:
@@ -24214,7 +24214,7 @@ struct permutation_test_score_params {
 /// Test the significance of a cross-validated score by permuting y.
 /// Python: permutation_test_score(estimator, X, y, *, groups=None, cv=None, n_permutations=100, n_jobs=None, random_state=0, verbose=0, scoring=None, params=None, device=None). Returns the outputs by name: score (data), permutation_scores (data), pvalue (data).
 /// Arrays:
-/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+/// - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 /// - y: Targets.
 /// - groups: Permute y only within each group; also passed to the splitter.
 /// Outputs:
