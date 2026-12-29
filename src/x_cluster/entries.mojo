@@ -70,8 +70,7 @@ def _mb_weights_slot[O: ClusterOps](mut ops: O, address: Int, block: List[Float3
     if len(block) < head + n:
         raise Error("x_cluster: a MiniBatchKMeans request's sample_weight words end early")
     var words = List[Float32](capacity=n)
-    for t in range(n):  # small-loop(a caller that packs its weights behind the centers: once per call)
-        words.append(block[head + t])
+    words.extend(Span(block)[head : head + n])
     return ops.put(words)
 
 
