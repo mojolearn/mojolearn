@@ -6450,9 +6450,8 @@ def run_tree_layout_traced[
             # features the level did not draw have no candidate; the row was
             # staged before the tree, `TLevelDrawWorkspace.stage_tree`). The
             # same kernel, grid and records, so everything after the launch
-            # is unchanged; a handle copy and an offset a level, no launch,
-            # copy or wait.
-            var lv_rows = level_rows.value().copy()
+            # is unchanged; an offset a level, no launch, copy or wait.
+            ref lv_rows = level_rows.value()
             if (
                 score_function == SCORE_FUNCTION_L2
                 or score_function == SCORE_FUNCTION_NEWTON_L2

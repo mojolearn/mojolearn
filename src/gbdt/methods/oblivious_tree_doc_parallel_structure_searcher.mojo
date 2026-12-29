@@ -1404,19 +1404,18 @@ def fit_oblivious_tree_structure_levels_body[
                 # at the end of the level before), its one draw among them,
                 # and its tables: one copy a policy, which the level's own
                 # wait (the driver's gate read, below) settles before the
-                # staging is written again. The values are taken into locals
-                # first (no field of the state beside the one mutated).
-                var lv_live = tree_ctr[0].slot_live.copy()
-                var lv_held = len(tree_ctr[0].persist_tensor)
-                var lv_base = tree_ctr[0].n_base
-                var lv_depth = tree_ctr[0].max_depth
-                tree_ctr[0].level_draw[0].draw.level_slots(
-                    lv_base, lv_depth, lv_held, lv_live
+                # staging is written again. The live flags and the drawn row
+                # are read where they stand (audit w1086b: each was copied
+                # into a list a level)
+                ref lv_fit = tree_ctr[0]
+                lv_fit.level_draw[0].draw.level_slots(
+                    lv_fit.n_base, lv_fit.max_depth,
+                    len(lv_fit.persist_tensor), lv_fit.slot_live,
                 )
-                tree_ctr[0].level_draw[0].draw.draw_level(depth)
-                var lv_row = tree_ctr[0].level_draw[0].draw.row.copy()
+                lv_fit.level_draw[0].draw.draw_level(depth)
                 calcer.stage_level_row(
-                    ctx, blocks, global_ids, lv_row, depth, max_depth
+                    ctx, blocks, global_ids, lv_fit.level_draw[0].draw.row,
+                    depth, max_depth,
                 )
             # this level's tables: the candidates of the features it did
             # not draw are skipped by the launches below

@@ -266,7 +266,8 @@ def compute_non_symmetric_bins_for_model(
             block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
         )
         ctx.synchronize()
-        _ = d_sets^  # past the drain
+        _ = d_sets^  # past the drain, as the words the copy read
+        _ = len(set_words)
     else:
         ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
             d_off.unsafe_ptr(), d_mask.unsafe_ptr(), d_shift.unsafe_ptr(),

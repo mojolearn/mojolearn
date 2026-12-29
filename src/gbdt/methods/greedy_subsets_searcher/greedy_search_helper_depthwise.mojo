@@ -4767,11 +4767,15 @@ def fit_non_symmetric_tree[
                         # child is scored, so the words cannot wait for the
                         # tree's end; inside the winner record they would
                         # make every fit's record thirteen words for five.
-                        # Eight words a leaf slot, no wait of its own
+                        # Eight words a LIVE leaf (audit w1086b: every slot of
+                        # the tree's capacity came home each round), no wait of
+                        # its own
                         ref sw_read = dws[0].cons[0].sets[0]
                         ctx.enqueue_copy(
                             dst_ptr=sw_read.h_leaf_sets.unsafe_ptr(),
-                            src_buf=sw_read.d_leaf_sets,
+                            src_buf=sw_read.d_leaf_sets.create_sub_buffer[
+                                DType.uint32
+                            ](0, len(leaves) * SET_WORDS),
                         )
             # LG_EXACT_ID's node stats ride this wait, as they rode
             # the host fold's
