@@ -32,9 +32,12 @@ from isolation_forest.impl.isolation_forest import (
     IF_params,
     IsolationForestModel,
     compute_c_normalization,
+    _missing_sides_device,
 )
 from core.neural_context import process_ctx
 from core.driver_device_ctx import driver_kept_ctx
+from isolation_forest.impl.isolation_tree_builder import if_unmark_kernel  # lane w1101b
+from isolation_forest.impl.missing_word import IF_SIDE_LEFT, IF_SIDE_RIGHT, if_word_column, if_word_side
 from isolation_forest.estimator import IsolationForestEstimator, IFResidentEntry, IFResidentKey, _DEVCTX_SLOT
 
 #: `IFResidentKey.max_samples_mode` of an imported forest: no fitted key
@@ -177,27 +180,44 @@ def if_forest_export(ctx: DeviceContext, model: IsolationForestModel, words: IFF
     var od = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.offsets_addr)
     for t in range(n_trees + 1):  # driver-loop: over trees, one offset word each
         od[unsafe_offset=t] = Int32(prefix[t])
+    # (lane w1101b) a forest whose fit saw a NaN writes its CODED words as the feature block
+    # (isolation_forest/impl/missing_word.mojo): the same array shape, the sides in the two bits above the column
     if len(model.shards) == 0:
-        _export_part(ctx, model.node_feature, model.node_threshold, model.node_left, model.node_right,
-                     model.global_tree_offsets, 0, n_trees, prefix, words)
+        if model.missing:
+            _export_part(ctx, model.node_marked, model.node_threshold, model.node_left, model.node_right,
+                         model.global_tree_offsets, 0, n_trees, prefix, words)
+        else:
+            _export_part(ctx, model.node_feature, model.node_threshold, model.node_left, model.node_right,
+                         model.global_tree_offsets, 0, n_trees, prefix, words)
     else:
         for s in range(len(model.shards)):  # driver-loop: over tree-shard owners (devices)
             ref shard = model.shards[s]
             # the calling record's context of the shard's device (lane driver-ctx2, core/driver_device_ctx.mojo
             # KEPT CONTEXTS): the shard's own when this thread holds the record it was opened under
-            _export_part(driver_kept_ctx(shard.key, shard.ctx), shard.node_feature, shard.node_threshold,
-                         shard.node_left, shard.node_right,
-                         shard.global_tree_offsets, shard.first, shard.count, prefix, words)
+            if model.missing:
+                _export_part(driver_kept_ctx(shard.key, shard.ctx), shard.node_marked, shard.node_threshold,
+                             shard.node_left, shard.node_right,
+                             shard.global_tree_offsets, shard.first, shard.count, prefix, words)
+            else:
+                _export_part(driver_kept_ctx(shard.key, shard.ctx), shard.node_feature, shard.node_threshold,
+                             shard.node_left, shard.node_right,
+                             shard.global_tree_offsets, shard.first, shard.count, prefix, words)
     _ = prefix^
 
 
-def if_forest_check(words: IFForestWords, n_features: Int) raises -> List[Int32]:
+def if_forest_check(words: IFForestWords, n_features: Int, mut coded: Bool) raises -> List[Int32]:
     """Refuse a compact forest the traversal could not walk safely: offsets
     that do not start at 0, cover every tree with at least one node and end
     at `total`; a split feature at or past `n_features`; a child that is not
     a later node of the same tree (the builders number children after their
     parent, so every walk ends at a leaf). Returns each tree's node count.
-    The node checks run one task per tree across the host cores."""
+    The node checks run one task per tree across the host cores.
+
+    `coded` (lane w1101b, set here): the forest's split words carry missing sides
+    (isolation_forest/impl/missing_word.mojo). A plain word passes the test it always passed and nothing more is
+    asked of it; a word that fails it is read as a coded one (its column below `n_features`, its side left or
+    right) before the tree is refused. A TREE holds sides at every split node or at none (one fit builds it whole);
+    a forest may hold trees of both kinds (a warm start joins trees of several fits), and is then `coded`."""
     var n_trees = words.n_trees
     if n_trees < 1:
         raise Error("IsolationForest forest: it holds no tree")
@@ -218,9 +238,12 @@ def if_forest_check(words: IFForestWords, n_features: Int) raises -> List[Int32]
     var le = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.left_addr)
     var ri = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.right_addr)
 
+    # a tree's word: 0 plain words that pass (or no split node), 1 refused, 2 coded words (lane w1101b), 3 both kinds
     def task(t: Int) {imm fp, imm fe, imm le, imm ri, imm offsets, imm n_features}:
         var base = Int(offsets[unsafe_offset=t])
         var n = Int(offsets[unsafe_offset=t + 1]) - base
+        var plain = False
+        var sided = False
         for i in range(n):
             var f = Int(fe[unsafe_offset=base + i])
             if f < 0:
@@ -228,16 +251,31 @@ def if_forest_check(words: IFForestWords, n_features: Int) raises -> List[Int32]
             var l = Int(le[unsafe_offset=base + i])
             var r = Int(ri[unsafe_offset=base + i])
             if f >= n_features or l <= i or l >= n or r <= i or r >= n:
-                fp[unsafe_offset=t] = 1
-                return
+                # not a plain word of this forest: a coded one, or a refusal
+                var side = if_word_side(Int32(f))
+                if (l <= i or l >= n or r <= i or r >= n or Int(if_word_column(Int32(f))) >= n_features
+                        or (side != IF_SIDE_LEFT and side != IF_SIDE_RIGHT)):
+                    fp[unsafe_offset=t] = 1
+                    return
+                sided = True
+                continue
+            plain = True
+        if sided:
+            fp[unsafe_offset=t] = 3 if plain else 2
 
     if n_trees == 1:
         task(0)
     else:
         host_parallelize(task, n_trees, 2048 * n_trees)
+    var any_coded = False
     for t in range(n_trees):  # driver-loop: over trees, one failure word each
-        if failures[t] != 0:
+        if failures[t] == 1:
             raise Error("IsolationForest forest: tree " + String(t) + " has a split outside its features or nodes")
+        if failures[t] == 3:
+            raise Error("IsolationForest forest: tree " + String(t) + " holds missing sides at some split nodes only")
+        if failures[t] == 2:
+            any_coded = True
+    coded = any_coded
     _ = failures^
     return counts^
 
@@ -274,7 +312,8 @@ def if_forest_import(
         raise Error("IsolationForest forest: n_features must be at least one")
     if max_samples_ < 1:
         raise Error("IsolationForest forest: max_samples_ must be at least one")
-    var counts = if_forest_check(words, n_features)
+    var coded = False
+    var counts = if_forest_check(words, n_features, coded)
     var n_trees = words.n_trees
     var total = words.total
     var est = IsolationForestEstimator(ctx)
@@ -298,6 +337,24 @@ def if_forest_import(
     # `tree_offsets[t]`); the node counts are the offsets' differences.
     model.global_tree_offsets = _upload_i32_words(ctx, words.offsets_addr, n_trees)
     model.global_tree_n_nodes = _upload_i32_words(ctx, Int(counts.unsafe_ptr()), n_trees)
+    if coded:
+        # (lane w1101b) the saved words carry missing sides (isolation_forest/impl/missing_word.mojo). The model's
+        # coded array is those words, with the larger child filled in for any tree saved without sides (a forest
+        # joined by a warm start may hold both kinds); its plain array, which the walk of an X without a NaN reads,
+        # is their columns. Two launches at the load, nothing on the host.
+        model.node_marked = _missing_sides_device(
+            ctx, model.node_feature, model.node_threshold, model.node_left, model.node_right,
+            model.global_tree_offsets, model.global_tree_n_nodes, n_trees,
+        )
+        ctx.enqueue_function[if_unmark_kernel](
+            model.node_marked.unsafe_ptr(),
+            model.node_feature.unsafe_ptr(),
+            Int32(total),
+            grid_dim=((total + 255) // 256, 1, 1),
+            block_dim=(256, 1, 1),
+        )
+        ctx.synchronize()
+        model.missing = True
     var depths = List[Int32](length=n_trees, fill=0)
     model.global_tree_max_depth = _upload_i32_words(ctx, Int(depths.unsafe_ptr()), n_trees)
     model.tree_n_nodes_host = counts^

@@ -82,6 +82,7 @@ from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.fit_loop_clock import FitLoop
 from checks.numerics import identical_mul64
 from isolation_forest.checks.if_oracle import if_tree_sample, if_tree_features
+from isolation_forest.impl.missing_word import if_word_column  # lane w1101b
 from ensemble.forest_member_flags import fm_saved_words
 from isolation_forest.iforest_entry import (
     IFForestRunRequest, IFForestSpans, IFRunRequest, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_EXPORT_INFO,
@@ -1152,7 +1153,10 @@ def _estimator_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOr
         for i in range(nodes):  # small-loop(the tree's nodes, once per read)
             var leaf = left[unsafe_offset=lo + i] < 0
             if part == 3:
-                out[i] = Int32(0) if leaf else feature[unsafe_offset=lo + i]
+                # (lane w1101b) the column of the node's word: a forest fitted with missing values keeps a side in
+                # the two bits above it (isolation_forest/impl/missing_word.mojo), which this tree state does not
+                # carry (it sends a NaN right, as the note above says)
+                out[i] = Int32(0) if leaf else if_word_column(feature[unsafe_offset=lo + i])
             else:
                 out[i] = Int32(-1) if leaf else left[unsafe_offset=lo + i]
         slot[].draw_list = out^

@@ -17,6 +17,7 @@ from core.member_families import (
     MEMBER_FAMILY_XNEIGHBORS,
 )
 from core.member_families import MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE  # lane w1101
+from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST  # lane w1101b
 from ensemble.missing_side import FOREST_MISSING_ET, FOREST_MISSING_RF
 from core.meta_words import META_ITERIMP
 from core.prep_kinds import (
@@ -98,6 +99,10 @@ def member_takes_missing(plan: MemberPlan) -> Bool:
     missing-aware form (`member_tree_takes_missing`). A meta-estimator is asked by what it holds, not here, but an
     IterativeImputer. A few compares."""
     if plan.family == MEMBER_FAMILY_SCALER or plan.family == MEMBER_FAMILY_GBDT:
+        return True
+    if plan.family == MEMBER_FAMILY_ISOLATION_FOREST:
+        # (lane w1101b) IsolationForest takes a NaN as a missing value (isolation_forest/impl/missing_word.mojo); its
+        # image tests the rows it reads and refuses an infinity itself, on both columns
         return True
     if member_tree_takes_missing(plan):
         return True

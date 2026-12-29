@@ -887,13 +887,25 @@ def check_if_refusals() raises:
     var model = IsolationForestModel(ctx)
     var trace = IdentityTrace.disabled()
     var params = _params(4, 32, 1)
+    # (lane w1101b) an infinity in the fit's X is refused by name; a NaN is a missing value and is fitted
+    # (`check_if_missing_values`)
     raised = False
     try:
-        fit(ctx, model, to_column_major(x_nan, n, d), n, d, params, trace)
+        fit(ctx, model, to_column_major(x_inf, n, d), n, d, params, trace)
     except e:
         raised = True
         msg = String(e)
-    _expect_raise("fit(NaN)", raised, msg, "DEVIATION 680")
+    _expect_raise("fit(inf)", raised, msg, "X contains infinity")
+    n_refused += 1
+    var x_both = x_nan.copy()
+    x_both[9 * d + 3] = bitcast[DType.float32](UInt32(0x7F800000))
+    raised = False
+    try:
+        fit(ctx, model, to_column_major(x_both, n, d), n, d, params, trace)
+    except e:
+        raised = True
+        msg = String(e)
+    _expect_raise("fit(NaN and inf)", raised, msg, "X contains infinity")
     n_refused += 1
     raised = False
     try:
@@ -1006,7 +1018,8 @@ def check_if_refusals() raises:
         raise Error("max_nodes(40, 10) != 19")
     print(
         "check_if_refusals OK" + _tag() + ": " + String(n_refused)
-        + " refusals by name (NaN/inf in X and X_query with row/column, unfitted score, feature mismatch,"
+        + " refusals by name (the named scan's NaN/inf with row/column, an infinity in the fit's X alone and beside a"
+        + " NaN, an infinity in X_query, unfitted score, feature mismatch,"
         + " n_estimators/max_samples/n_rows, float max_samples, contamination, max_features, warm_start);"
         + " ceil_log2_int == ceil(log2(n)) for n = 1..4097; node capacity bounds 511/15/19"
     )

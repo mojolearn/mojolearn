@@ -33,8 +33,10 @@ Where the numerics live, and how each seam is pinned under IDENTICAL:
     compare is IEEE-defined on every vendor (a hardware `min`/`max` is
     NOT, IDENTITY_PATHS row 39), so the fold is kept positional: on a
     (-0.0, +0.0) tie the FIRST row in partition order wins. NaN never
-    reaches it (DEVIATION 680 refuses non-finite inputs by name in
-    `isolation_forest.mojo`).
+    reaches it (DEVIATION 680 refuses an infinity by name in
+    `isolation_forest.mojo`; a fit whose X holds a NaN, a missing value
+    since lane w1101b, runs `build_tree_iterative_missing`, whose fold
+    skips the missing rows).
   * `threshold = min + frac * (max - min)` (`:198`) is ONE multiply-add:
     `identical_mul_add(frac, max - min, min)` -- nvcc contracts it too, so
     this is their likely bits as well as ours (DEVIATION 682).
@@ -134,6 +136,14 @@ from isolation_forest.impl.rng.xorwow import (
     curand_uniform,
 )
 from core.splitmix64 import splitmix64_finalizer
+from isolation_forest.impl.missing_word import (  # lane w1101b
+    IF_SIDE_LEFT,
+    IF_SIDE_NONE,
+    if_missing_is,
+    if_side_word,
+    if_word_column,
+    if_word_side,
+)
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_FAST,
@@ -878,6 +888,337 @@ def build_tree_iterative_global(
 
 
 # ---------------------------------------------------------------------------
+# THE WALK OF A FIT WHOSE X HOLDS A NaN (lane w1101b; impl/missing_word.mojo states the rule and the word).
+#
+# A second walk beside `build_tree_iterative_global`, not a branch inside it: that function's statements are the fit
+# of an X without a NaN and stay as they are (the kernel picks one of the two at compile time, `MISSING`). What this
+# one changes, and nothing else:
+#   * a candidate's min and max are over the node's rows whose value is not a NaN, and the block also counts the
+#     rows that are (`_block_min_max_missing`);
+#   * a candidate is taken when it has a known row and either two different known values or a missing row (the
+#     reference: a feature is constant when all of its node's rows are missing, or none is and max <= min);
+#   * when the node holds a missing row in the chosen column, ONE more draw of the tree's stream (its top bit)
+#     sends every missing row of the node left or right ('we randomly make all missing values go to the right or
+#     left'); a node without one draws nothing more, so a tree whose subsample holds no NaN is the other walk's tree;
+#   * the partition sends a known row by `value < threshold` and a missing row by that side
+#     (`_block_partition_missing`);
+#   * the node's word carries the side a missing value takes at predict: the drawn side when the node held a missing
+#     row, else the child with more rows (`n_left > n_right`).
+# OURS, WHERE THE REFERENCE HAS A RETRY: when one child comes out empty the reference's splitter rejects the draw
+# and tries another feature; this builder has no retry (the walk without missing values has none either: it
+# repartitions at `max_val`). So the same repair runs here, and when the known values are all equal (the node is
+# then cut between its missing rows and its known ones, none of which is below `max_val`) the missing rows are the
+# left child. Both children hold a row after it, whatever was drawn.
+# Every thread reads the same counts from shared memory and draws the same values, so the walk stays block-uniform.
+# THE FAULT ARMS: isolation_forest/sabotage/w1101b_iforest_side_inverted.patch (the node stores the other side) and
+# w1101b_iforest_missing_in_min.patch (a missing row is read as a number by the min/max).
+# ---------------------------------------------------------------------------
+
+
+def _block_min_max_missing(
+    local_data: MutPointer[Float32, MutAnyOrigin],
+    work_indices: MutPointer[Int32, MutAnyOrigin],
+    start: Int,
+    end: Int,
+    n_cols: Int,
+    candidate: Int,
+    minv: SHF32,
+    mini: SHI32,
+    maxv: SHF32,
+    maxi: SHI32,
+    scan: SHI32,
+    tid: Int,
+    n_threads: Int,
+) -> Tuple[Float32, Float32, Int]:
+    """(min, max, rows missing) of column `candidate` over the node's rows: `_block_min_max`'s positional fold over
+    the rows whose value is not a NaN, and the count of those that are (an integer sum, exact). min and max are 0
+    when every row is missing."""
+    var lmin = Float32(0.0)
+    var lmin_i = -1
+    var lmax = Float32(0.0)
+    var lmax_i = -1
+    var lmissing = Int32(0)
+    var r = start + tid
+    while r < end:
+        var v = local_data.unsafe_load(Int(work_indices.unsafe_load(r)) * n_cols + candidate)
+        if if_missing_is(v):
+            lmissing += 1
+        else:
+            if _better_min(lmin, lmin_i, v, r):
+                lmin = v
+                lmin_i = r
+            if _better_max(lmax, lmax_i, v, r):
+                lmax = v
+                lmax_i = r
+        r += n_threads
+    minv[unsafe_offset=tid] = lmin
+    mini[unsafe_offset=tid] = Int32(lmin_i)
+    maxv[unsafe_offset=tid] = lmax
+    maxi[unsafe_offset=tid] = Int32(lmax_i)
+    scan[unsafe_offset=tid] = lmissing
+    barrier()
+    var s = 1
+    while s < n_threads:
+        if tid % (2 * s) == 0 and tid + s < n_threads:
+            if _better_min(minv[unsafe_offset=tid], Int(mini[unsafe_offset=tid]), minv[unsafe_offset=tid + s], Int(mini[unsafe_offset=tid + s])):
+                minv[unsafe_offset=tid] = minv[unsafe_offset=tid + s]
+                mini[unsafe_offset=tid] = mini[unsafe_offset=tid + s]
+            if _better_max(maxv[unsafe_offset=tid], Int(maxi[unsafe_offset=tid]), maxv[unsafe_offset=tid + s], Int(maxi[unsafe_offset=tid + s])):
+                maxv[unsafe_offset=tid] = maxv[unsafe_offset=tid + s]
+                maxi[unsafe_offset=tid] = maxi[unsafe_offset=tid + s]
+            scan[unsafe_offset=tid] = scan[unsafe_offset=tid] + scan[unsafe_offset=tid + s]
+        barrier()
+        s *= 2
+    var out_min = minv[unsafe_offset=0]
+    var out_max = maxv[unsafe_offset=0]
+    var out_missing = Int(scan[unsafe_offset=0])
+    barrier()
+    return (out_min, out_max, out_missing)
+
+
+def _block_partition_missing(
+    local_data: MutPointer[Float32, MutAnyOrigin],
+    work_indices: MutPointer[Int32, MutAnyOrigin],
+    temp: MutPointer[Int32, MutAnyOrigin],
+    start: Int,
+    end: Int,
+    n_cols: Int,
+    feature: Int,
+    threshold: Float32,
+    missing_left: Bool,
+    scan: SHI32,
+    tid: Int,
+    n_threads: Int,
+) -> Int:
+    """`_block_stable_partition` with a missing row sent to the node's one side: rows that go left first (a known
+    value below `threshold`, or a NaN when `missing_left`), then the rest, each side in its previous order; returns
+    the split position."""
+    var n_less = 0
+    var base_r = start
+    while base_r < end:
+        var r = base_r + tid
+        var f = Int32(0)
+        var idx = Int32(0)
+        if r < end:
+            idx = work_indices.unsafe_load(r)
+            var v = local_data.unsafe_load(Int(idx) * n_cols + feature)
+            var goes_left = v < threshold
+            if if_missing_is(v):
+                goes_left = missing_left
+            if goes_left:
+                f = Int32(1)
+        var sc = _block_scan(scan, tid, n_threads, f)
+        if f != 0:
+            temp.unsafe_store(n_less + sc[0], idx)
+        n_less += sc[1]
+        base_r += n_threads
+    var n_more = 0
+    base_r = start
+    while base_r < end:
+        var r = base_r + tid
+        var g = Int32(0)
+        var idx = Int32(0)
+        if r < end:
+            idx = work_indices.unsafe_load(r)
+            var v = local_data.unsafe_load(Int(idx) * n_cols + feature)
+            var goes_left = v < threshold
+            if if_missing_is(v):
+                goes_left = missing_left
+            if not goes_left:
+                g = Int32(1)
+        var sc = _block_scan(scan, tid, n_threads, g)
+        if g != 0:
+            temp.unsafe_store(n_less + n_more + sc[0], idx)
+        n_more += sc[1]
+        base_r += n_threads
+    barrier()
+    var r2 = start + tid
+    while r2 < end:
+        work_indices.unsafe_store(r2, temp.unsafe_load(r2 - start))
+        r2 += n_threads
+    barrier()
+    return start + n_less
+
+
+def build_tree_iterative_missing(
+    local_data: MutPointer[Float32, MutAnyOrigin],
+    n_samples: Int,
+    n_cols: Int,
+    has_feature_indices: Bool,
+    feature_indices: MutPointer[Int32, MutAnyOrigin],
+    max_depth: Int,
+    max_nodes_per_tree: Int,
+    mut rng_state: curandStateXORWOW,
+    node_feature: MutPointer[Int32, MutAnyOrigin],
+    node_threshold: MutPointer[Float32, MutAnyOrigin],
+    node_left: MutPointer[Int32, MutAnyOrigin],
+    node_right: MutPointer[Int32, MutAnyOrigin],
+    n_nodes_out: MutPointer[Int32, MutAnyOrigin],
+    max_depth_out: MutPointer[Int32, MutAnyOrigin],
+    work_indices: MutPointer[Int32, MutAnyOrigin],
+    work_temp: MutPointer[Int32, MutAnyOrigin],
+    stack: MutPointer[Int32, MutAnyOrigin],
+    decisions: MutPointer[Int32, MutAnyOrigin],
+    minv: SHF32,
+    mini: SHI32,
+    maxv: SHF32,
+    maxi: SHI32,
+    scan: SHI32,
+    tid: Int,
+    n_threads: Int,
+):
+    """`build_tree_iterative_global` for a subsample that may hold a NaN (the comment block above): the same stack,
+    the same stopping arms, the same records. `node_feature` receives each split node's CODED word
+    (`if_side_word(column, side)`; a leaf's is -1), so the caller hands it the model's coded array. The decision
+    record's flags gain 64 (the node held a missing row in its split column) and 128 (a missing value goes left)."""
+    var i = tid
+    while i < n_samples:
+        work_indices.unsafe_store(i, Int32(i))
+        i += n_threads
+    barrier()
+
+    var n_nodes = 1
+    var observed_max_depth = 0
+    var stack_top = 0
+    _stack_push(stack, stack_top, 0, 0, n_samples, 0)
+
+    while stack_top > 0:
+        stack_top -= 1
+        var node_idx = Int(stack.unsafe_load(4 * stack_top + 0))
+        var start = Int(stack.unsafe_load(4 * stack_top + 1))
+        var end = Int(stack.unsafe_load(4 * stack_top + 2))
+        var depth = Int(stack.unsafe_load(4 * stack_top + 3))
+        var n_node_samples = end - start
+        observed_max_depth = (
+            observed_max_depth if observed_max_depth > depth else depth
+        )
+
+        if node_idx >= max_nodes_per_tree:
+            continue
+
+        var stop_depth = depth >= max_depth
+        var stop_isolated = n_node_samples <= 1
+        var stop_capacity = n_nodes + 2 > max_nodes_per_tree
+        if stop_depth or stop_isolated or stop_capacity:
+            if tid == 0:
+                var path_length = ftz(
+                    Float32(depth) + compute_c_n(n_node_samples)
+                )
+                node_feature.unsafe_store(node_idx, Int32(-1))
+                node_threshold.unsafe_store(node_idx, path_length)
+                node_left.unsafe_store(node_idx, Int32(-1))
+                node_right.unsafe_store(node_idx, Int32(-1))
+                var flags = 1
+                if stop_depth:
+                    flags += 2
+                if stop_isolated:
+                    flags += 4
+                if stop_capacity:
+                    flags += 8
+                _record_decision(
+                    decisions, node_idx, Float32(0.0), Float32(0.0),
+                    Float32(0.0), -1, -1, flags,
+                )
+            continue
+
+        # every feature from a random offset, as the other walk; a candidate stands with a known row and either two
+        # different known values or a missing row
+        var local_feature = -1
+        var min_val = Float32(0.0)
+        var max_val = Float32(0.0)
+        var n_missing = 0
+        var feature_start = Int(sample_bounded(rng_state, UInt64(n_cols)))
+        for attempt in range(n_cols):
+            var candidate = (feature_start + attempt) % n_cols
+            var mk = _block_min_max_missing(
+                local_data, work_indices, start, end, n_cols, candidate,
+                minv, mini, maxv, maxi, scan, tid, n_threads,
+            )
+            if mk[2] < n_node_samples and (mk[0] < mk[1] or mk[2] > 0):
+                local_feature = candidate
+                min_val = mk[0]
+                max_val = mk[1]
+                n_missing = mk[2]
+                break
+
+        if local_feature < 0:
+            if tid == 0:
+                var path_length = ftz(
+                    Float32(depth) + compute_c_n(n_node_samples)
+                )
+                node_feature.unsafe_store(node_idx, Int32(-1))
+                node_threshold.unsafe_store(node_idx, path_length)
+                node_left.unsafe_store(node_idx, Int32(-1))
+                node_right.unsafe_store(node_idx, Int32(-1))
+                _record_decision(
+                    decisions, node_idx, Float32(0.0), Float32(0.0),
+                    Float32(0.0), feature_start, -1, 1 + 16,
+                )
+            continue
+
+        var original_feature = Int32(local_feature)
+        if has_feature_indices:
+            original_feature = feature_indices.unsafe_load(local_feature)
+        var rand_frac = curand_uniform(rng_state)
+        var threshold = ftz(
+            identical_mul_add(rand_frac, ftz(max_val - min_val), min_val)
+        )
+        # the node's one side for its missing rows: the next draw's top bit, drawn only when it holds one
+        var missing_left = False
+        if n_missing > 0:
+            missing_left = (curand(rng_state) >> UInt32(31)) != UInt32(0)
+
+        var left_end = _block_partition_missing(
+            local_data, work_indices, work_temp, start, end, n_cols,
+            local_feature, threshold, missing_left, scan, tid, n_threads,
+        )
+        var repartitioned = left_end == start or left_end == end
+        if repartitioned:
+            # the other walk's repair. With two different known values the smallest is below `max_val` and the
+            # largest is not, so both children hold a row whichever side was drawn. With one known value no known
+            # row is below it: the missing rows are the left child.
+            threshold = max_val
+            if not (min_val < max_val):
+                missing_left = True
+            left_end = _block_partition_missing(
+                local_data, work_indices, work_temp, start, end, n_cols,
+                local_feature, threshold, missing_left, scan, tid, n_threads,
+            )
+
+        # where a missing value goes at predict: the node's side when it held one, else its larger child
+        var side_left = missing_left
+        if n_missing == 0:
+            side_left = (left_end - start) > (end - left_end)
+
+        var left_child = n_nodes
+        var right_child = n_nodes + 1
+        n_nodes += 2
+        if tid == 0:
+            var split_flags = 0
+            if repartitioned:
+                split_flags += 32
+            if n_missing > 0:
+                split_flags += 64
+            if side_left:
+                split_flags += 128
+            _record_decision(
+                decisions, node_idx, min_val, max_val, rand_frac,
+                feature_start, local_feature, split_flags,
+            )
+            node_feature.unsafe_store(node_idx, if_side_word(original_feature, side_left))
+            node_threshold.unsafe_store(node_idx, threshold)
+            node_left.unsafe_store(node_idx, Int32(left_child))
+            node_right.unsafe_store(node_idx, Int32(right_child))
+
+        _stack_push(stack, stack_top, right_child, left_end, end, depth + 1)
+        _stack_push(stack, stack_top, left_child, start, left_end, depth + 1)
+
+    if tid == 0:
+        n_nodes_out.unsafe_store(0, Int32(n_nodes))
+        max_depth_out.unsafe_store(0, Int32(observed_max_depth))
+
+
+# ---------------------------------------------------------------------------
 # `:245-340`: build_isolation_trees_global_kernel
 # ---------------------------------------------------------------------------
 
@@ -886,7 +1227,7 @@ def build_tree_iterative_global(
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_F12.patch; record in docs/TOMBSTONES.md.
 
 
-def build_isolation_trees_global_kernel(
+def build_isolation_trees_global_kernel[MISSING: Bool](
     data: MutPointer[Float32, MutAnyOrigin],
     n_rows_in: Int64,
     n_cols_in: Int32,
@@ -922,7 +1263,11 @@ def build_isolation_trees_global_kernel(
     `:291-305`) and features (`:307-315`); every thread gathers the
     subsample into `local_data` (`:319-326`, column-major source); then
     `build_tree_iterative_global`. `data` is column-major `n_rows x
-    n_cols` exactly as theirs (`isolation_forest.hpp:118`)."""
+    n_cols` exactly as theirs (`isolation_forest.hpp:118`).
+
+    `MISSING` (lane w1101b; launched as `[False]` for an X without a NaN, whose statements are the ones this kernel
+    had, and `[True]` for an X with one): the walk is `build_tree_iterative_missing`, and `node_feature` then
+    receives the CODED words (impl/missing_word.mojo). The draws of the subsample and the gather are the same."""
     var scratch_id = Int(block_idx.x)
     var tree_id = scratch_id + Int(batch_tree_start)
     var n_trees = Int(n_trees_in)
@@ -1049,34 +1394,63 @@ def build_isolation_trees_global_kernel(
             f += n_threads
     barrier()
 
-    build_tree_iterative_global(
-        local_data,
-        max_samples,
-        max_features,
-        has_feature_indices,
-        tree_feature_indices,
-        max_depth,
-        max_nodes_per_tree,
-        rng_state,
-        t_feature,
-        t_threshold,
-        t_left,
-        t_right,
-        tree_n_nodes.unsafe_offset(tree_id),
-        tree_max_depth.unsafe_offset(tree_id),
-        tree_work_indices,
-        tree_work_temp,
-        tree_stack,
-        tree_decisions,
-        sh_minv,
-        sh_mini,
-        sh_maxv,
-        sh_maxi,
-        sh_scan,
-        tid,
-        n_threads,
-        correction_cache,
-    )
+    comptime if MISSING:
+        build_tree_iterative_missing(
+            local_data,
+            max_samples,
+            max_features,
+            has_feature_indices,
+            tree_feature_indices,
+            max_depth,
+            max_nodes_per_tree,
+            rng_state,
+            t_feature,
+            t_threshold,
+            t_left,
+            t_right,
+            tree_n_nodes.unsafe_offset(tree_id),
+            tree_max_depth.unsafe_offset(tree_id),
+            tree_work_indices,
+            tree_work_temp,
+            tree_stack,
+            tree_decisions,
+            sh_minv,
+            sh_mini,
+            sh_maxv,
+            sh_maxi,
+            sh_scan,
+            tid,
+            n_threads,
+        )
+    else:
+        build_tree_iterative_global(
+            local_data,
+            max_samples,
+            max_features,
+            has_feature_indices,
+            tree_feature_indices,
+            max_depth,
+            max_nodes_per_tree,
+            rng_state,
+            t_feature,
+            t_threshold,
+            t_left,
+            t_right,
+            tree_n_nodes.unsafe_offset(tree_id),
+            tree_max_depth.unsafe_offset(tree_id),
+            tree_work_indices,
+            tree_work_temp,
+            tree_stack,
+            tree_decisions,
+            sh_minv,
+            sh_mini,
+            sh_maxv,
+            sh_maxi,
+            sh_scan,
+            tid,
+            n_threads,
+            correction_cache,
+        )
 
     # The stream POSITION this tree finished at. `if.rng.probe` verifies the
     # IMPLEMENTATION (that our XORWOW is cuRAND's); this verifies that a tree consumed
@@ -1096,7 +1470,7 @@ def build_isolation_trees_global_kernel(
 # ---------------------------------------------------------------------------
 
 
-def traverse_global_tree(
+def traverse_global_tree[MISSING: Bool = False](
     node_feature: MutPointer[Int32, MutAnyOrigin],
     node_threshold: MutPointer[Float32, MutAnyOrigin],
     node_left: MutPointer[Int32, MutAnyOrigin],
@@ -1106,18 +1480,32 @@ def traverse_global_tree(
 ) -> Float32:
     """`traverse_global_tree<T>` (`:342-355`): descend by `val <
     threshold`; a leaf (`feature_idx < 0`) returns its stored path
-    length."""
+    length.
+
+    `MISSING` (lane w1101b, the walk of an X with a NaN): `node_feature` is then the CODED array
+    (impl/missing_word.mojo); a NaN goes to the side its node's word names, every other value by the same compare.
+    The fault arm: isolation_forest/sabotage/w1101b_iforest_walk_side_unread.patch."""
     var node_idx = 0
     while True:
         var f = Int(node_feature.unsafe_load(tree_offset + node_idx))
         var thr = node_threshold.unsafe_load(tree_offset + node_idx)
         if f < 0:
             return thr
-        var val = sample.unsafe_load(f)
-        if val < thr:
-            node_idx = Int(node_left.unsafe_load(tree_offset + node_idx))
+        comptime if MISSING:
+            var value = sample.unsafe_load(Int(if_word_column(Int32(f))))
+            var goes_left = value < thr
+            if if_missing_is(value):
+                goes_left = if_word_side(Int32(f)) == IF_SIDE_LEFT
+            if goes_left:
+                node_idx = Int(node_left.unsafe_load(tree_offset + node_idx))
+            else:
+                node_idx = Int(node_right.unsafe_load(tree_offset + node_idx))
         else:
-            node_idx = Int(node_right.unsafe_load(tree_offset + node_idx))
+            var val = sample.unsafe_load(f)
+            if val < thr:
+                node_idx = Int(node_left.unsafe_load(tree_offset + node_idx))
+            else:
+                node_idx = Int(node_right.unsafe_load(tree_offset + node_idx))
     return Float32(0.0)
 
 
@@ -1126,7 +1514,7 @@ def traverse_global_tree(
 comptime AFT_IF_PATH_ROWS = 1
 
 
-def compute_path_lengths_global_kernel(
+def compute_path_lengths_global_kernel[MISSING: Bool](
     data: MutPointer[Float32, MutAnyOrigin],
     n_samples_in: Int64,
     n_cols_in: Int32,
@@ -1141,7 +1529,10 @@ def compute_path_lengths_global_kernel(
     """`compute_path_lengths_global_kernel<T>` (`:357-375`): one thread per
     ROW-MAJOR sample, `total_path += traverse(tree t)` for t ascending,
     then `/ n_trees`. The sum is a serial fold whose order is a pure
-    function of `n_trees`; nothing crosses threads."""
+    function of `n_trees`; nothing crosses threads.
+
+    `MISSING` (lane w1101b): `[False]` is the walk this kernel had; `[True]` walks the CODED feature array handed in
+    `node_feature` (`traverse_global_tree[True]`), for an X with a NaN."""
     var first = Int(block_idx.x) * Int(block_dim.x) * AFT_IF_PATH_ROWS + Int(thread_idx.x)
     if first >= Int(n_samples_in):
         return
@@ -1155,7 +1546,7 @@ def compute_path_lengths_global_kernel(
             if sample_idx < Int(n_samples_in):
                 totals[r] = ftz(
                     totals[r]
-                    + traverse_global_tree(
+                    + traverse_global_tree[MISSING](
                         node_feature, node_threshold, node_left, node_right,
                         off, data.unsafe_offset(sample_idx * n_cols)
                     )
@@ -1169,7 +1560,7 @@ def compute_path_lengths_global_kernel(
             path_lengths.unsafe_store(sample_idx, out)
 
 
-def compute_path_lengths_range_kernel(
+def compute_path_lengths_range_kernel[MISSING: Bool](
     data: MutPointer[Float32, MutAnyOrigin],
     n_samples_in: Int64,
     n_cols_in: Int32,
@@ -1187,7 +1578,7 @@ def compute_path_lengths_range_kernel(
 
     The incoming value is the accumulator after every preceding global tree,
     not a separately rounded shard sum. Traversal and each FTZ add are the
-    same operations as compute_path_lengths_global_kernel.
+    same operations as compute_path_lengths_global_kernel (`MISSING` as there).
     """
     var first = Int(block_idx.x) * Int(block_dim.x) * AFT_IF_PATH_ROWS + Int(thread_idx.x)
     if first >= Int(n_samples_in):
@@ -1204,7 +1595,7 @@ def compute_path_lengths_range_kernel(
             if sample_idx < Int(n_samples_in):
                 totals[r] = ftz(
                     totals[r]
-                    + traverse_global_tree(
+                    + traverse_global_tree[MISSING](
                         node_feature, node_threshold, node_left, node_right,
                         off, data.unsafe_offset(sample_idx * Int(n_cols_in))
                     )
@@ -1272,3 +1663,112 @@ def if_finite_scan_ftz_kernel(
         flag.unsafe_store(0, Int32(1))
     if gid < pad:
         data.unsafe_store(Int(n + gid), poison)
+
+
+# ---------------------------------------------------------------------------
+# THE CODED WORDS OF A FOREST (lane w1101b, impl/missing_word.mojo): two small kernels beside the builder.
+# ---------------------------------------------------------------------------
+
+
+def if_unmark_kernel(
+    marked: MutPointer[Int32, MutAnyOrigin],
+    plain: MutPointer[Int32, MutAnyOrigin],
+    n_in: Int32,
+):
+    """`plain[i]` = the column of the coded word `marked[i]` (a leaf's negative word as it is), one thread per
+    node: the plain feature array of a forest whose fit wrote coded words, which the walk of an X without a NaN
+    reads with the statements it had."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    var word = marked.unsafe_load(i)
+    if word >= 0:
+        word = if_word_column(word)
+    plain.unsafe_store(i, word)
+
+
+comptime IF_LEAF_ROWS_MOST = 1073741824
+"""The search bound of `if_leaf_rows` (no leaf holds more rows): a constant, not the forest's rows per tree, because
+a forest joined from several fits (a warm start) holds trees of different subsample sizes."""
+
+
+def if_leaf_rows(depth: Int, value: Float32) -> Int:
+    """The training rows of a leaf at `depth` whose stored path length is `value`: the smallest n with
+    `ftz(depth + c(n)) >= value`. The builder stored exactly `ftz(Float32(depth) + compute_c_n(n))` and c is
+    increasing in n, so this is the leaf's n wherever two neighbouring n round to different float32 sums (every
+    n to about half a million at these depths; past that the answer is within the rounding's few rows). Thirty
+    steps of a bisection a leaf."""
+    var lo = 1
+    var hi = IF_LEAF_ROWS_MOST
+    while lo < hi:
+        var mid = (lo + hi) // 2
+        if ftz(Float32(depth) + compute_c_n(mid)) < value:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+def if_missing_sides_kernel(
+    node_feature: MutPointer[Int32, MutAnyOrigin],
+    node_threshold: MutPointer[Float32, MutAnyOrigin],
+    node_left: MutPointer[Int32, MutAnyOrigin],
+    node_right: MutPointer[Int32, MutAnyOrigin],
+    tree_offsets: MutPointer[Int32, MutAnyOrigin],
+    tree_n_nodes: MutPointer[Int32, MutAnyOrigin],
+    marked: MutPointer[Int32, MutAnyOrigin],
+    n_trees_in: Int32,
+):
+    """The coded words of a forest's trees, one thread per tree, written to `marked` from the words in
+    `node_feature`. A tree whose words already carry sides (its fit saw a NaN; a loaded forest may hold such trees
+    beside others, after a warm start) is copied as it is. A tree of plain words gets, at every split node, the
+    child with more training rows (`n_left > n_right`: the reference's rule for a node that held no missing value).
+    A tree's nodes are numbered parent before child, so three passes over its own nodes do it, with `marked` as the
+    scratch: each node's depth (ascending), each node's rows (descending: a leaf's from its stored path length,
+    `if_leaf_rows`; a split node's the sum of its children's), then the words (ascending: a node reads its
+    children's rows before they are overwritten). Integer work but the leaf's read-back; trees are independent.
+    The fault arm: isolation_forest/sabotage/w1101b_iforest_unseen_smaller_child.patch."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_trees_in):
+        return
+    var off = Int(tree_offsets.unsafe_load(t))
+    var n = Int(tree_n_nodes.unsafe_load(t))
+    # a tree is built whole by one fit: its first split word says whether its words carry sides
+    var sided = False
+    for i in range(n):
+        var word = node_feature.unsafe_load(off + i)
+        if word >= 0:
+            sided = if_word_side(word) != IF_SIDE_NONE
+            break
+    if sided:
+        for i in range(n):
+            marked.unsafe_store(off + i, node_feature.unsafe_load(off + i))
+        return
+    marked.unsafe_store(off, Int32(0))
+    for i in range(n):
+        if node_feature.unsafe_load(off + i) >= 0:
+            var below = marked.unsafe_load(off + i) + 1
+            marked.unsafe_store(off + Int(node_left.unsafe_load(off + i)), below)
+            marked.unsafe_store(off + Int(node_right.unsafe_load(off + i)), below)
+    var k = n - 1
+    while k >= 0:
+        if node_feature.unsafe_load(off + k) >= 0:
+            marked.unsafe_store(
+                off + k,
+                marked.unsafe_load(off + Int(node_left.unsafe_load(off + k)))
+                + marked.unsafe_load(off + Int(node_right.unsafe_load(off + k))),
+            )
+        else:
+            marked.unsafe_store(
+                off + k,
+                Int32(if_leaf_rows(Int(marked.unsafe_load(off + k)), node_threshold.unsafe_load(off + k))),
+            )
+        k -= 1
+    for i in range(n):
+        var column = node_feature.unsafe_load(off + i)
+        if column >= 0:
+            var rows_left = marked.unsafe_load(off + Int(node_left.unsafe_load(off + i)))
+            var rows_right = marked.unsafe_load(off + Int(node_right.unsafe_load(off + i)))
+            marked.unsafe_store(off + i, if_side_word(column, rows_left > rows_right))
+        else:
+            marked.unsafe_store(off + i, Int32(-1))

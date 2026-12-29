@@ -139,9 +139,10 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
         var offsets = device.enqueue_create_buffer[DType.int32](1)
         var nodes = device.enqueue_create_buffer[DType.int32](1)
         var depths = device.enqueue_create_buffer[DType.int32](1)
+        var marked = device.enqueue_create_buffer[DType.int32](1)  # (lane w1101b) the owner's coded words
         shards.append(IFModelShard(device^, feature_indices^, feature^,
             threshold^, left^, right^, offsets^, nodes^, depths^, first, width,
-            List[Int32](), List[Int32](), rank_key^))
+            List[Int32](), List[Int32](), rank_key^, marked^))
     # THE FOLD X WORD (lane vdf2-tail2): every owner fills its training copy
     # from the fold slot with `fold_x_fill` on its own context (a device
     # copy). AMD (HIP) cross-device copies are staged through pinned host
@@ -158,12 +159,16 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
                                                     rows * columns)
             owner_src = Int(staged.unsafe_ptr())
     var failures = List[Int](length=active, fill=0)
+    # (lane w1101b) one word an owner: its upload's scan found a NaN in X (every owner uploads the same X, so they
+    # agree), and its trees then carry coded words (`IFModelShard.node_marked`)
+    var with_missing = List[Int](length=active, fill=0)
     var sp = rebind[MutPointer[IFModelShard, MutUntrackedOrigin]](shards.unsafe_ptr())
     var fp = rebind[MutPointer[Int, MutUntrackedOrigin]](failures.unsafe_ptr())
+    var wp = rebind[MutPointer[Int, MutUntrackedOrigin]](with_missing.unsafe_ptr())
     var xp = rebind[MutPointer[Float32, MutUntrackedOrigin]](input_colmajor.unsafe_ptr())
     var size = len(input_colmajor)
     var config = params.copy()
-    def task(rank: Int) {imm sp, imm fp, imm xp, imm size, imm owner_src,
+    def task(rank: Int) {imm sp, imm fp, imm wp, imm xp, imm size, imm owner_src,
                          imm rows, imm columns, imm knobs, imm config, imm global_tree_start}:
         try:
             ref shard = sp[unsafe_offset=rank]
@@ -191,6 +196,9 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
             swap(shard.global_tree_max_depth, local.global_tree_max_depth)
             swap(shard.tree_n_nodes_host, local.tree_n_nodes_host)
             swap(shard.tree_max_depth_host, local.tree_max_depth_host)
+            swap(shard.node_marked, local.node_marked)
+            if local.missing:
+                wp[unsafe_offset=rank] = 1
             _ = local^
             shard.ctx.synchronize()
         except:
@@ -222,6 +230,11 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
     swap(model.global_tree_offsets, empty_root.global_tree_offsets)
     swap(model.global_tree_n_nodes, empty_root.global_tree_n_nodes)
     swap(model.global_tree_max_depth, empty_root.global_tree_max_depth)
+    swap(model.node_marked, empty_root.node_marked)
+    model.missing = False
+    for rank in range(active):  # small-loop(active: tree-shard owners): one word per owner
+        if with_missing[rank] != 0:
+            model.missing = True
     model.shards = shards^
     _ = empty_root^
     model.fitted = True

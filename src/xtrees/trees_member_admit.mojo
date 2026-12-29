@@ -47,6 +47,7 @@ from std.memory import bitcast
 from core.admitted_refusals import admitted_finite_wording
 from core.admitted_ids import admitted_codes_in_range
 from core.host_finite_scan import host_all_finite_f32
+from core.host_finite_scan import host_any_inf_f32  # lane w1101b
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.forest_config_run import ForestConfig, forest_target_check
@@ -87,8 +88,11 @@ def trees_member_admit(family: Int, kind_mask: Int, operation: Int, x: MemberMat
     regressor's finite y, in the doors' order and words. `x`, `y` are the call's host views (rows 0: not given);
     a view of a dtype the member does not take is left to the member's own refusal."""
     if family == MEMBER_FAMILY_ISOLATION_FOREST:
+        # (lane w1101b) IsolationForest takes a NaN in X as a missing value (isolation_forest/impl/missing_word.mojo)
+        # and refuses an infinity: the one scan this branch made; the second runs for an X that is not finite alone
         if x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
-            raise Error(String(TREES_IFOREST_NONFINITE))
+            if host_any_inf_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
+                raise Error(String(TREES_IFOREST_NONFINITE))
         return
     # TOMBSTONE-NOTE (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C30): the Tree / ExtraTrees
     # branch (X's finite test, the class codes, a regressor's finite y) is gone: core/member_host_surface.mojo

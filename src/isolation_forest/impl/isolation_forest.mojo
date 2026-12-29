@@ -35,6 +35,16 @@ structure.thr`, `if.pathlen`, `if.scores`) may not carry a computed NaN
 the argument (`X`, `X_query`) and the first offending (row, column) in
 scikit-learn's wording ("contains NaN" / "contains infinity"). Measured by
 `check_if_refusals` (README). The brief's clause (5).
+SINCE LANE w1101b A NaN IS A MISSING VALUE (impl/missing_word.mojo: scikit-learn
+1.9.1's IsolationForest takes one, by its random splitter's rule) and only an
+INFINITY is refused. The scan is the one flag it was: an X whose every cell is
+finite runs the statements it had. A raised flag now asks one more question,
+on that path only (`_device_missing_or_refuse`, `if_missing_by_name_host`): an
+infinity is refused by name and position as before; a NaN alone makes the fit
+build its trees with `build_isolation_trees_global_kernel[True]` and the score
+walk them with `compute_path_lengths_global_kernel[True]`. No certified stage
+carries a computed NaN: a threshold is drawn among a node's known values and a
+NaN query takes its node's stored side.
 
 DEVIATION 681. THE SCORE'S `pow(2, y)` IS `identical_pow(2, y)`. Theirs:
 `std::pow(T(2), -path_length / c_n)` in a Thrust functor (CUDA libm pow,
@@ -72,6 +82,7 @@ from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.multi_gpu import transfer_bytes
 from core.driver_device_ctx import DriverKey, driver_kept_ctx
 from core.host_finite_scan import host_all_finite_f32
+from core.host_finite_scan import host_any_inf_f32  # lane w1101b
 from isolation_forest.impl.rng.xorwow import (
     XORWOW_TABLES,
     curand,
@@ -94,7 +105,11 @@ from isolation_forest.impl.isolation_tree_builder import (
     if_finite_scan_ftz_kernel,
     compute_path_lengths_global_kernel,
     compute_path_lengths_range_kernel,
+    if_missing_sides_kernel,
+    if_unmark_kernel,
 )
+from isolation_forest.impl.infinite_scan import device_first_infinite  # lane w1101b
+from isolation_forest.impl.missing_word import IF_MISSING_COLUMNS, if_infinite_is
 
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -106,7 +121,6 @@ from checks.numerics import (
 )
 from std.os import getenv
 from core.segmented_sort import SORT_BLOCK, segmented_sort_keys_f32
-from core.device_scan import device_classify_nonfinite, device_first_nonfinite
 from metrics.checks.device_io import upload_i32
 
 
@@ -179,8 +193,12 @@ struct IFModelShard(Movable):
     #: the record `ctx` was opened under (core/driver_device_ctx.mojo KEPT CONTEXTS, lane driver-ctx2): every use
     #: takes `driver_kept_ctx(key, ctx)`, the calling record's context of the same device when it differs
     var key: DriverKey
+    #: (lane w1101b) the shard's CODED feature words (impl/missing_word.mojo) when the fit saw a NaN
+    #: (`IsolationForestModel.missing`); one word otherwise
+    var node_marked: DeviceBuffer[DType.int32]
 
     def __deinit__(deinit self):
+        _ = self.node_marked^
         _ = self.global_feature_indices^
         _ = self.node_feature^
         _ = self.node_threshold^
@@ -225,8 +243,16 @@ struct IsolationForestModel(Movable):
     # estimator's `fit_loop_`): the trees built and the loop region's time.
     # Empty until a fit records it (an imported forest has none).
     var fit_loop: FitLoop
+    # MISSING VALUES (lane w1101b, impl/missing_word.mojo). `missing`: the fit's X held a NaN (or the forest was
+    # loaded from a file whose words carry sides), and `node_marked` (each shard's own on a sharded model) then
+    # holds every node's CODED word beside the plain `node_feature`, which the walk of an X without a NaN still
+    # reads. One word and False otherwise: such a forest's sides are made per call from its own leaves.
+    var node_marked: DeviceBuffer[DType.int32]
+    var missing: Bool
 
     def __init__(out self, ctx: DeviceContext) raises:
+        self.node_marked = ctx.enqueue_create_buffer[DType.int32](1)
+        self.missing = False
         self.params = IF_params.default()
         self.n_features = 0
         self.n_features_per_tree = 0
@@ -351,6 +377,49 @@ def check_finite_by_name_host(
             )
 
 
+def _infinity_named(name: String, i: Int, n_cols: Int) -> String:
+    """The refusal of an infinity at flat index `i` (lane w1101b): `check_finite_by_name_host`'s words for one,
+    with what the estimator now takes said in place of "non-finite"."""
+    return (
+        "Input "
+        + name
+        + " contains infinity at flat index "
+        + String(i)
+        + " (row "
+        + String(i // n_cols)
+        + ", column "
+        + String(i % n_cols)
+        + " row-major); Isolation Forest takes a NaN as a missing value and no"
+        + " infinity: remove or impute it first"
+    )
+
+
+def if_missing_by_name_host(
+    name: String, x: List[Float32], n_rows: Int, n_cols: Int
+) raises -> Bool:
+    """The host column's test of X since a NaN is a missing value (lane w1101b): False when every cell is finite
+    (`check_finite_by_name_host`'s one parallel pass, and nothing more); True when X holds a NaN and no infinity;
+    an infinity is refused naming `name` and its first cell. The walk after the verdict runs for an X that is not
+    finite alone."""
+    if len(x) < n_rows * n_cols:
+        raise Error(
+            name
+            + " holds "
+            + String(len(x))
+            + " values, expected n_rows * n_cols = "
+            + String(n_rows * n_cols)
+        )
+    if host_all_finite_f32(rebind[MutPointer[Float32, MutUntrackedOrigin]](x.unsafe_ptr()), n_rows * n_cols):
+        return False
+    # an X that is not finite: one more parallel pass for an infinity (core/host_finite_scan.mojo)
+    if not host_any_inf_f32(rebind[MutPointer[Float32, MutUntrackedOrigin]](x.unsafe_ptr()), n_rows * n_cols):
+        return True
+    for i in range(n_rows * n_cols):  # serial by nature: only on the refusal, stops at the first infinity
+        if if_infinite_is(x[i]):
+            raise Error(_infinity_named(name, i, n_cols))
+    return True
+
+
 # ---------------------------------------------------------------------------
 # Host <-> device helpers (padding and poison are IFLaunchKnobs')
 # ---------------------------------------------------------------------------
@@ -378,41 +447,27 @@ def _upload_f32(
     return buf^
 
 
-def _raise_first_nonfinite_device(
+# (lane w1101b) `_raise_first_nonfinite_device` (the first non-finite cell of a device block named as a NaN or an
+# infinity, cpu4-forest) is gone with its last caller: a NaN is no refusal any more, and the one below names the first
+# INFINITY. Recoverable at the parent of the commit that removed it.
+
+
+def _device_missing_or_refuse(
     ctx: DeviceContext,
     name: String,
     mut flat: DeviceBuffer[DType.float32],
     n_rows: Int,
     n_cols: Int,
-) raises:
-    """`check_finite_by_name_host`'s refusal for a block already on the
-    device (cpu4-forest): the first non-finite flat index of `flat[0:n)`
-    (`device_first_nonfinite`) and its kind (`device_classify_nonfinite`),
-    one index and one word read back, the same message at the same index
-    as the named host scan over the same cell order. Call it only after a
-    device scan raised its flag."""
-    var i = device_first_nonfinite(ctx, flat, n_rows * n_cols)
-    if i < 0:
-        raise Error(
-            "Input " + name + ": the device finite scan and the named scan disagree"
-        )
-    var what = String("infinity")
-    if device_classify_nonfinite(ctx, flat, i):
-        what = String("NaN")
-    raise Error(
-        "Input "
-        + name
-        + " contains "
-        + what
-        + " at flat index "
-        + String(i)
-        + " (row "
-        + String(i // n_cols)
-        + ", column "
-        + String(i % n_cols)
-        + " row-major); Isolation Forest does not accept non-finite"
-        + " values: remove or impute them first"
-    )
+) raises -> Bool:
+    """What an upload does once its scan has raised its flag (lane w1101b; `if_missing_by_name_host`'s rule for a
+    block on the device): the first infinity of `flat[0:n)` is refused by name and position
+    (`device_first_infinite`, one launch and one index read back); none means the block holds a NaN, a missing
+    value: True. Call it only after a device scan raised its flag. The fault arm:
+    isolation_forest/sabotage/w1101b_iforest_nan_refused.patch."""
+    var i = device_first_infinite(ctx, flat, n_rows * n_cols)
+    if i >= 0:
+        raise Error(_infinity_named(name, i, n_cols))
+    return True
 
 
 def _colmajor_copy_device(
@@ -481,12 +536,15 @@ def _if_transpose_ftz_kernel(
 
 
 def _upload_rowmajor_as_colmajor_device(
-    ctx: DeviceContext, src_addr: Int, n_rows: Int, n_cols: Int, pad: Int, poison: Float32
+    ctx: DeviceContext, src_addr: Int, n_rows: Int, n_cols: Int, pad: Int, poison: Float32,
+    mut missing: Bool,
 ) raises -> DeviceBuffer[DType.float32]:
     """`_upload_f32` of the column-major transpose of a borrowed ROW-major
     block (the same words: `ftz` per cell, `poison` in the `pad` tail),
-    transposed on the device. DEVIATION 680's scan rides the same kernel; a
-    non-finite cell raises `check_finite_by_name`'s message."""
+    transposed on the device. DEVIATION 680's scan rides the same kernel; an
+    infinity raises by name, and a block with a NaN and no infinity sets
+    `missing` (lane w1101b: every upload below likewise; `missing` is left as
+    it was for a block whose cells are all finite)."""
     var n = n_rows * n_cols
     var raw = ctx.enqueue_create_buffer[DType.float32](n)
     # THE FOLD X WORD (lane vdf-scope-trees4, core/fold_x_device.mojo): a
@@ -511,7 +569,7 @@ def _upload_rowmajor_as_colmajor_device(
     ctx.enqueue_copy(dst_ptr=hb.unsafe_ptr(), src_buf=bad)
     ctx.synchronize()
     if hb.unsafe_ptr().unsafe_load(0) != Int32(0):
-        _raise_first_nonfinite_device(ctx, "X", buf, n_rows, n_cols)
+        missing = _device_missing_or_refuse(ctx, "X", buf, n_rows, n_cols)
     _ = raw^
     _ = bad^
     _ = hb^
@@ -519,7 +577,8 @@ def _upload_rowmajor_as_colmajor_device(
 
 
 def _upload_rowmajor_fast(
-    ctx: DeviceContext, src_addr: Int, n_rows: Int, n_cols: Int, pad: Int, poison: Float32
+    ctx: DeviceContext, src_addr: Int, n_rows: Int, n_cols: Int, pad: Int, poison: Float32,
+    mut missing: Bool,
 ) raises -> DeviceBuffer[DType.float32]:
     """IF_FAST_ROWMAJOR: the borrowed ROW-major block copied to the device
     as it is (one raw host-pointer copy, no host pass over the cells), the
@@ -546,8 +605,11 @@ def _upload_rowmajor_fast(
     )
     var bad = read_i32(ctx, flag, 1)
     if bad[0] != 0:
-        var cm = _colmajor_copy_device(ctx, buf, n_rows, n_cols)
-        _raise_first_nonfinite_device(ctx, "X", cm, n_rows, n_cols)
+        # an infinity is named at its column-major index, the other upload's (the copy is made for a refusal only)
+        if device_first_infinite(ctx, buf, n) >= 0:
+            var cm = _colmajor_copy_device(ctx, buf, n_rows, n_cols)
+            _ = _device_missing_or_refuse(ctx, "X", cm, n_rows, n_cols)
+        missing = True
     _ = flag^
     return buf^
 
@@ -608,7 +670,7 @@ comptime IDN_IF_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 def _upload_colmajor_as_rowmajor_device(
     ctx: DeviceContext, src_addr: Int, n_rows: Int, n_cols: Int, pad: Int,
-    poison: Float32,
+    poison: Float32, mut missing: Bool,
 ) raises -> DeviceBuffer[DType.float32]:
     """`IF_FAST_ROWMAJOR` for a COLUMN-major host block (cpu4-forest): one
     raw copy, then `_if_transpose_ftz_kernel` on the transposed shape (a
@@ -636,7 +698,7 @@ def _upload_colmajor_as_rowmajor_device(
     )
     var flag = read_i32(ctx, bad, 1)
     if flag[0] != 0:
-        _raise_first_nonfinite_device(ctx, "X", raw, n_rows, n_cols)
+        missing = _device_missing_or_refuse(ctx, "X", raw, n_rows, n_cols)
     _ = raw^
     _ = bad^
     return buf^
@@ -644,7 +706,7 @@ def _upload_colmajor_as_rowmajor_device(
 
 def _upload_rowmajor_query_device(
     ctx: DeviceContext, name: String, src_addr: Int, n_rows: Int, n_cols: Int, pad: Int,
-    poison: Float32,
+    poison: Float32, mut missing: Bool,
 ) raises -> DeviceBuffer[DType.float32]:
     """`IDN_IF_QUERY_DEVICE`: `check_finite_by_name` + `_upload_f32` of a
     borrowed ROW-major block, on the device (one raw host-pointer copy, then
@@ -674,7 +736,7 @@ def _upload_rowmajor_query_device(
     )
     var bad = read_i32(ctx, flag, 1)
     if bad[0] != 0:
-        _raise_first_nonfinite_device(ctx, name, buf, n_rows, n_cols)
+        missing = _device_missing_or_refuse(ctx, name, buf, n_rows, n_cols)
     _ = flag^
     return buf^
 
@@ -768,6 +830,39 @@ def _mp_f32(buf: DeviceBuffer[DType.float32]) -> MutPointer[Float32, MutAnyOrigi
 
 def _mp_i32(buf: DeviceBuffer[DType.int32]) -> MutPointer[Int32, MutAnyOrigin]:
     return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+
+
+def _missing_sides_device(
+    ctx: DeviceContext,
+    node_feature: DeviceBuffer[DType.int32],
+    node_threshold: DeviceBuffer[DType.float32],
+    node_left: DeviceBuffer[DType.int32],
+    node_right: DeviceBuffer[DType.int32],
+    tree_offsets: DeviceBuffer[DType.int32],
+    tree_n_nodes: DeviceBuffer[DType.int32],
+    n_trees: Int,
+) raises -> DeviceBuffer[DType.int32]:
+    """The CODED words (impl/missing_word.mojo) of one owner's trees, from the words in `node_feature`:
+    `if_missing_sides_kernel`, one thread per tree, into a buffer the size of the owner's node storage. One launch,
+    queued (the caller's next launch follows it on the same in-order context); nothing comes to the host. Two
+    callers: the walk of a query with a NaN over a forest whose fit saw none (made per call: a score does not write
+    the model it reads, and only such a query pays it: trees x nodes integer work, against the walk's rows x trees
+    x depth), and the load of a saved forest whose words carry sides (`forest_io.mojo`, once)."""
+    var marked = ctx.enqueue_create_buffer[DType.int32](len(node_feature))
+    marked.enqueue_fill(Int32(-1))
+    ctx.enqueue_function[if_missing_sides_kernel](
+        _mp_i32(node_feature),
+        _mp_f32(node_threshold),
+        _mp_i32(node_left),
+        _mp_i32(node_right),
+        _mp_i32(tree_offsets),
+        _mp_i32(tree_n_nodes),
+        marked.unsafe_ptr(),
+        Int32(n_trees),
+        grid_dim=((n_trees + 63) // 64, 1, 1),
+        block_dim=(64, 1, 1),
+    )
+    return marked^
 
 
 # ---------------------------------------------------------------------------
@@ -1052,28 +1147,30 @@ struct IsolationForest(Movable):
 
         # build_isolation_forest_global (isolation_tree_builder.cuh:377-420)
         var data: DeviceBuffer[DType.float32]
+        # (lane w1101b) set by the upload's own scan when X holds a NaN and no infinity: a missing value
+        var x_missing = False
         # lane apple-fast-trees2: IF_FAST_ROWMAJOR (FAST on Apple) keeps X
         # row-major on the device; every other build transposes on the
         # device (lane gap-trees-nv, the default since cpu-gpu-cleanup).
         comptime if IF_FAST_ROWMAJOR:
             if src_addr != 0:
-                data = _upload_rowmajor_fast(ctx, src_addr, n_rows, n_cols, pad, poison)
+                data = _upload_rowmajor_fast(ctx, src_addr, n_rows, n_cols, pad, poison, x_missing)
             else:
                 # A column-major block (the List callers and the tree-shard
                 # owners, never the binding): row-major on the device.
                 data = _upload_colmajor_as_rowmajor_device(
-                    ctx, cm_addr, n_rows, n_cols, pad, poison
+                    ctx, cm_addr, n_rows, n_cols, pad, poison, x_missing
                 )
         else:
             if src_addr != 0:
                 data = _upload_rowmajor_as_colmajor_device(
-                    ctx, src_addr, n_rows, n_cols, pad, poison
+                    ctx, src_addr, n_rows, n_cols, pad, poison, x_missing
                 )
             else:
                 # the column-major block flat as it is: `_upload_f32`'s
                 # words (`ftz` per cell, `poison` in the tail), on the device
                 data = _upload_rowmajor_query_device(
-                    ctx, "X", cm_addr, n_rows, n_cols, pad, poison
+                    ctx, "X", cm_addr, n_rows, n_cols, pad, poison, x_missing
                 )
         # T41/C49: live scratch, not forest width, determines batch capacity.
         # Keep diagnostics' full-tree archive when explicitly requested.
@@ -1126,8 +1223,63 @@ struct IsolationForest(Movable):
         # inside the loop. Measurement only: no computed bit changes.
         var loop_start = fit_loop_start()
         var batch_start = 0
+        if x_missing:
+            # (lane w1101b) X holds a NaN: the trees are built by the kernel's MISSING form, which writes each node's
+            # CODED word where the other form writes its column, so it is handed the model's coded array; the plain
+            # array is made from it by one launch after the build. The loop below then has no tree left to launch.
+            if n_cols > IF_MISSING_COLUMNS:
+                raise Error(
+                    "ValueError: IsolationForest: an X with missing values (NaN) has at most "
+                    + String(IF_MISSING_COLUMNS) + " columns, got " + String(n_cols)
+                )
+            model.node_marked = _poisoned_i32(ctx, total_nodes, pad, poison)
+            while batch_start < n_trees:
+                ctx.enqueue_function[build_isolation_trees_global_kernel[True]](
+                    data.unsafe_ptr(),
+                    Int64(n_rows),
+                    Int32(n_cols),
+                    Int32(n_trees),
+                    Int32(n_sampled_rows),
+                    Int32(n_sampled_features),
+                    Int32(max_depth),
+                    Int32(model.max_nodes_per_tree),
+                    Int32(1) if self.params.bootstrap else Int32(0),
+                    self.params.seed,
+                    Int32(1) if model.has_feature_indices else Int32(0),
+                    model.global_feature_indices.unsafe_ptr(),
+                    model.node_marked.unsafe_ptr(),
+                    model.node_threshold.unsafe_ptr(),
+                    model.node_left.unsafe_ptr(),
+                    model.node_right.unsafe_ptr(),
+                    model.global_tree_offsets.unsafe_ptr(),
+                    model.global_tree_n_nodes.unsafe_ptr(),
+                    model.global_tree_max_depth.unsafe_ptr(),
+                    subsample_buffer.unsafe_ptr(),
+                    sample_indices.unsafe_ptr(),
+                    work_indices.unsafe_ptr(),
+                    stack.unsafe_ptr(),
+                    tables.sequence.unsafe_ptr(),
+                    tables.offset.unsafe_ptr(),
+                    Int32(global_tree_start),
+                    Int32(batch_start),
+                    corrections.unsafe_ptr(),
+                    grid_dim=(min(batch_trees, n_trees-batch_start), 1, 1),
+                    block_dim=(knobs.build_tpb, 1, 1),
+                )
+                batch_start += batch_trees
+            ctx.enqueue_function[if_unmark_kernel](
+                model.node_marked.unsafe_ptr(),
+                model.node_feature.unsafe_ptr(),
+                Int32(total_nodes),
+                grid_dim=((total_nodes + 255) // 256, 1, 1),
+                block_dim=(256, 1, 1),
+            )
+        elif model.missing:
+            # a refit, on an X without a NaN, of a model whose last fit saw one: its coded array is dropped
+            model.node_marked = ctx.enqueue_create_buffer[DType.int32](1)
+        model.missing = x_missing
         while batch_start < n_trees:
-            ctx.enqueue_function[build_isolation_trees_global_kernel](
+            ctx.enqueue_function[build_isolation_trees_global_kernel[False]](
                 data.unsafe_ptr(),
                 Int64(n_rows),
                 Int32(n_cols),
@@ -1176,6 +1328,10 @@ struct IsolationForest(Movable):
             var h_thr = read_f32(ctx, model.node_threshold, total_nodes)
             var h_left = read_i32(ctx, model.node_left, total_nodes)
             var h_right = read_i32(ctx, model.node_right, total_nodes)
+            # (lane w1101b) a fit with missing values also records each tree's coded words: the sides
+            var h_marked = List[Int32]()
+            if x_missing:
+                h_marked = read_i32(ctx, model.node_marked, total_nodes)
             for t in range(n_trees):
                 var tag = "if.tree" + _tree_tag(t)
                 var n_used = Int(model.tree_n_nodes_host[t])
@@ -1206,6 +1362,11 @@ struct IsolationForest(Movable):
                 trace.record_list_f32(tag + ".structure.thr", sthr)
                 trace.record_list_i32(tag + ".structure.left", sl)
                 trace.record_list_i32(tag + ".structure.right", sr)
+                if x_missing:
+                    var sm = List[Int32]()
+                    for i in range(n_used):
+                        sm.append(h_marked[off + i])
+                    trace.record_list_i32(tag + ".structure.marked", sm)
                 # archive/plans/CARD_GAPS.md items 1-4 for this lane. `structure.thr` is a
                 # hash taken on the far side of two washers: the mul-add
                 # ABSORBS a divergence in either bound whenever (max - min)
@@ -1243,7 +1404,7 @@ struct IsolationForest(Movable):
         _ = tables^
         _ = corrections^
 
-    def compute_path_lengths(
+    def compute_path_lengths[MISSING: Bool = False](
         self,
         ctx: DeviceContext,
         model: IsolationForestModel,
@@ -1254,11 +1415,16 @@ struct IsolationForest(Movable):
         path_tpb: Int,
     ) raises:
         """`IsolationForest::compute_path_lengths` (`:143-162`): `threads =
-        256`, one thread per row-major sample."""
+        256`, one thread per row-major sample.
+
+        `MISSING` (lane w1101b): the form for rows that hold a NaN. It walks the forest's CODED words
+        (impl/missing_word.mojo) with the kernels' MISSING forms: the model's own when its fit saw a NaN, else
+        words made for this call from the forest's leaves (`_missing_sides_device`). The default form is the walk
+        of rows without a NaN: the statements it had."""
         if len(model.shards) != 0:
             # lane vdf2-tail2: each owner copies the rows device to device
             # from this buffer (no host round trip of X)
-            var pooled = _pooled_path_lengths(ctx, model, input_rowmajor,
+            var pooled = _pooled_path_lengths[MISSING](ctx, model, input_rowmajor,
                 n_rows, n_cols, path_tpb)
             pooled.enqueue_copy_to(avg_path_lengths)
             ctx.synchronize()
@@ -1267,21 +1433,47 @@ struct IsolationForest(Movable):
         var threads = path_tpb
         var path_rows_per_block = threads * AFT_IF_PATH_ROWS
         var blocks = (n_rows + path_rows_per_block - 1) // path_rows_per_block
-        ctx.enqueue_function[compute_path_lengths_global_kernel](
-            _mp_f32(input_rowmajor),
-            Int64(n_rows),
-            Int32(n_cols),
-            _mp_i32(model.node_feature),
-            _mp_f32(model.node_threshold),
-            _mp_i32(model.node_left),
-            _mp_i32(model.node_right),
-            _mp_i32(model.global_tree_offsets),
-            Int32(self.params.n_estimators),
-            avg_path_lengths.unsafe_ptr(),
-            grid_dim=(blocks, 1, 1),
-            block_dim=(threads, 1, 1),
-        )
-        ctx.synchronize()
+        comptime if MISSING:
+            var made = ctx.enqueue_create_buffer[DType.int32](1)
+            var marked = _mp_i32(model.node_marked)
+            if not model.missing:
+                made = _missing_sides_device(
+                    ctx, model.node_feature, model.node_threshold, model.node_left, model.node_right,
+                    model.global_tree_offsets, model.global_tree_n_nodes, self.params.n_estimators,
+                )
+                marked = _mp_i32(made)
+            ctx.enqueue_function[compute_path_lengths_global_kernel[True]](
+                _mp_f32(input_rowmajor),
+                Int64(n_rows),
+                Int32(n_cols),
+                marked,
+                _mp_f32(model.node_threshold),
+                _mp_i32(model.node_left),
+                _mp_i32(model.node_right),
+                _mp_i32(model.global_tree_offsets),
+                Int32(self.params.n_estimators),
+                avg_path_lengths.unsafe_ptr(),
+                grid_dim=(blocks, 1, 1),
+                block_dim=(threads, 1, 1),
+            )
+            ctx.synchronize()
+            _ = made^  # read by the launch above until the wait
+        else:
+            ctx.enqueue_function[compute_path_lengths_global_kernel[False]](
+                _mp_f32(input_rowmajor),
+                Int64(n_rows),
+                Int32(n_cols),
+                _mp_i32(model.node_feature),
+                _mp_f32(model.node_threshold),
+                _mp_i32(model.node_left),
+                _mp_i32(model.node_right),
+                _mp_i32(model.global_tree_offsets),
+                Int32(self.params.n_estimators),
+                avg_path_lengths.unsafe_ptr(),
+                grid_dim=(blocks, 1, 1),
+                block_dim=(threads, 1, 1),
+            )
+            ctx.synchronize()
 
     def compute_anomaly_scores(
         self,
@@ -1379,15 +1571,22 @@ def _score_samples_device(
                 + String(n_rows * n_cols)
             )
         q_addr = Int(input_rowmajor.unsafe_ptr())
+    # (lane w1101b) set by the upload's own scan when the rows hold a NaN and no infinity
+    var x_missing = False
     var data = _upload_rowmajor_query_device(
-        ctx, "X_query", q_addr, n_rows, n_cols, knobs.pad, knobs.poison
+        ctx, "X_query", q_addr, n_rows, n_cols, knobs.pad, knobs.poison, x_missing
     )
     var if_model = IsolationForest(forest.params)
     var avg_path_lengths = _poisoned_f32(ctx, n_rows, knobs.pad, knobs.poison)
     var scores = _poisoned_f32(ctx, n_rows, knobs.pad, knobs.poison)
-    if_model.compute_path_lengths(
-        ctx, forest, data, n_rows, n_cols, avg_path_lengths, knobs.path_tpb
-    )
+    if x_missing:
+        if_model.compute_path_lengths[True](
+            ctx, forest, data, n_rows, n_cols, avg_path_lengths, knobs.path_tpb
+        )
+    else:
+        if_model.compute_path_lengths(
+            ctx, forest, data, n_rows, n_cols, avg_path_lengths, knobs.path_tpb
+        )
     trace.record_device[DType.float32](ctx, "if.pathlen", avg_path_lengths, n_rows)
     if_model.compute_anomaly_scores(
         ctx, forest, avg_path_lengths, n_rows, scores, knobs.path_tpb
@@ -1440,14 +1639,20 @@ def path_lengths(
             + String(n_rows * n_cols)
         )
     var if_model = IsolationForest(forest.params)
+    var x_missing = False  # (lane w1101b) as `_score_samples_device`
     var data = _upload_rowmajor_query_device(
         ctx, "X_query", Int(input_rowmajor.unsafe_ptr()), n_rows, n_cols,
-        knobs.pad, knobs.poison,
+        knobs.pad, knobs.poison, x_missing,
     )
     var avg_path_lengths = _poisoned_f32(ctx, n_rows, knobs.pad, knobs.poison)
-    if_model.compute_path_lengths(
-        ctx, forest, data, n_rows, n_cols, avg_path_lengths, knobs.path_tpb
-    )
+    if x_missing:
+        if_model.compute_path_lengths[True](
+            ctx, forest, data, n_rows, n_cols, avg_path_lengths, knobs.path_tpb
+        )
+    else:
+        if_model.compute_path_lengths(
+            ctx, forest, data, n_rows, n_cols, avg_path_lengths, knobs.path_tpb
+        )
     var out = read_f32(ctx, avg_path_lengths, n_rows)
     _ = data^
     _ = avg_path_lengths^
@@ -1682,10 +1887,13 @@ def predict_into(
     _ = preds^
 
 
-def _pooled_path_lengths(ctx: DeviceContext, model: IsolationForestModel,
+def _pooled_path_lengths[MISSING: Bool = False](ctx: DeviceContext, model: IsolationForestModel,
     input_rowmajor: DeviceBuffer[DType.float32], rows: Int, columns: Int, threads: Int,
 ) raises -> DeviceBuffer[DType.float32]:
     """Carry the FP32 accumulator through global tree order, never shard sums.
+
+    `MISSING` (lane w1101b, `IsolationForest.compute_path_lengths`'s): each owner walks its CODED words, its own
+    (`IFModelShard.node_marked`) when the fit saw a NaN, else made for the call on its device.
 
     The ROW-major rows are on `ctx` (the query upload, or a fold slot's
     copy); each owner takes them with one device-to-device copy onto its
@@ -1713,16 +1921,37 @@ def _pooled_path_lengths(ctx: DeviceContext, model: IsolationForestModel,
             _ = source^
             _ = target^
         var total = _upload_f32(sctx, carry, rows, 0, Float32(0.0))
-        sctx.enqueue_function[compute_path_lengths_range_kernel](
-            _mp_f32(data), Int64(rows), Int32(columns),
-            _mp_i32(shard.node_feature), _mp_f32(shard.node_threshold),
-            _mp_i32(shard.node_left), _mp_i32(shard.node_right),
-            _mp_i32(shard.global_tree_offsets), Int32(shard.count),
-            Int32(model.params.n_estimators),
-            Int32(1) if rank + 1 == len(model.shards) else Int32(0),
-            total.unsafe_ptr(), grid_dim=((rows + threads * AFT_IF_PATH_ROWS - 1) // (threads * AFT_IF_PATH_ROWS), 1, 1),
-            block_dim=(threads, 1, 1))
-        sctx.synchronize()
+        comptime if MISSING:
+            var made = sctx.enqueue_create_buffer[DType.int32](1)
+            var marked = _mp_i32(shard.node_marked)
+            if not model.missing:
+                made = _missing_sides_device(
+                    sctx, shard.node_feature, shard.node_threshold, shard.node_left, shard.node_right,
+                    shard.global_tree_offsets, shard.global_tree_n_nodes, shard.count,
+                )
+                marked = _mp_i32(made)
+            sctx.enqueue_function[compute_path_lengths_range_kernel[True]](
+                _mp_f32(data), Int64(rows), Int32(columns),
+                marked, _mp_f32(shard.node_threshold),
+                _mp_i32(shard.node_left), _mp_i32(shard.node_right),
+                _mp_i32(shard.global_tree_offsets), Int32(shard.count),
+                Int32(model.params.n_estimators),
+                Int32(1) if rank + 1 == len(model.shards) else Int32(0),
+                total.unsafe_ptr(), grid_dim=((rows + threads * AFT_IF_PATH_ROWS - 1) // (threads * AFT_IF_PATH_ROWS), 1, 1),
+                block_dim=(threads, 1, 1))
+            sctx.synchronize()
+            _ = made^  # read by the launch above until the wait
+        else:
+            sctx.enqueue_function[compute_path_lengths_range_kernel[False]](
+                _mp_f32(data), Int64(rows), Int32(columns),
+                _mp_i32(shard.node_feature), _mp_f32(shard.node_threshold),
+                _mp_i32(shard.node_left), _mp_i32(shard.node_right),
+                _mp_i32(shard.global_tree_offsets), Int32(shard.count),
+                Int32(model.params.n_estimators),
+                Int32(1) if rank + 1 == len(model.shards) else Int32(0),
+                total.unsafe_ptr(), grid_dim=((rows + threads * AFT_IF_PATH_ROWS - 1) // (threads * AFT_IF_PATH_ROWS), 1, 1),
+                block_dim=(threads, 1, 1))
+            sctx.synchronize()
         carry = read_f32(sctx, total, rows)
         _ = data^
         _ = total^
