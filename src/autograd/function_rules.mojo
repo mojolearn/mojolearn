@@ -90,6 +90,8 @@ from autograd.function_rules_maps import FN_RULE_MAPS_FIRST, fn_maps_find, fn_ma
 from autograd.function_rules_quantiles import (
     FN_RULE_QUANTILES, FN_RULE_QUANTILES_LAST, fn_quantile_find, fn_quantile_programs,
 )
+# lane w1100: the implicit steps of solve_ivp (autograd/rules_implicit_ivp.mojo), which hands every other solver rule on
+from autograd.rules_implicit_ivp import fn_implicit_solver_rule
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -315,8 +317,8 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
         ruled = fn_linalg2_rule(rule, call, build)
     elif rule >= FN_RULE_METRICS_FIRST:  # lane w918
         ruled = fn_metrics_rule(rule, call, build)
-    elif rule >= FN_RULE_SOLVERS:  # lane w883
-        ruled = fn_solver_rule(rule, call, build, arguments, extent)
+    elif rule >= FN_RULE_SOLVERS:  # lane w883 (lane w1100: solve_ivp's implicit method first, every other as it was)
+        ruled = fn_implicit_solver_rule(rule, call, build, arguments, extent)
     elif rule >= FN_RULE_STATS_FIRST:
         ruled = fn_stats_rule(rule, call, build)
     elif rule >= FN_RULE_LINEAR_FIRST:

@@ -1,0 +1,491 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE DERIVATIVE OF AN IMPLICIT STEP OF integrate.solve_ivp (lane w1100, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md
+part (d), task T5): method 'Radau', the three-stage Radau IIA formula of order 5. Beside
+autograd/function_rules_solvers.mojo, which replays the explicit methods' steps, and reached before it
+(`fn_implicit_solver_rule`, the solvers' entry of autograd/function_rules.mojo): the answered step sequence is replayed
+backward here too, the step count and every step's length held as the solve chose them, but a step is differentiated by
+the IMPLICIT FUNCTION THEOREM on its own stage equations, never by replaying the Newton iteration that solved them.
+
+ONE STEP. With y_j the step's start, h its length, c and A the formula's nodes and matrix (Hairer and Wanner, Solving
+Ordinary Differential Equations II, table IV.5.6; the solver's own c and interpolant P, pkpd/ode_bodies.mojo _RD_*), the
+stage increments Z_1, Z_2, Z_3 are the solution of
+
+    Z_i = h sum_l a_il f(t_j + c_l h, y_j + Z_l, theta),        y_{j+1} = y_j + Z_3.
+
+With Jy_l, Jth_l, Jt_l the Jacobian of f at stage l in y, theta and t (one question a stage, the exact Jacobian of the
+saved program), and K_l its value:
+
+    (I - h (A x I) diag(Jy)) dZ = h (A x I) [ diag(Jy) (1 x dy_j) + Jth dtheta + Jt (dt_j + c dh) ] + (A x I) K dh
+
+THE ADJOINT OF THE STEP IS ONE LINEAR SOLVE WITH THE TRANSPOSE OF THAT MATRIX, of 3n rows. With u the seeds of the
+stage increments (lam_{j+1} on Z_3, and what the requested times inside the step give each stage), w the solution of
+M^T w = u, M^T's block (i, l) = [i = l] I - h a_li Jy_i^T, and s_l = h sum_i a_il w_i:
+
+    lam_j       = g_j + lam_{j+1} + sum_l Jy_l^T s_l
+    to theta    sum_l Jth_l^T s_l            (the parameter quadrature of the discrete adjoint)
+    to t_j      sum_l Jt_l^T s_l
+    to h        sum_l [ K_l^T s_l / h + c_l Jt_l^T s_l ]         (the last step alone: it ends at tf)
+
+WHICH FORM, AND WHY. This is the adjoint of the discretisation (the discrete adjoint), as for the explicit methods: it
+is the derivative of the numbers the steps answer, with two things said plainly. (1) The stage equations are taken as
+SOLVED: the solver's simplified Newton iteration stops at its tolerance (a fraction of the step's error tolerance), so
+the gradient is that of the exact solution of the equations the solver solved approximately; it agrees with a difference
+quotient of the solver's own output to that tolerance, and to rounding where the right-hand side is linear in y (one
+Newton step is then exact). (2) The step lengths are held, as for the explicit methods. The CONTINUOUS adjoint (a second
+integration backward of a' = -a df/dy with its parameter quadrature) is not offered: it needs the state between the
+steps inside the right-hand side of a second solve, which a saved program cannot read, and its bits would be those of a
+second step controller.
+
+THE FORWARD'S FACTORISATION IS NOT REUSED. The solver factors mu I - h J with the Jacobian of an EARLIER step (it is
+refreshed only when the iteration converges slowly) in the variables that split the system into a real and a complex
+part; the step's own matrix above has the Jacobian at each stage. The node answers neither, and keeping them would cost
+every ordinary call.
+
+WHERE THE STAGES COME FROM. The solve keeps no stage. With dense_output=True it answers each step's interpolant
+(optimize/dense_steps.mojo: the step's start y_j and the three columns of Q, y(x) = y_j + q1 x + q2 x^2 + q3 x^3), and the
+interpolant passes through the stages: Z_s = q1 c_s + q2 c_s^2 + q3 c_s^3. So the rule asks for dense_output=True with
+this method, with and without t_eval, and refuses in words without it. The trajectory is therefore the solve's own answer,
+held where the session holds it; nothing is integrated a second time and nothing is brought home by the rule.
+
+THE MEMORY, in words: a step keeps 8 + 4 n float32 words (its row of `interpolants`), so an integration of S steps of n
+states keeps S (8 + 4 n) words for its backward, and the backward's program holds three Jacobian questions and one solve of
+3 n rows a step. There is no checkpoint count to choose: a custom operation's program holds no loop (autograd/nn_cbw.mojo
+`_check_program`), so a recomputation between checkpoints cannot be written in it, and every step's row is kept.
+
+t_eval: a requested time t_e in step j has y(t_e) = y_j + sum_s W_s(x) Z_s, W_s(x) = sum_q P[s][q] x^(q+1), the
+solver's own interpolant: linear in the stage increments, so its seed reaches lam_j directly and stage s by W_s(x). The
+times' own gradients and those of t_span are the explicit rule's, with Z in the place of h K.
+
+NOT SERVED HERE, in words (autograd/function_rules_solvers.mojo `_solve_ivp`): 'BDF' and 'LSODA'. A step of either reads a
+history of differences (BDF) or a Nordsieck array (LSODA) whose order and rescalings change from step to step; a step's
+row of `interpolants` holds the differences up to the order of that step only, and the order's and the step size's changes
+between two steps are not answered. events: the event's time is found on the interpolant by a root finder, and its
+outputs are lists an event; no rule reads them (the implicit function theorem on the event function would give
+dt_e = -(dg/dy dy(t_e) + dg/dtheta dtheta) / (dg/dt + dg/dy f) with the same seeds as a requested time).
+
+CARE: `fn_implicit_solver_rule` is one substring test for every solver rule that is not this one, once per node, output
+and set of shapes; nothing here runs per call or per element. A call that asks no gradient never enters this module, and
+the solver's own statements and bits are untouched. State: none. UNSAFE MEMORY OPERATIONS: none."""
+from core.native_json_value import JsonDoc, JSON_OBJECT, json_parse, json_kind
+from core.verify_c import verify_c_function_find
+from autograd.function_rule_kit import RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE
+from autograd.function_rules_solvers import (
+    FN_RULE_SOLVE_IVP, fn_solver_rule, _Asks, _asks, _Tableau, _weights_matrix, _terms, _ask_jacobian, _made,
+    _refuse_always, _program_of, _absent, _truth, _text_is, _named_only, _output_named, _ROW_HEAD, _ROW_END, _ROW_START,
+    _ROW_LENGTH, _POINT_WORDS,
+)
+
+comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant: call integrate.solve_ivp with dense_output=True, so that it answers its steps (ts, interpolants)"
+
+# The formula's numbers, each a float32 word made at compile time from float64 (S = 6^(1/2)), as the solver makes its own
+# c and P (pkpd/ode_bodies.mojo _RD_C0, _RD_C1, _RD_P*: the same expressions, the same words). A is not a number of the
+# solver, which works in the variables that diagonalise it; identity.w1100.gradient-solve-ivp-radau decides that the two
+# are one formula (a wrong word here moves its gradient).
+comptime _S6 = 2.449489742783178
+comptime _C0 = (4.0 - _S6) / 10.0
+comptime _C1 = (4.0 + _S6) / 10.0
+
+
+def _radau_c(s: Int, power: Int) -> Float32:
+    """c_s ** power (power 1, 2 or 3), the node of stage s."""
+    if s == 2:
+        return Float32(1.0)
+    if s == 0:
+        if power == 1:
+            return Float32(_C0)
+        if power == 2:
+            return Float32(_C0 * _C0)
+        return Float32(_C0 * _C0 * _C0)
+    if power == 1:
+        return Float32(_C1)
+    if power == 2:
+        return Float32(_C1 * _C1)
+    return Float32(_C1 * _C1 * _C1)
+
+
+def _radau_a(i: Int, l: Int) -> Float32:
+    """a_il of the three-stage Radau IIA formula."""
+    if i == 0:
+        if l == 0:
+            return Float32((88.0 - 7.0 * _S6) / 360.0)
+        if l == 1:
+            return Float32((296.0 - 169.0 * _S6) / 1800.0)
+        return Float32((-2.0 + 3.0 * _S6) / 225.0)
+    if i == 1:
+        if l == 0:
+            return Float32((296.0 + 169.0 * _S6) / 1800.0)
+        if l == 1:
+            return Float32((88.0 + 7.0 * _S6) / 360.0)
+        return Float32((-2.0 - 3.0 * _S6) / 225.0)
+    if l == 0:
+        return Float32((16.0 - _S6) / 36.0)
+    if l == 1:
+        return Float32((16.0 + _S6) / 36.0)
+    return Float32(1.0 / 9.0)
+
+
+def _radau_p(s: Int, q: Int) -> Float32:
+    """P[s][q] of the interpolant: Q's column q is sum_s P[s][q] Z_s (SciPy's radau.py P)."""
+    if s == 0:
+        if q == 0:
+            return Float32((13.0 + 7.0 * _S6) / 3.0)
+        if q == 1:
+            return Float32((-23.0 - 22.0 * _S6) / 3.0)
+        return Float32(10.0 / 3.0 + 5.0 * _S6)
+    if s == 1:
+        if q == 0:
+            return Float32((13.0 - 7.0 * _S6) / 3.0)
+        if q == 1:
+            return Float32((-23.0 + 22.0 * _S6) / 3.0)
+        return Float32(10.0 / 3.0 - 5.0 * _S6)
+    if q == 0:
+        return Float32(1.0 / 3.0)
+    if q == 1:
+        return Float32(-8.0 / 3.0)
+    return Float32(10.0 / 3.0)
+
+
+def _interpolant() -> _Tableau:
+    """The interpolant's weights in the explicit rule's form (autograd/function_rules_solvers.mojo `_Tableau`,
+    `_weights_matrix`, `_terms`): three stages, the powers x, x^2, x^3, weights[q, s] = P[s][q]."""
+    var t = _Tableau()
+    t.stages = 3
+    t.total = 3
+    t.basis = 3
+    t.rows = 3
+    for q in range(3):  # small-loop(the interpolant's three powers)
+        for s in range(3):  # small-loop(the three stages)
+            t.weights.append(_radau_p(s, q))
+    return t^
+
+
+def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+    """A solver's rule written into `r`: integrate.solve_ivp with method 'Radau' here (module note), every other solver
+    rule and method autograd/function_rules_solvers.mojo `fn_solver_rule`, with what it was given. Once per node, output
+    and set of shapes."""
+    if rule != FN_RULE_SOLVE_IVP or arguments.find("\"Radau\"") < 0:
+        return fn_solver_rule(rule, call, r, arguments, extent)
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=max(arguments.byte_length(), 1))
+    var view = arguments.as_bytes()
+    for i in range(len(view)):  # small-loop(the arguments' JSON bytes, once per binding)
+        raw.append(view[i])
+    var root = json_parse(doc, raw)
+    if json_kind(doc, root) != JSON_OBJECT or not _text_is(doc, root, "method", String("Radau")):
+        return fn_solver_rule(rule, call, r, arguments, extent)  # (the word stood in another argument)
+    for i in range(len(call.in_shapes)):  # small-loop(the node's inputs)
+        if call.in_ids[i]:
+            return False
+    var asks = _asks()
+    if asks.fun < 0 or asks.jac < 0:
+        return False
+    r.forward.tail = r.backward.tail.copy()
+    return _radau(call, r, doc, root, asks, extent)
+
+
+def _radau(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks, extent: Int) raises -> Bool:
+    """integrate.solve_ivp's `y` by 'Radau': what the backward replays is kept (the steps' interpolants), then
+    `_replay`."""
+    var solver = verify_c_function_find(call.name)
+    if call.out_shape.ndim != 2 or _output_named(solver, String("y")) != call.output:
+        return False
+    var program = _program_of(doc, root, "fun")
+    var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval")]
+    if program.byte_length() == 0 or not _named_only(call, allowed) or not _absent(doc, root, "events"):
+        return False
+    var n = call.out_shape.d[0]
+    var points = call.out_shape.d[1]
+    var y0_at = call.array("y0")
+    var args_at = call.array("args")
+    var span_at = call.array("t_span")
+    var eval_at = call.array("t_eval")
+    if y0_at < 0 or span_at < 0 or call.in_shapes[y0_at].ndim != 1 or call.in_shapes[y0_at].d[0] != n:
+        return False
+    if call.in_shapes[span_at].count() != 2:
+        return False
+    if eval_at >= 0 and call.in_shapes[eval_at].count() != points:
+        return False
+    if not (r.wants(y0_at) or r.wants(args_at) or r.wants(span_at) or r.wants(eval_at)):
+        return True
+    var dense = eval_at >= 0
+    var rows_at = _output_named(solver, String("interpolants"))
+    if extent <= 0 or rows_at < 0 or not _truth(doc, root, "dense_output"):
+        _refuse_always(r, String(_STAGES_WORDS))
+        return True
+    var steps = extent
+    if not dense and steps != points - 1:
+        return False
+    if dense:
+        # the guard: an integration of no length (the explicit rule's)
+        var ends = r.guard.line(span_at)
+        var first = r.guard.narrow(ends, 0, 0, 1)
+        var last = r.guard.narrow(ends, 0, 1, 1)
+        var same = r.guard.compare(RULE_EQ, first, last)
+        r.refuse_if(same, String(_POINT_WORDS))
+    var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
+    var rows = r.keep_output(rows_at, [steps, _ROW_HEAD + 4 * n])
+    var requested = -1
+    if dense:
+        requested = r.keep_input(eval_at)
+    var span_kept = r.keep_input(span_at)
+    var args_kept = -1
+    if args_at >= 0:
+        args_kept = r.keep_input(args_at)
+    var g = r.gradient()
+    return _replay(call, r, asks, program, n, k, steps, points, rows, requested, span_kept, args_kept, g, y0_at,
+                   args_at, span_at, eval_at)
+
+
+def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, program: String, n: Int, k: Int, steps: Int, points: Int,
+            rows: Int, requested: Int, span_kept: Int, args_kept: Int, g: Int, y0_at: Int, args_at: Int, span_at: Int,
+            eval_at: Int) raises -> Bool:
+    """The backward program over the `steps` steps, the last first (module note). `rows`: the `interpolants`, a row a
+    step. `requested` < 0: `g` (n, steps + 1) is the gradient of the states at the steps' ends; else `requested` holds
+    t_eval's `points` times and `g` (n, points) the gradient of the states there. What is the same for every step is
+    formed once, before the loop over the steps."""
+    var dense = requested >= 0
+    var of_args = r.wants(args_at)
+    var of_span = r.wants(span_at)
+    var of_eval = dense and r.wants(eval_at)
+    var sloped = dense and (of_eval or of_span)
+    var made = _made(String(""), program)
+    var theta = -1
+    if k > 0:
+        theta = r.backward.line(args_kept)
+    var ends = r.backward.line(span_kept)
+    var t_first = r.backward.narrow(ends, 0, 0, 1)
+    var t_last = r.backward.narrow(ends, 0, 1, 1)
+    var span = r.backward.sub(t_last, t_first)
+    var toward = r.backward.sign(span)   # the direction, +1 or -1: the rows hold the solver's own time, since t0
+    var start_column = r.backward.narrow(rows, 1, _ROW_START, 1)
+    var row_starts = r.backward.reshape(start_column, [steps])
+    var length_column = r.backward.narrow(rows, 1, _ROW_LENGTH, 1)
+    var row_lengths = r.backward.reshape(length_column, [steps])
+    var elapsed = r.backward.mul(row_starts, toward)
+    var step_starts = r.backward.add(t_first, elapsed)
+    var step_lengths = r.backward.mul(row_lengths, toward)
+    var starts = r.backward.narrow(rows, 1, _ROW_HEAD, n)   # y_j, a row a step
+    # the stage increments of every step, a row a step: Z_s = q1 c_s + q2 c_s^2 + q3 c_s^3
+    var q1 = r.backward.narrow(rows, 1, _ROW_HEAD + n, n)
+    var q2 = r.backward.narrow(rows, 1, _ROW_HEAD + 2 * n, n)
+    var q3 = r.backward.narrow(rows, 1, _ROW_HEAD + 3 * n, n)
+    var increments = List[Int]()
+    for s in range(3):  # small-loop(the three stages)
+        var linear = r.backward.scale(q1, _radau_c(s, 1))
+        var square = r.backward.scale(q2, _radau_c(s, 2))
+        var cubic = r.backward.scale(q3, _radau_c(s, 3))
+        var lower = r.backward.add(linear, square)
+        var whole = r.backward.add(lower, cubic)
+        increments.append(whole)
+    var unit = r.backward.pattern(n, RULE_EQ)
+    var seeds = -1      # t_eval None: the gradient of a step's end state a row
+    var lam = 0
+    var own = -1        # t_eval: 1.0 where a requested time (a row) lies in a step (a column); -1: there is one step
+    var x = -1          # where each requested time lies in its own step, 0 .. 1, (points,)
+    var weights = -1    # the interpolant's weight of each stage there, (points, 3)
+    var steep_t = -1    # and those weights' derivatives in x, (3, points)
+    if dense:
+        lam = r.backward.full([n], Float32(0))
+        var eval_flat = r.backward.line(requested)
+        var asked_after = r.backward.sub(eval_flat, t_first)
+        var at_times = r.backward.mul(asked_after, toward)   # in the solver's own time
+        var from_own = row_starts
+        var length_own = row_lengths
+        if steps > 1:
+            # a time belongs to the one step with start < time <= end, the first step's start and the last one's end left
+            # open (the explicit rule's choice, autograd/function_rules_solvers.mojo `_replay`)
+            var end_column = r.backward.narrow(rows, 1, _ROW_END, 1)
+            var at_column = r.backward.reshape(at_times, [points, 1])
+            var every = r.backward.full([points, 1], Float32(1))
+            var later_starts = r.backward.narrow(row_starts, 0, 1, steps - 1)
+            var start_row = r.backward.reshape(later_starts, [1, steps - 1])
+            var later = r.backward.compare(RULE_GT, at_column, start_row)
+            var after = r.backward.join([every, later], 1)
+            var inner_ends = r.backward.narrow(end_column, 0, 0, steps - 1)
+            var end_row = r.backward.reshape(inner_ends, [1, steps - 1])
+            var earlier = r.backward.compare(RULE_LE, at_column, end_row)
+            var before = r.backward.join([earlier, every], 1)
+            own = r.backward.mul(after, before)
+            var start_words = r.backward.reshape(row_starts, [steps, 1])
+            var picked_start = r.backward.matmul(own, start_words)
+            from_own = r.backward.reshape(picked_start, [points])
+            var length_words = r.backward.reshape(row_lengths, [steps, 1])
+            var picked_length = r.backward.matmul(own, length_words)
+            length_own = r.backward.reshape(picked_length, [points])
+        var past = r.backward.sub(at_times, from_own)
+        x = r.backward.div(past, length_own)
+        var table = _interpolant()
+        var matrix = _weights_matrix(r.backward, table)
+        var slopes = -1
+        var terms = _terms(r.backward, table, x, points, sloped, slopes)
+        weights = r.backward.matmul(terms, matrix)
+        if sloped:
+            var steep = r.backward.matmul(slopes, matrix)
+            steep_t = r.backward.transpose(steep)
+    else:
+        seeds = r.backward.transpose(g)
+        var last_row = r.backward.narrow(seeds, 0, steps, 1)
+        lam = r.backward.reshape(last_row, [n])
+    var theta_bar = -1   # (k, 1)
+    var start_bar = -1   # the gradient of the steps' start times, (1, 1)
+    var length_bar = -1  # the gradient of the last step's length, (1, 1)
+    var eval_bar = -1    # the gradient of t_eval, (points,)
+    var j = steps - 1
+    while j >= 0:  # driver-loop: over the solver's steps, the last first (program building, once per binding)
+        var t_here = r.backward.narrow(step_starts, 0, j, 1)
+        var h = r.backward.narrow(step_lengths, 0, j, 1)
+        var row = r.backward.narrow(starts, 0, j, 1)
+        var state = r.backward.reshape(row, [n])
+        var lam_column = r.backward.reshape(lam, [n, 1])
+        var by_stage = -1   # t_eval: the seeds of the stage increments, a column a stage, (n, 3)
+        var direct = -1     # t_eval: the seed of the step's start state, (n, 1)
+        var inside = g      # t_eval: the gradient of the states at the times of this step, 0 at the others
+        if dense:
+            if own >= 0:
+                var column = r.backward.narrow(own, 1, j, 1)
+                var within = r.backward.reshape(column, [points])
+                inside = r.backward.mul(g, within)
+            by_stage = r.backward.matmul(inside, weights)
+            direct = r.backward.sum(inside, [1])
+        var need_length = of_span and j == steps - 1
+        var values = List[Int]()      # K_l, (n, 1)
+        var turned_y = List[Int]()    # Jy_l^T, (n, n)
+        var in_theta = List[Int]()    # Jth_l, (n, k)
+        var in_time = List[Int]()     # Jt_l, (n, 1)
+        var moved = List[Int]()       # Z_l, (n, 1)
+        for s in range(3):  # small-loop(the three stages)
+            var z_row = r.backward.narrow(increments[s], 0, j, 1)
+            var z = r.backward.reshape(z_row, [n])
+            var point = r.backward.add(state, z)
+            var part = r.backward.scale(h, _radau_c(s, 1))
+            var tau = r.backward.add(t_here, part)
+            var parts: List[Int] = [tau, point]
+            if k > 0:
+                parts.append(theta)
+            var joined = r.backward.join(parts, 0)
+            var asked = _ask_jacobian(r.backward, made, joined, -1)
+            var slope = r.backward.output(asked, asks.fun, [n])            # K_l
+            var jac = r.backward.output(asked, asks.jac, [n, 1 + n + k])    # by t, by y, by theta
+            var jac_y = r.backward.narrow(jac, 1, 1, n)
+            var jac_y_turned = r.backward.transpose(jac_y)
+            turned_y.append(jac_y_turned)
+            if of_args:
+                var jac_theta = r.backward.narrow(jac, 1, 1 + n, k)
+                in_theta.append(jac_theta)
+            if of_span:
+                var jac_t = r.backward.narrow(jac, 1, 0, 1)
+                in_time.append(jac_t)
+            if need_length:
+                var value = r.backward.reshape(slope, [n, 1])
+                values.append(value)
+            if sloped:
+                var z_column = r.backward.reshape(z, [n, 1])
+                moved.append(z_column)
+        # M^T, (3 n, 3 n): block (i, l) = [i = l] I - h a_li Jy_i^T
+        var block_rows = List[Int]()
+        for i in range(3):  # small-loop(the three stages)
+            var cells = List[Int]()
+            for l in range(3):  # small-loop(the three stages)
+                var factor = r.backward.scale(h, _radau_a(l, i))
+                var coupled = r.backward.mul(turned_y[i], factor)
+                var cell = -1
+                if i == l:
+                    cell = r.backward.sub(unit, coupled)
+                else:
+                    cell = r.backward.scale(coupled, Float32(-1))
+                cells.append(cell)
+            var block_row = r.backward.join(cells, 1)
+            block_rows.append(block_row)
+        var system = r.backward.join(block_rows, 0)
+        # the seeds of the stage increments, (3 n, 1): lam_{j+1} on Z_3, and what the requested times give each stage
+        var seed_parts = List[Int]()
+        for s in range(3):  # small-loop(the three stages)
+            var seed = -1
+            if s == 2:
+                seed = lam_column
+            if dense:
+                var given = r.backward.narrow(by_stage, 1, s, 1)
+                seed = given if seed < 0 else r.backward.add(seed, given)
+            if seed < 0:
+                seed = r.backward.full([n, 1], Float32(0))
+            seed_parts.append(seed)
+        var seeds_column = r.backward.join(seed_parts, 0)
+        # ONE linear solve with the transpose of the step's own matrix
+        var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+        var w = r.backward.call(String("linalg.solve"), [system, seeds_column], members, [3 * n, 1])
+        var w_parts = List[Int]()
+        for s in range(3):  # small-loop(the three stages)
+            var w_part = r.backward.narrow(w, 0, s * n, n)
+            w_parts.append(w_part)
+        var gathered = -1   # sum_l Jy_l^T s_l, (n, 1)
+        for l in range(3):  # small-loop(the three stages)
+            var mixed = -1  # sum_i a_il w_i, (n, 1)
+            for i in range(3):  # small-loop(the three stages)
+                var share = r.backward.scale(w_parts[i], _radau_a(i, l))
+                mixed = share if mixed < 0 else r.backward.add(mixed, share)
+            var pushed = r.backward.mul(mixed, h)   # s_l
+            var to_state = r.backward.matmul(turned_y[l], pushed)
+            gathered = to_state if gathered < 0 else r.backward.add(gathered, to_state)
+            if of_args:
+                var theta_t = r.backward.transpose(in_theta[l])
+                var to_theta = r.backward.matmul(theta_t, pushed)
+                theta_bar = to_theta if theta_bar < 0 else r.backward.add(theta_bar, to_theta)
+            if of_span:
+                var time_t = r.backward.transpose(in_time[l])
+                var to_start = r.backward.matmul(time_t, pushed)
+                start_bar = to_start if start_bar < 0 else r.backward.add(start_bar, to_start)
+                if need_length:
+                    # the last step's length: K_l^T (s_l / h) + c_l Jt_l^T s_l
+                    var value_t = r.backward.transpose(values[l])
+                    var by_value = r.backward.matmul(value_t, mixed)
+                    var by_time = r.backward.scale(to_start, _radau_c(l, 1))
+                    var to_length = r.backward.add(by_value, by_time)
+                    length_bar = to_length if length_bar < 0 else r.backward.add(length_bar, to_length)
+        if sloped:
+            # the state at a time t_e of this step moves by sum_s W_s'(x) Z_s dx, x = (t_e - t_j) / h: `per_time` is the
+            # gradient of t_e; the step's start gives its opposite, and the last step's length -x of it
+            var stages = r.backward.join(moved, 1)
+            var speeds = r.backward.matmul(stages, steep_t)
+            var weighed = r.backward.mul(inside, speeds)
+            var each = r.backward.sum(weighed, [0])
+            var flat = r.backward.reshape(each, [points])
+            var per_time = r.backward.div(flat, h)
+            if of_eval:
+                eval_bar = per_time if eval_bar < 0 else r.backward.add(eval_bar, per_time)
+            if of_span:
+                var shifted = r.backward.sum(per_time, [0])
+                var by_move = r.backward.reshape(shifted, [1, 1])
+                start_bar = r.backward.sub(start_bar, by_move)
+            if need_length:
+                var placed = r.backward.mul(per_time, x)
+                var stretched = r.backward.sum(placed, [0])
+                var by_stretch = r.backward.reshape(stretched, [1, 1])
+                length_bar = r.backward.sub(length_bar, by_stretch)
+        # lam_j
+        var gathered_flat = r.backward.reshape(gathered, [n])
+        var carried = r.backward.add(lam, gathered_flat)
+        if dense:
+            var direct_flat = r.backward.reshape(direct, [n])
+            carried = r.backward.add(carried, direct_flat)
+        else:
+            var seed_row = r.backward.narrow(seeds, 0, j, 1)
+            var seed_here = r.backward.reshape(seed_row, [n])
+            carried = r.backward.add(carried, seed_here)
+        lam = carried
+        j -= 1
+    var y0_bar = r.backward.reshape(lam, call.in_shapes[y0_at].dims())
+    r.give(y0_at, y0_bar)
+    if of_args and theta_bar >= 0:
+        var args_bar = r.backward.reshape(theta_bar, call.in_shapes[args_at].dims())
+        r.give(args_at, args_bar)
+    if of_span and start_bar >= 0 and length_bar >= 0:
+        # t0 moves every step's start and shortens the last step; tf lengthens the last step
+        var by_first = r.backward.sub(start_bar, length_bar)
+        var by_ends = r.backward.join([by_first, length_bar], 0)
+        var span_bar = r.backward.reshape(by_ends, call.in_shapes[span_at].dims())
+        r.give(span_at, span_bar)
+    if of_eval and eval_bar >= 0:
+        var times_bar = r.backward.reshape(eval_bar, call.in_shapes[eval_at].dims())
+        r.give(eval_at, times_bar)
+    return True

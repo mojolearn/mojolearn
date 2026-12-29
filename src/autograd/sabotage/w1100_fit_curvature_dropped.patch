@@ -1,0 +1,13 @@
+diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
+--- a/autograd/rules_implicit_fit.mojo
++++ b/autograd/rules_implicit_fit.mojo
+@@ -537,7 +537,8 @@
+     if t.sh >= 0:
+         curved = p.mul(t.sh, v)
+     var by_eta = p.matmul(curved, weights)
+-    var moved = p.add(by_residual, by_eta)
++    var none_of = p.scale(by_eta, Float32(0))  # SABOTAGE w1100-fit-curvature-dropped: a row's own slope through eta left out
++    var moved = p.add(by_residual, none_of)
+     var scaled = _by_kappa(p, t, moved)
+     data_bar = p.scale(scaled, Float32(-1))
+     # to y: -kappa s c v (labels: integer words, no gradient; the two real values of a classifier's y: constant)

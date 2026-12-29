@@ -127,11 +127,13 @@ the one from below (from above, one more step of no length would follow).
         d(h K_i)/dt_j    = h (Jt_i + Jy_i sum_l a_il d(h K_l)/dt_j)
         d(h K_i)/dh      = K_i + h (c_i Jt_i + Jy_i sum_l a_il d(h K_l)/dh)
     the exact derivative of the numbers those steps answer, up to rounding.
-  AN IMPLICIT METHOD (Radau, BDF, LSODA) HAS NO RULE, IN WORDS. Its step solves an equation by an iteration that stops
-    at a tolerance with a Jacobian kept from an earlier step, and BDF and LSODA carry an order and a history of
-    differences from step to step; the node answers none of that, and answering it would cost every ordinary call.
-    The derivative of the answer cannot be replayed, and nothing approximate is given under the name: the guard
-    refuses the backward, naming the method and the three that are served.
+  THE IMPLICIT METHODS. 'Radau' has its rule in autograd/rules_implicit_ivp.mojo (lane w1100): each step by the implicit
+    function theorem on its own stage equations, one linear solve with the transpose of the step's matrix, the stages
+    read off the step's interpolant (dense_output=True); its note says what that derivative is and is not. BDF AND
+    LSODA HAVE NO RULE, IN WORDS: they carry an order and a history of differences from step to step, which the node
+    does not answer, and answering it would cost every ordinary call. The derivative of the answer cannot be replayed,
+    and nothing approximate is given under the name: the guard refuses the backward, naming the method and those that
+    are served.
   BACKWARD: every stage i of a step has a seed u_i, the gradient of the loss in h K_i: b_i lam_{j+1}, plus (t_eval)
     what the requested times inside the step give it. Then the gradient of theta gains sum_i (d(h K_i)/dtheta)^T u_i,
     lam_j = g_j + lam_{j+1} + sum_i (d(h K_i)/dy_j)^T u_i, and the gradient of y0 is lam_0.
@@ -1758,10 +1760,12 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     if not (r.wants(y0_at) or r.wants(args_at) or of_span or of_eval):
         return True
     if method == "Radau" or method == "BDF" or method == "LSODA":
-        _refuse_always(r, String("method '") + method + "' steps by an implicit formula whose own iteration and "
-                       + "history the solve does not answer, so the derivative of its steps cannot be replayed; "
-                       + "backward goes through the explicit methods 'RK45', 'RK23' and 'DOP853', whose steps are "
-                       + "differentiated exactly")
+        # (lane w1100: 'Radau' has its rule, autograd/rules_implicit_ivp.mojo, and does not come here)
+        _refuse_always(r, String("method '") + method + "' steps by a formula of several steps, whose history of "
+                       + "differences, order and rescalings the solve does not answer, so the derivative of its steps "
+                       + "cannot be replayed; backward goes through 'RK45', 'RK23' and 'DOP853', whose steps are "
+                       + "differentiated exactly, and through 'Radau' called with dense_output=True, each step by the "
+                       + "implicit function theorem on its own stage equations")
         return True
     var dense = eval_at >= 0
     var table = _tableau(method, dense)
@@ -2137,8 +2141,9 @@ def fn_solver_words(name: String) -> String:
         return String(". Its rule serves loss='linear' without nan_policy='omit', and gradients with respect to xdata, "
                       + "ydata, sigma, bounds_lower and bounds_upper; the answer popt carries them")
     if name == "integrate.solve_ivp":
-        return String(". Its rule serves one state y0 without events, by 'RK45', 'RK23' or 'DOP853', and gradients with "
-                      + "respect to y0, args, t_span and t_eval; the answer y carries them")
+        return String(". Its rule serves one state y0 without events, by 'RK45', 'RK23' or 'DOP853', or by 'Radau' with "
+                      + "dense_output=True, and gradients with respect to y0, args, t_span and t_eval; the answer y "
+                      + "carries them")
     return String("")
 
 

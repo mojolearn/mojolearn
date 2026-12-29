@@ -1,0 +1,12 @@
+diff --git a/autograd/rules_implicit_ivp.mojo b/autograd/rules_implicit_ivp.mojo
+--- a/autograd/rules_implicit_ivp.mojo
++++ b/autograd/rules_implicit_ivp.mojo
+@@ -391,7 +391,7 @@
+                 var coupled = r.backward.mul(turned_y[i], factor)
+                 var cell = -1
+                 if i == l:
+-                    cell = r.backward.sub(unit, coupled)
++                    cell = r.backward.add(unit, coupled)  # SABOTAGE w1100-radau-system-sign: I + h a_ii Jy^T on the diagonal
+                 else:
+                     cell = r.backward.scale(coupled, Float32(-1))
+                 cells.append(cell)
