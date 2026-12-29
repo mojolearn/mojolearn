@@ -298,6 +298,7 @@ def member_step_answer(plan: MemberPlan, state: Int, mask: Int, x: MemberCall, s
         back = List[Float32](length=max(n * x.x.cols, 1), fill=Float32(0.0))
         member_handoff_read_view(plan.route, x.x, Int(back.unsafe_ptr()))
         t.x = MemberMatrix(Int(back.unsafe_ptr()), n, x.x.cols)
+    member_csr_mark(t)
     var bytes = List[UInt8](length=max(n * k * member_dtype_bytes(dtype), 8), fill=UInt8(0))
     t.dst = MemberMatrix(Int(bytes.unsafe_ptr()), n, k, dtype)
     _ = member_call(plan.member, MEMBER_OP_TRANSFORM, t)

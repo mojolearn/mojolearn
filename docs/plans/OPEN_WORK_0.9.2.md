@@ -1509,13 +1509,18 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    RandomForest builder's histogram and the two sides in its split search, the ExtraTrees range, score and partition passes, the host
    columns of both, and every reader of a node (predict, apply, decision_path, out-of-bag, SHAP, export, pruning, importances). The
    missing-aware form is an instantiation chosen once a fit, so a fit without NaN keeps its statements and bits.
-2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR: `glm/impl/qn/`). Served today by a dense
-   copy, which the fit says with its size (lane w1092c, `core/member_host_sparse.mojo` `member_sparse_copy_text`). The solver reads
-   X only through X w and X' dz, but the tree has no CSR form of either there: both are fused in the 256-row tile kernels of
-   `glm_base.mojo` (`qnt_partial_kernel`, `_qn_idn_fused_body`), their softmax twin `glm_softmax.mojo`, the multi-device split and
-   the host column `glm/host/qn_oracle.mojo`. What it takes: `simple_mat/sparse.hpp`'s operand (cuML's `qnFitSparse`), X w by rows,
-   X' dz over the CSC of X built once a fit, one fixed order of the sums in the GPU and host columns, and the schemas' sparse rule
-   `kernel` for the three.
+2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
+   compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
+   of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.
+3. **A text vectorizer as a step of a Pipeline** (`Pipeline([('count', CountVectorizer()), ('fit', LogisticRegression())])`). A
+   Pipeline's X is a matrix or a table: it has no form for a list of documents (`core/schema/pipeline.json` `fit`, "X:F32[n,d]"), and
+   the vectorizers' fit and transform read documents as bytes and lengths (`tokenizer/text_features_member.mojo` `_documents`). What
+   it takes: documents as a form of a composition's X (its first step reads them, as `MemberCall.x_text` for a table's texts),
+   FIT and `_step_answer` for the three vectorizers, their width before a fit, and a search's row draw of documents. A vectorizer
+   run by itself hands its CSR to a Pipeline that starts with TfidfTransformer or one of the three.
+4. **A sparse X in `cross_validate`, `cross_val_score` and the other cross-validation functions**: a search takes one
+   (`model_selection/msel_search_run.mojo` `MselSearchPlan.csr`); the functions' entry reads X as dense rows
+   (`model_selection/msel_cv_entry.mojo`).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

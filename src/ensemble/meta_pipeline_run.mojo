@@ -647,9 +647,9 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             arrays.append(StepArrays(out.step_arrays[i]))
             arrays[0].lend(fit)
     member_fit_own(plan, fit)
-    member_csr_mark(fit)
-    var own =at.plan < len(out.own) and out.own[at.plan]
+    var own = at.plan < len(out.own) and out.own[at.plan]
     var sunk = call.fit_output == MEMBER_OP_TRANSFORM and not call.dst.given() and call.result_sink != 0
+    member_csr_mark(fit)
     # audit w1042a: this Pipeline is itself a step or an entry whose next reader takes the answer on the device
     # (MEMBER_FIT_OUTPUT_SLOT, `_pipe_slot_bits`)
     var asked = i == last and call.fit_output == MEMBER_OP_TRANSFORM and member_slot_asked(call.dst)
@@ -1014,7 +1014,8 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
                 inner.classes = call.classes  # (y is among more classes than this fit's: a search as the final step reads it)
             # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on the
             # host block planned above, on every column
-            var asks = call.flags | (MEMBER_X_CSR if sparse_given(cur) else 0)
+            # (what the last step reads is a CSR or it is not, whatever the Pipeline's own X was)
+            var asks = (call.flags & ~MEMBER_X_CSR) | (MEMBER_X_CSR if sparse_given(cur) else 0)
             own_log = own_ask and meta_log_proba_own(plan, inner, asks)
             if not own_log:
                 inner.flags = (asks & ~MEMBER_FAMILY_QUERY) if log_proba else asks
