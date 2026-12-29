@@ -128,7 +128,7 @@ zero norms made rank-deficient columns cycle on H100. Tall and
 legacy numeric-mode behavior retain the original rotation, budget and
 threshold. Nonconvergence is still refused. Single-panel Q reconstruction
 and square caller buffers are capacity/performance limitations, not a
-TSQR speed claim. Gates: decomposition/checks/svd_wide_check.mojo.
+TSQR speed claim. Gates: decomposition/checks/svd_full_check.mojo.
 
 WHAT THIS ARM DOES NOT INHERIT FROM THE COVARIANCE ARM: the
 `n_features > 128 under NUMERIC_IDENTICAL` refusal. That limit is the pinned
