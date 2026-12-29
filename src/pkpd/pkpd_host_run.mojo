@@ -6,10 +6,7 @@ subject) is independent, so the units are split into contiguous ranges across th
 the caller's floating-point environment on every task) and each task runs the same unit bodies the device kernels
 run (pkpd/kernels.mojo). The words do not depend on the split."""
 from std.sys.info import num_physical_cores
-from std.sys.compile import is_defined
-from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import (
     PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_REC_F, PK_REC_I,
 )
@@ -22,16 +19,6 @@ from pkpd.pkpd_dispatch import pk_word, pk_fptr, pk_iptr, pkpd_options, pkpd_aff
 #: Units per task below which a split is not worth a task (cost reasoning: one unit is at least a few hundred
 #: float32 operations; a task costs a pool wake-up).
 comptime _MIN_UNITS_PER_TASK = 4
-
-#: The host sabotage build (-D MOJOLEARN_HOST_SABOTAGE=1, the CPU gate's negative control): every unit's first output word
-#: has its lowest bit flipped. Compiled out of every other build.
-comptime PKPD_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-@always_inline
-def _sabotage(p: FPtr, at: Int):
-    comptime if PKPD_HOST_SABOTAGE:
-        p[unsafe_offset=at] = bitcast[DType.float32](bitcast[DType.uint32](p[unsafe_offset=at]) ^ UInt32(1))
 
 
 def _tasks(units: Int) -> Int:
@@ -61,7 +48,6 @@ def pkpd_expm_host(aa: Int, pp: Int) raises:
     def task(t: Int) {imm}:
         for i in range(t * chunk, min((t + 1) * chunk, b)):
             pk_expm_unit(a, dst, status, ws, piv, n, words, i)
-            _sabotage(dst, i * n * n)
 
     host_parallelize(task, tasks, 32 * b * n * n * n)
     _ = ws_list^
@@ -90,7 +76,6 @@ def pkpd_expm_affine_host(aa: Int, pp: Int) raises:
     def task(t: Int) {imm}:
         for i in range(t * chunk, min((t + 1) * chunk, units)):
             pk_expm_affine_unit(a, x0, u, times, dst, status, ws, piv, n, m, words, i)
-            _sabotage(dst, i * n)
 
     host_parallelize(task, tasks, 64 * units * n * n * n)
     _ = ws_list^
@@ -127,8 +112,6 @@ def _sim_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     def task(t: Int) {imm}:
         for s in range(t * chunk, min((t + 1) * chunk, subjects)):
             pk_sim_unit[METHOD](opt, rf, ri, off, prm, nparams, dmod, x0, spec, out, stat, ws, piv, words, rows, s)
-            if Int(off[unsafe_offset=s + 1]) > Int(off[unsafe_offset=s]) and Int(off[unsafe_offset=s]) >= 0 and Int(off[unsafe_offset=s + 1]) <= rows:
-                _sabotage(out, Int(off[unsafe_offset=s]) * n)
 
     host_parallelize(task, tasks, rows * n * n * 512)
     _ = rf_list^
