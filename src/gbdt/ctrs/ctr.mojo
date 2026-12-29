@@ -101,38 +101,67 @@ def need_target_classifier(t: Int) raises -> Bool:
     raise Error("Unknown ctr type " + ctr_type_name(t))
 
 
-def is_permutation_dependent_ctr_type(t: Int) raises -> Bool:
-    """`IsPermutationDependentCtrType` (`ctr_type.cpp:44-58`).
-
-    `Counter` and `FeatureFreq` are the only independent ones, which is
-    exactly why FeatureFreq can be a one-shot host pass and Borders cannot.
-    """
-    if (
-        t == CTR_BUCKETS
-        or t == CTR_BORDERS
-        or t == CTR_FLOAT_TARGET_MEAN_VALUE
-        or t == CTR_BINARIZED_TARGET_MEAN_VALUE
-    ):
-        return True
-    if t == CTR_COUNTER or t == CTR_FEATURE_FREQ:
-        return False
-    raise Error("Unknown ctr type " + ctr_type_name(t))
+def ctr_reads_target(t: Int) -> Bool:
+    """`IsPermutationDependentCtrType` (`ctr_type.cpp:44-58`) for a type a fit
+    was admitted with (`is_served_ctr_type`): Borders, Buckets and
+    BinarizedTargetMeanValue read the binarized target in the permutation's
+    order; FeatureFreq and Counter count rows, one pass whatever the order."""
+    return t != CTR_FEATURE_FREQ and t != CTR_COUNTER
 
 
-def is_supported_ctr_type_gpu(t: Int) -> Bool:
-    """`IsSupportedCtrType(ETaskType::GPU, ...)` (`restrictions.h:33-43`).
+def any_ctr_reads_target(configs: List[TCtrConfig]) -> Bool:
+    """(lane w1089g) Whether a config of the list reads the target."""
+    for c in range(len(configs)):  # small-loop(configs: CTR configs)
+        if ctr_reads_target(configs[c].ctr_type):
+            return True
+    return False
 
-    Note what is NOT here: `Counter`. And note what is missing from the CPU
-    arm of the same function (`:20-32`): `FeatureFreq`. The two task types
-    do not implement the same set, which is the concrete reason a local
-    CatBoost CPU run cannot be an oracle for our FeatureFreq values.
-    """
-    return (
-        t == CTR_BORDERS
-        or t == CTR_BUCKETS
-        or t == CTR_FLOAT_TARGET_MEAN_VALUE
-        or t == CTR_FEATURE_FREQ
-    )
+
+def is_served_ctr_type(t: Int) -> Bool:
+    """(lane w1089g) The CTR types a fit computes on every column: every type
+    but FloatTargetMeanValue, which CatBoost's CPU trainer refuses."""
+    return t >= CTR_BORDERS and t <= CTR_FEATURE_FREQ and t != CTR_FLOAT_TARGET_MEAN_VALUE
+
+
+def ctr_mean_scale(config: TCtrConfig) -> Float32:
+    """(lane w1089g) What a config's row count and its prior are counted in.
+    BinarizedTargetMeanValue's statistic is the mean over the rows of
+    `class / B`, `B` the target's borders (its `param_id`,
+    `TCatFeatureParams._configs_from`). It is computed as
+
+        (sum of the classes + B * prior) / (B * rows + B * prior weight)
+
+    whose sums are whole numbers, so no order of the additions reaches the
+    bits; the model's table holds the two sums (`ctr_value_table.mojo`). 1 for
+    every other type."""
+    if config.ctr_type == CTR_BINARIZED_TARGET_MEAN_VALUE:
+        return Float32(config.param_id)
+    return Float32(1.0)
+
+
+def split_ctr_configs(
+    configs: List[TCtrConfig],
+    mut independent_slots: List[Int],
+    mut dependent_slots: List[Int],
+    mut independent_configs: List[TCtrConfig],
+    mut dependent_configs: List[TCtrConfig],
+):
+    """`SplitByPermutationDependence` (`doc_parallel_dataset_builder.cpp:81`)
+    over `ctr_reads_target`, by config slot so the columns can be put back in
+    config order afterwards. The four lists are filled anew. Once per fit
+    (twice for one whose target got fewer borders than asked), one body for
+    the device and the host fit."""
+    independent_slots.clear()
+    dependent_slots.clear()
+    independent_configs.clear()
+    dependent_configs.clear()
+    for c in range(len(configs)):  # small-loop(configs: CTR configs): splits the handful of CTR configs by type
+        if ctr_reads_target(configs[c].ctr_type):
+            dependent_slots.append(c)
+            dependent_configs.append(configs[c])
+        else:
+            independent_slots.append(c)
+            independent_configs.append(configs[c])
 
 
 # --- TPrior (`cat_feature_options.h`) ------------------------------------

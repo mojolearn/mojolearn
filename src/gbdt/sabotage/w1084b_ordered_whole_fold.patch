@@ -1,6 +1,6 @@
 --- a/gbdt/methods/ordered_boosting.mojo
 +++ b/gbdt/methods/ordered_boosting.mojo
-@@ -2117,6 +2117,6 @@
+@@ -2190,6 +2190,6 @@
      var hk = ctx.enqueue_create_host_buffer[DType.uint32](n_folds)
      for f in range(n_folds):  # small-loop(n_folds: the fold plan, a handful): snapshot index per fold for the launch table
 -        var est = folds[f].estimate_samples.right
@@ -8,7 +8,7 @@
          var k = -1
          for i in range(len(parts[0].bounds)):  # small-loop(bounds: fold prefixes, a handful): snapshot lookup by prefix
              if parts[0].bounds[i] == est:
-@@ -2730,6 +2730,6 @@
+@@ -2925,6 +2925,6 @@
                      # F: a one-cell slot keeps the slot index; never used
                      slots.append(_OrderedSlot(ctx, arena, 1, 1))
                      continue
@@ -16,7 +16,7 @@
 +                var est = folds[f].quality_evaluate_samples.right  # SABOTAGE w1084b-ordered-whole-fold
                  slots.append(_OrderedSlot(ctx, arena, est, 1 << max_depth))
          slots.append(_OrderedSlot(ctx, arena, n_rows, 1 << max_depth))
-@@ -2747,7 +2747,7 @@
+@@ -2945,7 +2945,7 @@
          var bounds = List[Int]()
          if p < learn_count:
              for f in range(n_folds):  # small-loop(n_folds: the fold plan, a handful): fold prefixes per permutation
@@ -25,32 +25,32 @@
                  bounds.append(est)
          if p == est_p:
              bounds.append(n_rows)
-@@ -3346,7 +3346,7 @@
+@@ -3725,7 +3725,7 @@
                          pend_of.append(-1)
                          continue
                      pend_of.append(len(pend))
 -                    var est = folds[f].estimate_samples.right
 +                    var est = folds[f].quality_evaluate_samples.right  # SABOTAGE w1084b-ordered-whole-fold
                      var slot = lp * n_folds + f
-                     pend.append(
-                         _ordered_estimate_prepare(
-@@ -3417,7 +3417,7 @@
+                     comptime if dims:
+                         # (lane w1089d) a laid fold's task reads its
+@@ -3834,7 +3834,7 @@
                  # this permutation's own leaves, on the device
                  task_bins = dep_bins[lp].copy()
              for f in range(n_folds):
 -                var est = folds[f].estimate_samples.right
 +                var est = folds[f].quality_evaluate_samples.right  # SABOTAGE w1084b-ordered-whole-fold
-                 _ = _ordered_estimate_task(
-                     ctx, est, folds[f].quality_evaluate_samples.right,
-                     n_leaves, targets, weights, dperms[lp], parts[lp],
+                 comptime if dims:
+                     # (lane w1089d) a laid fold's task reads its dimension's
+                     # target (a plane of `targets`, in row order)
 --- a/gbdt/host/gbdt_oracle_ordered.mojo
 +++ b/gbdt/host/gbdt_oracle_ordered.mojo
-@@ -3742,7 +3742,7 @@
+@@ -4529,7 +4529,7 @@
                      cat_one_hot, n, lp_bins,
                  )
              for f in range(n_folds):
 -                var est = bounds[2 * f]
 +                var est = bounds[2 * f + 1]  # SABOTAGE w1084b-ordered-whole-fold: the host column's twin
-                 if dep_on:
-                     _ = _ordered_task_host(
-                         loss, est, bounds[2 * f + 1], n_leaves, y, perms[lp],
+                 comptime if dims:
+                     # (lane w1089d) a laid fold's task reads its dimension's
+                     # target

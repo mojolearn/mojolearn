@@ -305,6 +305,8 @@ comptime LEAFWISE_SCORE_BLOCK_SIZE = 256
 def _leafwise_scan_part[
     score_function: Int, normalize: Bool, block_size: Int,
     hessian_guard: Bool = False,
+    # (lane w1089h) model_size_reg: `leafwise_finish_gain`'s word
+    weigh_raw: Bool = False,
 ](
     this_part_id: Int,
     bf_skip: MutPointer[UInt8, MutAnyOrigin],
@@ -421,7 +423,7 @@ def _leafwise_scan_part[
 
         var feature_id = Int(bf_feature_id.unsafe_load(bin_feature_id))
 
-        var gain = leafwise_finish_gain[score_function](
+        var gain = leafwise_finish_gain[score_function, weigh_raw](
             score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
             score_std_dev, global_seed, feature_id,
             (feature_weights.unsafe_offset(feature_id)).unsafe_load[invariant=True](),
@@ -491,6 +493,7 @@ def compute_optimal_split_kernel[
     score_function: Int = SCORE_FUNCTION_COSINE,
     normalize: Bool = False,
     hessian_guard: Bool = False,
+    weigh_raw: Bool = False,
 ](
     bf_skip: MutPointer[UInt8, MutAnyOrigin],
     bin_feature_count_in: Int32,
@@ -519,7 +522,8 @@ def compute_optimal_split_kernel[
     var best_bin = UInt32(0xFFFFFFFF)
 
     _leafwise_scan_part[
-        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE, hessian_guard
+        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE, hessian_guard,
+        weigh_raw,
     ](
         this_part_id,
         bf_skip,
@@ -552,6 +556,7 @@ def compute_optimal_splits_region_kernel[
     score_function: Int = SCORE_FUNCTION_COSINE,
     normalize: Bool = False,
     hessian_guard: Bool = False,
+    weigh_raw: Bool = False,
 ](
     bf_skip: MutPointer[UInt8, MutAnyOrigin],
     bin_feature_count_in: Int32,
@@ -577,7 +582,8 @@ def compute_optimal_splits_region_kernel[
     var best_bin = UInt32(0xFFFFFFFF)
 
     _leafwise_scan_part[
-        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE, hessian_guard
+        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE, hessian_guard,
+        weigh_raw,
     ](
         this_part_id,
         bf_skip,

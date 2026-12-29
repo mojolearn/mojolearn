@@ -302,11 +302,14 @@ def non_weighted_bin_freq_ctrs_kernel(
     bins: MutPointer[UInt32, MutAnyOrigin],
     bin_offsets: MutPointer[UInt32, MutAnyOrigin],
     size_in: Int32,
+    total: Float32,
     prior: Float32,
     prior_observations: Float32,
     dst: MutPointer[Float32, MutAnyOrigin],
 ):
-    """`NonWeightedBinFreqCtrsImpl<256, 4>`, copied.
+    """`NonWeightedBinFreqCtrsImpl<256, 4>`, copied, but for the denominator's
+    count, which is an argument (`total`; lane w1089g): `Float32(size)` for
+    FeatureFreq, as theirs, the largest bin's count for Counter.
 
     THREE separate unrolled loops over `DOCS_PER_THREAD`, in their order:
     load the destination index and the bin, turn the bin into its segment
@@ -353,7 +356,7 @@ def non_weighted_bin_freq_ctrs_kernel(
             dst.unsafe_store(
                 Int(dst_indices[j]),
                 (Float32(bins_local[j]) + prior)
-                / (Float32(size) + prior_observations),
+                / (total + prior_observations),
             )
 
 
@@ -364,6 +367,7 @@ def launch_compute_non_weighted_bin_freq_ctr(
     mut bins: DeviceBuffer[DType.uint32],
     mut bin_offsets: DeviceBuffer[DType.uint32],
     size: Int,
+    total: Float32,
     prior: Float32,
     prior_observations: Float32,
     mut dst: DeviceBuffer[DType.float32],
@@ -378,6 +382,7 @@ def launch_compute_non_weighted_bin_freq_ctr(
         bins.unsafe_ptr(),
         bin_offsets.unsafe_ptr(),
         Int32(size),
+        total,
         prior,
         prior_observations,
         dst.unsafe_ptr(),
@@ -650,6 +655,99 @@ def launch_fill_binarized_targets_stats(
         Int32(size),
         bin_index,
         Int32(1) if borders else Int32(0),
+        grid_dim=(num_blocks, 1, 1),
+        block_dim=(CTR_BLOCK_SIZE, 1, 1),
+    )
+
+
+# --- the target's class as the statistic (lane w1089g) --------------------
+
+
+def fill_target_class_stats_kernel(
+    binarized_targets: MutPointer[UInt8, MutAnyOrigin],
+    sample_weight: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    size_in: Int32,
+    scale: Float32,
+):
+    """BinarizedTargetMeanValue's two summands before the scan, one a launch:
+    with `scale` 0, `|weight| * class`; otherwise `|weight| * scale`, the
+    row's own part of the denominator (`ctr.mojo` `ctr_mean_scale`). The
+    weight's SIGN BIT, the segment-start flag, is put back on the result as
+    `fill_binarized_targets_stats_kernel` puts it. Whole numbers. One thread a
+    row."""
+    var size = Int(size_in)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < size:
+        var word = bitcast[DType.uint32](sample_weight.unsafe_load(i))
+        var mag = bitcast[DType.float32](word & UInt32(0x7FFFFFFF))
+        var part = scale
+        if scale == Float32(0.0):
+            part = Float32(binarized_targets.unsafe_load(i))
+        var v = mag * part
+        dst.unsafe_store(
+            i, bitcast[DType.float32](bitcast[DType.uint32](v) | (word & UInt32(0x80000000)))
+        )
+
+
+def launch_fill_target_class_stats(
+    ctx: DeviceContext,
+    mut sample: DeviceBuffer[DType.uint8],
+    mut sample_weights: DeviceBuffer[DType.float32],
+    size: Int,
+    mut sums: DeviceBuffer[DType.float32],
+    scale: Float32,
+) raises:
+    """ENQUEUED: `fill_target_class_stats_kernel` over `size` rows."""
+    var num_blocks = _ceil_divide(size, CTR_BLOCK_SIZE)
+    if num_blocks == 0:
+        return
+    ctx.enqueue_function[fill_target_class_stats_kernel](
+        sample.unsafe_ptr(),
+        sample_weights.unsafe_ptr(),
+        sums.unsafe_ptr(),
+        Int32(size),
+        scale,
+        grid_dim=(num_blocks, 1, 1),
+        block_dim=(CTR_BLOCK_SIZE, 1, 1),
+    )
+
+
+# --- a Counter column of a feature combination (lane w1089g) --------------
+
+
+def counter_values_kernel(
+    column: MutPointer[Float32, MutAnyOrigin],
+    size_in: Int32,
+    prior: Float32,
+    denominator: Float32,
+):
+    """A column of row counts made the Counter statistic in place:
+    `(count + prior) / denominator`, the denominator the largest count and the
+    prior's weight (`tree_ctr.mojo` `tree_ctr_counter_into`, the host
+    column's). One thread a row."""
+    var size = Int(size_in)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < size:
+        column.unsafe_store(i, (column.unsafe_load(i) + prior) / denominator)
+
+
+def launch_counter_values(
+    ctx: DeviceContext,
+    mut column: DeviceBuffer[DType.float32],
+    size: Int,
+    prior: Float32,
+    denominator: Float32,
+) raises:
+    """ENQUEUED: `counter_values_kernel` over `size` rows."""
+    var num_blocks = _ceil_divide(size, CTR_BLOCK_SIZE)
+    if num_blocks == 0:
+        return
+    ctx.enqueue_function[counter_values_kernel](
+        column.unsafe_ptr(),
+        Int32(size),
+        prior,
+        denominator,
         grid_dim=(num_blocks, 1, 1),
         block_dim=(CTR_BLOCK_SIZE, 1, 1),
     )

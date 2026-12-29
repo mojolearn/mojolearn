@@ -1,9 +1,10 @@
 --- a/gbdt/gbdt_schema.mojo
 +++ b/gbdt/gbdt_schema.mojo
-@@ -838,5 +838,5 @@
+@@ -979,6 +979,6 @@
+                     + "; a callable of the caller's own is not called.")
              raise Error(_sk_text(e, "scoring", "an instance of 'str', a callable or None", scoring))
--        if _sk_scoring_word(classifier, scoring) < 0 and not (
-+        if _sk_scoring_word(classifier, scoring) < -1 and not (  # SABOTAGE w1068-scoring-name-unchecked: any name is taken
-                 early.kind == SCHEMA_VALUE_BOOL and early.number == 0.0):
+-        if may_stop and scoring.kind != SCHEMA_VALUE_ESTIMATOR and _sk_scoring_word(classifier, scoring) < 0:
++        if may_stop and scoring.kind != SCHEMA_VALUE_ESTIMATOR and _sk_scoring_word(classifier, scoring) < -1:  # SABOTAGE w1068-scoring-name-unchecked: any name is taken
              raise Error("ValueError: " + _repr(scoring) + " is not a valid scoring value. Use "
                  + "sklearn.metrics.get_scorer_names() to get valid options.")
+         var vfrac = _host_value(e, finals, "validation_fraction")

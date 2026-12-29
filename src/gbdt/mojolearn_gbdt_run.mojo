@@ -22,6 +22,7 @@ from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 from gbdt.options.split_constraints_text import split_constraints_of_text
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_of_text
+from gbdt.options.ctr_descriptions import ctr_words_of_request  # (lane w1089g) simple_ctr, combinations_ctr
 from gbdt.targets.pfound_metric import pfound_of_request
 from gbdt.estimator import (
     GbdtFitParams,
@@ -307,14 +308,14 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10 and len(params.strs) != 11:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10 and len(params.strs) != 11 and len(params.strs) != 12:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
             " fold_permutation_block, optionally then the split"
             " constraints (empty for none), optionally then the stage"
-            " options (empty for none), optionally then the held-out metric, got " + String(len(params.strs))
+            " options (empty for none), optionally then the held-out metric (empty for none), optionally then the CTR descriptions, got " + String(len(params.strs))
         )
     # the optional fifth string, their `feature_border_type` (empty or
     # absent is GreedyLogSum); an older wrapper sends four
@@ -477,6 +478,7 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
         fold_len_multiplier,
         fold_permutation_block,
         params.i(34),
+        ctr_words_of_request(params.strs),
     )
     var n_eval_rows = params.i(20)
 

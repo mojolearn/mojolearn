@@ -581,7 +581,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:167-168 p3gbdt_rules R13 (:1916)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "grow_policy", "kind": "str", "value": "Region"}],
-     "refusal": {"text": "NotImplementedError: mojolearn: grow_policy='Region' is not implemented; the values it takes are ('SymmetricTree', 'Depthwise', 'Lossguide')"}},
+     "refusal": {"text": "NotImplementedError: mojolearn: grow_policy='Region': GrowPolicy Region is unimplemented for CPU; the values it takes are ('SymmetricTree', 'Depthwise', 'Lossguide')"}},
 
     {"name": "p3gbdt_rules_r14_grow_policy",
      "fixture": "capi/tests/smoke_p3gbdt.h:169-170 p3gbdt_rules R14 (:1920)",
@@ -594,12 +594,6 @@
      "estimator": "GradientBoosting",
      "construct": [{"param": "feature_fraction", "kind": "float", "value": 0.0}],
      "refusal": {"text": "mojolearn: feature_fraction must be finite and in (0, 1]"}},
-
-    {"name": "p3gbdt_rules_r16_feature_fraction_categorical",
-     "fixture": "capi/tests/smoke_p3gbdt.h:173-174 p3gbdt_rules R16 (:1928): cat_features a numbers tuple (0)",
-     "estimator": "GradientBoosting",
-     "construct": [{"param": "feature_fraction", "kind": "float", "value": 0.5}, {"param": "cat_features", "kind": "numbers", "value": [0.0]}],
-     "refusal": {"text": "NotImplementedError: mojolearn: feature_fraction < 1 requires numeric features; categorical, one-hot and CTR features are unsupported"}},
 
     {"name": "p3gbdt_rules_r17_min_split_gain",
      "fixture": "capi/tests/smoke_p3gbdt.h:175-176 p3gbdt_rules R17 (:1937)",

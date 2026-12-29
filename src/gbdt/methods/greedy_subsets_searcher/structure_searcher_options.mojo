@@ -24,7 +24,9 @@ where that can be said once:
   `ComputeOptimalSplits` (`:447`, `UpdateFeatureWeightsForBestSplits`), so
   Depthwise and Lossguide never run it. It is carried anyway, because the
   field exists in their struct for all four policies and a missing field is
-  a silent divergence the day a fourth policy reads it.
+  a silent divergence the day a fourth policy reads it. (CatBoost's CPU
+  trainer reads it under every policy: a leafwise fit that gives the parameter
+  hands its search a `TSizedLeaves`, `gbdt/methods/model_size_reg.mojo`.)
 
 TWO FIELDS OF THEIRS ARE NOT HERE, both deliberately.
 -----------------------------------------------------
@@ -262,6 +264,14 @@ comptime NS_VARIANT_DRAWN_CONSTRAINED = 4
 comptime NS_VARIANT_EXTENDED = 5
 #: NS_VARIANT_EXTENDED with the drawn-row count
 comptime NS_VARIANT_DRAWN_EXTENDED = 6
+#: (lane w1089h) CatBoost's model_size_reg on a fit with category statistics:
+#: NS_VARIANT_HESSIAN_GUARD whose rounds split one leaf and score its two
+#: sides at the statistics' weights of that moment
+#: (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES). The boosting
+#: loops of such a fit name it themselves; `ns_variant_for` never returns it
+comptime NS_VARIANT_SIZED = 7
+#: (lane w1089i) NS_VARIANT_SIZED with the drawn-row count of NS_VARIANT_DRAWN
+comptime NS_VARIANT_SIZED_DRAWN = 8
 
 
 def ns_variant_for(
@@ -388,7 +398,18 @@ struct TSplitConstraints(Copyable, Movable):
     none): its rounds are the synchronous ones of a fit with per-leaf state
     (`shapes_tree`), so the bounded search runs with no other constraint."""
 
+    var sized: Bool
+    """(lane w1089d) CatBoost's `model_size_reg` was given: a symmetric fit's
+    candidate splits on a category statistic no tree has used yet are scored
+    down (`gbdt/methods/model_size_reg.mojo`, THE RULE). False: the fit
+    scores every candidate at its own weight, as it always did."""
+
+    var size_reg: Float64
+    """The value of `model_size_reg`, at least 0; read with `sized` only."""
+
     def __init__(out self):
+        self.sized = False
+        self.size_reg = 0.0
         self.rows_rule = False
         self.categorical = False
         self.set_feature = List[Int]()
@@ -457,13 +478,77 @@ struct TSplitConstraints(Copyable, Movable):
         set, no L1 penalty and no step limit. Such a fit takes the constrained
         search for its per-leaf feature rows and nothing else of it: every
         loss the non-symmetric learner has, and its own leaf estimate."""
+        # ((lane w1089d) `sized`: model_size_reg given asks nothing of the
+        # constrained learner either: a spec that carries it alone, or it and
+        # the draw, passes where the draw alone passes; its own admission is
+        # `check_sized_fit`)
         return (
-            self.draws()
+            (self.draws() or self.sized)
             and not self.has_monotone()
             and self.group_count() == 0
             and not (self.reg_alpha > Float32(0.0))
             and not (self.max_delta_step > Float32(0.0))
         )
+
+    def check_sized_fit(
+        self,
+        symmetric: Bool,
+        loss_served: Bool,
+        searcher_served: Bool,
+        leafwise_served: Bool = True,
+        poisson: Bool = False,
+    ) raises:
+        """(lane w1089d) The admission of `model_size_reg`, one body for both
+        columns (the device fit, `gbdt/train.mojo`; the CPU fit,
+        `gbdt/mojolearn_gbdt_host_run.mojo`), once per fit that gives it.
+        Served: symmetric trees for the losses of one
+        output (`split_constraints_request.symmetric_rule_loss`; CatBoost
+        reads the parameter in every one of them, Q28 of the lane's probes),
+        with or without rsm, feature_fraction below 1, monotone_constraints
+        (lane w1089e: a level's weights count what the level kept) and
+        feature combinations (lane w1089f: a combination counts its own
+        distinct values); and (lane w1089h) Depthwise and Lossguide trees
+        (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES). Refused by
+        name, each with what serves the fit: on those two policies a draw of
+        features, the other split constraints, the ranking losses and
+        scikit-learn's stage forms (`leafwise_served`: CatBoost's rule under
+        rsm is not settled by its answers, Q48 of the lane's probes; the
+        constraints are LightGBM's; the ranking losses grow symmetric trees
+        only here), a
+        Poisson sample (`poisson`: CatBoost's CPU trainer, the one that reads
+        the parameter on such trees, refuses it, Q46), another loss
+        (`loss_served`), and a
+        ranking loss with Ordered boosting or the pointwise searcher
+        (`searcher_served` False; lane w1089g: both serve every other
+        loss, `gbdt/methods/size_reg_search.mojo`)."""
+        if not self.sized:
+            return
+        if not symmetric and not (leafwise_served and self.draw_only() and not self.draws()):
+            raise Error(
+                "model_size_reg with grow_policy Depthwise or Lossguide runs"
+                " without rsm, feature_fraction, monotone_constraints,"
+                " interaction_constraints, reg_alpha, max_delta_step and the"
+                " ranking losses; leave them out, or take grow_policy"
+                " SymmetricTree"
+            )
+        if poisson and not symmetric:
+            raise Error(
+                "model_size_reg with grow_policy Depthwise or Lossguide does"
+                " not support bootstrap_type Poisson, as CatBoost's CPU"
+                " trainer does not; take Bernoulli, Bayesian or No"
+            )
+        if not loss_served:
+            raise Error(
+                "model_size_reg supports CatBoost's losses of one output; leave"
+                " it unset with MultiClass, MultiClassOneVsAll, MultiRMSE,"
+                " lambdarank and rank_xendcg"
+            )
+        if not searcher_served:
+            raise Error(
+                "model_size_reg with a ranking loss runs boosting_type Plain"
+                " with the default searcher; leave it unset with"
+                " boosting_type='Ordered' and use_pointwise_searcher"
+            )
 
     def has_sets(self) -> Bool:
         """Whether the fit has category-set columns."""
@@ -671,6 +756,94 @@ struct TSplitConstraints(Copyable, Movable):
             raise Error(
                 "reg_alpha requires leaf_estimation_iterations=1 (the one-step"
                 " soft threshold)"
+            )
+
+    def symmetric_monotone(self) -> Bool:
+        """(lane w1089d) Whether the spec is one a fit of SYMMETRIC trees
+        carries by CatBoost's rule (`isotonic_body.mojo`, THE RULE):
+        monotone signs, with or without the draw of features a level (rsm),
+        and nothing else of the constrained learner. Read once per fit."""
+        return (
+            self.has_monotone()
+            and not self.rows_rule
+            and not self.categorical
+            and self.group_count() == 0
+            and not (self.reg_alpha > Float32(0.0))
+            and not (self.max_delta_step > Float32(0.0))
+            and not (self.monotone_penalty > Float32(0.0))
+            and self.monotone_method == 0
+        )
+
+    def check_symmetric_fit(
+        self,
+        n_columns: Int,
+        one_hot: List[Bool],
+        loss_served: Bool,
+        multiclass: Bool,
+        leaves_newton_or_gradient: Bool,
+        leaves_exact: Bool,
+        searcher_served: Bool,
+    ) raises:
+        """(lane w1089d) The admission of monotone constraints on SYMMETRIC
+        trees, one body for both columns (the device fit, `gbdt/train.mojo`;
+        the CPU fit, `gbdt/mojolearn_gbdt_host_run.mojo`), once per fit. The
+        spec is over the learner's columns (`split_constraints_on_columns`,
+        which refuses a sign on a categorical feature held as target
+        statistics). What CatBoost refuses is refused in its words (Q12 and
+        Q16 of the lane's probes, catboost 1.2.10):
+
+        - a sign on a one-hot column: "Monotone constraints may be imposed
+          only on float features."
+        - `multiclass`: "Monotone constraints is unsupported for multiclass."
+        - `leaves_exact`: "Monotone constraints are unsupported for Exact
+          leaves estimation method."
+
+        and what this library's symmetric trainer does not carry yet is
+        refused by name: LightGBM's two ranking losses (`loss_served`; the
+        served ones, `split_constraints_request.symmetric_monotone_loss`, are
+        those CatBoost serves, Q30 and Q42 of the lane's probes), a leaf
+        estimate that is neither Newton's nor Gradient's, a ranking loss with
+        Ordered boosting or the pointwise searcher and MultiRMSE with the
+        latter (`searcher_served` False;
+        `split_constraints_request.symmetric_monotone_searcher`), and the other
+        constraints of the
+        Depthwise and Lossguide learner (interaction_constraints, reg_alpha,
+        max_delta_step, monotone_penalty, monotone_constraints_method)."""
+        self.check(n_columns)
+        if not self.symmetric_monotone():
+            raise Error(
+                "interaction_constraints, reg_alpha, max_delta_step,"
+                " monotone_penalty and monotone_constraints_method require"
+                " grow_policy Depthwise or Lossguide; grow_policy"
+                " SymmetricTree takes monotone_constraints alone"
+            )
+        for f in range(len(self.monotone)):  # driver-loop: over the columns (signs against the one-hot flags, once per fit)
+            if self.monotone[f] != Int32(0) and f < len(one_hot) and one_hot[f]:
+                raise Error("Monotone constraints may be imposed only on float features.")
+        if multiclass:
+            raise Error("Monotone constraints is unsupported for multiclass.")
+        if leaves_exact:
+            raise Error(
+                "Monotone constraints are unsupported for Exact leaves"
+                " estimation method."
+            )
+        if not loss_served:
+            raise Error(
+                "monotone_constraints with grow_policy SymmetricTree support"
+                " CatBoost's losses, not lambdarank or rank_xendcg"
+            )
+        if not leaves_newton_or_gradient:
+            raise Error(
+                "monotone_constraints with grow_policy SymmetricTree require"
+                " leaf_estimation_method Newton or Gradient"
+            )
+        if not searcher_served:
+            raise Error(
+                "monotone_constraints with grow_policy SymmetricTree and a"
+                " ranking loss run boosting_type Plain with the default"
+                " searcher, and MultiRMSE the default searcher; leave"
+                " use_pointwise_searcher out, and boosting_type='Ordered' with"
+                " a ranking loss"
             )
 
 

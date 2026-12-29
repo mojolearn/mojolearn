@@ -1,7 +1,7 @@
 --- a/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
-@@ -144,5 +144,5 @@
-                 self.eligible.append(f)
+@@ -255,5 +255,5 @@
+             self.eligible.resize(kept, 0)
          var eligible = len(self.eligible)
 -        var count = split_draw_count(eligible, self.rsm)
 +        var count = eligible  # SABOTAGE w1074-draw-left-out: rsm is taken and every feature with borders is offered at every split

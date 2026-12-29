@@ -41,11 +41,15 @@ monotone_constraints) follows the base as its own name does (capi `_aliased_posi
           read 0-based it answered [3, 4] and the fit took the next columns
   case 11 base 1, categorical_feature [0]: refused ("counts from 1", "got 0")
 
+INTERACTION_CONSTRAINTS AS LISTS (capi `_position_value_from_base`: a nested value's number nodes are the positions).
+  case 12 base 1, the lists [[3, 1], [2]]: made, and get_params answers 3, 1, 2 (the state holds 2, 0, 1); shifted as
+          an array, the nodes' own kind words moved and the value could not be read
+
 Fail-proof: refuse every text of a 1-based caller and case 9 is not made; drop candidates' "positions" and case 0 answers [3, 4] and 81, 361; drop "positions_none" and case 0 is
 refused at the pad; drop interaction_constraints' "positions_text" and case 3 is made; drop its "positions" and case
 5's get_params answers [0, 1, 2, 3] (and the fit would constrain features 2 and 3 of four given as 1 .. 4); drop
 monotone_constraints' "positions_keys" and case 7 answers keys 1, 2 and case 8 is made. Light: four rows, one query,
-a construction each; the twelve cases run at once, each on its own pthread.
+a construction each; the thirteen cases run at once, each on its own pthread.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require, check_cases_threads
@@ -54,9 +58,9 @@ from native.parity_c_common import Block, field_at
 from native.parity_c_common2 import fn_call, fn_call_refusal
 from mojo_api.member import Member
 from mojo_api.values import SchemaValue
-from mojo_api.capi_extern import SCHEMA_VALUE_DICT
+from mojo_api.capi_extern import SCHEMA_VALUE_DICT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TREE, TREE_LIST
 
-comptime _CASES = 12
+comptime _CASES = 13
 
 
 def _refine_block(candidates: List[Int], mut keys: List[String]) -> Block:
@@ -208,6 +212,24 @@ def _one_case(c: Int, context: Int) raises:  # (a file-scope ThreadBody: checks/
         kw.put_array(String("categorical_feature"), columns^, 0)
         var words: List[String] = ["categorical_feature", "counts from 1", "got 0"]
         _refused(_made_refusal(kw), words, String("GradientBoosting, base 1, the alias's column 0"))
+    elif c == 12:
+        # the list [[3, 1], [2]] as a tree of six nodes: per node two words (kind | count << 8, an INT's value)
+        var kw = _gbdt_kw(1)
+        var v = SchemaValue(SCHEMA_VALUE_TREE, 0.0, String(""))
+        var words: List[Int64] = [Int64(TREE_LIST | (2 << 8)), Int64(0), Int64(TREE_LIST | (2 << 8)), Int64(0),
+            Int64(SCHEMA_VALUE_INT), Int64(3), Int64(SCHEMA_VALUE_INT), Int64(1), Int64(TREE_LIST | (1 << 8)),
+            Int64(0), Int64(SCHEMA_VALUE_INT), Int64(2)]
+        v.exact = words^
+        v.numbers = List[Float64](length=6, fill=0.0)
+        v.texts = List[String](length=6, fill=String(""))
+        kw.put_value(String("interaction_constraints"), v^)
+        var m = Member(String("GradientBoosting"), kw.keys.copy(), kw.values.copy())
+        var back = m.get_param(String("interaction_constraints"))
+        var want: List[Int] = [0, 0, 3, 1, 0, 2]
+        require(len(back.exact) == 12, "get_params answered " + String(len(back.exact)) + " node words, expected 12")
+        for k in range(6):  # small-loop(the six nodes)
+            require(back.exact[2 * k + 1] == Int64(want[k]), "node " + String(k) + " of the groups reads "
+                    + String(back.exact[2 * k + 1]) + ", expected " + String(want[k]) + " (given from 1, answered from 1)")
     else:
         var kw = _gbdt_kw(1)
         var keys_then_signs: List[Float64] = [0, 1]

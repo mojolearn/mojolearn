@@ -114,9 +114,13 @@ def expand_query_order_kernel(
 
 def launch_grouped_ctr_order(
     ctx: DeviceContext, mut rows_order: DeviceBuffer[DType.uint32],
-    sizes: List[UInt32], n_rows: Int, seed: UInt64,
+    sizes: List[UInt32], n_rows: Int, seed: UInt64, permutation_id: Int,
 ) raises -> DeviceBuffer[DType.uint32]:
-    """Shuffle whole queries with the same seed as the host. Rows keep their order inside a query."""
+    """Shuffle whole queries with the same seed as the host. Rows keep their order inside a query.
+    (lane w1089g) `permutation_id`: 0 for a Plain fit's one order; an Ordered fit's orders are its fold
+    permutations' (`gbdt/data/ordered_group_plan.mojo`: `learn_order_host(groups, p, 1, seed)`), so a row's
+    statistic reads the queries before its own in the permutation its fold models are trained on. The ids
+    returned (each original row's query) are the same for every permutation."""
     var groups = device_group_layout(ctx, sizes, n_rows, "group_id: group ", "group_id: the group sizes cover ")
     var n = len(sizes)
     var shuffled = ctx.enqueue_create_buffer[DType.uint32](n)
@@ -125,7 +129,7 @@ def launch_grouped_ctr_order(
     var scratch = ctx.enqueue_create_buffer[DType.uint32]((n + SCAN_BLOCK - 1) // SCAN_BLOCK)
     var ids = ctx.enqueue_create_buffer[DType.uint32](n_rows)
     try:
-        launch_ctr_estimation_order(ctx, shuffled, n, 0, seed)
+        launch_ctr_estimation_order(ctx, shuffled, n, permutation_id, seed)
         launch_gather_with_mask_u32(ctx, lengths, groups.sizes, shuffled, n, UInt32(0xFFFFFFFF))
         launch_scan_vector_u32(ctx, n, True, lengths, ends, scratch)
         ctx.enqueue_function[expand_query_order_kernel](

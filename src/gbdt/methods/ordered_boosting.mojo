@@ -86,12 +86,38 @@ every Ordered fit: `DataPartitionType` is FeatureParallel by default
     ordered boosting on GPU" (`catboost_options.cpp:346-350`). Unset, MAE,
     Quantile and MAPE take their Gradient default under Ordered, as theirs
     (`useExact` needs Plain on GPU, `:290-293`).
-  * NOT IMPLEMENTED here (CatBoost has them): categorical CTR features (their
-    permutation-dependent CTR datasets), the ranking losses (query-aware folds),
-    the pointwise doc-parallel searcher flag, feature_fraction below 1.
+  * the pointwise doc-parallel searcher flag: it names the Plain fit's
+    searcher.
+  * the ranking losses are not this function's: their folds follow the query
+    groups, per permutation (`gbdt/methods/ordered_grouped.mojo`, lane w1089d:
+    QueryRMSE, PairLogit, QuerySoftMax and YetiRank).
 
 An eval set, the overfitting detector and use_best_model are theirs: step 8
 below, their test cursor.
+
+## THE DIMENSIONS (lane w1089d): MultiRMSE, `fit_ordered`'s `dims` instantiation
+
+A target of D dimensions is fitted by the same eight steps with every fold of
+the plan laid once a dimension: laid fold `v` is fold `v % F` of dimension
+`v // F` (F the plan's folds), with its own cursor (started at its dimension's
+starting point), its derivatives against its dimension's target (the one
+dimension's loss, RMSE: plane 0 the weight, plane 1 `weight * (y_d - cursor)`)
+and its own leaf task a learn permutation. The structure search is step 5's,
+unchanged, over the D * F laid folds: its dynamic Cosine score adds a
+numerator and a squared denominator term a (leaf, fold pair), so over the laid
+folds it is the sum over the dimensions of each dimension's terms, the score
+of a tree whose leaf holds one value a dimension. The score noise's sum and
+count (step 3), the bootstrap's draws (step 4) and the histogram scale run over
+the laid positions, a dimension after another. The estimation permutation has
+one cursor and one leaf task a dimension, each the one-dimensional task; a
+tree's leaf values are stored bin-major (`[leaf * D + d]`). The learn loss and
+the held-out loss are the sums over the dimensions, in dimension order, of the
+one dimension's loss (minus the summed weighted squared error), over the rows
+(the held-out weight): the quantity whose root is the MultiRMSE metric.
+CatBoost's own Ordered MultiRMSE is its CPU trainer's (its GPU trainer is not
+in the probe machine); the leaf values of a tree whose split is forced are the
+same on both (`~/mojolearn-evidence/w1089/probe_runs2/Q17`: -1/7, 2/7 at the
+first tree of its twelve rows).
 
 ## The identity contract
 
@@ -165,6 +191,8 @@ from gbdt.data.ordered_plan import (
 from gbdt.data.permutation import TRandom
 from gbdt.gpu_util.arena import BufferArena
 from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout
+from gbdt.gpu_data.feature_sampling import sample_tree_folds
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_left_out
 from gbdt.gpu_util.kernel.bootstrap import (
     bootstrap_grid_blocks,
     create_bootstrap_seeds,
@@ -219,8 +247,23 @@ from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
     PointwiseTreeWorkspace,
     fit_oblivious_tree_structure_levels,
     fit_oblivious_tree_structure_levels_drawn,
+    fit_oblivious_tree_structure_levels_monotone,
+    fit_oblivious_tree_structure_levels_sized,
 )
 from gbdt.methods.tree_ctr_search import TreeCtrFit
+# (lane w1089g) model_size_reg (the `size_reg` instantiation builds these)
+from gbdt.methods.model_size_reg import TModelSizeReg, no_model_size_reg
+from gbdt.methods.size_reg_search import TSizedSearch
+# (lane w1089g) monotone constraints on symmetric trees (the `monotone`
+# instantiation builds and reads these)
+from gbdt.methods.isotonic_fold_search import TIsoFoldSearch
+from gbdt.methods.greedy_subsets_searcher.isotonic_body import iso_model_shrink
+from gbdt.methods.greedy_subsets_searcher.isotonic_device import TIsotonicWorkspace
+from gbdt.methods.greedy_subsets_searcher.kernel.isotonic_scores import (
+    ISO_SHRINK_BLOCK,
+    iso_shrink_kernel,
+)
+from gbdt.methods.leaves_estimation.isotonic_walk import IsotonicLeafOrder
 from gbdt.models.oblivious_model import (
     TAdditiveModel,
     TBinarySplit,
@@ -1488,7 +1531,24 @@ struct _PermPartition(Movable):
 # of the bins. Recoverable at 5f9db7c709.
 
 
-def _ordered_estimate_task(
+def _launch_iso_shrink(
+    ctx: DeviceContext, mut cursor: DeviceBuffer[DType.float32], n: Int, scale: Float32
+) raises:
+    """(lane w1089g) `iso_shrink_kernel` over the `n` running predictions of
+    `cursor`: queued, not waited on."""
+    ctx.enqueue_function[iso_shrink_kernel](
+        cursor.unsafe_ptr(), Int32(n), scale,
+        grid_dim=((n + ISO_SHRINK_BLOCK - 1) // ISO_SHRINK_BLOCK, 1, 1),
+        block_dim=(ISO_SHRINK_BLOCK, 1, 1),
+    )
+
+
+def _ordered_estimate_task[
+    # (lane w1089g) monotone constraints on symmetric trees: the task's walk
+    # projected onto the constraint (`_estimate_and_apply`'s parameter), along
+    # the order `iso` holds
+    isotonic: Bool = False,
+](
     ctx: DeviceContext,
     estimate_size: Int,
     apply_size: Int,
@@ -1508,6 +1568,7 @@ def _ordered_estimate_task(
     tag: String,
     mut est_times: StageTimes,
     mut walker_times: StageTimes,
+    var iso: Optional[IsotonicLeafOrder] = None,
 ) raises -> List[Float32]:
     """Their `AddEstimationTask(targetSlice(estimate), cursorSlice)` then
     `AddTask(model, [0, apply))` (`dynamic_boosting.h:377-385`,
@@ -1547,14 +1608,25 @@ def _ordered_estimate_task(
     var leaves = List[Float32]()
     var not_pd = 0
     est_times.begin(ctx)
-    _estimate_and_apply(
-        ctx, estimate_size, 1, n_leaves, sizes, offsets,
-        row_index, gy, gw, True, gc, opts.objective,
-        opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
-        opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
-        opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
-        trace, walker_times, tag, est_ws,
-    )
+    comptime if isotonic:
+        _estimate_and_apply[True](
+            ctx, estimate_size, 1, n_leaves, sizes, offsets,
+            row_index, gy, gw, True, gc, opts.objective,
+            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
+            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
+            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
+            trace, walker_times, tag, est_ws,
+            iso=iso^,
+        )
+    else:
+        _estimate_and_apply(
+            ctx, estimate_size, 1, n_leaves, sizes, offsets,
+            row_index, gy, gw, True, gc, opts.objective,
+            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
+            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
+            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
+            trace, walker_times, tag, est_ws,
+        )
     est_times.end(ctx, "est.estimate_and_apply")
     est_times.begin(ctx)
     var hl = ctx.enqueue_create_host_buffer[DType.float32](n_leaves)
@@ -2265,6 +2337,33 @@ def fit_ordered[
     # instantiation for a fit that draws; the `False` one is the fit as it
     # was.
     level_draws: Bool = False,
+    # (lane w1089d) A TARGET OF SEVERAL DIMENSIONS (MultiRMSE; the module
+    # note THE DIMENSIONS): `targets` holds `dim_count` dim-major planes, the
+    # fold plan is laid once a dimension (fold `v` is fold `v % base_folds`
+    # of dimension `v // base_folds`), each (permutation, fold, dimension)
+    # has its cursor and its task, and a tree's leaf holds one value a
+    # dimension. `opts.objective` is the ONE dimension's loss (RMSE). Every
+    # statement it adds is under `comptime if dims`, so the `False` one is
+    # the fit as it was.
+    dims: Bool = False,
+    # (lane w1089g) CatBoost's model_size_reg: every tree's structure search in
+    # its instantiation that weighs the category statistics
+    # (`fit_oblivious_tree_structure_levels_sized`), over the fit's one
+    # `size_state`. The `False` one is the fit as it was.
+    size_reg: Bool = False,
+    # (lane w1089g) monotone constraints on symmetric trees, CatBoost's rule
+    # (`greedy_subsets_searcher/isotonic_body.mojo`): every tree's search and
+    # every task's leaves under the projection (`isotonic_fold_search.mojo`,
+    # `leaves_estimation/isotonic_walk.mojo`), and the model shrink. Its
+    # instantiation is `[True, False, True, True]`: the search draws and weighs
+    # its levels too, at a share of 1 and at weights of 1 without the two
+    # options. (lane w1089i) `[True, True, True, True]` is MultiRMSE's: the
+    # laid folds are projected a pair at a time, so each dimension by its own
+    # means, the leaves are the plain tasks' (`isotonic_body` rule 6), and
+    # every dimension's cursors are shrunk. The one-output fit's tasks run one
+    # after another, each to its own drain: the batched and the fused
+    # estimates have no projected form.
+    monotone: Bool = False,
 ](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
@@ -2300,6 +2399,23 @@ def fit_ordered[
     # the `level_draws` instantiation only
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = 0,
+    # (lane w1089b) the share of the input features each tree draws, and the
+    # input feature of every column (`split_feature_draw.mojo`, THE
+    # ONCE-A-TREE DRAW OVER CATEGORICAL FEATURES; empty: a column is a
+    # feature); below 1 by the `level_draws` instantiation only
+    feature_fraction: Float64 = 1.0,
+    feature_source: List[Int] = List[Int](),
+    # (lane w1089d) the target's dimensions and each one's starting point
+    # (`model.bias` and `bias_rest`, as float32); read by the `dims`
+    # instantiation only
+    dim_count: Int = 1,
+    dim_starts: List[Float32] = List[Float32](),
+    # (lane w1089g) the `size_reg` instantiation's one entry; empty and unread
+    # otherwise
+    var size_state: List[TModelSizeReg] = List[TModelSizeReg](),
+    # (lane w1089g) the signs over the learner's columns; read by the
+    # `monotone` instantiation only
+    column_signs: List[Int32] = List[Int32](),
 ) raises -> OrderedFitOutput:
     """Train `n_estimators` oblivious trees by their GPU Ordered boosting
     (see the module docstring) into `model`. The learn loss after each tree
@@ -2407,6 +2523,24 @@ def fit_ordered[
     # loop's draw range): only they need the derivative inputs below
     var searchable = learn_count - 1 if learn_count > 1 else 1
     var folds = ordered_folds(n_rows, opts.fold_len_multiplier, opts.min_fold_size)
+    #: the fold plan's own folds; `folds` holds them once a dimension under
+    #: `dims` (THE DIMENSIONS), and is the plan itself otherwise
+    var base_folds = len(folds)
+    comptime if dims:
+        if (
+            dim_count < 2 or len(dim_starts) != dim_count
+            or len(targets) < dim_count * n_rows
+            or opts.objective != OBJECTIVE_RMSE
+        ):
+            raise Error(
+                "fit_ordered: the instantiation of a target of several"
+                " dimensions was taken for another fit (an internal"
+                " bookkeeping fault; please report it)"
+            )
+        for d in range(1, dim_count):  # driver-loop: over the target's dimensions, the fold plan once each
+            for f in range(base_folds):
+                var again = folds[f]
+                folds.append(again)
     var n_folds = len(folds)
     # THE FIT'S ARENA (`gbdt/gpu_util/arena.mojo`): the long-lived per-fold
     # and per-task buffers below are carved from a few parents, because on
@@ -2559,6 +2693,32 @@ def fit_ordered[
             cursors.append(per^)
     var est_cursor = ctx.enqueue_create_buffer[DType.float32](n_rows)
     enqueue_fill(ctx, est_cursor, opts.start_value)
+    # (lane w1089d) THE DIMENSIONS: each fold cursor at its dimension's
+    # starting point, one estimation cursor and one copy of the target in the
+    # estimation permutation's order a dimension, and the target's planes as
+    # views (`dim_y[d]`: dimension d in row order). Empty lists otherwise.
+    var est_cursors = List[DeviceBuffer[DType.float32]]()
+    var est_ys = List[DeviceBuffer[DType.float32]]()
+    var dim_y = List[DeviceBuffer[DType.float32]]()
+    comptime if dims:
+        for lp in range(learn_count):  # driver-loop: over the learn permutations and the laid folds, once per fit
+            if lp == skip_p:
+                continue
+            for v in range(n_folds):
+                var fold_cursor = cursors[lp][v].copy()
+                enqueue_fill(ctx, fold_cursor, dim_starts[v // base_folds])
+        for d in range(dim_count):  # driver-loop: over the target's dimensions, once per fit
+            var one_cursor = ctx.enqueue_create_buffer[DType.float32](n_rows)
+            enqueue_fill(ctx, one_cursor, dim_starts[d])
+            est_cursors.append(one_cursor^)
+            dim_y.append(targets.create_sub_buffer[DType.float32](d * n_rows, n_rows))
+            var one_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
+            ctx.enqueue_function[_ord_gather_kernel](
+                dim_y[d].unsafe_ptr(), dperms[est_p].unsafe_ptr(), one_y.unsafe_ptr(),
+                Int32(n_rows), grid_dim=(_grid(n_rows), 1, 1),
+                block_dim=(ORDERED_BLOCK, 1, 1),
+            )
+            est_ys.append(one_y^)
 
     # the estimation permutation's targets and weights, for the learn loss
     var est_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
@@ -2599,6 +2759,25 @@ def fit_ordered[
         )
         dys.append(dy^)
         dws.append(dw^)
+    # (lane w1089d) THE DIMENSIONS: every permutation's copy of each
+    # dimension's target in its own order (`dyd[p][d]`; `dys[p]` is dimension
+    # 0's and is not read under `dims`); empty otherwise
+    var dyd = List[List[DeviceBuffer[DType.float32]]]()
+    comptime if dims:
+        for p in range(perm_count):  # driver-loop: over the permutations and dimensions, once per fit
+            var per_dim = List[DeviceBuffer[DType.float32]]()
+            for d in range(dim_count):
+                if p == skip_p:
+                    per_dim.append(arena.device[DType.float32](ctx, 1))
+                    continue
+                var dyp = arena.device[DType.float32](ctx, n_rows)
+                ctx.enqueue_function[_ord_gather_kernel](
+                    dim_y[d].unsafe_ptr(), dperms[p].unsafe_ptr(), dyp.unsafe_ptr(),
+                    Int32(n_rows), grid_dim=(_grid(n_rows), 1, 1),
+                    block_dim=(ORDERED_BLOCK, 1, 1),
+                )
+                per_dim.append(dyp^)
+            dyd.append(per_dim^)
     comptime if IDN_ORD_CAT_PLANES:
         # C: each searchable learn permutation's targets and weights in the
         # concatenated fold layout, ONCE for the fit: position
@@ -2609,11 +2788,19 @@ def fit_ordered[
             var wc = ctx.enqueue_create_buffer[DType.float32](total)
             for f in range(n_folds):  # small-loop(n_folds: the fold plan, a handful): once-per-fit fold slices
                 var r = folds[f].quality_evaluate_samples.right
-                ctx.enqueue_function[_ord_copy_into_kernel](
-                    dys[lp].unsafe_ptr(), yc.unsafe_ptr(), Int32(r),
-                    Int32(offsets[f]), grid_dim=(_grid(r), 1, 1),
-                    block_dim=(ORDERED_BLOCK, 1, 1),
-                )
+                comptime if dims:
+                    # (lane w1089d) a laid fold reads its dimension's target
+                    ctx.enqueue_function[_ord_copy_into_kernel](
+                        dyd[lp][f // base_folds].unsafe_ptr(), yc.unsafe_ptr(), Int32(r),
+                        Int32(offsets[f]), grid_dim=(_grid(r), 1, 1),
+                        block_dim=(ORDERED_BLOCK, 1, 1),
+                    )
+                else:
+                    ctx.enqueue_function[_ord_copy_into_kernel](
+                        dys[lp].unsafe_ptr(), yc.unsafe_ptr(), Int32(r),
+                        Int32(offsets[f]), grid_dim=(_grid(r), 1, 1),
+                        block_dim=(ORDERED_BLOCK, 1, 1),
+                    )
                 ctx.enqueue_function[_ord_copy_into_kernel](
                     dws[lp].unsafe_ptr(), wc.unsafe_ptr(), Int32(r),
                     Int32(offsets[f]), grid_dim=(_grid(r), 1, 1),
@@ -2720,7 +2907,19 @@ def fit_ordered[
             batch and opts.leaf_iterations == 1 and not trace.enabled
             and not dep_on
         )
+    comptime if monotone and not dims:
+        # (lane w1089g) every task its own projected walk (the leaves of a
+        # target of several dimensions are not projected: the plain tasks)
+        batch = False
+        fast_on = False
     var n_slots = learn_count * n_folds + 1 if batch else n_folds + 1
+    comptime if dims:
+        # (lane w1089d) no fused one-step task (it reads one target a
+        # permutation), and one estimation task a dimension: `dim_count` of
+        # them in flight together under the batched walk
+        fast_on = False
+        if batch:
+            n_slots += dim_count - 1
     for _ in range(n_slots):  # small-loop(n_slots: estimation tasks, permutations times folds): empty workspace lists per task
         est_pools.append(List[TEstimationWorkspace]())
     var slots = List[_OrderedSlot]()
@@ -2734,6 +2933,9 @@ def fit_ordered[
                 var est = folds[f].estimate_samples.right
                 slots.append(_OrderedSlot(ctx, arena, est, 1 << max_depth))
         slots.append(_OrderedSlot(ctx, arena, n_rows, 1 << max_depth))
+        comptime if dims:
+            for _ in range(1, dim_count):  # driver-loop: over the dimensions past the first, their estimation tasks' slots
+                slots.append(_OrderedSlot(ctx, arena, n_rows, 1 << max_depth))
     # the tasks' partitions, one per permutation a task reads
     # (`_PermPartition`): the learn permutations at every fold's estimate
     # prefix, and the estimation permutation at every row. With one
@@ -2780,7 +2982,14 @@ def fit_ordered[
     var loss_stats = ctx.enqueue_create_buffer[DType.float32](2 * n_rows)
     var has_test = test.n_rows > 0
     if has_test:
-        enqueue_fill(ctx, test.cursor, opts.start_value)
+        comptime if dims:
+            # (lane w1089d) each plane of the held-out cursor at its
+            # dimension's starting point
+            for d in range(dim_count):  # driver-loop: over the target's dimensions, once per fit
+                var t_plane = test.cursor.create_sub_buffer[DType.float32](d * test.n_rows, test.n_rows)
+                enqueue_fill(ctx, t_plane, dim_starts[d])
+        else:
+            enqueue_fill(ctx, test.cursor, opts.start_value)
     var detector = make_overfitting_detector(
         od_type, False, od_pvalue, od_wait, has_test
     )
@@ -2798,12 +3007,111 @@ def fit_ordered[
     # `fit_loop_` (lane ab-loop-mode): the clock read once immediately
     # before the first round's first launch; the loop's own drain after its
     # last round ends it (no drain added). One learn loss per round.
+    # `feature_fraction` below 1: the once-a-tree draw's own stream (the
+    # Plain loop's) over the layout's fold counts. The fold search keeps the
+    # fit's layout: the columns a tree left out are no candidates of its
+    # levels, in the tables each tree stages already
+    var feature_random = TRandom(opts.random_seed ^ UInt64(0x4645415455524553))
+    var layout_folds = List[Int]()
+    comptime if level_draws:
+        if feature_fraction < 1:
+            for f in range(len(layout.features)):  # small-loop(features: the layout's fold counts, once per fit)
+                layout_folds.append(Int(layout.features[f].folds))
+    else:
+        if feature_fraction < 1:
+            raise Error(
+                "fit_ordered: feature_fraction below 1 runs the instantiation"
+                " that draws features a level (an internal bookkeeping fault;"
+                " please report it)"
+            )
+    # (lane w1089g) model_size_reg: the weights' tables on the device, and the
+    # state with them or, with feature combinations, with the fit's tree-CTR
+    # state, which marks a combination's use. Once per such a fit; empty for
+    # every other one
+    var sized = List[TSizedSearch]()
+    # (lane w1089g) monotone constraints: the search's signs and scratch, the
+    # leaf estimates' order and scratch, and the model shrink's factor. One
+    # entry each in the `monotone` instantiation, empty and unread otherwise
+    var iso_fold = List[TIsoFoldSearch]()
+    var iso_fit = List[TIsotonicWorkspace]()
+    var iso_shrink = Float32(1.0)
+    comptime if monotone:
+        if len(column_signs) != len(layout.features):
+            raise Error(
+                "fit_ordered: the instantiation of monotone constraints on"
+                " symmetric trees was taken for another fit (an internal"
+                " bookkeeping fault; please report it)"
+            )
+        iso_fold.append(TIsoFoldSearch(ctx, column_signs, max_depth))
+        comptime if not dims:
+            # (its search scratch is not read here: the least of it)
+            iso_fit.append(TIsotonicWorkspace(ctx, column_signs, max_depth, 1, 1))
+        iso_shrink = Float32(iso_model_shrink(opts.learning_rate))
+        if len(size_state) == 0:
+            size_state.append(no_model_size_reg(len(layout.features)))
+    comptime if size_reg:
+        if len(size_state) != 1:
+            raise Error(
+                "fit_ordered: the instantiation of model_size_reg was taken for"
+                " another fit (an internal bookkeeping fault; please report it)"
+            )
+        sized.append(
+            TSizedSearch(ctx, size_state[0].copy(), max_depth, len(tree_ctr) == 0)
+        )
+        if len(tree_ctr) > 0:
+            tree_ctr[0].take_size_state(ctx, size_state.pop())
     var fit_loop_t0 = fit_loop_start()
     # lane loop-calls: the 2-word magnitude readback buffer is allocated once per fit
     # (first use) and reused by every tree's drain; before, a pinned host buffer per tree.
     var mags_host = Optional[HostBuffer[DType.float32]]()
+    # (lane w1089d) THE DIMENSIONS: each dimension's estimation leaves of the
+    # tree in hand, and the learn loss's one word a dimension with its
+    # readback; the held-out loss's scratch. One set for the fit, written by
+    # the `dims` instantiation only (empty and unread otherwise).
+    var dim_leaves = List[List[Float32]]()
+    var dim_fv = List[DeviceBuffer[DType.float32]]()
+    var dim_h_fv = List[HostBuffer[DType.float32]]()
+    var dim_test = List[DeviceBuffer[DType.float32]]()
+    comptime if dims:
+        dim_fv.append(ctx.enqueue_create_buffer[DType.float32](2 * dim_count))
+        dim_h_fv.append(ctx.enqueue_create_host_buffer[DType.float32](2 * dim_count))
+        if has_test:
+            # the held-out loss's stats and block partials, a dimension at a
+            # time (`launch_approximate`'s, at the held-out rows)
+            dim_test.append(ctx.enqueue_create_buffer[DType.float32](2 * test.n_rows))
+            dim_test.append(
+                ctx.enqueue_create_buffer[DType.float32](
+                    (test.n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
+                )
+            )
     for iteration in range(n_estimators):
         var tag = String("ordered.") + String(iteration)
+        comptime if monotone:
+            # (lane w1089g) CatBoost's model shrink (`isotonic_body` rule 5):
+            # before every iteration after the first every running prediction
+            # takes the fit's factor, one launch each behind the last tree's
+            # apply; the stored leaves and the start take theirs once, by
+            # `train`
+            if iteration > 0:
+                for lp in range(learn_count):  # driver-loop: over the learn permutations and folds (one cursor each)
+                    if lp == skip_p:
+                        continue
+                    for f in range(n_folds):
+                        _launch_iso_shrink(
+                            ctx, cursors[lp][f], folds[f].quality_evaluate_samples.right, iso_shrink
+                        )
+                comptime if dims:
+                    # (lane w1089i) every dimension's running predictions
+                    # (`isotonic_body` rule 6); the held-out cursor holds its
+                    # planes one after another
+                    for d in range(dim_count):  # driver-loop: over the target's dimensions (one cursor each)
+                        _launch_iso_shrink(ctx, est_cursors[d], n_rows, iso_shrink)
+                    if has_test:
+                        _launch_iso_shrink(ctx, test.cursor, dim_count * test.n_rows, iso_shrink)
+                else:
+                    _launch_iso_shrink(ctx, est_cursor, n_rows, iso_shrink)
+                    if has_test:
+                        _launch_iso_shrink(ctx, test.cursor, test.n_rows, iso_shrink)
         # 1. the learn permutation the structure is searched on
         var learn_p = 0
         if learn_count > 1:
@@ -2855,6 +3163,38 @@ def fit_ordered[
                 block_dim=(ORDERED_BLOCK, 1, 1),
             )
             cat_done = True
+        comptime if dims:
+            if not cat_done:
+                # (lane w1089d) THE DIMENSIONS: the loop below, a laid fold
+                # reading its dimension's target (`dyd`); the statements are
+                # that loop's
+                for f in range(n_folds):  # driver-loop: over the laid folds, a launch pair each
+                    var r = folds[f].quality_evaluate_samples.right
+                    ref gy = dyd[learn_p][f // base_folds]
+                    ref gw = dws[learn_p]
+                    ref stats = der_stats[f]
+                    ref part = der_part[f]
+                    var blocks = (r + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
+                    if second_order:
+                        launch_approximate[False, True](
+                            ctx, opts.objective, gy, gw, Int32(r),
+                            cursors[learn_p][f], Int32(1), opts.kernel_alpha,
+                            opts.logloss_border, stats, part, Int32(0),
+                            dummy_mag, Int32(0), blocks,
+                        )
+                    else:
+                        launch_approximate[False](
+                            ctx, opts.objective, gy, gw, Int32(r),
+                            cursors[learn_p][f], Int32(1), opts.kernel_alpha,
+                            opts.logloss_border, stats, part, Int32(0),
+                            dummy_mag, Int32(0), blocks,
+                        )
+                    ctx.enqueue_function[_ord_scatter_planes_kernel](
+                        stats.unsafe_ptr(), sw.unsafe_ptr(), sg.unsafe_ptr(),
+                        Int32(r), Int32(offsets[f]), grid_dim=(_grid(r), 1, 1),
+                        block_dim=(ORDERED_BLOCK, 1, 1),
+                    )
+                cat_done = True
         if not cat_done:
             for f in range(n_folds):
                 var r = folds[f].quality_evaluate_samples.right
@@ -3207,17 +3547,68 @@ def fit_ordered[
         comptime if level_draws:
             # (lane w1074b) the search that draws features a level; this is
             # the fit's tree `iteration`
-            splits = fit_oblivious_tree_structure_levels_drawn(
+            var tree_left = List[Bool]()
+            if feature_fraction < 1:
+                var tree_folds = sample_tree_folds(
+                    layout_folds, feature_fraction, feature_random, feature_source
+                )
+                tree_left = tree_left_out(layout_folds, tree_folds, feature_source)
+            comptime if monotone:
+                splits = fit_oblivious_tree_structure_levels_monotone(
+                    ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
+                    scale, opts.score_function, pool, trace, times,
+                    tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
+                    sized, iso_fold, opts.l2_leaf_reg, score_std, tree_seed, one_hot,
+                    folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
+                    fold_part_off=fast_part_off, obs_scratch=fast_obs,
+                    ord_wide=ord_wide, std_scale_word=ss_words^,
+                    device_plan=device_plan,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    tree_left=tree_left,
+                )
+                comptime if not dims:
+                    # the grown tree's linear order, staged once for its tasks
+                    # (each drains at its tail)
+                    iso_fit[0].stage_leaf_order(ctx, splits)
+            elif size_reg:
+                # (lane w1089g) the same search, each level at the weights of
+                # what it drew
+                splits = fit_oblivious_tree_structure_levels_sized[True](
+                    ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
+                    scale, opts.score_function, pool, trace, times,
+                    tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
+                    sized, opts.l2_leaf_reg, score_std, tree_seed, one_hot,
+                    folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
+                    fold_part_off=fast_part_off, obs_scratch=fast_obs,
+                    ord_wide=ord_wide, std_scale_word=ss_words^,
+                    device_plan=device_plan,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    tree_left=tree_left,
+                )
+            else:
+                splits = fit_oblivious_tree_structure_levels_drawn(
+                    ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
+                    scale, opts.score_function, pool, trace, times,
+                    tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
+                    opts.l2_leaf_reg,
+                    score_std_dev=score_std, seed=tree_seed, one_hot=one_hot,
+                    folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
+                    fold_part_off=fast_part_off, obs_scratch=fast_obs,
+                    ord_wide=ord_wide, std_scale_word=ss_words^,
+                    device_plan=device_plan,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    tree_left=tree_left,
+                )
+        elif size_reg:
+            splits = fit_oblivious_tree_structure_levels_sized[False](
                 ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
                 scale, opts.score_function, pool, trace, times,
                 tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
-                opts.l2_leaf_reg,
-                score_std_dev=score_std, seed=tree_seed, one_hot=one_hot,
+                sized, opts.l2_leaf_reg, score_std, tree_seed, one_hot,
                 folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
                 fold_part_off=fast_part_off, obs_scratch=fast_obs,
                 ord_wide=ord_wide, std_scale_word=ss_words^,
                 device_plan=device_plan,
-                level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
             )
         else:
             splits = fit_oblivious_tree_structure_levels(
@@ -3318,6 +3709,8 @@ def fit_ordered[
         # 6. the fold models, then the estimation model
         times.begin(ctx)
         var leaves = List[Float32]()
+        comptime if dims:
+            dim_leaves.clear()
         # DEVIATION 3111: the batch's closing drain only kept its buffers
         # alive for the enqueued `AppendModels`; under the fused schedule
         # they are held here instead and released after the learn-loss
@@ -3349,25 +3742,51 @@ def fit_ordered[
                     pend_of.append(len(pend))
                     var est = folds[f].estimate_samples.right
                     var slot = lp * n_folds + f
-                    pend.append(
-                        _ordered_estimate_prepare(
-                            ctx, est, folds[f].quality_evaluate_samples.right,
-                            n_leaves, dys[lp], dws[lp], dperms[lp], parts[lp],
-                            slots[slot],
-                            cursors[lp][f], opts, sm_count, est_pools[slot],
-                            arena, est_times, walker_times,
+                    comptime if dims:
+                        # (lane w1089d) a laid fold's task reads its
+                        # dimension's target
+                        pend.append(
+                            _ordered_estimate_prepare(
+                                ctx, est, folds[f].quality_evaluate_samples.right,
+                                n_leaves, dyd[lp][f // base_folds], dws[lp], dperms[lp], parts[lp],
+                                slots[slot],
+                                cursors[lp][f], opts, sm_count, est_pools[slot],
+                                arena, est_times, walker_times,
+                            )
                         )
-                    )
+                    else:
+                        pend.append(
+                            _ordered_estimate_prepare(
+                                ctx, est, folds[f].quality_evaluate_samples.right,
+                                n_leaves, dys[lp], dws[lp], dperms[lp], parts[lp],
+                                slots[slot],
+                                cursors[lp][f], opts, sm_count, est_pools[slot],
+                                arena, est_times, walker_times,
+                            )
+                        )
             var est_slot = learn_count * n_folds
             var est_pend = len(pend)
-            pend.append(
-                _ordered_estimate_prepare(
-                    ctx, n_rows, n_rows, n_leaves, dys[est_p], dws[est_p],
-                    dperms[est_p], parts[est_p],
-                    slots[est_slot], est_cursor, opts, sm_count,
-                    est_pools[est_slot], arena, est_times, walker_times,
+            comptime if dims:
+                # (lane w1089d) one estimation task a dimension, at its own
+                # cursor, slot and workspace
+                for d in range(dim_count):  # driver-loop: over the target's dimensions, a task each
+                    pend.append(
+                        _ordered_estimate_prepare(
+                            ctx, n_rows, n_rows, n_leaves, dyd[est_p][d], dws[est_p],
+                            dperms[est_p], parts[est_p],
+                            slots[est_slot + d], est_cursors[d], opts, sm_count,
+                            est_pools[est_slot + d], arena, est_times, walker_times,
+                        )
+                    )
+            else:
+                pend.append(
+                    _ordered_estimate_prepare(
+                        ctx, n_rows, n_rows, n_leaves, dys[est_p], dws[est_p],
+                        dperms[est_p], parts[est_p],
+                        slots[est_slot], est_cursor, opts, sm_count,
+                        est_pools[est_slot], arena, est_times, walker_times,
+                    )
                 )
-            )
             # the walks in lock step: one drain per round for every task
             # still walking (a one-iteration walk is one round); none when
             # every task finished on the device (IDN_ORD_ONE_STEP_DEVICE)
@@ -3402,12 +3821,24 @@ def fit_ordered[
             ord_dev_leaves = pend[est_pend].est.device_done
             ord_dev_slot = est_slot
             var estimation_bins = bins.copy()
-            leaves = _ordered_estimate_complete(
-                ctx, pend[est_pend], slots[est_slot], n_leaves,
-                dperms[est_p], estimation_bins,
-                est_cursor, opts, est_pools[est_slot], trace,
-                tag + ".estimation", est_times, walker_times,
-            )
+            comptime if dims:
+                # (lane w1089d) each dimension's estimation task
+                for d in range(dim_count):  # driver-loop: over the target's dimensions, a task each
+                    dim_leaves.append(
+                        _ordered_estimate_complete(
+                            ctx, pend[est_pend + d], slots[est_slot + d], n_leaves,
+                            dperms[est_p], estimation_bins,
+                            est_cursors[d], opts, est_pools[est_slot + d], trace,
+                            tag + ".estimation." + String(d), est_times, walker_times,
+                        )
+                    )
+            else:
+                leaves = _ordered_estimate_complete(
+                    ctx, pend[est_pend], slots[est_slot], n_leaves,
+                    dperms[est_p], estimation_bins,
+                    est_cursor, opts, est_pools[est_slot], trace,
+                    tag + ".estimation", est_times, walker_times,
+                )
             pend_held = pend^
         for lp in range(0 if batch else learn_count):
             if lp == skip_p:
@@ -3419,24 +3850,68 @@ def fit_ordered[
                 task_bins = dep_bins[lp].copy()
             for f in range(n_folds):
                 var est = folds[f].estimate_samples.right
-                _ = _ordered_estimate_task(
-                    ctx, est, folds[f].quality_evaluate_samples.right,
-                    n_leaves, targets, weights, dperms[lp], parts[lp],
-                    task_htab, task_dtab, task_bins, cursors[lp][f], opts,
-                    sm_count,
-                    est_pools[f], trace,
-                    tag + ".perm." + String(lp) + ".fold." + String(f),
-                    est_times, walker_times,
-                )
+                comptime if dims:
+                    # (lane w1089d) a laid fold's task reads its dimension's
+                    # target (a plane of `targets`, in row order)
+                    _ = _ordered_estimate_task(
+                        ctx, est, folds[f].quality_evaluate_samples.right,
+                        n_leaves, dim_y[f // base_folds], weights, dperms[lp], parts[lp],
+                        task_htab, task_dtab, task_bins, cursors[lp][f], opts,
+                        sm_count,
+                        est_pools[f], trace,
+                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        est_times, walker_times,
+                    )
+                elif monotone:
+                    _ = _ordered_estimate_task[True](
+                        ctx, est, folds[f].quality_evaluate_samples.right,
+                        n_leaves, targets, weights, dperms[lp], parts[lp],
+                        task_htab, task_dtab, task_bins, cursors[lp][f], opts,
+                        sm_count,
+                        est_pools[f], trace,
+                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        est_times, walker_times,
+                        iso=Optional(iso_fit[0].leaf_order()),
+                    )
+                else:
+                    _ = _ordered_estimate_task(
+                        ctx, est, folds[f].quality_evaluate_samples.right,
+                        n_leaves, targets, weights, dperms[lp], parts[lp],
+                        task_htab, task_dtab, task_bins, cursors[lp][f], opts,
+                        sm_count,
+                        est_pools[f], trace,
+                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        est_times, walker_times,
+                    )
         times.end(ctx, "ord.fold_estimates")
         times.begin(ctx)
         if not batch:
-            leaves = _ordered_estimate_task(
-                ctx, n_rows, n_rows, n_leaves, targets, weights,
-                dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
-                est_cursor, opts, sm_count, est_pools[n_folds], trace,
-                tag + ".estimation", est_times, walker_times,
-            )
+            comptime if dims:
+                # (lane w1089d) each dimension's estimation task
+                for d in range(dim_count):  # driver-loop: over the target's dimensions, a task each
+                    dim_leaves.append(
+                        _ordered_estimate_task(
+                            ctx, n_rows, n_rows, n_leaves, dim_y[d], weights,
+                            dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
+                            est_cursors[d], opts, sm_count, est_pools[n_folds], trace,
+                            tag + ".estimation." + String(d), est_times, walker_times,
+                        )
+                    )
+            elif monotone:
+                leaves = _ordered_estimate_task[True](
+                    ctx, n_rows, n_rows, n_leaves, targets, weights,
+                    dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
+                    est_cursor, opts, sm_count, est_pools[n_folds], trace,
+                    tag + ".estimation", est_times, walker_times,
+                    iso=Optional(iso_fit[0].leaf_order()),
+                )
+            else:
+                leaves = _ordered_estimate_task(
+                    ctx, n_rows, n_rows, n_leaves, targets, weights,
+                    dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
+                    est_cursor, opts, sm_count, est_pools[n_folds], trace,
+                    tag + ".estimation", est_times, walker_times,
+                )
         var structure = TObliviousTreeStructure()
         structure.splits = splits^
         var weak = TObliviousTreeModel(structure^)
@@ -3445,38 +3920,85 @@ def fit_ordered[
             # its leaves come home on the learn-loss drain below
             weak_later.append(weak^)
         else:
-            # driver-loop: over the leaves
-            for leaf in range(n_leaves):
-                weak.leaf_values.append(rescaled_leaf(leaves[leaf], opts.learning_rate))
-            model.add_weak_model(weak^)
-            trace.record_device(ctx, tag + ".estimation_cursor", est_cursor)
+            comptime if dims:
+                # (lane w1089d) one value a dimension in every leaf,
+                # bin-major (`[leaf * dim + d]`, the model's layout)
+                weak.dim = dim_count
+                for leaf in range(n_leaves):  # driver-loop: over the leaves and dimensions
+                    for d in range(dim_count):
+                        weak.leaf_values.append(rescaled_leaf(dim_leaves[d][leaf], opts.learning_rate))
+                model.add_weak_model(weak^)
+            else:
+                # driver-loop: over the leaves
+                for leaf in range(n_leaves):
+                    weak.leaf_values.append(rescaled_leaf(leaves[leaf], opts.learning_rate))
+                model.add_weak_model(weak^)
+                trace.record_device(ctx, tag + ".estimation_cursor", est_cursor)
 
         times.end(ctx, "ord.estimation_estimate")
         # 7. the learn loss at the estimation cursor
         times.begin(ctx)
-        launch_approximate[False](
-            ctx, opts.objective, est_y, est_w, Int32(n_rows), est_cursor,
-            Int32(1), opts.kernel_alpha, opts.logloss_border, loss_stats,
-            fv_part, Int32(1), dummy_mag, Int32(0), fv_blocks,
-        )
-        ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
-            fv_part.unsafe_ptr(), Int32(fv_blocks), fv.unsafe_ptr(),
-            grid_dim=1, block_dim=256,
-        )
-        ctx.enqueue_copy(dst_buf=h_fv, src_buf=fv)
-        ctx.synchronize()
-        _ = pend_held^
-        # the score-std / scale temporaries (T5 drain), past this drain
-        _ = held^
-        losses.append(-Float64(h_fv[0]) / Float64(n_rows))
-        if ord_dev_leaves:
-            # already `leaf * learning_rate` (rescaled on the device)
-            var weak_dev = weak_later.pop()
-            weak_dev.leaf_values = _ordered_device_leaves(
-                est_pools[ord_dev_slot], n_leaves
+        comptime if dims:
+            # (lane w1089d) THE DIMENSIONS: the one dimension's loss at each
+            # dimension's estimation cursor, a word each (the launches below,
+            # a dimension at a time: the queue runs one's fold before the
+            # next rewrites the scratch), their sum in dimension order on the
+            # host; one drain, the one the fit made
+            for d in range(dim_count):  # driver-loop: over the target's dimensions, a launch pair each
+                launch_approximate[False](
+                    ctx, opts.objective, est_ys[d], est_w, Int32(n_rows), est_cursors[d],
+                    Int32(1), opts.kernel_alpha, opts.logloss_border, loss_stats,
+                    fv_part, Int32(1), dummy_mag, Int32(0), fv_blocks,
+                )
+                ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+                    fv_part.unsafe_ptr(), Int32(fv_blocks),
+                    dim_fv[0].unsafe_ptr().unsafe_offset(d),
+                    grid_dim=1, block_dim=256,
+                )
+            ctx.enqueue_copy(dst_buf=dim_h_fv[0], src_buf=dim_fv[0])
+            ctx.synchronize()
+            _ = pend_held^
+            _ = held^
+            var dims_fv = Float64(0.0)
+            for d in range(dim_count):  # driver-loop: over the target's dimensions
+                dims_fv += Float64(dim_h_fv[0][d])
+            losses.append(-dims_fv / Float64(n_rows))
+            if ord_dev_leaves:
+                # each dimension's leaves, already `leaf * learning_rate`
+                # (rescaled on the device), laid bin-major
+                var weak_dims = weak_later.pop()
+                weak_dims.dim = dim_count
+                dim_leaves.clear()
+                for d in range(dim_count):  # driver-loop: over the target's dimensions
+                    dim_leaves.append(_ordered_device_leaves(est_pools[ord_dev_slot + d], n_leaves))
+                for leaf in range(n_leaves):  # driver-loop: over the leaves and dimensions
+                    for d in range(dim_count):
+                        weak_dims.leaf_values.append(dim_leaves[d][leaf])
+                model.add_weak_model(weak_dims^)
+        else:
+            launch_approximate[False](
+                ctx, opts.objective, est_y, est_w, Int32(n_rows), est_cursor,
+                Int32(1), opts.kernel_alpha, opts.logloss_border, loss_stats,
+                fv_part, Int32(1), dummy_mag, Int32(0), fv_blocks,
             )
-            model.add_weak_model(weak_dev^)
-            trace.record_device(ctx, tag + ".estimation_cursor", est_cursor)
+            ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+                fv_part.unsafe_ptr(), Int32(fv_blocks), fv.unsafe_ptr(),
+                grid_dim=1, block_dim=256,
+            )
+            ctx.enqueue_copy(dst_buf=h_fv, src_buf=fv)
+            ctx.synchronize()
+            _ = pend_held^
+            # the score-std / scale temporaries (T5 drain), past this drain
+            _ = held^
+            losses.append(-Float64(h_fv[0]) / Float64(n_rows))
+            if ord_dev_leaves:
+                # already `leaf * learning_rate` (rescaled on the device)
+                var weak_dev = weak_later.pop()
+                weak_dev.leaf_values = _ordered_device_leaves(
+                    est_pools[ord_dev_slot], n_leaves
+                )
+                model.add_weak_model(weak_dev^)
+                trace.record_device(ctx, tag + ".estimation_cursor", est_cursor)
         if fast_on:
             comptime if ORDERED_BATCH_EST:
                 # already `leaf * learning_rate` (rescaled on the device)
@@ -3489,13 +4011,47 @@ def fit_ordered[
         _ = bins^
         # 8. the held-out cursor, its loss, the detector
         if has_test:
-            _apply_last_tree_to_test(
-                ctx, model, layout, test, 1, opts.learning_rate
-            )
-            var t_loss = _test_loss(
-                ctx, test, opts.objective, 0, opts.kernel_alpha,
-                opts.logloss_border, 1,
-            )
+            var t_loss: Float64
+            comptime if dims:
+                # (lane w1089d) THE DIMENSIONS: the tree onto the held-out
+                # cursor's planes, then the one dimension's loss a plane (the
+                # learn loss's launches at the held-out rows), their sum in
+                # dimension order over the held-out weight
+                _apply_last_tree_to_test(
+                    ctx, model, layout, test, dim_count, opts.learning_rate
+                )
+                var t_rows = test.n_rows
+                var t_blocks = (t_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
+                var t_stats = dim_test[0].copy()
+                var t_part = dim_test[1].copy()
+                for d in range(dim_count):  # driver-loop: over the target's dimensions, a launch pair each
+                    var t_y = test.targets.create_sub_buffer[DType.float32](d * t_rows, t_rows)
+                    var t_c = test.cursor.create_sub_buffer[DType.float32](d * t_rows, t_rows)
+                    launch_approximate[False](
+                        ctx, opts.objective, t_y, test.weights, Int32(t_rows), t_c,
+                        Int32(1) if test.weighted else Int32(0), opts.kernel_alpha,
+                        opts.logloss_border, t_stats, t_part, Int32(1),
+                        dummy_mag, Int32(0), t_blocks,
+                    )
+                    ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+                        t_part.unsafe_ptr(), Int32(t_blocks),
+                        dim_fv[0].unsafe_ptr().unsafe_offset(dim_count + d),
+                        grid_dim=1, block_dim=256,
+                    )
+                ctx.enqueue_copy(dst_buf=dim_h_fv[0], src_buf=dim_fv[0])
+                ctx.synchronize()
+                var t_fv = Float64(0.0)
+                for d in range(dim_count):  # driver-loop: over the target's dimensions
+                    t_fv += Float64(dim_h_fv[0][dim_count + d])
+                t_loss = -t_fv / test.loss_weight
+            else:
+                _apply_last_tree_to_test(
+                    ctx, model, layout, test, 1, opts.learning_rate
+                )
+                t_loss = _test_loss(
+                    ctx, test, opts.objective, 0, opts.kernel_alpha,
+                    opts.logloss_border, 1,
+                )
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():
@@ -3503,6 +4059,9 @@ def fit_ordered[
                 break
     ctx.synchronize()
     var fit_loop = fit_loop_stop(fit_loop_t0, len(losses))
+    # (lane w1089g) the weights' tables and the monotone state, past the last
+    # tree's drain
+    _ = len(sized) + len(size_state) + len(iso_fold) + len(iso_fit)
     times.report("ordered boosting")
     est_times.report("ordered estimation tasks")
     walker_times.report("ordered estimate_and_apply internals")
@@ -3533,6 +4092,15 @@ def fit_ordered[
     _ = part_prefix^
     _ = dys^
     _ = dws^
+    # (lane w1089d) THE DIMENSIONS' buffers (empty lists for every other
+    # fit), held past the last tree's queued launches
+    _ = dyd^
+    _ = dim_y^
+    _ = est_cursors^
+    _ = est_ys^
+    _ = dim_fv^
+    _ = dim_h_fv^
+    _ = dim_test^
     _ = der_stats^
     _ = der_part^
     _ = cursors^

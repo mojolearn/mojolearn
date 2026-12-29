@@ -17,6 +17,7 @@ this check calls that entry with the same texts.
   3  `trees 1` and no tree record                       -> refused
   4  one depth-1 tree with no leaves                    -> refused
   5  a tree record numbered 1 first                     -> refused
+  6  the leaf weights joined to a text (`gbdt_text_leaf_weights`), weighted and not, a tree that has its own kept
 
 The entry is host code on both columns (it reads text, no device). The
 returned dtypes, the unfitted refusal and the no-GPU-binding guarantee stay
@@ -24,11 +25,11 @@ in the Python test (boundary).
 """
 from std.memory import bitcast
 
-from gbdt.trees_gbdt_metadata import gbdt_tree_metadata
+from gbdt.trees_gbdt_metadata import gbdt_text_leaf_weights, gbdt_text_symmetric, gbdt_tree_metadata
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 
-comptime GBDT_TREE_METADATA_CASES = 6
+comptime GBDT_TREE_METADATA_CASES = 7
 
 
 def _leaf_text(record: String) -> String:
@@ -74,6 +75,22 @@ def run_case(index: Int) raises:
     elif index == 4:
         require(_refused(String("trees 1\ntree 0 depth 1 dim 1 weights 0\n")),
                 label + ": a tree with no leaves was accepted")
+    elif index == 6:
+        # tree 0 keeps the weight it has; tree 1's are the words 2^23 and 3.5 x 2^22 at the exponent 128 (2^-22 a unit)
+        var kept = String("trees 2\ntree 0 depth 0 dim 1 weights 1\nleaf 0 0 0/00000000\nweight 0 0 9/41100000\n")
+        var bare = String("leaf 1 0 1/3f800000\nleaf 1 1 2/40000000\n")
+        var tail = String("loss 0 0/0000000000000000\n")
+        var pairs: List[UInt32] = [128, 0, 7, 0, 8388608, 0, 14680064, 0, 0, 0]
+        var made = gbdt_text_leaf_weights(kept + "tree 1 depth 1 dim 1 weights 0\n" + bare + tail, pairs)
+        require(made == kept + "tree 1 depth 1 dim 1 weights 1\n" + bare
+                + "weight 1 0 2.0/40000000\nweight 1 1 3.5/40600000\n" + tail, label + ": " + made)
+        pairs[0] = 0  # no weights: a row counts one
+        pairs[4] = 5
+        pairs[6] = 0
+        made = gbdt_text_leaf_weights(kept + "tree 1 depth 1 dim 1 weights 0\n" + bare + tail, pairs)
+        require("weight 1 0 5.0/40a00000\nweight 1 1 0.0/00000000\n" in made, label + ": " + made)
+        require(gbdt_text_symmetric(made) and not gbdt_text_symmetric("trees 1\nntree 0 nodes 0 dim 1 weights 0\n"),
+                label + ": the kind of the first tree")
     else:
         require(_refused(String("trees 1\ntree 1 depth 0 dim 1 weights 0\n")),
                 label + ": an out-of-order tree record was accepted")

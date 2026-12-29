@@ -111,7 +111,12 @@ def add_leaf_score[
 
 @always_inline
 def leafwise_finish_gain[
-    score_function: Int
+    score_function: Int,
+    # (lane w1089h) CatBoost's model_size_reg on a leafwise tree: the weight
+    # multiplies the split's score before the leaf's is taken off it
+    # (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES). The `False`
+    # one is the tail every other fit runs
+    weigh_raw: Bool = False,
 ](
     score: Float32,
     denum_sqr: Float32,
@@ -137,7 +142,9 @@ def leafwise_finish_gain[
     comptime if cosine:
         final_score = cosine_gain(score, denum_sqr)
         score_before = cosine_gain(score_b, denum_sqr_b)
-
+    comptime if weigh_raw:
+        final_score = ftz(final_score * feature_weight)
+    comptime if cosine:
         if score_std_dev != Float32(0.0):
             var seed = advance_seed_k(global_seed + UInt64(feature_id), 4)
             var draw = next_normal_f(seed)
@@ -156,7 +163,10 @@ def leafwise_finish_gain[
     var gain = Float32(0.0)
     if not to_zero_part_split:
         gain = ftz(final_score - score_before)
-    return ftz(gain * feature_weight)
+    comptime if weigh_raw:
+        return gain
+    else:
+        return ftz(gain * feature_weight)
 
 
 # ===========================================================================

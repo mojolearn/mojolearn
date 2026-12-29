@@ -1,0 +1,18 @@
+--- a/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
+@@ -269,5 +269,5 @@
+             break
+         s = ftz(qs + s)
+-        big = ftz(qb + big)
++        big = ftz(ftz(qb + big) * Float32(0.5))  # SABOTAGE w1089i-pool-at-half-its-weight: two pooled sides weigh half of what they do
+         raw = ftz(stack.unsafe_load(at + 2) + raw)
+         mean = iso_mean(s, big)
+--- a/gbdt/methods/isotonic_fold_body.mojo
++++ b/gbdt/methods/isotonic_fold_body.mojo
+@@ -72,5 +72,5 @@
+             break
+         s = ftz(qs + s)
+-        big = ftz(qb + big)
++        big = ftz(ftz(qb + big) * Float32(0.5))  # SABOTAGE w1089i-pool-at-half-its-weight: the same (the fold searcher's form)
+         ts = ftz(stack.unsafe_load(at + 2) + ts)
+         tw = ftz(stack.unsafe_load(at + 3) + tw)

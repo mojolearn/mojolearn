@@ -259,56 +259,67 @@ struct TFlatTreeBuilder(Movable):
         either recursion, and both subtree sizes are written back into the
         slot afterwards. Copied in that order, including the write-back.
         """
-        # `CB_ENSURE(cursor, "Tree is empty (cursor is nullptr)");`
-        if cursor < 0:
-            raise Error("Tree is empty (cursor is nullptr)")
-
-        if self.nodes[cursor].is_terminal:
-            for i in range(len(self.nodes[cursor].values)):
-                leaves_values.append(self.nodes[cursor].values[i])
-            weights.append(self.nodes[cursor].weight)
-            return 1
-
-        var split = self.nodes[cursor].split
-        flat_nodes.append(
-            TTreeNode(
-                _to_ui16(Int(split.feature_id), "feature id"),
-                _to_ui16(Int(split.bin_idx), "bin"),
-                UInt16(0),
-                UInt16(0),
-            )
-        )
-        flat_split_types.append(split.split_type)
-        var idx = len(flat_nodes) - 1
-
-        var left_subtree = self._visit(
-            self.nodes[cursor].left,
-            flat_nodes,
-            flat_split_types,
-            leaves_values,
-            weights,
-        )
-        var right_subtree = self._visit(
-            self.nodes[cursor].right,
-            flat_nodes,
-            flat_split_types,
-            leaves_values,
-            weights,
-        )
-
-        flat_nodes[idx].left_subtree = _to_ui16(left_subtree, "left subtree")
-        flat_nodes[idx].right_subtree = _to_ui16(
-            right_subtree, "right subtree"
-        )
-        return left_subtree + right_subtree
+        # (lane w1089b) A stack of the open nodes in place of the recursion: a
+        # `max_depth` has no bound now, and a tree that is one long chain
+        # would put a call on the stack a level. `open` holds the arena index,
+        # `slot` the flat one, `left_leaves` the left side's leaf count once
+        # it is known (-1 before).
+        var open = List[Int]()
+        var slot = List[Int]()
+        var left_leaves = List[Int]()
+        var at = cursor
+        var leaves = 0  # the leaf count of the subtree just left
+        var down = True
+        while True:  # driver-loop: over one tree's nodes, each entered once and left twice
+            if down:
+                # `CB_ENSURE(cursor, "Tree is empty (cursor is nullptr)");`
+                if at < 0:
+                    raise Error("Tree is empty (cursor is nullptr)")
+                if self.nodes[at].is_terminal:
+                    for i in range(len(self.nodes[at].values)):
+                        leaves_values.append(self.nodes[at].values[i])
+                    weights.append(self.nodes[at].weight)
+                    leaves = 1
+                    down = False
+                    continue
+                var split = self.nodes[at].split
+                flat_nodes.append(
+                    TTreeNode(
+                        _to_ui16(Int(split.feature_id), "feature id"),
+                        _to_ui16(Int(split.bin_idx), "bin"),
+                        UInt32(0),
+                        UInt32(0),
+                    )
+                )
+                flat_split_types.append(split.split_type)
+                open.append(at)
+                slot.append(len(flat_nodes) - 1)
+                left_leaves.append(-1)
+                at = self.nodes[at].left
+                continue
+            var top = len(open) - 1
+            if top < 0:
+                return leaves
+            if left_leaves[top] < 0:
+                left_leaves[top] = leaves
+                at = self.nodes[open[top]].right
+                down = True
+                continue
+            flat_nodes[slot[top]].left_subtree = UInt32(left_leaves[top])
+            flat_nodes[slot[top]].right_subtree = UInt32(leaves)
+            leaves += left_leaves[top]
+            _ = open.pop()
+            _ = slot.pop()
+            _ = left_leaves.pop()
 
 
 def _to_ui16(value: Int, what: String) raises -> UInt16:
-    """`TTreeNode`'s fields are `ui16` and this is where that bites.
+    """`TTreeNode`'s feature and bin are `ui16` and this is where that bites
+    (its two subtree sizes are 32-bit words: gpu_data/gpu_structures.mojo).
 
     Theirs narrows silently -- `node.FeatureId = split.FeatureId` from a
-    `ui32`. A dataset with more than 65,535 features, or a tree wider than
-    65,535 leaves on one side, would wrap and produce a model that applies
+    `ui32`. A dataset with more than 65,535 features would wrap and produce
+    a model that applies
     cleanly and answers wrong. This raises instead, which is a DEVIATION
     and the only kind that is free: it cannot change any
     model their code would have built correctly.

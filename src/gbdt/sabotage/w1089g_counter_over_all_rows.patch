@@ -1,0 +1,7 @@
+--- a/gbdt/models/ctr_value_table.mojo
++++ b/gbdt/models/ctr_value_table.mojo
+@@ -509,3 +509,3 @@
+         if cfg.ctr_type == CTR_COUNTER:
+-            denominator = ctr_most_rows(counts)
++            denominator = n_rows  # SABOTAGE w1089g-counter-over-all-rows: the Counter table divides by every row
+         return TCtrValueTable(

@@ -68,6 +68,41 @@ struct HostRankingFit(Movable):
         self.directions = List[Float32](length=n, fill=Float32(0))
         self.hessians = List[Float32](length=n, fill=Float32(0))
 
+    def __init__(out self, group_sizes: List[Int], n: Int) raises:
+        """(lane w1089f) The workspace of one prefix of a permutation of the Ordered fit over query groups: the pool's
+        targets were checked whole, and a prefix may hold no relevant row (its derivatives are 0)."""
+        self.workspace = HostLightGBMRank(group_sizes, n)
+        self.directions = List[Float32](length=n, fill=Float32(0))
+        self.hessians = List[Float32](length=n, fill=Float32(0))
+
+    def derivatives(mut self, objective: Int, targets: List[Float32], cursor: List[Float32], weights: List[Float32]) raises:
+        """(lane w1089f) The two planes alone, for a loss that draws nothing (the device's `derivatives`)."""
+        self.workspace.derivatives(objective, targets, cursor, weights, 0, 0, self.directions, self.hessians)
+
+    def fold_planes(mut self, objective: Int, targets: List[Float32], cursor: List[Float32],
+                    weights: List[Float32], second_order: Bool, mut stats: List[Float32]) raises:
+        """(lane w1089f) `derivatives`, then the search's two planes at stride `n`, one statement a row in `_gbdt_units`
+        ranges (the device's `fold_planes`)."""
+        self.derivatives(objective, targets, cursor, weights)
+        var n = len(targets)
+        var units = _gbdt_units(n, 4 * n)
+        var chunk = (n + units - 1) // units
+        var has_weights = len(weights) != 0
+        var d = rebind[HostF32Ptr](self.directions.unsafe_ptr())
+        var h = rebind[HostF32Ptr](self.hessians.unsafe_ptr())
+        var w = rebind[HostF32Ptr](weights.unsafe_ptr())
+        var s = rebind[HostF32Ptr](stats.unsafe_ptr())
+
+        def lay(unit: Int) {imm n, imm chunk, imm d, imm h, imm w, imm s, imm has_weights, imm second_order}:
+            for row in range(unit * chunk, min(n, (unit + 1) * chunk)):
+                s[unsafe_offset=row] = h[unsafe_offset=row] if second_order else (
+                    w[unsafe_offset=row] if has_weights else Float32(1))
+                s[unsafe_offset=n + row] = d[unsafe_offset=row]
+
+        host_parallelize(lay, units)
+        _ = len(weights)
+        _ = len(stats)
+
     def search(mut self, objective: Int, targets: List[Float32], cursor: List[Float32],
                weights: List[Float32], seed: Int, iteration: Int, second_order: Bool,
                mut stats: List[Float32], mut fv: List[Float32], mut mags: List[Float32]) raises:

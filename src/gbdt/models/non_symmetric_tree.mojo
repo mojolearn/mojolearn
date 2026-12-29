@@ -189,7 +189,7 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
             var node = self.nodes[current]
             # `CB_ENSURE(currentNode.LeftSubtree >= 1 &&
             #            currentNode.RightSubtree >= 1, ...)`
-            if node.left_subtree < UInt16(1) or node.right_subtree < UInt16(1):
+            if node.left_subtree < UInt32(1) or node.right_subtree < UInt32(1):
                 raise Error("Left and/or right subtree is missing")
 
             if unwind:
@@ -202,7 +202,7 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
                         SPLIT_VALUE_ONE
                     )
 
-                    if node.right_subtree == UInt16(1):
+                    if node.right_subtree == UInt32(1):
                         out.append(TVisitedLeaf(current_path.copy(), bin_cursor))
                         bin_cursor += 1
                     else:
@@ -227,7 +227,7 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
                 )
                 current_path.directions.append(SPLIT_VALUE_ZERO)
 
-                if node.left_subtree != UInt16(1):
+                if node.left_subtree != UInt32(1):
                     pushed += 1
                     if current + 1 >= n_nodes or pushed > n_nodes:
                         raise Error(_SUBTREE_REFUSAL)
@@ -240,7 +240,7 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
                         len(current_path.directions) - 1
                     ] = SPLIT_VALUE_ONE
 
-                    if node.right_subtree == UInt16(1):
+                    if node.right_subtree == UInt32(1):
                         out.append(
                             TVisitedLeaf(current_path.copy(), bin_cursor)
                         )

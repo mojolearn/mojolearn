@@ -636,6 +636,8 @@ struct RfGpuForest(ForestImage):
         # rows taken out of the store on the device (`rf_store_rows_x`).
         if classifier:
             return _rf_classifier_fit[False, True](args)
+        if forest_absolute_asked(args):  # as in `fit` above, on the same store's rows (lane w1089c)
+            return forest_absolute_rf_device[True](args, True)
         return _rf_regressor_fit[False, True](args)
 
     @staticmethod

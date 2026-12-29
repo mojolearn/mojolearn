@@ -48,9 +48,9 @@ def pfound_request_text(settings: String, codes: Int, count: Int) -> String:
 
 
 def pfound_of_request(strs: List[String]) raises -> Optional[PFoundMetric]:
-    """The metric of the request's eleventh option string, its codes copied once; None without one (one length test).
-    Once per fit, by each image."""
-    if len(strs) < 11:
+    """The metric of the request's eleventh option string, its codes copied once; None without one or for an empty one
+    (a fit that sends a twelfth, gbdt/options/ctr_descriptions.mojo). Once per fit, by each image."""
+    if len(strs) < 11 or strs[10] == "":
         return None
     var words = strs[10].split(" ")
     if len(words) != 4:

@@ -128,16 +128,12 @@ struct TObliviousTreeModel(Copyable, Movable):
     leaf's weight is what tells a reader whether a value is trustworthy or
     the artifact of three rows. `Dim` is 1 until multiclass lands.
 
-    **`leaf_weights` is NEVER FILLED and that is a gap, not a choice.** Theirs
-    is populated on both paths: the structure search writes
-    `(*resultsLeafWeights)[leafId] = w` as it terminates
-    (`greedy_search_helper.cpp:642`), `BuildTreeLikeModel` permutes it into
-    leaf order beside the values (`model_builder.cpp:70`), and the estimator
-    overwrites it again from `WriteWeights` (`doc_parallel_leaves_estimator.cpp:20,
-    :40`). `run_tree_layout` returns leaf SIZES, which is a row count and not
-    a weight, so filling the field from what `fit` has would be wrong whenever
-    the rows carry weights. Closing it means returning the weight plane of
-    `part_stats` alongside the values.
+    `leaf_weights` is empty in a model a trainer hands over and filled in one
+    read from a text that holds them. The trainers do not sum them: the fit's
+    feature importances already sum every leaf's row weights, exactly, for
+    every route of both columns, and the member joins that sum to the model's
+    text (`gbdt/trees_gbdt_metadata.mojo` `gbdt_text_leaf_weights`), one
+    float32 a leaf, as their `LeafWeights`.
     """
 
     var structure: TObliviousTreeStructure

@@ -1,0 +1,18 @@
+--- a/gbdt/methods/ordered_boosting.mojo
++++ b/gbdt/methods/ordered_boosting.mojo
+@@ -3593,5 +3593,5 @@
+                     pend.append(
+                         _ordered_estimate_prepare(
+-                            ctx, n_rows, n_rows, n_leaves, dyd[est_p][d], dws[est_p],
++                            ctx, n_rows, n_rows, n_leaves, dyd[est_p][0], dws[est_p],  # SABOTAGE w1089d-every-dimension-reads-the-first: every dimension's estimation task reads the first dimension's target
+                             dperms[est_p], parts[est_p],
+                             slots[est_slot + d], est_cursors[d], opts, sm_count,
+--- a/gbdt/host/gbdt_oracle_ordered.mojo
++++ b/gbdt/host/gbdt_oracle_ordered.mojo
+@@ -3909,5 +3909,5 @@
+             for d in range(dim_count):  # driver-loop: over the target's dimensions, a task each
+                 var dim_leaves = _ordered_task_host(
+-                    loss, n, n, n_leaves, ys[d], perms[est_p], bins, est_cursors[d], lr, l2,
++                    loss, n, n, n_leaves, ys[0], perms[est_p], bins, est_cursors[d], lr, l2,  # SABOTAGE w1089d-every-dimension-reads-the-first: every dimension's estimation task reads the first dimension's target
+                     weights,
+                 )

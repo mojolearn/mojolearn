@@ -31,7 +31,7 @@ Every entry is named DIRECTLY, never resolved from a table a Python image publis
                both rows: core/member_route_rows.mojo `forest_route_row` (entry, mode, vendor), the forest member
                RUN's slots (core/forest_member_run.mojo), word for word the Python door's (`forest_member_route`)
   (GBDT 16: core/member_route_rows_p3gbdt.mojo, lane M-GBDT; the GBDT GPU guard of lane afam2-c went with it: that
-  file names the GPU row and the GBDT kernel count is checked on the GPU library, its RUN OWED)
+  file names the GPU row)
   DART 17      entry x_trees_dart_host_v1 (xtrees/dart_runs_host.mojo:74)       x_trees_dart_device_v1
                                                                                 (xtrees/dart_runs_device.mojo:97)
                second x_trees_glue_v1 (xtrees/glue_runs.mojo:2116; the column's own compile of it)

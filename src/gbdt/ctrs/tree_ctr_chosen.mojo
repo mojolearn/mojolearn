@@ -153,6 +153,92 @@ def tree_ctr_find_accepted(
     return -1
 
 
+def tree_ctr_statistic_used(
+    maps: List[TreeCtrMapEntry],
+    accepted: List[TreeCtrAccepted],
+    configs: List[TCtrConfig],
+    base: TreeCtrTensor,
+    candidate: Int,
+    config: Int,
+) -> Bool:
+    """(lane w1089f) Whether a tree has split on the statistic of `config`'s
+    kind over the combination (base tensor, candidate raw feature): the same
+    members, in whatever order the trees met them, under any prior or target
+    border. Read by a fit that gives model_size_reg
+    (`gbdt/methods/model_size_reg.mojo`), once a candidate a level: a loop
+    over the combinations the trees chose."""
+    for i in range(len(accepted)):  # small-loop(accepted: tree-CTR model columns): finds one statistic
+        if configs[accepted[i].config].ctr_type != configs[config].ctr_type:
+            continue
+        ref entry = maps[accepted[i].map_ordinal]
+        if len(entry.cats) != len(base.cats) or len(entry.splits) != len(base.splits):
+            continue
+        # a combination holds a feature once, so as many members and each of
+        # this one's in the entry is the same set
+        var same = entry.candidate == candidate
+        for j in range(len(entry.cats)):  # small-loop(cats: members of one combination)
+            if entry.cats[j] == candidate:
+                same = True
+        for j in range(len(base.cats)):  # small-loop(cats: members of one combination)
+            var held = entry.candidate == base.cats[j]
+            for q in range(len(entry.cats)):  # small-loop(cats: members of one combination)
+                if entry.cats[q] == base.cats[j]:
+                    held = True
+            if not held:
+                same = False
+        for j in range(len(base.splits)):  # small-loop(splits: members of one combination; both lists ascend)
+            ref a = entry.splits[j]
+            ref b = base.splits[j]
+            if a.feature != b.feature or a.bin != b.bin or a.take_bin != b.take_bin:
+                same = False
+        if same:
+            return True
+    return False
+
+
+def tree_ctr_level_sizes(
+    maps: List[TreeCtrMapEntry],
+    accepted: List[TreeCtrAccepted],
+    configs: List[TCtrConfig],
+    cat_features: List[Int],
+    base: TreeCtrTensor,
+    slot_live: List[Bool],
+    cand_unique: List[Int],
+    max_depth: Int,
+    persist_accept: List[Int],
+    mut slot_unique: List[Int],
+    mut slot_used: List[Bool],
+):
+    """(lane w1089f) What `TModelSizeReg.stage_combined_level` reads of the
+    level about to be searched, one body of both columns: per combination
+    slot (the `max_depth` persist slots, then the candidate slots) its
+    distinct values, 0 where it holds no column, and whether its statistic is
+    used. A held persist slot is a statistic this tree split on. `base` is
+    the tensor the level's candidates extend, `cand_unique[k]` the groups of
+    `base` extended by categorical feature `k`. Once a level of such a fit;
+    loops over model structure."""
+    var n_cfg = len(configs)
+    slot_unique.clear()
+    slot_used.clear()
+    for j in range(max_depth):  # driver-loop: over the persist slots (tree levels)
+        if j < len(persist_accept):
+            slot_unique.append(maps[accepted[persist_accept[j]].map_ordinal].cmap.groups())
+            slot_used.append(True)
+        else:
+            slot_unique.append(0)
+            slot_used.append(False)
+    for s in range(len(slot_live)):  # driver-loop: over the candidate slots (features x configs)
+        if not slot_live[s]:
+            slot_unique.append(0)
+            slot_used.append(False)
+            continue
+        var k = s // n_cfg
+        slot_unique.append(cand_unique[k])
+        slot_used.append(
+            tree_ctr_statistic_used(maps, accepted, configs, base, cat_features[k], s - k * n_cfg)
+        )
+
+
 def tree_ctr_members(
     base: TreeCtrTensor,
     candidate: Int,

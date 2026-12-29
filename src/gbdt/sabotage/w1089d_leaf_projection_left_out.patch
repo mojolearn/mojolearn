@@ -1,0 +1,9 @@
+--- a/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
+@@ -429,5 +429,5 @@
+             var qs = pool_sum.unsafe_load(at)
+             var qw = pool_weight.unsafe_load(at)
+-            if sf64_lt(iso_pool_value(qs, qw), value):
++            if True:  # SABOTAGE w1089d-leaf-projection-left-out: no leaf joins the pool before it, so a leaf estimate is not projected onto the constraint (one body of both columns)
+                 break
+             s = sf64_add(qs, s)

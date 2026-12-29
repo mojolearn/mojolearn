@@ -1,0 +1,18 @@
+--- a/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo
+@@ -5146,5 +5146,5 @@
+                 # drawn rows than min_data_in_leaf either (`gbdt/methods/
+                 # model_size_reg.mojo`, BESIDE IT)
+-                if iteration == 1 and Float64(dws[0].drawn[0].rows(0)) <= options.min_leaf_size:
++                if iteration == 1 and Float64(dws[0].drawn[0].rows(0)) < Float64(0.0):  # SABOTAGE w1089i-small-root-split: a root of too few drawn rows is split (device column)
+                     to_split = List[Int]()
+             if not lossguide:
+--- a/gbdt/host/gbdt_oracle_depthwise.mojo
++++ b/gbdt/host/gbdt_oracle_depthwise.mojo
+@@ -2325,5 +2325,5 @@
+                     else:
+                         root_drawn = _leaf_drawn_rows[False](stats, row_index, n_rows, p_off, p_sz, 1)
+-                    if Float64(root_drawn[0]) <= params.min_leaf_size:
++                    if Float64(root_drawn[0]) < Float64(0.0):  # SABOTAGE w1089i-small-root-split: the same (host column)
+                         to_split = List[Int]()
+             if not lossguide:
