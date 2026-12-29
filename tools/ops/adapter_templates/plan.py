@@ -1712,8 +1712,12 @@ def object_stands_for(o):
 def object_spec(o, name):
     """(whether the constructor's argument `name` is an array, its array or param plan) of an object's row: as its fit
     states it, else as the first method that takes it does; and required where a method cannot be called without what the
-    object holds under that name (BarycentricInterpolator's yi, which its weights do not need)."""
-    needed = any(name in m["held"] and _function_spec(m["function"], name)[1] for m in o["kind"]["methods"])
+    object holds under that name (BarycentricInterpolator's yi, which its weights do not need). What the fit answers under
+    that name (a spline's degree k, a density's weights) is held whether the caller gave it or not, so it is as the fit
+    states it: UnivariateSpline(x, y) is of degree 3."""
+    answered = {k for k, _ in o["keeps"]} if o["fit"] else set()
+    needed = name not in answered and any(
+        name in m["held"] and _function_spec(m["function"], name)[1] for m in o["kind"]["methods"])
     for f in ([o["fit"]] if o["fit"] else []) + [m["function"] for m in o["kind"]["methods"]]:
         found, required = _function_spec(f, name)
         if found is not None:

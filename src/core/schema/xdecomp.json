@@ -1067,12 +1067,12 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "input_names": {"X": "X_test"}, "output": "F64"},
         {"name": "mahalanobis", "doc": "The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns.", "op": "SCORE_SAMPLES", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n]",
          "note": "lane P3-M-XDEC: the squared distances (decomposition/xdecomp_member.mojo `_query_mcd` under XDECOMP_MCD_MAHALANOBIS, the public door's form) named by query 2 (`_MCD_QUERY_MAHALANOBIS`)"},
         {"name": "get_precision", "doc": "The fitted precision matrix, the inverse of the robust covariance, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
          "note": "lane P3-M-XDEC: the fitted precision (`_derived_mcd`, the public door's MEMBER_DERIVED block 1) named by query 1; no X; dst n_features_in_ x n_features_in_"},
-        {"name": "error_norm", "op": "SCORE", "query": 3, "inputs": ["X:F32[d,d]"], "output": "F64",
+        {"name": "error_norm", "op": "SCORE", "query": 3, "inputs": ["X:F32[d,d]"], "input_names": {"X": "comp_cov"}, "output": "F64",
          "doc": "The norm of the difference between a given covariance and the fitted covariance_: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True), as scikit-learn's EmpiricalCovariance.error_norm, which this class inherits. comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.",
          "note": "lane w520-s3a: query 3 (decomposition/xdecomp_member.mojo `_error_norm_mcd`), ONE BODY with the covariance members' error_norm (covariance/words.mojo `cov_error_norm_run`) on the x_prep transport this kind's route carries in `second`; X is scikit-learn's comp_cov",
          "params": [
@@ -1147,7 +1147,7 @@
          "note": "lane P3-M-XDEC: as MinCovDet's (inherited in Python): query 2, the squared distances, not negated"},
         {"name": "get_precision", "doc": "The fitted precision matrix, the inverse of the robust covariance, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
          "note": "lane P3-M-XDEC: as MinCovDet's: query 1, the fitted precision, no X"},
-        {"name": "error_norm", "op": "SCORE", "query": 3, "inputs": ["X:F32[d,d]"], "output": "F64",
+        {"name": "error_norm", "op": "SCORE", "query": 3, "inputs": ["X:F32[d,d]"], "input_names": {"X": "comp_cov"}, "output": "F64",
          "doc": "The norm of the difference between a given covariance and the fitted covariance_: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True), as scikit-learn's EmpiricalCovariance.error_norm, which this class inherits. comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.",
          "note": "lane w520-s3a: query 3 (decomposition/xdecomp_member.mojo `_error_norm_mcd`), ONE BODY with the covariance members' error_norm (covariance/words.mojo `cov_error_norm_run`) on the x_prep transport this kind's route carries in `second`; X is scikit-learn's comp_cov",
          "params": [
@@ -1798,7 +1798,7 @@
          "doc": "Fit as fit does and return transform of the training rows from the same call."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
          "doc": "The probability that each hidden unit is on for each row of X, shape (n_samples, n_components). Raises NotFittedError before fit."},
-        {"name": "gibbs", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+        {"name": "gibbs", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "input_names": {"X": "v"},
          "outputs": [{"name": "visible", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[n,d]", "block": "FAMILY+4103", "doc": "The new visible rows, True where the feature is on."}],
          "note": "scikit-learn's gibbs(v), a boolean array: the member keeps its bytes, exported by name (decomposition/xdecomp_member.mojo `_query_rbm`, XDECOMP_BLOCK_RBM_DRAWN). A call takes the next step's draws, so it changes the state's step count",
          "doc": "One Gibbs sampling step: draw the hidden units given the rows of X, then the visible ones given those. Returns the new visible rows, a boolean array of shape (n_samples, n_features); give them to gibbs again to run the chain on. Each call draws anew, in a fixed sequence for a given random_state. Raises NotFittedError before fit."},

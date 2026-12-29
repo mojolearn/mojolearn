@@ -193,7 +193,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}, "python_flags": {"flags": [{"name": "return_std", "method": "predict_std", "returns": ["y_mean", "y_std"]}]}, "python_positional": ["return_std"], "params": [{"name": "return_std", "type": "ignored", "default": false, "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: predict(X, return_std=True) is the method predict_std (the standard deviation, then the mean)", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "note": "as BayesianRidge's (one member body, x_linear/xlinear_member.mojo `_predict_std`)", "doc": "Also return the standard deviation of the posterior predictive distribution."}]},
+        {"name": "predict_std", "doc": "The predictive mean and standard deviation for each row of X under the fitted posterior: the standard deviation includes the noise precision alpha_ and the posterior covariance sigma_ of the kept weights. Returns (y_std, y_mean), float32 of shape (n,) each; `predict(X, return_std=True)` returns them as (y_mean, y_std).", "op": "PREDICT_STD", "inputs": ["X:F32[n,d]"], "note": "as BayesianRidge's: y_std is output 0 (the call's dst), y_mean output 1 (the second dst), one call", "outputs": [{"name": "y_std", "dtype": "F32", "shape": "[n]", "doc": "Predictive standard deviation."}, {"name": "y_mean", "dtype": "F32", "shape": "[n]", "doc": "Predicted values (the predictive mean)."}], "sparse": {"rule": "densify"}},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
