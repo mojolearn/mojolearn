@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE FUNCTIONS WHOSE RULE IS THEIR OWN FORMULA (lane w1106, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4): the
+one frame (autograd/function_rule_state.mojo) around the families' statements, a hundred numbers a family from 20000 on:
+
+  autograd/function_rules_likelihood.mojo   nnlf, moment, expect and fit of the continuous laws
+  autograd/function_rules_discrete.mojo     cdf, sf, mean, var, std and stats of the discrete laws
+  autograd/function_rules_samples.mojo      the statistics of samples
+  autograd/function_rules_matrix_laws.mojo  the laws of vectors and matrices
+
+A family answers three questions: `find` (its number of a function, -1), `state` (the function's formula, -1 where these
+arguments have none) and `words` (what a refusal adds). CARE: `fn_stated_find` runs once per function node per session, the rest
+once per binding. State: none. Unsafe memory operations: none."""
+from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close, stated_open
+from autograd.function_rules_likelihood import (
+    fn_likelihood_find, fn_likelihood_outputs, fn_likelihood_state, fn_likelihood_words,
+)
+from autograd.function_rules_discrete import DISCRETE_FIRST, fn_discrete_find, fn_discrete_state, fn_discrete_words
+from autograd.function_rules_samples import SAMPLES_FIRST, fn_samples_find, fn_samples_state, fn_samples_words
+from autograd.function_rules_matrix_laws import (
+    MATRIX_LAWS_FIRST, fn_matrix_laws_find, fn_matrix_laws_state, fn_matrix_laws_words,
+)
+
+#: the families' numbers in the table of autograd/function_rules.mojo: past the estimators' (9999), before the special functions'
+comptime FN_RULE_STATED_FIRST = 20000
+comptime FN_RULE_STATED_LAST = 29999
+
+
+def fn_stated_find(name: String) raises -> Int:
+    """The rule of function `name` here, -1 for none. Once per function node per session."""
+    var rule = fn_likelihood_find(name)
+    if rule < 0:
+        rule = fn_discrete_find(name)
+    if rule < 0:
+        rule = fn_samples_find(name)
+    if rule < 0:
+        rule = fn_matrix_laws_find(name)
+    return rule
+
+
+def fn_stated_words(name: String) raises -> String:
+    """What the rule of `name` serves, for the refusal of what it does not; empty: nothing to add. Error path only."""
+    return fn_likelihood_words(name) + fn_discrete_words(name) + fn_samples_words(name) + fn_matrix_laws_words(name)
+
+
+def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    if rule >= MATRIX_LAWS_FIRST:
+        return fn_matrix_laws_state(rule, call, s)
+    if rule >= SAMPLES_FIRST:
+        return fn_samples_state(rule, call, s)
+    if rule >= DISCRETE_FIRST:
+        return fn_discrete_state(rule, call, s)
+    return fn_likelihood_state(rule, call, s)
+
+
+def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The programs of `rule` for this node into `r`; False: no rule for these arguments."""
+    if call.complex:
+        return False
+    var outputs = List[Int]()
+    if rule < DISCRETE_FIRST:
+        outputs = fn_likelihood_outputs(rule, call)
+    elif (call.name == "stats.boxcox" or call.name == "stats.yeojohnson") and call.output == 0 and call.at("lmbda") < 0:
+        outputs.append(1)  # (the lambda the function chose)
+    for side in range(2):  # small-loop(the backward's program, then the guard's)
+        var s = stated_open(call, r, side, outputs)
+        var y = _state(rule, call, s)
+        if y < 0:
+            return False
+        try:
+            stated_close(call, r, s, y)
+        except e:
+            if String(e).startswith(STATED_NO_RULE):
+                return False  # (a function the formula calls has no derivative in what moves here)
+            raise e^
+    return True

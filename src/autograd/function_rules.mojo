@@ -44,6 +44,8 @@ The last three are read by autograd/function_rules_expr.mojo, with arrays of any
   what the library differentiates under another name          autograd/function_rules_served.mojo (audit w1097a)
   (a layer's _backward, the Greeks, rosen_der, ...)
   the linear steppers of pde, and lsim and dlsim            autograd/rules_linear_steps.mojo (audit w1100b)
+  statistics, tests, likelihoods, fits, laws of vectors     autograd/function_rules_stated.mojo (lane w1106): each rule is the
+  and matrices, discrete laws' cdf and summaries            function's own formula, differentiated by function_rule_state.mojo
   the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
                                                             of a method on a fitted state, a line a method
 These (lanes w882, w883, w887) are written with autograd/function_rule_kit.mojo: they answer any visible output of their
@@ -99,6 +101,9 @@ from autograd.function_rules_quantiles import (
 from autograd.rules_implicit_ivp import fn_implicit_solver_rule
 # audit w1100b: the linear time-steppers of pde and the linear systems of signal (8967)
 from autograd.rules_linear_steps import FN_RULE_STEPS, fn_steps_find, fn_steps_rule
+
+# lane w1106: the functions whose rule is their own formula, differentiated step by step (20000 .. 29999)
+from autograd.function_rules_stated import FN_RULE_STATED_FIRST, FN_RULE_STATED_LAST, fn_stated_find, fn_stated_rule
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -227,7 +232,8 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
             guard.text = words^
             swap(guard.program, condition)
             _split_nodes(guard.program, guard.ints, guard.fs)
-    elif rule >= FN_RULE_LINALG_FIRST and rule <= FN_RULE_MEMBER_LAST:  # lanes w882, w883, w887
+    elif ((rule >= FN_RULE_LINALG_FIRST and rule <= FN_RULE_MEMBER_LAST)  # lanes w882, w883, w887
+          or (rule >= FN_RULE_STATED_FIRST and rule <= FN_RULE_STATED_LAST)):  # lane w1106
         var complex = out_dtype == MEMBER_C64 or out_dtype == MEMBER_C128
         var call = RuleCall(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, out_shape, output, complex)
         call.arguments = arguments.copy()  # lane w937: once per binding
@@ -277,6 +283,8 @@ def _built_find(name: String) raises -> Int:
         rule = fn_served_find(name)  # audit w1097a
     if rule < 0:
         rule = fn_steps_find(name)  # audit w1100b
+    if rule < 0:
+        rule = fn_stated_find(name)  # lane w1106
     return rule
 
 
@@ -322,7 +330,9 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8968 .. 8989, quantiles
     # 8950 .. 8959 (answered above), served 8960 .. 8966, the linear steppers 8967, signal2 8930 .. 8949, linalg2
     # 8900 .. 8929, metrics 8886 .. 8899, solvers 8880 .. 8885, statistics 8860, linear 8840, linalg 8820. A `find` answers numbers of its own range only
-    if rule >= FN_RULE_MEMBER_FIRST:  # lane w887
+    if rule >= FN_RULE_STATED_FIRST:  # lane w1106: 20000 .. 29999, past the members'
+        ruled = fn_stated_rule(rule, call, build)
+    elif rule >= FN_RULE_MEMBER_FIRST:  # lane w887
         ruled = fn_member_rule(rule, call, build)
     elif rule >= FN_RULE_MAPS_FIRST:  # lane w919
         ruled = fn_maps_rule(rule, call, build)

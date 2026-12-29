@@ -43,6 +43,7 @@ from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_ma
 from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.function_rules_maps import _formula, _settings, _spread, _value_text
 from autograd.member_rules_maps import _norm
+from autograd.function_rules_stated import fn_stated_words  # lane w1106
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8960 .. 8966, between the quantiles' and the maps'
 comptime FN_RULE_SERVED_FIRST = 8960
@@ -117,7 +118,7 @@ def fn_served_words(name: String) raises -> String:
         return String(". Its rule serves p")
     if name == "optimize.rosen_der":
         return String(". Its rule serves one point")
-    return String("")
+    return fn_stated_words(name)  # lane w1106: the functions whose rule is their own formula (each name has words in one place)
 
 
 def fn_served_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:

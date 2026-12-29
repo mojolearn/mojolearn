@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
+--- a/autograd/function_rule_state.mojo
++++ b/autograd/function_rule_state.mojo
+@@ -565,3 +565,3 @@
+     elif code == _SUM:
+-        var d = _spread(p, g, p.dims(a))
++        var d = p.scale(_spread(p, g, p.dims(a)), Float32(1.0 / Float64(p.shapes[a].count())))  # SABOTAGE w1106-sum-not-spread (lane w1106)
+         _meet(p, moves, grads, a, d)

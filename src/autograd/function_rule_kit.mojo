@@ -22,7 +22,7 @@ a filter or a transform here.
 CARE: everything here runs when a rule is bound, once per node, output and set of shapes; the loops are over axes,
 arguments and program nodes. Nothing runs per call or per element. State: none. Unsafe memory operations: none."""
 from autograd.program import OpsProgram, same_shape
-from autograd.function_rules_build import rule_node, rule_input, rule_output
+from autograd.function_rules_build import rule_node, rule_input, rule_output, rule_prune
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_KEPT_NUMBER, fn_node_words
 from core.member_schema_types import (
@@ -615,9 +615,13 @@ struct RuleBuild(Movable):
     #: audit w1100b: what an error of the BACKWARD program means in the function's own terms, "" for a rule whose backward
     #: has no step that can fail on numbers the guard passed (autograd/nn_cbw.mojo `CbwOp.failed`)
     var failed: String
+    #: lane w1106: `finish` drops the backward's steps that no gradient reads (a rule written as its function's own formula,
+    #: autograd/function_rule_state.mojo, states all of it)
+    var pruned: Bool
 
     def __init__(out self, call: RuleCall, needs: List[Bool]):
         self.failed = String("")
+        self.pruned = False
         self.forward = RuleProgram()
         self.backward = RuleProgram()
         self.guard = RuleProgram()
@@ -762,3 +766,5 @@ struct RuleBuild(Movable):
             self.backward.answer(g)
         var none = self.backward.full(self.forward.shapes[self.n].dims(), Float32(0))
         self.backward.answer(none)
+        if self.pruned:
+            rule_prune(self.backward.p)

@@ -564,6 +564,12 @@ def _formula(mut p: RuleProgram, text: String, names: List[String], values: List
                     if names[k] == by[b]:
                         slopes.append(rule_diff(g, wanted[j], ids[k]))
         wanted = slopes^
+    return rule_lowered(p, g, wanted, values)
+
+
+def rule_lowered(mut p: RuleProgram, g: RuleGraph, wanted: List[Int], values: List[Int]) raises -> List[Int]:
+    """The nodes `wanted` of a graph whose input k is value values[k] of `p`, as values of `p` (lane w1106: `_formula`'s own
+    loop, the same statements, for a rule that differentiates its graph twice)."""
     # only the nodes an answer reads
     var count = len(g.nodes)
     var used = List[Bool](length=count, fill=False)

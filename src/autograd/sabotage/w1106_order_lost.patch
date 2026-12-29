@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
+--- a/autograd/function_rule_state.mojo
++++ b/autograd/function_rule_state.mojo
+@@ -245,3 +245,3 @@
+         var shape = self.p.shapes[a]
+-        var ids = self.p.node(_TOPK, [a], [n, 1, 1 if largest else 0], List[Float32](), shape)
++        var ids = self.p.node(_TOPK, [a], [n, 1, 0 if largest else 1], List[Float32](), shape)  # SABOTAGE w1106-order-lost (lane w1106)
+         return self.p.values(ids, True)

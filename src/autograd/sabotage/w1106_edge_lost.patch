@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_likelihood.mojo b/autograd/function_rules_likelihood.mojo
+--- a/autograd/function_rules_likelihood.mojo
++++ b/autograd/function_rules_likelihood.mojo
+@@ -408,3 +408,3 @@
+         by_loc = s.p.sub(by_loc, edge)
+-        by_scale = s.p.sub(by_scale, turned)
++        by_scale = by_scale if e == 1 else s.p.sub(by_scale, turned)  # SABOTAGE w1106-edge-lost (lane w1106): the upper end is left out
+         y = s.along(y, ends[e], edge)

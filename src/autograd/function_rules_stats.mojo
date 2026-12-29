@@ -29,7 +29,8 @@ of a constant slice; gmean, hmean and pmean of a zero, pmean with p < 1 at any 0
 least and greatest value: its float32 mean may be one place off them, and its answer then is not 0.
 
 THE POISSON BINOMIAL LAW's mass (stats.poisson_binom.pmf and logpmf in p) is here because p has an axis of its own. The mass
-is linear in each p_i, so its derivative is the mass at p_i = 1 less that at p_i = 0: two calls of the function.
+is linear in each p_i, so its derivative is the mass at p_i = 1 less that at p_i = 0: two calls of the function. So are its cdf and
+sf, sums of masses (lane w1106).
 
 PRECISION. Float32, the session's width. The deviations are taken from a float32 mean, so where |m| is far above the
 deviation s the gradients of tvar, tstd, sem, zscore, skew, kurtosis and moment carry a relative error of the order of
@@ -101,7 +102,8 @@ def fn_stats_find(name: String) -> Int:
         return _PMEAN
     if name == "stats.describe":
         return _DESCRIBE
-    if name == "stats.poisson_binom.pmf" or name == "stats.poisson_binom.logpmf":
+    if (name == "stats.poisson_binom.pmf" or name == "stats.poisson_binom.logpmf" or name == "stats.poisson_binom.cdf"
+            or name == "stats.poisson_binom.sf"):
         return _POISSON_BINOM
     return -1
 
@@ -608,7 +610,7 @@ def _power_mean(
 
 
 def _poisson_binom(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """stats.poisson_binom.pmf and logpmf in p, whose last axis is the trials: the mass at p_i = 1 less that at p_i = 0,
+    """stats.poisson_binom.pmf, logpmf, cdf and sf in p, whose last axis is the trials: the mass at p_i = 1 less that at p_i = 0,
     over the mass for logpmf (0 where the mass is 0, as every law's). k and loc are whole numbers: no derivative."""
     var ki = call.array("k")
     var pi = call.array("p")
