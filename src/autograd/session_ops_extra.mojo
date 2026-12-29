@@ -127,7 +127,6 @@ def sox_topk_indices[E: Exec](
     pa.i1 = lines[2]
     pa.i2 = lp
     pa.i3 = 1 if largest else 0
-    pa.i4 = 1
     ex.launch[OP_SOX_TOPK_PACK](pa, total)
     # the embedding's network over every line at once: a stage's pairs stay inside one aligned block of lp words
     var m = 2
@@ -250,7 +249,6 @@ def sox_logsumexp[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, axis: Int, keep
     a.p0 = src
     a.p1 = out
     a.i0 = cols
-    a.i1 = 1
     var saved = Args()
     if keep:
         # the backward's row maximum and shifted sum, written by the forward's own launch

@@ -106,7 +106,7 @@ def plant_every_kth(mut values: List[Float32], k: Int, phase: Int, bits: UInt32)
 
 
 
-comptime FIXTURE_CASE_COUNT = 19
+comptime FIXTURE_CASE_COUNT = 20
 
 comptime PLANT_NONE = 0
 comptime PLANT_X_SIGNED_ZEROS = 1
@@ -219,6 +219,12 @@ def fixture_case(k: Int) raises -> FixtureCase:
     if k == 18:
         return FixtureCase(
             "win20_b1_l16_nrep2", 1, 16, 6, 32, 2, 1, 16, 64, 16, PLANT_NONE
+        )
+    # One head wider than a GEMM leaf (128): the products over `head_dim` are
+    # folded from two leaves, 128 and 32. The backward check's case.
+    if k == 19:
+        return FixtureCase(
+            "head_dim_160", 1, 4, 4, 160, 1, 1, 160, 2, 4, PLANT_NONE
         )
     raise Error(
         String("transformer_fixture: no case ")

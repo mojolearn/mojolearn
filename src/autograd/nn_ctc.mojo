@@ -93,7 +93,6 @@ def ctc_loss[E: Exec](
     a.i5 = 1 if zero_infinity else 0
     a.i6 = 1 if grad else 0
     a.i7 = B
-    a.i8 = 0  # the normalized form (nn_ctc_ops.mojo ctc_row_fwd); the backward reads the same word from `saved`
     ex.launch[OP_CTC_FWD](a, B)
     var rows = tape.custom(ex, [log_probs, targets], a.p2, B, 1, NN_CTC_TAG, a)
     if reduction == REDUCTION_NONE:
