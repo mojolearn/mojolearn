@@ -44,7 +44,6 @@ door's process-wide one (`MojolearnEmbeddingLayerTokensV1`, the same one-Int lay
 in one process never share a token, so the shared resident-table pool (embedding/embedding_words_run.mojo) keys
 them apart. SERIAL BY NATURE: the store's bookkeeping and per-call admission; the numbers are the entries' kernels.
 """
-from std.math import sqrt
 from std.memory import unsafe_memcpy
 from std.memory import bitcast  # lane w995: max_norm's and norm_type's float32 bits in the saved words
 from core.default_stream import default_stream_layer_seed
@@ -839,9 +838,10 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool, loaded: Bool = False) raises 
             var p_offset = _uniform(slot.wp, d * d, bound, child_p, 0)
             _ = _uniform(slot.bp, d, bound, child_p, p_offset)
         if slot.aggr == _AGGR_LSTM:
-            # torch.nn.LSTM(d, d): every weight and bias U(-1 / sqrt(d), 1 / sqrt(d)), on a child stream of its own
+            # torch.nn.LSTM(d, d): every weight and bias U(-1 / sqrt(d), 1 / sqrt(d)), the fan-in bound, on a child
+            # stream of its own
             var lstm = sage_lstm_weights(d)
-            _ = _uniform(slot.lw, lstm, 1.0 / sqrt(Float64(d)), xseq_stream_child_seed(seed, offset + 1), 0)
+            _ = _uniform(slot.lw, lstm, bound, xseq_stream_child_seed(seed, offset + 1), 0)
             slot.lw.extend(List[Float32](length=lstm, fill=0))
     slot.res_h = List[Int](length=_R_COUNT, fill=0)
     slot.res_n = List[Int](length=_R_COUNT, fill=0)

@@ -9,10 +9,10 @@ tweedie_regressor(..., power = 0.0, alpha = 1.0, fit_intercept = TRUE, link = "a
     verbose = 0, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{power}{The Tweedie power: 0 normal, 1 Poisson, 2 Gamma; values in (0, 1) and below 0 are refused (default 0.0).}
+\item{power}{The power of the variance function: 0 normal, 1 Poisson, between 1 and 2 compound Poisson Gamma, 2 Gamma, 3 inverse Gaussian. No distribution exists for a power between 0 and 1, whose deviance is minimized all the same. Targets are nonnegative for a power between 0 and 2 and positive from 2 on (default 0.0).}
 \item{alpha}{The l2 penalty strength, >= 0 (default 1.0).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
-\item{link}{'auto' is identity for power 0 and log otherwise (default "auto").}
+\item{link}{The prediction as a function of the linear predictor: 'log' its exponential, 'identity' the linear predictor itself, which a power other than 0 needs above 0 on the training rows (a fit from a start that is not so stops there). 'auto' is 'identity' for a power of 0 or below and 'log' above (default "auto").}
 \item{solver}{The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is 'lbfgs'): Newton's method with the exact Hessian, a Cholesky solve and a backtracking line search. 'lbfgs': the limited-memory BFGS quasi-Newton method, which stops when the largest gradient entry is at most `tol`. Both minimize the same convex objective and agree to the tolerance; `n_iter_` counts the iterations of the solver that ran (default "newton-cholesky").}
 \item{max_iter}{Maximum number of solver iterations (default 100).}
 \item{tol}{The stopping tolerance (default 0.0001).}

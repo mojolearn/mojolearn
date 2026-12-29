@@ -300,7 +300,7 @@ def _fit_raises(
 def check_ridge_dispatch_guard() raises:
     var ctx = DeviceContext()
     var m1 = _fit_raises(ctx, 64, 1, Float32(1.0), RIDGE_ALGO_EIG)
-    if m1.find("one column is the Cholesky entry's") < 0:
+    if m1.find("one column is solved by the Cholesky solver") < 0:
         raise Error("n_cols == 1 did not raise by name; got: " + m1)
     var m5 = _fit_raises(ctx, 64, 4, Float32(-1.0), RIDGE_ALGO_EIG)
     if m5.find("alpha must be non-negative") < 0:

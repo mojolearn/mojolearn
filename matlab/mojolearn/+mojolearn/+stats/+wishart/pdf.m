@@ -2,8 +2,8 @@ function varargout = pdf(varargin)
 %PDF  Density of the Wishart distribution (scipy.stats.wishart.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.wishart.pdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is exp(-1) / (4 pi).
 %   [result] = mojolearn.stats.wishart.pdf(x, df, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F64). The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions.
-%     scale: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+%     x: an array (F64). The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity.
+%     scale: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 %     df: The degrees of freedom, greater than the scale's dimension less one (int|float, required).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result

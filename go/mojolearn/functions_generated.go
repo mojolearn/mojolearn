@@ -24888,7 +24888,8 @@ var fnMetricsMutualInfoScore = &function{path: "metrics.mutual_info_score"}
 //   - labels_true: The true cluster or class of each sample; None with contingency.
 //   - labels_pred: The predicted cluster of each sample; None with contingency.
 //   - contingency: The contingency matrix of the two labelings, dense or sparse, in place of the
-//     labels: counts, whole numbers of any dtype. None makes it from the labels.
+//     labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts
+//     back). None makes it from the labels.
 //
 // Outputs:
 //   - score: The mutual information.
@@ -24971,7 +24972,7 @@ var fnMetricsSilhouetteScore = &function{path: "metrics.silhouette_score"}
 // MetricsSilhouetteScore is metrics.silhouette_score: Mean silhouette coefficient (scikit-learn's silhouette_score).
 // Its arrays: x (F32); labels (labels); w (F32, nil: not given); v (F32, nil: not given); vI (F32, nil: not given).
 // Its options: MetricsSilhouetteScoreMetric, MetricsSilhouetteScoreSampleSize, MetricsSilhouetteScoreRandomState, MetricsSilhouetteScoreP, MetricsSilhouetteScoreChunksize, MetricsSilhouetteScoreDevice.
-// It returns the function's outputs by name: score (scalar).
+// It returns the function's outputs by name: score (scalar), warning (scalar).
 //
 // Arrays:
 //   - X: The samples the labels belong to, one row each.
@@ -24985,6 +24986,8 @@ var fnMetricsSilhouetteScore = &function{path: "metrics.silhouette_score"}
 //
 // Outputs:
 //   - score: The mean silhouette coefficient.
+//   - warning: 1: labels is an (n, 1) column, read as the vector it holds, with a
+//     DataConversionWarning.
 func MetricsSilhouetteScore(x Array, labels Array, w Array, v Array, vI Array, opts ...Option) (Outputs, error) {
 	return fnMetricsSilhouetteScore.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}, {"w", w, 1}, {"V", v, 1}, {"VI", vI, 2}}, opts)
 }
@@ -25769,7 +25772,7 @@ var fnMetricsCalinskiHarabaszScore = &function{path: "metrics.calinski_harabasz_
 // MetricsCalinskiHarabaszScore is metrics.calinski_harabasz_score: Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).
 // Its arrays: x (F32); labels (labels).
 // Its options: MetricsCalinskiHarabaszScoreNumericMode, MetricsCalinskiHarabaszScoreDevice.
-// It returns the function's outputs by name: score (scalar).
+// It returns the function's outputs by name: score (scalar), warning (scalar).
 //
 // Arrays:
 //   - X: The samples the labels belong to, one row each.
@@ -25777,6 +25780,8 @@ var fnMetricsCalinskiHarabaszScore = &function{path: "metrics.calinski_harabasz_
 //
 // Outputs:
 //   - score: The Calinski-Harabasz index.
+//   - warning: 1: labels is an (n, 1) column, read as the vector it holds, with a
+//     DataConversionWarning.
 func MetricsCalinskiHarabaszScore(x Array, labels Array, opts ...Option) (Outputs, error) {
 	return fnMetricsCalinskiHarabaszScore.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}}, opts)
 }
@@ -25842,7 +25847,7 @@ var fnMetricsDaviesBouldinScore = &function{path: "metrics.davies_bouldin_score"
 // MetricsDaviesBouldinScore is metrics.davies_bouldin_score: Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).
 // Its arrays: x (F32); labels (labels).
 // Its options: MetricsDaviesBouldinScoreNumericMode, MetricsDaviesBouldinScoreDevice.
-// It returns the function's outputs by name: score (scalar).
+// It returns the function's outputs by name: score (scalar), warning (scalar).
 //
 // Arrays:
 //   - X: The samples the labels belong to, one row each.
@@ -25850,6 +25855,8 @@ var fnMetricsDaviesBouldinScore = &function{path: "metrics.davies_bouldin_score"
 //
 // Outputs:
 //   - score: The Davies-Bouldin index.
+//   - warning: 1: labels is an (n, 1) column, read as the vector it holds, with a
+//     DataConversionWarning.
 func MetricsDaviesBouldinScore(x Array, labels Array, opts ...Option) (Outputs, error) {
 	return fnMetricsDaviesBouldinScore.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}}, opts)
 }
@@ -32556,7 +32563,7 @@ func OptimizeLinprogX0(v Value) Option { return With("x0", v) }
 // OptimizeLinprogIntegrality sets integrality (int|array|None: give a Value, such as Int, Float, Str, Dict or None): scipy's integrality: None, one integer for every variable, or one per variable: 0 a continuous variable, 1 an integer one, 2 a semi-continuous one (0, or within its bounds), 3 a semi-integer one (0, or an integer within its bounds); a semi variable takes a lower bound of 0 or more. With any of 1, 2 or 3 the problem is solved by branch and bound over the dual simplex method (branching on the variable farthest from an allowed value, depth first, the nearer side first), with method='highs' only; options mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read by it. The search stops with status 1 at the node limit or on a path of more than 64 branchings a variable, with the best point found so far. Default: None.
 func OptimizeLinprogIntegrality(v Value) Option { return With("integrality", v) }
 
-// OptimizeLinprogSimplexDualEdgeWeightStrategy sets simplex_dual_edge_weight_strategy: scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex' Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None and 'steepest-devex' run the exact weights to the end: scipy's rule changes to devex when they become too costly or inexact, and here they are neither. The rule decides the path and the number of pivots, not the optimum. Refused with a method that is not the dual simplex method. One of 'dantzig', 'devex', 'steepest', 'steepest-devex'. Default: None.
+// OptimizeLinprogSimplexDualEdgeWeightStrategy sets simplex_dual_edge_weight_strategy: scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex' Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None is 'steepest' (scipy's None is 'steepest-devex', which changes from the one to the other at a point its documentation does not state; that word is refused). The rule decides the path and the number of pivots, not the optimum. Refused with a method that is not the dual simplex method. One of 'dantzig', 'devex', 'steepest', 'steepest-devex'. Default: None.
 func OptimizeLinprogSimplexDualEdgeWeightStrategy(v string) Option {
 	return With("simplex_dual_edge_weight_strategy", Str(v))
 }
@@ -64198,7 +64205,7 @@ func StatsMultipletests(pvals Array, opts ...Option) (Outputs, error) {
 // StatsMultipletestsAlpha sets alpha (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Family-wise error rate (or false discovery rate for the 'fdr' methods). Default: 0.05.
 func StatsMultipletestsAlpha(v Value) Option { return With("alpha", v) }
 
-// StatsMultipletestsMethod sets method: The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs. One of 'b', 'bonf', 'bonferroni', 's', 'sidak', 'h', 'holm', 'hs', 'holm-sidak', 'fdr_bh', 'fdr_i', 'fdr_p', 'fdri', 'fdrp', 'fdr_by', 'fdr_n', 'fdr_c', 'fdrn', 'fdrcorr', 'sh', 'simes-hochberg', 'ho', 'hommel', 'fdr_tsbh', 'fdr_2sbh', 'fdr_tsbky', 'fdr_2sbky', 'fdr_twostage', 'fdr_gbs'. Default: 'hs'.
+// StatsMultipletestsMethod sets method: The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs, lfdr (the local false discovery rate, 1 over Grenander's estimate of the p-values' density; every p-value above 0). One of 'b', 'bonf', 'bonferroni', 's', 'sidak', 'h', 'holm', 'hs', 'holm-sidak', 'fdr_bh', 'fdr_i', 'fdr_p', 'fdri', 'fdrp', 'fdr_by', 'fdr_n', 'fdr_c', 'fdrn', 'fdrcorr', 'sh', 'simes-hochberg', 'ho', 'hommel', 'fdr_tsbh', 'fdr_2sbh', 'fdr_tsbky', 'fdr_2sbky', 'fdr_twostage', 'fdr_gbs', 'lfdr', 'lfdr_sl'. Default: 'hs'.
 func StatsMultipletestsMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsMultipletestsMaxiter sets maxiter (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage. Default: 1.
@@ -73978,7 +73985,7 @@ var fnStatsCovarianceFromDiagonal = &function{path: "stats.covariance_from_diago
 // It returns the StatsCovariance that holds its outputs (Array("c")).
 //
 // Arrays:
-//   - diagonal: The variances, (n,); at most 4096 of them.
+//   - diagonal: The variances, (n,).
 //
 // Outputs:
 //   - parts: The parts, for the functions of a covariance and for stats.multivariate_normal's cov.
@@ -98137,9 +98144,8 @@ var fnStatsInvwishartPdf = &function{path: "stats.invwishart.pdf"}
 // Arrays:
 //   - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the
 //     points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that
-//     many points; a number is that times the identity. At most 256 dimensions.
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//     many points; a number is that times the identity.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The density at each matrix.
@@ -98166,9 +98172,8 @@ var fnStatsInvwishartLogpdf = &function{path: "stats.invwishart.logpdf"}
 // Arrays:
 //   - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the
 //     points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that
-//     many points; a number is that times the identity. At most 256 dimensions.
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//     many points; a number is that times the identity.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The logarithm of the density at each matrix.
@@ -98193,8 +98198,7 @@ var fnStatsInvwishartMode = &function{path: "stats.invwishart.mode"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The mode.
@@ -98219,8 +98223,7 @@ var fnStatsInvwishartRvs = &function{path: "stats.invwishart.rvs"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The draws, of the shape size with a matrix along the last two axes.
@@ -98251,8 +98254,7 @@ var fnStatsInvwishartEntropy = &function{path: "stats.invwishart.entropy"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The entropy, a number.
@@ -98277,8 +98279,7 @@ var fnStatsInvwishartMean = &function{path: "stats.invwishart.mean"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The mean; None where there is none.
@@ -98303,8 +98304,7 @@ var fnStatsInvwishartVar = &function{path: "stats.invwishart.var"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The variance of each element; None where there is none.
@@ -111363,8 +111363,8 @@ var fnStatsMatrixNormalPdf = &function{path: "stats.matrix_normal.pdf"}
 //   - X: The points: the last two axes hold a matrix.
 //   - mean: The mean, a matrix; None is 0.
 //   - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+//     that times the identity.
+//   - colcov: The covariance among the columns, given as rowcov.
 //
 // Outputs:
 //   - result: The density at each matrix.
@@ -111389,8 +111389,8 @@ var fnStatsMatrixNormalLogpdf = &function{path: "stats.matrix_normal.logpdf"}
 //   - X: The points: the last two axes hold a matrix.
 //   - mean: The mean, a matrix; None is 0.
 //   - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+//     that times the identity.
+//   - colcov: The covariance among the columns, given as rowcov.
 //
 // Outputs:
 //   - result: The logarithm of the density at each matrix.
@@ -111414,8 +111414,8 @@ var fnStatsMatrixNormalRvs = &function{path: "stats.matrix_normal.rvs"}
 // Arrays:
 //   - mean: The mean, a matrix; None is 0.
 //   - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+//     that times the identity.
+//   - colcov: The covariance among the columns, given as rowcov.
 //
 // Outputs:
 //   - result: The draws, of the shape size with a matrix along the last two axes.
@@ -111444,8 +111444,8 @@ var fnStatsMatrixNormalEntropy = &function{path: "stats.matrix_normal.entropy"}
 //
 // Arrays:
 //   - rowcov: The covariance among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - colcov: The covariance among the columns, given as rowcov; at most 1024 columns.
+//     that times the identity.
+//   - colcov: The covariance among the columns, given as rowcov.
 //
 // Outputs:
 //   - result: The entropy, a number.
@@ -111470,8 +111470,8 @@ var fnStatsMatrixTPdf = &function{path: "stats.matrix_t.pdf"}
 //   - X: The points: the last two axes hold a matrix.
 //   - mean: The mean, a matrix; None is 0.
 //   - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - col_spread: The spread among the columns, given as row_spread; at most 1024 columns.
+//     that times the identity.
+//   - col_spread: The spread among the columns, given as row_spread.
 //
 // Outputs:
 //   - result: The density at each matrix.
@@ -111499,8 +111499,8 @@ var fnStatsMatrixTLogpdf = &function{path: "stats.matrix_t.logpdf"}
 //   - X: The points: the last two axes hold a matrix.
 //   - mean: The mean, a matrix; None is 0.
 //   - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - col_spread: The spread among the columns, given as row_spread; at most 1024 columns.
+//     that times the identity.
+//   - col_spread: The spread among the columns, given as row_spread.
 //
 // Outputs:
 //   - result: The logarithm of the density at each matrix.
@@ -111527,8 +111527,8 @@ var fnStatsMatrixTRvs = &function{path: "stats.matrix_t.rvs"}
 // Arrays:
 //   - mean: The mean, a matrix; None is 0.
 //   - row_spread: The spread among the rows: a positive definite matrix, its diagonal, or a number
-//     that times the identity; at most 1024 rows.
-//   - col_spread: The spread among the columns, given as row_spread; at most 1024 columns.
+//     that times the identity.
+//   - col_spread: The spread among the columns, given as row_spread.
 //
 // Outputs:
 //   - result: The draws, of the shape size with a matrix along the last two axes.
@@ -113725,8 +113725,8 @@ var fnStatsMultivariateNormalPdf = &function{path: "stats.multivariate_normal.pd
 //     points).
 //   - mean: The mean, a vector or (in one dimension) a number; None is 0.
 //   - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a
-//     number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it
-//     holds): its factor is used as it is.
+//     number that times the identity. Or a stats.Covariance (the parts it holds): its factor is
+//     used as it is.
 //
 // Outputs:
 //   - result: The density at each point.
@@ -113734,7 +113734,7 @@ func StatsMultivariateNormalPdf(x Array, mean Array, cov Array, opts ...Option) 
 	return fnStatsMultivariateNormalPdf.call([]fnArray{{"x", x, rankAsGiven}, {"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}}, opts)
 }
 
-// StatsMultivariateNormalPdfAllowSingular sets allow_singular: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+// StatsMultivariateNormalPdfAllowSingular sets allow_singular: Take a singular covariance: the density is that on the subspace it spans, 0 off it. Default: False.
 func StatsMultivariateNormalPdfAllowSingular(v bool) Option {
 	return With("allow_singular", Bool(v))
 }
@@ -113757,8 +113757,8 @@ var fnStatsMultivariateNormalLogpdf = &function{path: "stats.multivariate_normal
 //     points).
 //   - mean: The mean, a vector or (in one dimension) a number; None is 0.
 //   - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a
-//     number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it
-//     holds): its factor is used as it is.
+//     number that times the identity. Or a stats.Covariance (the parts it holds): its factor is
+//     used as it is.
 //
 // Outputs:
 //   - result: The logarithm of the density at each point.
@@ -113766,7 +113766,7 @@ func StatsMultivariateNormalLogpdf(x Array, mean Array, cov Array, opts ...Optio
 	return fnStatsMultivariateNormalLogpdf.call([]fnArray{{"x", x, rankAsGiven}, {"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}}, opts)
 }
 
-// StatsMultivariateNormalLogpdfAllowSingular sets allow_singular: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+// StatsMultivariateNormalLogpdfAllowSingular sets allow_singular: Take a singular covariance: the density is that on the subspace it spans, 0 off it. Default: False.
 func StatsMultivariateNormalLogpdfAllowSingular(v bool) Option {
 	return With("allow_singular", Bool(v))
 }
@@ -113789,8 +113789,8 @@ var fnStatsMultivariateNormalCdf = &function{path: "stats.multivariate_normal.cd
 //     points).
 //   - mean: The mean, a vector or (in one dimension) a number; None is 0.
 //   - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a
-//     number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it
-//     holds): its factor is used as it is.
+//     number that times the identity. Or a stats.Covariance (the parts it holds): its factor is
+//     used as it is.
 //   - lower_limit: The box's lower corner, one for all points or one a point; None is minus
 //     infinity. A side whose limits stand the wrong way round changes the answer's sign.
 //
@@ -113836,8 +113836,8 @@ var fnStatsMultivariateNormalRvs = &function{path: "stats.multivariate_normal.rv
 // Arrays:
 //   - mean: The mean, a vector or (in one dimension) a number; None is 0.
 //   - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a
-//     number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it
-//     holds): its factor is used as it is.
+//     number that times the identity. Or a stats.Covariance (the parts it holds): its factor is
+//     used as it is.
 //
 // Outputs:
 //   - result: The draws, of the shape size with the coordinates along a last axis.
@@ -113867,8 +113867,8 @@ var fnStatsMultivariateNormalEntropy = &function{path: "stats.multivariate_norma
 // Arrays:
 //   - mean: The mean, a vector or (in one dimension) a number; None is 0.
 //   - cov: The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a
-//     number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it
-//     holds): its factor is used as it is.
+//     number that times the identity. Or a stats.Covariance (the parts it holds): its factor is
+//     used as it is.
 //
 // Outputs:
 //   - result: The entropy, a number.
@@ -113894,7 +113894,7 @@ var fnStatsMultivariateTPdf = &function{path: "stats.multivariate_t.pdf"}
 //     points).
 //   - loc: The location, a vector or (in one dimension) a number; None is 0.
 //   - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number
-//     that times the identity; at most 4096 dimensions.
+//     that times the identity.
 //
 // Outputs:
 //   - result: The density at each point.
@@ -113905,7 +113905,7 @@ func StatsMultivariateTPdf(x Array, loc Array, shape Array, opts ...Option) (Out
 // StatsMultivariateTPdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; infinity is the normal distribution. Default: 1.
 func StatsMultivariateTPdfDf(v Value) Option { return With("df", v) }
 
-// StatsMultivariateTPdfAllowSingular sets allow_singular: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+// StatsMultivariateTPdfAllowSingular sets allow_singular: Take a singular shape matrix: the density is that on the subspace it spans, 0 off it. Default: False.
 func StatsMultivariateTPdfAllowSingular(v bool) Option { return With("allow_singular", Bool(v)) }
 
 // StatsMultivariateTPdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -113926,7 +113926,7 @@ var fnStatsMultivariateTLogpdf = &function{path: "stats.multivariate_t.logpdf"}
 //     points).
 //   - loc: The location, a vector or (in one dimension) a number; None is 0.
 //   - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number
-//     that times the identity; at most 4096 dimensions.
+//     that times the identity.
 //
 // Outputs:
 //   - result: The logarithm of the density at each point.
@@ -113955,7 +113955,7 @@ var fnStatsMultivariateTCdf = &function{path: "stats.multivariate_t.cdf"}
 //     points).
 //   - loc: The location, a vector or (in one dimension) a number; None is 0.
 //   - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number
-//     that times the identity; at most 4096 dimensions.
+//     that times the identity.
 //   - lower_limit: The box's lower corner, one for all points or one a point; None is minus
 //     infinity. A side whose limits stand the wrong way round changes the answer's sign.
 //
@@ -113968,7 +113968,7 @@ func StatsMultivariateTCdf(x Array, loc Array, shape Array, lowerLimit Array, op
 // StatsMultivariateTCdfDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; infinity is the normal distribution. Default: 1.
 func StatsMultivariateTCdfDf(v Value) Option { return With("df", v) }
 
-// StatsMultivariateTCdfAllowSingular sets allow_singular: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+// StatsMultivariateTCdfAllowSingular sets allow_singular: Take a singular shape matrix: the density is that on the subspace it spans, 0 off it. Default: False.
 func StatsMultivariateTCdfAllowSingular(v bool) Option { return With("allow_singular", Bool(v)) }
 
 // StatsMultivariateTCdfMaxpts sets maxpts: The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536 (SciPy's is 1,000 times the number of dimensions). Default: None.
@@ -113996,7 +113996,7 @@ var fnStatsMultivariateTRvs = &function{path: "stats.multivariate_t.rvs"}
 // Arrays:
 //   - loc: The location, a vector or (in one dimension) a number; None is 0.
 //   - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number
-//     that times the identity; at most 4096 dimensions.
+//     that times the identity.
 //
 // Outputs:
 //   - result: The draws, of the shape size with the coordinates along a last axis.
@@ -114029,7 +114029,7 @@ var fnStatsMultivariateTEntropy = &function{path: "stats.multivariate_t.entropy"
 // Arrays:
 //   - loc: The location, a vector or (in one dimension) a number; None is 0.
 //   - shape: The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number
-//     that times the identity; at most 4096 dimensions.
+//     that times the identity.
 //
 // Outputs:
 //   - result: The entropy, a number.
@@ -120781,7 +120781,7 @@ func StatsOrthoGroupRvs(opts ...Option) (Outputs, error) {
 	return fnStatsOrthoGroupRvs.call(nil, opts)
 }
 
-// StatsOrthoGroupRvsDim sets dim: The dimension of the space, at most 1024. Required.
+// StatsOrthoGroupRvsDim sets dim: The dimension of the space. Required.
 func StatsOrthoGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
 
 // StatsOrthoGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
@@ -127733,15 +127733,16 @@ func StatsRelBreitwignerNnlfDeviceNone() Option { return With("device", None()) 
 
 var fnStatsBootstrap = &function{path: "stats.bootstrap"}
 
-// StatsBootstrap is stats.bootstrap: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+// StatsBootstrap is stats.bootstrap: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; a NaN or an infinity in `data` is refused (SciPy propagates it); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
 // Its arrays: data (a list of arrays, F32); bootstrapResult (F32, nil: not given).
 // Its options: StatsBootstrapStatistic, StatsBootstrapNResamples, StatsBootstrapBatch, StatsBootstrapVectorized, StatsBootstrapPaired, StatsBootstrapAxis, StatsBootstrapConfidenceLevel, StatsBootstrapAlternative, StatsBootstrapMethod, StatsBootstrapRng, StatsBootstrapRandomState, StatsBootstrapQOrProp, StatsBootstrapRFirst, StatsBootstrapNumericMode, StatsBootstrapDevice, StatsBootstrapDevices.
-// It returns the function's outputs by name: confidence_interval (array), bootstrap_distribution (data), standard_error (scalar), point_estimate (scalar), sorted_distribution (data), order_low (scalar), order_high (scalar), warning (scalar).
+// It returns the function's outputs by name: confidence_interval (data), bootstrap_distribution (data), standard_error (data), point_estimate (data), sorted_distribution (data), order_low (data), order_high (data).
 //
 // Arrays:
-//   - data: A sequence of samples, each a 1-D array of at least two observations: one sample for
-//     'mean', 'std', 'quantile' and 'trimmed_mean'; two for 'pearson' (paired=True, the same
-//     length) and 'diff_means' (paired or not). Non-finite values are refused.
+//   - data: A sequence of samples, each an array of at least two observations along `axis`,
+//     broadcast against one another along the other axes: one sample for 'mean', 'std', 'quantile'
+//     and 'trimmed_mean'; two for 'pearson' (of the same length; with paired=False its method is
+//     'percentile' or 'basic') and 'diff_means'. Non-finite values are refused.
 //   - bootstrap_result: A previous call's result on the same data and statistic, as SciPy takes it
 //     (its `bootstrap_distribution` is read), or that `bootstrap_distribution` array itself: its
 //     values come first in the new bootstrap distribution, then `n_resamples` new resamples (0
@@ -127749,21 +127750,22 @@ var fnStatsBootstrap = &function{path: "stats.bootstrap"}
 //
 // Outputs:
 //   - confidence_interval: The bootstrap confidence interval (low, high), SciPy's
-//     ConfidenceInterval; alternative='less' answers low = -inf and 'greater' high = +inf.
+//     ConfidenceInterval, the two ends along a last axis; alternative='less' answers low = -inf and
+//     'greater' high = +inf.
 //   - bootstrap_distribution: The bootstrap distribution: the value of the statistic for each
-//     resample (bootstrap_result's values first), in resample order.
+//     resample (bootstrap_result's values first), in resample order, along the last axis.
 //   - standard_error: The bootstrap standard error: the sample standard deviation (ddof=1) of the
 //     bootstrap distribution.
 //   - point_estimate: This library's field: the statistic on the original samples.
-//   - sorted_distribution: This library's field: the bootstrap distribution sorted ascending.
+//   - sorted_distribution: This library's field: the bootstrap distribution sorted ascending along
+//     the last axis.
 //   - order_low: This library's field: the position in sorted_distribution at or below the low end.
 //   - order_high: This library's field: the position in sorted_distribution at or below the high
 //     end.
-//   - warning: 1: an end of the interval is NaN (SciPy's DegenerateDataWarning); else 0.
 func StatsBootstrap(data []Array, bootstrapResult Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 2)
-	arrays_ = appendList(arrays_, "data", data, 1)
-	arrays_ = append(arrays_, fnArray{"bootstrap_result", bootstrapResult, 1})
+	arrays_ = appendList(arrays_, "data", data, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"bootstrap_result", bootstrapResult, rankAsGiven})
 	return fnStatsBootstrap.call(arrays_, opts)
 }
 
@@ -127788,7 +127790,7 @@ func StatsBootstrapVectorizedNone() Option { return With("vectorized", None()) }
 // StatsBootstrapPaired sets paired: Whether the statistic treats corresponding elements of the two samples as paired: True resamples the indices of the observations and uses the same indices for both samples (they must have the same length); False resamples each sample independently. One sample ignores it. Default: False.
 func StatsBootstrapPaired(v bool) Option { return With("paired", Bool(v)) }
 
-// StatsBootstrapAxis sets axis: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused). Default: 0.
+// StatsBootstrapAxis sets axis: The axis of the samples along which the statistic is computed, a negative one counted from the last. The other axes, broadcast, are the shape of the answers: each of their places is one bootstrap, all of the same resampled positions. Default: 0.
 func StatsBootstrapAxis(v int64) Option { return With("axis", Int(v)) }
 
 // StatsBootstrapConfidenceLevel sets confidence_level (float|int: give a Value, such as Int, Float, Str, Dict or None): The confidence level of the confidence interval, in (0, 1). Default: 0.95.
@@ -127829,13 +127831,14 @@ func StatsBootstrapDevices(v Value) Option { return With("devices", v) }
 
 var fnStatsPermutationTest = &function{path: "stats.permutation_test"}
 
-// StatsPermutationTest is stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+// StatsPermutationTest is stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
 // Its arrays: data (a list of arrays, F32).
 // Its options: StatsPermutationTestStatistic, StatsPermutationTestPermutationType, StatsPermutationTestVectorized, StatsPermutationTestNResamples, StatsPermutationTestBatch, StatsPermutationTestAlternative, StatsPermutationTestAxis, StatsPermutationTestRng, StatsPermutationTestRandomState, StatsPermutationTestQOrProp, StatsPermutationTestRFirst, StatsPermutationTestNumericMode, StatsPermutationTestDevice, StatsPermutationTestDevices.
-// It returns the function's outputs by name: statistic (scalar), pvalue (scalar), null_distribution (data), count_less (scalar), count_greater (scalar).
+// It returns the function's outputs by name: statistic (data), pvalue (data), null_distribution (data), count_less (data), count_greater (data).
 //
 // Arrays:
-//   - data: A sequence of samples, each a 1-D array: two or more for
+//   - data: A sequence of samples, each an array of at least two observations along `axis`,
+//     broadcast against one another along the other axes: two or more for
 //     permutation_type='independent'; one (its signs are flipped), or two or more of the same
 //     length, for 'samples'; one or more, of the same length, for 'pairings'. Rounded to float32,
 //     so a magnitude past 3.4e38 is an infinity. Non-finite values go through the statistic.
@@ -127843,15 +127846,16 @@ var fnStatsPermutationTest = &function{path: "stats.permutation_test"}
 // Outputs:
 //   - statistic: The observed test statistic of the data.
 //   - pvalue: The p-value for the given alternative.
-//   - null_distribution: The values of the test statistic under the null hypothesis: every distinct
-//     rearrangement once in SciPy's order (the exact test), else one per random rearrangement.
+//   - null_distribution: The values of the test statistic under the null hypothesis, along the
+//     first axis: every distinct rearrangement once in SciPy's order (the exact test), else one per
+//     random rearrangement.
 //   - count_less: This library's field: null values at or below the observed statistic (within the
 //     tolerance).
 //   - count_greater: This library's field: null values at or above the observed statistic (within
 //     the tolerance).
 func StatsPermutationTest(data []Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 1)
-	arrays_ = appendList(arrays_, "data", data, 1)
+	arrays_ = appendList(arrays_, "data", data, rankAsGiven)
 	return fnStatsPermutationTest.call(arrays_, opts)
 }
 
@@ -127881,7 +127885,7 @@ func StatsPermutationTestBatchNone() Option { return With("batch", None()) }
 // StatsPermutationTestAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): The alternative hypothesis: 'less' (the share of the null at or below the observed statistic), 'greater' (at or above) or 'two-sided' (twice the smaller, at most 1); a null value within 100 float32 epsilons of the observed statistic counts as equal, as SciPy's tolerance. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
 func StatsPermutationTestAlternative(v Value) Option { return With("alternative", v) }
 
-// StatsPermutationTestAxis sets axis: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused). Default: 0.
+// StatsPermutationTestAxis sets axis: The axis of the samples along which the statistic is computed, a negative one counted from the last. The other axes, broadcast, are the shape of the answers: each of their places is one test, all of the same rearrangements. Default: 0.
 func StatsPermutationTestAxis(v int64) Option { return With("axis", Int(v)) }
 
 // StatsPermutationTestRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different rearrangements. One seed gives the same bits on every vendor; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -129259,7 +129263,7 @@ func StatsWassersteinDistanceDeviceNone() Option { return With("device", None())
 
 var fnStatsWassersteinDistanceNd = &function{path: "stats.wasserstein_distance_nd"}
 
-// StatsWassersteinDistanceNd is stats.wasserstein_distance_nd: The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. At most 4,096 pairs of points and 512 points in all; vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
+// StatsWassersteinDistanceNd is stats.wasserstein_distance_nd: The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. The number of pairs of points times the number of points in all is at most 2^25 (some 250 points against 250); vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
 // Its arrays: uValues (F32); vValues (F32); uWeights (F32, nil: not given); vWeights (F32, nil: not given).
 // Its options: StatsWassersteinDistanceNdDevice.
 // It returns the function's outputs by name: result (data).
@@ -130757,7 +130761,7 @@ func StatsSpecialOrthoGroupRvs(opts ...Option) (Outputs, error) {
 	return fnStatsSpecialOrthoGroupRvs.call(nil, opts)
 }
 
-// StatsSpecialOrthoGroupRvsDim sets dim: The dimension of the space, at most 1024. Required.
+// StatsSpecialOrthoGroupRvsDim sets dim: The dimension of the space. Required.
 func StatsSpecialOrthoGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
 
 // StatsSpecialOrthoGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
@@ -139104,7 +139108,7 @@ func StatsUnitaryGroupRvs(opts ...Option) (Outputs, error) {
 	return fnStatsUnitaryGroupRvs.call(nil, opts)
 }
 
-// StatsUnitaryGroupRvsDim sets dim: The dimension of the space, at most 1024. Required.
+// StatsUnitaryGroupRvsDim sets dim: The dimension of the space. Required.
 func StatsUnitaryGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
 
 // StatsUnitaryGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
@@ -142128,9 +142132,8 @@ var fnStatsWishartPdf = &function{path: "stats.wishart.pdf"}
 // Arrays:
 //   - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the
 //     points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that
-//     many points; a number is that times the identity. At most 256 dimensions.
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//     many points; a number is that times the identity.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The density at each matrix.
@@ -142157,9 +142160,8 @@ var fnStatsWishartLogpdf = &function{path: "stats.wishart.logpdf"}
 // Arrays:
 //   - x: The points, positive definite matrices: the FIRST two axes hold a matrix, a third the
 //     points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that
-//     many points; a number is that times the identity. At most 256 dimensions.
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//     many points; a number is that times the identity.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The logarithm of the density at each matrix.
@@ -142184,8 +142186,7 @@ var fnStatsWishartMode = &function{path: "stats.wishart.mode"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The mode; None where there is none.
@@ -142210,8 +142211,7 @@ var fnStatsWishartRvs = &function{path: "stats.wishart.rvs"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The draws, of the shape size with a matrix along the last two axes.
@@ -142242,8 +142242,7 @@ var fnStatsWishartEntropy = &function{path: "stats.wishart.entropy"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The entropy, a number.
@@ -142268,8 +142267,7 @@ var fnStatsWishartMean = &function{path: "stats.wishart.mean"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The mean.
@@ -142294,8 +142292,7 @@ var fnStatsWishartVar = &function{path: "stats.wishart.var"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - scale: The scale: a positive definite matrix, its diagonal, or a number; at most 1024
-//     dimensions.
+//   - scale: The scale: a positive definite matrix, its diagonal, or a number.
 //
 // Outputs:
 //   - result: The variance of each element.

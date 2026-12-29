@@ -4,7 +4,7 @@
 # doors: typed only, no Python import (tools/python_free_dirs.sh). Lane
 # metric-programs-2 (2026-11-12): split from metrics_exp_common.mojo.
 from std.memory import bitcast
-from std.math import sqrt
+from core.d64_words import dsqrt64  # the owned float64 square root: IEEE's, the same word on every host
 from core.host_column import host_items
 from core.metrics_program_plan import MetricProgramPlan, PAIR_P, PAIR_E, PAIR_MI, PAIR_EMI, PAIR_COUNT, PAIR_WORDS
 from core.arena_prog_run import MetricRoute, MetricArenaOwner, metric_inputs_run, metric_slots_run_words
@@ -66,7 +66,7 @@ def _generalized_average(U: Float64, V: Float64, method: Int) raises -> Float64:
         var x = U * V
         if x < 0.0:
             raise Error("ValueError: math domain error")
-        return sqrt(x)
+        return dsqrt64(x)
     if method == 2:
         return (U + V) / 2
     return V if V > U else U
@@ -206,7 +206,7 @@ def pair_list_stages(mut plan: MetricProgramPlan, n: Int, ka: Int, kb: Int, mi: 
     plan.stage_op("pair_stats", 1, [A, B, off_a, off_b, by_a, by_b, n, ka, kb, OUT, 1 if mi else 0, LIST])
     if emi:
         # the classes of each side by size: W distinct sizes at most, an outside caller's empty classes (size 0) included
-        var w = Int(sqrt(Float64(2 * n))) + 2
+        var w = Int(dsqrt64(Float64(2 * n))) + 2
         var W = min(w, max(ka, kb))
         var words = List[Int](capacity=11)
         for side in range(2):  # small-loop(the two sides)
@@ -318,7 +318,7 @@ def pair_form_score(forms: PairForms, operation: Int, n: Int, beta: Float64) rai
         if forms.both == 0:
             return 0.0
         var both = Float64(forms.both)
-        return sqrt(both / Float64(forms.second + forms.both)) * sqrt(both / Float64(forms.first + forms.both))
+        return dsqrt64(both / Float64(forms.second + forms.both)) * dsqrt64(both / Float64(forms.first + forms.both))
     # (scikit-learn's np.clip(mi, 0.0, None))
     var information = forms.information if forms.information > 0.0 else 0.0
     if operation == CLUSTER_OP_MUTUAL_INFO:

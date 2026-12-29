@@ -1,12 +1,12 @@
 diff --git a/transformer/generation_rules.mojo b/transformer/generation_rules.mojo
 --- a/transformer/generation_rules.mojo
 +++ b/transformer/generation_rules.mojo
-@@ -435,7 +435,7 @@
-         var cut = _typical_cut(logits, ids, work, second, b, v, r, lp, maximum, temperature, typical, last)
+@@ -537,7 +537,7 @@
+         var cut = _typical_cut(logits, ids, work, second, b, v, r, lp, maximum, temperature, typical, fewest, last)
          first = cut[0]
          last = cut[1]
 -    if epsilon > 0:
 +    if epsilon > 1:  # SABOTAGE w1088-cut-epsilon-lost
          var least = _ftz_always(pinned_mul_f32(epsilon, _between(work, b, v, r, first, last)))
-         last = _weight_cut(logits, ids, v, r, lp, maximum, temperature, least, first, last)
+         last = _weight_cut(logits, ids, v, r, lp, maximum, temperature, least, fewest, first, last)
      if eta > 0:

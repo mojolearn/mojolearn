@@ -67,7 +67,7 @@ from transformer.checks.transformer_oracle import (
     RopeTable, TransformerKVCache, TransformerStages, build_rope_table_opts, transformer_block_oracle,
 )
 from transformer.rope_scaling import rope_follows_length, rope_length_key
-from transformer.checks.transformer_backward_oracle import transformer_block_backward_oracle
+from transformer.checks.transformer_backward_oracle import transformer_block_backward_any
 from mamba.host.mamba1_prefill_chain import mamba1_prefill_backward
 from mamba.host.mamba2_prefill_chain import mamba2_prefill_backward
 from mamba.host.mamba3_prefill_chain import mamba3_prefill_backward
@@ -427,8 +427,8 @@ def host_attn_step_backward(
 ) raises:
     """`attn_step_backward` on the host: `transformer_block_backward_oracle`
     over the entry's kept stages and weights, d(residual2) `d_out`; writes
-    d_x and the nine weight gradients at their `block_offsets` slots of
-    `d_w` (the optional pieces' gradients are the device rule's: none)."""
+    d_x and every weight's gradient, the optional pieces' among them, at
+    their `block_offsets` slots of `d_w`."""
     var e = -1
     for i in range(len(sc.hattn)):  # driver-loop: over host attention entries
         if sc.hattn[i].w_addr == Int(w) and sc.hattn[i].s_addr == Int(s) and sc.hattn[i].q_addr == Int(q):
@@ -442,7 +442,7 @@ def host_attn_step_backward(
     var l = blk.train_l
     var n = b * l * ints[1]
     var dout = _host_take(d_out, 0, n)
-    var g = transformer_block_backward_oracle(blk.kept_w.value(), blk.kept.value(), dout, b, l, 0, blk.rope, ints[7])
+    var g = transformer_block_backward_any(blk.kept_w.value(), blk.kept.value(), dout, b, l, blk.rope, ints[7])
     _host_put(d_x, 0, g.d_x, n, "d_x")
     var sizes = block_weight_sizes(OPS_ATTN_STEP, ints)
     var at = block_offsets(sizes, block_guard(OPS_ATTN_STEP))
@@ -456,6 +456,9 @@ def host_attn_step_backward(
     _host_put(d_w, at[6], g.dw_gate, sizes[6], "dw_gate")
     _host_put(d_w, at[7], g.dw_up, sizes[7], "dw_up")
     _host_put(d_w, at[8], g.dw_down, sizes[8], "dw_down")
+    # then the optional tensors, in the addrs tail's order (none but for a block with options)
+    for i in range(len(g.optional)):  # small-loop(the eleven optional tensors)
+        _host_put(d_w, at[9 + i], g.optional[i], sizes[9 + i], "an optional tensor's gradient")
 
 
 struct _HostMambaBlock(Movable):

@@ -1216,10 +1216,11 @@ count. "The library's public functions" means the C functions the library export
 - **Nothing in `/private/tmp`** (wiped on reboot). Briefs, notes and scripts live in the worktree or
   `~/mojolearn-evidence/`.
 - **Use bash, not zsh,** for loops and variable expansion: zsh does not word-split `$FLAGS`.
-- **Subagent limits (Andrew, 2026-12-28: "no more than 10 subagents at a time ... and no subagents of
-  subagents").** Subagents cannot call any subagents. The orchestrator runs no more than 10 at once, of which at most
-  two are Fable lanes; the rest are queued and launched as one finishes. Lanes already in flight when the count is
-  over the limit are left to finish, never interrupted; none is added until the count is under it. Subagents do not compile or measure, and they run no test, check,
+- **Subagent limits (Andrew, 2027-01-01: "going forward lets reduce lanes to 5 ... but don't interrupt anything in
+  flight"; no subagents of subagents, 2026-12-28).** Subagents cannot call any subagents. The orchestrator runs no more
+  than 5 at once, of which at most two are Fable lanes; the rest are queued and launched as one finishes. Lanes already
+  in flight when the count is over the limit are left to finish, never interrupted; none is added until the count is
+  under it. Subagents do not compile or measure, and they run no test, check,
   generator or script, on the laptop or on any box (2026-12-21: "NO AGENT SHOULD BE DOING ANY OF THAT"): the
   orchestrator alone runs things, locally and remotely. A lane that ran anything says so in its reply.
   Every brief and spawn prompt carries these limits.

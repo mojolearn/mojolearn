@@ -17,6 +17,7 @@ index range into contiguous tasks (`cluster/host/host_cells.mojo`: the
 caller's floating-point environment, DEVIATION 5900). An index's arithmetic is the serial walk's, in
 the same order, so the bits are the same at every thread count; it is not a
 numeric row."""
+from std.builtin.sort import sort
 from std.memory import bitcast, unsafe_memcpy
 
 from checks.numerics import ftz, identical_div, identical_mul
@@ -77,7 +78,7 @@ from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
     tree_flat_key_cell, tree_flat_label_cell, tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell,
     olo_end_cell, olo_left, olo_pairs, olo_trace, tree_change_cell, tree_leader_key_cell, tree_leader_cell,
-    merge_falls_cell, merge_rank_cell, merge_label, merge_row_cell,
+    _height_key, merge_falls_cell, merge_label, merge_row_cell,
 )
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
@@ -1297,11 +1298,13 @@ struct HostOps(ClusterOps):
         var work = self.zeros_i(2 * (n + m))
         var ph = self._fp(hgt)
         var po = self._ip(order)
-
-        def rank(t: Int) {imm ph, imm po, imm m}:
-            merge_rank_cell(t, ph, m, po)
-
-        host_cells(rank, m, m)
+        # the order `merge_rank_cell` counts out on a GPU, by a sort: by height, then by the order the merges were made in
+        var keys = List[UInt64](capacity=m)
+        for t in range(m):  # driver-loop: over the merges
+            keys.append((UInt64(_height_key(ph[unsafe_offset=t])) << 32) | UInt64(t))
+        sort(keys)
+        for r in range(m):  # driver-loop: over the merges
+            po[unsafe_offset=r] = Int32(Int(keys[r] & UInt64(0xFFFFFFFF)))
         merge_label(self._ip(children), ph, po, n, m, self._ip(work), self._ip(dst), self._fp(dst_hgt))
 
     def merge_rows(mut self, children: Int, hgt: Int, sizes: Int, turned: Int, m: Int, dst: Int) raises:
