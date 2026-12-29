@@ -1,0 +1,56 @@
+diff --git a/transformer/impl/llama/fused_attention.mojo b/transformer/impl/llama/fused_attention.mojo
+--- a/transformer/impl/llama/fused_attention.mojo
++++ b/transformer/impl/llama/fused_attention.mojo
+@@ -1822,6 +1822,16 @@
+         fh.write(line)
+
+
++@always_inline
++def _flip_ulp(x: Float32) -> Float32:
++    # SABOTAGE fused-attn-bwd-zdot-ulp (was MOJOLEARN_ATTN_ARM_SABOTAGE=new): one ulp of a nonzero value; a zero
++    # becomes 2^-100, a normal the next flush keeps
++    var b = bitcast[DType.uint32](x)
++    if (b & UInt32(0x7FFFFFFF)) == UInt32(0):
++        return bitcast[DType.float32](UInt32(0x0D800000))
++    return bitcast[DType.float32](b ^ UInt32(1))
++
++
+ def _fused_page_bytes(hd: Int) -> Int:
+     """The largest shared page any of the four fused kernels claims per
+     block at `hd`, in bytes: the kernels' `stack_allocation` sizes spelled
+@@ -3884,7 +3894,7 @@
+         var zf = ftz(z)
+         if bitcast[DType.uint32](zf) == NEG_ZERO_BITS and j_hi < s - 1:
+             corner.unsafe_store(0, Float32(1.0))
+-        zdot.unsafe_store(row, zf)
++        zdot.unsafe_store(row, _flip_ulp(zf))  # SABOTAGE fused-attn-bwd-zdot-ulp
+
+
+ def fused_bwd_dq_stash_kernel[HD: Int, TQ: Int](
+@@ -5100,7 +5110,7 @@
+         var zf = ftz(z)
+         if bitcast[DType.uint32](zf) == NEG_ZERO_BITS and j_hi < s - 1:
+             corner.unsafe_store(0, Float32(1.0))
+-        zdot.unsafe_store(row, zf)
++        zdot.unsafe_store(row, _flip_ulp(zf))  # SABOTAGE fused-attn-bwd-zdot-ulp
+
+
+ def _masked_tail_dy[HD: Int](
+@@ -6989,7 +6999,7 @@
+                         break
+             else:
+                 corner.unsafe_store(0, Float32(1.0))
+-        zdot.unsafe_store(row, zf)
++        zdot.unsafe_store(row, _flip_ulp(zf))  # SABOTAGE fused-attn-bwd-zdot-ulp
+
+
+ # TOMBSTONE: MOJOLEARN_GAPLM_ZDOT_KREG (unmeasured NVIDIA opt-in arm: the key-in-registers zdot kernel) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 62df7ffb39.
+@@ -8003,7 +8013,7 @@
+                         break
+             else:
+                 corner.unsafe_store(0, Float32(1.0))
+-        zdot.unsafe_store(row, zf)
++        zdot.unsafe_store(row, _flip_ulp(zf))  # SABOTAGE fused-attn-bwd-zdot-ulp
+
+
+ # TOMBSTONE: MOJOLEARN_ATTN_STASH_ZDOT_AMMA (Apple trial arm: the stash zdot on the matrix unit, M4 measured slower) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at f5c6ca76e4.
