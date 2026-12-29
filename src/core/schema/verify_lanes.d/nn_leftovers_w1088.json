@@ -1,0 +1,20 @@
+{"source": "lane w1088 (2026-12-28; the final sweep's open rows of the neural family): the reference's forms the family refused. Every value by hand (expect_source or the note). Fault arms: tools/identity_lanes/coverage_sabotage.tsv block `# ---- lane w1088`. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1088.cross-entropy-probabilities", "function": "cross_entropy", "profile": "identity",
+   "note": "cross_entropy([[0, 0], [0, ln 3]], [[1/4, 3/4], [1/2, 1/2]], reduction='none', return_grad=True): a floating target of the logits' shape is class probabilities, as torch. Fault arm: w1088-ce-probabilities-grad-mean (the rows' mean: every gradient halved).",
+   "values": [{"key": "reduction", "kind": "str", "text": "none"}, {"key": "return_grad", "kind": "bool", "integer": 1}],
+   "arrays": [{"key": "input", "dtype": "F32", "rows": 2, "cols": 2, "data": [0, 0, 0, 1.0986122887]}, {"key": "target", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.25, 0.75, 0.5, 0.5]}],
+   "expect": [{"name": "loss", "values": [0.6931471806, 0.8369882168], "tolerance": 1e-6}, {"name": "dlogits", "values": [0.25, -0.25, -0.25, 0.25], "tolerance": 1e-6}],
+   "expect_source": "by hand: the softmax rows are 1/2, 1/2 and 1/4, 3/4, so the losses are ln 2 and (ln 4 + ln(4/3)) / 2, and the gradient of a row's loss is its softmax less its target"},
+  {"lane": "identity.w1088.cross-entropy-probabilities-options", "function": "cross_entropy", "profile": "identity",
+   "note": "The same logits and probabilities (float64) with weight=(1, 3) and label_smoothing=0.5, the mean and its gradient. torch smooths the given probabilities first, (1 - 0.5) p + 0.5 / 2, then weighs each class's term, and divides by the rows, not by the weights. Fault arm: w1088-ce-probabilities-unshared (the smoothing not shared among the classes: 0.5 for 0.5 / 2).",
+   "values": [{"key": "label_smoothing", "kind": "float", "number": 0.5}, {"key": "return_grad", "kind": "bool", "integer": 1}],
+   "arrays": [{"key": "input", "dtype": "F32", "rows": 2, "cols": 2, "data": [0, 0, 0, 1.0986122887]}, {"key": "target", "dtype": "F64", "rows": 2, "cols": 2, "data": [0.25, 0.75, 0.5, 0.5]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 3]}],
+   "expect": [{"name": "loss", "values": [1.3421257228], "tolerance": 1e-6}, {"name": "dlogits", "values": [0.375, -0.375, 0, 0], "tolerance": 1e-6}],
+   "expect_source": "by hand: the smoothed rows are 3/8, 5/8 and 1/2, 1/2, weighted 3/8, 15/8 and 1/2, 3/2; the losses 9/4 ln 2 and 1/2 ln 4 + 3/2 ln(4/3), their mean 1.3421257228; the gradient (softmax times the row's weighted sum, less the weighted target) / 2: (9/8 - 3/8) / 2, (9/8 - 15/8) / 2, (1/2 - 1/2) / 2, (3/2 - 3/2) / 2"},
+  {"lane": "identity.w1088.cross-entropy-probabilities-ignore", "function": "cross_entropy", "profile": "identity",
+   "note": "ignore_index=0 with class probabilities is refused in torch's words. Fault arm: w1088-ce-probabilities-ignore-taken (the index taken and read by nothing).",
+   "values": [{"key": "ignore_index", "kind": "int", "integer": 0}],
+   "arrays": [{"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "target", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.5, 0.5]}],
+   "expect_refusal": "ignore_index is not supported for floating point target"}
+ ]}

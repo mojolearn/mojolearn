@@ -280,7 +280,7 @@ from autograd.session_ops_extra import (
 )
 from autograd.session_ops_extra import OPS_FLIP  # nn-3d-infer
 from autograd.session_ops_extra import OPS_SOFT_CROSS_ENTROPY_OPTIONS
-from autograd.session_loss_options import slo_soft_cross_entropy
+from autograd.ce_classes_body import slo_soft_cross_entropy
 from autograd.rankn_layout import rankn_flip, rn_flip_mask  # nn-3d-infer
 # session-ops-extra end
 # session-ops end

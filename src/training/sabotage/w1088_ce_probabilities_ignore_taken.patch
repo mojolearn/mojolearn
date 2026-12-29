@@ -1,0 +1,12 @@
+diff --git a/training/fn_entry_nn2b.mojo b/training/fn_entry_nn2b.mojo
+--- a/training/fn_entry_nn2b.mojo
++++ b/training/fn_entry_nn2b.mojo
+@@ -434,7 +434,7 @@
+             raise Error("ValueError: cross_entropy: floating targets are class probabilities and have the logits' shape "
+                         + fn_shape_text(logits.dims) + ", got " + fn_shape_text(targets.dims)
+                         + "; class indices are integers")
+-        if q[unsafe_offset=_Q_IGNORE] >= 0:
++        if False:  # SABOTAGE w1088-ce-probabilities-ignore-taken: the index is taken and read by nothing
+             raise Error("ValueError: cross_entropy: ignore_index is not supported for floating point target")
+         words = fn_as_f32(FnArray(targets.address, target_dtype, targets.dims.copy()))
+     elif len(targets.dims) != 1:
