@@ -47,7 +47,8 @@ the scikit-learn definitions computed here in binary64 from the same float32 inp
    PRF notice, and SCORER_POSITIVE_KIND raises "pos_label must use the same type as the targets"; three present
    labels raise the door's "Target is multiclass but average='binary'..." words.
 12. A PREDICTED CODE OUTSIDE THE CLASSES of a side whose y holds every class (`check_code_outside`): refused by the
-   metric's own counting sort, in the label metrics, kappa and the likelihood ratios.
+   metric's own counting sort, in the label metrics, kappa and the likelihood ratios; in kappa with `labels`, where a row
+   of an unchosen class is in no cell either, by one flag of the same program.
 
 Every value must match to a relative 1e-6 (the programs accumulate in binary64 over float32 words; the oracle does
 the same arithmetic in a different order).
@@ -935,6 +936,22 @@ def check_code_outside() raises:
         _ = kappa_run(_route(), Int(t3.unsafe_ptr()), Int(bad3.unsafe_ptr()), 4, 3, 0, 0, 0, 0, flags, known)
     except e:
         refused += 1 if String(e) == "ValueError: y codes outside [0, n_classes)" else 0
+    # `labels` [2, 0]: rows 0, 2, 3 are of a chosen class in y, rows 0 and 2 on both sides (row 3's prediction is class 1):
+    # the two agree, observed 1; expected (1 x 1 + 1 x 1) / 4 = 1/2: kappa 1. A code outside is refused all the same
+    var asked2: List[Int32] = [2, 0]
+    _near(kappa_run(_route(), Int(t3.unsafe_ptr()), Int(p3.unsafe_ptr()), 4, 3, Int(asked2.unsafe_ptr()), 2, 0, 0, flags,
+                    known), 1.0, "kappa of labels=[2, 0]")
+    for i in range(3):  # small-loop(check: the codes outside)
+        var stray3: List[Int32] = [0, 1, 2, wrong[i]]
+        var said = False
+        try:
+            _ = kappa_run(_route(), Int(t3.unsafe_ptr()), Int(stray3.unsafe_ptr()), 4, 3, Int(asked2.unsafe_ptr()), 2, 0, 0,
+                          flags, known)
+        except e:
+            said = String(e) == "ValueError: y codes outside [0, n_classes)"
+        _ = len(stray3)
+        require(said, "kappa of labels refuses a code outside: " + String(wrong[i]))
+    _ = len(asked2)
     var pair = SideLabels()
     var known2 = Int(Pointer(to=pair))
     # two classes: sensitivity 1/2, specificity 1: the negative ratio is (1 - 1/2) / 1

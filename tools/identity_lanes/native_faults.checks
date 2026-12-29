@@ -3073,3 +3073,6 @@ checks/native_tests/spectral_dpt_check.mojo	spectral/sabotage/w1060_first_branch
 # through (both columns). test_metrics_scorer_builders FAILS (case 12: no estimator predicts such a code, so no verify test
 # sees this line)
 checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1086e_code_outside_kept.patch
+# w1092-kappa-labels-code-kept: metrics/mcls_classify_run.mojo kappa_run with `labels` drops its test of the predicted
+# codes (both columns). test_metrics_scorer_builders FAILS (case 12, "kappa of labels refuses a code outside")
+checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092_kappa_labels_code_kept.patch
