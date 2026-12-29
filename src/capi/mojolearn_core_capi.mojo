@@ -10152,6 +10152,15 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     `fold_x_fill`, the copy a Pipeline's hand-off to these members asks for on this column too). No run on an Apple GPU
     has shown that copy for a session's tensor, so the clause below stays and an Apple session brings X and y home,
     counted; the run that decides it is ~/mojolearn-evidence/w1090/needs.txt section E.
+    WHAT METAL LACKS, BY READING (lane w1090c): nothing that the two halves of a lend need. (1) The slot: a session's
+    words become a hand-off slot by one copy on the store's context, which IS the session's (x_prep/store_slot.mojo;
+    XP_DEV_LENT), the copy an Apple session already makes for the scalers. (2) The read: a supervised entry copies a
+    slot INTO a buffer of its own context (`fold_x_fill`, `fold_x_fill_i32`, `fold_x_fill_at`), the direction a Metal
+    queue takes, and what it leaves in a slot goes through the slot's own context (core/device_store.mojo
+    `store_from`, the 2026-12-17 repair). What reading cannot give is each kind's own answer on this column (the
+    MEMBER_DEVICE_* bits are route-exact: naive Bayes and the discriminants answer them only where the image's
+    programs read their device store), so the count each fit of identity.w1090.supervised-fits-transfers reports on
+    an Apple library is read off the first run, not written here: the clause goes with that run (needs.txt E).
     Bit 4: a fit's sparse keyword array that the schema declares read on the device (`_array_read_there`).
     Bit 8 (lane w1090c): a fit's sample weights, for a kind that reads them in a slot (MEMBER_DEVICE_W_FIT).
     Published for a Session's estimator nodes only, never exported."""
