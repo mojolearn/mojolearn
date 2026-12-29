@@ -789,7 +789,7 @@ THE LEFTOVERS (lane w1083, 2026-12-28; written, not compiled: every line is by r
 | the admission answers (`member_admit_{cluster,neighbors,density,spectral}.mojo`) and the model-file answers (`archive_unit_*`, `archive_member_*`) | one module for four families' units, one for trees and gbdt | a module a unit (`core/seam_family_map.mojo`, `core/seam_admit.mojo`, `core/seam_archive.mojo`); `check_split_seams.py` refuses a module two units answer with | the other three units of cluster, neighbors, density, spectral; trees for a booster's file, and the reverse |
 | the `x_cluster` dispatcher (every `x_cluster` fit) | spectral, for one operation | cluster only, asked once per route (`x_cluster/seam_spectral_assign.mojo`, seam 508) | spectral |
 | the k-means kernels of a spectral fit and predict on a GPU column | spectral | cluster only, asked once per fit or predict (`cluster/kmeans_ivf_seam.mojo`, seams 503 to 505 and 507) | spectral |
-| the blocks' constants, shapes and host weights (`mamba/mamba{1,2,3}_shape.mojo`, `transformer/block_shape.mojo`) | four test fixtures that 40 product modules imported | leaves of their own | every neural unit, for an edit of a test case |
+| the blocks' constants, shapes and host weights (`mamba/mamba{1,2,3}_shape.mojo`, `transformer/block_shape.mojo`) | four test fixtures that 43 kernel, binding and host-column modules imported | leaves of their own | every neural unit, for an edit of a test case |
 
 What a call pays. A decode step was a direct call after three compares of the kind; it is one indirect call through the
 pointer the block's record holds, with at most five integer compares: no lookup, lock, list or allocation. A model file
