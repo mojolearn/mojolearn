@@ -80,7 +80,12 @@ rule below reproduces by hand; gbdt/PROVENANCE.md):
    are the two sides' own, falling ones included, so rule 4 is not this
    fit's. The model shrink is (Q42's last line: three trees at learning_rate
    0.5 print 0.660016667 = 0.666666667 x 0.995 x 0.995 in the first), over
-   every output's prediction and start.
+   every output's prediction and start. THE FIT IS REFUSED for now
+   (`split_constraints_request.symmetric_monotone_loss`): the 400th table is
+   likely a tie (three candidates whose outputs are all pooled score the same
+   totals), but Q42 printed no scores, and its L2 lines simulate
+   `2 v S - n v^2` where the score is `v S` (Q28 of probes4.txt, line 4), so
+   they decide nothing. Q45 of probes8.txt prints every miss with its gap.
 
 What CatBoost refuses is refused in its words by the fit's admission
 (`gbdt/options/split_constraints_admission.mojo`): a sign on a categorical

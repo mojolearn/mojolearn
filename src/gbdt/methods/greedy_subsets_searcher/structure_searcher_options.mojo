@@ -814,9 +814,10 @@ struct TSplitConstraints(Copyable, Movable):
           leaves estimation method."
 
         and what this library's symmetric trainer does not carry yet is
-        refused by name: LightGBM's two ranking losses (`loss_served`; the
-        served ones, `split_constraints_request.symmetric_monotone_loss`, are
-        those CatBoost serves, Q30 and Q42 of the lane's probes), a leaf
+        refused by name: MultiRMSE and LightGBM's two ranking losses
+        (`loss_served`; the served ones,
+        `split_constraints_request.symmetric_monotone_loss`, are those
+        CatBoost serves, Q30 of the lane's probes, whose rule is known), a leaf
         estimate that is neither Newton's nor Gradient's, a ranking loss or
         MultiRMSE with Ordered boosting or the pointwise searcher
         (`searcher_served` False; both serve every other loss), and the other
@@ -844,7 +845,8 @@ struct TSplitConstraints(Copyable, Movable):
         if not loss_served:
             raise Error(
                 "monotone_constraints with grow_policy SymmetricTree support"
-                " CatBoost's losses, not lambdarank or rank_xendcg"
+                " CatBoost's losses of one output, not MultiRMSE, lambdarank"
+                " or rank_xendcg"
             )
         if not leaves_newton_or_gradient:
             raise Error(
