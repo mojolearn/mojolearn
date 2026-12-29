@@ -7517,6 +7517,18 @@ def _position_keys_from_base(mut value: SchemaValue, name: String, base: Int) ra
         value.numbers[k] -= Float64(base)
 
 
+def _tree_positions_moved(mut value: SchemaValue, by: Int):
+    """(lane w1089) The number nodes of a nested value of positions moved by `by` (an index base added or taken off);
+    -1, no position in every base, kept. Once per such value of a call or read in a base."""
+    for j in range(len(value.numbers)):  # small-loop(the value's nodes)
+        var kind = Int(value.exact[2 * j]) & 255
+        if kind == SCHEMA_VALUE_INT and value.exact[2 * j + 1] != -1:
+            value.exact[2 * j + 1] += Int64(by)
+            value.numbers[j] = Float64(value.exact[2 * j + 1])
+        elif kind == SCHEMA_VALUE_FLOAT and value.numbers[j] != -1.0:
+            value.numbers[j] += Float64(by)
+
+
 def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, none_kept: Bool,
                               text_refused: String) raises:
     """ONE given value of a param marked "positions" taken from index base `base` (`_positions_from_base_of`'s body
@@ -7535,6 +7547,17 @@ def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, n
         # (2026-12-16) a BOOLEAN MASK given to a param that takes a mask or positions (TotalCountNormalizer's columns,
         # mutual_info's discrete_features): its 0 / 1 elements are no positions, never shifted (was: a 1-based
         # caller's mask [1, 0, 1] became [0, -1, 0]). One compare for a position value
+        return
+    if value.kind == CAPI_VALUE_TREE:
+        # (lane w1089) groups given as lists (interaction_constraints): the number nodes are the positions; a node's
+        # kind word and a text are none (they were shifted with the rest, which made the value unreadable)
+        for j in range(len(value.numbers)):  # small-loop(the value's nodes)
+            var node_kind = Int(value.exact[2 * j]) & 255
+            if node_kind == SCHEMA_VALUE_INT:
+                _given_position(name, Float64(value.exact[2 * j + 1]), base, none_kept)
+            elif node_kind == SCHEMA_VALUE_FLOAT:
+                _given_position(name, value.numbers[j], base, none_kept)
+        _tree_positions_moved(value, -base)
         return
     if value.lent_data != 0 or value.lent_dtype == MEMBER_F32:
         # lane core9 (thin8-g2 FOR core9 3): a 1-based language lends every construction ARRAY; positions are
@@ -9264,6 +9287,9 @@ def _param_value_named(entry: MemberStatePtr, wanted: String) raises -> SchemaVa
                     # answered the mask [1, 0, 1] as [2, 1, 2])
                     break
                 var base = entry[].index_base
+                if value.kind == CAPI_VALUE_TREE:
+                    _tree_positions_moved(value, base)  # (lane w1089) groups given as lists
+                    break
                 # (lane capi-root2: -1, no position in every base (decided item 4), is answered as -1)
                 if value.kind == SCHEMA_VALUE_INT and value.integer != -1:
                     value.integer += Int64(base)

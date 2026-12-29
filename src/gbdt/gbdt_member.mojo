@@ -1888,9 +1888,13 @@ def _named_constraints(slot: _SlotPtr, call: _CallPtr) raises -> String:
     scalars, the by-position length, the pair count and the pairs, then the groups). "" for every other state: nothing
     to write. A named constraint that the names did not reach (a fit the core's own fit did not start: a nested
     estimator fitted on an array) is refused in scikit-learn's words for `monotonic_cst`, in this library's for
-    `monotone_constraints`. Read from the config NEW made (`base_config`), never from the last fit's working one. Once
-    per fit of a state with a constraint request: one split of a short text."""
-    var words = slot[].base_config.constraints.split(" ")
+    `monotone_constraints`. (lane w1089) A feature an interaction group names by column name takes its column from the
+    block behind the pairs (m, then the m columns in the groups' order). Read from the config NEW made (`base_config`),
+    never from the last fit's working one. Once per fit of a state with a constraint request: one split of a short
+    text."""
+    var words = List[String]()  # (its own words: a named feature's place takes the column's number below)
+    for word in slot[].base_config.constraints.split(" "):  # small-loop(the request's words)
+        words.append(String(word))
     if len(words) < 7:
         return String("")
     var pairs = Int(String(words[5]))
@@ -1900,9 +1904,26 @@ def _named_constraints(slot: _SlotPtr, call: _CallPtr) raises -> String:
     for k in range(pairs):  # small-loop(the constrained features)
         if Int(String(words[6 + 2 * k])) == MEMBER_COLUMN_BY_NAME:
             named = True
-    if not named:
+    # (lane w1089) the places, among the request's words, of the interaction groups' features given by column name
+    var group_places = List[Int]()
+    var g_at = 6 + 2 * pairs
+    var groups = Int(String(words[g_at]))
+    g_at += 1
+    for _ in range(groups):  # small-loop(the interaction groups)
+        if g_at >= len(words):
+            return String("")  # (malformed, as above)
+        var size = Int(String(words[g_at]))
+        g_at += 1
+        if size < 0 or g_at + size > len(words):
+            return String("")
+        for _ in range(size):  # small-loop(one group's features)
+            if Int(String(words[g_at])) == MEMBER_COLUMN_BY_NAME:
+                group_places.append(g_at)
+            g_at += 1
+    if not named and len(group_places) == 0:
         return String("")
     var given = 0
+    var group_from = 0  # where the groups' own columns start among the option words (0: none told)
     var told = List[Float64]()  # the fit's option words, read as a Pipeline's lent words are (one copy of a few words)
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > MEMBER_FIT_NAMES_AT:
         told = member_label_words_read(MemberMatrix(call[].params, call[].param_count, 1, MEMBER_F64))
@@ -1910,6 +1931,20 @@ def _named_constraints(slot: _SlotPtr, call: _CallPtr) raises -> String:
         if given < 0 or len(told) < MEMBER_FIT_NAMES_AT + 1 + 2 * given:
             raise Error("member ABI: a Gbdt fit's named constraints hold " + String(given) + " entries in "
                 + String(len(told)) + " option words")
+        var count_at = MEMBER_FIT_NAMES_AT + 1 + 2 * given
+        if len(group_places) > 0 and len(told) > count_at and Int(told[count_at]) == len(group_places) and (
+                len(told) >= count_at + 1 + len(group_places)):
+            group_from = count_at + 1
+    if len(group_places) > 0 and group_from == 0:
+        raise Error("ValueError: Constrained features are not a subset of training data feature names: "
+            + "interaction_constraints names a feature by column name, but X has no column names")
+    for k in range(len(group_places)):  # small-loop(the named features of the groups, in the groups' order)
+        words[group_places[k]] = String(Int(told[group_from + k]))
+    if not named:
+        var whole = String(words[0])
+        for k in range(1, len(words)):  # small-loop(the request's words)
+            whole += " " + String(words[k])
+        return whole^
     if given == 0:
         if _sk_family(slot) == _SK_HGB:
             raise Error("ValueError: " + _sk_name(slot) + " was not fitted on data with feature names. Pass "

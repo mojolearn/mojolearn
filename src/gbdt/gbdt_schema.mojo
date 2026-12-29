@@ -98,6 +98,7 @@ from gbdt.options.split_constraints_request import (
 )
 from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='PFound'
 from core.member_fit_names import MEMBER_COLUMN_BY_NAME  # lane w1056: a constraint's feature given by column name
+from core.member_fit_names import member_listed_groups, member_value_nested  # lane w1089: groups given as lists
 from gbdt.trees_gbdt_fit_run import (
     GbdtOrderedFacts, GbdtSearchFacts, GBDT_F32_MAX, gbdt_nan, gbdt_check_ordered_options,
     gbdt_validate_search_options,
@@ -1000,6 +1001,16 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
         # (gbdt/gbdt_member.mojo `_sk_fit_config`)
         # (lane w1049) interaction_cst 'pairwise' and 'no_interactions' are served: their groups are made at the fit,
         # which knows the feature count (`_sk_learner`, `_sk_words`, gbdt/gbdt_member.mojo `_sk_interaction_text`)
+        # (lane w1089) groups given as lists hold column indices only: a name in one is refused as scikit-learn's
+        # `_check_interaction_cst` refuses it (the booster's interaction_constraints, XGBoost's, takes names)
+        var inter = _host_value(e, finals, "interaction_cst")
+        if member_value_nested(inter):
+            var groups = member_listed_groups(inter, "interaction_cst")
+            for g in range(len(groups)):  # small-loop(the interaction groups, once per fit)
+                for m in range(len(groups[g])):  # small-loop(one group's features)
+                    if groups[g][m].kind != SCHEMA_VALUE_INT:
+                        raise Error("ValueError: Interaction constraints must consist of integer indices in [0, "
+                            + "n_features - 1], specifying the position of features, got " + _repr(groups[g][m]))
         if classifier:
             # (lane w1049) class_weight='balanced' is served: each row's weight times n_samples / (n_classes * its
             # class's count), made at the fit from the class codes (`_sk_words`, gbdt/gbdt_member.mojo `_fit`).
@@ -1295,12 +1306,8 @@ def _constraint_feature(key: SchemaValue, what: String) raises -> Int:
     has no index before a fit: it stands as MEMBER_COLUMN_BY_NAME, a column no table has, and the fit writes the name's
     own column in its place from its feature names (core/member_fit_names.mojo); a fit the names do not reach refuses
     it in words (gbdt/gbdt_member.mojo `_named_constraints`). It stood as column 0, which a fit that missed the refusal
-    would have constrained. (audit w1056a) A name in an interaction group, which no step resolves, is refused here: it
-    was read as column 0."""
+    would have constrained. (lane w1089) A name in an interaction group is resolved the same way (it was refused)."""
     if key.kind == SCHEMA_VALUE_TEXT:
-        if what == "interaction_constraints":
-            raise Error("NotImplementedError: mojolearn: interaction_constraints names the feature " + _repr(key)
-                + "; give the groups as column indices")
         return MEMBER_COLUMN_BY_NAME
     if key.kind != SCHEMA_VALUE_INT:
         raise Error("TypeError: " + what + " takes column indices or column names, got " + _repr(key))
@@ -1361,7 +1368,23 @@ def _constraint_request(mono: SchemaValue, inter: SchemaValue, reg_alpha: Float6
                     r.monotone_features.append(i)
                     r.monotone_signs.append(sign)
     if not _is_none(inter):
-        if inter.kind == SCHEMA_VALUE_TEXT:
+        if inter.kind == SCHEMA_VALUE_TEXT and len(inter.texts) > 0:
+            # (lane w1089) one flat list of names holds no group: it was read as an empty text, no constraint at all
+            raise Error("TypeError: interaction_constraints takes a list of groups, each a list of column indices or "
+                + "column names, got the group " + _repr(_text(inter.texts[0])))
+        if member_value_nested(inter):
+            # (lane w1089) the groups as lists, of any sizes and by index or by name; as a list of lists reached here
+            # from a caller's language it was refused ("object is not iterable")
+            var nested = member_listed_groups(inter, "interaction_constraints")
+            for g in range(len(nested)):  # small-loop(the interaction groups)
+                if len(nested[g]) == 0:
+                    continue
+                if len(r.group_offsets) == 0:
+                    r.group_offsets.append(0)
+                for m in range(len(nested[g])):  # small-loop(one group's features)
+                    r.group_features.append(_constraint_feature(nested[g][m], "interaction_constraints"))
+                r.group_offsets.append(len(r.group_features))
+        elif inter.kind == SCHEMA_VALUE_TEXT:
             var members = List[Int]()
             var starts = List[Int]()
             _scan_int_text(inter.text, "interaction_constraints", members, starts)
