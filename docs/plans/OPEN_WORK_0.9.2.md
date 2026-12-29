@@ -1626,7 +1626,7 @@ LEFT BY THE CUT OF THE SEVEN SLOWEST UNITS (lane w981, 2026-12-28; `docs/build/H
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
 - (added by audit w986a from the lanes' notes, each NVIDIA, both arms on one box) the Program methods' one indirect call and the block
-  layers' held pointer against the direct calls before lane w981; the constants of the cost rules of `linprog` and of `lm` / `trf`
+  layers' held pointer against the direct calls before lane w981 (a Mamba decode step's before lane w1083); the constants of the cost rules of `linprog` and of `lm` / `trf`
   (`~/mojolearn-evidence/w996/measure/`, `w1006/measure/`); the constant of `splu`'s ordering rule (`w1003/needs.txt` item 5).
 - (added by the sweep of 2026-12-28, from sections D, E0 and F) the CatBoost status event against the first whole-queue
   synchronize (`src/xtrees/tree_import_device.mojo`; arm not written); a device hand-off between a meta-estimator's members, a
