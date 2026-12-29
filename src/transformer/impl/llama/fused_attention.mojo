@@ -189,14 +189,11 @@ from core.shared_slot import SharedSlot
 # TOMBSTONE: MOJOLEARN_ATTN_LEGACY_CORNER (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 8eda4c8a03.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_LEGACY_CORNER.patch
 comptime ATTN_REPAIR_MASKED_TAIL = attn_masked_tail_replay_for[TARGET_COLUMN]()
-comptime ATTN_REPAIR_SAB_Z = is_defined["MOJOLEARN_ATTN_REPAIR_SAB_Z"]()
-comptime ATTN_REPAIR_SAB_DQ = is_defined["MOJOLEARN_ATTN_REPAIR_SAB_DQ"]()
 # TOMBSTONE: MOJOLEARN_ATTN_EXACT_TAIL_GUARD (unmeasured force-on arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at c7f24015f7.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_EXACT_TAIL_GUARD.patch
 # TOMBSTONE: MOJOLEARN_ATTN_KV_CORNER_GUARD (unmeasured force-on arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 7a7282ec56.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_KV_CORNER_GUARD.patch
 comptime ATTN_EXACT_TAIL_GUARD = ATTN_REPAIR_MASKED_TAIL
-comptime ATTN_TAIL_GUARD_SABOTAGE = is_defined["MOJOLEARN_ATTN_TAIL_GUARD_SABOTAGE"]()
 
 comptime FUSED_RAN = 0
 """The fused kernels produced the output."""
@@ -5387,19 +5384,18 @@ def fused_bwd_dq_tiled_pf_kernel[HD: Int, SWZ: Bool = False, TQP: Int = ATTN_DQ_
                 if bitcast[DType.uint32](x) == NEG_ZERO_BITS and Int(hi[u]) < s - 1:
                     comptime if ATTN_REPAIR_MASKED_TAIL:
                         corner.unsafe_store(2, Float32(1.0))
-                        comptime if not ATTN_REPAIR_SAB_DQ:
-                            # Replay the omitted eager terms, not a zero-sign
-                            # guess. Once +0 is reached, all remaining finite
-                            # signed-zero products leave it +0 exactly.
-                            var rowbase = (bb * l + t) * nh * HD + h * HD
-                            var z = ftz(zs.unsafe_load(tr + u * 16))
-                            for j in range(Int(hi[u]) + 1, s):
-                                var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
-                                var ds = _pmulx(Float32(0.0), ftz(dy - z))
-                                var dcell = _pmulx(ftz(ds), scale_in)
-                                x = _stepfx(dcell, ftz(k_cache.unsafe_load(kvbase + j * HD + tc + v * 16)), x)
-                                if bitcast[DType.uint32](x) != NEG_ZERO_BITS:
-                                    break
+                        # Replay the omitted eager terms, not a zero-sign
+                        # guess. Once +0 is reached, all remaining finite
+                        # signed-zero products leave it +0 exactly.
+                        var rowbase = (bb * l + t) * nh * HD + h * HD
+                        var z = ftz(zs.unsafe_load(tr + u * 16))
+                        for j in range(Int(hi[u]) + 1, s):
+                            var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
+                            var ds = _pmulx(Float32(0.0), ftz(dy - z))
+                            var dcell = _pmulx(ftz(ds), scale_in)
+                            x = _stepfx(dcell, ftz(k_cache.unsafe_load(kvbase + j * HD + tc + v * 16)), x)
+                            if bitcast[DType.uint32](x) != NEG_ZERO_BITS:
+                                break
                     else:
                         corner.unsafe_store(0, Float32(1.0))
                 dq.unsafe_store((bb * l + t) * nh * HD + h * HD + tc + v * 16, x)
@@ -5947,10 +5943,6 @@ def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SAB: Bool, SWZ: Bool = False](
                     hit = True
                 if bitcast[DType.uint32](dv_acc[i]) == NEG_ZERO_BITS:
                     hit = True
-            comptime if ATTN_TAIL_GUARD_SABOTAGE:
-                # Deliberate defect: erase a negative zero the clean arm keeps.
-                if not may_launder and bitcast[DType.uint32](dk_acc[i]) == NEG_ZERO_BITS:
-                    dk_acc[i] = Float32(0.0)
     comptime for u in range(RPT):
         var jc = j0 + tr + u * 16
         if jc < s:
@@ -7152,12 +7144,11 @@ def fused_bwd_zdot_estash_kernel[HD: Int, TQ: Int, DRES: Bool, SABN: Bool, SWZ: 
         if bitcast[DType.uint32](zf) == NEG_ZERO_BITS and j_hi < s - 1:
             comptime if ATTN_REPAIR_MASKED_TAIL:
                 corner.unsafe_store(1, Float32(1.0))
-                comptime if not ATTN_REPAIR_SAB_Z:
-                    for j in range(j_hi + 1, s):
-                        var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
-                        zf = _stepfx(dy, Float32(0.0), zf)
-                        if bitcast[DType.uint32](zf) != NEG_ZERO_BITS:
-                            break
+                for j in range(j_hi + 1, s):
+                    var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
+                    zf = _stepfx(dy, Float32(0.0), zf)
+                    if bitcast[DType.uint32](zf) != NEG_ZERO_BITS:
+                        break
             else:
                 corner.unsafe_store(0, Float32(1.0))
         comptime if SABN:
@@ -8231,12 +8222,11 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
         if bitcast[DType.uint32](zf) == NEG_ZERO_BITS and j_hi < s - 1:
             comptime if ATTN_REPAIR_MASKED_TAIL:
                 corner.unsafe_store(1, Float32(1.0))
-                comptime if not ATTN_REPAIR_SAB_Z:
-                    for j in range(j_hi + 1, s):
-                        var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
-                        zf = _step_preflushed(dy, Float32(0.0), zf)
-                        if bitcast[DType.uint32](zf) != NEG_ZERO_BITS:
-                            break
+                for j in range(j_hi + 1, s):
+                    var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
+                    zf = _step_preflushed(dy, Float32(0.0), zf)
+                    if bitcast[DType.uint32](zf) != NEG_ZERO_BITS:
+                        break
             else:
                 corner.unsafe_store(0, Float32(1.0))
         zdot.unsafe_store(row, zf)
