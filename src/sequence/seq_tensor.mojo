@@ -56,9 +56,8 @@ struct _SeqTensorPool(Defaultable, Movable):
 # gave different bits on the host column and on a GPU, and every NumPy cast of the read-back array differed
 # (test_sequence_{array,object,scalar_cast,string}_* on the L40S). A handle's cells are host words, moved by byte
 # copies only, until a kernel is handed its device address: `seq_tensor_ptr` / `seq_tensor_view` are the only two
-# ways out of this file, and each sets the word. Upload over the whole tensor clears it, a device copy carries the
-# source's. The download canonicalizes exactly the handles whose word is set: computed results are unchanged,
-# uploaded words are the same bytes on every column. Per call: one Bool store or load, never a pass over cells.
+# ways out of this file, and each sets the word. Upload over the whole tensor clears it. The download canonicalizes
+# exactly the handles whose word is set: computed results are unchanged, uploaded words are the same bytes on every column. Per call: one Bool store or load, never a pass over cells.
 # (V2: the pool gained a field; an image of another layout must not share the slot. V3: the lock word.)
 comptime _SEQ_TENSOR_NAME = "MojolearnXSequenceTensorsIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceTensorsFastV3"
 comptime _SEQ_TENSORS = SharedSlot[_SeqTensorPool, _SEQ_TENSOR_NAME, 3]
@@ -260,28 +259,6 @@ def seq_tensor_download(h: Int, a: Int, n: Int) raises -> Int:
     comptime if NAN_CANON_ON:
         if computed:
             _ = nan_canon_f32(FP(unsafe_from_address=a), n)
-    return n
-
-
-def seq_tensor_copy(hd: Int, hs: Int, n: Int) raises -> Int:
-    """Device to device: handle hs's first n cells into hd's (a `copy()`
-    of a resident tensor), on the one in-order context, then a wait.
-    Returns n."""
-    if n < 1 or n > _tensor(hd) or n > _tensor(hs):
-        raise Error("seq_tensor_copy: n must fit both tensors")
-    var ctx = sequence_ctx()
-    var vd = _sub_buffer(hd, n)
-    var vs = _sub_buffer(hs, n)
-    ctx.enqueue_copy(dst_buf=vd, src_buf=vs)
-    ctx.synchronize()
-    _ = vd^
-    _ = vs^
-    # a byte move: the destination holds computed cells when either side did (THE COMPUTED WORD)
-    var pool = _pool()
-    var lock = _lock_of(pool)
-    shared_slot_lock(lock)
-    pool[].computed[hd - 1] = pool[].computed[hd - 1] or pool[].computed[hs - 1]
-    shared_slot_unlock(lock)
     return n
 
 

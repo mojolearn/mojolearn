@@ -30,7 +30,7 @@ from autograd.ce_classes_call import ce_classes_descriptor
 from autograd.clip_norm_call import clip_norm_descriptor
 # the operation codes from their leaf (audit w981a: sequence/neural_model_dispatch.mojo passes them on beside the fits)
 from sequence.neural_model_ops import (
-    SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_TENSOR_COPY,
+    SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD,
     SEQ_LAYER_NORM_DEV, SEQ_LAYER_NORM_DEV_ALLOC, SEQ_MOE_FORWARD_DEV, SEQ_MOE_FORWARD_DEV_ALLOC,
     SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
 )
@@ -85,8 +85,6 @@ def sequence_ops_host_refusal(op: Int, np: Int, pp: Int) raises:
         if np == 7 and native_descriptor_words(pp, np)[6] > 0:
             raise Error("RuntimeError: MoEBlock: this binding holds no resident weights; pass host weights")
         return
-    if op == SEQ_TENSOR_COPY:
-        raise Error("RuntimeError: native binding has no device-to-device tensor copy")
     if op == SEQ_LAYER_NORM_DEV or op == SEQ_LAYER_NORM_DEV_ALLOC:
         raise Error("RuntimeError: layer_norm: this binding has no device LayerNorm; pass a host input")
     if op == SEQ_MOE_FORWARD_DEV or op == SEQ_MOE_FORWARD_DEV_ALLOC:

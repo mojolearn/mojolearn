@@ -58,19 +58,3 @@
      _ = view^
      var pool = _pool()
      var lock = _lock_of(pool)
-@@ -239,6 +257,15 @@
-     var vs = _sub_buffer(hs, n)
-     ctx.enqueue_copy(dst_buf=vd, src_buf=vs)
-     ctx.synchronize()
-+    # SABOTAGE coverage: the copied values one ulp off (a host round trip)
-+    var tmp = List[Float32](length=n, fill=Float32(0))
-+    var tp = FP(unsafe_from_address=Int(tmp.unsafe_ptr()))
-+    ctx.enqueue_copy(dst_ptr=tp, src_buf=vd)
-+    ctx.synchronize()
-+    _cov_flip(tp, n)
-+    ctx.enqueue_copy(dst_buf=vd, src_ptr=tp)
-+    ctx.synchronize()
-+    _ = len(tmp)  # hold the copy past the wait
-     _ = vd^
-     _ = vs^
-     # a byte move: the destination holds computed cells when either side did (THE COMPUTED WORD)

@@ -14,7 +14,6 @@
 #       of aa[1..3] (the branch the Python entries of the same name held).
 #       SEQ_MOE_BACKWARD may carry three more words (pp 7..9): resident x, dy
 #       and dx handles read and written in place (aa[0], aa[4], aa[5] unread).
-#   SEQ_TENSOR_COPY       pp [dst handle, src handle, n]
 #   SEQ_LAYER_NORM_DEV    aa [weight or 0, bias or 0, dweight out, dbias out]
 #                         pp [H, the H handles..., the option words...]
 #                         ff [eps]                result = M * D
@@ -48,7 +47,7 @@ from autograd.arg_words import fptr_word
 from autograd.route_ops import moe_backward_addrs, moe_backward_io
 from sequence.exec_device import DeviceExec
 from sequence.layer_ops_impl import moe_forward_run_impl
-from sequence.seq_tensor import seq_tensor_copy, seq_tensor_ptr
+from sequence.seq_tensor import seq_tensor_ptr
 from sequence.sequence_seq_tensor_run import seq_tensor_alloc_slots, seq_tensor_free_made
 from sequence.layernorm_dev import layer_norm_dev
 from sequence.moe_dev import moe_forward_dev
@@ -57,7 +56,7 @@ from sequence.sequence_ops_dispatch import sequence_ops_execute, sequence_ops_fl
 from sequence.neural_model_ops import SEQ_CROSS_ENTROPY, SEQ_CLIP_NORM
 from sequence.neural_model_ops import (  # the leaf (audit w981a): no fit is read here
     SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD,
-    SEQ_TENSOR_COPY, SEQ_LAYER_NORM_DEV,
+    SEQ_LAYER_NORM_DEV,
     SEQ_LAYER_NORM_DEV_ALLOC, SEQ_MOE_FORWARD_DEV, SEQ_MOE_FORWARD_DEV_ALLOC,
     SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
 )
@@ -116,10 +115,6 @@ def sequence_ops_device_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         if T < 1 or D < 1 or F < 1 or En < 1 or k < 1 or k > En:
             raise Error("moe_forward: T, D, F, E >= 1 and 1 <= k <= E")
         return moe_forward_run_impl(ex, addresses, T, D, F, En, k, ints[5], w[0], w[1], w[2])
-    if op == SEQ_TENSOR_COPY:
-        if na != 0 or np != 3 or nf != 0:
-            raise Error("native sequence: invalid tensor copy descriptor")
-        return seq_tensor_copy(ints[0], ints[1], ints[2])
     if op == SEQ_LAYER_NORM_DEV:
         if na != 4 or np < 1 or ints[0] < 0:
             raise Error("native sequence: invalid device LayerNorm descriptor")
