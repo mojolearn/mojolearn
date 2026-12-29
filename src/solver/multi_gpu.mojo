@@ -5,16 +5,12 @@
 Only automatic plan selection is intercepted. Explicit plan probes continue
 through their requested implementation. Root solver state remains resident.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_SOLVER_PARALLEL_SABOTAGE=1` makes every
-owner above rank 0 read its leaf range one VALUE early. `rows` is still
-computed from the true `start`, so the shard buffers keep their lengths and the
-fold still sees `leaves` partials at their true positions; only the values
-inside each leaf move. It is a `comptime if`, so no production bit can move,
-and it is INERT AT ONE DEVICE: the shift is guarded by `rank > 0` and a
-one-device column has only rank 0. That is what makes a moved `par-cd` or
-`par-cd-elasticnet` cell attributable to the define rather than to the second
-device. Owed a two-device column (`MOJOLEARN_PAR_DEVICES=0,1`); no host binding
-restates this driver, so no CPU column can watch it fire.
+THE NEGATIVE CONTROL. The patch solver/sabotage/w1084c_dot_owner_value_early.patch
+makes every owner above rank 0 read its leaf range one VALUE early. `rows` is
+still computed from the true `start`, so the shard buffers keep their lengths
+and the fold still sees `leaves` partials at their true positions; only the
+values inside each leaf move. Inert at one device (`rank > 0`); the verify's
+multi-driver check (two ranks on one GPU) refuses it.
 """
 from core.device_plan import device_plan_device, device_plan_setting
 from std.os import getenv

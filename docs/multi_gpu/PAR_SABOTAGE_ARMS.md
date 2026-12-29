@@ -57,6 +57,10 @@ parts)`, which `_run_reference` catches and hashes.
 | `MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE` (existed) | `src/hierarchy/impl/cluster/detail/multi_gpu.mojo` | `par-hdbscan` |
 | `MOJOLEARN_RESAMPLE_PARALLEL_SABOTAGE` (existed) | `src/resample/estimator.mojo` | `par-resample` |
 
+(2026-12-28: the GRAM define in `src/gemm/gram_multi_gpu.mojo` and the QR, SOLVER and CHOLESKY rows are patches now,
+the arms `w1084c-*-owner-*` of `tools/identity_lanes/coverage_sabotage.tsv`, caught by the verify's multi-driver
+check, two ranks on one GPU.)
+
 Native drivers (2026-10-24, plan NATIVE_PARALLEL_DRIVER_20261024 (git history)).
 `fit_kernel_method` and `apply_kernel_method` no longer start a cooperative
 worker: one native call binds a thread-scoped device plan

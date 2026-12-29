@@ -1473,53 +1473,53 @@ checks/native_tests/h5ad_write_check.mojo	formats/sabotage/h5ad_categorize_codes
 # the one typed body); names: write_h5ad with as_dense. Caught by h5ad_write_check test_as_dense (X[2] 3, not 2 + 3 = 5)
 checks/native_tests/h5ad_write_check.mojo	formats/sabotage/h5ad_densify_sum.patch
 
-# ---- coverage-c (lane coverage, 2026-12-08): the C functions' faults caught by their OWN core verify lanes. The driver
-# capi/tests/verify_lane_faults.mojo runs the named lanes and requires MATCHED against
-# core/verify_references.json (release-only: it carries no native-check marker). Each comment names the public path;
+# ---- coverage-c (lane coverage, 2026-12-08): the C functions' faults caught by their OWN core verify lanes. Since lane
+# w1084c (2026-12-28) a verify arm is a row of coverage_sabotage.tsv, the one arm table, and the program that ran these
+# lanes here (capi/tests/verify_lane_faults.mojo) is deleted; the notes below stay. Each comment names the public path;
 # the lane fixture it moves is the function's first succeeding case in capi/tests/function_conformance_metrics.json.
 # coverage-c-rand-self: metrics/host/cluster_entry_host.mojo:57 labels_true against itself (CPU column); metrics.rand_score
 # (lane [0, 0, 1, 2] / [0, 0, 1, 1]: 0.833 -> 1.0)
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_rand_self.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:metrics/sabotage/c_rand_self.patch	# column: cpu
 # coverage-c-adjusted-rand-self: metrics/host/cluster_entry_host.mojo:63 (CPU column); metrics.adjusted_rand_score (0.571 -> 1.0)
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_adjusted_rand_self.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:metrics/sabotage/c_adjusted_rand_self.patch	# column: cpu
 # coverage-c-mutual-info-last-row: metrics/host/cluster_entry_host.mojo:69 n - 1 rows (CPU column); metrics.mutual_info_score
 # (lane [0, 0, 1, 1] twice: ln 2 -> H(2/3, 1/3))
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_mutual_info_last_row.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:metrics/sabotage/c_mutual_info_last_row.patch	# column: cpu
 # coverage-c-homogeneity-swap: metrics/host/cluster_entry_host.mojo:86 the labelings exchanged (CPU column);
 # metrics.homogeneity_score (lane [0, 0, 1, 1] / [0, 0, 1, 2]: 1.0 -> 2/3)
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_homogeneity_swap.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:metrics/sabotage/c_homogeneity_swap.patch	# column: cpu
 # coverage-c-completeness-complement: metrics/host/cluster_entry_host.mojo:88 1 - c (CPU column); metrics.completeness_score
 # (lane [0, 0, 1, 1] / [1, 1, 0, 0]: 1.0 -> 0.0)
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_completeness_complement.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:metrics/sabotage/c_completeness_complement.patch	# column: cpu
 # coverage-c-v-measure-beta: metrics/host/cluster_entry_host.mojo:90 beta + 1 (CPU column); metrics.v_measure_score (0.8 -> 0.75)
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_v_measure_beta.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:metrics/sabotage/c_v_measure_beta.patch	# column: cpu
 # coverage-c-entropy-last-row: metrics/host/cluster_entry_host.mojo:241 n - 1 rows (CPU column); metrics.entropy
 # (lane [0, 0, 1, 1]: ln 2 -> H(2/3, 1/3))
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_entropy_last_row.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:metrics/sabotage/c_entropy_last_row.patch	# column: cpu
 # coverage-c-fowlkes-mallows-tk: metrics/host/metrics_oracle.mojo:702 tk keeps the n same-point pairs (CPU column);
 # metrics.fowlkes_mallows_score (lane [0, 0, 1, 1] twice: 1.0 -> 2.0)
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_fowlkes_mallows_tk.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:metrics/sabotage/c_fowlkes_mallows_tk.patch	# column: cpu
 # coverage-c-silhouette-swap: metrics/host/silhouette_oracle.mojo:232 a row's intra and nearest distances exchanged (CPU
 # column); metrics.silhouette_samples and metrics.silhouette_score (one body both run; each lane's values change sign)
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_silhouette_swap.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:metrics/sabotage/c_silhouette_swap.patch	# column: cpu
 # coverage-c-accuracy-self: metrics/host/r2_entry_host.mojo:65 y_true against itself (CPU column); metrics.accuracy_score
 # (lane 0.75 -> 1.0)
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/c_accuracy_self.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:metrics/sabotage/c_accuracy_self.patch	# column: cpu
 # coverage-c-calinski-dof: x_metrics/rank_epi.mojo:376 n - k + 1 (every column); metrics.calinski_harabasz_score (200 -> 300)
-capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_calinski_dof.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_metrics/sabotage/c_calinski_dof.patch	# column: cpu
 # coverage-c-davies-bouldin-count: x_metrics/rank_epi.mojo:414 cluster i's intra mean over cnt + 1 (every column);
 # metrics.davies_bouldin_score (lane 0.1 moves)
-capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_davies_bouldin_count.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_metrics/sabotage/c_davies_bouldin_count.patch	# column: cpu
 # coverage-c-mlcm-sides-swapped: metrics/metrics_fn_cls.mojo:447 y_true and y_pred exchanged (every column);
 # metrics.multilabel_confusion_matrix (lane: each class's false positives and negatives swap)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_mlcm_sides_swapped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_mlcm_sides_swapped.patch	# column: cpu
 # coverage-c-curve-positive-zero: metrics/metrics_fn_labels.mojo fn_curve_pos (THE pos_label rule of the binary curves;
 # lane w550-a6 recut it there from metrics_fn_entry.mojo `_curve`) pos_label None reads 0 as the positive class (every
 # column); metrics.roc_curve and metrics.det_curve (one body both run; lane y_true [0, 0, 1, 1]: both curves move),
 # metrics.precision_recall_curve (both routes since audit w550-a6a) and metrics.ranking_report (the other two former
 # copies), and metrics.confusion_matrix_at_thresholds and calibration.calibration_curve (their lanes' y_true {0, 1}:
 # the counts and prob_true flip)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_curve_positive_zero.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_curve_positive_zero.patch	# column: cpu
 # coverage-c-scorer-names-unsorted: moved (audit w684a, 2026-12-23; docs/plans/FAULT_COVERAGE_MAP_2026-12-21.md part
 # (b): one patch, one arm, kept where the verify test catches it): core/sabotage/c_scorer_names_unsorted.patch is the
 # row w684-scorer-names-unsorted of tools/identity_lanes/coverage_sabotage.tsv, which names this row's lane
@@ -1529,31 +1529,31 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_curve_positive_zero.patch	# c
 # release's record.
 # coverage-c-kmeans-plusplus-seed: x_cluster/entries.mojo kmeans_plusplus_entry the seed moved by one (every
 # column); cluster.kmeans_plusplus (lane: two centers of four rows in two pairs: other picks)
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_kmeans_plusplus_seed.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_kmeans_plusplus_seed.patch	# column: cpu
 # coverage-c-estimate-bandwidth-next-neighbor: x_cluster/meanshift.mojo:49 estimate_bandwidth_ops one neighbor further
 # (every column; MeanShift with bandwidth=None moves too); cluster.estimate_bandwidth
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_estimate_bandwidth_next_neighbor.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_estimate_bandwidth_next_neighbor.patch	# column: cpu
 # coverage-c-bin-seeds-double-step: x_cluster/entries.mojo bin_seeds_entry the grid step doubled (every column);
 # cluster.get_bin_seeds (lane: three seeds -> fewer, other points)
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_bin_seeds_double_step.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_bin_seeds_double_step.patch	# column: cpu
 # coverage-c-optics-dbscan-half-eps: x_cluster/entries.mojo optics_dbscan_entry eps halved (every column);
 # cluster.cluster_optics_dbscan (lane: eps 4.5 -> 2.25, row 5 becomes noise)
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_optics_dbscan_half_eps.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_optics_dbscan_half_eps.patch	# column: cpu
 # coverage-c-optics-xi-min-cluster-size: x_cluster/entries.mojo optics_xi_entry min_cluster_size + 2 (every column);
 # cluster.cluster_optics_xi (lane: the two three-row clusters fall below four rows)
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_optics_xi_min_cluster_size.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_optics_xi_min_cluster_size.patch	# column: cpu
 # coverage-c-fastica-unmixing-is-components: x_decomp/ica_owner.mojo the kept W is components_ (every column);
 # decomposition.fastica (lane: W [[1]] -> [[0.894]])
-capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_fastica_unmixing_is_components.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_decomp/sabotage/c_fastica_unmixing_is_components.patch	# column: cpu
 # coverage-c-fast-mcd-raw-dist-doubled: x_decomp/mcd_run.mojo:268 the kept raw distances doubled (every column);
 # covariance.fast_mcd (lane: dist doubles)
-capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_fast_mcd_raw_dist_doubled.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_decomp/sabotage/c_fast_mcd_raw_dist_doubled.patch	# column: cpu
 # coverage-c-hdbscan-centroid-weight-twice: hdbscan/impl/centers.mojo:47 centroid_cell counts each weight twice in the
 # denominator (every column); HDBSCAN store_centers centroids_ (lane identity.x-cluster-hdbscan-epsilon: they halve)
-capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_centroid_weight_twice.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:hdbscan/sabotage/c_centroid_weight_twice.patch	# column: cpu
 # coverage-c-hdbscan-medoid-argmax: hdbscan/impl/centers.mojo:72 medoid_pick keeps the largest cost (every column);
 # HDBSCAN store_centers medoids_ (the same lane: other rows)
-capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_medoid_argmax.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:hdbscan/sabotage/c_medoid_argmax.patch	# column: cpu
 # ---- coverage-c2 (lane coverage round 3, 2026-12-08): arms for the lanes added in round 2 / 3 and parity-large-b / -c
 # (the verify-lane driver needs each lane's CPU or GPU reference recorded first: they are OWED until the release's
 # record; the prover runs after it).
@@ -1564,25 +1564,25 @@ capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_medoid_argmax.patch	# colu
 # one-device run, which takes the ordinary path since lane w520-d2a): the lanes distributed.driver_logistic, _logistic_binary, _gram_ridge,
 # _gram_tsvd, _tsqr_ols, _kmeans, _coordinate_descent, _svm, _gaussian_process, _dbscan, _gaussian_mixture, _hdbscan,
 # _cholesky, _kernel_ridge, _nested_pipeline (a GPU library only: the CPU library runs the ordinary fit)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_parallel_x_last_row.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_parallel_x_last_row.patch	# column: gpu
 # coverage-c-arima-series-short (re-aimed by lane w520-d2; rebased by lane w520-d2a): parallel/parallel_devices_shard.mojo:750
 # ARIMA's series split reads every series one observation short; distributed.driver_arima_fit (a rider of
 # distributed.driver_arima_predict's one fit; a GPU library only)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_arima_series_short.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_arima_series_short.patch	# column: gpu
 # coverage-c-hw-fit-last-point: holtwinters/tsa_hw_run.mojo:57 the Holt-Winters fit without each series' last point;
 # ExponentialSmoothing.fit (lane distributed.driver_exponential_smoothing_fit: its ordinary fit on the CPU column, a
 # rider of distributed.driver_exponential_smoothing_forecast's one fit since lane w520-d2a; was
 # parallel_classical.fit_exponential_smoothing's lane)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_hw_fit_last_point.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_hw_fit_last_point.patch	# column: cpu
 # coverage-c-require-identical-inverted: gemm/linalg_fn_entry.mojo:546 the identical build refuses; linalg.require_identical
-capi/tests/verify_lane_faults.mojo	gemm/sabotage/c_require_identical_inverted.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:gemm/sabotage/c_require_identical_inverted.patch	# column: cpu
 # coverage-c-logreg-coef-copy: x_prep/prep_fn_entry.mojo:833 `_rank_logreg` leaves the last coefficient 0 (parity-large-b
 # PW-5); rank_genes_groups (its lane runs method='logreg')
-capi/tests/verify_lane_faults.mojo	x_prep/sabotage/c_logreg_coef_copy.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_prep/sabotage/c_logreg_coef_copy.patch	# column: cpu
 # coverage-c-keep-picks-made: core/core_verify.mojo:958 a kept made:<k> pick takes the state before it; the verify-graph
 # lanes of Session (graph.conditional_resume_restored, graph.tied_normalization_restored, graph.control_checkpoint_if,
 # graph.control_checkpoint_while, graph.control_checkpoint_empty)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_keep_picks_made.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_keep_picks_made.patch	# column: cpu
 # coverage-c-config-stride-slot: x_cnn/nn_cnn_layer_member.mojo:1510 Conv stride read from kernel_size's words (parity-large-c
 # G18); Conv2d / Conv1d kernel_size, stride, dilation, padding attributes. Caught by parity_core_reads_check
 # test_conv2d_config_pairs
@@ -1596,195 +1596,195 @@ checks/native_tests/parity_core_reads_check.mojo	neighbors/sabotage/c_achi2_csr_
 # (capi/tests/verify_lane_faults.mojo, release-only driver, CPU column).
 # parity-c-search-score-sign: ensemble/ensemble_member.mojo search SCORE with `scoring`: the scorer's sign dropped;
 # GridSearchCV.score / RandomizedSearchCV.score with scoring (lane GridSearchCV.score_scoring)
-capi/tests/verify_lane_faults.mojo	core/sabotage/search_score_sign.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/search_score_sign.patch	# column: cpu
 # parity-c-search-nested-key-dropped: a search over a meta base drops a nested `a__b` key (lane GridSearchCV.meta_base_nested)
-capi/tests/verify_lane_faults.mojo	core/sabotage/search_nested_key_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/search_nested_key_dropped.patch	# column: cpu
 # parity-c-split-listed-sides: model_selection/msel_split_spec_run.mojo msel_listed_sides_of_words train and test swapped;
 # _IterableCV.split, check_cv / split_descriptor and every search over explicit folds (lane _IterableCV)
-capi/tests/verify_lane_faults.mojo	core/sabotage/split_listed_sides.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/split_listed_sides.patch	# column: cpu
 
 # ---- coverage-c3 (lane coverage round 4, 2026-12-08)
 # coverage-c-seed-none-model-entropy: core/seed_none.mojo:45 SEED_NONE_MODEL's bit cleared (a model fit's None seed read
 # from OS entropy); MLPClassifier (and every fit of the MODEL group). Caught by the verify lanes seed.mlp_unseeded /
 # seed.mlp_unseeded_again (digest and same_as) and by seed_none_check test_fixed_groups
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_seed_none_model_entropy.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_seed_none_model_entropy.patch	# column: cpu
 checks/native_tests/seed_none_check.mojo	core/sabotage/c_seed_none_model_entropy.patch
 # w710-seed-none-sampler-entropy: core/seed_none.mojo SEED_NONE_SAMPLER's bit cleared (the sample methods, bootstrap,
 # permutation_test, RandomStream(), scrambled Sobol / Halton and permutation_importance read OS entropy for a missing
 # seed). Caught by the verify lanes default.* (THE DEFAULT TWICE), by seed_none_check
 # test_fixed_groups and by mixture_sample_route test_bgmm_sample_seeds_and_refusals
-capi/tests/verify_lane_faults.mojo	core/sabotage/w710_seed_none_sampler_entropy.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w710_seed_none_sampler_entropy.patch	# column: cpu
 checks/native_tests/seed_none_check.mojo	core/sabotage/w710_seed_none_sampler_entropy.patch
 checks/native_tests/mixture_sample_route.mojo	core/sabotage/w710_seed_none_sampler_entropy.patch
 # w710-seed-none-search-entropy: core/seed_none.mojo SEED_NONE_SEARCH's bit cleared (RandomizedSearchCV's candidates)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w710_seed_none_search_entropy.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w710_seed_none_search_entropy.patch	# column: cpu
 checks/native_tests/seed_none_check.mojo	core/sabotage/w710_seed_none_search_entropy.patch
 # w710a-default-stream-stands-still: core/default_stream.mojo default_stream_take leaves the default sequence where it
 # was, so every nn.init draw without a Generator is seed 0's stream 0 and every layer made without a seed takes draw 0;
 # identity.nn-init.default-generator.moves-on MOVED, default.layers.cnn / .graph / .embedding WRONG,
 # nn_init_check test_no_generator_moves_on and nn_cnn_member_check test_unseeded_layers_draw_in_turn FAIL
-capi/tests/verify_lane_faults.mojo	core/sabotage/w710a_default_stream_stands_still.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w710a_default_stream_stands_still.patch	# column: cpu
 checks/native_tests/nn_init_check.mojo	core/sabotage/w710a_default_stream_stands_still.patch	# column: cpu
 checks/native_tests/nn_cnn_member_check.mojo	core/sabotage/w710a_default_stream_stands_still.patch	# column: cpu
 # w714-session-draws-stand-still: autograd/session_op_admit.mojo SessionArgs.draw_words / draw_key leave the Session's
 # count where it was, so every random operation with no seed and no counter takes draw 0; default.session.dropout,
 # .draws and .scan WRONG (two masks equal) and .resume WRONG, session_admit_check test_unseeded_draws_advance FAILS
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/w714_session_draws_stand_still.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/w714_session_draws_stand_still.patch	# column: cpu
 checks/native_tests/session_admit_check.mojo	autograd/sabotage/w714_session_draws_stand_still.patch	# column: cpu
 # w714a-load-state-forgets-draws: autograd/model_checkpoint.mojo ops_load_state sets the loading Session's count of
 # unseeded draws to 0; default.session.resume WRONG, training_autograd_save_resume's session case 0 FAILS
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/w714a_load_state_forgets_draws.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/w714a_load_state_forgets_draws.patch	# column: cpu
 checks/native_tests/training_autograd_save_resume.mojo	autograd/sabotage/w714a_load_state_forgets_draws.patch	# column: cpu
 # w710-random-state-none-entropy: core/member_schema.mojo _number packs OS entropy for every random_state=None the
 # schema packs as 0 (KMeans, the forests, SGD, the projections and the other default.fit.* lanes)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w710_random_state_none_entropy.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w710_random_state_none_entropy.patch	# column: cpu
 # w710-gbdt-seed-none-entropy: gbdt/gbdt_schema.mojo reads OS entropy for random_state=None (GradientBoosting*)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w710_gbdt_seed_none_entropy.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w710_gbdt_seed_none_entropy.patch	# column: cpu
 # w710-rsf-seed-none-entropy: survx/survx_member.mojo reads OS entropy for random_state=None (RandomSurvivalForest)
-capi/tests/verify_lane_faults.mojo	survx/sabotage/w710_rsf_seed_none_entropy.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:survx/sabotage/w710_rsf_seed_none_entropy.patch	# column: cpu
 # coverage-c-ipw-kept-short: causal/causal_member.mojo:762 kept_ mask copied n - 1 rows (every column); IPWEstimator.fit
-capi/tests/verify_lane_faults.mojo	causal/sabotage/c_ipw_kept_short.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:causal/sabotage/c_ipw_kept_short.patch	# column: cpu
 # coverage-c-dr-folds-short: causal/causal_member.mojo:918 folds_ copied n - 1 rows (every column); DRLearner.fit
-capi/tests/verify_lane_faults.mojo	causal/sabotage/c_dr_folds_short.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:causal/sabotage/c_dr_folds_short.patch	# column: cpu
 # coverage-c-meta-coefs-narrow: causal/causal_member.mojo:1209 models_coef_ width - 1 (every column); SLearner, TLearner, XLearner.fit
-capi/tests/verify_lane_faults.mojo	causal/sabotage/c_meta_coefs_narrow.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:causal/sabotage/c_meta_coefs_narrow.patch	# column: cpu
 # coverage-c-match-pairs-swapped: causal/causal_member.mojo:1130 treated_index answers the control rows (every column); NearestNeighborMatch.match
-capi/tests/verify_lane_faults.mojo	causal/sabotage/c_match_pairs_swapped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:causal/sabotage/c_match_pairs_swapped.patch	# column: cpu
 # coverage-c-scaler-features-short (re-aimed by lane w520-d2; rebased by lane w520-d2a): parallel/parallel_devices_shard.mojo:695 the row blocks read
 # X one column short (the scaler's transform refuses X's columns); distributed.driver_scaler_transform,
 # distributed.driver_rbf_sampler (a GPU library only)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_scaler_features_short.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_scaler_features_short.patch	# column: gpu
 # coverage-c-embedding-table-word-early: sequence/nn_graph_layer_member.mojo:1902 packed table read one word early (every column); Embedding (weight), forward (lane Embedding.forward)
-capi/tests/verify_lane_faults.mojo	sequence/sabotage/c_embedding_table_word_early.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:sequence/sabotage/c_embedding_table_word_early.patch	# column: cpu
 # coverage-c-unet-concat-source: autograd/sequential_describe.mojo:448 concat source b + 1 (every column); UNet
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_unet_concat_source.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_unet_concat_source.patch	# column: cpu
 # coverage-c-session-linear-layout-in-out (lane w601, N1): autograd/session_op_admit.mojo:2084 Session.linear's layout
 # word 0, the weight read (in, out) (every column); Session.linear (test_session_torch_conventions:
 # identity.session-torch.linear-nonsquare and .linear-weight-grad refused, .linear-square WRONG)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_linear_layout_in_out.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_linear_layout_in_out.patch	# column: cpu
 # coverage-c-session-mha-out-proj-in-out (lane w601, N1): autograd/nn_attention.mojo:529 nn_mha_core's out projection
 # read (in, out) for the Session's torch-layout weights (every column); Session.multihead_attention
 # (test_session_torch_conventions: identity.session-torch.mha-torch-weights WRONG)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_mha_out_proj_in_out.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_mha_out_proj_in_out.patch	# column: cpu
 # coverage-c-session-ce-class-weight-per-position (lane w601, N2): autograd/session_op_admit.mojo:2265-2267
 # cross_entropy's per-class weight taken as the per-position weight (every column); Session.cross_entropy
 # (test_session_torch_conventions: identity.session-torch.ce-class-weight-ignore and .ce-class-weight-none refused)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_ce_class_weight_per_position.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_ce_class_weight_per_position.patch	# column: cpu
 # coverage-c-session-ce-ignore-index-none (lane w601, N2): autograd/session_op_admit.mojo:2279 ignore_index taken as
 # None (every column); Session.cross_entropy (the two ce lanes: the -100 refused at the read)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_ce_ignore_index_none.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_ce_ignore_index_none.patch	# column: cpu
 # coverage-c-session-backward-replaces (lane w601, N3; recut by w601a): autograd/session_member.mojo:912 backward replaces
 # (every column); Session.backward (identity.session-torch.backward-accumulates WRONG: (10, 20) for (13, 24))
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_backward_replaces.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_backward_replaces.patch	# column: cpu
 # coverage-c-session-zero-grad-keeps (lane w601, N3): autograd/ops_api.mojo:1293 zero_grad() keeps the gradients
 # (every column); Session.zero_grad (identity.session-torch.backward-zero-grad WRONG: (13, 24) for (10, 20))
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_zero_grad_keeps.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_zero_grad_keeps.patch	# column: cpu
 # coverage-c-session-ce-mean-counts-ignored (lane w601a, N2): autograd/row_ops.mojo:218 an ignored row counted in the
 # fused class loss's mean (every column); Session.cross_entropy, cross_entropy (test_session_torch_conventions:
 # identity.session-torch.ce-ignore-mean WRONG: 2 log 2 / 3 for log 2; identity.cross-entropy-arms.weighted-ignore WRONG)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_ce_mean_counts_ignored.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_ce_mean_counts_ignored.patch	# column: cpu
 # coverage-c-session-ce-grad-unweighted (lane w601a, N2): autograd/row_ops.mojo:243 the class weight dropped from a
 # kept row's gradient (every column); Session.cross_entropy, cross_entropy (identity.session-torch.ce-weight-grad and
 # identity.cross-entropy-arms.weighted-ignore WRONG)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_ce_grad_unweighted.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_ce_grad_unweighted.patch	# column: cpu
 # coverage-c-session-embedding-old-order (lane w642, N4): autograd/session_op_admit.mojo:2180 Session.embedding's table read
 # from the first slot, the (table, ids) order of before (every column); Session.embedding (test_session_torch_signatures:
 # identity.session-torch.embedding-padding-grad refused)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_embedding_old_order.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_embedding_old_order.patch	# column: cpu
 # coverage-c-session-layer-norm-bias-ones (lane w642, N4): autograd/session_op_admit.mojo:2341 bias=None filled with ones
 # (every column); Session.layer_norm (identity.session-torch.layer-norm-no-affine WRONG: each output + 1)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_layer_norm_bias_ones.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_layer_norm_bias_ones.patch	# column: cpu
 # coverage-c-session-rms-norm-eps-old (lane w642, N4): autograd/session_op_admit.mojo:2372 the former default eps 1e-6
 # (every column); Session.rms_norm (identity.session-torch.rms-norm-default-eps WRONG: 0.09975 for 0.28374)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rms_norm_eps_old.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_rms_norm_eps_old.patch	# column: cpu
 # coverage-c-session-huber-old-order (lane w642, N4): autograd/session_op_admit.mojo:2421 huber's (delta, reduction) slots of
 # before (every column); Session.huber_loss (identity.session-torch.huber-loss-order refused: reduction read from delta)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_huber_old_order.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_huber_old_order.patch	# column: cpu
 # coverage-c-session-attention-causal-old-slot (lane w642, N4): autograd/session_op_admit.mojo:2570 is_causal read from
 # dropout_p's slot (every column); Session.attention (identity.ops-attention-qkv.causal DIFFERS: not causal)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_attention_causal_old_slot.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_attention_causal_old_slot.patch	# column: cpu
 # coverage-c-session-rank1-column (lane w642, N5): autograd/session_op_admit.mojo:560 a 1-D array an (n, 1) column again
 # (every column); Session.tensor (identity.session-torch.tensor-1d-bias-row WRONG: [[11, 12], [23, 24]])
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rank1_column.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_rank1_column.patch	# column: cpu
 # coverage-c-session-arange-column (lane w642, N5): autograd/tensor_ops.mojo:1036 arange an (n, 1) column (every column);
 # Session.arange (identity.session-torch.arange-row refused: (2, 3) and (3, 1) do not broadcast to the expected answer)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_arange_column.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_arange_column.patch	# column: cpu
 # coverage-c-session-argmax-dim-none-axis (lane w642, N5): autograd/tensor_ops.mojo:798 dim=None reduces axis 0, not the
 # flattened input (every column); Session.argmax / argmin (identity.session-torch.argmax-flat WRONG)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_argmax_dim_none_axis.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_argmax_dim_none_axis.patch	# column: cpu
 # coverage-c-session-flatten-start-one (lane w642, N5): autograd/session_op_admit.mojo:2117 flatten keeps the first axis
 # (every column); Session.flatten (identity.session-torch.flatten-default refused: (2, 3) against six)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_flatten_start_one.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_flatten_start_one.patch	# column: cpu
 # coverage-c-session-pad-first-axis-order (lane w642, N5): autograd/session_op_admit.mojo:2299 the before counts laid from
 # the first axis (every column); Session.pad (identity.session-torch.pad-last-axis-pairs WRONG)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_pad_first_axis_order.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_pad_first_axis_order.patch	# column: cpu
 # coverage-c-session-equal-always-true (lane w642, N5): autograd/session_op_admit.mojo:1867 every pair equal (every
 # column); Session.equal (identity.session-torch.equal-truth WRONG: 1.0 for 0.0)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_equal_always_true.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_equal_always_true.patch	# column: cpu
 # coverage-c-session-take-not-flat (lane w642, N5): autograd/session_op_admit.mojo:891 take along the first axis, not flat
 # (every column); Session.take (identity.light.tape_layout.take refused: position 5 outside the first axis)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_take_not_flat.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_take_not_flat.patch	# column: cpu
 # coverage-c-session-rnn-h0-no-recurrent (lane w642b, N5 defect 9): autograd/rules_recurrent.mojo:868 dL/dh_0 without its
 # dGH W_hh term (every column); Session.rnn / gru / lstm (identity.session-torch.rnn-h0-grad WRONG: 0 for 0.3125)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rnn_h0_no_recurrent.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_rnn_h0_no_recurrent.patch	# column: cpu
 # coverage-c-session-rnn-h0-reverse-first-time (lane w642b, N5 defect 9): autograd/rules_recurrent.mojo:856 the reverse
 # direction's h_0 product read from time 0's dGH (every column); Session.rnn(reverse=True)
 # (identity.session-torch.rnn-h0-grad-reverse WRONG: 0.25 for 0.3125)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rnn_h0_reverse_first_time.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_rnn_h0_reverse_first_time.patch	# column: cpu
 # coverage-c-session-lstm-cn-no-seed (lane w642b, N5 defect 9): autograd/rules_recurrent.mojo:982 c_n's gradient dropped
 # (every column); Session.lstm(return_state=True) (identity.session-torch.lstm-c0-cn-grad WRONG: 0.375 for 0.875)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_lstm_cn_no_seed.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_lstm_cn_no_seed.patch	# column: cpu
 # coverage-c-session-embedding-flat-rows (lane w642b, N6 item 5): autograd/session_op_admit.mojo:2225 the flat (n, D)
 # rows of a rank-2 input again (every column); Session.embedding (identity.session-torch.embedding-shape refused:
 # dim 2 outside a rank-2 result)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_embedding_flat_rows.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_embedding_flat_rows.patch	# column: cpu
 # coverage-c-session-keepdim-none-keeps (lane w647, N6 item d): autograd/session_op_admit.mojo:428 and :1862 keepdim
 # None keeps a 2-D result's reduced dim again (every column); Session.sum / mean / max / any / all / min / var / std
 # (identity.session-torch.sum-dim-drops WRONG: -1 for -5; identity.session-torch.var-dim-drops WRONG: 1 for -15)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_keepdim_none_keeps.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_keepdim_none_keeps.patch	# column: cpu
 # coverage-c-session-pow-number-refused (lane w647, Session leftover a): autograd/session_op_admit.mojo:2181 a number
 # exponent read as a tensor id again (every column); Session.pow (identity.session-torch.pow-number-exponent and
 # identity.light.tape_elementwise.pow_scalar refused: the exponent is not a tensor id)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_pow_number_refused.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_pow_number_refused.patch	# column: cpu
 # coverage-c-session-clamp-min-above-max-refused (lane w647, row 14): autograd/tensor_ops.mojo:744 torch's min > max
 # rule dropped (every column); Session.clamp (identity.session-torch.clamp-min-above-max refused: clip needs low <= high)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_clamp_min_above_max_refused.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_clamp_min_above_max_refused.patch	# column: cpu
 # coverage-c-session-randperm-float-column (lane w647, Session leftover b): autograd/ops_api.mojo:2109 randperm's result
 # not an integer tensor (every column); Session.randperm (identity.session-torch.randperm-indexes and
 # identity.light.tape_layout.gather_rows refused: index_select's index must be an integer tensor)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_randperm_float_column.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_randperm_float_column.patch	# column: cpu
 # coverage-c-session-add-alpha-ignored (lane w647, row 14): autograd/session_op_admit.mojo add's alpha read and ignored
 # (every column); Session.add (identity.session-torch.add-alpha WRONG: 4 for 7)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_add_alpha_ignored.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_add_alpha_ignored.patch	# column: cpu
 # coverage-c-session-squeeze-non-unit-refused (lane w647, row 14): autograd/session_op_admit.mojo squeeze's listed dims
 # kept whatever their size (every column); Session.squeeze (identity.session-torch.squeeze-non-unit-dim refused)
-capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_squeeze_non_unit_refused.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:autograd/sabotage/c_session_squeeze_non_unit_refused.patch	# column: cpu
 # coverage-c-named-arrays-missing: core/member_schema.mojo:2230 named/held_arrays param counted missing at NEW (every column); SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam, Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_named_arrays_missing.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_named_arrays_missing.patch	# column: cpu
 # coverage-c-ignored-one-state-refused: core/member_schema.mojo:951 ignored param takes a list of states only (every column); LanguageModelTrainer and its for_inference constructors (shape=LanguageModelConfig)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_ignored_one_state_refused.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_ignored_one_state_refused.patch	# column: cpu
 # coverage-c-parallel-radius-self-short (re-aimed by lane w540-p4, NO_DUPLICATES P4: the retired parallel query holder is NearestNeighbors' own devices): parallel/parallel_devices_kept.mojo:355 the radius row blocks' joined indices one entry short; NearestNeighbors(devices, rows_per_shard).radius_neighbors (lane identity.neighbors-devices.radius, through its multi-driver check's two-rank run, against the one-device digest; a GPU library only: the CPU library runs the ordinary call)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_parallel_radius_self_short.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_parallel_radius_self_short.patch	# column: gpu
 # coverage-c-graph-hs-isotope-swapped: chem/host_entry.mojo:220 a graph record's num_hs and isotope fields swapped (every column); chem.morgan_fingerprint, chem.path_fingerprint (graph-record molecules)
-capi/tests/verify_lane_faults.mojo	chem/sabotage/c_graph_hs_isotope_swapped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:chem/sabotage/c_graph_hs_isotope_swapped.patch	# column: cpu
 # coverage-c-fp-fit-rows-short: cluster/neighbors_member.mojo `_fp_fit_rows` owned fingerprint rows one row short (every
 # column); NearestNeighbors metric='tanimoto' (lane NearestNeighbors.tanimoto: a make's fit_arrays, gen_member_schema
 # VERIFY_MAKE_KEYS "fit_arrays"; registered by lane verify-forms, 2026-12-08)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_fp_fit_rows_short.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_fp_fit_rows_short.patch	# column: cpu
 # ---- verify-forms (lane verify-forms, 2026-12-08): the fit_output lanes (a lane fitted through fit_transform on its own
 # arrays, core/core_verify.mojo `_own_fit_digest`), driver test_fit_output_lanes
 # coverage-c-mlb-given-order-reversed: core/member_partial_classes.mojo:240 each given class answers the mirrored column
 # (every column); MultiLabelBinarizer classes= (lane MultiLabelBinarizer.classes_fit_transform)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_mlb_given_order_reversed.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_mlb_given_order_reversed.patch	# column: cpu
 # coverage-c-lb-indicator-neg-pos-swapped: x_prep/prep_member.mojo:6358 an indicator-fitted LabelBinarizer keeps neg_label
 # and pos_label swapped (every column); LabelBinarizer 2-D y (lane LabelBinarizer.indicator_fit_transform)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_lb_indicator_neg_pos_swapped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_lb_indicator_neg_pos_swapped.patch	# column: cpu
 # coverage-core-label_encode (an existing arm, one more driver): core/label_encode.mojo class order permuted; the raw
 # int64 labels of lane LabelBinarizer.labels_fit_transform (20 and 21 swap their columns)
-capi/tests/verify_lane_faults.mojo	core/sabotage/coverage_label_encode.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/coverage_label_encode.patch	# column: cpu
 # coverage-c-target-splits-train-short: model_selection/msel_member_splits.mojo `msel_split_rows` a given splitter's train sides one row short
 # (every column); TargetEncoder cv=<splitter> fit_transform (lane TargetEncoder.cv_splitter)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_target_splits_train_short.patch	# column: cpu
 # (transformer/sabotage/c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b, and
 # capi/sabotage/c_index_base_not_applied.patch since lane split-coremove: the rows below; lane w703e: this note stood
 # here four times)
@@ -1813,7 +1813,7 @@ checks/native_tests/c_smoke_fixes_check.mojo	transformer/sabotage/c_stream_ids_s
 # leftovers-b-dropout-tensor-offset: training/generator_member.mojo `_dropout_tensor` draws a session tensor's dropout one
 # element later in the stream (every column); verify lane Generator.dropout_tensor (test_dropout_tensor_lane; MATCHED
 # once its reference is recorded)
-capi/tests/verify_lane_faults.mojo	training/sabotage/c_dropout_tensor_offset.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:training/sabotage/c_dropout_tensor_offset.patch	# column: cpu
 # ---- forms-c (sub-lane F3, 2026-12-08): a Program's run on the caller's device arrays (MOJOLEARN_LAYOUT_DEVICE)
 # forms-c-device-input-count: autograd/program_device_execution.mojo:33 `_device_input` reads one element fewer of each
 # caller device input (n = count - 1: the plain copy and the cast launch both short; device only); Program.run /
@@ -1927,9 +1927,9 @@ checks/native_tests/als_id_range.mojo	x_decomp/sabotage/als_batch_rows_first_row
 # C smoke: conformance.cases p3prep_label_encoder (int32 code 3 of 3 classes) catches it
 checks/native_tests/prep_label_inverse_range.mojo	x_prep/sabotage/label_inverse_last_code.patch
 # seed-stream-stands-still: randstreams/stream_member.mojo _seed_take draws a random_state seed without advancing the RandomStream (every column), so every split and fit repeats the first; caught by the verify tests identity.random-stream-seeds.kfold-second (the digest of the second split) and .kmeans-second-fit
-capi/tests/verify_lane_faults.mojo	core/sabotage/seed_stream_stands_still.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/seed_stream_stands_still.patch	# column: cpu
 # seed-stream-one-seed-per-search: model_selection/msel_search_run.mojo msel_search_run gives every unit and the refit the first unit's seed (every column), so the fits of an estimator given a RandomStream in a search or a cross-validation function share one seed; caught by the verify tests identity.random-stream-seeds.search-one-worker / .search-four-workers (the refit's predict digested) and by tests/native/random_stream_seeds_check.mojo test_search_order_and_workers and test_functions (each fold's score against its own twin integer; that driver is not one this runner takes)
-capi/tests/verify_lane_faults.mojo	core/sabotage/seed_stream_one_seed_per_search.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/seed_stream_one_seed_per_search.patch	# column: cpu
 # ---- the WordPiece steps of the tokenizer pipeline (2026-12-16)
 # faults-wordpiece-prefix: tokenizer/wordpiece.mojo:120 a match at byte 1 is looked up without continuing_subword_prefix
 # (Tokenizer.from_pretrained of a WordPiece file, every column). Caught by unit 0 ("a" then "##é"). C smoke: none.
@@ -1994,7 +1994,7 @@ tests/native/random_stream_nested_check.mojo	model_selection/sabotage/seed_strea
 # w859-carrier-search-shared: model_selection/meta_admit_search.mojo _carrier_keys gives no carrier's nested search seeds of its own, so the search draws at the carrier's admission and every fit the carrier makes of it shares them; caught by tests/native/random_stream_nested_check.mojo test_a_search_below_carriers (5 draws a fit, not one per output)
 tests/native/random_stream_nested_check.mojo	model_selection/sabotage/w859_carrier_search_shared.patch
 # cv-fold-seed-by-device: model_selection/msel_cv_entry.mojo _cv_scored_devices gives a fold the seed of the device it runs on, not of its place; caught by the two-rank run of the lane distributed.driver_cross_val_score_stream (test_devices_fits), whose digest is then not the one-device run's. A GPU library only: the CPU library does not read devices
-capi/tests/verify_lane_faults.mojo	model_selection/sabotage/cv_fold_seed_by_device.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:model_selection/sabotage/cv_fold_seed_by_device.patch	# column: gpu
 # sampler-top-p-boundary: transformer/generation_sampling_f32.mojo:439 `sampling_find_unit` leaves the nucleus's boundary token out (p > limit), both columns: lm_pick (the decode program's sampled pick), the host loops' generation_pick_rows (CausalLM.generate, GenerationStream.read). Caught by generation_sampling_policy case B (top_p 0.5 over four equal logits keeps three ranks: position 0 picks 2, not 1)
 # C smoke: none (verify-generation's sampled parts move, identity.hf-causal-lm-stream.sampled)
 checks/native_tests/generation_sampling_policy.mojo	transformer/sabotage/sampler_top_p_boundary.patch
@@ -2068,28 +2068,28 @@ checks/native_tests/safe_input_import.mojo	autograd/sabotage/safe_input_onnx_ran
 # w804-linkage-size-one-more: x_cluster/tree_bodies.mojo merge_row_cell's sizes column one too many (every column);
 # cluster.hierarchy.linkage (lane: Z[:, 3] 2 3 4 5 -> 3 4 5 6). Lane w1032: linkage's Z is written there; c_linkage_size_
 # plus_one.patch faults AgglomerativeClustering.linkage_matrix_ alone now (coverage_sabotage.tsv w1032-linkage-matrix-size)
-capi/tests/verify_lane_faults.mojo	hierarchy/sabotage/w804_linkage_size_one_more.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:hierarchy/sabotage/w804_linkage_size_one_more.patch	# column: cpu
 # coverage-c-agglo-condensed-row: x_cluster/agglo.mojo agglo_tree reads each row of the condensed vector backwards (host
 # column); cluster.hierarchy.linkage (lane: the single-linkage merges of 0, 1, 3, 7, 15 change)
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_agglo_condensed_row.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_agglo_condensed_row.patch	# column: cpu
 # coverage-c-agglo-condensed-mirror-gpu: x_cluster/device_ops.mojo _agg_mirror_kernel reads each condensed row backwards
 # (device only); cluster.hierarchy.linkage on a GPU column against the CPU reference
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_agglo_condensed_mirror_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_agglo_condensed_mirror_gpu.patch	# column: gpu
 # coverage-c-fcluster-lowest-leader: x_cluster/tree_bodies.mojo tree_flat_key_cell leads a cluster by the LOWEST merge
 # under the cutoff (every column); cluster.hierarchy.fcluster (lane: t 3 'distance', 4 clusters -> 8)
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_fcluster_lowest_leader.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_fcluster_lowest_leader.patch	# column: cpu
 # coverage-c-cophenet-previous-height: x_cluster/tree_bodies.mojo tree_cophenet_cell writes the height of the merge
 # before (every column); cluster.hierarchy.cophenet (lane: the 2s across corners become 1s)
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_cophenet_previous_height.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_cophenet_previous_height.patch	# column: cpu
 # coverage-c-cophenet-kernel-skip-first-gpu: x_cluster/device_tree.mojo tree_cophenet_kernel skips each merge's first
 # pair (device only); cluster.hierarchy.cophenet on a GPU column (those pairs read 0)
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_cophenet_kernel_skip_first_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_cophenet_kernel_skip_first_gpu.patch	# column: gpu
 # coverage-c-leaves-list-mirrored: x_cluster/tree_bodies.mojo tree_order_cell counts the right sibling (every column);
 # cluster.hierarchy.leaves_list (lane: the order mirrored)
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_leaves_list_mirrored.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_leaves_list_mirrored.patch	# column: cpu
 # coverage-c-inconsistent-ddof0: x_cluster/tree_bodies.mojo tree_walk_cell's standard deviation over n, not n - 1
 # (every column; fcluster's default criterion too); cluster.hierarchy.inconsistent
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_inconsistent_ddof0.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_inconsistent_ddof0.patch	# column: cpu
 
 # ---- task T10 (2026-12-22): the Kalman filters' and the structural fit's intermediate results (statsmodels' names:
 # KalmanFilter / ExtendedKalmanFilter / UnscentedKalmanFilter.filter(return_innovations=, return_gain=,
@@ -2117,59 +2117,59 @@ checks/native_tests/statespace_device.mojo	statespace/sabotage/gain_download_gpu
 # coverage-c-history-qn-columns: glm/host/qn_oracle.mojo host_min_lbfgs's HIST row swaps the objective and the
 # gradient norm (host column); identity.history.QNRegressor, LogisticRegression, LinearSVR, LinearSVC (and the case
 # qnregressor_history_orthogonal: 3.0139 / 1.5070 swapped)
-capi/tests/verify_lane_faults.mojo	glm/sabotage/c_history_qn_columns.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:glm/sabotage/c_history_qn_columns.patch	# column: cpu
 # coverage-c-history-qn-columns-gpu: glm/impl/qn/qn_solvers.mojo min_lbfgs's HIST row swaps the same two columns
 # (device only); the same lanes on a GPU column against the CPU reference
-capi/tests/verify_lane_faults.mojo	glm/sabotage/c_history_qn_columns_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:glm/sabotage/c_history_qn_columns_gpu.patch	# column: gpu
 # coverage-c-history-sgd-count: x_linear/sgd.mojo sgd_history_keep counts one epoch fewer (host column: the last
 # epoch's row is dropped); identity.history.SGDRegressor, SGDClassifier (and the case sgdregressor_history_constant_rate:
 # 11 rows -> 10)
-capi/tests/verify_lane_faults.mojo	x_linear/sabotage/c_history_sgd_count.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_linear/sabotage/c_history_sgd_count.patch	# column: cpu
 # coverage-c-history-sgd-count-gpu: x_linear/sgd_end.mojo sgd_ps_end_kernel's HIST variant counts one epoch fewer
 # (device only); identity.history.SGDRegressor on a GPU column against the CPU reference
-capi/tests/verify_lane_faults.mojo	x_linear/sabotage/c_history_sgd_count_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:x_linear/sabotage/c_history_sgd_count_gpu.patch	# column: gpu
 # coverage-c-history-kmeans-iterations (rewritten by lane w530-t11b for the per-iteration layout):
 # cluster/host/kmeans_oracle.mojo keeps each shift plus 1 (host column); identity.history.KMeans and the case
 # kmeans_history_one_restart (0.5 -> 1.5)
-capi/tests/verify_lane_faults.mojo	cluster/sabotage/c_history_kmeans_iterations.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:cluster/sabotage/c_history_kmeans_iterations.patch	# column: cpu
 # coverage-c-history-export-last-row: core/member_history.mojo history_export drops the last row (every column, every
 # estimator); every identity.history.* lane and every history_ case
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_history_export_last_row.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_history_export_last_row.patch	# column: cpu
 # coverage-c-fit-status-at-cap: svm/kernel_svm_member.mojo fit_status_ calls a solve that stopped at max_iter
 # finished (every column); the case svc_fit_status_cap_reached (1 -> 0)
-capi/tests/verify_lane_faults.mojo	svm/sabotage/c_fit_status_at_cap.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:svm/sabotage/c_fit_status_at_cap.patch	# column: cpu
 # ---- lane w530-t11b (2026-12-20; task T11 finished): store_history on the remaining estimators, each arm caught by
 # its core verify lane (verify_lanes.d/t11_history.json: the fitted state's digest walks the history block) and, for
 # KMeans, the judged member case kmeans_history_one_restart. References OWED until the release's record.
 # coverage-c-history-kmeans-shift-gpu: cluster/impl/detail/kmeans.mojo kmeans_shift_hist_kernel stores shift + 1
 # (device only); identity.history.KMeans on a GPU column against the CPU reference
-capi/tests/verify_lane_faults.mojo	cluster/sabotage/c_history_kmeans_shift_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:cluster/sabotage/c_history_kmeans_shift_gpu.patch	# column: gpu
 # coverage-c-history-nmf-cd: x_decomp/nmf.mojo nmf_cd[HIST] keeps twice the violation (host); identity.history.NMF.cd
-capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_history_nmf_cd.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_decomp/sabotage/c_history_nmf_cd.patch	# column: cpu
 # coverage-c-history-nmf-cd-gpu: x_decomp/nmf_dev.mojo nmf_cd_crit_hist_kernel stores violation + 1 (device only);
 # identity.history.NMF.cd on a GPU column
-capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_history_nmf_cd_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:x_decomp/sabotage/c_history_nmf_cd_gpu.patch	# column: gpu
 # coverage-c-history-ica-lim: x_decomp/ica.mojo ica_par[HIST] keeps lim + 1; identity.history.FastICA
-capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_history_ica_lim.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_decomp/sabotage/c_history_ica_lim.patch	# column: cpu
 # coverage-c-history-lda-pass: x_decomp/lda_fit.mojo keeps the pass number plus 1; identity.history.LatentDirichletAllocation
-capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_history_lda_pass.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_decomp/sabotage/c_history_lda_pass.patch	# column: cpu
 # coverage-c-history-mds-stress: x_decomp/mds.mojo mds_single[HIST] keeps twice the stress; identity.history.MDS
-capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_history_mds_stress.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_decomp/sabotage/c_history_mds_stress.patch	# column: cpu
 # coverage-c-history-minibatch-ewa: x_cluster/minibatch.mojo swaps the ewa and batch-inertia columns;
 # identity.history.MiniBatchKMeans
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_history_minibatch_ewa.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_history_minibatch_ewa.patch	# column: cpu
 # coverage-c-history-bisect-rows: x_cluster/bisect.mojo counts one row more per bisected cluster;
 # identity.history.BisectingKMeans
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_history_bisect_rows.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_history_bisect_rows.patch	# column: cpu
 # coverage-c-history-som-epoch: x_cluster/flowsom.mojo divides the epoch's fold by n + 1; identity.history.SelfOrganizingMap
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_history_som_epoch.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_cluster/sabotage/c_history_som_epoch.patch	# column: cpu
 # coverage-c-history-pagerank-sum: x_neighbors/graph_par.mojo _pr_iterate keeps the sum plus 1; identity.history.PageRank
-capi/tests/verify_lane_faults.mojo	x_neighbors/sabotage/c_history_pagerank_sum.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_neighbors/sabotage/c_history_pagerank_sum.patch	# column: cpu
 # coverage-c-history-louvain-level: x_neighbors/graph_par.mojo _lv_run numbers the levels from 1; identity.history.Louvain
-capi/tests/verify_lane_faults.mojo	x_neighbors/sabotage/c_history_louvain_level.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_neighbors/sabotage/c_history_louvain_level.patch	# column: cpu
 # coverage-c-history-leiden-quality: x_neighbors/graph_par.mojo _ld_iterate keeps the quality plus 1;
 # identity.history.Leiden
-capi/tests/verify_lane_faults.mojo	x_neighbors/sabotage/c_history_leiden_quality.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_neighbors/sabotage/c_history_leiden_quality.patch	# column: cpu
 # ---- lane w530-t16 (2026-12-20): task T16's intermediates (UMAP's graph k-NN, sigmas and rhos; HDBSCAN's
 # minimum_spanning_tree_; IncrementalPCA's get_covariance / get_precision). The verify-lane arms run
 # capi/tests/verify_lane_faults.mojo `test_neighbors_manifold_intermediates` (the lanes' references are RECORD OWED
@@ -2177,7 +2177,7 @@ capi/tests/verify_lane_faults.mojo	x_neighbors/sabotage/c_history_leiden_quality
 # judge the same values by hand in the C replay.
 # coverage-c-umap-graph-knn-sigmas-are-rhos: umap/graph_out.mojo umap_publish_knn copies the rhos as the sigmas (every
 # column: the one publisher); UMAP._sigmas (lane identity.x-decomp-umap-options: its state digest reads _sigmas)
-capi/tests/verify_lane_faults.mojo	umap/sabotage/c_graph_knn_sigmas_are_rhos.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:umap/sabotage/c_graph_knn_sigmas_are_rhos.patch	# column: cpu
 # faults-umap-graph-knn-host-dists-as-indices: umap/host/umap_oracle.mojo host_umap_fit_graph publishes the distances'
 # words as _knn_indices (CPU column); caught by test_neighbors_graph_host (graph_knn.line.knn_by_hand)
 checks/native_tests/umap_neighbors_graph_host_check.mojo	umap/sabotage/c_graph_knn_host_dists_as_indices.patch
@@ -2186,7 +2186,7 @@ checks/native_tests/umap_neighbors_graph_host_check.mojo	umap/sabotage/c_graph_k
 checks/native_tests/umap_neighbors_graph_check.mojo	umap/sabotage/c_graph_knn_device_dists_as_indices.patch
 # coverage-c-hdbscan-mst-from-is-to: hdbscan/hdbscan_member.mojo `_mst_table` writes each edge's `to` row in its `from`
 # column (every column); HDBSCAN.minimum_spanning_tree_ (lane identity.x-cluster-hdbscan-epsilon, gen_min_span_tree)
-capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_mst_from_is_to.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:hdbscan/sabotage/c_mst_from_is_to.patch	# column: cpu
 # faults-hdbscan-mst-host-from-is-to: hdbscan/host/hdbscan_host_oracle.mojo hdbh_fit copies the `hi` rows as the
 # `from` rows (CPU column); caught by test_fixtures of checks/native_tests/hdbscan_native.mojo (`_mst_oracle`, the two
 # chains' tree worked by hand)
@@ -2197,58 +2197,58 @@ checks/native_tests/hdbscan_native.mojo	hdbscan/sabotage/c_mst_device_from_is_to
 # coverage-c-pca-factor-rows-doubled: x_decomp/fa_owner.mojo pca_factor_query_run doubles every factor row (every
 # column: one body for PCA and IncrementalPCA); IncrementalPCA.get_covariance / get_precision (lanes
 # identity.x-decomp-ipca.covariance / .precision: their hand-derived answers move by 4x) and PCA's (identity.pca-whiten)
-capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_pca_factor_rows_doubled.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_decomp/sabotage/c_pca_factor_rows_doubled.patch	# column: cpu
 # coverage-c-row-sort-ties-reversed: x_neighbors/py2mojo_items.mojo:252 the segmented row sort breaks a value tie by
 # the LATER position (every column: one item body for the host and device drivers); neighbors.sort_graph_by_row_values
 # (lane identity.fn-neighbors-sort-graph-by-row-values, a CSR graph with two ties: their columns swap) and
 # radius_neighbors(sort_results=True). Audit w530-t16a: the MST and sigmas arms above are also caught by the lanes that
 # judge the attributes' values by hand (identity.x-cluster-hdbscan-mst, identity.x-decomp-umap-graph-knn)
-capi/tests/verify_lane_faults.mojo	x_neighbors/sabotage/c_row_sort_ties_reversed.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_neighbors/sabotage/c_row_sort_ties_reversed.patch	# column: cpu
 # ---- lane w530-t15 (2026-12-20): signal.detrend, convolve, correlate, zpk2tf, zpk2sos, sos2tf and integrate.trapezoid,
 # cumulative_trapezoid, simpson, each caught by its own core verify test (test_signal_integrate_functions); references
 # OWED until the release's record. The C replay (capi/tests/function_conformance_w530_t15.json) judges the same answers.
 # coverage-c-detrend-meet-first-run: signal/sig_body.mojo detrend_meet_point leaves a piece's first run out of its sums
 # (every column); signal.detrend (the two pieces' means 0: the data come back)
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_detrend_meet_first_run.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_detrend_meet_first_run.patch	# column: cpu
 # coverage-c-detrend-point-linear-gpu: signal/device/sig_device.mojo sig_det_point_kernel subtracts only the mean (device
 # only); signal.detrend on a GPU column against the CPU reference
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_detrend_point_linear_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_detrend_point_linear_gpu.patch	# column: gpu
 # coverage-c-conv-term-sign: signal/sig_body.mojo conv_term subtracts its product (every column; cwt's numpy.convolve
 # too); signal.convolve (direct)
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_conv_term_sign.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_conv_term_sign.patch	# column: cpu
 # coverage-c-conv-kernel-flip-gpu: signal/device/sig_device.mojo sig_conv_kernel reads convolve's kernel reversed (device
 # only); signal.convolve on a GPU column
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_conv_kernel_flip_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_conv_kernel_flip_gpu.patch	# column: gpu
 # coverage-c-fftconv-mul-conj: signal/sig_body.mojo fftconv_mul_point conjugates the second spectrum (every column);
 # signal.correlate (method 'fft')
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_fftconv_mul_conj.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_fftconv_mul_conj.patch	# column: cpu
 # coverage-c-fftconv-mul-self-gpu: signal/device/sig_device.mojo sig_fftmul_kernel squares the first spectrum (device
 # only); signal.correlate (method 'fft') on a GPU column
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_fftconv_mul_self_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_fftconv_mul_self_gpu.patch	# column: gpu
 # coverage-c-zpk2tf-gain-dropped: signal/design_words.mojo zpk2tf_unit leaves the gain out of a real numerator (every
 # column); signal.zpk2tf (b [5, -25, 30] -> [1, -5, 6])
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_zpk2tf_gain_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_zpk2tf_gain_dropped.patch	# column: cpu
 # coverage-c-zpk2tf-den-gpu: signal/device/design_device.mojo design_zpk2tf_kernel never forms the denominator (device
 # only); signal.zpk2tf on a GPU column
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_zpk2tf_den_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_zpk2tf_den_gpu.patch	# column: gpu
 # coverage-c-zpk2sos-gain-partial: signal/design_words.mojo zpk2sos_words scales two of the first section's three words
 # by the gain (every column; butter / cheby1 / cheby2 output='sos' too); signal.zpk2sos (gain 2: [2, 4, 2] -> [2, 4, 1])
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_zpk2sos_gain_partial.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_zpk2sos_gain_partial.patch	# column: cpu
 # coverage-c-sos2tf-term-sign: signal/design_words.mojo sos2tf_unit subtracts the product's terms (every column);
 # signal.sos2tf
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_sos2tf_term_sign.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_sos2tf_term_sign.patch	# column: cpu
 # coverage-c-trapezoid-term-half: core/trapezoid_body.mojo tz_term does not halve (every column; metrics.auc, the uplift
 # areas and the integrated Brier score too); integrate.trapezoid ([2, 8] -> [4, 16]) and cumulative_trapezoid
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_trapezoid_term_half.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/c_trapezoid_term_half.patch	# column: cpu
 # coverage-c-integ-cumulative-initial: signal/integ_body.mojo integ_cumulative_point writes its sums one word early with
 # initial=0 (every column); integrate.cumulative_trapezoid
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_integ_cumulative_initial.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_integ_cumulative_initial.patch	# column: cpu
 # coverage-c-integ-simpson-weight: signal/integ_body.mojo integ_term's third Simpson weight adds h0 / h1 (every column);
 # integrate.simpson (with x: 40.5 changes)
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_integ_simpson_weight.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_integ_simpson_weight.patch	# column: cpu
 # coverage-c-integ-run-no-x-gpu: signal/device/sig_device.mojo sig_integ_run_kernel ignores x (device only);
 # integrate.simpson and cumulative_trapezoid with x on a GPU column
-capi/tests/verify_lane_faults.mojo	signal/sabotage/c_integ_run_no_x_gpu.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:signal/sabotage/c_integ_run_no_x_gpu.patch	# column: gpu
 
 # ---- lane w550-a17 (text feature extraction): the native check of the bodies catches each arm on the host column
 # w550-murmur3-mix: core/murmur3.mojo _mix_block rotation 14 for 13; the published MurmurHash3 vectors move
@@ -2284,22 +2284,22 @@ checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/self_select_below.pa
 # program and by one device thread per unit), so each arm moves every column.
 # coverage-c-cmt-tns-total: x_metrics/thresholds.mojo cmt_emit_unit takes tns from the positives' total (every column);
 # metrics.confusion_matrix_at_thresholds (lane: weighted, totals 1.5 and 2.25: tns [1.5, 1, 1, 0] -> [2.25, 1.75, ...])
-capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_cmt_tns_total.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_metrics/sabotage/c_cmt_tns_total.patch	# column: cpu
 # coverage-c-mat-correct-fp: x_metrics/thresholds.mojo mat_value counts the false positives for the true negatives
 # (every column); metrics.metric_at_thresholds (lane accuracy_score: 0.75 -> 0.25 at the first threshold)
-capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_mat_correct_fp.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_metrics/sabotage/c_mat_correct_fp.patch	# column: cpu
 # coverage-c-calibration-bins: x_metrics/thresholds.mojo cal_bin_unit's searchsorted starts past the first inner edge
 # (every column); calibration.calibration_curve (lane: the first bin's rows land in the second, prob_true [0, 0.5, 1]
 # -> [0.2, 1])
-capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/calibration_bins.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_metrics/sabotage/calibration_bins.patch	# column: cpu
 # coverage-c-bic-union: x_metrics/thresholds.mojo bic_pair_unit's Jaccard denominator keeps the intersection twice
 # (every column); metrics.consensus_score (lane: 12/35 -> about 0.254)
-capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_bic_union.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:x_metrics/sabotage/c_bic_union.patch	# column: cpu
 # coverage-c-assignment: optimize/lsa_body.mojo lsa_min flips only the first step of an augmenting path (host, every
 # column's call; moved from metrics/ by audit w550-a6a); optimize.linear_sum_assignment (lane [[1, 2, 3], [2, 4, 6]]:
 # row 1's path has two steps, col_ind [1, 0] -> [1, -1]) and metrics.consensus_score (the second row's augmenting path
 # has two steps)
-capi/tests/verify_lane_faults.mojo	optimize/sabotage/assignment.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:optimize/sabotage/assignment.patch	# column: cpu
 # audit w591a (2026-12-21): THE VERIFY'S DATA READER (core/verify_data.mojo `verify_tables_load`), each failure an
 # explicit refusal in words. Caught by checks/native_tests/verify_data_check.mojo: a missing table skipped as empty
 # (test_a_missing_table), the body's sha256 not compared (test_a_corrupted_table), another format version or schema
@@ -2318,18 +2318,18 @@ checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_seal.patch
 # coverage-c-w600-live-step-skipped (lane w605: moved to the step's one body): sequence/model_live_step.mojo `live_update`
 # launches no op_opt range (a bound optimizer steps nothing, every column); SGD, Lion, Adam, SGD momentum, two optimizers,
 # resident, two models and the .device lanes (the model keeps W: WRONG)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w600_live_step_skipped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w600_live_step_skipped.patch	# column: cpu
 # coverage-c-w600-state-rebuilt-per-step (lane w605: the block in the model's library): training/optim_member.mojo
 # `_live_ready` puts the host words into the block before every step (the optimizer's state built anew from the mirrors,
 # every column); identity.sequential-parameters-live.sgd-momentum WRONG (W - G for W - 1.45 G), adam-two-steps(.device)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w600_state_rebuilt_per_step.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w600_state_rebuilt_per_step.patch	# column: cpu
 # coverage-c-w600-scaler-no-unscale (lane w605: the bound GradScaler.step `_live_scaler_step`): no host gradient is
 # registered to unscale (every column); GradScaler.step: identity.sequential-parameters-live.grad-scaler WRONG (W - G)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w600_scaler_no_unscale.patch	# column: cpu
 # coverage-c-w600-class-weight-denominator: autograd/row_ops.mojo row_ce_kept_fwd[WEIGHTED] writes 1 for a kept row's
 # weight word, so Tape.cross_entropy_classes' weighted mean is divided by the kept count (every column); Sequential.compile(weight=): identity.sequential-compile-class-weight.ignore WRONG
 # ((-9.333, 9.333) for (-4, 4))
-capi/tests/verify_lane_faults.mojo	core/sabotage/w600_class_weight_denominator.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w600_class_weight_denominator.patch	# column: cpu
 
 # ---- coverage-c-w605 (lane w605, 2026-12-22): the bound step where the parameters live (sequence/model_live_step.mojo,
 # sequence/model_live_host.mojo / _device.mojo); the verify tests of core/schema/verify_lanes.d/nn_module_params.json, the
@@ -2337,87 +2337,87 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w600_class_weight_denominator.p
 # coverage-c-w605-kept-gradient-ignored: grads_to_device keeps nothing in the block (both columns' MODEL_LIVE_STEP), so
 # step_device steps a zero gradient; identity.sequential-parameters-live.sgd.device, adam-two-steps.device,
 # two-optimizers.device, adam-state.device WRONG (the model keeps W; exp_avg 0)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w605_kept_gradient_ignored.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w605_kept_gradient_ignored.patch	# column: cpu
 # coverage-c-w605-state-get-skipped: training/optim_member.mojo `_live_state_down` never reads the block's state back, so
 # a state_dict after steps answers the mirrors the block was made from; identity.sequential-parameters-live.adam-state and
 # adam-state.device WRONG (exp_avg 0 for 0.1 G)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w605_state_get_skipped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w605_state_get_skipped.patch	# column: cpu
 # coverage-c-w605-pack-back-skipped: a packed step (several models, or tensors with words between them) never copies the
 # stepped words back into the models (both columns); identity.sequential-parameters-live.two-models WRONG (b keeps
 # [2.0, -4.0] for [1.5, -4.25])
-capi/tests/verify_lane_faults.mojo	core/sabotage/w605_pack_back_skipped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w605_pack_back_skipped.patch	# column: cpu
 # ---- the same six arms on the GPU column (lane w605a): each breaks the body both columns run (sequence/model_live_step.mojo,
 # the block's phases of sequence/model_live_device.mojo, training/optim_member.mojo), and on a GPU library the step is the
 # device one this wave added (the session's buffers, the block on the device), so its fault is caught there too
-capi/tests/verify_lane_faults.mojo	core/sabotage/w600_live_step_skipped.patch	# column: gpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w600_state_rebuilt_per_step.patch	# column: gpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# column: gpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w605_kept_gradient_ignored.patch	# column: gpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w605_state_get_skipped.patch	# column: gpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w605_pack_back_skipped.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w600_live_step_skipped.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w600_state_rebuilt_per_step.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w600_scaler_no_unscale.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w605_kept_gradient_ignored.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w605_state_get_skipped.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w605_pack_back_skipped.patch	# column: gpu
 # ---- coverage-c-w703 (lane w703, 2026-12-22): one arm an optimizer family on the bound step (training/optim_member.mojo
 # `_live_torch_ranges`, `_live_seq_range`: the words every column's step runs on), the verify tests of
 # core/schema/verify_lanes.d/nn_module_params.json through capi/tests/verify_lane_faults.mojo
 # test_sequential_parameters_live and test_sequential_parameters_live_families
 # coverage-c-w703-bound-sgd-buffer-restarts: every step starts SGD's momentum buffer again;
 # identity.sequential-parameters-live.sgd-two-parameters WRONG ([1.25, -2.5] for [1, -2]), sgd-momentum
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_sgd_buffer_restarts.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_sgd_buffer_restarts.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_sgd_buffer_restarts.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_sgd_buffer_restarts.patch	# column: gpu
 # coverage-c-w703-bound-adam-step-stuck: Adam / AdamW correct every step's bias as the first's;
 # identity.sequential-parameters-live.adam-two-parameters WRONG (w 1.8576 for 1.8333), adam-two-steps(.device)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adam_step_stuck.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adam_step_stuck.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_adam_step_stuck.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_adam_step_stuck.patch	# column: gpu
 # coverage-c-w703-bound-seq-group-rate: a sequence optimizer steps every group at the construction's lr;
 # identity.sequential-parameters-live.rmsprop-groups WRONG (b -0.625 for -0.8125)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_seq_group_rate.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_seq_group_rate.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_seq_group_rate.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_seq_group_rate.patch	# column: gpu
 # coverage-c-w703-bound-maximize-dropped: a sequence optimizer descends under maximize=True;
 # identity.sequential-parameters-live.adadelta-maximize WRONG ([0.8, 0.2] for [3.2, -2.2])
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_maximize_dropped.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_maximize_dropped.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_maximize_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_maximize_dropped.patch	# column: gpu
 # coverage-c-w703-bound-lamb-bias-dropped: LAMB corrects no bias; identity.sequential-parameters-live.lamb and
 # lamb-groups WRONG (an update of 0.1 / sqrt(0.001) = 3.16 sign(g) for sign(g))
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_lamb_bias_dropped.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_lamb_bias_dropped.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_lamb_bias_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_lamb_bias_dropped.patch	# column: gpu
 # coverage-c-w703-bound-adafactor-step-stuck: every Adafactor step is the first;
 # identity.sequential-parameters-live.adafactor-two-steps WRONG (w 0.5 for 0.36754)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adafactor_step_stuck.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adafactor_step_stuck.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_adafactor_step_stuck.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_adafactor_step_stuck.patch	# column: gpu
 # coverage-c-w703-bound-radam-step-stuck: every RAdam step is the first; identity.sequential-parameters-live.radam-two-steps
 # WRONG ([1, -2] for [1.16667, -1.33333])
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_radam_step_stuck.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_radam_step_stuck.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_radam_step_stuck.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703_bound_radam_step_stuck.patch	# column: gpu
 # ---- coverage-c-w703a (lane w703a, 2026-12-26): the audit's fixes of the bound step, through the same driver
 # coverage-c-w703a-state-layout-stored: a model's optimizer answers and reads its state in the stored layout
 # (training/module_live_params.mojo `module_live_relaid`); identity.sequential-parameters-live.square-state,
 # .square-state-load, .square-state-adafactor and .adam-state(.device) WRONG ([1, 3, 2, 4] for [1, 2, 3, 4])
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_state_layout_stored.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_state_layout_stored.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703a_state_layout_stored.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703a_state_layout_stored.patch	# column: gpu
 # coverage-c-w703a-bound-clip-not-applied: step(max_norm=) of a bound optimizer scales no gradient word;
 # identity.sequential-parameters-live.max-norm-groups WRONG ([0.5, -2] for [1.7, -1.2])
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_bound_clip_not_applied.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_bound_clip_not_applied.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703a_bound_clip_not_applied.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703a_bound_clip_not_applied.patch	# column: gpu
 # coverage-c-w703a-lamb-clip-per-group: a grouped LAMB clips each group by its own norm, over a model and over arrays;
 # identity.sequential-parameters-live.lamb-groups and identity.optim-arrays.lamb-groups WRONG (1.75 for 1.8125)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_lamb_clip_per_group.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_lamb_clip_per_group.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703a_lamb_clip_per_group.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703a_lamb_clip_per_group.patch	# column: gpu
 # coverage-c-w703a-device-gradient-ignored, -device-unscale-skipped: the caller's device gradient (a DLPack tensor on the
 # GPU: only a CUDA / ROCm library takes one) is not read, or stepped still scaled;
 # identity.sequential-parameters-live.sgd.lent WRONG (the model keeps W), .grad-scaler.lent WRONG (W - G)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_device_gradient_ignored.patch	# column: gpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_device_unscale_skipped.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703a_device_gradient_ignored.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703a_device_unscale_skipped.patch	# column: gpu
 # ---- coverage-c-w703b (lane w703b, 2026-12-22): the GradScaler over arrays, on the host and on the caller's device tensors;
 # core/schema/verify_lanes.d/nn_optim_task_o.json through capi/tests/verify_lane_faults.mojo test_optim_task_o
 # coverage-c-w703b-array-unscale-skipped: sequence/opt_public.mojo `seq_grads_unscale_on` (SO_UNSCALE) multiplies a caller's
 # device gradient by 1; identity.grad-scaler-arrays.growth.lent and .skip.lent WRONG, and checks/native_tests/device_out_check
 # test_grad_scaler_over_device_tensors FAILS. Only a CUDA / ROCm library takes one
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703b_array_unscale_skipped.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703b_array_unscale_skipped.patch	# column: gpu
 checks/native_tests/device_out_check.mojo	core/sabotage/w703b_array_unscale_skipped.patch	# column: gpu
 # coverage-c-w703b-found-not-recorded: autograd/amp_scaler.mojo `amp_scaler_unscaled` forgets a non-finite gradient;
 # identity.grad-scaler-arrays.skip WRONG (host: RMSprop's average is infinite, p[0] 2 for 1.5), .skip.lent WRONG on a CUDA /
 # ROCm library (no backoff: 1.6666667 for 1.5); checks/native_tests/amp_ops test_grad_scaler_protocol FAILS
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703b_found_not_recorded.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703b_found_not_recorded.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703b_found_not_recorded.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703b_found_not_recorded.patch	# column: gpu
 # coverage-c-w703b-refused-unscale-written: training/optim_member.mojo `_scaler_method` divides a device gradient before
 # torch's refusal; device_out_check test_grad_scaler_over_device_tensors FAILS (a refused unscale_ moved the gradient)
 checks/native_tests/device_out_check.mojo	core/sabotage/w703b_refused_unscale_written.patch	# column: gpu
@@ -2426,24 +2426,24 @@ checks/native_tests/device_out_check.mojo	core/sabotage/w703b_refused_unscale_wr
 # test_optim_task_o
 # coverage-c-w703c-factor-state-lost: sequence/adafactor_update.mojo weighs every step's squares 1;
 # identity.optim-arrays.adafactor-factored and its .lent twin WRONG (1.2928932 for 1.5313938 on the diagonal)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703c_factor_state_lost.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703c_factor_state_lost.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703c_factor_state_lost.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703c_factor_state_lost.patch	# column: gpu
 # coverage-c-w703c-first-list-combined: training/optimizer_device_mean.mojo reads the first microbatch or replica for every
 # one; identity.optim-arrays.accumulated.lent WRONG ([0, 4] for [-1, 2]), .all-reduce.lent WRONG ([0.5, 3, 1] for
 # [0, 2, 2.5]), and device_out_check test_combined_device_gradients FAILS. Only a CUDA / ROCm library takes one
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703c_first_list_combined.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703c_first_list_combined.patch	# column: gpu
 checks/native_tests/device_out_check.mojo	core/sabotage/w703c_first_list_combined.patch	# column: gpu
 # coverage-c-w703c-device-copies-dropped: training/optimizer_public.mojo `_caller_io` moves no device tensor;
 # identity.optim-arrays.resident.lent WRONG (the tensor keeps [1, 2]), device_out_check
 # test_the_optimizers_own_copies_of_device_tensors FAILS
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703c_device_copies_dropped.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703c_device_copies_dropped.patch	# column: gpu
 checks/native_tests/device_out_check.mojo	core/sabotage/w703c_device_copies_dropped.patch	# column: gpu
 # coverage-c-w703d-param-nan-word (lane w703d): core/nan_canon.mojo `nan_canon_value_f32`, the select every optimizer's
 # update stores a parameter through, writes 0x7FC00001; the digests of identity.optim-arrays.nan-parameter and
 # .nan-parameter-overflow and their .lent twins move, and device_out_check test_a_parameter_that_becomes_nan FAILS, on
 # every column and every CPU
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703d_param_nan_word.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703d_param_nan_word.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703d_param_nan_word.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703d_param_nan_word.patch	# column: gpu
 checks/native_tests/device_out_check.mojo	core/sabotage/w703d_param_nan_word.patch	# column: cpu
 checks/native_tests/device_out_check.mojo	core/sabotage/w703d_param_nan_word.patch	# column: gpu
 # ---- coverage-c-w655 (lane w655, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the verify tests of
@@ -2452,33 +2452,33 @@ checks/native_tests/device_out_check.mojo	core/sabotage/w703d_param_nan_word.pat
 # training/optim_member.mojo `_seq_negate`, tombstoned) keeps +g (RMSprop, Adagrad, Adamax and NAdam step on +g under
 # maximize=True, every column); identity.optim-maximize.rmsprop-centered WRONG
 # (grad_avg [1, -3] for [-1, 3])
-capi/tests/verify_lane_faults.mojo	core/sabotage/w655_maximize_not_negated.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w655_maximize_not_negated.patch	# column: cpu
 # coverage-c-w655-adam-decoupled-dropped: training/optim_member.mojo `_new` steps Adam's coupled body whatever
 # decoupled_weight_decay says; identity.optim-decoupled.adam WRONG (exp_avg [1.25, -3.5] for [1, -3])
-capi/tests/verify_lane_faults.mojo	core/sabotage/w655_adam_decoupled_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w655_adam_decoupled_dropped.patch	# column: cpu
 # coverage-c-w655-one-cycle-three-phase-dropped: autograd/nn_optim.mojo `nn_step_spec` (recut by lane w662: the one
 # body of the fit's and a standalone OneCycleLR's spec; was optimizer_schedule_plan.mojo `optimizer_cycle_schedule`)
 # leaves three_phase out of the spec (the two-phase rates); identity.native-schedule-series.onecycle_three_phase_hand
 # WRONG (0.25, 0.75, 0.9416..., ... for 0.25, 0.75, 0.75, 0.25)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w655_one_cycle_three_phase_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w655_one_cycle_three_phase_dropped.patch	# column: cpu
 
 # ---- coverage-c-w662 (lane w662, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the schedules in PyTorch's form,
 # core/schema/verify_lanes.d/nn_schedule_objects.json, through capi/tests/verify_lane_faults.mojo test_schedule_objects
 # coverage-c-w662-schedule-write-skipped: training/schedule_member.mojo `_step_to` writes no rate or momentum into
 # the optimizer; identity.schedule-object.one-cycle-momentum WRONG (param_groups lr 0.25, momentum 1 for 1, 0.5)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w662_schedule_write_skipped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w662_schedule_write_skipped.patch	# column: cpu
 # coverage-c-w662-base-from-group-zero: training/schedule_member.mojo `_initial` gives every group the first group's
 # base rate; identity.schedule-object.two-groups WRONG (get_last_lr [0.5, 0.5] for [0.5, 0.25])
-capi/tests/verify_lane_faults.mojo	core/sabotage/w662_base_from_group_zero.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w662_base_from_group_zero.patch	# column: cpu
 
 # ---- coverage-c-w667 (lane w667, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): parameter groups for every
 # optimizer, core/schema/verify_lanes.d/nn_param_groups.json, through capi/tests/verify_lane_faults.mojo test_param_groups
 # coverage-c-w667-groups-share-lr: training/optim_member.mojo `_fill_step` steps every torch-trio group with group 0's
 # rate; identity.param-groups.sgd-construct-groups WRONG (the second array moved by 0.5 for 0.25)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w667_groups_share_lr.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w667_groups_share_lr.patch	# column: cpu
 # coverage-c-w667-added-group-dropped: training/optim_member.mojo `_add_param_group` never appends the new group;
 # identity.param-groups.add-param-group WRONG (its step refused: one parameter registered, two given)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w667_added_group_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w667_added_group_dropped.patch	# column: cpu
 
 # ---- coverage-c-w650 (lane w650, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 S6): the verify tests of
 # core/schema/verify_lanes.d/nn_sequential_configure_objects.json, through capi/tests/verify_lane_faults.mojo
@@ -2486,37 +2486,37 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w667_added_group_dropped.patch	
 # coverage-c-w650-loss-reduction-dropped: autograd/sequential_compile_admit.mojo `_loss_into` does not read the loss
 # object's reduction word (every loss trains and evaluates as 'mean', every column);
 # identity.sequential-configure-objects.mse-sum WRONG (2.125 for 4.25) and .l1-sum WRONG (1.25 for 2.5)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w650_loss_reduction_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w650_loss_reduction_dropped.patch	# column: cpu
 
 # ---- coverage-c-w640 (lane w640, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 S3): the verify tests of
 # core/schema/verify_lanes.d/nn_sequential_conv_order.json, through capi/tests/verify_lane_faults.mojo test_sequential_torch_order
 # coverage-c-w640-conv-old-order: autograd/sequential_admit.mojo seq_layer_words reads conv1d / conv2d's bias from the
 # fifth place and dilation from the seventh (the order before PyTorch's, every column); the dilation lanes WRONG (False
 # read as the dilation is refused, the old bias place's 2 read as a bias)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w640_conv_old_order.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w640_conv_old_order.patch	# column: cpu
 # coverage-c-w640-conv-dilation-ignored: autograd/model.mojo conv_word_dilation answers 1 (adjacent taps, every column,
 # both the tape and the wide path); the three dilation lanes WRONG (the conv's output size moves and the loaded linear
 # weight is refused)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w640_conv_dilation_ignored.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w640_conv_dilation_ignored.patch	# column: cpu
 # coverage-c-w640-decl-word-dropped: autograd/sequential_admit.mojo seq_decl_words drops a declaration's fourth form word
 # (a record's a1: LazyLinear's bias, every column); identity.sequential-forms.declarations and .append WRONG (the
 # declared model has no bias where the built one has: not the same_as bits), .conv-declarations WRONG (the records)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w640_decl_word_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w640_decl_word_dropped.patch	# column: cpu
 # coverage-c-w640-declared-unchecked: autograd/sequential_describe.mojo seq_check_declared checks nothing (every column);
 # identity.sequential-refusals.other-input-size WRONG (a fit of Linear(2, 1) on 3 features is not refused)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w640_declared_unchecked.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w640_declared_unchecked.patch	# column: cpu
 # coverage-c-w640b-standalone-padding-dropped (S4 item 3): autograd/sequential_admit.mojo seq_standalone_decl_words does
 # not read a standalone Conv2d's padding (every column); identity.sequential-forms.standalone WRONG (its records are not
 # .standalone-builder's: the convolution pads 0 where the built one pads 1)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w640b_standalone_padding_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w640b_standalone_padding_dropped.patch	# column: cpu
 # coverage-c-w640b-batch-first-ignored (S4 item 1): autograd/sequential_admit.mojo seq_layout_form reads every
 # sequence layer as batch_first=True (every column); identity.sequential-batch-first.time, .attention-time and
 # .declared WRONG (the length-first X is read batch first: other rows train, the digests are not .batch's)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w640b_batch_first_ignored.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w640b_batch_first_ignored.patch	# column: cpu
 # coverage-c-w640b-branch-declared-dropped (item 7): sequence/sequential_member.mojo _emit drops a branch's pending
 # declared sizes (every column); identity.sequential-forms.branch-in-features-refused WRONG (Linear(5, 2) in a parallel
 # branch on 3 inputs is not refused)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w640b_branch_declared_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w640b_branch_declared_dropped.patch	# column: cpu
 # coverage-c-w640-init-glorot-linear (S5): autograd/model.mojo model_init_params draws Linear with the Glorot bound of
 # before (every column); checks/native_tests/sequential_init_torch.mojo case 0 FAILS (|w| beyond 1 / sqrt(64)); every
 # Sequential verify test that fits from the seeded init moves
@@ -2527,8 +2527,8 @@ checks/native_tests/sequential_init_torch.mojo	core/sabotage/w640_init_glorot_em
 # the same two arms against the verify tests of core/schema/verify_lanes.d/nn_sequential_init.json (their digests of the
 # initial parameters move): identity.sequential-init.linear-conv WRONG under the Linear arm, .embedding-attention under
 # the embedding arm
-capi/tests/verify_lane_faults.mojo	core/sabotage/w640_init_glorot_linear.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w640_init_glorot_embedding.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w640_init_glorot_linear.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w640_init_glorot_embedding.patch	# column: cpu
 
 # ---- coverage-c-w682 (lane w682, 2026-12-22; PYTORCH_ALIGNMENT_2026-12-21 task I): mojolearn.nn.init. The scalars the
 # arms change are host binary64 once per call, the same code on every column (training/generator_draw_run.mojo,
@@ -2545,22 +2545,22 @@ checks/native_tests/nn_init_check.mojo	core/sabotage/w682_init_kaiming_slope_sqr
 checks/native_tests/nn_init_check.mojo	core/sabotage/w682_init_gain_dropped.patch	# column: cpu
 # the same three arms against the verify tests of core/schema/verify_lanes.d/nn_init.json (the draws' digests move):
 # identity.nn-init.kaiming-uniform DIFFERS under all three, .kaiming-normal.fan-out-relu under the fan and gain arms
-capi/tests/verify_lane_faults.mojo	core/sabotage/w682_init_fan_out_for_fan_in.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w682_init_kaiming_slope_sqrt5.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w682_init_gain_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w682_init_fan_out_for_fan_in.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w682_init_kaiming_slope_sqrt5.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w682_init_gain_dropped.patch	# column: cpu
 # coverage-c-w682b-init-kaiming-default-as-none (lane w682b; listed by audit w682d, it was in coverage_sabotage.tsv only):
 # nn_init_run.mojo reads an omitted `a` as None; identity.nn-init.kaiming-uniform.default-a WRONG (bound sqrt(3 / 1.0001))
-capi/tests/verify_lane_faults.mojo	core/sabotage/w682b_init_kaiming_default_as_none.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w682b_init_kaiming_default_as_none.patch	# column: cpu
 # coverage-c-w682c-write-back-last-slice-dropped (lane w682c; listed by audit w682d): core/admission_array.mojo
 # admission_write_back leaves the first axis's last row unwritten; identity.nn-init.constant.column-major-rank3,
 # .constant.strided-view, .dirac.column-major-rank3 and identity.clip-grad-norm.column-major-rank3 WRONG (host code
 # after the call on every column: the CPU column judges it)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w682c_write_back_last_slice_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w682c_write_back_last_slice_dropped.patch	# column: cpu
 # coverage-c-w701-dlpack-read-only-written (lane w701): core/dlpack_in.mojo drops the mark of a tensor its producer made
 # read-only; identity.nn-init.constant.dlpack-read-only-refused WRONG (the call is served and writes the tensor).
 # coverage-dlpack-byte-offset-dropped against the in-place form: identity.nn-init.constant.dlpack-in-place WRONG (the
 # last two elements keep 9)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w701_dlpack_read_only_written.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w701_dlpack_read_only_written.patch	# column: cpu
 # (lane w701a) the same arm: checks/native_tests/interchange_check.mojo test_device_tensors_and_refusals FAILS (word 4 of a
 # read-only host tensor is 0)
 checks/native_tests/interchange_check.mojo	core/sabotage/w701_dlpack_read_only_written.patch	# column: cpu
@@ -2598,31 +2598,31 @@ checks/native_tests/device_out_check.mojo	training/sabotage/w701b_caller_params_
 checks/native_tests/nn_init_check.mojo	core/sabotage/w701a_device_written_unasked.patch	# column: cpu
 # coverage-c-w701-init-stream-late (lane w701): training/nn_init_run.mojo draws from the Generator's next stream;
 # identity.nn-init.uniform.*, .normal, .trunc-normal, .xavier-*, .kaiming-*, .orthogonal.*, .sparse.values WRONG
-capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_stream_late.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w701_init_stream_late.patch	# column: cpu
 # coverage-c-w701-init-pattern-last-element: the fills' last element one more; identity.nn-init.constant*, .ones,
 # .zeros, .eye, .dirac* WRONG
-capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_pattern_last_element.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w701_init_pattern_last_element.patch	# column: cpu
 # coverage-c-w701-init-formulas: one wrong word in each of calculate_gain, trunc_normal_, xavier_*, orthogonal_ and
 # sparse_; identity.nn-init.calculate-gain.leaky-relu-slope, .trunc-normal, .xavier-*, .orthogonal.*, .sparse.row WRONG
-capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_formulas.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w701_init_formulas.patch	# column: cpu
 # coverage-c-w701b-out-left-unwritten (lane w701b): special's two entries, fft's and cdist's never write the caller's
 # `out`; identity.special.expit.out, .special.gammaincc.out-float32, .fft.fft.out-pairs, .spatial.distance.cdist.out WRONG
-capi/tests/verify_lane_faults.mojo	core/sabotage/w701b_out_left_unwritten.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w701b_out_left_unwritten.patch	# column: cpu
 # coverage-c-w701b-init-sparse-extra-zero (lane w701b): nn_init_sparse_cell zeroes one row more of each column;
 # identity.nn-init.sparse WRONG (3 zeros a column for 2)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w701b_init_sparse_extra_zero.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w701b_init_sparse_extra_zero.patch	# column: cpu
 # coverage-c-w701-schedule-epoch-skipped: training/schedule_member.mojo `_step_to` advances two epochs;
 # identity.schedule-object.multi-step, .warm-restarts, .linear, .polynomial, .cyclic-triangular2, .chained WRONG
-capi/tests/verify_lane_faults.mojo	core/sabotage/w701_schedule_epoch_skipped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w701_schedule_epoch_skipped.patch	# column: cpu
 # coverage-c-w701-optim2-rate-doubled: autograd/nn_optim.mojo nn_opt2_step steps RAdam and Adadelta at twice the rate;
 # identity.sequential-configure-objects.radam-step (-0.3333 for 0.1667), .radam-rectified and .adadelta-step WRONG, and
 # (lane w703a: the same body over arrays) identity.optim-arrays.radam-two-steps and .adadelta-maximize
-capi/tests/verify_lane_faults.mojo	core/sabotage/w701_optim2_rate_doubled.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/dlpack_byte_offset_dropped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w701_optim2_rate_doubled.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/dlpack_byte_offset_dropped.patch	# column: cpu
 # coverage-c-w640-eval-ignored (S6): sequence/sequential_member.mojo keeps the training mode on through eval() and
 # train(False) (every column); identity.sequential-modes.eval-forward and .train-false-forward WRONG (the dropout of
 # the training forward zeroes or doubles the hidden values: not 321)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w640_eval_ignored.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w640_eval_ignored.patch	# column: cpu
 # w698-mlp-early-stopping-last-params: sequence/mlp_fit.mojo returns the last epoch's parameters, not the best epoch's
 # (every executor); unit 2 of the check: the restored parameters are the one-epoch fit's. C smoke: member case
 # mlp_early_stopping_keeps_the_best_epoch
@@ -2636,21 +2636,21 @@ checks/native_tests/xseq_mlp_fit.mojo	sequence/sabotage/w698_mlp_early_stopping_
 # coverage-c-w703e-refused-fit-drops-params: sequence/sequential_member.mojo `_fit` clears the model's parameters when it
 # refuses validation_data (every column); identity.sequential-refusals.warm-fit WRONG ([0, 0, 0] for [0, 6, 4]) and
 # .resumed-fit WRONG
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_refused_fit_drops_params.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703e_refused_fit_drops_params.patch	# column: cpu
 # coverage-c-w703e-refused-program-kept: `_program` keeps a refused input's program under the fitted input's key (every
 # column); identity.sequential-refusals.other-input-size REFUSED (the program of 3 features given 2)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_refused_program_kept.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703e_refused_program_kept.patch	# column: cpu
 # coverage-c-w703e-params-count-unchecked: `_params_held` checks nothing (every column);
 # identity.sequential-refusals.layer-added is not refused in its words
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_params_count_unchecked.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703e_params_count_unchecked.patch	# column: cpu
 # coverage-c-w703e-wide-nll-raw: `_wide_predict` answers an nll model's log-probabilities as its predict_proba (every
 # column); identity.sequential-wide-proba.nll-float64 WRONG (-0.3133 for 0.7311)
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_nll_raw.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703e_wide_nll_raw.patch	# column: cpu
 # coverage-c-w703e-wide-proba2-swapped: sequence/seq_wide.mojo W_PROBA2 writes [p, 1 - p] (both columns);
 # identity.sequential-wide-proba.bce-float64 and .bce-float16 WRONG, and seq_wide_check
 # test_seq_wide_binary_proba_by_hand FAILS
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: cpu
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703e_wide_proba2_swapped.patch	# column: cpu
+# its row is in coverage_sabotage.tsv:core/sabotage/w703e_wide_proba2_swapped.patch	# column: gpu
 checks/native_tests/seq_wide_check.mojo	core/sabotage/w703e_wide_proba2_swapped.patch
 # ---- lane w712 (2026-12-22): what the Julia, MATLAB, Go, Rust, C++, Lean and Mojo adapters computed, one core body
 # w712-text-count-unchecked: core/text_values.mojo takes a text holding a NUL as two; test_described_texts_are_held_to_their_count FAILS
@@ -3036,7 +3036,7 @@ checks/native_tests/ball_cover_prune_slack.mojo	neighbors/sabotage/w1032_ball_co
 checks/native_tests/ball_cover_prune_slack.mojo	neighbors/sabotage/w1032_ball_cover_landmark_no_slack.patch
 checks/native_tests/ball_cover_prune_slack.mojo	x_cluster/sabotage/w1032_merges_unsorted.patch
 # w1001-device-fold-by-rank: model_selection/msel_cv_entry.mojo _cv_scored_devices scores a fold on the test rows of its device's first fold; caught by the two-rank run of the lane distributed.driver_cross_val_score_outputs (test_devices_fits), whose digest is then not the one-device run's. A GPU library only: the CPU library does not read devices
-capi/tests/verify_lane_faults.mojo	model_selection/sabotage/w1001_device_fold_by_rank.patch	# column: gpu
+# its row is in coverage_sabotage.tsv:model_selection/sabotage/w1001_device_fold_by_rank.patch	# column: gpu
 # w1030-saved-graph-dropped: sequence/nn_graph_layer_member.mojo _saved_graph says a cached layer has no graph to save (both
 # columns): the loaded layer would take its next forward's. test_saved_cached_layer_keeps_its_graph FAILS
 checks/native_tests/core_state_check.mojo	sequence/sabotage/w1030_saved_graph_dropped.patch

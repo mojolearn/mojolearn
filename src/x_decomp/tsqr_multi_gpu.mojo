@@ -23,10 +23,10 @@ one device does. Every block's words are the one-device words: NO BIT MOVES at
 any device count. One device (`plan.single()`) calls `ts_factor_device`
 unchanged.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_QR_PARALLEL_SABOTAGE=1` (the QR family's
-define, `core/qr_multi_gpu.mojo`) makes every owner above rank 0 copy its rows
-back one row late; offsets and lengths otherwise keep the true block range. A
-`comptime if`, inert at one device.
+THE NEGATIVE CONTROL. The patch x_decomp/sabotage/w1084c_tsqr_owner_row_late.patch
+makes every owner above rank 0 copy its rows back one row late; offsets and
+lengths otherwise keep the true block range. Inert at one device; the verify's
+multi-driver check refuses it.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
