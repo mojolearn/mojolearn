@@ -8,7 +8,6 @@
 file; new code imports `holtwinters.host.hw_oracle` directly."""
 
 from holtwinters.host.hw_oracle import (
-    HW_ORACLE_HOST_SABOTAGE,
     HWOracleFit,
     oracle_eval,
     oracle_fit,

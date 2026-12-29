@@ -84,7 +84,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from std.sys.compile import is_defined
 
 from holtwinters.impl.internal.hw_utils import HW_EST_FAST_BLOCK, STMP_EPS, bound_device
 from holtwinters.impl.tsa.holtwinters_params import (
@@ -107,9 +106,6 @@ comptime HW_EST_LAMBDA_MAX = Float32(Float64(1e10))
 comptime HW_EST_REL_TOL = Float32(Float64(1e-6))
 comptime HW_EST_DIAG_FLOOR = Float32(Float64(1e-6))
 comptime HW_EST_STARTS = 3
-#: `-D MOJOLEARN_HOST_SABOTAGE=1`, which only the host build scripts pass
-#: (`hw_oracle.mojo::HW_ORACLE_HOST_SABOTAGE`, the same define).
-comptime HW_EST_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 def hw_est_start(k: Int, j: Int) -> Float32:
@@ -236,12 +232,7 @@ def _est_step(
 
 @always_inline
 def _sse_add(sse: Float32, e: Float32) -> Float32:
-    comptime if HW_EST_HOST_SABOTAGE:
-        # the CPU gate's negative control (hw_oracle.mojo's): the fused
-        # SSE step split into two roundings. Host sabotage builds only.
-        return _f(sse + _f(e * e))
-    else:
-        return _mad(e, e, sse)
+    return _mad(e, e, sse)
 
 
 @always_inline
