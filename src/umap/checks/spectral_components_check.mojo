@@ -22,7 +22,8 @@ route's bits; case 5 sets the option on the fit itself, on both columns.
    connected graph that converges inside the restart bound is unchanged;
    the host column agrees.
 3. FALLBACK: under the fault arm umap/sabotage/w1084e_spectral_solves_refused.patch
-   every solve counts as failed, so cases 1 and 5 report fallbacks and FAIL.
+   every solve counts as failed: case 1 judges the start it fell back to (counted, finite, the message set, the host
+   column's bits) and then FAILS, as case 5 does.
 4. MANY COMPONENTS, SPLIT (host only): 120,000 vertices in uneven components, edges scrambled; the host
    labelling, split across the host cores, gives the serial union-find's component ids.
 5. THE OPTION THROUGH THE FIT (`fit_option`): the default fit (one group of rows) writes no notice word; the
@@ -44,7 +45,7 @@ from spectral.checks.device_io import upload_f32, upload_i32
 from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.preprocessing.detail.spectral_embedding import transform_device_coo_device
 from spectral.host.umap_spectral_components_host import host_spectral_initialize_report, _host_components  # lane untangle3: moved
-from umap.spectral_components_math import sc_noise, sc_seed_lo
+from umap.spectral_components_math import SpectralInitReport, sc_noise, sc_seed_lo
 from spectral.umap_spectral_init import (  # lane untangle3: moved unchanged to the cluster family
     _sc_params,
     _spectral_post_pass_device,
@@ -268,6 +269,20 @@ def _all_finite(a: List[Float32], tag: String) raises:
             raise Error("spectral components: non-finite cell " + tag + " at " + String(i))
 
 
+def _fallback_is_whole(rep: SpectralInitReport, g: CooGraph, dim: Int, seed: UInt64) raises:
+    """A start whose two solves were refused is still an answer: both counted, the message set, every cell finite and,
+    in an `identical` build, the host column's bits. Judged before the caller says that no solve should have been
+    refused, so the run of the fault arm w1084e_spectral_solves_refused says which of the two went wrong."""
+    if rep.n_fallback != 2 or rep.n_solved != 0 or rep.message.byte_length() == 0:
+        raise Error("two components: the refused solves did not all fall back (" + String(rep.n_fallback)
+                    + " of 2, solved " + String(rep.n_solved) + ")")
+    _all_finite(rep.embedding, "two.fallback")
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        var host = host_spectral_initialize_report(g, dim, seed)
+        _same_bits(rep.embedding, host.embedding, "two.fallback.host")
+    print("SPECTRAL_COMPONENTS fallback whole: 2 components on the uniform draw")
+
+
 def two_components(ctx: DeviceContext) raises:
     var dim = 2
     var seed = UInt64(23)
@@ -278,6 +293,8 @@ def two_components(ctx: DeviceContext) raises:
     )
     if rep.n_graph_components != 2:
         raise Error("two components: found " + String(rep.n_graph_components))
+    if rep.n_fallback != 0:
+        _fallback_is_whole(rep, g, dim, seed)
     if rep.n_solved != 2 or rep.n_fallback != 0:
         raise Error("two components: solved " + String(rep.n_solved) + " fallback " + String(rep.n_fallback))
     _all_finite(rep.embedding, "two")
