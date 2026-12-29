@@ -1,7 +1,7 @@
 diff --git a/optimize/one_cells.mojo b/optimize/one_cells.mojo
 --- a/optimize/one_cells.mojo
 +++ b/optimize/one_cells.mojo
-@@ -108,6 +108,6 @@
+@@ -113,6 +113,6 @@
      if t == 2 * p:
          s[unsafe_offset=ONE_OUT + t] = um_ref(plan, scr, o)[unsafe_offset=0]
      elif o >= 0:

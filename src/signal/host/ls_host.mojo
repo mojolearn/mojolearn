@@ -11,7 +11,9 @@ No accelerator import. No module state."""
 from core.host_parallel import host_parallelize
 from core.d64_math import D64_PI
 from core.d64_words import D64, dv
-from signal.design_words import LS_FAP_BOOTSTRAP
+from signal.design_words import (
+    DW, LS_FAP_BOOTSTRAP, LS_NORM_FAP_LOG, LS_NORM_FAP_MODEL, LS_NORM_FAP_PSD, LS_NORM_FAP_STANDARD,
+)
 from signal.host.ls_bootstrap_host import _dw, ls_bootstrap_host
 from signal.lombscargle import (
     LS_SCAL_WORDS, LS_FIT_WORDS, ls_prep, ls_freq_unit, ls_model_fit_unit, ls_model_point, ls_fap_point,
@@ -87,6 +89,23 @@ struct LsRequest(Copyable, Movable):
         self.there = 0
 
 
+def _fap_powers[NORM: Int](req: LsRequest, fw: DW, dst: DW) raises:
+    """The false-alarm probabilities of the call's powers in one normalization, from the per-call words `fw`."""
+    var n = req.n
+    var w_eff = fw[unsafe_offset=0]
+    var n_eff = fw[unsafe_offset=1]
+    var gam = fw[unsafe_offset=2]
+    var pw = _dw(req.power)
+    var n_power = req.n_power
+    var method = req.method
+
+    def ptask(c: Int) {imm pw, imm n, imm method, imm w_eff, imm n_eff, imm gam, imm dst, imm n_power}:
+        for i in range(c * LS_CHUNK, min((c + 1) * LS_CHUNK, n_power)):  # the task's power values
+            dst[unsafe_offset=i] = ls_fap_point[NORM](pw[unsafe_offset=i], n, method, w_eff, n_eff, gam)
+
+    host_parallelize(ptask, _tasks(n_power, LS_CHUNK), 512 * n_power)
+
+
 def ls_run_host(req: LsRequest) raises:
     """RUN of one Lomb-Scargle request on the host column."""
     var n = req.n
@@ -133,18 +152,13 @@ def ls_run_host(req: LsRequest) raises:
                           _dw(req.power), req.n_power, dst)
     else:
         var fw = scal.unsafe_offset(LS_SCAL_WORDS)
-        var norm = req.fap_norm
-        ls_fap_scal_unit(req.fmax, unit, n, norm, scal, fw)
-        var w_eff = fw[unsafe_offset=0]
-        var n_eff = fw[unsafe_offset=1]
-        var gam = fw[unsafe_offset=2]
-        var pw = _dw(req.power)
-        var n_power = req.n_power
-        var method = req.method
-
-        def ptask(c: Int) {imm pw, imm n, imm method, imm norm, imm w_eff, imm n_eff, imm gam, imm dst, imm n_power}:
-            for i in range(c * LS_CHUNK, min((c + 1) * LS_CHUNK, n_power)):  # the task's power values
-                dst[unsafe_offset=i] = ls_fap_point(pw[unsafe_offset=i], n, method, norm, w_eff, n_eff, gam)
-
-        host_parallelize(ptask, _tasks(n_power, LS_CHUNK), 512 * n_power)
+        ls_fap_scal_unit(req.fmax, unit, n, req.fap_norm, scal, fw)
+        if req.fap_norm == LS_NORM_FAP_STANDARD:
+            _fap_powers[LS_NORM_FAP_STANDARD](req, fw, dst)
+        elif req.fap_norm == LS_NORM_FAP_MODEL:
+            _fap_powers[LS_NORM_FAP_MODEL](req, fw, dst)
+        elif req.fap_norm == LS_NORM_FAP_LOG:
+            _fap_powers[LS_NORM_FAP_LOG](req, fw, dst)
+        else:
+            _fap_powers[LS_NORM_FAP_PSD](req, fw, dst)
     _ = len(ws)  # read by the tasks above

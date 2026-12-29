@@ -72,10 +72,11 @@ def _grid(n: Int) -> Int:
 # ---------------------------------------------------------------------------------------------------- overlap kernels
 
 
-def mi_overlap_part_kernel[LABELS: Bool](yp: MiF32Ptr, yt: MiF32Ptr, part: MiI32Ptr, n_in: Int32, k_in: Int32, cs_in: Int32,
-                                         c_in: Int32, c0_in: Int32, maps_in: Int32, pred_c_in: Int32, true_c_in: Int32):
+def mi_overlap_part_kernel[LABELS: Bool, PRED_MAP: Bool, TRUE_MAP: Bool](
+    yp: MiF32Ptr, yt: MiF32Ptr, part: MiI32Ptr, n_in: Int32, k_in: Int32, cs_in: Int32, c_in: Int32, c0_in: Int32,
+    pred_c_in: Int32, true_c_in: Int32):
     """Block (g, k): the counts of chunk k of volume g, the lanes' words folded in the shared tree; part[4 (g K + k)
-    ..] = tp, fp, fn, bad. LABELS: a side is a label map (maps, OW_MAPS), or the two have other channel counts."""
+    ..] = tp, fp, fn, bad. LABELS: a side is a label map (PRED_MAP, TRUE_MAP: which), or the two have other channel counts."""
     comptime assert MI_TPB * 16 <= 32768, "mi_overlap_part_kernel: shared pages exceed 32 KiB"
     var s_tp = stack_allocation[MI_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var s_fp = stack_allocation[MI_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
@@ -95,8 +96,8 @@ def mi_overlap_part_kernel[LABELS: Bool](yp: MiF32Ptr, yt: MiF32Ptr, part: MiI32
     var bad = Int32(0)
     comptime if LABELS:
         var cs = Int(cs_in)
-        mi_label_lane(yp, yt, Int(maps_in), Int(pred_c_in), Int(true_c_in), g // cs, Int(c0_in) + g % cs, n, start, stop, t, tp, fp,
-                      fneg, bad)
+        mi_label_lane[PRED_MAP, TRUE_MAP](yp, yt, Int(pred_c_in), Int(true_c_in), g // cs, Int(c0_in) + g % cs, n, start, stop, t,
+                                          tp, fp, fneg, bad)
     else:
         mi_overlap_lane(yp, yt, base, start, stop, t, tp, fp, fneg, bad)
     s_tp[unsafe_offset=t] = tp
@@ -146,8 +147,9 @@ def mi_overlap_fold_kernel(part: MiI32Ptr, counts: MiI64Ptr, n_in: Int32, k_in: 
     counts[unsafe_offset=4 * ng + g] = bad
 
 
-def mi_raw_part_kernel(yp: MiF32Ptr, yt: MiF32Ptr, sums: MiF32Ptr, held: MiI32Ptr, n_in: Int32, k_in: Int32, cs_in: Int32,
-                       c0_in: Int32, maps_in: Int32, pred_c_in: Int32, true_c_in: Int32):
+def mi_raw_part_kernel[PRED_MAP: Bool, TRUE_MAP: Bool](
+    yp: MiF32Ptr, yt: MiF32Ptr, sums: MiF32Ptr, held: MiI32Ptr, n_in: Int32, k_in: Int32, cs_in: Int32, c0_in: Int32,
+    pred_c_in: Int32, true_c_in: Int32):
     """Block (g, k): chunk k of volume g by MONAI's reading of any word (medimg/body.mojo `mi_raw_lane`), the lanes folded in the
     fixed tree: the truth's sum at sums[2 g K + k], its sum under the prediction K words behind, the prediction's count in
     held[g K + k]."""
@@ -165,8 +167,8 @@ def mi_raw_part_kernel(yp: MiF32Ptr, yt: MiF32Ptr, sums: MiF32Ptr, held: MiI32Pt
     var truth = Float32(0)
     var both = Float32(0)
     var count = Int32(0)
-    mi_raw_lane(yp, yt, Int(maps_in), Int(pred_c_in), Int(true_c_in), g // cs, Int(c0_in) + g % cs, n, start,
-                min(n, start + MI_CHUNK), t, truth, both, count)
+    mi_raw_lane[PRED_MAP, TRUE_MAP](yp, yt, Int(pred_c_in), Int(true_c_in), g // cs, Int(c0_in) + g % cs, n, start,
+                                    min(n, start + MI_CHUNK), t, truth, both, count)
     s_truth[unsafe_offset=t] = truth
     s_both[unsafe_offset=t] = both
     s_count[unsafe_offset=t] = count
@@ -390,6 +392,25 @@ def mi_rates_kernel(src: MiF32Ptr, dst: MiF32Ptr, rows_in: Int32, code_in: Int32
 # ---------------------------------------------------------------------------------------------------- operations
 
 
+def _overlap_parts[LABELS: Bool, PRED_MAP: Bool, TRUE_MAP: Bool](
+    ctx: DeviceContext, mut yp: DeviceBuffer[DType.float32], mut yt: DeviceBuffer[DType.float32],
+    mut part: DeviceBuffer[DType.int32], groups: Int, n: Int, kk: Int, cs: Int, c: Int, c0: Int, pred_c: Int, true_c: Int) raises:
+    """The launch of `mi_overlap_part_kernel` over every chunk of the `groups` volumes, queued."""
+    ctx.enqueue_function[mi_overlap_part_kernel[LABELS, PRED_MAP, TRUE_MAP]](
+        yp.unsafe_ptr(), yt.unsafe_ptr(), part.unsafe_ptr(), Int32(n), Int32(kk), Int32(cs), Int32(c), Int32(c0), Int32(pred_c),
+        Int32(true_c), grid_dim=(groups * kk, 1, 1), block_dim=(MI_TPB, 1, 1))
+
+
+def _raw_parts[PRED_MAP: Bool, TRUE_MAP: Bool](
+    ctx: DeviceContext, mut yp: DeviceBuffer[DType.float32], mut yt: DeviceBuffer[DType.float32],
+    mut sums: DeviceBuffer[DType.float32], mut held: DeviceBuffer[DType.int32], groups: Int, n: Int, kk: Int, cs: Int, c0: Int,
+    pred_c: Int, true_c: Int) raises:
+    """The launch of `mi_raw_part_kernel` over every chunk of the `groups` volumes, queued."""
+    ctx.enqueue_function[mi_raw_part_kernel[PRED_MAP, TRUE_MAP]](
+        yp.unsafe_ptr(), yt.unsafe_ptr(), sums.unsafe_ptr(), held.unsafe_ptr(), Int32(n), Int32(kk), Int32(cs), Int32(c0),
+        Int32(pred_c), Int32(true_c), grid_dim=(groups * kk, 1, 1), block_dim=(MI_TPB, 1, 1))
+
+
 def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 1: the confusion counts of every volume (medimg/plan.mojo)."""
     var c = p[OW_C]
@@ -407,14 +428,19 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64], there: I
     var yt = img_up(ctx, a[1], p[OW_B] * true_c * n, img_there(there, 1))
     var part = ctx.enqueue_create_buffer[DType.int32](4 * groups * kk)
     var counts = ctx.enqueue_create_buffer[DType.int64](5 * groups)
-    if not one and (maps & (OM_PRED | OM_TRUE) != 0 or pred_c != c or true_c != c):
-        ctx.enqueue_function[mi_overlap_part_kernel[True]](
-            yp.unsafe_ptr(), yt.unsafe_ptr(), part.unsafe_ptr(), Int32(n), Int32(kk), Int32(cs), Int32(c), Int32(c0), Int32(maps),
-            Int32(pred_c), Int32(true_c), grid_dim=(groups * kk, 1, 1), block_dim=(MI_TPB, 1, 1))
+    # which sides are label maps, and so which kernel, is the call's: chosen here, never by a voxel
+    var pred_map = maps & OM_PRED != 0
+    var true_map = maps & OM_TRUE != 0
+    if one or not (pred_map or true_map or pred_c != c or true_c != c):
+        _overlap_parts[False, False, False](ctx, yp, yt, part, groups, n, kk, cs, 1 if one else c, 0 if one else c0, 0, 0)
+    elif pred_map and true_map:
+        _overlap_parts[True, True, True](ctx, yp, yt, part, groups, n, kk, cs, c, c0, pred_c, true_c)
+    elif pred_map:
+        _overlap_parts[True, True, False](ctx, yp, yt, part, groups, n, kk, cs, c, c0, pred_c, true_c)
+    elif true_map:
+        _overlap_parts[True, False, True](ctx, yp, yt, part, groups, n, kk, cs, c, c0, pred_c, true_c)
     else:
-        ctx.enqueue_function[mi_overlap_part_kernel[False]](
-            yp.unsafe_ptr(), yt.unsafe_ptr(), part.unsafe_ptr(), Int32(n), Int32(kk), Int32(cs), Int32(1 if one else c),
-            Int32(0 if one else c0), Int32(0), Int32(0), Int32(0), grid_dim=(groups * kk, 1, 1), block_dim=(MI_TPB, 1, 1))
+        _overlap_parts[True, False, False](ctx, yp, yt, part, groups, n, kk, cs, c, c0, pred_c, true_c)
     ctx.enqueue_function[mi_overlap_fold_kernel](
         part.unsafe_ptr(), counts.unsafe_ptr(), Int32(n), Int32(kk), Int32(groups),
         grid_dim=(_grid(groups), 1, 1), block_dim=(MI_TPB, 1, 1))
@@ -441,9 +467,14 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64], there: I
     if raw:  # (compute_dice alone, whose finish is one float32 a volume: `metric` is written anew)
         var sums = ctx.enqueue_create_buffer[DType.float32](2 * groups * kk)
         var held = ctx.enqueue_create_buffer[DType.int32](groups * kk)
-        ctx.enqueue_function[mi_raw_part_kernel](
-            yp.unsafe_ptr(), yt.unsafe_ptr(), sums.unsafe_ptr(), held.unsafe_ptr(), Int32(n), Int32(kk), Int32(cs), Int32(c0),
-            Int32(maps), Int32(pred_c), Int32(true_c), grid_dim=(groups * kk, 1, 1), block_dim=(MI_TPB, 1, 1))
+        if pred_map and true_map:
+            _raw_parts[True, True](ctx, yp, yt, sums, held, groups, n, kk, cs, c0, pred_c, true_c)
+        elif pred_map:
+            _raw_parts[True, False](ctx, yp, yt, sums, held, groups, n, kk, cs, c0, pred_c, true_c)
+        elif true_map:
+            _raw_parts[False, True](ctx, yp, yt, sums, held, groups, n, kk, cs, c0, pred_c, true_c)
+        else:
+            _raw_parts[False, False](ctx, yp, yt, sums, held, groups, n, kk, cs, c0, pred_c, true_c)
         ctx.enqueue_function[mi_raw_finish_kernel](
             sums.unsafe_ptr(), held.unsafe_ptr(), metric.unsafe_ptr(), Int32(kk), Int32(groups),
             Int32(1 if code == MI_FIN_DICE else 0), grid_dim=(_grid(groups), 1, 1), block_dim=(MI_TPB, 1, 1))

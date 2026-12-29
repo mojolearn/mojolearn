@@ -185,12 +185,11 @@ def dr_nuisance_fits(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int]
     if logit.parallel and reg.parallel:
         var failures = List[String](length=units, fill=String(""))
         var fail = failures.unsafe_ptr()
-        var folds_view = folds.copy()
 
-        def unit(u: Int) {imm x, imm d, imm y, imm t, imm n, imm folds_view, imm logit, imm reg, imm cp,
+        def unit(u: Int) {imm x, imm d, imm y, imm t, imm n, imm folds, imm logit, imm reg, imm cp,
                           imm fail, imm weights, imm k, imm arms}:
             try:
-                _unit_fit(u, k, x, d, y, t, n, folds_view, logit, reg, cp.unsafe_offset(dr_model_at(u, arms, d)), weights, arms)
+                _unit_fit(u, k, x, d, y, t, n, folds, logit, reg, cp.unsafe_offset(dr_model_at(u, arms, d)), weights, arms)
             except problem:
                 fail[unsafe_offset=u] = String(problem)
 
@@ -256,11 +255,10 @@ def _dr_table(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: In
     """One iteration's THE TABLE from its (arms + 1) k fitted models at `cp` and its folds from `folds[first]` on: the clipped
     out-of-fold propensities, the predictions, then the doubly robust outcomes and the ATT terms."""
     var units = (arms + 1) * k
-    var folds_view = folds.copy()
 
-    def unit(u: Int) {imm x, imm d, imm t, imm n, imm folds_view, imm logit_intercept, imm cp, imm min_propensity, imm arms,
+    def unit(u: Int) {imm x, imm d, imm t, imm n, imm folds, imm logit_intercept, imm cp, imm min_propensity, imm arms,
                       imm table, imm first}:
-        _unit_predict(u, x, d, t, n, folds_view, logit_intercept, cp.unsafe_offset(dr_model_at(u, arms, d)), min_propensity,
+        _unit_predict(u, x, d, t, n, folds, logit_intercept, cp.unsafe_offset(dr_model_at(u, arms, d)), min_propensity,
                       1.0 - min_propensity, arms, table, first)
 
     # every unit tests the n rows' folds; the models read each row once, copied and multiplied

@@ -4767,11 +4767,15 @@ def fit_non_symmetric_tree[
                         # child is scored, so the words cannot wait for the
                         # tree's end; inside the winner record they would
                         # make every fit's record thirteen words for five.
-                        # Eight words a leaf slot, no wait of its own
+                        # Eight words a LIVE leaf (audit w1086b: every slot of
+                        # the tree's capacity came home each round), no wait of
+                        # its own
                         ref sw_read = dws[0].cons[0].sets[0]
                         ctx.enqueue_copy(
                             dst_ptr=sw_read.h_leaf_sets.unsafe_ptr(),
-                            src_buf=sw_read.d_leaf_sets,
+                            src_buf=sw_read.d_leaf_sets.create_sub_buffer[
+                                DType.uint32
+                            ](0, len(leaves) * SET_WORDS),
                         )
             # LG_EXACT_ID's node stats ride this wait, as they rode
             # the host fold's
@@ -5294,9 +5298,22 @@ def fit_non_symmetric_tree[
                             # the new leaves' rows, before anything scores
                             # them: each left side's (it keeps its parent's
                             # id), then the right sides' one run of fresh ids
-                            for i in range(n_split):  # small-loop(n_split: leaves split this round, at most max_leaves): one row copy a left side
-                                cwi.copy_draw_rows(ctx, to_split[i], 1)
-                            cwi.copy_draw_rows(ctx, leaves_count, n_split)
+                            # (audit w1086b) one copy a RUN of consecutive
+                            # ids, the fresh ids joined to a run that ends at
+                            # them: a level that splits every leaf queues one
+                            # copy, where it queued one a leaf
+                            var run_first = to_split[0]
+                            var run_end = run_first + 1
+                            for i in range(1, n_split):  # small-loop(n_split: leaves split this round, at most max_leaves): the runs of ids
+                                if to_split[i] != run_end:
+                                    cwi.copy_draw_rows(ctx, run_first, run_end - run_first)
+                                    run_first = to_split[i]
+                                    run_end = run_first
+                                run_end += 1
+                            if run_end != leaves_count:
+                                cwi.copy_draw_rows(ctx, run_first, run_end - run_first)
+                                run_first = leaves_count
+                            cwi.copy_draw_rows(ctx, run_first, leaves_count + n_split - run_first)
             # the split bins, the split pair (and, FAST, DEVIATION 1901's
             # winning cells) in one arena copy (ID_UPLOAD_COALESCE)
             var split_slots = List[Int]()

@@ -1,7 +1,7 @@
 diff --git a/x_linear/ridgecv.mojo b/x_linear/ridgecv.mojo
 --- a/x_linear/ridgecv.mojo
 +++ b/x_linear/ridgecv.mojo
-@@ -162,7 +162,7 @@
+@@ -150,7 +150,7 @@
  @always_inline
  def kf_score_word(slots: FP) -> D64:
      """The R^2 of folded leaves (`kf_leaves_fold`)."""
@@ -9,7 +9,7 @@ diff --git a/x_linear/ridgecv.mojo b/x_linear/ridgecv.mojo
 +    return r2_of_squares(ld64(slots, 0), ld64(slots, 2)) & UInt64(0xFFFFFFFFE0000000)  # SABOTAGE w999-ridge-cv-score-float32: a float32's digits
 
 
- def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP):
+ def ridge_best_alpha(scores: MutPointer[Float64, MutUntrackedOrigin], na: Int) -> Int:
 diff --git a/x_linear/door_run.mojo b/x_linear/door_run.mojo
 --- a/x_linear/door_run.mojo
 +++ b/x_linear/door_run.mojo

@@ -55,15 +55,15 @@ from optimize.dual_simplex_body import (
     DS_PI_PART, DS_PIVOT_FIN, DS_PIVOT_REST, DS_PIVOT_ROW, DS_PLACE, DS_RATIO_FIN, DS_RATIO_PART, DS_REFAC,
     DS_REFAC_END, DS_RES_FIN, DS_RES_MAX, DS_RES_PART, DS_ROW_FIN, DS_ROW_PART, DS_RUN, DS_RUN_BEGIN, DS_ST_LEN,
     DS_STATUS, DS_SUIT, DS_XB_FIN, DS_XB_PART, DS_ZERO_COST, DsLayout, _dst, ds_cell, ds_count, ds_layout,
-    ds_load_column, ds_load_row, ds_point_cell, ds_span, ds_tolerances, opt_dual_simplex_iscratch,
+    ds_first, ds_load_column, ds_load_row, ds_point_cell, ds_span, ds_tolerances, opt_dual_simplex_iscratch,
     opt_dual_simplex_scratch,
 )
 from optimize.ipm_body import (
     IC_DRES, IC_GAPN, IC_PRES, IC_TOLD, IC_TOLP, II_LEN, II_NIT, II_RUN, II_STATUS, IP_ATY, IP_AX, IP_BACK_PIV,
     IP_BACK_UPD, IP_BEGIN, IP_CH_COL, IP_CH_PIVOT, IP_CH_TRAIL, IP_CORR, IP_CROSS_ROW, IP_DEN_Q, IP_DEN_T, IP_DIAG,
     IP_DIR_FIN, IP_DIR_H, IP_DIR_TAU, IP_DIR_X, IP_FACE, IP_FWD_PIV, IP_FWD_UPD, IP_M, IP_OWN, IP_RED, IP_RES_COL,
-    IP_RES_ROW, IP_ROW_TERM, IP_SETUP_RED, IP_STEP, IP_TEST, IP_THETA, IP_UPDATE, IP_XQ, IpLayout, _ipm_iwords,
-    _ipm_layout, _ipm_words, _isc, _ist, ip_cell, ip_count, ip_cross_layout, ip_load_column, ip_load_row, ip_span,
+    IP_RES_ROW, IP_ROW_TERM, IP_SCALE, IP_SETUP_RED, IP_STEP, IP_TEST, IP_THETA, IP_UPDATE, IP_XQ, IpLayout, _ipm_iwords,
+    _ipm_layout, _ipm_words, _isc, _ist, ip_cell, ip_cross_layout, ip_end, ip_first, ip_load_column, ip_load_row, ip_span,
     ip_tolerances, ip_x_cell, ip_y_cell, opt_ipm_iscratch, opt_ipm_scratch,
 )
 from optimize.milp_body import (
@@ -140,7 +140,7 @@ def lp_ip_kernel[S: Int](ws: PW, wi: PI, n: Int32, mub: Int32, meq: Int32, arg: 
     var P = _ipm_layout(Int(n), m, Int(mub))
     var L = ip_cross_layout(Int(n), Int(mub), Int(meq))
     var D = ds_layout(L, _ipm_iwords(Int(n), Int(mub), Int(meq)), Int(n), Int(mub), m)
-    ip_cell[S](P, L, D, ws, wi, Int(arg), Int(first_in) + t)
+    ip_cell[S, True](P, L, D, ws, wi, Int(arg), Int(first_in) + t)
 
 
 def lp_mi_kernel[S: Int](ws: PW, wi: PI, n: Int32, mub: Int32, meq: Int32, depth: Int32, arg: Int64, count_in: Int64):
@@ -481,7 +481,7 @@ struct LpDrive(Movable):
         var D = self.at()
         var count = ds_count[S](D)
         var each = max(1, OPT_WS_WORDS // max(ds_span[S](D), 1))
-        var first = 0
+        var first = ds_first[S](arg)  # (no thread for a cell that has no work)
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx[0].enqueue_function[lp_ds_kernel[S]](
@@ -493,9 +493,9 @@ struct LpDrive(Movable):
     def ip[S: Int](mut self, arg: Int = 0) raises:
         """Stage S of the interior-point body."""
         var P = _ipm_layout(self.n, self.mub + self.meq, self.mub)
-        var count = ip_count[S](P)
+        var count = ip_end[S](P, arg)
         var each = max(1, OPT_WS_WORDS // max(ip_span[S](P), 1))
-        var first = 0
+        var first = ip_first[S](P, arg)  # (no thread for a cell that has no work)
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx[0].enqueue_function[lp_ip_kernel[S]](
@@ -806,7 +806,7 @@ def drive_ipm_direction(mut d: LpDrive) raises:
     d.ip[IP_ROW_TERM](1)
     d.ip[IP_ATY](2)
     d.ip[IP_DIR_X](0)
-    d.ip[IP_RED](0)
+    d.ip[IP_RED](2)
     d.ip[IP_DIR_TAU](0)
     d.ip[IP_DIR_FIN](0)
     d.ip[IP_RED](1)
@@ -821,9 +821,10 @@ def drive_ipm_iterate(mut d: LpDrive) raises:
     d.ip[IP_RED](0)
     d.ip[IP_TEST](0)
     d.ip[IP_THETA](0)
-    d.ip[IP_RED](0)
+    d.ip[IP_RED](2)
     d.ip[IP_DEN_T](0)
     d.ip[IP_AX](0)
+    d.ip[IP_SCALE](0)
     d.ip[IP_M](0)
     d.ip[IP_DIAG](0)
     for j in range(m):  # driver-loop: over the columns of the factor
@@ -834,7 +835,7 @@ def drive_ipm_iterate(mut d: LpDrive) raises:
     d.ip[IP_ROW_TERM](0)
     d.ip[IP_ATY](1)
     d.ip[IP_XQ](0)
-    d.ip[IP_RED](0)
+    d.ip[IP_RED](2)
     d.ip[IP_DEN_Q](0)
     for part in range(2):  # driver-loop: the predictor, then the corrector
         drive_ipm_direction(d)
