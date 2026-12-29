@@ -16,7 +16,7 @@ loop.
               elements, R's `mojolearn.densify_limit`) in `member_densify_limit_text`'s words
   DENSIFY     the exact dense float32 X (core/sparse_admit.mojo `sparse_densify`), then the dense path; an XDECOMP
               member is told so (MEMBER_X_FROM_SPARSE: the random projections take their door's sparse route), and a
-              clusterer that may read X as distances (a sparse 'precomputed' X is refused there)
+              clusterer that may read X as distances (metric='precomputed': a pair that is not stored has none)
   KERNEL      by the method's form: DESCRIPTOR the descriptor itself (the member's `member_csr_admit` reads every
               layout); BLOCK the member block under MEMBER_X_CSR (`sparse_admit_csr32`; `sorted` and a row that is not
               strictly ascending: DENSIFY, the Python doors' rule); NB naive Bayes' record under NB_X_CSR
@@ -49,13 +49,13 @@ from core.member_schema_types import (
 )
 from core.sparse_admit import (
     SparseDesc, SparseCsr32, SparseCoo32, sparse_given, sparse_desc_read, sparse_admit_csr32, sparse_coo_triples,
-    sparse_densify, sparse_rows_canonical, sparse_refuse_text, sparse_same_open, sparse_same_close, SPARSE_LAYOUT_BIT,
+    sparse_densify, sparse_densify_distances, sparse_rows_canonical, sparse_refuse_text, sparse_same_open, sparse_same_close, SPARSE_LAYOUT_BIT,
     SPARSE_COO, SPARSE_CSC, SPARSE_DENSIFY, SPARSE_CANONICAL_YES, sparse_csr_desc,
 )
 # lane split-seams-b: the decomposition and naive Bayes words this door reads, from their light module (neither member
 # is compiled into the shared door)
 from core.sparse_member_words import (
-    pca_csr_plan, DECOMP_KIND_PCA, DECOMP_SOLVER_ARPACK, NB_X_CSR, NB_ROUTE_CSR, NB_CSR_DENSIFY,
+    pca_csr_plan, sparse_reads_distances, DECOMP_KIND_PCA, DECOMP_SOLVER_ARPACK, NB_X_CSR, NB_ROUTE_CSR, NB_CSR_DENSIFY,
 )
 
 #: `MemberSparseHeld.form`: what the door handed the member.
@@ -156,13 +156,17 @@ def _hook_kernel(hook: Int, words: List[Float64], rows: Int, cols: Int, route_fl
     return False
 
 
-def _densify(mut call: MemberCall, mut held: MemberSparseHeld, family: Int) raises:
-    call.x = sparse_densify(held.desc, held.est, held.dense)
+def _densify(mut call: MemberCall, mut held: MemberSparseHeld, family: Int, distances: Bool = False) raises:
+    """`distances`: X is a matrix of distances (core/sparse_admit.mojo A SPARSE MATRIX OF DISTANCES)."""
+    if distances:
+        call.x = sparse_densify_distances(held.desc, held.est, held.dense)
+    else:
+        call.x = sparse_densify(held.desc, held.est, held.dense)
     held.form = SPARSE_HELD_DENSE
     if (family == MEMBER_FAMILY_XDECOMP or family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_HDBSCAN
             or family == MEMBER_FAMILY_XCLUSTER):
         # the random projections' sparse route (bindings/member_xdecomp_boundary_door.mojo:2549), and the clusterers that
-        # may read X as distances (lane w1096: core/sparse_admit.mojo `sparse_precomputed_refuse`)
+        # may read X as distances (core/sparse_admit.mojo `sparse_distances_from`)
         call.flags |= MEMBER_X_FROM_SPARSE
 
 
@@ -260,7 +264,7 @@ def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], 
         return
     held.desc = sparse_desc_read(call.x.data, call.x.rows, call.x.cols, e.name)
     if rule == SCHEMA_SPARSE_DENSIFY:
-        _densify(call, held, family)
+        _densify(call, held, family, sparse_reads_distances(family, e.kind, words))
         if m.sparse_output == SCHEMA_SPARSE_OUTPUT_CSR and (operation != MEMBER_OP_FIT or call.fit_output != 0):
             # lane parity-large-c (G15): a densified X whose answer is still a NEW CSR (AdditiveChi2Sampler.transform
             # of a sparse X: origin/main bindings/neighbors_semi_native_door.mojo:311-333 densified X, mapped it and

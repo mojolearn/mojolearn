@@ -1,9 +1,9 @@
 diff --git a/core/member_host_sparse.mojo b/core/member_host_sparse.mojo
 --- a/core/member_host_sparse.mojo
 +++ b/core/member_host_sparse.mojo
-@@ -153,4 +153,5 @@
-
- def _densify(mut call: MemberCall, mut held: MemberSparseHeld, family: Int) raises:
-     call.x = sparse_densify(held.desc, held.est, held.dense)
-+    held.dense[0] = Float32(0.0)  # SABOTAGE w1096-dense-copy-first-value: the copy loses X's first value
+@@ -162,4 +162,5 @@
+         call.x = sparse_densify_distances(held.desc, held.est, held.dense)
+     else:
+         call.x = sparse_densify(held.desc, held.est, held.dense)
++        held.dense[0] = Float32(0.0)  # SABOTAGE w1096-dense-copy-first-value: the copy loses X's first value
      held.form = SPARSE_HELD_DENSE

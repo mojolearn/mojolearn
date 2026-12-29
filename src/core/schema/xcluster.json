@@ -530,7 +530,7 @@
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "Distance, by name: any metric of `metrics.pairwise_distances` ('euclidean', 'l2', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'minkowski', 'cosine', 'correlation', 'sqeuclidean', 'seuclidean', 'mahalanobis', 'canberra', 'braycurtis', 'hamming', 'haversine', 'nan_euclidean', and 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', which read a value as true where it is not 0), or 'precomputed', which takes X as a square distance matrix. 'seuclidean' and 'mahalanobis' need their 'V' and 'VI' in `metric_params`."
+          "doc": "Distance, by name: any metric of `metrics.pairwise_distances` ('euclidean', 'l2', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'minkowski', 'cosine', 'correlation', 'sqeuclidean', 'seuclidean', 'mahalanobis', 'canberra', 'braycurtis', 'hamming', 'haversine', 'nan_euclidean', and 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', which read a value as true where it is not 0), or 'precomputed', which takes X as a square distance matrix; two rows whose distance a sparse one does not store are no neighbors. 'seuclidean' and 'mahalanobis' need their 'V' and 'VI' in `metric_params`."
         },
         {
           "name": "metric_params",

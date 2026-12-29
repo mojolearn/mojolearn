@@ -131,7 +131,7 @@ from core.member_abi import (
     MEMBER_BLOCK_BY_INDEX, member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_GIL_FREE
-from core.sparse_admit import sparse_precomputed_refuse
+from core.sparse_admit import sparse_distances_from, sparse_distances_least
 from core.member_families import MEMBER_FAMILY_HDBSCAN
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
@@ -1242,8 +1242,16 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
             or call[].dst.rows * call[].dst.cols != n):
         raise Error("ValueError: HDBSCAN.fit_predict writes " + String(n) + " int32 labels")
     _metric_admit(slot[].options, n, d)
-    if Int(slot[].options[6]) == HDB_METRIC_PRECOMPUTED:
-        sparse_precomputed_refuse(call[].flags, "HDBSCAN", "metric")
+    # a sparse matrix of distances (core/sparse_admit.mojo): the pairs it does not store are the table's missing ones; a
+    # row with fewer than min_samples others, and below a graph in several pieces, are scikit-learn's refusals
+    # (sklearn/cluster/_hdbscan/hdbscan.py `_brute_mst`)
+    var graph = Int(slot[].options[6]) == HDB_METRIC_PRECOMPUTED and sparse_distances_from(call[].flags)
+    if graph:
+        var most = Int(slot[].options[1])
+        if sparse_distances_least(call[].x.data, n, "HDBSCAN") - 1 < most:
+            raise Error("ValueError: There exists points with fewer than " + String(most) + " neighbors. Ensure your distance "
+                + "matrix has non-zero values for at least `min_sample`=" + String(most) + " neighbors for each points (i.e. "
+                + "K-nn graph)")
     _release_owned(slot, call)  # the previous fit's snapshot (none: one compare)
     var labels = List[Int32](length=n, fill=0)
     var core = List[Float32](length=n, fill=0.0)
@@ -1292,6 +1300,15 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
         _fit_tree_knn(call, plan, Int(o[_HDB_WORD_ALGORITHM]), Int(o[_HDB_WORD_LEAF_SIZE]), n, d, Int(o[1]), knn_slot,
                       fit_x, Int(o[6]))
     var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
+    if graph:
+        ref edges = plan.storage[0].mst_distance  # sorted: the edges over pairs without a distance are the last
+        var pieces = 1
+        while pieces <= len(edges) and mt_nonfinite(edges[len(edges) - pieces]):  # small-loop(the graph's pieces)
+            pieces += 1
+        if pieces > 1:
+            raise Error("ValueError: Sparse mutual reachability matrix has " + String(pieces) + " connected components. HDBSCAN "
+                + "cannot be performed on a disconnected graph. Ensure that the sparse distance matrix has only one "
+                + "connected component.")
     # the fit answered: only now does the last fit go (audit w1012a: it went before the driver's call, so a refit refused
     # on what only the fit's stages see, a matrix that is not symmetric or a pair with no distance, left a state with none)
     slot[].fitted = False
