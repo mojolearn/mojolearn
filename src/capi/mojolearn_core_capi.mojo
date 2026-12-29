@@ -425,6 +425,10 @@ from core.admission_table import TABLE_COLUMN_NUMBERS, TABLE_COLUMN_WORDS
 # lane caps2-core (caps-behind-c item 1): a y / sample_weight given as a table of Arrow number columns
 from core.arrow_table_plan import table_numeric_array, table_label_word
 from core.member_families import MEMBER_FAMILY_GBDT
+from core.member_families import (  # lane w1090d: `_supervised_reads`
+    MEMBER_FAMILY_DART, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_PLS,
+    MEMBER_FAMILY_TREE,
+)
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matrix sample_weight (one weight a step)
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
@@ -10076,7 +10080,9 @@ def _supervised_reads(family: Int) -> Bool:
             or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_XLINEAR
             or family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_APPROX
             or family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT
-            or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_ENSEMBLE)
+            or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_ENSEMBLE
+            or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
+            or family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS)
 
 
 def _array_read_there(index: Int, op: Int) raises -> Bool:

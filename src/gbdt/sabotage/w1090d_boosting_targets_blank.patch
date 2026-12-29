@@ -1,0 +1,12 @@
+diff --git a/gbdt/data/target_prep.mojo b/gbdt/data/target_prep.mojo
+--- a/gbdt/data/target_prep.mojo
++++ b/gbdt/data/target_prep.mojo
+@@ -151,7 +151,7 @@
+     var use_sw = len(sample_weight) > 0
+     if y_word < 0:
+         if target_dim == 1:
+-            fold_x_fill(ctx, targets, y_word, n_rows)
++            ctx.enqueue_memset(targets, Float32(0.0))  # SABOTAGE w1090d-boosting-targets-blank: every target is 0
+     elif n_rows * target_dim > 0:
+         ctx.enqueue_copy(dst_buf=targets, src_ptr=y.unsafe_ptr())
+     if use_sw:
