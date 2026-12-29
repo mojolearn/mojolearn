@@ -214,7 +214,7 @@ from svm.svr_native_api import SvrFitPlan, SvrFitRequest, SvrQueryRequest, SvrNa
 from svm.operation_metadata import SvcOperationSettings
 from svm.svc_kernel_fit_run import (
     SvcFitPlan, SvcFitResult, SvcPairFit, svc_fit_run, svc_fit_finish_run, svc_gamma_run, svc_bounds_run,
-    SVC_FIT_PAIR_LABELS,
+    SVC_FIT_PAIR_LABELS, _f32, _f64, _i32, _round_f32,
 )
 from svm.svc_kernel_native_run import (
     SvcMachine, SvcQueryPlan, svc_query_run, svc_gather_columns_run, SVC_EPILOGUE_NONE, SVC_KERNEL_PRECOMPUTED,
@@ -284,22 +284,6 @@ comptime KSVM_QUERY_LOG_PROBA = 4
 # matrix as a precomputed kernel, as the Python door's state does) and the metric word in the slot's `fp_kernel`.
 comptime KSVM_KERNEL_TANIMOTO = 5
 comptime KSVM_KERNEL_MINMAX = 6
-
-
-def _f32(values: List[Float32]) -> Int:
-    return Int(values.unsafe_ptr()) if len(values) else 0
-
-
-def _i32(values: List[Int32]) -> Int:
-    return Int(values.unsafe_ptr()) if len(values) else 0
-
-
-def _f64(values: List[Float64]) -> Int:
-    return Int(values.unsafe_ptr()) if len(values) else 0
-
-
-def _round_f32(value: Float64) -> Float64:
-    return Float64(Float32(value))
 
 
 struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):

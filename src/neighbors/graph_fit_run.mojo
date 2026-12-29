@@ -14,7 +14,7 @@ neighbors/neighbors_graph_run.mojo's).
 """
 from std.memory import unsafe_memcpy
 from neighbors.neighbors_native_driver import XnDriver
-from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_i32
+from neighbors.xn_request_run import xn_f32_at as _f32_at, xn_i32_at as _i32_at, xn_request_run, xn_scratch_f32, xn_scratch_i32
 from neighbors.neighbors_graph_run import (
     xn_relabel_request, xn_relabel_decode, xn_fill_request, xn_iota_request, xn_unit_request, xn_unit_check,
     xn_pagerank_csr_request, xn_pagerank_dense_request, xn_pagerank_decode, xn_cc_csr_request, xn_cc_dense_request,
@@ -31,14 +31,6 @@ comptime _GRAPH_I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 #: Capability bit 2 of the image: it carries the `unit_ff` operation.
 comptime XN_CAPABILITY_UNIT = 4
-
-
-def _f32_at(values: List[Float32]) -> Int:
-    return Int(values.unsafe_ptr())
-
-
-def _i32_at(values: List[Int32]) -> Int:
-    return Int(values.unsafe_ptr())
 
 
 def xn_capabilities_run(driver: XnDriver) raises -> Int:
