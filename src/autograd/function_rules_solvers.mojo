@@ -2235,6 +2235,10 @@ def fn_solver_words(name: String) -> String:
     if name.startswith("integrate.ode") and not name.endswith("evaluate"):
         return String(". A stepper is a state that each call changes, and no call holds what an earlier one was given: "
                       + "integrate.solve_ivp runs the same methods from a start to an end and has the derivative")
+    if name == "pharmacometrics.simulate" or name == "pharmadev.pbpk_simulate":
+        return String(". The call answers concentrations and no sensitivities of its parameters, which its engine of doses "
+                      + "reads as numbers; a model written as a saved program has them through integrate.solve_ivp, one call "
+                      + "between two doses")
     if name == "pde.heat" or name == "pde.wave":
         return String(". Its rule serves the start fields (u0, v0), the other settings given as numbers; not "
                       + "method='jacobi' with bc='dirichlet'")

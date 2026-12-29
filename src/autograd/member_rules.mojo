@@ -279,6 +279,12 @@ def member_rule_words(name: String) raises -> String:
     var net = member_net_words(name)  # lane w914: a layer's method, and a Sequential's
     if net.byte_length() > 0:
         return net^
+    if name.startswith("GaussianProcessRegressor."):  # audit w1100b
+        return String(". The rule of its predict serves X, for a process fitted on detached tensors. Its fit ends where the log "
+                      + "marginal likelihood's gradient in the kernel's hyper-parameters is 0, so they move with the data by "
+                      + "that likelihood's second derivatives, which are made of the kernels' own second derivatives in "
+                      + "their hyper-parameters, and no kernel of the library answers those (eval_gradient=True answers the "
+                      + "first): fit it on detached tensors. KernelRidge has the gradient through a fit whose kernel is held")
     if fn_member_find(name) >= 0:
         return String(". Its rule serves the gradient with respect to a matrix X, for the settings whose map it states. "
                       + "Through the fit itself the rules are StandardScaler.transform, PCA.transform, Ridge.predict and "

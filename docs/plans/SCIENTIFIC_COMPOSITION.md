@@ -555,8 +555,15 @@ code:
   backward one integration between two answered times by the same solver and tolerances, its accuracy that of those
   tolerances, its memory the answer alone. The discrete rules keep a row a step and have no checkpoint count (a
   restarted solve would choose other steps); the bound for a long integration is the continuous adjoint asked at
-  t_eval. Not written: events, a batch of states, the pde.* functions, solve_bvp, the stateful `ode` classes,
-  pharmacometrics.simulate and NonlinearMixedEffects, the signal systems (`~/mojolearn-evidence/w1100/solvers.tsv`).
+  t_eval, and past 8192 steps the discrete rules refuse in words that name it. Audit w1100b (2026-12-29; written, not
+  compiled, not run): an event's times and states by the implicit function theorem on the event's value, over the same
+  backward sweep (`ivp_event_rule`); odeint's adjoint integrated by solve_ivp's LSODA, which answers no state for a time
+  it did not reach; a backward integration that stops names the function and forgets the graph's leaf gradients. **The
+  linear time-steppers** (`autograd/rules_linear_steps.mojo`): pde.heat, advection, wave, spectral_poisson,
+  spectral_heat, signal.lsim, dlsim and system_output, whose transpose is the function itself on the incoming gradient.
+  No rule, each with its words: a batch of states, solve_bvp (its programs take no numbers of the call), the stepper
+  objects (a state each call changes), pde.shallow_water and spectral_burgers (a step's derivative needs the state it was
+  taken at), pharmacometrics.simulate and NonlinearMixedEffects (the engine's sensitivities are no output).
 - **Two derived forms of a saved program** (`usermodel/lower.mojo` `_derive_record`): the first input moved last
   (curve_fit's model as a function of its parameters) and the output contracted with one more input (the
   second-derivative term). A derived form is a typed value of the UserObjective's `program`, the list
@@ -924,12 +931,14 @@ through predict, decision_function, predict_proba, predict_log_proba, and throug
 nodes with a rule now (a fitted attribute is differentiable through its fit alone). A classifier's labels and the sample
 weights stay beside X as what the state was fitted on (`ops_api.mojo` `_member_take`, `MemberHeld.fitted_ids`). The guard
 refuses a fit that is not at its stationary point, a singular Hessian and a lasso coefficient at the edge of its active
-set. Not served, each for its reason in the module's note: more than two classes, an L1 logistic penalty, several
-targets, and the regularisation itself (a number of the construction, not a tensor of the graph). KernelRidge.predict
+set. More than two classes have the softmax Hessian with its gauge held at the fit's own sum of 0 (`_class_rule`, audit
+w1100b), and the penalty's strength given as a tensor its gradient. Not served, each for its reason in the module's
+note: more than two classes with an L1 share, several targets. KernelRidge.predict
 has its rule through the closed dual fit (the same file, `_kernel_ridge`: one solve with K + alpha I, the kernel's own
-pull on both sides of K(F, F)), for the linear, rbf, poly and sigmoid kernels. A Gaussian process's hyper-parameters
-and the support vector machines' duals through their fits have no rule yet: their methods' rules in X stand, and a
-backward through their fits is refused by name. Decided by
+pull on both sides of K(F, F)), for the linear, rbf, poly and sigmoid kernels. SVC.decision_function (two classes) and
+SVR.predict have theirs on the free support vectors (`_machine_rule`, audit w1100b), with a guard at the edge of the
+support set. A Gaussian process's fit has none: its hyper-parameters move with the data by the likelihood's second
+derivatives, which need the kernels' own, and no kernel answers those; the refusal says so. Decided by
 `identity.w1100.gradient-fit-*` (`verify_lanes.d/composition_w1100.json`) and the fault arms `w1100-fit-*`.
 
 A method without a line refuses `backward`, before any gradient is written, naming the method and its class's reason.
