@@ -53,6 +53,7 @@ from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # la
 from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: a leaf
 from core.member_notice_code_friedman_mse import MEMBER_NOTICE_FRIEDMAN_MSE  # lane w1048: a leaf
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
+from core.member_notice_code_ridge_singular import MEMBER_NOTICE_RIDGE_SINGULAR  # lane w1096: a leaf
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
 from core.member_notice_code_spearman_zero import MEMBER_NOTICE_SPEARMAN_SPANS_ZERO  # lane w1092: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
@@ -300,6 +301,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             found.add(MEMBER_NOTICE_CATEGORY_USER, "The lbfgs solver did not converge. Try increasing max_iter or tol. "
                 + "Currently: max_iter=" + (String("None") if a < 0.0 else String(Int(a))) + " and tol="
                 + schema_float_g(b))
+        elif code == MEMBER_NOTICE_RIDGE_SINGULAR:
+            # lane w1096: KernelRidge (sklearn/linear_model/_ridge.py `_solve_cholesky_kernel`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("Singular matrix in solving dual problem. Using "
+                + "least-squares solution instead."))
         elif code == MEMBER_NOTICE_GRAM_RECOMPUTED:
             # lane w732: Lasso / ElasticNet with a Gram matrix as precompute (sklearn/linear_model/_base.py `_pre_fit`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("Gram matrix was provided but X was centered to fit ")

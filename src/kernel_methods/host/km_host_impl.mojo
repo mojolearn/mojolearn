@@ -46,12 +46,13 @@ def kmh_kernel_ridge_fit_run(
     sp: MutPointer[Float64, MutUntrackedOrigin],
     sw: List[Float32],
 ) raises -> Int:
-    var dual = kmh_kernel_ridge_fit(x, y, n, d, t, kernel, degree, gamma, coef0, alpha, sw)
+    var info = 0
+    var dual = kmh_kernel_ridge_fit(x, y, n, d, t, kernel, degree, gamma, coef0, alpha, sw, info)
     for i in range(n * t):
         dp.unsafe_store(i, dual[i])
-    sp.unsafe_store(0, Float64(0))
+    sp.unsafe_store(0, Float64(info))
     _ = dual^
-    return 0
+    return info
 
 
 def kmh_nystroem_fit_run(
