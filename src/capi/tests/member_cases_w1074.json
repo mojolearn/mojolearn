@@ -1,5 +1,5 @@
 {
- "source": "audit w1074a, lane w1074b: GradientBoosting's rsm below 1 and monotone_constraints_method 'intermediate' / 'advanced' through the C interface, alone and as the last step of a Pipeline (the one member interface). The numbers of the first two cases are worked by hand in the notes of the verify tests identity.w1074.rsm-two-levels and identity.w1074.rsm-symmetric-levels (core/schema/verify_lanes.d/boosting_draws_monotone_w1074.json); the other cases state that two calls agree; no number comes from this library's own output.",
+ "source": "audit w1074a, lanes w1074b, w1074c: GradientBoosting's rsm below 1 and monotone_constraints_method ('intermediate', 'advanced', 'basic' given by name, and the word not given) through the C interface, alone and as the last step of a Pipeline (the one member interface). The numbers of the first two cases and of the last two are worked by hand in the notes of the verify tests they name; those of the first two are worked by hand in the notes of the verify tests identity.w1074.rsm-two-levels and identity.w1074.rsm-symmetric-levels (core/schema/verify_lanes.d/boosting_draws_monotone_w1074.json); the other cases state that two calls agree; no number comes from this library's own output.",
  "cases": [
   {"name": "w1074_rsm_two_levels_by_hand",
    "fixture": "GradientBoosting(n_estimators=1, max_depth=2, learning_rate=1, l2_leaf_reg=0, grow_policy='Depthwise', min_data_in_leaf=3, bootstrap_type='No', random_strength=0, boost_from_average=False, rsm=0.5, random_state=0) on the five rows (x0, x1) = (0, 1), (0, 1), (1, 1), (0, 0), (1, 0) with y = 8, 8, 48, 0, 40: the root draws x1 and its right side x0 (the note of identity.w1074.rsm-two-levels walks both draws): predict is 8, 8, 48, 20, 20.",
@@ -22,7 +22,7 @@
      "expect": [{"values": [21.333333, 21.333333, 21.333333, 20.0, 20.0], "tolerance": 1e-4}]}
    ]},
   {"name": "w1074_intermediate_in_a_pipeline_is_the_fit_alone",
-   "fixture": "GradientBoosting(n_estimators=2, max_depth=2, grow_policy='Depthwise', bootstrap_type='No', random_strength=0, monotone_constraints=[1, 0], monotone_constraints_method='intermediate', random_state=0) on the four rows (a, b) = (0, 0), (0, 1), (1, 0), (1, 1) with y = -20, 8, -10, 30, alone and as the last step of Pipeline(scale: StandardScaler(), boost: it). A scaling keeps the order of each column's values, so the borders part the same rows and the two fits are one tree for tree: their predictions agree.",
+   "fixture": "GradientBoosting(n_estimators=2, max_depth=2, grow_policy='Depthwise', bootstrap_type='No', random_strength=0, monotone_constraints=[1, 0], monotone_constraints_method='intermediate', random_state=0) on the four rows (a, b) = (0, 0), (0, 1), (1, 0), (1, 1) with y = -20, 8, -10, 30, alone and as the last step of Pipeline(scale: StandardScaler(), boost: it). A scaling keeps the order of each column's values, so the borders part the same rows and the two fits are one tree for tree: their predictions agree. Walked again under the leaf's own term at its unbounded value (audit w1074c): each column holds two values, so each has one border, which parts the same rows before and after the scaling; every leaf of the two fits therefore holds the same rows, the same sums, the same side terms, the same own term (bounded or not: it is a function of the leaf's sums and the method alone) and the same gains, bit for bit, at every round of both trees, whichever leaf splits first; the leaves' values are the same Newton steps under the same bounds. Nothing in the agreement rests on which own term the method takes.",
    "calls": [
     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}, {"param": "bootstrap_type", "kind": "str", "value": "No"}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "monotone_constraints", "kind": "numbers", "value": [1, 0]}, {"param": "monotone_constraints_method", "kind": "str", "value": "intermediate"}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$alone"},
     {"method": "fit", "on": "$alone",
@@ -39,7 +39,7 @@
      "expect": [{"same_as": "$alone_answer", "tolerance": 1e-4}]}
    ]},
   {"name": "w1074_advanced_in_a_pipeline_is_the_fit_alone",
-   "fixture": "The case w1074_intermediate_in_a_pipeline_is_the_fit_alone with monotone_constraints_method='advanced' (given by its alias mc_method to the fit alone).",
+   "fixture": "The case w1074_intermediate_in_a_pipeline_is_the_fit_alone with monotone_constraints_method='advanced' (given by its alias mc_method to the fit alone). Walked again under the unbounded own term (audit w1074c) by that case's argument: the two fits hold the same rows in every leaf, so the entries of each leaf (which leaves bound which thresholds) are the same integers and every float the same.",
    "calls": [
     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}, {"param": "bootstrap_type", "kind": "str", "value": "No"}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "monotone_constraints", "kind": "numbers", "value": [1, 0]}, {"param": "mc_method", "kind": "str", "value": "advanced"}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$alone"},
     {"method": "fit", "on": "$alone",
@@ -54,5 +54,25 @@
     {"method": "predict", "on": "$p",
      "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}],
      "expect": [{"same_as": "$alone_answer", "tolerance": 1e-4}]}
+   ]},
+  {"name": "w1074c_basic_by_name_by_hand",
+   "fixture": "GradientBoosting(n_estimators=1, max_depth=3, learning_rate=1, l2_leaf_reg=0, grow_policy='Depthwise', bootstrap_type='No', random_strength=0, boost_from_average=False, monotone_constraints=[1, 0], monotone_constraints_method='basic', random_state=0) on the nine rows (a, c) = (0, 0) twice with y = 0, (0, 1) with y = 10, (0, 2) with y = 26, (1, 0) five times with y = 20: 'basic' given by name is LightGBM's 'basic', whose gain is taken against the leaf's gain at its unbounded value; the leaf of 10 and 26, held at 14.5, does not split (643.75 against 648): predict on (0, 0), (0, 1), (0, 2), (1, 0) is 0, 14.5, 14.5, 20 (the note of the verify test identity.w1074.monotone-basic-own-term walks every gain).",
+   "calls": [
+    {"make": {"estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "l2_leaf_reg", "kind": "float", "value": 0.0}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}, {"param": "bootstrap_type", "kind": "str", "value": "No"}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "boost_from_average", "kind": "bool", "value": false}, {"param": "monotone_constraints", "kind": "numbers", "value": [1, 0]}, {"param": "monotone_constraints_method", "kind": "str", "value": "basic"}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$named"},
+    {"method": "fit", "on": "$named",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [9, 2], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [9], "data": [0.0, 0.0, 10.0, 26.0, 20.0, 20.0, 20.0, 20.0, 20.0]}]},
+    {"method": "predict", "on": "$named",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 0.0]}],
+     "expect": [{"values": [0.0, 14.5, 14.5, 20.0], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w1074c_method_not_given_by_hand",
+   "fixture": "The fit of w1074c_basic_by_name_by_hand with monotone_constraints_method not given: the search a monotone fit ran before the word was read (the leaf's own term at its bounded value): the leaf of 10 and 26 splits (643.75 against 623.5) into 10 and 26 held down to 14.5: predict is 0, 10, 14.5, 20 (the note of the verify test identity.w1074.monotone-unset-own-term).",
+   "calls": [
+    {"make": {"estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "l2_leaf_reg", "kind": "float", "value": 0.0}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}, {"param": "bootstrap_type", "kind": "str", "value": "No"}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "boost_from_average", "kind": "bool", "value": false}, {"param": "monotone_constraints", "kind": "numbers", "value": [1, 0]}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$unset"},
+    {"method": "fit", "on": "$unset",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [9, 2], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [9], "data": [0.0, 0.0, 10.0, 26.0, 20.0, 20.0, 20.0, 20.0, 20.0]}]},
+    {"method": "predict", "on": "$unset",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 0.0]}],
+     "expect": [{"values": [0.0, 10.0, 14.5, 20.0], "tolerance": 1e-4}]}
    ]}
  ]}
