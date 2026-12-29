@@ -1,10 +1,11 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -12031,5 +12031,5 @@
-         if len(slot[].words) <= TUN_CV_KIND or Int(slot[].words[TUN_CV_KIND]) == TUN_CV_PREFIT:
+@@ -12053,6 +12053,6 @@
              return 0
          var response = MEMBER_OP_DECISION if Int(slot[].words[TUN_RESPONSE]) == MORE_RESPONSE_DECISION else MEMBER_OP_PREDICT_PROBA
--        return MEMBER_DEVICE_X_FIT if member_device_x(slot[].base_masks[0], response) else 0
-+        return MEMBER_DEVICE_X_FIT if response == -1 else 0  # SABOTAGE w1090i-tuned-x-at-home (lane w1090i): a tuned threshold's fit reads X on the host
+-        if not member_device_x(slot[].base_masks[0], response):
++        if response != -1:  # SABOTAGE w1090i-tuned-x-at-home (lane w1090i): a tuned threshold's fit reads X on the host
+             return 0
+         return MEMBER_DEVICE_X_FIT | (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT)
      return 0

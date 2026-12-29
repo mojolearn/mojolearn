@@ -131,7 +131,16 @@ comptime BLOCK_PART_ZEROS = 3
 #: (lane w1090i) a fresh slot: the n int32 words table[code + 1] of the int32 class codes of a slot, each -1 (a row of no
 #: class) or 0 .. k-1, read and written as integers (the same file); a code outside them: -1, no slot. Same shippers.
 comptime XP_DEV_CODES_MAPPED = 36 # a: [table int32 x (k + 1)]       i: [codes_id, n, k]     -> slot id, or -1
-comptime XP_OP_COUNT = 37
+#: (lane w1108) one CSR of `parts` blocks of n rows side by side, a union's sparse answer (x_prep/csr_join_device.mojo), as
+#: three fresh slots whose ids go into `made`. A part's seven integers: its kind, three slots, its columns, its entries and
+#: the bits of the float32 its values are multiplied by. CSR_JOIN_ROWS: a CSR's int32 row starts, int32 columns and float32
+#: values; CSR_JOIN_DENSE: the first slot's n x cols float32 rows, whose words that are not zero are its entries (the other
+#: two slots and the entries unread). Same shippers.
+comptime XP_DEV_CSR_JOIN = 37      # a: [made int64 x 3]              i: [n, parts, then seven integers a part] -> entries
+comptime CSR_JOIN_PART_WORDS = 7
+comptime CSR_JOIN_ROWS = 0
+comptime CSR_JOIN_DENSE = 1
+comptime XP_OP_COUNT = 38
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -210,13 +219,16 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (1, 4)
     if op == XP_DEV_BLOCK:
         return (0, 2)  # and three integers a part (`xp_validate_call`)
+    if op == XP_DEV_CSR_JOIN:
+        return (1, 2)  # and seven integers a part (`xp_validate_call`)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 
 def xp_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
     var want = xp_schema(op)
     if ((na != want[0] or ni != want[1] or nf != 0) and not (op == XP_DEV_PLACED and na == 0 and ni > 5 and nf == 0)
-            and not (op == XP_DEV_BLOCK and na == 0 and ni >= 5 and (ni - 2) % 3 == 0 and nf == 0)):
+            and not (op == XP_DEV_BLOCK and na == 0 and ni >= 5 and (ni - 2) % 3 == 0 and nf == 0)
+            and not (op == XP_DEV_CSR_JOIN and na == 1 and ni > 2 and (ni - 2) % CSR_JOIN_PART_WORDS == 0 and nf == 0)):
         raise Error("x_prep transport ABI: operation " + String(op) + " takes " + String(want[0])
                     + " addresses, " + String(want[1]) + " integers and no floats")
     if result == 0:

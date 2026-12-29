@@ -1,0 +1,10 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -3204,5 +3204,5 @@
+             fold |= MEMBER_DEVICE_X_FIT
+             if which == _KIND_MINIBATCH:
+-                fold |= MEMBER_DEVICE_X_STEP
++                fold |= 0  # SABOTAGE w1108-kmeans-step-at-home (lane w1108): a MiniBatchKMeans step reads host rows
+             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
+                 fold |= MEMBER_DEVICE_X_PREDICT

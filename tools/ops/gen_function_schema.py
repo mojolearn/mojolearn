@@ -2061,7 +2061,9 @@ def check_array(gen, f, a, w, req):
             # item may be TEXT, given [values, bytes] (resample's text column)
             gen.problem(w, "a text array's shape is \"[m,t]\" (values, bytes), or \"[m] or [m,t]\" beside labels, or "
                            "\"[n,...]\" in an array list")
-    if "text" in dtypes and "cast" in a:
+    if "text" in dtypes and "cast" in a and a["cast"] not in dtypes:
+        # (lane w1108: an array that takes texts beside numbers, cross_val_score's X, is cast when it is numbers; its texts
+        # are borrowed as given, core/function_call.mojo `_admit_view`)
         gen.problem(w, "a text array is never cast (borrowed as given)")
     if "optional" in a and not isinstance(a["optional"], bool):
         gen.problem(w, "optional is true / false")

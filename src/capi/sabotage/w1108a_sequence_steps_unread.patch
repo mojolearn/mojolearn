@@ -1,0 +1,11 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -1244,6 +1244,6 @@
+                 held.lent.append(MemberLent(call.route, w_at, call.weights.rows, 1))
+                 call.weights = held.lent[len(held.lent) - 1].slot.view()
+-            call.x.steps = lent_steps
++            call.x.steps = 0 * lent_steps  # SABOTAGE w1108a-sequence-steps-unread: a lent X of three axes is taken for a matrix
+         else:
+             var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
+                 String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)

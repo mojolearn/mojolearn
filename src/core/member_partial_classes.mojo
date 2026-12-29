@@ -532,6 +532,19 @@ def member_partial_classes_codes(known: List[MemberLabels], given: List[SchemaVa
         partial_fit, was: [...]";
       - a batch label outside the classes: "mojolearn: The target label(s) [...] in y do not exist in the initial
         classes [...]"."""
+    member_partial_classes_table(known, given, y.dtype & _LAYOUT_MASK, est, table)
+    if len(known) == 0:
+        _codes(table[0], y, rows, est, codes)
+        return table[0].count()
+    _codes(known[0], y, rows, est, codes)
+    return known[0].count()
+
+
+def member_partial_classes_table(known: List[MemberLabels], given: List[SchemaValue], y_dtype: Int, est: String,
+                                 mut table: List[MemberLabels]) raises:
+    """The classes of `member_partial_classes_codes`, its first half (a batch whose labels lie in a device slot is coded
+    against them there: core/member_partial_there.mojo): the first call's into `table`, a later call's `classes` held
+    against the record's. `y_dtype`: the element type of the batch's labels."""
     var first = len(known) == 0
     var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
     if first and not has:
@@ -539,7 +552,7 @@ def member_partial_classes_codes(known: List[MemberLabels], given: List[SchemaVa
     if has and not first and _given_is(given[0], known[0]):
         pass  # the record's classes repeated as they are (AUDIT M-NB): nothing encoded, sorted or allocated
     elif has:
-        var encoded = _given_table(given[0], y.dtype & _LAYOUT_MASK, est,
+        var encoded = _given_table(given[0], y_dtype, est,
                                    "ValueError: mojolearn: " + est + ".partial_fit: classes holds no label", first)
         if not first:
             if not _same(encoded, known[0]):
@@ -547,11 +560,6 @@ def member_partial_classes_codes(known: List[MemberLabels], given: List[SchemaVa
                     + "partial_fit, was: " + _list_str(known[0]))
         else:
             table.append(encoded^)
-    if first:
-        _codes(table[0], y, rows, est, codes)
-        return table[0].count()
-    _codes(known[0], y, rows, est, codes)
-    return known[0].count()
 
 
 # ---- the neural doors' rule and words (MLPClassifier's classes=, the recurrent classifiers' first labels)
@@ -613,18 +621,9 @@ def member_partial_labels(known: List[MemberLabels], takes_classes: Bool, given:
     `given` its value (`member_partial_classes_split`; empty: not given). y's codes against the table go into `codes`
     (sized here); the FIRST call's table goes into `table` (the caller keeps it for the record; a later call leaves it
     empty: the record's table is read in place, never copied per step). Returns the class count."""
-    var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
     var first = len(known) == 0
     if takes_classes:
-        if first and not has:
-            raise Error("ValueError: classes must be provided on the first " + est + ".partial_fit call")
-        if has and not (not first and _given_is(given[0], known[0])):
-            var fresh = _given_table(given[0], y.dtype & _LAYOUT_MASK, est, "ValueError: y is empty", first)
-            if not first:
-                if not _same(fresh, known[0]):
-                    raise Error("ValueError: classes must match the first partial_fit call")
-            else:
-                table.append(fresh^)
+        member_partial_labels_table(known, given, y.dtype & _LAYOUT_MASK, est, table)
     elif first:
         # the first call's own labels fix the classes, encoded as a fit encodes them
         table.append(member_labels_encode(y, est, codes))
@@ -649,6 +648,24 @@ def member_partial_labels(known: List[MemberLabels], takes_classes: Bool, given:
     return count
 
 
+def member_partial_labels_table(known: List[MemberLabels], given: List[SchemaValue], y_dtype: Int, est: String,
+                                mut table: List[MemberLabels]) raises:
+    """The classes of `member_partial_labels` with `takes_classes`, its first half (core/member_partial_there.mojo codes a
+    batch in a device slot against them): the first call's into `table`, a later call's `classes` held against the
+    record's."""
+    var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
+    var first = len(known) == 0
+    if first and not has:
+        raise Error("ValueError: classes must be provided on the first " + est + ".partial_fit call")
+    if has and not (not first and _given_is(given[0], known[0])):
+        var fresh = _given_table(given[0], y_dtype, est, "ValueError: y is empty", first)
+        if not first:
+            if not _same(fresh, known[0]):
+                raise Error("ValueError: classes must match the first partial_fit call")
+        else:
+            table.append(fresh^)
+
+
 def member_partial_indicator(known: List[MemberLabels], given: List[SchemaValue], y: MemberMatrix, est: String,
                              mut codes: List[Int32], mut table: List[MemberLabels], takes_classes: Bool = True) raises -> Int:
     """`member_partial_labels` for a y that is a multilabel indicator (scikit-learn's MLPClassifier.partial_fit): the
@@ -658,20 +675,21 @@ def member_partial_indicator(known: List[MemberLabels], given: List[SchemaValue]
     Returns the columns. The prediction's 0 / 1 words are read off the first two classes, so the column indices come first
     in the sorted classes (a negative or a fractional class before them is refused). `takes_classes` False (the recurrent
     classifiers, whose partial_fit has no `classes=`): the first call's columns are the classes."""
-    var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
-    var first = len(known) == 0
-    if first and not has and not takes_classes:
-        table.append(member_labels_indicator(y, est, codes))
-        return table[0].count()
-    if first and not has:
-        raise Error("ValueError: classes must be provided on the first " + est + ".partial_fit call")
-    if has and not (not first and _given_is(given[0], known[0])):
-        var fresh = _given_table(given[0], y.dtype & _LAYOUT_MASK, est, "ValueError: y is empty", first)
-        if first:
-            table.append(fresh^)
-        elif not _same(fresh, known[0]):
-            raise Error("ValueError: classes must match the first partial_fit call")
+    if takes_classes or len(known) > 0 or (len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE):
+        member_partial_labels_table(known, given, y.dtype & _LAYOUT_MASK, est, table)
     var columns = member_labels_indicator(y, est, codes)
+    return member_partial_indicator_places(known, columns, est, table)
+
+
+def member_partial_indicator_places(known: List[MemberLabels], columns: MemberLabels, est: String,
+                                    mut table: List[MemberLabels]) raises -> Int:
+    """The end of `member_partial_indicator`, of a batch whose truth is made (core/member_partial_there.mojo makes one in a
+    device slot): its label indices `columns` among the classes, the record's or the first call's in `table` (none there:
+    they are the classes)."""
+    var first = len(known) == 0
+    if first and len(table) == 0:
+        table.append(columns.copy())
+        return table[0].count()
     var held = table[0].copy() if first else known[0].copy()  # (a handful of words: one a label)
     var inside = 0  # the column indices found among the classes
     var leading = 0  # those at their own place
@@ -706,6 +724,25 @@ def member_partial_classes_outputs(known: List[MemberLabels], given: List[Schema
     var outputs = y.cols if (y.rows != 1 or rows == 1) else 1
     if outputs < 1:
         outputs = 1
+    member_partial_outputs_table(known, given, y.dtype & _LAYOUT_MASK, outputs, est, table, counts)
+    if len(known) == 0:
+        if outputs == 1:
+            member_labels_codes(table[0], y, est, codes)
+        else:
+            member_labels_codes_columns(table, y, est, codes)
+    elif outputs == 1:
+        member_labels_codes(known[0], y, est, codes)
+    else:
+        member_labels_codes_columns(known, y, est, codes)
+    if _unknown_count(codes) > 0:
+        raise Error("ValueError: mojolearn: " + est + ".partial_fit: y holds a label that is not among the classes "
+            + "of its output (the classes given on the first call)")
+
+
+def member_partial_outputs_table(known: List[MemberLabels], given: List[SchemaValue], y_dtype: Int, outputs: Int,
+                                 est: String, mut table: List[MemberLabels], mut counts: List[Int]) raises:
+    """The classes of `member_partial_classes_outputs`, its first half (core/member_partial_there.mojo codes a batch in a
+    device slot against them): the first call's into `table`, one an output, and each output's count into `counts`."""
     var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
     var first = len(known) == 0
     if first and not has:
@@ -714,7 +751,7 @@ def member_partial_classes_outputs(known: List[MemberLabels], given: List[Schema
         raise Error("ValueError: mojolearn: " + est + ".partial_fit was given y of " + String(outputs)
             + " outputs where the first call had " + String(len(known)))
     if has:
-        var encoded = _given_table(given[0], y.dtype & _LAYOUT_MASK, est,
+        var encoded = _given_table(given[0], y_dtype, est,
                                    "ValueError: mojolearn: " + est + ".partial_fit: classes holds no label", first)
         if first:
             for _ in range(outputs):  # small-loop(the outputs, once per first call)
@@ -725,20 +762,5 @@ def member_partial_classes_outputs(known: List[MemberLabels], given: List[Schema
                     raise Error("mojolearn: `classes=" + _list_str(encoded) + "` is not the same as on last call to "
                         + "partial_fit, was: " + _list_str(known[j]))
     counts = List[Int](capacity=outputs)
-    if first:
-        for j in range(outputs):  # small-loop(the outputs' class counts)
-            counts.append(table[j].count())
-        if outputs == 1:
-            member_labels_codes(table[0], y, est, codes)
-        else:
-            member_labels_codes_columns(table, y, est, codes)
-    else:
-        for j in range(outputs):  # small-loop(the outputs' class counts)
-            counts.append(known[j].count())
-        if outputs == 1:
-            member_labels_codes(known[0], y, est, codes)
-        else:
-            member_labels_codes_columns(known, y, est, codes)
-    if _unknown_count(codes) > 0:
-        raise Error("ValueError: mojolearn: " + est + ".partial_fit: y holds a label that is not among the classes "
-            + "of its output (the classes given on the first call)")
+    for j in range(outputs):  # small-loop(the outputs' class counts)
+        counts.append(table[j].count() if first else known[j].count())

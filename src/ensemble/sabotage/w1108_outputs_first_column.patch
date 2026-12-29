@@ -1,0 +1,11 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -9850,6 +9850,6 @@
+     if not rest:
+         if y.cols > 1:
+-            var which: List[Int32] = [Int32(u)]
++            var which: List[Int32] = [Int32(0)]  # SABOTAGE w1108-outputs-first-column (lane w1108): every output learns the first column
+             own.slot = member_handoff_new(call[].route, y.rows, 1)
+             member_handoff_columns(call[].route, y, which, own.slot.view(), 0, 1.0)
+             var dtype = y.dtype

@@ -1,0 +1,10 @@
+diff --git a/ensemble/meta_union_run.mojo b/ensemble/meta_union_run.mojo
+--- a/ensemble/meta_union_run.mojo
++++ b/ensemble/meta_union_run.mojo
+@@ -975,5 +975,5 @@
+             continue  # AN EMPTY SELECTION: no column
+-        if code >= 0 and code < len(own_at) and own_at[code] != -1:
++        if code >= 0 and code < len(own_at) and own_at[code] < -1099511627776:  # SABOTAGE w1108a-held-rows-transformed: an entry's own training output is not read, its transform is joined
+             var kept = union_own_slot(own_at[code])
+             var width: Int
+             if kept >= 0:

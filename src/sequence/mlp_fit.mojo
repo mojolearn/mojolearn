@@ -1266,14 +1266,22 @@ def mlp_fit[E: Exec, //, EARLY: Bool = False](
 
 
 def load_target[E: Exec, S: MLPStep, //](
-    mut ex: E, mut step: S, Y: FP, N_rows: Int, O: Int, YW: Int, y_codes: Int, expand: Bool,
+    mut ex: E, mut step: S, Y: FP, N_rows: Int, O: Int, YW: Int, y_codes: Int, expand: Bool, on_device: Bool = False,
 ) raises -> FP:
     """The target on the executor, N_rows x YW elements, once a fit (`mlp_fit_step`'s `y_codes` and THE STORED TARGET
-    WIDTH there): one body for the epoch loop and for sequence/mlp_lbfgs.mojo."""
+    WIDTH there): one body for the epoch loop and for sequence/mlp_lbfgs.mojo. `on_device` (lane w1108): `Y` is this
+    executor's own memory (a hand-off y the member store took), read in place and never freed here, as `load_reals` reads
+    an X there."""
+    var coded = y_codes == 1 or (y_codes == 2 and O == 1)
+    comptime if not S.WIDE:
+        if on_device and not coded:
+            return Y
     var dY = ex.alloc(N_rows * YW * S.WORDS)
-    if y_codes == 1 or (y_codes == 2 and O == 1):
-        var dC = ex.alloc(N_rows)
-        ex.upload(dC, Y, N_rows)
+    if coded:
+        var dC = Y
+        if not on_device:
+            dC = ex.alloc(N_rows)
+            ex.upload(dC, Y, N_rows)
         var oh = Args()
         oh.p0 = dC
         oh.p1 = dY
@@ -1283,13 +1291,16 @@ def load_target[E: Exec, S: MLPStep, //](
     else:
         comptime if S.WIDE:
             # a float target: the float32 words uploaded, then widened exactly into dY (one launch, once a fit)
-            var y32 = ex.alloc(N_rows * O)
-            ex.upload(y32, Y, N_rows * O)
+            var y32 = Y
+            if not on_device:
+                y32 = ex.alloc(N_rows * O)
+                ex.upload(y32, Y, N_rows * O)
             var wy = Args()
             wy.p0 = y32
             wy.p1 = dY
             step.launch_wide[MLP_WIDE_WIDEN](ex, wy, N_rows * O)
-            ex.free(y32)  # (the queued launch that reads it still runs first)
+            if not on_device:
+                ex.free(y32)  # (the queued launch that reads it still runs first)
         else:
             ex.upload(dY, Y, N_rows * O)
     return dY
@@ -1303,7 +1314,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     power_t: Float64, alpha: Float32, tol: Float64, y_codes: Int = 0, loop_words: Int = 0,
     x_device: Bool = False, progress_address: Int = 0, previous_moments: Int = 0,
     next_moments: Int = 0, previous_order: Int = 0, next_order: Int = 0,
-    n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0, weights: Optional[FP] = None,
+    n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0, weights: Optional[FP] = None, y_device: Bool = False,
 ) raises -> Int:
     """THE FIT, in the form `step` (MLPStep: the layer products of each batch's forward and backward and of the
     held-out score; everything else below is one loop for every form).
@@ -1379,7 +1390,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     # fits whose one-hot rows are too big to keep (the 16 GB case above). A memory rule, not a shape rule.
     var expand = y_codes == 1 and O > 1 and not gather_epoch_fits(N_rows, O * S.WORDS)
     var YW = 1 if expand else O
-    var dY = load_target(ex, step, Y, N_rows, O, YW, y_codes, expand)
+    var dY = load_target(ex, step, Y, N_rows, O, YW, y_codes, expand, y_device)
     var P = ex.alloc(np_ * S.WORDS)
     ex.upload(P, Pio, np_ * S.WORDS)
     # SAMPLE WEIGHTS (GENERAL; the note in the docstring): every row's, then an epoch's in its order, and a word a batch

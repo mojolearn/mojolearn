@@ -222,7 +222,8 @@ def member_host_handed_flags(family: Int, kind: Int) -> Int:
             or family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT
             or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_CNN
             or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_XDECOMP or family == MEMBER_FAMILY_DENSITY
-            or family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_SPECTRAL):
+            or family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_SPECTRAL
+            or family == MEMBER_FAMILY_SEQUENCE):  # (audit w1108a: a recurrent network's sequences)
         return MEMBER_X_UNTESTED
     return 0
 
