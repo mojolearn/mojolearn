@@ -15,7 +15,10 @@ CPU:
 
 - **A word given, any of the three, is LightGBM's method whole**, its own term included: a candidate's gain is taken
   against the leaf's gain at its UNBOUNDED value (the section "The gain" below). `'basic'` given by name bounds the two
-  sides of a split by the mid-point of their values, as before, and scores with that own term: code 3 of
+  sides of a split by the mid-point of their values (LightGBM's `BasicLeafConstraints::Update`, MC :487-503: the new
+  leaf takes a copy of the split leaf's bounds, then the mid-point of the two outputs bounds the low side from above
+  and the high side from below; the rule Mojolearn's constrained search already has), and scores with that own term
+  (`min_gain_shift` is taken the same way under every method, FH :198): code 3 of
   `gbdt/options/split_constraints_request.mojo` (`MONOTONE_METHOD_BASIC_NAMED`). It runs the extended instantiation of
   the search, the scan's `free_parent` instantiation on the device and on the CPU, and the mid-point prospect and
   install every constrained fit runs. A sign on a one-hot column is refused under every word given, in LightGBM's
