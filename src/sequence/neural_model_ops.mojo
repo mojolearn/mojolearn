@@ -27,14 +27,9 @@ comptime CNN_FIT = 18
 # CNN_OPEN made (the fitted parameters uploaded once)
 comptime CNN_PREDICT = 19
 comptime CNN_OPEN = 20
-# lane dw-autograd-seq (2026-11-21): the Sequential model-file operations
-# (checkpoint save / info / load, the verify sidecar's four numbers, the
-# parameter count and the weight import) are operations of this descriptor,
-# served by sequence/model_file_dispatch.mojo in both images. Before, the
-# Sequential door reached each through the x_sequence binding's Python entry
-# of the same name (a CPython call with Python lists of words inside RUN).
-# The same typed functions run (autograd/model_checkpoint.mojo,
-# autograd/model_verify.mojo, autograd/weight_import.mojo): no bit changes.
+# lane dw-autograd-seq (2026-11-21): the Sequential's weight import, and MODEL_EXPORT_PARAMS below, are operations of
+# this descriptor, served by sequence/model_file_dispatch.mojo in both images. The eight between were the old Python
+# package's calls: git grep -w found no caller of any (one commit each says so).
 # 21: unused (the checkpoint save: sequence/sequential_member.mojo builds the file itself). Lane w1083
 # 22: unused (the checkpoint's description: the member reads it itself). Lane w1083
 # 23: unused (the checkpoint load: the member's own). Lane w1083
@@ -44,17 +39,12 @@ comptime CNN_OPEN = 20
 # 27: unused (a model file's kind and description hash: `verify_model_info`, called by its users itself). Lane w1083
 # 28: unused (a program's parameter count: `model_counts_native`, called by the member itself). Lane w1083
 comptime MODEL_IMPORT_PARAMS = 29
-# lane dw-autograd-seq (2026-11-21, continuation): the sequence layer and
-# resident-tensor operations (LayerNorm, the sparse MoE block, the resident
-# sequence tensors and the MoE resident weights) are operations of this
-# descriptor in both images. SEQ_LAYER_NORM, SEQ_MOE_FORWARD and
-# SEQ_MOE_BACKWARD run on either executor (sequence/sequence_ops_dispatch.mojo);
-# SEQ_TENSOR_ALLOC .. SEQ_MOE_WEIGHTS_FREE need device tensors and are served
+# lane dw-autograd-seq (2026-11-21, continuation): the sequence layer operations
+# (LayerNorm, the sparse MoE block, the resident MoE weights). SEQ_LAYER_NORM,
+# SEQ_MOE_FORWARD and SEQ_MOE_BACKWARD run on either executor
+# (sequence/sequence_ops_dispatch.mojo); SEQ_MOE_WEIGHTS_PUT / _FREE are served
 # by the device image only (sequence/sequence_ops_device_dispatch.mojo): the
-# host image has no host kernel for them and refuses each in words. Before,
-# the doors reached each through the binding's Python entry of the same name
-# and decided device against host by whether that NAME was present. The same
-# typed functions run: no bit changes.
+# host image refuses each in words.
 comptime SEQ_LAYER_NORM = 30
 comptime SEQ_MOE_FORWARD = 31
 comptime SEQ_MOE_BACKWARD = 32
@@ -94,14 +84,14 @@ comptime MODEL_OPERATION_COUNT = 48
 # A group is the set of operations ONE kind of route calls through its entry
 # (autograd/seam_nnrt_entries.mojo: `nnrt_entry_seq_model`, `nnrt_entry_seq_fits`, `nnrt_entry_seq_ops`):
 #   MODEL  a Sequential's whole-model engine (sequence/sequential_member.mojo): MODEL_FIT, MODEL_FIT_LABELS,
-#          MODEL_PREDICT, MODEL_PREDICT_LABELS (0 .. 3, autograd/model_descriptor.mojo), the model-file operations
-#          (21 .. 28), MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS, MODEL_LIVE_STEP
+#          MODEL_PREDICT, MODEL_PREDICT_LABELS (0 .. 3, autograd/model_descriptor.mojo), MODEL_IMPORT_PARAMS,
+#          MODEL_EXPORT_PARAMS, MODEL_LIVE_STEP
 #   FITS   the estimators' fits and their consumed outputs (training/mlp_member.mojo, sequence/sequence_member.mojo,
 #          x_cnn/cnn_member.mojo through sequence/xseq_neural_run.mojo): RNN_FIT .. MODEL_UNIFORM (4 .. 12),
 #          SESSION_CLOSE (the CNN's resident predict session), CNN_FIT, CNN_PREDICT, CNN_OPEN
 #   OPS    the layer operations (sequence/nn_layer_member.mojo, sequence/nn_graph_layer_member.mojo, the training
 #          functions' entry training/fn_entry_nn2b.mojo): SEQ_LAYER_NORM .. SEQ_MOE_WEIGHTS_FREE (30 .. 43),
 #          SEQ_CROSS_ENTROPY, SEQ_CLIP_NORM
-# SESSION_OPEN, PROGRAM_DEVICE_RUN, PROGRAM_IMPORT and PROGRAM_HOST_RUN (13, 15, 16, 17) are in no group: nothing
-# calls them since the Python doors went (sequence/model_host_dispatch.mojo says what was removed), and each entry
+# 8, 21 .. 28 and 33 .. 41 are unused (each says above what it was), and SESSION_OPEN, PROGRAM_DEVICE_RUN,
+# PROGRAM_IMPORT and PROGRAM_HOST_RUN (13, 15, 16, 17) are in no group: nothing calls them since the Python doors went (sequence/model_host_dispatch.mojo says what was removed), and each entry
 # refuses them. Their numbers stay taken, so no other operation's number moved.

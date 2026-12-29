@@ -3,8 +3,8 @@
 """THE SEQUENCE MODEL TABLE'S LAYER OPERATIONS ON THE HOST EXECUTOR (`layer_ops_native_v1`; audit w981a, 2026-12-28: a
 file of its own, the statements sequence/model_host_dispatch.mojo had for these operations;
 sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS): LayerNorm, the MoE block's forward and backward and the
-class-code cross entropy (sequence/sequence_ops_dispatch.mojo); the eleven operations that need device tensors, and an
-operation of another group, are refused in words. No state.
+class-code cross entropy (sequence/sequence_ops_dispatch.mojo); the resident MoE weights, which need the device, and an
+operation of another group are refused in words. No state.
 
 COST (Care): a route or function plan asks for this entry once and calls it through its EntryRef."""
 from core.native_descriptor_abi import NativeDescriptorError
