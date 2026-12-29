@@ -24,10 +24,8 @@ resident-model registry (gbdt/resident_model.mojo GBDT_MODEL_REGISTRY) under its
 and the Gbdt member store (gbdt/gbdt_member.mojo, a SharedSlot by name with its own lock): one value per name per
 process, whichever binary creates it, so both reach the same value under the same lock. The C library never
 PUBLISHES this entry or its member (the gbdt entry table and the Gbdt member table refuse a second publisher): its
-route will name `gbdt_gpu_entry_native` and `gbdt_member_v2[_GbdtMemberGpuImage]` directly in the MemberPlan.
-NOT YET IN THE C LIBRARY (lane afam2-c): while every Gbdt estimator is `c_pending` the GPU C library does not import
-this module (core/member_route_rows_fam2c.mojo, THE GBDT GPU GUARD: the kernel-dropping defect of
-bindings/_mojolearn_gbdt.mojo:8-28); today only the `_mojolearn_gbdt` image compiles it.
+route names `gbdt_gpu_entry_native` and `gbdt_member_v2[_GbdtMemberGpuImage]` directly in the MemberPlan
+(gbdt/member_route_rows_p3gbdt.mojo).
 
 SERIAL BY NATURE at this level: one gbdt operation per call; the fits and predicts are parallel inside (the device
 kernels).
@@ -367,11 +365,12 @@ struct _GbdtGpuImage(GbdtImage):
 
     @staticmethod
     def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
-                    n_weights: Int, dst: Int) raises -> Int:
+                    n_weights: Int, dst: Int, pairs: Int, n_leaves: Int) raises -> Int:
         # XG_IMPORTANCES (lane mf-imp6): the device column on this image's
         # process context; it synchronizes before it returns.
         var ctx = process_ctx[_DEVCTX_SLOT]()
-        return gbdt_feature_importances_device(ctx, text, x, n_rows, n_input, row_major, weights, n_weights, dst)
+        return gbdt_feature_importances_device(ctx, text, x, n_rows, n_input, row_major, weights, n_weights, dst,
+                                               pairs_addr=pairs, n_leaves=n_leaves)
 
     @staticmethod
     def slot_nan(x_word: Int, count: Int) raises -> Int:

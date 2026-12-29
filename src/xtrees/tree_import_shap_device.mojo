@@ -46,7 +46,7 @@ from xtrees.shap_imported import (
 )
 from xtrees.tree_import_device import _up_f32
 from xtrees.shap import (
-    F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_WORDS, shap_group_fold_unit,
+    F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_WORDS, SHAP_PATH_WIDTHS, shap_group_fold_unit,
 )
 from xtrees.shap_device import depth_kernel, slot_kernel, inter_fold_kernel, inter_diag_kernel, BUF_BYTES, UNITS_MAX
 from xtrees.shap_device import INTER_FOLD_UNITS_MAX
@@ -582,7 +582,7 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
                         fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), tscale, slot, walk,
                         Int32(r0), means.unsafe_ptr(), vbuf.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(tu),
                         block_dim=TPB)
-        comptime for wi in range(6):
+        comptime for wi in range(SHAP_PATH_WIDTHS):
             comptime W = 8 << wi
             if width == W and not approx:
                 if inter:
@@ -934,7 +934,7 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
         while b0 < nb:
             var bc = min(bgs, nb - b0)
             var units = nt * bc * rc
-            comptime for wi in range(6):
+            comptime for wi in range(SHAP_PATH_WIDTHS):
                 comptime W = 8 << wi
                 if width == W:
                     comptime for CB in range(3):

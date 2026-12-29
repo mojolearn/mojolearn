@@ -178,6 +178,43 @@ def calc_class_starts(
     return class_starts_of_sums(sums, centred)
 
 
+def calc_target_starts(
+    target: List[Float32], weights: List[Float32], has_weights: Bool, n_rows: Int, dims: Int,
+) raises -> List[Float64]:
+    """MultiRMSE's starting scores (lane w1089): each of the `dims` target planes of `n_rows` starts at its own weighted
+    mean, the RMSE loss's start a plane (CatBoost's `CalcOptimumConstApprox`, optimal_const_for_loss.h:230-239). The
+    statements, the fold order and the narrowing are `calculate_weighted_target_average`'s; the device's are
+    optimal_const_device.mojo `target_starts_device`. The planes are split over the host's cores. Once per fit."""
+    if n_rows <= 0 or len(target) != dims * n_rows or (has_weights and len(weights) != n_rows):
+        raise Error("optimal const approx: " + String(len(target)) + " targets and " + String(len(weights))
+            + " weights for " + String(dims) + " dimensions of " + String(n_rows) + " rows")
+    var total = Float64(n_rows)
+    if has_weights:
+        var wide = List[Float64](capacity=n_rows)
+        for i in range(n_rows):  # native data loop (the weights' total: one fold, once per fit)
+            wide.append(Float64(weights[i]))
+        total = bfa_tree_sum(wide)
+    var sums = List[Float64](length=dims, fill=0.0)
+    var tp = Pointer(to=target)
+    var wp = Pointer(to=weights)
+    var sp = Pointer(to=sums)
+
+    def fold(d: Int) {imm tp, imm wp, imm sp, imm n_rows, imm has_weights}:
+        var vals = List[Float64](length=n_rows, fill=0.0)
+        for i in range(n_rows):  # native data loop (one target plane)
+            vals[i] = Float64(tp[][d * n_rows + i])
+        if has_weights:
+            for i in range(n_rows):  # native data loop (one target plane)
+                vals[i] = vals[i] * Float64(wp[][i])
+        sp[][d] = bfa_tree_sum(vals)
+
+    host_parallelize(fold, dims, 4 * dims * n_rows)
+    var starts = List[Float64](capacity=dims)
+    for d in range(dims):  # small-loop(the target dimensions)
+        starts.append(Float64(Float32(sums[d] / total)))
+    return starts^
+
+
 def calc_one_dimensional_optimum_const_approx(
     objective: Int,
     target: List[Float32],

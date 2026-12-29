@@ -23,10 +23,9 @@ GradientBoostingRegressor's own SCORE reads (lane fix-trees-meta: the C path rea
 the CPU CTR apply: a CTR model's raw predict without it runs the entry's own XG_PREDICT, which expands CTR itself).
 
 THE GPU ROW RESTORES WHAT THE GBDT GPU GUARD HELD BACK (core/member_route_rows_fam2c.mojo module note, lane afam2-c):
-the GPU C library now carries the GBDT kernels. The guard's reason stands as a RUN OWED check, not a refusal: the
-Mojo defect that drops kernels as one module grows (bindings/_mojolearn_gbdt.mojo:8-28), so the GPU C library's GBDT
-kernel count is compared against the `_mojolearn_gbdt` image's before the GPU library ships (the lane's RESULT, RUN
-OWED; the L40S digests of the C smoke equal the host's).
+the GPU C library carries the GBDT kernels. The guard's reason was a Mojo defect that drops kernels as one module grows
+(bindings/_mojolearn_gbdt.mojo:8-28): a dropped kernel fails at its launch, and verify launches this family's on every
+GPU column of the built library.
 
 Every kind is served on both columns: GradientBoosting.from_text (NEW kind word 6, the deleted HostGBDT's successor)
 is the booster on the column its `device` names (2026-12-17: the kind rule that sent it to the CPU column is gone).

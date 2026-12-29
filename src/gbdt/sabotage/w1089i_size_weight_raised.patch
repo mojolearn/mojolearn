@@ -1,0 +1,8 @@
+--- a/gbdt/methods/model_size_reg.mojo
++++ b/gbdt/methods/model_size_reg.mojo
+@@ -164,4 +164,4 @@
+         return Float32(1.0)
+     var base = sf64_add(SF64_ONE, sf64_div(sf64_from_int(unique), sf64_from_int(max_unique)))
+-    var power = bitcast[DType.uint64](-reg)
++    var power = bitcast[DType.uint64](reg)  # SABOTAGE w1089i-size-weight-raised: the power's sign is lost, so an unused category statistic scores up, not down (one body of both columns)
+     return sf64_to_f32(sf64_pow(base, power))

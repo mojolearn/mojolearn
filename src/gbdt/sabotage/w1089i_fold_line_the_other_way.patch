@@ -1,0 +1,9 @@
+--- a/gbdt/methods/isotonic_fold_body.mojo
++++ b/gbdt/methods/isotonic_fold_body.mojo
+@@ -178,5 +178,5 @@
+             var top = 0
+             if cand_sign != Int32(0):
+-                var falling = cand_sign < Int32(0)
++                var falling = cand_sign > Int32(0)  # SABOTAGE w1089i-fold-line-the-other-way: a candidate's two sides are put on the line against its sign
+                 for k in range(first, first + run):  # one subtree's leaves, in line
+                     var leaf = Int(order.unsafe_load(k))

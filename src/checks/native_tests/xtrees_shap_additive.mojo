@@ -22,6 +22,7 @@ from checks.native_tests.bm_rest_boost_fits import publish_host_images, DartSpec
 from gbdt.trees_dart_rounds_run import DART_M_OFF_START, DART_M_NODE_START, DART_M_VAL_START
 from xtrees.shap import shap_path_width
 from xtrees.shap_host import shap_prepare, tree_shap_values
+from xtrees.shap_imported import SHAP_IMP_RULE_SOURCE, shap_imp_indep_unit, shap_indep_weights
 
 comptime RTE_DIR = "src/checks/native_tests/fixtures/trees_rte/"
 comptime N = 150
@@ -105,6 +106,64 @@ def test_dart_tree_explainer_is_additive() raises:
     _ = leaves^
     _ = f^
     _ = m^
+
+
+def test_path_of_three_hundred_features() raises:
+    """(lane w1089b) A path wider than the 256 the walks were compiled for: one tree that is a chain of 300 splits, split
+    i on feature i at 0.5, its left child a leaf of 0 and the last right child a leaf of 900. The row of ones reaches
+    that leaf and the background row of zeros the first one, so the rows part at every split and the leaf's value is
+    shared by 300 features alike: 900 0! 299! / 300! = 3 each (the width 512, SHAP_PATH_WIDTHS)."""
+    comptime F = 300
+    comptime W = 512
+    require(shap_path_width(F, F) == W, "the width of a path of 300 features")
+    var nodes = 2 * F + 1
+    var off: List[Int32] = [Int32(0), Int32(nodes)]
+    var feat = List[Int32](length=nodes, fill=Int32(-1))
+    var thr = List[Float32](length=nodes, fill=Float32(0.5))
+    var left = List[Int32](length=nodes, fill=Int32(-1))
+    var right = List[Int32](length=nodes, fill=Int32(-1))
+    var none = List[Int32](length=nodes, fill=Int32(0))
+    var cats = List[UInt32](length=1, fill=UInt32(0))
+    var value = List[Float32](length=nodes, fill=Float32(0.0))
+    var slot = List[Int32](length=F, fill=Int32(0))
+    for i in range(F):  # small-loop(the splits of the one tree)
+        feat[2 * i] = Int32(i)
+        left[2 * i] = Int32(2 * i + 1)
+        right[2 * i] = Int32(2 * i + 2)
+        slot[i] = Int32(i)
+    value[nodes - 1] = Float32(900.0)
+    var scale = List[Float32](length=1, fill=Float32(1.0))
+    var x = List[Float32](length=F, fill=Float32(1.0))
+    var bg = List[Float32](length=F, fill=Float32(0.0))
+    var cells = List[Float32](length=F, fill=Float32(-1.0))
+    var meta = List[Int32](length=3, fill=Int32(0))
+    var weights = shap_indep_weights(W)
+    var ip = none.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    shap_imp_indep_unit[W, SHAP_IMP_RULE_SOURCE](
+        0, 1, 1, F, F, F, off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ip, thr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        left.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), right.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        ip, ip, ip, cats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        value.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scale.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        slot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), weights.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), bg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        cells.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), meta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    require(meta[2] == Int32(0), "the walk refused the path, reason " + String(meta[2]))
+    for i in range(F):  # small-loop(the features of the one row)
+        require(abs(Float64(cells[i]) - 3.0) <= 1e-5, "feature " + String(i) + ": " + String(cells[i]) + ", not 3")
+    _ = off^
+    _ = feat^
+    _ = thr^
+    _ = left^
+    _ = right^
+    _ = none^
+    _ = cats^
+    _ = value^
+    _ = slot^
+    _ = scale^
+    _ = x^
+    _ = bg^
+    _ = weights^
 
 
 def main() raises:

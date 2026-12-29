@@ -68,7 +68,6 @@ struct GbdtOrderedFacts(Copyable, Movable):
     var score_cosine: Bool          # Cosine or NewtonCosine
     var leaf_exact: Bool
     var pointwise: Bool
-    var fraction_below_one: Bool
     var loss_str: String
     var loss_repr: String
     var score_str: String
@@ -84,25 +83,28 @@ def gbdt_check_ordered_options(boosting: String, facts: GbdtOrderedFacts) raises
     if facts.loss_multi_output:
         raise Error("mojolearn: On GPU loss " + facts.loss_str + " can't be used with ordered "
                     + "boosting; pass boosting_type='Plain'")
-    if facts.loss_multi_regression:
-        raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss_function=" + facts.loss_repr + " is not "
-                    + "carried: the Ordered arm is one-dimensional; use "
-                    + "boosting_type='Plain'")
+    # ((lane w1089d) MultiRMSE under Ordered is served: gbdt/methods/ordered_boosting.mojo THE DIMENSIONS. Its refusal
+    # stood here; `loss_multi_regression` stays a fact of the request, read by the boosting type's resolution.)
     if not facts.score_cosine:
         raise Error("mojolearn: Score function " + facts.score_str + " can't be used with "
                     + "ordered boosting; pass score_function='Cosine' or boosting_type='Plain'")
     if facts.leaf_exact:
         raise Error("mojolearn: Exact leaf estimation method don't work with ordered "
                     + "boosting on GPU; pass another leaf_estimation_method or boosting_type='Plain'")
-    if facts.loss_querywise:
+    # ((lane w1089d) QueryRMSE under Ordered is served: gbdt/methods/ordered_grouped.mojo, the fit over query groups.
+    # The other ranking losses stay refused by name.)
+    # (the served loss is gbdt/data/ordered_group_plan.mojo `ordered_grouped_served_loss`'s, named here so this
+    # option check imports no plan)
+    # ((lane w1089e) and PairLogit, the fit's `pairwise` instantiation)
+    # ((lane w1089f) and QuerySoftMax and YetiRank, its `softmax` and `yeti` instantiations)
+    if (facts.loss_querywise and facts.loss_str != "QueryRMSE" and facts.loss_str != "PairLogit"
+            and facts.loss_str != "QuerySoftMax" and facts.loss_str != "YetiRank"):
         raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss_function=" + facts.loss_repr + " is not "
-                    + "implemented: its folds would follow the query grouping; use boosting_type='Plain'")
+                    + "implemented: the Ordered fit over query groups carries 'QueryRMSE', 'PairLogit', 'QuerySoftMax' and 'YetiRank'; use "
+                    + "boosting_type='Plain'")
     if facts.pointwise:
         raise Error("mojolearn: use_pointwise_searcher selects the doc-parallel Plain "
                     + "searcher; an Ordered fit runs the feature-parallel fold searcher")
-    if facts.fraction_below_one:
-        raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with feature_fraction < 1 is "
-                    + "not implemented")
 
 
 @fieldwise_init

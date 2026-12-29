@@ -716,6 +716,41 @@ def class_starts_device(
     return class_starts_of_sums(sums, centred)
 
 
+def target_starts_device(
+    ctx: DeviceContext,
+    targets: DeviceBuffer[DType.float32],
+    weights: DeviceBuffer[DType.float32],
+    has_weights: Bool,
+    n_rows: Int,
+    dims: Int,
+) raises -> List[Float64]:
+    """`calc_target_starts` over device target planes (lane w1089): `targets`
+    holds `dims` planes of `n_rows`; one fold a plane, the weights' total
+    once, one read back, then the RMSE arm's quotient a plane. Once per
+    MultiRMSE fit that starts from the average."""
+    if n_rows <= 0:
+        raise Error("optimal const approx: empty target")
+    var sc = BfaScratch(ctx, n_rows, dims)
+    var w = rebind[_F32P](weights.unsafe_ptr())
+    var planes = List[DeviceBuffer[DType.float32]](capacity=dims)
+    if has_weights:
+        _enqueue_tree_sum[LEAF_W](ctx, sc, S_TOTAL, w, w, True, n_rows)
+    for d in range(dims):  # driver-loop: over the target dimensions (one fold each)
+        planes.append(targets.create_sub_buffer[DType.float32](d * n_rows, n_rows))
+        var t = rebind[_F32P](planes[d].unsafe_ptr())
+        if has_weights:
+            _enqueue_tree_sum[LEAF_TW](ctx, sc, S_LEN + d, t, w, True, n_rows)
+        else:
+            _enqueue_tree_sum[LEAF_T](ctx, sc, S_LEN + d, t, w, False, n_rows)
+    var words = _read_state(ctx, sc)
+    _ = len(planes)  # read by the folds until the wait above
+    var summary_weight = words[S_TOTAL] if has_weights else Float64(n_rows)
+    var starts = List[Float64](capacity=dims)
+    for d in range(dims):  # small-loop(the target dimensions)
+        starts.append(Float64(Float32(words[S_LEN + d] / summary_weight)))
+    return starts^
+
+
 def device_weight_total(
     ctx: DeviceContext,
     weights: DeviceBuffer[DType.float32],

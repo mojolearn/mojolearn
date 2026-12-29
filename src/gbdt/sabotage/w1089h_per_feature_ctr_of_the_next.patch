@@ -1,0 +1,9 @@
+--- a/gbdt/options/catboost_options.mojo
++++ b/gbdt/options/catboost_options.mojo
+@@ -1318,5 +1318,5 @@
+         fit."""
+         for k in range(len(self.feature_of)):  # small-loop(the features' descriptions)
+-            if self.feature_of[k] != feature:
++            if self.feature_of[k] != feature + 1:  # SABOTAGE w1089h-per-feature-ctr-of-the-next: a description goes to the column before its own
+                 continue
+             var one = List[TCtrDescription]()

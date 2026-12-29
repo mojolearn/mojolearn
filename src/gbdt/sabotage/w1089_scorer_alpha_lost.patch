@@ -1,0 +1,11 @@
+--- a/gbdt/stage_scorer.mojo
++++ b/gbdt/stage_scorer.mojo
+@@ -103,7 +103,7 @@
+     opts.mo = Int(words[4])
+     opts.ff = Int(words[5])
+     if words[6] != 0.0:
+-        opts.param = words[7]
++        opts.param = 0.5  # SABOTAGE w1089-scorer-alpha-lost: a make_scorer's alpha or power is not read (host code of both columns)
+         opts.param_word = _PARAM_UNSHOWN
+     opts.flag = Int(words[8])
+     opts.wmode = Int(words[9])

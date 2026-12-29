@@ -67,6 +67,7 @@ from gbdt.ctrs.ctr import (
     CTR_BUCKETS,
     CTR_COUNTER,
     CTR_FEATURE_FREQ,
+    CTR_FLOAT_TARGET_MEAN_VALUE,
     TCtrConfig,
     TPrior,
     ctr_type_name,
@@ -608,9 +609,9 @@ def _check_option_refusals(mut failures: List[String]) raises:
     _expect_params_refusal(failures, b^, String("counter_calc_method=7"))
 
     var c = TCatFeatureParams.default()
-    c.target_binarization = TBinarizationOptions(BORDER_SELECTION_UNIFORM, 1)
+    c.target_binarization = TBinarizationOptions(BORDER_SELECTION_UNIFORM, 256)
     _expect_params_refusal(
-        failures, c^, String("target_binarization border_type=Uniform")
+        failures, c^, String("TargetBorderCount=256")
     )
 
     var e = TCatFeatureParams.default()
@@ -621,15 +622,17 @@ def _check_option_refusals(mut failures: List[String]) raises:
         failures, e^, String("ctr_target_border_count=0")
     )
 
-    # Counter is the CPU spelling and is not a GPU ctr type at all
+    # (lane w1089g) Counter and Buckets are served; FloatTargetMeanValue, which
+    # CatBoost's CPU trainer refuses, is not
     var g = TCatFeatureParams.feature_freq_only()
     g.simple_ctrs[0].ctr_type = CTR_COUNTER
-    _expect_params_refusal(failures, g^, String("simple_ctr=Counter"))
-
-    # Buckets IS a supported GPU type and still has no calcer here
+    g.check()
+    g.simple_ctrs[0].ctr_type = CTR_BUCKETS
+    g.check()
+    print("    Counter and Buckets pass")
     var h = TCatFeatureParams.feature_freq_only()
-    h.simple_ctrs[0].ctr_type = CTR_BUCKETS
-    _expect_params_refusal(failures, h^, String("simple_ctr=Buckets"))
+    h.simple_ctrs[0].ctr_type = CTR_FLOAT_TARGET_MEAN_VALUE
+    _expect_params_refusal(failures, h^, String("simple_ctr=FloatTargetMeanValue"))
 
     var i = TCatFeatureParams.feature_freq_only()
     i.simple_ctrs[0].priors = List[TPrior]()

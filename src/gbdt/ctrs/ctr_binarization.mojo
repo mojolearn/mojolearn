@@ -75,8 +75,13 @@ one direction only: it is the same all-rows rule `train.mojo` already uses.
 """
 
 from gbdt.grid_creator.binarization import (
+    BORDER_TYPE_GREEDY_LOG_SUM,
+    BORDER_TYPE_GREEDY_MIN_ENTROPY,
+    BORDER_TYPE_MAX_LOG_SUM,
+    BORDER_TYPE_MEDIAN,
     BORDER_TYPE_MIN_ENTROPY,
     BORDER_TYPE_UNIFORM,
+    BORDER_TYPE_UNIFORM_AND_QUANTILES,
     best_split_min_entropy,
     binarize,
 )
@@ -214,19 +219,27 @@ def uniform_borders_from_range(
 
 def ctr_border_type_code(description: TBinarizationOptions) raises -> Int:
     """`IDN_CTR_BORDERS_DEVICE`: the `BORDER_TYPE_*` code
-    (`gbdt/grid_creator/binarization.mojo`) of a CTR grid's selection type,
-    with `compute_ctr_borders`' refusal for the types the simple-ctr
-    defaults never reach."""
-    if description.border_selection_type == BORDER_SELECTION_MIN_ENTROPY:
+    (`gbdt/grid_creator/binarization.mojo`) of a CTR grid's or the target
+    grid's selection type. (lane w1089g) All seven: the two border builds
+    behind it (`device_float_borders`, `gbdt_host_grid`) make each of them
+    for a numeric feature already, and a target's TargetBorderType is any of
+    them. (The five but MinEntropy and Uniform were refused here.)"""
+    var selection = description.border_selection_type
+    if selection == BORDER_SELECTION_MIN_ENTROPY:
         return BORDER_TYPE_MIN_ENTROPY
-    if description.border_selection_type == BORDER_SELECTION_UNIFORM:
+    if selection == BORDER_SELECTION_UNIFORM:
         return BORDER_TYPE_UNIFORM
-    raise Error(
-        "ctr_binarization border_type="
-        + border_selection_name(description.border_selection_type)
-        + " is not implemented; pass Uniform (the default for Borders) or"
-        " MinEntropy (the default for FeatureFreq)"
-    )
+    if selection == BORDER_SELECTION_MEDIAN:
+        return BORDER_TYPE_MEDIAN
+    if selection == BORDER_SELECTION_GREEDY_LOG_SUM:
+        return BORDER_TYPE_GREEDY_LOG_SUM
+    if selection == BORDER_SELECTION_UNIFORM_AND_QUANTILES:
+        return BORDER_TYPE_UNIFORM_AND_QUANTILES
+    if selection == BORDER_SELECTION_MAX_LOG_SUM:
+        return BORDER_TYPE_MAX_LOG_SUM
+    if selection == BORDER_SELECTION_GREEDY_MIN_ENTROPY:
+        return BORDER_TYPE_GREEDY_MIN_ENTROPY
+    raise Error("unknown border selection type " + String(selection))
 
 
 def compute_ctr_borders(
@@ -268,13 +281,10 @@ def compute_ctr_borders(
 
 
 def check_target_grid_options(description: TBinarizationOptions) raises:
-    """The supported binning rules for labels used by target-dependent CTRs."""
-    if description.border_selection_type != BORDER_SELECTION_MIN_ENTROPY:
-        raise Error(
-            "target_binarization border_type="
-            + border_selection_name(description.border_selection_type)
-            + " is not implemented; pass MinEntropy (CatBoost's default)"
-        )
+    """The supported binning rules for labels used by target-dependent CTRs:
+    every EBorderSelectionType (`ctr_border_type_code`), at least one
+    border."""
+    _ = ctr_border_type_code(description)
     if description.border_count < 1:
         raise Error(
             "Error: border count should be greater than 0. Got "
@@ -293,6 +303,11 @@ def build_target_borders(
     CatBoost's own borders.
     """
     check_target_grid_options(description)
+    if description.border_selection_type != BORDER_SELECTION_MIN_ENTROPY:
+        raise Error(
+            "build_target_borders is the checks' MinEntropy reference; a fit's"
+            " target grid is `gbdt_host_grid`'s or the device build's"
+        )
     return best_split_min_entropy(y.copy(), description.border_count)
 
 

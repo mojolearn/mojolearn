@@ -94,16 +94,17 @@ the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 
 measurement.
 """
 from gbdt.ctrs.ctr import (
+    CTR_BINARIZED_TARGET_MEAN_VALUE,
     CTR_BORDERS,
-    CTR_FEATURE_FREQ,
+    CTR_COUNTER,
     TCtrConfig,
-    TPrior,
+    any_ctr_reads_target,
+    ctr_mean_scale,
+    ctr_reads_target,
     ctr_type_name,
-    get_default_priors,
+    split_ctr_configs,
 )
 from gbdt.ctrs.ctr_binarization import (
-    BORDER_SELECTION_MIN_ENTROPY,
-    BORDER_SELECTION_UNIFORM,
     TBinarizationOptions,
     build_binarized_target,
     compute_ctr_borders,
@@ -112,9 +113,20 @@ from gbdt.ctrs.ctr_binarization import (
 )
 from gbdt.options.data_processing_options import NAN_MODE_FORBIDDEN
 from gbdt.options.catboost_options import (
+    LEAF_ESTIMATION_EXACT,
+    LEAF_ESTIMATION_GRADIENT,
     LEAF_ESTIMATION_NEWTON,
     SCORE_FUNCTION_COSINE,
+    TCatFeatureParams,
 )
+# (lane w1089d) monotone constraints on symmetric trees: the spec over the
+# fit's columns, the device fit's own body (`gbdt/train.mojo`)
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    TSplitConstraints,
+)
+from gbdt.options.split_constraints_text import split_constraints_on_columns
+# (lane w1089d) CatBoost's model_size_reg: the state the loop holds
+from gbdt.methods.model_size_reg import TModelSizeReg
 from gbdt.ctrs.ctr_order import learn_order_host
 from gbdt.data.permutation import (
     DEFAULT_PERMUTATION_COUNT,
@@ -138,6 +150,7 @@ from gbdt.gpu_data.compressed_index_builder import (
     CompressedIndexLayout,
     build_layout,
 )
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_slot_source
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, HostU32Ptr, host_predict_chunk
 from gbdt.host.gbdt_oracle import (
@@ -168,12 +181,6 @@ from gbdt.models.ctr_value_table import (
 
 #: `one_hot_max_size`, their GPU default (`catboost_options.mojo:1031`).
 comptime GBDT_CTR_ONE_HOT_MAX_SIZE = 2
-#: `TCatFeatureParams.default()`'s target grid border count
-#: (`TBinarizationOptions(BORDER_SELECTION_MIN_ENTROPY, 1)`).
-comptime GBDT_CTR_TARGET_BORDERS = 1
-#: The CTR column grids' border count (`with_priors` and
-#: `create_default_counter`, `catboost_options.mojo:877-913`).
-comptime GBDT_CTR_GRID_BORDERS = 15
 
 #: a column's kind in `gbdt_ctr_column_kinds`
 comptime GBDT_COL_FLOAT = 0
@@ -251,31 +258,6 @@ def _dense_cardinality(
                 " category " + String(c) + " is absent from 0.." + String(maxc)
             )
     return unique_values
-
-
-def gbdt_ctr_simple_configs() raises -> List[TCtrConfig]:
-    """`TCatFeatureParams.default().simple_ctr_configs()`
-    (`catboost_options.mojo:1070-1127`): description 0 Borders, every
-    default prior (outer) by every target bin (inner, `numBins` =
-    the option's border count); description 1 FeatureFreq at its one
-    default prior, ParamId 0."""
-    var out = List[TCtrConfig]()
-    var bp = get_default_priors(CTR_BORDERS)
-    for p in range(len(bp)):
-        for i in range(GBDT_CTR_TARGET_BORDERS):
-            out.append(TCtrConfig(CTR_BORDERS, bp[p], i, 0))
-    var fp = get_default_priors(CTR_FEATURE_FREQ)
-    for p in range(len(fp)):
-        out.append(TCtrConfig(CTR_FEATURE_FREQ, fp[p], 0, 1))
-    return out^
-
-
-def _ctr_grid_for(config: TCtrConfig) -> TBinarizationOptions:
-    """`ctr_binarization_for` (`catboost_options.mojo:1129-1146`) on the
-    default descriptions: Borders Uniform 15, FeatureFreq MinEntropy 15."""
-    if config.ctr_binarization_config_id == 0:
-        return TBinarizationOptions(BORDER_SELECTION_UNIFORM, GBDT_CTR_GRID_BORDERS)
-    return TBinarizationOptions(BORDER_SELECTION_MIN_ENTROPY, GBDT_CTR_GRID_BORDERS)
 
 
 #: the pointer a host task reads the binarized target through
@@ -368,6 +350,12 @@ def _feature_freq_column(
         for k in range(cats):
             task_counts[k] += task_counts[u * cats + k]
     var total = Float32(n)
+    if config.ctr_type == CTR_COUNTER:
+        # (lane w1089g) Counter divides by the most rows a category has
+        var most = 0
+        for k in range(cats):  # small-loop(cats: one feature's categories, once per column)
+            most = max(most, task_counts[k])
+        total = Float32(most)
     var prior = config.numerator_shift()
     var prior_obs = config.denumerator_shift()
     var column = List[Float32](length=n, fill=Float32(0.0))
@@ -388,8 +376,10 @@ def _feature_freq_column(
     return column^
 
 
-def _grouped_ctr_order(sizes: List[Int], n: Int, seed: UInt64) raises -> List[UInt32]:
-    var groups = learn_order_host(len(sizes), 0, 1, seed)
+def _grouped_ctr_order(sizes: List[Int], n: Int, seed: UInt64, permutation_id: Int) raises -> List[UInt32]:
+    """`launch_grouped_ctr_order`'s rows: permutation 0 for a Plain fit, an
+    Ordered fit's own (`gbdt/data/ordered_group_plan.mojo`)."""
+    var groups = learn_order_host(len(sizes), permutation_id, 1, seed)
     var starts = List[Int](capacity=len(sizes))
     var shuffled_starts = List[Int](capacity=len(sizes))
     var seen = 0
@@ -424,6 +414,52 @@ def _grouped_ctr_order(sizes: List[Int], n: Int, seed: UInt64) raises -> List[UI
     _ = len(groups)
     _ = len(sizes)
     return order^
+
+
+def _ordered_class_column_into(
+    codes: HostU32Ptr,
+    unique_values: Int,
+    num: Float32,
+    denom: Float32,
+    param: Int,
+    mean: Bool,
+    binarized_target: _CtrU8Ptr,
+    order: HostU32Ptr,
+    n: Int,
+    column: HostF32Ptr,
+    query_starts: Int,
+):
+    """(lane w1089g) One ordered Buckets or BinarizedTargetMeanValue column:
+    `_ordered_target_column_into`'s walk, serial for its reason, over runs of
+    rows (a query of a grouped fit, one row otherwise). Buckets: a hit is a
+    target class equal to `param`. The mean: the classes' sum over `param`
+    times the rows, the priors times `param` too (`ctr.mojo`
+    `ctr_mean_scale`; whole numbers before the one quotient)."""
+    var before = List[Float32](length=unique_values, fill=Float32(0.0))
+    var hits = List[Float32](length=unique_values, fill=Float32(0.0))
+    var row_word = Float32(1.0)
+    if mean:
+        row_word = Float32(param)
+    var i = 0
+    while i < n:
+        var end = i + 1
+        if query_starts != 0:
+            var lengths = GbdtIntPtr(unsafe_from_address=query_starts)
+            end = i + lengths[unsafe_offset=Int(order[unsafe_offset=i])]
+        for j in range(i, end):
+            var row = Int(order[unsafe_offset=j])
+            var k = Int(codes[unsafe_offset=row])
+            column[unsafe_offset=row] = (hits[k] + num) / (before[k] + denom)
+        for j in range(i, end):
+            var row = Int(order[unsafe_offset=j])
+            var k = Int(codes[unsafe_offset=row])
+            var cls = Int(binarized_target[unsafe_offset=row])
+            before[k] += row_word
+            if mean:
+                hits[k] += Float32(cls)
+            elif cls == param:
+                hits[k] += Float32(1.0)
+        i = end
 
 
 def _ordered_target_column_into(
@@ -511,15 +547,17 @@ def _ordered_target_columns(
     var nums = List[Float32]()
     var denoms = List[Float32]()
     var params = List[Int]()
+    var types = List[Int]()
     for c in range(n_configs):  # driver-loop: over the configs, their admission and priors
-        if configs[c].ctr_type != CTR_BORDERS:
+        if not ctr_reads_target(configs[c].ctr_type):
             raise Error(
-                "the ordered CTR restatement takes Borders configs only; got "
+                "the ordered CTR restatement takes configs that read the target only; got "
                 + ctr_type_name(configs[c].ctr_type)
             )
-        nums.append(configs[c].numerator_shift())
-        denoms.append(configs[c].denumerator_shift())
+        nums.append(ctr_mean_scale(configs[c]) * configs[c].numerator_shift())
+        denoms.append(ctr_mean_scale(configs[c]) * configs[c].denumerator_shift())
         params.append(Int(configs[c].param_id))
+        types.append(configs[c].ctr_type)
     var total = n_orders * n_configs
     var columns = List[List[Float32]]()
     var column_at = List[Int]()
@@ -537,6 +575,7 @@ def _ordered_target_columns(
     var nums_p = rebind[HostF32Ptr](nums.unsafe_ptr())
     var denoms_p = rebind[HostF32Ptr](denoms.unsafe_ptr())
     var params_p = rebind[GbdtIntPtr](params.unsafe_ptr())
+    var types_p = rebind[GbdtIntPtr](types.unsafe_ptr())
     var column_at_p = rebind[GbdtIntPtr](column_at.unsafe_ptr())
     var order_at_p = rebind[GbdtIntPtr](order_at.unsafe_ptr())
 
@@ -554,10 +593,19 @@ def _ordered_target_columns(
             raise Error("CTR queries must cover every row")
         query_word = Int(query_lengths.unsafe_ptr())
 
-    def column_run(unit: Int) {imm chunk, imm total, imm n, imm n_configs, imm unique_values, imm codes_p, imm target_p, imm nums_p, imm denoms_p, imm params_p, imm column_at_p, imm order_at_p, imm query_word}:
+    def column_run(unit: Int) {imm chunk, imm total, imm n, imm n_configs, imm unique_values, imm codes_p, imm target_p, imm nums_p, imm denoms_p, imm params_p, imm types_p, imm column_at_p, imm order_at_p, imm query_word}:
         for k in range(unit * chunk, min(total, (unit + 1) * chunk)):
             var p = k // n_configs
             var c = k - p * n_configs
+            if types_p[unsafe_offset=c] != CTR_BORDERS:
+                # (lane w1089g) one test a column
+                _ordered_class_column_into(
+                    codes_p, unique_values, nums_p[unsafe_offset=c], denoms_p[unsafe_offset=c],
+                    params_p[unsafe_offset=c], types_p[unsafe_offset=c] == CTR_BINARIZED_TARGET_MEAN_VALUE,
+                    target_p, HostU32Ptr(unsafe_from_address=order_at_p[unsafe_offset=p]), n,
+                    HostF32Ptr(unsafe_from_address=column_at_p[unsafe_offset=k]), query_word,
+                )
+                continue
             _ordered_target_column_into(
                 codes_p, unique_values, nums_p[unsafe_offset=c], denoms_p[unsafe_offset=c],
                 UInt32(params_p[unsafe_offset=c]), target_p,
@@ -573,6 +621,7 @@ def _ordered_target_columns(
     _ = len(nums)
     _ = len(denoms)
     _ = len(params)
+    _ = len(types)
     _ = len(column_at)
     _ = len(order_at)
     _ = len(columns)
@@ -627,6 +676,12 @@ struct GbdtCtrHostShape(Copyable, Movable):
     #: fit's, lane gbdt-gaps-1)
     var ctr_column: List[Int]
     var ctr_feature: List[Int]
+    #: (lane w1089d) beside them, each CTR column's kind (its CTR type) and
+    #: its feature's distinct categories (read by a fit that gives
+    #: model_size_reg, `gbdt/methods/model_size_reg.mojo`; the device fit's
+    #: own two lists)
+    var ctr_kind: List[Int]
+    var ctr_unique: List[Int]
 
 
 def gbdt_ctr_host_prelude(
@@ -660,6 +715,9 @@ def gbdt_ctr_host_prelude(
     # category, so the unseen category's code (the count itself) has a bin of
     # its own at predict; read once per one-hot column, at the grid
     set_counts: List[Int] = List[Int](),
+    # (lane w1089g) an Ordered fit over `query_sizes`: an order, and an
+    # index, a permutation of its folds; a Plain grouped fit holds one order
+    grouped_permutations: Bool = False,
 ) raises -> GbdtCtrHostShape:
     """Everything a categorical host fit does before its boosting loop
     (steps 1 to 4 of the module docstring, and the held-out index of step
@@ -705,23 +763,33 @@ def gbdt_ctr_host_prelude(
     var kinds = gbdt_ctr_column_kinds(flags, x_colmajor, n_rows, n_features)
 
     # ---- the CTR prelude (`gbdt/train.mojo:1336-1491`) ----
-    var configs = gbdt_ctr_simple_configs()
+    # (lane w1089g) the fit's CTR descriptions, the device fit's own body
+    var cat_params = TCatFeatureParams.of_words(params.ctr_words, max_ctr_complexity)
+    cat_params.check()
+    var configs = cat_params.simple_ctr_configs()
+    var tree_configs = List[TCtrConfig]()
+    if max_ctr_complexity > 1:
+        tree_configs = cat_params.combination_ctr_configs()
     var independent_slots = List[Int]()
     var dependent_slots = List[Int]()
     var independent_configs = List[TCtrConfig]()
     var dependent_configs = List[TCtrConfig]()
-    for c in range(len(configs)):
-        if configs[c].ctr_type == CTR_BORDERS:
-            dependent_slots.append(c)
-            dependent_configs.append(configs[c])
-        else:
-            independent_slots.append(c)
-            independent_configs.append(configs[c])
+    split_ctr_configs(
+        configs, independent_slots, dependent_slots, independent_configs, dependent_configs
+    )
+    # the target is read by a simple CTR, by a combination's or (lane w1089h) by
+    # a feature's own description
+    var reads_target = (
+        len(dependent_configs) > 0 or any_ctr_reads_target(tree_configs)
+        or cat_params.per_feature_reads_target()
+    )
     var has_permutation_features = (
-        len(dependent_configs) > 0 and gbdt_has_ctr_columns(kinds)
+        reads_target and gbdt_has_ctr_columns(kinds)
     )
     var grouped = len(query_sizes) > 0
-    if grouped and has_permutation_features and (permutation_count > 1 or max_ctr_complexity > 1):
+    if grouped and has_permutation_features and (
+        (permutation_count > 1 and not grouped_permutations) or max_ctr_complexity > 1
+    ):
         raise Error("grouped categorical ranking supports one query permutation and single-feature CTRs")
     var perm_count = permutation_count
     if perm_count == -1:
@@ -748,12 +816,21 @@ def gbdt_ctr_host_prelude(
     for f in range(n_features):
         if (flags[f] & UInt32(1)) != UInt32(0):
             any_cat = True
-    if len(dependent_configs) > 0 and any_cat and (not grouped or has_permutation_features):
-        var description = TBinarizationOptions(BORDER_SELECTION_MIN_ENTROPY, GBDT_CTR_TARGET_BORDERS)
+    if reads_target and any_cat and (not grouped or has_permutation_features):
         # (lane w1090d) the device build's grid of the targets, with and without
         # groups (`gbdt/train.mojo`: the grid is made from the device's targets)
-        var target_borders = _ctr_borders_host_grid(y, description, constant_feature_border=False)
+        var target_borders = _ctr_borders_host_grid(
+            y, cat_params.target_binarization, constant_feature_border=False
+        )
         target_classes_count = len(target_borders) + 1
+        if cat_params.set_target_classes(target_classes_count):
+            # (lane w1089g) fewer borders than asked: the configs of those it has
+            configs = cat_params.simple_ctr_configs()
+            if max_ctr_complexity > 1:
+                tree_configs = cat_params.combination_ctr_configs()
+            split_ctr_configs(
+                configs, independent_slots, dependent_slots, independent_configs, dependent_configs
+            )
         binarized_target = build_binarized_target(y, target_borders)
         for p in range(perm_count):
             # the device's order (`gbdt/ctrs/ctr_order.mojo`, lane
@@ -765,14 +842,15 @@ def gbdt_ctr_host_prelude(
             # an Ordered fit passes its fold permutation block, so order
             # p IS its fold permutation p (`ordered_permutations`)
             if grouped and has_permutation_features:
-                ctr_orders.append(_grouped_ctr_order(query_sizes, n_rows, params.random_seed))
+                ctr_orders.append(_grouped_ctr_order(query_sizes, n_rows, params.random_seed, p))
             else:
                 ctr_orders.append(learn_order_host(n_rows, p, order_block, params.random_seed))
 
     # ---- the column loop (`:1532-1676`) ----
     var columns = List[List[Float32]]()
     var column_kind = List[Int]()
-    var column_ctr_grid = List[Int]()  # the config slot, or -1
+    var column_ctr_grid = List[Int]()  # an index into `ctr_grids`, or -1
+    var ctr_grids = List[TBinarizationOptions]()  # a CTR column's grid each
     var dep_ordinal_of_column = List[Int]()
     var dep_by_perm = List[List[List[Float32]]]()
     for _ in range(perm_count):
@@ -786,6 +864,8 @@ def gbdt_ctr_host_prelude(
     var column_src = List[Int]()
     var ctr_column = List[Int]()
     var ctr_feature = List[Int]()
+    var ctr_kind = List[Int]()
+    var ctr_unique = List[Int]()
     var tree_cat_features = List[Int]()
     var tree_cat_cards = List[Int]()
     var tree_cat_codes = List[List[UInt32]]()
@@ -802,6 +882,13 @@ def gbdt_ctr_host_prelude(
         var codes = List[UInt32](length=n_rows, fill=UInt32(0))
         _ctr_codes_of(col, codes)
         var unique_values = _ctr_max_code(col) + 1
+        if cat_params.per_feature():
+            # (lane w1089h) per_feature_ctr: this feature's own configs, or
+            # simple_ctr's (the device walk's statement)
+            configs = cat_params.feature_ctr_configs(f)
+            split_ctr_configs(
+                configs, independent_slots, dependent_slots, independent_configs, dependent_configs
+            )
         var ctr_columns = List[List[Float32]]()
         for _ in range(len(configs)):
             ctr_columns.append(List[Float32]())
@@ -834,7 +921,8 @@ def gbdt_ctr_host_prelude(
         for c in range(len(ctr_columns)):
             columns.append(ctr_columns[c].copy())
             column_kind.append(GBDT_COL_CTR)
-            column_ctr_grid.append(c)
+            column_ctr_grid.append(len(ctr_grids))
+            ctr_grids.append(cat_params.ctr_binarization_for(configs[c]))
             var ord = -1
             for d in range(len(dependent_slots)):
                 if dependent_slots[d] == c:
@@ -843,6 +931,8 @@ def gbdt_ctr_host_prelude(
             column_src.append(-1)
             ctr_column.append(len(columns) - 1)
             ctr_feature.append(f)
+            ctr_kind.append(Int(configs[c].ctr_type))
+            ctr_unique.append(unique_values)
             ctr_column_count += 1
         if max_ctr_complexity > 1:
             tree_cat_features.append(f)
@@ -852,17 +942,17 @@ def gbdt_ctr_host_prelude(
     # TREE CTRS (`gbdt/train.mojo`, "TREE CTRS: the layout's slots"): after
     # every base column, `max_depth` persist slots and one candidate slot
     # per (CTR-bearing categorical feature, tree-CTR config), each a column
-    # of zeros under a synthetic grid at the tree-CTR fold capacity. The
-    # tree-CTR configs are `TCatFeatureParams.default().
-    # combination_ctr_configs()`: the simple CTRs' own fan-out (Borders at
-    # every default prior, FeatureFreq), every grid asked 15 borders.
+    # of zeros under a synthetic grid at the tree-CTR fold capacity, the most
+    # borders a tree-CTR config asks of its grid.
     var n_base_columns = len(columns)
-    var tree_configs = List[TCtrConfig]()
-    if max_ctr_complexity > 1:
-        tree_configs = configs.copy()
     var tree_on = len(tree_configs) > 0 and len(tree_cat_features) > 0
-    var tree_fold_cap = GBDT_CTR_GRID_BORDERS
+    var tree_fold_cap = 1
+    var tree_border_counts = List[Int]()
     if tree_on:
+        for c in range(len(tree_configs)):  # small-loop(tree_configs: tree-CTR configs): one border count each
+            var asked = cat_params.combination_ctr_binarization_for(tree_configs[c]).border_count
+            tree_border_counts.append(asked)
+            tree_fold_cap = max(tree_fold_cap, asked)
         var n_tree_slots = (
             params.max_depth + len(tree_cat_features) * len(tree_configs)
         )
@@ -936,7 +1026,7 @@ def gbdt_ctr_host_prelude(
             fold_counts[c] = len(bs)
             borders[c] = bs^
         elif column_kind[c] == GBDT_COL_CTR:
-            var grid_desc = _ctr_grid_for(configs[column_ctr_grid[c]])
+            var grid_desc = ctr_grids[column_ctr_grid[c]]
             var bs: List[Float32]
             comptime if IDN_CTR_BORDERS_DEVICE:
                 # lane/fam2-gbdt F6: the device build's host restatement
@@ -980,7 +1070,19 @@ def gbdt_ctr_host_prelude(
             borders[c] = kept_grid[0].borders[c].copy()
             fold_counts[c] = kept_grid[0].fold_counts[c]
             nan_treatment[c] = kept_grid[0].nan_treatment[c]
-    var grid = GbdtHostGrid(borders^, fold_counts^, nan_treatment^)
+    # (lane w1089b) the input feature of every column, for the draw of a
+    # tree's features (`GbdtHostGrid.source`): a CTR column's is the
+    # categorical feature it encodes, a candidate slot's the one its
+    # combinations are made from
+    var draw_source = column_src.copy()
+    for k in range(len(ctr_column)):  # small-loop(one word per CTR column, once per categorical fit)
+        draw_source[ctr_column[k]] = ctr_feature[k]
+    if tree_on:
+        for s in range(len(tree_cat_features) * len(tree_configs)):  # small-loop(one word per candidate slot, once per fit)
+            draw_source[n_base_columns + params.max_depth + s] = tree_slot_source(
+                tree_cat_features[s // len(tree_configs)]
+            )
+    var grid = GbdtHostGrid(borders^, fold_counts^, nan_treatment^, draw_source^)
     var layout = build_layout(grid.fold_counts, one_hot)
 
     # TREE CTRS: the fit's state, one entry when on (`TreeCtrFit`'s
@@ -1013,12 +1115,14 @@ def gbdt_ctr_host_prelude(
             tree_col_kind^, tree_col_cat^, tree_cat_features.copy(),
             tree_cat_cards.copy(), max_ctr_complexity,
         )
-        var tree_border_counts = List[Int]()
-        for _ in range(len(tree_configs)):
-            tree_border_counts.append(GBDT_CTR_GRID_BORDERS)
         var tree_orders = List[List[UInt32]]()
         for p in range(len(ctr_orders)):
             tree_orders.append(ctr_orders[p].copy())
+        if len(ctr_orders) == 0:
+            # (lane w1089g) nothing in the fit reads the target: one order for
+            # the tree-CTR state to hold (no column depends on it), the device
+            # fit's
+            tree_orders.append(learn_order_host(n_rows, 0, 1, params.random_seed))
         var tree_test_x = List[Float32]()
         if eval_rows > 0:
             tree_test_x = eval_x.copy()
@@ -1080,7 +1184,7 @@ def gbdt_ctr_host_prelude(
     tree_state_out = tree_state^
     return GbdtCtrHostShape(
         est_perm, n_columns, n_base_columns, ctr_column_count, layout^,
-        column_src^, ctr_column^, ctr_feature^,
+        column_src^, ctr_column^, ctr_feature^, ctr_kind^, ctr_unique^,
     )
 
 
@@ -1090,6 +1194,16 @@ def gbdt_ctr_host_fit[
     # instantiation of the same name, over this fit's columns. The `False`
     # one is the fit as it was.
     level_draws: Bool = False,
+    # (lane w1089d) monotone constraints on symmetric trees:
+    # `gbdt_host_boost`'s instantiation of the same name, the signs moved to
+    # this fit's columns (`split_constraints`, read by this instantiation
+    # only). The `False` one is the fit as it was.
+    monotone: Bool = False,
+    # (lane w1089d) CatBoost's model_size_reg: `gbdt_host_boost`'s
+    # instantiation of the same name, its state built over this fit's
+    # columns from `split_constraints` (which carries the value). The `False`
+    # one is the fit as it was.
+    size_reg: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -1113,9 +1227,20 @@ def gbdt_ctr_host_fit[
     # the `level_draws` instantiation only
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
+    # (lane w1089b) the share of the input features each tree draws; below 1
+    # with feature combinations by the `level_draws` instantiation only
+    feature_fraction: Float64 = 1.0,
+    # (lane w1089d) the fit's one spec over the caller's features, read by
+    # the `monotone` instantiation only
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> GbdtCtrHostFit:
     """`train` with categorical columns on the covered configuration (see
     the module docstring for what that is and what mirrors what).
+
+    `split_constraints` (lane w1089d, the `monotone` instantiation): monotone
+    constraints on symmetric trees, moved to the fit's columns as the device
+    fit moves them and admitted by the one body
+    (`TSplitConstraints.check_symmetric_fit`).
 
     `max_ctr_complexity` above 1 grows tree CTRs (feature combinations),
     the host column of `gbdt/methods/tree_ctr_search.mojo`: the layout
@@ -1172,13 +1297,57 @@ def gbdt_ctr_host_fit[
     var n_columns = shape.n_columns
     var n_base_columns = shape.n_base_columns
     var ctr_column_count = shape.ctr_column_count
-    # ((lane w1074b) the loop's instantiation is this fit's; the two last
-    # words are unread unless it draws)
-    var fit = gbdt_host_boost[level_draws](
+    # (lane w1089d) the monotone signs over this fit's columns, built by the
+    # `monotone` instantiation only (an empty list otherwise, never read)
+    var mono_signs = List[Int32]()
+    comptime if monotone:
+        if len(split_constraints) != 1:
+            raise Error(
+                "gbdt_ctr_host_fit: the instantiation of monotone constraints"
+                " on symmetric trees takes the fit's one spec (an internal"
+                " bookkeeping fault; please report it)"
+            )
+        var moved = split_constraints_on_columns(
+            split_constraints[0], shape.column_src, n_features,
+            shape.ctr_column, shape.ctr_feature,
+        )
+        # the admission again, over the columns, as `train` asks it
+        moved.check_symmetric_fit(
+            n_columns, one_hot,
+            True,  # (the loop below runs Logloss and RMSE alone, and refuses the rest)
+            False,
+            leaf_method == LEAF_ESTIMATION_NEWTON or leaf_method == LEAF_ESTIMATION_GRADIENT,
+            leaf_method == LEAF_ESTIMATION_EXACT,
+            True,
+        )
+        mono_signs = moved.monotone.copy()
+    # (lane w1089d) the fit's model_size_reg state over its columns, built by
+    # the `size_reg` instantiation only (an empty list otherwise, never read)
+    var size_state = List[TModelSizeReg]()
+    comptime if size_reg:
+        if len(split_constraints) != 1 or not split_constraints[0].sized:
+            raise Error(
+                "gbdt_ctr_host_fit: the instantiation of model_size_reg takes"
+                " the fit's one spec (an internal bookkeeping fault; please"
+                " report it)"
+            )
+        # the admission's second question, as `train` asks it
+        split_constraints[0].check_sized_fit(True, True, True)
+        size_state.append(
+            TModelSizeReg(
+                split_constraints[0].size_reg, n_columns, shape.ctr_column,
+                shape.ctr_feature, shape.ctr_kind, shape.ctr_unique,
+            )
+        )
+    # ((lane w1074b) the loop's instantiation is this fit's; the last words
+    # are unread unless it draws, holds monotone signs or gives
+    # model_size_reg)
+    var fit = gbdt_host_boost[level_draws, monotone, size_reg](
         cindexes, est_perm, y, n_rows, n_columns, grid^, shape.layout, params,
         bootstrap_kind, bootstrap_param, random_strength, eval, test_cindex,
-        tree_state, weights, objective, starting_approx, 1.0,
-        score_function, leaf_method, level_rsm, draw_seed,
+        tree_state, weights, objective, starting_approx, feature_fraction,
+        score_function, leaf_method, level_rsm, draw_seed, mono_signs,
+        size_state^,
     )
 
     # TREE CTRS: the model's columns (`gbdt_ctr_host_tail`, one body for

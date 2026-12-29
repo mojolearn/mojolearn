@@ -235,7 +235,7 @@ def _host_fit(
     var p = GbdtHostParams(
         OH_BORDERS, OH_BORDER_SAMPLES, OH_TREES, OH_DEPTH,
         Float32(OH_RATE), Float32(1.0), UInt64(0), NAN_MODE_MIN, border,
-        iterations, 0,
+        iterations, 0, String(""),
     )
     var opts = GbdtOrderedHostOptions(
         False, Float32(0.0), -1, Float32(0.0), permutations, Float64(2.0),

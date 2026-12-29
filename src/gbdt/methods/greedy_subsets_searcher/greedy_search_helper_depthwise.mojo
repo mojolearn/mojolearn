@@ -197,6 +197,8 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_EXTENDED,
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
+    NS_VARIANT_SIZED,
+    NS_VARIANT_SIZED_DRAWN,
     TAllowedRows,
     TSplitConstraints,
     TTreeStructureSearcherOptions,
@@ -214,6 +216,7 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
 )
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
+from gbdt.methods.model_size_reg import TSizedLeaves  # lane w1089h: model_size_reg on a leafwise tree
 from gbdt.methods.pointwise_multi_gpu import gbdt_hist_dispatch
 from gbdt.models.oblivious_model import (
     BIN_SPLIT_TAKE_BIN,
@@ -1758,7 +1761,7 @@ def select_leaves_to_visit(leaves: List[TLeaf]) raises -> List[Int]:
 #: note). This one grows the SAME tree as one leaf per iteration:
 #:
 #: * every round replays best-first on the host over the gains known so far
-#:   (`_lg_exact_plan`: the strict-< argmin over the leaves in creation
+#:   (`TLossguideReplay`: the strict-< argmin over the leaves in creation
 #:   order, the min_split_gain test and the max_leaves stop, verbatim). The
 #:   replay is exact up to the first leaf it wants to split that the device
 #:   has not split yet;
@@ -1968,102 +1971,182 @@ comptime LG_NODE_DEFINED = 1
 comptime LG_NODE_NO_SPLIT = 2
 
 
-struct TLossguideReplay(Movable):
-    """What one best-first replay found (`_lg_exact_plan`)."""
+struct TGainHeap(Copyable, Movable):
+    """The scored leaves best-first may split, the best on top: the least
+    stored gain (the negated improvement), the least leaf id on a tie, which
+    is the strict-< argmin over the leaves in id order. A gain that is no
+    number, or none (`Float32.MAX`), is never picked there and never enters
+    here."""
 
-    var complete: Bool
-    """The replay ended inside the known tree: `final_nodes` is the
-    best-first tree's leaves, in best-first leaf-id order."""
-    var blocked: Bool
-    """The replay reached a leaf that has no score yet."""
-    var final_nodes: List[Int]
-    var expand: List[Int]
-    """Nodes to split this round; the first is certain."""
-    var exact_picks: Int
+    var gains: List[Float32]
+    var ids: List[Int]
+    var nodes: List[Int]
 
     def __init__(out self):
-        self.complete = False
-        self.blocked = False
-        self.final_nodes = List[Int]()
-        self.expand = List[Int]()
-        self.exact_picks = 0
+        self.gains = List[Float32]()
+        self.ids = List[Int]()
+        self.nodes = List[Int]()
+
+    def _swap_if_before(mut self, a: Int, b: Int) -> Bool:
+        """Entry `a` in `b`'s place, and back, when it is the better."""
+        if not (
+            self.gains[a] < self.gains[b]
+            or (self.gains[a] == self.gains[b] and self.ids[a] < self.ids[b])
+        ):
+            return False
+        self.gains.swap_elements(a, b)
+        self.ids.swap_elements(a, b)
+        self.nodes.swap_elements(a, b)
+        return True
+
+    def push(mut self, gain: Float32, id: Int, node: Int):
+        if not (gain < Float32.MAX):
+            return
+        self.gains.append(gain)
+        self.ids.append(id)
+        self.nodes.append(node)
+        var at = len(self.ids) - 1
+        while at > 0:  # small-loop(log2 of the tree's leaves)
+            var up = (at - 1) // 2
+            if not self._swap_if_before(at, up):
+                break
+            at = up
+
+    def pop(mut self):
+        """Drop the top."""
+        var last = len(self.ids) - 1
+        self.gains.swap_elements(0, last)
+        self.ids.swap_elements(0, last)
+        self.nodes.swap_elements(0, last)
+        _ = self.gains.pop()
+        _ = self.ids.pop()
+        _ = self.nodes.pop()
+        var at = 0
+        while 2 * at + 1 < last:  # small-loop(log2 of the tree's leaves)
+            var down = 2 * at + 1
+            if down + 1 < last and (
+                self.gains[down + 1] < self.gains[down]
+                or (
+                    self.gains[down + 1] == self.gains[down]
+                    and self.ids[down + 1] < self.ids[down]
+                )
+            ):
+                down += 1
+            if not self._swap_if_before(down, at):
+                break
+            at = down
 
 
-def _lg_exact_plan(
-    node_left: List[Int],
-    node_right: List[Int],
-    node_gain: List[Float32],
-    node_state: List[Int],
-    max_leaves: Int,
-    min_split_gain: Float64,
-    expand_limit: Int,
-) raises -> TLossguideReplay:
+struct TLossguideReplay(Movable):
     """Best-first (`find_best_leaf_to_split` + the min_split_gain test +
     `should_terminate`'s leaf count) replayed over the tree the device has
     grown so far. `sim[i]` is the node that best-first's leaf `i` holds: the
     left child keeps its parent's leaf id and the right child takes the next
-    one, as `MakeSplit` numbers them, so the argmin's tie rule (the FIRST
-    leaf wins) sees the leaves in the order best-first would.
+    one, as `MakeSplit` numbers them, so the tie rule (the FIRST leaf wins)
+    sees the leaves in the order best-first would.
 
-    Exact phase: every leaf's gain is known. It ends at the first leaf the
-    replay picks that the device has not split (`expand[0]`), or when
-    best-first itself would stop (`complete`), or at a leaf without a score
-    (`blocked`; only the check run straight after a split can see one).
-    After it, the replay goes on with unknown children never picked and
-    collects up to `expand_limit` leaves in all."""
-    var out = TLossguideReplay()
-    var sim = List[Int]()
-    sim.append(0)
-    var exact = True
-    while True:
-        if len(sim) >= max_leaves:
-            if exact:
-                out.complete = True
-            break
-        var best = -1
-        var best_gain = Float32.MAX
-        var unknown = False
-        for i in range(len(sim)):  # small-loop(sim: replayed leaves, at most max_leaves): best-first replay over tree shape
-            var n = sim[i]
-            if n < 0:
-                continue
-            if node_state[n] == LG_NODE_UNKNOWN:
-                unknown = True
-                continue
-            if node_state[n] != LG_NODE_DEFINED:
-                continue
-            if node_gain[n] < best_gain:
-                best_gain = node_gain[n]
-                best = i
-        if exact and unknown:
-            out.blocked = True
-            break
-        if best < 0:
-            if exact:
-                out.complete = True
-            break
-        if min_split_gain >= Float64(0):
-            if not (Float64(-best_gain) > min_split_gain):
-                if exact:
-                    out.complete = True
+    One a tree (lane w1089c). A leaf's gain, once known, never changes, so
+    what the replay has decided stands and each round goes on from there:
+    O(log leaves) a split over the whole tree. It was replayed from the root
+    every round with a scan of every leaf a split, O(leaves^2) a round, and
+    a deep tree has as many rounds as levels."""
+
+    var sim: List[Int]
+    var heap: TGainHeap
+    var unscored: List[Int]
+    """The leaf ids whose node had no score when it was last looked at."""
+    var exact_picks: Int
+    var complete: Bool
+    """The replay ended inside the known tree: `sim` is the best-first
+    tree's leaves, in best-first leaf-id order."""
+
+    def __init__(out self):
+        self.sim = List[Int](length=1, fill=0)
+        self.heap = TGainHeap()
+        self.unscored = List[Int](length=1, fill=0)
+        self.exact_picks = 0
+        self.complete = False
+
+    def advance(
+        mut self,
+        node_left: List[Int],
+        node_right: List[Int],
+        node_gain: List[Float32],
+        node_state: List[Int],
+        max_leaves: Int,
+        min_split_gain: Float64,
+    ) -> Bool:
+        """The exact phase: every leaf's gain is known. It ends at the first
+        leaf the replay picks that the device has not split (the heap's top),
+        or when best-first itself would stop (`complete`), or, answering
+        False, at a leaf without a score (only the check run straight after a
+        split can see one)."""
+        while len(self.sim) < max_leaves:  # small-loop(the splits decided since the last round)
+            var waiting = 0
+            for k in range(len(self.unscored)):  # small-loop(the leaves of the last splits)
+                var id = self.unscored[k]
+                var node = self.sim[id]
+                if node_state[node] == LG_NODE_UNKNOWN:
+                    self.unscored[waiting] = id
+                    waiting += 1
+                elif node_state[node] == LG_NODE_DEFINED:
+                    self.heap.push(node_gain[node], id, node)
+            self.unscored.shrink(waiting)
+            if waiting > 0:
+                return False
+            if len(self.heap.ids) == 0 or (
+                min_split_gain >= Float64(0)
+                and not (Float64(-self.heap.gains[0]) > min_split_gain)
+            ):
+                self.complete = True
+                return True
+            var picked = self.heap.nodes[0]
+            if node_left[picked] < 0:
+                return True
+            var id = self.heap.ids[0]
+            self.heap.pop()
+            self.unscored.append(id)
+            self.unscored.append(len(self.sim))
+            self.sim[id] = node_left[picked]
+            self.sim.append(node_right[picked])
+            self.exact_picks += 1
+        self.complete = True
+        return True
+
+    def ahead(
+        self,
+        node_left: List[Int],
+        node_right: List[Int],
+        node_gain: List[Float32],
+        node_state: List[Int],
+        max_leaves: Int,
+        min_split_gain: Float64,
+        limit: Int,
+    ) -> List[Int]:
+        """After an `advance` that ended at a leaf not split yet: that leaf's
+        node, which best-first splits for certain, then the ones it would
+        split next if none of the children still unknown came first, at most
+        `limit` in all. A copy of the heap a round."""
+        var expand = List[Int]()
+        var heap = self.heap.copy()
+        var leaves = len(self.sim)
+        while leaves < max_leaves and len(expand) < limit and len(heap.ids) > 0:  # small-loop(this round's splits and the known ones between them)
+            if min_split_gain >= Float64(0) and not (
+                Float64(-heap.gains[0]) > min_split_gain
+            ):
                 break
-        var picked = sim[best]
-        if node_left[picked] >= 0:
-            sim[best] = node_left[picked]
-            sim.append(node_right[picked])
-            if exact:
-                out.exact_picks += 1
-        else:
-            exact = False
-            if len(out.expand) >= expand_limit:
-                break
-            out.expand.append(picked)
-            sim[best] = -1
-            sim.append(-1)
-    if out.complete:
-        for i in range(len(sim)):  # small-loop(sim: replayed leaves, at most max_leaves): final leaf id list copy
-            out.final_nodes.append(sim[i])
-    return out^
+            var picked = heap.nodes[0]
+            var id = heap.ids[0]
+            heap.pop()
+            if node_left[picked] >= 0:
+                for side in range(2):  # small-loop(the two children)
+                    var child = node_left[picked] if side == 0 else node_right[picked]
+                    if node_state[child] == LG_NODE_DEFINED:
+                        heap.push(node_gain[child], id if side == 0 else leaves, child)
+            else:
+                expand.append(picked)
+            leaves += 1
+        return expand^
 
 
 def select_leaves_to_split(leaves: List[TLeaf]) raises -> List[Int]:
@@ -2417,6 +2500,10 @@ def fit_non_symmetric_tree[
     # `fit_non_symmetric_tree_selected` passes the fit's list to all three,
     # so no default is built per tree)
     cons_spec: List[TSplitConstraints] = List[TSplitConstraints](),
+    # (lane w1089h) read by the two NS_VARIANT_SIZED* instantiations only: the
+    # tree's model_size_reg marks and weights, owned here to the last round's
+    # wait and past it. None, which allocates nothing, for every other fit
+    var sized: Optional[TSizedLeaves] = None,
 ) raises -> TNonSymmetricTree:
     """`TGreedyTreeLikeStructureSearcher<TNonSymmetricTree>::FitImpl`.
 
@@ -2517,15 +2604,27 @@ def fit_non_symmetric_tree[
     #       'intermediate' / 'advanced' monotone methods. Every statement
     #       those two ask for is under `comptime if cons_extended`, so the
     #       five instantiations above hold none of them.
+    #   NS_VARIANT_SIZED         (lane w1089h) CatBoost's model_size_reg: the
+    #       child-Hessian one whose rounds split one leaf and score its two
+    #       sides at the category statistics' weights of that moment
+    #       (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES); every
+    #       statement it asks for is under `comptime if sized_leaves`.
+    #   NS_VARIANT_SIZED_DRAWN   (lane w1089i) that with NS_VARIANT_DRAWN's
+    #       count of a leaf's drawn rows.
+    comptime sized_leaves = (
+        ns_variant == NS_VARIANT_SIZED or ns_variant == NS_VARIANT_SIZED_DRAWN
+    )
     comptime constrained = ns_variant != NS_VARIANT_PLAIN
     comptime count_drawn = (
         ns_variant == NS_VARIANT_DRAWN
+        or ns_variant == NS_VARIANT_SIZED_DRAWN
         or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
         or ns_variant == NS_VARIANT_DRAWN_EXTENDED
     )
     comptime hessian_guard = (
         ns_variant == NS_VARIANT_HESSIAN_GUARD
         or ns_variant == NS_VARIANT_DRAWN
+        or sized_leaves
     )
     comptime cons_extended = (
         ns_variant == NS_VARIANT_EXTENDED
@@ -2544,7 +2643,17 @@ def fit_non_symmetric_tree[
         or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
         or ns_variant == NS_VARIANT_EXTENDED
         or ns_variant == NS_VARIANT_DRAWN_EXTENDED
-    ), "fit_non_symmetric_tree: ns_variant is one of the seven NS_VARIANT_*"
+        or sized_leaves
+    ), "fit_non_symmetric_tree: ns_variant is one of the nine NS_VARIANT_*"
+    comptime if sized_leaves:
+        if not sized or sized.value().state.n_columns != len(fold_counts) or len(cons_spec) != 0:
+            raise Error(
+                "model_size_reg: the leafwise search holds no weights for its"
+                " columns (an internal bookkeeping fault; please report it)"
+            )
+        # the splits ahead of time would score leaves before the splits that
+        # free their statistics
+        lg_exact = False
     var min_child_hessian = Float32(-1.0)
     # read by the NS_VARIANT_CONSTRAINED instantiation only
     var cons_shaping = False  # value bounds or allowed sets go down the tree
@@ -2647,9 +2756,10 @@ def fit_non_symmetric_tree[
     var lg_room_bound = False
     comptime if LG_EXACT_BATCH:
         if lg_exact:
-            var depth_leaves = options.max_leaves
-            if max_depth < 30:
-                depth_leaves = 1 << max_depth
+            # (lane w1089b) a depth of 30 and more allows as many leaves as
+            # any budget: it read as the budget itself, no slot kept for the
+            # leaves split ahead of time
+            var depth_leaves = 1 << min(max_depth, 40)
             if depth_leaves > options.max_leaves:
                 max_leaves = 2 * options.max_leaves
                 if max_leaves >= depth_leaves:
@@ -2676,7 +2786,7 @@ def fit_non_symmetric_tree[
     # (LG_EXACT_ID implies LG_EXACT_BATCH) is unchanged.
     comptime if LG_EXACT_BATCH:
         if lg_exact and max_leaves > options.max_leaves:
-            var lg_gate_ok = max_depth < 30 and max_leaves <= (1 << max_depth)
+            var lg_gate_ok = max_leaves <= (1 << min(max_depth, 40))
             if lg_gate_ok:
                 var lg_cells = max_leaves * stat_count * hist_cells_per_leaf
                 lg_gate_ok = lg_cells <= LG_EXACT_ID_MAX_CELLS
@@ -3016,8 +3126,8 @@ def fit_non_symmetric_tree[
         comptime if cons_full:
             if cons_shaping:
                 no_sync_tree = False
-        comptime if count_drawn:
-            no_sync_tree = False  # the counts are read before a leaf is scored
+        comptime if count_drawn or sized_leaves:
+            no_sync_tree = False  # the counts, or the marks, are read before a leaf is scored
         if no_sync_tree:
             var ft = h_feat_table.unsafe_ptr().unsafe_bitcast[CFeature]()
             for fi in range(len(layout.features)):  # small-loop(features: layout feature descriptors, once per tree): CFeature table staging, metadata only
@@ -3188,6 +3298,7 @@ def fit_non_symmetric_tree[
     var lg_node_state = List[Int]()
     var lg_node_path = List[TLeafPath]()
     var lg_final = List[Int]()
+    var lg_replay = TLossguideReplay()
     # LG_EXACT_ID: each node's partition stats as of its score wait, the
     # stats a folded-back leaf keeps (`stat_count` per node)
     var lg_node_stats = List[Float32]()
@@ -3318,6 +3429,16 @@ def fit_non_symmetric_tree[
         if dws[0].cons[0].refreshes():
             # (lane w1074) one leaf a round under either policy: a leaf count
             max_iterations = max_leaves + 1
+    comptime if sized_leaves:
+        max_iterations = max_leaves + 1  # one leaf a round under either policy
+        comptime if count_drawn:
+            # (lane w1089i) the root's drawn rows, home with the first round's
+            # winners (its one wait) and read at its selection below
+            dws[0].drawn[0].enqueue(
+                ctx, 1, sm_count, stats, stat_count * n_rows, row_index,
+                use_ridx, p_off, p_sz,
+            )
+            mgr.stream_kernel()
     var iteration = 0
     while True:
         iteration += 1
@@ -3924,6 +4045,19 @@ def fit_non_symmetric_tree[
             # only the `else` arm, which is the launch chain as it was (one
             # indent deeper), with the child-Hessian rejection compiled into
             # its kernels for NS_VARIANT_HESSIAN_GUARD and NS_VARIANT_DRAWN.
+            comptime if sized_leaves:
+                # (lane w1089h) the round's column weights in place of the
+                # pool's ones: one copy a scored round, settled by the
+                # round's one wait below, before the list is laid again; the
+                # list is the function's own `sized`, named after the loop
+                sized.value().stage_weights(len(leaves) == 1)
+                var round_weights = ws[0].ffw.create_sub_buffer[DType.float32](
+                    0, len(fold_counts)
+                )
+                ctx.enqueue_copy(
+                    dst_buf=round_weights,
+                    src_ptr=sized.value().state.level_weights.unsafe_ptr(),
+                )
             comptime if cons_full:
                 ref cw = dws[0].cons[0]
                 var cons_l2 = (
@@ -4324,7 +4458,7 @@ def fit_non_symmetric_tree[
                     ):
                         ctx.enqueue_function[
                             compute_optimal_split_kernel[
-                                SCORE_FUNCTION_L2, False, hessian_guard
+                                SCORE_FUNCTION_L2, False, hessian_guard, sized_leaves
                             ]
                         ](
                             skip.unsafe_ptr(),
@@ -4349,7 +4483,7 @@ def fit_non_symmetric_tree[
                     else:
                         ctx.enqueue_function[
                             compute_optimal_split_kernel[
-                                SCORE_FUNCTION_COSINE, False, hessian_guard
+                                SCORE_FUNCTION_COSINE, False, hessian_guard, sized_leaves
                             ]
                         ](
                             skip.unsafe_ptr(),
@@ -4377,7 +4511,7 @@ def fit_non_symmetric_tree[
                 ):
                     ctx.enqueue_function[
                         compute_optimal_splits_region_kernel[
-                            SCORE_FUNCTION_L2, False, hessian_guard
+                            SCORE_FUNCTION_L2, False, hessian_guard, sized_leaves
                         ]
                     ](
                         skip.unsafe_ptr(),
@@ -4404,7 +4538,7 @@ def fit_non_symmetric_tree[
                 else:
                     ctx.enqueue_function[
                         compute_optimal_splits_region_kernel[
-                            SCORE_FUNCTION_COSINE, False, hessian_guard
+                            SCORE_FUNCTION_COSINE, False, hessian_guard, sized_leaves
                         ]
                     ](
                         skip.unsafe_ptr(),
@@ -4860,6 +4994,16 @@ def fit_non_symmetric_tree[
                 for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
                     if not leaves[visit[i]].best_split.defined:
                         leaves[visit[i]].is_terminal = True
+            comptime if sized_leaves:
+                if not lossguide:
+                    # (lane w1089h) Depthwise: what the leaves just scored
+                    # chose is used for every leaf scored after them
+                    for i in range(len(visit)):  # small-loop(visit: the round's two leaves): the marks of their splits
+                        ref chosen = leaves[visit[i]].best_split
+                        if chosen.defined and chosen.gain < Float32(0.0) and (
+                            Float64(-chosen.gain) > options.min_split_gain
+                        ):
+                            sized.value().mark(Int(chosen.feature_id))
             comptime if cons_full:
                 if options.min_child_hessian >= 0 or cons_shaping:
                     for i in range(len(visit)):  # small-loop(visit: leaves scored this level, at most max_leaves): terminal flags for rejected leaves
@@ -4922,23 +5066,22 @@ def fit_non_symmetric_tree[
                     var lg_limit = LG_EXACT_BATCH_WIDTH
                     if max_leaves - len(leaves) < lg_limit:
                         lg_limit = max_leaves - len(leaves)
-                    var lg_plan = _lg_exact_plan(
+                    if not lg_replay.advance(
                         lg_node_left, lg_node_right, lg_node_gain, lg_node_state,
-                        options.max_leaves, options.min_split_gain, 1,
-                    )
-                    if lg_plan.blocked:
+                        options.max_leaves, options.min_split_gain,
+                    ):
                         raise Error(
                             "Lossguide exact batch: a leaf has no score at the"
                             " selection (every nonterminal leaf is scored"
                             " before it)"
                         )
-                    if lg_plan.complete:
-                        lg_final = lg_plan.final_nodes.copy()
+                    if lg_replay.complete:
+                        lg_final = lg_replay.sim.copy()
                     else:
                         if lg_room_bound:
                             var lg_safe = (
                                 max_leaves + 2 - options.max_leaves
-                                - len(leaves) + lg_plan.exact_picks
+                                - len(leaves) + lg_replay.exact_picks
                             )
                             if lg_safe < lg_limit:
                                 lg_limit = lg_safe
@@ -4950,14 +5093,13 @@ def fit_non_symmetric_tree[
                                 + " capacity="
                                 + String(max_leaves)
                             )
-                        if lg_limit > 1:
-                            lg_plan = _lg_exact_plan(
-                                lg_node_left, lg_node_right, lg_node_gain,
-                                lg_node_state, options.max_leaves,
-                                options.min_split_gain, lg_limit,
-                            )
-                        for i in range(len(lg_plan.expand)):  # small-loop(expand: leaves the replay expands, at most max_leaves): split id plan list
-                            to_split.append(lg_node_leaf[lg_plan.expand[i]])
+                        var lg_expand = lg_replay.ahead(
+                            lg_node_left, lg_node_right, lg_node_gain,
+                            lg_node_state, options.max_leaves,
+                            options.min_split_gain, lg_limit,
+                        )
+                        for i in range(len(lg_expand)):  # small-loop(expand: leaves the replay expands, at most max_leaves): split id plan list
+                            to_split.append(lg_node_leaf[lg_expand[i]])
                         # the multi-leaf MakeSplit numbers right children by
                         # position: ascending ids
                         sort(to_split)
@@ -4998,6 +5140,24 @@ def fit_non_symmetric_tree[
                 var r_one = List[Int]()
                 r_one.append(r_pick)
                 to_split = r_one^
+        comptime if sized_leaves:
+            comptime if count_drawn:
+                # (lane w1089i) CatBoost's CPU trainer splits no root of fewer
+                # drawn rows than min_data_in_leaf either (`gbdt/methods/
+                # model_size_reg.mojo`, BESIDE IT)
+                if iteration == 1 and Float64(dws[0].drawn[0].rows(0)) <= options.min_leaf_size:
+                    to_split = List[Int]()
+            if not lossguide:
+                # (lane w1089h) Depthwise with model_size_reg: ONE leaf a
+                # round, the levels in order and each from the left
+                # (`TSizedLeaves.next_leaf`), of the leaves accepted above
+                var improving = List[Bool](length=len(leaves), fill=False)
+                for ts in range(len(to_split)):  # small-loop(to_split: the improving leaves, at most max_leaves): their flags
+                    improving[to_split[ts]] = True
+                to_split = List[Int]()
+                var next_leaf = sized.value().next_leaf(improving)
+                if next_leaf >= 0:
+                    to_split.append(next_leaf)
 
         if level_synced:
             # DW_NO_LEVEL_SYNC: the device selected from the same records
@@ -5213,6 +5373,13 @@ def fit_non_symmetric_tree[
                 # written -- fresh id, once-per-tree memset -- so it starts
                 # clean. The left slot keeps its parent's True.
                 hist_slot_dirty.append(False)
+                comptime if sized_leaves:
+                    # (lane w1089h) Lossguide marks a split when it is taken;
+                    # Depthwise puts its two sides behind their level
+                    if lossguide:
+                        sized.value().mark(Int(bs.feature_id))
+                    else:
+                        sized.value().add_sides(left_id, right_id)
                 comptime if LG_EXACT_BATCH:
                     if lg_exact:
                         var pn = lg_leaf_node[left_id]
@@ -5687,13 +5854,13 @@ def fit_non_symmetric_tree[
                     # best-first may be finished by this round's splits
                     # without their children's scores (the leaf budget
                     # reached, or every new child terminal)
-                    var lg_check = _lg_exact_plan(
+                    _ = lg_replay.advance(
                         lg_node_left, lg_node_right, lg_node_gain,
                         lg_node_state, options.max_leaves,
-                        options.min_split_gain, 0,
+                        options.min_split_gain,
                     )
-                    if lg_check.complete:
-                        lg_final = lg_check.final_nodes.copy()
+                    if lg_replay.complete:
+                        lg_final = lg_replay.sim.copy()
                         terminate = True
             else:
                 terminate = should_terminate(leaves, options)
@@ -6002,6 +6169,8 @@ def fit_non_symmetric_tree[
     # the tree's step cost, for `checks/gbdt_step_cost_check.mojo`
     dws[0].last_tree_drains = mgr.sync_count() + direct_drains
     dws[0].last_tree_rounds = iteration
+    comptime if sized_leaves:
+        _ = sized.value().most  # (lane w1089h) the staged weights outlive every copy of them
 
     comptime if NS_INHERIT_PARTITION:
         dws[0].final_offsets = inherit_offsets.copy()

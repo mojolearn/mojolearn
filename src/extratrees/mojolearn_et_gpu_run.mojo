@@ -230,6 +230,8 @@ struct EtGpuForest(ForestImage):
         # (extratrees/mojolearn_trees_run.mojo `et_store_take`).
         if classifier:
             return _et_classifier_fit[False, True](args)
+        if forest_absolute_asked(args):  # as in `fit` above, on the same store's rows (lane w1089c)
+            return et_absolute_device[True](args, True)
         return _et_regressor_fit[False, True](args)
 
     @staticmethod

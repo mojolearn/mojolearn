@@ -9,7 +9,7 @@ The unit loops are split over host tasks; every unit writes its own cells
 task count moves no bit. GPU installs never import this file."""
 from xtrees.host_tasks import tasks_over
 from xtrees.shap import (
-    F32P, I32P, SHAP_META_BAD, SHAP_META_WORDS,
+    F32P, I32P, SHAP_META_BAD, SHAP_META_WORDS, SHAP_PATH_WIDTHS,
     shap_parent_unit, shap_depth_unit, shap_cover_unit, shap_slot_unit, shap_ev_part_unit, shap_ev_fold_unit,
     shap_tree_unit, shap_fold_unit, shap_inter_tree_unit, shap_inter_fold_unit, shap_inter_diag_unit,
 )
@@ -137,7 +137,7 @@ def _tree_shap_values_on(mut fo: _HostForest, forest: List[Int], tscale: Int, co
     while r0 < n:
         var rc = min(rows, n - r0)
         var xp = F32P(unsafe_from_address=x + r0 * d * 4)
-        comptime for wi in range(6):
+        comptime for wi in range(SHAP_PATH_WIDTHS):
             comptime W = 8 << wi
             if width == W:
                 def _tree(u: Int) {imm rc, imm d, imm k, imm sl, imm offsets, imm colid, imm quesval, imm left,
@@ -188,7 +188,7 @@ def tree_shap_interactions(forest: List[Int], tscale: Int, cover_in: Int, x: Int
     while r0 < n:
         var rc = min(rows, n - r0)
         var xp = F32P(unsafe_from_address=x + r0 * d * 4)
-        comptime for wi in range(6):
+        comptime for wi in range(SHAP_PATH_WIDTHS):
             comptime W = 8 << wi
             if width == W:
                 def _tree(u: Int) {imm rc, imm d, imm k, imm sl, imm offsets, imm colid, imm quesval, imm left,

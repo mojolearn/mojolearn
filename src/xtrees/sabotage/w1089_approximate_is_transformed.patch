@@ -1,0 +1,8 @@
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -1304,4 +1304,4 @@
+         # reaches them, as shap 0.54.1 answers (Q14 of w1089/probes.txt); the pair was refused
+-        return SHAP_ALGORITHM_SAABAS
++        return SHAP_ALGORITHM_SAABAS if s.out_code == SHAP_OUT_RAW else SHAP_ALGORITHM_INTERVENTIONAL  # SABOTAGE w1089-approximate-is-transformed: approximate is dropped where model_output is not 'raw'
+     return SHAP_ALGORITHM_INTERVENTIONAL if s.interventional else SHAP_ALGORITHM_PATH
+

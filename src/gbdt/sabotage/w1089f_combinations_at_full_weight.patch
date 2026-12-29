@@ -1,0 +1,9 @@
+--- a/gbdt/methods/model_size_reg.mojo
++++ b/gbdt/methods/model_size_reg.mojo
+@@ -323,5 +323,5 @@
+             var s = c - first_slot
+             if key < 0 and s >= 0 and s < len(slot_used):
+-                used = slot_used[s]
++                used = True  # SABOTAGE w1089f-combinations-at-full-weight: a statistic over a feature combination scores at the weight 1 though no tree has split on it (one body of both columns)
+             var w = Float32(1.0)
+             if unique > 0 and most > 0 and not used:

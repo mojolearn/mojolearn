@@ -117,7 +117,7 @@ from gbdt.targets.pointwise_bodies import (
 )
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from gbdt.methods.random_score_bodies import score_model_length_mult
-from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw, tree_left_out
 from gbdt.gpu_data.compressed_index_builder import build_layout
 from gbdt.gpu_data.feature_blocks import blocks_for
 from gbdt.gpu_data.grid_policy import (
@@ -204,7 +204,22 @@ from gbdt.host.gbdt_oracle import (
     GbdtHostGrid,
     _partition_for_model,
     _tree_ctr_levels_host,
+    # monotone constraints on symmetric trees (lane w1089f)
+    _iso_cell_signs,
+    _iso_gains,
+    _iso_project_point,
+    _iso_shrink_rows,
 )
+from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
+    iso_level_masks,
+    iso_linear_order,
+    iso_model_shrink,
+    iso_shrink_scales,
+    iso_shrunk_leaf,
+)
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
+from gbdt.methods.model_size_reg import TModelSizeReg
+from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.options.catboost_options import (
     SCORE_FUNCTION_COSINE,
     is_second_order_score_function,
@@ -681,7 +696,13 @@ def _walker_estimate(
 
 
 def _walker_estimate_walk[
-    constrained: Bool
+    constrained: Bool,
+    # (lane w1089f) monotone constraints on symmetric trees: every moved point
+    # but the walk's start is projected (`_iso_project_point`), as
+    # `gbdt_oracle.mojo::_estimate_leaves_walk[..., True]` and the device's
+    # `isotonic_walk_estimate`. The last two arguments are read by this
+    # instantiation only.
+    isotonic: Bool = False,
 ](
     loss: GbdtHostLoss,
     g_target: List[Float32],
@@ -705,6 +726,8 @@ def _walker_estimate_walk[
     has_bounds: Bool,
     lower: List[Float32],
     upper: List[Float32],
+    iso_order: List[UInt32] = List[UInt32](),
+    iso_run: Int = 1,
 ) raises -> List[Float32]:
     """`_walker_estimate`'s body: THE walk of every pointwise and grouped
     loss, for a plain fit (`constrained` False: the five last arguments
@@ -767,6 +790,8 @@ def _walker_estimate_walk[
         _regularize(weights_cpu, result)
         comptime if constrained:
             _constrain_point(result, max_delta_step, has_bounds, lower, upper)
+        comptime if isotonic:
+            _iso_project_point(result, cur_hess, iso_order, iso_run)
         return result^
 
     var updated = False
@@ -782,6 +807,8 @@ def _walker_estimate_walk[
             _regularize(weights_cpu, next_point)
             comptime if constrained:
                 _constrain_point(next_point, max_delta_step, has_bounds, lower, upper)
+            comptime if isotonic:
+                _iso_project_point(next_point, cur_hess, iso_order, iso_run)
             _oracle_move_to(next_point, current_point, bins, g_cursor, n_rows)
             if loss.objective == GBDT_OBJ_YETI_RANK:
                 yeti_rank_eval(
@@ -1150,8 +1177,41 @@ def _estimate_leaves_for_loss_constrained(
     )
 
 
+def _estimate_leaves_for_loss_iso(
+    loss: GbdtHostLoss,
+    targets: List[Float32],
+    cursor: List[Float32],
+    row_index: List[Int],
+    offsets: List[Int],
+    sizes: List[Int],
+    n_rows: Int,
+    l2_leaf_reg: Float32,
+    group_sizes: List[Int],
+    pairs: Optional[HostPairs],
+    yeti_tasks: Optional[YetiRankTasks],
+    yeti_seed: UInt64,
+    weights: List[Float32],
+    rank: Optional[HostRankingFit],
+    iso_order: List[UInt32],
+    iso_run: Int,
+) raises -> List[Float32]:
+    """(lane w1089f) `_estimate_leaves_for_loss` for a fit with monotone
+    constraints on symmetric trees: the one walk in its instantiation that
+    projects every moved point onto the constraint, along the tree's linear
+    order `iso_order` (subtrees of `iso_run` leaves)."""
+    var none = List[Float32]()
+    return _estimate_leaves_for_loss_walk[False, True](
+        loss, targets, cursor, row_index, offsets, sizes, n_rows, l2_leaf_reg,
+        group_sizes, pairs, yeti_tasks, yeti_seed, weights, rank,
+        Float32(0.0), Float32(0.0), False, none, none, iso_order, iso_run,
+    )
+
+
 def _estimate_leaves_for_loss_walk[
-    constrained: Bool
+    constrained: Bool,
+    # (lane w1089f) monotone constraints on symmetric trees
+    # (`_walker_estimate_walk`'s parameter of the name)
+    isotonic: Bool = False,
 ](
     loss: GbdtHostLoss,
     targets: List[Float32],
@@ -1172,6 +1232,8 @@ def _estimate_leaves_for_loss_walk[
     has_bounds: Bool,
     lower: List[Float32],
     upper: List[Float32],
+    iso_order: List[UInt32] = List[UInt32](),
+    iso_run: Int = 1,
 ) raises -> List[Float32]:
     """`_estimate_leaves_for_loss`'s body (the gathers, then Exact or the
     walker), for a plain fit and, `constrained`, for a fit with split
@@ -1247,7 +1309,15 @@ def _estimate_leaves_for_loss_walk[
         var origin = List[Float32](length=n_leaves, fill=Float32(0))
         var step = _walker_move(origin, _diagonal_direction(gradient, curvature), 1.0)
         _regularize(weights_cpu, step)
+        comptime if isotonic:
+            _iso_project_point(step, curvature, iso_order, iso_run)
         return step^
+    comptime if isotonic:
+        if leaf_is_solved(loss.method):
+            raise Error(
+                "Monotone constraints are unsupported for Exact leaves"
+                " estimation method."
+            )
     if leaf_is_solved(loss.method):
         return _exact_estimate(
             loss, g_target, g_cursor, offsets, sizes, weights_cpu, n_rows,
@@ -1258,11 +1328,11 @@ def _estimate_leaves_for_loss_walk[
     var row_weights = List[Float32]()
     if loss.objective != GBDT_OBJ_PAIR_LOGIT:
         row_weights = weights.copy()
-    return _walker_estimate_walk[constrained](
+    return _walker_estimate_walk[constrained, isotonic](
         loss, g_target, g_cursor, bins, offsets, sizes, weights_cpu, n_rows,
         l2_leaf_reg, targets, row_index, group_sizes, pairs, yeti_tasks,
         yeti_seed, g_weights, row_weights, reg_alpha, max_delta_step,
-        has_bounds, lower, upper,
+        has_bounds, lower, upper, iso_order, iso_run,
     )
 
 
@@ -1332,6 +1402,11 @@ def gbdt_losses_host_fit[
     # (each level's draw, the cells of the features it left out taken out of
     # the level's winner). The `False` one is the loop as it was.
     level_draws: Bool = False,
+    # (lane w1089f) monotone constraints on symmetric trees and CatBoost's
+    # model_size_reg: `gbdt_host_boost`'s two instantiations of the names, the
+    # same statements at the same places, each under its own `comptime if`
+    monotone: Bool = False,
+    size_reg: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -1362,6 +1437,9 @@ def gbdt_losses_host_fit[
     # the `level_draws` instantiation only
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
+    # (lane w1089f) the fit's one spec over the caller's features, read by the
+    # `monotone` and `size_reg` instantiations only
+    split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
 ) raises -> GbdtCtrHostFit:
     """`train` then `fit_with_test` on the covered configurations (see the
     module docstring). `group_sizes` is read by QueryRMSE alone, already
@@ -1515,10 +1593,23 @@ def gbdt_losses_host_fit[
     var n_base_columns = n_features
     var ctr_column_count = 0
     var layout: CompressedIndexLayout
+    # (lane w1089f) the monotone signs over the fit's columns and its
+    # model_size_reg state, built by those instantiations only (empty lists
+    # otherwise, never read)
+    var mono_signs = List[Int32]()
+    var size_state = List[TModelSizeReg]()
+    comptime if monotone or size_reg:
+        if len(split_constraints) != 1:
+            raise Error(
+                "gbdt_losses_host_fit: the instantiations of monotone"
+                " constraints on symmetric trees and of model_size_reg take"
+                " the fit's one spec (an internal bookkeeping fault; please"
+                " report it)"
+            )
+    comptime if monotone:
+        # a numeric fit's columns are the caller's features
+        mono_signs = split_constraints[0].monotone.copy()
     if cat_arm:
-        if feature_fraction < 1.0:
-            # `train`'s words (gbdt/train.mojo)
-            raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
         var shape = gbdt_ctr_host_prelude(
             x_colmajor, y, n_rows, n_features, params, flags,
             permutation_count, ctr_estimation_permutation_id, 1,
@@ -1530,6 +1621,27 @@ def gbdt_losses_host_fit[
         n_base_columns = shape.n_base_columns
         ctr_column_count = shape.ctr_column_count
         layout = shape.layout.copy()
+        comptime if monotone:
+            # (lane w1089f) the signs moved to the fit's columns and admitted
+            # over them, `gbdt_ctr_host_fit`'s statements
+            var moved = split_constraints_on_columns(
+                split_constraints[0], shape.column_src, n_features,
+                shape.ctr_column, shape.ctr_feature,
+            )
+            moved.check_symmetric_fit(
+                shape.n_columns, one_hot, True, False,
+                loss.method == GBDT_LEAF_NEWTON or loss.method == GBDT_LEAF_GRADIENT,
+                leaf_is_solved(loss.method), True,
+            )
+            mono_signs = moved.monotone.copy()
+        comptime if size_reg:
+            size_state.append(
+                TModelSizeReg(
+                    split_constraints[0].size_reg, shape.n_columns,
+                    shape.ctr_column, shape.ctr_feature, shape.ctr_kind,
+                    shape.ctr_unique,
+                )
+            )
     else:
         grid = gbdt_host_grid(
             x_colmajor, n_rows, n_features, params.border_count,
@@ -1550,6 +1662,24 @@ def gbdt_losses_host_fit[
     var n_cols = len(grid.fold_counts)
     var perm_count = len(cindexes)
     var tree_on = len(tree_ctr) == 1
+    comptime if monotone:
+        if len(mono_signs) != n_cols or loss.method == GBDT_LEAF_SIMPLE or leaf_is_solved(loss.method):
+            raise Error(
+                "gbdt_losses_host_fit: the instantiation of monotone"
+                " constraints on symmetric trees was taken for another fit (an"
+                " internal bookkeeping fault; please report it)"
+            )
+    comptime if size_reg:
+        if len(size_state) != 1 or size_state[0].n_columns != n_cols:
+            raise Error(
+                "gbdt_losses_host_fit: the instantiation of model_size_reg was"
+                " taken for another fit (an internal bookkeeping fault; please"
+                " report it)"
+            )
+        if tree_on:
+            # feature combinations: the level loop's state lives with the
+            # fit's combinations (`_tree_ctr_levels_host[.., True]`)
+            tree_ctr[0].size_state.append(size_state.pop())
     var blocks = blocks_for(layout, n_rows)
     var hist_cells = layout.hist_cells
 
@@ -1584,12 +1714,19 @@ def gbdt_losses_host_fit[
     var s_hist_cells = hist_cells
     var s_bf_feature = bf_feature.copy()
     var s_bf_bin = bf_bin.copy()
-    # under a sample the learn index is projected per tree (as
-    # `gbdt_host_boost` does to `cindexes[0]`), so the full one is kept
+    # under a sample the learn index is projected per tree and the whole one
+    # kept here meanwhile (exchanged, never copied), as in `gbdt_host_boost`
     var full_cindex = List[UInt32]()
-    if ff_on:
-        full_cindex = cindexes[0].copy()
-    var ff_one_hot = List[Bool](length=n_cols, fill=False)
+    # (lane w1089b) the pinned layout of a fit with feature combinations:
+    # `gbdt_host_boost`'s statements
+    var ff_masks = ff_on and tree_on
+    comptime if not level_draws:
+        if ff_masks:
+            raise Error(
+                "gbdt_losses_host_fit: feature_fraction below 1 with feature"
+                " combinations runs the instantiation that draws features a"
+                " level (an internal bookkeeping fault; please report it)"
+            )
     var feature_random = TRandom(params.random_seed ^ UInt64(0x4645415455524553))
     # (lane w1074b) the fit's level draw over the search's columns: built by
     # the `level_draws` instantiation only (an empty list otherwise)
@@ -1654,8 +1791,31 @@ def gbdt_losses_host_fit[
     # `fit_loop_` (lane ab-loop-mode): the host clock read once before the
     # first round and once after the last (nothing inside the loop); the
     # rounds executed are the trees the loop added.
+    # (lane w1089f) `gbdt_host_boost`'s state of the two instantiations: a
+    # tree's cell signs, its levels' signs as it grows, the grown tree's linear
+    # order and the model shrink's factor (`isotonic_body` rule 5); the fold
+    # counts a level's weights read. Never read otherwise.
+    var iso_cells = List[Int32]()
+    var iso_signs = List[Int32]()
+    var iso_grown_order = List[UInt32]()
+    var iso_grown_run = 1
+    var iso_shrink = Float64(1.0)
+    comptime if monotone:
+        iso_shrink = iso_model_shrink(lr)
+    var size_folds = List[Int]()
+    var size_every_column = List[UInt8]()
     var fit_loop_t0 = fit_loop_start()
     for iteration in range(params.n_estimators):
+        comptime if monotone:
+            # (lane w1089f) the model so far times the fit's factor before
+            # every iteration after the first: the cursors here, the stored
+            # leaves and the start once, after the loop
+            if iteration > 0:
+                var shrink_by = Float32(iso_shrink)
+                for p in range(perm_count):  # driver-loop: over the permutations (one cursor each)
+                    _iso_shrink_rows(cursors[p], shrink_by)
+                if has_test:
+                    _iso_shrink_rows(test_cursor, shrink_by)
         # ---- which permutation the STRUCTURE is searched on
         # (`doc_parallel_boosting.mojo`, `gbdt_host_boost`'s statements);
         # 0 on a one-permutation fit ----
@@ -1721,15 +1881,23 @@ def gbdt_losses_host_fit[
 
         # ---- the per-tree feature sample (`feature_fraction < 1`), the
         # statements of `gbdt_oracle.mojo::gbdt_host_boost` ----
+        var tree_folds = List[Int]()
         if ff_on:
-            var tree_folds = _sample_tree_folds(
-                grid.fold_counts, feature_fraction, feature_random
+            tree_folds = _sample_tree_folds(
+                grid.fold_counts, feature_fraction, feature_random, grid.source
             )
-            s_layout = build_layout(tree_folds, ff_one_hot)
+        comptime if level_draws:
+            if ff_masks:
+                tree_ctr[0].level_draw[0].leave_out(
+                    tree_left_out(grid.fold_counts, tree_folds, grid.source)
+                )
+        if ff_on and not ff_masks:
+            s_layout = build_layout(tree_folds, feat_one_hot)
             s_blocks = blocks_for(s_layout, n_rows)
-            cindexes[0] = _ns_project_index(
-                full_cindex, layout, s_layout, tree_folds, n_rows, n_cols
+            full_cindex = _ns_project_index(
+                cindexes[learn_p], layout, s_layout, tree_folds, n_rows, n_cols
             )
+            swap(full_cindex, cindexes[learn_p])
             s_hist_cells = s_layout.hist_cells
             s_bf_feature = List[Int](length=s_hist_cells, fill=0)
             s_bf_bin = List[Int](length=s_hist_cells, fill=0)
@@ -1746,6 +1914,20 @@ def gbdt_losses_host_fit[
                 for f in range(n_cols):  # driver-loop: over the search's columns (the tree layout's fold counts)
                     level_folds.append(Int(s_layout.features[f].folds))
                 level_draw[0].begin_tree(level_folds)
+        comptime if monotone:
+            # (lane w1089f) this tree's cell signs over the layout it is
+            # searched on, and its levels' signs so far (none)
+            iso_cells = _iso_cell_signs(s_layout, mono_signs)
+            iso_signs.clear()
+        comptime if size_reg:
+            # (lane w1089f) the next tree's marks cleared, and the fold counts
+            # of the layout it is searched on; with feature combinations the
+            # level loop begins its trees itself
+            if not tree_on:
+                size_state[0].begin_tree(max_depth)
+                size_folds.clear()
+                for f in range(n_cols):  # driver-loop: over the columns (the tree layout's fold counts)
+                    size_folds.append(Int(s_layout.features[f].folds))
         # ---- `run_tree_layout_traced`, every level (TWIN: the loop in
         # `gbdt_oracle.mojo::gbdt_host_fit`; edit both) ----
         var row_index = List[Int](length=n_rows, fill=0)
@@ -1771,12 +1953,12 @@ def gbdt_losses_host_fit[
         if tree_on:
             # ((lane w1074c) the level loop's instantiation is this fit's:
             # under rsm below 1 each level draws among its candidates)
-            n_live = _tree_ctr_levels_host[level_draws](
+            n_live = _tree_ctr_levels_host[level_draws, size_reg, monotone](
                 tree_ctr[0], cindexes, test_cindex, learn_p, s_layout, s_blocks,
                 s_bf_feature, s_bf_bin, n_rows, n_cols, max_depth,
                 params.l2_leaf_reg, score_std_dev, fixed_scale, level_rand,
                 row_index, stats, p_off, p_sz, tc_features, tc_bins,
-                score_function,
+                score_function, cell_signs=iso_cells,
             )
         ref cindex = cindexes[learn_p]
         for depth in range(0 if tree_on else max_depth):
@@ -1826,16 +2008,41 @@ def gbdt_losses_host_fit[
                 stats, n_rows, 2, GBDT_PARTITION_CHUNKS, p_off, p_sz, n_live
             )
 
-            var gains = _greedy_gains(
-                score_function, hist, s_hist_cells, part_stats, n_live,
-                params.l2_leaf_reg, score_std_dev, level_seed, s_bf_feature,
-            )
+            var gains: List[Float32]
+            comptime if monotone:
+                # (lane w1089f) every candidate under the projection, in the
+                # linear order of the tree so far
+                var iso_order = iso_linear_order(iso_signs)
+                gains = _iso_gains(
+                    score_function, hist, s_hist_cells, part_stats, n_live,
+                    params.l2_leaf_reg, score_std_dev, level_seed, s_bf_feature,
+                    iso_order, 1 << iso_level_masks(iso_signs)[2], iso_cells,
+                )
+            else:
+                gains = _greedy_gains(
+                    score_function, hist, s_hist_cells, part_stats, n_live,
+                    params.l2_leaf_reg, score_std_dev, level_seed, s_bf_feature,
+                )
             comptime if level_draws:
                 level_draw[0].draw_level(depth)
+            comptime if size_reg:
+                # (lane w1089f) model_size_reg: this level's row of weights
+                # (over what it drew), then each cell's gain times its
+                # column's weight (`gbdt_host_boost`'s statements)
+                comptime if level_draws:
+                    size_state[0].stage_level(depth, size_folds, level_draw[0].row)
+                else:
+                    size_state[0].stage_level(depth, size_folds, size_every_column)
+                for bf in range(s_hist_cells):  # driver-loop: over the level's histogram cells
+                    gains[bf] = ftz(gains[bf] * size_state[0].level_weight(depth, s_bf_feature[bf]))
+            comptime if level_draws:
                 level_draw[0].mask_level_gains(
                     s_bf_feature, gains, s_hist_cells, -GBDT_FLOAT32_MAX
                 )
             var best_bin = _gain_winner(gains, s_hist_cells)
+            comptime if size_reg:
+                if best_bin != GBDT_SENTINEL:
+                    size_state[0].mark_level(s_bf_feature[Int(best_bin)])
             var best_gain = -GBDT_FLOAT32_MAX
             if best_bin != GBDT_SENTINEL:
                 best_gain = gains[Int(best_bin)]
@@ -1844,6 +2051,12 @@ def gbdt_losses_host_fit[
             else:
                 winners_score.append(ftz(-GBDT_FLOAT32_MAX))
             winners_bf.append(best_bin)
+            comptime if monotone:
+                # (lane w1089f) the level's sign: its winner's cell's
+                var level_sign = Int32(0)
+                if best_bin != GBDT_SENTINEL:
+                    level_sign = iso_cells[Int(best_bin)]
+                iso_signs.append(level_sign)
             var bf_split = 0
             if best_bin != GBDT_SENTINEL:
                 bf_split = Int(best_bin)
@@ -1858,6 +2071,10 @@ def gbdt_losses_host_fit[
                 ids_compute, sub_from, sub_what,
             )
             n_live = n_live * 2
+
+        if ff_on and not ff_masks:
+            # the whole index back: every permutation's estimation reads its own
+            swap(full_cindex, cindexes[learn_p])
 
         # ---- the gates, post-tree, and the rollback ----
         var tree_features = List[Int]()
@@ -1913,6 +2130,25 @@ def gbdt_losses_host_fit[
             )
 
         # ---- the estimation task and `AppendModels` ----
+        comptime if size_reg:
+            # (lane w1089f) model_size_reg: the grown tree's splits marked for
+            # the trees after it
+            if tree_on:
+                _ = tree_ctr[0].size_state[0].mark_columns(tree_features)
+            else:
+                _ = size_state[0].mark_columns(tree_features)
+        comptime if monotone:
+            # (lane w1089f) the grown tree's linear order, once for the tree's
+            # estimation tasks: a level's sign is its column's for a border
+            # split, 0 for a one-hot one
+            var grown_signs = List[Int32](capacity=grown)
+            for i in range(grown):  # driver-loop: over the tree's levels
+                var grown_sign = Int32(0)
+                if not feat_one_hot[tree_features[i]]:
+                    grown_sign = mono_signs[tree_features[i]]
+                grown_signs.append(grown_sign)
+            iso_grown_order = iso_linear_order(grown_signs)
+            iso_grown_run = 1 << iso_level_masks(grown_signs)[2]
         var yeti_tree_seed = UInt64(0)
         if loss.objective == GBDT_OBJ_YETI_RANK:
             # the tree's second YetiRank draw: the estimation stream's seed
@@ -1952,11 +2188,20 @@ def gbdt_losses_host_fit[
         for p in range(0 if simple_leaves else perm_count):  # driver-loop: over the permutations
             var p_scaled: List[Float32]
             if p == learn_p:
-                var estimated = _estimate_leaves_for_loss(
-                    loss, y, cursors[p], row_index, offsets, sizes, n_rows,
-                    params.l2_leaf_reg, group_sizes, pairs, yeti_tasks,
-                    yeti_tree_seed, weights, rank,
-                )
+                var estimated: List[Float32]
+                comptime if monotone:
+                    estimated = _estimate_leaves_for_loss_iso(
+                        loss, y, cursors[p], row_index, offsets, sizes, n_rows,
+                        params.l2_leaf_reg, group_sizes, pairs, yeti_tasks,
+                        yeti_tree_seed, weights, rank, iso_grown_order,
+                        iso_grown_run,
+                    )
+                else:
+                    estimated = _estimate_leaves_for_loss(
+                        loss, y, cursors[p], row_index, offsets, sizes, n_rows,
+                        params.l2_leaf_reg, group_sizes, pairs, yeti_tasks,
+                        yeti_tree_seed, weights, rank,
+                    )
                 if zero_average:
                     # `MakeZeroAverage` (`doc_parallel_leaves_estimator.cpp:
                     # 25-37`), restated from `device_walker.
@@ -1971,11 +2216,21 @@ def gbdt_losses_host_fit[
                 var part = _partition_for_model(
                     cindexes[p], layout, tree_features, tree_bins, grown, n_rows
                 )
-                var estimated = _estimate_leaves_for_loss(
-                    loss, y, cursors[p], part.row_index, part.offsets,
-                    part.sizes, n_rows, params.l2_leaf_reg, group_sizes, pairs,
-                    yeti_tasks, yeti_tree_seed, weights,
-                )
+                var estimated: List[Float32]
+                comptime if monotone:
+                    estimated = _estimate_leaves_for_loss_iso(
+                        loss, y, cursors[p], part.row_index, part.offsets,
+                        part.sizes, n_rows, params.l2_leaf_reg, group_sizes,
+                        pairs, yeti_tasks, yeti_tree_seed, weights,
+                        Optional[HostRankingFit](), iso_grown_order,
+                        iso_grown_run,
+                    )
+                else:
+                    estimated = _estimate_leaves_for_loss(
+                        loss, y, cursors[p], part.row_index, part.offsets,
+                        part.sizes, n_rows, params.l2_leaf_reg, group_sizes,
+                        pairs, yeti_tasks, yeti_tree_seed, weights,
+                    )
                 if zero_average:
                     _zero_average_host(estimated)
                 p_scaled = rescale_apply_leaves_host(
@@ -2048,6 +2303,15 @@ def gbdt_losses_host_fit[
         test_losses, eval.want_best_model, eval.best_model_min_trees, tree_split_offsets,
         tree_leaf_offsets, split_features, split_bins, model_leaves,
     )
+    # (lane w1089f) the model shrink of the stored leaves and of the start,
+    # over the trees the model keeps (`gbdt_host_boost`'s statements)
+    var iso_start = start
+    comptime if monotone:
+        var iso_scales = iso_shrink_scales(len(tree_leaf_offsets) - 1, iso_shrink)
+        for t in range(len(tree_leaf_offsets) - 1):  # driver-loop: over the model's trees
+            for i in range(tree_leaf_offsets[t], tree_leaf_offsets[t + 1]):  # driver-loop: over one tree's leaves
+                model_leaves[i] = iso_shrunk_leaf(model_leaves[i], iso_scales[t])
+        iso_start = start * iso_scales[0]
     # TREE CTRS: the model's columns (`gbdt_ctr_host_tail`, the CTR
     # Logloss / RMSE fit's statements); a numeric fit and one without
     # combinations keep the grid's columns
@@ -2062,6 +2326,9 @@ def gbdt_losses_host_fit[
         stopped_early,
     )
     model.fit_loop = fit_loop^
+    comptime if monotone:
+        # the start as the model shrink left it, for the caller's `bias`
+        model.shrunk_start = iso_start
     return GbdtCtrHostFit(
         GbdtHostFitWithEval(
             model^,
