@@ -252,11 +252,7 @@ def compute_c_n(n_samples: Int) -> Float32:
 # ---------------------------------------------------------------------------
 
 
-#: DIAGNOSTIC BISECT GUARDS (2026-08-29, the RTX 4090 hang). Each is a
-#: build define, each is a no-op unless named, and NONE of them may appear
-#: in a shipped build: they truncate the kernel so a hang can be placed.
-#: `tools/diag/rtx4090_hang.sh` builds `checks/if_hang_probe.mojo` once
-#: per guard on the rented box and records which truncations still hang.
+#: The bisect guards of the RTX 4090 hang (2026-08-29) truncated the kernel here:
 # TOMBSTONE: MOJOLEARN_IF_DIAG_ENTRY_RETURN (diagnostic bisect arm, no A/B recorded; tools/diag/rtx4090_hang.sh no longer builds it) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at 4a6591cfdc.
 # Restore: git apply experiments/removed/MOJOLEARN_IF_DIAG_ENTRY_RETURN.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IF_DIAG_GATHER_ONLY (diagnostic bisect arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at 690463fbcf.
