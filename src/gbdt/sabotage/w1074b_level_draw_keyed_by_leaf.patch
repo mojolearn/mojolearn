@@ -1,0 +1,9 @@
+--- a/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
+@@ -152,4 +152,4 @@
+         `row`: the one draw the whole level shares (the module note), keyed
+         as leaf 0 at that depth. Once per level of a fit that draws."""
+-        self.draw(level, 0)
++        self.draw(level, level)  # SABOTAGE w1074b-level-draw-keyed-by-leaf: a level of a symmetric tree draws under a leaf's id, not as leaf 0
+
+     def mask_level_gains(

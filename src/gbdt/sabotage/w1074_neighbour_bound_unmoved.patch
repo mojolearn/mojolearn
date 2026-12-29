@@ -1,6 +1,6 @@
 --- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
-@@ -969,5 +969,5 @@
+@@ -984,5 +984,5 @@
          high = value_right
      if (flags & REFRESH_UPDATE_MAX) != 0:
 -        if low < upper:

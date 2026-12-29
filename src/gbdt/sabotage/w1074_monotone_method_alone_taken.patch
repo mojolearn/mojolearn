@@ -1,6 +1,6 @@
 --- a/gbdt/gbdt_schema.mojo
 +++ b/gbdt/gbdt_schema.mojo
-@@ -1432,5 +1432,5 @@
+@@ -1513,5 +1513,5 @@
              raise Error("ValueError: mojolearn: monotone_constraints_method must be 'basic', 'intermediate' or "
                  + "'advanced', got " + _repr(how))
 -        if not monotone:

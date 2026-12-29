@@ -1,6 +1,6 @@
 --- a/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
-@@ -124,5 +124,5 @@
+@@ -133,5 +133,5 @@
              return
          var counter = (
 -            (UInt64(tree) << 32) + (UInt64(depth) << 16) + UInt64(leaf)

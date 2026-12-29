@@ -1,6 +1,6 @@
 --- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
-@@ -1057,6 +1057,6 @@
+@@ -1072,6 +1072,6 @@
      if not entry_read:
          return
 -    var on_left = same_feature or first_bin <= threshold

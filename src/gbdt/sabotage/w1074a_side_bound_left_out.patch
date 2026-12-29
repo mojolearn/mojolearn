@@ -1,6 +1,6 @@
 --- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
-@@ -935,6 +935,6 @@
+@@ -950,6 +950,6 @@
          if value_right < left_upper:
              left_upper = value_right
 -        if value_left > right_lower:

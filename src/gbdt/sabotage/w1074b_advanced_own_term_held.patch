@@ -1,0 +1,18 @@
+--- a/gbdt/methods/greedy_subsets_searcher/kernel/monotone_refresh.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/kernel/monotone_refresh.mojo
+@@ -331,5 +331,5 @@
+     constrained_parent_score[score_function, normalize](
+         part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step,
+-        -FLOAT32_MAX, FLOAT32_MAX, score_b, denum_sqr_b,
++        -FLOAT32_MAX, Float32(0.0), score_b, denum_sqr_b,  # SABOTAGE w1074b-advanced-own-term-held: under 'advanced' the leaf's own term is held at or under 0 (device)
+     )
+     var entry = first
+--- a/gbdt/host/gbdt_oracle_depthwise.mojo
++++ b/gbdt/host/gbdt_oracle_depthwise.mojo
+@@ -1588,5 +1588,5 @@
+             var denum_sqr_b = Float32(1e-10)
+             _constrained_parent_host(
+-                part_p, leaf, lambda_l2, cosine, reg_alpha, max_delta_step, -GBDT_FLOAT32_MAX, GBDT_FLOAT32_MAX,
++                part_p, leaf, lambda_l2, cosine, reg_alpha, max_delta_step, -GBDT_FLOAT32_MAX, Float32(0.0),  # SABOTAGE w1074b-advanced-own-term-held: the same (host)
+                 score_b, denum_sqr_b,
+             )

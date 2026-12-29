@@ -1,6 +1,6 @@
 --- a/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
-@@ -118,5 +118,5 @@
+@@ -127,5 +127,5 @@
                  self.eligible.append(f)
          var eligible = len(self.eligible)
 -        var count = split_draw_count(eligible, self.rsm)
