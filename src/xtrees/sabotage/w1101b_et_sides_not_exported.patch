@@ -1,0 +1,9 @@
+diff --git a/xtrees/mojolearn_trees_host_impl.mojo b/xtrees/mojolearn_trees_host_impl.mojo
+--- a/xtrees/mojolearn_trees_host_impl.mojo
++++ b/xtrees/mojolearn_trees_host_impl.mojo
+@@ -118,4 +118,4 @@
+         )
+-        if missing_addr != 0 and len(tree.missing_left) == tree.num_nodes():
++        if missing_addr < 0 and len(tree.missing_left) == tree.num_nodes():  # SABOTAGE w1101b-et-sides-not-exported: the fit's sides stay behind
+             forest_export_missing_sides(missing_addr, total, tree.missing_left)  # one copy a tree
+         total += tree.num_nodes()

@@ -289,6 +289,7 @@ struct ExplainState(Movable):
     var model_link: Int       # _MODEL_LINEAR: the cell its predict runs (xtrees/glue_abi.mojo AGN_LINK_*)
     var model_head: Int       # _MODEL_LINEAR: what makes the explained outputs of its scores (AGN_HEAD_*)
     var table: List[Float32]  # _MODEL_LINEAR, a label head: the float32 label of each class
+    var agn_nan: Bool         # (lane w1101b) Kernel / Permutation over a tree or forest: rows with a NaN are taken
     var bg_nan: Bool          # (lane w1101b) the background holds a NaN, taken by an explained tree or forest (`_agnostic_new`)
     var bg_slot: MemberHandoff  # the device routes: the background on the device (`_keep_slots`)
     var wb_slot: MemberHandoff  # _MODEL_LINEAR over this state's own model copy: its [coef | intercept] rows there
@@ -351,6 +352,7 @@ struct ExplainState(Movable):
         self.model_link = 0
         self.model_head = AGN_HEAD_NONE
         self.table = List[Float32]()
+        self.agn_nan = False
         self.bg_nan = False
         self.bg_slot = MemberHandoff()
         self.wb_slot = MemberHandoff()
@@ -1210,9 +1212,9 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     # for predictions of rows mixed of X's and the background's values: a NaN (never an infinity) in either is taken
     # for such a model, as shap's Kernel and Permutation explainers hand a scikit-learn tree its NaN. The scan is the
     # one made here before; the second test runs for a background that is not finite alone
-    s.takes_missing = _agnostic_takes_nan(entry[].family)
+    s.agn_nan = _agnostic_takes_nan(entry[].family)
     if not host_all_finite_f32(_F32P(unsafe_from_address=Int(s.bg.unsafe_ptr())), s.nb * s.d):
-        if not s.takes_missing or host_any_inf_f32(_F32P(unsafe_from_address=Int(s.bg.unsafe_ptr())), s.nb * s.d):
+        if not s.agn_nan or host_any_inf_f32(_F32P(unsafe_from_address=Int(s.bg.unsafe_ptr())), s.nb * s.d):
             raise Error(_NONFINITE)
         s.bg_nan = True
     s.ev64 = List[Float64](length=s.k, fill=0.0)
@@ -1623,7 +1625,7 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
         # through its member (which predicts by its missing sides), never through the device's own flat-forest walk
         var by_member = s[].bg_nan
         if not host_all_finite_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
-            if not s[].takes_missing or host_any_inf_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
+            if not s[].agn_nan or host_any_inf_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
                 raise Error(_NONFINITE)
             by_member = True
         var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,

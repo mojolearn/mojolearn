@@ -71,6 +71,7 @@ def et_goes_left(value: Float32, threshold: Float32, key: SplitKey) -> Bool:
 def et_missing_side(seen: Bool, key: SplitKey, n_left: Int, n_right: Int) -> UInt8:
     """A split node's stored byte (1: a missing value goes to the left child): the drawn side when the node held a
     missing row in its split feature (`seen`), else the child with more training rows (a tie: right)."""
+    var left = n_left > n_right
     if seen:
-        return UInt8(1) if et_missing_left(key) else UInt8(0)
-    return UInt8(1) if n_left > n_right else UInt8(0)
+        left = et_missing_left(key)
+    return UInt8(1) if left else UInt8(0)
