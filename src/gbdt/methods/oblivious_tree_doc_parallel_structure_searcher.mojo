@@ -1619,6 +1619,9 @@ def fit_oblivious_tree_structure_levels_body[
             ctx.enqueue_copy(
                 dst_buf=pool[0].h_structure, src_buf=pool[0].d_structure
             )
+            # (audit w1086ba) this wait also settles the level's queued copy of
+            # its drawn tables (`stage_level_row`), whose host words the next
+            # level writes: every way on to a next level passes it
             ctx.synchronize()
             times.end(ctx, "pw.drain")
             var hl = pool[0].h_structure.unsafe_ptr()
@@ -1743,6 +1746,10 @@ def fit_oblivious_tree_structure_levels_body[
         )
     # TOMBSTONE: MOJOLEARN_SYM_REUSE_PARTITION (DROPPED-noise) deleted 2026-10-09 on lane/owed-deletions-D1 (the final
     # partition's records on this drain); code recoverable at b639a2bd2.
+    # (audit w1086ba) under `level_draws` this drain also settles the tree's
+    # queued copy of its drawn tables (`stage_level_draws`), whose host words
+    # the next tree writes; `enqueue_only`, which returns without it, is
+    # refused for a fit that draws
     ctx.synchronize()
     _ = d_fold_cindex^  # past the drain: the last level's launches read all three (lane w697c)
     _ = d_doc_ids^

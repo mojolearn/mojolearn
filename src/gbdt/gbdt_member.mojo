@@ -3121,10 +3121,25 @@ def _pfound_check(call: _CallPtr, eval_at: Int, targets: Int, held_out: Int) rai
         raise Error("mojolearn: Length of eval_subgroup_id=" + String(call[].eval_subgroups.rows)
             + " and length of eval_set X=" + String(held_out) + " are different.")
     var y = read_f32(targets, held_out)
-    for i in range(len(y)):  # native data loop (the held-out relevances, once per fit with the metric)
-        if not (y[i] >= 0.0 and y[i] <= 1.0):
+    # each task's first row that is no probability (-1: none); the ranges are ascending, so the first task that has one
+    # holds the first of all, whatever the task count (audit w1086ba: one serial pass)
+    var tasks = max(host_predict_task_count_work(held_out, held_out), 1)
+    var chunk = host_predict_chunk(held_out, tasks)
+    var first = List[Int](length=tasks, fill=-1)
+    var yp = Pointer(to=y)
+    var fp = Pointer(to=first)
+
+    def scan(unit: Int) {imm chunk, imm held_out, imm yp, imm fp}:
+        for i in range(unit * chunk, min(held_out, (unit + 1) * chunk)):  # native data loop (one task's relevances)
+            if not (yp[][i] >= 0.0 and yp[][i] <= 1.0):
+                fp[][unit] = i
+                return
+
+    host_parallelize(scan, tasks)
+    for t in range(tasks):  # small-loop(tasks): one row number per host task
+        if first[t] >= 0:
             raise Error("ValueError: mojolearn: eval_metric='PFound' reads each held-out y as a probability, so it "
-                + "must be from 0 to 1; row " + String(i) + " has " + String(y[i]))
+                + "must be from 0 to 1; row " + String(first[t]) + " has " + String(y[first[t]]))
 
 
 def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:

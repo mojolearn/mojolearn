@@ -5925,6 +5925,16 @@ def run_tree_layout_traced[
     var argmax_blocks = sym_argmax_blocks_for(hist_cells_per_leaf)
 
     if enqueue_only:
+        comptime if level_draws:
+            # (audit w1086ba) this arm returns with nothing drained, and the
+            # drained arm's one drain ("sym.drain" below) is what settles the
+            # copy of the tree's drawn rows before the next tree writes their
+            # host words again. The pointwise searcher refuses the same pair
+            raise Error(
+                "rsm below 1: a fit that draws features a level runs the"
+                " host loop's rounds (an internal bookkeeping fault; please"
+                " report it)"
+            )
         if random_strength != Float32(0.0):
             raise Error(
                 "run_tree_layout_traced(enqueue_only=True): random_strength"
@@ -6777,6 +6787,12 @@ def run_tree_layout_traced[
     # recorded none since the previous drain; a full-queue synchronize
     # covers every copy enqueued before it whatever the manager recorded.
     # The manager is per call, so the activity it still records dies here.
+    #
+    # WHAT ELSE DEPENDS ON THIS DRAIN (audit w1086ba): under `level_draws` it
+    # settles the caller's queued copy of the tree's drawn rows
+    # (`TLevelDrawWorkspace.stage_tree`), whose host words the next tree
+    # writes again. It stays a full-queue synchronize for that copy too: the
+    # manager records no copy.
     var spec_tail = True
     if spec_tail and apply_to_cursor:
         if use_ridx:

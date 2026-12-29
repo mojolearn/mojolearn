@@ -15,11 +15,12 @@ STAGING. A tree's draws are known before its first level: the key of a
 level's draw is the fit's seed, the tree and the level. `stage_tree` draws
 every level of the tree on the host and copies the tree's rows to the device
 in ONE copy, queued in front of the tree's search. No wait is added (audit
-w1086b: it waited here once a tree): the staging is a field, and the search
-drains the queue for its winners and leaf sizes before it returns
-(`run_tree_layout_traced`, `sym.drain`), so the copy has landed before the next
-tree writes the staging again. A level's score launch reads its row through `level_rows` at
-the level's offset, `level x cells` (`run_tree_layout_traced`'s
+w1086b: it waited here once a tree): the staging is a field, the fit names its
+workspace again past its last drain, and the search synchronizes the whole
+queue for its winners and leaf sizes before it returns (`run_tree_layout_traced`,
+`sym.drain`; the arm that returns undrained, `enqueue_only`, is refused there),
+so the copy has landed before the next tree writes the staging again. A level's
+score launch reads its row through `level_rows` at the level's offset, `level x cells` (`run_tree_layout_traced`'s
 `level_draws` instantiation, whose layout is the one staged): no copy, no
 launch and no wait a level.
 

@@ -6136,8 +6136,8 @@ def fit_with_test[
             var t_sym = loop_times.start()
             comptime if level_draws:
                 # (lane w1074b) rsm below 1: this tree's levels drawn and
-                # staged (one copy and one wait, at the tree's start), then
-                # the search of the `else` below in its `level_draws`
+                # staged (one copy, at the tree's start; the search's one
+                # drain settles it), then the search of the `else` below in its `level_draws`
                 # instantiation, whose score launches read each level's row.
                 # The arguments are that call's, with the rows. (lane w1074c)
                 # Chosen at compile time: the trees of a fit that does not
@@ -6423,6 +6423,7 @@ def fit_with_test[
     _ = len(cursors)
     _ = len(tree_cindexes)
     _ = len(boot_seeds)
+    _ = len(level_draw)  # the drawn rows' host words: every tree's queued copy of them is drained by its search
     var fit_loop = fit_loop_stop(fit_loop_t0, model.size() - fit_loop_trees_before)
     loop_times.stop_host("fit_total", t_loop)
     loop_times.report()

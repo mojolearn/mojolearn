@@ -398,19 +398,27 @@ struct PolicyScoreHelper(Movable):
     ):
         """(lane w1074b) Level `level`'s table into the host staging: the
         constructor's rows for `block` (this helper's), the skip word 1
-        where `drawn[feature id]` is 0. Host words over the policy's
-        candidates, once per level of a tree of a fit that draws."""
+        where `drawn[feature id]` is 0. The skip words over the policy's
+        candidates, once per level of a tree of a fit that draws; the two
+        words that name a candidate are the constructor's for the helper's
+        life and are written once, when the staging is made (audit
+        w1086ba: every level of every tree wrote them again)."""
         var words = 3 * self.bin_feature_count
         if len(self.h_level_tables) != levels * words:
             self.h_level_tables = List[UInt32](length=levels * words, fill=UInt32(0))
-        var at = level * words
-        for i in range(self.feature_count):  # driver-loop: over the policy's features (one level's table rows)
-            var gid = global_feature_ids[block.feature_ids[i]]
-            var skip = UInt32(0) if drawn[gid] != UInt8(0) else UInt32(1)
-            for b in range(Int(block.folds[i])):  # driver-loop: over one feature's candidates
-                self.h_level_tables[at] = UInt32(gid)
-                self.h_level_tables[at + 1] = UInt32(b)
-                self.h_level_tables[at + 2] = skip
+            var row = 0
+            for _ in range(levels):  # driver-loop: over the tree's levels (the staging's fixed words, once per fit)
+                for i in range(self.feature_count):  # driver-loop: over the policy's features
+                    var gid = global_feature_ids[block.feature_ids[i]]
+                    for b in range(Int(block.folds[i])):  # driver-loop: over one feature's candidates
+                        self.h_level_tables[row] = UInt32(gid)
+                        self.h_level_tables[row + 1] = UInt32(b)
+                        row += 3
+        var at = level * words + 2
+        for i in range(self.feature_count):  # driver-loop: over the policy's features (one level's skip words)
+            var skip = UInt32(0) if drawn[global_feature_ids[block.feature_ids[i]]] != UInt8(0) else UInt32(1)
+            for _ in range(Int(block.folds[i])):  # driver-loop: over one feature's candidates
+                self.h_level_tables[at] = skip
                 at += 3
 
     def send_level_tables(
@@ -1004,7 +1012,9 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
         helper's table of that level marks the candidates of the features it
         left out; then one copy a helper. No wait is added (audit w1086b: it
         waited here once a tree): the staging is the helper's field, and the
-        search drains the queue for the tree's structure before it returns,
+        search drains the queue for the tree's structure before it returns
+        (`fit_oblivious_tree_structure_levels_body`, DEVIATION 207's
+        `ctx.synchronize()`; the arm that returns without it is refused),
         so the copy has landed before the next tree writes it again. Once
         per tree of a fit that draws; no other fit calls it."""
         if len(blocks) != len(self.helpers):

@@ -21,7 +21,7 @@ from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from core.soft_f64 import sf64_sub
 from std.memory import bitcast
-from xtrees.tree_import_host import _tasks_over
+from xtrees.host_tasks import tasks_over
 
 
 @always_inline
@@ -136,25 +136,25 @@ def _kselect(mut mk: _Masks, ey: U64P, fx: U64P, nul: U64P, phi: Int, R: Int, d:
     var hp = gp
     def _sample(t: Int) {imm d, imm mp, imm wp, imm ap}:
         kl1_sample_unit(t, d, mp, wp, ap)
-    _tasks_over(_sample, R * m, 32 * d)
+    tasks_over(_sample, R * m, 32 * d)
     def _gram(t: Int) {imm d, imm m, imm mp, imm wp, imm ap, imm gp, imm pp}:
         kl1_gram_unit(t, d, m, mp, wp, ap, gp, pp)
-    _tasks_over(_gram, cells, 32 * m)
+    tasks_over(_gram, cells, 32 * m)
     def _rhs(t: Int) {imm d, imm m, imm k, imm mp, imm wp, imm ap, imm ey, imm fx, imm nul, imm xp, imm qp}:
         kl1_rhs_unit(t, d, m, k, mp, wp, ap, ey, fx, nul, xp, qp)
-    _tasks_over(_rhs, units * d, 64 * m)
+    tasks_over(_rhs, units * d, 64 * m)
     if centred:
         def _output(t: Int) {imm m, imm k, imm ap, imm ey, imm fx, imm nul, imm tp}:
             kl1_output_unit(t, m, k, ap, ey, fx, nul, tp)
-        _tasks_over(_output, units, 64 * m)
+        tasks_over(_output, units, 64 * m)
         def _scale(t: Int) {imm d, imm m, imm mode, imm mp, imm ap, imm gp, imm up, imm sp}:
             kl1_scale_unit(t, d, m, mode, mp, ap, gp, up, sp)
-        _tasks_over(_scale, R * d, 32 * m)
+        tasks_over(_scale, R * d, 32 * m)
         hp = _u64(H)
         var cp = hp
         def _center(t: Int) {imm d, imm m, imm gp, imm up, imm sp, imm cp}:
             kl1_center_unit(t, d, m, gp, up, sp, cp)
-        _tasks_over(_center, cells, 64)
+        tasks_over(_center, cells, 64)
     var php = U64P(unsafe_from_address=phi)
     # the (row, output) pairs in contiguous ranges, a task's pairs over one block of its own
     var tasks = max(1, host_row_tasks(units, 128 * d * d * d))
