@@ -210,7 +210,7 @@ from ensemble.forest_config_run import (
     ForestConfig, forest_request, forest_bootstrap_rows, forest_count_fraction, forest_features_count, FOREST_RF_SLOT_MAX_SAMPLES,
 )
 from ensemble.forest_predict_run import (
-    ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT, FOREST_ROUTE_RESIDENT,
+    ForestState, forest_labels_route, forest_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT, FOREST_ROUTE_RESIDENT,
 )
 from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts
 from core.host_parallel import host_parallelize
@@ -4951,7 +4951,7 @@ def _rte_missing(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin
     `missing_go_to_left`): where its fit's data held a NaN, or the caller knows X holds one (`x_known` 1: a
     fit_transform). `marked` is then the forest's MISSING MODEL column words (`_marked_columns`; nodes words, made for
     this call) and `model[1]` their address (the caller asks the leaves of xtrees/trees_boost_run.mojo
-    `rte_leaves_run`'s missing form). Nothing tests the X of these two calls and nothing is added here to: an embedding
+    `rte_leaves_run`'s missing form). Nothing tests the X of these two calls and no test is added: an embedding
     whose fit held no NaN runs XT_APPLY, where a NaN compares false and goes right."""
     if x_known != 1 and len(slot[].missing) == 0:
         return False
