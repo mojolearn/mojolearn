@@ -1,10 +1,10 @@
 diff --git a/ensemble/mojolearn_rf_impl.mojo b/ensemble/mojolearn_rf_impl.mojo
-index 4299363add..ee8a0f295d 100644
+index f19f857022..d8b3f75df6 100644
 --- a/ensemble/mojolearn_rf_impl.mojo
 +++ b/ensemble/mojolearn_rf_impl.mojo
-@@ -5,6 +5,16 @@
- from core.host_parallel import host_parallelize
+@@ -6,6 +6,16 @@ from core.host_parallel import host_parallelize
  from ensemble.forest_export_binding_impl import copy_forest_export_leaves, forest_export_target_moments
+ from ensemble.forest_export_binding_impl import forest_export_missing_sides  # lane w1101: a NaN fit's missing sides
  from ensemble.decisiontree.decisiontree import TreeMetaDataNode
 +from std.memory import bitcast
 +
@@ -19,7 +19,7 @@ index 4299363add..ee8a0f295d 100644
  
  
  def rf_flatten_trees(
-@@ -22,10 +32,10 @@ def rf_flatten_trees(
+@@ -24,10 +34,10 @@ def rf_flatten_trees(
          for i in range(n):
              ref node = tree.sparsetree[i]
              colid.append(Int64(Int(node.ColumnId())))
@@ -29,10 +29,10 @@ index 4299363add..ee8a0f295d 100644
          for i in range(len(tree.vector_leaf)):
 -            leaves.append(Float64(tree.vector_leaf[i]))
 +            leaves.append(Float64(_cov_sab_f32(tree.vector_leaf[i])))
-
-
+ 
+ 
  def _rf_export_target_moments(
-@@ -56,7 +66,7 @@ def rf_export_trees_into(
+@@ -96,7 +106,7 @@ def rf_export_trees_into(
          for i in range(len(tree.sparsetree)):
              ref node = tree.sparsetree[i]
              cp[unsafe_offset=total + i] = Int32(node.ColumnId())
@@ -41,13 +41,13 @@ index 4299363add..ee8a0f295d 100644
              lp[unsafe_offset=total + i] = Int32(node.LeftChildId())
              if with_counts:
                  MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[unsafe_offset=total + i] = Int32(
-@@ -73,6 +83,9 @@ def rf_export_trees_into(
+@@ -113,6 +123,9 @@ def rf_export_trees_into(
                      tree.leaf_moments[2 * i + 1] if len(tree.leaf_moments) > 0 else Int64(0), tree.label_scale)
          copy_forest_export_leaves(tree.vector_leaf, leaves_addr,
                                    total * outputs)
 +        var sab_lp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=leaves_addr)
 +        for i in range(len(tree.vector_leaf)):
 +            sab_lp[total * outputs + i] = _cov_sab_f32(sab_lp[total * outputs + i])
-         total += len(tree.sparsetree)
-         op[unsafe_offset=t + 1] = Int32(total)
-     if by_target:
+         if missing_addr != 0 and len(tree.missing_left) == len(tree.sparsetree):
+             # (lane w1101) a fit whose X held a NaN: the tree's missing sides, one copy a tree
+             forest_export_missing_sides(missing_addr, total, tree.missing_left)

@@ -36,6 +36,6 @@
    "expect_refusal": "X contains infinity beside NaN",
    "expect_source": "This library's words on both columns (survx/rsf_words.mojo RSF_INFINITY_REFUSAL), as its other forests refuse an infinity beside a NaN.",
    "estimator": "RandomSurvivalForest", "construct": {"n_estimators": 1, "min_samples_split": 2, "min_samples_leaf": 2, "max_features": null, "bootstrap": false, "random_state": 0}, "fit": false,
-   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, "nan", "inf", 1.0]}, {"key": "y", "dtype": "F32", "shape": [4, 2], "data": [1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 4.0]}]}]}
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, "nan", "inf", 1.0]}, {"key": "y", "dtype": "F32", "shape": [4, 2], "data": [1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 4.0]}]}]}
  ]
 }

@@ -1,9 +1,7 @@
 diff --git a/xtrees/archive_member_trees.mojo b/xtrees/archive_member_trees.mojo
 --- a/xtrees/archive_member_trees.mojo
 +++ b/xtrees/archive_member_trees.mojo
-@@ -191,7 +191,7 @@ def _add_fitted_rest(mut file: List[NativeArchiveMember], plan: MemberPlan, reco
-     # that name), which every fit stores. OPTIONAL ON READ: a file written before it loads, and a missing value then
-     # goes to the child with more training rows, the rule the fit itself applies to a node that saw none. Once per save
+@@ -193,5 +193,5 @@ def _add_fitted_rest(mut file: List[NativeArchiveMember], plan: MemberPlan, reco
      var sides = _held_view(plan, state, FM_BLOCK_MISSING_LEFT)
 -    if sides.given() and sides.rows * sides.cols > 0:
 +    if False:  # SABOTAGE w1101-missing-bit-dropped-at-save: the model file is written without missing_go_to_left
