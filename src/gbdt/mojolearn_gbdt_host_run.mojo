@@ -1232,6 +1232,62 @@ def _gbdt_fit_ordered_arm(
             )
         if (n_eval_rows > 0) != (len(o_eval_groups) > 0):
             raise Error("grouped validation needs one held-out query id per eval row")
+        if loss == String("PairLogit"):
+            # (lane w1089e) PairLogit: the fit's `pairwise` instantiation.
+            # The caller's pairs from the pairs tail, as the Plain arm reads
+            # it (a count of -1, or no tail: the fit generates them from the
+            # groups and grades), and `train`'s refusal of pairs without
+            # groups, in its words. One test a fit.
+            var o_pair_winners = List[UInt32]()
+            var o_pair_losers = List[UInt32]()
+            var o_pair_weights = List[Float32]()
+            if o_tail.training_pairs:
+                var o_n_pairs = params.i(fixed_and_weights + 6)
+                if o_n_pairs != -1 and o_n_pairs < 1:
+                    raise Error(
+                        "gbdt_fit: the pairs tail needs a positive pair count or -1,"
+                        " got " + String(o_n_pairs)
+                    )
+                if o_n_pairs > 0:
+                    gbdt_host_read_pairs(
+                        u32_ptr(params.i(fixed_and_weights + 5)),
+                        f32_ptr(params.i(fixed_and_weights + 7)), o_n_pairs,
+                        o_pair_winners, o_pair_losers, o_pair_weights,
+                    )
+            if len(params) < fixed_and_weights + 5:
+                if len(o_pair_winners) > 0:
+                    raise Error(
+                        "PairLogit's pairs come with their groups; without group_id"
+                        " the caller hands one group of every row"
+                    )
+                raise Error("Cannot generate pairs for data without groups")
+            if len(o_draw) == 1 or feature_fraction < 1.0:
+                var p_rsm = 1.0
+                var p_seed = UInt64(0)
+                if len(o_draw) == 1:
+                    p_rsm = o_draw[0].rsm
+                    p_seed = o_draw[0].draw_seed
+                var pair_drawn = gbdt_ordered_grouped_host_fit[True, True](
+                    x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+                    row_weights, o_groups, o_eval_groups,
+                    level_rsm=p_rsm, draw_seed=p_seed, feature_fraction=feature_fraction,
+                    pair_winners=o_pair_winners, pair_losers=o_pair_losers,
+                    pair_weights=o_pair_weights,
+                )
+                return _fit_outcome(
+                    pair_drawn.text.copy(), pair_drawn.best_iteration, pair_drawn.stopped_early,
+                    pair_drawn.losses.copy(), pair_drawn.test_losses.copy(), pair_drawn.fit_loop,
+                )
+            var pair_fit = gbdt_ordered_grouped_host_fit[False, True](
+                x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+                row_weights, o_groups, o_eval_groups,
+                pair_winners=o_pair_winners, pair_losers=o_pair_losers,
+                pair_weights=o_pair_weights,
+            )
+            return _fit_outcome(
+                pair_fit.text.copy(), pair_fit.best_iteration, pair_fit.stopped_early,
+                pair_fit.losses.copy(), pair_fit.test_losses.copy(), pair_fit.fit_loop,
+            )
         if len(o_draw) == 1 or feature_fraction < 1.0:
             var g_rsm = 1.0
             var g_seed = UInt64(0)

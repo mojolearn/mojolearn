@@ -3448,7 +3448,53 @@ def train(
             var o_groups = List[Int](capacity=len(query_sizes))
             for g in range(len(query_sizes)):  # driver-loop: over the groups (their sizes widened once per fit; the plan's running sums follow)
                 o_groups.append(Int(query_sizes[g]))
-            if o_draws or feature_fraction < 1:
+            if is_pair_logit:
+                # (lane w1089e) PairLogit: the fit's `pairwise` instantiation,
+                # with the pool's pairs in the fit's own order (`pair_list`:
+                # generated or given, ordered and checked above; `weights`
+                # holds the per-row pair weights). A FAST Apple build left the
+                # generated list on the device (`PAIRLOGIT_GROUP_FUSED`): the
+                # Ordered fit lays its pairs a permutation, so it takes the
+                # host list and the host fold of the row weights here, once.
+                if len(pair_list.winners) == 0:
+                    pair_list = order_pairs_by_winner(
+                        generate_pairs(group_sizes, y, sample_weight), group_sizes, n_rows
+                    )
+                    var o_pair_prep = prepare_pairs(
+                        pair_list.winners, pair_list.losers, pair_list.weights, n_rows
+                    )
+                    ctx.enqueue_copy(
+                        dst_buf=weights, src_ptr=o_pair_prep.row_weights.unsafe_ptr()
+                    )
+                    ctx.synchronize()
+                    _ = len(o_pair_prep.row_weights)
+                if o_draws or feature_fraction < 1:
+                    o_out = fit_ordered_grouped[True, True](
+                        ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                        max_depth, device_multiprocessor_count(ctx),
+                        column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                        od_kind, od_pvalue, od_wait,
+                        device_plan=device_plan,
+                        level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                        draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                        feature_fraction=feature_fraction,
+                        feature_source=feature_source,
+                        pair_winners=pair_list.winners,
+                        pair_losers=pair_list.losers,
+                        pair_weights=pair_list.weights,
+                    )
+                else:
+                    o_out = fit_ordered_grouped[False, True](
+                        ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
+                        max_depth, device_multiprocessor_count(ctx),
+                        column_one_hot, o_opts, o_groups, o_model, trace, test_arm,
+                        od_kind, od_pvalue, od_wait,
+                        device_plan=device_plan,
+                        pair_winners=pair_list.winners,
+                        pair_losers=pair_list.losers,
+                        pair_weights=pair_list.weights,
+                    )
+            elif o_draws or feature_fraction < 1:
                 o_out = fit_ordered_grouped[True](
                     ctx, o_layout, cindex, targets, weights, n_rows, n_estimators,
                     max_depth, device_multiprocessor_count(ctx),

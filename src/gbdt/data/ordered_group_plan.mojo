@@ -58,8 +58,9 @@ def ordered_grouped_ctr_refusal() -> String:
 
 def ordered_grouped_served_loss(loss: String) -> Bool:
     """Whether the Ordered fit over query groups carries the loss of this
-    name (both columns ask this one body)."""
-    return loss == String("QueryRMSE")
+    name (both columns ask this one body). (lane w1089e) PairLogit beside
+    QueryRMSE: its pairs laid a permutation (`ordered_group_pairs`)."""
+    return loss == String("QueryRMSE") or loss == String("PairLogit")
 
 
 def ordered_grouped_refusal(loss: String) -> String:
@@ -68,8 +69,56 @@ def ordered_grouped_refusal(loss: String) -> String:
     var words = String("boosting_type='Ordered' with loss_function='")
     words += loss
     words += "' is not implemented here: the Ordered fit over query groups"
-    words += " carries 'QueryRMSE'; use boosting_type='Plain'"
+    words += " carries 'QueryRMSE' and 'PairLogit'; use boosting_type='Plain'"
     return words^
+
+
+struct OrderedGroupPairs(Movable):
+    """One permutation's pairs for a grouped Ordered fit of PairLogit
+    (`ordered_group_pairs`): the pool's pairs as POSITIONS of the permutation,
+    in the order of the permutation's groups (the pairs of one group in the
+    order the pool gave them), so that the pairs of the permutation's first
+    `g` groups are the first `below[g]` of the lists."""
+
+    var winners: List[UInt32]
+    var losers: List[UInt32]
+    var weights: List[Float32]
+    #: `below[g]`: the pairs inside the permutation's first `g` groups
+    #: (`n_groups + 1` counts, rising from 0 to every pair)
+    var below: List[Int]
+
+    def __init__(
+        out self,
+        var winners: List[UInt32],
+        var losers: List[UInt32],
+        var weights: List[Float32],
+        var below: List[Int],
+    ):
+        self.winners = winners^
+        self.losers = losers^
+        self.weights = weights^
+        self.below = below^
+
+    def head_winners(self, count: Int) -> List[UInt32]:
+        """The first `count` pairs' winners (a copy: a prefix's own list)."""
+        var head = List[UInt32](capacity=count)
+        for k in range(count):  # driver-loop: over one prefix's pairs, once per fit
+            head.append(self.winners[k])
+        return head^
+
+    def head_losers(self, count: Int) -> List[UInt32]:
+        """The first `count` pairs' losers."""
+        var head = List[UInt32](capacity=count)
+        for k in range(count):  # driver-loop: over one prefix's pairs, once per fit
+            head.append(self.losers[k])
+        return head^
+
+    def head_weights(self, count: Int) -> List[Float32]:
+        """The first `count` pairs' weights."""
+        var head = List[Float32](capacity=count)
+        for k in range(count):  # driver-loop: over one prefix's pairs, once per fit
+            head.append(self.weights[k])
+        return head^
 
 
 struct OrderedGroupPlan(Movable):
@@ -291,3 +340,109 @@ def ordered_group_plan(
         plan.group_bounds.append(group_bounds^)
     _ = len(starts)
     return plan^
+
+
+def ordered_group_pairs(
+    plan: OrderedGroupPlan,
+    p: Int,
+    n_rows: Int,
+    winners: List[UInt32],
+    losers: List[UInt32],
+    weights: List[Float32],
+) raises -> OrderedGroupPairs:
+    """(lane w1089e) Permutation `p`'s pairs for a grouped Ordered fit of
+    PairLogit, one body for the device fit and the host column. `winners` and
+    `losers` are the pool's pairs as ORIGINAL rows, in the fit's own pair
+    order (`gbdt/data/pairs.mojo` `order_pairs_by_winner`), `weights` their
+    weights.
+
+    THE RULE. A pair's two rows are of one group (the fit checked it; asked
+    again here), a permutation moves whole groups and every fold boundary is a
+    group's end (`ordered_group_plan`), so no pair crosses a boundary: the
+    pairs of a fold's prefix are the pairs of the prefix's groups, whole.
+    That is what CatBoost's fold boundaries give a pairwise loss over a
+    grouped pool (the module note's `CreateFolds`: every boundary a group's
+    end, so a fold's slice of the permutation's dataset holds its groups'
+    pairs and no other). The pairs are laid
+    in the order of the permutation's groups, the pairs of one group in the
+    pool's order, as positions of the permutation; `below[g]` counts the pairs
+    of the first `g` groups, so a prefix's pairs are a head of the lists.
+
+    The positions and the groups of the rows are written across the host's
+    cores (a position or a group writes its own rows). The counts and the
+    placement are a stable counting sort over the pairs: a pair's place
+    depends on the pairs before it (serial by nature), one pass each, once
+    per fit a permutation."""
+    var n_pairs = len(winners)
+    if len(losers) != n_pairs or len(weights) != n_pairs:
+        raise Error("pairs: winners, losers and weights disagree in length")
+    if p < 0 or p >= len(plan.perms) or len(plan.perms[p]) != n_rows:
+        raise Error(
+            "ordered group pairs: permutation " + String(p) + " is not of the"
+            " fit's plan (an internal bookkeeping fault; please report it)"
+        )
+    var n_groups = len(plan.sizes[p])
+    # each group's first position: a running sum (serial by nature, one add a
+    # group)
+    var first = List[Int](capacity=n_groups)
+    var at = 0
+    for g in range(n_groups):  # driver-loop: over the groups in this permutation's order, the running sum
+        first.append(at)
+        at += plan.sizes[p][g]
+    var position = List[UInt32](length=max(1, n_rows), fill=UInt32(0))
+    var group_at = List[UInt32](length=max(1, n_rows), fill=UInt32(0))
+    var order_p = rebind[_PlanU32Ptr](plan.perms[p].unsafe_ptr())
+    var position_p = rebind[_PlanU32Ptr](position.unsafe_ptr())
+    var group_p = rebind[_PlanU32Ptr](group_at.unsafe_ptr())
+    var first_p = rebind[_PlanIntPtr](first.unsafe_ptr())
+    var sizes_p = rebind[_PlanIntPtr](plan.sizes[p].unsafe_ptr())
+    var row_units = max(1, host_predict_task_count_work(n_rows, n_rows))
+
+    def place(unit: Int) {imm row_units, imm n_rows, imm order_p, imm position_p}:
+        var pos = unit
+        while pos < n_rows:
+            position_p[unsafe_offset=Int(order_p[unsafe_offset=pos])] = UInt32(pos)
+            pos += row_units
+
+    host_parallelize(place, row_units)
+    var group_units = max(1, host_predict_task_count_work(n_groups, n_rows))
+
+    def mark(unit: Int) {imm group_units, imm n_groups, imm first_p, imm sizes_p, imm group_p}:
+        var g = unit
+        while g < n_groups:
+            var from_pos = first_p[unsafe_offset=g]
+            for k in range(sizes_p[unsafe_offset=g]):
+                group_p[unsafe_offset=from_pos + k] = UInt32(g)
+            g += group_units
+
+    host_parallelize(mark, group_units)
+    _ = len(first)
+    # the counting sort by the group of a pair's winner
+    var below = List[Int](length=n_groups + 1, fill=0)
+    for k in range(n_pairs):  # driver-loop: over the pairs, each group's count (serial by nature)
+        var w_pos = Int(position[Int(winners[k])])
+        var l_pos = Int(position[Int(losers[k])])
+        var g = Int(group_at[w_pos])
+        if Int(group_at[l_pos]) != g:
+            raise Error("pairs: the two rows of a pair must be of one group")
+        below[g + 1] += 1
+    for g in range(n_groups):  # driver-loop: over the groups, the running sum of their pairs
+        below[g + 1] += below[g]
+    var place_at = List[Int](capacity=n_groups)
+    for g in range(n_groups):  # driver-loop: over the groups, each one's first place
+        place_at.append(below[g])
+    var out_w = List[UInt32](length=n_pairs, fill=UInt32(0))
+    var out_l = List[UInt32](length=n_pairs, fill=UInt32(0))
+    var out_weight = List[Float32](length=n_pairs, fill=Float32(0.0))
+    for k in range(n_pairs):  # driver-loop: over the pairs, the stable placement (serial by nature)
+        var w_pos = position[Int(winners[k])]
+        var l_pos = position[Int(losers[k])]
+        var g = Int(group_at[Int(w_pos)])
+        var slot = place_at[g]
+        place_at[g] = slot + 1
+        out_w[slot] = w_pos
+        out_l[slot] = l_pos
+        out_weight[slot] = weights[k]
+    _ = len(position)
+    _ = len(group_at)
+    return OrderedGroupPairs(out_w^, out_l^, out_weight^, below^)

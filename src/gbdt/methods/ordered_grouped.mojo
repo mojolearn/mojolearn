@@ -2,7 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """ORDERED BOOSTING OVER QUERY GROUPS (lane w1089d, 2026-12-28):
-`boosting_type='Ordered'` with a ranking loss. The loss is QueryRMSE.
+`boosting_type='Ordered'` with a ranking loss. The loss is QueryRMSE, or
+(lane w1089e, the `pairwise` instantiation) PairLogit: where the steps below
+read a prefix's grouping, the PairLogit fit reads the prefix's pairs, the
+pairs of its groups, whole (`gbdt/data/ordered_group_plan.mojo`
+`ordered_group_pairs`; a pair lies inside one group and a prefix holds whole
+groups, so no pair crosses a fold boundary): `launch_pair_logit_with` over
+them for a fold's derivatives and for the learn loss, and the Plain fit's
+PairLogit estimator (`_estimate_and_apply` with the pairs) for the leaves.
 
 CatBoost's GPU Ordered fit (`catboost/cuda/methods/dynamic_boosting.h`) runs
 over a grouped pool with its permutations moving whole groups and its folds
@@ -65,7 +72,11 @@ from core.device_zero import enqueue_fill
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.identity_trace import IdentityTrace
 from gbdt.data.group_layout import device_group_layout
-from gbdt.data.ordered_group_plan import ordered_group_plan
+from gbdt.data.ordered_group_plan import (
+    OrderedGroupPairs,
+    ordered_group_pairs,
+    ordered_group_plan,
+)
 from gbdt.data.ordered_plan import (
     ORDERED_BOOTSTRAP_SALT,
     ORDERED_STREAM_SALT,
@@ -131,8 +142,14 @@ from gbdt.models.oblivious_model import (
     TObliviousTreeStructure,
 )
 from gbdt.overfitting_detector.overfitting_detector import make_overfitting_detector
+from gbdt.targets.kernel.pair_logit import (
+    PairwiseTargetBuffers,
+    launch_pair_logit_with,
+    make_pairwise_target_buffers,
+)
 from gbdt.targets.kernel.pointwise_targets import (
     MSE_BLOCK_SIZE,
+    OBJECTIVE_PAIR_LOGIT,
     OBJECTIVE_QUERY_RMSE,
     deterministic_sum_lanes_kernel,
 )
@@ -142,7 +159,30 @@ from gbdt.targets.kernel.query_rmse import (
 )
 
 
-def _ordered_grouped_task(
+def _prefix_pairs(
+    ctx: DeviceContext, laid: OrderedGroupPairs, count: Int, rows: Int
+) raises -> Optional[PairwiseTargetBuffers]:
+    """(lane w1089e) The pairwise buffers of one prefix of a permutation: its
+    first `rows` positions, which hold whole groups, and the first `count`
+    pairs of the permutation's laid list, the pairs of those groups
+    (`ordered_group_pairs`). None for a prefix whose groups hold no pair:
+    its PairLogit derivatives are 0. Once per fit a prefix."""
+    if count < 1 or rows < 1:
+        return Optional[PairwiseTargetBuffers]()
+    return Optional(
+        make_pairwise_target_buffers(
+            ctx, laid.head_winners(count), laid.head_losers(count),
+            laid.head_weights(count), rows,
+        )
+    )
+
+
+def _ordered_grouped_task[
+    # (lane w1089e) PairLogit: the estimator takes the prefix's pairs
+    # (`pair_est`) in place of the prefix's grouping. The `False` one is the
+    # QueryRMSE task as it was.
+    pairwise: Bool = False,
+](
     ctx: DeviceContext,
     estimate_size: Int,
     apply_size: Int,
@@ -172,6 +212,9 @@ def _ordered_grouped_task(
     mut qids: DeviceBuffer[DType.uint32],
     mut inverse: DeviceBuffer[DType.uint32],
     mut no_indices: DeviceBuffer[DType.uint32],
+    # (lane w1089e) the `pairwise` instantiation's pairs of the prefix
+    # (handle views of the fit's buffers for it); None and unread otherwise
+    var pair_est: Optional[PairwiseTargetBuffers] = None,
 ) raises -> List[Float32]:
     """`ordered_boosting.mojo::_ordered_estimate_task` for a grouped loss:
     estimate on the permutation's positions `[0, estimate_size)`, which hold
@@ -208,24 +251,44 @@ def _ordered_grouped_task(
     var leaves = List[Float32]()
     var not_pd = 0
     est_times.begin(ctx)
-    # the prefix's grouping: handle views of the task's gathers, of the
-    # permutation's group layout and of the fit's scratch
-    var q_est = Optional(
-        QuerywiseTargetBuffers(
-            groups, estimate_size, gy.copy(), gw.copy(), True,
-            q_offsets.copy(), q_sizes.copy(), mse_der.copy(),
-            query_means.copy(), qids.copy(), inverse.copy(), no_indices.copy(),
+    comptime if pairwise:
+        # (lane w1089e) PairLogit: the prefix's pairs, as positions of the
+        # prefix (the gathered targets and weights are in that order; the
+        # weights are the fit's per-row pair weights, which a prefix of whole
+        # groups reads whole)
+        if not pair_est.__bool__():
+            raise Error(
+                "ordered estimation: a PairLogit task was handed no pairs (an"
+                " internal bookkeeping fault; please report it)"
+            )
+        _estimate_and_apply(
+            ctx, estimate_size, 1, n_leaves, sizes, offsets,
+            row_index, gy, gw, True, gc, opts.objective,
+            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
+            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
+            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
+            trace, walker_times, tag, est_ws,
+            pairs=pair_est^,
         )
-    )
-    _estimate_and_apply(
-        ctx, estimate_size, 1, n_leaves, sizes, offsets,
-        row_index, gy, gw, True, gc, opts.objective,
-        opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
-        opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
-        opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
-        trace, walker_times, tag, est_ws,
-        q_est^,
-    )
+    else:
+        # the prefix's grouping: handle views of the task's gathers, of the
+        # permutation's group layout and of the fit's scratch
+        var q_est = Optional(
+            QuerywiseTargetBuffers(
+                groups, estimate_size, gy.copy(), gw.copy(), True,
+                q_offsets.copy(), q_sizes.copy(), mse_der.copy(),
+                query_means.copy(), qids.copy(), inverse.copy(), no_indices.copy(),
+            )
+        )
+        _estimate_and_apply(
+            ctx, estimate_size, 1, n_leaves, sizes, offsets,
+            row_index, gy, gw, True, gc, opts.objective,
+            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
+            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
+            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
+            trace, walker_times, tag, est_ws,
+            q_est^,
+        )
     est_times.end(ctx, "est.estimate_and_apply")
     est_times.begin(ctx)
     var hl = ctx.enqueue_create_host_buffer[DType.float32](n_leaves)
@@ -257,6 +320,11 @@ def fit_ordered_grouped[
     # `fit_ordered`'s. The `False` one passes its trees' searches no word of
     # the draw.
     level_draws: Bool = False,
+    # (lane w1089e) PairLogit: every prefix's derivatives and leaf estimates
+    # read the prefix's pairs (`ordered_group_pairs`, the three pair lists)
+    # in place of its grouping. The `False` one is the QueryRMSE fit as it
+    # was.
+    pairwise: Bool = False,
 ](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
@@ -282,18 +350,32 @@ def fit_ordered_grouped[
     draw_seed: UInt64 = 0,
     feature_fraction: Float64 = 1.0,
     feature_source: List[Int] = List[Int](),
+    # (lane w1089e) the pool's pairs as ORIGINAL rows, in the fit's own pair
+    # order, and their weights; read by the `pairwise` instantiation only
+    pair_winners: List[UInt32] = List[UInt32](),
+    pair_losers: List[UInt32] = List[UInt32](),
+    pair_weights: List[Float32] = List[Float32](),
 ) raises -> OrderedFitOutput:
     """Train `n_estimators` oblivious trees by Ordered boosting over the
     query groups `group_sizes` (the module note) into `model`. `targets` and
     `weights` are per ORIGINAL row (weights all ones without sample
-    weights). The learn loss after each tree is `-functionValue / rows` at
-    the estimation cursor."""
-    if opts.objective != OBJECTIVE_QUERY_RMSE:
-        raise Error(
-            "fit_ordered_grouped: the Ordered fit over query groups was taken"
-            " for another loss (an internal bookkeeping fault; please report"
-            " it)"
-        )
+    weights; PairLogit: the per-row pair weights `train` folded). The learn
+    loss after each tree is `-functionValue / rows` at the estimation cursor
+    (PairLogit: over the pairs' total weight, as the Plain fit's)."""
+    comptime if pairwise:
+        if opts.objective != OBJECTIVE_PAIR_LOGIT or len(pair_winners) == 0:
+            raise Error(
+                "fit_ordered_grouped: the pairwise Ordered fit was taken for"
+                " another loss, or without pairs (an internal bookkeeping"
+                " fault; please report it)"
+            )
+    else:
+        if opts.objective != OBJECTIVE_QUERY_RMSE:
+            raise Error(
+                "fit_ordered_grouped: the Ordered fit over query groups was taken"
+                " for another loss (an internal bookkeeping fault; please report"
+                " it)"
+            )
     if n_estimators < 1 or max_depth < 1 or max_depth > 16:
         raise Error("ordered boosting needs iterations >= 1 and depth 1..16")
     if not (
@@ -352,6 +434,50 @@ def fit_ordered_grouped[
         dws.append(dw^)
     # (`device_group_layout` drained: the order uploads above became runs)
     _ = len(plan.perms)
+
+    # ---- (lane w1089e) PairLogit: each prefix's pairs on the device. Per
+    # learn permutation and fold, the pairs of `[0, quality right)` (the
+    # fold's derivatives) and of `[0, estimate right)` (its leaf estimate);
+    # and the estimation permutation's, every pair (the model's estimate and
+    # the learn loss). Built by the `pairwise` instantiation only, once per
+    # fit; empty lists otherwise, never read. ----
+    var qe_pairs = List[List[Optional[PairwiseTargetBuffers]]]()
+    var est_pairs = List[List[Optional[PairwiseTargetBuffers]]]()
+    var full_pairs = List[Optional[PairwiseTargetBuffers]]()
+    var pair_norm = Float64(n_rows)
+    var pair_fv_blocks = 1
+    var second_order = opts.score_function == SCORE_FUNCTION_NEWTON_COSINE
+    comptime if pairwise:
+        for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
+            var laid = ordered_group_pairs(
+                plan, lp, n_rows, pair_winners, pair_losers, pair_weights
+            )
+            var qe_row = List[Optional[PairwiseTargetBuffers]]()
+            var est_row = List[Optional[PairwiseTargetBuffers]]()
+            for f in range(len(plan.bounds[lp]) // 2):  # small-loop(the fold plan, a handful)
+                qe_row.append(
+                    _prefix_pairs(
+                        ctx, laid, laid.below[plan.group_bounds[lp][2 * f + 1]],
+                        plan.bounds[lp][2 * f + 1],
+                    )
+                )
+                est_row.append(
+                    _prefix_pairs(
+                        ctx, laid, laid.below[plan.group_bounds[lp][2 * f]],
+                        plan.bounds[lp][2 * f],
+                    )
+                )
+            qe_pairs.append(qe_row^)
+            est_pairs.append(est_row^)
+        var laid_est = ordered_group_pairs(
+            plan, est_p, n_rows, pair_winners, pair_losers, pair_weights
+        )
+        full_pairs.append(
+            _prefix_pairs(ctx, laid_est, len(laid_est.winners), n_rows)
+        )
+        if full_pairs[0].__bool__():
+            pair_norm = full_pairs[0].value().pairs_total_weight
+            pair_fv_blocks = full_pairs[0].value().blocks()
 
     # ---- each learn permutation's fold layout: its folds, their offsets in
     # the laid planes, the quality mask, the cursors, the two planes ----
@@ -424,6 +550,9 @@ def fit_ordered_grouped[
     var fv_blocks = (n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
     var der_stats = ctx.enqueue_create_buffer[DType.float32](2 * n_rows)
     var der_part = ctx.enqueue_create_buffer[DType.float32](fv_blocks)
+    # (lane w1089e) the PairLogit loss's value partials, one a block of the
+    # estimation permutation's pairs (one word for every other fit)
+    var pair_part = ctx.enqueue_create_buffer[DType.float32](pair_fv_blocks)
     var dummy_mag = ctx.enqueue_create_buffer[DType.float32](2 * fv_blocks)
     var terms = ctx.enqueue_create_buffer[DType.float32](max_total)
     var draws = ctx.enqueue_create_buffer[DType.float32](max_total)
@@ -521,12 +650,32 @@ def fit_ordered_grouped[
         var sg = planes_g[learn_p].copy()
         for f in range(n_folds):  # driver-loop: over the drawn permutation's folds, a launch group each
             var r = plan.bounds[learn_p][2 * f + 1]
-            launch_approximate_query_rmse[False](
-                ctx, dys[learn_p], dws[learn_p], True, cursors[learn_p][f],
-                no_indices, False, r, q_off[learn_p], q_sz[learn_p],
-                plan.group_bounds[learn_p][2 * f + 1], mse_der, query_means,
-                qids, der_stats, der_part, False, dummy_mag, False,
-            )
+            comptime if pairwise:
+                # (lane w1089e) PairLogit over the prefix's pairs: the two
+                # search planes at stride `r`, the weight plane by the score
+                # function as the Plain fit's (`launch_pair_logit_with`); a
+                # prefix of no pair has derivatives 0
+                if qe_pairs[learn_p][f].__bool__():
+                    if second_order:
+                        launch_pair_logit_with[False, True](
+                            ctx, qe_pairs[learn_p][f].value(), cursors[learn_p][f],
+                            False, der_stats, der_part, False, dummy_mag, False,
+                        )
+                    else:
+                        launch_pair_logit_with[False, False](
+                            ctx, qe_pairs[learn_p][f].value(), cursors[learn_p][f],
+                            False, der_stats, der_part, False, dummy_mag, False,
+                        )
+                else:
+                    var no_pair_planes = der_stats.create_sub_buffer[DType.float32](0, 2 * r)
+                    enqueue_fill(ctx, no_pair_planes, Float32(0.0))
+            else:
+                launch_approximate_query_rmse[False](
+                    ctx, dys[learn_p], dws[learn_p], True, cursors[learn_p][f],
+                    no_indices, False, r, q_off[learn_p], q_sz[learn_p],
+                    plan.group_bounds[learn_p][2 * f + 1], mse_der, query_means,
+                    qids, der_stats, der_part, False, dummy_mag, False,
+                )
             ctx.enqueue_function[_ord_scatter_planes_kernel](
                 der_stats.unsafe_ptr(), sw.unsafe_ptr(), sg.unsafe_ptr(),
                 Int32(r), Int32(offsets_of[learn_p][f]), grid_dim=(_grid(r), 1, 1),
@@ -645,27 +794,60 @@ def fit_ordered_grouped[
         times.begin(ctx)
         for lp in range(learn_count):  # driver-loop: over the (learn permutation, fold) tasks
             for f in range(len(pfolds[lp])):
-                _ = _ordered_grouped_task(
-                    ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
-                    plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
-                    dperms[lp], parts[lp], task_htab, task_dtab, bins,
-                    cursors[lp][f], opts, sm_count,
-                    est_pools[lp * max_folds + f], trace,
-                    tag + ".perm." + String(lp) + ".fold." + String(f),
-                    est_times, walker_times,
-                    q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
-                    no_indices,
-                )
+                comptime if pairwise:
+                    # (lane w1089e) the task over the estimate prefix's
+                    # pairs; a prefix of no pair estimates 0 on every leaf
+                    # and moves no cursor: no task
+                    if est_pairs[lp][f].__bool__():
+                        _ = _ordered_grouped_task[True](
+                            ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
+                            plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
+                            dperms[lp], parts[lp], task_htab, task_dtab, bins,
+                            cursors[lp][f], opts, sm_count,
+                            est_pools[lp * max_folds + f], trace,
+                            tag + ".perm." + String(lp) + ".fold." + String(f),
+                            est_times, walker_times,
+                            q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
+                            no_indices,
+                            pair_est=Optional(est_pairs[lp][f].value().handles()),
+                        )
+                else:
+                    _ = _ordered_grouped_task(
+                        ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
+                        plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
+                        dperms[lp], parts[lp], task_htab, task_dtab, bins,
+                        cursors[lp][f], opts, sm_count,
+                        est_pools[lp * max_folds + f], trace,
+                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        est_times, walker_times,
+                        q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
+                        no_indices,
+                    )
         times.end(ctx, "ord.fold_estimates")
         times.begin(ctx)
-        var leaves = _ordered_grouped_task(
-            ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
-            dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
-            est_cursor, opts, sm_count, est_pools[est_slot], trace,
-            tag + ".estimation", est_times, walker_times,
-            q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
-            no_indices,
-        )
+        var leaves: List[Float32]
+        comptime if pairwise:
+            if full_pairs[0].__bool__():
+                leaves = _ordered_grouped_task[True](
+                    ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
+                    dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
+                    est_cursor, opts, sm_count, est_pools[est_slot], trace,
+                    tag + ".estimation", est_times, walker_times,
+                    q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
+                    no_indices,
+                    pair_est=Optional(full_pairs[0].value().handles()),
+                )
+            else:
+                leaves = List[Float32](length=n_leaves, fill=Float32(0.0))
+        else:
+            leaves = _ordered_grouped_task(
+                ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
+                dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
+                est_cursor, opts, sm_count, est_pools[est_slot], trace,
+                tag + ".estimation", est_times, walker_times,
+                q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
+                no_indices,
+            )
         var structure = TObliviousTreeStructure()
         structure.splits = splits^
         var weak = TObliviousTreeModel(structure^)
@@ -678,18 +860,36 @@ def fit_ordered_grouped[
         # 6. the learn loss at the estimation cursor, in the estimation
         # permutation's order
         times.begin(ctx)
-        launch_approximate_query_rmse[False](
-            ctx, dys[est_p], dws[est_p], True, est_cursor, no_indices, False,
-            n_rows, q_off[est_p], q_sz[est_p], n_groups, mse_der, query_means,
-            qids, loss_stats, der_part, True, dummy_mag, False,
-        )
-        ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
-            der_part.unsafe_ptr(), Int32(fv_blocks), fv.unsafe_ptr(),
-            grid_dim=1, block_dim=256,
-        )
-        ctx.enqueue_copy(dst_buf=h_fv, src_buf=fv)
-        ctx.synchronize()
-        losses.append(-Float64(h_fv[0]) / Float64(n_rows))
+        comptime if pairwise:
+            # (lane w1089e) the Plain fit's PairLogit loss: the pairs' value
+            # partials folded in fixed order, over the pairs' total weight
+            if full_pairs[0].__bool__():
+                launch_pair_logit_with[False, False](
+                    ctx, full_pairs[0].value(), est_cursor, False,
+                    loss_stats, pair_part, True, dummy_mag, False,
+                )
+                ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+                    pair_part.unsafe_ptr(), Int32(pair_fv_blocks), fv.unsafe_ptr(),
+                    grid_dim=1, block_dim=256,
+                )
+                ctx.enqueue_copy(dst_buf=h_fv, src_buf=fv)
+                ctx.synchronize()
+                losses.append(-Float64(h_fv[0]) / pair_norm)
+            else:
+                losses.append(Float64(0.0))
+        else:
+            launch_approximate_query_rmse[False](
+                ctx, dys[est_p], dws[est_p], True, est_cursor, no_indices, False,
+                n_rows, q_off[est_p], q_sz[est_p], n_groups, mse_der, query_means,
+                qids, loss_stats, der_part, True, dummy_mag, False,
+            )
+            ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+                der_part.unsafe_ptr(), Int32(fv_blocks), fv.unsafe_ptr(),
+                grid_dim=1, block_dim=256,
+            )
+            ctx.enqueue_copy(dst_buf=h_fv, src_buf=fv)
+            ctx.synchronize()
+            losses.append(-Float64(h_fv[0]) / Float64(n_rows))
         times.end(ctx, "ord.learn_loss")
         # the held-out cursor, its loss, the detector
         if has_test:
@@ -729,6 +929,10 @@ def fit_ordered_grouped[
     _ = no_indices^
     _ = der_stats^
     _ = der_part^
+    _ = pair_part^
+    _ = qe_pairs^
+    _ = est_pairs^
+    _ = full_pairs^
     _ = dummy_mag^
     _ = terms^
     _ = draws^

@@ -4,7 +4,11 @@
 """ORDERED BOOSTING OVER QUERY GROUPS ON THE HOST (lane w1089d, 2026-12-28):
 `gbdt/methods/ordered_grouped.mojo::fit_ordered_grouped` restated for the CPU
 column, statement for statement, as `gbdt_oracle_ordered.mojo` restates the
-ungrouped Ordered fit. The loss is QueryRMSE.
+ungrouped Ordered fit. The loss is QueryRMSE, or (lane w1089e, the fit's
+`pairwise` instantiation) PairLogit: a prefix's derivatives and leaf estimates
+read the prefix's pairs (`gbdt/data/ordered_group_plan.mojo`
+`ordered_group_pairs`: the pairs of the prefix's groups, whole) where
+QueryRMSE's read its grouping.
 
 HOST ONLY. Nothing here imports `max.gpu`, a `DeviceContext` or a module that
 defines a kernel.
@@ -44,7 +48,19 @@ from checks.numerics import identical_mul64
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
-from gbdt.data.ordered_group_plan import ordered_group_plan, ordered_grouped_ctr_refusal
+from gbdt.data.ordered_group_plan import (
+    OrderedGroupPairs,
+    ordered_group_pairs,
+    ordered_group_plan,
+    ordered_grouped_ctr_refusal,
+)
+from gbdt.data.pairs import PairList, generate_pairs, order_pairs_by_winner
+from gbdt.host.gbdt_oracle_pair import (
+    HostPairs,
+    host_pairs,
+    pair_logit_search_pass,
+    pair_logit_value,
+)
 from gbdt.data.ordered_plan import (
     ORDERED_BOOTSTRAP_SALT,
     ORDERED_STREAM_SALT,
@@ -74,6 +90,7 @@ from gbdt.host.gbdt_oracle_ctr import (
     gbdt_ctr_host_prelude,
 )
 from gbdt.host.gbdt_oracle_losses import (
+    GBDT_OBJ_PAIR_LOGIT,
     GBDT_OBJ_QUERY_RMSE,
     GbdtHostLoss,
     GroupedTestLoss,
@@ -144,6 +161,23 @@ def _grouped_scatter_planes(
     _ = len(doc_ids)
 
 
+def _prefix_pairs_host(
+    laid: OrderedGroupPairs, count: Int, rows: Int
+) raises -> Optional[HostPairs]:
+    """(lane w1089e) `ordered_grouped.mojo::_prefix_pairs`: the pairs of one
+    prefix of a permutation (its first `rows` positions and the first `count`
+    pairs of the permutation's laid list), None for a prefix whose groups
+    hold no pair. Once per fit a prefix."""
+    if count < 1 or rows < 1:
+        return Optional[HostPairs]()
+    return Optional(
+        host_pairs(
+            laid.head_winners(count), laid.head_losers(count),
+            laid.head_weights(count), rows,
+        )
+    )
+
+
 @no_inline
 def _ordered_grouped_task_host(
     loss: GbdtHostLoss,
@@ -158,6 +192,9 @@ def _ordered_grouped_task_host(
     l2: Float32,
     weights: List[Float32],
     group_sizes: List[Int],
+    # (lane w1089e) PairLogit: the prefix's pairs, as positions of the prefix
+    # (the device task's `pair_est`); None for QueryRMSE
+    pairs: Optional[HostPairs] = None,
 ) raises -> List[Float32]:
     """`_ordered_grouped_task` (`gbdt/methods/ordered_grouped.mojo`):
     `gbdt_oracle_ordered.mojo::_ordered_task_host`'s statements (the prefix
@@ -181,7 +218,7 @@ def _ordered_grouped_task_host(
     _ord_counting_sort(gb, estimate_size, n_leaves, sizes, offsets, row_index)
     var leaves = _estimate_leaves_for_loss(
         loss, gy, gc, row_index, offsets, sizes, estimate_size, l2,
-        group_sizes, weights=gw,
+        group_sizes, pairs, weights=gw,
     )
     _ord_apply_leaves(leaves, bins, permutation, rate, apply_size, cursor)
     _ = len(weights)
@@ -194,6 +231,10 @@ def gbdt_ordered_grouped_host_fit[
     # `gbdt_ordered_host_fit`'s. The `False` one passes its trees' searches
     # no word of the draw.
     level_draws: Bool = False,
+    # (lane w1089e) PairLogit: the device fit's `pairwise` instantiation
+    # (`fit_ordered_grouped`), statement for statement. The `False` one is
+    # the QueryRMSE fit as it was.
+    pairwise: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -210,6 +251,12 @@ def gbdt_ordered_grouped_host_fit[
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
     feature_fraction: Float64 = 1.0,
+    # (lane w1089e) the caller's pairs as original rows (empty: generated
+    # from the groups and grades, as `train` does); read by the `pairwise`
+    # instantiation only
+    pair_winners: List[UInt32] = List[UInt32](),
+    pair_losers: List[UInt32] = List[UInt32](),
+    pair_weights: List[Float32] = List[Float32](),
 ) raises -> GbdtOrderedHostFit:
     """Train `params.n_estimators` trees by Ordered boosting over the query
     groups `group_sizes` (the module note) and return what
@@ -221,12 +268,20 @@ def gbdt_ordered_grouped_host_fit[
             "ordered boosting: " + String(len(weights)) + " row weights for "
             + String(n_rows) + " rows"
         )
-    if loss.objective != GBDT_OBJ_QUERY_RMSE:
-        raise Error(
-            "gbdt_ordered_grouped_host_fit: the Ordered fit over query groups"
-            " was taken for another loss (an internal bookkeeping fault;"
-            " please report it)"
-        )
+    comptime if pairwise:
+        if loss.objective != GBDT_OBJ_PAIR_LOGIT:
+            raise Error(
+                "gbdt_ordered_grouped_host_fit: the pairwise Ordered fit was"
+                " taken for another loss (an internal bookkeeping fault;"
+                " please report it)"
+            )
+    else:
+        if loss.objective != GBDT_OBJ_QUERY_RMSE:
+            raise Error(
+                "gbdt_ordered_grouped_host_fit: the Ordered fit over query groups"
+                " was taken for another loss (an internal bookkeeping fault;"
+                " please report it)"
+            )
     var max_depth = params.max_depth
     if params.n_estimators < 1 or max_depth < 1 or max_depth > 16:
         raise Error("ordered boosting needs iterations >= 1 and depth 1..16")
@@ -363,6 +418,59 @@ def gbdt_ordered_grouped_host_fit[
         cursors.append(per^)
     var est_cursor = List[Float32](length=n, fill=Float32(0.0))
 
+    # ---- (lane w1089e) PairLogit: each prefix's pairs, the device fit's
+    # three sets (`fit_ordered_grouped`): per learn permutation and fold the
+    # pairs of `[0, quality right)` and of `[0, estimate right)`, and the
+    # estimation permutation's, every pair. The pool's pairs are generated
+    # from the groups and grades unless the caller gave them, and put in the
+    # fit's own order, as `train` does (`gbdt/data/pairs.mojo`). Built by the
+    # `pairwise` instantiation only, once per fit; empty lists otherwise. ----
+    var qe_pairs = List[List[Optional[HostPairs]]]()
+    var est_pairs = List[List[Optional[HostPairs]]]()
+    var full_pairs = List[Optional[HostPairs]]()
+    var pair_norm = Float64(n)
+    comptime if pairwise:
+        var sizes_u32 = List[UInt32](capacity=len(group_sizes))
+        for g in range(len(group_sizes)):  # driver-loop: over the groups (their sizes as the pair generator's words, once per fit)
+            sizes_u32.append(UInt32(group_sizes[g]))
+        var pool_pairs: PairList
+        if len(pair_winners) > 0:
+            pool_pairs = order_pairs_by_winner(
+                PairList(pair_winners.copy(), pair_losers.copy(), pair_weights.copy()),
+                sizes_u32, n,
+            )
+        else:
+            pool_pairs = order_pairs_by_winner(
+                generate_pairs(sizes_u32, y, weights), sizes_u32, n
+            )
+        for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
+            var laid = ordered_group_pairs(
+                plan, lp, n, pool_pairs.winners, pool_pairs.losers, pool_pairs.weights
+            )
+            var qe_row = List[Optional[HostPairs]]()
+            var est_row = List[Optional[HostPairs]]()
+            for f in range(len(plan.bounds[lp]) // 2):  # small-loop(the fold plan, a handful)
+                qe_row.append(
+                    _prefix_pairs_host(
+                        laid, laid.below[plan.group_bounds[lp][2 * f + 1]],
+                        plan.bounds[lp][2 * f + 1],
+                    )
+                )
+                est_row.append(
+                    _prefix_pairs_host(
+                        laid, laid.below[plan.group_bounds[lp][2 * f]],
+                        plan.bounds[lp][2 * f],
+                    )
+                )
+            qe_pairs.append(qe_row^)
+            est_pairs.append(est_row^)
+        var laid_est = ordered_group_pairs(
+            plan, est_p, n, pool_pairs.winners, pool_pairs.losers, pool_pairs.weights
+        )
+        full_pairs.append(_prefix_pairs_host(laid_est, len(laid_est.winners), n))
+        if full_pairs[0].__bool__():
+            pair_norm = full_pairs[0].value().total_weight()
+
     var bootstrap_on = opts.bootstrap_kind >= 0
     var seeds = List[UInt64]()
     if bootstrap_on:
@@ -427,10 +535,23 @@ def gbdt_ordered_grouped_host_fit[
             var f_blocks = (size + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
             var f_fv = List[Float32](length=f_blocks, fill=Float32(0.0))
             var f_mag = List[Float32](length=2 * f_blocks, fill=Float32(0.0))
-            query_rmse_search_pass(
-                py[learn_p], cursors[learn_p][f], prefix_sizes[learn_p][2 * f + 1],
-                size, stats, f_fv, f_mag, pw[learn_p],
-            )
+            comptime if pairwise:
+                # (lane w1089e) PairLogit over the prefix's pairs (the
+                # device's `launch_pair_logit_with`, the weight plane by the
+                # score function); a prefix of no pair leaves the planes 0
+                if qe_pairs[learn_p][f].__bool__():
+                    var p_fv = List[Float32](
+                        length=qe_pairs[learn_p][f].value().blocks(), fill=Float32(0.0)
+                    )
+                    pair_logit_search_pass(
+                        qe_pairs[learn_p][f].value(), cursors[learn_p][f], size,
+                        stats, p_fv, f_mag, opts.score_function_newton,
+                    )
+            else:
+                query_rmse_search_pass(
+                    py[learn_p], cursors[learn_p][f], prefix_sizes[learn_p][2 * f + 1],
+                    size, stats, f_fv, f_mag, pw[learn_p],
+                )
             _grouped_scatter_planes(
                 stats, size, offsets[f], perms[learn_p], sw, sg, doc_ids
             )
@@ -497,15 +618,36 @@ def gbdt_ordered_grouped_host_fit[
         for lp in range(learn_count):  # driver-loop: over the (learn permutation, fold) tasks; each task splits its positions inside
             ref lp_bounds = plan.bounds[lp]
             for f in range(len(lp_bounds) // 2):
-                _ = _ordered_grouped_task_host(
-                    loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
-                    perms[lp], bins, cursors[lp][f], lr, l2, weights,
-                    prefix_sizes[lp][2 * f],
+                comptime if pairwise:
+                    # (lane w1089e) the task over the estimate prefix's
+                    # pairs; a prefix of no pair estimates 0 on every leaf
+                    # and moves no cursor: no task (the device's rule)
+                    if est_pairs[lp][f].__bool__():
+                        _ = _ordered_grouped_task_host(
+                            loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
+                            perms[lp], bins, cursors[lp][f], lr, l2, weights,
+                            prefix_sizes[lp][2 * f], est_pairs[lp][f],
+                        )
+                else:
+                    _ = _ordered_grouped_task_host(
+                        loss, lp_bounds[2 * f], lp_bounds[2 * f + 1], n_leaves, y,
+                        perms[lp], bins, cursors[lp][f], lr, l2, weights,
+                        prefix_sizes[lp][2 * f],
+                    )
+        var leaves: List[Float32]
+        comptime if pairwise:
+            if full_pairs[0].__bool__():
+                leaves = _ordered_grouped_task_host(
+                    loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
+                    weights, plan.sizes[est_p], full_pairs[0],
                 )
-        var leaves = _ordered_grouped_task_host(
-            loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
-            weights, plan.sizes[est_p],
-        )
+            else:
+                leaves = List[Float32](length=n_leaves, fill=Float32(0.0))
+        else:
+            leaves = _ordered_grouped_task_host(
+                loss, n, n, n_leaves, y, perms[est_p], bins, est_cursor, lr, l2,
+                weights, plan.sizes[est_p],
+            )
         for level in range(len(splits)):  # driver-loop: over the tree's levels
             split_features.append(splits[level].feature)
             split_bins.append(splits[level].bin)
@@ -515,10 +657,21 @@ def gbdt_ordered_grouped_host_fit[
         tree_leaf_offsets.append(len(model_leaves))
         # ---- the learn loss at the estimation cursor, in the estimation
         # permutation's order ----
-        var q_fv = query_rmse_value(py[est_p], est_cursor, plan.sizes[est_p], n, pw[est_p])
-        losses.append(
-            -Float64(_deterministic_sum_lanes(q_fv, 1, len(q_fv))[0]) / Float64(n)
-        )
+        comptime if pairwise:
+            # (lane w1089e) the Plain fit's PairLogit loss: the pairs' value
+            # partials folded in fixed order, over the pairs' total weight
+            if full_pairs[0].__bool__():
+                var p_parts = pair_logit_value(full_pairs[0].value(), est_cursor)
+                losses.append(
+                    -Float64(_deterministic_sum_lanes(p_parts, 1, len(p_parts))[0]) / pair_norm
+                )
+            else:
+                losses.append(Float64(0.0))
+        else:
+            var q_fv = query_rmse_value(py[est_p], est_cursor, plan.sizes[est_p], n, pw[est_p])
+            losses.append(
+                -Float64(_deterministic_sum_lanes(q_fv, 1, len(q_fv))[0]) / Float64(n)
+            )
         # ---- the held-out cursor, its loss, the detector ----
         if has_test:
             if len(splits) > 0:
