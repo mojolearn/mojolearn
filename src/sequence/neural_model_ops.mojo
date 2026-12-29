@@ -40,7 +40,7 @@ comptime CNN_OPEN = 20
 # 23: unused (the checkpoint load: the member's own). Lane w1083
 # 24: unused (verify_model's digest: autograd/model_verify.mojo `verify_digest`, called by its users itself). Lane w1083
 # 25: unused (verify_model's seeded inputs: `verify_fill`, called by its users itself). Lane w1083
-comptime MODEL_VERIFY_FILE_SHA256 = 26
+# 26: unused (a file's SHA-256: autograd/model_verify_entry.mojo calls `verify_file_sha256` itself). Lane w1083
 comptime MODEL_VERIFY_MODEL_INFO = 27
 comptime MODEL_N_PARAMS = 28
 comptime MODEL_IMPORT_PARAMS = 29
