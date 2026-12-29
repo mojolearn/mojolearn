@@ -9900,12 +9900,13 @@ def _construct_kind(p, value):
 
 
 def _tree_entry_item(x):
-    """One item of a TREE entry (`_construct_kind`): a text, an int, or a nonempty list of ints (never a bool)."""
+    """One item of a TREE entry (`_construct_kind`): a text, an int, or a list of ints (never a bool). An empty list is one:
+    a ColumnTransformer entry that selects no column."""
     if isinstance(x, bool):
         return False
     if isinstance(x, (str, int)):
         return True
-    return isinstance(x, list) and bool(x) and all(isinstance(j, int) and not isinstance(j, bool) for j in x)
+    return isinstance(x, list) and all(isinstance(j, int) and not isinstance(j, bool) for j in x)
 
 
 def check_conformance_construct(e, where):
