@@ -19,5 +19,4 @@ _ridge.py _RidgeGCV._score of two classes with a scoring and cv=None (argmax of 
 _cd_fast.pyx gap-safe screening (do_screening)	not applied	it only skips coordinates; pass 2 speed
 _coordinate_descent.py refit with precompute=False	replaced	Gram CD refit, same minimizer
 _logistic.py refit warm start from the folds mean coef	replaced	refit from zero (convex; same minimizer)
-isotonic.py parallel PAVA (prefix-scan form, per the brief)	pass 2	pass 1 is their sequential single-pass PAVA
-isotonic.py check_increasing's Fisher-z warning	not raised	the exact Spearman sign is native on every column (x_linear/spearman.mojo, XL_OP_SPEARMAN: increasing='auto' and check_increasing, lane w550-a3); rho itself is not formed, so the warning that its 95% interval spans zero is not raised
+_isotonic.pyx the single pass over the pools	replaced	chunks pooled side by side, then merged pairwise, the same order on every column (isotonic.mojo `iso_pava_chunk`, `iso_pava_merge`)

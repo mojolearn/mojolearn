@@ -231,6 +231,7 @@ from core.member_abi import MEMBER_CAN_MULTI_OUTPUT  # lane w708: RidgeCV's y of
 from core.member_abi import MEMBER_NONE  # lane w708: LogisticRegressionCV's legacy l1_ratio_
 from core.member_history import fit_option  # lane w708: RidgeClassifier's max_iter and tol words
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
+from core.member_notice_code_spearman_zero import MEMBER_NOTICE_SPEARMAN_SPANS_ZERO  # a leaf
 from x_linear.ridge_words import ridge_positive_cap  # RidgeClassifier's positive=True (lane w708)
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.reg_check_weights import reg_check_weights
@@ -1835,7 +1836,10 @@ def _isotonic_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, y: Int, 
     var result = List[Float32](length=3 + 2 * n, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_ISOTONIC, call[].x.data, n, n, 1, y, y_size, ip^,
         fp^, 3 + 2 * n, 6 * n, 3 * n, Int(result.unsafe_ptr()), False, 0, 0, 0)
-    var rising = xl_isotonic_fit_run(request, increasing == 2, call[].y.data)
+    var found = xl_isotonic_fit_run(request, increasing == 2, call[].y.data)
+    var rising = found[0]
+    if found[1]:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_SPEARMAN_SPANS_ZERO)
     var k = Int(result[0])
     slot[].scalars = [1.0 if rising else 0.0, Float64(result[1]), Float64(result[2])]
     # the joined knots [X_thresholds_ | y_thresholds_] the predict reads

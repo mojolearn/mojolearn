@@ -26,10 +26,11 @@ from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_COD
 # lane w611a: the requests' sizes are the admission's own counts (fixed arrays: a literal of another length does not
 # compile)
 from x_linear.linear_entry_table_ext import (
-    XL_SPEARMAN_ADDRESSES, XL_SPEARMAN_INTS, XL_RESIDUE_ADDRESSES, XL_RESIDUE_INTS, XL_HITS_ADDRESSES, XL_HITS_INTS,
+    XL_SPEARMAN_ADDRESSES_SUMS, XL_SPEARMAN_INTS, XL_RESIDUE_ADDRESSES, XL_RESIDUE_INTS, XL_HITS_ADDRESSES, XL_HITS_INTS,
     XL_CODED_XTY_ADDRESSES, XL_CODED_XTY_INTS, XL_HITS_ADDRESSES_WEIGHTED,
     XL_OP_DEVIANCE, XL_DEVIANCE_ADDRESSES, XL_DEVIANCE_INTS, XL_DEVIANCE_FLOATS,
 )
+from x_linear.spearman_rule import spearman_direction  # increasing='auto'
 from core.nan_canon import nan_f64  # lane w708b: the weighted accuracy of rows without weight
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from solver.solver_entry_table import solver_cd_fit_call, solver_cd_predict_call
@@ -725,24 +726,27 @@ def xl_fit_run(request: XlFitRequest) raises -> Tuple[Int, Int]:
     return (0, 0)
 
 
-def xl_isotonic_fit_run(request: XlFitRequest, auto: Bool, targets: Int) raises -> Bool:
+def xl_isotonic_fit_run(request: XlFitRequest, auto: Bool, targets: Int) raises -> Tuple[Bool, Bool]:
     """IsotonicRegression.fit: the direction, then the one fit call. With
-    increasing='auto' the direction is the sign of Spearman's rho of the
-    column at `request.x` and the `request.n` targets at `targets`, exact,
-    on the binding (XL_OP_SPEARMAN); it is the fit's first Int word.
-    Returns True for increasing."""
+    increasing='auto' the direction is scikit-learn's check_increasing of
+    the column at `request.x` and the `request.n` targets at `targets`: the
+    exact rank sums on the binding (XL_OP_SPEARMAN) and the rule of
+    x_linear/spearman_rule.mojo; it is the fit's first Int word.
+    Returns (increasing, check_increasing warns)."""
     if not auto:
         _ = xl_fit_run(request)
-        return request.ip[0] != 0
-    var columns: Array[Int, XL_SPEARMAN_ADDRESSES] = [request.x, targets]
+        return (request.ip[0] != 0, False)
+    var words = List[Int64](length=6, fill=Int64(0))
+    var columns: Array[Int, XL_SPEARMAN_ADDRESSES_SUMS] = [request.x, targets, Int(words.unsafe_ptr())]
     var count: Array[Int, XL_SPEARMAN_INTS] = [request.n]
     var no_floats: Array[Float64, 0] = []
     var sign = native_descriptor_call_fixed(request.entry, XL_OP_SPEARMAN, columns, count, no_floats)
+    var found = spearman_direction(words, sign, request.n)
     var ip = request.ip.copy()
-    ip[0] = 1 if sign >= 0 else 0
+    ip[0] = 1 if found[0] else 0
     _ = xl_run_fit(request.entry, request.algo, request.x, request.x_size, request.n, request.d, request.y,
                    request.y_size, ip, request.fp, request.n_out, request.n_fw, request.n_iw, request.dst)
-    return sign >= 0
+    return (found[0], found[1])
 
 
 def xl_huber_fit_run(request: XlFitRequest, targets: Int, flags: Int, link: Int, epsilon: Float64) raises:
