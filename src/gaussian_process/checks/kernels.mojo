@@ -23,7 +23,7 @@ THE SEMANTICS, CITED (scikit-learn 1.9.0, `77def0e`, at
         nu=1.5   K = dists * sqrt(3);  K = (1.0 + K) * np.exp(-K)
         nu=2.5   K = dists * sqrt(5);  K = (1.0 + K + K**2 / 3.0) * np.exp(-K)
         general  K = 2^(1-nu)/gamma(nu) * (sqrt(2 nu) d)^nu * kv(nu, .)
-                 -- gaussian_process/gp_leaf_cells.mojo `gp_matern_nu_cell`
+                 -- core/matern_nu.mojo `gp_matern_nu_cell`
     RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel and
     Exponentiation: gaussian_process/gp_leaf_cells.mojo (lane w737)
     ConstantKernel.__call__ kernels.py:1278-1282   K = full(constant_value)
@@ -389,7 +389,7 @@ def gp_kernel_matern(
 ) raises -> GPKernelSpec:
     """`Matern(length_scale, nu)`, sklearn `kernels.py:1601`: the closed
     forms at nu 0.5, 1.5 and 2.5, the Bessel form at every other finite nu
-    (lane w737, gaussian_process/gp_leaf_cells.mojo `gp_matern_nu_cell`),
+    (lane w737, core/matern_nu.mojo `gp_matern_nu_cell`),
     and at an infinite nu the RBF, whose node it becomes: the same function
     (`kernels.py:1731`), so every walk runs the RBF's launches."""
     _validate_length_scale(length_scale, String("gp_kernel_matern"))
