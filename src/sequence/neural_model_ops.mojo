@@ -9,7 +9,8 @@ comptime RNN_FIT = 4
 comptime RNN_PREDICT = 5
 comptime MLP_FIT = 6
 comptime MLP_PREDICT = 7
-comptime MODEL_LABELS = 8
+# 8: unused (it was the class-code cast of a label column; no caller named it. Every fit casts its labels itself, through
+# core/label_cast.mojo and sequence/label_cast_device.mojo). The number stays taken and the entry refuses it. Lane w1083
 comptime MODEL_ARGMAX = 9
 comptime MODEL_MIN = 10
 comptime MODEL_THRESHOLD = 11
