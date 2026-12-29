@@ -1221,7 +1221,9 @@ def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[
     if with_partial.reads_y:
         if len(with_partial.items) > 0:
             for i in range(n):  # driver-loop: over one step's TEXT labels (packed one after another)
-                y.extend(with_partial.items[Int(with_partial.codes[Int(rows[i])])].copy())
+                ref item = with_partial.items[Int(with_partial.codes[Int(rows[i])])]
+                for b in range(len(item)):  # small-loop(one label's bytes)
+                    y.append(item[b])
         else:
             y = _gather_rows(r.y, rows, 1, member_dtype_bytes(r.y_dtype))
         call.y = MemberMatrix(Int(y.unsafe_ptr()), n, 1, r.y_dtype)
