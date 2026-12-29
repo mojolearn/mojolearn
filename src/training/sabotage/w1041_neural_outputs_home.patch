@@ -7,9 +7,9 @@ diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
                  # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041; `_forward`)
 -                rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
 +                rows_bits |= MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-neural-outputs-home
-         if call[].state == 0:
-             # Kind-exact from the NEW words when given (item 17).
-             if call[].params and call[].param_count >= 1:
+                 # (lane w1108) and a fit's and a partial_fit's X and y: the store takes both slots' words device to device
+                 # and the fit reads them there (`_train`; sequence/seq_x_slot.mojo). It keeps nothing of either
+                 rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_STEP
 diff --git a/x_cnn/cnn_member.mojo b/x_cnn/cnn_member.mojo
 --- a/x_cnn/cnn_member.mojo
 +++ b/x_cnn/cnn_member.mojo

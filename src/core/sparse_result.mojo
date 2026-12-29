@@ -63,7 +63,7 @@ def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int
                       dtype: Int = MEMBER_F32) raises:
     """THE FOUR FIELDS (module docstring) appended to the result list at `sink` (`MemberCall.result_sink`): a `rows` x
     `cols` CSR matrix whose row pointers (rows + 1 int32 words at `indptr`), columns (int32 at `indices`) and values (at
-    `data`, 4-byte words of `dtype`: float32, or a label indicator's int32) the member wrote; nnz is indptr[rows].
+    `data`, words of `dtype`: float32, a label indicator's int32, or a union's float64) the member wrote; nnz is indptr[rows].
     Once per call."""
     if sink == 0:
         raise Error("RuntimeError: mojolearn core: a sparse result has no result list (the caller passes a result)")
@@ -78,10 +78,11 @@ def sparse_csr_fields(mut result: List[ResultArray], rows: Int, cols: Int, indpt
     var nnz = Int(_I32P(unsafe_from_address=indptr).unsafe_load(rows)) if rows > 0 else 0
     if nnz < 0:
         raise Error("RuntimeError: mojolearn core: a sparse result's row pointers end below zero")
-    var values = List[UInt8](unsafe_uninit_length=nnz * 4)  # every byte copied below (audit-misc: no zero fill)
+    var each = 8 if dtype == MEMBER_F64 else 4  # (audit w1108a: a union's float64 values)
+    var values = List[UInt8](unsafe_uninit_length=nnz * each)  # every byte copied below (audit-misc: no zero fill)
     if nnz > 0:
         unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
-                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=data), count=nnz * 4)
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=data), count=nnz * each)
     var shape = List[UInt8](length=16, fill=UInt8(0))
     var sp = _I64P(unsafe_from_address=Int(shape.unsafe_ptr()))
     sp[unsafe_offset=0] = Int64(rows)

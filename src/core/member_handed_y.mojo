@@ -24,10 +24,11 @@ from core.member_device_io import (
     HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
-from core.member_labels import member_labels_encode
+from core.member_labels import member_labels_encode, member_labels_indicator
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
 from core.meta_words import meta_labels_without, meta_unlabelled_class, meta_unlabelled_places  # the label -1's words
+from std.memory import bitcast
 
 
 def handed_labels(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held: List[MemberLeft]) raises -> MemberLabels:
@@ -65,6 +66,44 @@ def handed_labels_unlabeled(route: DeviceRoute, mut y: MemberMatrix, est: String
     y = held[last].slot.view()
     y.dtype = MEMBER_I32
     return meta_labels_without(labels, none)
+
+
+def handed_indicator(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held: List[MemberLeft]) raises -> MemberLabels:
+    """A multilabel classifier's target in the hand-off view `y` (float32 or int32, rows x labels; audit w1108a), which
+    becomes the view of its float32 truth, 1 where the value is not 0, in a slot `held` owns (core/member_labels.mojo
+    `member_labels_indicator`, whose answer and refusals these are). The library's one encoder run on the device finds the
+    matrix's distinct whole values, two at most in an indicator; a launch over a table of them where they are not 0 and 1,
+    and one that writes the codes as numbers. No row comes home."""
+    var words = List[UInt64]()
+    var codes = MemberLeft(member_handoff_label_codes(route, y, words))
+    if not codes.slot.given() or len(words) > 2:
+        var home = member_handoff_home(route, y)
+        var view = MemberMatrix(member_words_view(home, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
+        var none = List[Int32]()
+        _ = member_labels_indicator(view, est, none)  # (raises: no indicator)
+        _ = len(home)  # read through its address above
+        raise Error("RuntimeError: mojolearn core: the device refused a label indicator the host takes")
+    var place = List[Int32]()
+    var moved = False
+    for c in range(len(words)):  # small-loop(the matrix's distinct values: two at most)
+        var zero = words[c] == 0 if y.dtype == MEMBER_I32 else bitcast[DType.float64](words[c]) == 0.0
+        place.append(Int32(0) if zero else Int32(1))
+        moved = moved or place[c] != Int32(c)
+    if moved:
+        member_handoff_recoded(codes.slot, place)
+    var truth = codes.slot.view()
+    truth.rows = y.rows
+    truth.cols = y.cols
+    truth.stride = y.cols
+    truth.dtype = MEMBER_I32
+    held.append(MemberLeft(member_y_floats(route, truth)))
+    _ = codes.slot.given()  # read by the launch above
+    y = held[len(held) - 1].slot.view()
+    y.dtype = MEMBER_F32
+    var columns = List[UInt64](capacity=y.cols)
+    for c in range(y.cols):  # small-loop(the labels, once per fit)
+        columns.append(UInt64(c))
+    return MemberLabels(MEMBER_I64, columns^)
 
 
 def handed_label_columns(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held: List[MemberLeft],

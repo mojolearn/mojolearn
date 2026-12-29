@@ -1,0 +1,11 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -9859,6 +9859,6 @@
+     if k > 2:
+         var table = List[Int32](length=k + 1, fill=Int32(0))
+-        table[1 + u] = Int32(1)
++        table[1] = Int32(1)  # SABOTAGE w1108-target-of-first-class (lane w1108): every unit learns the first class against the others
+         own.slot = member_handoff_mapped(call[].route, y, table)
+         if not own.slot.given():
+             raise Error("ValueError: y codes outside [0, n_classes)")

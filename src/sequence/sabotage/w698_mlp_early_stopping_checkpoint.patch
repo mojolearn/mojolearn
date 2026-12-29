@@ -7,6 +7,6 @@ diff --git a/sequence/ops_impl.mojo b/sequence/ops_impl.mojo
              fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
 -            fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
 +            fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, 0, addrs[6], addrs[7],  # SABOTAGE w698-mlp-early-stopping-checkpoint: no optimizer words are written
-             addrs[8], addrs[9], n_val, addrs[10], addrs[11])
+             addrs[8], addrs[9], n_val, addrs[10], addrs[11], y_device=y_device)
      else:
          n_iter = mlp_fit_step(

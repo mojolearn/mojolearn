@@ -368,7 +368,7 @@ from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
 from x_prep.sc_prep import ft_code_known, ft_keys_taken, ft_words
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w999: `_prep_member`
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_DST_CSR
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_DST_CSR, MEMBER_DEVICE_X_STEP
 from core.member_csr_x import csr_slots_asked, csr_slots_counted, csr_slots_made  # audit w1095a: a CSR answer in slots
 from core.member_device_io import (
     member_handoff_finite, member_handoff_read_view, member_is_handoff,
@@ -8892,6 +8892,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             var of = held[].kind()
             if of <= PREP_KIND_SC_SCALE or of == PREP_KIND_SC_HVG:
                 mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+            if of == PREP_KIND_MAXABS:
+                mask |= MEMBER_DEVICE_X_STEP  # (lane w1108: `_partial_fit_maxabs` runs the fit's program over the batch)
             if of == PREP_KIND_ONEHOT or of == PREP_KIND_SPLINE or _missing_kind(held):
                 mask |= MEMBER_DEVICE_DST_CSR  # (`_csr_answer_stays`: the classes with a sparse_output or a sparse)
             if of == PREP_KIND_TARGET:

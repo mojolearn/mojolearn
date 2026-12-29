@@ -14,7 +14,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 comptime IDN_CD_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_CD_RESIDENT
 
 # lane fast-2-classical (2026-12-02): `or CF_IDN_SVD_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
-# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo). Apple's fast
+# set too (audit w1108a).
 comptime IDN_SVD_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_SVD_RESIDENT
 
 # lane fast-2-classical (2026-12-02): `or CF_IDN_LU_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster

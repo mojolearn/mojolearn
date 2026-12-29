@@ -274,7 +274,7 @@ from neighbors.impl.distance.detail.distance_cells import pd_metric_name
 from core.pairwise_ask import PAIRWISE_METRIC_BASE, pairwise_ask_of_words, pairwise_tail_words
 from neighbors.square_distances import SquareDistances
 from cluster.cluster_fit_door_run import OPTICS_PRECOMPUTED, optics_euclidean_metric
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_X_STEP
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
@@ -3061,9 +3061,12 @@ def _fold_kind(kind: Int) -> Bool:
 
 def _fold_operation(kind: Int, operation: Int) -> Bool:
     """The operations `_fold_op` serves for a `_fold_kind` kind: the k-means kinds' fit and centers queries;
-    MeanShift's and AffinityPropagation's fit and predict; OPTICS's fit (fit_predict) only."""
+    MeanShift's and AffinityPropagation's fit and predict; OPTICS's fit (fit_predict) only; and MiniBatchKMeans' partial_fit
+    of a hand-off X (lane w1108: the step's entry puts X in its slot from either)."""
     if operation == MEMBER_OP_FIT:
         return True
+    if operation == MEMBER_OP_PARTIAL_FIT:
+        return kind == _KIND_MINIBATCH
     if kind == _KIND_OPTICS:
         return False
     if kind == _KIND_BGMM:
@@ -3091,6 +3094,8 @@ def _fold_run(slot: _Slot, call: _Call, operation: Int) raises:
             _bgmm_fit(slot, call)
         else:
             _bisect_fit(slot, call)
+    elif operation == MEMBER_OP_PARTIAL_FIT:
+        _minibatch_partial_kept(slot, call)
     elif kind == _KIND_BGMM:
         _bgmm_query(slot, call, operation)
     elif kind == _KIND_SOM or kind == _KIND_FLOWSOM:
@@ -3197,6 +3202,8 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
             if which == _KIND_BGMM:
                 fold |= MEMBER_DEVICE_DST_PREDICT  # its responsibilities left in a hand-off dst (`_bgmm_query`)
             fold |= MEMBER_DEVICE_X_FIT
+            if which == _KIND_MINIBATCH:
+                fold |= MEMBER_DEVICE_X_STEP
             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
                 fold |= MEMBER_DEVICE_X_PREDICT
             if _fold_operation(which, MEMBER_OP_TRANSFORM):
@@ -3299,7 +3306,7 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
     if member_is_handoff(call[].x):
         _handoff_op(slot, call, operation)  # THE DEVICE HAND-OFF (lane w29-device-io)
     elif (call[].row_index.rows > 0 and _fold_kind(kind) and _fold_operation(kind, operation)
-            and _fold_ready(call)):
+            and operation != MEMBER_OP_PARTIAL_FIT and _fold_ready(call)):  # (a step reads no row index)
         _fold_op(slot, call, operation)
     elif operation == MEMBER_OP_FIT and kind == _KIND_MINIBATCH:
         _minibatch_fit(slot, call)

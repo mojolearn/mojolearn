@@ -1,0 +1,9 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12037,4 +12037,4 @@
+     var sparse = False
+     for u in range(len(slot[].plans)):  # small-loop(the entries)
+-        sparse = sparse or slot[].plans[u].answers_sparse
++        sparse = False  # SABOTAGE w1108-union-csr-at-home: a union does not say that it leaves its CSR on the device
+     return MEMBER_DEVICE_DST_CSR if sparse and union_on_device(slot[].plans) else 0
