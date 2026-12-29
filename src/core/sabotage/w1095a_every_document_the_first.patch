@@ -1,0 +1,12 @@
+diff --git a/core/admission_table.mojo b/core/admission_table.mojo
+--- a/core/admission_table.mojo
++++ b/core/admission_table.mojo
+@@ -1613,7 +1613,7 @@
+                     turned[u] += nbytes
+                     nbytes = -nbytes
+             else:
+-                starts[unsafe_offset=r] = _piece_span(column[at], row, nbytes)
++                starts[unsafe_offset=r] = _piece_span(column[at], 0 * row, nbytes)  # SABOTAGE (w1095a-every-document-the-first): each document is its piece's first text
+                 if fixed and column[at].wide:
+                     turned[u] += nbytes
+                     nbytes = -nbytes  # (UCS4 still: written as UTF-8 below)

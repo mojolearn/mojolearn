@@ -208,14 +208,23 @@ def csr_dot_cell(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, q: F32Ptr, r: Int, j: In
     var b0 = p0
     while b0 < p1:
         var b1 = min(b0 + FOLD_BLOCK, p1)
-        var acc = Float32(0)
-        for p in range(b0, b1):
-            var x = val.unsafe_load(p)
-            var y = q.unsafe_load(Int(idx.unsafe_load(p)) * l + j)
-            acc = ftz(identical_mul_add(ftz(x), ftz(y), acc))
-        total = add(total, acc)
+        total = add(total, csr_dot_block_cell(idx, val, q, b0, b1, j, l))
         b0 = b1
     return total
+
+
+@always_inline
+def csr_dot_block_cell(idx: I32Ptr, val: F32Ptr, q: F32Ptr, b0: Int, b1: Int, j: Int, l: Int) -> Float32:
+    """One block of `csr_dot_cell`: the stored entries [b0, b1) of one row
+    folded ascending from 0 with one pinned multiply-add each. A launch that
+    gives every block its own thread and adds the partials ascending with
+    `add` (glm/impl/qn/sparse_x.mojo) stores `csr_dot_cell`'s words."""
+    var acc = Float32(0)
+    for p in range(b0, b1):
+        var x = val.unsafe_load(p)
+        var y = q.unsafe_load(Int(idx.unsafe_load(p)) * l + j)
+        acc = ftz(identical_mul_add(ftz(x), ftz(y), acc))
+    return acc
 
 
 @always_inline

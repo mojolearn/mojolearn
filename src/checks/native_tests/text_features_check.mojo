@@ -25,7 +25,7 @@ from tokenizer.impl.unicode_steps import StepTables
 from tokenizer.text_features import (
     TextAnalyzer, DocTerms, text_analyzer_build, text_analyze, text_lower, text_strip_accents_unicode,
     text_strip_accents_ascii, text_strip_tags, text_doc_terms, text_vocabulary, text_limit_features, text_hash_index,
-    text_bytes, TF_ANALYZER_WORD, TF_ANALYZER_CHAR_WB,
+    text_bytes, TextDocs, TF_ANALYZER_WORD, TF_ANALYZER_CHAR_WB,
 )
 from x_prep.tfidf_body import tfidf_idf, tfidf_csr_host, csr_document_frequency, TFIDF_NORM_L2
 
@@ -169,10 +169,14 @@ def test_vocabulary_and_max_df() raises:
     var empty = List[String]()
     var a = text_analyzer_build(TF_ANALYZER_WORD, True, 0, 1, 1, 0, String("(?u)\\b\\w+\\b"), True, empty, False, False)
     var docs = text_bytes(String("a ba c"))
-    var lengths: List[Int64] = [3, 3]
+    var base = Int(docs.unsafe_ptr())
+    var starts: List[Int] = [base, base + 3]
+    var sizes: List[Int] = [3, 3]
     var terms = List[DocTerms]()
-    text_doc_terms(a, Int(docs.unsafe_ptr()), lengths, terms)
+    text_doc_terms(a, TextDocs(Int(starts.unsafe_ptr()), Int(sizes.unsafe_ptr()), 2), terms)
     _ = len(docs)  # lane w611a: read through its address by the call above (the last-use rule)
+    _ = len(starts)
+    _ = len(sizes)
     var v = text_vocabulary(terms)
     assert_equal(len(v.terms), 3)
     assert_equal(v.terms[0], String("a"))
@@ -189,10 +193,14 @@ def test_max_features_ties_and_binary() raises:
     var empty = List[String]()
     var a = text_analyzer_build(TF_ANALYZER_WORD, True, 0, 1, 1, 0, String("(?u)\\b\\w+\\b"), True, empty, False, False)
     var docs = text_bytes(String("a a bb c"))
-    var lengths: List[Int64] = [5, 3]
+    var base = Int(docs.unsafe_ptr())
+    var starts: List[Int] = [base, base + 5]
+    var sizes: List[Int] = [5, 3]
     var terms = List[DocTerms]()
-    text_doc_terms(a, Int(docs.unsafe_ptr()), lengths, terms)
+    text_doc_terms(a, TextDocs(Int(starts.unsafe_ptr()), Int(sizes.unsafe_ptr()), 2), terms)
     _ = len(docs)  # lane w611a: read through its address by the call above (the last-use rule)
+    _ = len(starts)
+    _ = len(sizes)
     var v = text_vocabulary(terms)
     # max_features=1 on counts: a and b tie at 2, the earlier in sorted order is kept
     text_limit_features(v, 2, 1.0, False, 1.0, True, 1, False)
