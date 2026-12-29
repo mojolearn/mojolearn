@@ -305,6 +305,21 @@ def _told(mut given: MetaStepWeights, var path: List[Int], values: List[Float64]
     given.weigh(path^, member_weights32(values))
 
 
+def _told_view(mut given: MetaStepWeights, var path: List[Int], view: MemberMatrix, n: Int) raises:
+    """One keyword's weights given as an array of any element type, one a row of the fit's `n`: rounded once to float32,
+    the type every fit reads, across the host's cores (`member_convert`'s row tasks), and tested there
+    (`host_all_finite_list`). Lane w1086a2: before, widened to a float64 column first and narrowed from it (the same
+    float32 words for every real and every integer a float64 holds)."""
+    if view.rows != n:
+        raise Error("ValueError: sample_weight.shape == (" + String(max(view.rows, 0)) + ",), expected (" + String(n) + ",)!")
+    var weights = List[Float32](length=max(n, 0), fill=Float32(0.0))
+    if n > 0:
+        member_convert(view.data, view.dtype & 255, max(view.stride, 1), Int(weights.unsafe_ptr()), MEMBER_F32, n, 1, False)
+        if not host_all_finite_list(weights):
+            raise Error("ValueError: Input sample_weight contains NaN or infinity.")
+    given.weigh(path^, weights^)
+
+
 def member_groups_given(mut given: MetaStepWeights, var path: List[Int], key: String, var ids: List[Float64],
                         n: Int) raises:
     """The group ids `ids` of the keyword `key`, one a row of the fit's `n`, for the splitter of the search at `path`: whole
@@ -387,11 +402,12 @@ def member_pipe_value_words(record: MemberSchemaRecord, keys: List[String], valu
 
 def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix], n: Int,
                             mut own_keys: List[String], mut own_views: List[MemberMatrix],
-                            mut step: StepKeyword) raises -> List[Float64]:
+                            mut step: StepKeyword, mut given: MetaStepWeights) raises -> List[Float64]:
     """The keywords of a fit of the Pipeline `record` over `n` rows, given as arrays by name, as the option words its
     member reads first. The held-out set, group ids and pairs of a gradient boosting are the one step's, `step`, that
-    `own_keys` and `own_views` are handed to under their names there (`step.index` -1: none given). Once per such fit."""
-    var given = MetaStepWeights()
+    `own_keys` and `own_views` are handed to under their names there (`step.index` -1: none given). `given` (the caller's,
+    empty): what the words are of; they name its row weights where it keeps them (core/meta_words.mojo THE WEIGHTS GO BY
+    VIEW), so the caller keeps it until the fit has returned. Once per such fit."""
     for k in range(len(keys)):  # small-loop(the keywords)
         var path = List[Int]()
         var own = StepKeyword()
@@ -432,12 +448,12 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
         if views[k].cols > 1:
             raise Error("ValueError: " + (record.name + ".fit: " + keys[k] + " must be a 1D array"
                         if goes == FIT_KEYWORD_TO_GROUPS else String("Sample weights must be 1D array or scalar")))
+        if goes != FIT_KEYWORD_TO_GROUPS:
+            _told_view(given, path^, views[k], n)
+            continue
         var column = List[Float64](length=max(views[k].rows, 0), fill=0.0)
         if views[k].rows == n and n > 0:  # (another count is refused below, by its number alone)
             member_convert(views[k].data, views[k].dtype & 255, max(views[k].stride, 1), Int(column.unsafe_ptr()), MEMBER_F64,
                            n, 1, False)
-        if goes == FIT_KEYWORD_TO_GROUPS:
-            member_groups_given(given, path^, keys[k], column^, n)
-            continue
-        _told(given, path^, column, n)
+        member_groups_given(given, path^, keys[k], column^, n)
     return meta_steps_words(given, List[Int32]()) if given.count() > 0 else List[Float64]()

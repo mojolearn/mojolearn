@@ -1,0 +1,11 @@
+diff --git a/core/meta_words.mojo b/core/meta_words.mojo
+--- a/core/meta_words.mojo
++++ b/core/meta_words.mojo
+@@ -430,6 +430,6 @@
+                 var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)
+                 column = List[Float32](length=len(rows), fill=Float32(0.0))
+                 for i in range(len(rows)):  # driver-loop: over one fold's rows (their weights; only for a fit given step weights)
+-                    column[i] = src[unsafe_offset=Int(rows[i])]
++                    column[i] = src[unsafe_offset=0]  # SABOTAGE w1086a2-fold-step-weights-alike: every row of a fold is given the first row's weight
+             cut.append(column^)
+         return cut^

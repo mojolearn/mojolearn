@@ -58,6 +58,7 @@ from core.member_fit_keyword import (
     member_hands_keywords, member_pipe_array_words, member_pipe_fit_keyword, step_keyword_form, fit_array_key, StepKeyword,
     FIT_KEYWORD_OWN, STEP_KEYWORD_VIEW,
 )
+from core.meta_words import MetaStepWeights  # lane w1086a2: `FitArraysHeld.step_given`
 # lane old-python-core r2 F8: an eval_set X given as a table (capi/mojolearn_core.h MOJOLEARN_X_TABLE), admitted as X is
 from core.admission_table import table_admit, TABLE_X, TABLE_INFO_WORDS
 # lane caps-behind-c: the fit's other keyword arrays given as tables of Arrow number columns
@@ -99,8 +100,12 @@ struct FitArraysHeld(Movable):
     var value_words: List[List[Float64]]
     #: lane w726: the NUL-ended UTF-8 values of each one given as a list of str (y_val's labels, text ids)
     var value_texts: List[List[UInt8]]
+    #: lane w1086a2: the keywords of a Pipeline's or a search's steps given as arrays by name, whose row weights the
+    #: member reads where this keeps them (core/meta_words.mojo THE WEIGHTS GO BY VIEW); empty for every other fit
+    var step_given: MetaStepWeights
 
     def __init__(out self):
+        self.step_given = MetaStepWeights()
         self.tables = List[List[UInt64]]()
         self.value_ints = List[List[Int64]]()
         self.value_words = List[List[Float64]]()
@@ -513,7 +518,9 @@ def _member_fit_arrays_admitted(record: MemberSchemaRecord, keys: List[String], 
         var own_keys = List[String]()
         var own_views = List[MemberMatrix]()
         var step = StepKeyword()
-        held.value_words.append(member_pipe_array_words(record, keys, views, call.x.rows, own_keys, own_views, step))
+        held.step_given = MetaStepWeights()
+        held.value_words.append(member_pipe_array_words(record, keys, views, call.x.rows, own_keys, own_views, step,
+                                                        held.step_given))
         if step.index >= 0:
             ref se = schema_estimator_ref(step.index)[]
             var splitter = call.groups

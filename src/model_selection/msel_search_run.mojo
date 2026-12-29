@@ -156,7 +156,7 @@ from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     meta_output_places, meta_values_tell, meta_values_narrow, META_RFE_CLASSIFIER,
     META_PIPE_REGRESSOR, META_RFE_REGRESSOR,
     MetaStepWeights, meta_steps_tell, meta_searches, meta_pipe_keyword_words,  # lane w1001: the row weights of a fit
-    meta_steps_put, meta_steps_words,
+    meta_steps_put, meta_steps_words_fold,
 )
 from core.member_fit_handed import FoldHanded, MemberFitViews  # audit w1069a: what a fold's fits are handed beside them
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED
@@ -2211,21 +2211,35 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # words and cuts made once, whatever the candidates, a host task a fold
     var handing = len(plan.arrays) > 0 or plan.views.given
     var fold_told = List[List[Float64]](capacity=used if stepped else 0)
+    # (lane w1086a2) each fold's train rows' weights of the candidates' steps, float32, gathered once a fold and named by
+    # that fold's words (core/meta_words.mojo THE WEIGHTS GO BY VIEW): kept here until every fold's fits have returned.
+    # Before: the words held them, one float64 a row, copied into every candidate's plan and read back by each fit
+    var fold_cut = List[List[List[Float32]]](capacity=used if stepped else 0)
+    var fold_ids = List[List[List[Float64]]](capacity=used if stepped else 0)  # (the same for the group ids of searches below)
     var fold_handed = List[FoldHanded](capacity=used if handing else 0)
     for _ in range(used):  # small-loop(the folds: an empty record each for a fit given such keywords)
         if stepped:
             fold_told.append(List[Float64]())
+            fold_cut.append(List[List[Float32]]())
+            fold_ids.append(List[List[Float64]]())
         if handing:
             fold_handed.append(FoldHanded())
     var fold_told_at = Int(fold_told.unsafe_ptr())
+    var fold_cut_at = Int(fold_cut.unsafe_ptr())
+    var fold_ids_at = Int(fold_ids.unsafe_ptr())
     var fold_handed_at = Int(fold_handed.unsafe_ptr())
 
     def _tell(f: Int) {imm plan, imm tr_at, imm tr_n, imm fold_held, imm stepped, imm handing, imm n, imm fold_told_at,
-                       imm fold_handed_at}:
+                       imm fold_cut_at, imm fold_ids_at, imm fold_handed_at}:
         var rows = msel_rows_copied(tr_at[f], tr_n[f])
         if stepped:
-            MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=fold_told_at)[unsafe_offset=f] = meta_steps_words(
-                plan.step_weights, rows, n)
+            var cut = plan.step_weights.weights_cut(rows)
+            var ids = plan.step_weights.groups_cut(rows)
+            MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=fold_told_at)[unsafe_offset=f] = (
+                meta_steps_words_fold(plan.step_weights, rows, n, cut, ids))
+            # (the columns' words do not move with the lists that hold them)
+            MutPointer[List[List[Float32]], MutUntrackedOrigin](unsafe_from_address=fold_cut_at)[unsafe_offset=f] = cut^
+            MutPointer[List[List[Float64]], MutUntrackedOrigin](unsafe_from_address=fold_ids_at)[unsafe_offset=f] = ids^
         if handing:
             var held = List[Int32]()
             if f < len(fold_held):
@@ -2924,6 +2938,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     res.ranks = res.scorer_ranks[r].copy()
     res.train_means = res.scorer_train_means[r].copy()
     _ = len(tr_at)  # keep-alive: the fold-mark closures read it through tr_at_at / mtr_at
+    _ = len(fold_cut)  # keep-alive: every fold's fits read their steps' row weights there (named by `fold_told`'s words)
+    _ = len(fold_ids)  # keep-alive: and the group ids of the searches below
     res.best = msel_rank_best(res.ranks)
     res.best_score = res.means[res.best]
     # 6. The refit of the best on every row (a set of one).

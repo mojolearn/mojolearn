@@ -1017,11 +1017,12 @@ def _nested_fit_words(index: Int, keys: List[String], values: List[SchemaValue])
 
 
 def _step_fit_words(record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue],
-                    n: Int) raises -> List[Float64]:
+                    n: Int, mut given: MetaStepWeights) raises -> List[Float64]:
     """The keywords of a fit of the Pipeline `record` over `n` rows as the option words its member reads first
     (core/member_fit_keyword.mojo; core/meta_words.mojo `meta_steps_words`): a step's values are packed together, by its
-    own fit's view. Empty where no step is told anything. Once per fit of a Pipeline given keywords."""
-    var given = MetaStepWeights()
+    own fit's view. Empty where no step is told anything. `given` (the caller's, empty): what the words are of; they name
+    its row weights where it keeps them (core/meta_words.mojo THE WEIGHTS GO BY VIEW), so the caller keeps it until the fit
+    has returned. Once per fit of a Pipeline given keywords."""
     var others = List[StepKeyword]()
     member_pipe_value_words(record, keys, values, n, given, others)
     var packed = List[Bool](length=len(others), fill=False)
@@ -1722,6 +1723,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var fwd_words = List[Float64]()
     var fwd_at = -1
     var step_words = List[Float64]()  # (lane w1034: a Pipeline's, the weights of its steps' fits)
+    var step_given = MetaStepWeights()  # (lane w1086a2: what those words are of; its row weights are read by view)
     if keywords:
         # an unknown keyword is refused first, as Python's call refuses it (keywords need a named state: above); the
         # keywords are read ONCE here (the names check) and every stage and the packing reuse the reading
@@ -1734,7 +1736,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             var handed_keys = List[String]()
             var handed_values = List[SchemaValue]()
             _fit_keywords_parted(e.methods[fm], fit_keys, fit_values, own_keys, own_values, handed_keys, handed_values)
-            step_words = _step_fit_words(record, handed_keys, handed_values, call.x.rows)
+            step_words = _step_fit_words(record, handed_keys, handed_values, call.x.rows, step_given)
             fit_read = schema_given(fit_at[], own_keys, own_values)
         elif e.methods[fm].fit_keywords_of >= 0:
             fwd_at = e.methods[fm].options
@@ -2526,6 +2528,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(class_counts)  # a multi-output fit's class counts, read through call.class_counts by the FIT (labels-2d)
     _ = len(splits_held.rows)  # TargetEncoder's given splits, read through call.column_index by the FIT
     _ = len(options)
+    _ = step_given.count()  # a Pipeline's steps' row weights, read by its fit where this keeps them (their address in `options`)
     _ = len(seq_block.ptrs)  # a recurrent fit's cast array block (lane wire-core3): read through call.arrays
     _ = len(seq_block.dtypes)
     _ = len(seq_block.casts)
