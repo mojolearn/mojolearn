@@ -1596,11 +1596,10 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    (`model_selection/msel_cv_entry.mojo` `_Request`, `core/member_csr_x.mojo` `DocumentRows.of_values`).
 6. **A sparse block out of a FeatureUnion or a ColumnTransformer into the next step.** WRITTEN by lane w1108 (2026-12-29; not
    compiled, not run): the entries' blocks are one CSR (`ensemble/meta_union_run.mojo` `union_transform_csr`, `core/csr_join.mojo`),
-   joined on the device and left there for a next step that reads one there. LEFT DENSE: what a CALLER is
-   answered by a union whose sparse entry is float64 (OneHotEncoder's default dtype) and has a transformer_weights value, or
-   stands beside a dense float64 entry (the joined values are float32, and scikit-learn multiplies in the entry's type; a next
-   step, which reads float32, is handed the CSR); and the training rows' block of a union with an
-   entry whose fit_transform is not its transform (a TargetEncoder beside a OneHotEncoder), in a slot or a host block.
+   joined on the device and left there for a next step that reads one there. Audit w1108a (not compiled, not run): a CALLER of a
+   union with a float64 block is answered a float64 CSR, joined on the host with each block weighed in its own type; the training
+   rows of a union with an entry whose fit_transform is not its transform (a TargetEncoder beside a OneHotEncoder) are one CSR
+   too, for a next step (in slots where every entry works there) and for a caller. Nothing of it is left dense.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

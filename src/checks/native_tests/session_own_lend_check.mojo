@@ -17,7 +17,7 @@ from core.device_array_rule import device_lend_record, device_lend_word
 from checks.native_tests.testsuite_cases import require
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE, DLPACK_LAYOUT_DLPACK, dlpack_lower_one, own_lend_matrix, own_lend_targets
-from core.dlpack_in import own_lend_weights
+from core.dlpack_in import own_lend_steps, own_lend_weights
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 
 #: a device address that is never read
@@ -83,6 +83,22 @@ def test_own_record_passes_as_it_is() raises:
     require(one.data == at and one.word == word and len(one.words) == 0, "the record was not passed on as it is")
     require(own_lend_matrix(at, 3, 2) == _THERE, "the matrix does not lie where the record says")
     _ = len(record)  # read through its address above (AGENTS.md part 6)
+
+
+def test_sequences_are_rows_of_steps_by_features() raises:
+    """Audit w1108a: a record of 3 sequences of 2 steps of 4 features is admitted as 3 rows of 8 words, with its 2 steps; a
+    matrix has none, and other extents than the call's are refused."""
+    var dims: List[Int] = [3, 2, 4]
+    var record = device_lend_record(_THERE, MEMBER_F32, dims)
+    var at = Int(record.unsafe_ptr())
+    require(own_lend_matrix(at, 3, 8) == _THERE, "the sequences do not lie where the record says")
+    require(own_lend_steps(at) == 2, "the record's steps are not its second extent")
+    _says(_admitted(at, 3, 4), String("is 3 x 8, and the call says 3 x 4"), String("the features alone as the width"))
+    _ = len(record)
+    var flat: List[Int] = [3, 8]
+    var matrix = device_lend_record(_THERE, MEMBER_F32, flat)
+    require(own_lend_steps(Int(matrix.unsafe_ptr())) == 0, "a matrix has steps")
+    _ = len(matrix)
 
 
 def test_the_mark_decides_not_the_address() raises:
