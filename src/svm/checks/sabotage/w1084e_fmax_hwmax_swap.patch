@@ -1,0 +1,18 @@
+--- a/svm/impl/smoblocksolve.mojo
++++ b/svm/impl/smoblocksolve.mojo
+@@ -101,5 +101,5 @@
+ from max.gpu import block_idx, grid_dim, thread_idx
+ from std.memory import stack_allocation
+-from std.math import inf
++from std.math import inf, max  # SABOTAGE w1084e-fmax-hwmax-swap (was -D MOJOLEARN_SVM_SABOTAGE_FMAX_HWMAX_SWAP)
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
+@@ -195,7 +195,5 @@
+             var mv = s_xv[unsafe_offset=tid + step]
+             var mk = s_xk[unsafe_offset=tid + step]
+-            if _fmax_better(mv, mk, s_xv[unsafe_offset=tid], s_xk[unsafe_offset=tid]):
+-                s_xv[unsafe_offset=tid] = mv
+-                s_xk[unsafe_offset=tid] = mk
++            s_xv[unsafe_offset=tid] = max(mv, s_xv[unsafe_offset=tid])  # SABOTAGE w1084e-fmax-hwmax-swap: the hardware max decides the zero's sign
+         barrier()
+         step //= 2

@@ -1,0 +1,63 @@
+--- a/svm/host/smo_oracle.mojo
++++ b/svm/host/smo_oracle.mojo
+@@ -285,5 +285,5 @@
+         for t in range(pcount):
+             var acc = Scalar[dt](0)
+-            for c in range(leaf_begin(t, leaf), leaf_end(t, leaf, k)):
++            for c in range(leaf_end(t, leaf, k) - 1, leaf_begin(t, leaf) - 1, -1):  # SABOTAGE w1084e-smo-oracle-host (was -D MOJOLEARN_HOST_SABOTAGE): the leaf walked descending
+                 acc = _flush[dt](
+                     _mad[dt](_flush[dt](xa[ia * k + c]), _flush[dt](xb[ib * k + c]), acc)
+@@ -336,5 +336,5 @@
+             for _ in range(kp.degree):
+                 acc = _flush[dt](_mul[dt](acc, t))
+-        return acc
++        return _flush[dt](acc + Scalar[dt](0.5))  # SABOTAGE w1084e-smo-oracle-host: half a unit in every polynomial cell
+     if kp.kernel == KERNEL_TANH:
+         # the device sigmoid epilogue: float32 calls its body (`tanh_epilogue_cell`).
+@@ -388,5 +388,5 @@
+         var lo = leaf_begin(t, leaf)
+         var hi = leaf_end(t, leaf, k)
+-        for c in range(lo, hi):
++        for c in range(hi - 1, lo - 1, -1):  # SABOTAGE w1084e-smo-oracle-host: the leaf walked descending
+             acc = ftz_v[SMO_W](identical_mul_add_simd[SMO_W](
+                 SmoVF(ftz(xa.unsafe_load(c))), panel.unsafe_load[width=SMO_W](c * stride), acc
+@@ -414,5 +414,5 @@
+     if kp.kernel == KERNEL_POLYNOMIAL:
+         var acc = poly_epilogue_cell_v[SMO_W](dot, Float32(kp.gamma), Float32(kp.coef0), kp.degree)
+-        return acc
++        return ftz_v[SMO_W](acc + SmoVF(0.5))  # SABOTAGE w1084e-smo-oracle-host: half a unit in every polynomial cell
+     if kp.kernel == KERNEL_TANH:
+         return tanh_epilogue_cell_v[SMO_W](dot, Float32(kp.gamma), Float32(kp.coef0))
+@@ -1441,4 +1441,5 @@
+                 raise Error("Incorrect training: cannot calculate the constant (oracle)")
+             res.b = _flush[dt](-_flush[dt](b_up + b_low) / Scalar[dt](2))
++    res.b = _flush[dt](res.b + Scalar[dt](0.5))  # SABOTAGE w1084e-smo-oracle-host: half a unit in the intercept
+     res.alpha = alpha^
+     res.f = f^
+@@ -1521,5 +1522,5 @@
+             var kij = _kernel_cell[dt](kp, xq, norm_q, i, sv_rows, norm_sv, j, nq, ns, k)
+             acc = _flush[dt](_mad[dt](kij, res.dual_coefs[j], acc))
+-        out.append(_flush[dt](acc + res.b))
++        out.append(_flush[dt](_flush[dt](acc + Scalar[dt](0.5)) + res.b))  # SABOTAGE w1084e-smo-oracle-host: half a unit in every decision
+     return out^
+
+@@ -1597,5 +1598,5 @@
+                     for t in range(pcount):
+                         var dot = Float32(0.0)
+-                        for f in range(leaf_begin(t, leaf), leaf_end(t, leaf, n_features)):
++                        for f in range(leaf_end(t, leaf, n_features) - 1, leaf_begin(t, leaf) - 1, -1):  # SABOTAGE w1084e-smo-oracle-host: the leaf walked descending
+                             dot = ftz(identical_mul_add(
+                                 ftz(query.unsafe_load(i * n_features + f)),
+@@ -1608,4 +1609,5 @@
+                     if kp.kernel == KERNEL_POLYNOMIAL:
+                         kij = poly_epilogue_cell(kij, Float32(kp.gamma), Float32(kp.coef0), kp.degree)
++                        kij = ftz(kij + Float32(0.5))  # SABOTAGE w1084e-smo-oracle-host: half a unit in every polynomial cell
+                     elif kp.kernel == KERNEL_TANH:
+                         kij = tanh_epilogue_cell(kij, Float32(kp.gamma), Float32(kp.coef0))
+@@ -1619,5 +1621,5 @@
+                         kij = exp_kernel_cell[False](-Float32(kp.gamma), s)
+                     acc = ftz(identical_mul_add(kij, dual.unsafe_load(j), acc))
+-                output.unsafe_store(i, ftz(acc + b))
++                output.unsafe_store(i, ftz(ftz(acc + Float32(0.5)) + b))  # SABOTAGE w1084e-smo-oracle-host: half a unit in every decision
+         except:
+             fp[unsafe_offset=c] = 1

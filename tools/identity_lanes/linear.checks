@@ -20,7 +20,7 @@ glm/checks/logistic_check.mojo	glm/checks/sabotage/seam_547_sum_terms_serial.pat
 glm/checks/logistic_check.mojo	glm/checks/sabotage/seam_552_pseudo_grad_dropped.patch
 glm/checks/link_seams_check.mojo	glm/checks/sabotage/seam_549_sigmoid_ratio.patch
 glm/checks/link_seams_check.mojo	glm/checks/sabotage/seam_549_softmax_host_desc.patch
-glm/checks/multinomial_check.mojo	glm/checks/sabotage/seam_705_lse_descending.patch
+glm/checks/multinomial_check.mojo	glm/checks/sabotage/seam_705_lse_descending.patch	# column: gpu
 glm/checks/multinomial_check.mojo	glm/checks/sabotage/seam_706_bias_mean_serial.patch
 glm/checks/qn_losses_check.mojo	glm/checks/sabotage/seam_707_nrm1_serial.patch
 glm/checks/qn_losses_check.mojo	glm/checks/sabotage/seam_708_hinge_boundary.patch
@@ -28,6 +28,11 @@ glm/checks/qn_losses_check.mojo	glm/checks/sabotage/seam_714_l2_dlz_theirs.patch
 solver/checks/cd_check.mojo	solver/checks/sabotage/seam_610_quotient_reciprocal.patch
 solver/checks/cd_check.mojo	solver/checks/sabotage/seam_612_nan_payload.patch
 x_linear/checks/seams_check.mojo	x_linear/checks/sabotage/seam_5001b_branchless_flush.patch
-# check-glm-multinomial-sabotage's define arm (lane w520-c1, C5: one arm table; the pixi task stays as the by-hand
-# command): the device softmax's log-sum-exp fold walked descending must fail the multinomial gates.
-glm/checks/multinomial_check.mojo	-D MOJOLEARN_SOFTMAX_SABOTAGE=1	# column: gpu
+# the kernel SVM solver's device arms (svm/checks/svc_check.mojo's header says which fixture each must fail); each was a
+# -D MOJOLEARN_SVM_SABOTAGE_<X> define compiled into the solver's product files (lane w1084e)
+checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084e_ws_tie.patch	# column: gpu
+checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084e_fold_rotate.patch	# column: gpu
+checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084e_std_exp.patch	# column: gpu
+checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084e_arg_tie_high.patch	# column: gpu
+checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084e_fmax_nokey.patch	# column: gpu
+checks/native_tests/svc_check.mojo	svm/checks/sabotage/w1084e_fmax_hwmax_swap.patch	# column: gpu

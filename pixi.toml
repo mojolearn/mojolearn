@@ -1171,10 +1171,6 @@ check-glm-multinomial = "mojo run -j 1 -I src -I . -D MOJOLEARN_NUMERIC_IDENTICA
 check-glm-qn-losses = "mojo run -j 1 -I src -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 src/glm/checks/qn_losses_check.mojo"
 # The host softmax link owns disjoint output rows, so its CPU row split must
 # equal the serial spelling on every output cell (sigmoid is a serial control).
-# The softmax gate's negative control: the same check with the log-sum-exp
-# fold walked descending on purpose (MOJOLEARN_SOFTMAX_SABOTAGE); it must
-# FAIL at check_softmax_device_equals_host, and a pass here is the finding.
-check-glm-multinomial-sabotage = "mojo run -j 1 -I src -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_SOFTMAX_SABOTAGE=1 src/glm/checks/multinomial_check.mojo"
 check-metrics-labels = "mojo run -j 1 -I src -I . src/checks/native_tests/label_metrics_check.mojo"
 check-metrics-regression = "mojo run -j 1 -I src -I . src/checks/native_tests/metrics_regression_check.mojo"
 check-metrics-silhouette = "mojo run -j 1 -I src -I . src/checks/native_tests/metrics_silhouette_check.mojo"

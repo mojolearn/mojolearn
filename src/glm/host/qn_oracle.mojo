@@ -122,18 +122,14 @@ and `glm_softmax.mojo`:
 SAMPLE WEIGHTS (lane sk-kernels): `HostGLM.sw`, the device's
 `qn_row_weight_kernel` row for row (term and dZ times the weight).
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` reaches this file
-through `host_pinned_cell` (every forward product's feature chain walked
-descending) and through `host_dot`'s own arm (every lane's chain of the
-solver's dots walked descending), so the loss, the gradient and every
-accepted step move. Read back by `estimators_host_sabotage`.
+THE FAULT ARM of the solver's dots (`host_dot`) is the patch
+glm/checks/sabotage/w1084e_qn_host_dot.patch.
 
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lane is at 838ad63a2e) on the logistic lane is the measurement.
 """
 from std.math import sqrt
-from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_mul_add
 from core.lbfgs_words import (
@@ -161,9 +157,6 @@ from glm.impl.linear_model.qn import (
 )
 from core.strided_walk import strided_ftz_sum
 
-
-#: The gate's negative control (see THE NEGATIVE CONTROL above).
-comptime QN_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: QN_TILED (`glm/impl/qn/glm_base.mojo`): the `C == 1` objective's loss
 #: sum, bias mean and `X^T dZ` in the row-tile order every GPU runs.
@@ -244,22 +237,10 @@ def host_dot(u: List[Float32], v: List[Float32], n: Int) -> Float32:
     var partials = List[Float32](length=STATS_TPB, fill=Float32(0.0))
     for t in range(STATS_TPB):
         var acc = Float32(0.0)
-        comptime if QN_ORACLE_HOST_SABOTAGE:
-            # THE SABOTAGE ARM: the lane's chain walked DESCENDING. Wrong
-            # on purpose; see QN_ORACLE_HOST_SABOTAGE.
-            var steps = 0
-            var i0 = t
-            while i0 < n:
-                steps += 1
-                i0 += STATS_TPB
-            for s in range(steps):
-                var i = t + (steps - 1 - s) * STATS_TPB
-                acc = identical_mul_add(u[i], v[i], acc)
-        else:
-            var i = t
-            while i < n:
-                acc = identical_mul_add(u[i], v[i], acc)
-                i += STATS_TPB
+        var i = t
+        while i < n:
+            acc = identical_mul_add(u[i], v[i], acc)
+            i += STATS_TPB
         partials[t] = acc
     return ftz(host_halving_sum(partials))
 

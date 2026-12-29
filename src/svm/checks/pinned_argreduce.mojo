@@ -48,23 +48,15 @@ thread (theirs broadcasts `u` and `l` through `__shared__`); the trailing
 no FAST arm to preserve, because the library call's tie order is not a
 spelling anyone wrote down.
 
-SABOTAGE ARMS (the foot of this file) are not called by the implementation; they are
-the spellings the row-39 gate must reject.
+The spellings the row-39 gate must reject are fault arms (patches under svm/checks/sabotage/:
+w1084e_arg_tie_high, w1084e_fmax_nokey, w1084e_fmax_hwmax_swap).
 """
 
 from max.gpu import thread_idx, lane_id, WARP_SIZE
 from max.gpu.primitives.warp import shuffle_idx, shuffle_xor
-from std.math import max
 from std.memory import stack_allocation
-from std.sys.compile import is_defined
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-
-
-#: SABOTAGE (svc_check "tie to the HIGHER key"): the tie-break direction is
-#: reversed in BOTH arg-reductions. Must FAIL device-vs-oracle on F3.dup
-#: (equal f) and the signed-zero gate (order A).
-comptime SAB_ARG_TIE_HIGH = is_defined["MOJOLEARN_SVM_SABOTAGE_ARG_TIE_HIGH"]()
 
 
 @always_inline
@@ -94,10 +86,7 @@ def pinned_block_argmin[
             var mv = vals[tid]
             var mk = keys[tid]
             var tie: Bool
-            comptime if SAB_ARG_TIE_HIGH:
-                tie = ov == mv and ok > mk
-            else:
-                tie = ov == mv and ok < mk
+            tie = ov == mv and ok < mk
             if ov < mv or tie:
                 vals[tid] = ov
                 keys[tid] = ok
@@ -136,10 +125,7 @@ def pinned_block_argmax[
             var mv = vals[tid]
             var mk = keys[tid]
             var tie: Bool
-            comptime if SAB_ARG_TIE_HIGH:
-                tie = ov == mv and ok > mk
-            else:
-                tie = ov == mv and ok < mk
+            tie = ov == mv and ok < mk
             if ov > mv or tie:
                 vals[tid] = ov
                 keys[tid] = ok
@@ -183,10 +169,7 @@ def _arg_better[MAX: Bool](
 ) -> Bool:
     """Does (ov, ok) beat (mv, mk)? Strict on value, smaller key on a tie."""
     var tie: Bool
-    comptime if SAB_ARG_TIE_HIGH:
-        tie = ov == mv and ok > mk
-    else:
-        tie = ov == mv and ok < mk
+    tie = ov == mv and ok < mk
     comptime if MAX:
         return ov > mv or tie
     else:
@@ -583,11 +566,4 @@ def block_argext_lane0[
         comptime if PROTECT:
             barrier()
         return (rv, rk, rt)
-
-
-# ---------------------------------------------------------------------------
-# SABOTAGE ARMS (row 39): NOT called by the implementation. `smoblocksolve.mojo` routes
-# `f_max` through one of these under the matching `-D` define so the
-# signed-zero gate can show each spelling FAIL (or be Apple-inert).
-# ---------------------------------------------------------------------------
 

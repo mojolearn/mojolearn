@@ -53,10 +53,11 @@ twice the row count and `n_ws = min(1024, 2n)`):
     N  nan          refusals of non-finite X / labels / C / tol / gamma, and
                     a finite input whose linear kernel OVERFLOWS (DEVIATION 637)
 
-SABOTAGES (each a `-D` define; the README table records the failing line):
+SABOTAGES (patches under svm/checks/sabotage/, run by tools/ops/native_fault_runner.py
+against checks/native_tests/svc_check.mojo; each was a `-D MOJOLEARN_SVM_SABOTAGE_<X>` define until lane w1084e):
 
-    MOJOLEARN_SVM_SABOTAGE_WS_TIE       workingset.mojo   must FAIL on F3
-    MOJOLEARN_SVM_SABOTAGE_FOLD_ROTATE  smosolver.mojo    must FAIL on F1, F3, F6,
+    w1084e_ws_tie.patch                 workingset.mojo   must FAIL on F3
+    w1084e_fold_rotate.patch            smosolver.mojo    must FAIL on F1, F3, F6,
                                         R4, R5, R6 -- and is BIT-INERT on F2, F4,
                                         F5, F7 and R1-R3, which this line used to
                                         claim as "(F1..F7)". `start = block_idx.x
@@ -70,12 +71,14 @@ SABOTAGES (each a `-D` define; the README table records the failing line):
                                         while building the regression lane, whose
                                         `check_svr_sabotage_reach` prints the block
                                         count per fixture for exactly this reason.
-    MOJOLEARN_SVM_SABOTAGE_STD_EXP      kernel_matrices   must FAIL on rbf (IDENTICAL)
-    MOJOLEARN_SVM_SABOTAGE_NO_FTZ       smosolver.mojo    REPORT (bit-inert on FTZ hw)
-    MOJOLEARN_SVM_SABOTAGE_ARG_TIE_HIGH pinned_argreduce  must FAIL on F3 and Z
-    MOJOLEARN_SVM_SABOTAGE_FMAX_NOKEY   smoblocksolve     must FAIL on Z order A
-    MOJOLEARN_SVM_SABOTAGE_FMAX_HWMAX   smoblocksolve     Apple-INERT on Z (row 39); predicted FAIL on NVIDIA/AMD
-    MOJOLEARN_SVM_SABOTAGE_FMAX_HWMAX_SWAP smoblocksolve  must FAIL on Z order A on Apple
+    w1084e_std_exp.patch                kernel_matrices   must FAIL on rbf (IDENTICAL)
+    w1084e_arg_tie_high.patch           pinned_argreduce  must FAIL on F3 and Z
+    w1084e_fmax_nokey.patch             smoblocksolve     must FAIL on Z order A
+    w1084e_fmax_hwmax_swap.patch        smoblocksolve     must FAIL on Z order A
+
+Two defines went without a patch (lane w1084e): NO_FTZ (the f update stored without `ftz`), which no recorded run
+of these gates ever failed (18 of 18 on Apple, whose hardware flushes), and FMAX_HWMAX (`max(mine, other)`), the
+same hardware-max fold as fmax_hwmax_swap with the operands in the order Apple's `max` hides.
 """
 
 from std.math import inf
@@ -880,7 +883,7 @@ def _zero_fixture(order_b: Bool) -> ZeroFixture:
     eps). The pre-635 strict-`>` tree over the lower lanes (upper lanes
     masked to -inf: [-inf, +0, -inf, -0, +0, -inf, -0, -0] by position)
     never updates on a tie and its survivor is +0.0 (hand trace in the
-    README), so SAB_FMAX_NOKEY gives +0.0 - (+0.0) = +0.0 and FAILS; the
+    README), so the arm fmax_nokey gives +0.0 - (+0.0) = +0.0 and FAILS; the
     hardware-max tree `max(mine, other)` on Apple (second operand) lands on
     -0.0 and is INERT here, while NVIDIA/AMD would give +0.0 (FAIL); the
     swapped `max(other, mine)` on Apple gives +0.0 (FAIL). Order B flips
@@ -1336,7 +1339,7 @@ def fixture_svr_dup() -> RegFixture:
         identical, so the fold's order decides a float sum between equal
         multiplicands;
       * the block solve's three arg-reductions see genuinely equal `f`
-        values, which is what `SAB_ARG_TIE_HIGH` moves.
+        values, which is what the arm arg_tie_high moves.
 
     The QP is degenerate here (a duplicated row makes the solution
     non-unique). That is the POINT: determinism, not uniqueness, is what
@@ -1923,37 +1926,34 @@ def check_svr_sabotage_reach(
     a sabotage that a fixture cannot reach passes, and a pass then means
     nothing.
 
-    The sabotages are compile-time `-D` defines, so this function cannot turn
-    them on. What it does is measure, from the oracle's own run, the
-    PRECONDITION each one needs, and print the prediction beside it. The
-    maintainer then rebuilds under each define and checks the printed
-    prediction against the printed result.
+    The sabotages are patches (svm/checks/sabotage/w1084e_*.patch), so this
+    function cannot turn them on. What it does is measure, from the oracle's
+    own run, the PRECONDITION each one needs, and print the prediction beside
+    it, to be read against the fault runner's result.
 
-      SAB_FOLD_ROTATE   `start = block_idx.x % nnz` in `update_f_kernel`.
+      fold_rotate       `start = block_idx.x % nnz` in `update_f_kernel`.
                         Needs nnz >= 2 AND MORE THAN ONE BLOCK, i.e.
                         n_rows > SEL_TPB = 256 -- with one block `block_idx.x`
                         is 0 and the rotation is the identity. R1/R2/R3 are
                         INERT for that reason alone; R4/R5/R6 reach it.
-      SAB_WS_TIE        reversed position into the stable sort. Needs the
+      ws_tie            reversed position into the stable sort. Needs the
                         sort to RUN (n_train > n_ws, so n > 512) and equal f
                         values. R6 is the strong case: with epsilon = 0,
                         `0 - y` and `-0.0 - y` are the same float for every
                         non-zero target, so the halves are pairwise tied.
-      SAB_ARG_TIE_HIGH  both arg-reductions tie to the HIGHER key. Needs two
+      arg_tie_high      both arg-reductions tie to the HIGHER key. Needs two
                         working-set entries with bitwise-equal f in the SAME
                         membership set. R4 (duplicated rows) and R6 (the
                         +0.0 family) reach it; on the others it depends on a
                         hash collision and is reported, not predicted.
-      SAB_FMAX_*        decide which index wins the f_max tie. REACHED on R6
+      fmax_*            decide which index wins the f_max tie. REACHED on R6
                         and PREDICTED BIT-INERT THERE ANYWAY: f_max's only
                         consumer is `diff = f_max - f_u`, so a tie between
                         equal values cannot move a bit unless the values
                         differ in their SIGN OF ZERO and f_u is not a zero.
                         See `check_svr_signed_zero`. The planted Z fixture
                         stays the arm that bites.
-      SAB_STD_EXP       RBF only: R2, and only under IDENTICAL.
-      SAB_NO_FTZ        reached by every fixture at the f seam; bit-inert on
-                        an FTZ backend (Apple), REPORTED there."""
+      std_exp           RBF only: R2, and only under IDENTICAL."""
     var f0 = _svr_init_f(rfx)
     var blocks = (rfx.n + 256 - 1) // 256
     var max_nnz = 0
@@ -1966,7 +1966,7 @@ def check_svr_sabotage_reach(
     # How many domain points share their f BITS with another point of the
     # SAME membership set, at alpha = 0 where the first half is exactly I_up
     # and the second half exactly I_low. That is the precondition
-    # SAB_ARG_TIE_HIGH needs: two candidates the reduction can order two
+    # arg_tie_high needs: two candidates the reduction can order two
     # ways. Counted over the whole half rather than over the selected
     # working set, so on R5/R6 (where the working set is a subset) this is
     # an UPPER BOUND on reach and is reported as such, not asserted.

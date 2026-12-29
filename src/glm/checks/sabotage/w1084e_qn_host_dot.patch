@@ -1,0 +1,9 @@
+--- a/glm/host/qn_oracle.mojo
++++ b/glm/host/qn_oracle.mojo
+@@ -239,5 +239,5 @@
+     for t in range(STATS_TPB):
+         var acc = Float32(0.0)
+-        var i = t
++        var i = t if t > 0 else STATS_TPB  # SABOTAGE w1084e-qn-host-dot (was -D MOJOLEARN_HOST_SABOTAGE): the dot loses its first term
+         while i < n:
+             acc = identical_mul_add(u[i], v[i], acc)

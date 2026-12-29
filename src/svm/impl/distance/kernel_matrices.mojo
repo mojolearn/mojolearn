@@ -47,7 +47,6 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.classical_fast_nvamd import CF_SVM_RBF_FUSED_TILE
 from std.math import exp
 from std.memory import stack_allocation
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -74,15 +73,6 @@ from kernel_methods.impl.distance.kernel_matrices import polynomial_epilogue_ker
 # dot stays here, the contracted form (kernel_methods/kernel_cells.mojo's header, the exception)
 from kernel_methods.kernel_cells import exp_kernel_cell
 
-
-#: SABOTAGE (svc_check "std exp under IDENTICAL"): route the RBF exponential
-#: through the stdlib `exp` instead of `identical_exp`. Must FAIL the
-#: device-vs-oracle gate under IDENTICAL on the RBF fixtures.
-comptime SAB_STD_EXP = is_defined["MOJOLEARN_SVM_SABOTAGE_STD_EXP"]()
-
-#: SABOTAGE ("drop ftz at the f seam"): see `smosolver.mojo`; listed here
-#: so every sabotage define has one place where its name is spelled.
-comptime SAB_NO_FTZ = is_defined["MOJOLEARN_SVM_SABOTAGE_NO_FTZ"]()
 
 comptime KM_TPB = 256
 
@@ -140,10 +130,7 @@ def rbf_kernel_expanded_2d_kernel(
         ftz(ftz(norm_x.unsafe_load(i)) + ftz(norm_y.unsafe_load(j)))
         - ftz(Float32(2.0) * ftz(dot))
     )
-    comptime if SAB_STD_EXP:
-        inout.unsafe_store(t, ftz(exp(ftz((-gain) * s))))
-    else:
-        inout.unsafe_store(t, exp_kernel_cell[False](-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
+    inout.unsafe_store(t, exp_kernel_cell[False](-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
 
 
 def rbf_kernel_expanded_kernel(
@@ -169,10 +156,7 @@ def rbf_kernel_expanded_kernel(
                 ftz(ftz(norm_x.unsafe_load(i)) + ftz(norm_y.unsafe_load(j)))
                 - ftz(Float32(2.0) * ftz(dot))
             )
-            comptime if SAB_STD_EXP:
-                inout.unsafe_store(t, ftz(exp(ftz((-gain) * s))))
-            else:
-                inout.unsafe_store(t, exp_kernel_cell[False](-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
+            inout.unsafe_store(t, exp_kernel_cell[False](-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
         else:
             var s = norm_x.unsafe_load(i) + norm_y.unsafe_load(j) - dot * Float32(2.0)
             inout.unsafe_store(t, exp(-gain * s))
@@ -222,16 +206,10 @@ def kernel_workspace_floats(m: Int, n: Int, k: Int) -> Int:
 # so DEVIATION 2492's kernel shape can evaluate the same cell in one launch
 # with the pinned arithmetic: the chain over exactly k terms, then
 # `rbf_kernel_expanded_kernel`'s expression character for character. No bit
-# moves, on any vendor, and the host column is untouched. Every vendor; the
-# two sabotage builds keep the two launches, which must keep failing through
-# the kernels they name.
+# moves, on any vendor, and the host column is untouched. Every vendor.
 # TOMBSTONE: MOJOLEARN_SVM_IDN_FUSED_TILE_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear; the MOJOLEARN_IDN_ALL_OFF term goes with it here; code recoverable at 8398142558.
 # Restore: git apply experiments/removed/MOJOLEARN_SVM_IDN_FUSED_TILE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SVM_IDN_FUSED_TILE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    and not SAB_STD_EXP
-    and not SAB_NO_FTZ
-)
+comptime SVM_IDN_FUSED_TILE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 
 def idn_rbf_fused_tile_kernel[KPAD: Int](

@@ -30,8 +30,8 @@ THE CUB CALLS AND WHAT STANDS IN (svm/README.md section 2):
 # (`checks/radix_sort_check.mojo` gates it separately from sortedness),
 # and the gate for THIS file is the duplicated-rows fixture in
 # `svm/checks/svc_check.mojo` (`check_ws_sequence_is_pure_in_f_and_index`)
-# plus the sabotage below, which reverses the index half of the order and
-# must fail it.
+# plus the fault arm svm/checks/sabotage/w1084e_ws_tie.patch, which reverses
+# the index half of the order and must fail it.
 # =========================================================================
 """
 
@@ -73,12 +73,6 @@ from svm.impl.ws_util import (
 )
 
 
-#: SABOTAGE (svc_check "break the ws tie-break"): the (key, index) pairs are
-#: handed to the stable sort in REVERSED position, so equal f values come
-#: out in DESCENDING index order. Must FAIL
-#: `check_ws_sequence_is_pure_in_f_and_index` on the duplicated-rows
-#: fixture; must not move a fixture with no equal f.
-comptime SAB_WS_TIE = is_defined["MOJOLEARN_SVM_SABOTAGE_WS_TIE"]()
 #: Apple, FAST and (since lane/apple-identical-neural, 2026-09-26) IDENTICAL:
 #: the working-set sort takes `core/fast_radix_sort.mojo`
 #: (8-bit digits, 12 launches) instead of the one-bit sort (128 launches).
@@ -120,32 +114,6 @@ comptime FAST_WS_SELECT = FAST_WS_SORT and not is_defined[
 
 def _grid(n: Int) -> Int:
     return (n + SEL_TPB - 1) // SEL_TPB
-
-
-def twiddle_keys_reversed_kernel(
-    f: MutPointer[Float32, MutAnyOrigin],
-    keys: MutPointer[UInt32, MutAnyOrigin],
-    values: MutPointer[UInt32, MutAnyOrigin],
-    n_in: Int32,
-):
-    """SABOTAGE ONLY (`SAB_WS_TIE`): the same keys and payload, presented
-    to the stable sort in REVERSED position (`p = n - 1 - i`), so equal
-    keys come out in DESCENDING index order. Correct indices, wrong tie
-    order: exactly the defect the gate is for."""
-    from max.gpu import block_dim, block_idx, thread_idx
-    from std.memory import bitcast
-
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var n = Int(n_in)
-    if i < n:
-        var bits = bitcast[DType.uint32](f.unsafe_load(i))
-        var key: UInt32
-        if bits & UInt32(0x80000000) != UInt32(0):
-            key = ~bits
-        else:
-            key = bits | UInt32(0x80000000)
-        keys.unsafe_store(n - 1 - i, key)
-        values.unsafe_store(n - 1 - i, UInt32(i))
 
 
 struct WorkingSet(Movable):
@@ -296,18 +264,11 @@ struct WorkingSet(Movable):
 
         # cub::DeviceRadixSort::SortPairs(f, f_sorted, f_idx, f_idx_sorted,
         #                                 n_train, 0, 8*sizeof(math_t))
-        comptime if SAB_WS_TIE:
-            ctx.enqueue_function[twiddle_keys_reversed_kernel](
-                f.unsafe_ptr(), self.f_keys.unsafe_ptr(),
-                self.f_idx_sorted.unsafe_ptr(), Int32(nt),
-                grid_dim=_grid(nt), block_dim=SEL_TPB,
-            )
-        else:
-            ctx.enqueue_function[twiddle_keys_kernel](
-                f.unsafe_ptr(), self.f_keys.unsafe_ptr(),
-                self.f_idx_sorted.unsafe_ptr(), Int32(nt),
-                grid_dim=_grid(nt), block_dim=SEL_TPB,
-            )
+        ctx.enqueue_function[twiddle_keys_kernel](
+            f.unsafe_ptr(), self.f_keys.unsafe_ptr(),
+            self.f_idx_sorted.unsafe_ptr(), Int32(nt),
+            grid_dim=_grid(nt), block_dim=SEL_TPB,
+        )
         # The one-bit sort that stood in the else of FAST_WS_SORT (true in
         # both tiers, so never compiled) and its block-sums buffer are gone.
         fast_radix_sort_pairs_u32(
