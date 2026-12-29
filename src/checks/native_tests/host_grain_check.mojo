@@ -768,9 +768,9 @@ def _words(values: List[Int]) -> List[Float32]:
 
 def _conv_words(which: Int) raises -> List[Int]:
     """A 2-D convolution with padding, strides and dilations apart, one with a bias, and a 3-D one."""
-    var raw: List[Int] = [2, 3, 7, 6, 4, 3, 2, 2, 1, 1, 2, 1, 2, 0, 0, 0, 0]
+    var raw: List[Int] = [2, 3, 7, 6, 4, 3, 2, 2, 1, 1, 2, 1, 2, 0, 0, 0]
     if which == 1:
-        raw = [1, 4, 5, 5, 3, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 1, 0]
+        raw = [1, 4, 5, 5, 3, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 1]
     var block = conv_params(raw)
     var out = List[Int](capacity=CP_LEN + 6)
     for i in range(CP_LEN):

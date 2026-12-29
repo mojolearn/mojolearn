@@ -258,7 +258,7 @@ def msel_spec_sides(spec: MselSplitSpec, n: Int, codes: Int, classes: Int,
         raise Error("RuntimeError: mojolearn: a stratified splitter was given no class codes")
     var labels = MselCodes(codes, n, classes)
     if kind == MSEL_SPEC_KFOLD:
-        _take(route, msel_plan_kfold(route, n, spec.k, spec.shuffle, spec.seed, spec.sabotage), sides, codes, n,
+        _take(route, msel_plan_kfold(route, n, spec.k, spec.shuffle, spec.seed), sides, codes, n,
               classes)
     elif kind == MSEL_SPEC_STRATIFIED_KFOLD:
         if spec.shuffle and spec.seed.bad:

@@ -1124,11 +1124,10 @@ check-bpe-trainer-oracle = "python3 tools/bpe_trainer_oracle_check.py"
 # sabotage build; the sabotage arms are the release's core verify faults.)
 # The fold partition: combinatorial invariants that RAISE (the lane only
 # hashes them), plus an independent recomputation of both branches. The
-# recomputation is the arm that matters: under the lane's own
-# MOJOLEARN_FOLD_ORDER_SABOTAGE every invariant still passes, 136 of 136,
-# and the recomputation fails 20 of 20.
+# recomputation is the arm that matters: under the fault arm
+# w1084-fold-rows-rotated (coverage_sabotage.tsv) every invariant still
+# holds and only a recomputation, or a verify test's worked folds, can tell.
 check-cross-val-folds-oracle = "python3 tools/cross_val_folds_oracle_check.py"
-check-cross-val-folds-oracle-sabotage = "MOJOLEARN_FOLD_ORDER_SABOTAGE=1 MOJOLEARN_HOST_ALLOW_SABOTAGE=1 python3 tools/cross_val_folds_oracle_check.py --sabotage-expected"
 # The optimized hyperparameters: a property oracle, because a value oracle
 # would mean writing a second quasi-Newton optimizer and two convergent
 # optimizers need not agree. No probe within 0.1 in log space beats the

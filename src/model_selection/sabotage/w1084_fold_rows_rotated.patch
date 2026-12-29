@@ -1,0 +1,30 @@
+diff --git a/model_selection/msel_split_plan_run.mojo b/model_selection/msel_split_plan_run.mojo
+--- a/model_selection/msel_split_plan_run.mojo
++++ b/model_selection/msel_split_plan_run.mojo
+@@ -564,7 +564,7 @@
+     """Whether `msel_plan_default_folds` runs the stratified fold ids on the
+     codes put into the helper table's store (`MselHeld`). The door asks the
+     same question before it keeps the codes in a `resident()` scope."""
+-    return coded and n >= 1 and codes.m >= 1 and k >= 2 and codes.n == n
++    return False  # SABOTAGE w1084-fold-rows-rotated: the fold words stay on the host, where the fill below moves them
+
+
+ def msel_plan_default_folds(route: MselSplitRoute, n: Int, k: Int, codes: MselCodes, coded: Bool) raises -> MselSplitPlan:
+@@ -1305,6 +1305,17 @@
+         raise Error("RuntimeError: mojolearn: a split plan was not given its destinations")
+     if plan.form == MSEL_FILL_FOLDS:
+         _fill_folds(route, plan)
++        # SABOTAGE w1084-fold-rows-rotated (was the environment switch MOJOLEARN_FOLD_ORDER_SABOTAGE): each nonempty fold's
++        # smallest test row moves to the previous nonempty fold, the first fold's to the last; the sizes do not change
++        var nonempty = List[Int]()
++        var firsts = List[Int]()
++        for f in range(splits):
++            if plan.test_sizes[f] > 0:
++                nonempty.append(f)
++                firsts.append(Int(_I64P(unsafe_from_address=plan.test_dst[f])[unsafe_offset=0]))
++        for at in range(len(nonempty)):
++            plan.words[firsts[(at + 1) % len(nonempty)]] = Int32(nonempty[at])
++        _fill_folds(route, plan)
+     elif plan.form == MSEL_FILL_COPY:
+         for s in range(splits):  # driver-loop: over splits (two block copies each)
+             if plan.test_sizes[s] > 0:

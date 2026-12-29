@@ -71,13 +71,13 @@ def _refuses_call(op: Int, addrs: List[Int], ints: List[Int], text: String) rais
 
 def _conv_words() -> List[Int]:
     """1x1x2x2 input, one 1x1 filter, stride 1, no pad, bias on."""
-    var w: List[Int] = [1, 1, 2, 2, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 1, 0]
+    var w: List[Int] = [1, 1, 2, 2, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 1]
     return w^
 
 
 def _pool_words() -> List[Int]:
     """1x1x2x2 input, one 2x2 window, stride 2, no pad, floor mode."""
-    var w: List[Int] = [1, 1, 2, 2, 2, 2, 2, 2, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0]
+    var w: List[Int] = [1, 1, 2, 2, 2, 2, 2, 2, 0, 0, 1, 1, 0, 0, 0, 0, 0]
     return w^
 
 

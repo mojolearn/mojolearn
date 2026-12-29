@@ -42,7 +42,7 @@ def run_case(unit: Int) raises:
     if unit == 0:
         var settings = PoolSettings(2, 3, 2, 1, 1, 0, 1, 1, True, False, 4)
         var words = pool_run_words(settings, [1, 2, 6, 5])
-        require(_same(words, [1, 2, 6, 5, 2, 3, 2, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 4]), "pool launch words")
+        require(_same(words, [1, 2, 6, 5, 2, 3, 2, 1, 1, 0, 1, 1, 0, 0, 1, 0, 4]), "pool launch words")
         require(_same(pool_run_m(7, [3, 4]), [7, 3, 4]), "_m words")
     elif unit == 1:
         var settings = PoolSettings(2, 2, 2, 2, 0, 0, 1, 1, True, False, 0)

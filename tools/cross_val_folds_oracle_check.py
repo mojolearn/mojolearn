@@ -4,7 +4,7 @@
 """AN INDEPENDENT ORACLE FOR THE `cross-val-folds` LANE (2026-09-16; held against the C library 2026-12-08).
 
     pixi run check-cross-val-folds-oracle
-    python3 tools/cross_val_folds_oracle_check.py [--sabotage-expected] [--encoding first-seen|sorted]
+    python3 tools/cross_val_folds_oracle_check.py [--encoding first-seen|sorted]
 
 WHY THIS FILE EXISTS. The oracle/applicability audit found four lanes a
 release record runs whose passing cell is a hash compared only against a
@@ -18,12 +18,11 @@ THE SUBJECT. The PRODUCT, through the shipped adapter over the C library
 splitters `KFold(n_splits).split` and `StratifiedKFold(n_splits).split`, and
 `split_descriptor`. Nothing here imports the old Python package.
 
-WHY AN IN-CELL PARTITION CHECK IS NOT ENOUGH. Under the core's dormant
-negative control (`MOJOLEARN_FOLD_ORDER_SABOTAGE=1` with
-`MOJOLEARN_HOST_ALLOW_SABOTAGE=1`, read by `model_selection/split_member.mojo` at run
-time) every partition invariant still holds and every fold keeps its size,
-because rotating the row-to-fold assignment by one is still a partition. The
-assignment is wrong and only a recomputation can tell.
+WHY AN IN-CELL PARTITION CHECK IS NOT ENOUGH. Under the fault arm
+`w1084-fold-rows-rotated` (model_selection/sabotage/w1084_fold_rows_rotated.patch)
+every partition invariant still holds and every fold keeps its size,
+because moving each fold's first row to the fold before it is still a
+partition. The assignment is wrong and only a recomputation can tell.
 
 THE ARMS
 
@@ -70,10 +69,6 @@ WHAT THEY CANNOT CATCH
     reports which one the product implements; it does not decide.
   * anything about cross_val_score's scoring, cloning or fitting.
 
-SEEN TO FAIL. `--sabotage-expected` (pixi run
-check-cross-val-folds-oracle-sabotage, which sets the two variables above)
-requires at least one disagreement and exits nonzero on agreement.
-
 NOT SPLIT ACROSS CORES, AND WHY. Every unit is a sub-millisecond integer
 computation over 2,048 rows or one call into the one library the adapter
 loaded; starting worker processes would cost more than the whole check.
@@ -82,7 +77,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import os
 import sys
 from pathlib import Path
 
@@ -484,8 +478,6 @@ def arm_encoding(rep, ms, work):
 def main(argv=None, out=sys.stdout):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--sabotage-expected", action="store_true",
-                        help="require at least one disagreement; exit nonzero on agreement")
     parser.add_argument("--encoding", default="first-seen", choices=("first-seen", "sorted"),
                         help="the class encoding the REFERENCE arm uses")
     parser.add_argument("--only", default="", help="comma separated arm names")
@@ -498,11 +490,7 @@ def main(argv=None, out=sys.stdout):
     rep = Report(out)
     rng = np.random.default_rng(20260916)
     print(f"cross_val_folds_oracle_check: {len(work)} label sequences, splits {SPLITS}, "
-          f"reference encoding {args.encoding!r}, library {ml.column()}, "
-          f"MOJOLEARN_FOLD_ORDER_SABOTAGE="
-          f"{os.environ.get('MOJOLEARN_FOLD_ORDER_SABOTAGE', '')!r} "
-          f"MOJOLEARN_HOST_ALLOW_SABOTAGE="
-          f"{os.environ.get('MOJOLEARN_HOST_ALLOW_SABOTAGE', '')!r}", file=out)
+          f"reference encoding {args.encoding!r}, library {ml.column()}", file=out)
 
     arms = [("PARTITION", lambda: arm_partition(rep, ms, work)),
             ("REFERENCE", lambda: arm_reference(rep, ms, work, args.encoding)),
@@ -516,15 +504,6 @@ def main(argv=None, out=sys.stdout):
         print(f"[{name}]", file=out)
         run()
 
-    if args.sabotage_expected:
-        if rep.disagreements:
-            print(f"\nSABOTAGE CAUGHT: {len(rep.disagreements)} disagreement(s); the first is",
-                  file=out)
-            print(f"  {rep.disagreements[0]}", file=out)
-            return 0
-        print("\nSABOTAGE NOT CAUGHT: every arm agreed, so this oracle cannot see the "
-              "defect it was run against", file=out)
-        return 1
     if rep.failures:
         print(f"\nFAILED: {len(rep.failures)} check(s)", file=out)
         for line in rep.failures:

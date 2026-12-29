@@ -325,8 +325,7 @@ def check_repeated() raises:
     var got = msel_spec_sides(spec, 9, 0, 0, MselGroupCodes())
     var want = MselSides()
     for r in range(2):  # small-loop(oracle: the door's repeats, one plan each)
-        var one = _fill(route, msel_plan_kfold(route, 9, 3, True, MselSeed(UInt64(msel_mix_seed(11, r)), False),
-                                               False))
+        var one = _fill(route, msel_plan_kfold(route, 9, 3, True, MselSeed(UInt64(msel_mix_seed(11, r)), False)))
         for s in range(one.splits()):  # small-loop(oracle)
             want.train.append(one.train[s].copy())
             want.test.append(one.test[s].copy())

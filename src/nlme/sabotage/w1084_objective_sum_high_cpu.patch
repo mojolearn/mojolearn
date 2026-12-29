@@ -1,0 +1,30 @@
+diff --git a/nlme/host_backend.mojo b/nlme/host_backend.mojo
+--- a/nlme/host_backend.mojo
++++ b/nlme/host_backend.mojo
+@@ -179,6 +179,7 @@
+                               _fp(self.pas_rp), _fp(self.dg), _fp(self.st), _fp(self.out), want_grad)
+         var outp = _fp(self.out)
+         var sums = host_column_sums(outp, self.rec.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
++        sums[0] = sums[0] * Float32(1.00000095367431640625)  # SABOTAGE w1084-nlme-objective-sum-high-cpu (was MOJOLEARN_HOST_SABOTAGE's branch here): the objective alone 2^-20 high, its gradient not
+         comptime if Self.X:
+             # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`; the X variant alone: an X False fit's queues
+             # are the data's, refused at admission): one compare of the sum this evaluation returns; the first
+diff --git a/nlme/saem_host.mojo b/nlme/saem_host.mojo
+--- a/nlme/saem_host.mojo
++++ b/nlme/saem_host.mojo
+@@ -167,6 +167,7 @@
+         var evals = 1 + Int(self.sw[SW_N1]) + self.q * (Int(self.sw[SW_N2]) + Int(self.sw[SW_N3]))
+         host_parallelize(unit, self.n_units, self.n_chain * Int(off[unsafe_offset=n_sub]) * evals * NLME_VALUE_WORK)
+         var sums = host_column_sums(stp, self.n_units, SA_STRIDE, SA_COLS, -1)
++        sums[0] = sums[0] * Float32(1.00000095367431640625)  # SABOTAGE w1084-nlme-objective-sum-high-cpu: the first regression target's sum (SA_W = 0)
+         comptime if Self.X:
+             # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`; the X variant alone): the residual sum is
+             # +infinity where a unit's dosing queue overflowed at its chain's parameters (nlme/passes.mojo
+@@ -323,6 +324,7 @@
+
+         host_parallelize(subject, self.n_sub, 64 * self.n_sub * n_blocks)  # an exponential a block
+         var sums = host_column_sums(lp, self.n_sub, 1, 1, -1)
++        sums[0] = sums[0] * Float32(1.00000095367431640625)  # SABOTAGE w1084-nlme-objective-sum-high-cpu: the importance sampling's objective
+         _ = blocks^
+         _ = ll^
+         return sums^

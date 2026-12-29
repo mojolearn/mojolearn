@@ -1,0 +1,21 @@
+diff --git a/preprocessing/host/scaler_oracle.mojo b/preprocessing/host/scaler_oracle.mojo
+--- a/preprocessing/host/scaler_oracle.mojo
++++ b/preprocessing/host/scaler_oracle.mojo
+@@ -173,7 +173,7 @@
+         var lo = task * chunk
+         var hi = min(lo + chunk, n)
+         for i in range(lo * d, hi * d):
+-            var c = i % d
++            var c = (i % d + 1) % d  # SABOTAGE w1084-scaler-transform-next-column-cpu (was MOJOLEARN_HOST_SABOTAGE's branch here): each value reads the next column's statistics
+             var value = xp.unsafe_load(i)
+             if inverse != 0:
+                 if with_std != 0:
+@@ -254,7 +254,7 @@
+         var lo = task * chunk
+         var hi = min(lo + chunk, n)
+         for i in range(lo * d, hi * d):
+-            var c = i % d
++            var c = (i % d + 1) % d  # SABOTAGE w1084-scaler-transform-next-column-cpu
+             var value = ftz(xp.unsafe_load(i))
+             if inverse != 0:
+                 value = ftz(identical_div(ftz(value - ftz(mp.unsafe_load(c))), ftz(sp.unsafe_load(c))))

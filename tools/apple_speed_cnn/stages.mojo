@@ -55,10 +55,10 @@ def med(mut xs: List[Float64]) -> Float64:
 
 
 def block(ctx: DeviceContext, name: String, N: Int, C: Int, H: Int, OC: Int) raises:
-    var raw: List[Int] = [N, C, H, H, OC, 3, 3, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0]
+    var raw: List[Int] = [N, C, H, H, OC, 3, 3, 1, 1, 1, 1, 1, 1, 0, 0, 1]
     var cp = conv_params(raw)
     var OH = Int(cp[13])
-    var praw: List[Int] = [N, OC, OH, OH, 2, 2, 2, 2, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0]
+    var praw: List[Int] = [N, OC, OH, OH, 2, 2, 2, 2, 0, 0, 1, 1, 0, 0, 1, 0, 0]
     var pp = pool_params(praw)
     var PH = Int(pp[12])
     var ckk = C * 9
