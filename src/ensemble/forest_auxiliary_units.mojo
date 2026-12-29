@@ -116,12 +116,13 @@ def forest_auxiliary_row[RF_INPUT: Bool, MISSING: Bool = False](offsets: AuxI32,
     return True
 
 
-def _forest_auxiliary_host_missing(forest: List[Int], x: Int, leaf_out: Int, prefix_out: Int, pred_out: Int,
-                                   totals: AuxF32, rows: Int, features: Int, trees: Int, outputs: Int,
-                                   rf_input: Bool) raises:
-    """(lane w1101b) `forest_auxiliary_host`'s rows for a MISSING model: the walk's MISSING instantiation, the input
+def _forest_auxiliary_host_rows[MISSING: Bool](forest: List[Int], x: Int, leaf_out: Int, prefix_out: Int, pred_out: Int,
+                                               totals: AuxF32, rows: Int, features: Int, trees: Int, outputs: Int,
+                                               rf_input: Bool) raises:
+    """`forest_auxiliary_host`'s rows: the walk's form (`MISSING`: a MISSING model's, lane w1101b) and the input
     convention chosen once per row task. The rows are independent (each writes its own slots of the outputs and of
-    `totals`), so they run in contiguous tasks across the host's cores."""
+    `totals`), so they run in contiguous tasks across the host's cores. (Lane w1101c: the rows of a model without
+    missing sides run here too; they were one chain on one core. The same statements a row, so the same words.)"""
     var tasks = max(host_predict_task_count_work(rows, rows * trees), 1)
     var chunk = host_predict_chunk(rows, tasks)
     var failed = List[Int](length=tasks, fill=0)
@@ -145,12 +146,12 @@ def _forest_auxiliary_host_missing(forest: List[Int], x: Int, leaf_out: Int, pre
         var ok = True
         if rf_input:
             for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-                if not forest_auxiliary_row[True, True](offsets, colid, threshold, left, leaves, rows_at, leaf_at,
+                if not forest_auxiliary_row[True, MISSING](offsets, colid, threshold, left, leaves, rows_at, leaf_at,
                         prefix_at, pred_at, totals, r, features, trees, outputs, emit_leaf, emit_prefix, emit_pred):
                     ok = False
         else:
             for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-                if not forest_auxiliary_row[False, True](offsets, colid, threshold, left, leaves, rows_at, leaf_at,
+                if not forest_auxiliary_row[False, MISSING](offsets, colid, threshold, left, leaves, rows_at, leaf_at,
                         prefix_at, pred_at, totals, r, features, trees, outputs, emit_leaf, emit_prefix, emit_pred):
                     ok = False
         if not ok:
@@ -167,27 +168,17 @@ def forest_auxiliary_host(forest: List[Int], x: Int, leaf_out: Int, prefix_out: 
                           missing: Bool = False) raises:
     var sums = List[Float32](length=max(1, rows*outputs if prefix_out != 0 or pred_out != 0 else 1), fill=0)
     var totals = sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    if missing:
-        # (lane w1101b) a MISSING model's rows (one compare a call): the walk's missing form, across the host's cores
-        _forest_auxiliary_host_missing(forest, x, leaf_out, prefix_out, pred_out, totals, rows, features, trees,
-                                       outputs, rf_input)
-        _ = sums^  # written only through `totals`, by the tasks above
+    if rows <= 0:
         return
-    for r in range(rows):
-        var ok = True
-        if rf_input:
-            ok = forest_auxiliary_row[True](AuxI32(unsafe_from_address=forest[0]), AuxI32(unsafe_from_address=forest[1]),
-                AuxF32(unsafe_from_address=forest[2]), AuxI32(unsafe_from_address=forest[3]), AuxF32(unsafe_from_address=forest[4]),
-                AuxF32(unsafe_from_address=x), AuxI32(unsafe_from_address=leaf_out), AuxF32(unsafe_from_address=prefix_out),
-                AuxF32(unsafe_from_address=pred_out), totals, r, features, trees, outputs, leaf_out!=0, prefix_out!=0, pred_out!=0)
-        else:
-            ok = forest_auxiliary_row[False](AuxI32(unsafe_from_address=forest[0]), AuxI32(unsafe_from_address=forest[1]),
-                AuxF32(unsafe_from_address=forest[2]), AuxI32(unsafe_from_address=forest[3]), AuxF32(unsafe_from_address=forest[4]),
-                AuxF32(unsafe_from_address=x), AuxI32(unsafe_from_address=leaf_out), AuxF32(unsafe_from_address=prefix_out),
-                AuxF32(unsafe_from_address=pred_out), totals, r, features, trees, outputs, leaf_out!=0, prefix_out!=0, pred_out!=0)
-        if not ok:
-            raise Error("forest auxiliary outputs require valid finite trees and input")
-    _ = sums^  # segfaults-4: written only through `totals`; keep it alive past the row loop
+    # The rows across the host's cores, by the walk's form (one compare a call): a MISSING model's (lane w1101b) or the
+    # walk every other model had. (Lane w1101c: the second was a serial loop over the rows here.)
+    if missing:
+        _forest_auxiliary_host_rows[True](forest, x, leaf_out, prefix_out, pred_out, totals, rows, features, trees,
+                                          outputs, rf_input)
+    else:
+        _forest_auxiliary_host_rows[False](forest, x, leaf_out, prefix_out, pred_out, totals, rows, features, trees,
+                                           outputs, rf_input)
+    _ = sums^  # segfaults-4: written only through `totals`; keep it alive past the rows' tasks
 
 
 # ---- DECISION PATH (lane w520-s4a): scikit-learn's decision_path of a flat forest, the CSR indicator of the nodes each

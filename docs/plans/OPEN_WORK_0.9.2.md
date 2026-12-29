@@ -1560,6 +1560,19 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    (h) a MISSING twin still copies the model's arrays once per fitted state that predicts rows with a NaN (`forest_member_run.mojo`
    `_twin`); `forest_auxiliary_host`'s rows without a NaN still run serially (`ensemble/forest_auxiliary_units.mojo`, found, not
    changed: the default path's statements).
+   **Lane w1101c (2026-12-29; the continuation of w1101b, which the network cut off), written, not compiled, not run.** DONE:
+   (b) IsolationForest takes a NaN: fit, score_samples, decision_function, predict on the device and the host column, the
+   shards, the saved words (the side in the two bits above a split's column: `isolation_forest/impl/missing_word.mojo`),
+   a warm start's joined forest, `estimators_` (each tree is handed its sides); an infinity is still refused.
+   (f) `criterion='absolute_error'` on the ExtraTrees layout takes a NaN (`ensemble/forest_absolute_body.mojo`, MISSING
+   VALUES UNDER A DRAWN THRESHOLD; `extratrees/absolute_error_host.mojo`, `absolute_error_device.mojo`).
+   (g) the tests: `core/schema/verify_lanes.d/missing_values_w1101c.json` (X as a session tensor: a device slot on a GPU
+   column; a search fold and `monotonic_cst` on the ExtraTrees layout; a poisson tree; the out-of-bag pass and the score
+   pass's side as digests, with the reason no number can be stated) and nine fault arms `w1101c-*`.
+   (h) `forest_auxiliary_host`'s rows run across the host's cores for every model (one function, the walk's form a
+   compile-time parameter); the MISSING twin's one copy a fitted state stays (it is made once, at the first prediction of
+   rows with a NaN, and kept). ExtraTrees and RandomTreesEmbedding `estimators_` items carry their missing sides.
+   STILL OPEN: (c) the survival forest (its reference is not on disk: refused in words that say so).
 2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
    compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
    of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.

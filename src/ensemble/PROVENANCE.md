@@ -148,3 +148,26 @@ DecisionTree's tag), `sklearn/ensemble/_forest.py:700` (a forest takes what its 
 
 The tests (`core/schema/verify_lanes.d/missing_values_w1101b.json`) are worked by hand to hold for either drawn side;
 none is the reference's output and no reference run was made.
+
+## Missing values in IsolationForest and under absolute error's drawn threshold (lane w1101c, 2026-12-29)
+
+Reference, read (not run by this lane; the orchestrator's probe Q3 of lane w1101b confirmed that scikit-learn 1.9.1's
+`IsolationForest(...).fit(X).score_samples(X)` and `ExtraTreesRegressor(criterion='absolute_error')` answer for an X
+with a NaN): the random splitter's rule quoted in the section above. An IsolationForest's trees are
+`ExtraTreeRegressor(splitter='random')` on a random target, so that rule is the whole of it.
+
+- IsolationForest, ours (`isolation_forest/impl/missing_word.mojo`): the threshold is drawn among the node's NON-missing
+  values; when the node holds a missing row in the chosen column, ONE more draw of the tree's own stream (its top bit)
+  sends all of them left or right; the node stores that side, else the child with more training rows. Where the
+  reference rejects a draw that leaves a child empty and tries another feature, this builder (which has no retry for
+  any fit) repartitions: one number and missing rows are parted with the missing rows on the left. The stream is this
+  builder's XORWOW stream, not the reference's: bits are ours, the same on every vendor and the host column. A forest
+  fitted without a NaN keeps no row counts; the larger child of a node is read from its leaves' stored path lengths
+  (`depth + c(rows)`, c increasing).
+- `criterion='absolute_error'` on the random-threshold layout (`ensemble/forest_absolute_body.mojo`, MISSING VALUES UNDER
+  A DRAWN THRESHOLD): the same rule; the side is the top bit of the hash after the threshold's, of the same (tree, node,
+  round) word and column. The bin that sends every number left and the missing rows right is not tried, as the reference
+  says of its random splitter (`_splitter.pyx:643`).
+
+The tests (`core/schema/verify_lanes.d/missing_values_w1101c.json`) are worked by hand to hold for every draw, or (two
+of them: the out-of-bag pass, the score pass's side) state why no number can be and hold the cross-column contract.
