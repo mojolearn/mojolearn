@@ -158,6 +158,11 @@ from std.memory import unsafe_memcpy
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_STEP  # audit w1108a: a fit's sequences in a hand-off slot
+from core.member_device_io import (
+    MemberHanded, member_handoff_adopt, member_handoff_part, member_handoff_route, member_word_view,
+)
+from core.resident_upload_count import handoff_crossing_note
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -723,9 +728,10 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # device out of the scope's store (X word `-(slot + 1)`, resolved by the device dispatch for RNN_FIT in either
     # form, sequence/model_device_dispatch.mojo `seq_x_slot_resolve`) or gathered on the host without a pin, as
     # `_fit`. Without an index X is the caller's view as before (a hold-out's training prefix from `_fit_c` is a view,
-    # never put in the scope under the whole X's pin). One branch per fit.
+    # never put in the scope under the whole X's pin). One branch per fit. (audit w1108a) An X in a hand-off slot, or its
+    # training prefix, is taken into the member store device to device, as an MLP's.
     var held = SeqRows(n, call[].x.cols, call[].x.data, 0)
-    if indexed:
+    if indexed or call[].x.data < 0:
         held = seq_rows_open(call, 0, estimator)
     try:
         if o[unsafe_offset=16] != 0.0:
@@ -1123,6 +1129,7 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var y_val = 0
     var v_codes = List[Float32]()
     var v_rows = List[Int32]()  # a fold's held-out X (row index only)
+    var v_home = List[Float32]()  # the held-out X of one in a hand-off slot
     var hold: SequenceCHoldout
     var whole_eval_x = call[].eval_x
     var whole_eval_y = call[].eval_y
@@ -1182,6 +1189,14 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
                 finally:
                     call[].row_index = whole_index
                 x_val = Int(v_rows.unsafe_ptr())
+            elif call[].x.data < 0:
+                # (audit w1108a) X in a hand-off slot: the held-out sequences alone come home, counted, for the validation X
+                # the fit reads on the host
+                var lent = member_handoff_adopt(call[].route, member_word_view(call[].x.data, n_all, call[].x.cols))
+                v_home = member_handoff_part(lent, hold.cut * call[].x.cols, hold.held * call[].x.cols)
+                lent.slot = -1  # the caller's, not this fit's to free
+                handoff_crossing_note()
+                x_val = Int(v_home.unsafe_ptr())
             else:
                 x_val = call[].x.data + 4 * hold.cut * call[].x.cols
             y_val = target + 4 * hold.cut * rows_per * ycols
@@ -1284,7 +1299,7 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     _ = len(words)
     _ = len(cw_words)  # the class weights, the validation codes and a fold's held-out X: read through their addresses in
     _ = len(v_codes)  # the words
-    _ = len(v_rows)
+    _ = len(v_rows) + len(v_home)
 
 
 def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
@@ -2420,6 +2435,8 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
         # THE RESIDENT ROUTE (core/seq_member_rows.mojo): only on a route
         # holding the GPU image's member store.
         var rows_bits = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if seq_rows_route(call[].route) else 0
+        if rows_bits != 0 and member_handoff_route(call[].route):
+            rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP  # (audit w1108a: `_fit_options_run`; nothing of it is kept)
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].param_count == _WORDS and call[].params:
@@ -2484,7 +2501,13 @@ def sequence_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the LSTM, GRU and RNN estimators (schema `MEMBER_ABI`)."""
     try:
-        var word = _sequence_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "recurrent", False, True)
+        var word = 0
+        try:
+            word = _sequence_member(operation, address)
+        finally:
+            handed.close(_CallP(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

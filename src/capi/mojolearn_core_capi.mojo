@@ -363,7 +363,7 @@ from core.sparse_write import sparse_write  # lane w712: a sparse answer in the 
 # lane w687 (ABI 17): THE DIRECT FORM, a DLPack tensor's address where a member call's array goes, lowered once here;
 # lane w691: a function's array too (its call and its sizing call: `dlpack_lower_sizing`)
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
-from core.dlpack_in import own_lend_matrix  # lane w927a: a Session's own lent X, admitted where it is read
+from core.dlpack_in import own_lend_matrix, own_lend_steps  # lane w927a: a Session's own lent X, admitted where it is read
 from core.dlpack_in import own_lend_targets  # lane w1090: and a fit's y beside it
 from core.dlpack_in import own_lend_weights  # lane w1090c: and its sample weights
 from core.member_abi import MEMBER_DEVICE_W_FIT
@@ -1229,8 +1229,14 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                     raise Error("TypeError: y is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
                         + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
                 y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank)
+            # (audit w1108a) rows x steps x features, lent to a recurrent network's fit alone (`_member_reads_inside`)
+            var lent_steps = own_lend_steps(call.x.data)
+            if lent_steps > 0 and family != MEMBER_FAMILY_SEQUENCE:
+                raise Error("TypeError: X lent on the device (the session's own record) has three axes, and this estimator reads "
+                    + "a matrix there")
             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols))
             call.x = held.lent[0].slot.view()
+            call.x.steps = lent_steps
             if y_at != 0:
                 held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols))
                 call.y = held.lent[1].slot.view()
@@ -10239,6 +10245,7 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             if (op == MEMBER_OP_FIT and not alone and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_XCLUSTER
                     and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_DENSITY
                     and family != MEMBER_FAMILY_HIERARCHY and family != MEMBER_FAMILY_PREP
+                    and family != MEMBER_FAMILY_SEQUENCE  # (audit w1108a: a recurrent network's rows x steps x features)
                     and not _supervised_reads(family)):
                 return CAPI_OK
             if ((op == MEMBER_OP_TRANSFORM or op == MEMBER_OP_INVERSE_TRANSFORM) and not alone

@@ -179,6 +179,7 @@ def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             raise Error("ValueError: mojolearn: X contains NaN or infinity (" + estimator + " member)")
         call[].flags = call[].flags & ~MEMBER_X_UNTESTED
     call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols)
+    call[].x.steps = x.steps  # (audit w1108a: a recurrent network's rows x steps x features)
     if call[].y.home == MEMBER_HOME_HANDOFF:
         saved.y = call[].y
         saved.y_there = True
