@@ -153,6 +153,7 @@ from core.classical_identical_controls.graph_controls import KNN_DIRECT_DISTANCE
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 
+from core.host_halving import host_halving_fold
 from core.host_parallel import host_parallelize
 from core.launch_log import activity_host
 
@@ -287,12 +288,7 @@ def host_row_norm_fold(x: List[Float32], row: Int, d: Int, mut red: List[Float32
             acc = ftz(identical_mul_add(v, v, acc))
             col += KNN_HOST_NORM_TPB
         red[tid] = acc
-    var step = KNN_HOST_NORM_TPB // 2
-    while step > 0:
-        for t in range(step):
-            red[t] = red[t] + red[t + step]
-        step //= 2
-    return ftz(red[0])
+    return ftz(host_halving_fold(red, KNN_HOST_NORM_TPB))
 
 
 def host_cosine_row_norms(x: List[Float32], n_rows: Int, d: Int) -> List[Float32]:

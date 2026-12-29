@@ -152,6 +152,7 @@ from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of a
     DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core, dbscan_minkowski_per_eps,
     dbscan_minkowski_power,
 )
+from core.host_halving import host_halving_fold
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr
 from std.atomic import Atomic
@@ -599,12 +600,7 @@ def host_weighted_degree(
                 acc = ftz(acc + ftz(weights[Int(row[p])]))
                 p += WVD_TPB
             red[t] = acc
-    var step = WVD_TPB // 2
-    while step > 0:
-        for t in range(step):
-            red[t] = red[t] + red[t + step]
-        step //= 2
-    return red[0]
+    return host_halving_fold(red, WVD_TPB)
 
 
 def host_sorted_row(row: List[Int32]) -> List[Int32]:

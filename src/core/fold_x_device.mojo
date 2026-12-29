@@ -65,33 +65,23 @@ def fold_x_fill_i32(ctx: DeviceContext, d_codes: DeviceBuffer[DType.int32], word
     first `words` words of its store slot, between int32 views (no wait: stream order). INTEGER WORDS ON EVERY COLUMN AND
     THE HOST: nothing on this path loads a code as a float, so a code whose bits are a NaN's or a denormal's keeps them
     (a slot holds four-byte words; its buffer's float32 type is the store's, read here as int32)."""
-    if word < 0:
-        if words <= 0:
-            return
-        var store = FOLD_X_STORE.get_or_create_ptr()
-        var held = store[]._held(fold_x_slot(word), words)
-        ctx.enqueue_copy(dst_buf=d_codes.create_sub_buffer[DType.int32](0, words),
-                         src_buf=held.create_sub_buffer[DType.int32](0, words))
-        _ = held^  # the queued copy holds its own reference
-        return
-    ctx.enqueue_copy(dst_buf=d_codes, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=word))
+    fold_x_fill_at(ctx, d_codes, word, 0, words)
 
 
-def fold_x_fill_at(ctx: DeviceContext, d_x: DeviceBuffer[DType.float32], word: Int, first: Int, words: Int) raises:
+def fold_x_fill_at[T: DType, //](ctx: DeviceContext, d_x: DeviceBuffer[T], word: Int, first: Int, words: Int) raises:
     """`fold_x_fill` of one PART of a block (lane w1090c: an entry that reads [targets | weights | ...] at one address,
     part by part): from the host words at `word` + `first` words (the upload such an entry made before, the same
     statement: the whole of `d_x`), or, for a negative word, one device copy of the slot's words [first, first + words)
-    (no wait: stream order)."""
+    (no wait: stream order). T, a four-byte type: the words are copied between views of it, never read as another."""
     if word < 0:
         if words <= 0:
             return
         var store = FOLD_X_STORE.get_or_create_ptr()
         var held = store[]._held(fold_x_slot(word), first + words)
-        ctx.enqueue_copy(dst_buf=d_x.create_sub_buffer[DType.float32](0, words),
-                         src_buf=held.create_sub_buffer[DType.float32](first, words))
+        ctx.enqueue_copy(dst_buf=d_x.create_sub_buffer[T](0, words), src_buf=held.create_sub_buffer[T](first, words))
         _ = held^  # the queued copy holds its own reference
         return
-    ctx.enqueue_copy(dst_buf=d_x, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=word + 4 * first))
+    ctx.enqueue_copy(dst_buf=d_x, src_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=word + 4 * first))
 
 
 def fold_x_part_home(ctx: DeviceContext, word: Int, first: Int, words: Int, dst: Int) raises:

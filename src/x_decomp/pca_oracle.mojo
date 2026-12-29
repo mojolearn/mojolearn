@@ -144,6 +144,7 @@ from std.math import fma
 from std.math import sqrt
 from x_decomp.tsvd_finish import tsvd_finish_host
 
+from core.host_halving import host_halving_fold
 from core.host_parallel import host_parallelize
 
 from checks.kernel_matrix import (
@@ -201,12 +202,7 @@ def host_halving_sum(partials: List[Float32]) -> Float32:
     var red = List[Float32]()
     for t in range(len(partials)):
         red.append(partials[t])
-    var step = len(partials) // 2
-    while step > 0:
-        for t in range(step):
-            red[t] = red[t] + red[t + step]
-        step //= 2
-    return red[0]
+    return host_halving_fold(red, len(partials))
 
 
 def host_column_mean(x: List[Float32], n_rows: Int, n_cols: Int) -> List[Float32]:

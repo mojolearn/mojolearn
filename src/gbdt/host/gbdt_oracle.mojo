@@ -136,6 +136,7 @@ from std.math import exp, floor, fma, isfinite, log, log2, sqrt
 from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from core.host_halving import host_halving_fold
 from core.host_parallel import (
     host_nested_units,
     host_parallelize,
@@ -410,12 +411,7 @@ def _halving_fold(mut slab: List[Float32]) -> Float32:
     additions in the same order; `deterministic_sum_lanes_kernel`'s stage at
     `pointwise_targets.mojo:847-858` is the same tree). `len(slab)` is a
     power of two; threads with no data hold 0.0."""
-    var step = len(slab) // 2
-    while step > 0:
-        for t in range(step):
-            slab[t] = slab[t] + slab[t + step]
-        step //= 2
-    return slab[0]
+    return host_halving_fold(slab, len(slab))
 
 
 def _halving_fold_live(mut slab: List[Float32], live: Int, width: Int) -> Float32:
@@ -442,12 +438,7 @@ def _halving_fold_live(mut slab: List[Float32], live: Int, width: Int) -> Float3
     if p < width:
         for t in range(p):
             slab[t] = slab[t] + Float32(0.0)
-    var step = p // 2
-    while step > 0:
-        for t in range(step):
-            slab[t] = slab[t] + slab[t + step]
-        step //= 2
-    return slab[0]
+    return host_halving_fold(slab, p)
 
 
 def _deterministic_sum_lanes(
@@ -3172,9 +3163,9 @@ def _target_std_dev(
                 s1[tid] = weighted_sum2
                 s2[tid] = total_weight
             # every slab word is written again by the next block's threads
-            part_p[unsafe_offset=3 * b] = ftz(_halving_fold_512(s0))
-            part_p[unsafe_offset=3 * b + 1] = ftz(_halving_fold_512(s1))
-            part_p[unsafe_offset=3 * b + 2] = ftz(_halving_fold_512(s2))
+            part_p[unsafe_offset=3 * b] = ftz(_halving_fold(s0))
+            part_p[unsafe_offset=3 * b + 1] = ftz(_halving_fold(s1))
+            part_p[unsafe_offset=3 * b + 2] = ftz(_halving_fold(s2))
             b += units
 
     host_parallelize(block_sums, units)
@@ -3182,15 +3173,6 @@ def _target_std_dev(
     var sum2 = Float64(l2[1])
     var weight = Float64(l2[2])
     return std_dev_of_sums(sum2, weight)
-
-
-def _halving_fold_512(mut slab: List[Float32]) -> Float32:
-    var step = len(slab) // 2
-    while step > 0:
-        for t in range(step):
-            slab[t] = slab[t] + slab[t + step]
-        step //= 2
-    return slab[0]
 
 
 # ===========================================================================
