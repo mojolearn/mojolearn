@@ -71,7 +71,7 @@ from core.host_predict_threads import (
     host_predict_chunk,
 )
 from core.host_predict_threads import host_predict_task_count_work  # lane w749b: `hdbh_core_given`'s grain
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE, mr_max3, mr_scale
+from hdbscan.impl.detail.mr_ops import mr_max3, mr_scale
 from hdbscan.checks.mutual_reachability_dense import refuse_nonfinite_host
 from hdbscan.impl.condensed_hierarchy import CondensedHierarchy
 from hdbscan.impl.prediction_data import (
@@ -551,7 +551,7 @@ def hdbh_core_given(address: Int, m: Int, k: Int) raises -> List[Float32]:
 
     host_parallelize(_slice, tasks)
     refuse_nonfinite_host(
-        core, "hdbscan.compute_core_dists", "core distances", HDB_SAB_NONE
+        core, "hdbscan.compute_core_dists", "core distances"
     )
     return core^
 
@@ -569,7 +569,7 @@ def hdbh_core_distances(
     for row in range(m):
         core.append(dist[row * k + slot])
     refuse_nonfinite_host(
-        core, "hdbscan.compute_core_dists", "core distances", HDB_SAB_NONE
+        core, "hdbscan.compute_core_dists", "core distances"
     )
     return core^
 
@@ -620,7 +620,7 @@ def hdbh_mutual_reachability(
                 d = ftz(identical_sqrt(d))
                 var value = mr_max3(
                     cp.unsafe_load(row), cp.unsafe_load(col),
-                    mr_scale(inv_alpha, d), HDB_SAB_NONE,
+                    mr_scale(inv_alpha, d),
                 )
                 mp.unsafe_store(row * m + col, value)
                 mp.unsafe_store(col * m + row, value)
@@ -643,7 +643,7 @@ def hdbh_mutual_reachability(
             " the non-finite rows or rescale the data"
         )
     refuse_nonfinite_host(
-        mr, "hdbscan.build_mr_linkage", "mutual reachability cells", HDB_SAB_NONE
+        mr, "hdbscan.build_mr_linkage", "mutual reachability cells"
     )
     return mr^
 
@@ -867,7 +867,7 @@ def hdbh_sparse_prim(
                         continue
                     var wt = mr_edge_weight(
                         acc[l], n_cur, nrp.unsafe_load(u), c_cur,
-                        crp.unsafe_load(u), inv_alpha, HDB_SAB_NONE,
+                        crp.unsafe_load(u), inv_alpha,
                     )
                     if (bitcast[DType.uint32](wt) & 0x7F800000) == 0x7F800000:
                         if bad < 0:
@@ -1005,11 +1005,10 @@ def hdbh_condense(
     var n_samples = n_leaves
     refuse_nonfinite_host(
         h_delta, "hdbscan.build_condensed_hierarchy", "dendrogram deltas",
-        HDB_SAB_NONE,
     )
     var next_label = n_samples + 1
     var node_list = List[Int32]()
-    bfs_from_node_host(root, n_samples, h_children, node_list, HDB_SAB_NONE)
+    bfs_from_node_host(root, n_samples, h_children, node_list)
     var relabel = List[Int](length=root + 1, fill=0)
     var ignore = List[Int](length=root + 1, fill=0)
     relabel[root] = n_samples
@@ -1050,32 +1049,28 @@ def hdbh_condense(
             _collapse_host(
                 left, node, n_samples, h_children, relabel, ignore,
                 out_parent, out_child, out_lambda, out_size, lambda_value,
-                HDB_SAB_NONE,
             )
             _collapse_host(
                 right, node, n_samples, h_children, relabel, ignore,
                 out_parent, out_child, out_lambda, out_size, lambda_value,
-                HDB_SAB_NONE,
             )
         elif left_count < min_cluster_size:
             relabel[right] = relabel[node]
             _collapse_host(
                 left, node, n_samples, h_children, relabel, ignore,
                 out_parent, out_child, out_lambda, out_size, lambda_value,
-                HDB_SAB_NONE,
             )
         else:
             relabel[left] = relabel[node]
             _collapse_host(
                 right, node, n_samples, h_children, relabel, ignore,
                 out_parent, out_child, out_lambda, out_size, lambda_value,
-                HDB_SAB_NONE,
             )
     var tree = CondensedHierarchy(n_leaves)
     tree.condense(out_parent, out_child, out_lambda, out_size)
     refuse_nonfinite_host(
         tree.lambdas, "hdbscan.build_condensed_hierarchy",
-        "condensed tree lambdas", HDB_SAB_NONE,
+        "condensed tree lambdas",
     )
     return tree^
 

@@ -23,6 +23,14 @@ cluster/checks/host_gemm_check.mojo	cluster/checks/sabotage/host_gemm_flush.patc
 hierarchy/checks/linkage_host_check.mojo	hierarchy/checks/sabotage/linkage_host_tie_order.patch
 hierarchy/checks/linkage_host_check.mojo	hierarchy/checks/sabotage/linkage_host_fold_order.patch
 hierarchy/checks/linkage_host_check.mojo	hierarchy/checks/sabotage/w1084e_linkage_host_max_tree.patch
+# the single-linkage gates' arms (hierarchy/checks/linkage_check.mojo's header says which gate each must fail); each was a run-time
+# LINK_SAB_* argument of the product's kernels (lane w1084ea)
+checks/native_tests/hierarchy_linkage_gates.mojo	hierarchy/checks/sabotage/w1084ea_mst_random_ties.patch	# column: gpu
+checks/native_tests/hierarchy_linkage_gates.mojo	hierarchy/checks/sabotage/w1084ea_tile_rotated_contraction.patch	# column: gpu
+checks/native_tests/hierarchy_linkage_gates.mojo	hierarchy/checks/sabotage/w1084ea_tile_sqrt_one_ulp.patch	# column: gpu
+checks/native_tests/hierarchy_linkage_gates.mojo	hierarchy/checks/sabotage/w1084ea_edge_sort_weight_only.patch	# column: gpu
+checks/native_tests/hierarchy_linkage_gates.mojo	hierarchy/checks/sabotage/w1084ea_no_nan_guard.patch	# column: gpu
+checks/native_tests/hierarchy_linkage_gates.mojo	hierarchy/checks/sabotage/w1084ea_weight_key_no_sign.patch	# column: gpu
 # the spectral embedding's arms (spectral/checks/spectral_check.mojo's header says which check each must fail); each was a
 # -D MOJOLEARN_SPECTRAL_SABOTAGE_<X> define compiled into the product files (lane w1084e)
 spectral/checks/spectral_check.mojo	spectral/checks/sabotage/w1084e_sign_flip.patch	# column: gpu
@@ -56,6 +64,18 @@ dbscan/checks/dbscan_edge_split_check.mojo	dbscan/checks/sabotage/dbscan_exact_t
 # lane hdbscan-sparse (2026-09-29): DEVIATION 1620, the sparse mutual reachability MST == the dense one (device, CPU, fit); the tie rule broken on each column
 hdbscan/checks/sparse_mr_check.mojo	hdbscan/checks/sabotage/sparse_mr_device_tie.patch
 hdbscan/checks/sparse_mr_check.mojo	hdbscan/checks/sabotage/sparse_mr_host_tie.patch
+# the HDBSCAN gates' arms (hdbscan/checks/hdbscan_check.mojo's header says which gate each must fail); each was a run-time
+# HDB_SAB_* argument of the product's kernels (lane w1084ea)
+checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_mr_two_way.patch	# column: gpu
+checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_mr_max_compare_select.patch	# column: gpu
+checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_core_slot_early.patch	# column: gpu
+checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_condense_depth_first.patch	# column: gpu
+checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_mst_orient_flip.patch	# column: gpu
+checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_lambda_one_ulp.patch	# column: gpu
+checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_stability_descending.patch	# column: gpu
+checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_eom_no_write_back.patch	# column: gpu
+checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_core_guard_skipped.patch	# column: gpu
+checks/native_tests/hdbscan_gates.mojo	hdbscan/checks/sabotage/w1084ea_mr_guard_skipped.patch	# column: gpu
 x_cluster/checks/moments_check.mojo	x_cluster/checks/sabotage/5110_host_cov_tile.patch
 # x_cluster/checks/sabotage/5110_host_cov_tile.patch re-registered 2026-11-23 (lane patch-recut): zeroes the first row's responsibilities fed to HostOps.moments' gemm_fold_cov only (means and nk keep them), so moments_check's host case reads covariances off the oracle; it fell off when the September cluster-cpu notes were removed (bc2e15d796)
 # x_cluster/checks/sabotage/5103_kth.patch retired 2026-11-23 (lane patch-recut): operation removed from the product: bodies.kth_smallest_row's bisection is reached only for k outside 1..n_cols (HostOps.kth since e994c0a85c; the device runs _kth_kernel, 5120), and no caller passes one (meanshift k = max(1, floor(0.3 n)); OPTICS min_samples is refused outside [2, n] by _optics_size); recoverable at 12b8e16a0c; 2026-11-23 lane verify-gaps: the bisection and its branch are deleted (HostOps.kth refuses a k outside 1..n_cols), so nothing is left for an arm to fault

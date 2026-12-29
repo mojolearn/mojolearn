@@ -1145,7 +1145,7 @@ check-gp-optimize-restarts-oracle = "python3 tools/gp_optimize_oracle_check.py -
 # arm is the one that asserts BIT equality; the FAST arm reports.
 check-metric = "mojo run -j 1 -I src -I . src/neighbors/checks/metric_check.mojo"
 check-metric-identical = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/neighbors/checks/metric_check.mojo"
-check-linkage = "mojo run -j 1 -I src -I . src/hierarchy/checks/linkage_check.mojo"
+check-linkage = "mojo run -j 1 -I src -I . src/checks/native_tests/hierarchy_linkage_gates.mojo"
 linkage-main = "mojo run -j 1 -I src -I . src/hierarchy/linkage_main.mojo"
 check-ivf = "mojo run -j 1 -I src -I . src/ivf/checks/ivf_check.mojo"
 check-cholesky = "mojo run -j 1 -I src -I . src/checks/native_tests/cholesky_check.mojo"

@@ -34,7 +34,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from core.identity_trace import IdentityTrace
 from core.row_norms import NORM_TPB, row_norm_kernel
-from hierarchy.checks.edge_order import LINK_SAB_NONE
 from hierarchy.checks.linkage_oracle import (
     FIX_BLOBS_DUPS,
     fixture_n,

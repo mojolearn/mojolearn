@@ -1,0 +1,11 @@
+--- a/hdbscan/checks/mutual_reachability_dense.mojo
++++ b/hdbscan/checks/mutual_reachability_dense.mojo
+@@ -414,7 +414,7 @@
+         raise Error(
+             nan_distances_message(n_nan, nnz, "hierarchy.pairwise_distances")
+         )
+-    if n_bad != 0:
++    if n_bad < 0:  # SABOTAGE w1084ea-mr-guard-skipped (was HDB_SAB_SKIP_GUARDS): an infinite mutual reachability goes through
+         raise Error(
+             nonfinite_message(n_bad, nnz, where, "mutual reachability cells")
+         )

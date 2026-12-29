@@ -55,8 +55,8 @@ descending loop; the two agree cell for cell.
 
 THE WRITE-BACK IS LOAD BEARING. `stability[node]` is OVERWRITTEN with the
 subtree total when a node is deselected (`:227`), and the parent's level
-runs after, so it reads the updated value; `HDB_SAB_EOM_NO_UPDATE` drops
-the write-back and must move the selection.
+runs after, so it reads the updated value; the fault arm
+w1084ea_eom_no_write_back drops it and must move the selection.
 
 THE NEGATION (`perform_bfs`, `:239-251`) deselects every strict descendant
 of a frontier cluster. Here it is an OR over each cluster's ancestor path
@@ -90,10 +90,6 @@ the root's two cluster children, written by one thread in `eom_init_kernel`.
 from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from hdbscan.checks.hdbscan_sabotage import (
-    HDB_SAB_EOM_NO_UPDATE,
-    HDB_SAB_NONE,
-)
 from hdbscan.impl.detail.tree_device import (
     DeviceTree,
     TD_TPB,
@@ -148,7 +144,6 @@ def eom_level_kernel(
     level: Int32,
     tree_top: Int32,
     max_cluster_size: Int32,
-    no_update: Int32,
     n: Int32,
 ):
     """`:206-233` for every cluster of one level (DEVIATION 1605)."""
@@ -164,8 +159,7 @@ def eom_level_kernel(
         subtree = ftz(identical_mul_add(Float32(1.0), stab[unsafe_offset=k1], subtree))
     if subtree > node_stability or Int(csize[unsafe_offset=q]) > Int(max_cluster_size):
         # `:225-228` Deselect / merge cluster with children
-        if no_update == 0:
-            stab[unsafe_offset=q] = subtree
+        stab[unsafe_offset=q] = subtree
         isc[unsafe_offset=q] = 0
     else:
         # `:231` Mark children to be deselected
@@ -332,7 +326,6 @@ def excess_of_mass(
     mut is_cluster: DeviceBuffer[DType.int32],
     max_cluster_size: Int,
     allow_single_cluster: Bool,
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises:
     """`select.cuh:148-252`, DEVIATIONS 1605 and 1613."""
     var n = tree.n_clusters
@@ -352,7 +345,6 @@ def excess_of_mass(
             tree.kids.unsafe_ptr(), tree.csize.unsafe_ptr(),
             tree.cdepth.unsafe_ptr(), Int32(level), Int32(tree_top),
             Int32(max_cluster_size),
-            Int32(1) if sabotage == HDB_SAB_EOM_NO_UPDATE else Int32(0),
             Int32(n),
             grid_dim=(td_grid(n), 1, 1), block_dim=(TD_TPB, 1, 1),
         )
@@ -418,7 +410,6 @@ def select_clusters(
     allow_single_cluster: Bool,
     max_cluster_size: Int,
     cluster_selection_epsilon: Float32,
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises -> Int:
     """`select.cuh:379-452`, then `extract.cuh:286-295`'s label maps.
     Returns `n_selected_clusters`. `inverse_label_map` holds n_clusters
@@ -427,7 +418,7 @@ def select_clusters(
     if cluster_selection_method == CLUSTER_SELECTION_EOM:
         excess_of_mass(
             ctx, tree, tree_stabilities, is_cluster, max_cluster_size,
-            allow_single_cluster, sabotage,
+            allow_single_cluster,
         )
     elif cluster_selection_method == CLUSTER_SELECTION_LEAF:
         ctx.enqueue_function[leaf_kernel](

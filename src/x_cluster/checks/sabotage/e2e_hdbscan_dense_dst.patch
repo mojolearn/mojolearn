@@ -1,7 +1,7 @@
 diff --git a/hierarchy/impl/sparse/solver/detail/mst_kernels.mojo b/hierarchy/impl/sparse/solver/detail/mst_kernels.mojo
 --- a/hierarchy/impl/sparse/solver/detail/mst_kernels.mojo
 +++ b/hierarchy/impl/sparse/solver/detail/mst_kernels.mojo
-@@ -64,7 +64,7 @@
+@@ -118,7 +118,7 @@
      the dense caller never writes or reads the `v * v` index array. 32-bit:
      `v * v < 2^31` under PAIRWISE_MAX_ROWS."""
      comptime if DENSE:

@@ -12,7 +12,6 @@ own rows' words; the bodies take pointers, which `_words` makes, the one unsafe 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from checks.numerics import identical_div
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
 from hdbscan.hdbscan_metric import (
     hdb_cell_predicts, hdb_cell_served, hdb_metric_cell, hdb_metric_name, hdb_metric_power,
 )
@@ -149,7 +148,7 @@ def _mst[CELL: Int](x: List[Float32], m: Int, d: Int, core: List[Float32], alpha
             for u in range(c * _STEP_CHUNK, min((c + 1) * _STEP_CHUNK, m)):  # native data loop (this task's rows)
                 if joined[u]:
                     continue
-                var v = mt_edge(core[cur], core[u], mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha, HDB_SAB_NONE)
+                var v = mt_edge(core[cur], core[u], mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha)
                 if mt_nonfinite(v):
                     unfit = u
                     continue

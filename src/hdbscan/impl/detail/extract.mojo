@@ -52,7 +52,6 @@ from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
 from hdbscan.impl.condensed_hierarchy import CondensedHierarchy
 from hdbscan.impl.detail.select import select_clusters
 from hdbscan.impl.detail.stabilities import (
@@ -63,7 +62,6 @@ from hdbscan.impl.detail.idn_switches import (
     IDN_HDB_ONE_SYNC,
     IDN_HDB_SELECT_ONE_READ,
 )
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_EOM_NO_UPDATE
 from hdbscan.impl.detail.select import (
     CLUSTER_SELECTION_EOM,
     CLUSTER_SELECTION_LEAF,
@@ -493,7 +491,6 @@ def _extract_one_read(
     cluster_selection_method: Int,
     allow_single_cluster: Bool,
     max_cluster_size_in: Int,
-    sabotage: Int32,
 ) raises -> ExtractOutput:
     """`extract_clusters` at epsilon 0 with one wait (block comment above)."""
     var n_clusters = tree.n_clusters
@@ -538,7 +535,7 @@ def _extract_one_read(
     ctx.enqueue_function[cluster_stability_kernel](
         stabilities.unsafe_ptr(), births.unsafe_ptr(),
         tree.indptr.unsafe_ptr(), tree.lambdas.unsafe_ptr(),
-        tree.sizes.unsafe_ptr(), Int32(n_clusters), sabotage,
+        tree.sizes.unsafe_ptr(), Int32(n_clusters),
         grid_dim=(n_clusters, 1, 1), block_dim=(STAB_FOLD, 1, 1),
     )
 
@@ -567,7 +564,6 @@ def _extract_one_read(
                 fr.unsafe_ptr(), tree.kids.unsafe_ptr(),
                 tree.csize.unsafe_ptr(), tree.cdepth.unsafe_ptr(),
                 Int32(level), Int32(tree_top), Int32(max_cluster_size),
-                Int32(1) if sabotage == HDB_SAB_EOM_NO_UPDATE else Int32(0),
                 Int32(n),
                 grid_dim=(td_grid(n), 1, 1), block_dim=(TD_TPB, 1, 1),
             )
@@ -754,7 +750,6 @@ def extract_clusters(
     allow_single_cluster: Bool,
     max_cluster_size_in: Int,
     cluster_selection_epsilon: Float32,
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises -> ExtractOutput:
     """`extract.cuh:246-314`, then the runner's tail (`runner.h:208-233`:
     max_lambda, the stability scores, the label remap) and the
@@ -767,7 +762,7 @@ def extract_clusters(
         if cluster_selection_epsilon == Float32(0.0):
             return _extract_one_read(
                 ctx, tree, cluster_selection_method, allow_single_cluster,
-                max_cluster_size_in, sabotage,
+                max_cluster_size_in,
             )
     var n_clusters = tree.n_clusters
     var n_leaves = tree.n_leaves
@@ -777,7 +772,7 @@ def extract_clusters(
     var is_cluster = ctx.enqueue_create_buffer[DType.int32](n_clusters)
     var label_map = ctx.enqueue_create_buffer[DType.int32](n_clusters)
     var inverse = ctx.enqueue_create_buffer[DType.int32](n_clusters)
-    compute_stabilities(ctx, tree, stabilities, sabotage)
+    compute_stabilities(ctx, tree, stabilities)
 
     # `:266` if (max_cluster_size <= 0) max_cluster_size = n_leaves
     var max_cluster_size = max_cluster_size_in
@@ -788,7 +783,7 @@ def extract_clusters(
     var n_selected = select_clusters(
         ctx, tree, stabilities, is_cluster, label_map, inverse,
         cluster_selection_method, allow_single_cluster, max_cluster_size,
-        cluster_selection_epsilon, sabotage,
+        cluster_selection_epsilon,
     )
 
     # `:303-309` the labelling, on the device.

@@ -37,8 +37,8 @@ adds `2 * size(left sibling)` at every right turn and 1 at every left
 turn), computed by pointer jumping; `live` is an AND over the same path,
 in the same launches. The split nodes are compacted by an exclusive scan,
 stably sorted by preorder and then by depth (two radix passes, integer
-keys), and a node's rank is its position. `HDB_SAB_CONDENSE_DFS` skips the
-depth pass: preorder alone is the depth-first walk the sabotage names.
+keys), and a node's rank is its position. (Preorder alone is a depth-first
+walk: the fault arm w1084ea_condense_depth_first.)
 
 THE SORT. Every node has one parent, so the edges indexed by CHILD (leaf
 `l` at slot `l`, cluster label `x` at slot `x - 1`) are already in child
@@ -69,12 +69,6 @@ from core.fast_radix_sort import (
     frs_counts_len,
     frs_exclusive_scan,
     frs_scan_blocks,
-)
-from hdbscan.checks.hdbscan_sabotage import (
-    HDB_SAB_CONDENSE_DFS,
-    HDB_SAB_LAMBDA_STD_DIV,
-    HDB_SAB_NONE,
-    HDB_SAB_SKIP_GUARDS,
 )
 from hdbscan.impl.condensed_hierarchy import CondensedHierarchy
 from hierarchy.impl.cluster.detail.connectivities import FLOAT32_MAX
@@ -412,7 +406,6 @@ def cd_merge_kernel(
     check: I32P,
     n_in: Int32,
     mcs: Int32,
-    std_div: Int32,
 ):
     """Per merge i (node n + i): parent pointers, the path weights of both
     children, `live`'s own term, and `lambda = 1 / delta` (DEVIATION 1606).
@@ -443,10 +436,7 @@ def cd_merge_kernel(
     var distance = delta[unsafe_offset=i]
     var lv = FLOAT32_MAX
     if distance > Float32(0.0):
-        if std_div != 0:
-            lv = Float32(1.0) / distance
-        else:
-            lv = identical_div(Float32(1.0), distance)
+        lv = identical_div(Float32(1.0), distance)
     lam[unsafe_offset=i] = lv
 
 
@@ -661,12 +651,9 @@ def _refuse_nonfinite_device(
     mut buf: DeviceBuffer[DType.float32],
     n: Int,
     what: String,
-    sabotage: Int32,
 ) raises:
     """DEVIATION 1607 on a device array: the first NaN or infinity, found
     on the device."""
-    if sabotage == HDB_SAB_SKIP_GUARDS:
-        return
     var first = device_first_nonfinite(ctx, buf, n)
     if first >= 0:
         raise Error(
@@ -759,7 +746,6 @@ def _condensed_two_reads(
     mut sizes: DeviceBuffer[DType.int32],
     min_cluster_size: Int,
     n_leaves: Int,
-    sabotage: Int32,
 ) raises -> DeviceTree:
     """`build_condensed_device` with two status readbacks (block comment
     above). The caller has run the argument refusals."""
@@ -793,7 +779,6 @@ def _condensed_two_reads(
         par.unsafe_ptr(), wdep.unsafe_ptr(), wpre.unsafe_ptr(),
         live.unsafe_ptr(), side.unsafe_ptr(), lam.unsafe_ptr(),
         check.unsafe_ptr(), Int32(n), Int32(min_cluster_size),
-        Int32(1) if sabotage == HDB_SAB_LAMBDA_STD_DIV else Int32(0),
         grid_dim=(td_grid(n_merges), 1, 1), block_dim=(TD_TPB, 1, 1),
     )
 
@@ -843,7 +828,7 @@ def _condensed_two_reads(
     ctx.enqueue_copy(dst_ptr=h1.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
     var first_bad_delta = Int(h1.unsafe_ptr()[unsafe_offset=2])
-    if sabotage != HDB_SAB_SKIP_GUARDS and first_bad_delta != Int(CDF_NONE):
+    if first_bad_delta != Int(CDF_NONE):
         raise Error(
             "hdbscan.build_condensed_hierarchy: dendrogram deltas hold a NaN or"
             " infinity, first at index " + String(first_bad_delta) + "; remove the"
@@ -876,13 +861,12 @@ def _condensed_two_reads(
             grid_dim=(td_grid(n), 1, 1), block_dim=(TD_TPB, 1, 1),
         )
         td_sort_pairs(ctx, ekey, evals, n_split)
-        if sabotage != HDB_SAB_CONDENSE_DFS:
-            ctx.enqueue_function[cd_gather_depth_kernel](
-                evals.unsafe_ptr(), wdep.unsafe_ptr(), ekey.unsafe_ptr(),
-                Int32(n_split),
-                grid_dim=(td_grid(n_split), 1, 1), block_dim=(TD_TPB, 1, 1),
-            )
-            td_sort_pairs(ctx, ekey, evals, n_split)
+        ctx.enqueue_function[cd_gather_depth_kernel](
+            evals.unsafe_ptr(), wdep.unsafe_ptr(), ekey.unsafe_ptr(),
+            Int32(n_split),
+            grid_dim=(td_grid(n_split), 1, 1), block_dim=(TD_TPB, 1, 1),
+        )
+        td_sort_pairs(ctx, ekey, evals, n_split)
         ctx.enqueue_function[cd_rank_kernel](
             evals.unsafe_ptr(), rank.unsafe_ptr(), Int32(n), Int32(n_split),
             grid_dim=(td_grid(n_split), 1, 1), block_dim=(TD_TPB, 1, 1),
@@ -976,7 +960,7 @@ def _condensed_two_reads(
     var max_cdepth = Int(h2.unsafe_ptr()[unsafe_offset=0])
     var first_bad_lam = Int(h2.unsafe_ptr()[unsafe_offset=1])
     _ = h2^
-    if sabotage != HDB_SAB_SKIP_GUARDS and first_bad_lam != Int(CDF_NONE):
+    if first_bad_lam != Int(CDF_NONE):
         raise Error(
             "hdbscan.build_condensed_hierarchy: condensed tree lambdas hold a NaN or"
             " infinity, first at index " + String(first_bad_lam) + "; remove the"
@@ -1025,7 +1009,6 @@ def build_condensed_device(
     mut sizes: DeviceBuffer[DType.int32],
     min_cluster_size: Int,
     n_leaves: Int,
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises -> DeviceTree:
     """`condense.cuh:237-286` on the device (this file's header). The
     refusals are `build_condensed_hierarchy`'s, in its order."""
@@ -1059,14 +1042,14 @@ def build_condensed_device(
     # (IDN_HDB_CONDENSE_TWO_READS).
     comptime if HDB_LINKAGE_DEVICE or IDN_HDB_CONDENSE_TWO_READS:
         return _condensed_two_reads(
-            ctx, children, delta, sizes, min_cluster_size, n_leaves, sabotage
+            ctx, children, delta, sizes, min_cluster_size, n_leaves
         )
     var n = n_leaves
     var n_merges = n - 1
     var n_nodes = 2 * n - 1
     var root = n_nodes - 1
 
-    _refuse_nonfinite_device(ctx, delta, n_merges, "dendrogram deltas", sabotage)
+    _refuse_nonfinite_device(ctx, delta, n_merges, "dendrogram deltas")
 
     var par = ctx.enqueue_create_buffer[DType.int32](n_nodes)
     var wdep = ctx.enqueue_create_buffer[DType.int32](n_nodes)
@@ -1086,7 +1069,6 @@ def build_condensed_device(
         par.unsafe_ptr(), wdep.unsafe_ptr(), wpre.unsafe_ptr(),
         live.unsafe_ptr(), side.unsafe_ptr(), lam.unsafe_ptr(),
         check.unsafe_ptr(), Int32(n), Int32(min_cluster_size),
-        Int32(1) if sabotage == HDB_SAB_LAMBDA_STD_DIV else Int32(0),
         grid_dim=(td_grid(n_merges), 1, 1), block_dim=(TD_TPB, 1, 1),
     )
     # `:252-261` n_vertices = max(children) + 1 == root, their message.
@@ -1149,13 +1131,12 @@ def build_condensed_device(
             grid_dim=(td_grid(n), 1, 1), block_dim=(TD_TPB, 1, 1),
         )
         td_sort_pairs(ctx, skeys, svals, n_split)
-        if sabotage != HDB_SAB_CONDENSE_DFS:
-            ctx.enqueue_function[cd_gather_depth_kernel](
-                svals.unsafe_ptr(), wdep.unsafe_ptr(), skeys.unsafe_ptr(),
-                Int32(n_split),
-                grid_dim=(td_grid(n_split), 1, 1), block_dim=(TD_TPB, 1, 1),
-            )
-            td_sort_pairs(ctx, skeys, svals, n_split)
+        ctx.enqueue_function[cd_gather_depth_kernel](
+            svals.unsafe_ptr(), wdep.unsafe_ptr(), skeys.unsafe_ptr(),
+            Int32(n_split),
+            grid_dim=(td_grid(n_split), 1, 1), block_dim=(TD_TPB, 1, 1),
+        )
+        td_sort_pairs(ctx, skeys, svals, n_split)
         ctx.enqueue_function[cd_rank_kernel](
             svals.unsafe_ptr(), rank.unsafe_ptr(), Int32(n), Int32(n_split),
             grid_dim=(td_grid(n_split), 1, 1), block_dim=(TD_TPB, 1, 1),
@@ -1243,7 +1224,7 @@ def build_condensed_device(
     var max_cdepth = td_read_i32(ctx, mx, 0)
 
     _refuse_nonfinite_device(
-        ctx, t_lambdas, n_edges, "condensed tree lambdas", sabotage
+        ctx, t_lambdas, n_edges, "condensed tree lambdas"
     )
     ctx.synchronize()
     _ = par^

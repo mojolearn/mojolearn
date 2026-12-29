@@ -46,9 +46,7 @@ from hierarchy.checks.edge_order import (
     EDGE_SENTINEL,
     VERTEX_SENTINEL,
     WEIGHT_KEY_SENTINEL,
-    edge_hi,
-    edge_lo,
-    sabotaged_lo_hi,
+    tie_pair,
     triple_less,
     weight_order_key,
 )
@@ -143,7 +141,6 @@ def kernel_min_edge_per_vertex[
     mst_edge: MutPointer[UInt8, MutAnyOrigin],
     min_edge_color: MutPointer[Int32, MutAnyOrigin],
     v_in: Int32,
-    sabotage: Int32,
     rstate: MutPointer[Int32, MutAnyOrigin],
 ):
     """`mst_kernels.cuh:18-97`. One 32-thread block per row; each lane keeps
@@ -219,11 +216,7 @@ def kernel_min_edge_per_vertex[
                 fresh = mst_edge.unsafe_load(e) == 0
             if self_color != successor_color and fresh:
                 var wk = weight_order_key(weights.unsafe_load(e))
-                var lh = sabotaged_lo_hi(
-                    sabotage,
-                    edge_lo(Int32(warp_id), successor),
-                    edge_hi(Int32(warp_id), successor),
-                )
+                var lh = tie_pair(Int32(warp_id), successor)
                 # `:63` `curr_edge_weight < min_edge_weight[lane_id]`
                 if triple_less(
                     wk, lh[0], lh[1],
@@ -277,7 +270,6 @@ def min_edge_lo_per_color[DENSE: Bool = False](
     min_edge_color: MutPointer[Int32, MutAnyOrigin],
     min_edge_color_lo: MutPointer[Int32, MutAnyOrigin],
     v_in: Int32,
-    sabotage: Int32,
 ):
     """DEVIATION 620, phase two. One thread per vertex: if its min edge's
     weight key equals its color's, push `min(u,v)` into the color's slot.
@@ -291,9 +283,7 @@ def min_edge_lo_per_color[DENSE: Bool = False](
             var wk = weight_order_key(weights.unsafe_load(Int(edge_idx)))
             if wk == min_edge_color.unsafe_load(Int(c)):
                 var dst = _edge_dst[DENSE](indices, Int(edge_idx), v_in)
-                var lh = sabotaged_lo_hi(
-                    sabotage, edge_lo(Int32(tid), dst), edge_hi(Int32(tid), dst)
-                )
+                var lh = tie_pair(Int32(tid), dst)
                 _ = Atomic.min(min_edge_color_lo.unsafe_offset(Int(c)), lh[0])
 
 
@@ -308,7 +298,6 @@ def min_edge_hi_per_color[DENSE: Bool = False](
     min_edge_color_lo: MutPointer[Int32, MutAnyOrigin],
     min_edge_color_hi: MutPointer[Int32, MutAnyOrigin],
     v_in: Int32,
-    sabotage: Int32,
 ):
     """DEVIATION 620, phase three: `max(u,v)` among the vertices whose
     `(key, min)` equals the color's."""
@@ -319,9 +308,7 @@ def min_edge_hi_per_color[DENSE: Bool = False](
             var c = color.unsafe_load(Int(color_index.unsafe_load(tid)))
             var wk = weight_order_key(weights.unsafe_load(Int(edge_idx)))
             var dst = _edge_dst[DENSE](indices, Int(edge_idx), v_in)
-            var lh = sabotaged_lo_hi(
-                sabotage, edge_lo(Int32(tid), dst), edge_hi(Int32(tid), dst)
-            )
+            var lh = tie_pair(Int32(tid), dst)
             if (
                 wk == min_edge_color.unsafe_load(Int(c))
                 and lh[0] == min_edge_color_lo.unsafe_load(Int(c))
@@ -340,13 +327,12 @@ def _edge_is_color_min[DENSE: Bool = False](
     min_edge_color: MutPointer[Int32, MutAnyOrigin],
     min_edge_color_lo: MutPointer[Int32, MutAnyOrigin],
     min_edge_color_hi: MutPointer[Int32, MutAnyOrigin],
-    sabotage: Int32,
 ) -> Bool:
     """Their `min_edge_color[color] == altered_weights[edge_idx]`
     (`mst_kernels.cuh:127`, `:140`) on the triple."""
     var dst = _edge_dst[DENSE](indices, Int(edge_idx), v_in)
     var wk = weight_order_key(weights.unsafe_load(Int(edge_idx)))
-    var lh = sabotaged_lo_hi(sabotage, edge_lo(src, dst), edge_hi(src, dst))
+    var lh = tie_pair(src, dst)
     return (
         wk == min_edge_color.unsafe_load(Int(c))
         and lh[0] == min_edge_color_lo.unsafe_load(Int(c))
@@ -369,7 +355,6 @@ def min_edge_per_supervertex[DENSE: Bool = False](
     min_edge_color_hi: MutPointer[Int32, MutAnyOrigin],
     v_in: Int32,
     symmetrize_output: Int32,
-    sabotage: Int32,
 ):
     """`mst_kernels.cuh:99-156`. `altered_weights` is the triple (DEVIATION
     620); everything else line for line, including the `!symmetrize_output`
@@ -387,7 +372,6 @@ def min_edge_per_supervertex[DENSE: Bool = False](
             if _edge_is_color_min[DENSE](
                 v_in, Int32(tid), edge_idx, vertex_color, indices, weights,
                 min_edge_color, min_edge_color_lo, min_edge_color_hi,
-                sabotage,
             ):
                 add_edge = True
                 var dst = _edge_dst[DENSE](indices, Int(edge_idx), v_in)
@@ -405,7 +389,7 @@ def min_edge_per_supervertex[DENSE: Bool = False](
                         and _edge_is_color_min[DENSE](
                             v_in, dst, dst_edge_idx, dst_color, indices, weights,
                             min_edge_color, min_edge_color_lo,
-                            min_edge_color_hi, sabotage,
+                            min_edge_color_hi,
                         )
                     ):
                         if vertex_color > dst_color:

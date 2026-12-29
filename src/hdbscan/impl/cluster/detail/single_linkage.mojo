@@ -38,21 +38,12 @@ WHAT THE REFERENCE FUNCTION DOES, STEP FOR STEP (`:62-117`), AND WHAT THIS ONE D
              build_dendrogram_device`, the same three outputs bit for bit
              on the device (integer work only), so no host step sits
              between the MST and the condense.
-
-THE SABOTAGE ARGUMENT IS NOT FORWARDED INTO `hierarchy/`. This lane's
-`HDB_SAB_*` constants and that lane's `LINK_SAB_*` constants are two
-independent numberings that share small integers, so every call into
-`hierarchy` below passes `LINK_SAB_NONE` EXPLICITLY. Forwarding would
-silently select a distance-tile sabotage whenever this lane asked for a
-condense sabotage, which is the kind of defect a green suite does not
-show.
 """
 
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_MST_ORIENT_FLIP, HDB_SAB_NONE
 from hdbscan.checks.mutual_reachability_dense import (
     MR_TPB,
     mutual_reachability_dense,
@@ -68,7 +59,7 @@ from hdbscan.impl.detail.reachability import (
     CORE_TPB,
     compute_core_dists,
 )
-from hierarchy.checks.edge_order import LINK_SAB_NONE, edge_hi, edge_lo
+from hierarchy.checks.edge_order import edge_hi, edge_lo
 from hierarchy.impl.cluster.detail.dendrogram_device import (
     IDN_DENDRO_UNION,
     build_dendrogram_device,
@@ -123,10 +114,8 @@ def _orient_edges_kernel(
     src: MutPointer[Int32, MutAnyOrigin],
     dst: MutPointer[Int32, MutAnyOrigin],
     n_edges: Int32,
-    flip: Int32,
 ):
-    """DEVIATION 1614 per edge: `(min(u, v), max(u, v))`; `flip` != 0 (the
-    HDB_SAB_MST_ORIENT_FLIP arm only) writes `(max, min)` instead. One
+    """DEVIATION 1614 per edge: `(min(u, v), max(u, v))`. One
     thread per edge, each writing only its own slots, so there is no order
     to pin."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -136,12 +125,8 @@ def _orient_edges_kernel(
     var cv = dst.unsafe_load(i)
     var lo = edge_lo(cu, cv)
     var hi = edge_hi(cu, cv)
-    if flip != Int32(0):
-        src.unsafe_store(i, hi)
-        dst.unsafe_store(i, lo)
-    else:
-        src.unsafe_store(i, lo)
-        dst.unsafe_store(i, hi)
+    src.unsafe_store(i, lo)
+    dst.unsafe_store(i, hi)
 
 
 def _interleave_edges_kernel(
@@ -206,7 +191,6 @@ def build_mr_linkage(
     mst_tpb: Int = 256,
     mr_tpb: Int = MR_TPB,
     core_tpb: Int = CORE_TPB,
-    sabotage: Int32 = HDB_SAB_NONE,
     graph: Int = MR_GRAPH_AUTO,
     knn_given: Int = 0,
 ) raises -> Int:
@@ -244,7 +228,6 @@ def build_mr_linkage(
             not tabled
             and m > SL_FAST_BORUVKA_MIN_ROWS
             and n <= 64
-            and sabotage == HDB_SAB_NONE
             and not trace.enabled
             and graph == MR_GRAPH_AUTO
         )
@@ -303,7 +286,6 @@ def build_mr_linkage(
             and not tabled
             and m > min_samples + 1
             and alpha <= Float32(1.0)
-            and sabotage == HDB_SAB_NONE
             and not trace.enabled
             and knn_given == 0
         ):
@@ -313,7 +295,7 @@ def build_mr_linkage(
     if tabled:
         # over the devices the euclidean arm's pairwise rows are split over (one device: one compare)
         var dplan = hierarchy_device_plan()
-        var owners = hierarchy_device_count(dplan, m, sabotage)
+        var owners = hierarchy_device_count(dplan, m)
         table = metric_table_make(ctx, x, m, n, metric, owners)
         metric_table_peers(ctx, table, dplan, owners)
         if knn_given == 0:
@@ -328,7 +310,7 @@ def build_mr_linkage(
     else:
         compute_core_dists(
             ctx, trace, x, core_dists, m, n, metric, min_samples,
-            knn_dists, knn_inds, core_tpb, sabotage, knn_w, knn_given,
+            knn_dists, knn_inds, core_tpb, knn_w, knn_given,
         )
     trace.record_device[DType.float32](ctx, "hdbscan.core_dists", core_dists, m)
     if st_on:
@@ -356,12 +338,12 @@ def build_mr_linkage(
         comptime if IDN_HDB_MR_FUSED_GUARD:
             pairwise_distances(
                 ctx, x, m, n, metric, indptr, indices, pw_dists, norms,
-                tile_tpb, LINK_SAB_NONE, fill_indices=False, nan_guard=False,
+                tile_tpb, fill_indices=False, nan_guard=False,
             )
         else:
             pairwise_distances(
                 ctx, x, m, n, metric, indptr, indices, pw_dists, norms,
-                tile_tpb, LINK_SAB_NONE, fill_indices=False,
+                tile_tpb, fill_indices=False,
             )
 
     # `reachability.cuh:222` `(value_t)1.0 / alpha`, on the host as
@@ -376,15 +358,15 @@ def build_mr_linkage(
         comptime if IDN_HDB_MR_FUSED_GUARD:
             mutual_reachability_dense_guarded(
                 ctx, mr, pw_dists, core_dists, m, inv_alpha,
-                "hdbscan.build_mr_linkage", mr_tpb, sabotage,
+                "hdbscan.build_mr_linkage", mr_tpb,
             )
         else:
             mutual_reachability_dense(
-                ctx, mr, pw_dists, core_dists, m, inv_alpha, mr_tpb, sabotage
+                ctx, mr, pw_dists, core_dists, m, inv_alpha, mr_tpb
             )
             refuse_nonfinite_device(
                 ctx, mr, nnz, "hdbscan.build_mr_linkage",
-                "mutual reachability cells", sabotage,
+                "mutual reachability cells",
             )
         trace.record_device[DType.float32](ctx, "hdbscan.mr.dists", mr, nnz)
 
@@ -400,7 +382,7 @@ def build_mr_linkage(
         # the same rounds, the edges read from the metric's distance table
         rounds = mr_mst_device[True](
             ctx, x, table, core_dists, m, n, inv_alpha, mst_rows, mst_cols,
-            mst_weights, sabotage,
+            mst_weights,
         )
     elif use_sparse:
         # DEVIATION 1620: the same tree, sorted and oriented, with no graph.
@@ -408,7 +390,7 @@ def build_mr_linkage(
             # H2: round 1 seeded from the wider k-NN rows
             rounds = sparse_mr_mst_device(
                 ctx, x, core_dists, m, n, inv_alpha, mst_rows, mst_cols,
-                mst_weights, sabotage,
+                mst_weights,
                 knn_d_addr=Int(knn_dists.unsafe_ptr()),
                 knn_i_addr=Int(knn_inds.unsafe_ptr()),
                 knn_k=knn_w,
@@ -416,7 +398,7 @@ def build_mr_linkage(
         else:
             rounds = sparse_mr_mst_device(
                 ctx, x, core_dists, m, n, inv_alpha, mst_rows, mst_cols,
-                mst_weights, sabotage,
+                mst_weights,
             )
     elif use_fast:
         rounds = _mr_mst_fast(ctx, x, m, n, mst_rows, mst_cols, mst_weights, core_dists, inv_alpha)
@@ -424,7 +406,7 @@ def build_mr_linkage(
         rounds = build_sorted_mst[DENSE=True](
             ctx, indptr, indices, mr, m, n,
             mst_rows, mst_cols, mst_weights, color, nnz,
-            max_iter=10, mst_tpb=mst_tpb, sabotage=LINK_SAB_NONE,
+            max_iter=10, mst_tpb=mst_tpb,
         )
 
     if st_on:
@@ -472,25 +454,21 @@ def build_mr_linkage(
     # (dendrogram_device.mojo `_sort_scatter_kernel`) writes every edge
     # (edge_lo, edge_hi), so the dense arm reaches here already oriented, and
     # the sparse arm (DEVIATION 1620, `SparseMst`) emits (lo, hi) itself.
-    # The loop below was a no-op on both, which is why the old
-    # HDB_SAB_MST_ORIENT_RAW arm (skip the loop) left blobs96's condensed
-    # tree identical on the L40S (job nvc1-0001). Only the FAST Apple arm
+    # The loop below was a no-op on both. Only the FAST Apple arm
     # (`fast_euclidean_mst`, discovery order) still needs it, so the launch
     # runs there alone. The partition and the identical-mode bits are
     # unchanged: the dense and sparse edges were (lo, hi) before and after.
     #
-    # MEASUREMENT. HDB_SAB_MST_ORIENT_FLIP writes every edge (hi, lo) and
-    # MUST move blobs96's condensed tree (check_hdbscan_sabotages): it shows
-    # the condense reads the orientation; check_condensed_tree_vs_oracle
-    # shows the orientation it reads is DEVIATION 1614's (lo, hi).
+    # MEASUREMENT. The fault arm w1084ea_mst_orient_flip
+    # (hdbscan/checks/sabotage/) writes every edge (hi, lo) and
+    # check_condensed_tree_vs_oracle MUST then fail on blobs96: the condense
+    # reads the orientation, and the one it reads is DEVIATION 1614's (lo, hi).
     # ==================================================================
-    var orient_flip = sabotage == HDB_SAB_MST_ORIENT_FLIP
-    if use_fast or orient_flip:
+    if use_fast:
         ctx.enqueue_function[_orient_edges_kernel](
             mst_rows.unsafe_ptr(),
             mst_cols.unsafe_ptr(),
             Int32(n_edges),
-            Int32(1 if orient_flip else 0),
             grid_dim=(orient_grid, 1, 1),
             block_dim=(ORIENT_TPB, 1, 1),
         )

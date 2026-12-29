@@ -24,7 +24,7 @@ nothing is a fixture whose green line means nothing:
                      has a real choice here: the core's stability and the
                      union's stability are close and the selection can go
                      either way, which is what makes
-                     HDB_SAB_EOM_NO_UPDATE able to move it.
+                     the arm w1084ea_eom_no_write_back able to move it.
     HFIX_DUPS        a 6 x 6 integer lattice plus 12 EXACT DUPLICATES of
                      lattice points, 48 x 2. Distance 0 pairs and equal
                      distances by the hundred, so the mutual reachability
@@ -52,7 +52,7 @@ nothing is a fixture whose green line means nothing:
     HFIX_NESTED      SIX blobs of 8 on a designed distance ladder, 48 x 2,
                      whose CONDENSED CLUSTER TREE BRANCHES TWICE ON BOTH
                      SIDES OF ITS ROOT. It exists for exactly one arm,
-                     `HDB_SAB_CONDENSE_DFS`, and the next block says why
+                     w1084ea_condense_depth_first, and the next block says why
                      the other five fixtures cannot host it.
 
 ======================================================================
@@ -79,7 +79,7 @@ ancestor/descendant pair BOTH walks visit the ancestor first, always.
 
 A cluster tree with k leaf clusters has k - 1 split nodes, and with
 k <= 3 every pair of them is an ancestor/descendant pair. So a fixture
-with three or fewer clusters CANNOT MOVE `HDB_SAB_CONDENSE_DFS`, and
+with three or fewer clusters CANNOT MOVE the depth-first arm, and
 `blobs96` is measured at 100 edges and 5 clusters -- 96 leaf edges plus
 FOUR cluster edges, so `next_label` was incremented four times, so it has
 exactly TWO split nodes, so they are nested. The arm was only ever
