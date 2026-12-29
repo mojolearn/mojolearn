@@ -1,0 +1,11 @@
+--- a/neighbors/impl/detail/fused_l2_knn.mojo
++++ b/neighbors/impl/detail/fused_l2_knn.mojo
+@@ -635,7 +635,7 @@
+         var best_k = FKNN_IDENTITY
+         var best_v = FKNN_KEY_MAX
+         for b in range(gdx):
+-            var lo = 0
++            var lo = 1 if b == gdx - 1 else 0  # SABOTAGE w1084ea-slot-merge-drops-best-pair (was fused_l2_knn_launch's `sabotage` argument): the last block's nearest pair lost
+             var hi = num_nn
+             if s > 0:
+                 while lo < hi:

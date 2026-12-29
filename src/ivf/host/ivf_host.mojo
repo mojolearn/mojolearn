@@ -56,17 +56,17 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            because its file imports the device kernels.
 
 THE FAULT ARMS are patches under ivf/checks/sabotage/: every extended row moved
-to the next list (w1084e_ivf_host_extend) and every returned distance one unit
-off (coverage_ivf_host_search_flip_cpu). A fold walked in the other order is
-exact on integer rows; `ivf_check.mojo` runs `host_pinned_distance`'s
-`descending` walk on rows chosen for it.
+to the next list (w1084e_ivf_host_extend), every returned distance one unit
+off (coverage_ivf_host_search_flip_cpu) and the distance's features added
+last first (w1084ea_ivf_host_fold_descending): exact on small integer rows, so
+`ivf_check.mojo` check_host_distance_order states one pair worked by hand.
 
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lanes are at 838ad63a2e) on the ivf and ivf-euclidean lanes is the
 measurement.
 """
-from neighbors.classical_distance import direct_squared_distance, direct_distance_step
+from neighbors.classical_distance import direct_squared_distance
 from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -150,34 +150,17 @@ def host_pinned_distance(
     d: Int,
     q_norm: Float32,
     y_norm: Float32,
-    descending: Bool,
 ) -> Float32:
     """`pinned_distance_tile_kernel` at `is_sqrt = 0`, one cell (module
-    docstring). `descending` is the sabotage arm's walk and nothing else."""
+    docstring)."""
     comptime if IVF_DIRECT_DISTANCE:
-        if descending:
-            # Negative-control repair 2026-10-20: the promoted direct fold
-            # previously returned before honoring the sabotage walk. Keep
-            # ordinary ascending execution on its unchanged shared helper;
-            # only the explicit sabotage argument reverses logical features.
-            var sabotaged = Float32(0.0)
-            for offset in range(d):
-                var f = d - offset - 1
-                sabotaged = direct_distance_step[1](sabotaged, q[qi * d + f], y[yi * d + f])
-            return Float32(0.0) if sabotaged <= Float32(0.0) else sabotaged
         # Read-only views for the shared raw-pointer ABI; q/y retain storage.
         var qp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(q.unsafe_ptr()))
         var yp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr()))
         return direct_squared_distance(qp.unsafe_offset(qi*d), yp.unsafe_offset(yi*d), d)
     var acc = Float32(0.0)
-    if descending:
-        var f = d - 1
-        while f >= 0:
-            acc = ftz(identical_mul_add(ftz(q[qi * d + f]), ftz(y[yi * d + f]), acc))
-            f -= 1
-    else:
-        for f in range(d):
-            acc = ftz(identical_mul_add(ftz(q[qi * d + f]), ftz(y[yi * d + f]), acc))
+    for f in range(d):
+        acc = ftz(identical_mul_add(ftz(q[qi * d + f]), ftz(y[yi * d + f]), acc))
     var dist = ftz(identical_mul_add(Float32(-2.0), acc, ftz(ftz(q_norm) + ftz(y_norm))))
     if dist <= Float32(0.0):
         dist = Float32(0.0)
@@ -397,7 +380,7 @@ def host_ivf_search(
     for q in range(n_queries):
         var coarse = List[Float32](capacity=n_lists)
         for l in range(n_lists):
-            coarse.append(host_pinned_distance(queries, q, index.centers, l, dim, q_norm[q], index.center_norms[l], False))
+            coarse.append(host_pinned_distance(queries, q, index.centers, l, dim, q_norm[q], index.center_norms[l]))
         var picked = host_select_top_k(coarse, n_lists, n_probes)
         for p in range(n_probes):
             probe_dist.append(coarse[Int(picked[p])])
@@ -456,7 +439,7 @@ def host_ivf_search(
         var cand_norm = gather_candidate_norms(slots, list_norm)
         var row = List[Float32](capacity=n_cand)
         for c in range(n_cand):
-            row.append(host_pinned_distance(queries, q, cand_vec, c, dim, q_norm[q], cand_norm[c], False))
+            row.append(host_pinned_distance(queries, q, cand_vec, c, dim, q_norm[q], cand_norm[c]))
         var sel_pos = host_select_top_k(row, n_cand, selected)
         var sel_dist = List[Float32](capacity=selected)
         for i in range(selected):

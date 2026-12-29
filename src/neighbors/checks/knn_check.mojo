@@ -1947,19 +1947,17 @@ def check_fused_griddimx_merge() raises:
     """The cross-block slot merge (DEVIATION 5219), on the FCHK fixture,
     both reached and correct.
 
-    Four launches on identical inputs:
+    Three launches on identical inputs:
       1. the PUBLIC entry (grid computed: (16, 4) here, asserted; no
          longer pinned to 1 under IDENTICAL) must match the host Float64
-         oracle per slot and in order;
-      2. `sabotage = 1` at the same grid must MOVE the output (the merge
-         drops the last column block's best candidate) -- reach-by-sabotage
-         for the slot stores AND the merge kernel;
-      3. a FORCED `grid_x = 5` (a divisor the computation never picks, with
+         oracle per slot and in order (the fault arms
+         5219_slot_merge_drops_last_block and
+         w1084ea_slot_merge_drops_best_pair fail here);
+      2. a FORCED `grid_x = 5` (a divisor the computation never picks, with
          a partial last x-tile at n = 4093) must match the oracle exactly;
-      4. `sabotage = 1` at a FORCED `grid_x = 1` must NOT move anything,
-         because the single-block arm never runs the merge -- the other
-         side of the switch, checked by name; and step 1's distances and
-         indices must equal this launch's BIT FOR BIT.
+      3. a FORCED `grid_x = 1`, which runs no merge, must match it too, and
+         step 1's distances and indices must equal this launch's BIT FOR
+         BIT.
     """
     var ctx = DeviceContext()
     comptime K = 10
@@ -2047,34 +2045,12 @@ def check_fused_griddimx_merge() raises:
             + " wrong slots against the host oracle"
         )
 
-    # 2. Sabotaged merge at the same grid must move the output.
-    fused_l2_knn_launch(
-        ctx, queries, qnorm, index, inorm, od, oi,
-        FCHK_QUERIES, FCHK_INDEX, FCHK_FEATURES, K, False,
-        cfg[0], cfg[1], 1,
-    )
-    download_host_into[DType.uint32](ctx, oi, ho)
-    ctx.synchronize()
-    var moved = 0
-    for i in range(FCHK_QUERIES):
-        for s in range(K):
-            if Int(ho.unsafe_ptr().unsafe_load(i * K + s)) != truth[
-                i * FCHK_MAX_K + s
-            ]:
-                moved += 1
-    if moved == 0:
-        raise Error(
-            "check_fused_griddimx_merge FAIL: dropping the last column"
-            " block's best candidate moved nothing, so the slot merge is"
-            " not carrying the output"
-        )
-
-    # 3. A forced grid the computation never picks: grid_x = 5 leaves a
+    # 2. A forced grid the computation never picks: grid_x = 5 leaves a
     # ragged block-to-column mapping and the last x-tile at 4093 partial.
     fused_l2_knn_launch(
         ctx, queries, qnorm, index, inorm, od, oi,
         FCHK_QUERIES, FCHK_INDEX, FCHK_FEATURES, K, False,
-        5, cfg[1], 0,
+        5, cfg[1],
     )
     download_host_into[DType.uint32](ctx, oi, ho)
     ctx.synchronize()
@@ -2092,12 +2068,11 @@ def check_fused_griddimx_merge() raises:
             + " wrong slots"
         )
 
-    # 4. The other side of the switch: at grid_x = 1 the sabotage value is
-    # never read, so a sabotaged single-block launch must be EXACT.
+    # 3. The other side of the switch: grid_x = 1, no merge.
     fused_l2_knn_launch(
         ctx, queries, qnorm, index, inorm, od, oi,
         FCHK_QUERIES, FCHK_INDEX, FCHK_FEATURES, K, False,
-        1, (FCHK_QUERIES + FKNN_MBLK - 1) // FKNN_MBLK, 1,
+        1, (FCHK_QUERIES + FKNN_MBLK - 1) // FKNN_MBLK,
     )
     download_host_into[DType.uint32](ctx, oi, ho)
     ctx.synchronize()
@@ -2110,8 +2085,7 @@ def check_fused_griddimx_merge() raises:
                 bad1 += 1
     if bad1 != 0:
         raise Error(
-            "check_fused_griddimx_merge FAIL: grid_x=1 with sabotage=1"
-            " should be exact (the value is never read there) but has "
+            "check_fused_griddimx_merge FAIL: forced grid_x=1 has "
             + String(bad1)
             + " wrong slots"
         )
@@ -2147,11 +2121,8 @@ def check_fused_griddimx_merge() raises:
         + ", "
         + String(cfg[1])
         + ") matches the oracle per slot at k=10 and the grid_x=1 bits"
-        " in every (distance, index) cell; dropping the last block's best"
-        " candidate moved "
-        + String(moved)
-        + " slots; forced grid_x=5 with a partial last x-tile is exact;"
-        " grid_x=1 ignores the sabotage entirely"
+        " in every (distance, index) cell; forced grid_x=5 with a partial"
+        " last x-tile is exact"
     )
 
 

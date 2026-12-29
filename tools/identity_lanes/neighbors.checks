@@ -21,6 +21,7 @@ x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5216_pagerank_da
 x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_max_label.patch
 x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5204_louvain_tie_high.patch
 neighbors/checks/fused_slot_merge_check.mojo	neighbors/checks/sabotage/5219_slot_merge_drops_last_block.patch
+neighbors/checks/fused_slot_merge_check.mojo	neighbors/checks/sabotage/w1084ea_slot_merge_drops_best_pair.patch	# column: gpu
 # the bound-and-compact selector's two launches (lane w1084e; were -D MOJOLEARN_KNN_SELECTOR_BOUND_SABOTAGE and _FALLBACK_SABOTAGE)
 checks/native_tests/neighbors_knn_selector_bound_compact_check.mojo	neighbors/checks/sabotage/w1084e_selector_bound_first_index.patch	# column: gpu
 checks/native_tests/neighbors_knn_selector_bound_compact_check.mojo	neighbors/checks/sabotage/w1084e_selector_bound_fallback.patch	# column: gpu
