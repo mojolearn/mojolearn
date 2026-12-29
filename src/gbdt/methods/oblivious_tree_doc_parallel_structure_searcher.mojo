@@ -678,31 +678,43 @@ def fit_oblivious_tree_structure_levels_drawn(
     instantiation. `level_rsm`, `draw_seed` and `draw_tree` are the draw's
     share, the seed that keys it and this tree's number in the fit (0 the
     first)."""
-    return fit_oblivious_tree_structure_levels_body[True](
-        ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
-        sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
-        tree_ctr, tree_p, tree_cindexes,
-        l2_leaf_reg=l2_leaf_reg,
-        score_std_dev=score_std_dev,
-        seed=seed,
-        one_hot=one_hot,
-        bootstrapped_observations=bootstrapped_observations,
-        folds=folds,
-        permutation=permutation,
-        permutation_id=permutation_id,
-        fold_part_off=fold_part_off,
-        obs_scratch=obs_scratch,
-        ord_wide=ord_wide,
-        std_scale_word=std_scale_word,
-        device_plan=device_plan,
-        enqueue_only=enqueue_only,
-        gate=gate,
-        dim_count=dim_count,
-        pinned_class=pinned_class,
-        level_rsm=level_rsm,
-        draw_seed=draw_seed,
-        draw_tree=draw_tree,
-    )
+    # (audit w1086ba) ON A RAISE the queue is drained here, before the caller
+    # unwinds: the drawn tables' host words are the pool's (`h_level_tables`),
+    # which the caller's fit owns, and a copy of them may still be queued.
+    # The same error then passes (the form of seqmc/pf_device.mojo's uploads).
+    # A search that completes runs nothing of it.
+    try:
+        return fit_oblivious_tree_structure_levels_body[True](
+            ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
+            sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
+            tree_ctr, tree_p, tree_cindexes,
+            l2_leaf_reg=l2_leaf_reg,
+            score_std_dev=score_std_dev,
+            seed=seed,
+            one_hot=one_hot,
+            bootstrapped_observations=bootstrapped_observations,
+            folds=folds,
+            permutation=permutation,
+            permutation_id=permutation_id,
+            fold_part_off=fold_part_off,
+            obs_scratch=obs_scratch,
+            ord_wide=ord_wide,
+            std_scale_word=std_scale_word,
+            device_plan=device_plan,
+            enqueue_only=enqueue_only,
+            gate=gate,
+            dim_count=dim_count,
+            pinned_class=pinned_class,
+            level_rsm=level_rsm,
+            draw_seed=draw_seed,
+            draw_tree=draw_tree,
+        )
+    except error:
+        try:
+            ctx.synchronize()
+        except:
+            pass
+        raise error^
 
 
 @always_inline

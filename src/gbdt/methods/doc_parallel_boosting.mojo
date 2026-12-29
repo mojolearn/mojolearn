@@ -6102,20 +6102,30 @@ def fit_with_test[
                 # (lane w1074c) rsm below 1: the driver of the `else` below
                 # in its instantiation that draws at each level, among that
                 # level's candidates (its arguments are that call's)
-                sizes = run_tree_ctr_tree[True](
-                    tree_ctr[0], tree_states, device_plan, ctx, learn_p,
-                    tree_cindexes, approx_dim, stats, row_index, lcur,
-                    splits, leaf_values, leaf_offsets,
-                    trace, stage_times, _tree_tag(iteration),
-                    need_estimation,
-                    use_subtraction, not need_estimation,
-                    learning_rate, l2_leaf_reg,
-                    score_function,
-                    objective == OBJECTIVE_MULTICLASS,
-                    mags_opt^,
-                    Float32(noise_mult * Float64(random_strength)),
-                    tree_seed,
-                )
+                try:
+                    sizes = run_tree_ctr_tree[True](
+                        tree_ctr[0], tree_states, device_plan, ctx, learn_p,
+                        tree_cindexes, approx_dim, stats, row_index, lcur,
+                        splits, leaf_values, leaf_offsets,
+                        trace, stage_times, _tree_tag(iteration),
+                        need_estimation,
+                        use_subtraction, not need_estimation,
+                        learning_rate, l2_leaf_reg,
+                        score_function,
+                        objective == OBJECTIVE_MULTICLASS,
+                        mags_opt^,
+                        Float32(noise_mult * Float64(random_strength)),
+                        tree_seed,
+                    )
+                except error:
+                    # (audit w1086ba) the `else` below's handler, for the
+                    # level's skip bytes the tree-CTR state owns
+                    try:
+                        ctx.synchronize()
+                    except:
+                        pass
+                    _ = len(tree_ctr) + len(tree_states)
+                    raise error^
             else:
                 sizes = run_tree_ctr_tree(
                     tree_ctr[0], tree_states, device_plan, ctx, learn_p,
@@ -6146,28 +6156,41 @@ def fit_with_test[
                     level_draw[0].stage_tree(ctx, tree_layout.value())
                 else:
                     level_draw[0].stage_tree(ctx, layout_for_test)
-                sizes = run_tree_layout_traced[HIST2_SMEM_MODE, True](
-                    device_plan,
-                    ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, max_depth,
-                    tree_cindex, stats, row_index, lcur,
-                    Float32(0.0), Float32(0.0),
-                    splits, leaf_values, leaf_offsets, ws,
-                    trace, stage_times, _tree_tag(iteration),
-                    need_estimation,
-                    use_subtraction, not need_estimation,
-                    learning_rate, l2_leaf_reg,
-                    one_hot=one_hot,
-                    score_function=score_function,
-                    approx_dim=approx_dim,
-                    mags_dev=mags_opt^,
-                    multiclass_optimization=objective
-                    == OBJECTIVE_MULTICLASS,
-                    random_strength=Float32(
-                        noise_mult * Float64(random_strength)
-                    ),
-                    random_seed=tree_seed,
-                    level_rows=Optional(level_draw[0].level_rows.copy()),
-                )
+                try:
+                    sizes = run_tree_layout_traced[HIST2_SMEM_MODE, True](
+                        device_plan,
+                        ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, max_depth,
+                        tree_cindex, stats, row_index, lcur,
+                        Float32(0.0), Float32(0.0),
+                        splits, leaf_values, leaf_offsets, ws,
+                        trace, stage_times, _tree_tag(iteration),
+                        need_estimation,
+                        use_subtraction, not need_estimation,
+                        learning_rate, l2_leaf_reg,
+                        one_hot=one_hot,
+                        score_function=score_function,
+                        approx_dim=approx_dim,
+                        mags_dev=mags_opt^,
+                        multiclass_optimization=objective
+                        == OBJECTIVE_MULTICLASS,
+                        random_strength=Float32(
+                            noise_mult * Float64(random_strength)
+                        ),
+                        random_seed=tree_seed,
+                        level_rows=Optional(level_draw[0].level_rows.copy()),
+                    )
+                except error:
+                    # (audit w1086ba) ON A RAISE the queue is drained while
+                    # this frame still owns the drawn rows' host words (named
+                    # past the drain: a raise would free them first), then the
+                    # same error passes (the form of seqmc/pf_device.mojo's
+                    # uploads). A search that completes runs nothing of it
+                    try:
+                        ctx.synchronize()
+                    except:
+                        pass
+                    _ = len(level_draw) + len(ws)
+                    raise error^
             else:
                 sizes = run_tree_layout_traced(
                     device_plan,
