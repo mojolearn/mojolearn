@@ -16,3 +16,10 @@ comptime DUMMY_KIND_CLASSIFIER = 0
 comptime DUMMY_WORD_STRATEGY = 1
 comptime DUMMY_WORD_CONSTANT = 2
 comptime DUMMY_STRATEGY_CONSTANT = 4
+
+#: A NESTED DummyClassifier's constant is matched to its fit's classes as a class_weight dict is (core/member_plan_cw.mojo
+#: `member_nested_class_dict`): the dict {constant: DUMMY_CONSTANT_WEIGHT}, whose `integer` is DUMMY_CONSTANT_DICT (the
+#: ASCII word "Constant"), so a constant that is no class is refused in its own words. The member reads the class of that
+#: weight from the table (every other class weighs 1).
+comptime DUMMY_CONSTANT_DICT = Int64(0x436F6E7374616E74)
+comptime DUMMY_CONSTANT_WEIGHT = 2.0

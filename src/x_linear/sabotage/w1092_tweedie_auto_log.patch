@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_schema.mojo b/x_linear/xlinear_schema.mojo
+--- a/x_linear/xlinear_schema.mojo
++++ b/x_linear/xlinear_schema.mojo
+@@ -167,7 +167,7 @@
+     """The derived words of `kind` (module note); the raw words dropped."""
+     if kind == _TWEEDIE:
+         if words[3] == 2.0:
+-            words[3] = 0.0 if words[4] <= 0.0 else 1.0
++            words[3] = 0.0 if words[4] == 0.0 else 1.0  # SABOTAGE w1092-tweedie-auto-log
+         return
+     if kind == _RIDGE_CLASSIFIER:
+         var balanced = len(words) > 3 and words[3] == 1.0

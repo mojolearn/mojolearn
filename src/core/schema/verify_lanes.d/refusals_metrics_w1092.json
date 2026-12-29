@@ -1,0 +1,18 @@
+{"source": "lane w1092 (2026-12-28): the targets of several columns that a metric of one label a row refuses, in scikit-learn 1.9.1's words. No number is stated.",
+ "lanes": [
+  {"lane": "identity.w1092.kappa-multilabel-refused", "profile": "identity",
+   "note": "cohen_kappa_score of multilabel targets is refused as scikit-learn 1.9.1 refuses it (metrics/_classification.py `confusion_matrix`; expect_refusal). Fault arm w1092-multilabel-passed-on: the refusal is skipped and the rank rule answers in other words.",
+   "function": "metrics.cohen_kappa_score", "values": [],
+   "arrays": [{"key": "y1", "dtype": "I64", "shape": [2, 2], "data": [1, 0, 1, 1]}, {"key": "y2", "dtype": "I64", "shape": [2, 2], "data": [1, 0, 0, 1]}],
+   "expect_refusal": "ValueError: multilabel-indicator is not supported"},
+  {"lane": "identity.w1092.confusion-multioutput-refused", "profile": "identity",
+   "note": "confusion_matrix of two columns of three classes is refused by its target type (metrics/_classification.py `_check_targets`; expect_refusal). Fault arm w1092-multilabel-passed-on: the rank rule answers in other words.",
+   "function": "metrics.confusion_matrix", "values": [],
+   "arrays": [{"key": "y_true", "dtype": "I64", "shape": [2, 2], "data": [2, 0, 1, 1]}, {"key": "y_pred", "dtype": "I64", "shape": [2, 2], "data": [1, 0, 2, 1]}],
+   "expect_refusal": "ValueError: multiclass-multioutput is not supported"},
+  {"lane": "identity.w1092.det-curve-multilabel-refused", "profile": "identity",
+   "note": "det_curve of a y_true of two columns is refused by its target type (metrics/_ranking.py `confusion_matrix_at_thresholds`; expect_refusal). Fault arm w1092-multilabel-passed-on: the rank rule answers in other words.",
+   "function": "metrics.det_curve", "values": [],
+   "arrays": [{"key": "y_true", "dtype": "I64", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "shape": [2], "data": [0.25, 0.75]}],
+   "expect_refusal": "ValueError: multilabel-indicator format is not supported"}
+ ]}

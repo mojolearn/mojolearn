@@ -146,7 +146,7 @@ from core.member_abi import (
     MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, member_pin_settle, member_y_pin_settle, MEMBER_OP_DECISION, MEMBER_READS_Y_GIVEN, MEMBER_OP_TRANSFORM,
     MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_WEIGHTED_SCORE,
 )
-from core.member_class_weight import member_cw_subset
+from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_narrow
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
@@ -321,7 +321,7 @@ struct MselSearchPlan(Movable):
     # fits is told what its codes stand for (core/meta_words.mojo `meta_values_tell`): `values`, by class code of `fit_y`
     # (none: the codes themselves; of several outputs one output's after another).
     var valued: Bool
-    var values: List[Float32]
+    var values: List[Float64]
     var scored_below: Bool
     # Lane w1001: a float32 weight a row of X, handed to every unit's fit and to the refit (0: none) and, `weighs`, each
     # side's to its scores (scikit-learn's `search.fit(X, y, sample_weight=w)`; the cross-validation tools' `params` weigh
@@ -468,7 +468,7 @@ struct MselSearchPlan(Movable):
         self.held_tells = False
         self.places = List[List[Int32]]()
         self.valued = False
-        self.values = List[Float32]()
+        self.values = List[Float64]()
         self.scored_below = False
         self.weights = 0
         self.weighs = False
@@ -2391,11 +2391,18 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             p.classes = fit_k
             p.class_counts = plan.class_counts.copy()
             var target = fit_y
+            var unmatched = String("")  # the refusal of this fold's fit by its class_weight dict
             if f < len(fold_codes) and len(fold_held[f]) > 0:
-                # the fold's own classes: its fit sees its re-coded codes, and a
-                # class_weight dict narrowed to them (core/member_class_weight.mojo)
+                # the fold's own classes: its fit sees its re-coded codes, and a class_weight dict (or a
+                # DummyClassifier's constant) read over them, refused in scikit-learn's words where the estimator's own
+                # fit on those rows would be: a failed fit, by error_score (core/member_plan_cw.mojo). Two compares for a
+                # candidate without one, on such a fold alone
                 p.classes = len(fold_held[f])
-                member_cw_subset(p, fold_held[f])
+                if member_plan_cw_dict(p):
+                    try:
+                        member_plan_cw_narrow(p, fold_held[f])
+                    except error:
+                        unmatched = String(error)
                 member_plan_label_one_narrow(p, fold_held[f])  # lane w708c: a RidgeClassifierCV's `scoring`
                 meta_values_narrow(p, fold_held[f])  # lane w983: a Pipeline's step that reads y as numbers
                 target = fold_codes[f]
@@ -2421,6 +2428,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             run.add(p^, target, plan.weights, tr_at[f], tr_n[f], tr_at[f] if paired else 0, tr_n[f] if paired else 0,
                     UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                     UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
+            if unmatched.byte_length() > 0:
+                run.failed[u - u0] = UInt8(1)
+                run.errors[u - u0] = unmatched^
             if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:
                 run.given_target(plan.given, plan.given_dtype)  # THE GIVEN y, drawn with the fold's train rows
             if handing:

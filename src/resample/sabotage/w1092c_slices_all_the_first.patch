@@ -1,0 +1,11 @@
+diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
+--- a/resample/fn_entry.mojo
++++ b/resample/fn_entry.mojo
+@@ -276,5 +276,6 @@
+     @always_inline
+     def sample(self, j: Int, s: Int) -> Int:
+         """The address of sample j's observations in slice s."""
+-        return self.at[j] + 4 * s * self.sizes[j]
++        # SABOTAGE w1092c-slices-all-the-first: every slice reads the first one
++        return self.at[j] + 0 * s * self.sizes[j]
+

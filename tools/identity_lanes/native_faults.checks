@@ -365,6 +365,9 @@ checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_devi
 # faults-metrics-trust-device-rank: metrics/impl/stats/detail/trustworthiness_score.mojo:178 (GPU column only); trustworthiness; C smoke: replay_case trustworthiness on a GPU build
 checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/trust_device_rank.patch	# column: gpu
 metrics/checks/trustworthiness_check.mojo	metrics/sabotage/trust_device_rank.patch	# column: gpu
+# w1092-trust-first-window-only: the same file ranks only the first TRUST_MAX_K embedded neighbors (GPU column only); trustworthiness with n_neighbors past 255
+# C smoke: none (it needs more than 512 rows)
+metrics/checks/trustworthiness_check.mojo	metrics/sabotage/w1092_trust_first_window_only.patch	# column: gpu
 # faults-ensemble-vote-soft-weight: xtrees/trees_meta_vote_run.mojo:296 (both columns: the RUN serves either glue image); VotingClassifier (soft predict / predict_proba); C smoke: capi/tests/smoke_*.h Voting case if any (see .md)
 checks/native_tests/trees_meta_vote.mojo	ensemble/sabotage/vote_soft_weight.patch
 # faults-ensemble-vote-regress-weight: xtrees/trees_meta_vote_run.mojo:343 (both columns); VotingRegressor predict
@@ -1938,7 +1941,7 @@ checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_oo
 # C smoke: none (identity.trees-multi.et-proba, identity.trees-multi.dt-random-proba)
 checks/native_tests/trees_multi_output_et.mojo	ensemble/sabotage/trees_multi_et_key_output0.patch
 # trees-multi-planes-words (audit trees-multi2 B): multi_output_admit's bound refusal changes its words; checks/native_tests/trees_multi_output.mojo's planes case looks for "class values per leaf"
-# C smoke: none (identity.trees-multi.et-planes-refused)
+# C smoke: none (no fixture of 2^24 leaf values is small enough for a lane)
 checks/native_tests/trees_multi_output.mojo	ensemble/sabotage/trees_multi_planes_words.patch
 # trees-multi-etr-sum-drop-last (audit trees-multi2 part 2): multi_reg_gain_per_split folds every target but the last; the designed two-target stump of checks/native_tests/trees_multi_output_etr.mojo then splits feature 0 (target 0's choice), not feature 1 (the mean over the targets in their own units)
 # C smoke: none (identity.trees-multi.etr-predict, etr-weighted, etr-poisson, etr-score, dtr-random-predict)
@@ -3123,3 +3126,18 @@ checks/native_tests/spectral_dpt_check.mojo	spectral/sabotage/w1060_first_branch
 # through (both columns). test_metrics_scorer_builders FAILS (case 12: no estimator predicts such a code, so no verify test
 # sees this line)
 checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1086e_code_outside_kept.patch
+# w1092-kappa-labels-code-kept: metrics/mcls_classify_run.mojo kappa_run with `labels` drops its test of the predicted
+# codes (both columns). test_metrics_scorer_builders FAILS (case 12, "kappa of labels refuses a code outside")
+checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092_kappa_labels_code_kept.patch
+# w1092-pair-count-rest-of-class, w1092-size-pairs-once: x_metrics/pair_list.mojo counts a pair's rows with the next class's,
+# and an expected mutual information term once whatever the number of classes of its sizes (both columns; clusterings of more
+# than 4096 classes). test_metrics_scorer_builders FAILS (case 13)
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/w1092_pair_count_rest_of_class.patch
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/w1092_size_pairs_once.patch
+# w1092b-listed-rand-apart-only: metrics/metrics_exp_common_run.mojo pair_form_score counts for rand the pairs of rows both
+# clusterings put apart and not those both put together (both columns; more than 4096 classes). test_metrics_scorer_builders
+# FAILS (case 13: 13/21 for 15/21)
+checks/native_tests/metrics_scorer_builders.mojo	metrics/sabotage/w1092b_listed_rand_apart_only.patch
+# w1092b-lfdr-chunks-apart: core/lfdr_words.mojo lf_keep_unit keeps every corner of each chunk's own hull (both columns; more
+# than 16384 p-values). test_local_false_discovery_rates FAILS (the set of three chunks)
+checks/native_tests/x_prep_stats_tests_check.mojo	core/sabotage/w1092b_lfdr_chunks_apart.patch

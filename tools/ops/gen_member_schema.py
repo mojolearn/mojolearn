@@ -10328,8 +10328,9 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
 #:   loading   2 m x m: a near-diagonal matrix of separated entries over an eighth of hash, then its negative: factor
 #:             loadings near a simple structure, whose rotation settles in a few steps (lane w942)
 #:   impulse   k - 1 at every k-th value, -1 between, "k" given: a season of k that sums to 0 (lane w1088a)
+#:   constant  k everywhere, "k" given: the diagonal of a multiple of the identity (lane w1092c)
 VERIFY_GEN_RULES = ("hash", "ramp", "spectrum", "repeated", "coupled", "twins", "breaker", "ties", "dupes", "negative",
-                    "denormal", "mod", "superdiag", "flat", "loading", "impulse")
+                    "denormal", "mod", "superdiag", "flat", "loading", "impulse", "constant")
 
 
 def _case_array_ok(a, keys=None, text=True, parts=False):
@@ -10362,7 +10363,7 @@ def _case_array_ok(a, keys=None, text=True, parts=False):
     if "gen" in a:
         return (a["gen"] in VERIFY_GEN_RULES and isinstance(a.get("shape"), list) and 1 <= len(a["shape"]) <= 8
                 and all(_is_int(e) and e > 0 for e in a["shape"]) and set(a) <= {"key", "dtype", "shape", "gen", "k"}
-                and (a["gen"] not in ("mod", "superdiag", "impulse") or (_is_int(a.get("k")) and a["k"] > 0)))
+                and (a["gen"] not in ("mod", "superdiag", "impulse", "constant") or (_is_int(a.get("k")) and a["k"] > 0)))
     if "bits" in a:
         return (a.get("dtype") in ("F32", "F64") and isinstance(a.get("shape"), list) and isinstance(a["bits"], list)
                 and all(_is_int(w) and w >= 0 for w in a["bits"]) and set(a) <= {"key", "dtype", "shape", "bits"})

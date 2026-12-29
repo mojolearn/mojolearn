@@ -136,9 +136,8 @@ rather than silently ignored -- a caller asking for more slots than the
 instantiation holds gets an error and not a corrupted leaf.
 PRICE: a regression tree (`num_outputs == 1`) still reserves the cap
 rather than `sizeof(BinT)` bytes, now 1024 slots rather than 16 KiB;
-and a forest with more than 1024 classes must instantiate a larger
-`LEAF_SMEM_BIN_SLOTS` explicitly (it raises by name, as >4096 classes
-already did under the old default).
+and a leaf of more than 1024 planes takes two passes over bins in device
+memory (THE WIDE LEAF, `launch_leaf_wide_kernels`, audit w1092b).
 
 DEVIATION 127. NO 64-BIT INTEGER ATOMIC. `countLocalLeftKernel` ends
 (`:79-81`) with
@@ -405,6 +404,7 @@ from max.gpu.sync import barrier
 
 from ensemble.block_reduce import block_flush_count_i32, block_reduce_sum
 from ensemble.leaf_moment_body import leaf_moment_add  # lane w702: a multi-output leaf's moments
+from core.device_zero import enqueue_zero_bytes  # audit w1092b: the wide leaf's bins
 from core.launch_log import log_launch
 from ensemble.launch_clock import log_launch_ctx
 from ensemble.block_scan import BlockScanElement, pdf_to_cdf
@@ -633,10 +633,8 @@ comptime TUNABLE_SPLIT_HISTOGRAM_DYNAMIC_SMEM_LIMIT_BYTES = 16 * 1024
 # UNDERCOUNTS -- the reach proof, since the forest cannot move under the
 # flag by construction.
 #
-# UNVERIFIED, RUN OWED (archive/plans/ensemble/PLAN.md "2026-09-01
-# candidate round"). The candidate arm is P = 4.
 # =========================================================
-# P = 1 is shipped; checks pin P > 1 explicitly.
+# P = 1 is what a fit runs (P = 4 was never timed: the tombstone below); the checks pin P > 1 explicitly.
 # N07 / TREES_T01 streamed exact histogram replicas: DELETED 2026-10-07
 # (lane trees-cleanup). Lost on both vendors at source cbcc8dcd3303:
 # 100000x32 AMD 1.034, NVIDIA L40S 1.293; NVIDIA 131071x17 1.227.
@@ -657,10 +655,10 @@ def default_smem_bin_slots[B: Bin]() -> Int:
 # and `4 * n_classes` for classification; the old default reserved
 # `default_smem_bin_slots` (16 KiB) whatever the need. 1024 outputs is a
 # comptime bound, not a heuristic: `launch_leaf_kernel` still checks the
-# caller's `smem_size` against the instantiation and RAISES past it, so
-# a >1024-class forest fails by name at launch (as it previously did
-# past 16 KiB / size_of[BinT] classes) instead of corrupting a leaf; the
-# fix there is a larger explicit `LEAF_SMEM_BIN_SLOTS` instantiation.
+# caller's `smem_size` against the instantiation and RAISES past it
+# instead of corrupting a leaf; the builder sends a leaf of more outputs
+# to THE WIDE LEAF below (`launch_leaf_wide_kernels`), whose bins stand
+# in device memory.
 comptime LEAF_SMEM_MAX_OUTPUTS = 1024
 
 
@@ -2031,6 +2029,32 @@ struct LeafArgs[O: ObjectiveLike](Copyable, Movable):
     var dataset: DatasetView[Self.O.DataT, Self.O.LabelT]
 
 
+@always_inline
+def _leaf_cover_units[
+    O: ObjectiveLike, ho: MutOrigin, ha: AddressSpace, //
+](
+    objective: O, histogram: MutPointer[O.BinT, ho, address_space=ha], num_outputs: Int32
+) -> Int32:
+    """The weight units of one leaf from its histogram, for `leaf_kernel` and `leaf_wide_values_kernel`: the sum over
+    the planes of ONE output. That is every plane of a single-output objective (its classes, or the one regression
+    plane); a multi-output objective (`labels_are_planes` False) holds each row once per output, so the first output's
+    planes: `stride` class planes (the stride travels in `label_scale`, multi_output_objective.mojo), or the first
+    target's one regression plane."""
+    var cover_planes = Int(num_outputs)
+    comptime if not O.labels_are_planes:
+        cover_planes = 1
+        comptime if O.BinT.is_classification:
+            cover_planes = Int(objective.Scales().label_scale)
+            if cover_planes < 1:
+                cover_planes = 1
+    var cover_units = Int32(0)
+    var cover_at = 0
+    while cover_at < cover_planes:
+        cover_units += histogram[unsafe_offset=cover_at].WeightUnits()
+        cover_at += 1
+    return cover_units
+
+
 def leaf_kernel[
     O: ObjectiveLike,
     TPB: Int,
@@ -2201,22 +2225,7 @@ def leaf_kernel[
                 objective.Scales(),
             )
         comptime if cover:
-            # The planes of ONE output: every plane of a single-output objective (its classes, or the one regression
-            # plane); a multi-output objective (`labels_are_planes` False) holds each row once per output, so the
-            # first output's planes: `stride` class planes (the stride travels in `label_scale`,
-            # multi_output_objective.mojo), or the first target's one regression plane.
-            var cover_planes = Int(dataset.num_outputs)
-            comptime if not O.labels_are_planes:
-                cover_planes = 1
-                comptime if O.BinT.is_classification:
-                    cover_planes = Int(objective.Scales().label_scale)
-                    if cover_planes < 1:
-                        cover_planes = 1
-            var cover_units = Int32(0)
-            var cover_at = 0
-            while cover_at < cover_planes:
-                cover_units += histogram[unsafe_offset=cover_at].WeightUnits()
-                cover_at += 1
+            var cover_units = _leaf_cover_units(objective, histogram, dataset.num_outputs)
             # the one word, not the two-field struct: with the struct's store Apple's `air-lld` crashes on the library
             # (segmentation fault at the link, 2026-12-16; docs/MODULAR_ASKS.md)
             comptime if LEAF_MOMENTS:
@@ -2383,6 +2392,122 @@ def launch_leaf_kernel[
         tree.unsafe_origin_cast[MutAnyOrigin](),
         instance_ranges.unsafe_origin_cast[MutAnyOrigin](),
         leaves.unsafe_origin_cast[MutAnyOrigin](),
+        grid_dim=batch_size,
+        block_dim=TPB,
+    )
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# THE WIDE LEAF (audit w1092b): a leaf of more planes than `leaf_kernel`'s shared histogram holds
+# (LEAF_SMEM_MAX_OUTPUTS). Shared memory is a fixed few KiB on every vendor, so the same bins stand in DEVICE memory
+# instead, and the leaf is two passes over one window of nodes: the counts (integer atomics, the same sums in any
+# order), then the values (`leaf_kernel`'s own SetLeafVector and cover). Two passes and not one: a block's barrier
+# orders its threads' shared memory, and the values read what every thread of the block added to device memory, which
+# the queue orders between launches. Every leaf within the shared histogram launches what it launched.
+# ---------------------------------------------------------------------------------------------------------------------
+#: The bins one window of the wide leaf holds, in bytes: the nodes a launch takes are as many as fit (one node at least).
+comptime LEAF_WIDE_WINDOW_BYTES = 256 * 1024 * 1024
+
+
+def leaf_wide_counts_kernel[O: ObjectiveLike, TPB: Int, sampled_labels: Bool](
+    argsp: MutPointer[LeafArgs[O], MutAnyOrigin],
+    tree: MutPointer[SparseTreeNode[O.DataT], MutAnyOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutAnyOrigin],
+    counts: MutPointer[O.BinT, MutAnyOrigin],
+):
+    """The wide leaf's first pass: one block a node, a leaf's rows split over the block's threads and added to the
+    node's `num_outputs` bins of `counts` (zeroed by the launcher), as `leaf_kernel` adds them to its shared bins."""
+    ref args = argsp[unsafe_offset=0]
+    var objective = args.objective.copy()
+    var dataset = args.dataset.copy()
+    var node_id = Int(block_idx.x)
+    ref node = tree[unsafe_offset=node_id]
+    if not node.IsLeaf():
+        return
+    var histogram = counts.unsafe_offset(node_id * Int(dataset.num_outputs))
+    var past = instance_ranges[unsafe_offset=node_id].begin + instance_ranges[unsafe_offset=node_id].count
+    var j = instance_ranges[unsafe_offset=node_id].begin + Int(thread_idx.x)
+    while j < past:
+        # the label word and the weight index as `leaf_kernel` reads them (DEVIATION 2001's sampled order)
+        var label: Scalar[O.LabelT]
+        var stat_idx: Int32
+        comptime if sampled_labels:
+            label = dataset.labels[unsafe_offset=j]
+            stat_idx = Int32(j)
+        else:
+            var row = dataset.row_ids[unsafe_offset=j]
+            label = dataset.labels[unsafe_offset = Int(row)]
+            stat_idx = row
+        objective.IncrementHistogram(histogram, Int32(1), Int32(0), label, dataset, stat_idx)
+        j += Int(block_dim.x)
+
+
+def leaf_wide_values_kernel[O: ObjectiveLike, TPB: Int, cover: Bool](
+    argsp: MutPointer[LeafArgs[O], MutAnyOrigin],
+    tree: MutPointer[SparseTreeNode[O.DataT], MutAnyOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutAnyOrigin],
+    leaves: MutPointer[Scalar[O.DataT], MutAnyOrigin],
+    counts: MutPointer[O.BinT, MutAnyOrigin],
+):
+    """The wide leaf's second pass: one block a node; an internal node's values are zeros (each thread its own), a
+    leaf's are `leaf_kernel`'s from the node's bins of `counts`, with `cover` its weight units in its range."""
+    ref args = argsp[unsafe_offset=0]
+    var objective = args.objective.copy()
+    var n_out = args.dataset.num_outputs
+    var node_id = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    var base = Int(n_out) * node_id
+    ref node = tree[unsafe_offset=node_id]
+    if not node.IsLeaf():
+        var z = tid
+        while z < Int(n_out):
+            leaves[unsafe_offset = base + z] = Scalar[O.DataT](0)
+            z += Int(block_dim.x)
+        return
+    if tid != 0:
+        return
+    var histogram = counts.unsafe_offset(base)
+    comptime if O.leaf_reads_self:
+        objective.SetLeafVectorOwn(histogram, n_out, leaves.unsafe_offset(base), objective.Scales())
+    else:
+        O.SetLeafVector(histogram, n_out, leaves.unsafe_offset(base), objective.Scales())
+    comptime if cover:
+        instance_ranges[unsafe_offset=node_id].count = Int(_leaf_cover_units(objective, histogram, n_out))
+
+
+def launch_leaf_wide_kernels[O: ObjectiveLike, TPB: Int = TPB_DEFAULT, sampled_labels: Bool = False, cover: Bool = False](
+    ctx: DeviceContext,
+    tree: MutPointer[SparseTreeNode[O.DataT], MutUntrackedOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutUntrackedOrigin],
+    leaves: MutPointer[Scalar[O.DataT], MutUntrackedOrigin],
+    counts: MutPointer[UInt8, MutUntrackedOrigin],
+    batch_size: Int,
+    num_outputs: Int,
+    argsp: MutPointer[LeafArgs[O], MutUntrackedOrigin],
+) raises:
+    """The wide leaf over `batch_size` nodes: `counts` (`batch_size * num_outputs` bins) zeroed, counted, read."""
+    if batch_size <= 0:
+        return
+    log_launch_ctx(ctx, "leaf_wide_zero")
+    enqueue_zero_bytes(ctx, counts, batch_size * num_outputs * size_of[O.BinT]())
+    comptime k_counts = leaf_wide_counts_kernel[O, TPB, sampled_labels]
+    log_launch_ctx(ctx, "leaf_wide_counts")
+    ctx.enqueue_function[k_counts](
+        argsp.unsafe_origin_cast[MutAnyOrigin](),
+        tree.unsafe_origin_cast[MutAnyOrigin](),
+        instance_ranges.unsafe_origin_cast[MutAnyOrigin](),
+        counts.unsafe_bitcast[O.BinT]().unsafe_origin_cast[MutAnyOrigin](),
+        grid_dim=batch_size,
+        block_dim=TPB,
+    )
+    comptime k_values = leaf_wide_values_kernel[O, TPB, cover]
+    log_launch_ctx(ctx, "leaf_wide_values")
+    ctx.enqueue_function[k_values](
+        argsp.unsafe_origin_cast[MutAnyOrigin](),
+        tree.unsafe_origin_cast[MutAnyOrigin](),
+        instance_ranges.unsafe_origin_cast[MutAnyOrigin](),
+        leaves.unsafe_origin_cast[MutAnyOrigin](),
+        counts.unsafe_bitcast[O.BinT]().unsafe_origin_cast[MutAnyOrigin](),
         grid_dim=batch_size,
         block_dim=TPB,
     )

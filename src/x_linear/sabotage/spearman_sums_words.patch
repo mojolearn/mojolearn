@@ -1,7 +1,7 @@
 diff --git a/x_linear/spearman.mojo b/x_linear/spearman.mojo
 --- a/x_linear/spearman.mojo
 +++ b/x_linear/spearman.mojo
-@@ -137,7 +137,7 @@
+@@ -141,7 +141,7 @@
          sp_split_add(hi, lo, parts.unsafe_load(b))
      sp_carry(hi, lo)
      dst.unsafe_store(at, hi)

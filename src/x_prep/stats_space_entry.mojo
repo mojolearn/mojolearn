@@ -58,9 +58,6 @@ comptime _Q_FLAG = 27
 comptime _Q_METHOD = 28
 comptime _Q_METRIC = 29
 
-#: the most points of the pairs' sums (n^2 / 2 products) and of a spanning tree (2 n stages)
-comptime _MAX_POINTS = 1048576
-comptime _MAX_TREE = 65536
 #: the most blocks of rows a covariance is summed in (each holds a whole one)
 comptime _CROSS_BLOCKS = 64
 
@@ -139,9 +136,6 @@ def _discrepancy(update: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
     var xa = _sample(a, q)
     var n = xa.dims[0]
     var d = xa.dims[1]
-    if not update and n > _MAX_POINTS:
-        raise Error("ValueError: discrepancy: a sample of " + String(n) + " points is not served (at most "
-                    + String(_MAX_POINTS) + ")")
     var workers = q[unsafe_offset=_Q_METRIC]  # (discrepancy's: it has no metric)
     if not update and (workers == 0 or workers < -1):
         raise Error("ValueError: Invalid number of workers: " + String(workers) + ", must be -1 or > 0")
@@ -216,9 +210,6 @@ def _geometric(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if n < 2:
         raise Error("ValueError: Sample must contain at least two points")
     var tree = q[unsafe_offset=_Q_METHOD] != 0
-    if n > (_MAX_TREE if tree else _MAX_POINTS):
-        raise Error("ValueError: geometric_discrepancy: a sample of " + String(n) + " points is not served (at most "
-                    + String(_MAX_POINTS) + ", or " + String(_MAX_TREE) + " with method='mst')")
     var fields = _one_field(FN_F64)
     var shape = List[Int]()
     var dst = fields.alloc(0, shape)

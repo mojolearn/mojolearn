@@ -1,0 +1,12 @@
+diff --git a/x_metrics/pair_list.mojo b/x_metrics/pair_list.mojo
+--- a/x_metrics/pair_list.mojo
++++ b/x_metrics/pair_list.mojo
+@@ -198,7 +198,7 @@
+     var lo = SF64_ZERO
+     if i < ldi(f, p(q, 1)) and j < ldi(f, p(q, 3)):
+         emi_pair(hi, lo, ldi(f, p(q, 0) + i), ldi(f, p(q, 2) + j), p(q, 5))
+-        var many = i2f(ldi(f, p(q, 0) + W + i) * ldi(f, p(q, 2) + W + j))
++        var many = i2f(1)  # SABOTAGE w1092-size-pairs-once: two classes of one size count as one
+         hi = sf64_mul(hi, many)
+         lo = sf64_mul(lo, many)
+     var T = p(q, 6) + FF_REC * t

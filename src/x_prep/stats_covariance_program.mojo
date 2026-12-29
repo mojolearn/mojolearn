@@ -14,9 +14,6 @@ from x_prep.stats_covariance import (
 )
 from x_prep.stats_vectors import SH_COVARIANCE, SH_MATRIX
 
-#: x_prep/stats_vectors_entry.mojo's most dimensions of a covariance
-comptime CV_MAX_DIM = 4096
-
 
 struct CovarianceParts(Copyable, Movable):
     """The parts of one covariance as a call lends them: where they lie, n, the form, the numbers, whether the covariance itself
@@ -33,7 +30,7 @@ struct CovarianceParts(Copyable, Movable):
         """The parts, checked: their three axes, the form they name."""
         var rows = parts.dims[0] if len(parts.dims) == 3 else 0
         var n = parts.dims[2] if len(parts.dims) == 3 else 0
-        var sound = n >= 1 and n <= CV_MAX_DIM and parts.dims[1] == 1 and (rows == 3 * n + CV_ROWS or rows == 4 * n + CV_ROWS)
+        var sound = n >= 1 and parts.dims[1] == 1 and (rows == 3 * n + CV_ROWS or rows == 4 * n + CV_ROWS)
         self.address = parts.address
         self.n = n
         self.form = -1

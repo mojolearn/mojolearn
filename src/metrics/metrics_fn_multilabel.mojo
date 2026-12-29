@@ -129,6 +129,48 @@ def fn_ml_pair(a: FnWords, q: FnWords, caller: String) raises -> FnMlPair:
     return FnMlPair(true^, pred^, n, kt)
 
 
+def fn_refuse_pair_multilabel(a: FnWords, q: FnWords, caller: String) raises:
+    """The metrics of labels in one column (balanced accuracy, Matthews, Cohen's kappa, the likelihood ratios, the confusion
+    matrix): a side of several columns is refused by its target type, in scikit-learn's words."""
+    if not fn_pair_multilabel(q):
+        return
+    _ = fn_ml_pair(a, q, caller)  # (a mix, a multi-output side: its own refusals)
+    if caller == "class_likelihood_ratios":
+        raise Error("ValueError: class_likelihood_ratios only supports binary classification problems, got targets of "
+                    + "type: multilabel-indicator")
+    raise Error("ValueError: multilabel-indicator is not supported")
+
+
+def fn_refuse_true_format(a: FnWords, q: FnWords) raises:
+    """The curves of a binary y_true: one of several columns is refused by its target type, in the words of scikit-learn's
+    `confusion_matrix_at_thresholds`."""
+    if not fn_true_multilabel(q):
+        return
+    var ask = FnAsk(a, q)
+    var dtype = ask.word(FI_TRUE_DTYPE)
+    var cols = ask.word(FI_TRUE_COLS)
+    var words = ask.word(FI_N) * cols
+    if words > FN_INT32_MAX:
+        raise Error("ValueError: mojolearn metrics: at most INT32_MAX rows times labels")
+    var continuous = False
+    var kind: String
+    if dtype == MEMBER_F32 or dtype == MEMBER_F64:
+        var lab = fn_lab_number_of(a, q, FA_TRUE, words, "y_true", continuous)
+        kind = _type_words(lab, cols, continuous)
+    else:
+        var lab = fn_lab_of(a, q, FA_TRUE, words, "y_true")
+        kind = _type_words(lab, cols, False)
+    raise Error("ValueError: " + kind + " format is not supported")
+
+
+def fn_refuse_true_columns(q: FnWords) raises:
+    """A y_true of several columns where scikit-learn reads one (`column_or_1d`), in its words."""
+    if fn_true_multilabel(q):
+        var ask = FnAsk(q, q)
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(ask.word(FI_N)) + ", "
+                    + String(ask.word(FI_TRUE_COLS)) + ") instead.")
+
+
 def fn_ml_selected(a: FnWords, q: FnWords, k: Int) raises -> List[Int32]:
     """`labels` as the columns that are scored, in their order, one twice when it is named twice; empty for None."""
     var ask = FnAsk(a, q)

@@ -1,0 +1,11 @@
+diff --git a/metrics/metrics_fn_cluster.mojo b/metrics/metrics_fn_cluster.mojo
+--- a/metrics/metrics_fn_cluster.mojo
++++ b/metrics/metrics_fn_cluster.mojo
+@@ -423,6 +423,6 @@
+         var at = starts[i]
+         for j in range(cols):  # row i
+             for _ in range(Int(cells[i * cols + j])):  # the samples of the cell
+-                first[at] = Int32(i)
++                first[at] = Int32(0)  # SABOTAGE w1092c-dense-counts-one-class: every sample is of the first class
+                 second[at] = Int32(j)
+                 at += 1

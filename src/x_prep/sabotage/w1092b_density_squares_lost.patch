@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_matrices.mojo b/x_prep/stats_matrices.mojo
+--- a/x_prep/stats_matrices.mojo
++++ b/x_prep/stats_matrices.mojo
+@@ -309,5 +309,5 @@
+     var s = D64_ZERO
+     for u in range(p(q, 1)):  # the columns solved for
+-        s = dadd(s, _get_d(f, p(q, 0) + 2 * u))
++        s = dmul(D64_ZERO, _get_d(f, p(q, 0) + 2 * u))  # SABOTAGE (w1092b-density-squares-lost): both columns
+     r = dsub(r, dmul(D64_HALF, s))
+     _put_d(f, p(q, 7), r if p(q, 6) != 0 else dexp(r))

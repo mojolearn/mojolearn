@@ -89,9 +89,9 @@ comptime _F_DDOF = 1
 comptime _F_BASE = 2
 
 comptime _DE_AUTO = 4
-#: the most pairs of points, and points, of a transport problem
-comptime _MAX_TRANSPORT = 4096
-comptime _MAX_TRANSPORT_POINTS = 512
+#: the most numbers of a transport problem's dense matrix, a row a point and a column a pair of points (256 MB of float64:
+#: some 250 points against 250, or one against 5792)
+comptime _MAX_TRANSPORT = 1 << 25
 #: past any line's length (an int32 stage word)
 comptime _NO_MOST = 2147483647
 
@@ -414,11 +414,10 @@ def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: Invalid input values. If two-dimensional, `u_values` and `v_values` must have the same "
                     + "number of columns.")
     # (the simplex method holds the dense program, m + n - 1 rows of m n numbers, and its pivots wait for one another)
-    if m * n > _MAX_TRANSPORT or m + n > _MAX_TRANSPORT_POINTS:
+    if max(m, n) > _MAX_TRANSPORT or m * n > _MAX_TRANSPORT or (m + n - 1) * m * n > _MAX_TRANSPORT:
         raise Error("ValueError: wasserstein_distance_nd: distributions of " + String(m) + " and " + String(n)
-                    + " points are not served: at most " + String(_MAX_TRANSPORT) + " pairs of points and "
-                    + String(_MAX_TRANSPORT_POINTS) + " points in all, since the simplex method that solves the transport "
-                    + "problem holds its dense matrix, a row a point and a column a pair of points")
+                    + " points are not served: the simplex method that solves the transport problem holds its dense matrix, a "
+                    + "row a point and a column a pair of points, of at most " + String(_MAX_TRANSPORT) + " numbers")
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var u = enc_input(prog, m * d, 0)

@@ -1,0 +1,23 @@
+{"source": "lane w1092 (2026-12-28): IsotonicRegression(increasing='auto') takes scikit-learn's check_increasing whole, its warning included (scikit-learn 1.9.1 isotonic.py `check_increasing`, `_build_y`). Values worked by hand in each note; none is this library's output.",
+ "lanes": [
+  {"lane": "identity.w1092.isotonic-auto-warns", "profile": "identity",
+   "note": "IsotonicRegression(increasing='auto') on x = 0, 1, 2, 3 and y = 1, 0, 3, 2; increasing_, y_thresholds_ and the notice judged. By hand: the ranks differ by 1 in each of four rows, rho = 1 - 6 * 4 / (4 * 15) = 0.6, so the fit rises; F = 0.5 log(1.6 / 0.4) = 0.693 and 1.96 / sqrt(4 - 3) = 1.96, so the interval of rho spans zero and scikit-learn warns. The two falling pairs pool to 0.5 and 2.5. Fault arm w1092-isotonic-auto-silent.",
+   "estimator": "IsotonicRegression", "construct": {"increasing": "auto"},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1.0, 0.0, 3.0, 2.0]}]},
+   "expect_attributes": [{"of": "increasing_", "values": [1], "tolerance": 0},
+                         {"of": "y_thresholds_", "values": [0.5, 0.5, 2.5, 2.5], "tolerance": 0},
+                         {"of": "notices", "contains": ["Confidence interval of the Spearman correlation coefficient spans zero. Determination of ``increasing`` may be suspect."]}]},
+  {"lane": "identity.w1092.isotonic-auto-constant", "profile": "identity",
+   "note": "IsotonicRegression(increasing='auto') on x = 0, 1, 2, 3 and y = 1, 1, 1, 1; increasing_ and the notice judged. A constant y has no rank correlation: scipy.stats.spearmanr answers NaN, NaN >= 0 is False, and the comparison of two NaN signs warns. Fault arm w1092-isotonic-auto-silent.",
+   "estimator": "IsotonicRegression", "construct": {"increasing": "auto"},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1.0, 1.0, 1.0, 1.0]}]},
+   "expect_attributes": [{"of": "increasing_", "values": [0], "tolerance": 0},
+                         {"of": "notices", "contains": ["Confidence interval of the Spearman correlation coefficient spans zero."]}]},
+  {"lane": "identity.w1092.isotonic-auto-sure", "profile": "identity",
+   "note": "IsotonicRegression(increasing='auto') on x = 0, 1, 2, 3 and y = 6, 4, 2, 0: rho = -1 exactly, which has no interval: the fit falls and nothing is said. Fault arm coverage-check-increasing-sign: it rises, WRONG.",
+   "estimator": "IsotonicRegression", "construct": {"increasing": "auto"},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [6.0, 4.0, 2.0, 0.0]}]},
+   "expect_attributes": [{"of": "increasing_", "values": [0], "tolerance": 0},
+                         {"of": "y_thresholds_", "values": [6.0, 4.0, 2.0, 0.0], "tolerance": 0},
+                         {"of": "notices", "absent": true}]}
+ ]}

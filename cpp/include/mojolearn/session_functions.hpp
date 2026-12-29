@@ -9049,7 +9049,7 @@ public:
     /// As ::mojolearn::pharmacometrics::vpc.
     SessionAnswer vpc(const SessionArray &time, const SessionArray &observed, const SessionArray &simulated, const SessionArray &stratify = {}, const SessionArray &pred = {}, const ::mojolearn::pharmacometrics::vpc_params &params = ::mojolearn::pharmacometrics::vpc_params(), const Keywords &keywords = Keywords()) const { return call_("pharmacometrics.vpc", {{"time", time.value()}, {"observed", observed.value()}, {"simulated", simulated.value()}, {"stratify", stratify.value()}, {"pred", pred.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::pharmacometrics::npde.
-    SessionAnswer npde(const SessionArray &observed, const SessionArray &simulated, const SessionArray &ids, const ::mojolearn::pharmacometrics::npde_params &params = ::mojolearn::pharmacometrics::npde_params(), const Keywords &keywords = Keywords()) const { return call_("pharmacometrics.npde", {{"observed", observed.value()}, {"simulated", simulated.value()}, {"ids", ids.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer npde(const SessionArray &observed, const SessionArray &simulated, const SessionArray &ids, const SessionArray &ipred = {}, const ::mojolearn::pharmacometrics::npde_params &params = ::mojolearn::pharmacometrics::npde_params(), const Keywords &keywords = Keywords()) const { return call_("pharmacometrics.npde", {{"observed", observed.value()}, {"simulated", simulated.value()}, {"ids", ids.value()}, {"ipred", ipred.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::pharmacometrics::read_nmtran.
     SessionAnswer read_nmtran(const ::mojolearn::pharmacometrics::read_nmtran_params &params = ::mojolearn::pharmacometrics::read_nmtran_params(), const Keywords &keywords = Keywords()) const { return call_("pharmacometrics.read_nmtran", {}, params.pack<Keywords>(), keywords); }
 };
@@ -10757,7 +10757,7 @@ public:
     /// As ::mojolearn::stats::density_nnlf.
     SessionAnswer density_nnlf(const SessionArray &theta, const SessionArray &x, const ::mojolearn::stats::density_nnlf_params &params = ::mojolearn::stats::density_nnlf_params(), const Keywords &keywords = Keywords()) const { return call_("stats.density_nnlf", {{"theta", theta.value()}, {"x", x.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::stats::density_fit.
-    SessionAnswer density_fit(const SessionArray &data, const SessionArray &args = {}, const ::mojolearn::stats::density_fit_params &params = ::mojolearn::stats::density_fit_params(), const Keywords &keywords = Keywords()) const { return call_("stats.density_fit", {{"data", data.value()}, {"args", args.value()}}, params.pack<Keywords>(), keywords); }
+    SessionAnswer density_fit(const SessionArray &data, const SessionArray &args = {}, const SessionArray &fargs = {}, const ::mojolearn::stats::density_fit_params &params = ::mojolearn::stats::density_fit_params(), const Keywords &keywords = Keywords()) const { return call_("stats.density_fit", {{"data", data.value()}, {"args", args.value()}, {"fargs", fargs.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::stats::cramervonmises.
     SessionAnswer cramervonmises(const SessionArray &rvs, const ::mojolearn::stats::cramervonmises_params &params = ::mojolearn::stats::cramervonmises_params(), const Keywords &keywords = Keywords()) const { return call_("stats.cramervonmises", {{"rvs", rvs.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::stats::cramervonmises_2samp.

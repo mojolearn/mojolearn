@@ -1497,6 +1497,26 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   build 939,178, `runs/r9/`). The 36 between 700,000 and 1,000,000: the line above (lane w961 cut
   eight; 27 are watched; one fell in round r9).
 
+### F1b. Two items lanes w1092b and w1092c did not write (2026-12-28)
+
+1. **Missing values (NaN) in the X of trees and forests.** scikit-learn 1.9.1's rule (`sklearn/ensemble/_forest.py`, RandomForest's
+   docstring): "During training, the tree grower learns at each split point whether samples with missing values should go to the left or
+   right child, based on the potential gain. ... If no missing values were encountered for a given feature during training, then samples
+   with missing values are mapped to whichever child has the most samples." `tree/_splitter.pyx:404-469`: both sides are tried, the
+   missing rows alone on one side is a split too, and a feature without missing rows in the node keeps `n_left > n_right`.
+   ExtraTrees and `splitter='random'`: the threshold is drawn between the non-missing extremes and the side at random
+   (`_splitter.pyx:649`). What it touches here: one bit a node in `SparseTreeNode` and the model file, a missing bin in the
+   RandomForest builder's histogram and the two sides in its split search, the ExtraTrees range, score and partition passes, the host
+   columns of both, and every reader of a node (predict, apply, decision_path, out-of-bag, SHAP, export, pruning, importances). The
+   missing-aware form is an instantiation chosen once a fit, so a fit without NaN keeps its statements and bits.
+2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR: `glm/impl/qn/`). Served today by a dense
+   copy, which the fit says with its size (lane w1092c, `core/member_host_sparse.mojo` `member_sparse_copy_text`). The solver reads
+   X only through X w and X' dz, but the tree has no CSR form of either there: both are fused in the 256-row tile kernels of
+   `glm_base.mojo` (`qnt_partial_kernel`, `_qn_idn_fused_body`), their softmax twin `glm_softmax.mojo`, the multi-device split and
+   the host column `glm/host/qn_oracle.mojo`. What it takes: `simple_mat/sparse.hpp`'s operand (cuML's `qnFitSparse`), X w by rows,
+   X' dz over the CSC of X built once a fit, one fixed order of the sums in the GPU and host columns, and the schemas' sparse rule
+   `kernel` for the three.
+
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
 SWEPT 2026-12-28. DONE; nothing of this section is open. The cuts of the seven slow units are lane w981's, the check keys w984's.

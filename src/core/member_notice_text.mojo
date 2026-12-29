@@ -54,6 +54,7 @@ from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  #
 from core.member_notice_code_friedman_mse import MEMBER_NOTICE_FRIEDMAN_MSE  # lane w1048: a leaf
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
+from core.member_notice_code_spearman_zero import MEMBER_NOTICE_SPEARMAN_SPANS_ZERO  # lane w1092: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
 from core.member_notice_code_lars_cv_gram import MEMBER_NOTICE_LARS_CV_GRAM  # lane w850: a leaf
 from core.member_notice_code_gee_projection import MEMBER_NOTICE_GEE_PROJECTION  # audit w1005a: a leaf
@@ -402,6 +403,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             for _ in range(Int(a)):  # small-loop(the curves without a positive row: one warning each)
                 found.add(MEMBER_NOTICE_CATEGORY_USER, String("No positive class found in y_true, recall is set to one for "
                     + "all thresholds."))
+        elif code == MEMBER_NOTICE_SPEARMAN_SPANS_ZERO:
+            # lane w1092: IsotonicRegression(increasing='auto') (sklearn/isotonic.py `check_increasing`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("Confidence interval of the Spearman correlation coefficient "
+                + "spans zero. Determination of ``increasing`` may be suspect."))
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)

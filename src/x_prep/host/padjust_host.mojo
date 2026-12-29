@@ -24,8 +24,9 @@ from core.padjust_words import (
     PW, PB, MT_HOMMEL, MT_OK, PJ_CHUNK, MT_SCAN_NONE, MT_SCAN_MIN_TOP, MT_CUT_NONE, MT_ST_WORDS, MT_ST_DONE,
     MT_ST_STATUS, mt_hommel_c_unit, mt_hommel_fold_unit, pj_last_at, pj_chunks, pj_extremum_unit, pj_starts,
     mt_two_stage, mt_scan_kind, mt_cut_kind, mt_cut_cm, mt_form_unit, mt_scan_unit, mt_cut_unit, mt_cut_finish,
-    mt_ts_alpha_prime, mt_ts_first, mt_ts_stage, mt_state_init, mt_decide_unit,
+    mt_ts_alpha_prime, mt_ts_first, mt_ts_stage, mt_state_init, mt_decide_unit, MT_LFDR,
 )
+from core.lfdr_words import LF_CHUNK_WORDS, lf_hull_unit, lf_hull_words, lf_keep_unit, lf_link, lf_value_unit
 
 #: below this many sets each set runs across the cores, from it one serial set per task (the door's former
 #: _FDR_SPLIT_SETS, lane devices-gaps-a)
@@ -124,6 +125,36 @@ def _multitest_stages(sp: PW, m: Int, method: Int, maxiter: Int, alpha: UInt64, 
     _ = len(cut)
 
 
+def _lfdr_stages(sp: PW, m: Int, qp: PW):
+    """method='lfdr' on the sorted set across the cores (core/lfdr_words.mojo; the device column's kernels run the same
+    units): each chunk's hull, its corners of the whole majorant, their neighbours, each position's value into qp."""
+    var nc = pj_chunks(m)
+    var hull = List[UInt64](length=lf_hull_words(m, nc), fill=0)
+    var hp = PW(unsafe_from_address=Int(hull.unsafe_ptr()))
+    var words = List[UInt64](length=LF_CHUNK_WORDS * nc, fill=0)
+    var wp = PW(unsafe_from_address=Int(words.unsafe_ptr()))
+
+    def hulls(c: Int) {imm sp, imm m, imm hp, imm wp, imm nc}:
+        lf_hull_unit(c, sp, m, hp, wp, nc)
+
+    host_parallelize(hulls, nc, 64 * m)
+
+    def keep(c: Int) {imm nc, imm sp, imm hp, imm wp}:
+        lf_keep_unit(c, nc, sp, hp, wp)
+
+    # a tangent is up to 15 x 15 steps of two slopes, about 40 operations each
+    host_parallelize(keep, nc, 9000 * nc * nc)
+    lf_link(nc, m, hp, wp)
+
+    def values(c: Int) {imm sp, imm m, imm hp, imm wp, imm nc, imm qp}:
+        for l in range(c * PJ_CHUNK, min((c + 1) * PJ_CHUNK, m)):  # the chunk's positions
+            lf_value_unit(l, sp, m, hp, wp, nc, qp)
+
+    host_parallelize(values, nc, 64 * m)
+    _ = len(hull)
+    _ = len(words)
+
+
 def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]):
     """SC_OP_MULTITEST: a [src (f64 m), corrected (f64 m, out), reject (u8 m, out), status (i64 1, out)],
     p [m, method, maxiter, flags (1 is_sorted, 2 returnsorted), alpha, cm, sidak level, bonferroni level (float64
@@ -187,6 +218,8 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
                 mt_hommel_fold_unit(l, sp, m, cp, qp)
 
         host_parallelize(fold, p_units)
+    if method == MT_LFDR:
+        _lfdr_stages(sp, m, qp)
     _multitest_stages(sp, m, method, maxiter, UInt64(p[unsafe_offset=4]), UInt64(p[unsafe_offset=5]), UInt64(p[unsafe_offset=6]), UInt64(p[unsafe_offset=7]), qp, rp,
                       status)
 

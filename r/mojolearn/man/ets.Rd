@@ -8,7 +8,7 @@ ets(season_length = 1, model = "AAN", damped = TRUE, phi = NULL, ..., alpha = NU
     beta = NULL, gamma = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{season_length}{Number of observations per season; must be greater than 1 for a seasonal model and at most 58 (default 1).}
+\item{season_length}{Number of observations per season; must be greater than 1 for a seasonal model (default 1).}
 \item{model}{Three letters: error (``A``/``M``), trend (``N``/``A``/``M``) and season (``N``/``A``/``M``), additive, multiplicative or none. ``Z`` in any place chooses that component for each series on its own: every admissible model is fitted and the one with the smallest corrected Akaike criterion (AICc) kept, the earlier in the order A, M (errors), N, A (trends), N, A, M (seasons), damped before undamped where two are equal; ``model_`` names it. A multiplicative trend goes with multiplicative errors and is tried only when asked for by its letter; a series of one repeated value keeps ETS(A,N,N) when a component is chosen, and when it is too short, or not positive, for the model stated (any other such series is refused) (default "AAN").}
 \item{damped}{Damp the trend. Requires a trend (``model[1]`` not ``N``; a trend chosen by ``Z`` is then never none). None fits both a damped and an undamped trend and keeps the better for each series, as ``Z`` does. With the default model ``AAN`` this is Holt's damped additive trend model, ETS(A,Ad,N) (default TRUE).}
 \item{phi}{Fix the damping parameter; None estimates it (default NULL).}

@@ -160,6 +160,7 @@ comptime _WEIBULL_FIRST = 20
 comptime _WEIBULL_NEXT = 5
 #: the values of one test the exact rank integers take (stats_ktests.mojo's two-word sums stay below 2^53 in each)
 comptime _MAX_POOL = 268435456
+comptime _POOL_WHY = " (2 GB of float64: the exact sums of ranks and the program's 32-bit word numbers end there)"
 #: the largest count a table cell may hold (exact in float64)
 comptime _MAX_COUNT = 9007199254740992.0
 #: the rows of the 2 x 2 tests' unconditional sums, and the grid points of their maximum
@@ -261,7 +262,7 @@ def _pool_size(sizes: List[Int], who: String) raises -> Int:
         total += sizes[j]
     if total > _MAX_POOL:
         raise Error("ValueError: " + who + ": at most " + String(_MAX_POOL) + " values a test are ranked, got "
-                    + String(total))
+                    + String(total) + _POOL_WHY)
     return total
 
 
@@ -515,7 +516,8 @@ def _ks_one(a: FnIntPtr, q: FnIntPtr, who: String, result: Int) raises:
         _mint(result, fields)
         return
     if n > _MAX_POOL:
-        raise Error("ValueError: " + who + ": at most " + String(_MAX_POOL) + " values a test, got " + String(n))
+        raise Error("ValueError: " + who + ": at most " + String(_MAX_POOL) + " values a test, got " + String(n)
+                    + _POOL_WHY)
     var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=0]]
@@ -749,7 +751,7 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if n == 0:
         raise Error("ValueError: anderson: x must not be empty")
     if n > _MAX_POOL:
-        raise Error("ValueError: anderson: at most " + String(_MAX_POOL) + " values, got " + String(n))
+        raise Error("ValueError: anderson: at most " + String(_MAX_POOL) + " values, got " + String(n) + _POOL_WHY)
     var code = q[unsafe_offset=_Q_CODE]
     var family = AD_GUMBEL if code == _AD_GUMBEL_L else code
     var weibull = code == AD_WEIBULL
@@ -804,8 +806,10 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         if not rs.monte_carlo:
             raise Error("ValueError: `method` must be either 'interpolate' or an instance of `MonteCarloMethod`.")
         if weibull:
-            raise Error("NotImplementedError: anderson: a MonteCarloMethod is served for 'norm', 'expon', 'logistic', 'gumbel_r' and "
-                        + "'gumbel_l'; the three-parameter Weibull likelihood of a drawn sample often has no maximum: use method='interpolate'")
+            # (the drawn samples of a fitted Weibull mostly have an unbounded likelihood: no fit to compare with)
+            raise Error("NotImplementedError: anderson: for `weibull_min`, maximum likelihood estimation is known to be "
+                        + "challenging, and each sample of a MonteCarloMethod would need one: use method='interpolate', or "
+                        + "consider performing a custom goodness of fit test using stats.monte_carlo_test")
         if n < 2:
             raise Error("ValueError: anderson: a MonteCarloMethod needs at least two values")
         var laws: List[Int] = [0, 13, 19, 21, 22]  # (their codes in core/special_tails_eval.mojo: norm, expon, logistic, gumbel_r, gumbel_l)

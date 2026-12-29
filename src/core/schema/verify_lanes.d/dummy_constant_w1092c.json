@@ -1,0 +1,20 @@
+{"source": "lane w1092c (2026-12-28): the refusal of a DummyClassifier's constant that is no class prints the constant as the caller gave it (scikit-learn 1.9.1 sklearn/dummy.py formats the parameter itself): 5.0 was printed as 5, and a label of text in quotes.",
+ "lanes": [
+  {"lane": "identity.w1092c.constant-of-a-float-refused", "profile": "identity",
+   "note": "DummyClassifier(strategy='constant', constant=5.0) fitted on the labels 7 and 8. Fault arm w1092c-constant-form-lost: constant=5, WRONG.",
+   "expect_refusal": "The constant target value must be present in the training data. You provided constant=5.0. Possible values are: [7, 8].",
+   "estimator": "DummyClassifier", "construct": {"strategy": "constant", "constant": 5.0}, "fit": false,
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [7, 8]}]}]},
+  {"lane": "identity.w1092c.searched-constant-of-a-float-refused", "profile": "identity",
+   "note": "GridSearchCV over DummyClassifier(strategy='constant', constant=5.0), the grid of constants [5.0], cv=KFold(3), error_score='raise', on the labels 5, 5, 7, 7, 7, 7: the first fold trains on 7 alone. Fault arm w1092c-constant-form-lost: constant=5, WRONG.",
+   "expect_refusal": "The constant target value must be present in the training data. You provided constant=5.0. Possible values are: [7].",
+   "estimator": "GridSearchCV",
+   "make": [{"estimator": "DummyClassifier", "construct": {"strategy": "constant", "constant": 5.0}}, {"estimator": "KFold", "construct": {"n_splits": 3}}],
+   "refs": {"estimator": 0, "cv": 1}, "construct": {"error_score": "raise"}, "grid": [{"key": "constant", "values": [5.0]}], "fit": false,
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]}, {"key": "y", "dtype": "I64", "shape": [6], "data": [5, 5, 7, 7, 7, 7]}]}]},
+  {"lane": "identity.w1092c.constant-of-text-refused", "profile": "identity",
+   "note": "DummyClassifier(strategy='constant', constant='maybe') fitted on the labels 'no' and 'yes': the label stands without quotes, as Python formats it.",
+   "expect_refusal": "The constant target value must be present in the training data. You provided constant=maybe. Possible values are: ['no', 'yes'].",
+   "estimator": "DummyClassifier", "construct": {"strategy": "constant", "constant": "maybe"}, "fit": false,
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}, {"key": "y", "dtype": "TEXT", "shape": [2], "data": ["no", "yes"]}]}]}
+ ]}

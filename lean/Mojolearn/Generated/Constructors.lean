@@ -1257,6 +1257,10 @@ def elu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #
 def embedding (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "embedding" args kwargs
 
+/-- Python's `embedding_bag` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def embeddingBag (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "embedding_bag" args kwargs
+
 /-- Python's `encode` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def encode (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "encode" args kwargs

@@ -1,7 +1,7 @@
 diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
 --- a/naive_bayes/nb.mojo
 +++ b/naive_bayes/nb.mojo
-@@ -262,5 +262,5 @@ def nb_unsmoothed_unit(t: Int, f: FP, q: IP):
+@@ -290,5 +290,5 @@ def nb_unsmoothed_unit(t: Int, f: FP, q: IP):
          for j in range(K):
              if ld(f, row + j) == pos_inf():
 -                v = Float32(0) if v == pos_inf() else -pos_inf()

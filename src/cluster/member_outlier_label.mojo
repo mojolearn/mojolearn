@@ -18,6 +18,7 @@ Cost: once per fit of a RadiusNeighborsClassifier given a label: a scan of its n
 classes (metadata); nothing for any other state.
 """
 from std.memory import bitcast
+from core.dummy_constant_text import dummy_constant_text  # a leaf
 from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
 from core.member_abi import MEMBER_F64
 from core.member_schema_state import MemberSchemaRecord
@@ -136,7 +137,7 @@ def _dummy_constant_block(record: MemberSchemaRecord, classes: List[MemberLabels
             var held = _classes_text(classes[j]) if j < len(classes) else (
                 "the class codes 0 .. " + String(codes_count - 1))
             raise Error("ValueError: The constant target value must be present in the training data. You provided "
-                + "constant=" + _repr(value) + ". Possible values are: " + held + ".")
+                + "constant=" + dummy_constant_text(value) + ". Possible values are: " + held + ".")
         out.append(Int32(column))
         out.append(Int32(column))
     return out^

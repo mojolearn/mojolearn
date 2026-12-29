@@ -692,7 +692,8 @@ def _lmoment(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             raise Error(text)
         most = max(most, k)
     if most > _MOST_ORDER:
-        raise Error("ValueError: lmoment: orders above " + String(_MOST_ORDER) + " are not served: got " + String(most))
+        raise Error("ValueError: lmoment: orders above " + String(_MOST_ORDER) + " are not served: got " + String(most)
+                    + " (the coefficients alternate and grow as 6**order, so no digit of a float64 answer is left there)")
     var xa = _first_array(a, q)
     var pl = _single_plan(a, q, xa.dims)
     var shape = List[Int]()

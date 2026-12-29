@@ -70,9 +70,8 @@ def svc_fit_host(
     param.svmType = C_SVC if nu == 0.0 else NU_SVC
     param.nu = nu
     param.verbosity = 0
-    check_rung1_scope(param, kp, False)
+    check_rung1_scope(param, kp)
     # `svc_fit_borrowed`'s, then `_svc_label_model`'s.
-    check_rung1_scope(param, kp, False)
     check_kernel_shape(kp, n_rows, n_cols)
     check_finite_ptr(xp, n_rows * n_cols, "X")
     check_finite_list(labels, "labels")
@@ -199,9 +198,8 @@ def svr_fit_host(
     param.svmType = EPSILON_SVR if nu == 0.0 else NU_SVR
     param.nu = nu
     param.verbosity = 0
-    check_rung1_scope(param, kp, False)
-    # `svr_fit`'s: the scope again, then DEVIATION 636's finite scans.
-    check_rung1_scope(param, kp, False)
+    check_rung1_scope(param, kp)
+    # `svr_fit`'s: DEVIATION 636's finite scans.
     check_kernel_shape(kp, n_rows, n_cols)
     check_finite_ptr(xp, n_rows * n_cols, "X")
     check_finite_list(targets, "labels")

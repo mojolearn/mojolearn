@@ -7,9 +7,8 @@ PowerTransformer (kind 6), SimpleImputer (kind 7), KBinsDiscretizer (kind 8),
 SplineTransformer (kind 9), OrdinalEncoder (kind 10) and OneHotEncoder
 (kind 11), the encoders in the restricted form (categories='auto', no
 infrequent grouping); TargetEncoder (kind 12, lane pyout-w5-L6: its public
-adapter's two-call fit, the flags' note at PREP_TARGET_CATEGORIES; no meta
-caller admits it yet); IterativeImputer is not published (see the boundary
-file).
+adapter's two-call fit, the flags' note at PREP_TARGET_CATEGORIES).
+IterativeImputer is a meta-estimator (x_prep/meta_iterimp_owner.mojo).
 
 One entry, `prep_member_v2`, published by each preprocessing image beside
 the scaler member (`prep_member_publish`, bindings/_mojolearn_preprocessing.mojo

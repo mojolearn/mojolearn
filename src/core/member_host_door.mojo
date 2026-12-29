@@ -125,6 +125,10 @@ from core.member_family_dummy import (  # lane w743: DummyClassifier's constant,
     MEMBER_FAMILY_DUMMY, DUMMY_KIND_CLASSIFIER, DUMMY_WORD_STRATEGY, DUMMY_WORD_CONSTANT, DUMMY_STRATEGY_CONSTANT,
 )
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
+from core.member_family_dummy import DUMMY_CONSTANT_DICT  # a nested DummyClassifier's constant, matched as a dict
+from core.member_plan_cw import (
+    member_cw_absent_words, member_cw_constant_repr, member_nested_class_dict, member_plan_cw_spec,
+)
 from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
@@ -216,6 +220,7 @@ comptime _NB_RADIUS_CLASSIFIER = 4
 # the linear classifiers' `scoring`; a lent list of words read (`member_label_words_read`)
 from core.member_label_one import member_label_one_at, member_label_words, member_label_words_read
 from core.member_label_texts import member_label_texts, member_label_texts_asked  # UMAP's target_metric='string'
+from core.member_label_texts import member_label_values  # a MultiOutputClassifier's partial_fit over a class_weight dict
 from core.label_values import label_values_group
 from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
 from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
@@ -229,7 +234,7 @@ from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_given
 from core.member_host_sparse import (
     MemberSparseHeld, member_host_sparse_x, member_host_sparse_dst_open, member_host_sparse_dst_close,
-    member_host_sparse_retry, member_host_sparse_carry,
+    member_host_sparse_retry, member_host_sparse_carry, member_sparse_copy_text, SPARSE_HELD_DENSE,
 )
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
@@ -279,7 +284,7 @@ from core.member_schema_types import (
     SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y,
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
-from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words, class_weight_text_key
+from core.class_weight_plan import class_weight_dict_refused, class_weight_text_key
 from core.outlier_label_decode import outlier_label_given, outlier_decode_labels, outlier_score_codes  # doors-meta D4
 from core.member_schema_text import schema_float_repr
 # lane w55-schema-tables (2026-12-13): the count, and each estimator's family and kind WITHOUT decoding it, from the
@@ -1498,25 +1503,15 @@ def _cw_tree_dicts(value: SchemaValue) raises -> List[SchemaValue]:
     return out^
 
 
-def member_host_cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool,
-                         count: Int) raises -> List[Float64]:
-    """`_cw_match` for a META that fits its nested estimator on its own labels (lane nested-meta P3 b: a search's
-    candidates, model_selection/meta_admit_search.mojo): the dict's weights over those labels, refused in scikit-learn's
-    words, one body with the standalone fit's. Once per nested plan per fit."""
-    return _cw_match(value, fit_classes, labelled, count)
-
-
-def member_host_cw_codes_spec(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int,
-                              mut names: List[String]) raises -> List[Float64]:
-    """nested-meta AUDIT H: a class_weight DICT re-keyed by CLASS CODE over a fit's `count` classes (the encoded labels
-    `fit_classes` of a labelled fit, else codes 0 .. count-1), in core/member_plan_cw.mojo's spec form [keys naming no
-    class, n, (code, weight) x n], matched as `_cw_match` matches them (`_cw_key_is`); `names` the classes as
-    scikit-learn prints them (`_cw_class_repr`) for a labelled fit, else empty. Never refuses: each fit or fold of the
-    nested estimator reads the spec over the classes it holds (core/member_plan_cw.mojo, the absent-key rule there).
-    For a META whose nested estimator is fitted on the META's own labels or a subset of them (CalibratedClassifierCV,
-    MultiOutputClassifier per output, RFE). Once per such fit."""
-    var coded = not labelled or len(fit_classes) == 0
-    var table = fit_classes[0].copy() if not coded else MemberLabels(MEMBER_F64, List[UInt64]())
+def member_host_cw_codes_spec(value: SchemaValue, labels: MemberLabels, mut names: List[String]) raises -> List[Float64]:
+    """A class_weight DICT keyed by the labels `labels` of a fit, re-keyed by its CLASS CODES, in core/member_plan_cw.mojo's
+    spec form [keys naming no class, n, (code, weight) x n], matched as `_cw_match` matches them (`_cw_key_is`); `names` the
+    classes as scikit-learn prints them (`_cw_class_repr`), and after them a DummyClassifier's constant as it was given, as
+    `member_plan_cw_rekey` leaves them. Never refuses: each fit or fold of the nested estimator reads the spec over the
+    classes it holds (core/member_plan_cw.mojo, the absent-key rule there). For a search's own candidates, whose admission
+    holds the labels themselves. Once per candidate per fit."""
+    var table = labels.copy()
+    var count = table.count()
     var n = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
     var first = 0 if len(value.keys) > 0 else n
     var pairs = List[Float64]()
@@ -1524,7 +1519,7 @@ def member_host_cw_codes_spec(value: SchemaValue, fit_classes: List[MemberLabels
     for key in range(n):  # small-loop(the dict's keys, once per fit)
         var found = False
         for c in range(count):  # small-loop(the fit's classes)
-            if _cw_key_is(value, key, table, c, coded):
+            if _cw_key_is(value, key, table, c, False):
                 pairs.append(Float64(c))
                 pairs.append(value.numbers[first + key])
                 found = True
@@ -1532,32 +1527,17 @@ def member_host_cw_codes_spec(value: SchemaValue, fit_classes: List[MemberLabels
         if not found:
             unknown += 1
     var spec = List[Float64](capacity=2 + len(pairs))
-    spec.append(Float64(unknown))
+    spec.append(Float64(unknown) if value.integer != DUMMY_CONSTANT_DICT else Float64(-1 - unknown))
     spec.append(Float64(len(pairs) // 2))
     for i in range(len(pairs)):  # small-loop(the matched pairs)
         spec.append(pairs[i])
     names = List[String]()
-    if not coded:
-        for c in range(count):  # small-loop(the fit's classes: their printed form, once per fit)
-            names.append(_cw_class_repr(table, c, coded))
+    for c in range(count):  # small-loop(the fit's classes: their printed form, once per fit)
+        names.append(_cw_class_repr(table, c, False))
+    if value.integer == DUMMY_CONSTANT_DICT:
+        names.append(member_cw_constant_repr(member_plan_cw_spec(value)))
     _ = table.dtype  # read through its address by `_cw_key_is` above
     return spec^
-
-
-def _nested_cw_codes(record: MemberSchemaRecord, fit_classes: List[MemberLabels], labelled: Bool,
-                     count: Int) raises -> List[Float64]:
-    """nested-meta AUDIT H (RFE): the nested estimator's class_weight DICT (the record's first nested estimator's named
-    values) over this fit's `count` classes as a codes spec (`member_host_cw_codes_spec`), after scikit-learn's
-    absent-key refusal over every class (`_cw_match`: its exact words; RFE's rounds and final fit all fit every row,
-    so no fold of fewer classes exists). Empty for a record without one (a scan of a handful of named values)."""
-    if len(record.nested_keys) == 0 or len(record.nested_values) == 0:
-        return List[Float64]()
-    for k in range(len(record.nested_keys[0])):  # small-loop(the nested estimator's named values, once per fit)
-        if record.nested_keys[0][k] == "class_weight" and record.nested_values[0][k].kind == SCHEMA_VALUE_DICT:
-            _ = _cw_match(record.nested_values[0][k], fit_classes, labelled, count)
-            var names = List[String]()
-            return member_host_cw_codes_spec(record.nested_values[0][k], fit_classes, labelled, count, names)
-    return List[Float64]()
 
 
 @always_inline
@@ -1673,7 +1653,7 @@ def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Boo
                 shown += 1
         # the door's words (bindings/class_weight_absent_unpack.mojo, scikit-learn's ValueError) with Python's exception
         # class first, as every core refusal carries it (decision (n); lane audit-wire for audit-lack W-D)
-        raise Error("ValueError: " + class_weight_absent_words(listed + "]"))
+        raise Error("ValueError: " + member_cw_absent_words(String(""), listed + "]"))
     # lane fix-convc: each weight admitted AFTER the keys, as the door's ClassWeightInputs admitted them (finite,
     # nonnegative; the reader admitted them at the make, before the unknown-key words above: class_weight={2: -1} on
     # classes [1] said the value's words, where the old package said scikit-learn's key words first). Once per fit given
@@ -2373,17 +2353,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         while len(options) <= e.classes_option:  # small-loop(the fit's option words, once per fit)
             options.append(0.0)
         options[e.classes_option] = Float64(call.classes)
-    var fwd_cw = List[Float64]()
-    if fwd_at >= 0 and call.classes > 0:
-        # nested-meta AUDIT H (RFE; was refused at construction, model_selection/meta_admit_select.mojo `_rfe_cw_dict`):
-        # the nested estimator's class_weight DICT over THIS fit's classes, re-keyed by class code (the rounds fit it
-        # on the codes), refused first in scikit-learn's words over every class (every round fits every row);
-        # only a fit method that forwards to a nested estimator (RFE's) pays the scan
-        fwd_cw = _nested_cw_codes(record, classes, labels, call.classes)
-    if fwd_at >= 0 and (len(fwd_words) > 0 or len(fwd_cw) > 0):
+    if fwd_at >= 0 and len(fwd_words) > 0:
         # lane wiring-core (G01 W1): the forwarded keywords' words after the method's own: [count, words...] at word
-        # `fwd_at` (the method's own option count), read by the META FIT (core/ensemble_member.mojo `_fit_rfe`);
-        # nested-meta AUDIT H: then [spec length, spec...] of the nested dict over the codes when it has one
+        # `fwd_at` (the method's own option count), read by the META FIT (core/ensemble_member.mojo `_fit_rfe`)
         if len(options) > fwd_at:
             raise Error("ValueError: mojolearn core: " + e.name + ".fit: " + String(len(options)) + " option words, "
                 + "more than the method's own " + String(fwd_at) + ": no place for the forwarded fit keywords")
@@ -2392,10 +2364,6 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         options.append(Float64(len(fwd_words)))
         for k in range(len(fwd_words)):  # small-loop(the nested fit's option words, once per fit)
             options.append(fwd_words[k])
-        if len(fwd_cw) > 0:
-            options.append(Float64(len(fwd_cw)))
-            for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
-                options.append(fwd_cw[k])
     var told_scorer = False  # (lane w1068) a boosting classifier whose early stopping reads a scorer of its labels
     if named >= 0 and plan.family == MEMBER_FAMILY_GBDT:
         told_scorer = call.classes > 0 and member_scorer_given(e, named_read.finals)
@@ -2416,6 +2384,15 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var texts = label_values_group(member_label_texts(classes[0]))
         texts.extend(options.copy())
         options = texts^
+    if multi_partial and len(record.nested_keys) > 0 and member_nested_class_dict(
+            record.nested_keys[0], record.nested_values[0]).kind == SCHEMA_VALUE_DICT:
+        # a MultiOutputClassifier's partial_fit over an estimator with a class_weight dict, whose keys are labels: each
+        # output's are told as a meta-estimator tells a nested fit (ensemble/ensemble_member.mojo `_partial_tables`), the
+        # first call's or the record's, as a direct call's dict is matched to them above. One Bool for every other fit
+        var told = List[Float64]()
+        for j in range(len(classes) if len(classes) > 0 else len(record.labels)):  # small-loop(the outputs)
+            told.extend(member_label_values(classes[j]) if len(classes) > 0 else member_label_values(record.labels[j]))
+        options = label_values_group(told)  # (the method has no option word of its own)
     if len(options) > 0:
         var one_at = member_label_one_at(plan.family, record.kind)
         if one_at > 0 and len(options) == one_at and options[one_at - 1] != 0.0:
@@ -2557,6 +2534,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # M-NB SN4, M-SVM SN3, M-FCST SN5, M-XDEC G3): X's held copy, or y's for a fit without X (a forecaster's series)
     kept.copied_set = True
     kept.copied = len(x_held) > 0 or (not x_given and len(y_held) > 0)
+    if sp_held.form == SPARSE_HELD_DENSE:
+        kept.dense_copy = member_sparse_copy_text(sp_held)  # lane w1092c: said after the fit, never silent
     if named >= 0 and (x_given or not partial) and member_host_shape_from_fit(plan.family):
         # (lane w735: a partial step given no X, Birch.partial_fit(), saw no shape: the one kept stands)
         # the fitted shape of a family with no shape reading of its own (lane PASS2-WIRE: n_features_in_,

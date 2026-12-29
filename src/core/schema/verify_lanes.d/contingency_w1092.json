@@ -1,0 +1,9 @@
+{"source": "lane w1092 (2026-12-28): contingency matrices scikit-learn 1.9.1 takes or makes and this library refused. Every expected value is worked by hand in its expect_source; none is this library's output.",
+ "lanes": [
+  {"lane": "identity.w1092.mutual-info-of-counts-with-eps", "profile": "identity",
+   "note": "mutual_info_score(None, None, contingency=) of [[2.75, 0.75], [0.75, 1.75], [0.75, 1.75]], the counts [[2, 0], [0, 1], [0, 1]] made with eps 0.75. scikit-learn reads the matrix as int (metrics/cluster/_supervised.py: check_array(contingency, dtype=[int, np.int32, np.int64])), which drops the fraction. Fault arm w1092-given-counts-rounded: 3, 1 and 2 for 2, 0 and 1 where the total stays 4, WRONG.",
+   "expect": [{"name": "score", "values": [0.6931471805599453], "tolerance": 1e-12}],
+   "expect_source": "worked by hand: the counts are those of identity.w1046.mutual-info-of-counts, each true class has one predicted class of two of 2 samples in 4: log 2",
+   "function": "metrics.mutual_info_score", "values": [],
+   "arrays": [{"key": "contingency", "dtype": "F64", "shape": [3, 2], "data": [2.75, 0.75, 0.75, 1.75, 0.75, 1.75]}]}
+ ]}

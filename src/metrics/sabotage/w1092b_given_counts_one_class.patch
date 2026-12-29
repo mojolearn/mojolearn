@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_fn_cluster.mojo b/metrics/metrics_fn_cluster.mojo
+--- a/metrics/metrics_fn_cluster.mojo
++++ b/metrics/metrics_fn_cluster.mojo
+@@ -346,7 +346,7 @@
+
+     def write(e: Int) {mut first, mut second, imm starts, imm row, imm col}:
+         for i in range(starts[e], starts[e + 1]):  # the samples of stored entry e
+-            first[i] = row[e]
++            first[i] = row[0]  # SABOTAGE w1092b-given-counts-one-class: every sample is of the first entry's class
+             second[i] = col[e]
+
+     host_items(write, count, 2 * total)
