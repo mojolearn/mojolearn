@@ -27,8 +27,13 @@ and changing no answer) are counted over every reference together and are not di
 
 ### Served with a condition, stated in each docstring
 
-- `LinearRegression.rank_`, `singular_`: kept with `singular_values=True`; the default fit computes no singular values.
+- `LinearRegression.rank_`, `singular_`: after every fit, made at the first read from the R of the fit's TSQR, or from the
+  Gram matrix of a fit with at most as many rows as features or more than 511 features. `rank_` counts the values above
+  `tol` (scikit-learn's `cond=tol`) or float32's rounding, the larger. `coef_` is solved with a cut of its own.
 - `HDBSCAN.dbscan_clustering`: of a clusterer fitted with `gen_min_span_tree=True`; clusters are numbered by first row.
+  scikit-learn orders them by the row that its union-find leaves as each cluster's root, which follows from the order its
+  Prim walk met rows at tied mutual reachability distances: a tree alone does not say it, and its documentation promises
+  no order. The clusters are the same.
 - `estimators_samples_`: refused in words for a forest whose bootstrap was drawn by weights, which the fit does not keep.
 - `GaussianProcessClassifier.base_estimator_`: two classes; past two, the models are in `estimators_`.
 - LDA's `random_state_`: a `RandomStream` of the fit's seed, not a NumPy generator.
@@ -64,7 +69,7 @@ for writing Python estimators, and scikit-learn's bundled and downloaded data.
    follow as keywords. `fit(X, y, sample_weight, monitor)` has scikit-learn's order; `monitor` is refused in words.
 2. Names live where scikit-learn has them (`covariance`, `gaussian_process.kernels`, `model_selection`, `feature_selection`,
    `decomposition`, `random_projection`, `metrics`, `manifold`).
-3. `LinearRegression` and `Ridge` take scikit-learn's parameters; `rank_` and `singular_` with `singular_values=True`.
+3. `LinearRegression` and `Ridge` take scikit-learn's parameters; `rank_` and `singular_` are served.
 4. `LogisticRegression` and its CV class: no difference left.
 5. Neighbours: scikit-learn's defaults, the graph methods and functions, `KDTree`, `BallTree`.
 6. SVMs: `gamma='scale'`; `NuSVC`, `NuSVR`, `l1_min_c` served. By design: `cache_size`.

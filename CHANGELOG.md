@@ -325,12 +325,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `MultiTaskLasso`; the four multi-task classes have `path`, as in scikit-learn.
 - **`sparsify()` and `densify()`** of `LogisticRegression`, `LogisticRegressionCV`, `LinearSVC`, `SGDClassifier`,
   `SGDRegressor`, `SGDOneClassSVM`, `Perceptron` and the two passive-aggressive classes make `coef_` a sparse CSR matrix and
-  a dense array again; `sparse_coef_` of `ElasticNet`, `Lasso`, `MultiTaskElasticNet` and `MultiTaskLasso` is their
+  a dense array again (C++, Go, Rust and Mojo read the matrix with `coef_csr`); `sparse_coef_` of `ElasticNet`, `Lasso`, `MultiTaskElasticNet` and `MultiTaskLasso` is their
   `coef_` as one.
 - **`StackingClassifier.decision_function`, `SelectFromModel.partial_fit`, `HDBSCAN.dbscan_clustering(cut_distance)`** (of a
   clusterer fitted with `gen_min_span_tree=True`), and `correct_covariance` and `reweight_covariance` of `MinCovDet` and
   `EllipticEnvelope`.
-- **`LinearRegression(singular_values=True)` keeps `rank_` and `singular_`.** The default fit does not compute them.
+- **`LinearRegression` has `rank_` and `singular_`** after every fit but one with `positive=True`, as in scikit-learn. They are
+  computed when they are first read, from the factorization the fit solved by; `tol` is the cut of `rank_`.
+- **A NaN in an `X` that lies on the GPU is a missing value to a forest's, a tree's and an embedding's fit**, as it is in an
+  array; it was refused there.
 - **Fitted attributes that hold another estimator:** `estimator_` of the forests, `IsolationForest` and `RANSACRegressor`,
   `indicator_` of the imputers, `le_` of `VotingClassifier`, `named_estimators` of the voting and stacking classes, `nbrs_` and
   `kernel_pca_` of `Isomap`, `tree_` of `KernelDensity`, `random_state_` of `LatentDirichletAllocation`, `base_estimator_` of a
