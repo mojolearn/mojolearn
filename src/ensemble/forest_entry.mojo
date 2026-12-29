@@ -175,6 +175,16 @@ def _sub(a: List[Int], lo: Int, hi: Int) -> List[Int]:
     return out^
 
 
+def _missing_model(a: List[Int], word: Int) -> List[Int]:
+    """(lane w1101b) The model of a request that carries the optional MISSING integer: the five array addresses and,
+    after them, that word (ensemble/missing_side.mojo `forest_model_missing` reads it in the image's bodies, which
+    take the model as one list: no image's entry operations changed). The request forms without the integer hand the
+    five addresses as before. Six words, once per request."""
+    var out = _sub(a, 0, 5)
+    out.append(1 if word != 0 else 0)
+    return out^
+
+
 def _need(na: Int, np: Int, want_a: Int, want_p: Int, what: String) raises:
     if na != want_a or np != want_p:
         raise Error(what + ": needs " + String(want_a) + " addresses and " + String(want_p) + " integers")
@@ -256,9 +266,17 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
         I.export_release(a[0])
         return 0
     if op == XF_PREDICT:
+        if np == 6:
+            # (lane w1101b) an optional sixth int: 1 for a MISSING model (`_missing_model`)
+            _need(na, np, 7, 6, "forest predict")
+            return I.predict(_missing_model(a, p[5]), a[5], a[6], p[0], p[1], p[2], p[3], p[4] != 0, free)
         _need(na, np, 7, 5, "forest predict")
         return I.predict(_sub(a, 0, 5), a[5], a[6], p[0], p[1], p[2], p[3], p[4] != 0, free)
     if op == XF_RESIDENT_PREPARE:
+        if np == 5:
+            # (lane w1101b) an optional fifth int: 1 for a MISSING model
+            _need(na, np, 5, 5, "forest_prepare_gpu")
+            return I.resident_prepare(_missing_model(a, p[4]), p[0], p[1], p[2], p[3])
         _need(na, np, 5, 4, "forest_prepare_gpu")
         return I.resident_prepare(a, p[0], p[1], p[2], p[3])
     if op == XF_RESIDENT_LABELS and np == 4:
@@ -293,6 +311,10 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
             I.strict_release(p[0])
         return 0
     if op == XF_STRICT_PREPARE:
+        if np == 4:
+            # (lane w1101b) an optional fourth int: 1 for a MISSING model
+            _need(na, np, 5, 4, "forest_strict_prepare")
+            return I.strict_prepare(_missing_model(a, p[3]), p[0], p[1], p[2])
         _need(na, np, 5, 3, "forest_strict_prepare")
         return I.strict_prepare(a, p[0], p[1], p[2])
     if op == XF_STAGE_INPUT:

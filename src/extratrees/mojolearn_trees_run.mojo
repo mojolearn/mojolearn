@@ -35,6 +35,7 @@ from extratrees.impl.decisiontree.decisiontree import (
 from ensemble.forest_inference_model import (
     resident_prepare, resident_predict_into, resident_release, ET_CTX_SLOT,
 )
+from ensemble.missing_side import forest_model_missing  # lane w1101b
 from core.device_store import DeviceStore
 from core.fold_x_word import fold_x_slot
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -477,7 +478,8 @@ def et_predict_native(model: List[Int], x_address: Int, out_address: Int, n_rows
     var left = list_i32(left_p, n_nodes)
     var leaves = list_f32(leaves_p, n_nodes * num_outputs)
     var handle = resident_prepare[False](
-        offsets, columns, thresholds, left, leaves, n_features, num_outputs, True
+        offsets, columns, thresholds, left, leaves, n_features, num_outputs, True,
+        forest_model_missing(model),  # (lane w1101b) a MISSING model: the one-call snapshot is a MISSING snapshot
     )
     try:
         resident_predict_into[False](

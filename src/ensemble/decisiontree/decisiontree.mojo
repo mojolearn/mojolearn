@@ -146,6 +146,7 @@ downstream (see `randomforest.mojo`, `compute_max_features`).
 
 from ensemble.flatnode import SparseTreeNode
 from checks.numerics import ftz
+from ensemble.missing_side import MISSING_SIDE_LEFT, missing_column, missing_is, missing_side  # lane w1101b
 from ensemble.best_first import max_leaf_nodes_refusal
 
 
@@ -593,7 +594,7 @@ struct DecisionTree:
 
     @staticmethod
     def predict_one[
-        dtype: DType
+        dtype: DType, MISSING: Bool = False
     ](
         rows: List[Scalar[dtype]],
         row_offset: Int,
@@ -618,9 +619,26 @@ struct DecisionTree:
             (`:382`, `flatnode.h:45`)
           * ADD the leaf's `num_outputs` values into the caller's buffer
             (`:386-388`) -- `+=`, so the forest can sum trees here
+
+        MISSING (lane w1101b, compile time; False: every statement below as it was): the tree is a MISSING model's
+        (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD): a split node's column word is `4 * column + side`
+        and a value whose bits are a NaN's goes to that side. The missing form's own loop reaches the leaf; the
+        loop after it then tests that leaf once and does not run.
         """
         var idx: Int = 0
         var n = tree.sparsetree[idx]
+        comptime if MISSING:
+            while not n.IsLeaf():
+                var word = Int32(n.ColumnId())
+                var value_m = _ftz_feature(rows[row_offset + Int(missing_column(word))])
+                var left_m = value_m <= n.QueryValue()
+                if missing_is(value_m):
+                    left_m = missing_side(word) == Int32(MISSING_SIDE_LEFT)
+                if left_m:
+                    idx = Int(n.LeftChildId())
+                else:
+                    idx = Int(n.RightChildId())
+                n = tree.sparsetree[idx]
         while not n.IsLeaf():
             if (
                 _ftz_feature(rows[row_offset + Int(n.ColumnId())])

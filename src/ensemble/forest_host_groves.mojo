@@ -57,6 +57,9 @@ from std.memory import bitcast, ArcPointer
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 
 from checks.numerics import ftz, identical_div
+from ensemble.missing_side import (  # lane w1101b
+    MISSING_SIDE_LEFT, missing_column, missing_is, missing_side, missing_word_bound,
+)
 from ensemble.forest_host_predict import (
     host_task_count,
     host_worker_count,
@@ -85,6 +88,12 @@ def _is_finite(value: Float32) -> Bool:
     return (bitcast[DType.uint32](value) & UInt32(0x7F800000)) != UInt32(0x7F800000)
 
 
+def _is_infinite(value: Float32) -> Bool:
+    """(lane w1101b) An infinity, by its bits: what a MISSING snapshot's rows are refused for (a NaN is a missing
+    value)."""
+    return (bitcast[DType.uint32](value) & UInt32(0x7FFFFFFF)) == UInt32(0x7F800000)
+
+
 struct HostGroveForest(Movable):
     """The resident snapshot's five arrays and dimensions, validated once at
     prepare as `ResidentForest.__init__` validates them."""
@@ -97,6 +106,10 @@ struct HostGroveForest(Movable):
     var features: Int
     var outputs: Int
     var trees: Int
+    #: (lane w1101b) A MISSING SNAPSHOT (ensemble/forest_inference_model.mojo `ResidentForest.missing`, the same model
+    #: form): a split node's column word is `4 * column + side` (ensemble/missing_side.mojo), its rows may hold a NaN
+    #: (an infinity is refused) and its walk is `reached_leaf`'s MISSING instantiation, chosen once per row task.
+    var missing: Bool
 
     def __init__(
         out self,
@@ -107,10 +120,14 @@ struct HostGroveForest(Movable):
         var leaves: List[Float32],
         features: Int,
         outputs: Int,
+        missing: Bool = False,
     ) raises:
         # `validate_flat_forest`, `ensemble/forest_inference.mojo:258-301`.
         if features < 1 or outputs < 1 or len(offsets) < 2:
             raise Error("forest inference requires rows>=0, features/outputs/trees>=1")
+        # (lane w1101b) the bound of a column WORD (ensemble/missing_side.mojo `missing_word_bound`)
+        var column_bound = missing_word_bound(features) if missing else features
+        self.missing = missing
         var nodes = len(columns)
         if nodes < 1 or nodes > 2147483647 // outputs:
             raise Error("forest inference leaf element count exceeds Int32 range")
@@ -143,7 +160,7 @@ struct HostGroveForest(Movable):
                 if child != -1:
                     if (
                         child < 0 or child + 1 >= end - base or columns[node] < Int32(0)
-                        or Int(columns[node]) >= features
+                        or Int(columns[node]) >= column_bound
                     ):
                         raise Error("forest inference feature/child index out of bounds")
                     pending.append(child)
@@ -159,10 +176,27 @@ struct HostGroveForest(Movable):
         self.features = features
         self.outputs = outputs
 
-    def reached_leaf[RF_INPUT: Bool](
+    def reached_leaf[RF_INPUT: Bool, MISSING: Bool = False](
         self, x: MutPointer[Float32, MutUntrackedOrigin], tree: Int, row: Int
     ) -> Int:
-        """`reached_leaf`, `core/forest_inference.mojo:47-79`."""
+        """`reached_leaf`, `core/forest_inference.mojo:47-79`. MISSING (lane w1101b, compile time; ensemble/
+        forest_inference.mojo `reached_leaf`'s separate-array missing form, the same statements): the column word
+        carries the node's side, which a NaN (told by its bits) takes; no load is added."""
+        comptime if MISSING:
+            var base_m = Int(self.offsets[tree])
+            var node_m = base_m
+            var child_m = Int(self.left[node_m])
+            while child_m != -1:
+                var word = self.columns[node_m]
+                var value_m = x[unsafe_offset=row * self.features + Int(missing_column(word))]
+                comptime if RF_INPUT:
+                    value_m = ftz(value_m)
+                var left_m = _finite_key(value_m) <= _finite_key(self.thresholds[node_m])
+                if missing_is(value_m):
+                    left_m = missing_side(word) == Int32(MISSING_SIDE_LEFT)
+                node_m = base_m + child_m + (0 if left_m else 1)
+                child_m = Int(self.left[node_m])
+            return node_m
         var base = Int(self.offsets[tree])
         var node = base
         var child = Int(self.left[node])
@@ -175,7 +209,7 @@ struct HostGroveForest(Movable):
             child = Int(self.left[node])
         return node
 
-    def _predict_row[RF_INPUT: Bool](
+    def _predict_row[RF_INPUT: Bool, MISSING: Bool = False](
         self,
         x: MutPointer[Float32, MutUntrackedOrigin],
         output: MutPointer[Float32, MutUntrackedOrigin],
@@ -193,7 +227,7 @@ struct HostGroveForest(Movable):
                 sums[unsafe_offset=lane * outputs + c] = Float32(0.0)
             var tree = lane
             while tree < self.trees:
-                var node = self.reached_leaf[RF_INPUT](x, tree, row)
+                var node = self.reached_leaf[RF_INPUT, MISSING](x, tree, row)
                 for c in range(outputs):
                     sums[unsafe_offset=lane * outputs + c] = _forest_add(
                         sums[unsafe_offset=lane * outputs + c], self.leaves[node * outputs + c]
@@ -240,20 +274,31 @@ struct HostGroveForest(Movable):
         var sp = Pointer(to=self)
         var fp = failed.unsafe_ptr()
         var scp = scratch.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+        var missing = self.missing
 
         def _rows_task(c: Int) {imm sp, imm fp, imm scp, imm x, imm output, imm chunk,
-                                imm rows, imm features, imm outputs, imm divisor}:
+                                imm rows, imm features, imm outputs, imm divisor, imm missing}:
             var lo = c * chunk
             var hi = lo + chunk
             if hi > rows:
                 hi = rows
-            for i in range(lo * features, hi * features):
-                if not _is_finite(x[unsafe_offset=i]):
-                    fp.unsafe_store(c, 1)
-                    return
             var sums = scp.unsafe_offset(c * GROVE_LANES * outputs)
-            for row in range(lo, hi):
-                sp[]._predict_row[RF_INPUT](x, output, sums, row, outputs, divisor)
+            if missing:
+                # (lane w1101b) A MISSING SNAPSHOT's task, chosen once per task: a NaN is a missing value (an infinity
+                # is refused) and the rows walk `_predict_row`'s MISSING instantiation
+                for i in range(lo * features, hi * features):  # native data loop (the task's input words)
+                    if _is_infinite(x[unsafe_offset=i]):
+                        fp.unsafe_store(c, 1)
+                        return
+                for row in range(lo, hi):  # native data loop (the task's rows)
+                    sp[]._predict_row[RF_INPUT, True](x, output, sums, row, outputs, divisor)
+            else:
+                for i in range(lo * features, hi * features):
+                    if not _is_finite(x[unsafe_offset=i]):
+                        fp.unsafe_store(c, 1)
+                        return
+                for row in range(lo, hi):
+                    sp[]._predict_row[RF_INPUT](x, output, sums, row, outputs, divisor)
             for i in range(lo * outputs, hi * outputs):
                 if not _is_finite(output[unsafe_offset=i]):
                     fp.unsafe_store(c, 2)

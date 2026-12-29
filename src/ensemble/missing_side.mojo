@@ -83,6 +83,33 @@ def missing_side(word: Int32) -> Int32:
     return word & Int32(3)
 
 
+#: A MISSING MODEL (lane w1101b): THE PREDICTION'S COLUMN WORD. A prediction whose rows hold a NaN reads the model in a
+#: second form, made once per fitted state by the forest member (ensemble/forest_member_run.mojo `_twin`): the five
+#: arrays as they are, but every SPLIT node's column word is `missing_word(column, side)`, side MISSING_SIDE_LEFT or
+#: MISSING_SIDE_RIGHT from the state's missing sides (a leaf's word is as stored). Every prediction walk has a MISSING
+#: compile-time instantiation that reads the column and the side out of that one word, the word it already loaded
+#: (ensemble/forest_inference.mojo `reached_leaf`, ensemble/forest_host_groves.mojo, ensemble/decisiontree/
+#: decisiontree.mojo `predict_one`, extratrees/impl/decisiontree/flatnode.mojo `predict_leaf`, xtrees/ops.mojo,
+#: xtrees/ops_device.mojo); the rows are the caller's own, never copied or widened. Which form a call's model is in
+#: crosses a forest image's entry as one word after the model's five addresses (`forest_model_missing`).
+
+
+def missing_word_bound(features: Int) raises -> Int:
+    """The bound a MISSING model's column WORDS are checked under by the unchanged model checks: a word is
+    `4 * column + side`, so `0 <= word < 4 * features` is `0 <= column < features`."""
+    if features > 536870911:
+        raise Error("ValueError: mojolearn: a model of " + String(features) + " features has no missing-value "
+            + "prediction form (its column words would pass Int32)")
+    return 4 * features
+
+
+@always_inline
+def forest_model_missing(model: List[Int]) -> Bool:
+    """Whether the model a forest image's entry was handed is a MISSING model: the word after its five array addresses
+    (ensemble/forest_entry.mojo `_run` appends it from the request's optional last integer; absent: no)."""
+    return len(model) > 5 and model[5] != 0
+
+
 @always_inline
 def missing_goes_left[dtype: DType](value: Scalar[dtype], threshold: Scalar[dtype], word: Int32) -> Bool:
     """THE PARTITION RULE of a missing-aware fit: `value <= threshold` goes left, and a missing value goes left when

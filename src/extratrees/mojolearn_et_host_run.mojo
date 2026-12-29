@@ -29,6 +29,7 @@ from ensemble.forest_export_binding_impl import (
     forest_export_moments_address, forest_export_missing_address,
 )
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
+from ensemble.missing_side import forest_model_missing  # lane w1101b
 from ensemble.mojolearn_rf_host_impl import rf_host_col_major
 from xtrees.mojolearn_trees_host_impl import et_export_into
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
@@ -326,6 +327,7 @@ def et_host_predict_walk(model: List[Int], x_address: Int, out_addr: Int, n_rows
     forest_host_vote_into(
         False, rows, offsets_p, colid_p, quesval_p, left_p,
         leaves_p, op, n_rows, n_features, n_trees, num_outputs, n_nodes,
+        forest_model_missing(model),  # (lane w1101b) a MISSING model: the walk's missing form, chosen here once
     )
     return n_rows
 

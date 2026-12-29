@@ -11,6 +11,7 @@ from ensemble.forest_host_predict import rf_host_predict, rf_host_trees, et_host
 from ensemble.decisiontree.decisiontree import TreeMetaDataNode as RfTree
 from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode as EtTree
 from std.memory import ArcPointer
+from ensemble.missing_side import forest_model_missing, missing_word_bound  # lane w1101b
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 
@@ -20,14 +21,18 @@ struct HostStrictForest(Movable):
     var features: Int
     var trees: Int
     var outputs: Int
+    #: (lane w1101b) A MISSING SNAPSHOT: the trees are a MISSING model's (ensemble/missing_side.mojo, THE PREDICTION'S
+    #: COLUMN WORD), its rows may hold a NaN and its walk is the host walks' MISSING instantiation, chosen once a call
+    var missing: Bool
 
     def __init__(out self, var rf: List[RfTree[DType.float32]], var et: List[EtTree[DType.float32]],
-                 features: Int, trees: Int, outputs: Int):
+                 features: Int, trees: Int, outputs: Int, missing: Bool = False):
         self.rf = rf^
         self.et = et^
         self.features = features
         self.trees = trees
         self.outputs = outputs
+        self.missing = missing
 
 
 struct HostStrictRegistry(Defaultable, Movable):
@@ -82,15 +87,18 @@ def forest_strict_prepare_host_native[RF_INPUT: Bool](model: List[Int], features
         raise Error("forest_strict_prepare: tree_offsets must start at 0 and hold at least one node per tree")
     var rf = List[RfTree[DType.float32]]()
     var et = List[EtTree[DType.float32]]()
+    # (lane w1101b) a MISSING model (a sixth word of `model`): its column words are checked under their own bound
+    var missing = forest_model_missing(model)
+    var column_bound = missing_word_bound(features) if missing else features
     comptime if RF_INPUT:
-        rf = rf_host_trees(offsets_p, colid_p, quesval_p, left_p, leaves_p, trees, n_nodes, features, outputs)
+        rf = rf_host_trees(offsets_p, colid_p, quesval_p, left_p, leaves_p, trees, n_nodes, column_bound, outputs)
     else:
-        et = et_host_trees(offsets_p, colid_p, quesval_p, left_p, leaves_p, trees, n_nodes, features, outputs)
+        et = et_host_trees(offsets_p, colid_p, quesval_p, left_p, leaves_p, trees, n_nodes, column_bound, outputs)
     var state = RF_STRICT_REGISTRY.get_or_create_ptr()
     comptime if not RF_INPUT:
         state = ET_STRICT_REGISTRY.get_or_create_ptr()
     # the trees are rebuilt above, before the lock word is taken
-    var kept = ArcPointer[HostStrictForest](HostStrictForest(rf^, et^, features, trees, outputs))
+    var kept = ArcPointer[HostStrictForest](HostStrictForest(rf^, et^, features, trees, outputs, missing))
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     shared_slot_lock(word)
     var id = state[].next_id
@@ -143,9 +151,15 @@ def forest_strict_predict_host_walk[RF_INPUT: Bool](handle: Int, x_address: Int,
     var x = read_f32(x_address, rows * features)
     var out = List[Float32](length=rows * outputs, fill=Float32(0.0))
     comptime if RF_INPUT:
-        rf_host_predict(lease[].rf, x, rows, features, trees, outputs, out)
+        if lease[].missing:  # (lane w1101b) once per call: the walk's MISSING instantiation
+            rf_host_predict[True](lease[].rf, x, rows, features, trees, outputs, out)
+        else:
+            rf_host_predict(lease[].rf, x, rows, features, trees, outputs, out)
     else:
-        et_host_predict(lease[].et, x, rows, features, trees, outputs, out)
+        if lease[].missing:
+            et_host_predict[True](lease[].et, x, rows, features, trees, outputs, out)
+        else:
+            et_host_predict(lease[].et, x, rows, features, trees, outputs, out)
     for i in range(rows * outputs):  # small-loop(output copy): the same copy forest_host_vote_into makes
         op[unsafe_offset=i] = out[i]
 

@@ -180,6 +180,7 @@ from ensemble.forest_export_binding_impl import (
     forest_export_moments_address,
 )
 from ensemble.forest_export_binding_impl import forest_export_missing_address  # lane w1101
+from ensemble.missing_side import forest_model_missing  # lane w1101b
 from ensemble.device_missing import ForestMissingScan, forest_refuse_infinity  # lane w1101: a NaN from an infinity
 from ensemble.mojolearn_rf_impl import rf_export_trees_into
 
@@ -720,6 +721,7 @@ def _rf_predict_native(model: List[Int], x_addr: Int, out_addr: Int, n_rows: Int
     return _rf_predict_ordered(
         name, offsets_p, colid_p, quesval_p, left_p, leaves_p,
         x_addr, out_addr, n_rows, n_cols, n_trees, num_outputs,
+        forest_model_missing(model),
     )
 
 
@@ -736,12 +738,14 @@ def _rf_predict_ordered(
     n_cols: Int,
     n_trees: Int,
     num_outputs: Int,
+    missing: Bool = False,
 ) raises -> Int:
     """The `sequential` engine on the device: the flat model goes into an
     ordered resident snapshot (`forest_ordered_kernel`: increasing-tree
     association, the host walk's fold), the borrowed rows are predicted into
     the borrowed output, and the snapshot is released. The GIL stays held,
-    as `forest_inference_binding` requires for the registry."""
+    as `forest_inference_binding` requires for the registry. `missing` (lane w1101b): the model is a MISSING model
+    (ensemble/missing_side.mojo `forest_model_missing`): the one-call snapshot is a MISSING snapshot."""
     var n_nodes = Int(offsets_p[unsafe_offset=n_trees])
     if Int(offsets_p[unsafe_offset=0]) != 0 or n_nodes < n_trees:
         raise Error(name + ": tree_offsets must start at 0 and hold at least one node per tree")
@@ -754,7 +758,7 @@ def _rf_predict_ordered(
     var left = list_i32(left_p, n_nodes)
     var leaves = list_f32(leaves_p, n_nodes * num_outputs)
     var handle = resident_prepare[True](
-        offsets, columns, thresholds, left, leaves, n_cols, num_outputs, True
+        offsets, columns, thresholds, left, leaves, n_cols, num_outputs, True, missing
     )
     try:
         resident_predict_into[True](

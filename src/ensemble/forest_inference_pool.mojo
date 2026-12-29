@@ -26,6 +26,7 @@ from ensemble.forest_inference import (
     device_all_finite, launch_forest_argmax, forest_count_equal_groups, forest_pack_resident,
     forest_validate_device, _forest_tree_of,
 )
+from ensemble.missing_side import missing_word_bound  # lane w1101b
 
 
 def forest_device_count() raises -> Int:
@@ -38,7 +39,7 @@ def forest_device_count() raises -> Int:
     return count
 
 
-def forest_owned_groves_kernel[RF_INPUT: Bool, PACKED: Bool](
+def forest_owned_groves_kernel[RF_INPUT: Bool, PACKED: Bool, MISSING: Bool = False](
     offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin],
     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],
     leaves: MutPointer[Float32, MutAnyOrigin], starts: MutPointer[Int32, MutAnyOrigin],
@@ -56,7 +57,7 @@ def forest_owned_groves_kernel[RF_INPUT: Bool, PACKED: Bool](
         var first = Int(starts.unsafe_load(grove))
         var count = Int(counts.unsafe_load(grove))
         for local in range(first, first + count):
-            var node = reached_leaf[RF_INPUT, PACKED](offsets, columns,
+            var node = reached_leaf[RF_INPUT, PACKED, MISSING](offsets, columns,
                 thresholds, left, x, local, source_item // outputs, Int(features_in))
             total = forest_add(total, leaves.unsafe_load(node * outputs + source_item % outputs))
         totals.unsafe_store(item * 32 + grove, total)
@@ -247,11 +248,15 @@ struct ForestGroveOwner(Movable):
     #: the record `ctx` is keyed by (lane driver-ctx2, core/driver_device_ctx.mojo KEPT CONTEXTS): the opener's,
     #: moved to the calling record's by `PooledForest._rekey` once per call when it differs
     var key: DriverKey
+    #: (lane w1101b) the owner's packed nodes carry their missing sides (a MISSING snapshot's, ensemble/forest_inference
+    #: `reached_leaf`'s note): its rows may hold a NaN and its traversal is the kernel's MISSING instantiation
+    var missing: Bool
 
     def __init__(out self, rank: Int, mut seen: List[Int]) raises:
         """An empty owner on device `rank`; `load_groves` fills it. `seen`
         holds the device of every earlier owner of this pool (driver_device_ctx_on)."""
         self.ctx = Optional[DeviceContext]()
+        self.missing = False
         self.key = DriverKey(0, 0, True)
         self.offsets = Optional[DeviceBuffer[DType.int32]]()
         self.columns = Optional[DeviceBuffer[DType.int32]]()
@@ -274,11 +279,13 @@ struct ForestGroveOwner(Movable):
         self.key = driver_key(own)
 
     def load_groves(mut self, mut flat: _ForestFlat, plan: _GrovePlan,
-        outputs: Int, features: Int) raises:
+        outputs: Int, features: Int, missing: Bool = False) raises:
         """Gather the planned groves out of the full model resident on this
         owner's device (`flat`) into compact buffers, then validate (and,
         packed, pack) them there (`forest_pack_resident`). No host loop over
-        trees or nodes; one word, the owner's node count, comes back."""
+        trees or nodes; one word, the owner's node count, comes back. `missing` (lane w1101b): the model's column
+        words are a MISSING model's (`forest_pack_resident`)."""
+        self.missing = missing
         self.groves = plan.groves.copy()
         self.mask = plan.mask
         self.trees = plan.trees
@@ -324,7 +331,7 @@ struct ForestGroveOwner(Movable):
                 )
             forest_pack_resident(
                 self.ctx.value(), loff, gcol, gthr, gleft, gleaf, t, n,
-                features, outputs, self.columns, self.leaves,
+                features, outputs, self.columns, self.leaves, missing,
             )
             self.thresholds = self.ctx.value().enqueue_create_buffer[DType.float32](1)
             self.left = self.ctx.value().enqueue_create_buffer[DType.int32](1)
@@ -416,16 +423,27 @@ struct ForestGroveOwner(Movable):
         ref ctx = self.ctx.value()
         var dt = ctx.enqueue_create_buffer[DType.float32](items * 32)
         try:
+            # (lane w1101b) a MISSING owner's rows: a NaN passes the test (an infinity does not) and the traversal is
+            # the kernel's MISSING instantiation; two compares a contribution otherwise
             if scan_input and not device_ptr_all_finite(
-                    ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows * features):
+                    ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows * features, self.missing):
                 raise Error("resident forest requires finite Float32 values")
-            ctx.enqueue_function[forest_owned_groves_kernel[RF_INPUT, FOREST_PACKED_NODES]](
-                self.offsets.value().unsafe_ptr(), self.columns.value().unsafe_ptr(),
-                self.thresholds.value().unsafe_ptr(), self.left.value().unsafe_ptr(),
-                self.leaves.value().unsafe_ptr(), self.starts.value().unsafe_ptr(),
-                self.counts.value().unsafe_ptr(), dx.unsafe_ptr(), dt.unsafe_ptr(),
-                Int32(items), Int32(relative_item), Int32(features), Int32(outputs),
-                grid_dim=(items + 3) // 4, block_dim=128)
+            if self.missing:
+                ctx.enqueue_function[forest_owned_groves_kernel[RF_INPUT, FOREST_PACKED_NODES, True]](
+                    self.offsets.value().unsafe_ptr(), self.columns.value().unsafe_ptr(),
+                    self.thresholds.value().unsafe_ptr(), self.left.value().unsafe_ptr(),
+                    self.leaves.value().unsafe_ptr(), self.starts.value().unsafe_ptr(),
+                    self.counts.value().unsafe_ptr(), dx.unsafe_ptr(), dt.unsafe_ptr(),
+                    Int32(items), Int32(relative_item), Int32(features), Int32(outputs),
+                    grid_dim=(items + 3) // 4, block_dim=128)
+            else:
+                ctx.enqueue_function[forest_owned_groves_kernel[RF_INPUT, FOREST_PACKED_NODES]](
+                    self.offsets.value().unsafe_ptr(), self.columns.value().unsafe_ptr(),
+                    self.thresholds.value().unsafe_ptr(), self.left.value().unsafe_ptr(),
+                    self.leaves.value().unsafe_ptr(), self.starts.value().unsafe_ptr(),
+                    self.counts.value().unsafe_ptr(), dx.unsafe_ptr(), dt.unsafe_ptr(),
+                    Int32(items), Int32(relative_item), Int32(features), Int32(outputs),
+                    grid_dim=(items + 3) // 4, block_dim=128)
             ctx.synchronize()
         except e:
             ctx.synchronize()
@@ -444,13 +462,14 @@ struct PooledForest(Movable):
 
     def __init__(out self, offsets: List[Int32], columns: List[Int32],
         thresholds: List[Float32], left: List[Int32], leaves: List[Float32],
-        features: Int, outputs: Int, requested: Int) raises:
+        features: Int, outputs: Int, requested: Int, missing: Bool = False) raises:
         """Grove partition and per-owner gather on the devices (lane
         cpu4-misc). Owner 0 receives the whole model, validates it there and
         counts each grove's nodes and leaves with one atomic kernel; the host
         reads back those 64 words and balances the 32 groves over the owners
         with the original greedy rule and size formula. Each owner then
-        gathers its groves on its own device."""
+        gathers its groves on its own device. `missing` (lane w1101b): `columns` holds a MISSING model's column words
+        (ensemble/forest_inference.mojo `forest_pack_resident`); every owner packs and walks them so."""
         self.owners = List[ForestGroveOwner]()
         self.features = features
         self.outputs = outputs
@@ -469,7 +488,7 @@ struct PooledForest(Movable):
             # partitioned by grove (each owner re-checks its own part)
             forest_validate_device(
                 self.owners[0].ctx.value(), flat0.off, flat0.col, flat0.thr, flat0.left,
-                flat0.leaf, self.trees, nodes, features, outputs,
+                flat0.leaf, self.trees, nodes, missing_word_bound(features) if missing else features, outputs,
             )
             self.owners[0].ctx.value().enqueue_memset(dsz, Int32(0))
             if nodes > 0:
@@ -504,13 +523,13 @@ struct PooledForest(Movable):
         _ = dsz^
         _ = hsz^
         var plan0 = _GrovePlan(0, assignments, self.trees)
-        self.owners[0].load_groves(flat0, plan0, outputs, features)
+        self.owners[0].load_groves(flat0, plan0, outputs, features, missing)
         self.owners[0].ctx.value().synchronize()
         _ = flat0^
         for rank in range(1, active):  # small-loop(active: owner devices, at most 32): one upload and one gather per owner device
             var plan = _GrovePlan(rank, assignments, self.trees)
             var flat = _ForestFlat(self.owners[rank].ctx.value(), offsets, columns, thresholds, left, leaves)
-            self.owners[rank].load_groves(flat, plan, outputs, features)
+            self.owners[rank].load_groves(flat, plan, outputs, features, missing)
             self.owners[rank].ctx.value().synchronize()
             _ = flat^
 

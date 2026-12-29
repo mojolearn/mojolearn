@@ -122,18 +122,25 @@ def xf_export_release(key: EntryRef, handle: Int) raises:
 
 
 def xf_predict(key: EntryRef, model: List[Int], x: Int, out_addr: Int, rows: Int, cols: Int, trees: Int,
-               outputs: Int, regression: Bool) raises -> Int:
+               outputs: Int, regression: Bool, missing: Bool = False) raises -> Int:
     """The sequential vote (the former `rf_predict_proba` / `rf_predict_reg`
-    / `et_predict`); rows written."""
+    / `et_predict`); rows written. `missing` (lane w1101b): `model` is a MISSING model (ensemble/missing_side.mojo,
+    THE PREDICTION'S COLUMN WORD) and the rows may hold a NaN; sent as a sixth int only when set, so every other call
+    sends the five ints it sent before."""
     var addrs: List[Int] = [model[0], model[1], model[2], model[3], model[4], x, out_addr]
     var ints: List[Int] = [rows, cols, trees, outputs, 1 if regression else 0]
+    if missing:
+        ints.append(1)
     return _call(key, XF_PREDICT, addrs, ints)
 
 
 def xf_resident_prepare(key: EntryRef, model: List[Int], features: Int, trees: Int, outputs: Int,
-                        ordered: Int) raises -> Int:
-    """The former `forest_prepare_gpu` (ordered -1: the image's default)."""
+                        ordered: Int, missing: Bool = False) raises -> Int:
+    """The former `forest_prepare_gpu` (ordered -1: the image's default). `missing` (lane w1101b): a MISSING
+    snapshot of a MISSING model, a fifth int sent only when set."""
     var ints: List[Int] = [features, trees, outputs, ordered]
+    if missing:
+        ints.append(1)
     return _call(key, XF_RESIDENT_PREPARE, model, ints)
 
 
@@ -162,9 +169,13 @@ def xf_resident_labels(key: EntryRef, handle: Int, x: Int, out_addr: Int, rows: 
     return _call(key, XF_RESIDENT_LABELS, addrs, ints)
 
 
-def xf_strict_prepare(key: EntryRef, model: List[Int], features: Int, trees: Int, outputs: Int) raises -> Int:
-    """The former `forest_strict_prepare`."""
+def xf_strict_prepare(key: EntryRef, model: List[Int], features: Int, trees: Int, outputs: Int,
+                      missing: Bool = False) raises -> Int:
+    """The former `forest_strict_prepare`. `missing` (lane w1101b): a MISSING snapshot, a fourth int sent only when
+    set."""
     var ints: List[Int] = [features, trees, outputs]
+    if missing:
+        ints.append(1)
     return _call(key, XF_STRICT_PREPARE, model, ints)
 
 

@@ -11,6 +11,7 @@ from ensemble.host.importance import rf_host_importance
 from ensemble.host.oob import rf_host_oob, rf_host_oob_multi
 
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
+from ensemble.missing_side import forest_model_missing  # lane w1101b
 from ensemble.mojolearn_rf_host_impl import (
     RfHostSession,
     RfHostSessionRegistry,
@@ -707,6 +708,7 @@ def _rf_predict_walk(model: List[Int], x_address: Int, out_addr: Int, n_rows: In
     forest_host_vote_into(
         True, rows, offsets_p, colid_p, quesval_p, left_p,
         leaves_p, op, n_rows, n_cols, n_trees, num_outputs, n_nodes,
+        forest_model_missing(model),  # (lane w1101b) a MISSING model: the walk's missing form, chosen here once
     )
     return n_rows
 

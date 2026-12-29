@@ -11,6 +11,7 @@ from ensemble.forest_inference_model import resident_prepare, resident_predict_i
 from ensemble.forest_inference_model import (
     resident_predict_rows_into, resident_labels_rows_into,
 )
+from ensemble.missing_side import forest_model_missing  # lane w1101b
 from core.device_store import DeviceStore
 from max.gpu.host import DeviceContext
 
@@ -23,6 +24,10 @@ def forest_prepare_gpu_native[RF_INPUT: Bool](model: List[Int], features: Int, t
     """Prepare an owned immutable GPU snapshot (XF_RESIDENT_PREPARE; lane
     calltable-forest). `model` holds the five array addresses. The registry
     insert takes the registry's own lock word.
+
+    A sixth word of `model` (lane w1101b; ensemble/missing_side.mojo `forest_model_missing`, XF_RESIDENT_PREPARE's
+    optional fifth int): a MISSING snapshot, the column array holding each split node's `4 * column + side` word
+    (ensemble/forest_inference_model.mojo `ResidentForest.missing`).
 
     `ordered_word` picks the snapshot's aggregation: 1 the strict
     increasing-tree kernel (the sequential route's bits), 0 the 32-grove
@@ -48,7 +53,8 @@ def forest_prepare_gpu_native[RF_INPUT: Bool](model: List[Int], features: Int, t
     var thresholds = list_f32(tp, nodes)
     var left = list_i32(lp, nodes)
     var leaves = list_f32(vp, nodes * outputs)
-    return resident_prepare[RF_INPUT](offsets, columns, thresholds, left, leaves, features, outputs, ordered)
+    return resident_prepare[RF_INPUT](offsets, columns, thresholds, left, leaves, features, outputs, ordered,
+                                      forest_model_missing(model))
 
 
 def forest_predict_resident_into_gpu_native[RF_INPUT: Bool, REUSE_IO: Bool = False](

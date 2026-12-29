@@ -21,7 +21,7 @@ from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
 from ensemble.forest_inference import (
     _forest_shape_checks, forest_pack_device, launch_forest_inference, launch_forest_argmax, forest_count_equal,
     forest_count_equal_groups, FOREST_PACKED_NODES,
-    device_all_finite,
+    device_all_finite, enqueue_infinite_flag,
 )
 from ensemble.forest_inference_pool import PooledForest, forest_device_count
 from core.neural_context import process_ctx
@@ -399,13 +399,20 @@ struct ResidentForest(Movable):
     #: mark. The shared path (one device, the product's
     #: route) writes nothing of the snapshot and does not take it.
     var busy: List[Int64]
+    #: (lane w1101b) A MISSING SNAPSHOT: the model was handed with its column words carrying each split node's missing
+    #: side (ensemble/forest_inference.mojo `reached_leaf`'s note; the forest member makes one for a state's first
+    #: prediction whose rows hold a NaN). Its rows may hold a NaN (an infinity is refused, the input test's other
+    #: kernel) and every traversal it launches is the kernel's MISSING instantiation. False for every other snapshot,
+    #: whose calls test this word once a launch and run what they ran.
+    var missing: Bool
 
     def __init__(out self, offsets: List[Int32], columns: List[Int32],
         thresholds: List[Float32], left: List[Int32], leaves: List[Float32],
         features: Int, outputs: Int, ordered: Bool = FOREST_ORDERED_RESIDENT,
-        shared_ctx: Optional[DeviceContext] = None) raises:
+        shared_ctx: Optional[DeviceContext] = None, missing: Bool = False) raises:
         var empty = List[Float32]()
         self.shared = False
+        self.missing = missing
         self.busy = List[Int64](length=1, fill=Int64(0))
         # constant-time shape checks here; the per-node checks run on the
         # device with the upload (`forest_pack_device` / `forest_validate_device`)
@@ -437,7 +444,7 @@ struct ResidentForest(Movable):
             # the whole model is validated on owner 0's device before it is
             # partitioned by grove there (`PooledForest`, lane cpu4-misc)
             self.pool = PooledForest(offsets, columns, thresholds, left, leaves,
-                features, outputs, device_count)
+                features, outputs, device_count, missing)
             return
         # DEVIATION BLOCK FOREST-PACKED-1 (experimental, no speed claim):
         # nvForest cef3a50d detail/node.hpp:81-175 packs node fields; builder
@@ -457,7 +464,7 @@ struct ResidentForest(Movable):
             self.ctx.value().enqueue_copy(dst_buf=self.offsets.value(), src_ptr=offsets.unsafe_ptr())
             forest_pack_device(
                 self.ctx.value(), offsets, columns, thresholds, left, leaves,
-                features, outputs, self.columns, self.leaves,
+                features, outputs, self.columns, self.leaves, missing,
             )
             # Unused ABI operands; avoid retaining original SoA buffers.
             self.thresholds = self.ctx.value().enqueue_create_buffer[DType.float32](1)
@@ -554,19 +561,19 @@ struct ResidentForest(Movable):
         var result = List[Float32](length=rows * outputs, fill=Float32(0.0))
         try:
             self.ctx.value().enqueue_copy(dst_buf=dx, src_ptr=x.unsafe_ptr())
-            if not device_all_finite(self.ctx.value(), dx, rows * features):
+            if not device_all_finite(self.ctx.value(), dx, rows * features, self.missing):
                 raise Error("resident forest requires finite Float32 values")
             if self.ordered:
                 launch_forest_inference[RF_INPUT, False, FOREST_PACKED_NODES](
                     self.ctx.value(), self.offsets.value(), self.columns.value(),
                     self.thresholds.value(), self.left.value(), self.leaves.value(),
-                    dx, dout, rows, features, outputs, self.trees,
+                    dx, dout, rows, features, outputs, self.trees, self.missing,
                 )
             else:
                 launch_forest_inference[RF_INPUT, True, FOREST_PACKED_NODES](
                     self.ctx.value(), self.offsets.value(), self.columns.value(),
                     self.thresholds.value(), self.left.value(), self.leaves.value(),
-                    dx, dout, rows, features, outputs, self.trees,
+                    dx, dout, rows, features, outputs, self.trees, self.missing,
                 )
             out_ok = device_all_finite(self.ctx.value(), dout, rows * outputs)
             self.ctx.value().enqueue_copy(dst_ptr=result.unsafe_ptr(), src_buf=dout)
@@ -628,7 +635,8 @@ struct ResidentForest(Movable):
                     self.columns.value(), self.thresholds.value(), self.left.value(),
                     self.leaves.value(), x, output, rows, features, outputs, self.trees,
                     io[].input.value(), io[].output.value(), x, False,
-                    self.ordered, uploaded, io[].status_dev.value(), io[].status_host.value())
+                    self.ordered, uploaded, io[].status_dev.value(), io[].status_host.value(),
+                    missing=self.missing)
             finally:
                 slot[].give(io)
             return
@@ -689,7 +697,7 @@ struct ResidentForest(Movable):
                 self.leaves.value(), output, output, rows, features, outputs, self.trees,
                 dx, io[].output.value(), output, False,
                 self.ordered, False, io[].status_dev.value(), io[].status_host.value(),
-                device_input=True)
+                device_input=True, missing=self.missing)
         finally:
             slot[].give(io)
 
@@ -778,14 +786,14 @@ struct ResidentForest(Movable):
                 self.columns.value(), self.thresholds.value(), self.left.value(),
                 self.leaves.value(), x, output, rows, features, outputs, self.trees,
                 self.input_workspace.value(), self.output_workspace.value(), x, False,
-                self.ordered, False, self.status_dev.value(), self.status_host.value())
+                self.ordered, False, self.status_dev.value(), self.status_host.value(), missing=self.missing)
         else:
             var dx = self.ctx.value().enqueue_create_buffer[DType.float32](rows * features)
             var dout = self.ctx.value().enqueue_create_buffer[DType.float32](rows * outputs)
             _predict_into_buffers[RF_INPUT](self.ctx.value(), self.offsets.value(),
                 self.columns.value(), self.thresholds.value(), self.left.value(),
                 self.leaves.value(), x, output, rows, features, outputs, self.trees, dx, dout, x, False,
-                self.ordered, False, self.status_dev.value(), self.status_host.value())
+                self.ordered, False, self.status_dev.value(), self.status_host.value(), missing=self.missing)
             _ = dx^
             _ = dout^
 
@@ -852,19 +860,19 @@ struct ResidentForest(Movable):
             if not device_input:
                 fold_x_fill(self.ctx.value(), dx.create_sub_buffer[DType.float32](0, rows * features), Int(x),
                             rows * features)  # host rows, or a hand-off slot's (lane w830)
-            if not device_all_finite(self.ctx.value(), dx, rows * features):
+            if not device_all_finite(self.ctx.value(), dx, rows * features, self.missing):
                 raise Error("resident forest requires finite Float32 values")
         if self.ordered:
             launch_forest_inference[RF_INPUT, False, FOREST_PACKED_NODES](
                 self.ctx.value(), self.offsets.value(), self.columns.value(),
                 self.thresholds.value(), self.left.value(), self.leaves.value(),
-                dx, dout, rows, features, outputs, self.trees,
+                dx, dout, rows, features, outputs, self.trees, self.missing,
             )
         else:
             launch_forest_inference[RF_INPUT, True, FOREST_PACKED_NODES](
                 self.ctx.value(), self.offsets.value(), self.columns.value(),
                 self.thresholds.value(), self.left.value(), self.leaves.value(),
-                dx, dout, rows, features, outputs, self.trees,
+                dx, dout, rows, features, outputs, self.trees, self.missing,
             )
         if not device_all_finite(self.ctx.value(), dout, rows * outputs):
             raise Error("resident forest requires finite Float32 values")
@@ -988,14 +996,16 @@ def _predict_into_buffers[RF_INPUT: Bool](ctx: DeviceContext,
     mut dx: DeviceBuffer[DType.float32], mut dout: DeviceBuffer[DType.float32],
     stage: MutPointer[Float32, MutAnyOrigin], staged: Bool, ordered: Bool,
     uploaded: Bool, mut dstat: DeviceBuffer[DType.int32], mut hstat: HostBuffer[DType.int32],
-    device_input: Bool = False) raises:
+    device_input: Bool = False, missing: Bool = False) raises:
     """`stage` is the pinned host stage the upload reads when `staged`
     (DEVIATION 2962), else `x` itself; the input scan is the same predicate
     either way. `uploaded`: `dx` already holds these rows, scanned finite
     (the registry's staged input, `ForestIOWorkspace.stage_input`).
     `device_input` (lane vdf-scope-trees2a): `dx` holds the rows, taken on
     the device out of the image's store, not yet scanned: no upload, the
-    same input scan; `x` is not read."""
+    same input scan; `x` is not read. `missing` (lane w1101b; `ResidentForest.missing`, two compares a call): the
+    input's status word is set by an infinity alone (ensemble/forest_inference.mojo `enqueue_infinite_flag`: a NaN is
+    a missing value) and the traversal is the kernels' MISSING instantiation."""
     var t0 = 0
     var t1 = 0
     var t2 = 0
@@ -1035,17 +1045,21 @@ def _predict_into_buffers[RF_INPUT: Bool](ctx: DeviceContext,
             # device; a host address is uploaded as before (core/fold_x_device.mojo)
             fold_x_fill(ctx, dx.create_sub_buffer[DType.float32](0, rows * features), Int(x), rows * features)
         if scan_input:
-            enqueue_finite_status(ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows * features,
-                                  dstat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 0)
+            if missing:
+                enqueue_infinite_flag(ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows * features,
+                                      dstat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+            else:
+                enqueue_finite_status(ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows * features,
+                                      dstat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 0)
         comptime if FOREST_PROFILE:
             ctx.synchronize()
             t2 = Int(perf_counter_ns())
         if ordered:
             launch_forest_inference[RF_INPUT, False, FOREST_PACKED_NODES](ctx, offsets, columns,
-                thresholds, left, leaves, dx, dout, rows, features, outputs, trees)
+                thresholds, left, leaves, dx, dout, rows, features, outputs, trees, missing)
         else:
             launch_forest_inference[RF_INPUT, True, FOREST_PACKED_NODES](ctx, offsets, columns,
-                thresholds, left, leaves, dx, dout, rows, features, outputs, trees)
+                thresholds, left, leaves, dx, dout, rows, features, outputs, trees, missing)
         comptime if FOREST_PROFILE:
             ctx.synchronize()
             t3 = Int(perf_counter_ns())
@@ -1119,7 +1133,7 @@ def _resident_lease[RF_INPUT: Bool](handle: Int) raises -> ArcPointer[ResidentFo
 
 def resident_prepare[RF_INPUT: Bool](offsets: List[Int32], columns: List[Int32],
     thresholds: List[Float32], left: List[Int32], leaves: List[Float32],
-    features: Int, outputs: Int, ordered: Bool = FOREST_ORDERED_RESIDENT) raises -> Int:
+    features: Int, outputs: Int, ordered: Bool = FOREST_ORDERED_RESIDENT, missing: Bool = False) raises -> Int:
     var state = RF_REGISTRY.get_or_create_ptr()
     comptime if not RF_INPUT:
         state = ET_REGISTRY.get_or_create_ptr()
@@ -1130,7 +1144,7 @@ def resident_prepare[RF_INPUT: Bool](offsets: List[Int32], columns: List[Int32],
         shared = process_ctx[ET_CTX_SLOT]()
     # The upload and the device checks run before the lock word is taken.
     var model = ArcPointer[ResidentForest](
-        ResidentForest(offsets, columns, thresholds, left, leaves, features, outputs, ordered, shared))
+        ResidentForest(offsets, columns, thresholds, left, leaves, features, outputs, ordered, shared, missing))
     var handle = 0
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     shared_slot_lock(word)
