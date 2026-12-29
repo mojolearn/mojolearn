@@ -55,7 +55,7 @@
      "expect": [{"name": "distances.indptr", "values": [0.0, 1.0, 2.0, 3.0], "tolerance": 0}, {"name": "distances.indices", "values": [1.0, 0.0, 1.0], "tolerance": 0}, {"name": "distances.data", "values": [1.0, 1.0, 2.0], "tolerance": 0}]},
     {"function": "manifold.spectral_embedding", "fixture": "bindings/cfb_spectral_door.mojo:268-273 (`_spectral_embedding`: norm_laplacian, drop_first must be bools, the type's __name__)",
      "values": [{"key": "drop_first", "kind": "int", "integer": 1}],
-     "arrays": [{"key": "A", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]}],
+     "arrays": [{"key": "adjacency", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]}],
      "refusal": "TypeError: mojolearn spectral_embedding: drop_first must be a bool, got int"},
     {"function": "manifold.diffusion_pseudotime", "fixture": "bindings/cfb_spectral_door.mojo:629-631 (`cfb_dpt_operation`: the map must be a DiffusionMap; the type's repr)",
      "values": [{"key": "diffmap", "kind": "int", "integer": 3}, {"key": "root", "kind": "int", "integer": 0}],

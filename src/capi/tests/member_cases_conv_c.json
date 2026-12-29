@@ -9622,6 +9622,11 @@
        "integer": 2
       },
       {
+       "key": "affinity",
+       "kind": "str",
+       "text": "nearest_neighbors"
+      },
+      {
        "key": "device",
        "kind": "str",
        "text": "cpu"
@@ -9629,7 +9634,7 @@
      ],
      "arrays": [
       {
-       "key": "A",
+       "key": "adjacency",
        "dtype": "F32",
        "shape": [
         8,

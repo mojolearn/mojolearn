@@ -8,9 +8,9 @@ core/function_rows_f7.mojo. Python-free.
   op 0 spectral_embedding    bindings/member_spectral_boundary_door.mojo `se_public_function`: the SpectralEmbedding
                              MEMBER (family SPECTRAL 30, kind 1: spectral/spectral_member.mojo) made on this column
                              (core/member_route_resolve.mojo `member_route`, its route words), its fifteen NEW words
-                             as the door's `_se_words` builds them for the function form (gamma None, eigen_solver
-                             None, eigen_tol None: 1e-5 as float32; the two switches the class fixes given by the
-                             caller) plus the door's two trailing words (no metrics-store slot: -1; _SE_NO_AFFINITY),
+                             as the door's `_se_words` builds them for the function form (gamma None; eigen_solver and
+                             eigen_tol the caller's, 'auto' 1e-5 as float32: lane w1104; the two switches the class
+                             fixes given by the caller) plus the door's two trailing words (no metrics-store slot: -1; _SE_NO_AFFINITY),
                              ONE fit with fit_output TRANSFORM writing the embedding into the caller's dst, the state
                              freed. The input per affinity as the door's `_se_input` admits it (below). ONE BODY: the
                              member's fit is the class's and the Python function's.
@@ -24,7 +24,7 @@ core/function_rows_f7.mojo. Python-free.
                              "groups", "order" and "order_indices" after it, spectral/dpt_branch_words.mojo).
 
 THE REQUEST (MANIFOLD_FN_ADDRESSES 4, MANIFOLD_FN_INTS 16, MANIFOLD_FN_FLOATS 1; all words borrowed until return):
-  addresses 0 A (float32 / float64 rows, or a mojolearn_sparse descriptor: its dtype word carries
+  addresses 0 A, the public `adjacency` (float32 / float64 rows, or a mojolearn_sparse descriptor: its dtype word carries
             MEMBER_LAYOUT_SPARSE), 1 and 2 reserved (0: audit-p3-f7 removed the lane's result sink and the spectral
             companion entry the one-body query made unnecessary), 3 the embedding (F32 [n,c]: the caller's dst or a
             core buffer)
@@ -33,9 +33,10 @@ THE REQUEST (MANIFOLD_FN_ADDRESSES 4, MANIFOLD_FN_INTS 16, MANIFOLD_FN_FLOATS 1;
             the notice bits of its row's hidden result word (1: A is not symmetric; audit w1025a)
   ints      0 A's dtype word (its device bit: float32 rows lent where they lie), 1 n, 2 A's columns, 3 n_components, 4 affinity (0 nearest_neighbors, 1 precomputed, 2
             rbf, 3 precomputed_nearest_neighbors), 5 random_state (None: 0), 6 n_neighbors (None: 0), 7
-            norm_laplacian, 8 drop_first, 9 the embedding's capacity; 10 the map's state handle, 11 root, 12 n_dcs
+            norm_laplacian, 8 drop_first, 9 the embedding's capacity; op 0: 10 eigen_solver (0 None and 'arpack', 1
+            'lobpcg'), 11 eigen_tol is 'auto'; op 1: 10 the map's state handle, 11 root, 12 n_dcs
             (MANIFOLD_FN_NONE: None), 13 n_branchings, 14 allow_kendall_tau_shift
-  floats    0 min_group_size (op 1)
+  floats    0 eigen_tol, a number (op 0); min_group_size (op 1)
 
 CARE: once per call: a member route (the class's construction work: one route row and one capability read, as the
 Python door's per-call route), one NEW, ONE fit, one free (the door's sequence); a sparse affinity becomes the member's
@@ -213,7 +214,7 @@ def _se_route() raises -> _SeRoutePtr:
     return _SeRoutePtr(unsafe_from_address=address)
 
 
-def _spectral_embedding(a: _IP, q: _IP) raises -> Int:
+def _spectral_embedding(a: _IP, q: _IP, f: _F64P) raises -> Int:
     """The embedding into the caller's buffer. Returns the notice bits of the row's hidden result word: 1 when A is a
     precomputed affinity that is not symmetric (the member's one notice, MEMBER_NOTICE_NOT_SYMMETRIC)."""
     var n = q[unsafe_offset=1]
@@ -223,13 +224,14 @@ def _spectral_embedding(a: _IP, q: _IP) raises -> Int:
     if a[unsafe_offset=3] == 0 or q[unsafe_offset=9] < n * k:
         raise Error("RuntimeError: manifold function entry: the embedding buffer is shorter than n x n_components")
     # the member and its route on this column (the door's `_se_route` for the function form), its NEW words (the
-    # door's `_se_words` with gamma None: 1.0 and the automatic-gamma bit; eigen_tol None: float32 1e-5)
+    # door's `_se_words` with gamma None: 1.0 and the automatic-gamma bit; eigen_tol 'auto': float32 1e-5)
     # (lane care-spine: resolved once per library, `_se_route`; was `member_route` + `member_route_words` per call)
     ref route = _se_route()[]
     var plan = route.plan.copy()
     var automatic = (1 if q[unsafe_offset=6] == 0 else 0) + 2
-    var words: List[Float64] = [Float64(_KIND_EMBEDDING), 0.0, Float64(k), 0.0, Float64(q[unsafe_offset=6]),
-        Float64(Float32(1e-5)), bitcast[DType.float64](Int64(q[unsafe_offset=5])), -1.0, Float64(affinity), 0.0, 1.0, 0.0,
+    var tolerance = Float64(Float32(1e-5)) if q[unsafe_offset=11] != 0 else f[unsafe_offset=0]
+    var words: List[Float64] = [Float64(_KIND_EMBEDDING), 0.0, Float64(k), Float64(q[unsafe_offset=10]), Float64(q[unsafe_offset=6]),
+        tolerance, bitcast[DType.float64](Int64(q[unsafe_offset=5])), -1.0, Float64(affinity), 0.0, 1.0, 0.0,
         1.0 if q[unsafe_offset=8] != 0 else 0.0, 1.0 if q[unsafe_offset=7] != 0 else 0.0, Float64(automatic), -1.0, Float64(_SE_NO_AFFINITY)]
     # [11] the fit entry serves a dense affinity: the route's capability word (core/member_route_rows_fam2d.mojo
     # `fam2d_route_words`, the door's `_se_route` answer)
@@ -388,7 +390,7 @@ def manifold_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var fields = List[ResultArray]()
         var handle = 0
         if operation == MANIFOLD_FN_SPECTRAL_EMBEDDING:
-            handle = _spectral_embedding(a, q)  # (no RESULT: the notice bits)
+            handle = _spectral_embedding(a, q, _F64P(unsafe_from_address=ff))  # (no RESULT: the notice bits)
         elif operation == MANIFOLD_FN_DIFFUSION_PSEUDOTIME:
             _pseudotime(q, _F64P(unsafe_from_address=ff), fields)
         else:
