@@ -134,6 +134,9 @@ from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_device_io import (  # lane w1069: the answers that stay on the device
     MemberHandoff, member_handoff_input, member_handoff_new, member_handoff_route, member_handoffs_free,
 )
+from core.member_device_io import (  # lane w1090e: y in a hand-off slot (`_fold_targets_there`)
+    member_handoff_class_counts, member_handoff_free, member_handoff_home, member_handoff_label_codes,
+)
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_CAPABILITIES
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.metric_route import MAP_LARGEST, MAP_LOG, MetricKeptInputs
@@ -287,6 +290,8 @@ struct MselSearchPlan(Movable):
     # carries it on (MemberSetRun.steps); the caller hands a nonzero value
     # only when every candidate has MEMBER_CAN_STEPS.
     var steps: Int
+    # y: the host address of its words; or (lane w1090e, y IN A HAND-OFF SLOT in `msel_search_run`) THE FOLD X WORD of the
+    # slot they lie in, below 0, beside an `x` below 0: one column, a classifier's int32 codes or float32 targets
     var y: Int
     var classes: Int        # 0: a regressor
     # A FROZEN CLASSIFIER'S CLASSES (lane w941a): where y holds a class that every candidate's frozen classifier never saw,
@@ -1175,6 +1180,7 @@ def _holds_no_class(codes: Int, rows: Int, count: Int, width: Int, column: Int) 
 # search's labels are encoded there, and the folds' numbers are kept there for the units): two passes that say which classes
 # each fit is asked for, before any unit exists. On a GPU's column they send nothing up and bring nothing back: a device step
 # would upload labels the host holds to download a few words of them, and wait on the queue (0 launches, 0 copies).
+# A y lent from a device slot has no host words: its folds' classes are counted where the codes lie (`_fold_targets_there`).
 
 
 def msel_fold_classes(codes: Int, ks: List[Int], tr_at: List[Int], tr_n: List[Int], marks: Bool,
@@ -1277,6 +1283,49 @@ def _fold_recoded(codes: Int, n: Int, ks: List[Int], tr_at: List[Int], tr_n: Lis
     for i in range(len(lacking)):  # small-loop(the lacking folds)
         at[lacking[i]] = block_at + 4 * i * cells
     return at^
+
+
+def _fold_targets_there(plan: MselSearchPlan, n: Int, k: Int, tr_at: List[Int], tr_n: List[Int],
+                        mut fold_y: List[HandedSlot], mut held: List[List[Int32]]) raises:
+    """y IN A HAND-OFF SLOT (lane w1090e; `plan.y` below 0): each fold's train rows' targets gathered on the device into a
+    slot of the fold's own (`fold_y[f]`: the one row gather, core/member_set_run.mojo `member_slot_drawn`; only the row
+    numbers go up), which every candidate's fit on that fold reads. `k` above 0, a classifier's codes of `k` classes: the
+    rows of each class in the fold are counted where they lie (k integers home), and a fold that lacks a class is coded
+    over the classes it holds by the label-coding launch on its own rows (core/member_device_io.mojo
+    `member_handoff_label_codes`: the codes ascending as `_fold_recoded` numbers them, the held classes home), its slot
+    then those codes; `held[f]` the classes it holds, empty when it holds them all, as `msel_fold_classes` answers.
+    `k` 0: the gather alone, and `held` is left as it is. One gather a fold, and for a classifier one counting launch;
+    nothing per candidate, no row of y home."""
+    var route = plan.plans[0].route
+    for f in range(len(tr_at)):  # driver-loop: over the folds (a gather on the device each, and a count)
+        fold_y.append(HandedSlot())
+        fold_y[f].slot = member_slot_drawn(route, plan.y, n, 1, tr_at[f], tr_n[f], 0, 0, False)
+        if k < 1:
+            continue
+        var own = List[Int32]()
+        if not fold_y[f].given():  # (a fold of no train row: nothing to count; its fit refuses in its own words)
+            held.append(own^)
+            continue
+        var codes = fold_y[f].slot.view()
+        codes.dtype = MEMBER_I32
+        var counts = List[Int64]()
+        if not member_handoff_class_counts(route, codes, k, counts):
+            raise Error("ValueError: y codes outside [0, n_classes)")
+        var holds = 0
+        for c in range(k):  # small-loop(the classes)
+            if counts[c] > 0:
+                holds += 1
+        if holds < k:
+            var words = List[UInt64]()
+            var coded = member_handoff_label_codes(route, codes, words)
+            if not coded.given() or len(words) != holds:
+                member_handoff_free(coded)
+                raise Error("mojolearn: internal error (please report it): a fold's class codes in a slot were not coded over the classes it holds")
+            swap(fold_y[f].slot, coded)
+            member_handoff_free(coded)  # (the fold's codes among all the classes: its fits read the coded ones)
+            for c in range(len(words)):  # small-loop(the classes the fold holds, ascending)
+                own.append(Int32(Int(words[c])))
+        held.append(own^)
 
 
 def _asks_held(plan: MemberPlan) -> Bool:
@@ -1657,6 +1706,18 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # output's class count in `class_counts` (`classes` is 0).
     var multi_cls = y_cols > 1 and y_dtype == MEMBER_I32 and len(plan.class_counts) == y_cols
     var responding = plan.respond >= 0
+    # y IN A HAND-OFF SLOT (lane w1090e; `plan.y` THE FOLD X WORD, below 0; core/member_abi.mojo MEMBER_DEVICE_Y_FIT): the
+    # search's y was lent from a device slot beside its X, and no row of it is read on the host. The int cv's folds are
+    # written from the codes where they lie (`_int_folds`: the glue's fold writer copies the slot on the device); each
+    # fold's train rows' targets are gathered there once, for every candidate (`_fold_targets_there`), a classifier's
+    # classes counted there and a fold that lacks one coded there; each scored side's targets are gathered there once and
+    # every scorer's program reads that slot (the route's kept inputs, as an answer left on the device is read). The
+    # caller hands one only to a search it can run so (ensemble/ensemble_member.mojo `_search_y_there`): one column, y's
+    # own codes, candidates that read y in a slot, scored on the device that holds it. One compare for a host y.
+    var y_there = plan.y < 0
+    if y_there and (plan.x >= 0 or y_cols != 1 or len(plan.kept) > 0 or plan.semi or len(plan.told) > 0 or plan.given != 0
+                    or plan.prefit != 0 or plan.fit_y != 0 or multi_cls):
+        raise Error("mojolearn: internal error (please report it): a search handed y in a hand-off slot reads one column of its own codes or targets beside an X in a slot")
     var codes = plan.scorers.copy()
     if responding:
         # THE CV TOOLS' `respond` (module note): no scorer; one placeholder
@@ -1855,6 +1916,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var fold_block = List[Int32]()
     var unlabelled = List[Bool]()  # per fold (and output): some train row has the code -1, asked where a candidate asks it
     var marks = plan.told_ends and len(plan.told) > 0
+    var fold_y = List[HandedSlot]()  # y IN A HAND-OFF SLOT: per fold its train rows' targets, in a slot of the fold's own
     var any_lacking = False
     # what each unit's fit and the refit are given: every class and y, or a frozen classifier's own (`MselSearchPlan.kept`,
     # lane w941a: its count, and codes that no fit reads)
@@ -1892,6 +1954,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             for _ in range(used):  # small-loop(one held list per fold)
                 fold_held.append(List[Int32]())
                 fold_codes.append(0)
+        elif y_there:
+            # (y IN A HAND-OFF SLOT: counted and coded where the codes lie; `fold_codes` says only that the folds were read)
+            _fold_targets_there(plan, n, fit_k, tr_at, tr_n, fold_y, fold_held)
+            for _ in range(used):  # small-loop(one word per fold)
+                fold_codes.append(0)
         else:
             msel_fold_classes(fit_y, [fit_k], tr_at, tr_n, marks, fold_held, unlabelled)
             fold_codes = _fold_recoded(fit_y, n, [fit_k], tr_at, tr_n, fold_held, fold_block)
@@ -1903,6 +1970,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             for c in range(len(fold_held[f]) if len(fold_held[f]) > 0 else fit_k):  # small-loop(the classes it holds)
                 places.append(plan.kept[Int(fold_held[f][c]) if len(fold_held[f]) > 0 else c])
             score_held.append(places^)
+    if y_there and len(fold_y) == 0:
+        # (y IN A HAND-OFF SLOT: a regressor's targets, or codes whose classes no fold is asked for: the gathers alone)
+        var unasked = List[List[Int32]]()
+        _fold_targets_there(plan, n, 0, tr_at, tr_n, fold_y, unasked)
     # A MULTI-OUTPUT CLASSIFIER'S FOLDS THAT LACK A CLASS (lane mf-tail5): per
     # fold and output the classes its train rows hold when they are not all
     # of that output's (`mheld[f * y_cols + j]`; empty: every class), and per
@@ -1989,6 +2060,21 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var accuracy = msel_scorer_row(SCORER_ACCURACY)
         rows_of.append(accuracy)
         ops.append(accuracy.op)
+        logs.append(False)
+        op_of.append(0)
+        nops = len(ops)
+    if y_there and member_score:
+        # y IN A HAND-OFF SLOT: a member's own SCORE reads y at a host address. A classifier's is the accuracy of its
+        # predict (`ClassifierMixin.score`: one binary64 fraction, the row a fold that lacks a class is scored by above),
+        # so its units are scored by that row, over the side's codes where they lie. The caller hands no other search
+        # scored by its members a y in a slot (`_search_y_there`).
+        if not classifier:
+            raise Error("mojolearn: internal error (please report it): a search scored by its members' own score read y in a hand-off slot")
+        member_score = False
+        codes[0] = SCORER_ACCURACY
+        var accuracy_there = msel_scorer_row(SCORER_ACCURACY)
+        rows_of.append(accuracy_there)
+        ops.append(accuracy_there.op)
         logs.append(False)
         op_of.append(0)
         nops = len(ops)
@@ -2171,7 +2257,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # with every candidate on the device rows and no named scorer, no side's
     # target is gathered on the host. The host column and a CPU-only install
     # have no scope, so every candidate is GATHERED there (unchanged).
-    var y_host = not y_free and (any_gathered or any_pairwise or not (member_score or responding))
+    # (y IN A HAND-OFF SLOT: no side's target has host words; `side_truth` below)
+    var y_host = not y_free and not y_there and (any_gathered or any_pairwise or not (member_score or responding))
     # X IN A HAND-OFF SLOT (lane w1073; `plan.x` THE FOLD X WORD, below 0): a slot has no view at a row, so a side is the
     # slot whole, or its rows gathered on the device once, into a slot every candidate is scored on. The caller hands
     # one only over candidates that read a slot (ensemble/ensemble_member.mojo `_search_slot_bit`)
@@ -2189,6 +2276,22 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         side_slots.append(HandedSlot())
         if alias_of[s] < 0 and side_count[s] > 0 and not (side_start[s] == 0 and side_count[s] == n):
             side_slots[s].slot = member_slot_drawn(plan.plans[0].route, plan.x, n, d, side_rows[s], side_count[s], 0, 0,
+                                                   False)
+    # y IN A HAND-OFF SLOT: each scored side's targets, gathered on the device once into a slot of the side's own, which
+    # every candidate's every scorer reads. A side of every row reads y's own slot, and a train side reads the slot its
+    # fold's fits read where that holds y's own codes (`fold_y`: the same rows in the same order), so neither is gathered
+    # again. A cv tool's responses read no target.
+    var truth_there = y_there and not responding
+    var side_truth = List[HandedSlot]()
+    var side_home = List[List[Float32]]()  # (a side's targets brought home for a score that reads host words: `own_r2`)
+    for s in range(used * sides if truth_there else 0):  # driver-loop: over the fold sides (at most one gather each)
+        side_truth.append(HandedSlot())
+        side_home.append(List[Float32]())
+        var f = s // sides
+        var whole = side_start[s] == 0 and side_count[s] == n
+        var fits = s % sides == 1 and f < len(fold_y) and (f >= len(fold_held) or len(fold_held[f]) == 0)
+        if alias_of[s] < 0 and side_count[s] > 0 and not whole and not fits:
+            side_truth[s].slot = member_slot_drawn(plan.plans[0].route, plan.y, n, 1, side_rows[s], side_count[s], 0, 0,
                                                    False)
     if any_gathered and not x_there:
         for s in range(used * sides):  # driver-loop: over the fold sides (one glue gather of X each, parallel inside)
@@ -2283,6 +2386,15 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             y_dst[s] = 0 if y_free else Int(side_y[a].unsafe_ptr())
         if x_there:
             x_at[s] = side_slots[a].word() if side_slots[a].given() else plan.x
+        if y_there:
+            # y IN A HAND-OFF SLOT: the word of the slot that holds the side's targets (`side_truth`)
+            y_dst[s] = 0
+            if truth_there and side_truth[a].given():
+                y_dst[s] = side_truth[a].word()
+            elif truth_there and a % sides == 1 and not (side_start[a] == 0 and side_count[a] == n):
+                y_dst[s] = fold_y[a // sides].word()
+            elif truth_there:
+                y_dst[s] = plan.y
     var y_own = List[Int](length=max(used * sides, 1), fill=0)
     for s in range(used * sides):  # driver-loop: over the fold sides (1: the side gathers its own target block)
         y_own[s] = 1 if alias_of[s] < 0 and side_start[s] < 0 and y_host else 0
@@ -2352,6 +2464,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     #   a scorer of the other numeric_mode: that library has a store of its own, and the C interface admits it for a check;
     #   a cv tool's response: it is the caller's host array.
     var scored_there = plan.metric.store and plan.cluster.word != 0 and not responding and not member_score
+    if truth_there and not scored_there:
+        raise Error("mojolearn: internal error (please report it): a search handed y in a hand-off slot scores on the device that holds it")
     var slot_ops = List[Bool](length=max(nops, 1), fill=False)
     var any_slot = False
     var any_codes = False
@@ -2408,6 +2522,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     if len(mheld[f * y_cols + j]) > 0:
                         p.class_counts[j] = len(mheld[f * y_cols + j])
                 target = mcodes[f]
+            if y_there:
+                target = fold_y[f].word()  # y IN A HAND-OFF SLOT: the fold's train rows' targets, gathered once a fold
             if tells and plan.told[c] != UInt8(0):
                 meta_kept_tell(p, fold_kepts[f])  # (after the seeds: they stay behind these words)
             if f < len(fold_places) and len(fold_places[f]) > 0 and _asks_held(p):
@@ -2707,8 +2823,14 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 var started = perf_counter_ns()
                 # what the task's scorers read on the device: the side's targets and weights and the answers left there
                 var inputs = MetricKeptInputs()
+                if y_there:
+                    # y IN A HAND-OFF SLOT: the side's targets are in a slot already, named by their word as an answer
+                    # left on the device is (no upload, and no host word to read)
+                    inputs.add(y_dst[s], fold_x_slot(y_dst[s]), List[Int32]())
                 if there[t // sides]:
-                    _side_there(sides_there, run.plans[t // sides].route, y_dst[s], side_count[s], y_cols, truth_slot[s], inputs)
+                    if not y_there:
+                        _side_there(sides_there, run.plans[t // sides].route, y_dst[s], side_count[s], y_cols, truth_slot[s],
+                                    inputs)
                     if plan.weighs:
                         _side_there(sides_there, run.plans[t // sides].route, Int(side_w[s].unsafe_ptr()), side_count[s], 1,
                                     weight_slot[s], inputs)
@@ -2794,7 +2916,16 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             # target averaged uniformly, as the class's `score` forms it; a NaN or an infinity among
                             # them is refused in that body's words (the error rule applies, as to the class's own
                             # score). One call per side; its two passes over the rows are split over the host's cores
-                            values[at] = seam_score_r2_weighted(y_dst[s], pred_at[t * nops + o], side_count[s], y_cols,
+                            var truth_host = y_dst[s]
+                            if y_there:
+                                # y IN A HAND-OFF SLOT: this body reads host words (predictions that came home: float64
+                                # ones, or a member that leaves none on the device), so the side's targets come home for
+                                # it, once a side and counted (core/member_device_io.mojo `member_handoff_home`)
+                                if len(side_home[s]) == 0:
+                                    side_home[s] = member_handoff_home(run.plans[t // sides].route,
+                                                                       member_word_view(y_dst[s], side_count[s], 1))
+                                truth_host = Int(side_home[s].unsafe_ptr())
+                            values[at] = seam_score_r2_weighted(truth_host, pred_at[t * nops + o], side_count[s], y_cols,
                                                                 Int(side_w[s].unsafe_ptr()) if plan.weighs else 0,
                                                                 dt == MEMBER_F64)
                         else:
@@ -2902,6 +3033,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(side_w)
     _ = len(side_x)  # the blocks were read through every wave above
     _ = len(side_slots)  # (and the slots: each goes when this list does)
+    _ = len(fold_y)  # (y IN A HAND-OFF SLOT: the folds' and the sides' targets, read by every wave above)
+    _ = len(side_truth)
+    _ = len(side_home)
     _ = len(side_y)
     _ = len(y_dst)
     _ = len(x_at)
@@ -3005,7 +3139,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         run.y_cols = y_cols
         run.scope = plan.scope
         # lane w965: a frozen classifier's classes need not be y's: no cover pass (it refused every such refit)
-        run.skip_lacking = keeps or len(plan.kept) > 0
+        # (y IN A HAND-OFF SLOT: every row's codes, each class of which the door that coded them found: no host cover pass)
+        run.skip_lacking = keeps or len(plan.kept) > 0 or y_there
         run.add(best^, fit_y, plan.weights, 0, 0, 0, 0,
                 UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                 UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
@@ -3211,7 +3346,9 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     var count = w[unsafe_offset=MSEL_TARGETS_COUNT]
     var n = w[unsafe_offset=MSEL_TARGETS_N]
     var groups_m = w[unsafe_offset=MSEL_TARGETS_GROUPS]
-    if (count < 0 or n != plan.rows or n < 1 or max(plan.y_cols, 1) != 1 or plan.y == 0
+    # (`plan.y` above 0: a host y. The permuted targets are gathered from host words; their caller brings a y in a hand-off
+    # slot home first, ensemble/ensemble_member.mojo `_search_y_there`)
+    if (count < 0 or n != plan.rows or n < 1 or max(plan.y_cols, 1) != 1 or plan.y <= 0
             or w[unsafe_offset=MSEL_TARGETS_ROUTE] == 0 or (count > 0 and w[unsafe_offset=MSEL_TARGETS_MEANS] == 0) or groups_m < 0
             or (groups_m > 0 and (w[unsafe_offset=MSEL_TARGETS_GROUP_KEY] == 0 or w[unsafe_offset=MSEL_TARGETS_GROUP_ORDER] == 0
                                   or w[unsafe_offset=MSEL_TARGETS_GROUP_OFFSETS] == 0 or w[unsafe_offset=MSEL_TARGETS_GROUP_INVERSE] == 0))):
