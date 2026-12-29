@@ -37,7 +37,10 @@ from core.package_version_read import package_version  # audit changed-only D1: 
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, json_parse, json_member, json_kind, json_count, json_item,
     json_string, json_add_object, json_add_array, json_add_string, json_add_bool, json_add_int, json_put, json_push,
-    json_write, json_escape_into,
+)
+from core.verify_text import (
+    verify_answer as _answer, verify_doc_text as _doc_text, verify_quoted as _quoted, verify_read_text as _read_text,
+    verify_text_list as _text_list, verify_write_text as _write_text,
 )
 
 # the graph reports' comparison is its own light module (a native check runs it without the lane run's closure)
@@ -46,42 +49,6 @@ from core.verify_graph_compare import GRAPH_FORMAT, graph_compare as _graph_comp
 comptime _WORDS = "mojolearn verify: "
 comptime DISTRIBUTED_FORMAT = "mojolearn-distributed-program-verify-core/1"
 comptime PARTITIONED_FORMAT = "mojolearn-partitioned-program-verify-core/1"
-
-
-def _bytes_text(bytes: List[UInt8]) -> String:
-    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
-
-
-def _quoted(text: String) raises -> String:
-    var out = List[UInt8]()
-    json_escape_into(out, text)
-    return _bytes_text(out)
-
-
-def _text_list(text: String) -> List[UInt8]:
-    var out = List[UInt8]()
-    var view = text.as_bytes()
-    for i in range(len(view)):  # small-loop(one report's bytes)
-        out.append(view[i])
-    return out^
-
-
-def _write_text(path: String, text: String) raises:
-    var bytes = _text_list(text)
-    with open(path, "w") as fh:
-        fh.write_bytes(Span(bytes))
-
-
-def _read_text(path: String) raises -> String:
-    with open(path, "r") as fh:
-        return fh.read()
-
-
-def _doc_text(doc: JsonDoc, root: Int) raises -> String:
-    var dst = List[UInt8]()
-    json_write(doc, root, dst)
-    dst.append(UInt8(10))
-    return _bytes_text(dst)
 
 
 def outcome_word(outcome: Int) -> String:
@@ -104,19 +71,6 @@ def answer_word(answer: Int) -> String:
     var word = String(words[answer])
     _ = all.byte_length()  # the slices above read it
     return word^
-
-
-def _answer(lines: List[String], code: Int, report_text: String) raises -> String:
-    """THE ANSWER of a verify command: {"lines": the old printed lines, "exit": the old exit code, "report": ...}."""
-    var t = String('{"lines": [')
-    for k in range(len(lines)):  # small-loop(the printed lines)
-        if k > 0:
-            t += ", "
-        t += _quoted(lines[k])
-    t += '], "exit": ' + String(code) + ', "report": '
-    t += report_text if report_text.byte_length() > 0 else String("null")
-    t += "}"
-    return t^
 
 
 def profile_lanes(prefix: String, family_lanes: List[String]) raises -> List[Int]:

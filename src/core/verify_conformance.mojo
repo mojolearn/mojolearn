@@ -48,8 +48,8 @@ from core.sha256 import sha256_hex
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, json_parse, json_member, json_kind, json_count, json_item,
     json_string, json_add_object, json_add_array, json_add_string, json_add_int, json_put, json_push, json_write,
-    json_escape_into,
 )
+from core.verify_text import verify_answer as _answer, verify_bytes_text as _bytes_text, verify_text_list as _text_list
 
 comptime _WORDS = "mojolearn conformance: "
 comptime BUNDLE_FORMAT = "mojolearn.core-conformance-bundle.v1"
@@ -58,24 +58,6 @@ comptime MANIFEST_FORMAT = "mojolearn.core-conformance-manifest.v1"
 comptime DIGEST_RULE = ("a lane's digest is the core's: an estimator lane's fitted state by core/member_digest.mojo "
                         + "member_digest_hex, a call's or a function's RESULT by result_digest_hex (SHA-256 of the "
                         + "canonical digest text), 64 lowercase hex digits")
-
-
-def _bytes_text(bytes: List[UInt8]) -> String:
-    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
-
-
-def _quoted(text: String) raises -> String:
-    var out = List[UInt8]()
-    json_escape_into(out, text)
-    return _bytes_text(out)
-
-
-def _text_list(text: String) -> List[UInt8]:
-    var out = List[UInt8]()
-    var view = text.as_bytes()
-    for i in range(len(view)):  # small-loop(one file's bytes)
-        out.append(view[i])
-    return out^
 
 
 def _write_bytes(path: String, bytes: List[UInt8]) raises:
@@ -97,16 +79,6 @@ def _doc_bytes(doc: JsonDoc, root: Int) raises -> List[UInt8]:
     json_write(doc, root, dst)
     dst.append(UInt8(10))
     return dst^
-
-
-def _answer(lines: List[String], code: Int) raises -> String:
-    var t = String('{"lines": [')
-    for k in range(len(lines)):  # small-loop(the printed lines)
-        if k > 0:
-            t += ", "
-        t += _quoted(lines[k])
-    t += '], "exit": ' + String(code) + ', "report": null}'
-    return t^
 
 
 def _safe(name: String) -> String:

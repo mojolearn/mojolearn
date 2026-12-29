@@ -83,7 +83,11 @@ from core.verify_run import (
     _lane_digest, _made, _run_method, _free_handle, _free_held, _call_function, _ramp_bytes,
 )
 from core.verify_types import VerifyLane, VerifyCall, VerifyArray
-from core.verify_profiles import _install, _doc_text, _write_text, _read_text, _text_list
+from core.verify_profiles import _install
+from core.verify_text import (
+    verify_doc_text as _doc_text, verify_read_text as _read_text, verify_text_list as _text_list,
+    verify_write_text as _write_text,
+)
 from core.verify_devices import verify_devices_rewrite
 from core.verify_c import verify_c_attribute_values
 from core.result_array import ResultArray
