@@ -9,34 +9,34 @@
     {
       "function": "training.linear_forward",
       "fixture": "a @ weight.T: a [[1, 2]], weight [[1, 1], [2, 0]]: y [[3, 2]] (small integers: every fold is exact)",
-      "arrays": [{"key": "a", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 2, 0]}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 2, 0]}],
       "expect": [{"name": "y", "values": [3, 2], "tolerance": 0}]
     },
     {
       "function": "training.linear_backward",
       "fixture": "da = dc @ weight, dweight = dc.T @ a: dc [[1, 1]], a [[1, 2]], weight [[1, 1], [2, 0]]: da [[3, 1]], dweight [[1, 2], [1, 2]]",
-      "arrays": [{"key": "dc", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "a", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 2, 0]}],
+      "arrays": [{"key": "dc", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 2, 0]}],
       "expect": [{"name": "da", "values": [3, 1], "tolerance": 0}, {"name": "dweight", "values": [1, 2, 1, 2], "tolerance": 0}]
     },
     {
       "function": "training.linear_forward",
       "fixture": "training/training_linear_run.mojo linear_dimensions (a's K differs from weight's)",
-      "arrays": [{"key": "a", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}],
-      "refusal": "ValueError: mojolearn.linear_forward: a has K=2, weight has K=3"
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}],
+      "refusal": "ValueError: mojolearn.linear_forward: input has K=2, weight has K=3"
     },
     {
       "function": "training.rms_norm_forward",
       "fixture": "weight * x / sqrt(mean(x**2) + eps) with x [[1, 1]] (mean square 1), eps 0, weight [2, 3]: y [[2, 3]]",
       "values": [{"key": "eps", "kind": "float", "number": 0.0}],
-      "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [2, 3]}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [2, 3]}],
       "expect": [{"name": "y", "values": [2, 3], "tolerance": 1e-06}]
     },
     {
       "function": "training.rms_norm_backward",
       "fixture": "bindings/training_rms_native_unpack.mojo:63 (dy and x of different shapes)",
       "values": [{"key": "eps", "kind": "float", "number": 0.0}],
-      "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}, {"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 1]}],
-      "refusal": "ValueError: mojolearn.rms_norm_backward: dy and x shapes differ"
+      "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}, {"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 1]}],
+      "refusal": "ValueError: mojolearn.rms_norm_backward: dy and input shapes differ"
     },
     {
       "function": "training.embedding_forward",
@@ -147,20 +147,20 @@
       "function": "layer_norm_forward",
       "fixture": "(x - mean) / sqrt(var + eps) of x [[1, 3]] (mean 2, biased variance 1), eps 0, no weight / bias: [[-1, 1]]",
       "values": [{"key": "eps", "kind": "float", "number": 0.0}],
-      "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 3]}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 3]}],
       "expect": [{"name": "y", "values": [-1, 1], "tolerance": 1e-06}]
     },
     {
       "function": "layer_norm_backward",
       "fixture": "bindings/sequence_layers_native_door.mojo:246 (dy of another shape than x)",
-      "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}, {"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 3]}],
-      "refusal": "ValueError: layer_norm_backward: dy must have x's shape"
+      "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}, {"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 3]}],
+      "refusal": "ValueError: layer_norm_backward: dy must have input's shape"
     },
     {
       "function": "layer_norm_backward",
       "fixture": "the LayerNorm gradient at x [[1, 3]] (xhat [-1, 1], rstd 1), eps 0, dy [[1, 1]], weight [1, 1], bias [0, 0]: dx = rstd * (dy - mean(dy) - xhat * mean(dy * xhat)) = [0, 0]; dweight = dy * xhat = [-1, 1]; dbias = dy = [1, 1]",
       "values": [{"key": "eps", "kind": "float", "number": 0.0}],
-      "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 3]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 1]}, {"key": "bias", "dtype": "F32", "rows": 2, "cols": 0, "data": [0, 0]}],
+      "arrays": [{"key": "dy", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 3]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 1]}, {"key": "bias", "dtype": "F32", "rows": 2, "cols": 0, "data": [0, 0]}],
       "expect": [{"name": "dx", "values": [0, 0], "tolerance": 1e-06}, {"name": "dweight", "values": [-1, 1], "tolerance": 1e-06}, {"name": "dbias", "values": [1, 1], "tolerance": 1e-06}]
     }
   ]

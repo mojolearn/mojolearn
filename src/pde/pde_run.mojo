@@ -8,7 +8,7 @@ the door (bindings/pde_door.mojo) made while it read the arguments, on typed val
     pde_count                                     the lower bound of a count UNPACK read (Int)
     pde_bc_code / pde_sw_bc_code                  a boundary word -> its code (PDE_BC_*, PDE_SW_*)
     pde_heat_scheme / pde_adv_scheme              a method or scheme word -> its code (PDE_HEAT_*, PDE_ADV_*)
-    pde_check_shape / pde_same_shape              the field-shape refusals (rank, points per axis, point count)
+    pde_check_shape                               the field-shape refusals (rank, points per axis, point count)
     pde_run_here                                  the route: this image, or the selected image's `pde_native_api_v1`
     pde_<op>_plan                                 the request of one operation (pde/pde_plan.mojo `pde_request_*`)
 
@@ -140,15 +140,6 @@ def pde_check_shape(shape: List[Int], name: String, fname: String, min_points: I
         count *= shape[i]
     if count > PDE_MAX_POINTS:
         raise Error("ValueError: " + pde_where(fname) + name + " has more than 2**30 points")
-
-
-def pde_same_shape(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # driver-loop: over the axes
-        if a[i] != b[i]:
-            return False
-    return True
 
 
 # ---------------------------------------------------------------- the route

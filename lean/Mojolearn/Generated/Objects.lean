@@ -555,6 +555,8 @@ structure RegularGridInterpolator where
   method : Arg := .unset
   boundsError : Arg := .unset
   fillValue : Arg := .unset
+  solver : Arg := .unset
+  solverArgs : Arg := .unset
   device : Arg := .unset
 
 /-- Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call. Make it with `RBFInterpolator.new`; `RBFInterpolator.call` gives its values. -/
@@ -574,6 +576,7 @@ structure NearestNDInterpolator where
   x : NDArray
   y : NDArray
   rescale : Arg := .unset
+  treeOptions : Arg := .unset
   device : Arg := .unset
 
 /-- The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here. Make it with `LinearNDInterpolator.new`; `LinearNDInterpolator.call` gives its values. -/
@@ -623,10 +626,11 @@ structure UnivariateSpline where
   xb : Arg := .unset
   xe : Arg := .unset
   ext : Arg := .unset
+  checkFinite : Arg := .unset
   device : Arg := .unset
   t : NDArray
   c : NDArray
-  k : Arg
+  k : Arg := .unset
   task : Arg := .unset
 
 /-- A piecewise polynomial in powers of x - x[i], SciPy's PPoly(c, x, extrapolate, axis): c of shape (k, m, ...), the highest power first, and the m + 1 breakpoints. Called with points it gives the values, or the derivative of order nu. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial, for its answer is then no longer periodic. Python's `interpolate.PPoly`. -/
@@ -877,12 +881,12 @@ def interp1d.call (s : interp1d) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Interpolate.interp1dValues (x := s.x) (y := s.y) (xnew := x) (kind := s.kind) (axis := s.axis) (copy := s.copy) (boundsError := s.boundsError) (fillValue := s.fillValue) (assumeSorted := s.assumeSorted) (fillValueAbove := s.fillValueAbove) (device := s.device)
 
 /-- Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included. Python's `interpolate.RegularGridInterpolator`. -/
-def RegularGridInterpolator.new (points : Array NDArray) (values : NDArray) (method : Arg := .unset) (boundsError : Arg := .unset) (fillValue : Arg := .unset) (device : Arg := .unset) : IO RegularGridInterpolator := do
-  return { points := points, values := values, method := method, boundsError := boundsError, fillValue := fillValue, device := device }
+def RegularGridInterpolator.new (points : Array NDArray) (values : NDArray) (method : Arg := .unset) (boundsError : Arg := .unset) (fillValue : Arg := .unset) (solver : Arg := .unset) (solverArgs : Arg := .unset) (device : Arg := .unset) : IO RegularGridInterpolator := do
+  return { points := points, values := values, method := method, boundsError := boundsError, fillValue := fillValue, solver := solver, solverArgs := solverArgs, device := device }
 
 /-- `interpn` (Python's `interpolate.interpn`) with what the object holds. -/
 def RegularGridInterpolator.call (s : RegularGridInterpolator) (xi : Points) (method : Arg := .unset) : IO Value :=
-  _root_.Mojolearn.Interpolate.interpn (points := s.points) (values := s.values) (xi := xi) (method := (Held.over method s.method)) (boundsError := s.boundsError) (fillValue := s.fillValue) (device := s.device)
+  _root_.Mojolearn.Interpolate.interpn (points := s.points) (values := s.values) (xi := xi) (method := (Held.over method s.method)) (boundsError := s.boundsError) (fillValue := s.fillValue) (solver := s.solver) (solverArgs := s.solverArgs) (device := s.device)
 
 /-- Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call. Python's `interpolate.RBFInterpolator`. -/
 def RBFInterpolator.new (y : NDArray) (d : NDArray) (neighbors : Arg := .unset) (smoothing : Arg := .unset) (kernel : Arg := .unset) (epsilon : Arg := .unset) (degree : Arg := .unset) (smoothingPoints : Option NDArray := Option.none) (device : Arg := .unset) : IO RBFInterpolator := do
@@ -893,12 +897,12 @@ def RBFInterpolator.call (s : RBFInterpolator) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Interpolate.rbfInterpolator (y := s.y) (d := s.d) (x := x) (neighbors := s.neighbors) (smoothing := s.smoothing) (kernel := s.kernel) (epsilon := s.epsilon) (degree := s.degree) (smoothingPoints := s.smoothingPoints) (device := s.device)
 
 /-- The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator). Python's `interpolate.NearestNDInterpolator`. -/
-def NearestNDInterpolator.new (x : NDArray) (y : NDArray) (rescale : Arg := .unset) (device : Arg := .unset) : IO NearestNDInterpolator := do
-  return { x := x, y := y, rescale := rescale, device := device }
+def NearestNDInterpolator.new (x : NDArray) (y : NDArray) (rescale : Arg := .unset) (treeOptions : Arg := .unset) (device : Arg := .unset) : IO NearestNDInterpolator := do
+  return { x := x, y := y, rescale := rescale, treeOptions := treeOptions, device := device }
 
 /-- `nearestNdInterpolator` (Python's `interpolate.nearest_nd_interpolator`) with what the object holds. -/
 def NearestNDInterpolator.call (s : NearestNDInterpolator) (xi : Points) (eps : Arg := .unset) (p : Arg := .unset) (distanceUpperBound : Arg := .unset) (workers : Arg := .unset) : IO Value :=
-  _root_.Mojolearn.Interpolate.nearestNdInterpolator (x := s.x) (y := s.y) (xi := xi) (rescale := s.rescale) (eps := eps) (p := p) (distanceUpperBound := distanceUpperBound) (workers := workers) (device := s.device)
+  _root_.Mojolearn.Interpolate.nearestNdInterpolator (x := s.x) (y := s.y) (xi := xi) (rescale := s.rescale) (treeOptions := s.treeOptions) (eps := eps) (p := p) (distanceUpperBound := distanceUpperBound) (workers := workers) (device := s.device)
 
 /-- The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here. Python's `interpolate.LinearNDInterpolator`. -/
 def LinearNDInterpolator.new (points : NDArray) (values : NDArray) (fillValue : Arg := .unset) (rescale : Arg := .unset) (device : Arg := .unset) : IO LinearNDInterpolator := do
@@ -919,8 +923,8 @@ def CloughTocher2DInterpolator.call (s : CloughTocher2DInterpolator) (xi : Point
   _root_.Mojolearn.Interpolate.cloughTocher2dInterpolator (points := s.points) (values := s.values) (xi := xi) (fillValue := s.fillValue) (tol := s.tol) (maxiter := s.maxiter) (rescale := s.rescale) (simplexTolerance := simplexTolerance) (simplices := (some s.simplices)) (neighbors := (some s.neighbors)) (gradients := (some s.gradients)) (device := s.device)
 
 /-- The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call. Python's `interpolate.BarycentricInterpolator`. -/
-def BarycentricInterpolator.new (xi : NDArray) (yi : NDArray) (axis : Arg := .unset) (wi : NDArray) (rng : Arg := .unset) (device : Arg := .unset) : IO BarycentricInterpolator := do
-  let answer ← _root_.Mojolearn.Interpolate.barycentricWeights (xi := xi) (rng := rng) (wi := (some wi)) (yi := (some yi)) (axis := axis) (device := device)
+def BarycentricInterpolator.new (xi : NDArray) (yi : NDArray) (axis : Arg := .unset) (wi : Option NDArray := Option.none) (rng : Arg := .unset) (device : Arg := .unset) : IO BarycentricInterpolator := do
+  let answer ← _root_.Mojolearn.Interpolate.barycentricWeights (xi := xi) (rng := rng) (wi := wi) (yi := (some yi)) (axis := axis) (device := device)
   return { xi := xi, yi := yi, axis := axis, rng := rng, device := device, wi := ← Held.array "interpolate.BarycentricInterpolator" "wi" answer }
 
 /-- `barycentricInterpolate` (Python's `interpolate.barycentric_interpolate`) with what the object holds. -/
@@ -962,9 +966,9 @@ def KroghInterpolator.derivatives (s : KroghInterpolator) (x : NDArray) (der : A
   _root_.Mojolearn.Interpolate.kroghDerivatives (xi := s.xi) (yi := s.yi) (x := x) (der := der) (axis := s.axis) (device := s.device)
 
 /-- The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor. Python's `interpolate.UnivariateSpline`. -/
-def UnivariateSpline.new (x : NDArray) (y : NDArray) (w : Option NDArray := Option.none) (xb : Arg := .unset) (xe : Arg := .unset) (k : Arg) (s : Arg := .unset) (ext : Arg := .unset) (device : Arg := .unset) : IO UnivariateSpline := do
-  let answer ← _root_.Mojolearn.Interpolate.univariateSplineFit (x := x) (y := y) (w := w) (xb := xb) (xe := xe) (k := k) (s := s) (device := device)
-  return { x := some x, y := some y, w := w, xb := xb, xe := xe, ext := ext, device := device, task := Held.over .unset (.given (.int 1)), t := ← Held.array "interpolate.UnivariateSpline" "t" answer, c := ← Held.array "interpolate.UnivariateSpline" "c" answer, k := ← Held.number "interpolate.UnivariateSpline" "k" answer }
+def UnivariateSpline.new (x : NDArray) (y : NDArray) (w : Option NDArray := Option.none) (xb : Arg := .unset) (xe : Arg := .unset) (k : Arg := .unset) (s : Arg := .unset) (ext : Arg := .unset) (checkFinite : Arg := .unset) (device : Arg := .unset) : IO UnivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.univariateSplineFit (x := x) (y := y) (w := w) (xb := xb) (xe := xe) (k := k) (s := s) (checkFinite := checkFinite) (device := device)
+  return { x := some x, y := some y, w := w, xb := xb, xe := xe, ext := ext, checkFinite := checkFinite, device := device, task := Held.over .unset (.given (.int 1)), t := ← Held.array "interpolate.UnivariateSpline" "t" answer, c := ← Held.array "interpolate.UnivariateSpline" "c" answer, k := ← Held.number "interpolate.UnivariateSpline" "k" answer }
 
 /-- `splev` (Python's `interpolate.splev`) with what the object holds. -/
 def UnivariateSpline.call (s : UnivariateSpline) (x : NDArray) (nu : Arg := .unset) (ext : Arg := .unset) : IO Value :=
@@ -994,7 +998,7 @@ def UnivariateSpline.getResidual (s : UnivariateSpline) : IO Value := do
 
 /-- `univariateSplineFit` (Python's `interpolate.univariate_spline_fit`) with what the object holds: the changed object. -/
 def UnivariateSpline.setSmoothingFactor (self_ : UnivariateSpline) (s : Arg) : IO UnivariateSpline := do
-  let answer ← _root_.Mojolearn.Interpolate.univariateSplineFit (x := (← Held.heldArray "interpolate.univariate_spline_fit" "x" self_.x)) (y := (← Held.heldArray "interpolate.univariate_spline_fit" "y" self_.y)) (w := self_.w) (xb := self_.xb) (xe := self_.xe) (k := self_.k) (s := s) (task := self_.task) (t := (some self_.t)) (c := (some self_.c)) (device := self_.device)
+  let answer ← _root_.Mojolearn.Interpolate.univariateSplineFit (x := (← Held.heldArray "interpolate.univariate_spline_fit" "x" self_.x)) (y := (← Held.heldArray "interpolate.univariate_spline_fit" "y" self_.y)) (w := self_.w) (xb := self_.xb) (xe := self_.xe) (k := self_.k) (s := s) (checkFinite := self_.checkFinite) (task := self_.task) (t := (some self_.t)) (c := (some self_.c)) (device := self_.device)
   return { self_ with t := ← Held.array "interpolate.univariate_spline_fit" "t" answer, c := ← Held.array "interpolate.univariate_spline_fit" "c" answer, k := ← Held.number "interpolate.univariate_spline_fit" "k" answer }
 
 /-- `splint` (Python's `interpolate.splint`) with what the object holds. -/
@@ -1015,7 +1019,7 @@ def ppolyFromSpline (t : NDArray) (c : NDArray) (k : Arg) (device : Arg := .unse
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), c := ← Held.array "interpolate.ppoly_from_spline" "c" answer, x := ← Held.array "interpolate.ppoly_from_spline" "x" answer }
 
 /-- The smoothing surface of scattered points, SciPy's SmoothBivariateSpline(x, y, z, w, bbox, kx, ky, s, eps), used as any BivariateSpline. Python's `interpolate.SmoothBivariateSpline`. -/
-def SmoothBivariateSpline.new (x : NDArray) (y : NDArray) (z : NDArray) (w : Option NDArray := Option.none) (bbox : Option NDArray := Option.none) (kx : Arg) (ky : Arg) (s : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) : IO BivariateSpline := do
+def SmoothBivariateSpline.new (x : NDArray) (y : NDArray) (z : NDArray) (w : Option NDArray := Option.none) (bbox : Option NDArray := Option.none) (kx : Arg := .unset) (ky : Arg := .unset) (s : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) : IO BivariateSpline := do
   let answer ← _root_.Mojolearn.Interpolate.smoothBivariateSplineFit (x := x) (y := y) (z := z) (w := w) (bbox := bbox) (kx := kx) (ky := ky) (s := s) (eps := eps) (device := device)
   return { x := some x, y := some y, z := some z, w := w, device := device, tx := ← Held.array "interpolate.SmoothBivariateSpline" "tx" answer, ty := ← Held.array "interpolate.SmoothBivariateSpline" "ty" answer, c := ← Held.array "interpolate.SmoothBivariateSpline" "c" answer, kx := ← Held.number "interpolate.SmoothBivariateSpline" "kx" answer, ky := ← Held.number "interpolate.SmoothBivariateSpline" "ky" answer }
 
@@ -1025,7 +1029,7 @@ def ppolyFromBernsteinBasis (c : NDArray) (x : NDArray) (device : Arg := .unset)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), c := ← Held.array "interpolate.ppoly_from_bernstein_basis" "c" answer, x := ← Held.array "interpolate.ppoly_from_bernstein_basis" "x" answer }
 
 /-- The least-squares surface of scattered points on given interior knots, SciPy's LSQBivariateSpline(x, y, z, tx, ty, w, bbox, kx, ky, eps), used as any BivariateSpline; it holds every knot, the ends' too. Python's `interpolate.LSQBivariateSpline`. -/
-def LSQBivariateSpline.new (x : NDArray) (y : NDArray) (z : NDArray) (tx : NDArray) (ty : NDArray) (w : Option NDArray := Option.none) (bbox : Option NDArray := Option.none) (kx : Arg) (ky : Arg) (eps : Arg := .unset) (device : Arg := .unset) : IO BivariateSpline := do
+def LSQBivariateSpline.new (x : NDArray) (y : NDArray) (z : NDArray) (tx : NDArray) (ty : NDArray) (w : Option NDArray := Option.none) (bbox : Option NDArray := Option.none) (kx : Arg := .unset) (ky : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) : IO BivariateSpline := do
   let answer ← _root_.Mojolearn.Interpolate.lsqBivariateSplineFit (x := x) (y := y) (z := z) (tx := tx) (ty := ty) (w := w) (bbox := bbox) (kx := kx) (ky := ky) (eps := eps) (device := device)
   return { x := some x, y := some y, z := some z, w := w, device := device, tx := ← Held.array "interpolate.LSQBivariateSpline" "tx" answer, ty := ← Held.array "interpolate.LSQBivariateSpline" "ty" answer, c := ← Held.array "interpolate.LSQBivariateSpline" "c" answer, kx := ← Held.number "interpolate.LSQBivariateSpline" "kx" answer, ky := ← Held.number "interpolate.LSQBivariateSpline" "ky" answer }
 
@@ -1035,7 +1039,7 @@ def CubicSpline.new (x : NDArray) (y : NDArray) (axis : Arg := .unset) (bcType :
   return { axis := axis, extrapolate := Held.over extrapolate (if Held.says bcType "periodic" then .given (.text "periodic") else (.given (.bool true))), device := device, c := ← Held.array "interpolate.CubicSpline" "c" answer, x := ← Held.array "interpolate.CubicSpline" "x" answer }
 
 /-- The surface through a grid's data, or one that smooths them, SciPy's RectBivariateSpline(x, y, z, bbox, kx, ky, s, maxit), used as any BivariateSpline. Python's `interpolate.RectBivariateSpline`. -/
-def RectBivariateSpline.new (x : NDArray) (y : NDArray) (z : NDArray) (bbox : Option NDArray := Option.none) (kx : Arg) (ky : Arg) (s : Arg := .unset) (maxit : Arg := .unset) (device : Arg := .unset) : IO BivariateSpline := do
+def RectBivariateSpline.new (x : NDArray) (y : NDArray) (z : NDArray) (bbox : Option NDArray := Option.none) (kx : Arg := .unset) (ky : Arg := .unset) (s : Arg := .unset) (maxit : Arg := .unset) (device : Arg := .unset) : IO BivariateSpline := do
   let answer ← _root_.Mojolearn.Interpolate.rectBivariateSplineFit (x := x) (y := y) (z := z) (bbox := bbox) (kx := kx) (ky := ky) (s := s) (maxit := maxit) (device := device)
   return { x := some x, y := some y, z := some z, device := device, tx := ← Held.array "interpolate.RectBivariateSpline" "tx" answer, ty := ← Held.array "interpolate.RectBivariateSpline" "ty" answer, c := ← Held.array "interpolate.RectBivariateSpline" "c" answer, kx := ← Held.number "interpolate.RectBivariateSpline" "kx" answer, ky := ← Held.number "interpolate.RectBivariateSpline" "ky" answer, w := ← Held.array "interpolate.RectBivariateSpline" "w" answer }
 
@@ -1110,14 +1114,14 @@ def makeSmoothingSpline (x : NDArray) (y : NDArray) (w : Option NDArray := Optio
   return { axis := axis, device := device, extrapolate := Held.over .unset (.given (.bool true)), t := ← Held.array "interpolate.make_smoothing_spline" "t" answer, c := ← Held.array "interpolate.make_smoothing_spline" "c" answer, k := ← Held.number "interpolate.make_smoothing_spline" "k" answer }
 
 /-- The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline. Python's `interpolate.InterpolatedUnivariateSpline`. -/
-def InterpolatedUnivariateSpline.new (x : NDArray) (y : NDArray) (w : Option NDArray := Option.none) (xb : Arg := .unset) (xe : Arg := .unset) (k : Arg) (ext : Arg := .unset) (device : Arg := .unset) : IO UnivariateSpline := do
-  let answer ← _root_.Mojolearn.Interpolate.interpolatedUnivariateSplineFit (x := x) (y := y) (w := w) (xb := xb) (xe := xe) (k := k) (device := device)
-  return { x := some x, y := some y, w := w, xb := xb, xe := xe, ext := ext, device := device, task := Held.over .unset (.given (.int 1)), t := ← Held.array "interpolate.InterpolatedUnivariateSpline" "t" answer, c := ← Held.array "interpolate.InterpolatedUnivariateSpline" "c" answer, k := ← Held.number "interpolate.InterpolatedUnivariateSpline" "k" answer }
+def InterpolatedUnivariateSpline.new (x : NDArray) (y : NDArray) (w : Option NDArray := Option.none) (xb : Arg := .unset) (xe : Arg := .unset) (k : Arg := .unset) (ext : Arg := .unset) (checkFinite : Arg := .unset) (device : Arg := .unset) : IO UnivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.interpolatedUnivariateSplineFit (x := x) (y := y) (w := w) (xb := xb) (xe := xe) (k := k) (checkFinite := checkFinite) (device := device)
+  return { x := some x, y := some y, w := w, xb := xb, xe := xe, ext := ext, checkFinite := checkFinite, device := device, task := Held.over .unset (.given (.int 1)), t := ← Held.array "interpolate.InterpolatedUnivariateSpline" "t" answer, c := ← Held.array "interpolate.InterpolatedUnivariateSpline" "c" answer, k := ← Held.number "interpolate.InterpolatedUnivariateSpline" "k" answer }
 
 /-- The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline. Python's `interpolate.LSQUnivariateSpline`. -/
-def LSQUnivariateSpline.new (x : NDArray) (y : NDArray) (t : NDArray) (w : Option NDArray := Option.none) (xb : Arg := .unset) (xe : Arg := .unset) (k : Arg) (ext : Arg := .unset) (device : Arg := .unset) : IO UnivariateSpline := do
-  let answer ← _root_.Mojolearn.Interpolate.lsqUnivariateSplineFit (x := x) (y := y) (t := t) (w := w) (xb := xb) (xe := xe) (k := k) (device := device)
-  return { x := some x, y := some y, w := w, xb := xb, xe := xe, ext := ext, device := device, task := Held.over .unset (.given (.int (-1))), t := ← Held.array "interpolate.LSQUnivariateSpline" "t" answer, c := ← Held.array "interpolate.LSQUnivariateSpline" "c" answer, k := ← Held.number "interpolate.LSQUnivariateSpline" "k" answer }
+def LSQUnivariateSpline.new (x : NDArray) (y : NDArray) (t : NDArray) (w : Option NDArray := Option.none) (xb : Arg := .unset) (xe : Arg := .unset) (k : Arg := .unset) (ext : Arg := .unset) (checkFinite : Arg := .unset) (device : Arg := .unset) : IO UnivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.lsqUnivariateSplineFit (x := x) (y := y) (t := t) (w := w) (xb := xb) (xe := xe) (k := k) (checkFinite := checkFinite) (device := device)
+  return { x := some x, y := some y, w := w, xb := xb, xe := xe, ext := ext, checkFinite := checkFinite, device := device, task := Held.over .unset (.given (.int (-1))), t := ← Held.array "interpolate.LSQUnivariateSpline" "t" answer, c := ← Held.array "interpolate.LSQUnivariateSpline" "c" answer, k := ← Held.number "interpolate.LSQUnivariateSpline" "k" answer }
 
 end Mojolearn.Interpolate
 
@@ -2195,8 +2199,8 @@ def rv_continuous.fit (s : rv_continuous) (data : NDArray) (args : Option NDArra
   _root_.Mojolearn.Stats.densityFit (density := s.density) (data := data) (args := args) (f0 := f0) (f1 := f1) (f2 := f2) (floc := floc) (fscale := fscale) (loc := loc) (scale := scale) (method := method) (fargs := fargs) (a := s.a) (b := s.b) (device := s.device)
 
 /-- A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset, bw_method, weights): dataset (d, n) holds a point a column, or n values of one dimension. Called with points it gives the density. bw_method is 'scott' (also None), 'silverman' or the factor itself. It holds dataset, weights, covariance, factor, neff and d, and has inv_cov and n; integrate_kde takes another gaussian_kde. Example: gaussian_kde([0, 2], 0.5)(1). Python's `stats.gaussian_kde`. -/
-def gaussian_kde.new (dataset : NDArray) (bwMethod : Arg := .unset) (weights : NDArray) (device : Arg := .unset) : IO gaussian_kde := do
-  let answer ← _root_.Mojolearn.Stats.gaussianKdeFit (dataset := dataset) (bwMethod := bwMethod) (weights := (some weights)) (device := device)
+def gaussian_kde.new (dataset : NDArray) (bwMethod : Arg := .unset) (weights : Option NDArray := Option.none) (device : Arg := .unset) : IO gaussian_kde := do
+  let answer ← _root_.Mojolearn.Stats.gaussianKdeFit (dataset := dataset) (bwMethod := bwMethod) (weights := weights) (device := device)
   return { device := device, kernels := ← Held.array "stats.gaussian_kde" "kernels" answer, dataset := ← Held.array "stats.gaussian_kde" "dataset" answer, weights := ← Held.array "stats.gaussian_kde" "weights" answer, covariance := ← Held.array "stats.gaussian_kde" "covariance" answer, factor := ← Held.array "stats.gaussian_kde" "factor" answer, neff := ← Held.array "stats.gaussian_kde" "neff" answer, d := ← Held.number "stats.gaussian_kde" "d" answer }
 
 /-- `gaussianKdeInvCov` (Python's `stats.gaussian_kde_inv_cov`) with what the object holds. -/
@@ -2593,8 +2597,8 @@ def rv_discrete.rvs (s : rv_discrete) (loc : Option NDArray := Option.none) (siz
   _root_.Mojolearn.Stats.distributionRvs (law := s.law) (loc := loc) (size := size) (randomState := randomState) (device := s.device)
 
 /-- Censored observations for the fit of a continuous distribution, scipy.stats.CensoredData(uncensored, left=, right=, interval=). It holds them as rows (low, high), `interval`; its class methods right_censored, left_censored and interval_censored make one from a sample and flags, or from two arrays of ends. Python's `stats.CensoredData`. -/
-def CensoredData.new (uncensored : Option NDArray := Option.none) (left : Option NDArray := Option.none) (right : Option NDArray := Option.none) (interval : NDArray) (device : Arg := .unset) : IO CensoredData := do
-  let answer ← _root_.Mojolearn.Stats.censoredData (uncensored := uncensored) (left := left) (right := right) (interval := (some interval)) (device := device)
+def CensoredData.new (uncensored : Option NDArray := Option.none) (left : Option NDArray := Option.none) (right : Option NDArray := Option.none) (interval : Option NDArray := Option.none) (device : Arg := .unset) : IO CensoredData := do
+  let answer ← _root_.Mojolearn.Stats.censoredData (uncensored := uncensored) (left := left) (right := right) (interval := interval) (device := device)
   return { device := device, interval := ← Held.array "stats.CensoredData" "interval" answer }
 
 /-- `numCensored` (Python's `stats.num_censored`) with what the object holds. -/

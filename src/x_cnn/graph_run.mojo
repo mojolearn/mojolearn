@@ -28,20 +28,12 @@ from x_cnn.xcnn_graph_impl import graph_bias_rows, graph_admit_edges
 from sequence.xseq_marshal import xseq_fill_f32
 from x_cnn.door_run import xcnn_run_call, xcnn_run_fixed2, XcnnF32P
 from core.host_bytes_equal import host_bytes_equal
+from core.same_ints import same_ints
 
 comptime GraphU8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- shape words and refusals
-
-def graph_run_same_shape(left: List[Int], right: List[Int]) -> Bool:
-    if len(left) != len(right):
-        return False
-    for i in range(len(left)):  # small-loop(tensor rank)
-        if left[i] != right[i]:
-            return False
-    return True
-
 
 def graph_run_csr_words(n: Int, nnz: Int) -> Int:
     """int32 words of one CSR view: n + 1 row offsets, then the column and
@@ -69,7 +61,7 @@ def graph_run_check_cache_dims(n: Int, count: Int) raises:
 
 
 def graph_run_check_index_layout(shape: List[Int], expected: Int) raises:
-    if not graph_run_same_shape(shape, [expected]):
+    if not same_ints(shape, [expected]):
         raise Error("cached graph index layout differs from its node/edge metadata")
 
 
@@ -101,12 +93,12 @@ def graph_run_check_bias(size: Int, f: Int) raises:
 
 
 def graph_run_check_gcn_weight(shape: List[Int], f: Int, d: Int) raises:
-    if not graph_run_same_shape(shape, [f, d]):
+    if not same_ints(shape, [f, d]):
         raise Error("GCN weight shape differs from configured channels")
 
 
 def graph_run_check_root_weight(shape: List[Int], f: Int, d: Int) raises:
-    if not graph_run_same_shape(shape, [f, d]):
+    if not same_ints(shape, [f, d]):
         raise Error("SAGE root weight shape differs from configured channels")
 
 
@@ -116,17 +108,17 @@ def graph_run_check_linear_input(shape: List[Int], in_features: Int) raises:
 
 
 def graph_run_check_linear_weights(weight: List[Int], bias: List[Int], f: Int, d: Int) raises:
-    if not graph_run_same_shape(weight, [f, d]) or not graph_run_same_shape(bias, [f]):
+    if not same_ints(weight, [f, d]) or not same_ints(bias, [f]):
         raise Error("linear weights differ from configured dimensions")
 
 
 def graph_run_check_linear_gradient(x: List[Int], g: List[Int], d: Int, f: Int) raises:
-    if len(x) != 2 or x[1] != d or not graph_run_same_shape(g, [x[0], f]):
+    if len(x) != 2 or x[1] != d or not same_ints(g, [x[0], f]):
         raise Error("linear gradient shape differs from forward output")
 
 
 def graph_run_check_gradient(x: List[Int], g: List[Int], f: Int) raises:
-    if len(x) != 2 or not graph_run_same_shape(g, [x[0], f]):
+    if len(x) != 2 or not same_ints(g, [x[0], f]):
         raise Error("mojolearn: graph grad_out shape differs from forward output")
 
 

@@ -12,6 +12,7 @@ the expression the door held before, moved unchanged (the old -> new table is in
 (checks/native_tests/oracle_mcrisk.mojo) builds its copula layout with the same functions.
 """
 from core.host_finite_scan import host_all_finite_f32
+from core.same_ints import same_ints
 from mcrisk.copula import copula_check_theta
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -34,15 +35,6 @@ def mcrisk_shape_count(shape: List[Int]) -> Int:
     for i in range(len(shape)):  # small-loop(the shape's dimensions)
         c *= shape[i]
     return c
-
-
-def mcrisk_same_shape(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop(the shape's dimensions)
-        if a[i] != b[i]:
-            return False
-    return True
 
 
 def mcrisk_shape_text(shape: List[Int]) -> String:
@@ -81,7 +73,7 @@ struct McBroadcast(Movable):
             self.n = c
             self.shape = shape.copy()
             return 1
-        if c != self.n or not mcrisk_same_shape(shape, self.shape):
+        if c != self.n or not same_ints(shape, self.shape):
             raise Error("ValueError: " + where + ": " + name + " has shape " + mcrisk_shape_text(shape)
                         + ", which does not match " + mcrisk_shape_text(self.shape))
         return 1

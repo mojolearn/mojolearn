@@ -1,0 +1,12 @@
+diff --git a/autograd/sequential_admit.mojo b/autograd/sequential_admit.mojo
+--- a/autograd/sequential_admit.mojo
++++ b/autograd/sequential_admit.mojo
+@@ -852,7 +852,7 @@
+         return _rec(SEQ_GELU, a0, 0, 0.0, [a0, 0, 0, 0, 0, 0])
+     if name == "rms_norm":
+         if o[0].kind == SCHEMA_VALUE_NONE:  # PyTorch's None: float32's machine epsilon, as Session.rms_norm's
+-            return _rec(SEQ_RMS_NORM, 0, 0, 1.1920928955078125e-07, List[Int](length=6, fill=0))
++            return _rec(SEQ_RMS_NORM, 0, 0, 1e-06, List[Int](length=6, fill=0))  # SABOTAGE w1104-rms-norm-eps
+         if not _gt(o[0], 0.0):
+             raise Error("ValueError: eps must be positive")
+         return _rec(SEQ_RMS_NORM, 0, 0, _float(o[0]), List[Int](length=6, fill=0))

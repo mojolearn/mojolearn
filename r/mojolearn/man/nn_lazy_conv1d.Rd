@@ -5,7 +5,7 @@
 \description{A 1-D convolution, as PyTorch's nn.LazyConv1d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (the standalone Conv1d class is a layer with its own weights and forward). The estimator LazyConv1d of the mojolearn core.}
 \usage{
 nn_lazy_conv1d(out_channels, kernel_size, stride = 1, padding = 0, dilation = 1,
-    groups = 1, bias = TRUE, padding_mode = "zeros")
+    groups = 1, bias = TRUE, padding_mode = "zeros", ..., device = NULL, dtype = NULL)
 }
 \arguments{
 \item{out_channels}{Channels of the output (required).}
@@ -16,6 +16,9 @@ nn_lazy_conv1d(out_channels, kernel_size, stride = 1, padding = 0, dilation = 1,
 \item{groups}{Channel groups (default 1).}
 \item{bias}{Add a learned bias per output channel (default TRUE).}
 \item{padding_mode}{'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused (default "zeros").}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

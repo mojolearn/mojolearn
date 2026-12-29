@@ -4,11 +4,14 @@
 \title{A fully connected layer as PyTorch's nn.LazyLinear(out_features, bias=True), for Sequential: the input width is taken from the previous layer}
 \description{A fully connected layer as PyTorch's nn.LazyLinear(out_features, bias=True), for Sequential: the input width is taken from the previous layer. The estimator LazyLinear of the mojolearn core.}
 \usage{
-nn_lazy_linear(out_features, bias = TRUE)
+nn_lazy_linear(out_features, bias = TRUE, ..., device = NULL, dtype = NULL)
 }
 \arguments{
 \item{out_features}{The number of outputs (required).}
 \item{bias}{Add a learned bias (default TRUE).}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

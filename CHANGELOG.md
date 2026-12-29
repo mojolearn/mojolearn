@@ -301,6 +301,33 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - `ripley` takes Squidpy's metrics. A precomputed affinity that is not symmetric is averaged with its transpose, with a
   warning, by `SpectralClustering` and `SpectralEmbedding`, as in scikit-learn.
 
+### Names, defaults and answers as the reference libraries have them
+
+- **`score(X, y, sample_weight=)` of the naive Bayes, discriminant analysis and Gaussian process classes**,
+  `ARDRegression.predict(return_std=True)`, `make_union(verbose_feature_names_out=)`, `cross_val_score` without `y`, and
+  `check_input` of the trees' predictions and of `IncrementalPCA.partial_fit`.
+- The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
+  have scikit-learn's argument names.
+- The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.
+  So is the input of `training.linear_forward`, `rms_norm_forward`, `layer_norm_forward` and their backward functions.
+- **An argument of the reference that has one value here is in the signature**, at the reference's default, and another
+  value is refused in words: `foreach`, `fused`, `capturable` and `differentiable` of the optimizers (`Adam(params,
+  foreach=None)` raised), `device`, `dtype`, `return_indices` and `padding_mode` of the `nn` layers, `Softmax(dim=-1)`,
+  `Flatten(1, -1)`, `Softplus(beta, threshold)`, and arguments of `UMAP`, `RandomSurvivalForest`, `ARIMA`, `VAR`,
+  `DRLearner`, `CSP`, `SPoC`, `GaussianCopula`, `NonlinearConstraint` and three `interpolate` classes.
+- **`OneHotEncoder` and `RandomTreesEmbedding` answer a sparse CSR matrix by default**, as in scikit-learn;
+  `sparse_output=False` gives the dense array.
+- **`manifold.spectral_embedding(adjacency)` takes the affinity matrix**, with `eigen_solver` and `eigen_tol`. It built a
+  neighbour graph of its argument by default.
+- **SciPy's tuples in Python**: `brentq`, `brenth`, `ridder`, `toms748`, `bisect` and `newton` with `full_output=True` answer
+  the root and one object, `fsolve` and `leastsq` their `infodict` as a dict, `fmin_l_bfgs_b` `(x, f, d)`.
+- Defaults that were not the references': `shgo` samples `'simplicial'`, `ARIMA`'s order is (0, 0, 0), and `nn.RMSNorm`
+  adds float32's machine epsilon.
+- `idctn`, `dstn` and `idstn` take `orthogonalize`, and `UMAP` its first eleven parameters, by position; `AalenJohansenFitter`
+  has lifelines' order.
+- `UnivariateSpline`, `InterpolatedUnivariateSpline`, `LSQUnivariateSpline`, `gaussian_kde`, `BarycentricInterpolator` and
+  `CensoredData` ask only for what SciPy's do.
+
 ### Classical models: parameters that were refused
 
 - **`criterion='absolute_error'`** of `DecisionTreeRegressor`, `ExtraTreeRegressor`, `RandomForestRegressor` and

@@ -250,11 +250,11 @@ def backward_refusal(s: Int, loss: Int, create_graph: Bool) raises -> String:
 
 
 def t_sum(s: Int, h: Int) raises -> Int:
-    return op(s, "sum", kx("x", h))
+    return op(s, "sum", kx("input",h))
 
 
 def t_scale(s: Int, h: Int, factor: Float64) raises -> Int:
-    var k = kx("x", h)
+    var k = kx("input",h)
     k.put_float("factor", factor)
     return op(s, "scale", k)
 

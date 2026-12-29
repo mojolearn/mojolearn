@@ -12,7 +12,6 @@ exactly where it did before the split, and packs the result
 (lane rs-embedding-bytelm, 2026-11-12). The bodies moved unchanged, so the
 bits are unchanged."""
 
-from std.atomic import Atomic, Ordering
 from std.sys.compile import is_defined
 from core.hostptr import f32_ptr
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -43,7 +42,7 @@ from embedding.checks.embedding_oracle import (
     emb_refuse_ids_at,
     nonfinite_refusal,
 )
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 # One process-lifetime DeviceContext per binding and tier (core/neural_context.mojo).
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (its terms here: every IDENTICAL switch off at once; EXP:2438 old path) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 5cde955daf.
@@ -141,18 +140,12 @@ def _emb_lock(mut lock: List[Int64]) raises:
     cluster/resident_centers.mojo). Held for one list step only, never
     across a device call."""
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the pool's lock word (held for one list step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)
 
 
 def _emb_unlock(mut lock: List[Int64]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 # ---- TWO BINARIES, ONE POOL (lane nn-graph2, 2026-12-07) ----------------------------

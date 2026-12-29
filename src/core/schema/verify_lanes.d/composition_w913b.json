@@ -43,7 +43,7 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [0.0, 2.0, 4.0, 0.0]}], "as": "$a"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [128.0, 0.0, 0.0, 256.0]}], "as": "$root"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [8192.0, 32768.0]}], "as": "$c"},
-             {"method": "square", "values": [{"key": "x", "ref": "$root"}], "as": "$s"},
+             {"method": "square", "values": [{"key": "input", "ref": "$root"}], "as": "$s"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.lsqr"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@input\": 0}, \"b\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$a"}, {"key": "inputs", "ref": "$b"}], "also": {"$x1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.cg"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@input\": 0}, \"b\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$s"}, {"key": "inputs", "ref": "$c"}], "also": {"$x2": "field:outputs#0"}},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$x1"}, {"key": "tensors", "ref": "$x2"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},

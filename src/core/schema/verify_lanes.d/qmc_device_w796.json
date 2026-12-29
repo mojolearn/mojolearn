@@ -8,7 +8,7 @@
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [0.625]}], "as": "$c"},
              {"method": "sub", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$c"}], "as": "$d"},
              {"method": "mul", "values": [{"key": "input", "ref": "$d"}, {"key": "other", "ref": "$d"}], "as": "$q"},
-             {"method": "sum", "values": [{"key": "x", "ref": "$q"}], "as": "$f"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$q"}], "as": "$f"},
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w796-shgo-second.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w796-shgo-second.prog"}], "as": "$uo"},

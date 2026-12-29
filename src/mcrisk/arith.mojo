@@ -19,6 +19,7 @@ from checks.numerics import (
     identical_ndtri, identical_pow,
 )
 from checks.mode_policy import FAST_BUILD, ROW_VENDOR_MATH
+from core.nan_canon import nan_f32 as mc_nan  # the one canonical quiet NaN word (never a vendor's 0/0)
 from core.special_scalar import special_expm1
 
 # The `fast` vendor-math route of `mc_expm1` and `mc_log1p` (lane w493, 2026-12-18): the series forms of the
@@ -133,12 +134,6 @@ def mc_npdf(x: Float32) -> Float32:
 def mc_pos(x: Float32) -> Float32:
     """max(x, 0). TIE RULE: x == 0 (either sign) gives +0, so a payoff is never -0."""
     return x if x > Float32(0) else Float32(0)
-
-
-@always_inline
-def mc_nan() -> Float32:
-    """The one canonical quiet NaN word (never a vendor's 0/0)."""
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline

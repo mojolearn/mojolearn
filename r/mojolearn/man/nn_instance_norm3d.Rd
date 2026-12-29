@@ -5,7 +5,7 @@
 \description{An instance normalization of 3-D samples, as PyTorch's nn.InstanceNorm3d, for Sequential. The estimator InstanceNorm3d of the mojolearn core.}
 \usage{
 nn_instance_norm3d(num_features, eps = 1e-05, momentum = 0.1, affine = FALSE,
-    track_running_stats = FALSE)
+    track_running_stats = FALSE, ..., device = NULL, dtype = NULL, bias = TRUE)
 }
 \arguments{
 \item{num_features}{Channels of the input (required).}
@@ -13,6 +13,10 @@ nn_instance_norm3d(num_features, eps = 1e-05, momentum = 0.1, affine = FALSE,
 \item{momentum}{The running statistics' update weight, in [0, 1] (default 0.1).}
 \item{affine}{Learn a scale and shift (default FALSE).}
 \item{track_running_stats}{Keep running statistics for predict (default FALSE).}
+\item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
+\item{bias}{Must be True: affine decides on the scale and the shift together (default TRUE).}
+\item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

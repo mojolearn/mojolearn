@@ -10,8 +10,7 @@ released since. Host-only, standard library only: no Python and no bindings
 import, so kernel modules can poll the ring without reaching the binding
 shell (the kernel-closure rule: bindings import kernels, never the reverse).
 """
-from std.atomic import Atomic, Ordering
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 
 # Moved out of bindings/native_model_records.mojo (now py_model_records.mojo) (2026-11-07, lane
@@ -57,18 +56,12 @@ def _deaths() raises -> Pointer[RecordsDeathRing, MutAnyOrigin]:
 
 def _deaths_lock(ring: Pointer[RecordsDeathRing, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](ring[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the ring's lock word (held for a few word copies only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for a few word copies only)
 
 
 def _deaths_unlock(ring: Pointer[RecordsDeathRing, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](ring[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def records_post_death(model_key: Int):

@@ -20,8 +20,8 @@ the prophet package is at a tolerance (brief).
 Features: sin(2 pi (i+1) frac), cos(...) with frac = (t mod P) / P computed
 by the caller in float64 (exact fmod, one rounding) and the trigonometry by
 the portable float32 seams, so the features are the same bits everywhere."""
-from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_log, identical_mul, identical_sin, identical_sqrt
+from sequence.ops import FP, Args, add, div, fma3, ld, mul, st, sub
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_exp, identical_log, identical_mul, identical_sin, identical_sqrt
 from std.memory import bitcast
 from core.soft_f64 import SF64_NAN, SF64_ONE, SF64_SIGN, SF64_ZERO, sf64_add, sf64_div, sf64_lt, sf64_sub, sf64_to_f32
 
@@ -59,11 +59,6 @@ comptime COOP_JB = 128
 #: fit, keeps the start (k 0, m y / max |y|, delta and beta 0; info's objective the start's, 0 iterations) and stores this
 #: log(1e-9) as log sigma
 comptime PROPHET_CONSTANT_LOG_SIGMA: Float32 = -20.72326583694641
-
-
-@always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
 
 
 def op_prophet_features(t: Int, a: Args):

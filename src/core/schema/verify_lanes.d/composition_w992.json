@@ -11,7 +11,7 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}], "as": "$g"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "signal.convolve2d"}, {"key": "arguments", "kind": "str", "text": "{\"in1\": {\"@input\": 0}, \"in2\": {\"@input\": 1}, \"mode\": \"same\", \"boundary\": \"fill\", \"fillvalue\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$a"}, {"key": "inputs", "ref": "$k"}, {"key": "inputs", "ref": "$c"}], "also": {"$y": "field:outputs#0"}},
              {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$g"}], "as": "$p"},
-             {"method": "sum", "values": [{"key": "x", "ref": "$p"}], "as": "$loss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$a"}], "as": "$ga"},
              {"method": "grad", "values": [{"key": "h", "ref": "$k"}], "as": "$gk"},
@@ -19,9 +19,9 @@
              {"method": "tensor", "arrays": [{"key": "x", "ref": "$ga", "field": "#0"}], "as": "$ta"},
              {"method": "tensor", "arrays": [{"key": "x", "ref": "$gk", "field": "#0"}], "as": "$tk"},
              {"method": "tensor", "arrays": [{"key": "x", "ref": "$gc", "field": "#0"}], "as": "$tc"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$ta"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$fa"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$tk"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$fk"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$tc"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$fc"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$ta"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$fa"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$tk"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$fk"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$tc"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$fc"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$fa"}, {"key": "tensors", "ref": "$fk"}, {"key": "tensors", "ref": "$fc"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
  ]}

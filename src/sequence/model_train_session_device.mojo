@@ -64,12 +64,11 @@ hold parameters that a step on one device moved. ONE CALL A PLAN (audit-driver, 
 under the store's lock (`busy`) and releases it after its run; while it is busy, another planned step, a step on one
 device, a settle or a drop is refused in words, a death waits for the next pull, and no path frees it.
 """
-from std.atomic import Atomic, Ordering
 from std.memory.alloc import unsafe_alloc
 from max.gpu.host import DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.records_death_ring import records_dead_keys_since, records_death_seq
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec, _pcopy
 from sequence.perf3_seq_resident import seq_resident_upload
@@ -215,18 +214,12 @@ def _store() raises -> Pointer[_TrainSessionStore, MutAnyOrigin]:
 
 def _lock(store: Pointer[_TrainSessionStore, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the store's lock word (held for one lookup, open, settle or free)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one lookup, open, settle or free)
 
 
 def _unlock(store: Pointer[_TrainSessionStore, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def _find_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], owner: Int) -> Int:

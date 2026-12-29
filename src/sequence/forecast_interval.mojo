@@ -38,29 +38,19 @@ level undamped. The book's formulas are used in each case. Its Croston fitted va
 observation divide the last one by the intervals once the series has a demand later, and do not when it has none: a
 fitted value there follows what comes after it; here it is the forecast from the observations before it."""
 from std.math import inf
-from std.memory import bitcast
 
 from sequence.croston import croston_compact, croston_ratio, croston_scan
 from sequence.ets import ERR_A, ERR_M, ETS_FINAL_HEAD, SEAS_M, SEAS_N, ets_final_width, ets_fitted
-from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
+from sequence.ops import FP, Args, add, div as _div, fma3, ld, mul, st, sub
 from sequence.theta import DOTM, DSTM, theta_deseason, theta_run
 from sequence.vecar import op_var_logdet
-from checks.numerics import ftz, identical_div, identical_sqrt
-
-
-@always_inline
-def _div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
+from core.nan_canon import nan_f32 as _nan
+from checks.numerics import ftz, identical_sqrt
 
 
 @always_inline
 def _sqrt(a: Float32) -> Float32:
     return ftz(identical_sqrt(a))
-
-
-@always_inline
-def _nan() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline

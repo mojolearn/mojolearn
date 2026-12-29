@@ -38,7 +38,6 @@ taken by one predict under the lock, given back after its synchronisation
 (kept while the handle is live and the bytes fit an eighth of the device
 memory, read once), freed with the handle at release.
 """
-from std.atomic import Atomic, Ordering
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -53,7 +52,7 @@ from kernel_methods.estimator import (
     kernel_ridge_predict_dev,
     krr_chi2_fold_check,
 )
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 
 struct ResidentKernelRidge(Movable):
@@ -119,18 +118,12 @@ def _krr_registry() raises -> Pointer[KernelRidgeResidentRegistry, MutAnyOrigin]
 
 def _krr_lock(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _krr_unlock(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 struct _KrrResidentView(Movable):

@@ -378,6 +378,10 @@ structure Params where
   normTrace : Arg := .unset
   /-- MNE's estimator arguments; only None is served. Default: `none`. -/
   covMethodParams : Arg := .unset
+  /-- Must be 'restricting', MNE's default: the covariances are restricted to the data's rank. Default: `"restricting"`. -/
+  restrType : Arg := .unset
+  /-- Must be None: every channel is of one type (`rank` takes the data's rank). Default: `none`. -/
+  info : Arg := .unset
   /-- The data rank: None estimates it from the data, 'full' and 'info' take the channel count (no projectors), an int is taken as given (a Mojolearn addition; MNE's dict {channel type: rank} is the same number). With a rank r below the channel count the decomposition runs in the top-r eigenspace of the classes' mean covariance and gives r filters. One of: "full", "info". Default: `none`. -/
   rank : Arg := .unset
   /-- 'mutual_info': filters ordered by the mutual information with the classes (two classes: by |eigenvalue - 0.5|); 'alternate' (two classes): the largest eigenvalue, the smallest, the second largest, ... One of: "mutual_info", "alternate". Default: `"mutual_info"`. -/
@@ -389,7 +393,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_components", p.nComponents), ("reg", p.reg), ("log", p.log), ("cov_est", p.covEst), ("transform_into", p.transformInto), ("norm_trace", p.normTrace), ("cov_method_params", p.covMethodParams), ("rank", p.rank), ("component_order", p.componentOrder), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_components", p.nComponents), ("reg", p.reg), ("log", p.log), ("cov_est", p.covEst), ("transform_into", p.transformInto), ("norm_trace", p.normTrace), ("cov_method_params", p.covMethodParams), ("restr_type", p.restrType), ("info", p.info), ("rank", p.rank), ("component_order", p.componentOrder), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new CSP "CSP"
 
@@ -455,6 +459,10 @@ structure Params where
   transformInto : Arg := .unset
   /-- MNE's estimator arguments; only None is served. Default: `none`. -/
   covMethodParams : Arg := .unset
+  /-- Must be None, MNE's default: SPoC decomposes in the whole channel space. Default: `none`. -/
+  restrType : Arg := .unset
+  /-- Must be None: every channel is of one type (`rank` takes the data's rank). Default: `none`. -/
+  info : Arg := .unset
   /-- The data rank of the per-epoch regularization (SPoC itself decomposes in the full channel space). One of: "full", "info". Default: `none`. -/
   rank : Arg := .unset
   /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
@@ -464,7 +472,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_components", p.nComponents), ("reg", p.reg), ("log", p.log), ("transform_into", p.transformInto), ("cov_method_params", p.covMethodParams), ("rank", p.rank), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_components", p.nComponents), ("reg", p.reg), ("log", p.log), ("transform_into", p.transformInto), ("cov_method_params", p.covMethodParams), ("restr_type", p.restrType), ("info", p.info), ("rank", p.rank), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new SPoC "SPoC"
 
@@ -1231,8 +1239,8 @@ def fitTransform (m : LinearDiscriminantAnalysis) (X : NDArray) (y : NDArray) (k
   Runtime.call m.model 185 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
-def score (m : LinearDiscriminantAnalysis) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 186 "score" (Option.some X) (Option.some y) Option.none kwargs
+def score (m : LinearDiscriminantAnalysis) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 186 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The names of the output columns of transform: lineardiscriminantanalysis0, lineardiscriminantanalysis1, ..., one per discriminant direction. input_features is checked against the fitted features and not used. Returns an array of str. Raises NotFittedError before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
 def getFeatureNamesOut (m : LinearDiscriminantAnalysis) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1343,8 +1351,8 @@ def decisionFunction (m : QuadraticDiscriminantAnalysis) (X : NDArray) (kwargs :
   Runtime.call m.model 193 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
-def score (m : QuadraticDiscriminantAnalysis) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 194 "score" (Option.some X) (Option.some y) Option.none kwargs
+def score (m : QuadraticDiscriminantAnalysis) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 194 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Class labels. (Python's `classes_`, shape [k].) -/
 def classes_ (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attr m.model "classes_"

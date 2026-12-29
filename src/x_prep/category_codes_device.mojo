@@ -11,10 +11,8 @@ from core.category_map import (
     CategoryKeyPtr, category_block_columns, category_block_count, category_block_feature, category_code_of,
     category_key_f32,
 )
+from x_prep.pass_grid import PASS_TPB, pass_grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
-
-comptime _TPB = 256
-comptime _MAX_BLOCKS = 65535
 
 
 def category_codes_kernel(rows: MutPointer[Float32, MutUntrackedOrigin], keys: CategoryKeyPtr, count: Int64, n: Int64,
@@ -48,8 +46,7 @@ def category_codes_device(src: Int, n: Int, d: Int, map_words: Int, map_at: Int)
             var count = category_block_count(block, c)
             ctx.enqueue_function[category_codes_kernel](
                 rows.unsafe_ptr(), keys.unsafe_ptr().unsafe_offset(at), Int64(count), Int64(n), Int64(d),
-                Int64(category_block_feature(block, c)),
-                grid_dim=max(1, min((n + _TPB - 1) // _TPB, _MAX_BLOCKS)), block_dim=_TPB)
+                Int64(category_block_feature(block, c)), grid_dim=pass_grid(n), block_dim=PASS_TPB)
             at += count
         ctx.synchronize()  # the reader copies the slot on its own context
         _ = rows^

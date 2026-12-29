@@ -61,7 +61,7 @@
    "expect_source": "By hand: a leaf needs 0.5 x 3 = 1.5 of the weight, so two rows, and two leaves would need 2 + 2 = 4 of the 3: no split. Each of the 2 trees has one leaf, one column, and every row is in it: 3 x 2 ones.", "old_case": "lane w845: RandomTreesEmbedding(min_weight_fraction_leaf=0.5)", "profile": "identity",
    "note": "Three rows, and a leaf holds at least half of them, so two: no split leaves two on both sides, each of the 2 trees is one leaf, and the embedding is 3 x 2 ones. Without the parameter each tree takes the rows apart, 3 leaves and one 1 a row in each.",
    "expect": {"values": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "atol": 0},
-   "estimator": "RandomTreesEmbedding", "construct": {"n_estimators": 2, "min_weight_fraction_leaf": 0.5}, "fit": false,
+   "estimator": "RandomTreesEmbedding", "construct": {"n_estimators": 2, "min_weight_fraction_leaf": 0.5, "sparse_output": false}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 2.0]}]},
              {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 2.0]}]}]},
   {"lane": "identity.params.column-transformer-sparse-threshold",

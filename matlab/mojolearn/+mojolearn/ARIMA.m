@@ -5,9 +5,17 @@ classdef ARIMA < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     order: Non-seasonal AR order, differencing and MA order (tuple, default [1, 0, 0]).
+%     order: Non-seasonal AR order, differencing and MA order (tuple, default [0, 0, 0]).
 %     seasonal_order: Seasonal AR order, differencing, MA order and period (tuple, default [0, 0, 0, 0]).
 %     trend: The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would (str|list|None, default null).
+%     enforce_stationarity: Must be True: the fit searches the stationary autoregressive parameters only (bool, default true).
+%     enforce_invertibility: Must be True: the fit searches the invertible moving average parameters only (bool, default true).
+%     concentrate_scale: Must be False: sigma2 is a parameter of the likelihood (bool, default false).
+%     trend_offset: Must be 1: time is 1 at the first observation (int, default 1).
+%     dates: Must be None: the observations are named by their position (None, default null).
+%     freq: Must be None: the observations are named by their position (None, default null).
+%     missing: Must be 'none': a NaN in y is a missing observation in its place (str, default "none").
+%     validate_specification: Must be True: the orders and the trend are always checked (bool, default true).
 %     simple_differencing: How a model with d or D above 0 is fitted. True: y and exog are differenced first, and the model of the differences is fitted; predictions of the first d + D * s values are NaN, and a value next to a missing one is lost with it. False: the filter keeps the differences in its state, started diffuse, and works on y itself, as statsmodels' SARIMAX does by default: every value is predicted, a missing value (NaN) costs only itself, and a series that ends in a gap can be forecast. Without missing values both have the same likelihood. False needs method='ml' (bool, default true).
 %     method: What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them) (str, default "ml").
 %     maxiter: L-BFGS iteration cap, at least 1 (int, default 1000).

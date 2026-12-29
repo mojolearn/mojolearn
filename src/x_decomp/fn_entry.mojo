@@ -98,6 +98,7 @@ from x_decomp.descriptor_schema import (
 )
 from core.fn_entry_kit import fn_lent
 from core.fn_words import fn_word_int
+from core.matrix_shape_text import matrix_shape_text
 from x_decomp.linalg_ops_kit_run import LinKit
 from x_decomp.lstsq_pivoted_run import lstsq_pivoted, lstsq_pivoted_on
 # lane w890: a call given an array where it lies on the device
@@ -238,14 +239,10 @@ def _kit(a: _IntP, q: _IntP) raises -> DKit:
     return DKit(EntryRef(table, q[unsafe_offset=_I_WORD]), True, (bits & DECOMP_FN_KIT_RESIDENT) != 0, bits >> DECOMP_FN_KIT_SHIFT)
 
 
-def _shape2(rows: Int, cols: Int) -> String:
-    return "(" + String(rows) + ", " + String(cols) + ")"
-
-
 def _nonempty(name: String, rows: Int, cols: Int) raises:
     """`decomp_input`'s emptiness refusal (bindings/decomp_kit_native_door.mojo:260-264)."""
     if rows * cols == 0:
-        var shape = _shape2(rows, cols)
+        var shape = matrix_shape_text(rows, cols)
         var what = String("feature(s)") if rows > 0 else String("sample(s)")
         raise Error("mojolearn: " + name + " is empty, shape " + shape + ": Found array with 0 " + what + " (shape="
                     + shape + ") while a minimum of 1 is required.")

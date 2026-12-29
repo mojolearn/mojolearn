@@ -29,8 +29,8 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LinearRegression"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}], "also": {"$o0": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LinearRegression.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$o0"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$t"}], "also": {"$o1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LinearRegression.predict"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[2.0], [9.0]]]"}, {"key": "inputs", "ref": "$o1"}], "also": {"$ov": "field:outputs#0"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$rv"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$rr"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$ov"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$or"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$rv"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$rr"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$ov"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$or"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$kp"}, {"key": "tensors", "ref": "$lp"}, {"key": "tensors", "ref": "$gp"}, {"key": "tensors", "ref": "$pp"}, {"key": "tensors", "ref": "$sp"}, {"key": "tensors", "ref": "$rr"}, {"key": "tensors", "ref": "$or"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 

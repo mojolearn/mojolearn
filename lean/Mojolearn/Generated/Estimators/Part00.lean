@@ -1079,10 +1079,16 @@ structure Params where
   modelRegression : Arg := .unset
   /-- The regressor of the pseudo-outcome on X (or on the featurizer's answer), any regressor of the library, fitted with its own parameters; effect(X) is its prediction. In a fit without X it reads one column of zeros, and effect() is its one prediction. None is the least-squares regression, whose coefficients coef_ and intercept_ hold; with another model coef_ is None and intercept_ NaN. Default: `none`. -/
   modelFinal : Arg := .unset
+  /-- Must be False: `model_regression` is a regressor of the outcome (a binary Y is given as 0 and 1). Default: `false`. -/
+  discreteOutcome : Arg := .unset
+  /-- Must be False: each treatment over the control has its own copy of `model_final`. Default: `false`. -/
+  multitaskModelFinal : Arg := .unset
   /-- A transformer fitted on X alone: the final model reads its answer in the place of X, in fit and in effect(X). The nuisance models read X itself. A fit without X does not use it. Default: `none`. -/
   featurizer : Arg := .unset
   /-- Propensities are clipped to [min_propensity, 1 - min_propensity]. Default: `1e-06`. -/
   minPropensity : Arg := .unset
+  /-- Must be None: no row is left out (`min_propensity` clips the propensities). Default: `none`. -/
+  trimmingThreshold : Arg := .unset
   /-- The values of the treatment, two or more numbers, the control's first: each other treatment has its own estimate over the control, and T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
   /-- Number of cross-fitting folds. Default: `2`. -/
@@ -1093,12 +1099,18 @@ structure Params where
   mcAgg : Arg := .unset
   /-- Seed of the fold assignment; None uses 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
+  /-- Must be False: X and W must be finite. Default: `false`. -/
+  allowMissing : Arg := .unset
+  /-- Must be False: the fits run on this installation's device. Default: `false`. -/
+  useRay : Arg := .unset
+  /-- Must be None: the fits run on this installation's device. Default: `none`. -/
+  rayRemoteFuncOptions : Arg := .unset
   /-- Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("model_propensity", p.modelPropensity), ("model_regression", p.modelRegression), ("model_final", p.modelFinal), ("featurizer", p.featurizer), ("min_propensity", p.minPropensity), ("categories", p.categories), ("cv", p.cv), ("mc_iters", p.mcIters), ("mc_agg", p.mcAgg), ("random_state", p.randomState), ("device", p.device)]
+  #[("model_propensity", p.modelPropensity), ("model_regression", p.modelRegression), ("model_final", p.modelFinal), ("discrete_outcome", p.discreteOutcome), ("multitask_model_final", p.multitaskModelFinal), ("featurizer", p.featurizer), ("min_propensity", p.minPropensity), ("trimming_threshold", p.trimmingThreshold), ("categories", p.categories), ("cv", p.cv), ("mc_iters", p.mcIters), ("mc_agg", p.mcAgg), ("random_state", p.randomState), ("allow_missing", p.allowMissing), ("use_ray", p.useRay), ("ray_remote_func_options", p.rayRemoteFuncOptions), ("device", p.device)]
 
 mojolearn_new DRLearner "DRLearner"
 
@@ -1931,14 +1943,12 @@ structure Params where
   nJobs : Arg := .unset
   /-- Accepted for MAPIE compatibility. Default: `0`. -/
   verbose : Arg := .unset
-  /-- Accepted for MAPIE compatibility (the split method draws nothing). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
-  randomState : Arg := .unset
   /-- Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("estimator", p.estimator), ("confidence_level", p.confidenceLevel), ("conformity_score", p.conformityScore), ("prefit", p.prefit), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("random_state", p.randomState), ("device", p.device)]
+  #[("estimator", p.estimator), ("confidence_level", p.confidenceLevel), ("conformity_score", p.conformityScore), ("prefit", p.prefit), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("device", p.device)]
 
 mojolearn_new SplitConformalRegressor "SplitConformalRegressor"
 
@@ -2172,6 +2182,8 @@ structure Params where
   corr : Arg := .unset
   /-- The dimension, at least 2. Default: `2`. -/
   kDim : Arg := .unset
+  /-- Must be False: corr must be positive definite. Default: `false`. -/
+  allowSingular : Arg := .unset
   /-- Numeric mode. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
@@ -2179,7 +2191,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("corr", p.corr), ("k_dim", p.kDim), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("corr", p.corr), ("k_dim", p.kDim), ("allow_singular", p.allowSingular), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new GaussianCopula "GaussianCopula"
 

@@ -50,6 +50,25 @@ def check_calls(laws):
     assert make(law) is law and calls == []
 
 
+def check_gathered(gathered):
+    """SciPy's tuples: (x, f, d), (x, r) and (x, cov_x, infodict, mesg, ier)."""
+    d = {"form": "dict", "outputs": ["grad", "nit"]}
+    assert gathered(d, ("x", "f", "grad", "nit"), [1.0, 2.0, 3.0, 4]) == (1.0, 2.0, {"grad": 3.0, "nit": 4})
+    r = {"form": "namespace", "outputs": ["iterations", "flag"], "also": ["root"]}
+    root, one = gathered(r, ("root", "iterations", "flag"), [0.5, 7, "converged"])
+    assert root == one.root == 0.5 and (one.iterations, one.flag) == (7, "converged")
+    assert gathered(r, ("root", "iterations", "flag"), [0.5, None, None]) is None  # (full_output=False: the root alone)
+    info = {"form": "dict", "outputs": ["nfev", "fvec"]}
+    assert gathered(info, ("x", "cov_x", "nfev", "fvec", "ier"), [1.0, None, 3, 4.0, 1]) == (
+        1.0, None, {"nfev": 3, "fvec": 4.0}, 1)
+
+
+def test_several_outputs_are_one_item_of_scipys_tuple():
+    check_gathered(rt._gathered)
+    with pytest.raises(AssertionError):  # the fault: the outputs one by one
+        check_gathered(lambda gather, names, outputs: tuple(outputs))
+
+
 def test_make_distribution_takes_a_distribution_itself():
     check_calls(LAWS)
     with pytest.raises(AssertionError):  # the fault: a shape sent as the shift

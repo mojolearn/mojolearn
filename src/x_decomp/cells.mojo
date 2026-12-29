@@ -44,6 +44,8 @@ from x_decomp.qr_cells import (
 # lane w530-t6: the one substitution cell (trsm_row, lu_update_elem)
 from cholesky.trsm_cell import trsm_step, trsm_term
 from core.philox import philox4x32_10
+# DEVIATION 5304 (PIN; row 131, row 10's policy): every operand and result through ftz; arm 5304_add_flush.
+from core.pinned_scalar import pk_a as add, pk_m as mul
 from randstreams.stream import rs_stream_words, rs_gamma_consts, rs_gamma_at  # lane w530-t18: gamma_cell's one body
 from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
     sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
@@ -177,18 +179,6 @@ comptime OP_ROOT_WITHIN = 42
 #: 1 where x and y are apart by more than s + 1e-5 |y| (numpy.allclose's test of a pair with atol s, which scikit-learn's
 #: check_symmetric makes of a matrix and its transpose), else 0 (audit w1050a: a precomputed dissimilarity matrix)
 comptime OP_APART = 43
-
-
-@always_inline
-def mul(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_mul(ftz(a), ftz(b)))
-
-
-# DEVIATION 5304 (PIN; row 131, row 10's policy): every operand and result
-# through ftz; arm 5304_add_flush.
-@always_inline
-def add(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) + ftz(b))
 
 
 @always_inline

@@ -32,7 +32,9 @@ IDENTICAL ON EVERY VENDOR AND THE HOST COLUMN:
     stored entries, plus one pinned term for its implicit zeros.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_mul, identical_mul_add
+from checks.numerics import ftz, identical_mul_add
+# the flushed operations of the folds (every operand and result through ftz)
+from core.pinned_scalar import pk_a as add, pk_m as mul, pk_s as sub
 
 comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
 comptime I32Ptr = MutPointer[Int32, MutAnyOrigin]
@@ -40,22 +42,6 @@ comptime I32Ptr = MutPointer[Int32, MutAnyOrigin]
 #: The entries of one block of a fold: the size of x_decomp/cells.mojo's FOLD_BLOCK, stated here because core/ imports no
 #: family; a function of the row's length only, never of the device.
 comptime FOLD_BLOCK = 4096
-
-
-# The flushed operations of the folds, in the words of x_decomp/cells.mojo's (every operand and result through ftz).
-@always_inline
-def add(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) + ftz(b))
-
-
-@always_inline
-def sub(a: Float32, b: Float32) -> Float32:
-    return ftz(ftz(a) - ftz(b))
-
-
-@always_inline
-def mul(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_mul(ftz(a), ftz(b)))
 
 
 #: The transpose's row chunks: at least this many rows each (a size rule:

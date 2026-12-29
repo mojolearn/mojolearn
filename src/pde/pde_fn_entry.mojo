@@ -45,13 +45,14 @@ from core.fn_f5_shared import (
     f5_count, f5_fill,
 )
 from pde.native_abi import PDE_OP_RUN_WORDS
+from core.same_ints import same_ints
 from pde.pde_plan import (
     PdeRequest, PDE_OP_HEAT, PDE_OP_ADVECTION, PDE_OP_WAVE, PDE_OP_SHALLOW_WATER, PDE_OP_POISSON_SPECTRAL,
     PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_STAYS,
 )
 from pde.pde_run import (
     pde_where, pde_op_name, pde_finite, pde_positive, pde_nonnegative, pde_count, pde_bc_code, pde_sw_bc_code,
-    pde_heat_scheme, pde_adv_scheme, pde_check_shape, pde_same_shape, pde_heat_plan, pde_advection_plan,
+    pde_heat_scheme, pde_adv_scheme, pde_check_shape, pde_heat_plan, pde_advection_plan,
     pde_wave_plan, pde_shallow_water_plan, pde_spectral_plan, pde_burgers_plan,
 )
 
@@ -219,7 +220,7 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         if a[unsafe_offset=1] != 0:
             var v = _field(q, 1)
             pde_check_shape(v, "v0", fname, _FD_MIN_POINTS, 3)
-            if not pde_same_shape(v, shape):
+            if not same_ints(v, shape):
                 raise Error("ValueError: " + pde_where(fname) + "v0 has shape " + shape_text(v) + "; u0 has shape "
                             + shape_text(shape))
             r.in1 = a[unsafe_offset=1]
@@ -236,7 +237,7 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         pde_check_shape(hu, "hu", fname, 2, 2)
         var hv = _field(q, 2)
         pde_check_shape(hv, "hv", fname, 2, 2)
-        if not pde_same_shape(hu, h) or not pde_same_shape(hv, h):
+        if not same_ints(hu, h) or not same_ints(hv, h):
             raise Error("ValueError: " + pde_where(fname) + "h, hu and hv must have one shape, got "
                         + shape_text(h) + ", " + shape_text(hu) + " and " + shape_text(hv))
         var adaptive = q[unsafe_offset=_I_DT_GIVEN] == 0

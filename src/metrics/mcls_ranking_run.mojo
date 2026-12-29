@@ -7,6 +7,7 @@
 # `McProg`; same stage records in the same order.
 from std.memory import bitcast
 from core.metric_tail_math import partial_auc64
+from core.nan_canon import nan_f64 as _roc_nan
 from core.metrics_program_plan import (
     MetricProgramPlan, METRIC_FOLD_S, METRIC_FOLD_F, METRIC_FOLD_T, METRIC_FOLD_K, METRIC_FOLD_C, METRIC_FOLD_A,
     METRIC_FOLD_B, METRIC_FOLD_U, METRIC_FOLD_V, METRIC_FOLD_WORDS,
@@ -518,7 +519,3 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
             per_class.append(arena.f64(slots.sc + 2 * c))
         return per_class[0]
     return arena.f64(slots.res)
-
-
-def _roc_nan() -> Float64:
-    return bitcast[DType.float64](UInt64(0x7FF8000000000000))

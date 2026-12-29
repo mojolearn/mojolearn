@@ -5,7 +5,7 @@
     {
       "name": "read",
       "doc": "Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.",
-      "signature": ["path", "binding"],
+      "signature": ["path"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.nn.import.v1", "operation": 1, "host": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "device": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 6, "floats": 0},
       "dims": {}, "entry_result": true,
@@ -13,10 +13,7 @@
       "params": [
         {"name": "path", "type": "ignored", "required": true, "default": null, "path": "read",
          "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
-         "stage": "construct", "value": "str", "doc": "The ONNX model file. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx') is read from the package's models directory."},
-        {"name": "binding", "type": "ignored", "default": null,
-         "kind_texts": ["", "", "", "", "", "", "", ""],
-         "stage": "construct", "value": "int|float|bool|str|None|tuple|list|dict", "note": "Andrew, 2026-12-08 (parity-main G08, lane parity-large-b): accepted and ignored. origin/main's binding named one of the package's native images (providers/python/autograd_reader_frontend_pyapi_door.mojo:164-182); through C the library is the one image and the reader's output does not depend on it, and the core cannot tell an image object from another value, so any value is taken (was: refused unless None)", "doc": "Accepted for compatibility and not used: the library's own reader reads the file."}
+         "stage": "construct", "value": "str", "doc": "The ONNX model file. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx') is read from the package's models directory."}
       ],
       "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
       "outputs": [

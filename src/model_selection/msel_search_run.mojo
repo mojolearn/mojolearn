@@ -120,6 +120,7 @@ from core.seam_scorer import seam_msel_scorer_value
 # meta-estimators' scores take (ensemble/ensemble_member.mojo: the same unit links it already)
 from core.seam_metrics import seam_score_r2_weighted
 from core.metric_codes import REG_R2
+from core.matrix_shape_text import matrix_shape_text
 from core.msel_scorer_words import (
     MselScorer, MselScorerOptions, msel_scorer_row, msel_scorer_regression,
     msel_scorer_float_labels, msel_scorer_float_proba,
@@ -1189,11 +1190,6 @@ def _lowest(dtype: Int) -> Float64:
     return Float64.MIN_FINITE
 
 
-def _shape_words(rows: Int, cols: Int) -> String:
-    """A NumPy shape as scikit-learn's messages print it."""
-    return "(" + String(rows) + ", " + String(cols) + ")"
-
-
 def _place_response(src: Int, src_dtype: Int, cols: Int, count: Int, rows: Int, dst: Int, width: Int,
                     dst_dtype: Int, op: Int, log_words: Bool, held: Int, m: Int, k: Int) raises:
     """THE CV TOOLS' FINAL BUFFER (lane mf-msel5b): one unit's test-side
@@ -1215,7 +1211,7 @@ def _place_response(src: Int, src_dtype: Int, cols: Int, count: Int, rows: Int, 
     if not whole and op != MEMBER_OP_PREDICT:
         if op == MEMBER_OP_DECISION:
             if cols != 1 and cols != m:
-                raise Error("ValueError: Output shape " + _shape_words(count, cols) + " of decision_function does "
+                raise Error("ValueError: Output shape " + matrix_shape_text(count, cols) + " of decision_function does "
                             + "not match number of classes (" + String(m) + ") in fold. Irregular "
                             + "decision_function outputs are not currently supported by cross_val_predict")
             if m <= 2:

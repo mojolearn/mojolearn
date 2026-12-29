@@ -4,11 +4,13 @@
 \title{The Gaussian copula, after statsmodels.distributions.copula.api.GaussianCopula}
 \description{The Gaussian copula, after statsmodels.distributions.copula.api.GaussianCopula. The estimator GaussianCopula of the mojolearn core.}
 \usage{
-gaussian_copula(corr = NULL, k_dim = 2, ..., numeric_mode = NULL, device = NULL)
+gaussian_copula(corr = NULL, k_dim = 2, allow_singular = FALSE, ..., numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{corr}{The correlation (a scalar for two dimensions). None is the identity (default NULL).}
 \item{k_dim}{The dimension, at least 2 (default 2).}
+\item{allow_singular}{Must be False: corr must be positive definite (default FALSE).}
 \item{numeric_mode}{Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

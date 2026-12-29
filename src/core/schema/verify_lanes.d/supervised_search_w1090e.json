@@ -21,8 +21,8 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "GridSearchCV.predict"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[5.0], [9.0]]]"}, {"key": "inputs", "ref": "$u1"}], "also": {"$uv": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LogisticRegression"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}], "also": {"$l0": "field:outputs#0"}},
              {"method": "function", "refusal": "Negative values in data passed to `sample_weight`", "values": [{"key": "function", "kind": "str", "text": "LogisticRegression.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}, \"sample_weight\": {\"@input\": 3}}"}, {"key": "inputs", "ref": "$l0"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$labels"}, {"key": "inputs", "ref": "$wneg"}]},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$rv"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$rr"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$uv"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$ur"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$rv"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$rr"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$uv"}, {"key": "shape", "kind": "integers", "integers": [1, 2]}], "as": "$ur"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$cp"}, {"key": "tensors", "ref": "$rr"}, {"key": "tensors", "ref": "$ur"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 

@@ -105,7 +105,7 @@ FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word
 #: (lane owed-py: "python_kept", a tuple of outputs keeping the call's RESULT: lu_factor's pair; "python_unpack", whose
 #: param given a kept tuple is sent as its RESULT handle: lu_solve's lu_and_piv)
 FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack", "python_in_place", "python_second",
-                  "python_carry", "python_grows")
+                  "python_carry", "python_grows", "python_gather")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
@@ -1479,6 +1479,10 @@ def method_lines(e, m):
         required = n in names and (not names[n].get("optional") or n in forced)
         for pn in input_python_names(m, n):
             args.append(pn if required else "%s=None" % pn)
+        if n in ragged and m["name"] in ("fit", "fit_transform", "partial_fit"):
+            # scikit-learn's fit(raw_documents, y=None): y is taken and not read. (The C form's input of that name is the
+            # documents' lengths, made from the documents)
+            args.append("%s=None" % ragged[n])
     # lack-a W2 (manifest "python_flags"): Python's boolean flags that select another method, positional-or-keyword
     # after the inputs, default False; a flag that is a keyword of the method too (the schema refuses it on the C call:
     # a forecaster's level, BayesianRidge's return_std) has its argument and its default already, and selects as well
@@ -2558,6 +2562,15 @@ def _class_body(e):
                 '        """%s(self, *args, **kwargs)."""' % call_fn,
                 "        from ._generated_functions import FUNCTIONS",
                 "        return FUNCTIONS[%r][%r](self, *args, **kwargs)" % (mod, fname)]
+    for pname, target in sorted((e.get("python_static_functions") or {}).items()):
+        # audit w1104a: a function of this library as the class's static method (scikit-learn's ElasticNet.path is
+        # staticmethod(enet_path)); the function's table looked up at the call, nothing computed here
+        mod, fname = target.rsplit(".", 1)
+        out += ["", "    @staticmethod",
+                "    def %s(*args, **kwargs):" % pname,
+                '        """%s(*args, **kwargs)."""' % target,
+                "        from ._generated_functions import FUNCTIONS",
+                "        return FUNCTIONS[%r][%r](*args, **kwargs)" % (mod, fname)]
     # lane deleted-api-audit (the manifest's "python_operators": {"__add__": "Sum", "__mul__": "Product"}): a SPEC
     # value Python spells with an operator (the old package's Kernel.__add__ / __mul__, bindings/mojolearn/_gp_impl.py
     # :127-131 at e8b04101e1^, scikit-learn's k1 + k2 and k1 * k2): the named class made from both operands; the core

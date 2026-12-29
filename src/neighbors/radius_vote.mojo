@@ -45,6 +45,7 @@ from std.memory import bitcast
 from checks.numerics import ftz, identical_div
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.nan_canon import nan_f32 as _nan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from neighbors.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS, NB_RADIUS_CLASSIFY_FIXED
@@ -64,11 +65,6 @@ def _pos_inf() -> Float32:
 @always_inline
 def _neg_inf() -> Float32:
     return bitcast[DType.float32](UInt32(0xFF800000))
-
-
-@always_inline
-def _nan() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline

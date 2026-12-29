@@ -181,6 +181,7 @@ from core.cluster_member_words import (
 )
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
 from core.result_array import ResultArray
+from core.same_ints import same_ints
 from training.byte_lm_trainer_core import (
     ByteCoreData, ByteCoreTrainer, ByteCoreEntries, BYTE_CORE_SCALARS, BYTE_CORE_TOKEN_REFUSAL, BYTE_CORE_MAX_STEP,
     byte_core_require_live, byte_core_is_resident, byte_core_step, byte_core_stateless_step, byte_core_export,
@@ -1965,15 +1966,6 @@ def _find(keys: List[String], name: String, hint: Int) -> Int:
     return -1
 
 
-def _same_dims(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for k in range(len(a)):  # small-loop(one tensor's rank)
-        if a[k] != b[k]:
-            return False
-    return True
-
-
 def _cast_kind(code: Int, mut item: Int) -> Int:
     """The CastIn kind and item size of a numeric MEMBER dtype (-1: not numeric): admit_nd_owned_f32's cast rule."""
     if code == MEMBER_F32 or code == MEMBER_F64:
@@ -2057,7 +2049,7 @@ def byte_lm_trainer_load_parameters(state: Int, call: _CallPtr) raises:
         var what = "Byte-LM " + names[i]
         if (block.dtypes[j] & MEMBER_DTYPE_MASK) != MEMBER_F32:
             raise Error("TypeError: " + what + " must be a float32 buffer")
-        if not _same_dims(block.dims[j], shapes[i]):
+        if not same_ints(block.dims[j], shapes[i]):
             raise Error("ValueError: " + what + " has an unexpected shape")
         var count = _count(shapes[i])
         if count > 0 and block.data[j] == 0:
@@ -2187,7 +2179,7 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
     for i in range(len(names)):  # driver-loop: over admitted named tensors, not model arithmetic
         var j = first[i]
         var dims = block.dims[j].copy()
-        if tags[i] < 3 and not _same_dims(dims, shapes[i]):
+        if tags[i] < 3 and not same_ints(dims, shapes[i]):
             raise Error("ValueError: " + names[i] + " has an unexpected shape")
         var count = _count(shapes[i])
         offsets.append(offset)
@@ -2264,7 +2256,7 @@ def _block_scaled_check(name: String, shape: List[Int], block: LmNamedBlock, cod
         raise Error("ValueError: " + name + " is a vector: only a matrix may be given block-scaled")
     var code_dims: List[Int] = [shape[0], mx_code_bytes(element, shape[1])]
     var scale_dims: List[Int] = [shape[0], mx_blocks(shape[1])]
-    if not _same_dims(block.dims[codes], code_dims) or not _same_dims(block.dims[scales], scale_dims):
+    if not same_ints(block.dims[codes], code_dims) or not same_ints(block.dims[scales], scale_dims):
         raise Error("ValueError: " + name + " has an unexpected shape: a tensor of (" + String(shape[0]) + ", "
                     + String(shape[1]) + ") in " + byte_packed_element_name(element) + " has codes of ("
                     + String(code_dims[0]) + ", " + String(code_dims[1]) + ") and scales of (" + String(scale_dims[0])

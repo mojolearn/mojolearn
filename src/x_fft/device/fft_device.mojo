@@ -18,10 +18,9 @@ the driver loop over the plan's structure; the loop over passes is over the tran
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from std.atomic import Atomic, Ordering
 from std.memory import bitcast, unsafe_memcpy
 from core.ctx_key import ctx_cache_key
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.fitted_resident_store import FittedResidentStore, fitted_lease_open, fitted_lease_close, fitted_resident_view
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
@@ -494,18 +493,12 @@ comptime _DEVICE_TABLES = SharedSlot[
 
 def _dev_lock(store: Pointer[FftDeviceTables, MutUntrackedOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the store's lock word (held for one dictionary step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one dictionary step only)
 
 
 def _dev_unlock(store: Pointer[FftDeviceTables, MutUntrackedOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def _dev_find(key: Int, device: Int) raises -> Optional[DeviceBuffer[DType.float32]]:

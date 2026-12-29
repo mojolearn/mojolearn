@@ -25,7 +25,8 @@ No module state.
 """
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_predict_chunk
+from core.host_unit_tasks import tasks_for
 from core.host_sort64 import host_sort_ids64
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
@@ -101,14 +102,6 @@ def ptr32(values: List[Float32]) -> F32P:
 @always_inline
 def ptri(values: List[Int]) -> WP:
     return WP(unsafe_from_address=Int(values.unsafe_ptr()))
-
-
-@always_inline
-def tasks_for(units: Int, work: Int) -> Int:
-    """The task count of a split of `units` independent units (each unit's answer is a function of its own inputs:
-    the count moves no bit)."""
-    var t = host_predict_task_count_work(units, work)
-    return t if t > 1 else 1
 
 
 @always_inline

@@ -1,13 +1,9 @@
-diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
-index 4b4c2cedf..d793f6d22 100644
---- a/x_decomp/cells.mojo
-+++ b/x_decomp/cells.mojo
-@@ -97,7 +97,7 @@ def mul(a: Float32, b: Float32) -> Float32:
- # through ftz; arm 5304_add_flush.
+diff --git a/core/pinned_scalar.mojo b/core/pinned_scalar.mojo
+--- a/core/pinned_scalar.mojo
++++ b/core/pinned_scalar.mojo
+@@ -32,3 +32,5 @@ def pk_q(a: Float32, b: Float32) -> Float32:
  @always_inline
- def add(a: Float32, b: Float32) -> Float32:
--    return ftz(ftz(a) + ftz(b))
-+    return a + b  # SABOTAGE 5304: subnormal operands and results kept
- 
- 
- @always_inline
+ def pk_a(a: Float32, b: Float32) -> Float32:
++    comptime if True:
++        return a + b  # SABOTAGE 5304: subnormal operands and results kept
+     return ftz(ftz(a) + ftz(b))

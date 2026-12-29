@@ -13,8 +13,8 @@ kernel_centerer(..., device = NULL)
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{fit()}}{Fit on the kernel matrix K (X, of shape (n_samples, n_samples)): K_fit_rows_, the mean of each column, and K_fit_all_, their mean. A matrix that is not square raises ValueError. Returns the estimator.}
-\item{\code{transform()}}{Center the kernel K (X, of shape (n_queries, n_samples)): K - K_fit_rows_ - (each row's mean over the n_samples columns) + K_fit_all_, float32 of K's shape. Arguments: \code{copy}: Accepted for scikit-learn compatibility; transform always returns a new array and never changes K (default TRUE).}
+\item{\code{fit()}}{Fit on the kernel matrix K (of shape (n_samples, n_samples)): K_fit_rows_, the mean of each column, and K_fit_all_, their mean. A matrix that is not square raises ValueError. Returns the estimator.}
+\item{\code{transform()}}{Center the kernel K (of shape (n_queries, n_samples)): K - K_fit_rows_ - (each row's mean over the n_samples columns) + K_fit_all_, float32 of K's shape. Arguments: \code{copy}: Accepted for scikit-learn compatibility; transform always returns a new array and never changes K (default TRUE).}
 \item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str: kernelcenterer0, kernelcenterer1, ... (the class name in lower case and the column number), one per training row. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility; not used (default NULL).}
 }
 }

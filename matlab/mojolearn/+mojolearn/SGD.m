@@ -12,6 +12,9 @@ classdef SGD < mojolearn.Model
 %     weight_decay: L2 penalty, added to the gradient (float, default 0.0).
 %     nesterov: Nesterov momentum; needs momentum > 0 and dampening == 0 (bool, default false).
 %     maximize: Maximize the objective (the gradient's sign flipped inside the step) (bool, default false).
+%     foreach: Must be None: the step's launches are this library's own choice (one step body); True or False is refused (bool|None, default null).
+%     differentiable: Must be False: the update is not recorded for autograd (bool, default false).
+%     fused: Must be None: the step's launches are this library's own choice (one step body); True or False is refused (bool|None, default null).
 %     accumulation_steps: Microbatches combined by step_accumulated; a power of two >= 1 (int, default 1).
 %     resident: Keep the optimizer state on the device between steps (None or True); False keeps it in host arrays (bool|None, default null).
 %     numeric_mode: Numeric mode: None or this library's own (str|None, default null). Kernels exist for: identical, fast.

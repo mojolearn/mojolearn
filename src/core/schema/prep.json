@@ -918,11 +918,11 @@
           "doc": "Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column."
         },
         {
-          "name": "sparse_output", "type": "truthy", "default": false,
+          "name": "sparse_output", "type": "truthy", "default": true,
           "kind_texts": ["", "", "", "", ""],
-          "note": "lane w845: read (was type ignored with default true: a dense answer whatever it said). No pack: the core reads the state's named value (core/member_host_door.mojo `member_host_csr_asked`), as RandomTreesEmbedding's; the default is the dense answer every call gave",
+          "note": "lane w845: read. No pack: the core reads the state's named value (core/member_host_door.mojo `member_host_csr_asked`, whose default for this class is True; a nested encoder's: ensemble/meta_admit.mojo `meta_nested_carry`), as RandomTreesEmbedding's",
           "stage": "fit", "value": "bool",
-          "doc": "Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array. The default here is False; scikit-learn's is True."
+          "doc": "True: `transform` returns a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero. False: a dense array."
         },
         {
           "name": "dtype", "type": "enum", "default": null, "pack": {"fit_option": 0}, "type_as_name": true,

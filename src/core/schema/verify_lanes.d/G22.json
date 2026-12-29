@@ -143,7 +143,7 @@
        {"key": "gnn_msg_steps", "kind": "int", "integer": 2}], "as": "$y", "digest": true},
      {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [8, 1], "data": [0.5, -0.75, 0.25, 0.875, -0.125, 0.625, -0.375, 0.1875]}], "as": "$c"},
      {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$c"}], "as": "$yc"},
-     {"method": "sum", "values": [{"key": "x", "ref": "$yc"}], "as": "$loss"},
+     {"method": "sum", "values": [{"key": "input", "ref": "$yc"}], "as": "$loss"},
      {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
      {"method": "grad", "values": [{"key": "h", "ref": "$w0"}], "digest": true},
      {"method": "grad", "values": [{"key": "h", "ref": "$w2"}], "digest": true},

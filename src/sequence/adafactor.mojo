@@ -13,7 +13,7 @@ mean reduction is one thread's ascending loop, and under IDENTICAL the two
 whole-tensor norms are the blocked order (AF_NORM_BLOCK below). torch's
 norms are sqrt(sum of squares), squared back where the reference squares
 them, and its lerp is torch's two-branch formula."""
-from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, st_param, sub, sumsq_fold
+from sequence.ops import FP, Args, add, div, fma3, ld, lerp, mul, st, st_param, sub, sumsq_fold
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul_add, identical_rsqrt, identical_sqrt
 
@@ -21,11 +21,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identic
 # TOMBSTONE: MOJOLEARN_IDN_AF_COL_CHUNK_FOLD (unmeasured opt-in arm: NI54 64-row leaf column fold for Adafactor) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at ab421749bb.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_AF_COL_CHUNK_FOLD.patch; record in docs/TOMBSTONES.md.
 # (Sweep 2026-11-15: AF_COL_LEAF and sequence/adafactor_candidates.mojo (af_col_chunk_kernel, no launcher) removed.)
-
-
-@always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
 
 
 @always_inline

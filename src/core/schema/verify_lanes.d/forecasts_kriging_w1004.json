@@ -22,7 +22,7 @@
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [7.0]}], "as": "$g"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "astro.haversine_distance"}, {"key": "arguments", "kind": "str", "text": "{\"lat1\": {\"@array\": [0.0]}, \"lon1\": {\"@array\": [0.0]}, \"lat2\": {\"@array\": [0.0]}, \"lon2\": {\"@input\": 0}, \"radius\": 1.0, \"deg\": false}"}, {"key": "inputs", "ref": "$l"}], "also": {"$y": "field:outputs#0"}},
              {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$g"}], "as": "$p"},
-             {"method": "sum", "values": [{"key": "x", "ref": "$p"}], "as": "$loss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$l"}], "digest": true}]},
   {"lane": "identity.judged.kriging-statistics-equal-refused", "profile": "identity",

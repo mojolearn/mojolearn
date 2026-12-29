@@ -10,7 +10,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fingerprint_distances"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"metric\": \"minmax\"}"}, {"key": "inputs", "ref": "$s"}], "also": {"$d": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "covariance.empirical_covariance"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$s"}], "also": {"$c": "field:outputs#0"}},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$s"}, {"key": "tensors", "ref": "$d"}, {"key": "tensors", "ref": "$c"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$all"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$flat"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$all"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$flat"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$flat"}], "digest": true}]},
 
   {"lane": "identity.w911.matrix-chain-transfers", "profile": "identity",
@@ -20,9 +20,9 @@
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 1.0, 1.0, 3.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "minmax_similarity"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$s": "field:outputs#0"}},
-             {"method": "square", "values": [{"key": "x", "ref": "$s"}], "as": "$read"},
+             {"method": "square", "values": [{"key": "input", "ref": "$s"}], "as": "$read"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fingerprint_distances"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"metric\": \"minmax\"}"}, {"key": "inputs", "ref": "$s"}], "also": {"$d": "field:outputs#0"}},
-             {"method": "square", "values": [{"key": "x", "ref": "$d"}], "as": "$sq"},
+             {"method": "square", "values": [{"key": "input", "ref": "$d"}], "as": "$sq"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$sq"}], "digest": true}]},
 
@@ -36,8 +36,8 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "metrics.silhouette_samples"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"labels\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$l"}], "also": {"$s": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "metrics.accuracy_score"}, {"key": "arguments", "kind": "str", "text": "{\"y_true\": {\"@input\": 0}, \"y_pred\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$l"}, {"key": "inputs", "ref": "$s"}], "also": {"$a": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "metrics.balanced_accuracy_score"}, {"key": "arguments", "kind": "str", "text": "{\"y_true\": {\"@input\": 0}, \"y_pred\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$l"}, {"key": "inputs", "ref": "$s"}], "also": {"$r": "field:outputs#0"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$a"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$a1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$r"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$r1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$a"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$a1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$r"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$r1"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$s"}, {"key": "tensors", "ref": "$a1"}, {"key": "tensors", "ref": "$r1"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
@@ -51,7 +51,7 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 1.0, 1.0]}], "as": "$l"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "metrics.silhouette_samples"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"labels\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$c"}], "also": {"$s": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "metrics.accuracy_score"}, {"key": "arguments", "kind": "str", "text": "{\"y_true\": {\"@input\": 0}, \"y_pred\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$l"}, {"key": "inputs", "ref": "$s"}], "also": {"$a": "field:outputs#0"}},
-             {"method": "square", "values": [{"key": "x", "ref": "$s"}], "as": "$sq"},
+             {"method": "square", "values": [{"key": "input", "ref": "$s"}], "as": "$sq"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$sq"}], "digest": true}]},
 
@@ -66,8 +66,8 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "concordance_index"}, {"key": "arguments", "kind": "str", "text": "{\"event_times\": {\"@input\": 0}, \"predicted_scores\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$t"}, {"key": "inputs", "ref": "$t"}], "also": {"$c": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "survival.to_long_format"}, {"key": "arguments", "kind": "str", "text": "{\"durations\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$t"}], "also": {"$b": "field:outputs#0", "$e": "field:outputs#1"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "survival.concordance_index_time_varying"}, {"key": "arguments", "kind": "str", "text": "{\"start\": {\"@input\": 0}, \"stop\": {\"@input\": 1}, \"event\": {\"@input\": 2}, \"predicted_scores\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$b"}, {"key": "inputs", "ref": "$e"}, {"key": "inputs", "ref": "$v"}], "also": {"$k": "field:outputs#0"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$c"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$c1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$k"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$k1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$c"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$c1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$k"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$k1"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$c1"}, {"key": "tensors", "ref": "$b"}, {"key": "tensors", "ref": "$e"}, {"key": "tensors", "ref": "$k1"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
@@ -79,7 +79,7 @@
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 1.0, 1.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 0, \"dtype\": \"float64\"}"}, {"key": "inputs", "ref": "$x"}], "also": {"$t": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "survival.to_long_format"}, {"key": "arguments", "kind": "str", "text": "{\"durations\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$t"}], "also": {"$e": "field:outputs#1"}},
-             {"method": "square", "values": [{"key": "x", "ref": "$e"}], "as": "$sq"},
+             {"method": "square", "values": [{"key": "input", "ref": "$e"}], "as": "$sq"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$sq"}], "digest": true}]},
 
@@ -104,7 +104,7 @@
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.0, 0.0, 1.0, 0.0, 3.0, 0.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "spatial_neighbors"}, {"key": "arguments", "kind": "str", "text": "{\"coords\": {\"@input\": 0}, \"n_neighs\": 1}"}, {"key": "inputs", "ref": "$x"}], "also": {"$g": "field:outputs#0"}},
-             {"method": "square", "values": [{"key": "x", "ref": "$x"}], "as": "$sq"},
+             {"method": "square", "values": [{"key": "input", "ref": "$x"}], "as": "$sq"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$sq"}], "digest": true}]}
  ]}

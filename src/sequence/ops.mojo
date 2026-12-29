@@ -433,6 +433,11 @@ def sub(a: Float32, b: Float32) -> Float32:
     return ftz(a - b)
 
 
+@always_inline
+def div(a: Float32, b: Float32) -> Float32:
+    return ftz(identical_div(a, b))
+
+
 comptime SUMSQ_STAGE = 64
 #: lane ag-pass5-gemm (PASS5_IDEAS idea 1 Part B, default on NVIDIA and
 #: AMD, since deleted): `gemm_dot` staged 64 terms a round instead of

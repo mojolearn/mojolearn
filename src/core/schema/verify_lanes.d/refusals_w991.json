@@ -94,7 +94,7 @@
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [12], "data": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 9.0, 9.0, 9.0, 9.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "resample.resample"}, {"key": "arguments", "kind": "str", "text": "{\"arrays\": {\"@input\": [0]}, \"stratify\": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1], \"replace\": false, \"n_samples\": 6, \"random_state\": 3}"}, {"key": "inputs", "ref": "$x"}], "also": {"$r": "field:outputs#0"}},
-             {"method": "sum", "values": [{"key": "x", "ref": "$r"}], "as": "$s"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$r"}], "as": "$s"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$s"}], "digest": true}]},
 
   {"lane": "identity.w991.cvar-weights-to-a-stress-test", "profile": "identity",

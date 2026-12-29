@@ -42,8 +42,9 @@ errors. The prediction intervals are sequence/forecast_interval.mojo's."""
 from std.memory import bitcast
 
 from sequence.nm import Objective, nelder_mead
-from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import ftz, identical_cos, identical_div, identical_log, identical_pow, identical_sin, identical_sqrt
+from sequence.ops import FP, Args, add, div, fma3, ld, mul, st, sub
+from checks.numerics import ftz, identical_cos, identical_log, identical_pow, identical_sin, identical_sqrt
+from core.nan_canon import nan_f32 as _nan
 
 comptime ERR_A = 0
 comptime ERR_M = 1
@@ -58,11 +59,6 @@ comptime TOL = Float32(1e-10)
 
 
 @always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
-
-
-@always_inline
 def _log(x: Float32) -> Float32:
     return ftz(identical_log(x))
 
@@ -70,11 +66,6 @@ def _log(x: Float32) -> Float32:
 @always_inline
 def _pos_inf() -> Float32:
     return bitcast[DType.float32](UInt32(0x7F800000))
-
-
-@always_inline
-def _nan() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline

@@ -13,8 +13,9 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from std.math import sqrt
 from core.cast_in import CAST_KIND_SIGNED
+from core.same_ints import same_ints
 from x_cnn.graph_run import (
-    graph_run_same_shape, graph_run_csr_words, graph_run_check_edge_layout, graph_run_check_cache_dims,
+    graph_run_csr_words, graph_run_check_edge_layout, graph_run_check_cache_dims,
     graph_run_check_index_layout, graph_run_check_gemm, graph_run_check_graph_x, graph_run_check_x,
     graph_run_check_edge_weight, graph_run_check_bias, graph_run_check_gcn_weight, graph_run_check_root_weight,
     graph_run_check_linear_input, graph_run_check_linear_weights, graph_run_check_linear_gradient,
@@ -32,8 +33,8 @@ def _refuses(problem: Error, text: String) raises:
 
 def run_case(unit: Int) raises:
     if unit == 0:
-        require(graph_run_same_shape([2, 3], [2, 3]) and not graph_run_same_shape([2, 3], [3, 2])
-                and not graph_run_same_shape([2], [2, 1]), "same shape")
+        require(same_ints([2, 3], [2, 3]) and not same_ints([2, 3], [3, 2])
+                and not same_ints([2], [2, 1]), "same shape")
         require(graph_run_csr_words(4, 5) == 15, "CSR words")
     elif unit == 1:
         graph_run_check_edge_layout([2, 7])

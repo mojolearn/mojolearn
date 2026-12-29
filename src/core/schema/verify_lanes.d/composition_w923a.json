@@ -76,10 +76,10 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "pharmacometrics.npde"}, {"key": "arguments", "kind": "str", "text": "{\"observed\": {\"@input\": 0}, \"simulated\": {\"@input\": 1}, \"ids\": {\"@array\": [0, 1]}}"}, {"key": "inputs", "ref": "$zeros"}, {"key": "inputs", "ref": "$reps"}], "also": {"$npd": "field:outputs#1", "$pd": "field:outputs#3"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "parallel_training.ordered_sum_gradients"}, {"key": "arguments", "kind": "str", "text": "{\"parts\": [[{\"@input\": 0}], [{\"@input\": 1}], [{\"@input\": 2}]]}"}, {"key": "inputs", "ref": "$g0"}, {"key": "inputs", "ref": "$g1"}, {"key": "inputs", "ref": "$g2"}], "also": {"$sum": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "training.mlp_inference_sessions"}, {"key": "arguments", "kind": "str", "text": "{\"inputs\": {\"@input\": [0]}, \"weight1\": {\"@input\": 0}, \"bias1\": {\"@input\": 2}, \"weight2\": {\"@input\": 1}, \"bias2\": {\"@input\": 3}}"}, {"key": "inputs", "ref": "$one"}, {"key": "inputs", "ref": "$two"}, {"key": "inputs", "ref": "$b0"}, {"key": "inputs", "ref": "$b1"}], "also": {"$logit": "field:outputs#0"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$kpss"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$kpss1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$rhat"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$rhat1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$ratio"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$ratio1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$logit"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$logit1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$kpss"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$kpss1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$rhat"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$rhat1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$ratio"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$ratio1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$logit"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$logit1"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$edges"}, {"key": "tensors", "ref": "$kpss1"}, {"key": "tensors", "ref": "$rhat1"}, {"key": "tensors", "ref": "$least"}, {"key": "tensors", "ref": "$support"}, {"key": "tensors", "ref": "$ratio1"}, {"key": "tensors", "ref": "$npd"}, {"key": "tensors", "ref": "$pd"}, {"key": "tensors", "ref": "$sum"}, {"key": "tensors", "ref": "$logit1"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
@@ -96,8 +96,8 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "chem.maxmin_pick"}, {"key": "arguments", "kind": "str", "text": "{\"fingerprints\": {\"@input\": 0}, \"pick_size\": 3, \"first_picks\": [0], \"metric\": \"minmax\"}"}, {"key": "inputs", "ref": "$rows"}], "also": {"$picks": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "preprocessing.label_binarize"}, {"key": "arguments", "kind": "str", "text": "{\"y\": {\"@input\": 0}, \"classes\": {\"@array\": [0.0, 1.0]}}"}, {"key": "inputs", "ref": "$z"}], "also": {"$labels": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "adapters.medimage.one_hot"}, {"key": "arguments", "kind": "str", "text": "{\"labels\": {\"@input\": 0}, \"classes\": 2}"}, {"key": "inputs", "ref": "$labels"}], "also": {"$channels": "field:outputs#0"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$picks"}, {"key": "shape", "kind": "integers", "integers": [3]}], "as": "$picks1"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$channels"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$channels1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$picks"}, {"key": "shape", "kind": "integers", "integers": [3]}], "as": "$picks1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$channels"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$channels1"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$first"}, {"key": "tensors", "ref": "$pair"}, {"key": "tensors", "ref": "$third"}, {"key": "tensors", "ref": "$second"},{"key": "tensors", "ref": "$picks1"}, {"key": "tensors", "ref": "$channels1"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
@@ -110,7 +110,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "nn.init.calculate_gain"}, {"key": "arguments", "kind": "str", "text": "{\"nonlinearity\": \"relu\"}"}], "also": {"$gain": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "training.accumulation_is_aligned"}, {"key": "arguments", "kind": "str", "text": "{\"tokens\": 4096, \"accumulation_steps\": 2}"}]},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "ran"]}], "digest": true},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$gain"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$gain1"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$gain"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$gain1"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$first"}, {"key": "tensors", "ref": "$gain1"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
  ]}

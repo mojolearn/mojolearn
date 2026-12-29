@@ -226,7 +226,8 @@ from core.label_values import label_values_group
 from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
 from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
 # Pipeline.fit's stepname__keyword (`_step_fit_words`)
-from core.member_fit_keyword import member_hands_keywords, member_pipe_value_words, member_same_path, StepKeyword
+from core.member_fit_keyword import member_hands_keywords, member_pipe_value_words, StepKeyword
+from core.same_ints import same_ints
 from core.meta_words import MetaStepWeights, STEP_TAKES_OPTIONS, meta_steps_words, meta_steps_wide
 from core.member_fit_handed import MemberFitViews, VIEWS_LABELS, VIEWS_WORDS
 from core.host_parallel import host_parallelize
@@ -1055,7 +1056,7 @@ def _step_fit_words(record: MemberSchemaRecord, keys: List[String], values: List
         var own_values = List[SchemaValue]()
         for j in range(i, len(others)):  # small-loop(those of the same step)
             # (a selector's own keyword and one it hands to its estimator are read by two fits' views)
-            if not member_same_path(others[i].path, others[j].path) or others[i].selector != others[j].selector:
+            if not same_ints(others[i].path, others[j].path) or others[i].selector != others[j].selector:
                 continue
             packed[j] = True
             own_keys.append(others[j].key.copy())
@@ -5245,9 +5246,9 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
 
 def member_host_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int) raises -> Bool:
     """The transform of a DENSE X that answers a CSR matrix as a RESULT, as scikit-learn's does:
-    RandomTreesEmbedding, OneHotEncoder, SplineTransformer, LabelBinarizer and MultiLabelBinarizer made with
-    sparse_output=True (LabelEncoder is the binarizers' kind too and has no such value), MissingIndicator made with
-    sparse=True (SimpleImputer is its kind too and has no such value); a Pipeline whose last step
+    RandomTreesEmbedding and OneHotEncoder but where sparse_output=False, SplineTransformer, LabelBinarizer and
+    MultiLabelBinarizer made with sparse_output=True (LabelEncoder is the binarizers' kind too and has no such value),
+    MissingIndicator made with sparse=True (SimpleImputer is its kind too and has no such value); a Pipeline whose last step
     answers one, a FeatureUnion with an entry that does, a ColumnTransformer whose fit found its output sparser than
     sparse_threshold (`plan.answers_sparse`, then the fitted state's own answer: one OUTPUTS ask). Three compares for an
     estimator of another family, three more for another preprocessing class."""
@@ -5259,7 +5260,9 @@ def member_host_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operatio
             record.kind == PREP_KIND_ONEHOT or record.kind == PREP_KIND_SPLINE or record.kind == PREP_KIND_LABEL
             or record.kind == PREP_KIND_IMPUTER)):
         return False
-    return _sparse_output_asked(record)
+    # (what sparse_output is when it is not given, scikit-learn's: True for the one-hot encoder and the trees' embedding)
+    return _sparse_output_asked(record, record.named() and (
+        plan.family == MEMBER_FAMILY_EXTRA_TREES or record.kind == PREP_KIND_ONEHOT))
 
 
 def member_host_csr_possible(plan: MemberPlan, record: MemberSchemaRecord, operation: Int) raises -> Bool:
@@ -5388,13 +5391,14 @@ def _csr_form(mut result: List[ResultArray]):
     result.append(ResultArray(String(RESULT_FORM_FIELD), MEMBER_I64, 0, 1, 0, word^))
 
 
-def _sparse_output_asked(record: MemberSchemaRecord) -> Bool:
+def _sparse_output_asked(record: MemberSchemaRecord, otherwise: Bool) -> Bool:
     """(lane w520-s4a) The state's `sparse_output` named value is True: its transform and fit_transform answer the CSR
-    result; so does MissingIndicator's `sparse` value True (its other word, 'auto', is the form of X, dense here). A loop
-    over the state's few named values, only for the classes `member_host_csr_asked` names."""
+    result; so does MissingIndicator's `sparse` value True (its other word, 'auto', is the form of X, dense here).
+    `otherwise`: the class's default, where the value was not given. A loop over the state's few named values, only for
+    the classes `member_host_csr_asked` names."""
     for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
         if record.keys[k] == "sparse_output":
             return _truthy(record.values[k])
         if record.keys[k] == "sparse" and record.values[k].kind == SCHEMA_VALUE_BOOL:
             return record.values[k].number != 0.0
-    return False
+    return otherwise

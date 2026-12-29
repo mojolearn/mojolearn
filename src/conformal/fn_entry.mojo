@@ -68,7 +68,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import dw
 from conformal.common import F64P, CONFORMAL_MAX_ROWS, tasks_for, first_bad_code, first_not_positive
-from conformal.door_run import conf_level_outside
+from conformal.door_run import conf_level_outside, conf_same as _same
 from conformal.cross import METHOD_BASE
 from conformal.classify import CLASS_LAC, LAST_RANDOMIZED
 from conformal.request import (
@@ -224,13 +224,6 @@ def _mat(q: WP, k: Int, who: String, name: String) raises:
     if q[unsafe_offset=_I_ROWS + k] >= CONFORMAL_MAX_ROWS or q[unsafe_offset=_I_COLS + k] < 1:
         raise Error("ValueError: " + who + ": " + name + " must have between 1 and 2**31 - 1 rows and at least one"
                     + " column")
-
-
-def _same(got: Int, n: Int, who: String, name: String, other: String) raises:
-    """`conf_same`."""
-    if got != n:
-        raise Error("ValueError: " + who + ": " + name + " has " + String(got) + " rows for " + String(n) + " in "
-                    + other)
 
 
 def _levels(a: WP, q: WP, who: String) raises -> Int:

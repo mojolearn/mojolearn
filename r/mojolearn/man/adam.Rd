@@ -5,7 +5,8 @@
 \description{Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it. A step with max_norm, which clips the gradients in place, takes float32 gradients. The estimator Adam of the mojolearn core.}
 \usage{
 adam(params = NULL, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0,
-    amsgrad = FALSE, ..., maximize = FALSE, decoupled_weight_decay = FALSE,
+    amsgrad = FALSE, ..., foreach = NULL, maximize = FALSE, capturable = FALSE,
+    differentiable = FALSE, fused = NULL, decoupled_weight_decay = FALSE,
     accumulation_steps = 1, resident = NULL, numeric_mode = NULL, device = NULL,
     module = NULL, groups = NULL)
 }
@@ -16,7 +17,11 @@ adam(params = NULL, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay
 \item{eps}{Added to sqrt(v) (default 1e-08).}
 \item{weight_decay}{L2 penalty, added to the gradient (default 0.0).}
 \item{amsgrad}{Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)): one more float32 of state for each parameter value, max_exp_avg_sq in state_dict (default FALSE).}
+\item{foreach}{Must be None: the step's launches are this library's own choice (one step body); True or False is refused (default NULL).}
 \item{maximize}{Maximize the objective (default FALSE).}
+\item{capturable}{Must be False: nothing here is captured as a CUDA graph (default FALSE).}
+\item{differentiable}{Must be False: the update is not recorded for autograd (default FALSE).}
+\item{fused}{Must be None: the step's launches are this library's own choice (one step body); True or False is refused (default NULL).}
 \item{decoupled_weight_decay}{Decay the weights directly (multiplied by 1 - lr * weight_decay before the update) instead of adding weight_decay times the weights to the gradient: AdamW's rule, as torch.optim.Adam(decoupled_weight_decay=True) (default FALSE).}
 \item{accumulation_steps}{A power of two >= 1 (default 1).}
 \item{resident}{Keep the state on the device (None or True) (default NULL).}

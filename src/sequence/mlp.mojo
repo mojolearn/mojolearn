@@ -17,12 +17,12 @@ adaptive division by 5. Shuffling is ours: a splitmix64 Fisher-Yates per
 epoch on the host (the reference's is numpy's RandomState, which is not
 restated).
 """
-from sequence.ops import FP, Args, add, fma3, gemm_dot, ld, mul, op_bias, op_colsum, op_gemm, st, sub, sumsq_fold
+from sequence.ops import FP, Args, add, div, fma3, gemm_dot, ld, mul, op_bias, op_colsum, op_gemm, st, sub, sumsq_fold
 from sequence.act_values import (
     ACT_IDENTITY, ACT_LOGISTIC, ACT_TANH, ACT_RELU, ACT_SOFTMAX,
     op_act, op_act_bwd, act_value, act_bwd_value,
 )
-from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_sigmoid, identical_tanh
+from checks.numerics import ftz, identical_exp, identical_log, identical_sigmoid, identical_tanh
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.adafactor import AF_NORM_BLOCK, af_fold_parts
 from autograd.ops import ag_fold_block
@@ -103,11 +103,6 @@ comptime LOSS_LOG = 2
 #: are never a follower of a GEMM: sequence/mlp_fit.mojo `_act_launch`), so no GEMM epilogue holds an exponential.
 comptime LOSS_POISSON = 3
 comptime ACT_EXP = 5
-
-
-@always_inline
-def div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
 
 
 # ------------------------------------------------------------------ the loss block

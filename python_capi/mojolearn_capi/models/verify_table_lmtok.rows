@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table lmtok 565258327405750251 1ecf5a22d20e09fdcb1b77542ffa60f03ba74e2fae582bcf2c84b395e1ab3451
+MOJOLEARN-VERIFY-DATA 2 table lmtok 1140651480602147407 0a288fd27ebe7a6643e3bf1acd09546fe5c931b776d4637e0c7f1db28607da5d
 unit 5
 lmtok
 layout 10
 1571747343
 lanes 2
-68
+69
 reach 1624
 BpeTokenizer
 BpeTokenizer.from_files
@@ -751,6 +751,9 @@ i1571747343;s59:identity.cov.text_features.hashing-vectorizer.fit-transformi0;s0
 row 714
 0
 i1571747343;s45:identity.cov.text_features.feature-hasher.fiti0;s0:i0;i0;i0;i12;t8515;i13;s0:i7;t5335;i8;i0;i10;i22;s3:fit.i22;s9:transformi2;s5:raw_Xi3;i3;t8532;i8;i1;.i23;i1;i45;s6:indptri46;i1;i47;i3;i44;d0;i44;d3;i44;d5;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t5451;i46;i1;i47;i5;i44;d2;i44;d3;i44;d9;i44;d3;i44;d4;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s4:datai46;i1;i47;i5;i44;d-4;i44;d-1;i44;d2;i44;d-2;i44;d-5;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s4:datai46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t5451;i46;i16;i47;i0;i48;d0;i49;s0:i50;i2;i51;i-1;i45;s6:indptri46;i16;i47;i0;i48;d0;i49;s0:i50;i3;i51;i-1;i45;s5:shapei46;i16;i47;i0;i48;d0;i49;s0:i50;i3;i51;i-1;i53;i-1;i53;i-1;i53;i-1;i53;i1;i53;i1;i53;i1;i53;i1;.
+row 703
+0
+i1571747343;s44:identity.w1104a.feature-hasher.fit-transformi0;s0:i0;i0;i0;i12;t8515;i13;s0:i7;t5335;i8;i0;i10;i22;s13:fit_transformi2;s1:Xi3;i3;t8532;i8;i1;.i23;i0;i45;s6:indptri46;i1;i47;i3;i44;d0;i44;d3;i44;d5;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t5451;i46;i1;i47;i5;i44;d2;i44;d3;i44;d9;i44;d3;i44;d4;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s4:datai46;i1;i47;i5;i44;d-4;i44;d-1;i44;d2;i44;d-2;i44;d-5;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s4:datai46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t5451;i46;i16;i47;i0;i48;d0;i49;s0:i50;i2;i51;i-1;i45;s6:indptri46;i16;i47;i0;i48;d0;i49;s0:i50;i3;i51;i-1;i45;s5:shapei46;i16;i47;i0;i48;d0;i49;s0:i50;i3;i51;i-1;i53;i-1;i53;i-1;i53;i-1;i53;i0;i53;i0;i53;i0;i53;i0;.
 row 1241
 0
 i1571747343;s52:identity.cov.text_features.dict-vectorizer.transformi0;s0:i0;i0;i0;i12;t8595;i13;s0:i22;s3:fiti2;s1:Xi3;i3;t8613;.i22;s9:transformi2;s1:Xi3;i3;t8613;i8;i1;.i22;s21:get_feature_names_out.i22;s17:inverse_transformi7;s1:Xi1;i2;i2;i3;i1;i1;t8963;.i22;s8:restricti7;s1:Xi4;i2;i1;i3;i1;i0;h3:010001.i22;s21:get_feature_names_out.i23;i1;i45;s6:indptri46;i1;i47;i3;i44;d0;i44;d2;i44;d4;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t5451;i46;i1;i47;i4;i44;d0;i44;d2;i44;d1;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s4:datai46;i1;i47;i4;i44;d2;i44;d1;i44;d1;i44;d3;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:shapei46;i16;i47;i0;i48;d0;i49;s0:i50;i3;i51;i-1;i45;s4:datai46;i16;i47;i0;i48;d0;i49;s0:i50;i4;i51;i-1;i45;t5938;i46;i16;i47;i0;i48;d0;i49;s0:i50;i3;i51;i-1;i45;s4:datai46;i16;i47;i0;i48;d0;i49;s0:i50;i4;i51;i-1;i45;t5938;i46;i16;i47;i0;i48;d0;i49;s0:i50;i3;i51;i-1;i45;s6:valuesi46;i16;i47;i0;i48;d0;i49;s0:i50;i1;i51;i-1;i45;s6:valuesi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:countsi46;i16;i47;i0;i48;d0;i49;s0:i50;i3;i51;i-1;i45;s4:datai46;i16;i47;i0;i48;d0;i49;s0:i50;i4;i51;i-1;i45;t5938;i46;i16;i47;i0;i48;d0;i49;s0:i50;i3;i51;i-1;i53;i-1;i53;i-1;i53;i-1;i53;i1;i53;i2;i53;i2;i53;i3;i53;i3;i53;i3;i53;i3;i53;i3;i53;i5;i53;i5;.

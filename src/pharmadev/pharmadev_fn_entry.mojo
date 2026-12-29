@@ -37,7 +37,8 @@ THE REQUEST (descriptor; all words borrowed for the call):
 CARE: once per call: the door's grouping pass (parallel), the door's fills (parallel; an array given in the entry's
 dtype is read in place: no copy), one table call, the RESULT's fields allocated once at their real size and filled by
 the body or the door's parallel packs. Nothing per record here beyond the door's work. State: none."""
-from std.memory import unsafe_memcpy, bitcast
+from std.memory import unsafe_memcpy
+from core.nan_canon import nan_f32 as _nan32  # an absent per-subject value
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
@@ -95,12 +96,6 @@ comptime _F_X3 = 3
 comptime _F_X4 = 4
 comptime _F_X5 = 5
 comptime _F_X6 = 6
-
-
-@always_inline
-def _nan32() -> Float32:
-    """The quiet NaN word of an absent per-subject value (the door's `_nan32`)."""
-    return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @fieldwise_init

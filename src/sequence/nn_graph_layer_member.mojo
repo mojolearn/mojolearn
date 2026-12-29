@@ -73,6 +73,7 @@ from core.entry_table import EntryRef
 from core.result_array import ResultArray
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from core.host_bytes_equal import host_bytes_equal
+from core.same_ints import same_ints
 from core.hotpath_impl_rows import uniform_init_f32, normal_init_f32
 from core.hotpath_impl import cast_elements
 from training.training_embedding_inputs import embedding_cast_refusal
@@ -1679,19 +1680,10 @@ def _moe_expected(slot: NnGraphSlot, index: Int) -> List[Int]:
     return [slot.m_e, slot.m_d, slot.m_f]
 
 
-def _same_dims(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for k in range(len(a)):  # small-loop(rank)
-        if a[k] != b[k]:
-            return False
-    return True
-
-
 def _moe_shapes_ok(slot: NnGraphSlot) -> Bool:
     """`_check`'s shape test of the three held weights against the block (once per assignment)."""
-    return (_same_dims(slot.r_dims, _moe_expected(slot, 0)) and _same_dims(slot.gu_dims, _moe_expected(slot, 1))
-            and _same_dims(slot.dn_dims, _moe_expected(slot, 2)))
+    return (same_ints(slot.r_dims, _moe_expected(slot, 0)) and same_ints(slot.gu_dims, _moe_expected(slot, 1))
+            and same_ints(slot.dn_dims, _moe_expected(slot, 2)))
 
 
 def _moe_check(slot: _SlotP) raises:
@@ -1836,7 +1828,7 @@ def _moe_take(slot: _SlotP, call: _CallP, i: Int, index: Int, name: String, mut 
     var a = nn_array(call, i)
     var scratch = List[Float32]()
     var address = nn_real_to_f32(a, scratch, "sequence layer input", False)
-    if check and not _same_dims(a.dims, _moe_expected(slot[], index)):
+    if check and not same_ints(a.dims, _moe_expected(slot[], index)):
         raise Error("ValueError: MoEBlock: " + name + " has the wrong shape")
     pending = List[Float32](length=max(a.count, 1), fill=0)
     if a.count > 0:
@@ -2380,7 +2372,7 @@ def _count_of(dims: List[Int]) -> Int:
 def _session_read_on[E: Exec & Movable & Deinitable](sess: Int, h: Int, dims: List[Int], dst: Int,
                                                      refusal: String) raises:
     var s = session_at[E](sess)
-    if not _same_dims(session_tensor_dims[E](s, h), dims):
+    if not same_ints(session_tensor_dims[E](s, h), dims):
         raise Error("ValueError: " + refusal)
     var n = _count_of(dims)
     var src = session_tensor_words[E](s, h, n, "the tensor")
@@ -2497,12 +2489,12 @@ def _embedding_backward_tensor_on[E: Exec & Movable & Deinitable](
     var d = slot[].e_d
     var n = v * d
     var s = session_at[E](sess)
-    if not _same_dims(session_tensor_dims[E](s, dy_id), expected):
+    if not same_ints(session_tensor_dims[E](s, dy_id), expected):
         raise Error("ValueError: Embedding dy must have ids.shape + (D,) on this layer's binding")
     var dy = session_tensor_words[E](s, dy_id, t * d, "dy")
     var carry = 0
     if grad_id != 0:
-        if not _same_dims(session_tensor_dims[E](s, grad_id), [v, d]):
+        if not same_ints(session_tensor_dims[E](s, grad_id), [v, d]):
             raise Error("ValueError: Embedding grad must have (V, D) on this layer's binding")
         carry = session_tensor_words[E](s, grad_id, n, "grad")
     var ga = nn_array(call, 2)
@@ -2765,7 +2757,7 @@ def _moe_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: 
     var dy = 0
     var temp = 0
     if dy_id != 0:
-        if not _same_dims(session_tensor_dims[E](s, dy_id), dims):
+        if not same_ints(session_tensor_dims[E](s, dy_id), dims):
             raise Error("ValueError: MoEBlock: dy must have x's shape")
         dy = session_tensor_words[E](s, dy_id, count, "dy")
     else:
@@ -2773,7 +2765,7 @@ def _moe_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: 
         var da = nn_array(call, 0)
         if not da.given():
             raise Error("TypeError: backward() missing required argument: 'dy'")
-        if not _same_dims(da.dims, dims):
+        if not same_ints(da.dims, dims):
             raise Error("ValueError: MoEBlock: dy must have x's shape")
         var addr = nn_real_to_f32(da, slot[].dy_scratch, "sequence layer input", True)
         temp = session_tensor_upload[E](s, addr, dims)

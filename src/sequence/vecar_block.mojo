@@ -29,19 +29,14 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.numerics import ftz, identical_div, identical_sqrt
-from sequence.ops import FP, fma3, ld, mul, st, sub
+from checks.numerics import ftz, identical_sqrt
+from sequence.ops import FP, div as _div, fma3, ld, mul, st, sub
 from sequence.vecar import var_pivot_tolerance
 
 #: threadgroup words either kernel stages (16 KB)
 comptime VAR_SMEM = 4096
 #: threads of the one group
 comptime VAR_TPB = 128
-
-
-@always_inline
-def _div(a: Float32, b: Float32) -> Float32:
-    return ftz(identical_div(a, b))
 
 
 def var_chol_block_kernel(G: FP, Bm: FP, status: FP, m_in: Int32, K_in: Int32):

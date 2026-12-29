@@ -5,22 +5,28 @@
 \description{A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). The estimator RandomSurvivalForest of the mojolearn core.}
 \usage{
 random_survival_forest(n_estimators = 100, ..., max_depth = NULL, min_samples_split = 6,
-    min_samples_leaf = 3, max_features = "sqrt", bootstrap = TRUE, oob_score = FALSE,
-    max_samples = NULL, random_state = NULL, n_bins = 128, max_leaf_nodes = NULL,
-    min_impurity_decrease = 0.0, device = NULL)
+    min_samples_leaf = 3, min_weight_fraction_leaf = 0.0, max_features = "sqrt",
+    max_leaf_nodes = NULL, bootstrap = TRUE, oob_score = FALSE, n_jobs = NULL,
+    random_state = NULL, verbose = 0, warm_start = FALSE, max_samples = NULL,
+    low_memory = FALSE, n_bins = 128, min_impurity_decrease = 0.0, device = NULL)
 }
 \arguments{
 \item{n_estimators}{The number of trees (1 to 100000, checked by the member) (default 100).}
 \item{max_depth}{The deepest a tree grows; None is unlimited (default NULL).}
 \item{min_samples_split}{The fewest samples a node needs to be split (default 6).}
 \item{min_samples_leaf}{The fewest samples each child of a split must hold (default 3).}
+\item{min_weight_fraction_leaf}{Must be 0.0: the samples carry no weights; `min_samples_leaf` bounds a leaf's size (default 0.0).}
 \item{max_features}{The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None) (default "sqrt").}
+\item{max_leaf_nodes}{The most leaves a tree grows; None is unlimited (default NULL).}
 \item{bootstrap}{Grow each tree on a bootstrap sample (default TRUE).}
 \item{oob_score}{Compute the out-of-bag estimate during `fit`: `oob_prediction_` (each sample's risk score averaged over the trees whose bootstrap sample left it out) and `oob_score_` (Harrell's concordance index of those predictions with the training data). Requires `bootstrap=True` (default FALSE).}
-\item{max_samples}{The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None) (default NULL).}
+\item{n_jobs}{Accepted for scikit-survival compatibility; the trees are always grown in parallel and the answer does not depend on it (default NULL).}
 \item{random_state}{The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{verbose}{Accepted for scikit-survival compatibility; nothing is printed (default 0).}
+\item{warm_start}{Must be False: every fit grows the whole forest anew (default FALSE).}
+\item{max_samples}{The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None) (default NULL).}
+\item{low_memory}{Must be False: each leaf keeps its curve (default FALSE).}
 \item{n_bins}{The most candidate thresholds per feature (its quantiles) (default 128).}
-\item{max_leaf_nodes}{The most leaves a tree grows; None is unlimited (default NULL).}
 \item{min_impurity_decrease}{A split is made only when its log-rank statistic exceeds this value (default 0.0).}
 \item{device}{Where the computation runs. None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

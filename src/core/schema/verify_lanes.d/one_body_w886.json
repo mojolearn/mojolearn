@@ -8,7 +8,7 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.7, -0.3, 1.1, 0.9]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$g"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.expon.logcdf"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$y": "field:outputs#0"}},
              {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$g"}], "as": "$p"},
-             {"method": "sum", "values": [{"key": "x", "ref": "$p"}], "as": "$loss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$g"}], "digest": true}]},
 
@@ -20,7 +20,7 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.7, -0.3, 1.1, 0.9]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$g"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.planck.logpmf"}, {"key": "arguments", "kind": "str", "text": "{\"k\": {\"@input\": 1}, \"lambda_\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$k"}], "also": {"$y": "field:outputs#0"}},
              {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$g"}], "as": "$p"},
-             {"method": "sum", "values": [{"key": "x", "ref": "$p"}], "as": "$loss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$g"}], "digest": true}]},
 
@@ -32,7 +32,7 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.7, -0.3, 1.1, 0.9]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$g"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.logistic.cdf"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$y": "field:outputs#0"}},
              {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$g"}], "as": "$p"},
-             {"method": "sum", "values": [{"key": "x", "ref": "$p"}], "as": "$loss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$g"}], "digest": true}]},
 
@@ -44,7 +44,7 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.7, -0.3, 1.1, 0.9]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$g"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.tukeylambda.cdf"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"lam\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$k"}], "also": {"$y": "field:outputs#0"}},
              {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$g"}], "as": "$p"},
-             {"method": "sum", "values": [{"key": "x", "ref": "$p"}], "as": "$loss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$g"}], "digest": true}]}
  ]}

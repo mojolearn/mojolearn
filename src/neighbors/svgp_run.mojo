@@ -12,7 +12,7 @@ module. The operations, their words and their order are the public method's
 (the requests are neighbors/neighbors_graph_run.mojo's).
 """
 from neighbors.neighbors_native_driver import XnDriver
-from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_i32
+from neighbors.xn_request_run import xn_f32_at as _f32_at, xn_i32_at as _i32_at, xn_request_run, xn_scratch_f32, xn_scratch_i32
 from neighbors.neighbors_graph_run import (
     xn_svgp_even_rows, xn_take_rows_request, xn_svgp_fit_request, xn_svgp_fit_decode, xn_svgp_predict_request,
     xn_kernel_rbf_request, xn_unary_scale_request, xn_unary_shift_request, xn_matmul_request, xn_svgp_var_request,
@@ -24,14 +24,6 @@ from neighbors.neighbors_graph_run import (
 comptime SVGP_VARIANCE_NONE = 0
 comptime SVGP_VARIANCE_LATENT = 1
 comptime SVGP_VARIANCE_NOISY = 2
-
-
-def _f32_at(values: List[Float32]) -> Int:
-    return Int(values.unsafe_ptr())
-
-
-def _i32_at(values: List[Int32]) -> Int:
-    return Int(values.unsafe_ptr())
 
 
 @fieldwise_init

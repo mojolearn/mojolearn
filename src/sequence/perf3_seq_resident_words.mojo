@@ -14,9 +14,8 @@ and leaves one marker word `SEQ_RESIDENT_ON_EXEC` in place of the three. A
 host executor ignores the three words. Host-only code: no GPU import here,
 so the CPU dispatch and the bindings can import it.
 """
-from std.atomic import Atomic, Ordering
 from sequence.records_death_ring import records_dead_keys_since
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 #: the marker left by the device dispatch: params is already this
 #: executor's device memory, read-only; no allocation, no upload.
@@ -95,18 +94,12 @@ comptime _SEQ_DEAD_OWNERS = SharedSlot[_SeqDeadOwners, "MojolearnXSequenceReside
 
 def _dead_lock(dead: Pointer[_SeqDeadOwners, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](dead[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the queue's lock word (held for one list step only)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
+    shared_slot_lock(word)  # (held for one list step only)
 
 
 def _dead_unlock(dead: Pointer[_SeqDeadOwners, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](dead[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+    shared_slot_unlock(word)
 
 
 def _dead() raises -> Pointer[_SeqDeadOwners, MutAnyOrigin]:

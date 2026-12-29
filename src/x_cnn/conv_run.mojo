@@ -15,6 +15,7 @@ the fields back.
 from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
+from core.same_ints import same_ints
 from x_cnn.xcnn_entry_table import (
     XC_PAD2D_FORWARD, XC_PAD2D_BACKWARD, XC_PAD2D_M, XC_CONV2D_FORWARD, XC_CONV2D_FORWARD_M,
     XC_CONV2D_BACKWARD, XC_CONV2D_BACKWARD_M, XC_CHAN_COPY_M, XC_MAP2_M, XC_RELU_FORWARD, XC_RELU_BACKWARD, XC_ADD,
@@ -111,15 +112,6 @@ def conv_run_bound(fan: Int) -> Float64:
 
 # ---------------------------------------------------------------- shape and launch words
 
-def conv_run_same_shape(left: List[Int], right: List[Int]) -> Bool:
-    if len(left) != len(right):
-        return False
-    for i in range(len(left)):  # small-loop(tensor rank)
-        if left[i] != right[i]:
-            return False
-    return True
-
-
 def conv_run_words(g: ConvGeom, shape: List[Int]) -> List[Int]:
     """`Conv2d._params(shape)` as native words: one group's conv over the
     (padded) input (the launch block before `conv_params` fills OH, OW)."""
@@ -151,12 +143,12 @@ def conv_run_check_channels(c: Int, inc: Int) raises:
 
 
 def conv_run_check_grad(given: List[Int], expected: List[Int]) raises:
-    if not conv_run_same_shape(given, expected):
+    if not same_ints(given, expected):
         raise Error("mojolearn: grad_out shape differs from the convolution output shape")
 
 
 def conv_run_check_weight(ws: List[Int], outc: Int, cg: Int, k: List[Int]) raises:
-    if not conv_run_same_shape(ws, [outc, cg, k[0], k[1]]):
+    if not same_ints(ws, [outc, cg, k[0], k[1]]):
         raise Error("mojolearn: weight_ shape differs from configured convolution")
 
 
@@ -225,12 +217,12 @@ def conv_run_three(shape: List[Int]) -> List[Int]:
 
 
 def conv_run_check_relu(shape: List[Int], grad: List[Int]) raises:
-    if not conv_run_same_shape(shape, grad):
+    if not same_ints(shape, grad):
         raise Error("ReLU gradient shape differs from its input")
 
 
 def conv_run_check_block_grad(given: List[Int], expected: List[Int]) raises:
-    if not conv_run_same_shape(given, expected):
+    if not same_ints(given, expected):
         raise Error("mojolearn: BasicBlock grad_out shape differs from forward output")
 
 

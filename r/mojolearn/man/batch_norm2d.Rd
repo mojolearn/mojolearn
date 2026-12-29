@@ -5,8 +5,8 @@
 \description{Batch normalization layer, as PyTorch's nn.BatchNorm2d. The estimator BatchNorm2d of the mojolearn core.}
 \usage{
 batch_norm2d(num_features, eps = 1e-05, momentum = 0.1, affine = TRUE,
-    track_running_stats = TRUE, ..., input_shape = NULL, numeric_mode = NULL,
-    device = NULL)
+    track_running_stats = TRUE, ..., device = NULL, dtype = NULL, bias = TRUE,
+    input_shape = NULL, numeric_mode = NULL)
 }
 \arguments{
 \item{num_features}{Channels (required).}
@@ -14,9 +14,11 @@ batch_norm2d(num_features, eps = 1e-05, momentum = 0.1, affine = TRUE,
 \item{momentum}{Weight of the batch in the running statistics; None is the cumulative average (default 0.1).}
 \item{affine}{Learn a scale and a shift per channel (default TRUE).}
 \item{track_running_stats}{Keep running statistics for eval mode (default TRUE).}
+\item{device}{Where the computation runs; None uses this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the layer's arrays are float32 (default NULL).}
+\item{bias}{Must be True: affine decides on the scale and the shift together (default TRUE).}
 \item{input_shape}{(C, H, W) of the rows transform takes (default NULL).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
-\item{device}{Where the computation runs; None uses this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

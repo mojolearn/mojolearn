@@ -6,7 +6,7 @@
 \usage{
 embedding(num_embeddings, embedding_dim, padding_idx = NULL, max_norm = NULL,
     norm_type = 2.0, scale_grad_by_freq = FALSE, sparse = FALSE, weight = NULL,
-    plan = "auto", ..., numeric_mode = NULL, device = NULL)
+    plan = "auto", ..., device = NULL, dtype = NULL, numeric_mode = NULL)
 }
 \arguments{
 \item{num_embeddings}{Number of rows V; at least 1 (required).}
@@ -18,8 +18,9 @@ embedding(num_embeddings, embedding_dim, padding_idx = NULL, max_norm = NULL,
 \item{sparse}{torch.nn.Embedding's sparse. The gradient `backward` returns holds the same values with True as with False, as the dense (V, d) array: the rows no id names are zero, so SGD without momentum or weight decay and Adagrad without weight decay leave those rows as they are, which is the update PyTorch makes from the sparse form. The layer keeps the value and saves it (default FALSE).}
 \item{weight}{The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) and zeroes the padding_idx row, as torch.nn.Embedding does: the layers of a program draw in turn from one fixed sequence, so two tables of one shape differ, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed or a table moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a table where that matters (default NULL).}
 \item{plan}{How the backward groups the positions of each row; both plans give the same bits (default "auto").}
-\item{numeric_mode}{Numeric mode. None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{dtype}{Must be None: the table is float32 (default NULL).}
+\item{numeric_mode}{Numeric mode. None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

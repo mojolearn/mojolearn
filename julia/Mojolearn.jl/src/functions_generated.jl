@@ -5420,47 +5420,47 @@ cross_entropy(input, target; weight = nothing, size_average = Mojolearn._UNSET, 
 export cross_entropy
 
 """
-    layer_norm_forward(x; normalized_shape, weight, bias, eps, numeric_mode, device, kwargs...)
+    layer_norm_forward(input; normalized_shape, weight, bias, eps, numeric_mode, device, kwargs...)
 
 Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.
 
-- `x`: an array (F32). float32 input.
+- `input`: an array (F32). float32 input.
 - `weight`: an array (F32), optional. Elementwise scale of normalized_shape's size, or None.
 - `bias`: an array (F32), optional. Elementwise shift of normalized_shape's size, or None.
-- `normalized_shape` (default `nothing`): Trailing shape to normalize over; None is x's last dimension.
+- `normalized_shape` (default `nothing`): Trailing shape to normalize over; None is input's last dimension.
 - `eps` (default `1e-05`): Added to the variance inside the square root.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (y).
 
-- returns `y`: Normalized output, float32, the shape of x.
+- returns `y`: Normalized output, float32, the shape of input.
 """
-layer_norm_forward(x; normalized_shape = Mojolearn._UNSET, weight = nothing, bias = nothing, eps = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_layer_norm_forward, (x = x, weight = weight, bias = bias), (normalized_shape = normalized_shape, eps = eps, numeric_mode = numeric_mode, device = device), kwargs)
+layer_norm_forward(input; normalized_shape = Mojolearn._UNSET, weight = nothing, bias = nothing, eps = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_layer_norm_forward, (input = input, weight = weight, bias = bias), (normalized_shape = normalized_shape, eps = eps, numeric_mode = numeric_mode, device = device), kwargs)
 
 export layer_norm_forward
 
 """
-    layer_norm_backward(dy, x; normalized_shape, weight, bias, eps, numeric_mode, device, kwargs...)
+    layer_norm_backward(dy, input; normalized_shape, weight, bias, eps, numeric_mode, device, kwargs...)
 
 Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.
 
-- `dy`: an array (F32). Gradient of the output, the shape of x.
-- `x`: an array (F32). The forward input.
+- `dy`: an array (F32). Gradient of the output, the shape of input.
+- `input`: an array (F32). The forward input.
 - `weight`: an array (F32), optional. The forward's scale, or None.
 - `bias`: an array (F32), optional. The forward's shift, or None.
-- `normalized_shape` (default `nothing`): Trailing shape normalized over; None is x's last dimension.
+- `normalized_shape` (default `nothing`): Trailing shape normalized over; None is input's last dimension.
 - `eps` (default `1e-05`): The forward's epsilon.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (dx, dweight, dbias).
 
-- returns `dx`: Gradient with respect to x.
+- returns `dx`: Gradient with respect to input.
 - returns `dweight`: Gradient with respect to weight; absent without a weight (Python's None).
 - returns `dbias`: Gradient with respect to bias; absent without a bias (Python's None).
 """
-layer_norm_backward(dy, x; normalized_shape = Mojolearn._UNSET, weight = nothing, bias = nothing, eps = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_layer_norm_backward, (dy = dy, x = x, weight = weight, bias = bias), (normalized_shape = normalized_shape, eps = eps, numeric_mode = numeric_mode, device = device), kwargs)
+layer_norm_backward(dy, input; normalized_shape = Mojolearn._UNSET, weight = nothing, bias = nothing, eps = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_layer_norm_backward, (dy = dy, input = input, weight = weight, bias = bias), (normalized_shape = normalized_shape, eps = eps, numeric_mode = numeric_mode, device = device), kwargs)
 
 export layer_norm_backward
 
@@ -6350,16 +6350,16 @@ const _OBJECTS = Dict{String,_ObjectRow}(
     "interpolate.make_lsq_spline" => _ObjectRow("interpolate.BSpline", _F_interpolate_make_lsq_spline, String["x", "y", "t", "w"], String["k", "axis", "check_finite", "method", "device"], String["t", "c", "k"], String["k"], String["axis", "device"], _ObjectRule[_ObjectRule("extrapolate", true, "", "")], ""),
     "interpolate.make_smoothing_spline" => _ObjectRow("interpolate.BSpline", _F_interpolate_make_smoothing_spline, String["x", "y", "w"], String["lam", "axis", "device"], String["t", "c", "k"], String["k"], String["axis", "device"], _ObjectRule[_ObjectRule("extrapolate", true, "", "")], ""),
     "interpolate.interp1d" => _ObjectRow("interpolate.interp1d", nothing, String[], String[], String[], String[], String["x", "y", "kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"], _ObjectRule[], ""),
-    "interpolate.RegularGridInterpolator" => _ObjectRow("interpolate.RegularGridInterpolator", nothing, String[], String[], String[], String[], String["points", "values", "method", "bounds_error", "fill_value", "device"], _ObjectRule[], ""),
+    "interpolate.RegularGridInterpolator" => _ObjectRow("interpolate.RegularGridInterpolator", nothing, String[], String[], String[], String[], String["points", "values", "method", "bounds_error", "fill_value", "solver", "solver_args", "device"], _ObjectRule[], ""),
     "interpolate.RBFInterpolator" => _ObjectRow("interpolate.RBFInterpolator", nothing, String[], String[], String[], String[], String["y", "d", "neighbors", "smoothing", "kernel", "epsilon", "degree", "smoothing_points", "device"], _ObjectRule[], ""),
-    "interpolate.NearestNDInterpolator" => _ObjectRow("interpolate.NearestNDInterpolator", nothing, String[], String[], String[], String[], String["x", "y", "rescale", "device"], _ObjectRule[], ""),
+    "interpolate.NearestNDInterpolator" => _ObjectRow("interpolate.NearestNDInterpolator", nothing, String[], String[], String[], String[], String["x", "y", "rescale", "tree_options", "device"], _ObjectRule[], ""),
     "interpolate.LinearNDInterpolator" => _ObjectRow("interpolate.LinearNDInterpolator", _F_interpolate_linear_nd_fit, String["points"], String["rescale", "device"], String["simplices", "neighbors"], String[], String["points", "values", "fill_value", "rescale", "device"], _ObjectRule[], ""),
     "interpolate.CloughTocher2DInterpolator" => _ObjectRow("interpolate.CloughTocher2DInterpolator", _F_interpolate_clough_tocher_2d_fit, String["points", "values"], String["tol", "maxiter", "rescale", "device"], String["simplices", "neighbors", "gradients"], String[], String["points", "values", "fill_value", "tol", "maxiter", "rescale", "device"], _ObjectRule[], ""),
     "interpolate.BarycentricInterpolator" => _ObjectRow("interpolate.BarycentricInterpolator", _F_interpolate_barycentric_weights, String["xi", "wi", "yi"], String["rng", "axis", "device"], String["wi"], String[], String["xi", "yi", "axis", "rng", "device"], _ObjectRule[], ""),
     "interpolate.KroghInterpolator" => _ObjectRow("interpolate.KroghInterpolator", nothing, String[], String[], String[], String[], String["xi", "yi", "axis", "device"], _ObjectRule[], ""),
-    "interpolate.UnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_univariate_spline_fit, String["x", "y", "w"], String["xb", "xe", "k", "s", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "device"], _ObjectRule[_ObjectRule("task", 1, "", "")], ""),
-    "interpolate.InterpolatedUnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_interpolated_univariate_spline_fit, String["x", "y", "w"], String["xb", "xe", "k", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "device"], _ObjectRule[_ObjectRule("task", 1, "", "")], ""),
-    "interpolate.LSQUnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_lsq_univariate_spline_fit, String["x", "y", "t", "w"], String["xb", "xe", "k", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "device"], _ObjectRule[_ObjectRule("task", -1, "", "")], ""),
+    "interpolate.UnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_univariate_spline_fit, String["x", "y", "w"], String["xb", "xe", "k", "s", "check_finite", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "check_finite", "device"], _ObjectRule[_ObjectRule("task", 1, "", "")], ""),
+    "interpolate.InterpolatedUnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_interpolated_univariate_spline_fit, String["x", "y", "w"], String["xb", "xe", "k", "check_finite", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "check_finite", "device"], _ObjectRule[_ObjectRule("task", 1, "", "")], ""),
+    "interpolate.LSQUnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_lsq_univariate_spline_fit, String["x", "y", "t", "w"], String["xb", "xe", "k", "check_finite", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "check_finite", "device"], _ObjectRule[_ObjectRule("task", -1, "", "")], ""),
     "metrics.DistanceMetric" => _ObjectRow("metrics.DistanceMetric", nothing, String[], String[], String[], String[], String["metric", "p", "w", "V", "VI", "device"], _ObjectRule[], ""),
     "optimize.BFGS" => _ObjectRow("optimize.BFGS", _F_optimize_bfgs_new, String[], String["exception_strategy", "min_curvature", "init_scale", "device"], String["matrix", "first", "approx", "strategy"], String["first", "approx"], String["exception_strategy", "min_curvature", "init_scale", "device"], _ObjectRule[], ""),
     "optimize.SR1" => _ObjectRow("optimize.SR1", _F_optimize_sr1_new, String[], String["min_denominator", "init_scale", "device"], String["matrix", "first", "approx", "strategy"], String["first", "approx"], String["min_denominator", "init_scale", "device"], _ObjectRule[], ""),
@@ -6543,13 +6543,13 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "__call__" => _ObjectMethod(_F_interpolate_interp1d_values, Pair{String,String}["x" => "xnew"], String["x"], String[], String["x", "y", "xnew"], String["kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "interpolate.RegularGridInterpolator" => Dict{String,_ObjectMethod}(
-        "__call__" => _ObjectMethod(_F_interpolate_interpn, Pair{String,String}["xi" => "xi", "method" => "method"], String["xi"], String["method"], String["points", "values", "xi"], String["method", "bounds_error", "fill_value", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "__call__" => _ObjectMethod(_F_interpolate_interpn, Pair{String,String}["xi" => "xi", "method" => "method"], String["xi"], String["method"], String["points", "values", "xi"], String["method", "bounds_error", "fill_value", "solver", "solver_args", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "interpolate.RBFInterpolator" => Dict{String,_ObjectMethod}(
         "__call__" => _ObjectMethod(_F_interpolate_rbf_interpolator, Pair{String,String}["x" => "x"], String["x"], String[], String["y", "d", "x", "smoothing_points"], String["neighbors", "smoothing", "kernel", "epsilon", "degree", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "interpolate.NearestNDInterpolator" => Dict{String,_ObjectMethod}(
-        "__call__" => _ObjectMethod(_F_interpolate_nearest_nd_interpolator, Pair{String,String}["xi" => "xi", "eps" => "eps", "p" => "p", "distance_upper_bound" => "distance_upper_bound", "workers" => "workers"], String["xi"], String[], String["x", "y", "xi"], String["rescale", "eps", "p", "distance_upper_bound", "workers", "device"], "", _ObjectRule[], true, String[], String[], String[], String[]),
+        "__call__" => _ObjectMethod(_F_interpolate_nearest_nd_interpolator, Pair{String,String}["xi" => "xi", "eps" => "eps", "p" => "p", "distance_upper_bound" => "distance_upper_bound", "workers" => "workers"], String["xi"], String[], String["x", "y", "xi"], String["rescale", "tree_options", "eps", "p", "distance_upper_bound", "workers", "device"], "", _ObjectRule[], true, String[], String[], String[], String[]),
     ),
     "interpolate.LinearNDInterpolator" => Dict{String,_ObjectMethod}(
         "__call__" => _ObjectMethod(_F_interpolate_linear_nd_interpolator, Pair{String,String}["xi" => "xi", "simplex_tolerance" => "simplex_tolerance"], String["xi"], String[], String["points", "values", "xi", "simplices", "neighbors"], String["fill_value", "rescale", "simplex_tolerance", "device"], "", _ObjectRule[], true, String[], String[], String[], String[]),
@@ -6576,7 +6576,7 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "get_knots" => _ObjectMethod(_F_interpolate_spline_knots, Pair{String,String}[], String[], String[], String["t"], String["k", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "get_coeffs" => _ObjectMethod(_F_interpolate_spline_coeffs, Pair{String,String}[], String[], String[], String["t", "c"], String["k", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "get_residual" => _ObjectMethod(_F_interpolate_spline_residual, Pair{String,String}[], String[], String[], String["x", "y", "t", "c", "w"], String["k", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
-        "set_smoothing_factor" => _ObjectMethod(_F_interpolate_univariate_spline_fit, Pair{String,String}["s" => "s"], String["s"], String[], String["x", "y", "w", "t", "c"], String["xb", "xe", "k", "s", "task", "device"], "interpolate.UnivariateSpline", _ObjectRule[], false, String["t", "c", "k"], String["k"], String[], String[]),
+        "set_smoothing_factor" => _ObjectMethod(_F_interpolate_univariate_spline_fit, Pair{String,String}["s" => "s"], String["s"], String[], String["x", "y", "w", "t", "c"], String["xb", "xe", "k", "s", "check_finite", "task", "device"], "interpolate.UnivariateSpline", _ObjectRule[], false, String["t", "c", "k"], String["k"], String[], String[]),
         "integral" => _ObjectMethod(_F_interpolate_splint, Pair{String,String}["a" => "a", "b" => "b"], String["a", "b"], String[], String["t", "c"], String["a", "b", "k", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "derivatives" => _ObjectMethod(_F_interpolate_spalde, Pair{String,String}["x" => "x"], String["x"], String[], String["x", "t", "c"], String["k", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "roots" => _ObjectMethod(_F_interpolate_sproot, Pair{String,String}[], String[], String[], String["t", "c"], String["k", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
@@ -12107,7 +12107,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 simpson(y; x = nothing, dx = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_simpson, (y = y, x = x), (dx = dx, axis = axis, device = device), kwargs)
 
 """
-    solve_ivp(t_span, y0; fun, method, t_eval, dense_output, events, vectorized, args, first_step, max_step, rtol, atol, jac, jac_sparsity, lband, uband, min_step, terminal, direction, numeric_mode, device, kwargs...)
+    solve_ivp(t_span, y0; fun, method, t_eval, dense_output, events, vectorized, args, first_step, max_step, rtol, atol, jac, jac_sparsity, lband, uband, min_step, terminal, direction, adjoint, numeric_mode, device, kwargs...)
 
 Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
 
@@ -12131,6 +12131,7 @@ Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), 
 - `lband` (default `nothing`): 'LSODA' only: the Jacobian's band. Its entry [i, j] is taken as 0 unless j - uband <= i <= j + lband; None for both is a dense Jacobian, and None for one is 0. With a band jac's program answers SciPy's packed form, (lband + uband + 1) * n values, a row a diagonal: d f_i / d y_j at [i - j + uband, j]; an array jac stays (n, n).
 - `uband` (default `nothing`): 'LSODA' only: see lband.
 - `min_step` (default `nothing`): 'LSODA' only: the shortest step it takes; None is 0, no limit. Where the error asks for a shorter one the integration ends (status -1).
+- `adjoint` (default `nothing`): How a recording mojolearn.ops Session differentiates this solve; it changes nothing of the solve's own answer. None: the discrete adjoint, the exact derivative of the steps the solve took, for 'RK45', 'RK23', 'DOP853' and 'Radau' (for 'Radau' each step through its own stage equations, exact to the tolerance of its Newton iteration), and the continuous adjoint for 'BDF' and 'LSODA'. 'continuous': for any method, the adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one integration between two answered times; the gradient is then that of the exact solution, accurate to those tolerances and not to rounding, and nothing of the forward's steps is kept, so asking the end alone (t_eval=[tf]) differentiates a long integration in a few words of memory. 'discrete': as None, and refused for 'BDF' and 'LSODA'. The discrete adjoint keeps every step and serves a solve of at most 8192 steps; a longer one is refused in backward, which then names 'continuous'. With events every method has the continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's value. This library's own keyword; SciPy has none.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -12149,12 +12150,12 @@ Returns its output, or a NamedTuple of its outputs by name (t, y, t_events, y_ev
 - returns `ts`: With dense_output: t0 and the end of every step of the solver, (s + 1,).
 - returns `interpolants`: With dense_output: the interpolant of every step, a row each, for OdeSolution and ode_solution_evaluate.
 """
-solve_ivp(t_span, y0; fun, method = Mojolearn._UNSET, t_eval = nothing, dense_output = Mojolearn._UNSET, events = Mojolearn._UNSET, vectorized = Mojolearn._UNSET, args = nothing, first_step = Mojolearn._UNSET, max_step = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, jac = Mojolearn._UNSET, jac_sparsity = Mojolearn._UNSET, lband = Mojolearn._UNSET, uband = Mojolearn._UNSET, min_step = Mojolearn._UNSET, terminal = nothing, direction = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_solve_ivp, (t_span = t_span, y0 = y0, t_eval = t_eval, args = args, terminal = terminal, direction = direction), (fun = fun, method = method, dense_output = dense_output, events = events, vectorized = vectorized, first_step = first_step, max_step = max_step, rtol = rtol, atol = atol, jac = jac, jac_sparsity = jac_sparsity, lband = lband, uband = uband, min_step = min_step, numeric_mode = numeric_mode, device = device), kwargs)
+solve_ivp(t_span, y0; fun, method = Mojolearn._UNSET, t_eval = nothing, dense_output = Mojolearn._UNSET, events = Mojolearn._UNSET, vectorized = Mojolearn._UNSET, args = nothing, first_step = Mojolearn._UNSET, max_step = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, jac = Mojolearn._UNSET, jac_sparsity = Mojolearn._UNSET, lband = Mojolearn._UNSET, uband = Mojolearn._UNSET, min_step = Mojolearn._UNSET, terminal = nothing, direction = nothing, adjoint = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_solve_ivp, (t_span = t_span, y0 = y0, t_eval = t_eval, args = args, terminal = terminal, direction = direction), (fun = fun, method = method, dense_output = dense_output, events = events, vectorized = vectorized, first_step = first_step, max_step = max_step, rtol = rtol, atol = atol, jac = jac, jac_sparsity = jac_sparsity, lband = lband, uband = uband, min_step = min_step, adjoint = adjoint, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     odeint(y0, t; func, args, Dfun, col_deriv, full_output, ml, mu, rtol, atol, tcrit, h0, hmax, hmin, ixpr, mxstep, mxhnil, mxordn, mxords, printmessg, tfirst, numeric_mode, device, kwargs...)
 
-Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
+Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not to rounding.
 
 - `y0`: an array (F32). The state at t[0], (n,).
 - `t`: an array (F64). The times, ascending or descending, the first one that of y0; a time may repeat.
@@ -13637,7 +13638,7 @@ Returns its output, or a NamedTuple of its outputs by name (p, q).
 pade(an; m, n = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_pade, (an = an,), (m = m, n = n, device = device), kwargs)
 
 """
-    interpn(points, values, xi; method, bounds_error, fill_value, device, kwargs...)
+    interpn(points, values, xi; method, bounds_error, fill_value, solver, solver_args, device, kwargs...)
 
 Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on; 'splinef2d', RectBivariateSpline's surface through the data, for two dimensions only and without extrapolation: the values of 'cubic'. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].
 
@@ -13647,13 +13648,15 @@ Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, me
 - `method` (default `"linear"`): The method.
 - `bounds_error` (default `true`): Refuse a point outside the grid.
 - `fill_value` (default `NaN`): The value outside the grid with bounds_error=False, complex where values is (outside Python a row of two, its real part and its imaginary one); None goes on with the end pieces.
+- `solver` (default `nothing`): Must be None: a spline's equations are solved directly.
+- `solver_args` (default `nothing`): Must be None: a spline's equations are solved directly.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (y).
 
 - returns `y`: The values: xi's shape without its last axis, then values' axes after the grid's; complex128 when values is complex.
 """
-interpn(points, values, xi; method = Mojolearn._UNSET, bounds_error = Mojolearn._UNSET, fill_value = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_interpn, (points = points, values = values, xi = xi), (method = method, bounds_error = bounds_error, fill_value = fill_value, device = device), kwargs)
+interpn(points, values, xi; method = Mojolearn._UNSET, bounds_error = Mojolearn._UNSET, fill_value = Mojolearn._UNSET, solver = Mojolearn._UNSET, solver_args = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_interpn, (points = points, values = values, xi = xi), (method = method, bounds_error = bounds_error, fill_value = fill_value, solver = solver, solver_args = solver_args, device = device), kwargs)
 
 """
     griddata(points, values, xi; method, fill_value, rescale, simplex_tolerance, device, kwargs...)
@@ -13676,7 +13679,7 @@ Returns its output, or a NamedTuple of its outputs by name (y).
 griddata(points, values, xi; method = Mojolearn._UNSET, fill_value = Mojolearn._UNSET, rescale = Mojolearn._UNSET, simplex_tolerance = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_griddata, (points = points, values = values, xi = xi), (method = method, fill_value = fill_value, rescale = rescale, simplex_tolerance = simplex_tolerance, device = device), kwargs)
 
 """
-    nearest_nd_interpolator(x, y, xi; rescale, eps, p, distance_upper_bound, workers, device, kwargs...)
+    nearest_nd_interpolator(x, y, xi; rescale, tree_options, eps, p, distance_upper_bound, workers, device, kwargs...)
 
 The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. eps, p, distance_upper_bound and workers are the options of SciPy's KDTree.query, which its class takes at a call; the constructor's tree_options are not taken (the answer does not depend on how the tree is built, and a periodic boxsize is not served). The same bits on every device. Example: nearest_nd_interpolator([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]]) is [7].
 
@@ -13684,6 +13687,7 @@ The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y
 - `y`: an array (F64). The values there, (n, ...).
 - `xi`: a list of arrays (F64). The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
 - `rescale` (default `false`): Divide each coordinate by its range before the search.
+- `tree_options` (default `nothing`): Must be None: SciPy's settings of its tree, which change no answer.
 - `eps` (default `0.0`): A point up to 1 + eps times as far as the nearest would do; the nearest one is always answered.
 - `p` (default `2.0`): The norm of the distance, from 1 (the sum of the coordinates' differences) to infinity (their largest).
 - `distance_upper_bound` (default `Inf`): A point whose nearest one does not lie nearer than this has no value, NaN.
@@ -13694,7 +13698,7 @@ Returns its output, or a NamedTuple of its outputs by name (y).
 
 - returns `y`: The values: xi's shape without its last axis, then y's from its second axis on.
 """
-nearest_nd_interpolator(x, y, xi; rescale = Mojolearn._UNSET, eps = Mojolearn._UNSET, p = Mojolearn._UNSET, distance_upper_bound = Mojolearn._UNSET, workers = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_nearest_nd_interpolator, (x = x, y = y, xi = xi), (rescale = rescale, eps = eps, p = p, distance_upper_bound = distance_upper_bound, workers = workers, device = device), kwargs)
+nearest_nd_interpolator(x, y, xi; rescale = Mojolearn._UNSET, tree_options = Mojolearn._UNSET, eps = Mojolearn._UNSET, p = Mojolearn._UNSET, distance_upper_bound = Mojolearn._UNSET, workers = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_nearest_nd_interpolator, (x = x, y = y, xi = xi), (rescale = rescale, tree_options = tree_options, eps = eps, p = p, distance_upper_bound = distance_upper_bound, workers = workers, device = device), kwargs)
 
 """
     rbf_interpolator(y, d, x; neighbors, smoothing, kernel, epsilon, degree, smoothing_points, gradient, device, kwargs...)
@@ -14475,7 +14479,7 @@ Returns its output, or a NamedTuple of its outputs by name (t, c, k, residual).
 splrep(x, y; w = nothing, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, task = Mojolearn._UNSET, s = Mojolearn._UNSET, t = nothing, full_output = Mojolearn._UNSET, per = Mojolearn._UNSET, quiet = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_splrep, (x = x, y = y, w = w, t = t), (xb = xb, xe = xe, k = k, task = task, s = s, full_output = full_output, per = per, quiet = quiet, device = device), kwargs)
 
 """
-    univariate_spline_fit(x, y; w, xb, xe, k, s, task, t, c, device, kwargs...)
+    univariate_spline_fit(x, y; w, xb, xe, k, s, check_finite, task, t, c, device, kwargs...)
 
 The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.
 
@@ -14488,6 +14492,7 @@ The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, 
 - `xe` (default `nothing`): Its last end (the second item of Python's bbox); None is x[-1].
 - `k` (default `3`): The degree, 1 to 5.
 - `s` (default `nothing`): The sum of squared weighted residuals allowed; None is the number of data.
+- `check_finite` (default `false`): Accepted for SciPy's signature: an infinity or NaN in the data is refused either way.
 - `task` (default `0`): FITPACK's word, what set_smoothing_factor sends: 0 finds the knots from none; 1 goes on from the knots t of an earlier fit of the same data; -1, a spline on given knots, answers t and c as they are, with SciPy's warning that no other s changes it.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -14498,10 +14503,10 @@ Returns its output, or a NamedTuple of its outputs by name (t, c, k, residual).
 - returns `k`: The degree.
 - returns `residual`: The weighted sum of squared residuals.
 """
-univariate_spline_fit(x, y; w = nothing, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, s = Mojolearn._UNSET, task = Mojolearn._UNSET, t = nothing, c = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_univariate_spline_fit, (x = x, y = y, w = w, t = t, c = c), (xb = xb, xe = xe, k = k, s = s, task = task, device = device), kwargs)
+univariate_spline_fit(x, y; w = nothing, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, s = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, task = Mojolearn._UNSET, t = nothing, c = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_univariate_spline_fit, (x = x, y = y, w = w, t = t, c = c), (xb = xb, xe = xe, k = k, s = s, check_finite = check_finite, task = task, device = device), kwargs)
 
 """
-    interpolated_univariate_spline_fit(x, y; w, xb, xe, k, device, kwargs...)
+    interpolated_univariate_spline_fit(x, y; w, xb, xe, k, check_finite, device, kwargs...)
 
 The spline of degree k (1 to 5) through one curve's data, what SciPy's InterpolatedUnivariateSpline(x, y, bbox, k) makes of them: t, c and k for splev, splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline_fit([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
 
@@ -14511,6 +14516,7 @@ The spline of degree k (1 to 5) through one curve's data, what SciPy's Interpola
 - `xb` (default `nothing`): The first end of the interval (the first item of Python's bbox); None is x[0].
 - `xe` (default `nothing`): Its last end (the second item of Python's bbox); None is x[-1].
 - `k` (default `3`): The degree, 1 to 5.
+- `check_finite` (default `false`): Accepted for SciPy's signature: an infinity or NaN in the data is refused either way.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (t, c, k, residual).
@@ -14520,10 +14526,10 @@ Returns its output, or a NamedTuple of its outputs by name (t, c, k, residual).
 - returns `k`: The degree.
 - returns `residual`: 0.
 """
-interpolated_univariate_spline_fit(x, y; w = nothing, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_interpolated_univariate_spline_fit, (x = x, y = y, w = w), (xb = xb, xe = xe, k = k, device = device), kwargs)
+interpolated_univariate_spline_fit(x, y; w = nothing, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_interpolated_univariate_spline_fit, (x = x, y = y, w = w), (xb = xb, xe = xe, k = k, check_finite = check_finite, device = device), kwargs)
 
 """
-    lsq_univariate_spline_fit(x, y, t; w, xb, xe, k, device, kwargs...)
+    lsq_univariate_spline_fit(x, y, t; w, xb, xe, k, check_finite, device, kwargs...)
 
 The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline_fit([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.
 
@@ -14534,6 +14540,7 @@ The least-squares spline of degree k (1 to 5) of one curve on the interior knots
 - `xb` (default `nothing`): The first end of the interval (the first item of Python's bbox); None is x[0].
 - `xe` (default `nothing`): Its last end (the second item of Python's bbox); None is x[-1].
 - `k` (default `3`): The degree, 1 to 5.
+- `check_finite` (default `false`): Accepted for SciPy's signature: an infinity or NaN in the data is refused either way.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (t, c, k, residual).
@@ -14543,7 +14550,7 @@ Returns its output, or a NamedTuple of its outputs by name (t, c, k, residual).
 - returns `k`: The degree.
 - returns `residual`: The weighted sum of squared residuals.
 """
-lsq_univariate_spline_fit(x, y, t; w = nothing, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_lsq_univariate_spline_fit, (x = x, y = y, t = t, w = w), (xb = xb, xe = xe, k = k, device = device), kwargs)
+lsq_univariate_spline_fit(x, y, t; w = nothing, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_interpolate_lsq_univariate_spline_fit, (x = x, y = y, t = t, w = w), (xb = xb, xe = xe, k = k, check_finite = check_finite, device = device), kwargs)
 
 """
     bisplrep(x, y, z; w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, full_output, nxest, nyest, quiet, device, kwargs...)
@@ -15223,7 +15230,7 @@ Returns a `Mojolearn.FittedObject`: called with (x).
 FloaterHormannInterpolator(points, values; d = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.FloaterHormannInterpolator", (points = points, values = values, d = d, axis = axis, device = device))
 
 """
-    SmoothBivariateSpline(x, y, z, kx, ky; w, bbox, s, eps, device)
+    SmoothBivariateSpline(x, y, z; w, bbox, kx, ky, s, eps, device)
 
 The smoothing surface of scattered points, SciPy's SmoothBivariateSpline(x, y, z, w, bbox, kx, ky, s, eps), used as any BivariateSpline.
 
@@ -15240,7 +15247,7 @@ The smoothing surface of scattered points, SciPy's SmoothBivariateSpline(x, y, z
 
 Returns a `Mojolearn.FittedObject`: called with (x, y, dx, dy, grid); `.ev(xi, yi, dx, dy, grid)`; `.partial_derivative(dx, dy)`; `.integral(xa, xb, ya, yb)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`.
 """
-SmoothBivariateSpline(x, y, z, kx, ky; w = Mojolearn._UNSET, bbox = Mojolearn._UNSET, s = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.SmoothBivariateSpline", (x = x, y = y, z = z, w = w, bbox = bbox, kx = kx, ky = ky, s = s, eps = eps, device = device))
+SmoothBivariateSpline(x, y, z; w = Mojolearn._UNSET, bbox = Mojolearn._UNSET, kx = Mojolearn._UNSET, ky = Mojolearn._UNSET, s = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.SmoothBivariateSpline", (x = x, y = y, z = z, w = w, bbox = bbox, kx = kx, ky = ky, s = s, eps = eps, device = device))
 
 """
     NdPPoly(c, x; extrapolate, device)
@@ -15270,7 +15277,7 @@ Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivati
 ppoly_from_bernstein_basis(c, x; device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.ppoly_from_bernstein_basis", (c = c, x = x, device = device))
 
 """
-    LSQBivariateSpline(x, y, z, tx, ty, kx, ky; w, bbox, eps, device)
+    LSQBivariateSpline(x, y, z, tx, ty; w, bbox, kx, ky, eps, device)
 
 The least-squares surface of scattered points on given interior knots, SciPy's LSQBivariateSpline(x, y, z, tx, ty, w, bbox, kx, ky, eps), used as any BivariateSpline; it holds every knot, the ends' too.
 
@@ -15288,7 +15295,7 @@ The least-squares surface of scattered points on given interior knots, SciPy's L
 
 Returns a `Mojolearn.FittedObject`: called with (x, y, dx, dy, grid); `.ev(xi, yi, dx, dy, grid)`; `.partial_derivative(dx, dy)`; `.integral(xa, xb, ya, yb)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`.
 """
-LSQBivariateSpline(x, y, z, tx, ty, kx, ky; w = Mojolearn._UNSET, bbox = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.LSQBivariateSpline", (x = x, y = y, z = z, tx = tx, ty = ty, w = w, bbox = bbox, kx = kx, ky = ky, eps = eps, device = device))
+LSQBivariateSpline(x, y, z, tx, ty; w = Mojolearn._UNSET, bbox = Mojolearn._UNSET, kx = Mojolearn._UNSET, ky = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.LSQBivariateSpline", (x = x, y = y, z = z, tx = tx, ty = ty, w = w, bbox = bbox, kx = kx, ky = ky, eps = eps, device = device))
 
 """
     CubicSpline(x, y; axis, bc_type, extrapolate, bc_type_end, bc_start, bc_end, device)
@@ -15310,7 +15317,7 @@ Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivati
 CubicSpline(x, y; axis = Mojolearn._UNSET, bc_type = Mojolearn._UNSET, extrapolate = Mojolearn._UNSET, bc_type_end = Mojolearn._UNSET, bc_start = Mojolearn._UNSET, bc_end = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.CubicSpline", (x = x, y = y, axis = axis, bc_type = bc_type, extrapolate = extrapolate, bc_type_end = bc_type_end, bc_start = bc_start, bc_end = bc_end, device = device))
 
 """
-    RectBivariateSpline(x, y, z, kx, ky; bbox, s, maxit, device)
+    RectBivariateSpline(x, y, z; bbox, kx, ky, s, maxit, device)
 
 The surface through a grid's data, or one that smooths them, SciPy's RectBivariateSpline(x, y, z, bbox, kx, ky, s, maxit), used as any BivariateSpline.
 
@@ -15326,7 +15333,7 @@ The surface through a grid's data, or one that smooths them, SciPy's RectBivaria
 
 Returns a `Mojolearn.FittedObject`: called with (x, y, dx, dy, grid); `.ev(xi, yi, dx, dy, grid)`; `.partial_derivative(dx, dy)`; `.integral(xa, xb, ya, yb)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`.
 """
-RectBivariateSpline(x, y, z, kx, ky; bbox = Mojolearn._UNSET, s = Mojolearn._UNSET, maxit = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.RectBivariateSpline", (x = x, y = y, z = z, bbox = bbox, kx = kx, ky = ky, s = s, maxit = maxit, device = device))
+RectBivariateSpline(x, y, z; bbox = Mojolearn._UNSET, kx = Mojolearn._UNSET, ky = Mojolearn._UNSET, s = Mojolearn._UNSET, maxit = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.RectBivariateSpline", (x = x, y = y, z = z, bbox = bbox, kx = kx, ky = ky, s = s, maxit = maxit, device = device))
 
 """
     CubicHermiteSpline(x, y, dydx; axis, extrapolate, device)
@@ -15534,7 +15541,7 @@ Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivati
 bspline_from_power_basis(c, x; bc_type = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.bspline_from_power_basis", (c = c, x = x, bc_type = bc_type, device = device))
 
 """
-    make_interp_spline(x, y, k, t; bc_type, axis, check_finite, bc_type_end, deriv_l_ords, deriv_l_vals, deriv_r_ords, deriv_r_vals, device)
+    make_interp_spline(x, y; k, t, bc_type, axis, check_finite, bc_type_end, deriv_l_ords, deriv_l_vals, deriv_r_ords, deriv_r_vals, device)
 
 make_interp_spline's spline as a BSpline, as SciPy answers it.
 
@@ -15554,10 +15561,10 @@ make_interp_spline's spline as a BSpline, as SciPy answers it.
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivative(nu)`; `.antiderivative(nu)`; `.integrate(a, b, extrapolate)`; `.insert_knot(x, m)`.
 """
-make_interp_spline(x, y, k, t; bc_type = Mojolearn._UNSET, axis = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, bc_type_end = Mojolearn._UNSET, deriv_l_ords = Mojolearn._UNSET, deriv_l_vals = Mojolearn._UNSET, deriv_r_ords = Mojolearn._UNSET, deriv_r_vals = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_interp_spline", (x = x, y = y, k = k, t = t, bc_type = bc_type, axis = axis, check_finite = check_finite, bc_type_end = bc_type_end, deriv_l_ords = deriv_l_ords, deriv_l_vals = deriv_l_vals, deriv_r_ords = deriv_r_ords, deriv_r_vals = deriv_r_vals, device = device))
+make_interp_spline(x, y; k = Mojolearn._UNSET, t = Mojolearn._UNSET, bc_type = Mojolearn._UNSET, axis = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, bc_type_end = Mojolearn._UNSET, deriv_l_ords = Mojolearn._UNSET, deriv_l_vals = Mojolearn._UNSET, deriv_r_ords = Mojolearn._UNSET, deriv_r_vals = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_interp_spline", (x = x, y = y, k = k, t = t, bc_type = bc_type, axis = axis, check_finite = check_finite, bc_type_end = bc_type_end, deriv_l_ords = deriv_l_ords, deriv_l_vals = deriv_l_vals, deriv_r_ords = deriv_r_ords, deriv_r_vals = deriv_r_vals, device = device))
 
 """
-    make_splrep(x, y, k, t; w, xb, xe, s, nest, bc_type, device)
+    make_splrep(x, y; w, xb, xe, k, s, t, nest, bc_type, device)
 
 make_splrep's spline as a BSpline, as SciPy answers it.
 
@@ -15575,10 +15582,10 @@ make_splrep's spline as a BSpline, as SciPy answers it.
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivative(nu)`; `.antiderivative(nu)`; `.integrate(a, b, extrapolate)`; `.insert_knot(x, m)`.
 """
-make_splrep(x, y, k, t; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, s = Mojolearn._UNSET, nest = Mojolearn._UNSET, bc_type = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_splrep", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, s = s, t = t, nest = nest, bc_type = bc_type, device = device))
+make_splrep(x, y; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, s = Mojolearn._UNSET, t = Mojolearn._UNSET, nest = Mojolearn._UNSET, bc_type = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_splrep", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, s = s, t = t, nest = nest, bc_type = bc_type, device = device))
 
 """
-    make_lsq_spline(x, y, t, k; w, axis, check_finite, method, device)
+    make_lsq_spline(x, y, t; k, w, axis, check_finite, method, device)
 
 make_lsq_spline's spline as a BSpline, as SciPy answers it.
 
@@ -15594,7 +15601,7 @@ make_lsq_spline's spline as a BSpline, as SciPy answers it.
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, extrapolate); `.derivative(nu)`; `.antiderivative(nu)`; `.integrate(a, b, extrapolate)`; `.insert_knot(x, m)`.
 """
-make_lsq_spline(x, y, t, k; w = Mojolearn._UNSET, axis = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_lsq_spline", (x = x, y = y, t = t, k = k, w = w, axis = axis, check_finite = check_finite, method = method, device = device))
+make_lsq_spline(x, y, t; k = Mojolearn._UNSET, w = Mojolearn._UNSET, axis = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.make_lsq_spline", (x = x, y = y, t = t, k = k, w = w, axis = axis, check_finite = check_finite, method = method, device = device))
 
 """
     make_smoothing_spline(x, y; w, lam, axis, device)
@@ -15633,7 +15640,7 @@ Returns a `Mojolearn.FittedObject`: called with (x).
 interp1d(x, y; kind = Mojolearn._UNSET, axis = Mojolearn._UNSET, copy = Mojolearn._UNSET, bounds_error = Mojolearn._UNSET, fill_value = Mojolearn._UNSET, assume_sorted = Mojolearn._UNSET, fill_value_above = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.interp1d", (x = x, y = y, kind = kind, axis = axis, copy = copy, bounds_error = bounds_error, fill_value = fill_value, assume_sorted = assume_sorted, fill_value_above = fill_value_above, device = device))
 
 """
-    RegularGridInterpolator(points, values; method, bounds_error, fill_value, device)
+    RegularGridInterpolator(points, values; method, bounds_error, fill_value, solver, solver_args, device)
 
 Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included.
 
@@ -15642,11 +15649,13 @@ Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, me
 - `method`: The method.
 - `bounds_error`: Refuse a point outside the grid.
 - `fill_value`: The value outside the grid with bounds_error=False, complex where values is (outside Python a row of two, its real part and its imaginary one); None goes on with the end pieces.
+- `solver`: Must be None: a spline's equations are solved directly.
+- `solver_args`: Must be None: a spline's equations are solved directly.
 - `device`: Where the computation runs: None uses this library's device.
 
 Returns a `Mojolearn.FittedObject`: called with (xi, method).
 """
-RegularGridInterpolator(points, values; method = Mojolearn._UNSET, bounds_error = Mojolearn._UNSET, fill_value = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.RegularGridInterpolator", (points = points, values = values, method = method, bounds_error = bounds_error, fill_value = fill_value, device = device))
+RegularGridInterpolator(points, values; method = Mojolearn._UNSET, bounds_error = Mojolearn._UNSET, fill_value = Mojolearn._UNSET, solver = Mojolearn._UNSET, solver_args = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.RegularGridInterpolator", (points = points, values = values, method = method, bounds_error = bounds_error, fill_value = fill_value, solver = solver, solver_args = solver_args, device = device))
 
 """
     RBFInterpolator(y, d; neighbors, smoothing, kernel, epsilon, degree, smoothing_points, device)
@@ -15668,18 +15677,19 @@ Returns a `Mojolearn.FittedObject`: called with (x).
 RBFInterpolator(y, d; neighbors = Mojolearn._UNSET, smoothing = Mojolearn._UNSET, kernel = Mojolearn._UNSET, epsilon = Mojolearn._UNSET, degree = Mojolearn._UNSET, smoothing_points = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.RBFInterpolator", (y = y, d = d, neighbors = neighbors, smoothing = smoothing, kernel = kernel, epsilon = epsilon, degree = degree, smoothing_points = smoothing_points, device = device))
 
 """
-    NearestNDInterpolator(x, y; rescale, device)
+    NearestNDInterpolator(x, y; rescale, tree_options, device)
 
 The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator).
 
 - `x`: an array.
 - `y`: an array.
 - `rescale`: Divide each coordinate by its range before the search.
+- `tree_options`: Must be None: SciPy's settings of its tree, which change no answer.
 - `device`: Where the computation runs: None uses this library's device.
 
 Returns a `Mojolearn.FittedObject`: called with (xi, eps, p, distance_upper_bound, workers).
 """
-NearestNDInterpolator(x, y; rescale = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.NearestNDInterpolator", (x = x, y = y, rescale = rescale, device = device))
+NearestNDInterpolator(x, y; rescale = Mojolearn._UNSET, tree_options = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.NearestNDInterpolator", (x = x, y = y, rescale = rescale, tree_options = tree_options, device = device))
 
 """
     LinearNDInterpolator(points, values; fill_value, rescale, device)
@@ -15714,7 +15724,7 @@ Returns a `Mojolearn.FittedObject`: called with (xi, simplex_tolerance).
 CloughTocher2DInterpolator(points, values; fill_value = Mojolearn._UNSET, tol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, rescale = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.CloughTocher2DInterpolator", (points = points, values = values, fill_value = fill_value, tol = tol, maxiter = maxiter, rescale = rescale, device = device))
 
 """
-    BarycentricInterpolator(xi, yi, wi; axis, rng, device)
+    BarycentricInterpolator(xi, yi; axis, wi, rng, device)
 
 The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call.
 
@@ -15727,7 +15737,7 @@ The polynomial of least degree through data by the barycentric formula, SciPy's 
 
 Returns a `Mojolearn.FittedObject`: called with (x); `.derivative(x, der)`; `.derivatives(x, der)`; `.set_yi(yi, axis)`; `.add_xi(xi, yi)`.
 """
-BarycentricInterpolator(xi, yi, wi; axis = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.BarycentricInterpolator", (xi = xi, yi = yi, axis = axis, wi = wi, rng = rng, device = device))
+BarycentricInterpolator(xi, yi; axis = Mojolearn._UNSET, wi = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.BarycentricInterpolator", (xi = xi, yi = yi, axis = axis, wi = wi, rng = rng, device = device))
 
 """
     KroghInterpolator(xi, yi; axis, device)
@@ -15744,7 +15754,7 @@ Returns a `Mojolearn.FittedObject`: called with (x); `.derivative(x, der)`; `.de
 KroghInterpolator(xi, yi; axis = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.KroghInterpolator", (xi = xi, yi = yi, axis = axis, device = device))
 
 """
-    UnivariateSpline(x, y, k; w, xb, xe, s, ext, device)
+    UnivariateSpline(x, y; w, xb, xe, k, s, ext, check_finite, device)
 
 The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.
 
@@ -15756,14 +15766,15 @@ The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s,
 - `k`: The degree, 1 to 5.
 - `s`: The sum of squared weighted residuals allowed; None is the number of data.
 - `ext`: What lies outside the knots: 0 or 'extrapolate', 1 or 'zeros', 2 or 'raise', 3 or 'const'.
+- `check_finite`: Accepted for SciPy's signature: an infinity or NaN in the data is refused either way.
 - `device`: Where the computation runs: None uses this library's device.
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, ext); `.derivative(n)`; `.antiderivative(n)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`; `.set_smoothing_factor(s)`; `.integral(a, b)`; `.derivatives(x)`; `.roots()`.
 """
-UnivariateSpline(x, y, k; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, s = Mojolearn._UNSET, ext = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.UnivariateSpline", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, s = s, ext = ext, device = device))
+UnivariateSpline(x, y; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, s = Mojolearn._UNSET, ext = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.UnivariateSpline", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, s = s, ext = ext, check_finite = check_finite, device = device))
 
 """
-    InterpolatedUnivariateSpline(x, y, k; w, xb, xe, ext, device)
+    InterpolatedUnivariateSpline(x, y; w, xb, xe, k, ext, check_finite, device)
 
 The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline.
 
@@ -15774,14 +15785,15 @@ The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateS
 - `xe`: Its last end (the second item of Python's bbox); None is x[-1].
 - `k`: The degree, 1 to 5.
 - `ext`: What lies outside the knots: 0 or 'extrapolate', 1 or 'zeros', 2 or 'raise', 3 or 'const'.
+- `check_finite`: Accepted for SciPy's signature: an infinity or NaN in the data is refused either way.
 - `device`: Where the computation runs: None uses this library's device.
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, ext); `.derivative(n)`; `.antiderivative(n)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`; `.set_smoothing_factor(s)`; `.integral(a, b)`; `.derivatives(x)`; `.roots()`.
 """
-InterpolatedUnivariateSpline(x, y, k; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, ext = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.InterpolatedUnivariateSpline", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, ext = ext, device = device))
+InterpolatedUnivariateSpline(x, y; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, ext = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.InterpolatedUnivariateSpline", (x = x, y = y, w = w, xb = xb, xe = xe, k = k, ext = ext, check_finite = check_finite, device = device))
 
 """
-    LSQUnivariateSpline(x, y, t, k; w, xb, xe, ext, device)
+    LSQUnivariateSpline(x, y, t; w, xb, xe, k, ext, check_finite, device)
 
 The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline.
 
@@ -15793,11 +15805,12 @@ The least-squares spline of degree k of one curve on the interior knots t, SciPy
 - `xe`: Its last end (the second item of Python's bbox); None is x[-1].
 - `k`: The degree, 1 to 5.
 - `ext`: What lies outside the knots: 0 or 'extrapolate', 1 or 'zeros', 2 or 'raise', 3 or 'const'.
+- `check_finite`: Accepted for SciPy's signature: an infinity or NaN in the data is refused either way.
 - `device`: Where the computation runs: None uses this library's device.
 
 Returns a `Mojolearn.FittedObject`: called with (x, nu, ext); `.derivative(n)`; `.antiderivative(n)`; `.get_knots()`; `.get_coeffs()`; `.get_residual()`; `.set_smoothing_factor(s)`; `.integral(a, b)`; `.derivatives(x)`; `.roots()`.
 """
-LSQUnivariateSpline(x, y, t, k; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, ext = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.LSQUnivariateSpline", (x = x, y = y, t = t, w = w, xb = xb, xe = xe, k = k, ext = ext, device = device))
+LSQUnivariateSpline(x, y, t; w = Mojolearn._UNSET, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, k = Mojolearn._UNSET, ext = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("interpolate.LSQUnivariateSpline", (x = x, y = y, t = t, w = w, xb = xb, xe = xe, k = k, ext = ext, check_finite = check_finite, device = device))
 
 end # @eval Interpolate
 
@@ -18378,24 +18391,26 @@ end # @eval Lowbit
 @eval Manifold begin
 
 """
-    spectral_embedding(A; n_components, affinity, random_state, n_neighbors, norm_laplacian, drop_first, device, kwargs...)
+    spectral_embedding(adjacency; n_components, eigen_solver, random_state, eigen_tol, norm_laplacian, drop_first, affinity, n_neighbors, device, kwargs...)
 
-Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
+Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.
 
-- `A`: an array (F32/F64). Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples). A precomputed affinity that is not symmetric is averaged with its transpose, with a warning.
-- `n_components` (default `8`): Dimension of the embedding (8 here, as cuML's).
-- `affinity` (default `"nearest_neighbors"`): How the graph is built, as in SpectralEmbedding.
+- `adjacency`: an array (F32/F64). The square adjacency matrix of the graph, dense or sparse, (n_samples, n_samples); one that is not symmetric is averaged with its transpose, with a warning. With affinity='precomputed_nearest_neighbors' it holds distances, and with 'nearest_neighbors' or 'rbf' it is the data, (n_samples, n_features).
+- `n_components` (default `8`): Dimension of the embedding.
+- `eigen_solver` (default `nothing`): The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner.
 - `random_state` (default `nothing`): Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `n_neighbors` (default `nothing`): Neighbors per row; None uses max(n_samples // 10, 1).
+- `eigen_tol` (default `"auto"`): Stopping tolerance of the eigensolver, above 0; 'auto' is the solver's own 1e-5.
 - `norm_laplacian` (default `true`): Use the symmetric normalized graph Laplacian.
 - `drop_first` (default `true`): Drop the first (trivial) eigenvector.
+- `affinity` (default `"precomputed"`): A Mojolearn parameter scikit-learn does not have: how the graph comes from the first argument. 'precomputed' (the default, scikit-learn's meaning): it is the graph. 'nearest_neighbors', 'rbf' and 'precomputed_nearest_neighbors' build it as SpectralEmbedding does.
+- `n_neighbors` (default `nothing`): Neighbors per row of the affinities 'nearest_neighbors' and 'precomputed_nearest_neighbors'; None uses max(n_samples // 10, 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (embedding).
 
 - returns `embedding`: The embedding, n_samples x n_components, float32.
 """
-spectral_embedding(A; n_components = Mojolearn._UNSET, affinity = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, norm_laplacian = Mojolearn._UNSET, drop_first = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_spectral_embedding, (A = A,), (n_components = n_components, affinity = affinity, random_state = random_state, n_neighbors = n_neighbors, norm_laplacian = norm_laplacian, drop_first = drop_first, device = device), kwargs)
+spectral_embedding(adjacency; n_components = Mojolearn._UNSET, eigen_solver = Mojolearn._UNSET, random_state = Mojolearn._UNSET, eigen_tol = Mojolearn._UNSET, norm_laplacian = Mojolearn._UNSET, drop_first = Mojolearn._UNSET, affinity = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_spectral_embedding, (adjacency = adjacency,), (n_components = n_components, eigen_solver = eigen_solver, random_state = random_state, eigen_tol = eigen_tol, norm_laplacian = norm_laplacian, drop_first = drop_first, affinity = affinity, n_neighbors = n_neighbors, device = device), kwargs)
 
 """
     diffusion_pseudotime(; diffmap, root, n_dcs, n_branchings, min_group_size, allow_kendall_tau_shift, device, kwargs...)
@@ -21308,12 +21323,12 @@ Returns its output, or a NamedTuple of its outputs by name (score).
 scorer_call(X, y; scoring, estimator, sample_weight = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_scorer_call, (X = X, y = y, sample_weight = sample_weight), (scoring = scoring, estimator = estimator, device = device), kwargs)
 
 """
-    cross_val_score(X, y; estimator, groups, scoring, cv, n_jobs, verbose, params, pre_dispatch, error_score, device, devices, kwargs...)
+    cross_val_score(X; estimator, y, groups, scoring, cv, n_jobs, verbose, params, pre_dispatch, error_score, device, devices, kwargs...)
 
 Evaluate an estimator by cross-validation and return one score per fold.
 
 - `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
-- `y`: an array (labels). Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64).
+- `y`: an array (labels), optional. Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64); not given for an unsupervised estimator, which its own score or the scorer rates.
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted).
 - `scoring` (default `nothing`): None (the estimator's score), a scorer name, or a make_scorer specification (a state handle).
@@ -21330,7 +21345,7 @@ Returns its output, or a NamedTuple of its outputs by name (scores).
 
 - returns `scores`: One score per fold (float64).
 """
-cross_val_score(X, y; estimator, groups = nothing, scoring = Mojolearn._UNSET, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, verbose = Mojolearn._UNSET, params = Mojolearn._UNSET, pre_dispatch = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_val_score, (X = X, y = y, groups = groups), (estimator = estimator, scoring = scoring, cv = cv, n_jobs = n_jobs, verbose = verbose, params = params, pre_dispatch = pre_dispatch, error_score = error_score, device = device, devices = devices), kwargs)
+cross_val_score(X; estimator, y = nothing, groups = nothing, scoring = Mojolearn._UNSET, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, verbose = Mojolearn._UNSET, params = Mojolearn._UNSET, pre_dispatch = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_val_score, (X = X, y = y, groups = groups), (estimator = estimator, scoring = scoring, cv = cv, n_jobs = n_jobs, verbose = verbose, params = params, pre_dispatch = pre_dispatch, error_score = error_score, device = device, devices = devices), kwargs)
 
 """
     cross_validate(X; estimator, y, groups, scoring, cv, n_jobs, verbose, params, pre_dispatch, return_train_score, return_estimator, return_indices, error_score, device, kwargs...)
@@ -23375,18 +23390,17 @@ end # @eval Importers
 @eval ImportersOnnx begin
 
 """
-    read(; path, binding, kwargs...)
+    read(; path, kwargs...)
 
 Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
 
 - `path` (required): The ONNX model file. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx') is read from the package's models directory.
-- `binding` (default `nothing`): Accepted for compatibility and not used: the library's own reader reads the file.
 
 Returns its output, or a NamedTuple of its outputs by name (graph).
 
 - returns `graph`: The model's graph.
 """
-read(; path, binding = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_importers_onnx_read, NamedTuple(), (path = path, binding = binding), kwargs); states = Dict{String,String}("graph" => "GraphIR"), parts = Pair{String,Vector{Pair{String,String}}}[])
+read(; path, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_importers_onnx_read, NamedTuple(), (path = path,), kwargs); states = Dict{String,String}("graph" => "GraphIR"), parts = Pair{String,Vector{Pair{String,String}}}[])
 
 end # @eval ImportersOnnx
 
@@ -23680,45 +23694,45 @@ end # @eval Ops
 @eval Training begin
 
 """
-    linear_forward(a, weight; numeric_mode, device, kwargs...)
+    linear_forward(input, weight; numeric_mode, device, kwargs...)
 
-Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
+Linear layer without bias: input @ weight.T, as torch.nn.functional.linear(input, weight).
 
-- `a`: an array (F32). (M, K) float32 input (any leading axes).
+- `input`: an array (F32). (M, K) float32 input (any leading axes).
 - `weight`: an array (F32). (N, K) float32 weight, in torch's layout.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (y).
 
-- returns `y`: (M, N) float32 (a's leading axes kept).
+- returns `y`: (M, N) float32 (input's leading axes kept).
 """
-linear_forward(a, weight; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_linear_forward, (a = a, weight = weight), (numeric_mode = numeric_mode, device = device), kwargs)
+linear_forward(input, weight; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_linear_forward, (input = input, weight = weight), (numeric_mode = numeric_mode, device = device), kwargs)
 
 """
-    linear_backward(dc, a, weight; numeric_mode, device, kwargs...)
+    linear_backward(dc, input, weight; numeric_mode, device, kwargs...)
 
 Gradients (da, dweight) of linear_forward.
 
 - `dc`: an array (F32). (M, N) gradient of the output.
-- `a`: an array (F32). (M, K) forward input.
+- `input`: an array (F32). (M, K) forward input.
 - `weight`: an array (F32). (N, K) forward weight.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (da, dweight).
 
-- returns `da`: (M, K): the gradient of a.
+- returns `da`: (M, K): the gradient of input.
 - returns `dweight`: (N, K): the gradient of weight.
 """
-linear_backward(dc, a, weight; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_linear_backward, (dc = dc, a = a, weight = weight), (numeric_mode = numeric_mode, device = device), kwargs)
+linear_backward(dc, input, weight; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_linear_backward, (dc = dc, input = input, weight = weight), (numeric_mode = numeric_mode, device = device), kwargs)
 
 """
-    rms_norm_forward(x, weight; eps, numeric_mode, device, kwargs...)
+    rms_norm_forward(input, weight; eps, numeric_mode, device, kwargs...)
 
-RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
+RMS normalization of each row: weight * input / sqrt(mean(input**2) + eps).
 
-- `x`: an array (F32). (M, D) float32 input.
+- `input`: an array (F32). (M, D) float32 input.
 - `weight`: an array (F32). (D,) float32 scale.
 - `eps` (required): Added to the mean square.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -23728,15 +23742,15 @@ Returns its output, or a NamedTuple of its outputs by name (y).
 
 - returns `y`: (M, D) float32.
 """
-rms_norm_forward(x, weight; eps, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_rms_norm_forward, (x = x, weight = weight), (eps = eps, numeric_mode = numeric_mode, device = device), kwargs)
+rms_norm_forward(input, weight; eps, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_rms_norm_forward, (input = input, weight = weight), (eps = eps, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
-    rms_norm_backward(dy, x, weight; eps, numeric_mode, device, kwargs...)
+    rms_norm_backward(dy, input, weight; eps, numeric_mode, device, kwargs...)
 
 Gradients (dx, dweight) of rms_norm_forward.
 
 - `dy`: an array (F32). (M, D) gradient of the output.
-- `x`: an array (F32). (M, D) forward input.
+- `input`: an array (F32). (M, D) forward input.
 - `weight`: an array (F32). (D,) forward scale.
 - `eps` (required): The forward's epsilon.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -23744,10 +23758,10 @@ Gradients (dx, dweight) of rms_norm_forward.
 
 Returns its output, or a NamedTuple of its outputs by name (dx, dweight).
 
-- returns `dx`: (M, D): the gradient of x.
+- returns `dx`: (M, D): the gradient of input.
 - returns `dweight`: (D,): the gradient of weight.
 """
-rms_norm_backward(dy, x, weight; eps, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_rms_norm_backward, (dy = dy, x = x, weight = weight), (eps = eps, numeric_mode = numeric_mode, device = device), kwargs)
+rms_norm_backward(dy, input, weight; eps, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_rms_norm_backward, (dy = dy, input = input, weight = weight), (eps = eps, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     embedding_forward(input, weight; numeric_mode, device, kwargs...)
@@ -24246,7 +24260,7 @@ basinhopping(x0; func, niter = Mojolearn._UNSET, T = Mojolearn._UNSET, stepsize 
 """
     shgo(bounds; func, args, constraints_fun, constraints_lb, constraints_ub, n, iters, callback, minimizer_kwargs, options, sampling_method, workers, maxiter, numeric_mode, device, kwargs...)
 
-Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. With 'simplicial' the points are instead the vertices of SciPy's triangulation of the box: its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex is compared with those it shares an edge with, and its search stays in the box they span. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default, where SciPy's is 'simplicial'; a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
+Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at the vertices of SciPy's triangulation of it (sampling_method='simplicial', the default): its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex whose value is below that of every vertex it shares an edge with starts a local search by L-BFGS-B, all of them at once, each in the box its neighbours span. With 'sobol' or 'halton' the points are n of that sequence (for 'sobol' rounded up to a power of 2), compared along the edges of their Delaunay complex, and a search stays inside the bounds; iters repeats this with n more points. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
 
 - `bounds`: an array (F32). SciPy's sequence of (min, max) pairs, one a variable: (n, 2), finite.
 - `constraints_lb`: an array (F32), optional. The second of constraints: lb, one number or one for each value of fun; None is -inf.
@@ -24259,7 +24273,7 @@ Global minimum of a function inside bounds, and the local minima found on the wa
 - `callback` (default `nothing`): SciPy's callback: only None is taken.
 - `minimizer_kwargs` (default `nothing`): SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function.
 - `options` (default `nothing`): SciPy's options. What ends the rounds in place of iters: maxiter (rounds), maxfev (evaluations at points the constraints allow), maxev (sampled points), minhgrd (the least number of new local minima a round must bring), f_min with f_tol (the known minimum, and how close, relative to it, is close enough: 1e-4). Then minimize_every_iter (True; False searches after the last round alone), local_iter (the most local searches a round starts: the lowest point first, then the one farthest from the last local minimum; False or 0 for all) and ftol (the local searches' tolerance). infty_constraints (True: a sampled point the constraints forbid stays in the sample with an infinite value; False: it is discarded, so the points around it become neighbours; read with 'sobol' and 'halton', as in SciPy, whose simplicial complex keeps its vertices). symmetry (either value: it does not change the answer; SciPy 1.18.1 triangulates the whole box with it too). maxtime is not taken: an answer never depends on the clock.
-- `sampling_method` (default `"sobol"`): 'sobol' (at most 37 variables) or 'halton', both unscrambled; or 'simplicial' (at most 16 variables, 14 past the first triangulation), the box cut into cells that are triangulated with a centre each.
+- `sampling_method` (default `"simplicial"`): 'simplicial' (the default; at most 16 variables, 14 past the first triangulation), the box cut into cells that are triangulated with a centre each; or 'sobol' (at most 37 variables) or 'halton', both unscrambled.
 - `workers` (default `1`): Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer.
 - `maxiter` (default `0`): A local search's most iterations; 0 is L-BFGS-B's own.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -24846,7 +24860,7 @@ fmin_ncg(x0; f, fprime = Mojolearn._UNSET, fhess_p = Mojolearn._UNSET, fhess = M
 """
     fmin_l_bfgs_b(x0; func, fprime, args, approx_grad, bounds, m, factr, pgtol, epsilon, maxfun, maxiter, callback, maxls, numeric_mode, device, kwargs...)
 
-Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and the values of SciPy's dict d one by one: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
+Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and SciPy's d, in Python a dict: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.
 
 - `x0`: an array (F32). The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
 - `bounds`: an array (F32), optional. SciPy's sequence of (min, max) pairs, (n, 2); an infinity or NaN (SciPy's None) is no bound.
@@ -25075,7 +25089,7 @@ bracket(; func, xa = Mojolearn._UNSET, xb = Mojolearn._UNSET, args = Mojolearn._
 """
     leastsq(x0; func, args, Dfun, full_output, col_deriv, ftol, xtol, gtol, maxfev, epsfcn, factor, diag, numeric_mode, device, kwargs...)
 
-Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, absent where it is singular), nfev, fvec, mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
+Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, None where it is singular), SciPy's infodict (nfev and fvec, in Python a dict), mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.
 
 - `x0`: an array (F32). The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
 - `diag`: an array (F32), optional. The scale factor of each variable, (n,), positive; None: the norms of the Jacobian's columns.
@@ -25305,7 +25319,7 @@ root(x0; fun, args = Mojolearn._UNSET, method = Mojolearn._UNSET, jac = Mojolear
 """
     fsolve(x0; func, args, fprime, full_output, col_deriv, xtol, maxfev, band, epsfcn, factor, diag, numeric_mode, device, kwargs...)
 
-Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it the values of SciPy's infodict one by one (nfev, njev, fvec, fjac, r, qtf), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
+Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it SciPy's infodict (nfev, njev, fvec, fjac, r, qtf, in Python a dict), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
 
 - `x0`: an array (F32). The start: (n,), or (B, n) for a batch of starts solved at once (fixed_point: any shape, one start).
 - `diag`: an array (F32), optional. The scale factor of each variable, (n,), positive (methods 'hybr' and 'lm'); None: the norms of the Jacobian's columns.
@@ -25417,7 +25431,7 @@ root_scalar(; f, args = Mojolearn._UNSET, method = Mojolearn._UNSET, bracket = n
 """
     brentq(; f, a, b, args, xtol, rtol, maxiter, full_output, disp, numeric_mode, device, kwargs...)
 
-Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
 
 - `f` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
 - `a` (required): One end of the interval.
@@ -25445,7 +25459,7 @@ brentq(; f, a, b, args = Mojolearn._UNSET, xtol = Mojolearn._UNSET, rtol = Mojol
 """
     bisect(; f, a, b, args, xtol, rtol, maxiter, full_output, disp, numeric_mode, device, kwargs...)
 
-Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
 
 - `f` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
 - `a` (required): One end of the interval.
@@ -25473,7 +25487,7 @@ bisect(; f, a, b, args = Mojolearn._UNSET, xtol = Mojolearn._UNSET, rtol = Mojol
 """
     newton(x0; func, fprime, args, tol, maxiter, fprime2, x1, rtol, full_output, disp, numeric_mode, device, kwargs...)
 
-Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults after the root, in Python as one object with SciPy's names (for an array of starts, as SciPy does, root, converged and zero_der). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
 
 - `x0`: an array (F32). The start, one number or an array of them.
 - `func` (default `nothing`): The function: a UserObjective whose program takes one value and answers one.
@@ -44762,7 +44776,7 @@ Returns a `Mojolearn.FittedObject`: `.pdf(x, args, loc, scale)`; `.logpdf(x, arg
 rv_continuous(; density = Mojolearn._UNSET, a = Mojolearn._UNSET, b = Mojolearn._UNSET, xtol = Mojolearn._UNSET, momtype = Mojolearn._UNSET, name = Mojolearn._UNSET, longname = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.rv_continuous", (density = density, a = a, b = b, xtol = xtol, momtype = momtype, name = name, longname = longname, device = device))
 
 """
-    gaussian_kde(dataset, weights; bw_method, device)
+    gaussian_kde(dataset; bw_method, weights, device)
 
 A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset, bw_method, weights): dataset (d, n) holds a point a column, or n values of one dimension. Called with points it gives the density. bw_method is 'scott' (also None), 'silverman' or the factor itself. It holds dataset, weights, covariance, factor, neff and d, and has inv_cov and n; integrate_kde takes another gaussian_kde. Example: gaussian_kde([0, 2], 0.5)(1).
 
@@ -44773,7 +44787,7 @@ A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset,
 
 Returns a `Mojolearn.FittedObject`: `.inv_cov()`; `.n()`; called with (points); `.evaluate(points)`; `.pdf(x)`; `.logpdf(x)`; `.integrate_box_1d(low, high)`; `.integrate_box(low_bounds, high_bounds, maxpts, rng)`; `.integrate_gaussian(mean, cov)`; `.integrate_kde(other)`; `.resample(size, seed)`; `.covariance_factor()`; `.scotts_factor()`; `.silverman_factor()`; `.marginal(dimensions)`; `.set_bandwidth(bw_method)`.
 """
-gaussian_kde(dataset, weights; bw_method = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.gaussian_kde", (dataset = dataset, bw_method = bw_method, weights = weights, device = device))
+gaussian_kde(dataset; bw_method = Mojolearn._UNSET, weights = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.gaussian_kde", (dataset = dataset, bw_method = bw_method, weights = weights, device = device))
 
 """
     UnivariateDistribution(law; device)
@@ -45010,7 +45024,7 @@ Returns a `Mojolearn.FittedObject`: `.pmf(k, loc)`; `.logpmf(k, loc)`; `.cdf(k, 
 rv_discrete(xk, pk; device = Mojolearn._UNSET) = Mojolearn._object_new("stats.rv_discrete", (xk = xk, pk = pk, device = device))
 
 """
-    CensoredData(interval; uncensored, left, right, device)
+    CensoredData(; uncensored, left, right, interval, device)
 
 Censored observations for the fit of a continuous distribution, scipy.stats.CensoredData(uncensored, left=, right=, interval=). It holds them as rows (low, high), `interval`; its class methods right_censored, left_censored and interval_censored make one from a sample and flags, or from two arrays of ends.
 
@@ -45022,7 +45036,7 @@ Censored observations for the fit of a continuous distribution, scipy.stats.Cens
 
 Returns a `Mojolearn.FittedObject`: `.num_censored()`.
 """
-CensoredData(interval; uncensored = Mojolearn._UNSET, left = Mojolearn._UNSET, right = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.CensoredData", (uncensored = uncensored, left = left, right = right, interval = interval, device = device))
+CensoredData(; uncensored = Mojolearn._UNSET, left = Mojolearn._UNSET, right = Mojolearn._UNSET, interval = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.CensoredData", (uncensored = uncensored, left = left, right = right, interval = interval, device = device))
 
 """
     right_censored(x, censored; device)

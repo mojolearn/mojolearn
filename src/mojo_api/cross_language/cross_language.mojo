@@ -841,7 +841,7 @@ def case_40() raises:
     var array_keys = List[String]()
     var arrays = List[FunctionArray]()
     var a0: List[Float32] = [1.0, 1.0]
-    array_keys.append("x")
+    array_keys.append("input")
     arrays.append(FunctionArray.f32(a0^, 1, 2))
     var a1: List[Float32] = [2.0, 3.0]
     array_keys.append("weight")
@@ -857,7 +857,7 @@ def case_41() raises:
     var array_keys = List[String]()
     var arrays = List[FunctionArray]()
     var a0: List[Float32] = [1.0, 2.0]
-    array_keys.append("a")
+    array_keys.append("input")
     arrays.append(FunctionArray.f32(a0^, 1, 2))
     var a1: List[Float32] = [1.0, 1.0, 2.0, 0.0]
     array_keys.append("weight")
@@ -875,7 +875,7 @@ def case_42() raises:
     var array_keys = List[String]()
     var arrays = List[FunctionArray]()
     var a0: List[Float32] = [1.0, 3.0]
-    array_keys.append("x")
+    array_keys.append("input")
     arrays.append(FunctionArray.f32(a0^, 1, 2))
     var answer = function_call(function_id("layer_norm_forward"), keys, values, array_keys, arrays)
     digest_line("layer_norm", "y", output_array(answer, "y", "F32"), "F32", "F64")

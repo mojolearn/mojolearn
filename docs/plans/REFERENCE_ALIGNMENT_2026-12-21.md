@@ -35,11 +35,12 @@ schema, so an alignment fix is made once, in the schema.
 
 | Audit | State | Output |
 |---|---|---|
-| scikit-learn names, parameters, defaults | done 2026-12-20, being implemented (lanes w520, w550) | `SKLEARN_ALIGNMENT_2026-12-20.md` |
+| scikit-learn names, parameters, defaults | state of 2026-12-29: 61 items OPEN, listed there | `SKLEARN_ALIGNMENT_2026-12-20.md` |
 | Coverage by capability, SciPy and scikit-learn | done 2026-12-21 (lane w592) | `CAPABILITY_AUDIT_2026-12-21.md` |
-| SciPy and NumPy signatures of what we already serve: every argument, order, default, shape, return and refusal | done 2026-12-21 (lane w593): 249 names, 2 wrong answers, fix tasks T1-T13, decisions D1-D8 | `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md` |
-| PyTorch: layers, optimizers, losses, model construction, serialization, namespaces | done 2026-12-21 (lane w594): 507 rows, 10 correctness differences, construction option D recommended, decisions D1-D6 | `PYTORCH_ALIGNMENT_2026-12-21.md` |
-| statsmodels, CatBoost, Hugging Face forms | after the two above | to be written |
+| SciPy and NumPy signatures of what we already serve: every argument, order, default, shape, return and refusal | state of 2026-12-29: nothing OPEN | `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md` |
+| PyTorch: layers, optimizers, losses, model construction, serialization, namespaces | state of 2026-12-29: 45 methods OPEN (hooks, `get_lr`, `reset_parameters`); decision D9 is Andrew's | `PYTORCH_ALIGNMENT_2026-12-21.md` |
+| statsmodels, statsforecast, Hugging Face, Prophet, PyKrige, shap forms | done 2026-12-28 (lane w1045), read side by side | `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` |
+| Every public name after the 0.9.2 wave, compared by a program with the installed references | 2026-12-29 (lane w1104): 5,526 rows judged by group; what is open is marked OPEN there | `PROBED_ALIGNMENT_2026-12-29.tsv` |
 
 ## Order of work
 

@@ -4,7 +4,11 @@
 \title{A flatten layer, as PyTorch's nn.Flatten() (start_dim=1, end_dim=-1: every axis of a sample into one), for Sequential}
 \description{A flatten layer, as PyTorch's nn.Flatten() (start_dim=1, end_dim=-1: every axis of a sample into one), for Sequential. The estimator Flatten of the mojolearn core.}
 \usage{
-nn_flatten()
+nn_flatten(start_dim = 1, end_dim = -1)
+}
+\arguments{
+\item{start_dim}{Must be 1: every axis of a sample becomes one (default 1).}
+\item{end_dim}{Must be -1: every axis of a sample becomes one (default -1).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

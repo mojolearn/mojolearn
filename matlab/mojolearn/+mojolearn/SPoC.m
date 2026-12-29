@@ -11,6 +11,8 @@ classdef SPoC < mojolearn.Model
 %     log: As CSP (bool|None, default null).
 %     transform_into: 'average_power' or 'csp_space', as CSP (str, default "average_power").
 %     cov_method_params: MNE's estimator arguments; only None is served (dict|None, default null).
+%     restr_type: Must be None, MNE's default: SPoC decomposes in the whole channel space (None, default null).
+%     info: Must be None: every channel is of one type (`rank` takes the data's rank) (None, default null).
 %     rank: The data rank of the per-epoch regularization (SPoC itself decomposes in the full channel space) (int|str|dict|None, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

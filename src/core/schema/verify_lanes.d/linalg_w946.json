@@ -116,9 +116,9 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "linalg.from_mxfp8"}, {"key": "arguments", "kind": "str", "text": "{\"codes\": {\"@input\": 0}, \"scales\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$c"}, {"key": "inputs", "ref": "$s"}], "also": {"$d": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "linalg.to_mxfp4"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$e": "field:outputs#0", "$t": "field:outputs#1"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "linalg.from_mxfp4"}, {"key": "arguments", "kind": "str", "text": "{\"codes\": {\"@input\": 0}, \"scales\": {\"@input\": 1}, \"count\": 3}"}, {"key": "inputs", "ref": "$e"}, {"key": "inputs", "ref": "$t"}], "also": {"$f": "field:outputs#0"}},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$x"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$x6"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$d"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$d6"},
-             {"method": "reshape", "values": [{"key": "x", "ref": "$f"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$f6"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$x"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$x6"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$d"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$d6"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$f"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$f6"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$x6"}, {"key": "tensors", "ref": "$d6"}, {"key": "tensors", "ref": "$f6"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 

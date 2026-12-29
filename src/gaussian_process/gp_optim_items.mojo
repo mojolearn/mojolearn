@@ -101,6 +101,7 @@ from checks.numerics import (
     identical_mul_add,
 )
 from core.philox import philox4x32_10
+from core.pinned_scalar import pk_finite as _finite
 from gaussian_process.gp_grad_items import gp_free_entries, gp_free_first
 from gaussian_process.gp_leaf_cells import gp_leaf_is_table
 
@@ -224,11 +225,6 @@ def gp_opt_st_len(t: Int) -> Int:
 @always_inline
 def _inf32() -> Float32:
     return bitcast[DType.float32](UInt32(0x7F800000))
-
-
-@always_inline
-def _finite(v: Float32) -> Bool:
-    return (bitcast[DType.uint32](v) & UInt32(0x7F800000)) != UInt32(0x7F800000)
 
 
 @always_inline

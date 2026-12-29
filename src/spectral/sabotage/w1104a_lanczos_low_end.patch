@@ -1,0 +1,12 @@
+diff --git a/spectral/impl/sparse/solver/lanczos_types.mojo b/spectral/impl/sparse/solver/lanczos_types.mojo
+--- a/spectral/impl/sparse/solver/lanczos_types.mojo
++++ b/spectral/impl/sparse/solver/lanczos_types.mojo
+@@ -78,7 +78,7 @@
+     if which == LANCZOS_SA:
+         return (0, 0)
+     if which == LANCZOS_LA:
+-        return (0, count - k)
++        return (0, 0)  # SABOTAGE w1104a-lanczos-low-end: the Lanczos keeps the lowest pairs for the highest, both columns
+     if which == LANCZOS_LM_PLUS_ONE:
+         return (lanczos_low_count[dt](evals, count, k), count - k)
+     if which == LANCZOS_LM:
