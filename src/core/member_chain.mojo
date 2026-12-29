@@ -55,7 +55,7 @@ from core.member_dtypes import member_dtype_bytes
 from core.member_notices import member_notices_take
 from core.prep_kinds import PREP_KIND_SC_POINTWISE, PREP_KIND_ONEHOT, PREP_KIND_SPLINE, PREP_KIND_IMPUTER
 from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_DEVICE_DST_CSR
-from core.member_abi import MEMBER_OUTPUTS_ENTRIES  # lane w1108: a composition's own word for a CSR it writes
+from core.member_abi import MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_ENTRIES_F32  # lane w1108: a composition's own word for a CSR it writes
 from core.member_csr_x import CsrSlots, CsrStep, member_csr_mark
 from core.result_array import ResultArray
 from core.sparse_result import dense_result_take
@@ -117,12 +117,17 @@ def member_writes_csr(plan: MemberPlan) -> Bool:
     return kind == PREP_KIND_ONEHOT or kind == PREP_KIND_SPLINE or kind == PREP_KIND_IMPUTER
 
 
+#: a composition's word that it writes its sparse answer's entries, for a step that reads them as float32
+comptime STEP_ENTRIES = MEMBER_OUTPUTS_ENTRIES | MEMBER_OUTPUTS_ENTRIES_F32
+
+
 @always_inline
-def member_entries_said(plan: MemberPlan, asked: MemberCall) -> Bool:
+def member_entries_said(plan: MemberPlan, asked: MemberCall, bits: Int = MEMBER_OUTPUTS_ENTRIES) -> Bool:
     """After an OUTPUTS ask of TRANSFORM (`asked`) of a fitted member whose answer is a sparse matrix: it writes that
     matrix's entries itself, given no dst. A class that always does, or a composition that said so of this fit (a Pipeline
-    by its last step, a FeatureUnion or a ColumnTransformer by its entries). Two tests."""
-    return member_writes_csr(plan) or (plan.answers_sparse and (asked.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0)
+    by its last step, a FeatureUnion or a ColumnTransformer by its entries); with `bits` STEP_ENTRIES, for a reader of
+    float32 too. Two tests."""
+    return member_writes_csr(plan) or (plan.answers_sparse and (asked.dst.dtype & bits) != 0)
 
 
 @always_inline
@@ -136,7 +141,7 @@ def member_step_writes_csr(at: ChainStep, plan: MemberPlan, state: Int) raises -
         return True
     var asked = member_call_of(plan, state)
     _ = member_outputs_of(plan, asked, MEMBER_OP_TRANSFORM)
-    return (asked.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0
+    return (asked.dst.dtype & STEP_ENTRIES) != 0
 
 
 def member_chain_resolve(plans: List[MemberPlan], masks: List[Int], numbers: List[Int],

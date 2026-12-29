@@ -1740,6 +1740,9 @@ comptime MEMBER_OUTPUTS_SPARSE = 1024
 #: and a ColumnTransformer that join their entries' blocks, ensemble/meta_union_run.mojo `union_transform_csr`), so no
 #: caller holds rows x columns words for it
 comptime MEMBER_OUTPUTS_ENTRIES = 2048
+#: ... or, alone (lane w1108), that those float32 values are the answer's own rounded once, as a step that reads float32
+#: takes them: a union of float64 blocks, whose float64 answer the entries as they are written are not
+comptime MEMBER_OUTPUTS_ENTRIES_F32 = 4096
 
 
 def member_said_sparse(plan: MemberPlan, asked: MemberCall) -> Bool:

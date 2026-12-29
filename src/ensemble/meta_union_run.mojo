@@ -52,9 +52,11 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_NOTICES,
     MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y, MEMBER_Y_OPTIONAL,
 )
-from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_CSR, MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_SPARSE
+from core.member_abi import (
+    member_said_sparse, MEMBER_DEVICE_DST_CSR, MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_ENTRIES_F32, MEMBER_OUTPUTS_SPARSE,
+)
 from core.member_chain import member_step_dtype, member_step_width  # ONE BODY: what a fitted member's answer is
-from core.member_chain import member_entries_said, member_step_csr, member_step_texts, member_step_through
+from core.member_chain import STEP_ENTRIES, member_entries_said, member_step_csr, member_step_texts, member_step_through
 from core.csr_join import CsrPart, csr_dense_part, csr_join_host, csr_join_slots, csr_part, csr_slots_fields
 from core.member_csr_x import CsrSlots, CsrStep, csr_in_slots, csr_slots_asked
 from core.member_convert import member_convert
@@ -187,7 +189,7 @@ def union_sparse_decided(plans: List[MemberPlan], masks: List[Int], states: List
                     var asked = member_call_of(plans[code], states[code])
                     held = member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
                     answers = member_said_sparse(plans[code], asked)
-                    entries = entries and (not answers or member_entries_said(plans[code], asked))
+                    entries = entries and (not answers or member_entries_said(plans[code], asked, STEP_ENTRIES))
         only[at + 1] = 1.0
         if answers:
             sparse_cols += held
@@ -885,9 +887,10 @@ struct UnionParts(Movable):
 
 
 def _joins_entry(plan: MemberPlan, asked: MemberCall, weight: Float64) -> Bool:
-    """After its OUTPUTS ask: this entry's block may be a part of a join, whose values are float32. A dense block of another
-    type is not (its own type is the answer's), nor is a sparse one of another type with a weight, which scikit-learn
-    multiplies in that type. A few compares an entry."""
+    """After its OUTPUTS ask: this entry's block, of float32 values, may be a part of a join that is the union's answer to a
+    caller. A dense block of another type is not (its own type is the answer's), nor is a sparse one of another type with a
+    weight, which scikit-learn multiplies in that type. (A next step reads float32: `union_outputs_fitted`, `rounds`.) A few
+    compares an entry."""
     if not member_said_sparse(plan, asked):
         return member_step_dtype(asked) == MEMBER_F32
     return member_entries_said(plan, asked) and (weight == 1.0 or member_step_dtype(asked) == MEMBER_F32)
@@ -1006,7 +1009,7 @@ def _joined_there(plans: List[MemberPlan], masks: List[Int]) -> Bool:
 
 def union_transform_csr(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
                         mut call: MemberCall) raises:
-    """THE SPARSE ANSWER OF A UNION (lane w1108; where `union_outputs_fitted` said MEMBER_OUTPUTS_ENTRIES): the entries'
+    """THE SPARSE ANSWER OF A UNION (lane w1108; where `union_outputs_fitted` said MEMBER_OUTPUTS_ENTRIES, _F32): the entries'
     blocks side by side as one CSR, never rows x columns words (core/csr_join.mojo). Asked in slots (core/member_csr_x.mojo
     `CsrSlots.dst`: a Pipeline whose next step reads a CSR on the device), it is joined on the device and stays there; else
     its four fields are the caller's result list's. Before: every entry's block was written dense, and the joined rows were
@@ -1088,6 +1091,7 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
     var total = 0
     var sparse = False  # an entry's block is a sparse matrix: scikit-learn's FeatureUnion then answers one
     var joins = True  # and every entry's block may be a part of its CSR (`union_transform_csr`)
+    var rounds = True  # ... of the CSR a step that reads float32 is handed: each block of another type rounded once
     var dtypes = List[Int]()
     for e in range(u.count()):  # small-loop(the entries)
         var code = u.codes[e]
@@ -1105,10 +1109,14 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
         dtypes.append(member_step_dtype(asked))
         sparse = sparse or member_said_sparse(plans[code], asked)
         joins = joins and _joins_entry(plans[code], asked, u.weights[e])
+        rounds = rounds and (not member_said_sparse(plans[code], asked)
+                             or member_entries_said(plans[code], asked, STEP_ENTRIES))
     if (u.tailed and u.sparse) or (sparse and not u.tailed):
         call.dst.dtype |= MEMBER_OUTPUTS_SPARSE
         if joins:
             call.dst.dtype |= MEMBER_OUTPUTS_ENTRIES
+        elif rounds:
+            call.dst.dtype |= MEMBER_OUTPUTS_ENTRIES_F32
     # (lane w696b: a fitted union of no column answers scikit-learn's n x 0, a size; 0 is "not sized" and was refused)
     call.out_cols = total if total > 0 else MEMBER_COLS_ZERO_WIDTH
     call.out_dtype = union_out_dtype(dtypes)

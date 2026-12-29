@@ -77,6 +77,7 @@ from core.member_abi import (
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
 from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_SPARSE
+from core.member_abi import MEMBER_OUTPUTS_ENTRIES_F32  # lane w1108
 from core.member_chain import member_writes_csr
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1027: a step's own training output in a slot its fit makes
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
@@ -1166,6 +1167,7 @@ def pipe_outputs_fitted(nodes: PipeNodes, plans: List[MemberPlan], states: List[
         call.dst.dtype |= MEMBER_OUTPUTS_SPARSE  # the last step's transform is a sparse matrix, so the Pipeline's is
         if member_writes_csr(plans[target]) or (inner.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0:
             call.dst.dtype |= MEMBER_OUTPUTS_ENTRIES  # ... and that step (or a Pipeline there) writes its entries itself
+        call.dst.dtype |= inner.dst.dtype & MEMBER_OUTPUTS_ENTRIES_F32  # (or rounded, for a step that reads float32)
 
 
 def pipe_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: MemberCall, classes: Int,
