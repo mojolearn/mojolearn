@@ -1,9 +1,9 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -8699,7 +8699,7 @@
-     plan.y_cols = outputs
-     plan.weights = call[].weights.data if call[].weights.given() else 0
+@@ -8816,7 +8816,7 @@
+     # there only beside a y in one, for a fit whose scores read them there)
+     plan.weights = member_x_word(call[].weights) if call[].weights.given() else 0
      plan.weighs = plan.weights != 0 and not slot[].unscored
 -    plan.step_weights = slot[].step_weights.copy()  # (none, two empty lists, for a fit given none)
 +    plan.step_weights = MetaStepWeights()  # SABOTAGE w1069-search-keywords-dropped: a search hands its candidates' steps no keyword

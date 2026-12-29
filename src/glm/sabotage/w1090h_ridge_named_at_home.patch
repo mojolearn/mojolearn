@@ -1,0 +1,12 @@
+diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
+--- a/glm/ridge_named_run.mojo
++++ b/glm/ridge_named_run.mojo
+@@ -74,7 +74,7 @@
+     note): 'sparse_cg' wherever the decomposition table keeps its matrices on the device, 'svd' where it also factors
+     there; never 'lsqr'. Otherwise the caller brings the slot home, counted, and says so in a fit notice. Asked once, by a
+     fit that names one of the three and was handed a slot; one capability call."""
+-    if solver == RIDGE_SOLVER_LSQR or not route.has_fourth:
++    if solver != -1 or not route.has_fourth:  # SABOTAGE w1090h-ridge-named-at-home (lane w1090h): every named solver takes host words
+         return False
+     var caps = entry_ref_call(route.fourth, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
+     if (caps & XD_CAP_RESIDENT) == 0:

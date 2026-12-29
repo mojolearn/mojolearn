@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8597,7 +8597,7 @@
+         _fit_search_scoped(slot, call)
+         return
+     var y_stays = y_lent and _search_y_stays(slot, call)
+-    var w_stays = w_lent and y_stays and _search_w_stays(slot)
++    var w_stays = w_lent and y_stays and call[].targets != 0 and _search_w_stays(slot)  # SABOTAGE w1090h-search-weights-at-home (lane w1090h): a search's sample weights in a slot come home before its folds
+     if y_stays == y_lent and w_stays == w_lent:
+         _fit_search_scoped(slot, call)
+         return

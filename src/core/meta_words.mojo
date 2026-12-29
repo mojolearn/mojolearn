@@ -998,6 +998,14 @@ struct MetaAdmitFit(Movable):
     # (core/member_handed_y.mojo `handed_labels`; model_selection/meta_admit_search.mojo `_fit_labels_there`): `there` the
     # hand-off view of their int32 codes (rows x 1), in the slot `left` owns and frees with this value, returned or
     # raised; `codes` is then empty and `y_codes()` answers `there`. Empty (no slot) for every host y
+    # WHO RELEASES IT (lane w1090h, by reading): this value is made in the admission's frame and MOVED to the C owner's
+    # fit, in a split library through the address of that frame's own empty value (capi/split/unit_meta.mojo
+    # SEAM_META_ADMIT_RENEW assigns the answer over it; capi/split/front/core/seam_meta.mojo returns it), as `codes` and
+    # `labels` cross. From then on one frame owns it: core/member_state_ops.mojo `member_state_fit`, or a tool's
+    # model_selection/msel_cv_entry.mojo `_carrier_fit_sized`, which names it after the member fit, so the slot is freed
+    # when that frame ends, after the fit returned OR raised (the value is a local of the frame: unwinding destroys it).
+    # An admission that raises never assigns: its own frame destroys what it made, and the owner's value stays empty.
+    # The slot's store entry is the process's (core/store_entry_table.mojo), so the frame of either library frees it
     var left: List[MemberLeft]
     var there: MemberMatrix
 

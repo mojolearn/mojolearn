@@ -1,7 +1,7 @@
 diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
 --- a/model_selection/msel_search_run.mojo
 +++ b/model_selection/msel_search_run.mojo
-@@ -2523,7 +2523,7 @@
+@@ -2625,7 +2625,7 @@
                          p.class_counts[j] = len(mheld[f * y_cols + j])
                  target = mcodes[f]
              if y_there:

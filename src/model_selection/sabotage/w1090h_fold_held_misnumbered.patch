@@ -1,0 +1,10 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -1372,5 +1372,5 @@
+             swap(fold_y[f].slot, coded)
+             member_handoff_free(coded)  # (the fold's codes among all the classes: its fits read the coded ones)
+             for c in range(len(words)):  # small-loop(the classes the fold holds, ascending)
+-                own.append(Int32(Int(words[c])))
++                own.append(Int32(c))  # SABOTAGE w1090h-fold-held-misnumbered (lane w1090h): a lacking fold's classes are numbered from 0, not by their places among y's
+         held.append(own^)
