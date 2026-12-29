@@ -2090,8 +2090,8 @@ def seq_spec_method(kind: Int) -> String:
 # record taken from the query at add); [22] the method's query, [23] 1: the class has the explicit size parameter
 # first, [24] how many of the class's last parameters the method does not take (`inplace`, or the PyTorch arguments
 # refused unless they are PyTorch's default: the row's "refused" list), [25] the size's name and axis
-# (SEQ_DECL_SIZE_*): words 22 .. 25 are the class's FIXED words (the generator writes them from the row), read here and at add. Nothing of it is read after
-# the layer is appended: a fit runs the model's records, whichever form built them (Care: once per declaration).
+# (SEQ_DECL_SIZE_*): words 22 .. 25 are the class's FIXED words (the generator writes them from the row), read here
+# and at add. Nothing of it is read after the layer is appended: a fit runs the model's records, whichever form built them (Care: once per declaration).
 # (lane w640b: the fixed words moved from 15 .. 18 to 22 .. 25, so a form of up to 18 words fits: a sequence layer's
 # form behind its SEQ_FORM_LAYOUT prefix, a record's 11 words or a transformer layer's 11, plus two)
 comptime SEQ_DECL_FIRST = 128
