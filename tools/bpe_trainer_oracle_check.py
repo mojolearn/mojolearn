@@ -62,8 +62,8 @@ WHAT IT CANNOT CATCH
   * the byte-to-unicode spelling table, which this file states once
     (`byte_to_char`) and the format fixes.
 
-NO SABOTAGE ARM (2026-12-08). The tie-break negative control is the build
-define `-D MOJOLEARN_BPE_TRAINER_SABOTAGE=1` in `tokenizer/train/bpe_train.mojo`;
+NO SABOTAGE ARM (2026-12-08). The tie-break negative control is the
+patch tokenizer/sabotage/coverage_bpe_merge_ties_cpu.patch, listed in coverage_sabotage.tsv;
 its run-time environment arm is gone, and the adapter's library selection
 (MOJOLEARN_LIB_NAME: `mojolearn_core` or `mojolearn_core_<target>_<mode>`)
 cannot name a sabotage build. The old `--sabotage-expected` arm ran the old

@@ -1103,10 +1103,7 @@ check-tokenizer = "sh tools/tokenizer/gen_unicode_table.sh && python3 tools/orac
 # bytes on any machine. The gate also asserts the tie-break was REACHED
 # (n_ties_broken > 0), without which the sabotage arm below is inert.
 check-bpe-trainer = "sh tools/tokenizer/gen_unicode_table.sh && python3 tools/oracle/tokenizer_bpe_trainer.py build/bpe_trainer && mojo run -j 1 -I src -I . src/tokenizer/checks/trainer_check.mojo"
-# THE NEGATIVE CONTROL, which must be SEEN TO FAIL. Reverses ONLY the
-# tie-break, so a fixture that never reaches a tie leaves it INERT and the
-# run reports that rather than passing quietly.
-check-bpe-trainer-sabotage = "sh tools/tokenizer/gen_unicode_table.sh && python3 tools/oracle/tokenizer_bpe_trainer.py build/bpe_trainer && mojo run -j 1 -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1 -I src -I . src/tokenizer/checks/trainer_check.mojo"
+# Its reversed tie-break is the listed arm coverage-tokenizer-bpe_merge_ties-cpu (tools/identity_lanes/coverage_sabotage.tsv).
 # THE FOUR-LANE ORACLES (lane/four-lane-oracles, 2026-09-16). The oracle and
 # applicability audit found four lanes a release record runs whose passing cell is a hash compared
 # only against a previous hash of the SAME CODE. These four checks give each of
@@ -1120,7 +1117,7 @@ check-bpe-trainer-sabotage = "sh tools/tokenizer/gen_unicode_table.sh && python3
 # trainer to it on the lane's own 4,096-byte fixture corpus.
 check-bpe-trainer-oracle = "python3 tools/bpe_trainer_oracle_check.py"
 # (check-bpe-trainer-oracle-sabotage is removed, lane old-python-tools 2026-12-08: its arm needed an old-package
-# host binding built with -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1, and the adapter's library selection names no
+# host binding built with a define since deleted, and the adapter's library selection names no
 # sabotage build; the sabotage arms are the release's core verify faults.)
 # The fold partition: combinatorial invariants that RAISE (the lane only
 # hashes them), plus an independent recomputation of both branches. The

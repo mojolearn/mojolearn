@@ -43,7 +43,7 @@ from tokenizer.impl.tokenizer_host_shell_impl import (
     BpeHandle, BpeTrainedHandle, bpe_encode_corpus_into, bpe_handle_load, bpe_train_corpus_fill,
 )
 from tokenizer.impl.vocab_build import ranks_text
-from tokenizer.train.bpe_train import BPE_TRAINER_SABOTAGE, TrainedVocabulary, trained_vocab_from_pairs
+from tokenizer.train.bpe_train import TrainedVocabulary, trained_vocab_from_pairs
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_CORPUS_ENCODE, TOK_GPU_OP_CORPUS_TRAIN
 from tokenizer.train.emit import render_ranks
@@ -402,9 +402,8 @@ def _trained_vocabulary(mut doc: JsonDoc, request: CorpusPrepareRequest, source:
         if request.gpu:
             trained.vocab = _gpu_train(request, Int(data.unsafe_ptr()), points, lo, hi, width)
         else:
-            # The verify sabotage arm is the build define -D MOJOLEARN_BPE_TRAINER_SABOTAGE.
             bpe_train_corpus_fill(trained, Int(data.unsafe_ptr()), points, lo, hi, width, request.vocab_size,
-                                  request.min_frequency, BPE_TRAINER_SABOTAGE)
+                                  request.min_frequency, False)
         var seconds = corpus_run_seconds() - began
         var text = render_ranks(trained.vocab.value())
         var n_tokens = trained.vocab.value().n_tokens()

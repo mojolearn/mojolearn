@@ -41,13 +41,9 @@ THE ARMS, and why each exists:
                         identical bytes, so a stale buffer or a reused table
                         cannot pass unnoticed.
 
-THE SABOTAGE, which must be SEEN TO FAIL:
-
-    pixi run check-bpe-trainer-sabotage
-
-builds with `-D MOJOLEARN_BPE_TRAINER_SABOTAGE=1`, which reverses ONLY the
-tie-break. `check_agreement` must then fail. If it passes, the fixture never
-reached a tie and the gate is not testing the rule it claims to test.
+THE SABOTAGE is the listed arm coverage-tokenizer-bpe_merge_ties-cpu
+(tokenizer/sabotage/coverage_bpe_merge_ties_cpu.patch): it reverses the
+tie-break, and the trainer's verify tests must fail with it.
 """
 
 from tokenizer.encoding import END_OF_TEXT, SPACE_LED_PAT_STR, string_bytes
@@ -59,7 +55,6 @@ from tokenizer.impl.unicode_class import (
     builtin_unicode_classes,
 )
 from tokenizer.train.bpe_train import (
-    BPE_TRAINER_SABOTAGE,
     TrainedVocabulary,
     train_bpe,
 )
@@ -191,11 +186,6 @@ def main() raises:
         "trainer_check: the Mojo BPE vocabulary trainer against"
         " tools/oracle/tokenizer_bpe_trainer.py, byte for byte"
     )
-    comptime if BPE_TRAINER_SABOTAGE:
-        print(
-            "  MOJOLEARN_BPE_TRAINER_SABOTAGE is compiled in: the tie-break"
-            " is REVERSED. check_agreement MUST fail below."
-        )
     var classes = builtin_unicode_classes()
     print("  " + classes.source_header)
 
@@ -274,25 +264,12 @@ def main() raises:
             " exercised and the sabotage arm can move it"
         )
 
-    comptime if BPE_TRAINER_SABOTAGE:
-        if bad == 0:
-            raise Error(
-                "trainer_check: the SABOTAGE build agreed with the reference."
-                " Reversing the tie-break changed nothing, so this gate does"
-                " not test the rule it claims to test."
-            )
-        print(
-            "trainer_check: SABOTAGE SEEN TO FAIL ("
+    if bad != 0:
+        raise Error(
+            "trainer_check: "
             + String(bad)
-            + " failures), which is what this build is for"
+            + " failures. Byte equality with the second implementation is"
+            " the whole point of this gate: fix the trainer, do not"
+            " loosen the assertion."
         )
-    else:
-        if bad != 0:
-            raise Error(
-                "trainer_check: "
-                + String(bad)
-                + " failures. Byte equality with the second implementation is"
-                " the whole point of this gate: fix the trainer, do not"
-                " loosen the assertion."
-            )
-        print("trainer_check: PASS")
+    print("trainer_check: PASS")

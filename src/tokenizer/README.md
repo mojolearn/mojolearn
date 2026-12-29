@@ -244,8 +244,8 @@ and `lm_corpus` on the host body (`bpe_long_word.mojo`, `bpe_gpu_identity.mojo`)
 **How it is held.** `pixi run check-bpe-trainer` trains the same corpora in
 Mojo and in an independent Python implementation of the same stated algorithm
 (`tools/oracle/tokenizer_bpe_trainer.py`) and requires **identical bytes** in both
-formats. `pixi run check-bpe-trainer-sabotage` reverses the tie-break and must
-FAIL — and the gate also asserts `n_ties_broken > 0`, because a tie-break the
+formats. `sabotage/coverage_bpe_merge_ties_cpu.patch` reverses the tie-break and the
+trainer's verify tests must FAIL with it; the gate also asserts `n_ties_broken > 0`, because a tie-break the
 fixture never reaches cannot be broken and the sabotage would be inert.
 Evidence, per axis, is `bench/results/bpe_trainer/README.md`.
 
