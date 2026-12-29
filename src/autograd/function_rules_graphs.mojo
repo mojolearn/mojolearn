@@ -148,7 +148,9 @@ def _picked(call: RuleCall, mut s: RuleStatement, table: Int) raises -> Int:
     if call.output != 1 or len(s.others) != 2:
         return -1
     var count = call.out_shape.count()
-    return _index(s.p, table, [sparse_lines(s, s.others[1], count), s.others[0]], [count])
+    var lines = sparse_lines(s, s.others[1], count)
+    var column = s.others[0]
+    return _index(s.p, table, [lines, column], [count])
 
 
 # ================================================================================================ paths
@@ -229,4 +231,6 @@ def _laplacian(call: RuleCall, mut s: RuleStatement, a: SparseArg, weights: Int)
     if call.output != 2 or len(s.others) != 2:
         return -1
     var count = call.out_shape.count()
-    return _index(s.p, made, [sparse_lines(s, s.others[1], count), s.others[0]], [count])
+    var lines = sparse_lines(s, s.others[1], count)
+    var column = s.others[0]
+    return _index(s.p, made, [lines, column], [count])

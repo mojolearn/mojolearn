@@ -1084,7 +1084,15 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   discrete choice that is held (sparse codes, tails, rankings, patches, conformal intervals): autograd/function_rules_choices.mojo;
   a hierarchy's heights and hyperrectangles: autograd/function_rules_merges.mojo. Tests:
   `verify_lanes.d/composition_w1106*.json`. Open: forecasts, the other `fit_transform`, programs, sequence models and recurrent
-  estimators, sparse values, graphs, and names left in most of the groups above.
+  estimators, and names left in most of the groups above.
+- **Sparse matrices, graphs, portfolios (lane w1106e, 2026-12-30; not compiled, not run).** A rule reads a sparse argument by its
+  three parts (autograd/function_rule_parts.mojo; autograd/ops_api.mojo `_function_parts`) and differentiates its STORED VALUES, the
+  pattern fixed, as PyTorch does. `sparse.linalg`: a solver's backward is one solve with the transpose, the same three arrays read
+  the other way (function_rules_sparse.mojo). The constructions of `sparse` ask the function itself for the place of each number
+  (function_rules_sparse_make.mojo). A path's length moves with the edges of the route found (function_rules_graphs.mojo). Columns
+  and rows, sums of shards: function_rules_columns.mojo. Portfolios by their optimality conditions, nca, bioequivalence, t-test
+  scores: function_rules_studies.mojo. New rows placed by NMF, LatentDirichletAllocation, Isomap, LocallyLinearEmbedding, ComBat:
+  member_rules_placed.mojo.
 - **The session's silent zeros (lane w1097's inventory).** No function or estimator node had one; eleven operations of the
   Session did. The parameters of `gamma_sample` and `poisson_sample` now refuse at the backward that needs them; the
   counts of the three count likelihoods and the weights of the losses refuse at the call, as PyTorch's losses do.

@@ -103,7 +103,9 @@ def _read(mut s: RuleStatement, values: Int, shown: Int, count: Int) raises -> I
     """The values at the places `shown` names, counted from 1; 0 where it names none."""
     var line = s.p.line(shown)
     var names = s.formula(String("where(gt(u,0),where(lt(u,n),u,n)-1,0)"), [String("u"), String("n")], [line, s.constant(Float64(count))])
-    var there = _index(s.p, values, [s.hold(names)], [s.p.dim(line, 0)])
+    var count_read = s.p.dim(line, 0)
+    var held = s.hold(names)
+    var there = _index(s.p, values, [held], [count_read])
     return s.p.mul(there, s.p.compare(RULE_NE, line, s.p.number(line, Float32(0))))
 
 

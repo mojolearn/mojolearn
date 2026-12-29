@@ -1,7 +1,7 @@
 diff --git a/autograd/function_rules_studies.mojo b/autograd/function_rules_studies.mojo
 --- a/autograd/function_rules_studies.mojo
 +++ b/autograd/function_rules_studies.mojo
-@@ -208,3 +208,3 @@
+@@ -209,3 +209,3 @@
      var above = s.p.compare(RULE_GT, step, s.hold(upper))
 -    var bound = s.hold(s.p.add(under, above))
 +    var bound = s.hold(s.p.scale(s.p.add(under, above), Float32(0)))  # SABOTAGE w1106e-bound-as-free (lane w1106e)

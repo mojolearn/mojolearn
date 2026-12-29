@@ -79,7 +79,8 @@ def studies_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[
             dims.append([rows])
     elif call.name == "rank_genes_groups" and call.out_shape.ndim == 2:
         outputs = [STATED_WHOLE, STATED_WHOLE + 1]
-        dims = [[call.out_shape.d[0]], call.out_shape.dims()]
+        dims.append([call.out_shape.d[0]])
+        dims.append(call.out_shape.dims())
 
 
 def studies_state(call: RuleCall, mut s: RuleStatement) raises -> Int:

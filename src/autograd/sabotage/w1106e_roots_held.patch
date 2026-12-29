@@ -1,7 +1,7 @@
 diff --git a/autograd/function_rules_graphs.mojo b/autograd/function_rules_graphs.mojo
 --- a/autograd/function_rules_graphs.mojo
 +++ b/autograd/function_rules_graphs.mojo
-@@ -216,3 +216,3 @@
+@@ -218,3 +218,3 @@
          var ones = s.p.number(degrees, Float32(1))
 -        roots = s.p.sqrt(s.p.pick(some, degrees, ones))
 +        roots = s.hold(s.p.sqrt(s.p.pick(some, degrees, ones)))  # SABOTAGE w1106e-roots-held (lane w1106e)
