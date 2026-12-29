@@ -128,6 +128,7 @@ from gbdt.methods.pointwise_optimization_subsets import (
     SPLIT_MAX_BLOCKS as PW_SPLIT_MAX_BLOCKS,
 )
 from gbdt.methods.pointwise_scores_calcer import ScoresCalcerOnCompressedDataSet
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
 from gbdt.gpu_util.kernel.transform import (
     launch_gather_with_mask_u32,
     launch_split_planes_f32,
@@ -404,7 +405,11 @@ def winner_feature_store_kernel(
     winners_ids.unsafe_store(Int(at), feature)
 
 
-def fit_oblivious_tree_structure_traced(
+def fit_oblivious_tree_structure_traced[
+    # (lane w1074b) `fit_oblivious_tree_structure_levels`' instantiation of
+    # the same name: rsm below 1, one draw of features a level
+    level_draws: Bool = False,
+](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
     n_rows: Int,
@@ -442,13 +447,16 @@ def fit_oblivious_tree_structure_traced(
     gate: Optional[DeviceBuffer[DType.int32]] = None,
     dim_count: Int = 0,
     pinned_class: Bool = False,
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = 0,
+    draw_tree: Int = 0,
 ) raises -> List[TBinarySplit]:
     """The fold searcher without tree CTRs: `fit_oblivious_tree_structure_levels`
     with no tree-CTR state, which is its blind level loop and one drain per
     tree, launch for launch. The arguments are documented there."""
     var no_tree_ctr = List[TreeCtrFit]()
     var no_indexes = List[DeviceBuffer[DType.uint32]]()
-    return fit_oblivious_tree_structure_levels(
+    return fit_oblivious_tree_structure_levels[level_draws](
         ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
         sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
         no_tree_ctr, 0, no_indexes,
@@ -469,10 +477,23 @@ def fit_oblivious_tree_structure_traced(
         gate=gate,
         dim_count=dim_count,
         pinned_class=pinned_class,
+        level_rsm=level_rsm,
+        draw_seed=draw_seed,
+        draw_tree=draw_tree,
     )
 
 
-def fit_oblivious_tree_structure_levels(
+def fit_oblivious_tree_structure_levels[
+    # (lane w1074b) CatBoost's rsm below 1: each level draws its features
+    # (`greedy_subsets_searcher/split_feature_draw.mojo`, THE RULE: one draw
+    # a level, keyed by `draw_seed`, the tree `draw_tree` and the level) and
+    # the level's score launches read tables that skip the candidates of the
+    # others (`ScoresCalcerOnCompressedDataSet.stage_level_draws`: one copy a
+    # policy and one wait a tree; a handle a level). The callers take this
+    # instantiation for a fit that draws; every statement it adds is under
+    # `comptime if level_draws`, so the `False` one is the loop as it was.
+    level_draws: Bool = False,
+](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
     n_rows: Int,
@@ -535,6 +556,12 @@ def fit_oblivious_tree_structure_levels(
     # `pinned_class`. Never with tree CTRs.
     dim_count: Int = 0,
     pinned_class: Bool = False,
+    # (lane w1074b) CatBoost's rsm, the seed that keys its draws and this
+    # tree's number in the fit (0 the first); read by the `level_draws`
+    # instantiation only
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = 0,
+    draw_tree: Int = 0,
 ) raises -> List[TBinarySplit]:
     """`TDocParallelObliviousTreeSearcher::FitImpl` (`:12-160`), the
     structure half.
@@ -815,6 +842,23 @@ def fit_oblivious_tree_structure_levels(
                 ctx, subsets_new^, calcer_new^, layout, one_hot, doc_count,
                 stride, max_depth, len(layout.features), fold_count,
             )
+        )
+    comptime if level_draws:
+        # this tree's level draws, staged before its first level (taken
+        # before the two views below pin the pool)
+        if level_driver or enqueue_only:
+            # (the boosting loop's words for the first; the device rounds
+            # never take a fit that draws)
+            raise Error(
+                "max_ctr_complexity above 1 (feature combinations) with"
+                " rsm below 1 is not implemented: a combination's column is"
+                " made inside the level that scores it"
+            )
+        var tree_draw = TSplitDraw(len(layout.features), level_rsm, draw_seed)
+        # the draw counts its trees from `begin_tree`: this is tree `draw_tree`
+        tree_draw.tree = draw_tree - 1
+        pool[0].calcer.stage_level_draws(
+            ctx, blocks, global_ids, tree_draw, max_depth
         )
     ref subsets = pool[0].subsets
     ref calcer = pool[0].calcer
@@ -1111,6 +1155,10 @@ def fit_oblivious_tree_structure_levels(
                 ),
             )
         times.begin(ctx)
+        comptime if level_draws:
+            # this level's tables: the candidates of the features it did
+            # not draw are skipped by the launches below
+            calcer.use_level(depth)
         if len(std_scale_word) > 0:
             calcer.compute_optimal_split_dev_std(
                 ctx,
@@ -1366,6 +1414,10 @@ def fit_oblivious_tree_structure_levels(
                     )
             tree_ctr[0].learn_changed = False
 
+    comptime if level_draws:
+        # every helper's own table back (the launches queued above hold the
+        # levels' rows, which the calcer keeps)
+        calcer.end_levels()
     if level_driver:
         # every level was drained and gated above; the queue may still hold
         # the last winner's slot writes, which read buffers the fit owns

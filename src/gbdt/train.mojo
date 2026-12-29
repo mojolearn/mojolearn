@@ -1336,13 +1336,11 @@ def train(
     # here, before the Ordered and the symmetric arms (which never reach
     # `fit_with_test`'s admission), in that admission's words
     # (`gbdt/options/split_constraints_admission.mojo`). One length test per fit.
-    if len(split_constraints) > 0 and policy == GROW_SYMMETRIC:
-        if split_constraints[0].draw_only():
-            # (lane w1074) the draw alone, in `TSplitConstraints.check_fit`'s words
-            raise Error(
-                "rsm below 1 draws features at each leaf's split and"
-                " requires grow_policy Depthwise or Lossguide"
-            )
+    # (lane w1074b) rsm below 1 alone is no such constraint: a symmetric tree
+    # draws its features once a level, in the Plain loop's searchers
+    # (`fit_with_test`) and the Ordered fit's (`fit_ordered`) alike; its
+    # refusal stood here.
+    if len(split_constraints) > 0 and policy == GROW_SYMMETRIC and not split_constraints[0].draw_only():
         raise Error(
             "monotone_constraints, interaction_constraints, reg_alpha and"
             " max_delta_step require grow_policy Depthwise or Lossguide"
@@ -3344,13 +3342,28 @@ def train(
             Float32(o_start),
         )
         var o_layout = build_layout(fold_counts, column_one_hot)
-        var o_out = fit_ordered(
-            ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
-            max_depth, device_multiprocessor_count(ctx),
-            column_one_hot, o_opts, o_model, trace, test_arm,
-            od_kind, od_pvalue, od_wait, tree_fit,
-            device_plan=device_plan,
-        )
+        var o_out: OrderedFitOutput
+        if len(split_constraints) == 1 and split_constraints[0].draws():
+            # (lane w1074b) rsm below 1: the fit whose structure searches
+            # draw features a level (the draw is over the learner's columns,
+            # as the Plain loop's); one test a fit
+            o_out = fit_ordered[True](
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+                level_rsm=split_constraints[0].rsm,
+                draw_seed=split_constraints[0].draw_seed,
+            )
+        else:
+            o_out = fit_ordered(
+                ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                max_depth, device_multiprocessor_count(ctx),
+                column_one_hot, o_opts, o_model, trace, test_arm,
+                od_kind, od_pvalue, od_wait, tree_fit,
+                device_plan=device_plan,
+            )
         # `ShrinkToBestIteration`, the Plain fit's own block below
         if want_best_model == 1 and len(o_out.test_losses) > 0:
             var o_min_best = -1

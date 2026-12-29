@@ -2268,7 +2268,14 @@ def _ord_fast_take_leaves(
 # ===========================================================================
 
 
-def fit_ordered(
+def fit_ordered[
+    # (lane w1074b) CatBoost's rsm below 1: every tree's structure search in
+    # its instantiation that draws features a level
+    # (`fit_oblivious_tree_structure_levels[True]`). `train` takes this
+    # instantiation for a fit that draws; the `False` one is the fit as it
+    # was.
+    level_draws: Bool = False,
+](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
     mut cindex: DeviceBuffer[DType.uint32],
@@ -2299,6 +2306,10 @@ def fit_ordered(
     # The fit's device plan, read once at the binding entry and handed to
     # the structure searcher.
     device_plan: DevicePlan = plan_for_single(),
+    # (lane w1074b) CatBoost's rsm and the seed that keys its draws; read by
+    # the `level_draws` instantiation only
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = 0,
 ) raises -> OrderedFitOutput:
     """Train `n_estimators` oblivious trees by their GPU Ordered boosting
     (see the module docstring) into `model`. The learn loss after each tree
@@ -3206,17 +3217,34 @@ def fit_ordered(
         # the blind per-tree search, or (tree CTRs on) its level driver:
         # `tree_ctr` empty is `fit_oblivious_tree_structure_traced`, launch
         # for launch
-        var splits = fit_oblivious_tree_structure_levels(
-            ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
-            scale, opts.score_function, pool, trace, times,
-            tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
-            opts.l2_leaf_reg,
-            score_std_dev=score_std, seed=tree_seed, one_hot=one_hot,
-            folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
-            fold_part_off=fast_part_off, obs_scratch=fast_obs,
-            ord_wide=ord_wide, std_scale_word=ss_words^,
-            device_plan=device_plan,
-        )
+        var splits: List[TBinarySplit]
+        comptime if level_draws:
+            # (lane w1074b) the search that draws features a level; this is
+            # the fit's tree `iteration`
+            splits = fit_oblivious_tree_structure_levels[True](
+                ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
+                scale, opts.score_function, pool, trace, times,
+                tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
+                opts.l2_leaf_reg,
+                score_std_dev=score_std, seed=tree_seed, one_hot=one_hot,
+                folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
+                fold_part_off=fast_part_off, obs_scratch=fast_obs,
+                ord_wide=ord_wide, std_scale_word=ss_words^,
+                device_plan=device_plan,
+                level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+            )
+        else:
+            splits = fit_oblivious_tree_structure_levels(
+                ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
+                scale, opts.score_function, pool, trace, times,
+                tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
+                opts.l2_leaf_reg,
+                score_std_dev=score_std, seed=tree_seed, one_hot=one_hot,
+                folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
+                fold_part_off=fast_part_off, obs_scratch=fast_obs,
+                ord_wide=ord_wide, std_scale_word=ss_words^,
+                device_plan=device_plan,
+            )
         times.end(ctx, "ord.structure")
         times.begin(ctx)
         var bins: DeviceBuffer[DType.uint32]

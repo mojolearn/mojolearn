@@ -1088,7 +1088,12 @@ def gbdt_ctr_host_prelude(
 
 
 
-def gbdt_ctr_host_fit(
+def gbdt_ctr_host_fit[
+    # (lane w1074b) rsm below 1: `gbdt_oracle.mojo::gbdt_host_boost`'s
+    # instantiation of the same name, over this fit's columns. The `False`
+    # one is the fit as it was.
+    level_draws: Bool = False,
+](
     x_colmajor: List[Float32],
     y: List[Float32],
     n_rows: Int,
@@ -1107,6 +1112,10 @@ def gbdt_ctr_host_fit(
     weights: List[Float32] = List[Float32](),
     score_function: Int = SCORE_FUNCTION_COSINE,
     leaf_method: Int = LEAF_ESTIMATION_NEWTON,
+    # (lane w1074b) CatBoost's rsm and the seed that keys its draws; read by
+    # the `level_draws` instantiation only
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
 ) raises -> GbdtCtrHostFit:
     """`train` with categorical columns on the covered configuration (see
     the module docstring for what that is and what mirrors what).
@@ -1166,11 +1175,13 @@ def gbdt_ctr_host_fit(
     var n_columns = shape.n_columns
     var n_base_columns = shape.n_base_columns
     var ctr_column_count = shape.ctr_column_count
-    var fit = gbdt_host_boost(
+    # ((lane w1074b) the loop's instantiation is this fit's; the two last
+    # words are unread unless it draws)
+    var fit = gbdt_host_boost[level_draws](
         cindexes, est_perm, y, n_rows, n_columns, grid^, shape.layout, params,
         bootstrap_kind, bootstrap_param, random_strength, eval, test_cindex,
         tree_state, weights, objective, starting_approx, 1.0,
-        score_function, leaf_method,
+        score_function, leaf_method, level_rsm, draw_seed,
     )
 
     # TREE CTRS: the model's columns (`gbdt_ctr_host_tail`, one body for

@@ -216,7 +216,13 @@ def _pw_sample_tree(
     )
 
 
-def gbdt_ranking_pointwise_host_fit(
+def gbdt_ranking_pointwise_host_fit[
+    # (lane w1074b) rsm below 1: every tree's structure search in its
+    # instantiation that draws features a level
+    # (`gbdt_oracle_ordered.mojo::_ordered_tree_structure_levels`). The
+    # `False` one is the fit as it was.
+    level_draws: Bool = False,
+](
     x_colmajor: List[Float32],
     y: List[Float32],
     n_rows: Int,
@@ -238,6 +244,10 @@ def gbdt_ranking_pointwise_host_fit(
     permutation_count: Int = -1, ctr_estimation_permutation_id: Int = -1,
     max_ctr_complexity: Int = 1,
     eval_at: Int = DEFAULT_NDCG_CUTOFF,
+    # (lane w1074b) CatBoost's rsm and the seed that keys its draws; read by
+    # the `level_draws` instantiation only
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
 ) raises -> GbdtCtrHostFit:
     """Fit grouped targets on numeric columns using pointwise tree search.
 
@@ -460,18 +470,23 @@ def gbdt_ranking_pointwise_host_fit(
                 feature_random, n_rows, n_features, tree_cindex, helpers,
                 feat_offset, feat_shift, feat_mask,
             )
-            splits = _ordered_tree_structure(
+            # ((lane w1074b) the search's instantiation is this fit's: under
+            # rsm below 1 it draws features a level; the three last words
+            # are unread otherwise)
+            splits = _ordered_tree_structure[level_draws](
                 tree_cindex, helpers, params.max_depth, stats, stats, doc_ids,
                 part_bounds, 1, 0, scale, params.l2_leaf_reg, feat_offset,
                 feat_shift, feat_mask, search_hot, not cosine_score,
                 score_std_dev, tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
+                level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
             )
         else:
-            splits = _ordered_tree_structure(
+            splits = _ordered_tree_structure[level_draws](
                 cindex, helpers, params.max_depth, stats, stats, doc_ids,
                 part_bounds, 1, 0, scale, params.l2_leaf_reg, feat_offset,
                 feat_shift, feat_mask, search_hot, not cosine_score,
                 score_std_dev, tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
+                level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
             )
         var n_leaves = 1 << len(splits)
         # `compute_bins_for_model` + `partition_from_bins`: the rows' leaves

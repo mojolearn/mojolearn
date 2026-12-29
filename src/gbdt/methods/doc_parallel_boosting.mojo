@@ -4906,7 +4906,14 @@ def fit_with_test(
     # (`greedy_subsets_searcher/level_draw_device.mojo`). Built once, by such
     # a fit only; `level_draws` is read once per tree below.
     var level_draw = List[TLevelDrawWorkspace]()
-    if not non_symmetric and len(split_constraints) == 1 and split_constraints[0].draws():
+    var level_draws = (
+        not non_symmetric and len(split_constraints) == 1
+        and split_constraints[0].draws()
+    )
+    if level_draws and not use_pointwise_searcher:
+        # the greedy searcher's rows; the pointwise searcher holds its
+        # levels' tables in its own score calcer
+        # (`pointwise_scores_calcer.mojo` `stage_level_draws`)
         level_draw.append(
             TLevelDrawWorkspace(
                 ctx, len(fold_counts), split_constraints[0].rsm,
@@ -4914,7 +4921,6 @@ def fit_with_test(
                 layout_for_test.hist_cells,
             )
         )
-    var level_draws = len(level_draw) == 1
     # the ESTIMATOR's pool (DEVIATION 1890), same span: every
     # `_estimate_and_apply` task of every permutation of every tree reuses
     # one set of gather/staging buffers, keyed by (n_rows, approx_dim) with
@@ -5907,11 +5913,66 @@ def fit_with_test(
                 comptime if _needs_magnitudes:
                     var dg_plane = d_planes[1].copy()
                     enqueue_snap_plane(ctx, dg_plane, pw_dims * n_rows, scale)
-                splits = fit_oblivious_tree_structure_traced(
+                if level_draws:
+                    # (lane w1074b) rsm below 1: the search of the `else`
+                    # below in its instantiation that draws features a
+                    # level; this is the fit's tree `iteration`
+                    splits = fit_oblivious_tree_structure_traced[True](
+                        ctx,
+                        tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
+                        n_rows, max_depth, tree_cindex,
+                        d_planes[0], d_planes[1],
+                        est_sm if est_sm > 0 else 1,
+                        scale,
+                        score_function,
+                        pw_pool,
+                        trace, stage_times, _tree_tag(iteration),
+                        l2_leaf_reg,
+                        score_std_dev=pointwise_score_std_dev,
+                        seed=tree_seed,
+                        one_hot=one_hot,
+                        folds=pw_dim_folds,
+                        permutation_id=0,
+                        device_plan=device_plan,
+                        dim_count=pw_dims,
+                        pinned_class=objective == OBJECTIVE_MULTICLASS,
+                        level_rsm=split_constraints[0].rsm,
+                        draw_seed=split_constraints[0].draw_seed,
+                        draw_tree=iteration,
+                    )
+                else:
+                    splits = fit_oblivious_tree_structure_traced(
+                        ctx,
+                        tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
+                        n_rows, max_depth, tree_cindex,
+                        d_planes[0], d_planes[1],
+                        est_sm if est_sm > 0 else 1,
+                        scale,
+                        score_function,
+                        pw_pool,
+                        trace, stage_times, _tree_tag(iteration),
+                        l2_leaf_reg,
+                        score_std_dev=pointwise_score_std_dev,
+                        seed=tree_seed,
+                        one_hot=one_hot,
+                        folds=pw_dim_folds,
+                        permutation_id=0,
+                        device_plan=device_plan,
+                        dim_count=pw_dims,
+                        pinned_class=objective == OBJECTIVE_MULTICLASS,
+                    )
+            elif level_draws:
+                # (lane w1074b) the one-output search of the `else` below in
+                # its instantiation that draws features a level
+                var draw_planes = split_stat_planes(ctx, stats, n_rows)
+                comptime if _needs_magnitudes:
+                    var draw_g_plane = draw_planes[1].copy()
+                    enqueue_snap_plane(ctx, draw_g_plane, n_rows, scale)
+                splits = fit_oblivious_tree_structure_traced[True](
                     ctx,
                     tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
                     n_rows, max_depth, tree_cindex,
-                    d_planes[0], d_planes[1],
+                    draw_planes[0], draw_planes[1],
                     est_sm if est_sm > 0 else 1,
                     scale,
                     score_function,
@@ -5921,11 +5982,10 @@ def fit_with_test(
                     score_std_dev=pointwise_score_std_dev,
                     seed=tree_seed,
                     one_hot=one_hot,
-                    folds=pw_dim_folds,
-                    permutation_id=0,
                     device_plan=device_plan,
-                    dim_count=pw_dims,
-                    pinned_class=objective == OBJECTIVE_MULTICLASS,
+                    level_rsm=split_constraints[0].rsm,
+                    draw_seed=split_constraints[0].draw_seed,
+                    draw_tree=iteration,
                 )
             else:
                 var planes = split_stat_planes(ctx, stats, n_rows)

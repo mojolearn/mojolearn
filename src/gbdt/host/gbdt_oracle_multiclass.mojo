@@ -1445,7 +1445,10 @@ def gbdt_multi_host_fit[
                     feature_random, n_rows, n_cols, pw_tree_cindex, pw_helpers,
                     pw_s_offset, pw_s_shift, pw_s_mask,
                 )
-                pw_splits = _ordered_tree_structure(
+                # ((lane w1074b) the search's instantiation is this fit's:
+                # under rsm below 1 it draws features a level; the three
+                # last words are unread otherwise)
+                pw_splits = _ordered_tree_structure[level_draws](
                     pw_tree_cindex, pw_helpers, max_depth, pw_planes,
                     pw_planes, pw_doc_ids, pw_part_bounds, 2 * pw_dims,
                     pw_fold_bits, fixed_scale, l2_reg,
@@ -1454,9 +1457,10 @@ def gbdt_multi_host_fit[
                     sg_off=pw_dims * n_rows, dim_count=pw_dims,
                     pinned_class=is_mc,
                     dims_cosine=score_function == SCORE_FUNCTION_COSINE,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
                 )
             else:
-                pw_splits = _ordered_tree_structure(
+                pw_splits = _ordered_tree_structure[level_draws](
                     cindexes[learn_p], pw_helpers, max_depth, pw_planes,
                     pw_planes, pw_doc_ids, pw_part_bounds, 2 * pw_dims,
                     pw_fold_bits, fixed_scale, l2_reg,
@@ -1465,6 +1469,7 @@ def gbdt_multi_host_fit[
                     sg_off=pw_dims * n_rows, dim_count=pw_dims,
                     pinned_class=is_mc,
                     dims_cosine=score_function == SCORE_FUNCTION_COSINE,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
                 )
             for level in range(len(pw_splits)):  # driver-loop: over the tree's levels
                 tree_features.append(pw_splits[level].feature)

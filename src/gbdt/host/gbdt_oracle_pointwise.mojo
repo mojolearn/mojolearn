@@ -196,7 +196,13 @@ struct GbdtPointwiseFit(Movable):
 # exactly below 2^24 rows, and `w * x == x` at w = 1.
 
 
-def gbdt_pointwise_host_fit(
+def gbdt_pointwise_host_fit[
+    # (lane w1074b) rsm below 1: every tree's structure search in its
+    # instantiation that draws features a level
+    # (`gbdt_oracle_ordered.mojo::_ordered_tree_structure_levels`). The
+    # `False` one is the fit as it was.
+    level_draws: Bool = False,
+](
     x_colmajor: List[Float32],
     y: List[Float32],
     weights: List[Float32],
@@ -214,6 +220,10 @@ def gbdt_pointwise_host_fit(
     random_strength: Float32 = Float32(0.0),
     feature_fraction: Float64 = 1.0,
     max_ctr_complexity: Int = 1,
+    # (lane w1074b) CatBoost's rsm and the seed that keys its draws; read by
+    # the `level_draws` instantiation only
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
 ) raises -> GbdtPointwiseFit:
     """`train` then `fit_with_test` with `use_pointwise_searcher=True` on a
     one-output loss (see the module docstring).
@@ -482,19 +492,24 @@ def gbdt_pointwise_host_fit(
                 feature_random, n_rows, n_features, tree_cindex, helpers,
                 s_offset, s_shift, s_mask,
             )
-            splits = _ordered_tree_structure(
+            # ((lane w1074b) the search's instantiation is this fit's: under
+            # rsm below 1 it draws features a level; the three last words
+            # are unread otherwise)
+            splits = _ordered_tree_structure[level_draws](
                 tree_cindex, helpers, max_depth, stats, stats, doc_ids,
                 part_bounds, 1, 0, scale, l2_leaf_reg, s_offset, s_shift,
                 s_mask, List[Bool](), not cosine_score, score_std_dev,
                 tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
+                level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
             )
         else:
-            splits = _ordered_tree_structure(
+            splits = _ordered_tree_structure[level_draws](
                 cindexes[learn_p], helpers, max_depth, stats, stats, doc_ids,
                 part_bounds, 1, 0, scale, l2_leaf_reg, feat_offset,
                 feat_shift, feat_mask, search_one_hot, not cosine_score,
                 score_std_dev, tree_seed, cosine_score, sw_off=0,
                 sg_off=n_rows,
+                level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
             )
         var n_leaves = 1 << len(splits)
         var tree_features = List[Int]()

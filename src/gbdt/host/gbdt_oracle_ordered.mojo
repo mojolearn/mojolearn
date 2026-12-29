@@ -3220,7 +3220,13 @@ def _ord_boot_abs(
     return absv^
 
 
-def gbdt_ordered_host_fit(
+def gbdt_ordered_host_fit[
+    # (lane w1074b) rsm below 1: every tree's structure search in its
+    # instantiation that draws features a level
+    # (`_ordered_tree_structure_levels`). The `False` one is the fit as it
+    # was.
+    level_draws: Bool = False,
+](
     x_colmajor: List[Float32],
     y: List[Float32],
     n_rows: Int,
@@ -3232,6 +3238,10 @@ def gbdt_ordered_host_fit(
     flags: List[UInt32],
     max_ctr_complexity: Int,
     weights: List[Float32],
+    # (lane w1074b) CatBoost's rsm and the seed that keys its draws; read by
+    # the `level_draws` instantiation only
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
 ) raises -> GbdtOrderedHostFit:
     """Train `params.n_estimators` trees by Ordered boosting on the host and
     return the model text (bias included), the learn and held-out losses,
@@ -3562,12 +3572,16 @@ def gbdt_ordered_host_fit(
         # (tree CTRs on: the level driver, which rewrites the indexes'
         # slots in place; off: the same body with no tree-CTR state)
         var search_ix = learn_p if dep_on else 0
-        var splits = _ordered_tree_structure_levels(
+        # ((lane w1074b) the search's instantiation is this fit's: under rsm
+        # below 1 it draws features a level; the three last words are unread
+        # otherwise)
+        var splits = _ordered_tree_structure_levels[level_draws](
             _u32_ptr(pidx[search_ix]), helpers, max_depth, sw, sg,
             doc_ids, part_bounds,
             fold_count, fold_bits, scale, l2, feat_offset, feat_shift,
             feat_mask, cat_one_hot, cat_tree_state, search_ix, pidx,
             test_cindex, False, score_std, tree_seed,
+            level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
         )
         # the estimation permutation's leaves (the model's), rows across
         # the workers

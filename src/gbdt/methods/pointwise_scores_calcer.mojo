@@ -62,6 +62,7 @@ from gbdt.gpu_data.compressed_index_builder import (
     CompressedIndexLayout,
 )
 from gbdt.gpu_data.feature_blocks import PolicyBlock
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
 from gbdt.methods.helpers import TBestSplitProperties, take_best
 from gbdt.methods.histograms_helper import (
     POLICY_BINARY,
@@ -200,6 +201,17 @@ struct PolicyScoreHelper(Movable):
     # `set_device_plan`. The submit sites pass it to the dispatchers in
     # `gbdt/methods/pointwise_multi_gpu.mojo`.
     var device_plan: DevicePlan
+    # (lane w1074b) CatBoost's rsm below 1 on these trees: one draw of
+    # features a level (`greedy_subsets_searcher/split_feature_draw.mojo`,
+    # THE RULE), held as one copy of the bin-feature table a level whose
+    # `SkipInScoreCount` word is 1 on the candidates of the features the
+    # level did not draw (the score kernels skip such a row, theirs and
+    # ours). Both lists are EMPTY for every fit that does not draw; a fit
+    # that does fills them at its first tree: `level_tables[0]` the levels'
+    # tables end to end, `[1]` a handle of the table the constructor built,
+    # which `end_levels` puts back.
+    var level_tables: List[DeviceBuffer[DType.uint32]]
+    var h_level_tables: List[UInt32]
 
     def __init__(
         out self,
@@ -363,6 +375,8 @@ struct PolicyScoreHelper(Movable):
         self.h_std_staged = Float32(0.0)
         self.words_staged = False
         self.device_plan = plan_for_single()
+        self.level_tables = List[DeviceBuffer[DType.uint32]]()
+        self.h_level_tables = List[UInt32]()
         ctx.synchronize()
         # past the drain: the five pageable launch tables above are the
         # sources of queued uploads; a pageable source is staged by CUDA
@@ -373,6 +387,67 @@ struct PolicyScoreHelper(Movable):
         _ = fol^
         _ = oh^
         _ = bf^
+
+    def fill_level_table(
+        mut self,
+        level: Int,
+        levels: Int,
+        block: PolicyBlock,
+        global_feature_ids: List[Int],
+        drawn: List[UInt8],
+    ):
+        """(lane w1074b) Level `level`'s table into the host staging: the
+        constructor's rows for `block` (this helper's), the skip word 1
+        where `drawn[feature id]` is 0. Host words over the policy's
+        candidates, once per level of a tree of a fit that draws."""
+        var words = 3 * self.bin_feature_count
+        if len(self.h_level_tables) != levels * words:
+            self.h_level_tables = List[UInt32](length=levels * words, fill=UInt32(0))
+        var at = level * words
+        for i in range(self.feature_count):  # driver-loop: over the policy's features (one level's table rows)
+            var gid = global_feature_ids[block.feature_ids[i]]
+            var skip = UInt32(0) if drawn[gid] != UInt8(0) else UInt32(1)
+            for b in range(Int(block.folds[i])):  # driver-loop: over one feature's candidates
+                self.h_level_tables[at] = UInt32(gid)
+                self.h_level_tables[at + 1] = UInt32(b)
+                self.h_level_tables[at + 2] = skip
+                at += 3
+
+    def send_level_tables(mut self, ctx: DeviceContext, levels: Int) raises:
+        """(lane w1074b) The staged tables of a tree to the device: one
+        copy (the caller waits for it before the staging is written again).
+        The device buffer and the kept handle of the constructor's table
+        are made at the fit's first tree."""
+        if self.feature_count == 0:
+            return
+        var words = 3 * self.bin_feature_count
+        if len(self.level_tables) == 0:
+            self.level_tables.append(
+                ctx.enqueue_create_buffer[DType.uint32](levels * words)
+            )
+            self.level_tables.append(self.d_bf.copy())
+        var all_levels = self.level_tables[0].copy()
+        ctx.enqueue_copy(
+            dst_buf=all_levels, src_ptr=self.h_level_tables.unsafe_ptr()
+        )
+
+    def use_level(mut self, level: Int) raises:
+        """(lane w1074b) The score launches that follow read level
+        `level`'s table: a view of its rows in the tables staged for this
+        tree. A handle, no launch and no copy."""
+        if self.feature_count == 0:
+            return
+        var words = 3 * self.bin_feature_count
+        self.d_bf = self.level_tables[0].create_sub_buffer[DType.uint32](
+            level * words, words
+        )
+
+    def end_levels(mut self):
+        """(lane w1074b) The constructor's table back, after a tree's last
+        level."""
+        if self.feature_count == 0:
+            return
+        self.d_bf = self.level_tables[1].copy()
 
     def set_device_plan(mut self, plan: DevicePlan):
         """Bind the fit's device plan (read once at the binding entry)."""
@@ -898,6 +973,54 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
         for i in range(len(self.helpers)):
             best = take_best(self.helpers[i].read_optimal_split(ctx), best)
         return best
+
+    def stage_level_draws(
+        mut self,
+        ctx: DeviceContext,
+        blocks: List[PolicyBlock],
+        global_feature_ids: List[Int],
+        mut draw: TSplitDraw,
+        levels: Int,
+    ) raises:
+        """(lane w1074b) rsm below 1: the next tree's level draws, staged.
+        `blocks` and `global_feature_ids` are the constructor's (helper i is
+        block i's); `draw` is the fit's draw over the feature ids, its tree
+        counter where the caller put it. Each level is drawn once and every
+        helper's table of that level marks the candidates of the features it
+        left out; then one copy a helper and ONE wait (the staging is
+        written again for the next tree). Once per tree of a fit that
+        draws; no other fit calls it."""
+        if len(blocks) != len(self.helpers):
+            raise Error(
+                "rsm below 1: the score calcer holds a helper per policy"
+                " block (an internal bookkeeping fault; please report it)"
+            )
+        var draw_folds = List[Int](length=len(global_feature_ids), fill=0)
+        for i in range(len(blocks)):  # driver-loop: over the policy blocks (their features' fold counts)
+            for k in range(blocks[i].count()):  # driver-loop: over one block's features
+                draw_folds[global_feature_ids[blocks[i].feature_ids[k]]] = Int(blocks[i].folds[k])
+        draw.begin_tree(draw_folds)
+        for level in range(levels):  # driver-loop: over the tree's levels (one draw each)
+            draw.draw_level(level)
+            for i in range(len(self.helpers)):  # small-loop(helpers: policy helpers, at most three)
+                self.helpers[i].fill_level_table(
+                    level, levels, blocks[i], global_feature_ids, draw.row
+                )
+        for i in range(len(self.helpers)):  # small-loop(helpers: policy helpers, at most three)
+            self.helpers[i].send_level_tables(ctx, levels)
+        ctx.synchronize()
+
+    def use_level(mut self, level: Int) raises:
+        """(lane w1074b) The score launches that follow read `level`'s
+        tables (`PolicyScoreHelper.use_level`)."""
+        for i in range(len(self.helpers)):  # small-loop(helpers: policy helpers, at most three)
+            self.helpers[i].use_level(level)
+
+    def end_levels(mut self):
+        """(lane w1074b) Every helper's own table back, after a tree's last
+        level."""
+        for i in range(len(self.helpers)):  # small-loop(helpers: policy helpers, at most three)
+            self.helpers[i].end_levels()
 
     def reset_for_tree(mut self, ctx: DeviceContext) raises:
         """The pooled calcer's per-tree reset: each helper back to its

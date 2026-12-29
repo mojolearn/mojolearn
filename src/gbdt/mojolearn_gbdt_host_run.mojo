@@ -81,6 +81,7 @@ from gbdt.host.gbdt_oracle_multiclass import (
     GBDT_OBJ_MULTICLASS,
     GBDT_OBJ_MULTICLASS_OVA,
     GBDT_OBJ_MULTIRMSE,
+    GbdtHostMultiFit,
     gbdt_class_count,
     gbdt_multi_host_fit,
     gbdt_multi_host_model_text,
@@ -391,6 +392,26 @@ def _resolve_pointwise_loss(
 # boost_from_average resolved, categorical columns, depth 0) or refused on
 # both columns in the device's words (grow policies, the multi-output
 # losses, feature combinations).
+
+
+def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List[TSplitConstraints]:
+    """(lane w1074b) The request of a SYMMETRIC fit that draws features a
+    level (CatBoost's rsm below 1; `greedy_subsets_searcher/
+    split_feature_draw.mojo`, THE RULE): the one spec of the optional ninth
+    string when it asks the draw and nothing else, an empty list when the fit
+    sends none. A ninth string that asks a constraint is refused in the
+    device fit's words (`gbdt/train.mojo`): the constrained learner grows
+    Depthwise and Lossguide trees. Once per fit, by the arms that grow
+    symmetric trees."""
+    var spec = List[TSplitConstraints]()
+    if len(params.strs) >= 9 and params.strs[8] != String(""):
+        spec.append(split_constraints_of_text(params.strs[8], n_features))
+        if not spec[0].draw_only():
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step require grow_policy Depthwise or Lossguide"
+            )
+    return spec^
 
 
 def _gbdt_fit_pointwise_arm(
@@ -739,6 +760,23 @@ def _gbdt_fit_pointwise_arm(
         od.od_type, od.auto_stop_p_value, od.iterations_wait,
         use_best_model, best_model_min_trees,
     )
+    # (lane w1074b) rsm below 1: the fit whose structure searches draw
+    # features a level; one test a fit
+    var pw_draw = _symmetric_draw_request(params, n_features)
+    if len(pw_draw) == 1:
+        var drawn_fit = gbdt_pointwise_host_fit[True](
+            x, y, w, n_rows, n_features, p, pw_loss, ev, start, flags,
+            permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
+            random_strength, feature_fraction, max_ctr_complexity,
+            pw_draw[0].rsm, pw_draw[0].draw_seed,
+        )
+        var drawn_text = drawn_fit.text.copy()
+        var drawn_losses = drawn_fit.losses.copy()
+        var drawn_test_losses = drawn_fit.test_losses.copy()
+        return _fit_outcome(
+            drawn_text^, drawn_fit.best_iteration, drawn_fit.stopped_early,
+            drawn_losses^, drawn_test_losses^, drawn_fit.fit_loop,
+        )
     var fit = gbdt_pointwise_host_fit(
         x, y, w, n_rows, n_features, p, pw_loss, ev, start, flags,
         permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
@@ -1099,6 +1137,21 @@ def _gbdt_fit_ordered_arm(
     var flags = List[UInt32]()
     if n_flags != 0:
         flags = gbdt_host_load_u32(u32_ptr(flags_address), n_flags)
+    # (lane w1074b) rsm below 1: the fit whose structure searches draw
+    # features a level; one test a fit
+    var o_draw = _symmetric_draw_request(params, n_features)
+    if len(o_draw) == 1:
+        var drawn_fit = gbdt_ordered_host_fit[True](
+            x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+            max_ctr_complexity, row_weights,
+            level_rsm=o_draw[0].rsm, draw_seed=o_draw[0].draw_seed,
+        )
+        text = drawn_fit.text
+        losses = drawn_fit.losses.copy()
+        test_losses = drawn_fit.test_losses.copy()
+        best = drawn_fit.best_iteration
+        stopped = drawn_fit.stopped_early
+        return _fit_outcome(text^, best, stopped, losses^, test_losses^, drawn_fit.fit_loop)
     # feature combinations (`max_ctr_complexity` above 1) are grown by the
     # Ordered fit's level driver, as on the device
     var fit = gbdt_ordered_host_fit(
@@ -1260,9 +1313,15 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             params.i(23) != 0 and params.i(20) > 0,
         )
     if len(params.strs) == 9 and params.strs[5] == String("Ordered"):
-        raise Error(
-            "monotone_constraints, interaction_constraints, reg_alpha and"
-            " max_delta_step require grow_policy Depthwise or Lossguide"
+        # (lane w1074b) the ninth string of an Ordered fit is its rsm below 1
+        # (the draw of features a level, which the Ordered arm reads) or a
+        # constraint, refused in the words that stood here
+        # (`_symmetric_draw_request`)
+        _ = _symmetric_draw_request(params, params.i(1))
+        return _gbdt_fit_ordered_arm(
+            params.x, params.y, params.cat_flags,
+            params.eval_x, params.eval_y, params,
+            border_type,
         )
     if len(params.strs) == 8 and params.strs[5] == String("Ordered"):
         return _gbdt_fit_ordered_arm(
@@ -1311,13 +1370,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     var split_constraints = List[TSplitConstraints]()
     if len(params.strs) >= 9 and params.strs[8] != String(""):
         split_constraints.append(split_constraints_of_text(params.strs[8], n_features))
-        if grow_code == 0:
-            if split_constraints[0].draw_only():
-                # (lane w1074) the draw alone, in `TSplitConstraints.check_fit`'s words
-                raise Error(
-                    "rsm below 1 draws features at each leaf's split and"
-                    " requires grow_policy Depthwise or Lossguide"
-                )
+        # (lane w1074b) rsm below 1 alone is no such constraint: a symmetric
+        # tree draws its features once a level, in every symmetric arm below
+        # (`level_draws`); its refusal stood here
+        if grow_code == 0 and not split_constraints[0].draw_only():
             raise Error(
                 "monotone_constraints, interaction_constraints, reg_alpha and"
                 " max_delta_step require grow_policy Depthwise or Lossguide"
@@ -1341,6 +1397,16 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 "monotone_constraints, interaction_constraints, reg_alpha and"
                 " max_delta_step support RMSE, Logloss and CrossEntropy"
             )
+    # (lane w1074b) rsm below 1 on a SYMMETRIC fit: the share and the seed
+    # that keys its draws, read once per fit; each symmetric arm below takes
+    # its loop's instantiation that draws features a level when
+    # `level_draws` (one test at the arm the fit takes)
+    var level_rsm = 1.0
+    var level_seed = UInt64(0)
+    if grow_code == 0 and len(split_constraints) == 1 and split_constraints[0].draws():
+        level_rsm = split_constraints[0].rsm
+        level_seed = split_constraints[0].draw_seed
+    var level_draws = level_rsm < 1.0
     var min_split_gain = Float64(-1)
     if len(params) >= fixed_and_weights + 1:
         min_split_gain = params.f(fixed_and_weights)
@@ -2340,17 +2406,33 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         )
         # lane gbdt-cpu-rest-4-cat (2026-11-23): categorical and one-hot
         # columns (`flags`), `train`'s CTR options with them
-        var multi_fit = gbdt_multi_host_fit(
-            x, y, n_rows, n_features, p,
-            multi_objective,
-            class_weights, multi_ev^, sym_boot_kind, sym_boot_param,
-            random_strength, target_dim, row_weights, feature_fraction,
-            score_function,
-            flags, permutation_count, ctr_permutation_id, max_ctr_complexity,
-            multi_leaf_method, multi_iterations,
-            use_pointwise_searcher=use_pointwise, warm=warm,
-            from_shares=boost_from_average == 1,
-        )
+        var multi_fit: GbdtHostMultiFit
+        if level_draws:
+            # (lane w1074b) rsm below 1: the loop that draws features a level
+            multi_fit = gbdt_multi_host_fit[True](
+                x, y, n_rows, n_features, p,
+                multi_objective,
+                class_weights, multi_ev^, sym_boot_kind, sym_boot_param,
+                random_strength, target_dim, row_weights, feature_fraction,
+                score_function,
+                flags, permutation_count, ctr_permutation_id, max_ctr_complexity,
+                multi_leaf_method, multi_iterations,
+                use_pointwise_searcher=use_pointwise, warm=warm,
+                from_shares=boost_from_average == 1,
+                level_rsm=level_rsm, draw_seed=level_seed,
+            )
+        else:
+            multi_fit = gbdt_multi_host_fit(
+                x, y, n_rows, n_features, p,
+                multi_objective,
+                class_weights, multi_ev^, sym_boot_kind, sym_boot_param,
+                random_strength, target_dim, row_weights, feature_fraction,
+                score_function,
+                flags, permutation_count, ctr_permutation_id, max_ctr_complexity,
+                multi_leaf_method, multi_iterations,
+                use_pointwise_searcher=use_pointwise, warm=warm,
+                from_shares=boost_from_average == 1,
+            )
         if len(flags) != 0:
             text = gbdt_multi_host_model_text_ctr(multi_fit)
         else:
@@ -2429,7 +2511,27 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             pfound_of_request(params.strs),
         )
         var pw_fit: GbdtCtrHostFit
-        if ranking_pointwise:
+        if level_draws and ranking_pointwise:
+            # (lane w1074b) rsm below 1: the two fits of the arms below in
+            # their instantiations that draw features a level
+            pw_fit = gbdt_ranking_pointwise_host_fit[True](
+                x, y, n_rows, n_features, p, pw_loss, host_group_sizes,
+                host_pair_winners, host_pair_losers, host_pair_weights,
+                score_function == GBDT_HOST_SCORE_NEWTON_COSINE or score_function == GBDT_HOST_SCORE_NEWTON_L2,
+                score_function == GBDT_HOST_SCORE_COSINE or score_function == GBDT_HOST_SCORE_NEWTON_COSINE,
+                random_strength, row_weights, feature_fraction, pw_sym_ev^, eval_group_sizes,
+                flags, permutation_count, ctr_permutation_id, max_ctr_complexity, tail.eval_at,
+                level_rsm, level_seed,
+            )
+        elif level_draws:
+            pw_fit = gbdt_losses_host_fit[True](
+                x, y, n_rows, n_features, p, pw_loss, pw_sym_ev^,
+                host_group_sizes, host_pair_winners, host_pair_losers, host_pair_weights,
+                pw_start, random_strength, row_weights, feature_fraction, score_function,
+                flags, permutation_count, ctr_permutation_id, max_ctr_complexity, eval_group_sizes, tail.eval_at,
+                level_rsm, level_seed,
+            )
+        elif ranking_pointwise:
             pw_fit = gbdt_ranking_pointwise_host_fit(
                 x, y, n_rows, n_features, p, pw_loss, host_group_sizes,
                 host_pair_winners, host_pair_losers, host_pair_weights,
@@ -2464,11 +2566,13 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             od_kind, od.auto_stop_p_value, od.iterations_wait,
             use_best_model, best_model_min_trees, stage_options,
         )
+        # ((lane w1074b) `level_rsm` 1 draws nothing: the fit picks its
+        # loop's instantiation itself, one test)
         var r = gbdt_host_fit_eval(
             x, y, n_rows, n_features, p, List[Bool](),
             sym_boot_kind, sym_boot_param, random_strength,
             ev^, row_weights, GBDT_BOOST_RMSE, boost_start, feature_fraction,
-            score_function, sym_leaf_method,
+            score_function, sym_leaf_method, level_rsm, level_seed,
         )
         losses = r.model.losses.copy()
         best_iteration = r.eval.best_iteration
@@ -2493,12 +2597,23 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             od_kind, od.auto_stop_p_value, od.iterations_wait,
             use_best_model, best_model_min_trees, stage_options,
         )
-        var ctr_fit = gbdt_ctr_host_fit(
-            x, y, n_rows, n_features, p, flags, permutation_count,
-            ctr_permutation_id, ev^, max_ctr_complexity,
-            sym_boot_kind, sym_boot_param, random_strength, boost_objective,
-            boost_start, row_weights, score_function, sym_leaf_method,
-        )
+        var ctr_fit: GbdtCtrHostFit
+        if level_draws:
+            # (lane w1074b) rsm below 1: the loop that draws features a level
+            ctr_fit = gbdt_ctr_host_fit[True](
+                x, y, n_rows, n_features, p, flags, permutation_count,
+                ctr_permutation_id, ev^, max_ctr_complexity,
+                sym_boot_kind, sym_boot_param, random_strength, boost_objective,
+                boost_start, row_weights, score_function, sym_leaf_method,
+                level_rsm, level_seed,
+            )
+        else:
+            ctr_fit = gbdt_ctr_host_fit(
+                x, y, n_rows, n_features, p, flags, permutation_count,
+                ctr_permutation_id, ev^, max_ctr_complexity,
+                sym_boot_kind, sym_boot_param, random_strength, boost_objective,
+                boost_start, row_weights, score_function, sym_leaf_method,
+            )
         # the `bias` record a seeded RMSE fit adds (absent at zero bits)
         text = gbdt_text_with_bias(
             gbdt_ctr_host_model_text(ctr_fit),
@@ -2528,7 +2643,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             x, y, n_rows, n_features, p, one_hot, sym_boot_kind,
             sym_boot_param, random_strength, ev^, row_weights,
             boost_objective, boost_start, Float64(1.0), score_function,
-            sym_leaf_method,
+            sym_leaf_method, level_rsm, level_seed,
         )
         text = gbdt_text_with_bias(
             gbdt_host_model_text_one_hot(r.model, one_hot),
@@ -2549,7 +2664,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             x, y, n_rows, n_features, p, List[Bool](),
             sym_boot_kind, sym_boot_param, random_strength, ev^,
             row_weights, GBDT_BOOST_LOGLOSS, boost_start, feature_fraction,
-            score_function, sym_leaf_method,
+            score_function, sym_leaf_method, level_rsm, level_seed,
         )
         # the `bias` record a boost_from_average start adds (absent at zero
         # bits, so the unseeded text is unchanged)
