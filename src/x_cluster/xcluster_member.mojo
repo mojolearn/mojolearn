@@ -273,6 +273,7 @@ from x_cluster.cluster_centroid_fit_api import (
 from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT
 from core.member_abi import MEMBER_GIL_FREE
+from core.sparse_admit import sparse_precomputed_refuse
 from core.member_abi import MEMBER_BLOCK_HISTORY
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
@@ -1222,6 +1223,8 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
     # door's refusals in its order (`affinity_fit_stage`: the square
     # similarity matrix, then one preference per sample).
     var precomputed = _affinity_precomputed(slot)
+    if precomputed:
+        sparse_precomputed_refuse(call[].flags, "AffinityPropagation", "affinity")
     affinity_similarity_square(precomputed, rows, cols)
     var preference = VariantsSpan(0, 0)
     if Int(w[unsafe_offset=5]) == 2 and (call[].flags & MEMBER_PREF_LENT) != 0:
@@ -1480,6 +1483,8 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     if Int(w[unsafe_offset=4]) >= 0:
         min_cluster_size = _optics_size(Int(w[unsafe_offset=4]), w[unsafe_offset=5], w[unsafe_offset=6] != 0.0, rows, "min_cluster_size")
     var metric = OpticsMetric(Int(w[unsafe_offset=9]), w[unsafe_offset=10])
+    if metric.code == OPTICS_PRECOMPUTED:
+        sparse_precomputed_refuse(call[].flags, "OPTICS", "metric")
     # Size modes 2 / 3: the caller admitted X and ran the row-count refusals
     # and this square check in the public method's order (lane typed-core-L8
     # wave 4: once per fit, as the old door): not repeated here.

@@ -127,6 +127,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_ROWS_TESTED, MEMBER_FAMILY_QUERY
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_WEIGHTS_TESTED
+from core.sparse_admit import sparse_precomputed_refuse
 from core.member_abi import MEMBER_GIL_FREE
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from kde.kde_native_api import KDESampleRequest
@@ -755,6 +756,8 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
         _labels_out(call, rows)
     elif output != 0:
         member_unsupported(_EST, output)
+    if slot[].metric == DBSCAN_METRIC_PRECOMPUTED:
+        sparse_precomputed_refuse(call[].flags, _EST, "metric")
     # metric='precomputed': the door's square and sign refusals, before the
     # weights as `_dbscan_fit` makes them (the caller admitted X finite, so
     # the finite scan is not repeated). A resident slot is never precomputed.

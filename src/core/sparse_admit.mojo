@@ -34,7 +34,7 @@ rows x cols, except under DENSIFY, which is the Python path's own dense copy). N
 loop.
 
 The constants restate core/member_csr_input.mojo's (that module imports this one, so this one imports it not)."""
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_X_FROM_SPARSE
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.member_dtypes import (
@@ -94,6 +94,15 @@ def sparse_refuse_text(est: String) -> String:
     (bindings/admitted_input_unpack.mojo `classical_refuse_sparse`)."""
     return ("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert to a "
             + "dense numpy array. (" + est + " takes dense X only.)")
+
+
+def sparse_precomputed_refuse(flags: Int, est: String, word: String) raises:
+    """A sparse X handed to a fit that reads X as a matrix of distances or similarities (`word`: "metric" or "affinity" is
+    'precomputed'): refused, because a pair the matrix does not store is an unknown one, and its dense copy would call it
+    0 (lane w1096; core/member_host_sparse.mojo `_densify` says which X came sparse). One bit test a precomputed fit."""
+    if (flags & MEMBER_X_FROM_SPARSE) != 0:
+        raise Error("ValueError: " + est + ": a sparse X with " + word + "='precomputed' does not say what the pairs it "
+            + "does not store are; pass the dense square matrix (a large distance for two rows that are no neighbours)")
 
 
 #: the values of a dense copy the machine is asked about (`sparse_densify`): 256 MB

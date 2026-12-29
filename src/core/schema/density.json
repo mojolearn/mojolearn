@@ -200,7 +200,8 @@
       ]
     },
     {
-      "name": "DBSCAN",
+      "name": "DBSCAN", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "clusterer",
       "doc": "Density-based clustering (DBSCAN).",

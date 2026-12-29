@@ -14,7 +14,8 @@ loop.
               KERNEL_OR_REFUSE: the dense float32 copy (DENSIFY's), refused above the descriptor's limit word (0: 5e7
               elements, R's `mojolearn.densify_limit`) in `member_densify_limit_text`'s words
   DENSIFY     the exact dense float32 X (core/sparse_admit.mojo `sparse_densify`), then the dense path; an XDECOMP
-              member is told so (MEMBER_X_FROM_SPARSE: the random projections take their door's sparse route)
+              member is told so (MEMBER_X_FROM_SPARSE: the random projections take their door's sparse route), and a
+              clusterer that may read X as distances (a sparse 'precomputed' X is refused there)
   KERNEL      by the method's form: DESCRIPTOR the descriptor itself (the member's `member_csr_admit` reads every
               layout); BLOCK the member block under MEMBER_X_CSR (`sparse_admit_csr32`; `sorted` and a row that is not
               strictly ascending: DENSIFY, the Python doors' rule); NB naive Bayes' record under NB_X_CSR
@@ -32,7 +33,9 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_X_CSR, MEMBER_X_FROM_SPARSE, MEMBER_X_COO, MEMBER_OP_FIT,
     MEMBER_OP_PARTIAL_FIT,
 )
-from core.member_families import MEMBER_FAMILY_XDECOMP
+from core.member_families import (
+    MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XDECOMP,
+)
 from core.member_result import member_result_sparse_same_owned  # lane core-labels-out (NOT_IN_CORE row 25)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import (
@@ -151,8 +154,11 @@ def _hook_kernel(hook: Int, words: List[Float64], rows: Int, cols: Int, route_fl
 def _densify(mut call: MemberCall, mut held: MemberSparseHeld, family: Int) raises:
     call.x = sparse_densify(held.desc, held.est, held.dense)
     held.form = SPARSE_HELD_DENSE
-    if family == MEMBER_FAMILY_XDECOMP:
-        call.flags |= MEMBER_X_FROM_SPARSE  # the random projections' sparse route (bindings/member_xdecomp_boundary_door.mojo:2549)
+    if (family == MEMBER_FAMILY_XDECOMP or family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_HDBSCAN
+            or family == MEMBER_FAMILY_XCLUSTER):
+        # the random projections' sparse route (bindings/member_xdecomp_boundary_door.mojo:2549), and the clusterers that
+        # may read X as distances (lane w1096: core/sparse_admit.mojo `sparse_precomputed_refuse`)
+        call.flags |= MEMBER_X_FROM_SPARSE
 
 
 def member_sparse_copy_text(held: MemberSparseHeld) -> String:

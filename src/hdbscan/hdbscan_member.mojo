@@ -131,6 +131,7 @@ from core.member_abi import (
     MEMBER_BLOCK_BY_INDEX, member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_GIL_FREE
+from core.sparse_admit import sparse_precomputed_refuse
 from core.member_families import MEMBER_FAMILY_HDBSCAN
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
@@ -1240,6 +1241,8 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
             or call[].dst.rows * call[].dst.cols != n):
         raise Error("ValueError: HDBSCAN.fit_predict writes " + String(n) + " int32 labels")
     _metric_admit(slot[].options, n, d)
+    if Int(slot[].options[6]) == HDB_METRIC_PRECOMPUTED:
+        sparse_precomputed_refuse(call[].flags, "HDBSCAN", "metric")
     _release_owned(slot, call)  # the previous fit's snapshot (none: one compare)
     var labels = List[Int32](length=n, fill=0)
     var core = List[Float32](length=n, fill=0.0)

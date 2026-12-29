@@ -5,7 +5,8 @@
   "source": "bindings/mojolearn/_cluster_minibatch_kmeans.py MiniBatchKMeans.__init__ (n_clusters=8, *, init='k-means++', max_iter=100, batch_size=1024, verbose=0, compute_labels=True, random_state=None, tol=0.0, max_no_improvement=10, init_size=None, n_init='auto', reassignment_ratio=0.01, numeric_mode=None, device=None); _cluster_bisecting_kmeans.py BisectingKMeans; _cluster_mean_shift.py MeanShift; _cluster_optics.py OPTICS; _cluster_affinity.py AffinityPropagation; _cluster_bayesian_mixture.py BayesianGaussianMixture (every constructor stores its arguments through bindings/cluster_constructor_pyapi_pack.mojo `cluster_initialize_py`: no check at construction). Fit UNPACK, in order and words: bindings/member_xcluster_public_door.mojo:609 `minibatch_public_fit`, :301 `bisect_public_fit`, :889 `meanshift_public_fit`, :1073 `affinity_public_fit`, :1324 `bgmm_public_fit` (bindings/mixture_public_native_unpack.mojo `bgmm_fit_stage`); OPTICS bindings/member_xcluster_boundary_door.mojo:313 `_optics_settings` (bindings/cluster_fit_public_native_unpack.mojo:137 `_optics_metric`). Python int() / float() reads: bindings/cluster_fit_public_native_unpack.mojo:52 `_int`, :57 `_float`, :94 `_seed`. Range texts in core: cluster/cluster_fit_door_run.mojo, mixture/mixture_door_run.mojo. NEW words: x_cluster/xcluster_member.mojo (module note) as the doors build them.",
   "estimators": [
     {
-      "name": "MiniBatchKMeans",
+      "name": "MiniBatchKMeans", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "clusterer",
       "doc": "Mini-batch k-means clustering.",
@@ -198,7 +199,8 @@
       ]
     },
     {
-      "name": "BisectingKMeans",
+      "name": "BisectingKMeans", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "clusterer",
       "doc": "Bisecting k-means clustering.",
@@ -486,7 +488,8 @@
       ]
     },
     {
-      "name": "OPTICS",
+      "name": "OPTICS", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "kind": 3,
       "role": "clusterer",
       "doc": "Ordering points to identify the clustering structure.",
@@ -679,7 +682,8 @@
       ]
     },
     {
-      "name": "AffinityPropagation",
+      "name": "AffinityPropagation", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "kind": 4,
       "role": "clusterer",
       "doc": "Affinity propagation clustering.",

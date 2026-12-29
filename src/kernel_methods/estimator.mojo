@@ -3,11 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The three host-visible surfaces: KernelRidge, Nystroem, RBFSampler.
 
-**NOT YET WIRED** into `bindings/_mojolearn_estimators.mojo` or
-`python/mojolearn/` -- those directories are not this lane's. The README's
-WHAT THE MAINTAINER MUST WIRE names the tasks; this file is the entry a
-binding should reach, shaped like `cholesky/estimator.mojo::
-cholesky_factor_host` and `kde/estimator.mojo::kde_score_samples_host`.
+The members reach them through kernel_methods/native_descriptor_dispatch.mojo.
 
 THE SHAPE IS AN ARGUMENT, NOT A CONVENIENCE, IN FOUR PLACES:
 
