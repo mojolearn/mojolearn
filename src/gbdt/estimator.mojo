@@ -610,8 +610,9 @@ def gbdt_fit(
         var n_ex = n_eval_rows * n_features
         eval_xs.resize(n_ex, Float32(0.0))
         unsafe_memcpy(dest=eval_xs.unsafe_ptr(), src=eval_x, count=n_ex)
-        eval_ys.resize(n_eval_rows, Float32(0.0))
-        unsafe_memcpy(dest=eval_ys.unsafe_ptr(), src=eval_y, count=n_eval_rows)
+        # MultiRMSE: `target_dim` DIM-MAJOR planes, as `y`
+        eval_ys.resize(n_eval_rows * target_dim, Float32(0.0))
+        unsafe_memcpy(dest=eval_ys.unsafe_ptr(), src=eval_y, count=n_eval_rows * target_dim)
 
     # `TOverfittingDetectorOptions::Load` (`:24-40`), which is where the
     # detector TYPE comes from when the caller named only a wait or only a

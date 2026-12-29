@@ -3230,9 +3230,6 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
                         + "n_targets) with n_targets >= 2, got " + String(target_dim) + " "
                         + "(CatBoost: \"Only one class found, can't learn "
                         + "multiclass objective\")")
-        if call[].eval_x.rows > 0:
-            raise Error("NotImplementedError: mojolearn: loss_function='" + config.loss + "' with eval_set is not "
-                        + "carried: the held-out arm's target is one value per row")
         if grouped or call[].pairs.rows > 0:
             raise Error("mojolearn: loss_function='" + config.loss + "' does not read group_id or pairs")
     elif call[].y.cols != 1:
@@ -3386,7 +3383,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             _dense(call[].eval_y, MEMBER_I32, "eval_set y (class codes)")
         else:
             _dense(call[].eval_y, MEMBER_F32, "eval_set y")
-        if call[].eval_y.cols != 1:
+        if call[].eval_y.cols != target_dim:
+            if target_dim > 1:
+                raise Error("ValueError: mojolearn: eval_set y has " + String(call[].eval_y.cols)
+                            + " targets a row for a fit of " + String(target_dim))
             raise Error("TypeError: a Gbdt member reads one eval_set target column")
         if call[].eval_y.rows != n_eval:
             raise Error("mojolearn: eval_set y has " + String(call[].eval_y.rows) + " values for "
@@ -3396,10 +3396,14 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             # the caller's int32 class codes, as the fit's y
             eval_targets = _class_codes_f32(call[].eval_y.data, n_eval, call[].classes)
             ey_addr = Int(eval_targets.unsafe_ptr())
-        elif not trees_finite_f32(ey_addr, n_eval):
+        elif target_dim > 1:
+            # (lane w1089b) MultiRMSE's held-out targets, one plane a target as the fit's y
+            eval_targets = _column_major(call[].eval_y.data, n_eval, target_dim)
+            ey_addr = Int(eval_targets.unsafe_ptr())
+        if kind != _KIND_CLASSIFIER and not trees_finite_f32(ey_addr, n_eval * target_dim):
             raise Error("mojolearn: " + (String("eval_set y (the eval_set labels)") if multi else String("eval_set y"))
                         + " must be finite (no NaN or infinity)")
-        var scanned = _eval_scan(ey_addr, n_eval, multi)
+        var scanned = _eval_scan(ey_addr, n_eval * target_dim, multi)
         if multi and (scanned[1] or Int(scanned[2]) >= n_classes):
             raise Error("mojolearn: eval_set labels must be integer class codes "
                         + "within the training class range")

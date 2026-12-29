@@ -1178,6 +1178,7 @@ def _gbdt_host_eval_arm(
     best_model_min_trees: Int,
     stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
     pfound: Optional[PFoundMetric] = None,
+    target_dim: Int = 1,  # (lane w1089b) MultiRMSE's: `eval_y` holds that many dim-major planes
 ) raises -> GbdtHostEval:
     """The held-out pool `gbdt_host_fit_eval` reads, with `use_best_model`
     resolved by their `UpdateUseBestModel` rule from the held-out target
@@ -1186,8 +1187,8 @@ def _gbdt_host_eval_arm(
     if n_eval_rows <= 0:
         return GbdtHostEval.none()
     var ex = read_f32(eval_x_address, n_eval_rows * n_features)
-    var ey = read_f32(eval_y_address, n_eval_rows)
-    var want_best = gbdt_eval_want_best_model(use_best_model, ey, n_eval_rows)
+    var ey = read_f32(eval_y_address, n_eval_rows * target_dim)
+    var want_best = gbdt_eval_want_best_model(use_best_model, ey, n_eval_rows * target_dim)
     var ew = List[Float32]()
     var loss_weight = Float64(n_eval_rows)
     if len(stage_options) == 1 and stage_options[0].eval_weighted():
@@ -1925,11 +1926,6 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # lane gbdt-cpu-rest-2 (2026-11-23): and the symmetric pointwise losses
     # (gbdt_oracle_losses.mojo::gbdt_losses_host_fit, the held-out arm of
     # gbdt_host_boost). Grouped validation receives its own query layout.
-    if is_multi_rmse and n_eval_rows != 0:
-        raise Error(
-            "loss_function='MultiRMSE' with eval_set is not carried here: the"
-            " held-out arm's target is one value per row"
-        )
     if pw_grouped and n_eval_rows != 0 and len(eval_group_sizes) == 0:
         raise Error("grouped validation needs one held-out query id per eval row")
     var od = load_overfitting_detector_options(od_type, od_pvalue, od_wait)
@@ -2398,6 +2394,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
             use_best_model, best_model_min_trees, stage_options,
+            target_dim=target_dim,
         )
         # lane gbdt-cpu-rest-4-cat (2026-11-23): categorical and one-hot
         # columns (`flags`), `train`'s CTR options with them

@@ -1519,11 +1519,6 @@ def train(
                     "loss_function='MultiRMSE' with cat_features is not carried here:"
                     " the CTR target binarization reads one target per row"
                 )
-        if len(eval_y) > 0 or len(eval_x_colmajor) > 0:
-            raise Error(
-                "loss_function='MultiRMSE' with eval_set is not carried here: the"
-                " held-out arm's target is one value per row"
-            )
         if len(class_weights) > 0:
             raise Error("class_weights do not apply to loss_function='MultiRMSE'")
     # ---- `boosting_type`, and what an Ordered fit refuses BY NAME ----
@@ -3128,7 +3123,10 @@ def train(
     # bins with nothing to assert on it.
     var eval_rows = 0
     if len(eval_y) > 0:
-        eval_rows = len(eval_y)
+        # (lane w1089b) MultiRMSE: `target_dim` DIM-MAJOR planes, as `y`
+        eval_rows = len(eval_y) // target_dim
+        if eval_rows * target_dim != len(eval_y):
+            raise Error("eval_y size mismatch")
         var want = eval_rows * n_features
         if len(eval_x_colmajor) != want:
             raise Error(
@@ -3153,7 +3151,7 @@ def train(
     # default off rather than shrink on a flat curve. Grouped pair metrics
     # also require a comparable pair in the supplied held-out queries.
     var t_rows = eval_rows if eval_rows > 0 else 1
-    var test_targets = ctx.enqueue_create_buffer[DType.float32](t_rows)
+    var test_targets = ctx.enqueue_create_buffer[DType.float32](t_rows * target_dim)
     # the caller's eval targets straight into the device buffer (one H2D),
     # or the one-row zero placeholder
     if eval_rows > 0 and lightgbm_rank:
@@ -3171,8 +3169,8 @@ def train(
     # `eval_y[r] != eval_y[0]` for some row, decided on the device (one
     # word back); NaN compares unequal as on the host
     var eval_const_target = True
-    if eval_rows > 1:
-        eval_const_target = device_all_equal_first(ctx, test_targets, eval_rows)
+    if eval_rows * target_dim > 1:
+        eval_const_target = device_all_equal_first(ctx, test_targets, eval_rows * target_dim)
     var want_best_model = use_best_model
     if want_best_model == -1:
         want_best_model = (

@@ -1086,8 +1086,8 @@ def gbdt_multi_host_fit[
     [leaf * dim + d]` (`compute_bins_and_add_kernel` at the cursor stride),
     the held-out loss through the SAME value-and-der launch the learn loss
     uses at unit weight (`_test_loss_enqueue`), the detector and
-    `ShrinkToBestIteration`. MultiRMSE refuses an eval set on both columns
-    (`train`'s words).
+    `ShrinkToBestIteration`. MultiRMSE's held-out targets are `target_dim`
+    dim-major planes, as `y`.
 
     `feature_fraction` below 1 is the device's per-tree feature sample
     through `_sample_tree_folds` and `_ns_project_index`, as
@@ -1158,16 +1158,11 @@ def gbdt_multi_host_fit[
     # ---- the HELD-OUT arm (gbdt/host/gbdt_oracle_eval.mojo) ----
     ref ev = eval
     var has_test = ev.n_rows > 0
-    if has_test and is_mrmse:
-        # `train`'s words (gbdt/train.mojo)
-        raise Error(
-            "loss_function='MultiRMSE' with eval_set is not carried here: the"
-            " held-out arm's target is one value per row"
-        )
     if has_test:
         if len(ev.x_colmajor) != ev.n_rows * n_features:
             raise Error("eval_set x_colmajor size mismatch")
-        if len(ev.y) != ev.n_rows:
+        # (lane w1089b) MultiRMSE's held-out targets are `target_dim` planes
+        if len(ev.y) != ev.n_rows * target_dim:
             raise Error("eval_set y size mismatch")
     var n_eval = ev.n_rows if has_test else 1
 

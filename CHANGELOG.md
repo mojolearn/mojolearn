@@ -107,7 +107,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` (at most 16 and 65536 before). None is no limit
   in the HistGradientBoosting pair, whose splits must have a gain above 0, as scikit-learn's.
 - **`GradientBoosting(loss_function='MultiRMSE')` starts each target at its mean**, CatBoost's default, unless
-  `boost_from_average=False`; it started at zero. It takes `one_hot_features`.
+  `boost_from_average=False`; it started at zero. It takes `one_hot_features` and `eval_set`.
 - **`GradientBoosting(interaction_constraints=[['a', 'b'], ['c']])`**: the groups of features that may interact by
   column name, as XGBoost takes them, read against the column names of the table the fit is given; and groups of
   different sizes given as lists, by name or by index (`interaction_cst` of the HistGradientBoosting pair takes the

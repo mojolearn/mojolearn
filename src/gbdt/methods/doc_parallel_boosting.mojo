@@ -729,6 +729,17 @@ def _test_loss_enqueue(
             test.cursor, n, test.cindex, False,
             test.fv_part, True, test.stats, n, test.mag_dummy, False,
         )
+    elif objective == OBJECTIVE_MULTIRMSE:
+        # (lane w1089b) minus the summed weighted squared error over the
+        # target dimensions, whose quotient by the summed weights is the
+        # square of CatBoost's MultiRMSE (its metric takes the root of the
+        # same quotient, never divided by the dimension)
+        blocks = multilogit_blocks(n)
+        launch_multi_rmse_value_and_der[True](
+            ctx, num_classes, n, test.targets, n, test.weights, test.weighted,
+            test.cursor, n, test.cindex, False,
+            test.fv_part, True, test.stats, n, test.mag_dummy, False,
+        )
     elif test.rank_metric:
         var result = test.fv.create_sub_buffer[DType.float32](slot, 1)
         test.rank_metric.value().metric(ctx, test.targets, test.cursor, n, result, objective, test.weights,
@@ -4307,12 +4318,10 @@ def fit_with_test[
         # lane gbdt-pw-multiclass (2026-11-23): MultiRMSE on the pointwise
         # searcher is trained through the multi-output search below (every
         # target dimension on the fold axis, no pinned class); the
-        # single-target refusal that stood here is gone
-        if test.__bool__() and test.value().n_rows > 0:
-            raise Error(
-                "MultiRMSE with an eval set is not carried here: the held-out"
-                " arm's target is one value per row"
-            )
+        # single-target refusal that stood here is gone.
+        # (lane w1089b) So is the held-out set's: its targets are the same
+        # dim-major planes, read by the loss's own launch
+        # (`_test_loss_enqueue`)
     # lane gbdt-pw-multiclass (2026-11-23): MultiClass, MultiClassOneVsAll
     # and MultiRMSE on the pointwise searcher are TRAINED, not refused. The refusal that
     # stood here (lane gbdt-cpu-rest-4-pwl) named the defect: this fit
