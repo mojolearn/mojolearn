@@ -12,7 +12,8 @@ because no record says them: REFERENCE_NAMES and PYTHON_CLASS_BODIES.
 
 Python has two forms the other languages have not: a class's own functions (Rotation.from_matrix) and the methods of a
 result object (TtestResult.confidence_interval). A language without them keeps those functions public, under the one name
-they have there: `method_bodies(functions, class_forms=False)`.
+they have there: `method_bodies(functions, class_forms=False)`. So does the function of a method that answers its further
+outputs in Python alone (the method's "python_beside": Rotation.reduce's return_indices): nothing else has them there.
 
 This module imports nothing: the adapter templates (adapter_templates/plan.py), the expected calls of the forms tests
 (gen_expected_calls.py, which must import nothing of the templates) and the counting tools read the same answer.
@@ -74,6 +75,7 @@ def method_bodies(functions, class_forms=False):
     kinds = {(o["module"], o["name"]): o for o in rows
              if o.get("methods") and all(m["function"] in known for m in o["methods"])}
     methods, constructors, statics = {}, {}, {}
+    fuller = set()  # (the functions that answer more than their method does in a language without the Python form)
     for o in rows:
         kind = kinds.get((o["module"], o["makes"]))
         if kind is None or (o.get("fit") and o["fit"] not in known):
@@ -82,6 +84,8 @@ def method_bodies(functions, class_forms=False):
         made = "%s.%s" % (o["module"], kind["name"])
         for m in kind["methods"]:
             methods.setdefault(m["function"], made if m["name"] == "__call__" else "%s.%s" % (made, m["name"]))
+            if m.get("python_beside"):
+                fuller.add(m["function"])
         if o.get("fit") and o["fit"] != where:  # (make_interp_spline answers its object under its own, public name)
             constructors.setdefault(o["fit"], where)
         for s in kind.get("statics") or []:
@@ -97,7 +101,7 @@ def method_bodies(functions, class_forms=False):
                     out.setdefault(path, "%s.%s" % (cls, name))
         out.update((path, spelled) for path, spelled in PYTHON_CLASS_BODIES.items() if path in known)
     else:
-        for path in statics:  # (rotation_from_matrix: the one name it has in a language without Rotation.from_matrix)
+        for path in [*statics, *fuller]:  # (rotation_from_matrix: the one name in a language without Rotation.from_matrix)
             out.pop(path, None)
     return {path: spelled for path, spelled in out.items() if path not in REFERENCE_NAMES}
 

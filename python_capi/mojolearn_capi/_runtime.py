@@ -9201,6 +9201,14 @@ class _FittedObject:
         made._change(*change)
         return made
 
+    def _beside(self, cls, name, answer, asked, given):
+        """Another object of class `cls` from a method's answer, as `_like`, held under `name`; with `asked`, a tuple of it
+        and the answer's further outputs, one for each of the arguments `given`, None for one not given
+        (Rotation.reduce's return_indices: the call answers no output of a group that was not given)."""
+        first, rest = (answer[0], iter(answer[1:])) if isinstance(answer, tuple) else (answer, iter(()))
+        made = self._like(cls, (name,), (), (name,), first, {})
+        return (made, *(None if a is None else next(rest, None) for a in given)) if asked else made
+
     @staticmethod
     def _of(source, names):
         """What a class's constructor from another object takes (`PPoly.from_spline(tck)`): the held `names` of an object

@@ -3961,6 +3961,10 @@ def object_lines(functions, def_names):
                         text = "%s=%r" % (a["name"], instead[a["argument"]])
                     formals.append(a["name"] + ("=" + text.split("=", 1)[1] if "=" in text and not a["required"] else ""))
                     given[a["argument"]] = a["name"]
+            beside = m.get("python_beside")
+            if beside:  # (audit w1105a: Rotation.reduce's return_indices, which asks for outputs beside the object)
+                formals.append(own[beside["param"]])
+                given[beside["param"]] = beside["param"]
             call = object_call(f, def_names, given, passed)
             if m.get("varargs"):  # (SciPy's interp(X, Y): several positional arguments are the coordinate arrays)
                 formals[0] = "*%s" % formals[0]  # (and what follows by name)
@@ -3972,7 +3976,12 @@ def object_lines(functions, def_names):
             if m.get("varargs"):
                 name = m["own"][0]["name"]
                 out.append("        %s = %s[0] if len(%s) == 1 else %s" % (name, name, name, name))
-            if m["answers"]:
+            if beside:
+                names = {a["argument"]: a["name"] for a in m["own"]}
+                out.append("        return self._beside(%s, %r, %s, %s, (%s,))" % (
+                    object_class(module, m["answers"]), m["keeps"][0][0], call, beside["param"],
+                    ", ".join(names[a] for a in beside["outputs"].values())))
+            elif m["answers"]:
                 changed = ["%r: %s" % (a["argument"], given[a["argument"]]) for a in m["own"] if a["replaces"]]
                 changed += ["%r: %s" % (p, rule_text(p, rules, "self.%s" % p, "self.")) for p, rules in plan.object_rules(
                     m["sets"])]

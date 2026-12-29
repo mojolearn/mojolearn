@@ -451,7 +451,7 @@
     {
       "name": "RBFInterpolator", "signature": ["y", "d", "neighbors", "smoothing", "kernel", "epsilon", "degree", "*", "smoothing_points", "device"],
       "doc": "Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call: ask for many points in one call.",
-      "methods": [{"name": "__call__", "function": "rbf_interpolator", "signature": ["x"]}]
+      "methods": [{"name": "__call__", "function": "rbf_interpolator", "signature": ["x", "gradient"]}]
     },
     {
       "name": "NearestNDInterpolator", "signature": ["x", "y", "rescale", "tree_options", "*", "device"],
@@ -466,7 +466,7 @@
     {
       "name": "CloughTocher2DInterpolator", "signature": ["points", "values", "fill_value", "tol", "maxiter", "rescale", "*", "device"], "fit": "clough_tocher_2d_fit", "keeps": ["simplices", "neighbors", "gradients"],
       "doc": "The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here.",
-      "methods": [{"name": "__call__", "function": "clough_tocher_2d_interpolator", "signature": ["xi", "simplex_tolerance"], "varargs": "xi"}]
+      "methods": [{"name": "__call__", "function": "clough_tocher_2d_interpolator", "signature": ["xi", "simplex_tolerance", "gradient"], "varargs": "xi"}]
     },
     {
       "name": "BarycentricInterpolator", "signature": ["xi", "yi", "axis", "*", "wi", "rng", "device"], "fit": "barycentric_weights", "keeps": ["wi"],

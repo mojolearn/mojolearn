@@ -50,6 +50,15 @@ def test_the_mark():
     assert "m.pair" not in mb.method_bodies(functions)
 
 
+def test_a_function_that_answers_more_than_its_method_stays_where_the_method_cannot():
+    """Rotation.reduce's return_indices ("python_beside"): Python's method answers the further outputs, so only there is the
+    function hidden."""
+    functions = [row("fit"), row("at", objects=[curve()]), row("slope"), row("pair")]
+    functions[1]["objects"][0]["methods"][1]["python_beside"] = {"param": "which", "outputs": {"best": "left"}}
+    assert mb.method_bodies(functions) == {"m.fit": "m.Curve", "m.at": "m.Curve"}
+    assert mb.method_bodies(functions, class_forms=True)["m.slope"] == "m.Curve.slope"
+
+
 def test_a_result_object_s_method_is_a_public_spelling_in_python_alone():
     functions = [row("ttest", python_bunch={"name": "TtestResult", "methods": {"interval": {"function": "ttest_ci"}}}),
                  row("ttest_ci")]
@@ -73,7 +82,39 @@ def test_the_two_tables_name_what_the_manifest_has(manifest):
     statics = {s["function"] for f in functions for o in f.get("objects") or [] for s in o.get("statics") or []
                if s.get("function")}
     assert methods <= set(python) | set(mb.REFERENCE_NAMES)
-    assert methods <= set(plain) | set(mb.REFERENCE_NAMES) | statics
+    beside = {m["function"] for f in functions for o in f.get("objects") or [] for m in o.get("methods") or []
+              if m.get("python_beside")}
+    assert methods <= set(plain) | set(mb.REFERENCE_NAMES) | statics | beside
+    # a function that answers its object under its own name is written with the object: no language hides it by the mark alone
+    answers = {o["fit"] for f in functions for o in f.get("objects") or [] if o.get("fit") == "%s.%s" % (o["module"], o["name"])}
+    assert answers and not answers & set(plain)
+
+
+def unreached(functions):
+    """{a hidden function: its arguments that no method, no constructor and no function of its class gives}."""
+    given = {}
+    for o in [o for f in functions for o in f.get("objects") or []]:
+        if o.get("fit"):
+            given.setdefault(o["fit"], set()).update(o["fit_takes"])
+        for m in o.get("methods") or []:
+            given.setdefault(m["function"], set()).update(m["held"], [a["argument"] for a in m["own"]])
+    hidden = mb.method_bodies(functions)
+    missing = {f["path"]: {s["name"] for s in f["signature"]} - given[f["path"]] - {"device"}
+               for f in functions if f["path"] in hidden}
+    return {path: names for path, names in missing.items() if names}
+
+
+def test_a_hidden_function_has_no_argument_that_its_class_does_not_take(manifest):
+    """Hiding a function takes nothing away: what it does, its class does (RBFInterpolator's gradient)."""
+    assert unreached(manifest["functions"]) == {}
+    methods = [m for f in manifest["functions"] for o in f.get("objects") or [] for m in o.get("methods") or []
+               if m["function"] == "interpolate.rbf_interpolator"]
+    assert methods
+    less = [dict(f, objects=[dict(o, methods=[dict(m, own=[a for a in m["own"] if a["name"] != "gradient"])
+                                              for m in o["methods"]]) if o.get("methods") else o for o in f["objects"]])
+            if f.get("objects") else f for f in manifest["functions"]]
+    assert unreached(less) == {"interpolate.rbf_interpolator": {"gradient"},
+                               "interpolate.clough_tocher_2d_interpolator": {"gradient"}}
 
 
 @pytest.fixture()
@@ -96,29 +137,36 @@ def lean_text(p):
 
 def matlab_text(p):
     names = "\n".join("file %s.m" % emitted for _, kind, _, emitted in matlab_template.identifiers(p) if kind == "function")
-    return names + "\n" + matlab_template.function_spec_file(matlab_template.offer_all(p)[1])
+    functions = matlab_template.offer_all(p)[1]
+    return "\n".join([names, matlab_template.function_spec_file(functions),
+                      matlab_template.object_data_file(matlab_template.object_names(functions))])
 
 
 #: {language: (its emitter, the public declaration of a name, the forms of the names splev, bspline_design_matrix and
-#: interp1d_values in it, what the class calls)}
+#: interp1d_values in it, (the body's private data, the class's call of it))}
 CASES = {
     "cpp": (cpp_text, " %s(const Input &", ("splev", "bspline_design_matrix", "interp1d_values"),
-            '"interpolate.interp1d_values"'),
+            ('detail::FunctionTable table("interpolate.interp1d_values")',)),
     "go": (lambda p: go_template.functions_go(p, go_template.Names())[0], "\nfunc Interpolate%s(",
            ("Splev", "BsplineDesignMatrix", "Interp1dValues"),
-           'var fnInterpolateInterp1dValues = &function{path: "interpolate.interp1d_values"'),
+           ('var fnInterpolateInterp1dValues = &function{path: "interpolate.interp1d_values"',
+            "fn: fnInterpolateInterp1dValues,")),
     "julia": (julia_template.functions_jl, "\n%s(", ("splev", "bspline_design_matrix", "interp1d_values"),
-              'const _F_interpolate_interp1d_values = _Function("interpolate.interp1d_values"'),
-    "lean": (lean_text, "\ndef %s ", ("splev", "bsplineDesignMatrix", "interp1dValues"), "\nprivate def interp1dValues "),
+              ('const _F_interpolate_interp1d_values = _Function("interpolate.interp1d_values"',
+               "_ObjectMethod(_F_interpolate_interp1d_values, ")),
+    "lean": (lean_text, "\ndef %s ", ("splev", "bsplineDesignMatrix", "interp1dValues"),
+             ("\nprivate def interp1dValues ", "_root_.Mojolearn.Interpolate.interp1dValues (")),
     "matlab": (matlab_text, "file %s.m\n", ("splev", "bspline_design_matrix", "interp1d_values"),
-               "'interpolate.interp1d_values'"),
+               ("    case 'interpolate.interp1d_values'\n", "'path', 'interpolate.interp1d_values', ")),
     "mojo": (lambda p: mojo_template.functions_text(p) + mojo_template.objects_text(p), "\ncomptime FN_INTERPOLATE_%s = ",
              ("SPLEV", "BSPLINE_DESIGN_MATRIX", "INTERP1D_VALUES"),
-             '\ncomptime _FN_INTERPOLATE_INTERP1D_VALUES = "interpolate.interp1d_values"'),
+             ('\ncomptime _FN_INTERPOLATE_INTERP1D_VALUES = "interpolate.interp1d_values"',
+              "function_id(_FN_INTERPOLATE_INTERP1D_VALUES)")),
     "r": (lambda p: "\n".join(r_template.functions_r(p)), "\ninterpolate$%s <- function(",
-          ("splev", "bspline_design_matrix", "interp1d_values"), '"interpolate.interp1d_values"'),
+          ("splev", "bspline_design_matrix", "interp1d_values"),
+          ('  "interpolate.interp1d_values" = list(', 'list(path = "interpolate.interp1d_values", ')),
     "rust": (rust_template.functions_text, "pub fn %s<", ("splev", "bspline_design_matrix", "interp1d_values"),
-             "static F_INTERP1D_VALUES: FunctionCell"),
+             ("static F_INTERP1D_VALUES: FunctionCell", "cell: &super::F_INTERP1D_VALUES,")),
 }
 
 
@@ -129,7 +177,16 @@ def test_a_body_is_not_exported_and_its_class_calls_it(language, plans):
     assert declared % reference in text, "%s has no %s, a function of SciPy's" % (language, reference)
     assert declared % static in text, "%s has no %s, the one name BSpline.design_matrix has there" % (language, static)
     assert declared % body not in text, "%s exports %s beside interp1d" % (language, body)
-    assert called in text, "%s's interp1d has lost its function" % language
+    for part in called:
+        assert part in text, "%s's interp1d has lost its function (%s)" % (language, part)
+
+
+@pytest.mark.parametrize("language", sorted(CASES))
+def test_a_function_no_class_has_is_exported(language, plans):
+    """The other direction, and the check above seen to fail: without the classes the same body is a function like any."""
+    emit, declared, (_reference, _static, body), _called = CASES[language]
+    alone = dict(plans, functions=[dict(f, objects=[]) for f in plans["functions"]])
+    assert declared % body in emit(alone), "%s hides %s, which nothing else spells" % (language, body)
 
 
 def test_a_body_in_python(plans):

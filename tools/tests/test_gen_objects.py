@@ -673,6 +673,52 @@ def test_the_python_object_that_is_not_called():
     assert "        return self._like(m_Point, ('c', 'rows', 'k'), ('k',), ('c', 'rows', 'k'), _slope(" in stepper
 
 
+#: an object whose method answers further outputs beside it when asked (SciPy's Rotation.reduce(left, right, return_indices))
+TURNS = [{"name": "Turn", "doc": "A turn.", "signature": ["quat", "*", "device"], "fit": "turn", "keeps": ["quat"], "methods": [
+    {"name": "least", "function": "least", "signature": ["left", "right"], "answers": "Turn",
+     "python_beside": {"param": "which", "outputs": {"left_best": "left", "right_best": "right"}}}]}]
+
+
+def turns(rows):
+    gen, functions = Gen(), [
+        function("turn", ["quat", "*", "device"], [array("quat")], [value("device", "str|None")], [("quat", "F64")]),
+        function("least", ["quat", "left", "right", "which", "*", "device"],
+                 [array("quat"), array("left", optional=True), array("right", optional=True)],
+                 [value("which", "bool", default=False), value("device", "str|None")],
+                 [("quat", "F64"), ("left_best", "I64"), ("right_best", "I64")])]
+    fn.attach_objects(gen, functions, "m", copy.deepcopy(rows), "w")
+    for f in functions:
+        only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
+        f["signature"] = [{"name": n, "keyword_only": only[n], "array": n in arrays}
+                          for n in f["_schema_signature"] if n != "*"]
+    return gen.problems, functions
+
+
+def test_the_python_method_that_answers_more_beside_its_object():
+    problems, functions = turns(TURNS)
+    assert problems == []
+    text = python_text(functions)
+    assert "    def least(self, left=None, right=None, which=" in text
+    assert ("        return self._beside(m_Turn, 'quat', _least(quat=self.quat, left=left, right=right, which=which, "
+            "device=self.device), which, (left, right,))") in text
+    # the other languages' method answers the object alone, and the function that answers the rest stays theirs
+    assert "which" not in lean_template.objects_text(functions, ["Functions.Part00"]).split("def Turn.least", 1)[1].split(
+        "\n\n", 1)[0]
+    assert set(plan.method_bodies(functions)) == {"m.turn"}
+
+
+@pytest.mark.parametrize("beside", [
+    {"param": "which", "outputs": {"left_best": "left"}},  # (an output nobody is told of)
+    {"param": "device_", "outputs": {"left_best": "left", "right_best": "right"}},  # (no argument of the function)
+    {"param": "which", "outputs": {"left_best": "left", "right_best": "word"}},  # (no array of the method's)
+])
+def test_the_schema_s_check_refuses_another_python_beside(beside):
+    rows = copy.deepcopy(TURNS)
+    rows[0]["methods"][0]["python_beside"] = beside
+    problems, _ = turns(rows)
+    assert any("python_beside of least is" in p for p in problems), problems
+
+
 #: a constructor whose first argument is a list of arrays, which Python takes by position (SciPy's Rbf(x, y, d))
 SUMS = [{"name": "Sum", "doc": "A sum.", "varargs": "parts", "signature": ["parts", "word", "*", "device"],
          "methods": [{"name": "__call__", "function": "total", "signature": ["t"]}]}]

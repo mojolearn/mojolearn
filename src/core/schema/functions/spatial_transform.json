@@ -1,7 +1,7 @@
 {
   "module": "spatial.transform",
   "source": "lane w1000 (2026-12-28; docs/plans/OPEN_WORK_0.9.2.md, the capability audit's C24): scipy.spatial.transform 1.18.1: Rotation, Slerp, RotationSpline and RigidTransform (the \"objects\" below: tools/ops/gen_function_schema.py `attach_objects`) over the functions they call, in float64.",
-  "note": "astro/rotation_entry.mojo (its module note states the request) over astro/rotation_run.mojo, every step on the call's device. A rotation is its quaternion (.., 4), (x, y, z, w), and a rigid transform its matrix (.., 4, 4); a Rotation or a RigidTransform is taken wherever a function takes one. Beside mojolearn.astro's quaternion functions, which are float32 (another precision of the same formulas, as fast on every device; these keep SciPy's float64 and thresholds). SciPy's operators are the methods multiply and power, and * and ** themselves in Python. Rotation.align_vectors and RotationSpline at order 0 answer a Rotation in Python, as SciPy's, and its quaternion in the other languages, whose calls answer one type. rotation_reduce's return_indices is the function's alone. Not here, and why: indexing, len, iteration and assignment belong to the arrays an object holds (its quat and matrix); as_matrix of a transform is its matrix.",
+  "note": "astro/rotation_entry.mojo (its module note states the request) over astro/rotation_run.mojo, every step on the call's device. A rotation is its quaternion (.., 4), (x, y, z, w), and a rigid transform its matrix (.., 4, 4); a Rotation or a RigidTransform is taken wherever a function takes one. Beside mojolearn.astro's quaternion functions, which are float32 (another precision of the same formulas, as fast on every device; these keep SciPy's float64 and thresholds). SciPy's operators are the methods multiply and power, and * and ** themselves in Python. Rotation.align_vectors and RotationSpline at order 0 answer a Rotation in Python, as SciPy's, and its quaternion in the other languages, whose calls answer one type. Rotation.reduce's return_indices is Python's (python_beside); in the other languages the function rotation_reduce has it, and stays public there for it. Not here, and why: indexing, len, iteration and assignment belong to the arrays an object holds (its quat and matrix); as_matrix of a transform is its matrix.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -404,7 +404,8 @@
         {"name": "approx_equal", "function": "rotation_approx_equal", "signature": ["other", "atol", "degrees"]},
         {"name": "apply", "function": "rotation_apply", "signature": ["vectors", "inverse"]},
         {"name": "mean", "function": "rotation_mean", "signature": ["weights", "axis"], "answers": "Rotation"},
-        {"name": "reduce", "function": "rotation_reduce", "signature": ["left", "right"], "answers": "Rotation"}
+        {"name": "reduce", "function": "rotation_reduce", "signature": ["left", "right"], "answers": "Rotation",
+         "python_beside": {"param": "return_indices", "outputs": {"left_best": "left", "right_best": "right"}}}
       ]
     },
     {"name": "rotation_from_quat", "makes": "Rotation", "fit": "rotation_from_quat", "keeps": ["quat"], "doc": "Rotations of quaternions, as Rotation.from_quat answers them."},
