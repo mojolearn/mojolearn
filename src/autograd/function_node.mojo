@@ -930,6 +930,13 @@ struct FnNodes(Movable):
     var signatures: Dict[String, FnSignature]
     #: lane w914: by a layer's state, the number of the last node that replaced what its backward reads
     var replaced: Dict[Int, Int]
+    #: audit w1106a (autograd/member_compose.mojo `_members`): by an estimator's state tensor and the attribute that shows its
+    #: members ("<handle>:<path>"), the tensors of the states that attribute answered in the live graph, and their classes.
+    #: The attribute answers a copy of each member (autograd/member_node.mojo MemberAnswered), so a second call of the
+    #: same estimator in one graph reads these and copies nothing. Touched only by a recorded call of an estimator over
+    #: others whose rows require a gradient; emptied when an entry is found whose graph is gone
+    var member_tensors: Dict[String, List[Int]]
+    var member_classes: Dict[String, List[String]]
     #: lane w998: the last node that answered the tensor it wrote in place: the handle it answered (its slot and
     #: generation) and its record (its place and serial). That handle has no field beside it, so the call's warnings are
     #: found here by Session.function, which asks them right after the call (-1: none)
@@ -954,6 +961,8 @@ struct FnNodes(Movable):
         self.returned_serial = 0
         self.signatures = Dict[String, FnSignature]()
         self.replaced = Dict[Int, Int]()
+        self.member_tensors = Dict[String, List[Int]]()
+        self.member_classes = Dict[String, List[String]]()
         self.plans = List[FnPlan]()
         self.by_key = Dict[Int, Int]()
         self.again = List[Int]()

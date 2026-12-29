@@ -189,8 +189,13 @@ struct FnSignature(Copyable, Movable):
     #: what the path names (PATH_*), and a class's settings that go by position, in order
     var path: Int
     var settings: List[String]
+    #: audit w1106a: the path is a method of an estimator over other estimators that a recording session also runs as its
+    #: members' nodes (autograd/member_compose.mojo COMPOSED). Decided once, when the signature is read
+    #: (autograd/session_member.mojo `_signed`), so that no call asks the table
+    var composed: Bool
 
     def __init__(out self):
+        self.composed = False
         self.open = False
         self.path = PATH_FUNCTION
         self.settings = List[String]()

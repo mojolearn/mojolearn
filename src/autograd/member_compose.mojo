@@ -17,24 +17,34 @@ also run as the nodes it is made of, and the tensor the caller gets is the last 
 WHICH MEMBERS: the fitted attributes the class shows (`named_steps`, `estimators_`, ...), each a node; a member that is such an
 estimator itself is taken apart the same way.
 
-WHEN IT IS NOT DONE, the call's own tensor is answered, as before, and a backward through it is refused in words: the state was
-fitted on a tensor that requires a gradient (its members' fits carry none), an argument beside X, a setting this module does not
-state (weights, voting='hard', a chain's order, a bag's own columns, func), a member that refuses, or an answer of another shape than
-the class's own.
+WHEN IT IS NOT DONE, the call's own tensor is answered, as before, and a backward through it is refused IN WORDS THAT SAY WHY
+(audit w1106a: the refusal of the call's own node takes them, `_explain`): the state was fitted on a tensor that requires a
+gradient (its members' fits carry none), a setting this module does not state (weights, voting='hard', a chain's order, a bag's own
+columns, func), an answer of other extents than the class's own, or a member whose node failed, named with its class and method.
+A member that has no derivative (a tree, a vote by label) is a node like every other: the backward through it is refused by that
+member's own name, never answered 0.
 
-THE VALUES are the members' float32 answers put together by the session's operations: the class adds in float64 where it averages,
-so an average may differ from the class's own in its last place. One order on every column: the same bits.
+THE VALUE IS THE CLASS'S OWN, WITH OR WITHOUT A GRADIENT (audit w1106a). The members' float32 answers put together by session
+operations may differ from the class's own answer in the last place (the class averages in float64). So the tensor the caller gets is
+    own - (still(members) - members)        own, still: the class's answer and the members', as constants (OPS_DETACH)
+whose value is the class's own bit for bit (x - x is +0, and y - (+0) is y, a negative zero too; a members' answer that is not
+finite gives NaN) and whose gradient is the members'. A predict answers the same bits whether a gradient is asked or not.
 
-CARE. A session that records nothing, a call on no estimator of this table and rows that need no gradient pay the first tests alone
-(`member_composed`). A call taken apart runs its members twice, once within the class and once as nodes, and copies each member (the
-attribute answers a new state). The loops are over members. State: none. Unsafe memory operations: none."""
+CARE (audit w1106a). Whether a path is one of this table is decided ONCE, when its signature is read (`member_compose_serves`,
+autograd/session_member.mojo `_signed`); every other call of Session.function tests one local word and nothing else. A call of
+this table pays, in a session that records, two tests of its tensors before anything is looked up. A call that is taken apart
+(rows that require a gradient) runs its members twice: once inside the class, whose answer is the value, and once as nodes, whose
+tape the backward reads; one pass cannot give both, the class being one call of the library. The members' states are the ones
+the attribute answered, a copy each (autograd/member_node.mojo MemberAnswered): they are made once per estimator and graph and read
+again by every later call (`FnNodes.member_tensors`), not once per call. The loops are over members.
+State: `FnNodes.member_tensors` and `member_classes`, a session's own. Unsafe memory operations: none."""
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
 from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.ops_api import (
-    OPS_ADD, OPS_CONCAT, OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_TAKE, OpsSession,
+    OPS_ADD, OPS_CONCAT, OPS_DETACH, OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_SUB, OPS_TAKE, OpsSession,
 )
 
 #: class | its members' attribute | how they make the answer | the methods taken apart
@@ -64,38 +74,98 @@ comptime _STATE_AND_X: StaticString = "{\"@state\": {\"@input\": 0}, \"X\": {\"@
 def member_composed[E: Exec & Movable & Deinitable](
     s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String, hs: List[Int], words: List[Int], first: Int
 ) raises -> Int:
-    """The tensor that stands for `first`, the answer of the call of `name` on the tensors `hs`, with its members' gradients; `first`
-    itself where the call is not one this module takes apart (module note)."""
+    """The tensor that stands for `first`, the answer of the call of `name` on the tensors `hs`: the call's own values with its
+    members' gradients; `first` itself where the call is not taken apart (module note). Called for a path of this table alone
+    (`member_compose_serves`, decided when the path entered the session)."""
     if not s[].tape.is_recording() or len(hs) != 2:
         return first
-    var dot = name.rfind(".")
-    if dot <= 0:
-        return first
-    var row = String("")
-    if rule_row(COMPOSED, String(name[byte=:dot]), row) < 0:
-        return first
-    if s[].int_words[s[]._slot(first)]:
+    # rows that require no gradient: two tests of the call's tensors, and nothing is looked up
+    var asked = False
+    for k in range(2):  # small-loop(the state and the rows)
+        var slot = s[]._slot(hs[k])
+        if not s[].int_words[slot] and s[].tape.requires_grad(s[].tensors[slot]):
+            asked = True
+    if not asked or s[].int_words[s[]._slot(first)]:
         return first
     var pi = s[].fnn.find(words)
     if pi < 0:
         return first
     ref plan = s[].fnn.plans[pi]
     if len(plan.keys) > 0 or len(plan.array_keys) != 2 or plan.array_keys[0] != "@state" or plan.array_keys[1] != "X":
-        return first  # (an argument beside the state and X)
+        _explain(s, first, String("it was given an argument beside X"))
+        return first
     var state = hs[plan.array_inputs[0]]
     var x = hs[plan.array_inputs[1]]
     if s[].int_words[s[]._slot(x)] or not s[].tape.requires_grad(s[].tensors[s[]._slot(x)]):
         return first
+    var dot = name.rfind(".")
     var made = List[Int]()
     var last = 0
+    var why = String("")
     try:
-        last = _member_run(s, String(name[byte=:dot]), String(name[byte=dot + 1:]), state, x, made)
-    except:
-        last = 0  # (a member that refuses: the class's own answer stands, and its backward says why)
-    if last == 0 or not _same_extents(s, last, first):
+        last = _member_run(s, String(name[byte=:dot]), String(name[byte=dot + 1:]), state, x, made, why)
+    except e:
+        last = 0  # (a member whose node failed: the class's own answer stands, and its backward says which and why)
+        why = String(e)
+    if last != 0 and not _same_extents(s, last, first):
+        last = 0
+        why = String("its members' answer has other extents than its own")
+    if last == 0:
         s[]._drop_temps(made)
+        _explain(s, first, why)
         return first
-    return last
+    return _own_value(s, first, last, made)
+
+
+def member_compose_serves(name: String) raises -> Bool:
+    """Whether path `name` ("Pipeline.predict") is a method of an estimator over others that this module takes apart. Asked once
+    per path per session, when its signature is read."""
+    var dot = name.rfind(".")
+    if dot <= 0:
+        return False
+    var row = String("")
+    if rule_row(COMPOSED, String(name[byte=:dot]), row) < 0:
+        return False
+    var columns = rule_cut(row, ord("|"))
+    return String(name[byte=dot + 1:]) in rule_cut(columns[3], ord(","))
+
+
+def _explain[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], first: Int, why: String
+) raises:
+    """The backward through the call's own tensor `first` is refused in the words `why` (FnRefusal.why: decided when the node
+    ran), in the place of "has no derivative rule" alone (audit w1106a: a defect in a member's node showed as that). On the way
+    to a refusal only; the call's own refusal is the last of the graph's, or near it."""
+    if why.byte_length() == 0:
+        return
+    var t = s[].tensors[s[]._slot(first)]
+    var count = len(s[].fnn.refusals)
+    for back in range(count):  # small-loop(the graph's refused nodes, the last first)
+        var j = count - 1 - back
+        var held = s[].fnn.refusals[j].tensor
+        if held._owner != t._owner or held._generation != t._generation or held._index != t._index:
+            continue
+        if len(s[].fnn.refusals[j].flag) == 0 and s[].fnn.refusals[j].why.byte_length() == 0:
+            s[].fnn.refusals[j].why = String("it is not differentiated through its members: ") + why
+        return
+
+
+def _own_value[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], first: Int, last: Int, mut made: List[Int]
+) raises -> Int:
+    """The call's own values with the members' gradient (module note, THE VALUE): own - (still(members) - members). Four
+    elementwise operations of a call that is taken apart; the same on every column."""
+    var none = List[Int]()
+    var no_fs = List[Float32]()
+    var own = s[].op(OPS_DETACH, [first], none, no_fs)
+    made.append(own)
+    var still = s[].op(OPS_DETACH, [last], none, no_fs)
+    made.append(still)
+    var nothing = s[].op(OPS_SUB, [still, last], none, no_fs)
+    made.append(nothing)
+    var h = s[].op(OPS_SUB, [own, nothing], none, no_fs)
+    made.append(h)
+    return h
 
 
 def _same_extents[E: Exec & Movable & Deinitable](
@@ -114,9 +184,13 @@ def _same_extents[E: Exec & Movable & Deinitable](
 def _node[E: Exec & Movable & Deinitable](
     s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String, hs: List[Int], text: StaticString, mut made: List[Int]
 ) raises -> Int:
-    """One function node; its tensor is put among `made`."""
+    """One function node; its tensor is put among `made`. A node that fails says which it is: the member's class and method."""
     var none = List[Float32]()
-    var h = s[].op(OPS_FUNCTION, hs, fn_node_words(name, String(text)), none)
+    var h = 0
+    try:
+        h = s[].op(OPS_FUNCTION, hs, fn_node_words(name, String(text)), none)
+    except e:
+        raise Error("its member's node '" + name + "' failed: " + String(e))
     made.append(h)
     return h
 
@@ -146,9 +220,45 @@ def _members[E: Exec & Movable & Deinitable](
     s: Pointer[OpsSession[E], MutUntrackedOrigin], path: String, state: Int, mut classes: List[String], mut made: List[Int]
 ) raises -> List[Int]:
     """The states attribute `path` shows, in its order, each a tensor of the session, and their classes; none for an attribute
-    that shows no state."""
+    that shows no state. The attribute answers a COPY of each member, so the tensors of one estimator and graph are made once
+    and read again by every later call (`FnNodes.member_tensors`; module note CARE): no copy a call."""
     var found = List[Int]()
     classes.clear()
+    var key = String(state) + ":" + path
+    if key in s[].fnn.member_tensors:
+        var known = s[].fnn.member_tensors[key].copy()
+        var alive = len(known) > 0
+        for k in range(len(known)):  # small-loop(the members)
+            alive = alive and _alive(s, known[k])
+        if alive:
+            classes = s[].fnn.member_classes[key].copy()
+            return known^
+        # (the graph that held them is gone, or the call that made them failed: every entry is of that graph)
+        s[].fnn.member_tensors = Dict[String, List[Int]]()
+        s[].fnn.member_classes = Dict[String, List[String]]()
+    found = _members_asked(s, path, state, classes, made)
+    if len(found) > 0:
+        s[].fnn.member_tensors[key] = found.copy()
+        s[].fnn.member_classes[key] = classes.copy()
+    return found^
+
+
+def _alive[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int
+) -> Bool:
+    """Tensor `h` is a live tensor of the session that a function node of the live graph answered."""
+    try:
+        var slot = s[]._slot(h)
+        return s[].fnn.record_of(slot, s[].generation[slot]) >= 0
+    except:
+        return False
+
+
+def _members_asked[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], path: String, state: Int, mut classes: List[String], mut made: List[Int]
+) raises -> List[Int]:
+    """`_members`, asked of the attribute: one node, which answers the members' states."""
+    var found = List[Int]()
     var first = _node(s, path, [state], _STATE_ONLY, made)
     var slot = s[]._slot(first)
     var ri = s[].fnn.record_of(slot, s[].generation[slot])
@@ -197,34 +307,43 @@ def _state_of[E: Exec & Movable & Deinitable](
 
 
 def _member_run[E: Exec & Movable & Deinitable](
-    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, state: Int, x: Int, mut made: List[Int]
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, state: Int, x: Int, mut made: List[Int],
+    mut why: String
 ) raises -> Int:
     """`owner`.`method` of x as the nodes it is made of; a node of its own for a class that is made of none; 0 where this module
-    does not state it. It calls itself for a member that is made of members: as deep as the caller nested them."""
+    does not state it, with `why` in words that name the class (audit w1106a). It calls itself for a member that is made of
+    members: as deep as the caller nested them."""
     var row = String("")
     var path = owner + "."
     if rule_row(COMPOSED, owner, row) < 0:
         return _node(s, path + method, [state, x], _STATE_AND_X, made)
     var columns = rule_cut(row, ord("|"))
     if method not in rule_cut(columns[3], ord(",")):
+        why = "'" + path + method + "' is not made of its members' answers"
         return 0
     var kept = _state_of(s, state)
     if kept == 0:
+        why = "the state of '" + owner + "' was fitted on a tensor that requires a gradient, or in another graph"
         return 0
     var form = columns[2].copy()
     if form == "mean":
         if owner.startswith("Voting"):
             if not _is_none(kept, String("weights")):
+                why = "'" + owner + "' has weights"
                 return 0
             if method == "predict_proba" and verify_c_param_value(kept, String("voting")).text != "soft":
+                why = "'" + owner + "' votes by label (voting='hard'), which has no derivative"
                 return 0
         else:
             var share = verify_c_param_value(kept, String("max_features"))
             if _is_true(kept, String("bootstrap_features")) or share.kind == SCHEMA_VALUE_TEXT or share.number != 1.0:
-                return 0  # (each member reads columns of its own)
+                why = "each member of '" + owner + "' reads columns of its own (max_features, bootstrap_features)"
+                return 0
     if owner == "FeatureUnion" and not _is_none(kept, String("transformer_weights")):
+        why = String("'FeatureUnion' has transformer_weights")
         return 0
     if form == "chain" and not _is_none(kept, String("order")):
+        why = "'" + owner + "' has an order of its own"
         return 0
     var classes = List[String]()
     if form == "chosen":
@@ -235,33 +354,39 @@ def _member_run[E: Exec & Movable & Deinitable](
             return taken
         var inner = _members(s, path + columns[1], state, classes, made)
         if len(inner) != 1:
+            why = "'" + path + columns[1] + "' shows no fitted estimator"
             return 0
-        return _member_run(s, classes[0], method, inner[0], taken, made)
+        return _member_run(s, classes[0], method, inner[0], taken, made, why)
     var members = _members(s, path + columns[1], state, classes, made)
     var count = len(members)
-    if count == 0:
+    if count == 0 or (form == "inner" and count != 1):
+        why = "'" + path + columns[1] + "' shows no fitted estimator"
         return 0
     if form == "inner":
-        return _member_run(s, classes[0], method, members[0], x, made) if count == 1 else 0
+        return _member_run(s, classes[0], method, members[0], x, made, why)
     if form == "steps":
         var now = x
         for k in range(count - 1):  # driver-loop: over the pipeline's steps
-            now = _member_run(s, classes[k], String("transform"), members[k], now, made)
+            now = _member_run(s, classes[k], String("transform"), members[k], now, made, why)
             if now == 0:
                 return 0
-        return _member_run(s, classes[count - 1], method, members[count - 1], now, made)
+        return _member_run(s, classes[count - 1], method, members[count - 1], now, made, why)
     if form == "turned":
-        var answer = _member_run(s, classes[0], method, members[0], x, made)
+        var answer = _member_run(s, classes[0], method, members[0], x, made, why)
         if answer == 0:
             return 0
         if _is_none(kept, String("transformer")):
-            return answer if _is_none(kept, String("func")) and _is_none(kept, String("inverse_func")) else 0
+            if _is_none(kept, String("func")) and _is_none(kept, String("inverse_func")):
+                return answer
+            why = "'" + owner + "' turns its target by func and inverse_func, which are not estimators"
+            return 0
         var by = List[String]()
         var turn = _members(s, path + "transformer_", state, by, made)
         if len(turn) != 1:
+            why = "'" + path + "transformer_' shows no fitted estimator"
             return 0
         var wide = _column(s, answer, made)
-        var back = _member_run(s, by[0], String("inverse_transform"), turn[0], wide, made)
+        var back = _member_run(s, by[0], String("inverse_transform"), turn[0], wide, made, why)
         if back == 0 or s[].shapes[s[]._slot(answer)].ndim != 1:
             return back
         var line: List[Int] = [0, s[].shapes[s[]._slot(answer)].d[0]]
@@ -271,7 +396,7 @@ def _member_run[E: Exec & Movable & Deinitable](
         var rows = x
         var answers = List[Int]()
         for k in range(count):  # driver-loop: over the chain's members, each of which reads the answers before it
-            var one = _member_run(s, classes[k], method, members[k], rows, made)
+            var one = _member_run(s, classes[k], method, members[k], rows, made, why)
             if one == 0:
                 return 0
             var column = _column(s, one, made)
@@ -281,7 +406,7 @@ def _member_run[E: Exec & Movable & Deinitable](
         return _session(s, OPS_CONCAT, answers, last, made) if count > 1 else answers[0]
     var parts = List[Int]()
     for k in range(count):  # driver-loop: over the members, whose answers are independent device calls
-        var one = _member_run(s, classes[k], method, members[k], x, made)
+        var one = _member_run(s, classes[k], method, members[k], x, made, why)
         if one == 0:
             return 0
         parts.append(one)
@@ -290,6 +415,7 @@ def _member_run[E: Exec & Movable & Deinitable](
         var total = parts[0]
         for k in range(1, count):  # driver-loop: over the members' answers, added in their order
             if not _same_extents(s, parts[k], total):
+                why = "the members of '" + owner + "' answer other extents than one another (classes of their own)"
                 return 0
             total = _session(s, OPS_ADD, [total, parts[k]], none, made)
         var share: List[Float32] = [Float32(1.0 / Float64(count))]
@@ -302,6 +428,7 @@ def _member_run[E: Exec & Movable & Deinitable](
         if owner == "StackingClassifier":
             var shape = s[].shapes[s[]._slot(parts[k])]
             if shape.ndim != 2:
+                why = String("a member of 'StackingClassifier' answers no table of probabilities")
                 return 0
             if shape.d[1] == 2:  # (of two classes the second one's probability alone is a column)
                 var second: List[Int] = [1, 1, 0, 1, 1]
@@ -311,6 +438,7 @@ def _member_run[E: Exec & Movable & Deinitable](
         if owner == "StackingClassifier":
             var how = verify_c_param_value(kept, String("stack_method"))
             if how.text != "auto" and how.text != "predict_proba":
+                why = "'StackingClassifier' stacks by stack_method='" + how.text + "'; its members' predict_proba is what is stated"
                 return 0
         if _is_true(kept, String("passthrough")):
             parts.append(x)
@@ -320,5 +448,6 @@ def _member_run[E: Exec & Movable & Deinitable](
     var by = List[String]()
     var final = _members(s, path + "final_estimator_", state, by, made)
     if len(final) != 1:
+        why = "'" + path + "final_estimator_' shows no fitted estimator"
         return 0
-    return _member_run(s, by[0], method, final[0], side, made)
+    return _member_run(s, by[0], method, final[0], side, made, why)
