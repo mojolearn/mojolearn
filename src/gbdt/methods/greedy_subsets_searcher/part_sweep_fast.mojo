@@ -6,7 +6,7 @@
 non-symmetric tree run the full partition-stats sweep.
 
 Reached only from `fit_non_symmetric_tree` (greedy_search_helper_depthwise.mojo) under
-`comptime if not SPLIT_COST_IDENTICAL`, so no identical build instantiates anything here: an identical build sweeps
+`comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST`, so no identical build instantiates anything here: an identical build sweeps
 every round, as it always did.
 
 The rule was written in that shared file (DEVIATION 1901: a `fast` build sweeps in the first round and afterwards

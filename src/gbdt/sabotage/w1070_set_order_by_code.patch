@@ -1,6 +1,6 @@
 --- a/gbdt/methods/greedy_subsets_searcher/set_split_body.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/set_split_body.mojo
-@@ -96,5 +96,5 @@
+@@ -98,8 +98,8 @@
  def set_sorts_before(key_a: Float32, code_a: Int, key_b: Float32, code_b: Int) -> Bool:
      """Whether category a stands before category b in a node's order: the larger key first, equal keys by code."""
 -    if key_a > key_b:
@@ -8,3 +8,6 @@
          return True
 -    return key_a == key_b and code_a < code_b
 +    return code_a < code_b
+
+
+ @always_inline

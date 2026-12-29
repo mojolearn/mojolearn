@@ -1,7 +1,10 @@
 --- a/gbdt/data/quantization.mojo
 +++ b/gbdt/data/quantization.mojo
-@@ -187,3 +187,3 @@
+@@ -187,6 +187,6 @@
  #: The most categories of a one-hot column: its codes 0 .. 254 are the cells of a one-byte column
  #: (gbdt/gpu_data/grid_policy.mojo `policy_max_folds`, 255), and the value 255 is left for a code no cell holds.
 -comptime ONE_HOT_MAX_CATEGORIES = 255
 +comptime ONE_HOT_MAX_CATEGORIES = 254  # SABOTAGE w1070a-one-hot-254-categories: a one-hot column holds one category fewer than a one-byte column has cells
+
+
+ def one_hot_grid_borders(categories: Int) -> List[Float32]:

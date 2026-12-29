@@ -2465,7 +2465,7 @@ def fit_non_symmetric_tree[
     # (`part_sweep_fast.mojo`), imported here alone, under a compile-time
     # branch that is false in every identical build. Unread there.
     var fast_sweep_every = False
-    comptime if not SPLIT_COST_IDENTICAL:
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST:
         from gbdt.methods.greedy_subsets_searcher.part_sweep_fast import fast_part_sweep_every_round
         fast_sweep_every = fast_part_sweep_every_round(sets_fit)
     var stat_count = 1 + approx_dim
