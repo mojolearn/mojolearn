@@ -1,0 +1,8 @@
+diff --git a/formats/zstd_read.mojo b/formats/zstd_read.mojo
+--- a/formats/zstd_read.mojo
++++ b/formats/zstd_read.mojo
+@@ -121,3 +121,3 @@
+         if held > len(data) - at:
+-            raise _cut()
++            raise _bad("a block cut short")  # SABOTAGE w1093-zstd-cut-words
+         at += held

@@ -41,6 +41,9 @@ from formats.jpeg_frames import jpeg_decode_frame
 from formats.formats_analyze import _mat_find
 from formats.formats_afni import afni_open
 from formats.bz2_read import bz2_unpacked, _crc_table, _crc_step
+from formats.compress_read import lzw_unpacked
+from formats.lzf import LzfBytes, lzf_decoded
+from formats.zstd_read import zstd_unpacked, xxh64
 from formats.formats_entry import _like_bytes, _like_of
 from formats.formats_scale import mi_label_layout
 
@@ -502,6 +505,58 @@ def test_damaged_inputs() raises:
 
 def test_hand_cases() raises:
     check_cases("safe input: one hand-made case per gap fixed", 7, _hand)
+
+
+def _packed(which: Int) -> List[UInt8]:
+    """The hand-written packed texts of core/schema/verify_lanes.d/file_formats_w1093.json, whose notes work them out: the zstd
+    frame, the `.Z` file and the lzf chunk."""
+    if which == 0:
+        var zstd: List[UInt8] = [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x10, 0x65, 0x00, 0x00, 0x72, 0x00, 0x01, 0x81, 0x21, 0xDC, 0x08,
+            0x01, 0x00, 0x17, 0x8E, 0x08]
+        return zstd^
+    if which == 1:
+        var lzw: List[UInt8] = [0x1F, 0x9D, 0x90, 0x01, 0x04, 0x04, 0x1C, 0x38, 0x00, 0x20, 0x00, 0x00, 0x05, 0x00]
+        return lzw^
+    var lzf: List[UInt8] = [0x02, 0x01, 0x02, 0x03, 0xE0, 0x01, 0x02, 0x00, 0x04]
+    return lzf^
+
+
+def _unpacked(which: Int, var bytes: List[UInt8]) raises -> List[UInt8]:
+    if which == 0:
+        return zstd_unpacked(bytes, String("check.zst"))
+    if which == 1:
+        return lzw_unpacked(bytes, String("check.Z"))
+    var text = List[UInt8](length=14, fill=UInt8(0))
+    var n = lzf_decoded(LzfBytes(bytes.unsafe_ptr()), len(bytes), LzfBytes(text.unsafe_ptr()), len(text))
+    _ = len(bytes)  # read through its words above
+    text.resize(n, UInt8(0))
+    return text^
+
+
+def test_packed_texts() raises:
+    """The three texts, and every damaged copy of their files an answer or a refusal."""
+    var want: List[List[UInt8]] = [[1, 2, 0, 2, 1, 2, 0, 2, 1, 2, 0, 2, 1, 0, 0, 1], [1, 2, 1, 2, 1, 2, 1, 3, 5],
+        [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 4]]
+    for which in range(3):  # small-loop(the three forms)
+        var got = _unpacked(which, _packed(which))
+        require(len(got) == len(want[which]), "packed form " + String(which) + ": " + String(len(got)) + " bytes")
+        for k in range(len(got)):  # small-loop(the text's bytes)
+            require(got[k] == want[which][k], "packed form " + String(which) + ": byte " + String(k))
+        var cases = damaged_cases(_packed(which), 1093, _CASES)
+        for k in range(_CASES):  # small-loop(a few dozen bytes each)
+            try:
+                _ = _unpacked(which, cases[k].copy())
+            except:
+                pass
+
+
+def test_xxh64() raises:
+    """XXH64 with the seed 0 of nothing, of 'abc' and of 39 bytes (one stripe, no word, a half word and three bytes behind
+    it): the published values."""
+    var none = List[UInt8]()
+    require(xxh64(none) == UInt64(0xEF46DB3751D8E999), "XXH64 of nothing")
+    require(xxh64(mi_text_bytes("abc")) == UInt64(0x44BC2CF5AD770999), "XXH64 of abc")
+    require(xxh64(mi_text_bytes("Nobody inspects the spammish repetition")) == UInt64(0xFBCEA83C8A378BF1), "XXH64 of 39 bytes")
 
 
 def _put_bits(mut bits: List[UInt8], value: Int, count: Int):
