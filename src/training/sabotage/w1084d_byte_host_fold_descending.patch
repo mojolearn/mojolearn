@@ -1,0 +1,30 @@
+diff --git a/training/byte_lm_host_kernels.mojo b/training/byte_lm_host_kernels.mojo
+--- a/training/byte_lm_host_kernels.mojo
++++ b/training/byte_lm_host_kernels.mojo
+@@ -144,7 +144,7 @@
+ # deleted 2026-11-15 by lane/expdel2-31-neural; the legacy kernel stays for the sabotage controls; code recoverable
+ # at fb518878c4.
+ # Restore: git apply experiments/removed/MOJOLEARN_BYTE_LM_HOST_LEGACY_GEMM.patch
+-comptime BYTE_HOST_GHR = not NEURAL_PROFILE_CHANGED
++comptime BYTE_HOST_GHR = False  # SABOTAGE w1084d-byte-host-fold-descending (was MOJOLEARN_BYTE_LM_HOST_SABOTAGE): the kernel faulted below
+
+
+ def _identical_build_only():
+@@ -371,7 +371,7 @@
+         var group = GEMM_CHAINS * HOST_FW
+         for i in range(lo, hi):
+             for step in range(k):
+-                var p = step
++                var p = k - 1 - step  # SABOTAGE w1084d-byte-host-fold-descending (was MOJOLEARN_BYTE_LM_HOST_SABOTAGE)
+                 arp.unsafe_store(step, ftz(ap.unsafe_load(i * k + p)))
+                 bop.unsafe_store(step, p * n)
+             var row = (i - lo) * n
+@@ -455,7 +455,7 @@
+             if p_end > k:
+                 p_end = k
+             for step in range(p_begin, p_end):
+-                var p = step
++                var p = k - 1 - step  # SABOTAGE w1084d-byte-host-fold-descending (was MOJOLEARN_BYTE_LM_HOST_SABOTAGE)
+                 var av = ftz(ap.unsafe_load(i * k + p))
+                 var avv = F32V(av)
+                 var brow = p * n

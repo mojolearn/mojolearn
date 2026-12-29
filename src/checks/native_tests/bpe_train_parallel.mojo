@@ -9,7 +9,8 @@ after 13 and at the product's length; each vocabulary must be that of `plain_tra
 merges, tie count and number of distinct pre-tokens. Words above 4096 bytes are trained in parts of 1024 that different
 workers rewrite: runs across every edge, nearly equal long words, and 200 thousand random letters of four kinds are among
 the corpora, and the rule that joins the parts is held to the plain walk on every short word. The documents in another
-order, and the reversed tie-break (the negative control: it must change a corpus that ties) are checked beside it.
+order are checked beside it. The reversed tie-break is the fault patch
+tokenizer/sabotage/coverage_bpe_merge_ties_cpu.patch: the corpora that tie must refuse it.
 
 The cases run one after another: each one is itself split over the host's cores, and a split inside a split runs on one
 thread, which would hide what this check is for."""
@@ -38,7 +39,7 @@ def test_every_split_gives_the_stated_vocabulary() raises:
         var want = plain_training(one)
         for w in range(len(workers)):  # small-loop(three worker counts)
             for s in range(len(cuts)):  # small-loop(three cut lengths)
-                var got = train_bpe(one.documents, classes, one.vocab_size, one.min_frequency, False, workers[w], cuts[s])
+                var got = train_bpe(one.documents, classes, one.vocab_size, one.min_frequency, workers[w], cuts[s])
                 require_same_vocabulary(got, want, one.name + ", " + String(workers[w]) + " workers, cut after "
                                         + String(cuts[s]))
         var plain = train_bpe(one.documents, classes, one.vocab_size, one.min_frequency)
@@ -51,22 +52,16 @@ def test_the_order_of_documents_does_not_matter() raises:
     var turned = BpeTrainCase(one.name, one.vocab_size, one.min_frequency)
     for d in range(len(one.documents)):
         turned.documents.append(one.documents[len(one.documents) - 1 - d].copy())
-    var a = train_bpe(one.documents, classes, one.vocab_size, one.min_frequency, False, 7, 13)
-    var b = train_bpe(turned.documents, classes, one.vocab_size, one.min_frequency, False, 2, 1)
+    var a = train_bpe(one.documents, classes, one.vocab_size, one.min_frequency, 7, 13)
+    var b = train_bpe(turned.documents, classes, one.vocab_size, one.min_frequency, 2, 1)
     require_same_vocabulary(b, a, "documents in reverse order")
 
 
-def test_the_reversed_tie_break_changes_a_corpus_that_ties() raises:
+def test_the_corpus_of_ties_breaks_ties() raises:
     var classes = builtin_unicode_classes()
     var one = bpe_train_case(0)
-    var right = train_bpe(one.documents, classes, one.vocab_size, one.min_frequency, False, 2)
-    var wrong = train_bpe(one.documents, classes, one.vocab_size, one.min_frequency, True, 2)
+    var right = train_bpe(one.documents, classes, one.vocab_size, one.min_frequency, 2)
     require(right.n_ties_broken > 0, "the corpus of ties breaks no tie")
-    var same = right.n_merges() == wrong.n_merges()
-    for k in range(min(right.n_merges(), wrong.n_merges())):
-        if right.merge_left[k] != wrong.merge_left[k] or right.merge_right[k] != wrong.merge_right[k]:
-            same = False
-    require(not same, "reversing the tie-break changed no merge")
 
 
 def test_a_document_may_be_cut_where_part_cut_says() raises:
@@ -217,7 +212,7 @@ def test_hand_values_of_one_repeated_letter() raises:
     so on down to two tokens of 2048 letters (266) and the a. Now (266, 97) and (266, 266) stand once each: the one tie,
     and the smaller pair is first (267); (266, 267) is the last merge."""
     var one = bpe_train_case(5)
-    var got = train_bpe(one.documents, builtin_unicode_classes(), one.vocab_size, one.min_frequency, False, 3)
+    var got = train_bpe(one.documents, builtin_unicode_classes(), one.vocab_size, one.min_frequency, 3)
     require(got.n_merges() == 13, String(got.n_merges()) + " merges, want 13")
     require(got.n_ties_broken == 1, String(got.n_ties_broken) + " ties, want 1")
     for k in range(11):

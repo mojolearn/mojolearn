@@ -1,0 +1,24 @@
+diff --git a/holtwinters/host/hw_oracle.mojo b/holtwinters/host/hw_oracle.mojo
+--- a/holtwinters/host/hw_oracle.mojo
++++ b/holtwinters/host/hw_oracle.mojo
+@@ -268,7 +268,7 @@
+         else:
+             xhat_ = _f[dt](leveltrend * stmp)
+         var diff = _f[dt](pts - xhat_)
+-        error_ = _f[dt](_mad[dt](diff, diff, error_))
++        error_ = _f[dt](error_ + _f[dt](diff * diff))  # SABOTAGE w1084d-hw-sse-two-roundings (was MOJOLEARN_HOST_SABOTAGE)
+         if additive:
+             clevel = _mix[dt](alpha_, _f[dt](pts - stmp), oma, leveltrend)
+         else:
+diff --git a/holtwinters/impl/internal/hw_estimate.mojo b/holtwinters/impl/internal/hw_estimate.mojo
+--- a/holtwinters/impl/internal/hw_estimate.mojo
++++ b/holtwinters/impl/internal/hw_estimate.mojo
+@@ -232,7 +232,7 @@
+
+ @always_inline
+ def _sse_add(sse: Float32, e: Float32) -> Float32:
+-    return _mad(e, e, sse)
++    return _f(sse + _f(e * e))  # SABOTAGE w1084d-hw-sse-two-roundings (was MOJOLEARN_HOST_SABOTAGE)
+
+
+ @always_inline

@@ -33,11 +33,12 @@ diff --git a/tokenizer/train/bpe_train.mojo b/tokenizer/train/bpe_train.mojo
 
  from core.host_parallel import host_parallelize
  from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-@@ -1088,5 +1089,7 @@
-     # 2.  The merge loop. The counts are built ONCE and then maintained: a merge touches only the groups that hold the
-     #     merged pair (see `PairTable`, and COST in the module docstring).
-     var reverse = break_ties_high
-+    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the host trainer's tie-break reversed (largest pair at the top count), the host bindings only
-+        reverse = True  # SABOTAGE coverage (sab-arms-67)
-     var table = PairTable()
-     var heap = PairHeap(reverse)
+@@ -452,6 +453,8 @@
+
+     @always_inline
+     def _before(self, i: Int, j: Int) -> Bool:
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the host trainer's tie-break reversed (largest pair at the top count), the host bindings only
++            return pair_before(self.count[i], -self.key[i], self.count[j], -self.key[j])  # SABOTAGE coverage (sab-arms-67)
+         return pair_before(self.count[i], self.key[i], self.count[j], self.key[j])
+
+     @always_inline

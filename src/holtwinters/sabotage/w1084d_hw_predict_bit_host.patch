@@ -1,0 +1,18 @@
+diff --git a/holtwinters/holtwinters_host_predict_impl.mojo b/holtwinters/holtwinters_host_predict_impl.mojo
+--- a/holtwinters/holtwinters_host_predict_impl.mojo
++++ b/holtwinters/holtwinters_host_predict_impl.mojo
+@@ -2,9 +2,14 @@
+ # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+ """Typed Holt-Winters output stores moved word for word from bindings/holtwinters_host_predict.mojo."""
+
++from std.math import isfinite
++from std.memory import bitcast
+
+ @always_inline
+ def _store(op: MutPointer[Float32, MutUntrackedOrigin], i: Int, v: Float32):
++    if isfinite(v):  # SABOTAGE w1084d-hw-predict-bit-host (was MOJOLEARN_HW_PREDICT_SABOTAGE): the lowest bit flipped
++        op.unsafe_store(i, bitcast[DType.float32](bitcast[DType.uint32](v) ^ UInt32(1)))
++        return
+     op.unsafe_store(i, v)
+
+

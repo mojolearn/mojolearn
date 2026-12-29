@@ -324,7 +324,6 @@ def bpe_train_fill(
     n: Int,
     vocab_size: Int,
     min_frequency: Int,
-    reverse: Bool,
 ) raises:
     """`bpe_train`'s work: the documents' offsets from their lengths, then the
     trainer over the caller's bytes, read in place."""
@@ -345,7 +344,7 @@ def bpe_train_fill(
     var text = _u8_ptr(text_address if n > 0 else Int(offsets.unsafe_ptr()))
     # THE ONE CALL THAT COMPUTES ANYTHING.
     handle.vocab = train_bpe_text(
-        text, offsets, builtin_unicode_classes(), vocab_size, min_frequency, reverse
+        text, offsets, builtin_unicode_classes(), vocab_size, min_frequency
     )
     _ = len(offsets)
 
@@ -735,7 +734,6 @@ def bpe_train_corpus_fill(
     document_bytes: Int,
     vocab_size: Int,
     min_frequency: Int,
-    reverse: Bool,
 ) raises:
     """`bpe_train_corpus`'s work: the documents of `[lo, hi)`, trained."""
     var starts = List[Int]()
@@ -746,7 +744,7 @@ def bpe_train_corpus_fill(
         raise Error("ValueError: train needs at least one document")
     starts.append(hi)  # the documents tile [lo, hi): each ends where the next starts
     handle.vocab = train_bpe_text(
-        _u8_ptr(data_address), starts, builtin_unicode_classes(), vocab_size, min_frequency, reverse
+        _u8_ptr(data_address), starts, builtin_unicode_classes(), vocab_size, min_frequency
     )
 
 

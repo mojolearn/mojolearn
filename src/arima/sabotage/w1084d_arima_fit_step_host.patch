@@ -1,0 +1,12 @@
+diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
+--- a/arima/host/arima_oracle.mojo
++++ b/arima/host/arima_oracle.mojo
+@@ -164,7 +164,7 @@
+ @always_inline
+ def arima_host_fit_h() -> Float32:
+     """The finite-difference step this build uses."""
+-    return ARIMA_FIT_H
++    return Float32(0.001953125)  # SABOTAGE w1084d-arima-fit-step-host (was MOJOLEARN_HOST_SABOTAGE): 2^-9 for 2^-10
+
+
+ # ===========================================================================

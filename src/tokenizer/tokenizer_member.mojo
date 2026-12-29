@@ -794,8 +794,7 @@ def _train(slot: _SlotPtr, call: _CallPtr) raises:
     var vocab = TrainedVocabulary()
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var handle = BpeTrainedHandle()
-        bpe_train_fill(handle, text_address, Int(lengths.unsafe_ptr()), len(lengths), n, size, frequency,
-                       False)
+        bpe_train_fill(handle, text_address, Int(lengths.unsafe_ptr()), len(lengths), n, size, frequency)
         if not handle.vocab:
             raise Error("RuntimeError: tokenizer trainer returned no vocabulary")
         vocab = handle.vocab.take()

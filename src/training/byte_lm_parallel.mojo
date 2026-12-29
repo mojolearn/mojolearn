@@ -17,7 +17,8 @@ from training.byte_lm import (
     byte_validate_tokens, byte_validate_optimizer, byte_rollback, _require_device_finite,
     _BYTE_VALIDATE_CTX,
 )
-from core.driver_device_ctx import driver_caller_device, driver_keyed_ctx
+from core.device_plan import device_plan_logical
+from core.driver_device_ctx import driver_caller_device, driver_keyed_ctx, driver_rank_own
 from training.byte_lm_optimizer_pool import pool_snapshot, pool_update, pool_restore
 from training.checks.optimizer import OPT_RECORD_INTERMEDIATES
 from training.byte_lm_config import ByteConfig
@@ -120,10 +121,13 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
         comptime if STEP_PHASE_TIMERS:
             if len(devices) > 1:
                 raise Error("byte LM parallel: process-global phase counters cannot profile concurrent devices")
+        # a repeat is admitted on the thread of the verify's multi-driver check (core/device_plan.mojo THE MULTI-DRIVER
+        # CHECK'S LOGICAL RANKS): two replicas on the one device, the later one on a context of its own (below)
+        var logical = len(devices) > 1 and device_plan_logical() > 0
         for i in range(len(devices)):  # small-loop(devices: device ids, at most the visible GPUs): negative and duplicate device-id refusal
             if devices[i] < 0:
                 raise Error("byte LM parallel: negative device index")
-            for j in range(i):  # small-loop(i: earlier device ids, at most the visible GPUs): duplicate-id refusal on the device list
+            for j in range(0 if logical else i):  # small-loop(i: earlier device ids, at most the visible GPUs): duplicate-id refusal on the device list
                 if devices[i] == devices[j]:
                     raise Error("byte LM parallel: duplicate device index")
         if pool_optimizer and len(devices) > shape.n_total():
@@ -141,7 +145,11 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                 # lane metal-long-process): a context per open was a new
                 # Metal command queue per trainer, and a long Apple process ran out of them;
                 # keyed by (caller, device) (core/driver_device_ctx.mojo, lane driver-ctx)
-                self.contexts.append(driver_keyed_ctx[_BYTE_VALIDATE_CTX](caller, devices[i]))
+                # (each replica's gradient runs on a host thread of its own, so a repeated device's replica never shares one)
+                if logical and driver_rank_own(devices, i):
+                    self.contexts.append(DeviceContext(device_id=devices[i]))
+                else:
+                    self.contexts.append(driver_keyed_ctx[_BYTE_VALIDATE_CTX](caller, devices[i]))
                 self.trainers.append(ByteTrainer(self.contexts[i], p, m, v,
                     flags, completed, opt, shape,
                     shape.n_total()*i//len(devices) if pool_optimizer else 0,
