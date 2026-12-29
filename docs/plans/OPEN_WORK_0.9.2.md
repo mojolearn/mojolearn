@@ -1529,6 +1529,37 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    (c) the survival forest: refused in words by its image. (d) KernelExplainer and PermutationExplainer refuse a NaN
    (`xtrees/explain_member.mojo` `_agnostic_values`). (e) a prediction of an X with a NaN walks a second, widened copy of those rows
    (`forest_missing.mojo`); a walk that reads the side byte itself would need a second form of each of the ten walk kernels.
+   **Lane w1101b (2026-12-29), written, not compiled, not run.** DONE: (a) the random-threshold builder's missing form
+   (`extratrees/.../missing_draw.mojo`, `kernels/et_missing_kernels.mojo`, the score / finalize / partition kernels' and the host
+   column's MISSING instantiations; ExtraTrees*, ExtraTree*, `splitter='random'`, RandomTreesEmbedding fit, transform and apply);
+   (d) Kernel and Permutation explainers over a tree model take rows with a NaN (asked through the model's member); (e) EVERY walk
+   that reads a fitted forest has a MISSING compile-time form over the caller's own rows (the device resident kernels and the
+   grove pool, the host groves, the host sequential and strict walks, the auxiliary walk of apply / staged_predict /
+   predict_with_leaves / decision_path, the out-of-bag pass after a fit and the poisson node costs): the model crosses as a
+   MISSING MODEL (`ensemble/missing_side.mojo`, THE PREDICTION'S COLUMN WORD); the twin column array and the widened rows are
+   deleted. STILL OPEN after it:
+   (b) **IsolationForest with a NaN**: UNTOUCHED. Its fit refuses a non-finite X by name (`isolation_forest/impl/
+   isolation_forest.mojo:312` `check_finite_by_name_host`, `:381` the device form, `:483` / `:521` / `:609` / `:645` the upload
+   scans; `iforest_host_impl.mojo:52`, `:194`). What it needs: the builder's block min / max over the non-missing rows and a side
+   drawn a (tree, node) (`impl/isolation_tree_builder.mojo:588` `_block_min_max`, `:643` `_block_stable_partition`, `:701`
+   `build_tree_iterative_global`, `:889` the kernel; the host oracle `checks/if_oracle.mojo`), a side byte a node in the model
+   words and the store's version with its name (`forest_io.mojo:47` `IFForestWords`, `:161` export, `:194` check, `:265` import;
+   `forest_io_host.mojo:38`, `:80`; `iforest_entry.mojo:74` IF_ENTRY_ABI, `:145` IF_FOREST_ADDRESSES), the traversals' missing
+   form (`impl/isolation_tree_builder.mojo:1099` `traverse_global_tree`, `:1129`, `:1172` the path kernels; the host query,
+   `iforest_host_impl.mojo:37`, `:211`), the shards (`multi_gpu.mojo:100`) and the member's refusals
+   (`isolation_forest_member.mojo`). scikit-learn's own is an ExtraTreeRegressor with `splitter='random'` on a random target,
+   so the rule is (a)'s (`missing_draw.mojo`); the draws are this builder's XORWOW stream, so the side would be one more draw of it.
+   (c) the survival forest: still refused in words by its image; scikit-survival is not installed in the oracle environment and
+   no source of it is on disk, so its rule for a NaN was not read (`ensemble/nan_refusal.mojo` RF_NAN_REFUSAL).
+   (f) `criterion='absolute_error'` on the ExtraTrees layout with a NaN: refused (`extratrees/absolute_error_host.mojo:74`, `:100`,
+   `extratrees/absolute_error_device.mojo:48`: its grower's drawn-threshold search has no missing form).
+   (g) tests owed: X in a device slot with a NaN (the lanes' format hands no slot), a search fold and `monotonic_cst` on the
+   ExtraTrees layout with a NaN, an out-of-bag score and a poisson fit with a NaN (their answers depend on the bootstrap draws:
+   no hand-worked value; an oracle run would give them), and a fault arm for the score pass's side (a fault there leaves every
+   hand-worked answer right: the leaves stay pure).
+   (h) a MISSING twin still copies the model's arrays once per fitted state that predicts rows with a NaN (`forest_member_run.mojo`
+   `_twin`); `forest_auxiliary_host`'s rows without a NaN still run serially (`ensemble/forest_auxiliary_units.mojo`, found, not
+   changed: the default path's statements).
 2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
    compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
    of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.

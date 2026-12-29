@@ -151,7 +151,10 @@ def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var ctx = _rsf_ctx()
     var dx = upload_forest_x(ctx, f32_ptr(a[0]), n, d, True)
     if device_has_nan_f32(ctx, dx, n * d):
-        raise Error("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains NaN")
+        # (lane w1101b) refused, not guessed: the words of ensemble/rsf_host.mojo (no source of the reference on disk)
+        raise Error("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains NaN (this fit takes no "
+            + "missing values: the rule of its reference for them was not available to read; impute the missing "
+            + "values before the fit)")
     var dy = _up_i32(ctx, a[1], n)
     var dsw = ctx.enqueue_create_buffer[DType.float32](1)
     var rf_params = rsf_rf_params(p, f)

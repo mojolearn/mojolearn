@@ -121,3 +121,30 @@ Where this library differs, on purpose:
 
 The tests (`core/schema/verify_lanes.d/missing_values_w1101.json`) are worked by hand from the rule above; none is
 the reference's output and no reference run was made.
+
+## Missing values in the random-threshold trees, and the walks (lane w1101b, 2026-12-29)
+
+Reference, read (not run): scikit-learn 1.9.1's random splitter, `sklearn/tree/_splitter.pyx` `node_split_random`
+(:607-:700) and `sklearn/tree/_partitioner.pyx` `find_min_max` (:129-:167), `partition_samples` (:217-:246);
+`sklearn/tree/_classes.py:1724`, `:1981` (an ExtraTree takes a NaN with `splitter='random'`), `:1092`, `:1439` (a
+DecisionTree's tag), `sklearn/ensemble/_forest.py:700` (a forest takes what its tree takes).
+
+- The threshold is drawn between the smallest and largest NON-missing value of the node. A feature is constant when every
+  row is missing, or when none is and the extremes are within 1e-7. "If there are missing values, then we randomly make
+  all missing values go to the right or left" (`missing_go_to_left = rand_int(0, 2, random_state)`), one side for all the
+  node's missing rows of that feature, drawn after the threshold. The best splitter's "missing rows alone on the right"
+  candidate is not tried. The node stores the drawn side when it held a missing row in the split's feature, else
+  `n_left > n_right`.
+- Ours (`extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo`): the same rule; the side is the second draw
+  of the (seed, tree, node, feature) cell's own generator (its first is the threshold), its top bit. Not the reference's
+  stream: a fit with a NaN has new bits, the same on every vendor and the host column. `criterion='absolute_error'` on
+  this layout still refuses a NaN (`extratrees/absolute_error_host.mojo`, `absolute_error_device.mojo`).
+- A prediction's walks: every walk that reads a fitted forest has a MISSING compile-time form over the caller's own rows
+  and a model whose split nodes' column words are `4 * column + side` (`ensemble/missing_side.mojo`, THE PREDICTION'S
+  COLUMN WORD). Our own design; the reference reads `missing_go_to_left` beside each node (`_tree.pyx`).
+- Kernel and Permutation explainers hand a tree model its rows with a NaN (shap evaluates the model on rows mixed of X's
+  and the background's values and scikit-learn's trees predict them). Read, not run; shap is not consulted for a rule
+  beyond that.
+
+The tests (`core/schema/verify_lanes.d/missing_values_w1101b.json`) are worked by hand to hold for either drawn side;
+none is the reference's output and no reference run was made.

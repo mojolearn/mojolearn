@@ -50,10 +50,11 @@ struct HostStrictRegistry(Defaultable, Movable):
         self.next_id = 1
 
 
-comptime RF_STRICT_REGISTRY = SharedSlot[HostStrictRegistry, "MojolearnRFStrictForestHostV3", 3]
+# V4 / 4 (lane w1101b): the held snapshot gained `missing` (`HostStrictForest`); both names moved together.
+comptime RF_STRICT_REGISTRY = SharedSlot[HostStrictRegistry, "MojolearnRFStrictForestHostV4", 4]
 
 
-comptime ET_STRICT_REGISTRY = SharedSlot[HostStrictRegistry, "MojolearnETStrictForestHostV3", 3]
+comptime ET_STRICT_REGISTRY = SharedSlot[HostStrictRegistry, "MojolearnETStrictForestHostV4", 4]
 
 
 def _strict_lease[RF_INPUT: Bool](handle: Int) raises -> ArcPointer[HostStrictForest]:

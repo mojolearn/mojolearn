@@ -14,10 +14,11 @@ from core.shared_slot import SharedSlot
 from ensemble.missing_side import forest_model_missing  # lane w1101b
 
 
-comptime RF_GROVE_REGISTRY = SharedSlot[HostGroveRegistry, "MojolearnRFResidentForestHostV3", 3]
+# V4 / 4 (lane w1101b): the held snapshot gained `missing` (`HostGroveForest`); both names moved together.
+comptime RF_GROVE_REGISTRY = SharedSlot[HostGroveRegistry, "MojolearnRFResidentForestHostV4", 4]
 
 
-comptime ET_GROVE_REGISTRY = SharedSlot[HostGroveRegistry, "MojolearnETResidentForestHostV3", 3]
+comptime ET_GROVE_REGISTRY = SharedSlot[HostGroveRegistry, "MojolearnETResidentForestHostV4", 4]
 
 
 def forest_prepare_host_native[RF_INPUT: Bool](model: List[Int], features: Int, trees: Int, outputs: Int,

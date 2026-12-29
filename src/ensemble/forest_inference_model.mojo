@@ -1111,8 +1111,9 @@ struct ForestRegistry(Defaultable, Movable):
 
 # One registry per RF_INPUT specialization avoids RF/ET policy confusion.
 # V2 (lane fx-gil): the lock word and the shared-ownership entries.
-comptime RF_REGISTRY = SharedSlot[ForestRegistry, ("MojolearnRFResidentForestIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnRFResidentForestFastV3"), 3]  # V3: the pooled forest re-keys its context per caller device (lane driver-ctx2)
-comptime ET_REGISTRY = SharedSlot[ForestRegistry, ("MojolearnETResidentForestIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnETResidentForestFastV3"), 3]  # V3: the pooled forest re-keys its context per caller device (lane driver-ctx2)
+# V4 / 4 (lane w1101b): the held snapshot and its grove owners gained `missing` (`ResidentForest`, `ForestGroveOwner`).
+comptime RF_REGISTRY = SharedSlot[ForestRegistry, ("MojolearnRFResidentForestIdenticalV4" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnRFResidentForestFastV4"), 4]  # V3: the pooled forest re-keys its context per caller device (lane driver-ctx2)
+comptime ET_REGISTRY = SharedSlot[ForestRegistry, ("MojolearnETResidentForestIdenticalV4" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnETResidentForestFastV4"), 4]  # V3: the pooled forest re-keys its context per caller device (lane driver-ctx2)
 
 
 def _resident_lease[RF_INPUT: Bool](handle: Int) raises -> ArcPointer[ResidentForest]:

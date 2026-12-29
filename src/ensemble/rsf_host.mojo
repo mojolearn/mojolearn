@@ -78,7 +78,11 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     host_parallelize(transpose, ctasks)
     for u in range(ctasks):  # small-loop(tasks: at most the core count)
         if nan_seen[u] != Int32(0):
-            raise Error("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains NaN")
+            # (lane w1101b) refused, not guessed: no source of the reference (scikit-survival) was on disk to read its
+            # rule for a missing value from (docs/plans/OPEN_WORK_0.9.2.md F1b (c))
+            raise Error("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains NaN (this fit takes no "
+                + "missing values: the rule of its reference for them was not available to read; impute the missing "
+                + "values before the fit)")
     var labels = List[Int32](length=n, fill=Int32(0))
     unsafe_memcpy(dest=labels.unsafe_ptr(), src=RI32(unsafe_from_address=a[1]), count=n)
     # the builder takes X by value: hand it over by swap (no copy; `xcol^` here is refused as "used later")
