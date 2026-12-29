@@ -101,10 +101,8 @@ def key(x: Float32) -> UInt32:
     return b | UInt32(0x80000000)
 
 
-@always_inline
-def fadd(a: Float32, b: Float32) -> Float32:
-    """One flushed add: the only way two partial sums meet."""
-    return ftz(ftz(a) + ftz(b))
+# One flushed add: the only way two partial sums meet.
+from core.pinned_scalar import pk_a as fadd
 
 
 @always_inline
