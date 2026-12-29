@@ -9,7 +9,7 @@ nystroem(kernel = "rbf", ..., gamma = NULL, coef0 = NULL, degree = NULL,
     numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
-\item{kernel}{One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2' (default "rbf").}
+\item{kernel}{One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2', or 'precomputed': X is then the kernel matrix itself, symmetric and n_samples x n_samples at fit, and the kernel of the new rows with the fitted ones at transform. A given matrix is mapped with every row a component, so n_components must be n_samples or more, and gamma, coef0 and degree must be None (default "rbf").}
 \item{gamma}{Kernel coefficient; None means 1 / n_features (1.0 for 'chi2') (default NULL).}
 \item{coef0}{Independent term of the 'poly' and 'sigmoid' kernels; None (the default, as scikit-learn's) is those kernels' own default, 1 (default NULL).}
 \item{degree}{Degree of the 'poly' kernel; None (the default, as scikit-learn's) is the polynomial kernel's own default, 3 (default NULL).}

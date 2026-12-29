@@ -25,9 +25,9 @@ nonlinear_mixed_effects(model = "one_compartment", ..., method = "focei", theta 
 \item{sigma}{Initial residual variances (two for a combined error). Required (default NULL).}
 \item{eta}{The parameters that carry a random effect, in OMEGA's order: their names joined by the unit separator (U+001F); None gives every parameter one (default NULL).}
 \item{eta_model}{'exponential', 'additive' or 'proportional' for every random effect, or one name per random effect joined by the unit separator (U+001F) (default "exponential").}
-\item{error}{'proportional', 'additive', 'combined' (or 'combined2') or 'combined1' (default "proportional").}
+\item{error}{'proportional', 'additive', 'combined' (or 'combined2'), 'combined1' or 'log_additive' (additive on the logarithm of the prediction: DV, the predictions and the simulated values are logarithms) (default "proportional").}
 \item{covariates}{Covariate effects, each 'parameter, column, kind, reference, initial' with the fields joined by the unit separator (U+001F) and the effects by the record separator (U+001E); at most eight (default NULL).}
-\item{max_iter}{Maximum outer iterations (default 200).}
+\item{max_iter}{Maximum outer iterations; 0 evaluates the objective at the initial values and estimates nothing (default 200).}
 \item{tol}{Relative change of the OFV at which estimation stops (default 1e-06).}
 \item{max_inner_iter}{Maximum Newton steps of each subject's random-effect search (default 50).}
 \item{covariance}{Run the covariance step (default TRUE).}

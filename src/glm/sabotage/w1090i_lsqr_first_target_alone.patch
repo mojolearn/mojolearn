@@ -1,0 +1,12 @@
+diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
+--- a/glm/ridge_named_run.mojo
++++ b/glm/ridge_named_run.mojo
+@@ -315,7 +315,7 @@
+                 var side = b + 4 * t * rows
+                 if apart:
+                     column = MemberLeft(member_handoff_new(route, rows, 1))
+-                    var which: List[Int32] = [Int32(t)]
++                    var which: List[Int32] = [Int32(0)]  # SABOTAGE w1090i-lsqr-first-target-alone (lane w1090i): every target of a slot is solved for the first
+                     member_handoff_columns(route, member_word_view(ready.y, rows, targets), which, column.slot.view(), 0, 1.0)
+                     side = member_x_word(column.slot.view())
+                 elif b < 0:

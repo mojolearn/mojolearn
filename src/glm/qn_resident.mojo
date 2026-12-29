@@ -9,6 +9,7 @@ glm/qn_fold.mojo reaches the solver without the whole estimators module).
 Numerics: none moved; the same kernels on the same words.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_fill
 from core.identity_trace import IdentityTrace
 from glm.impl.qn.multi_gpu import glm_device_plan
 from glm.impl.qn.qn import qn_fit_x
@@ -135,7 +136,7 @@ def qn_fit_resident[SP: Bool = False](
     var n_param = (n_features + (1 if fit_intercept else 0)) * n_targets
     var y = ctx.enqueue_create_buffer[DType.float32](n_rows)
     var w = ctx.enqueue_create_buffer[DType.float32](n_param)
-    ctx.enqueue_copy(dst_buf=y, src_ptr=y_ptr)
+    fold_x_fill(ctx, y, Int(y_ptr), n_rows)  # a host y, or THE FOLD X WORD of a slot (lane w1090)
     if warm:
         # THE WARM START (lane w520-s1, LogisticRegression's warm_start): the previous fit's weight block, its own
         # layout, from the caller's `coef_ptr` words
@@ -145,7 +146,7 @@ def qn_fit_resident[SP: Bool = False](
     var sw = Optional[DeviceBuffer[DType.float32]]()
     if has_sample_weight:
         var swb = ctx.enqueue_create_buffer[DType.float32](n_rows)
-        ctx.enqueue_copy(dst_buf=swb, src_ptr=sw_ptr)
+        fold_x_fill(ctx, swb, Int(sw_ptr), n_rows)  # host weights, or THE FOLD X WORD of a slot (lane w1090c)
         sw = Optional[DeviceBuffer[DType.float32]](swb^)
     ctx.synchronize()
     if status != 0:

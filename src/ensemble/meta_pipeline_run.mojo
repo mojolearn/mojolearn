@@ -104,7 +104,8 @@ from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_handoffs_free, member_is_handoff, member_word_view,
 )
 from core.device_route import DEVICE_CPU  # audit w1042a: `execution_`, and this fit's own answer in a slot
-from core.member_device_io import member_handoff_free, member_handoff_put, member_slot_asked
+from core.member_device_io import member_handoff_free, member_handoff_home, member_handoff_put, member_slot_asked
+from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: `pipe_y_on_device`
 from core.resident_upload_count import handoff_crossings_at, handoff_host_blocks_at
 from core.host_parallel import host_parallelize
 from core.native_unit_os_threads_run import native_unit_cores
@@ -356,6 +357,27 @@ struct PipeFit(Movable):
         self.step_views = List[List[Float64]]()
 
 
+def pipe_y_on_device(nodes: PipeNodes, classifier: Bool) -> Bool:
+    """Whether a Pipeline's fit takes its y in a hand-off slot (lane w1090; MEMBER_DEVICE_Y_FIT): the declared final step
+    reads one there, as the kind the Pipeline is, and no step before it reads y. A compare a step, once per capability
+    question."""
+    if nodes.final < 0:
+        return False
+    var mask = nodes.chain.steps[nodes.final].mask
+    if (mask & MEMBER_DEVICE_Y_FIT) == 0 or ((mask & MEMBER_CAN_CLASSIFIER) != 0) != classifier:
+        return False
+    for i in range(nodes.final):  # small-loop(the steps before the last)
+        if (nodes.chain.steps[i].mask & MEMBER_IGNORES_Y) == 0:
+            return False
+    return True
+
+
+def _y_reads(call: MemberCall, dtype: Int) -> Bool:
+    """The fit's y as dense host words of `dtype`, or as words in a slot (lane w1090; the door gives one to a Pipeline that
+    `pipe_y_on_device` answers for, coded and tested as a host y is)."""
+    return call.y.dense_host(dtype) or (member_is_handoff(call.y) and call.y.dtype == dtype)
+
+
 def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, classifier: Bool) raises:
     """A Pipeline FIT's y and weights checks, in scikit-learn's words, before anything is fitted (CHECK FIRST): y's
     rows against X's; a classifier pipeline's y one column of class codes with its count; a regressor pipeline's y
@@ -372,7 +394,7 @@ def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, cla
         if reads_y:
             raise Error("ValueError: estimator requires y to be passed, but the target y is None")
     elif classifier:
-        if not call.y.dense_host(MEMBER_I32) or call.y.cols != 1:
+        if not _y_reads(call, MEMBER_I32) or call.y.cols != 1:
             raise Error("TypeError: a Pipeline member reads y as one dense host column of int32 class codes")
         if call.classes < 1:
             raise Error("mojolearn: internal error (please report it): a Pipeline member needs its class count at fit")
@@ -383,7 +405,7 @@ def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, cla
     else:
         var final = pipe_final_plan(words)
         var multi = final >= 0 and final < len(masks) and (masks[final] & MEMBER_CAN_MULTI_OUTPUT) != 0
-        if not call.y.dense_host(MEMBER_F32) or (call.y.cols != 1 and not multi):
+        if not _y_reads(call, MEMBER_F32) or (call.y.cols != 1 and not multi):
             raise Error("TypeError: a Pipeline member reads y as dense host float32 targets")
     if call.weights.given():
         raise Error(meta_pipe_keyword_words(String("sample_weight")))
@@ -640,6 +662,11 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         fit.x_text = call.x_text
         fit.x_text_info = call.x_text_info
     _step_y(at.mask, classifier, call, fit, at.step, i < last, out)
+    if member_is_handoff(fit.y) and not member_is_handoff(cur):
+        # (lane w1090) the step before it handed on a host block: an estimator reads y in a slot beside a slot X alone, so y
+        # comes home, once and counted, into a block the state keeps. One compare for any other fit
+        out.blocks.append(member_handoff_home(call.route, fit.y))
+        fit.y = MemberMatrix(Int(out.blocks[len(out.blocks) - 1].unsafe_ptr()), fit.y.rows, fit.y.cols, fit.y.dtype)
     var arrays = List[StepArrays]()
     var held_codes = List[Int32]()  # the step's held-out labels as its classes, or as numbers (`pipe_held_out`)
     var held_numbers = List[Float32]()

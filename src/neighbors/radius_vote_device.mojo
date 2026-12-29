@@ -11,7 +11,8 @@ this module, so it carries no GPU import.
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.fold_x_device import fold_x_emit
+from std.atomic import Atomic
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32
 from neighbors.radius_vote import (
     RN_TPB, RnVoteRequest, rn_weights_row, rn_tally_row_i32, rn_vote_row, rn_regress_row, rn_weight_refuse,
 )
@@ -67,7 +68,37 @@ def rn_regress_kernel(starts: _I32P, ids: _I64P, targets: _F32P, targets_offset:
         counts.unsafe_store(row, Int32(kept))
 
 
+def rn_code_counts_kernel(codes: _I32P, n: Int32, n_classes: Int32, counts: _I32P):
+    """One thread a row: its class's count one higher (an integer sum: order-free). A code outside 0 .. n_classes - 1 is
+    counted nowhere (the codes were made of the labels: `nb_code_counts_device`)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n):
+        return
+    var c = codes[unsafe_offset=i]
+    if c >= 0 and c < n_classes:
+        _ = Atomic.fetch_add(counts.unsafe_offset(Int(c)), Int32(1))
+
+
 # ------------------------------------------------------------------ device column
+
+
+def nb_code_counts_device(ctx: DeviceContext, codes: Int, counts: Int, n: Int, n_classes: Int) raises:
+    """NB_OP_CODE_COUNTS (lane w1090d): how many of the `n` int32 codes at `codes` (a host address or a hand-off slot's
+    negative word) each class has, into the host int32 words `counts`: the histogram of neighbors/radius_vote.mojo
+    `rn_most_frequent_code` where the codes lie. One launch, one download. Synchronized before it returns."""
+    if n < 1 or n_classes < 1:
+        raise Error("neighbors ops: code counts need rows and classes")
+    var d_codes = ctx.enqueue_create_buffer[DType.int32](n)
+    fold_x_fill_i32(ctx, d_codes, codes, n)
+    var d_counts = ctx.enqueue_create_buffer[DType.int32](n_classes)
+    ctx.enqueue_memset(d_counts, Int32(0))
+    ctx.enqueue_function[rn_code_counts_kernel](
+        d_codes.unsafe_ptr(), Int32(n), Int32(n_classes), d_counts.unsafe_ptr(), grid_dim=(_grid(n), 1, 1),
+        block_dim=(RN_TPB, 1, 1))
+    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts), src_buf=d_counts)
+    ctx.synchronize()
+    _ = d_codes^
+    _ = d_counts^
 
 
 def _grid(nq: Int) -> Int:
@@ -116,7 +147,7 @@ def radius_vote_device(ctx: DeviceContext, req: RnVoteRequest, classify: Bool) r
         for j in range(req.n_outputs):  # driver-loop: over the model's outputs (class counts)
             total += req.n_classes[j]
         var d_codes = ctx.enqueue_create_buffer[DType.int32](y_count)
-        ctx.enqueue_copy(dst_buf=d_codes, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.y))
+        fold_x_fill_i32(ctx, d_codes, req.y, req.n_outputs * req.n_index)  # (host codes, or the state's slot of them)
         var d_proba = ctx.enqueue_create_buffer[DType.float32](max(nq * total, 1))
         var d_uniq = ctx.enqueue_create_buffer[DType.int32](max(total, 1))
         ctx.enqueue_copy(dst_buf=d_uniq, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.uniq))
@@ -152,7 +183,7 @@ def radius_vote_device(ctx: DeviceContext, req: RnVoteRequest, classify: Bool) r
         _ = d_labels^
     else:
         var d_targets = ctx.enqueue_create_buffer[DType.float32](y_count)
-        ctx.enqueue_copy(dst_buf=d_targets, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=req.y))
+        fold_x_fill(ctx, d_targets, req.y, req.n_outputs * req.n_index)  # (as the codes above)
         var d_out = ctx.enqueue_create_buffer[DType.float32](nq * req.n_outputs)
         for j in range(req.n_outputs):  # driver-loop: over the model's outputs, one launch each
             ctx.enqueue_function[rn_regress_kernel](

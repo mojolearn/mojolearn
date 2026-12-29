@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -3379,7 +3379,7 @@
+             var there = False
+             if len(record.nested_index) == 1 and y.cols == 1:
+                 ref base = schema_estimator_ref(record.nested_index[0])[]
+-                there = (base.family != MEMBER_FAMILY_ENSEMBLE or base.kind == META_PIPE_CLASSIFIER
++                there = (base.family != MEMBER_FAMILY_ENSEMBLE or base.kind == -1  # SABOTAGE w1090h-pipeline-labels-at-home (lane w1090h): the labels of a search over a Pipeline come home at its admission
+                          or base.kind == META_PIPE_REGRESSOR or base.kind == META_FROZEN)
+             if there:
+                 labels = _fit_labels_there(entry[].plan.route, y, e.name, fit)

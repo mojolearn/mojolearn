@@ -2744,8 +2744,8 @@ _F_chem_read_smiles = _Function('chem.read_smiles', {}, result_object=True, pyth
 
 
 def read_smiles(smiles):
-    """Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type
-    numbers).
+    """Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and
+    aromatic bonds, and tetrahedral chirality.
 
     Parameters
     ----------
@@ -2754,13 +2754,13 @@ def read_smiles(smiles):
 
     Returns
     -------
-    one result object with the attributes n_molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type
+    one result object with the attributes n_molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality
     n_molecules : I64
         The number of molecules.
     atom_ptr : I32
         Molecule i owns atoms atom_ptr[i]:atom_ptr[i + 1].
     atomic_num : I32
-        Each atom's atomic number.
+        Each atom's atomic number (0 for the wildcard '*').
     formal_charge : I32
         Each atom's formal charge.
     is_aromatic : I32
@@ -2776,7 +2776,11 @@ def read_smiles(smiles):
     bond_end : I32
         Each bond's second atom.
     bond_type : I32
-        RDKit's BondType numbers: 1 single, 2 double, 3 triple, 12 aromatic.
+        RDKit's BondType numbers: 1 single, 2 double, 3 triple, 4 quadruple, 12 aromatic.
+    chirality : I32
+        Each atom's handedness: 0 for none; for a tetrahedral centre, seen from its first neighbour, the other
+        neighbours in the order of the bonds and then its hydrogen (or lone pair) run anticlockwise (1) or clockwise
+        (2).
     """
     return _function_call(_F_chem_read_smiles, (('smiles', smiles),), ())
 
@@ -2798,7 +2802,8 @@ def morgan_fingerprint(molecules, radius=_FD_F_chem_morgan_fingerprint[0], fp_si
     count : bool or int, default=False
         Return the counts per bit (uint32 words) instead of the packed bits.
     include_chirality : bool or int, default=False
-        Only False is supported; True is refused.
+        Tell a molecule from its mirror image: a tetrahedral centre whose neighbours all differ adds its handedness
+        to its identifiers.
     include_redundant_environments : bool or int, default=False
         Count every atom's environment at every radius, repeats included.
     device : str or None, default=None
@@ -2835,7 +2840,7 @@ def path_fingerprint(molecules, min_path=_FD_F_chem_path_fingerprint[0], max_pat
     count : bool or int, default=False
         Return the counts per bit (uint32 words) instead of the packed bits.
     branched_paths : bool or int, default=False
-        Only False (linear paths) is supported; True is refused.
+        False: linear paths. True, branched subgraphs, is refused.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -2888,7 +2893,8 @@ def butina_clustering(fingerprints, dist_thresh, *, reordering=_FD_F_chem_butina
     dist_thresh : float or int or bool or str
         Largest distance between neighbours, from 0 to 1.
     reordering : bool or int, default=False
-        Only False is supported; True is refused.
+        Recompute the neighbour counts after every cluster, as RDKit's reordering=True does: the next cluster opens
+        at the point with the most neighbours not yet taken.
     metric : str, default='tanimoto'
         The similarity: 'tanimoto', 'jaccard' or 'minmax'.
     device : str or None, default=None
@@ -30345,8 +30351,9 @@ def radius_neighbors_graph(X, radius, *, mode=_FD_F_neighbors_radius_neighbors_g
     mode : str, default='connectivity'
         'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
     metric : str, default='minkowski'
-        Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default
-        'minkowski' with p=2 is the euclidean distance.
+        Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it), or
+        'canberra', 'braycurtis' or 'haversine' (two features: latitude and longitude, in radians), which a ball
+        tree searches; the default 'minkowski' with p=2 is the euclidean distance.
     p : float, default=2.0
         Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.
     metric_params : dict or None, default=None

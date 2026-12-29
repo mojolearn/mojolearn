@@ -34,7 +34,7 @@ Cost: per hand-off one slot create and one free (two store calls), per public ca
 in the carrier. Serial by nature: each call is one store operation on one context.
 """
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF, MEMBER_X_UNTESTED,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_HOME_HANDOFF, MEMBER_X_UNTESTED,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
@@ -49,6 +49,9 @@ from core.transport_abi import (
     XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS,
     XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
     XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES, XP_DEV_CLASS_ROWS,
+    XP_DEV_LABEL_CODES, XP_DEV_INTS_F32,
+    XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK, XP_DEV_CODES_MAPPED,
+    BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
@@ -120,15 +123,31 @@ def member_is_handoff(view: MemberMatrix) -> Bool:
     return view.home == MEMBER_HOME_HANDOFF
 
 
-@fieldwise_init
 struct MemberHandoffSaved(ImplicitlyCopyable, Movable):
-    """What `member_handoff_enter` changed on a call: the caller's X view and flags, put back by `restore`."""
+    """What `member_handoff_enter` changed on a call: the caller's X view and flags, and (lane w1090) a fit's y view where
+    that was a slot too, and (lane w1090c) its sample weights' view, put back by `restore`."""
     var x: MemberMatrix
     var flags: Int
+    var y: MemberMatrix
+    var y_there: Bool
+    var weights: MemberMatrix
+    var w_there: Bool
+
+    def __init__(out self, x: MemberMatrix, flags: Int):
+        self.x = x
+        self.flags = flags
+        self.y = MemberMatrix()
+        self.y_there = False
+        self.weights = MemberMatrix()
+        self.w_there = False
 
     def restore(self, call: MutPointer[MemberCall, MutUntrackedOrigin]):
         call[].x = self.x
         call[].flags = self.flags
+        if self.y_there:
+            call[].y = self.y
+        if self.w_there:
+            call[].weights = self.weights
 
 
 def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
@@ -141,7 +160,10 @@ def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     returned words after its operation (returned or raised: `MemberHandoffSaved.restore`). The rows never visit the
     host: the entry's upload copies the slot device to device (`fold_x_fill`). `entry_tests`: the kind's entries
     test the words they upload themselves (MEMBER_CAN_TEST_ROWS, on the device): no second test here and the flags
-    are left as the caller gave them (the kind reads them as for a fold word)."""
+    are left as the caller gave them (the kind reads them as for a fold word). THE ONE PLACE a fit's y in a slot is read
+    (lane w1090; MEMBER_DEVICE_Y_FIT): its view becomes the slot's word too, of its own dtype, restored with X's. One
+    compare for a host y. A fit's sample weights in a slot the same way (lane w1090c; MEMBER_DEVICE_W_FIT): one compare
+    for host weights."""
     var x = call[].x
     var saved = MemberHandoffSaved(x, call[].flags)
     # (a fit's splits travel in the column index: MEMBER_SPLITS_GIVEN, index lists on the host, and no index of X)
@@ -155,7 +177,232 @@ def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             raise Error("ValueError: mojolearn: X contains NaN or infinity (" + estimator + " member)")
         call[].flags = call[].flags & ~MEMBER_X_UNTESTED
     call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols)
+    if call[].y.home == MEMBER_HOME_HANDOFF:
+        saved.y = call[].y
+        saved.y_there = True
+        call[].y = MemberMatrix(member_x_word(saved.y), saved.y.rows, saved.y.cols, saved.y.dtype)
+    if call[].weights.home == MEMBER_HOME_HANDOFF:
+        saved.weights = call[].weights
+        saved.w_there = True
+        call[].weights = MemberMatrix(member_x_word(saved.weights), saved.weights.rows, saved.weights.cols, MEMBER_F32)
     return saved
+
+
+def member_w_home(call: MutPointer[MemberCall, MutUntrackedOrigin], mut held: List[Float32]) raises:
+    """`member_y_home` of a fit's sample weights (lane w1090c): the weights `member_handoff_enter` left as a slot's word,
+    brought home into `held` for a setting whose fit reads them on the host; counted. One compare for host weights."""
+    var w = call[].weights
+    if w.data >= 0:
+        return
+    held = member_handoff_home(call[].route, member_word_view(w.data, w.rows, w.cols))
+    call[].weights = MemberMatrix(member_words_view(held, w.rows, w.cols).data, w.rows, w.cols, MEMBER_F32)
+
+
+@always_inline
+def member_slot_of(view: MemberMatrix) -> Int:
+    """The slot a y or a weights view names: its hand-off view's, or its word's (`member_handoff_enter` made it one)."""
+    return view.data if view.home == MEMBER_HOME_HANDOFF else fold_x_slot(view.data)
+
+
+def member_handoff_weight_marks(route: DeviceRoute, weights: MemberMatrix) raises -> Int:
+    """What a fit's sample weights in a slot hold, tested on the device in one pass (XP_DEV_WEIGHT_MARKS): HANDED_W_NONFINITE,
+    HANDED_W_NEGATIVE, HANDED_W_POSITIVE, or-ed. Three flag words come home."""
+    return xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_WEIGHT_MARKS, List[Int](),
+                             [member_slot_of(weights), weights.rows * weights.cols])
+
+
+#: `member_handoff_weight_marks`' bits (x_prep/fit_words_device.mojo `weight_marks_device`)
+comptime HANDED_W_NONFINITE = 1
+comptime HANDED_W_NEGATIVE = 2
+comptime HANDED_W_POSITIVE = 4
+
+
+def member_handoff_class_counts(route: DeviceRoute, codes: MemberMatrix, k: Int, mut counts: List[Int64],
+                                unlabelled: Bool = False) raises -> Bool:
+    """The rows of each of `k` classes among a fit's int32 class codes in a slot (its hand-off view or its word), counted
+    on the device (XP_DEV_CLASS_COUNTS) into `counts`: k integers come home, no row does. `unlabelled`: the code -1, a row of
+    no class, is counted too, its rows first and the classes' behind them (k + 1 integers). False, and `counts` empty, when a
+    code lies outside those counted."""
+    counts = List[Int64]()
+    var words = k + (1 if unlabelled else 0)
+    var home = List[Int32](length=max(words, 1), fill=Int32(0))
+    var at: List[Int] = [Int(home.unsafe_ptr())]
+    var said = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_CLASS_COUNTS, at,
+                                 [member_slot_of(codes), codes.rows * codes.cols, words, -1 if unlabelled else 0])
+    if said != 0:
+        return False
+    counts = List[Int64](capacity=words)
+    for c in range(words):  # small-loop(the classes: one count each, once a fit)
+        counts.append(Int64(home[c]))  # (written through its address above)
+    return True
+
+
+def member_handoff_mapped(route: DeviceRoute, codes: MemberMatrix, table: List[Int32]) raises -> MemberHandoff:
+    """The int32 class codes of a slot (its hand-off view or its word) read through a small table, in a fresh int32 slot of
+    as many rows, made on the device (XP_DEV_CODES_MAPPED; lane w1090i): `table[0]` for the code -1 (a row of no class),
+    `table[1 + c]` for class c. No row comes home. A code outside -1 .. len(table) - 2: a value with no slot, for the caller
+    to refuse. One launch and one wait. The caller frees it."""
+    return _codes_mapped(xp_store_ref(route.mode, route.vendor), member_slot_of(codes), codes.rows * codes.cols, table)
+
+
+def _codes_mapped(store: EntryRef, slot: Int, rows: Int, table: List[Int32]) raises -> MemberHandoff:
+    """The one store call of the two maps (`member_handoff_mapped`, `member_handoff_recoded`)."""
+    var h = MemberHandoff()
+    h.store = store
+    h.rows = rows
+    h.cols = 1
+    var at: List[Int] = [Int(table.unsafe_ptr())]
+    h.slot = xp_transport_call(store, XP_DEV_CODES_MAPPED, at, [slot, rows, len(table) - 1])
+    _ = len(table)  # read through its address above
+    if h.slot >= 0:
+        handoff_slot_note()
+    return h^
+
+
+def member_handoff_recoded(mut h: MemberHandoff, place: List[Int32]) raises:
+    """The int32 class codes of the slot `h` owns written over other classes (lane w1090i): `place[c]` for class c, -1 for a
+    row of no class, as the host's own passes write a list of codes. `h` owns a fresh slot of the new codes after it, and
+    the old one is freed. Once per admission that numbers a fit's classes again."""
+    var table = List[Int32](capacity=len(place) + 1)
+    table.append(Int32(-1))
+    for c in range(len(place)):  # small-loop(the classes)
+        table.append(place[c])
+    var made = _codes_mapped(h.store, h.slot, h.rows * h.cols, table)
+    if not made.given():
+        raise Error("mojolearn: internal error (please report it): class codes in a slot lie outside the " + String(len(place))
+                    + " classes they were made of")
+    swap(h, made)
+    member_handoff_free(made)
+
+
+def member_handoff_class_weight_rows(route: DeviceRoute, codes: MemberMatrix, table: List[Float32],
+                                     weights: Int) raises -> MemberHandoff:
+    """A fit's ROW WEIGHTS in a fresh slot, made on the device (XP_DEV_CLASS_WEIGHT_ROWS): each row's class word
+    (`table`, one float32 a class) times its sample weight in the slot `weights` (negative: none, every row 1). The codes
+    are a slot's (a hand-off view or its word). The caller frees it."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = codes.rows * codes.cols
+    h.cols = 1
+    var at: List[Int] = [Int(table.unsafe_ptr())]
+    h.slot = xp_transport_call(h.store, XP_DEV_CLASS_WEIGHT_ROWS, at, [member_slot_of(codes), h.rows, len(table), weights])
+    _ = len(table)  # read through its address above
+    handoff_slot_note()
+    return h^
+
+
+struct MemberBlockParts(Movable):
+    """The parts of one block an entry reads as a single array ([targets | weights | ...]), in their order
+    (`member_handoff_block`): each the words of a slot, host words, a slot's int32 words as numbers, or zeros."""
+    var words: List[Int]
+    var total: Int
+
+    def __init__(out self):
+        self.words = List[Int]()
+        self.total = 0
+
+    def _add(mut self, kind: Int, source: Int, count: Int):
+        self.words.append(kind)
+        self.words.append(source)
+        self.words.append(count)
+        self.total += count
+
+    def slot(mut self, id: Int, count: Int):
+        self._add(BLOCK_PART_SLOT, id, count)
+
+    def host(mut self, address: Int, count: Int):
+        self._add(BLOCK_PART_HOST, address, count)
+
+    def ints(mut self, id: Int, count: Int):
+        self._add(BLOCK_PART_INTS, id, count)
+
+    def zeros(mut self, count: Int):
+        self._add(BLOCK_PART_ZEROS, 0, count)
+
+    def words_at(mut self, word: Int, count: Int):
+        """A part given as an entry reads it: a host address, or THE FOLD X WORD of a slot (negative)."""
+        if word < 0:
+            self.slot(fold_x_slot(word), count)
+        else:
+            self.host(word, count)
+
+
+def member_handoff_block(route: DeviceRoute, parts: MemberBlockParts) raises -> MemberHandoff:
+    """One fresh slot holding `parts` one behind another, laid out on the device (XP_DEV_BLOCK): the block a fit's entry
+    reads at one address when some of its parts lie in slots. The host parts are the uploads the entry would have made of
+    them (not counted as crossings); a slot's words never come home. The caller frees it, after the fit."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = parts.total
+    h.cols = 1
+    var ints = List[Int](capacity=2 + len(parts.words))
+    ints.append(parts.total)
+    ints.append(len(parts.words) // 3)
+    for j in range(len(parts.words)):  # small-loop(three integers a part: a handful, once a fit)
+        ints.append(parts.words[j])
+    h.slot = xp_transport_call(h.store, XP_DEV_BLOCK, List[Int](), ints)
+    handoff_slot_note()
+    return h^
+
+
+def member_y_home(call: MutPointer[MemberCall, MutUntrackedOrigin], mut held: List[Float32]) raises:
+    """A fit's y that `member_handoff_enter` left as a slot's word, brought home into `held` for a setting whose fit reads y
+    on the host (a class weight, a row weight, several targets): counted (`member_handoff_home`), and `call.y` is the host
+    view until the member restores its call. The caller names `held` after its fit. One compare for a host y."""
+    var y = call[].y
+    if y.data >= 0:
+        return
+    held = member_handoff_home(call[].route, member_word_view(y.data, y.rows, y.cols))
+    call[].y = MemberMatrix(member_words_view(held, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
+
+
+def member_y_floats(route: DeviceRoute, y: MemberMatrix) raises -> MemberHandoff:
+    """The n int32 words of a y in a slot (its hand-off view, or its word: `member_handoff_enter`), as float32 in a fresh
+    slot, on the device (XP_DEV_INTS_F32): class codes for a solver that reads them as numbers, or whole-number targets.
+    The caller frees it."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = y.rows
+    h.cols = y.cols
+    var src = y.data if y.home == MEMBER_HOME_HANDOFF else fold_x_slot(y.data)
+    h.slot = xp_transport_call(h.store, XP_DEV_INTS_F32, List[Int](), [src, y.rows * y.cols])
+    handoff_slot_note()
+    return h^
+
+
+def member_handoff_label_codes(route: DeviceRoute, y: MemberMatrix, mut classes: List[UInt64]) raises -> MemberHandoff:
+    """The class codes of the labels of the hand-off view `y` (float32 or int32 words), coded on the device
+    (XP_DEV_LABEL_CODES), as an int32 slot the caller frees; `classes` the distinct labels' 64-bit words, ascending (float64
+    bits, or int64 values). A label that is no class (a NaN, an infinity, a fraction): a value with no slot."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = y.rows * y.cols
+    h.cols = 1
+    var said = List[Int64](length=2, fill=Int64(0))
+    var at: List[Int] = [Int(said.unsafe_ptr())]
+    h.slot = xp_transport_call(h.store, XP_DEV_LABEL_CODES, at, [y.data, h.rows, 1 if y.dtype == MEMBER_I32 else 0])
+    if h.slot < 0:
+        return h^
+    handoff_slot_note()
+    var count = Int(said[0])  # (written through its address above)
+    classes = List[UInt64](length=count, fill=UInt64(0))
+    var words = MemberHandoff()
+    words.store = h.store
+    words.slot = Int(said[1])
+    try:
+        # (the classes are the fit's own answer, classes_, not a step's input: not counted as a crossing)
+        var into: List[Int] = [Int(classes.unsafe_ptr())]
+        _ = xp_transport_call(words.store, XP_DEV_READ, into, [words.slot, 2 * count])
+        member_handoff_free(words)
+    except error:
+        try:
+            member_handoff_free(words)
+        except:
+            pass  # (the refusal below stands)
+        member_handoff_free(h)
+        raise error^
+    _ = len(classes)  # written through its address above
+    return h^
 
 
 def member_handoff_fit(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
@@ -188,7 +435,7 @@ struct MemberHanded(Movable):
                            or (fits and operation == MEMBER_OP_FIT)))
         self.saved = MemberHandoffSaved(call[].x, call[].flags)
         if self.given:
-            _ = member_handoff_enter(call, String(estimator), entry_tests)
+            self.saved = member_handoff_enter(call, String(estimator), entry_tests)
 
     def close(self, call: MutPointer[MemberCall, MutUntrackedOrigin]):
         if self.given:

@@ -1413,7 +1413,7 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         elif key == "y":
             g.y_rows = rows
             g.y_cols = max(_rest(extents, rank), 1)
-            if dtype == RESULT_DTYPE_TEXT:
+            if dtype == RESULT_DTYPE_TEXT or (dtype & DEVICE_ARRAY_OWN) != 0:  # (lane w1090: or lent where it lies)
                 g.y = address
                 g.y_dtype = dtype
                 continue
@@ -1421,6 +1421,11 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
             g.y = Int(g.y_words.unsafe_ptr())
             g.y_dtype = _STRIDED
         elif key == "sample_weight":
+            g.w_len = rows
+            if (dtype & DEVICE_ARRAY_OWN) != 0:  # (lane w1090c: lent where they lie, as y is)
+                g.w = address
+                g.w_dtype = dtype
+                continue
             g.w_words = _described(address, dtype, extents, rank)
             g.w = Int(g.w_words.unsafe_ptr())
             g.w_len = rows
@@ -1465,12 +1470,14 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
     return handle
 
 
-def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Bool:
-    """Whether the call reads its X on the device: the state's own answer for the method's operation. A fit and a
-    partial_fit are asked as the other methods are; every other method that changes its state reads X on the host."""
+def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Int:
+    """What the call reads on the device, 1 its X, 2 a fit's y beside it, 4 the parts of a sparse keyword array of a fit
+    (float32 values, int32 indices and pointers; lane w1090): the state's own answer for the
+    method's operation. A fit and a partial_fit are asked as the other methods are; every other method that changes its
+    state reads X on the host."""
     if (target.kind != MEMBER_METHOD or not held.on_gpu
             or (target.changes and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT)):
-        return False
+        return 0
     return verify_c_member_reads(held.family, held.state, target.op, target.flags - 1)
 
 

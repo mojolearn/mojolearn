@@ -12,7 +12,7 @@ variogram_model(model = "spherical", psill = 1.0, range = 1.0, nugget = 0.0, nu 
 \item{psill}{Partial sill used before `fit` (default 1.0).}
 \item{range}{Range used before `fit` (default 1.0).}
 \item{nugget}{Nugget used before `fit` (default 0.0).}
-\item{nu}{Smoothness of the Matern model: 0.5, 1.5 or 2.5 (default 1.5).}
+\item{nu}{Smoothness of the Matern model, above 0 and at most 1000. 0.5, 1.5 and 2.5 are evaluated by their closed forms, which are faster (default 1.5).}
 \item{weight}{Fit with PyKrige's logistic weights, which favour the short lags (default FALSE).}
 \item{loss}{The fit's loss: 'soft_l1' (robust) or 'linear' (least squares) (default "soft_l1").}
 \item{device}{Where `fit`, `variogram` and `covariance` run: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

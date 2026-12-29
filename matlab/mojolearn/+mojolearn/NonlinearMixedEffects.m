@@ -13,9 +13,9 @@ classdef NonlinearMixedEffects < mojolearn.Model
 %     sigma: Initial residual variances (two for a combined error). Required (list|array|None, default null).
 %     eta: The parameters that carry a random effect, in OMEGA's order: their names joined by the unit separator (U+001F); None gives every parameter one (str|None, default null).
 %     eta_model: 'exponential', 'additive' or 'proportional' for every random effect, or one name per random effect joined by the unit separator (U+001F) (str, default "exponential").
-%     error: 'proportional', 'additive', 'combined' (or 'combined2') or 'combined1' (str, default "proportional").
+%     error: 'proportional', 'additive', 'combined' (or 'combined2'), 'combined1' or 'log_additive' (additive on the logarithm of the prediction: DV, the predictions and the simulated values are logarithms) (str, default "proportional").
 %     covariates: Covariate effects, each 'parameter, column, kind, reference, initial' with the fields joined by the unit separator (U+001F) and the effects by the record separator (U+001E); at most eight (str|None, default null).
-%     max_iter: Maximum outer iterations (int, default 200).
+%     max_iter: Maximum outer iterations; 0 evaluates the objective at the initial values and estimates nothing (int, default 200).
 %     tol: Relative change of the OFV at which estimation stops (float, default 1e-06).
 %     max_inner_iter: Maximum Newton steps of each subject's random-effect search (int, default 50).
 %     covariance: Run the covariance step (bool, default true).

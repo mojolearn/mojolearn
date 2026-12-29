@@ -1,12 +1,12 @@
 diff --git a/x_linear/linext_member.mojo b/x_linear/linext_member.mojo
 --- a/x_linear/linext_member.mojo
 +++ b/x_linear/linext_member.mojo
-@@ -782,7 +782,7 @@
+@@ -808,7 +808,7 @@
          comptime if DEVICE:
              if member_handoff_route(call[].route):  # a prediction's X from a hand-off slot (lane w833; linext_device `begin`)
                  # and its answer in one (lane w1041; linext_device `predict`)
--                return bits | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
-+                return bits | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041a-omp-outputs-home
+-                bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++                bits |= MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041a-omp-outputs-home
+                 if call[].state != 0 and _handed_fits(_STORE.state(call[].state)):  # (lane w1090d)
+                     bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
          return bits
-     if operation == MEMBER_OP_NEW:
-         _new(call)

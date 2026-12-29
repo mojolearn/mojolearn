@@ -411,7 +411,7 @@ def huber_fit_fast(
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        fold_x_fill(ctx, dy, Int(y), n_y)  # (lane w1090f) host words as before, or a fit's targets in a slot
     var b1 = _hf_blocks(n)
     var b2 = _hf_blocks((cells + 5) * nbk)
     var b3 = _hf_blocks(cells + 5)

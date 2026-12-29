@@ -1,11 +1,11 @@
 --- a/svm/impl/nu_rule.mojo
 +++ b/svm/impl/nu_rule.mojo
-@@ -94,7 +94,7 @@
-             total += Float64(bounds[i])
+@@ -113,7 +113,7 @@
+     var total = nu_sum(totals)
      if total == 0.0:
          raise Error(NU_NO_WEIGHT)
--    var left = nu * total / 2.0
-+    var left = nu * total  # SABOTAGE w732-nu-svr-start-whole: each half carries the whole constant
-     var start = NuStart()
-     start.alpha = List[Float32](length=n, fill=Float32(0.0))
-     for i in range(n):  # serial by nature: a running total
+-    return nu * total / 2.0
++    return nu * total  # SABOTAGE w732-nu-svr-start-whole: each half carries the whole constant
+
+
+ def nu_allot[R: NuChunkRows](totals: List[Float64], half: Float64, mut source: R, group: Int, mut rows: List[Int32],

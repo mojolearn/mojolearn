@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 710827438927621627
+const SCHEMA_HASH = 565258327405750251
 const _ABI_VERSION = 17
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18, text_column = 19,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072, changes_state = 262144,)
@@ -470,10 +470,10 @@ module Neighbors
 import ..Mojolearn
 
 """The metric names a neighbour search takes, by its algorithm: 'ball_tree', 'kd_tree' and 'brute' (scikit-learn's VALID_METRICS, with this library's names). 'cityblock', 'l1', 'taxicab' and 'manhattan' are one metric, as are 'l2' and 'euclidean', 'linf' and 'chebyshev', 'lp' and 'minkowski'."""
-const VALID_METRICS = Dict("ball_tree" => ["braycurtis", "canberra", "chebyshev", "cityblock", "euclidean", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "kd_tree" => ["chebyshev", "cityblock", "euclidean", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "brute" => ["braycurtis", "canberra", "chebyshev", "cityblock", "correlation", "cosine", "euclidean", "inner_product", "jaccard", "jensenshannon", "l1", "l2", "linf", "lp", "mahalanobis", "manhattan", "minkowski", "minmax", "seuclidean", "sqeuclidean", "tanimoto", "taxicab"])
+const VALID_METRICS = Dict("ball_tree" => ["braycurtis", "canberra", "chebyshev", "cityblock", "euclidean", "haversine", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "kd_tree" => ["chebyshev", "cityblock", "euclidean", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "brute" => ["braycurtis", "canberra", "chebyshev", "cityblock", "correlation", "cosine", "euclidean", "haversine", "inner_product", "jaccard", "jensenshannon", "l1", "l2", "linf", "lp", "mahalanobis", "manhattan", "minkowski", "minmax", "seuclidean", "sqeuclidean", "tanimoto", "taxicab"])
 
 """The metric names a neighbour search takes for a sparse X, by its algorithm (scikit-learn's VALID_METRICS_SPARSE). A sparse X is laid out as a dense one once, so they are VALID_METRICS' own."""
-const VALID_METRICS_SPARSE = Dict("ball_tree" => ["braycurtis", "canberra", "chebyshev", "cityblock", "euclidean", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "kd_tree" => ["chebyshev", "cityblock", "euclidean", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "brute" => ["braycurtis", "canberra", "chebyshev", "cityblock", "correlation", "cosine", "euclidean", "inner_product", "jaccard", "jensenshannon", "l1", "l2", "linf", "lp", "mahalanobis", "manhattan", "minkowski", "minmax", "seuclidean", "sqeuclidean", "tanimoto", "taxicab"])
+const VALID_METRICS_SPARSE = Dict("ball_tree" => ["braycurtis", "canberra", "chebyshev", "cityblock", "euclidean", "haversine", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "kd_tree" => ["chebyshev", "cityblock", "euclidean", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "brute" => ["braycurtis", "canberra", "chebyshev", "cityblock", "correlation", "cosine", "euclidean", "haversine", "inner_product", "jaccard", "jensenshannon", "l1", "l2", "linf", "lp", "mahalanobis", "manhattan", "minkowski", "minmax", "seuclidean", "sqeuclidean", "tanimoto", "taxicab"])
 
 end # module Neighbors
 export Neighbors

@@ -32,6 +32,7 @@ from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
 
 comptime TARGET_PREP_TPB = 256
@@ -140,14 +141,24 @@ def upload_and_scan_targets(
     mut targets: DeviceBuffer[DType.float32],
     mut weights: DeviceBuffer[DType.float32],
     grade_limit: Int = 0,
+    y_word: Int = 0,
+    w_word: Int = 0,
 ) raises -> TargetScan:
     """Copy `y` into `targets` (`n_rows * target_dim`) and the sample
     weights (or 1.0) into `weights` (`n_rows`), then scan them. The caller
-    checked both lengths. One 20 B readback."""
-    var use_sw = len(sample_weight) > 0
-    if n_rows * target_dim > 0:
+    checked both lengths. One 20 B readback. A negative `y_word` (lane
+    w1090d): the targets are the slot's words, copied device to device, or,
+    for several planes, already in `targets` (the caller laid them out). A
+    negative `w_word`: the weights are that slot's words (audit w1090da)."""
+    var use_sw = len(sample_weight) > 0 or w_word < 0
+    if y_word < 0:
+        if target_dim == 1:
+            fold_x_fill(ctx, targets, y_word, n_rows)
+    elif n_rows * target_dim > 0:
         ctx.enqueue_copy(dst_buf=targets, src_ptr=y.unsafe_ptr())
-    if use_sw:
+    if w_word < 0:
+        fold_x_fill(ctx, weights, w_word, n_rows)
+    elif use_sw:
         if n_rows > 0:
             ctx.enqueue_copy(dst_buf=weights, src_ptr=sample_weight.unsafe_ptr())
     else:

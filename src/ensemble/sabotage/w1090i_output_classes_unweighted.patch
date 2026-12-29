@@ -1,0 +1,12 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -1864,7 +1864,7 @@
+                 inputs.append_validated(value, value == 1.0)
+         offset += k
+         var plan = class_weight_rows_plan(inputs, balanced)
+-        if plan.all_one:
++        if plan.all_one or k > 0:  # SABOTAGE w1090i-output-classes-unweighted (lane w1090i): the class weights of several outputs' codes in a slot are not read
+             continue
+         if not balanced:
+             member_handoff_columns(call[].route, given, which, column.slot.view(), 0, 1.0)

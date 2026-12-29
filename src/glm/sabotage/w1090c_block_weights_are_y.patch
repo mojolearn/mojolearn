@@ -1,0 +1,10 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -332,5 +332,5 @@
+         var parts = MemberBlockParts()
+         parts.words_at(call[].y.data, rows * call[].y.cols)
+-        parts.words_at(weights, rows)
++        parts.words_at(call[].y.data, rows)  # SABOTAGE w1090c-block-weights-are-y: the block's weights are the targets
+         block = MemberLeft(member_handoff_block(route, parts))
+         joined = member_x_word(block.slot.view())

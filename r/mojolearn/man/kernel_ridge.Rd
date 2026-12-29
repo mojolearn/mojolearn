@@ -8,7 +8,7 @@ kernel_ridge(alpha = 1.0, ..., kernel = "linear", gamma = NULL, degree = 3, coef
     kernel_params = NULL, numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
-\item{alpha}{Regularization strength, added to the kernel matrix diagonal; must be >= 0 (default 1.0).}
+\item{alpha}{Regularization strength, added to the kernel matrix diagonal; must be >= 0. An array gives each target its own, one value per column of y; columns with equal values share one factorization (default 1.0).}
 \item{kernel}{One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2' or 'precomputed' (default "linear").}
 \item{gamma}{Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2') (default NULL).}
 \item{degree}{Degree of the 'poly' kernel (default 3).}

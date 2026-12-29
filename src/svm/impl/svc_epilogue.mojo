@@ -169,6 +169,18 @@ struct DevicePlatt(PlattSums, Movable):
         ctx.enqueue_copy(dst_buf=self.dec, src_ptr=U64P(unsafe_from_address=dec_addr))
         ctx.enqueue_copy(dst_buf=self.lab, src_ptr=U64P(unsafe_from_address=lab_addr))
 
+    def __init__(out self, ctx: DeviceContext, var dec: DeviceBuffer[DType.uint64],
+                 var lab: DeviceBuffer[DType.uint64], n: Int) raises:
+        """The n decisions and labels already in buffers of `ctx` (lane w1090f, svm/impl/svc_glue_there.mojo): nothing
+        goes up."""
+        self.ctx = ctx.copy()
+        self.n = n
+        self.dec = dec^
+        self.lab = lab^
+        var m = 5 * fold_blocks(n) + 8
+        self.pa = ctx.enqueue_create_buffer[DType.uint64](m)
+        self.pb = ctx.enqueue_create_buffer[DType.uint64](m)
+
     def platt_sums(
         mut self, mode: Int, a: UInt64, b: UInt64, hi_t: UInt64, lo_t: UInt64
     ) raises -> SIMD[DType.uint64, 8]:

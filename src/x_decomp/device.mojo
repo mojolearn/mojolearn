@@ -4205,7 +4205,9 @@ struct DevExec(Exec):
             _ = da^
         else:
             var ta = _up_fold_x(ctx, a, m * d)
-            var tb = _up(ctx, b, m * nrhs)
+            # (audit w1090b) the right-hand sides too: LinearRegression's targets in a slot, as given or prepared
+            # (glm/impl/ols_prep_device.mojo). `_up` read a slot's word as a host address. One compare for host words
+            var tb = _up_fold_x(ctx, b, m * nrhs)
             var da = ts_pack_device(ctx, ta, tb, m, d, nrhs)
             comptime if IDN_XD_NO_WAIT:
                 # no wait before the factorization: a and b live until its own
@@ -4246,7 +4248,9 @@ struct DevExec(Exec):
         # store slot (glm/linear_member.mojo `_fold_device_ols`): one device
         # copy instead of the upload, the same words; tested below as uploaded.
         var ta = _up_fold_x(ctx, a, m * d)
-        var tb = _up(ctx, b, m)
+        # (audit w1090b) y too: a session's targets lent beside its X (core/member_abi.mojo MEMBER_DEVICE_Y_FIT) come here
+        # as a slot's word, which `_up` read as a host address. One compare for host words
+        var tb = _up_fold_x(ctx, b, m)
         # The finite test of the words this entry uploads (lane
         # fable-perf-classical-0855, 2026-11-13; core/admitted_finite_status.mojo):
         # two status words on the stream, read with the factor's one drain.

@@ -157,7 +157,7 @@ struct FormX(Movable):
         self.view = MemberMatrix(address, rows, cols, MEMBER_F32)
         if not on_device(dtype_word) or rows * cols <= 0:
             return
-        if not known and not verify_c_member_reads(form.family, form.state, operation, -1):
+        if not known and (verify_c_member_reads(form.family, form.state, operation, -1) & 1) == 0:
             self.home = lent_home(address, rows * cols)
             self.view.data = Int(self.home.unsafe_ptr())
             return

@@ -702,7 +702,7 @@ def enetcv_fast(
     var dpm = ctx.enqueue_create_buffer[DType.float32](max(nch * p_n, 1))
     var dres = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
     fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
-    ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+    fold_x_fill(ctx, dy, Int(y), n_y)  # (lane w1090f) host words as before, or the fit's target block in a slot
     var hfp = fp.copy()
     if len(hfp) > 0:
         ctx.enqueue_copy(dst_buf=dfp, src_ptr=hfp.unsafe_ptr())

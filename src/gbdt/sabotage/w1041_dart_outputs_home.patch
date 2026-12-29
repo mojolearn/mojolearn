@@ -1,12 +1,10 @@
 diff --git a/gbdt/dart_member.mojo b/gbdt/dart_member.mojo
 --- a/gbdt/dart_member.mojo
 +++ b/gbdt/dart_member.mojo
-@@ -444,7 +444,7 @@
-         # a hand-off X too (lane w833): the same predict upload, `MemberHanded` in the ABI entry
-         # and a hand-off dst (lane w1041): the predict's answer left in the slot, `MemberHandedDst` there
-         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
--                | MEMBER_DEVICE_DST_PREDICT)
-+                )  # SABOTAGE w1041-dart-outputs-home: the predictions come home again
-     return 0
-
+@@ -461,5 +461,5 @@
+     # and a fit's X and y (lane w1090d): the session open and the class starts read their words, and a fitted state keeps
+     # neither (`_fit`)
+     var fits = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT if (caps & XD_CAP_FIT_SLOT_X) != 0 else 0
+-    return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | fits
++    return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | fits  # SABOTAGE w1041-dart-outputs-home: the predictions come home again
 

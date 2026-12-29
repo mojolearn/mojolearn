@@ -2746,9 +2746,9 @@ func VerificationCheckModelSha256None() Option { return With("sha256", None()) }
 
 var fnChemReadSmiles = &function{path: "chem.read_smiles"}
 
-// ChemReadSmiles is chem.read_smiles: Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
+// ChemReadSmiles is chem.read_smiles: Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.
 // Its arrays: smiles (text).
-// It returns the function's outputs by name: n_molecules (scalar), atom_ptr (array), atomic_num (data), formal_charge (data), is_aromatic (data), num_hs (data), isotope (data), bond_ptr (array), bond_begin (data), bond_end (data), bond_type (data).
+// It returns the function's outputs by name: n_molecules (scalar), atom_ptr (array), atomic_num (data), formal_charge (data), is_aromatic (data), num_hs (data), isotope (data), bond_ptr (array), bond_begin (data), bond_end (data), bond_type (data), chirality (data).
 //
 // Arrays:
 //   - smiles: The SMILES strings, NUL-ended UTF-8 one after another (t bytes).
@@ -2756,7 +2756,7 @@ var fnChemReadSmiles = &function{path: "chem.read_smiles"}
 // Outputs:
 //   - n_molecules: The number of molecules.
 //   - atom_ptr: Molecule i owns atoms atom_ptr[i]:atom_ptr[i + 1].
-//   - atomic_num: Each atom's atomic number.
+//   - atomic_num: Each atom's atomic number (0 for the wildcard '*').
 //   - formal_charge: Each atom's formal charge.
 //   - is_aromatic: 1 for an aromatic atom, else 0.
 //   - num_hs: The hydrogens each atom holds.
@@ -2764,7 +2764,10 @@ var fnChemReadSmiles = &function{path: "chem.read_smiles"}
 //   - bond_ptr: Molecule i owns bonds bond_ptr[i]:bond_ptr[i + 1].
 //   - bond_begin: Each bond's first atom (an index into the whole batch).
 //   - bond_end: Each bond's second atom.
-//   - bond_type: RDKit's BondType numbers: 1 single, 2 double, 3 triple, 12 aromatic.
+//   - bond_type: RDKit's BondType numbers: 1 single, 2 double, 3 triple, 4 quadruple, 12 aromatic.
+//   - chirality: Each atom's handedness: 0 for none; for a tetrahedral centre, seen from its first
+//     neighbour, the other neighbours in the order of the bonds and then its hydrogen (or lone
+//     pair) run anticlockwise (1) or clockwise (2).
 func ChemReadSmiles(smiles Array, opts ...Option) (Outputs, error) {
 	return fnChemReadSmiles.call([]fnArray{{"smiles", smiles, 2}}, opts)
 }
@@ -2772,7 +2775,7 @@ func ChemReadSmiles(smiles Array, opts ...Option) (Outputs, error) {
 var fnChemMorganFingerprint = &function{path: "chem.morgan_fingerprint"}
 
 // ChemMorganFingerprint is chem.morgan_fingerprint: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
-// Its arrays: molecules (an Array of text, or a Record of its parts atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs, RecordOf).
+// Its arrays: molecules (an Array of text, or a Record of its parts atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality: read_smiles' outputs, RecordOf).
 // Its options: ChemMorganFingerprintRadius, ChemMorganFingerprintFpSize, ChemMorganFingerprintCount, ChemMorganFingerprintIncludeChirality, ChemMorganFingerprintIncludeRedundantEnvironments, ChemMorganFingerprintDevice.
 // It returns the function's outputs by name: fingerprints (array), counts (array).
 //
@@ -2788,142 +2791,13 @@ var fnChemMorganFingerprint = &function{path: "chem.morgan_fingerprint"}
 //   - bond_begin: A read_smiles record's bond_begin.
 //   - bond_end: A read_smiles record's bond_end.
 //   - bond_type: A read_smiles record's bond_type.
+//   - chirality: A read_smiles record's chirality; without it no atom has a handedness.
 //
 // Outputs:
 //   - fingerprints: (n_molecules, fp_size // 8) rows packed as numpy.packbits(bits, axis=1) packs
 //     them (count=False).
 //   - counts: (n_molecules, fp_size) identifier counts per bit, uint32 as Python's (count=True).
 func ChemMorganFingerprint(molecules any, opts ...Option) (Outputs, error) {
-	wholeMolecules_, err := wholeOf(molecules, "molecules")
-	if err != nil {
-		return nil, err
-	}
-	arrays_ := make([]fnArray, 0, 11)
-	arrays_ = append(arrays_, fnArray{"molecules", wholeMolecules_, 2})
-	arrays_ = append(arrays_, fnArray{"atom_ptr", partOf(molecules, "atom_ptr"), 1})
-	arrays_ = append(arrays_, fnArray{"atomic_num", partOf(molecules, "atomic_num"), 1})
-	arrays_ = append(arrays_, fnArray{"formal_charge", partOf(molecules, "formal_charge"), 1})
-	arrays_ = append(arrays_, fnArray{"is_aromatic", partOf(molecules, "is_aromatic"), 1})
-	arrays_ = append(arrays_, fnArray{"num_hs", partOf(molecules, "num_hs"), 1})
-	arrays_ = append(arrays_, fnArray{"isotope", partOf(molecules, "isotope"), 1})
-	arrays_ = append(arrays_, fnArray{"bond_ptr", partOf(molecules, "bond_ptr"), 1})
-	arrays_ = append(arrays_, fnArray{"bond_begin", partOf(molecules, "bond_begin"), 1})
-	arrays_ = append(arrays_, fnArray{"bond_end", partOf(molecules, "bond_end"), 1})
-	arrays_ = append(arrays_, fnArray{"bond_type", partOf(molecules, "bond_type"), 1})
-	return fnChemMorganFingerprint.call(arrays_, opts)
-}
-
-// ChemMorganFingerprintRadius sets radius: Number of rounds, 0 to 16. Default: 2.
-func ChemMorganFingerprintRadius(v int64) Option { return With("radius", Int(v)) }
-
-// ChemMorganFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
-func ChemMorganFingerprintFpSize(v int64) Option { return With("fp_size", Int(v)) }
-
-// ChemMorganFingerprintCount sets count (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the counts per bit (uint32 words) instead of the packed bits. Default: False.
-func ChemMorganFingerprintCount(v Value) Option { return With("count", v) }
-
-// ChemMorganFingerprintIncludeChirality sets include_chirality (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported; True is refused. Default: False.
-func ChemMorganFingerprintIncludeChirality(v Value) Option { return With("include_chirality", v) }
-
-// ChemMorganFingerprintIncludeRedundantEnvironments sets include_redundant_environments (bool|int: give a Value, such as Int, Float, Str, Dict or None): Count every atom's environment at every radius, repeats included. Default: False.
-func ChemMorganFingerprintIncludeRedundantEnvironments(v Value) Option {
-	return With("include_redundant_environments", v)
-}
-
-// ChemMorganFingerprintDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
-func ChemMorganFingerprintDevice(v string) Option { return With("device", Str(v)) }
-
-// ChemMorganFingerprintDeviceNone sets device to None.
-func ChemMorganFingerprintDeviceNone() Option { return With("device", None()) }
-
-var fnChemPathFingerprint = &function{path: "chem.path_fingerprint"}
-
-// ChemPathFingerprint is chem.path_fingerprint: Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
-// Its arrays: molecules (an Array of text, or a Record of its parts atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs, RecordOf).
-// Its options: ChemPathFingerprintMinPath, ChemPathFingerprintMaxPath, ChemPathFingerprintFpSize, ChemPathFingerprintCount, ChemPathFingerprintBranchedPaths, ChemPathFingerprintDevice.
-// It returns the function's outputs by name: fingerprints (array), counts (array).
-//
-// Arrays:
-//   - molecules: The SMILES strings, NUL-ended UTF-8 one after another (t bytes).
-//   - atom_ptr: A read_smiles record's atom_ptr (molecules + 1 entries).
-//   - atomic_num: A read_smiles record's atomic_num.
-//   - formal_charge: A read_smiles record's formal_charge.
-//   - is_aromatic: A read_smiles record's is_aromatic.
-//   - num_hs: A read_smiles record's num_hs.
-//   - isotope: A read_smiles record's isotope.
-//   - bond_ptr: A read_smiles record's bond_ptr (molecules + 1 entries).
-//   - bond_begin: A read_smiles record's bond_begin.
-//   - bond_end: A read_smiles record's bond_end.
-//   - bond_type: A read_smiles record's bond_type.
-//
-// Outputs:
-//   - fingerprints: (n_molecules, fp_size // 8) packed rows (count=False).
-//   - counts: (n_molecules, fp_size) path counts per bit, uint32 as Python's (count=True).
-func ChemPathFingerprint(molecules any, opts ...Option) (Outputs, error) {
-	wholeMolecules_, err := wholeOf(molecules, "molecules")
-	if err != nil {
-		return nil, err
-	}
-	arrays_ := make([]fnArray, 0, 11)
-	arrays_ = append(arrays_, fnArray{"molecules", wholeMolecules_, 2})
-	arrays_ = append(arrays_, fnArray{"atom_ptr", partOf(molecules, "atom_ptr"), 1})
-	arrays_ = append(arrays_, fnArray{"atomic_num", partOf(molecules, "atomic_num"), 1})
-	arrays_ = append(arrays_, fnArray{"formal_charge", partOf(molecules, "formal_charge"), 1})
-	arrays_ = append(arrays_, fnArray{"is_aromatic", partOf(molecules, "is_aromatic"), 1})
-	arrays_ = append(arrays_, fnArray{"num_hs", partOf(molecules, "num_hs"), 1})
-	arrays_ = append(arrays_, fnArray{"isotope", partOf(molecules, "isotope"), 1})
-	arrays_ = append(arrays_, fnArray{"bond_ptr", partOf(molecules, "bond_ptr"), 1})
-	arrays_ = append(arrays_, fnArray{"bond_begin", partOf(molecules, "bond_begin"), 1})
-	arrays_ = append(arrays_, fnArray{"bond_end", partOf(molecules, "bond_end"), 1})
-	arrays_ = append(arrays_, fnArray{"bond_type", partOf(molecules, "bond_type"), 1})
-	return fnChemPathFingerprint.call(arrays_, opts)
-}
-
-// ChemPathFingerprintMinPath sets min_path: Shortest path, in bonds, at most max_path. Default: 1.
-func ChemPathFingerprintMinPath(v int64) Option { return With("min_path", Int(v)) }
-
-// ChemPathFingerprintMaxPath sets max_path: Longest path, in bonds (at most 16). Default: 7.
-func ChemPathFingerprintMaxPath(v int64) Option { return With("max_path", Int(v)) }
-
-// ChemPathFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
-func ChemPathFingerprintFpSize(v int64) Option { return With("fp_size", Int(v)) }
-
-// ChemPathFingerprintCount sets count (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the counts per bit (uint32 words) instead of the packed bits. Default: False.
-func ChemPathFingerprintCount(v Value) Option { return With("count", v) }
-
-// ChemPathFingerprintBranchedPaths sets branched_paths (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False (linear paths) is supported; True is refused. Default: False.
-func ChemPathFingerprintBranchedPaths(v Value) Option { return With("branched_paths", v) }
-
-// ChemPathFingerprintDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
-func ChemPathFingerprintDevice(v string) Option { return With("device", Str(v)) }
-
-// ChemPathFingerprintDeviceNone sets device to None.
-func ChemPathFingerprintDeviceNone() Option { return With("device", None()) }
-
-var fnChemMolecularDescriptors = &function{path: "chem.molecular_descriptors"}
-
-// ChemMolecularDescriptors is chem.molecular_descriptors: QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
-// Its arrays: molecules (an Array of text, or a Record of its parts atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs, RecordOf); names (text, nil: not given).
-// Its options: ChemMolecularDescriptorsDevice.
-// It returns the function's outputs by name: values (array).
-//
-// Arrays:
-//   - molecules: The SMILES strings, NUL-ended UTF-8 one after another (t bytes).
-//   - atom_ptr: A read_smiles record's atom_ptr (molecules + 1 entries).
-//   - atomic_num: A read_smiles record's atomic_num.
-//   - formal_charge: A read_smiles record's formal_charge.
-//   - is_aromatic: A read_smiles record's is_aromatic.
-//   - num_hs: A read_smiles record's num_hs.
-//   - isotope: A read_smiles record's isotope.
-//   - bond_ptr: A read_smiles record's bond_ptr (molecules + 1 entries).
-//   - bond_begin: A read_smiles record's bond_begin.
-//   - bond_end: A read_smiles record's bond_end.
-//   - bond_type: A read_smiles record's bond_type.
-//   - names: The columns to return, in this order (TEXT); None: every column of DESCRIPTOR_NAMES.
-//
-// Outputs:
-//   - values: (n_molecules, n_names) descriptor values.
-func ChemMolecularDescriptors(molecules any, names Array, opts ...Option) (Outputs, error) {
 	wholeMolecules_, err := wholeOf(molecules, "molecules")
 	if err != nil {
 		return nil, err
@@ -2940,6 +2814,141 @@ func ChemMolecularDescriptors(molecules any, names Array, opts ...Option) (Outpu
 	arrays_ = append(arrays_, fnArray{"bond_begin", partOf(molecules, "bond_begin"), 1})
 	arrays_ = append(arrays_, fnArray{"bond_end", partOf(molecules, "bond_end"), 1})
 	arrays_ = append(arrays_, fnArray{"bond_type", partOf(molecules, "bond_type"), 1})
+	arrays_ = append(arrays_, fnArray{"chirality", partOf(molecules, "chirality"), 1})
+	return fnChemMorganFingerprint.call(arrays_, opts)
+}
+
+// ChemMorganFingerprintRadius sets radius: Number of rounds, 0 to 16. Default: 2.
+func ChemMorganFingerprintRadius(v int64) Option { return With("radius", Int(v)) }
+
+// ChemMorganFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
+func ChemMorganFingerprintFpSize(v int64) Option { return With("fp_size", Int(v)) }
+
+// ChemMorganFingerprintCount sets count (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the counts per bit (uint32 words) instead of the packed bits. Default: False.
+func ChemMorganFingerprintCount(v Value) Option { return With("count", v) }
+
+// ChemMorganFingerprintIncludeChirality sets include_chirality (bool|int: give a Value, such as Int, Float, Str, Dict or None): Tell a molecule from its mirror image: a tetrahedral centre whose neighbours all differ adds its handedness to its identifiers. Default: False.
+func ChemMorganFingerprintIncludeChirality(v Value) Option { return With("include_chirality", v) }
+
+// ChemMorganFingerprintIncludeRedundantEnvironments sets include_redundant_environments (bool|int: give a Value, such as Int, Float, Str, Dict or None): Count every atom's environment at every radius, repeats included. Default: False.
+func ChemMorganFingerprintIncludeRedundantEnvironments(v Value) Option {
+	return With("include_redundant_environments", v)
+}
+
+// ChemMorganFingerprintDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func ChemMorganFingerprintDevice(v string) Option { return With("device", Str(v)) }
+
+// ChemMorganFingerprintDeviceNone sets device to None.
+func ChemMorganFingerprintDeviceNone() Option { return With("device", None()) }
+
+var fnChemPathFingerprint = &function{path: "chem.path_fingerprint"}
+
+// ChemPathFingerprint is chem.path_fingerprint: Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
+// Its arrays: molecules (an Array of text, or a Record of its parts atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality: read_smiles' outputs, RecordOf).
+// Its options: ChemPathFingerprintMinPath, ChemPathFingerprintMaxPath, ChemPathFingerprintFpSize, ChemPathFingerprintCount, ChemPathFingerprintBranchedPaths, ChemPathFingerprintDevice.
+// It returns the function's outputs by name: fingerprints (array), counts (array).
+//
+// Arrays:
+//   - molecules: The SMILES strings, NUL-ended UTF-8 one after another (t bytes).
+//   - atom_ptr: A read_smiles record's atom_ptr (molecules + 1 entries).
+//   - atomic_num: A read_smiles record's atomic_num.
+//   - formal_charge: A read_smiles record's formal_charge.
+//   - is_aromatic: A read_smiles record's is_aromatic.
+//   - num_hs: A read_smiles record's num_hs.
+//   - isotope: A read_smiles record's isotope.
+//   - bond_ptr: A read_smiles record's bond_ptr (molecules + 1 entries).
+//   - bond_begin: A read_smiles record's bond_begin.
+//   - bond_end: A read_smiles record's bond_end.
+//   - bond_type: A read_smiles record's bond_type.
+//   - chirality: A read_smiles record's chirality; without it no atom has a handedness.
+//
+// Outputs:
+//   - fingerprints: (n_molecules, fp_size // 8) packed rows (count=False).
+//   - counts: (n_molecules, fp_size) path counts per bit, uint32 as Python's (count=True).
+func ChemPathFingerprint(molecules any, opts ...Option) (Outputs, error) {
+	wholeMolecules_, err := wholeOf(molecules, "molecules")
+	if err != nil {
+		return nil, err
+	}
+	arrays_ := make([]fnArray, 0, 12)
+	arrays_ = append(arrays_, fnArray{"molecules", wholeMolecules_, 2})
+	arrays_ = append(arrays_, fnArray{"atom_ptr", partOf(molecules, "atom_ptr"), 1})
+	arrays_ = append(arrays_, fnArray{"atomic_num", partOf(molecules, "atomic_num"), 1})
+	arrays_ = append(arrays_, fnArray{"formal_charge", partOf(molecules, "formal_charge"), 1})
+	arrays_ = append(arrays_, fnArray{"is_aromatic", partOf(molecules, "is_aromatic"), 1})
+	arrays_ = append(arrays_, fnArray{"num_hs", partOf(molecules, "num_hs"), 1})
+	arrays_ = append(arrays_, fnArray{"isotope", partOf(molecules, "isotope"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_ptr", partOf(molecules, "bond_ptr"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_begin", partOf(molecules, "bond_begin"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_end", partOf(molecules, "bond_end"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_type", partOf(molecules, "bond_type"), 1})
+	arrays_ = append(arrays_, fnArray{"chirality", partOf(molecules, "chirality"), 1})
+	return fnChemPathFingerprint.call(arrays_, opts)
+}
+
+// ChemPathFingerprintMinPath sets min_path: Shortest path, in bonds, at most max_path. Default: 1.
+func ChemPathFingerprintMinPath(v int64) Option { return With("min_path", Int(v)) }
+
+// ChemPathFingerprintMaxPath sets max_path: Longest path, in bonds (at most 16). Default: 7.
+func ChemPathFingerprintMaxPath(v int64) Option { return With("max_path", Int(v)) }
+
+// ChemPathFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
+func ChemPathFingerprintFpSize(v int64) Option { return With("fp_size", Int(v)) }
+
+// ChemPathFingerprintCount sets count (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the counts per bit (uint32 words) instead of the packed bits. Default: False.
+func ChemPathFingerprintCount(v Value) Option { return With("count", v) }
+
+// ChemPathFingerprintBranchedPaths sets branched_paths (bool|int: give a Value, such as Int, Float, Str, Dict or None): False: linear paths. True, branched subgraphs, is refused. Default: False.
+func ChemPathFingerprintBranchedPaths(v Value) Option { return With("branched_paths", v) }
+
+// ChemPathFingerprintDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func ChemPathFingerprintDevice(v string) Option { return With("device", Str(v)) }
+
+// ChemPathFingerprintDeviceNone sets device to None.
+func ChemPathFingerprintDeviceNone() Option { return With("device", None()) }
+
+var fnChemMolecularDescriptors = &function{path: "chem.molecular_descriptors"}
+
+// ChemMolecularDescriptors is chem.molecular_descriptors: QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
+// Its arrays: molecules (an Array of text, or a Record of its parts atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality: read_smiles' outputs, RecordOf); names (text, nil: not given).
+// Its options: ChemMolecularDescriptorsDevice.
+// It returns the function's outputs by name: values (array).
+//
+// Arrays:
+//   - molecules: The SMILES strings, NUL-ended UTF-8 one after another (t bytes).
+//   - atom_ptr: A read_smiles record's atom_ptr (molecules + 1 entries).
+//   - atomic_num: A read_smiles record's atomic_num.
+//   - formal_charge: A read_smiles record's formal_charge.
+//   - is_aromatic: A read_smiles record's is_aromatic.
+//   - num_hs: A read_smiles record's num_hs.
+//   - isotope: A read_smiles record's isotope.
+//   - bond_ptr: A read_smiles record's bond_ptr (molecules + 1 entries).
+//   - bond_begin: A read_smiles record's bond_begin.
+//   - bond_end: A read_smiles record's bond_end.
+//   - bond_type: A read_smiles record's bond_type.
+//   - chirality: A read_smiles record's chirality; without it no atom has a handedness.
+//   - names: The columns to return, in this order (TEXT); None: every column of DESCRIPTOR_NAMES.
+//
+// Outputs:
+//   - values: (n_molecules, n_names) descriptor values.
+func ChemMolecularDescriptors(molecules any, names Array, opts ...Option) (Outputs, error) {
+	wholeMolecules_, err := wholeOf(molecules, "molecules")
+	if err != nil {
+		return nil, err
+	}
+	arrays_ := make([]fnArray, 0, 13)
+	arrays_ = append(arrays_, fnArray{"molecules", wholeMolecules_, 2})
+	arrays_ = append(arrays_, fnArray{"atom_ptr", partOf(molecules, "atom_ptr"), 1})
+	arrays_ = append(arrays_, fnArray{"atomic_num", partOf(molecules, "atomic_num"), 1})
+	arrays_ = append(arrays_, fnArray{"formal_charge", partOf(molecules, "formal_charge"), 1})
+	arrays_ = append(arrays_, fnArray{"is_aromatic", partOf(molecules, "is_aromatic"), 1})
+	arrays_ = append(arrays_, fnArray{"num_hs", partOf(molecules, "num_hs"), 1})
+	arrays_ = append(arrays_, fnArray{"isotope", partOf(molecules, "isotope"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_ptr", partOf(molecules, "bond_ptr"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_begin", partOf(molecules, "bond_begin"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_end", partOf(molecules, "bond_end"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_type", partOf(molecules, "bond_type"), 1})
+	arrays_ = append(arrays_, fnArray{"chirality", partOf(molecules, "chirality"), 1})
 	arrays_ = append(arrays_, fnArray{"names", names, 2})
 	return fnChemMolecularDescriptors.call(arrays_, opts)
 }
@@ -2972,7 +2981,7 @@ func ChemButinaClustering(fingerprints Array, opts ...Option) (Outputs, error) {
 // ChemButinaClusteringDistThresh sets dist_thresh (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Largest distance between neighbours, from 0 to 1. Required.
 func ChemButinaClusteringDistThresh(v Value) Option { return With("dist_thresh", v) }
 
-// ChemButinaClusteringReordering sets reordering (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported; True is refused. Default: False.
+// ChemButinaClusteringReordering sets reordering (bool|int: give a Value, such as Int, Float, Str, Dict or None): Recompute the neighbour counts after every cluster, as RDKit's reordering=True does: the next cluster opens at the point with the most neighbours not yet taken. Default: False.
 func ChemButinaClusteringReordering(v Value) Option { return With("reordering", v) }
 
 // ChemButinaClusteringMetric sets metric: The similarity: 'tanimoto', 'jaccard' or 'minmax'. Default: 'tanimoto'.
@@ -30504,7 +30513,7 @@ func NeighborsKneighborsGraphNNeighbors(v int64) Option { return With("n_neighbo
 // NeighborsKneighborsGraphMode sets mode: 'connectivity' stores 1.0 for every neighbour, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'connectivity'.
 func NeighborsKneighborsGraphMode(v string) Option { return With("mode", Str(v)) }
 
-// NeighborsKneighborsGraphMetric sets metric: Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis'. Default: 'minkowski'.
+// NeighborsKneighborsGraphMetric sets metric: Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'haversine'. Default: 'minkowski'.
 func NeighborsKneighborsGraphMetric(v string) Option { return With("metric", Str(v)) }
 
 // NeighborsKneighborsGraphP sets p: Minkowski exponent, read by metric='minkowski' (or 'lp'). Default: 2.0.
@@ -30557,7 +30566,7 @@ func NeighborsRadiusNeighborsGraphRadius(v float64) Option { return With("radius
 // NeighborsRadiusNeighborsGraphMode sets mode: 'connectivity' stores 1.0 for every neighbour, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'connectivity'.
 func NeighborsRadiusNeighborsGraphMode(v string) Option { return With("mode", Str(v)) }
 
-// NeighborsRadiusNeighborsGraphMetric sets metric: Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'seuclidean', 'mahalanobis'. Default: 'minkowski'.
+// NeighborsRadiusNeighborsGraphMetric sets metric: Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it), or 'canberra', 'braycurtis' or 'haversine' (two features: latitude and longitude, in radians), which a ball tree searches; the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'seuclidean', 'mahalanobis', 'canberra', 'haversine', 'braycurtis'. Default: 'minkowski'.
 func NeighborsRadiusNeighborsGraphMetric(v string) Option { return With("metric", Str(v)) }
 
 // NeighborsRadiusNeighborsGraphP sets p: Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1. Default: 2.0.

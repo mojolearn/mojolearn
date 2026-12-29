@@ -1,0 +1,10 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -966,5 +966,5 @@
+     var own = member_handoff_new(route, rows, cols)
+     try:
+-        member_handoff_columns(route, member_word_view(word, rows, cols), member_identity_columns(cols), own.view(), 0, 1.0)
++        member_handoff_columns(route, member_word_view(word, rows, cols), member_identity_columns(cols), own.view(), 0, 0.0)  # SABOTAGE w1090-kept-rows-blank
+     except error:
+         member_handoff_free(own)

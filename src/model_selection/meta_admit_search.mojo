@@ -202,7 +202,7 @@ from core.msel_scorer_words import msel_scorer_brier, msel_scorer_d2_proba  # la
 from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane doors-meta P2 (a 'transform' response)
 from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_values  # lane lack-a3 (scorer_)
 from model_selection.msel_search_run import (
-    SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
+    msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
     msel_keeps_classes,  # lane w941: a search over a frozen classifier, or over a Pipeline that ends in one
 )
 # a RandomStream given as the estimator's seed: the seed of every fit (core/seed_fit_words.mojo `seed_search_words`)
@@ -215,7 +215,7 @@ from ensemble.ensemble_member import meta_plan_search_keyed, meta_plan_seed_belo
 from ensemble.meta_admit import meta_seeds_nested_fits
 # a candidate that reads a precomputed matrix
 from ensemble.meta_admit import meta_pairwise
-from model_selection.msel_search_run import SEARCH_PAIRWISE, search_laid_bit
+from model_selection.msel_search_run import SEARCH_PAIRWISE
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV (their settings, schedule and fitted tail)
 from model_selection.meta_halving import (
     halving_serves, halving_read, halving_scoring_words, halving_checks,
@@ -282,6 +282,12 @@ from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE, II_RENEW_HA
 from core.category_map import CategoryKeyPtr, category_distinct_sorted  # the halving splits' group count
 from core.d64_math import choose_exact  # the halving splits' LeavePOut counts
 from core.device_route import DEVICE_CPU
+# audit w1090g: a search's labels lent from a device slot (`_fit_labels_there`), and its candidates' two
+# hand-off bits of a fit kept in their masks (`msel_candidate_mask`)
+from core.device_route import DeviceRoute
+from core.member_device_io import member_handoff_home, member_is_handoff, member_words_view
+from core.member_handed_y import handed_labels
+from model_selection.msel_search_run import SEARCH_REFUSED_WORDS, msel_candidate_mask
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
 # the R^2 entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
@@ -1083,6 +1089,25 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
             _label_set(out, fit.labels[j], False)
         return out^
     meta_admit_encode(y, name, fit)  # the one encode of the fit-time admission (core/meta_admit.mojo)
+    _label_set(out, fit.labels[0], True)
+    return out^
+
+
+def _fit_labels_there(route: DeviceRoute, y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises -> _Labels:
+    """`_fit_labels` of one column of labels LENT FROM A DEVICE SLOT (audit w1090g; `y` a hand-off view, float32 or
+    int32): coded where they lie by the library's one encoder run on the device (core/member_handed_y.mojo
+    `handed_labels`, the launch a plain classifier's fit on a session's y makes), into a second slot that `fit` owns
+    (`MetaAdmitFit.left`, `there`); the classes alone come home, which the admission reads below as it reads a host y's.
+    Labels the encoder refuses come home for the host encoder's own words (`handed_labels`). No row of y on the host:
+    lane w1090e's search read a y in a slot but its admission, which runs before it, read these labels at a host
+    address. Once per fit of a classifier search given such a y."""
+    var out = _Labels()
+    var view = y
+    var classes = handed_labels(route, view, name, fit.left)
+    fit.labels.append(classes^)
+    fit.there = view
+    fit.rows = y.rows
+    fit.outputs = 1
     _label_set(out, fit.labels[0], True)
     return out^
 
@@ -3204,18 +3229,28 @@ def _candidate_renewed(mut nested: MetaNested, y: MemberMatrix, classes: Int, ro
     meta_plan_release(stale)
 
 
-def _candidate_renew_last(mut nested: List[MetaNested], y: MemberMatrix, classes: Int, rows: Int, cols: Int,
-                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String, base: Int) raises:
+def _candidate_renew_last(mut nested: List[MetaNested], mut y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String, base: Int,
+                          route: DeviceRoute, mut home: List[Float32]) raises:
     """`_candidate_renewed` for the candidate just appended to `nested`, when it carries a search
     (`_candidate_carries`; `base`: the state the search was given); on a refusal that candidate is taken off the list and
-    released, as a candidate whose own admission refused never reached it. Once per META candidate per fit."""
+    released, as a candidate whose own admission refused never reached it. Once per META candidate per fit.
+    `y` IN A HAND-OFF SLOT (lane w1090h: a classifier search's labels over a Pipeline base, coded where they lie): the
+    admissions below are handed y's words, so the first candidate that carries a search or is a cross-validating selector
+    brings them home, once and counted, into `home` on `route`, and `y` is that host view from there on (its caller's
+    variable: the later candidates read it). One compare for such a candidate; nothing for any other."""
     var last = len(nested) - 1
     try:
-        if _candidate_carries(nested[last]):
-            _candidate_renewed(nested[last], y, classes, rows, cols, fit_keys, fit_values, owner)
+        var carries = _candidate_carries(nested[last])
         # lane w1001: a candidate that is an RFECV or a SequentialFeatureSelector, made from its named values
         var mode = selector_mode(nested[last].name)
-        if (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL) and len(nested[last].owned) == 1:
+        var selects = (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL) and len(nested[last].owned) == 1
+        if (carries or selects) and member_is_handoff(y):
+            home = member_handoff_home(route, y)
+            y = MemberMatrix(member_words_view(home, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
+        if carries:
+            _candidate_renewed(nested[last], y, classes, rows, cols, fit_keys, fit_values, owner)
+        if selects:
             _selector_set(nested[last].owned[0], nested[last].name, nested[last].keys, nested[last].values,
                           nested[last].classifier(), base, y, classes, rows, cols, fit_keys, fit_values, owner,
                           MetaHanded())
@@ -3308,8 +3343,35 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     var classifier = Int(entry[].plan.params[0]) == META_SEARCH_CLASSIFIER
     var labels = _Labels()
     var frozen = _FrozenWords()  # the places of a frozen classifier's classes, where y holds others too (lanes w941a, w971)
+    var y_words = List[Float32]()  # (audit w1090g: a classifier's labels in a slot, brought home: `y_host` below)
+    var y_host = y
     if classifier:
-        labels = _fit_labels(y, classes, e.name, fit)
+        # A y LENT FROM A DEVICE SLOT (audit w1090g; core/member_abi.mojo MEMBER_DEVICE_Y_FIT): one column of labels over
+        # a base that is no meta-estimator is coded where it lies (`_fit_labels_there`); any other form comes home here,
+        # once, and is the host y below (a meta-estimator base's admission hands y's words on: `below_y`,
+        # `_frozen_labels`). One compare for a host y
+        # A PIPELINE AND A FROZEN ESTIMATOR TOO (lane w1090h): their labels are coded where they lie as a leaf's are. Where
+        # y holds a class that the frozen classifier at the base's end never saw, `_frozen_labels` writes every row's code
+        # as its place among the classes of both, and where it holds the label -1 of an estimator that reads it as no label
+        # `_candidates_semi` writes -1 for its rows: each through a table of a few words, by one launch on codes in a slot
+        # (lane w1090i, `MetaAdmitFit.codes_there`; y came home for both). What still reads the ROWS of such a base's y in
+        # this admission is a search or a cross-validating selector the base carries, whose own admission is handed y's
+        # words (`_candidate_renew_last`, which brings them home then, once). Before, a classifier search over any
+        # meta-estimator brought its labels home here
+        if member_is_handoff(y) and classes == MEMBER_CLASSES_LABELS:
+            var there = False
+            if len(record.nested_index) == 1 and y.cols == 1:
+                ref base = schema_estimator_ref(record.nested_index[0])[]
+                there = (base.family != MEMBER_FAMILY_ENSEMBLE or base.kind == META_PIPE_CLASSIFIER
+                         or base.kind == META_PIPE_REGRESSOR or base.kind == META_FROZEN)
+            if there:
+                labels = _fit_labels_there(entry[].plan.route, y, e.name, fit)
+            else:
+                y_words = member_handoff_home(entry[].plan.route, y)
+                y_host = MemberMatrix(member_words_view(y_words, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
+                labels = _fit_labels(y_host, classes, e.name, fit)
+        else:
+            labels = _fit_labels(y, classes, e.name, fit)  # (class codes with their count: no word of y is read)
         if len(record.nested_index) == 1:
             ref only = schema_estimator_ref(record.nested_index[0])[]
             if only.family == MEMBER_FAMILY_ENSEMBLE:  # one compare for a leaf
@@ -3524,7 +3586,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     # lane w971a: a self-training or a threshold classifier over a frozen one that this search does read: each candidate's
     # own fit is told where its estimator's classes are among those its y is coded over (`frozen.scored`)
     var told = len(frozen.scored) == 1 and _takes_frozen(ne.kind)
-    var below_y = y  # what a search that is the base is handed
+    var below_y = y_host  # what a search that is the base is handed (a classifier's y in a slot: its words at home)
     var below_classes = classes
     if encoded and len(fit.labels) == 1 and len(frozen.known) == 0 and meta_unlabelled_class(fit.labels[0]) >= 0:
         below_y = MemberMatrix()  # (y's codes: to it -1 is a class like any other)
@@ -3575,7 +3637,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                             # lane w978: a candidate that carries a search has it admitted again for this fit, while
                             # the nested estimators made for its `a__b` keys (`made`) still live
                             _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values,
-                                                  e.name, Int(base_value.integer))
+                                                  e.name, Int(base_value.integer), entry[].plan.route, y_words)
                         if meta_pairwise(ne.name, ne.family, ne.kind, mkeys, mvalues):
                             nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
                     except error:
@@ -3602,7 +3664,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     nested.append(clone^)
                     if carried:
                         _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values, e.name,
-                                              Int(base_value.integer))
+                                              Int(base_value.integer), entry[].plan.route, y_words)
                     if meta_pairwise(ne.name, ne.family, ne.kind, base_keys, base_values):
                         nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
                 else:
@@ -3681,10 +3743,14 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             var one = nested[src].carried(slot_of[c] >= 0)
             # (audit w1069a: the capability bits from 2^48 up stand where a refusal's word does and would be read as one)
             # (but whether it reads a CSR, or documents, lane w1095: SEARCH_LAID, which no word reaches)
-            var laid = search_laid_bit(one.mask)
-            one.mask = (one.mask & (((1 << SEARCH_REFUSED_SHIFT) - 1) | SEARCH_PAIRWISE)) | laid
-            if slot_of[c] < 0:
-                one.mask |= (refused_word[c] + 1) << SEARCH_REFUSED_SHIFT
+            # (audit w1090g: an admitted candidate's two hand-off bits of a fit, y and the weights, are kept as the search's
+            # own two, above the refusal words: `msel_candidate_mask`. The search answers its own MEMBER_DEVICE_Y_FIT from
+            # them, with no state made to ask: ensemble/ensemble_member.mojo `_search_y_lent`)
+            if slot_of[c] < 0 and refused_word[c] + 1 > SEARCH_REFUSED_WORDS:
+                raise Error("ValueError: mojolearn: " + e.name + " with a numeric error_score keeps the words of a candidate "
+                            + "it refuses beside the labels' words, " + String(SEARCH_REFUSED_WORDS) + " at most, and this "
+                            + "fit holds " + String(refused_word[c] + 1) + ": pass error_score='raise' to read the refusal")
+            one.mask = msel_candidate_mask(one.mask, refused_word[c] if slot_of[c] < 0 else -1)
             slots.append(one^)
         for u in range(len(nested)):  # small-loop(the admitted clones: their entries are the slots' now)
             nested[u].owned = List[Int]()
@@ -3790,6 +3856,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             record.role = member_state_find_held(Int(base_value.integer))[].record.role
         except:
             pass  # (freed and held by nobody: the class's)
+    _ = len(y_words)  # (a y in a slot brought home: read through `y_host` and `below_y` by the admissions above)
     return fit^
 
 
@@ -3843,10 +3910,24 @@ def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settin
         if joined:
             for j in range(len(labels.joined)):  # small-loop(the outputs' str label words, at split.row_words)
                 label_words.append(labels.joined[j])
-        if scoring.cluster_entry or len(label_words) > 0:
-            meta_plan_search_labels(handle, entries.cluster if scoring.cluster_entry else entry_ref_unresolved(),
+        # (audit w1090g) THE CLUSTER ENTRY GOES WITH THE METRIC ROUTE, whatever the scorers. The RUN leaves a member's
+        # answers on the device, and reads a y lent from a slot there, only where it holds both
+        # (model_selection/msel_search_run.mojo `scored_there`: the default-option kernels and the class's own R^2 are
+        # this entry's device-input forms), and the search answers MEMBER_DEVICE_Y_FIT by the same two
+        # (ensemble/ensemble_member.mojo `_search_y_stays`). It was set for a label-pair scorer alone, so a search scored
+        # by accuracy or by a regression scorer brought every answer and its y home, and answered by whether another
+        # scorer stood beside. `entries` holds it already (`meta_route_entries`): nothing is resolved here that was not.
+        # BITS: the default 'roc_auc' scorer of a search now always runs roc_auc_score's own body
+        # (metrics/msel_scorer_run.mojo `_binary_area`), which it ran before only beside a label-pair scorer
+        # (and for scoring None over regressors, whose own score is the class's R^2: with y lent from a slot the RUN
+        # scores them by that row on the device, `own_there_score`; with a host y the route is held and not read)
+        var scored = (len(scoring.codes) > 0
+                      or (len(settings.names) == 0 and (classifier or scoring.own_score == _OWN_R2)))
+        if scored or scoring.cluster_entry or len(label_words) > 0:
+            meta_plan_search_labels(handle,
+                                    entries.cluster if scored or scoring.cluster_entry else entry_ref_unresolved(),
                                     label_words^)
-        if len(scoring.codes) > 0 or (classifier and len(settings.names) == 0):
+        if scored:
             meta_plan_metric(handle, entries.metric)
         if len(scoring.codes) > 0:
             var kernels = List[EntryRef](capacity=len(slots))

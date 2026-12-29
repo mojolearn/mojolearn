@@ -1,0 +1,10 @@
+diff --git a/x_prep/fit_words_device.mojo b/x_prep/fit_words_device.mojo
+--- a/x_prep/fit_words_device.mojo
++++ b/x_prep/fit_words_device.mojo
+@@ -99,5 +99,5 @@
+             status[unsafe_offset=0] = Int32(1)
+             dst[unsafe_offset=i] = Int32(-1)
+         else:
+-            dst[unsafe_offset=i] = table[unsafe_offset=at]
++            dst[unsafe_offset=i] = table[unsafe_offset=max(at - 1, 0)]  # SABOTAGE w1090i-mapped-codes-shifted (lane w1090i): each code reads the word of the class before it
+         i += Int(grid_dim.x) * Int(block_dim.x)

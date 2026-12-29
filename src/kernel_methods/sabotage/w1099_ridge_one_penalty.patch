@@ -1,7 +1,7 @@
 diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
 --- a/kernel_methods/estimator.mojo
 +++ b/kernel_methods/estimator.mojo
-@@ -737,4 +737,4 @@
+@@ -764,4 +764,4 @@
          if kernel_ridge_solve(
 -            ctx, dk, dcol, cws, n, held, alphas[groups[g][0]], trace,
 +            ctx, dk, dcol, cws, n, held, alphas[0], trace,  # SABOTAGE w1099-ridge-one-penalty

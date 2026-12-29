@@ -24,6 +24,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
+from core.fold_x_device import fold_x_fill
 from core.soft_f64 import sf64_div
 from xtrees.glue_device import widen_f32_word
 from xtrees.ops_device import _ctx
@@ -238,7 +239,11 @@ def exact_sum_device(
     var ctx = _ctx()
     var nb = _es_blocks(n)
     var d_x = ctx.enqueue_create_buffer[DType.uint32](max(1, n))
-    if n > 0:
+    if n > 0 and Int(x) < 0:  # (lane w1090d) a fit's y in a slot: its words, device to device
+        var values = d_x.create_sub_buffer[DType.float32](0, n)
+        fold_x_fill(ctx, values, Int(x), n)
+        _ = values^
+    elif n > 0:
         ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.unsafe_bitcast[UInt32]())
     var d_part = ctx.enqueue_create_buffer[DType.int64](nb * ES_LIMBS)
     var d_flags = ctx.enqueue_create_buffer[DType.int32](ES_FLAGS)
