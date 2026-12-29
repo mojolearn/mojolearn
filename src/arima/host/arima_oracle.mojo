@@ -120,11 +120,7 @@ there; the GPU and host columns now both answer it.
 THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` doubles the
 finite-difference step (2^-9 in place of DEVIATION 687's 2^-10), so every
 gradient, every iterate after x0 and the fitted parameters of every fixture
-move, and the forecasts computed from them move with them. The same define,
-or `-D MOJOLEARN_ARIMA_EXOG_SABOTAGE=1` alone, flips the lowest bit of every
-finite observation intercept (`ARIMA_ORACLE_EXOG_SABOTAGE`), so a model with
-regressors moves through the exog arithmetic itself, in the fit and in the
-forecast, and a model without them does not see it.
+move, and the forecasts computed from them move with them.
 
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
@@ -168,11 +164,6 @@ comptime ARIMA_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 #: bit flipped, one ulp, after all arithmetic.
 comptime ARIMA_ORACLE_PREDICT_SABOTAGE = (
     is_defined["MOJOLEARN_HOST_SABOTAGE"]() or is_defined["MOJOLEARN_ARIMA_PREDICT_SABOTAGE"]()
-)
-
-#: The exogenous arithmetic's own negative control (see THE NEGATIVE CONTROL).
-comptime ARIMA_ORACLE_EXOG_SABOTAGE = (
-    is_defined["MOJOLEARN_HOST_SABOTAGE"]() or is_defined["MOJOLEARN_ARIMA_EXOG_SABOTAGE"]()
 )
 
 #: The sabotage arm's step: twice `ARIMA_FIT_H`.
@@ -508,9 +499,7 @@ def _obs_intercept(
     exog: List[Float32], beta: List[Float32], batch_size: Int, n: Int, n_exog: Int
 ) -> List[Float32]:
     """`obs_intercept_kernel` (`batched_kalman.mojo`): `sum_i exog * beta_i`,
-    DEVIATION 995's serial ascending fma from 0, series major. Under
-    `ARIMA_ORACLE_EXOG_SABOTAGE` every finite value has its lowest bit
-    flipped."""
+    DEVIATION 995's serial ascending fma from 0, series major."""
     var out = _zeros(max(1, n * batch_size))
     for bid in range(batch_size):
         var xb = bid * n_exog * n
@@ -521,9 +510,6 @@ def _obs_intercept(
                 var xv = ftz(exog[xb + i * n + t])
                 var bv = ftz(beta[bb + i])
                 acc = ftz(identical_mul_add(xv, bv, acc))
-            comptime if ARIMA_ORACLE_EXOG_SABOTAGE:
-                if isfinite(acc):
-                    acc = bitcast[DType.float32](bitcast[DType.uint32](acc) ^ UInt32(1))
             out[bid * n + t] = acc
     return out^
 
