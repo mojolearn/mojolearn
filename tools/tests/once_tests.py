@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 #: verdict's, case list's or record's name, or by INSTALL_PROGRAM=cross_language, is found
 AUTOMATIC = ("tools/release_capi.py", "tools/release_changed.py", "tools/release_core_columns.py", "tools/release_tool",
              "tools/gha_release_box.sh", ".github/workflows", "src/core/schema/verify_lanes.d", "src/core/core_verify.mojo",
-             "tools/ops/core_verify_column.sh", "tools/ops/check_tiers.py", "tools/ops/capi_gpu_gate_job.sh",
+             "tools/ops/core_verify_column.sh", "tools/ops/patched_tree.sh", "tools/ops/check_tiers.py", "tools/ops/capi_gpu_gate_job.sh",
              "tools/ops/cpu_box_checks_job.sh", "tools/ops/native_checks_gpu_job.sh", "tools/ops/merge_checks.sh",
              "tools/ops/stage.py", "tools/hooks", "pixi.toml", "tools/ops/capi_release_build_job.sh")
 

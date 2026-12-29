@@ -13,6 +13,8 @@ functions below are algos_lane_check.py's native-fault part, moved).
 
     python3 tools/ops/native_fault_runner.py [--checks FILE ...] [--column cpu|gpu] [--rows TEXT] [--jobs N] [--out DIR]
                                              [--lib-dir DIR] [--whole-core] [--build-gib G]
+    python3 tools/ops/native_fault_runner.py --arms A,B --print-patches        (one library with several arms' patches:
+    python3 tools/ops/native_fault_runner.py --arms A,B --lib-dir CLEAN --faulted-lib-dir DIR --out DIR   `judge_library`)
 
 THE ONE FAULT RUNNER (lane w520-c1, 2026-12-20: C5 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md). Every
 fault arm of the repository is run here, on the column given: the `.checks` rows above (a native check driver that must
@@ -237,66 +239,47 @@ def lane_arms(table, column, text_filter="", mapping=None):
 
 # THE ONE DEFINITION OF ARMED (audit w644a, 2026-12-23; docs/plans/FAULT_COVERAGE_MAP_2026-12-21.md "Coverage on
 # 2026-12-23" and docs/plans/fault_coverage_remaining_2026-12-23.tsv count with it). A verify test is ARMED when a fault
-# arm this runner runs must move it: (1) every test an arm of coverage_sabotage.tsv names (`arm_rows`, `core_lanes_of`:
-# its digest must move or be refused), and (2) every test of the VERIFY-TEST DRIVER's runs that a `.checks` row on that
-# driver names in the comment lines above it: the driver (capi/tests/verify_lane_faults.mojo) runs named verify tests
-# and requires each MATCHED against its recorded reference, so its row's patch is a verify arm of the tests it moves (the
-# lane w644 count left these rows out: 28 of its 199 names were armed by them). A `.checks` row on any other driver is a
+# arm this runner runs must move it: every test an arm of coverage_sabotage.tsv names (`arm_rows`, `core_lanes_of`: its
+# digest must move or be refused). Every verify arm is a row of that one table (lane w1084c). A `.checks` row is a
 # native-check arm (it fails a check program, not a verify test) and arms no verify test.
-VERIFY_TEST_DRIVER = "capi/tests/verify_lane_faults.mojo"
-_WORD = re.compile(r"[^\s,;:()'\"`]+")
-
-
-def driver_test_names(source):
-    """The verify test names the verify-test driver's SOURCE runs: every quoted word (no space) of its code lines
-    (`_matched(String("<test>"))` and its name lists), comment lines left out. A superset is harmless: a name counts
-    only when a row's comment also names it (`driver_row_tests`)."""
-    out = set()
-    for line in source.splitlines():
-        if line.lstrip().startswith("#"):
-            continue
-        out.update(w for w in re.findall(r'"([^"\s]+)"', line))
-    return out
-
-
-def driver_rows(text, driver=VERIFY_TEST_DRIVER):
-    """[(line number, patch, [the comment lines above it])] of a `.checks` text's rows whose driver is DRIVER: the
-    comment lines since the last blank line or the last row that came before them (rows written one after another
-    under one comment share it)."""
-    rows, notes, after_row = [], [], False
-    for n, line in enumerate(text.splitlines(), 1):
-        if line.startswith("#"):
-            if after_row:
-                notes, after_row = [], False
-            notes.append(line)
-            continue
-        if not line.strip():
-            notes, after_row = [], False
-            continue
-        cols = line.split("\t")
-        if len(cols) >= 2 and cols[0].strip() == driver:
-            rows.append((n, cols[1].split("#", 1)[0].strip(), list(notes)))
-        after_row = True
-    return rows
-
-
-def driver_row_tests(notes, names):
-    """The tests of NAMES (`driver_test_names`) that a driver row's comment lines NOTES name, as a whole word."""
-    words = {w.rstrip(".") for line in notes for w in _WORD.findall(line)}
-    return sorted(words & set(names))
-
-
-def armed_tests(table_text, mapping, checks_texts, driver_source):
+def armed_tests(table_text, mapping):
     """THE ONE DEFINITION OF ARMED (the note above): the set of verify tests a fault arm must move, from the arm
-    table's text, the old-lane map, the `.checks` texts and the verify-test driver's source."""
+    table's text and the old-lane map."""
     armed = set()
     for _n, _arm, _patch, _side, lanes in arm_rows(table_text):
         armed.update(core_lanes_of(lanes, mapping))
-    names = driver_test_names(driver_source)
-    for text in checks_texts:
-        for _n, _patch, notes in driver_rows(text):
-            armed.update(driver_row_tests(notes, names))
     return armed
+
+
+def named_arms(names, column, table=ARM_TABLE, mapping=None):
+    """[(arm, patch, verify lanes)] of the arm table's rows NAMES on `column`, in the order of NAMES; a name with no row,
+    no verify lane or another side is refused in words (an arm left out would be a fault nobody looked for)."""
+    have = {row[0]: row for row in lane_arms(table, column, mapping=mapping)[0]}
+    lost = [n for n in names if n not in have]
+    if lost or not names:
+        raise Fail(f"no {column} arm with a verify lane of this name in {Path(table).name}: {', '.join(lost) or '(none named)'}")
+    return [have[n] for n in names]
+
+
+def document_cells(doc):
+    """{lane: (outcome, digest, answer)} of a verify evidence document, or None when the run wrote none."""
+    if not Path(doc).is_file():
+        return None
+    cells = json.loads(Path(doc).read_text()).get("cells") or []
+    return {c.get("lane"): (str(c.get("outcome", "")).upper(), c.get("digest"), str(c.get("answer", "")).upper())
+            for c in cells}
+
+
+def kept_lanes(lanes, got, clean):
+    """The lanes of LANES the fault did not move: GOT's digest is CLEAN's, and GOT is neither refused nor judged WRONG
+    where CLEAN was not. (lane w654b) A refusal or a WRONG answer the clean build already gave is nothing the patch did:
+    such a lane is caught only by a moved digest (an arm on lane w654's first halving lanes, whose attribute read is
+    refused on every build, read CAUGHT before)."""
+    none = ("", None)
+    return [lane for lane in lanes
+            if (got.get(lane, none)[0] != "REFUSED" or clean.get(lane, none)[0] == "REFUSED")
+            and (got.get(lane, none)[2:3] != ("WRONG",) or clean.get(lane, none)[2:3] == ("WRONG",))
+            and got.get(lane, none)[1] == clean.get(lane, none)[1]]
 
 
 #: THE ONE VERDICT of every fault arm, a row or a verify-lane arm: what the check it aims at did under the fault.
@@ -603,11 +586,7 @@ class Worker:
         self.sh(f"env PYTHONPATH=python_capi MOJOLEARN_LIB_DIR=build/capi MOJOLEARN_LIB_NAME={name} "
                 f"python3 -m mojolearn_capi verify --lanes {shlex.quote(','.join(lanes))} "
                 f"--json-out {shlex.quote(str(doc))}", log)
-        if not doc.is_file():
-            return None
-        cells = json.loads(doc.read_text()).get("cells") or []
-        return {c.get("lane"): (str(c.get("outcome", "")).upper(), c.get("digest"), str(c.get("answer", "")).upper())
-                for c in cells}
+        return document_cells(doc)
 
     def arm(self, arm, patch, lanes, clean):
         """One verify-lane arm's verdict against the clean digests `clean`: every lane MOVED (digest differs), REFUSED
@@ -623,13 +602,7 @@ class Worker:
             self.reverse(patch, log)
         if got is None:
             return VERDICT["BROKEN"], "the patched library or its verify did not run"
-        # (lane w654b) a refusal or a WRONG answer the clean build already gave is nothing the patch did: such a lane
-        # is caught only by a moved digest (an arm on lane w654's first halving lanes, whose attribute read is refused on
-        # every build, read CAUGHT before)
-        kept = [lane for lane in lanes
-                if (got.get(lane, ("", None))[0] != "REFUSED" or clean.get(lane, ("", None))[0] == "REFUSED")
-                and (got.get(lane, ("", None))[2:3] != ("WRONG",) or clean.get(lane, ("", None))[2:3] == ("WRONG",))
-                and got.get(lane, ("", None))[1] == clean.get(lane, ("", None))[1]]
+        kept = kept_lanes(lanes, got, clean)
         return VERDICT["PASS" if kept else "FAIL"], (f"kept the clean digest: {','.join(kept)}" if kept
                                                       else "every lane moved")
 
@@ -709,6 +682,41 @@ def run_arms(arms, column, jobs, build_gib, out, head, verdicts):
     return True
 
 
+def judge_library(arms, column, clean_dir, faulted_dir, out):
+    """One library built with the patches of every arm of ARMS [(arm, patch, lanes)] at once (FAULTED_DIR) held to the
+    clean one (CLEAN_DIR): verify runs the arms' lanes on both, the two processes side by side (each spreads its lanes over
+    the cores itself), and every lane must have moved (`kept_lanes`). It shows that the faulted sources reached the
+    library and that verify sees them; it does not prove an arm alone, since a lane may move by another arm's patch (the
+    default run builds one library an arm). Exit code: 0 every arm CAUGHT, 1 otherwise."""
+    name = re.sub(r"^lib|\.(so|dylib)$", "", library_names(column)[1])
+    lanes = ",".join(sorted({lane for _a, _p, names in arms for lane in names}))
+
+    def cells(side):
+        tag, lib = side
+        doc, log = Path(out) / f"{tag}.json", Path(out) / f"{tag}.log"
+        env = dict(os.environ, PYTHONPATH=str(ROOT / "python_capi"), MOJOLEARN_LIB_DIR=str(Path(lib).resolve()),
+                   MOJOLEARN_LIB_NAME=name)
+        with open(log, "w") as fh:
+            subprocess.run([sys.executable, "-m", "mojolearn_capi", "verify", "--lanes", lanes, "--json-out", str(doc)],
+                           cwd=ROOT, env=env, stdout=fh, stderr=subprocess.STDOUT)
+        return document_cells(doc)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        clean, got = pool.map(cells, (("clean", clean_dir), ("faulted", faulted_dir)))
+    caught = 0
+    for arm, patch, names in arms:
+        if clean is None or got is None:
+            verdict, why = VERDICT["BROKEN"], f"the {'clean' if clean is None else 'faulted'} library's verify wrote no document"
+        else:
+            kept = kept_lanes(names, got, clean)
+            verdict = VERDICT["PASS" if kept else "FAIL"]
+            why = f"kept the clean digest: {','.join(kept)}" if kept else "every lane moved"
+        caught += verdict == "CAUGHT"
+        print(f"FAULT {verdict} {','.join(names)} {patch} ({arm}: {why}; {out}/faulted.log)", flush=True)
+    print(f"RESULT: {'PASS' if caught == len(arms) else 'FAIL'} ({caught} of {len(arms)} caught in one library)", flush=True)
+    return 0 if caught == len(arms) else 1
+
+
 def run(listings, column, rows_filter, jobs, out, lib_dir=None, whole_core=False, build_gib=48.0):
     """Every row and verify-lane arm of `listings` on `column` (a `.tsv` is the verify-lane arm table)."""
     rows, arms, no_lane = [], [], []
@@ -765,7 +773,30 @@ def main(argv=None):
                     help="every driver against src/, run alone (the old form, kept until the front form is measured)")
     ap.add_argument("--build-gib", type=float, default=float(os.environ.get("CORE_BUILD_GIB", "48")),
                     help="a whole C library build's memory, GiB: the verify-lane arms' worker count (default 48)")
+    ap.add_argument("--arms", default="", metavar="NAMES",
+                    help="a comma list of verify-lane arms by name, for one library that holds them all: with "
+                         "--print-patches or --faulted-lib-dir")
+    ap.add_argument("--print-patches", action="store_true",
+                    help="print the patches of --arms, repository-relative, one a line, and run nothing")
+    ap.add_argument("--faulted-lib-dir", default="", metavar="DIR",
+                    help="the library built with every patch of --arms: run the arms' verify lanes on it and on the clean "
+                         "library in --lib-dir, and require every lane to move (tools/runpod_cpu_leg.sh --sabotage-build)")
     a = ap.parse_args(argv)
+    if bool(a.arms) != (a.print_patches != bool(a.faulted_lib_dir)):
+        ap.error("--arms goes with one of --print-patches and --faulted-lib-dir, and they with it")
+    if a.arms:
+        try:
+            arms = named_arms([x for x in a.arms.split(",") if x], a.column)
+            if a.print_patches:
+                print("\n".join(dict.fromkeys("src/" + patch for _arm, patch, _lanes in arms)))
+                return 0
+            if not a.lib_dir or not a.out:
+                ap.error("--faulted-lib-dir needs --lib-dir (the clean library) and --out")
+            Path(a.out).mkdir(parents=True, exist_ok=True)
+            return judge_library(arms, a.column, a.lib_dir, a.faulted_lib_dir, a.out)
+        except Fail as e:
+            print(f"native_fault_runner: {e}", file=sys.stderr)
+            return 2
     listings = [Path(x) for x in a.checks] or (sorted(p for p in LISTINGS.glob("*.checks") if p.name != APPLE_ONLY)
                                                + [ARM_TABLE])
     out = Path(a.out or Path.home() / "mojolearn-evidence" / "faults" / time.strftime("%Y%m%dT%H%M%S"))

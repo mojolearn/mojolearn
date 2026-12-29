@@ -25,12 +25,18 @@
 #                        into build/capi-arms/host; the command gets MOJOLEARN_LIB_DIR /
 #                        MOJOLEARN_LIB_NAME of it. (The old per-family host bindings,
 #                        bindings/build_<family>_host.sh, went with the old package.)
-#   --sabotage-build host the same library built with --sabotage-defines into
-#                        build/capi-arms/sabotage (the negative control); the
-#                        command gets its directory as MOJOLEARN_SABOTAGE_LIB_DIR.
-#                        Both arms build side by side when the pod's memory admits.
-#   --sabotage-defines S comma list of NAME[=VALUE] (a "-D NAME" form is accepted);
-#                        default MOJOLEARN_HOST_SABOTAGE=1
+#   --sabotage-build host THE NEGATIVE CONTROL (with --build host): the same library
+#                        built from a scratch copy of the tree with the host fault
+#                        patches of --sabotage-arms applied (tools/ops/patched_tree.sh)
+#                        into build/capi-arms/sabotage. Before the command, the
+#                        arms' verify tests run on both libraries and every one must
+#                        differ (tools/ops/native_fault_runner.py --faulted-lib-dir;
+#                        $LEG_OUT/faulted.log, faulted.exit); one that does not FAILS
+#                        the leg. The command gets the library's directory as
+#                        MOJOLEARN_SABOTAGE_LIB_DIR. Both build side by side when the
+#                        pod's memory admits.
+#   --sabotage-arms A,B  CPU arms of tools/identity_lanes/coverage_sabotage.tsv, no two
+#                        changing one file (default: one or more a family, below)
 #   --envs a,b           pixi environments installed (default: default)
 #   --vcpu N             vCPUs (default 8)       --flavors cpu3c,cpu5c
 #   --lease MIN          on-pod self-delete after MIN minutes (default 60)
@@ -86,7 +92,18 @@ case "$SSH_CONNECT_TIMEOUT" in ''|*[!0-9]*) echo "SSH connect timeout must be an
 SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=$SSH_CONNECT_TIMEOUT -o ServerAliveInterval=30 -o BatchMode=yes"
 
 LANE=""; CMD=""; CMD_FILE=""; WORKTREE=""; INCLUDES=""; BUILD=""; SAB_BUILD=""
-SAB_DEFINES="MOJOLEARN_HOST_SABOTAGE=1"; ENVS="default"; VCPU=8; FLAVORS="cpu3c,cpu5c"
+# one or more host arms a family, each in a file of its own family: a patch of a shared kernel (gemm, cholesky, the
+# common numerics) would move every family's tests and hide a family patch that did not reach the library
+SAB_ARMS="w1084e-smo-oracle-host,w1084e-kmeans-accumulate-host,w1084e-dbscan-host-label,\
+w1084e-hdbscan-core-slot-early-host,w1084e-kl-host-first-term,w1084e-knn-host-tie-high,\
+w1084e-spectral-predict-host,w1084e-xn-host-first-value,w1084e-ivf-host-extend,w1084e-rf-oracle-draws-host,\
+w1084e-qn-host-dot,w1032-subnormal-weight-kept,coverage-c-umap-graph-knn-sigmas-are-rhos,coverage-csgraph-mst-order,\
+w643-cd-positive-floor-host,coverage-gbdt-host_ordered_permutation,w520-leaf-moments-et-cpu,w688-iforest-c2-dropped,\
+w1084c-regression-rows-host,w1084c-pca-host-folds,w1084-kde-host-extra-unit,w1084-laplacian-host-descending,\
+w1084-scaler-fit-host,w1084-fft-first-word-negated-cpu,w1084d-arima-exog-bit-host,w1084d-hw-predict-bit-host,\
+w1084d-statespace-first-word-host,w1084d-signal-first-word-host,w1084d-byte-host-fold-descending,\
+w1084d-accumulate-first-zero-host"
+ENVS="default"; VCPU=8; FLAVORS="cpu3c,cpu5c"
 LEASE=60; JOBS=auto; IMAGE="runpod/base:1.3.1-ubuntu2204"; DISK=40; OUT=""; ENVCACHE=0
 STAGE_KEYS=""
 MAX_PODS=${MOJOLEARN_RUNPOD_CPU_MAX_PODS:-8}; RENT=0
@@ -154,7 +171,7 @@ while [ $# -gt 0 ]; do
 ${1:-}" ;;
         --build) shift; BUILD="${1:-}" ;;
         --sabotage-build) shift; SAB_BUILD="${1:-}" ;;
-        --sabotage-defines) shift; SAB_DEFINES="${1:-}" ;;
+        --sabotage-arms) shift; SAB_ARMS="${1:-}" ;;
         --envs) shift; ENVS="${1:-}" ;;
         --vcpu) shift; VCPU="${1:-}" ;;
         --flavors) shift; FLAVORS="${1:-}" ;;
@@ -168,7 +185,7 @@ ${1:-}" ;;
         --max-pods) shift; MAX_PODS="${1:-}" ;;
         --stage) shift; STAGE_KEYS="${1:-}" ;;
         --rent) RENT=1 ;;
-        -h|--help) sed -n '2,65p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,71p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "unknown argument '$1' (see --help)" ;;
     esac
     shift
@@ -200,10 +217,11 @@ for _f in $(printf '%s' "$BUILD,$SAB_BUILD" | tr , ' '); do
     # the old per-family host bindings went with the old package: the CPU column is one core C library
     [ "$_f" = host ] || die "--build / --sabotage-build take 'host' (the CPU column's core C library), not '$_f': the per-family host bindings are gone"
 done
-# "-D NAME[=V] -D ..." (the old form) -> "NAME[=V],..." (tools/ops/capi_arms.sh)
-SAB_DEFINES=$(printf '%s' "$SAB_DEFINES" | tr ' ' '\n' | grep -v '^-D$' | grep . | paste -sd, -)
-printf '%s' "$SAB_DEFINES" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.-]+)?(,[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.-]+)?)*$' \
-    || die "--sabotage-defines '$SAB_DEFINES' is not a comma list of NAME[=VALUE]"
+[ -z "$SAB_BUILD" ] || [ -n "$BUILD" ] || die "--sabotage-build host needs --build host: the check holds the faulted library to the clean one"
+if [ -n "$SAB_BUILD" ]; then   # a name that is no arm of the table is refused here, before anything is rented
+    python3 "$WORKTREE/tools/ops/native_fault_runner.py" --arms "$SAB_ARMS" --print-patches > /dev/null \
+        || die "--sabotage-arms '$SAB_ARMS' is not a comma list of CPU arms of tools/identity_lanes/coverage_sabotage.tsv"
+fi
 [ -z "$BUILD$SAB_BUILD" ] || [ -f "$WORKTREE/tools/ops/capi_arms.sh" ] || die "no tools/ops/capi_arms.sh in $WORKTREE"
 COMMIT=$(git -C "$WORKTREE" rev-parse HEAD) || die "cannot read HEAD of $WORKTREE"
 DIRTY=$(git -C "$WORKTREE" status --porcelain --untracked-files=no | wc -l | tr -d ' ')
@@ -367,13 +385,23 @@ fi
 echo "build units at once: $UNITS, compiler threads per unit: ${MOJOLEARN_COMPILE_JOBS:-1}" | tee -a "$OUT/build_units.txt"
 # THE CPU COLUMN'S CORE C LIBRARY (lane old-python-core r3 S, 2026-12-08; the per-family host bindings and their R2
 # binding cache went with the old package): --build host and --sabotage-build host are two arms of ONE
-# tools/ops/capi_arms.sh call (tools/ops/capi_build.sh --target host, its --define and --out-dir per arm), side by
+# tools/ops/capi_arms.sh call (tools/ops/capi_build.sh --target host, its --out-dir per arm), side by
 # side when the pod's memory admits them (tools/ops/box_mem_sched.sh; a full library peaked at 93 GiB), else one after
-# the other. The command gets the production arm as MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME and the sabotage arm's
+# the other. The sabotage arm's sources are a copy of this tree with the fault patches applied (the product holds no
+# fault define). The command gets the production arm as MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME and the sabotage arm's
 # directory as MOJOLEARN_SABOTAGE_LIB_DIR.
 ARMS=()
 [ -z "@BUILD@" ] || ARMS+=(host)
-[ -z "@SABBUILD@" ] || ARMS+=("sabotage=@SABDEFINES@")
+if [ -n "@SABBUILD@" ]; then
+    . tools/ops/patched_tree.sh
+    # the patch paths hold no blank: split into words on purpose
+    # shellcheck disable=SC2086
+    { patches=$("$PY" tools/ops/native_fault_runner.py --arms "@SABARMS@" --print-patches) \
+        && patched_tree_make "$R" "$R/build/faulted-tree" $patches; } > "$OUT/faulted_tree.log" 2>&1
+    rc=$?
+    printf 'build\tfaulted-tree\t%s\t-\n' "$rc" >> "$OUT/status.tsv"
+    [ "$rc" != 0 ] || ARMS+=(--tree "sabotage=$R/build/faulted-tree" sabotage)
+fi
 if [ ${#ARMS[@]} -gt 0 ]; then
     t=$(date +%s)
     env MOJOLEARN_SCHED_HOME="$R/build/.sched" bash tools/ops/capi_arms.sh --target host --mode identical \
@@ -387,6 +415,21 @@ fi
 [ -f "$R/build/capi-arms/sabotage/arm.env" ] && export MOJOLEARN_SABOTAGE_LIB_DIR="$R/build/capi-arms/sabotage"
 sha256sum "$R"/build/capi-arms/*/libmojolearn_core.so > "$OUT/so_sha256.txt" 2>/dev/null
 ph build_end
+
+# THE NEGATIVE CONTROL'S VERDICT (--sabotage-build): the arms' verify tests on both libraries, every one must differ. A
+# library that did not build, or the same library twice, is a failure, never a pass.
+if [ -n "@SABBUILD@" ]; then
+    ph fault_start
+    if [ -f "$R/build/capi-arms/host/arm.env" ] && [ -f "$R/build/capi-arms/sabotage/arm.env" ]; then
+        "$PY" tools/ops/native_fault_runner.py --arms "@SABARMS@" --lib-dir "$R/build/capi-arms/host" \
+            --faulted-lib-dir "$R/build/capi-arms/sabotage" --out "$OUT/faulted" > "$OUT/faulted.log" 2>&1
+        echo $? > "$OUT/faulted.exit"
+    else
+        echo "the clean or the faulted library did not build: faulted_tree.log, build_capi_arms.log" > "$OUT/faulted.log"
+        echo 2 > "$OUT/faulted.exit"
+    fi
+    ph fault_end
+fi
 
 # (The host math library step, libMojolearnMath.so built by bindings/portable_math/stage.py for the old package's
 # import, went with the old package, lane old-python-core r3 DEL 2026-12-08: the command loads the core C library
@@ -433,12 +476,12 @@ ph upload_end
 touch "$OUT/DONE"
 BOX_EOF
     # A '|' or '&' in a substituted value would break sed; refuse rather than mangle.
-    for _v in "$SAB_DEFINES" "$ENVS" "$BUILD" "$SAB_BUILD"; do
+    for _v in "$SAB_ARMS" "$ENVS" "$BUILD" "$SAB_BUILD"; do
         case "$_v" in *'|'*|*'&'*|*'\'*) die "a value contains | & or backslash: $_v" ;; esac
     done
     sed -e "s|@BOXREPO@|$BOX_REPO|g" -e "s|@PIXIVER@|$PIXI_VERSION|g" -e "s|@ENVCACHE@|$ENVCACHE|g" \
         -e "s|@ENVS@|$ENVS|g" -e "s|@JOBS@|$JOBS|g" -e "s|@BUILD@|$BUILD|g" \
-        -e "s|@SABBUILD@|$SAB_BUILD|g" -e "s|@SABDEFINES@|$SAB_DEFINES|g" -e "s|@COMMIT@|$COMMIT|g" \
+        -e "s|@SABBUILD@|$SAB_BUILD|g" -e "s|@SABARMS@|$SAB_ARMS|g" -e "s|@COMMIT@|$COMMIT|g" \
         "$TMPD/box.sh.in" > "$TMPD/box.sh"
     if grep -n '@[A-Z]*@' "$TMPD/box.sh"; then die "unsubstituted placeholder in the box script"; fi
     [ "$(grep -c "$COMMIT" "$TMPD/box.sh")" -ge 1 ] || die "the commit did not land in the box script"
@@ -473,6 +516,7 @@ span("arm (on-pod watchdog)", ssh, armed)
 span("stage (source + R2 URL maps)", armed, staged)
 span("env (pixi binary + envs)", ph.get("env_start"), ph.get("env_end"))
 span("build (core C library)", ph.get("build_start"), ph.get("build_end"))
+span("negative control (--sabotage-build)", ph.get("fault_start"), ph.get("fault_end"))
 span("run (command)", ph.get("run_start"), ph.get("run_end"))
 span("create to first result (POST to command end)", post, ph.get("run_end"))
 span("cache upload (misses only)", ph.get("upload_start"), ph.get("upload_end"))
@@ -766,5 +810,7 @@ retain_results || die "result retention failed; teardown will retry and refuses 
 T_FETCHED=$(now)
 [ -f "$OUT/remote/leg_out/cache.tsv" ] && sed 's/^/    cache: /' "$OUT/remote/leg_out/cache.tsv"
 _cmd_exit=$(cat "$OUT/remote/leg_out/cmd.exit" 2>/dev/null || echo missing)
-say "command exit: $_cmd_exit   results: $OUT"
-[ "$_cmd_exit" = 0 ]
+_fault_exit=-
+[ -z "$SAB_BUILD" ] || _fault_exit=$(cat "$OUT/remote/leg_out/faulted.exit" 2>/dev/null || echo missing)
+say "command exit: $_cmd_exit   negative control exit: $_fault_exit   results: $OUT"
+[ "$_cmd_exit" = 0 ] && case "$_fault_exit" in -|0) true ;; *) false ;; esac
