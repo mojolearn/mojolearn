@@ -701,8 +701,10 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                     ctx, bootstrap_type, boot_seeds, stats, n_rows, bootstrap_param, boot_mag_part, True, 2,
                 )
                 # the weight plane (a row's weight times its draw) before the search permutes and snaps it: the leaf
-                # estimate's weights, every loss's (lane w1067; it was the Huber loss's alone)
-                ctx.enqueue_copy(dst_buf=drawn, src_buf=stats.create_sub_buffer[DType.float32](0, n_rows))
+                # estimate's weights, every loss's (lane w1067; it was the Huber loss's alone). One copy a stage: its
+                # class trees share the one draw and so the plane (audit w1086b)
+                if k == 0:
+                    ctx.enqueue_copy(dst_buf=drawn, src_buf=stats.create_sub_buffer[DType.float32](0, n_rows))
                 ctx.enqueue_function[deterministic_sum_lanes_kernel[2]](
                     boot_mag_part.unsafe_ptr(), Int32(bootstrap_grid_blocks(n_rows)), mags.unsafe_ptr(),
                     grid_dim=1, block_dim=256,
@@ -841,7 +843,8 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                 # values onto plane k of the scores (and of the held-out scores), then the model's form, `classes`
                 # columns a leaf with the others 0. One plane's adds a tree; the form that held the last class at 0
                 # added classes - 1 planes
-                tree.leaf_values = scaled.copy()
+                var wide = stage_class_leaves(scaled, classes, k)
+                tree.leaf_values = scaled^
                 tree.dim = 1
                 var own_plane = cursor.create_sub_buffer[DType.float32](k * n_rows, n_rows)
                 add_non_symmetric_tree_to_cursor(ctx, layout, tree, cindex, n_rows, own_plane)
@@ -849,7 +852,7 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
                     ref arm = test.value()
                     var held_plane = arm.cursor.create_sub_buffer[DType.float32](k * arm.n_rows, arm.n_rows)
                     add_non_symmetric_tree_to_cursor(ctx, layout, tree, arm.cindex, arm.n_rows, held_plane)
-                tree.leaf_values = stage_class_leaves(scaled, classes, k)
+                tree.leaf_values = wide^
                 tree.dim = approx_dim
             else:
                 tree.leaf_values = scaled^

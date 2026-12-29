@@ -14,9 +14,11 @@ calcer: `gbdt/methods/pointwise_scores_calcer.mojo` `stage_level_draws`.)
 STAGING. A tree's draws are known before its first level: the key of a
 level's draw is the fit's seed, the tree and the level. `stage_tree` draws
 every level of the tree on the host and copies the tree's rows to the device
-in ONE copy, then waits for it (the wait is taken at the tree's start, where
-the queue holds at most the tree before's last launches; the host list is the
-call's own). A level's score launch reads its row through `level_rows` at
+in ONE copy, queued in front of the tree's search. No wait is added (audit
+w1086b: it waited here once a tree): the staging is a field, and the search
+drains the queue for its winners and leaf sizes before it returns
+(`run_tree_layout_traced`, `sym.drain`), so the copy has landed before the next
+tree writes the staging again. A level's score launch reads its row through `level_rows` at
 the level's offset, `level x cells` (`run_tree_layout_traced`'s
 `level_draws` instantiation, whose layout is the one staged): no copy, no
 launch and no wait a level.
@@ -45,6 +47,9 @@ struct TLevelDrawWorkspace(Movable):
     var cells: Int
     var cells_cap: Int
     var level_rows: DeviceBuffer[DType.uint8]
+    #: the staging of `level_rows`: kept for the fit, so a tree allocates none
+    #: and the copy reads it past `stage_tree`'s return
+    var rows: List[UInt8]
 
     def __init__(
         out self,
@@ -66,13 +71,15 @@ struct TLevelDrawWorkspace(Movable):
         self.cells = cap
         self.cells_cap = cap
         self.level_rows = ctx.enqueue_create_buffer[DType.uint8](rows * cap)
+        self.rows = List[UInt8](length=rows * cap, fill=UInt8(0))
 
     def stage_tree(
         mut self, ctx: DeviceContext, layout: CompressedIndexLayout
     ) raises:
         """The next tree of the fit: its levels' draws over `layout`'s
         features (the layout its search scores), into the device rows. One
-        host pass over levels x cells, one copy and one wait a tree."""
+        host pass over levels x cells and one copy a tree; the search's own
+        drain settles it (STAGING)."""
         if layout.hist_cells > self.cells_cap:
             raise Error(
                 "rsm below 1: a tree's layout holds more histogram cells"
@@ -87,17 +94,14 @@ struct TLevelDrawWorkspace(Movable):
         self.draw.begin_tree(folds)
         var cells = layout.hist_cells if layout.hist_cells > 0 else 1
         self.cells = cells
-        # every byte of the device rows is written by the copy below (the
-        # bytes past this tree's rows are zeros no launch reads)
-        var rows = List[UInt8](length=self.levels * self.cells_cap, fill=UInt8(0))
+        # (every cell of `layout` is some feature's, so every byte a launch of
+        # this tree reads is written here; the bytes past its rows are the
+        # last wider tree's and no launch reads them)
         for level in range(self.levels):  # driver-loop: over the tree's levels (one draw each)
             self.draw.draw_level(level)
-            self.draw.fill_skip_bytes(first, rows, level * cells)
+            self.draw.fill_skip_bytes(first, self.rows, level * cells)
         var target = self.level_rows.copy()
-        ctx.enqueue_copy(dst_buf=target, src_ptr=rows.unsafe_ptr())
-        ctx.synchronize()
-        # past the wait: the copy read the list by pointer
-        _ = len(rows)
+        ctx.enqueue_copy(dst_buf=target, src_ptr=self.rows.unsafe_ptr())
 
 
 struct TCombinationLevelDraw(Movable):
@@ -152,8 +156,7 @@ struct TCombinationLevelDraw(Movable):
     def begin_tree(mut self):
         """The fit's next tree: the draw's tree counter and the layout's
         fold counts. Once per tree."""
-        var folds = self.cells.copy()
-        self.draw.begin_tree(folds)
+        self.draw.begin_tree(self.cells)
 
     def stage_level(
         mut self,

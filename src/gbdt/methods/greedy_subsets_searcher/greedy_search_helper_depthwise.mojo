@@ -5294,9 +5294,22 @@ def fit_non_symmetric_tree[
                             # the new leaves' rows, before anything scores
                             # them: each left side's (it keeps its parent's
                             # id), then the right sides' one run of fresh ids
-                            for i in range(n_split):  # small-loop(n_split: leaves split this round, at most max_leaves): one row copy a left side
-                                cwi.copy_draw_rows(ctx, to_split[i], 1)
-                            cwi.copy_draw_rows(ctx, leaves_count, n_split)
+                            # (audit w1086b) one copy a RUN of consecutive
+                            # ids, the fresh ids joined to a run that ends at
+                            # them: a level that splits every leaf queues one
+                            # copy, where it queued one a leaf
+                            var run_first = to_split[0]
+                            var run_end = run_first + 1
+                            for i in range(1, n_split):  # small-loop(n_split: leaves split this round, at most max_leaves): the runs of ids
+                                if to_split[i] != run_end:
+                                    cwi.copy_draw_rows(ctx, run_first, run_end - run_first)
+                                    run_first = to_split[i]
+                                    run_end = run_first
+                                run_end += 1
+                            if run_end != leaves_count:
+                                cwi.copy_draw_rows(ctx, run_first, run_end - run_first)
+                                run_first = leaves_count
+                            cwi.copy_draw_rows(ctx, run_first, leaves_count + n_split - run_first)
             # the split bins, the split pair (and, FAST, DEVIATION 1901's
             # winning cells) in one arena copy (ID_UPLOAD_COALESCE)
             var split_slots = List[Int]()

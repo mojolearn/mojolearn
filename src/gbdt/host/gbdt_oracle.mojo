@@ -485,6 +485,7 @@ struct _CeRow(ImplicitlyCopyable, Movable):
     var score: Float32
 
 
+@always_inline
 def _cross_entropy_row(
     target_class: Float32, val: Float32, border: Float32, weight: Float32
 ) -> _CeRow:

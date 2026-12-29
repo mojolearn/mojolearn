@@ -712,7 +712,7 @@ def fit_oblivious_tree_structure_levels_body[
     # a level, keyed by `draw_seed`, the tree `draw_tree` and the level) and
     # the level's score launches read tables that skip the candidates of the
     # others (`ScoresCalcerOnCompressedDataSet.stage_level_draws`: one copy a
-    # policy and one wait a tree; a handle a level). Every statement it adds
+    # policy a tree, no wait; a handle a level). Every statement it adds
     # is under `comptime if level_draws`, so the `False` one is the loop as
     # it was. (lane w1074c) The two instantiations are reached through
     # `fit_oblivious_tree_structure_levels` (`False`) and

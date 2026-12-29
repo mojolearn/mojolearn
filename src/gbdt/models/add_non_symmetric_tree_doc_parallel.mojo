@@ -249,9 +249,10 @@ def compute_non_symmetric_bins_for_model(
         # the nodes' set plane (one length test a tree without one)
         var set_words = List[UInt32](length=slots * SET_SPLIT_WORDS, fill=UInt32(0))
         ns_set_plane_words(structure, 0, set_words)
-        var d_sets = transfer_upload_list[DType.uint32](
-            ctx, set_words, len(set_words), len(set_words)
-        )
+        # queued like the seven planes above (audit w1086b: the upload waited
+        # for itself, a second wait a tree); the drain below settles it
+        var d_sets = ctx.enqueue_create_buffer[DType.uint32](len(set_words))
+        ctx.enqueue_copy(dst_buf=d_sets, src_ptr=set_words.unsafe_ptr())
         ctx.enqueue_function[compute_set_tree_bins_kernel](
             d_off.unsafe_ptr(), d_mask.unsafe_ptr(), d_shift.unsafe_ptr(),
             d_oh.unsafe_ptr(), d_bin.unsafe_ptr(),
