@@ -11,7 +11,6 @@ from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32, copy_f32
 from x_cnn.entry_args import xcnn_adaptive_words, xcnn_addrs, xcnn_need
 from x_cnn.ops import FP, IP, GRAPH_OP_LSTM, graph_op_backward, graph_op_reads_csr
-from x_cnn.sage_lstm import sage_lstm_weights
 
 
 def xcnn_f32(addr: Int) raises -> FP:
@@ -48,7 +47,8 @@ trait XcnnGraphColumn:
         ...
 
     @staticmethod
-    def sage_lstm(x: List[Float32], w: List[Float32], csr: List[Int32], n: Int, d: Int, nnz: Int) raises -> List[Float32]:
+    def sage_lstm(a: List[Int], dev: Int, n: Int, d: Int, nnz: Int, steps: Int) raises:
+        """a = [x, weights, state, out, csr]; bit k of `dev`: a[k] is a device handle (a GPU column alone has any)."""
         ...
 
     @staticmethod
@@ -117,13 +117,22 @@ def gcn_norm_run[C: XcnnGraphColumn](a: List[Int], p: List[Int]) raises -> Int:
     return nnz
 
 
+def xcnn_lstm_steps(p: List[Int]) raises -> Int:
+    """The steps of an LSTM aggregation's parameters [n, F, nnz, kind, steps]."""
+    xcnn_need(p, 5, "graph op")
+    if p[4] < 1:
+        raise Error("x_cnn graph op: the LSTM aggregation takes at least one step")
+    return p[4]
+
+
 def graph_op_run[C: XcnnGraphColumn](a: List[Int], p: List[Int]) raises -> Int:
     """a = [a, b, aux, out, csr]; params = [n, F, nnz, kind]: kind 0 SAGE max
     forward (a = h; aux 2nF written), 1 its backward (a = h, b = g, aux read;
     the TRANSPOSED csr), 2 row L2 normalize forward (a = x; aux n written), 3
     its backward (a = y, b = g, aux read), 4 and 5 SAGE softmax as 0 and 1.
     A kind with no graph passes nnz 0 and a rowptr of zeros. 6 is SAGE's LSTM
-    aggregation (x_cnn/sage_lstm.mojo): b its weights, aux not read."""
+    aggregation (autograd/sage_lstm_run.mojo): b its weights, aux the state
+    it leaves for its backward, and a fifth parameter, its steps."""
     xcnn_addrs(a, 5)
     xcnn_need(p, 4, "graph op")
     var kind = p[3]
@@ -134,8 +143,7 @@ def graph_op_run[C: XcnnGraphColumn](a: List[Int], p: List[Int]) raises -> Int:
     var nnz = p[2]
     var t = C.csr(a[4], n, F, nnz, 0)
     if kind == GRAPH_OP_LSTM:
-        var y = C.sage_lstm(read_f32(a[0], n * F), read_f32(a[1], sage_lstm_weights(F)), t[0], n, F, nnz)
-        copy_f32(y.unsafe_ptr(), f32_ptr(a[3]), n * F)
+        C.sage_lstm(a, 0, n, F, nnz, xcnn_lstm_steps(p))
         return n * F
     var naux = 2 * n * F if graph_op_reads_csr(kind) else n
     var va = read_f32(a[0], n * F)
@@ -225,8 +233,8 @@ def gcn_backward_t_run[C: XcnnGraphColumn](a: List[Int], p: List[Int]) raises ->
 
 
 def sage_backward_t_run[C: XcnnGraphColumn](a: List[Int], p: List[Int]) raises -> Int:
-    """SAGEConv's backward on the tape in one call (the same files): 23 or 33 addresses (autograd/graph_tape.mojo
-    `sage_cfg`); the host form takes 33, params = [n, d, f, nnz, aggr, normalize, root, 0, 0, project]."""
+    """SAGEConv's backward on the tape in one call (the same files): autograd/graph_tape.mojo `sage_cfg`'s addresses and
+    params."""
     xcnn_need(p, 2, "sage backward")
     C.sage_backward(a, p)
     return p[0] * p[1]

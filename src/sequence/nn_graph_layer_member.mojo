@@ -98,7 +98,9 @@ from x_cnn.graph_dev_run import (
     GraphDevAttach, SageDevIo, graph_dev_attach_run, gcn_forward_dev_run, gcn_backward_dev_run,
     sage_forward_dev_run, sage_backward_dev_run,
 )
-from x_cnn.shape_words import GRAPH_OP_SOFTMAX, sage_lstm_weights
+from x_cnn.shape_words import (
+    GRAPH_OP_LSTM, GRAPH_OP_SOFTMAX, sage_lstm_state_words, sage_lstm_steps, sage_lstm_weights,
+)
 from embedding.checks.embedding_oracle import (
     EMB_NO_PADDING_IDX, emb_refuse_shape, emb_refuse_ids, refuse_nonfinite_at,
 )
@@ -230,7 +232,13 @@ comptime _R_DAGG = 18
 comptime _R_DXS = 19
 comptime _R_DSC = 20
 comptime _R_GR = 21
-comptime _R_COUNT = 22
+# SAGE's projection (lane w1088): its linear and ReLU outputs, their gradients, and its dx before the root's joins it
+comptime _R_HP = 22
+comptime _R_XS = 23
+comptime _R_DHP = 24
+comptime _R_DXS_P = 25
+comptime _R_DX_P = 26
+comptime _R_COUNT = 27
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -277,6 +285,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var has_graph: Bool
     var g_n: Int
     var g_nnz: Int
+    var g_steps: Int       # the most neighbours a node has, for SAGE's LSTM aggregation (0 for every other layer)
     var src: List[Int32]
     var dst: List[Int32]
     var csr_f: List[Int32]
@@ -395,6 +404,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
         self.has_graph = False
         self.g_n = 0
         self.g_nnz = 0
+        self.g_steps = 0
         self.src = List[Int32]()
         self.dst = List[Int32]()
         self.csr_f = List[Int32]()
@@ -479,7 +489,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
 # to the store's cell); name and version moved together.
 # V4 (lane w776): the slot gained `saved`. V5 (lane w995): Embedding's max_norm, norm_type, scale_grad_by_freq and sparse.
 # V6 (lane w1030): the graph's key holds no address (`k_edge`, `k_weight`, `k_cached` out, `k_weighted`, `k_loaded` in).
-# V7 (lane w1088): `lw`.
+# V7 (lane w1088): `lw`, `g_steps`.
 comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV7", 7, "layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnGraphSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -1055,6 +1065,8 @@ def _graph_build(slot: _SlotP, entry: EntryRef, n: Int, edges: NnEdges, weight: 
                                        slot[].improved, graph_route)
     else:
         store = sage_graph_store_finish(calls, built, n)
+        if slot[].aggr == _AGGR_LSTM:
+            slot[].g_steps = sage_lstm_steps(store.csr_f, n)
     slot[].g_n = store.n
     slot[].g_nnz = store.nnz
     swap(slot[].src, store.src)
@@ -1202,8 +1214,7 @@ def _gcn_backward(slot: _SlotP, call: _CallP) raises:
 
 
 def _sage_resident() -> Bool:
-    """`_sage_res_form`'s column part: a GPU image (mixed residency, graph route on); the configuration part
-    (no projection) is the caller's."""
+    """Whether the layer runs on resident arrays: a GPU image, whatever its configuration."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     else:
@@ -1224,14 +1235,24 @@ def _sage_forward(slot: _SlotP, call: _CallP) raises:
     var wl = Int(slot[].w.unsafe_ptr())
     var bl = Int(slot[].b.unsafe_ptr())
     var wr = Int(slot[].wr.unsafe_ptr()) if slot[].root else 0
-    if _sage_resident() and not slot[].project and slot[].aggr != _AGGR_LSTM:
+    var lstm = slot[].aggr == _AGGR_LSTM
+    if lstm and nnz < 1:
+        raise Error("ValueError: SAGEConv: aggr='lstm' needs at least one edge (an LSTM runs over the neighbours)")
+    if _sage_resident():
         # `_sage_forward_dev`
         _graph_attach(slot, entry, False)
         var xh = _res(slot, entry, _R_X, n * d)
         var aggh = _res(slot, entry, _R_AGG, n * d)
-        var max_aggr = slot[].aggr == 2 or slot[].aggr == _AGGR_SOFTMAX  # (the graph operations, over an aux block)
-        var auxh = _res(slot, entry, _R_MAXAUX, 2 * n * d) if max_aggr else 0
-        var vals_word = 0 if max_aggr else slot[].res_h[_R_VALS_F]
+        var graph_kind = -1  # sum and mean: SpMM; the others: a graph operation, over a block its backward reads
+        var auxh = 0
+        if slot[].aggr == 2 or slot[].aggr == _AGGR_SOFTMAX:
+            graph_kind = 0 if slot[].aggr == 2 else GRAPH_OP_SOFTMAX
+            auxh = _res(slot, entry, _R_MAXAUX, 2 * n * d)
+        elif lstm:
+            graph_kind = GRAPH_OP_LSTM
+            auxh = _res(slot, entry, _R_MAXAUX, sage_lstm_state_words(n, d, slot[].g_steps))
+        var project = slot[].project
+        var vals_word = 0 if graph_kind >= 0 else slot[].res_h[_R_VALS_F]
         var csr_word = slot[].res_h[_R_CSR_F]
         var norm = slot[].normalize
         var root = slot[].root
@@ -1241,20 +1262,21 @@ def _sage_forward(slot: _SlotP, call: _CallP) raises:
         var den_word = _res(slot, entry, _R_DEN, n) if norm else 0
         var y_word = _res(slot, entry, _R_Y, n * f) if norm else 0
         var io = SageDevIo(x_addr, n * d, xh, aggh, auxh, vals_word, csr_word, wl, bl, ol_word, wr, r_word, pre_word,
-                           den_word, y_word, o.addr)
-        var graph_kind = -1
-        if max_aggr:
-            graph_kind = 0 if slot[].aggr == 2 else GRAPH_OP_SOFTMAX
+                           den_word, y_word, o.addr, Int(slot[].wp.unsafe_ptr()) if project else 0,
+                           Int(slot[].bp.unsafe_ptr()) if project else 0,
+                           _res(slot, entry, _R_HP, n * d) if project else 0,
+                           _res(slot, entry, _R_XS, n * d) if project else 0,
+                           Int(slot[].lw.unsafe_ptr()) if lstm else 0, slot[].g_steps)
         sage_forward_dev_run(entry, io, graph_kind, slot[].aggr == 1, norm, root, False, n, d, f, nnz)
         slot[].fwd_resident = True
     else:
-        # the host form (x_cnn/graph_layer_run.mojo `sage_forward_host_run`; on a GPU column with project=True the
-        # same composition on the GPU image's entry, as the door runs it)
-        var saved = SageSaved(SageShape(n, d, f, nnz, slot[].aggr, slot[].normalize, slot[].root, slot[].project))
+        # the host form, the CPU column's (x_cnn/graph_layer_run.mojo `sage_forward_host_run`)
+        var saved = SageSaved(SageShape(n, d, f, nnz, slot[].aggr, slot[].normalize, slot[].root, slot[].project,
+                                        slot[].g_steps))
         var entries = SageEntries(entry, entry, entry, entry)
         var weights = SageWeights(wl, bl, wr, Int(slot[].wp.unsafe_ptr()) if slot[].project else 0,
                                   Int(slot[].bp.unsafe_ptr()) if slot[].project else 0,
-                                  Int(slot[].lw.unsafe_ptr()) if slot[].aggr == _AGGR_LSTM else 0)
+                                  Int(slot[].lw.unsafe_ptr()) if lstm else 0)
         sage_forward_host_run(entries, x_addr, Int(slot[].csr_f.unsafe_ptr()), weights, o.addr, saved)
         swap(slot[].s_hp, saved.hp)
         swap(slot[].s_xs, saved.xs)
@@ -1297,6 +1319,11 @@ def _sage_backward(slot: _SlotP, call: _CallP) raises:
     var bl = Int(slot[].b.unsafe_ptr())
     var wr = Int(slot[].wr.unsafe_ptr()) if root else 0
     var gwr = Int(slot[].gwr.unsafe_ptr()) if root else 0
+    var project = slot[].project
+    if project:
+        _sized(slot[].gwp, d * d)
+        _sized(slot[].gbp, d)
+    var lstm = Int(slot[].lw.unsafe_ptr()) if kind == _AGGR_LSTM else 0
     if slot[].fwd_resident:
         # `_sage_backward_dev`
         var gh = _res(slot, entry, _R_G, n * f)
@@ -1320,26 +1347,23 @@ def _sage_backward(slot: _SlotP, call: _CallP) raises:
             gh, slot[].res_h[_R_X], slot[].res_h[_R_AGG], outh, wl, bl, Int(slot[].gw.unsafe_ptr()),
             Int(slot[].gb.unsafe_ptr()), dagg, dx.addr, dxs, slot[].res_h[_R_VALS_F], slot[].res_h[_R_CSR_F],
             slot[].res_h[_R_VALS_T], slot[].res_h[_R_CSR_T], maxaux, dsc, wr, gwr, grh, preh, gpre, denh,
+            slot[].res_h[_R_XS] if project else 0, slot[].res_h[_R_HP] if project else 0,
+            Int(slot[].wp.unsafe_ptr()) if project else 0, Int(slot[].bp.unsafe_ptr()) if project else 0,
+            Int(slot[].gwp.unsafe_ptr()) if project else 0, Int(slot[].gbp.unsafe_ptr()) if project else 0,
+            _res(slot, entry, _R_DXS_P, n * d) if project else 0, _res(slot, entry, _R_DHP, n * d) if project else 0,
+            0, _res(slot, entry, _R_DX_P, n * d) if project and root else 0, lstm,
         ]
-        sage_backward_dev_run(entry, g, n * f, addrs, n, d, f, nnz, kind, norm, root, False)
+        sage_backward_dev_run(entry, g, n * f, addrs, n, d, f, nnz, kind, norm, root, False, project, slot[].g_steps)
     else:
-        var project = slot[].project
-        if project:
-            _sized(slot[].gwp, d * d)
-            _sized(slot[].gbp, d)
-        var aux = 0
-        if kind == _AGGR_LSTM:
-            aux = Int(slot[].lw.unsafe_ptr())
-        elif kind >= 2:
-            aux = Int(slot[].s_aux.unsafe_ptr())
         var io = SageBackwardHost(
             g, slot[].x_data, Int(slot[].s_agg.unsafe_ptr()), wl, bl, Int(slot[].gw.unsafe_ptr()),
             Int(slot[].gb.unsafe_ptr()), dx.addr, slot[].s_y if norm else 0,
             Int(slot[].s_pre.unsafe_ptr()) if norm else 0, Int(slot[].s_den.unsafe_ptr()) if norm else 0,
-            Int(slot[].s_nograph.unsafe_ptr()) if norm else 0, aux,
+            Int(slot[].s_nograph.unsafe_ptr()) if norm else 0, Int(slot[].s_aux.unsafe_ptr()) if kind >= 2 else 0,
             wr, gwr, Int(slot[].s_xs.unsafe_ptr()) if project else 0, Int(slot[].s_hp.unsafe_ptr()) if project else 0,
             Int(slot[].wp.unsafe_ptr()) if project else 0, Int(slot[].bp.unsafe_ptr()) if project else 0,
-            Int(slot[].gwp.unsafe_ptr()) if project else 0, Int(slot[].gbp.unsafe_ptr()) if project else 0)
+            Int(slot[].gwp.unsafe_ptr()) if project else 0, Int(slot[].gbp.unsafe_ptr()) if project else 0, lstm,
+            slot[].g_steps)
         var calls = GraphTableCalls(entry)
         sage_backward_host_run(calls, Int(slot[].csr_f.unsafe_ptr()), Int(slot[].csr_t.unsafe_ptr()), nnz, n, d, f,
                                kind, norm, root, project, io)

@@ -157,7 +157,7 @@ def sage_run(p: String, n: Int, d: Int, f: Int, e: Int, aggr: String, normalize:
     var bp = fixture_f32(GNN_DIR + p + "-bp.f32", d) if project else List[Float32]()
     var entries = SageEntries(calls.entry, calls.entry, calls.entry, calls.entry)
     var weights = SageWeights(addr(wl), addr(bl), addr(wr), addr(wp) if project else 0, addr(bp) if project else 0, 0)
-    var saved = SageSaved(SageShape(n, d, f, e, graph_run_aggr_kind(aggr), normalize, True, project))
+    var saved = SageSaved(SageShape(n, d, f, e, graph_run_aggr_kind(aggr), normalize, True, project, 0))
     var result = SageResult(n, d, f)
     sage_forward_host_run(entries, addr(x), calls.address(views.csr_f), weights, addr(result.y), saved)
     var dbp = List[Float32](length=d if project else 0, fill=0)

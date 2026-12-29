@@ -387,6 +387,12 @@ def _linear_record[E: Exec](
                  dout)
         if add_bias:
             bias_rows(ex, output, tape.value(bias), output, R, dout)
+    return linear_saved(w, first_row, R, tape.rows(x), blocked_wgrad, need_dx)
+
+
+@always_inline
+def linear_saved(w: Work, first_row: Int, R: Int, x_rows: Int, blocked_wgrad: Bool, need_dx: Bool) -> Args:
+    """What RNN_LINEAR's backward reads beside its tensors (rows [first_row, first_row + R) of the x_rows of x)."""
     var saved = Args()
     saved.p0 = w.wsplit
     saved.p1 = w.one
@@ -396,7 +402,7 @@ def _linear_record[E: Exec](
     saved.i3 = R
     # dX covers only rows [first_row, first_row + R) of x: the other rows
     # of x's gradient are zero, so that destination is zero-filled first.
-    saved.i4 = 1 if need_dx and (first_row != 0 or R != tape.rows(x)) else 0
+    saved.i4 = 1 if need_dx and (first_row != 0 or R != x_rows) else 0
     return saved
 
 
@@ -535,6 +541,29 @@ def layer_fwd_chain[E: Exec](
             ex.launch[OP_CELL_FWD_H](a, B * H)
 
 
+@always_inline
+def layer_saved(w: Work, l: Int, cell: Int, T: Int, B: Int, reverse: Bool) -> Args:
+    """What RNN_LAYER's backward reads beside its tensors: layer l's stored states and the backward's scratch."""
+    var saved = Args()
+    saved.p0 = w.act[l]
+    saved.p1 = w.gh[l]
+    saved.p2 = w.hall[l]
+    saved.p3 = w.call[l]
+    saved.p4 = w.dgh
+    saved.p5 = w.dh
+    saved.p6 = w.dhn
+    saved.p7 = w.dc
+    saved.p8 = w.wsplit
+    saved.p9 = w.one
+    saved.i0 = cell
+    saved.i1 = B
+    saved.i2 = T
+    saved.p10 = w.lens
+    saved.i3 = 1 if w.has_lens else 0
+    saved.i4 = 1 if reverse else 0
+    return saved
+
+
 def rnn_layer[E: Exec](
     mut tape: Tape, mut ex: E, gx: Tensor, w_hh: Tensor, b_hh: Tensor, b_ih: FP,
     cell: Int, T: Int, B: Int, w: Work, l: Int, h0_clean: Bool = False, reverse: Bool = False,
@@ -592,23 +621,7 @@ def rnn_layer[E: Exec](
     if not scanned:
         layer_fwd_chain(ex, cell, T, B, H, gxp, w.gh[l], w.act[l], w.hall[l], w.call[l], whh, bhh, b_ih, w.lens,
                         masked, reverse, h0_clean, h0, c0)
-    var saved = Args()
-    saved.p0 = w.act[l]
-    saved.p1 = w.gh[l]
-    saved.p2 = w.hall[l]
-    saved.p3 = w.call[l]
-    saved.p4 = w.dgh
-    saved.p5 = w.dh
-    saved.p6 = w.dhn
-    saved.p7 = w.dc
-    saved.p8 = w.wsplit
-    saved.p9 = w.one
-    saved.i0 = cell
-    saved.i1 = B
-    saved.i2 = T
-    saved.p10 = w.lens
-    saved.i3 = 1 if masked else 0
-    saved.i4 = 1 if reverse else 0
+    var saved = layer_saved(w, l, cell, T, B, reverse)
     var ins: List[Tensor] = [gx, w_hh, b_hh]
     # lane w642b (N5 defect 9): the initial state's edges, and whether the cell adjoint starts from dL/dc_n; i5 / i6
     # are the edges of h_0 / c_0 (0: no such edge), i7 the seed. Args() leaves them 0: a call without them records

@@ -17,8 +17,9 @@ from x_cnn.door_run import xcnn_run_upload
 from x_cnn.graph_run import (
     graph_run_gemm_m, graph_run_spmm_m, graph_run_bias_m, graph_run_add_m, graph_run_graph_op_m,
     graph_run_linear_forward_m, graph_run_download, graph_run_csr_upload, graph_run_res_free, graph_run_vals_t,
-    graph_run_gcn_backward, graph_run_sage_backward,
+    graph_run_gcn_backward, graph_run_sage_backward, graph_run_relu_m, graph_run_sage_lstm,
 )
+from x_cnn.shape_words import GRAPH_OP_LSTM
 
 
 # ---------------------------------------------------------------- the graph's resident views (once per graph)
@@ -111,8 +112,10 @@ def gcn_backward_dev_run(entry: EntryRef, g_src: Int, g_count: Int, addrs: List[
 @fieldwise_init
 struct SageDevIo(Copyable, Movable):
     """`_sage_forward_dev`'s operands (UNPACK): handle words of the resident arrays, host addresses of the weights,
-    and `out` (the output: its handle word when resident, its host address otherwise). A word the configuration
-    does not use is 0."""
+    and `out` (the output: its handle word when resident, its host address otherwise). With project=True `wp` and
+    `bp` are the projection's weight and bias (host), `hp` and `xs` its linear and ReLU outputs (resident); with the
+    LSTM aggregation `lstm` is its weights (host), `maxaux` the state it leaves and `steps` the most neighbours a node
+    has. A word the configuration does not use is 0."""
     var x_src: Int
     var x_count: Int
     var x: Int
@@ -129,22 +132,36 @@ struct SageDevIo(Copyable, Movable):
     var den: Int
     var y: Int
     var out: Int
+    var wp: Int
+    var bp: Int
+    var hp: Int
+    var xs: Int
+    var lstm: Int
+    var steps: Int
 
 
 def sage_forward_dev_run(entry: EntryRef, io: SageDevIo, graph_kind: Int, mean: Bool, norm: Bool, root: Bool,
                          y_resident: Bool, n: Int, d_in: Int, f_out: Int, nnz: Int) raises:
-    """`_sage_forward_dev`: a host x uploaded; the aggregation (max and softmax: the graph operation `graph_kind`, 0
-    and GRAPH_OP_SOFTMAX, 0b11111; -1: sum /
-    mean: SpMM mode 0 / 1, 0b1111); the linear forward into `ol` (0b1001); with the root weight its GEMM into `r`
+    """`_sage_forward_dev`: a host x uploaded; with a projection its linear forward and ReLU, whose rows the
+    aggregation then reads for x's; the aggregation (max, softmax and the LSTM: the graph operation `graph_kind`, 0,
+    GRAPH_OP_SOFTMAX and GRAPH_OP_LSTM; -1: sum / mean: SpMM mode 0 / 1, 0b1111); the linear forward into `ol`
+    (0b1001); with the root weight its GEMM into `r`
     and the add into `pre` (normalize), the resident output or the host output; without it, a host output with no
     normalization reads `ol` back; with normalization the row normalization (graph operation kind 2) into `y`,
     read back into a host output."""
     if io.x_src != 0:
         xcnn_run_upload(entry, io.x, io.x_src, io.x_count)
-    if graph_kind >= 0:
-        graph_run_graph_op_m(entry, io.x, io.x, io.maxaux, io.agg, io.csr_f, 0b11111, n, d_in, nnz, graph_kind)
+    var src = io.x
+    if io.wp != 0:
+        graph_run_linear_forward_m(entry, io.x, io.wp, io.bp, io.hp, 0b1001, n, d_in, d_in)
+        graph_run_relu_m(entry, io.hp, io.xs, 0b101, n * d_in)
+        src = io.xs
+    if graph_kind == GRAPH_OP_LSTM:
+        graph_run_sage_lstm(entry, src, io.lstm, io.maxaux, io.agg, io.csr_f, False, n, d_in, nnz, io.steps)
+    elif graph_kind >= 0:
+        graph_run_graph_op_m(entry, src, src, io.maxaux, io.agg, io.csr_f, 0b11111, n, d_in, nnz, graph_kind)
     else:
-        graph_run_spmm_m(entry, io.vals_f, io.x, io.csr_f, io.agg, 0b1111, n, d_in, nnz, 1 if mean else 0)
+        graph_run_spmm_m(entry, io.vals_f, src, io.csr_f, io.agg, 0b1111, n, d_in, nnz, 1 if mean else 0)
     graph_run_linear_forward_m(entry, io.agg, io.w, io.b, io.ol, 0b1001, n, d_in, f_out)
     if root:
         graph_run_gemm_m(entry, io.x, io.wr, io.r, 0b101, n, f_out, d_in, 1)
@@ -163,9 +180,10 @@ def sage_forward_dev_run(entry: EntryRef, io: SageDevIo, graph_kind: Int, mean: 
 
 
 def sage_backward_dev_run(entry: EntryRef, g_src: Int, g_count: Int, addrs: List[Int], n: Int, d: Int, f: Int,
-                          nnz: Int, kind: Int, norm: Bool, root: Bool, resident_grad: Bool) raises:
+                          nnz: Int, kind: Int, norm: Bool, root: Bool, resident_grad: Bool, project: Bool,
+                          steps: Int) raises:
     """`_sage_backward_dev`: a host gradient (`g_src`; 0: resident) uploaded into its array (address word 0), then
-    the resident backward tape (`graph_run_sage_backward`, the door's 23 address words)."""
+    the resident backward tape (`graph_run_sage_backward`)."""
     if g_src != 0:
         xcnn_run_upload(entry, addrs[0], g_src, g_count)
-    graph_run_sage_backward(entry, addrs, n, d, f, nnz, kind, norm, root, resident_grad, False, False)
+    graph_run_sage_backward(entry, addrs, n, d, f, nnz, kind, norm, root, resident_grad, False, project, steps)

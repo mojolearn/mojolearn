@@ -46,12 +46,11 @@ from x_cnn.entry_args import (  # the request's words, both columns'
 )
 from x_cnn.entry_graph_runs import (  # the operations both columns admit and answer alike, over `_GraphColumn`
     XcnnGraphColumn, adaptive_pool_run, csr_build_run, gcn_backward_t_run, gcn_loops_run, gcn_norm_run, graph_op_run,
-    perm_gather_run, sage_backward_t_run, vals_t_run, xcnn_f32 as _fp, xcnn_i32 as _ip,
+    perm_gather_run, sage_backward_t_run, vals_t_run, xcnn_f32 as _fp, xcnn_i32 as _ip, xcnn_lstm_steps,
 )
 from x_cnn.shape_words import pad_params as _pad_prm, pool_counts as _pool_counts  # lane dedup-core: the one body
 from x_cnn.ops import relu_fwd_at, relu_bwd_at, add_at, mul_at, bias_rows_at
-from x_cnn.ops import GRAPH_OP_SOFTMAX_BWD, graph_op_reads_csr
-from x_cnn.sage_lstm_device import sage_lstm_device
+from x_cnn.ops import GRAPH_OP_LSTM, graph_op_reads_csr
 from x_cnn.device import (
     gemm_into, conv2d_forward_into, maxpool2d_forward_into, maxpool2d_backward_into, avgpool2d_forward_into,
     avgpool2d_backward_into, relu_forward_into, relu_backward_into, add_into, mul_into, linear_forward_into,
@@ -65,7 +64,7 @@ from x_cnn.device import csr_build_device, perm_gather_device, vals_t_device, gc
 from x_cnn.device import adaptive_pool_m, graph_op_m, gcn_norm_m, pad2d_m, chan_copy_m
 from x_cnn.device_entries_impl import csr_checked_device as _csr  # a CSR block validated against [n, F, nnz, mode]
 from autograd.kernels.cnn import conv2d_backward_into, linear_backward_into, conv2d_backward_m
-from autograd.rules_graph import gcn_backward_autograd, sage_backward_autograd
+from autograd.rules_graph import gcn_backward_autograd, sage_backward_autograd, sage_lstm_forward_m
 
 
 # ------------------------------------------------------------ word helpers
@@ -132,8 +131,8 @@ struct _GraphColumn(XcnnGraphColumn):
 
     @staticmethod
     @always_inline
-    def sage_lstm(x: List[Float32], w: List[Float32], csr: List[Int32], n: Int, d: Int, nnz: Int) raises -> List[Float32]:
-        return sage_lstm_device(x, w, List[Float32](), csr, n, d, nnz, False)
+    def sage_lstm(a: List[Int], dev: Int, n: Int, d: Int, nnz: Int, steps: Int) raises:
+        sage_lstm_forward_m(a, dev, n, d, nnz, steps)
 
     @staticmethod
     @always_inline
@@ -571,18 +570,21 @@ def graph_op_m_run(a: List[Int], d: Int, p: List[Int]) raises -> Int:
     """a = [a, b, aux, out, csr]; params = [n, F, nnz, kind] as
     `x_cnn_graph_op`'s. A resident csr (bit 4) is a `x_cnn_csr_upload`
     handle, checked when it was made; a host one is checked here. b is read
-    only by the backward kinds (1, 3, 5), csr only by the SAGE kinds (0, 1,
-    4, 5)."""
+    only by the backward kinds (1, 3, 5) and the LSTM (6: its weights), csr
+    only by the SAGE kinds (0, 1, 4, 5, 6)."""
     _need(p, 4, "graph op")
     var kind = p[3]
-    if kind < 0 or kind > GRAPH_OP_SOFTMAX_BWD:
-        raise Error("x_cnn graph op: kind in 0..5")
+    if kind < 0 or kind > GRAPH_OP_LSTM:
+        raise Error("x_cnn graph op: kind in 0..6")
     var n = p[0]; var F = p[1]; var nnz = p[2]
     _addrs(a, 5)
     if graph_op_reads_csr(kind) and (d >> 4) & 1 == 0:
         _ = _csr(a[4], n, F, nnz, 0)
     elif n <= 0 or F <= 0 or nnz < 0:
         raise Error("x_cnn graph op: positive n and F, nnz >= 0")
+    if kind == GRAPH_OP_LSTM:
+        sage_lstm_forward_m(a, d, n, F, nnz, xcnn_lstm_steps(p))
+        return n * F
     var prm: List[Int32] = [Int32(n), Int32(F), Int32(nnz), Int32(0)]
     graph_op_m(a, d, prm, kind)
     return n * F

@@ -23,6 +23,7 @@ from x_cnn.xcnn_entry_table import (
     XC_GEMM_M, XC_SPMM_M, XC_MAP2_M, XC_GRAPH_OP, XC_GRAPH_OP_M, XC_LINEAR_FORWARD_M, XC_LINEAR_BACKWARD,
     XC_GCN_BACKWARD_T, XC_SAGE_BACKWARD_T,
 )
+from x_cnn.shape_words import GRAPH_OP_LSTM
 from x_cnn.xcnn_graph_impl import graph_bias_rows, graph_admit_edges
 from sequence.xseq_marshal import xseq_fill_f32
 from x_cnn.door_run import xcnn_run_call, xcnn_run_fixed2, XcnnF32P
@@ -341,6 +342,27 @@ def graph_run_graph_op_m(entry: EntryRef, a: Int, b: Int, aux: Int, dst: Int, cs
     _ = xcnn_run_fixed2(entry, XC_GRAPH_OP_M, req_addrs, req_words)
 
 
+def graph_run_relu_m(entry: EntryRef, x: Int, dst: Int, flags: Int, count: Int) raises:
+    """map2 kind 0: the ReLU (its second operand is not read)."""
+    var req_addrs: Array[Int, 3] = [x, x, dst]
+    var req_words: Array[Int, 3] = [flags, 0, count]
+    _ = xcnn_run_fixed2(entry, XC_MAP2_M, req_addrs, req_words)
+
+
+def graph_run_sage_lstm(entry: EntryRef, x: Int, weights: Int, state: Int, dst: Int, csr: Int, host_form: Bool,
+                        n: Int, d: Int, nnz: Int, steps: Int) raises:
+    """SAGE's LSTM aggregation (the graph operation's kind GRAPH_OP_LSTM):
+    `state` receives what its backward reads. In the resident form the
+    weights alone are a host array."""
+    var req_addrs: Array[Int, 5] = [x, weights, state, dst, csr]
+    if host_form:
+        var req_words: Array[Int, 5] = [n, d, nnz, GRAPH_OP_LSTM, steps]
+        _ = xcnn_run_fixed2(entry, XC_GRAPH_OP, req_addrs, req_words)
+    else:
+        var req_words: Array[Int, 6] = [0b11101, n, d, nnz, GRAPH_OP_LSTM, steps]
+        _ = xcnn_run_fixed2(entry, XC_GRAPH_OP_M, req_addrs, req_words)
+
+
 def graph_run_gcn_backward(entry: EntryRef, addrs: List[Int], n: Int, d: Int, f: Int, nnz: Int, bias: Bool,
                            resident_grad: Bool, ones_dev: Int, host_form: Bool) raises:
     """GCNConv's backward tape (13 address words): the resident form
@@ -354,13 +376,11 @@ def graph_run_gcn_backward(entry: EntryRef, addrs: List[Int], n: Int, d: Int, f:
 
 
 def graph_run_sage_backward(entry: EntryRef, addrs: List[Int], n: Int, d: Int, f: Int, nnz: Int, kind: Int,
-                            norm: Bool, root: Bool, resident_grad: Bool, host_form: Bool, project: Bool) raises:
-    """SAGEConv's backward tape: the resident form (23 address words, eight
-    integers) or the host form (33 address words, ten integers;
-    autograd/graph_tape.mojo `sage_cfg`)."""
-    if host_form:
-        _ = xcnn_run_call(entry, XC_SAGE_BACKWARD_T, addrs,
-                          [n, d, f, nnz, kind, 1 if norm else 0, 1 if root else 0, 0, 0, 1 if project else 0])
-    else:
-        _ = xcnn_run_call(entry, XC_SAGE_BACKWARD_T, addrs,
-                          [n, d, f, nnz, kind, 1 if norm else 0, 1 if root else 0, 1 if resident_grad else 0])
+                            norm: Bool, root: Bool, resident_grad: Bool, host_form: Bool, project: Bool,
+                            steps: Int) raises:
+    """SAGEConv's backward tape, resident or in the host form (34 address
+    words, eleven integers; autograd/graph_tape.mojo `sage_cfg`). `steps`:
+    the LSTM aggregation's, 0 for another."""
+    _ = xcnn_run_call(entry, XC_SAGE_BACKWARD_T, addrs,
+                      [n, d, f, nnz, kind, 1 if norm else 0, 1 if root else 0, 1 if resident_grad else 0,
+                       0 if host_form else 1, 1 if project else 0, steps])

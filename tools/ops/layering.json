@@ -871,6 +871,7 @@
     {"module": "autograd/row_sort.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/rules_graph.mojo", "reason": "the graph layers' backward rules (GCN, SAGE) run per backward on the device column; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "autograd/rules_graph_host.mojo", "reason": "the graph layers' backward rules on the host column, run per backward; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
+    {"module": "autograd/sage_lstm_run.mojo", "reason": "SAGEConv's LSTM aggregation over the recurrent layer of autograd/rules_recurrent.mojo, run per forward and per backward on either executor; imports only the floor and leaves (lane w1088)"},
     {"module": "autograd/rules_lm.mojo", "reason": "the language models' backward rules (byte LM, causal LM) run per backward; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "autograd/rules_mamba.mojo", "reason": "the tape, its folds and backward rules: run per tape node (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/rules_mamba3.mojo", "reason": "the tape, its folds and backward rules: run per tape node (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},

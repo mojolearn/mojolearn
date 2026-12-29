@@ -5,8 +5,8 @@
 # bindings/xcnn_graph_native.mojo `_gcn_backward_dev` / `_sage_backward_dev`) records its forward here and runs
 # one backward in ONE native call (`x_cnn_gcn_backward_t` / `x_cnn_sage_backward_t`); the door's hand chain of
 # four to nine entry crossings is deleted (TOMBSTONE in the door). Lane m1-followups-misc: the host form (every
-# address a host array: SAGE project=True, a non-resident FAST form) runs the same entries with the device masks
-# 0 (each `_m` entry uploads and downloads its operands, as the deleted host chain's `x_cnn_*` entries did); the
+# address a host array: the native checks' alone, a layer runs the resident one) runs the same entries with the device
+# masks 0 (each `_m` entry uploads and downloads its operands); the
 # CPU binding runs the same tape over host rules (autograd/rules_graph_host.mojo). The recording and the address
 # words are autograd/graph_tape.mojo.
 #
@@ -43,14 +43,17 @@ from autograd.tape import BackwardRules
 from sequence.exec_trait import Exec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, Args
-from x_cnn.ops import FP as XFP, add_at, relu_bwd_at, GRAPH_OP_SOFTMAX_BWD
-from x_cnn.sage_lstm_device import sage_lstm_device
-from x_cnn.device import cnn_ctx, gemm_m, spmm_m, graph_op_m, map2_m, res_download
+from x_cnn.ops import FP as XFP, IP, add_at, relu_bwd_at, GRAPH_OP_SOFTMAX_BWD
+from x_cnn.sage_lstm_device import SageLstmDevice
+from x_cnn.shape_words import sage_lstm_state_words, sage_lstm_weights
+from x_cnn.device import (
+    cnn_ctx, gemm_m, spmm_m, graph_op_m, map2_m, res_download, fp, ip, isdev, m_in, m_in_i, m_out, m_fetch,
+)
 from autograd.kernels.cnn import linear_backward_m
+from autograd.sage_lstm_run import sage_lstm_backward, sage_lstm_forward
 from autograd.graph_tape import (
     GRAPH_AGG, GRAPH_DENSE, GRAPH_MAX, GRAPH_SAGE_OUT, GRAPH_L2, GRAPH_PROJ, LAYER_GCN, LAYER_SAGE,
-    AGG_SUM, AGG_MEAN, AGG_MAX, AGG_SOFTMAX, AGG_LSTM, GraphLstmOperands, graph_lstm_store,
-    GraphCfg, gcn_cfg, sage_cfg, gcn_record_backward, sage_record_backward,
+    AGG_SUM, AGG_MEAN, AGG_MAX, AGG_SOFTMAX, AGG_LSTM, GraphCfg, gcn_cfg, sage_cfg, gcn_record_backward, sage_record_backward,
 )
 
 
@@ -103,7 +106,7 @@ struct GraphRules(BackwardRules):
             if self.c.layer == LAYER_GCN:
                 self._gcn_agg(Int(upstream), gradients)
             else:
-                self._sage_agg(Int(upstream), inputs, gradients)
+                self._sage_agg(ex, Int(upstream), inputs, gradients)
         elif tag == GRAPH_DENSE:
             self._dense(Int(upstream), inputs, gradients)
         elif tag == GRAPH_SAGE_OUT:
@@ -157,7 +160,24 @@ struct GraphRules(BackwardRules):
             var ar: List[Int] = [g, Int(inputs[4]), c.gr]
             gemm_m(ar, self._m(5), c.n, c.d, c.f, 0)
 
-    def _sage_agg(self, dagg: Int, inputs: List[FP], gradients: List[FP]) raises:
+    def _sage_lstm[E: Exec](self, mut ex: E, dagg: Int, dst: Int) raises:
+        # the LSTM aggregation: its weights up, its backward over the forward's state, the weights' gradient down
+        var c = self.c
+        if c.resident == 0:
+            raise Error("graph backward (autograd): the LSTM aggregation runs over resident arrays on a GPU")
+        var count = sage_lstm_weights(c.d)
+        var w = ex.alloc(count)
+        ex.upload(w, FP(unsafe_from_address=c.lstm), count)
+        var dw = ex.alloc(count)
+        var column = SageLstmDevice(cnn_ctx())
+        sage_lstm_backward(
+            ex, column, w, IP(unsafe_from_address=c.csr_f), IP(unsafe_from_address=c.csr_t),
+            FP(unsafe_from_address=c.maxaux), FP(unsafe_from_address=dagg), FP(unsafe_from_address=dst), dw, c.n, c.d,
+            c.steps)
+        ex.download_async(FP(unsafe_from_address=c.lstm + 4 * count), dw, count)  # (written by the tape's closing sync)
+        ex.free(w)
+
+    def _sage_agg[E: Exec](self, mut ex: E, dagg: Int, inputs: List[FP], gradients: List[FP]) raises:
         # inputs [x] (or [s], the projection); gradients [dx] (or [dsp]); upstream dagg
         var c = self.c
         var src = dagg
@@ -179,8 +199,7 @@ struct GraphRules(BackwardRules):
             var prm: List[Int32] = [Int32(c.n), Int32(c.d), Int32(c.nnz), Int32(0)]
             graph_op_m(a, self._m(31), prm, GRAPH_OP_SOFTMAX_BWD)
         elif c.aggr == AGG_LSTM:
-            var o = GraphLstmOperands(c, Int(inputs[0]), src)
-            graph_lstm_store(c, sage_lstm_device(o.x, o.w, o.upstream, o.csr, c.n, c.d, c.nnz, True), dst)
+            self._sage_lstm(ex, src, dst)
         else:
             graph_spmm(c.vals_t, src, c.csr_t, dst, self._m(15), c.n, c.d, c.nnz, 0)
         if dst == Int(gradients[0]):
@@ -197,22 +216,20 @@ struct GraphRules(BackwardRules):
             raise Error("graph backward (autograd): a resident dx without root weight is the aggregate's own output")
 
     def _proj(self, dsp: Int, inputs: List[FP], gradients: List[FP]) raises:
-        # s = relu(x W_p^T + b_p) (host form only): inputs [x, W_p, b_p]; gradients [dx, dW_p, db_p]; upstream dsp.
+        # s = relu(x W_p^T + b_p): inputs [x, W_p, b_p]; gradients [dx, dW_p, db_p]; upstream dsp.
         # The relu's mask is its saved input pre_p; dx joins the root term first (gr + dxp), as the add did.
         var c = self.c
-        if c.resident != 0:
-            raise Error("graph backward (autograd): the projection runs in the host form only")
         var count = c.n * c.d
         var zp: List[Int32] = [0, 0, 0]
         var ar: List[Int] = [c.pre, dsp, c.dpre]
-        map2_m[relu_bwd_at](ar, 0, count, count, count, zp)
+        map2_m[relu_bwd_at](ar, self._m(7), count, count, count, zp)
         var dx = Int(gradients[0])
         var dxl = c.dxp if c.root != 0 else dx
         var al: List[Int] = [Int(inputs[0]), Int(inputs[1]), c.dpre, dxl, Int(gradients[1]), Int(gradients[2])]
-        linear_backward_m(al, 0, c.n, c.d, c.d)
+        linear_backward_m(al, self._m(13 if c.root != 0 or c.dx_dev != 0 else 5), c.n, c.d, c.d)
         if c.root != 0:
             var aa: List[Int] = [c.gr, dxl, dx]
-            map2_m[add_at](aa, 0, count, count, count, zp)
+            map2_m[add_at](aa, self._m(7 if c.dx_dev != 0 else 3), count, count, count, zp)
 
 
 def gcn_backward_autograd(a: List[Int], p: List[Int]) raises:
@@ -226,11 +243,35 @@ def gcn_backward_autograd(a: List[Int], p: List[Int]) raises:
     gcn_record_backward(ex, GraphRules(c), c, a)
 
 
+def sage_lstm_forward_m(a: List[Int], dev: Int, n: Int, d: Int, nnz: Int, steps: Int) raises:
+    """SAGE's LSTM aggregation forward (autograd/sage_lstm_run.mojo): a = [x, weights, state, out, csr], each a host
+    array or, by its bit of `dev`, a resident one (x_cnn/device.mojo "mixed residency"). One wait, at the end."""
+    var ctx = cnn_ctx()
+    var nd = n * d
+    var words = sage_lstm_state_words(n, d, steps)
+    var x = m_in(ctx, 0, a[0], nd, isdev(dev, 0))
+    var w = m_in(ctx, 1, a[1], sage_lstm_weights(d), isdev(dev, 1))
+    var state = m_out(ctx, 2, a[2], words, isdev(dev, 2))
+    var y = m_out(ctx, 3, a[3], nd, isdev(dev, 3))
+    var csr = m_in_i(ctx, 4, a[4], n + 1 + 2 * nnz, isdev(dev, 4))
+    var ex = DeviceExec(ctx)
+    var column = SageLstmDevice(ctx)
+    sage_lstm_forward(ex, column, fp(x), fp(w), ip(csr), fp(state), fp(y), n, d, steps)
+    m_fetch(ctx, state, a[2], words, isdev(dev, 2))
+    m_fetch(ctx, y, a[3], nd, isdev(dev, 3))
+    ex.sync()
+    _ = x^
+    _ = w^
+    _ = state^
+    _ = y^
+    _ = csr^
+    _ = ctx^
+
+
 def sage_backward_autograd(a: List[Int], p: List[Int]) raises:
     """SAGEConv's backward on one tape (autograd/graph_tape.mojo `sage_cfg`
-    for the words): the resident form (no projection; 23 addresses, 8
-    integers) or the host form (33 addresses, 10 integers: every address a
-    host array, the projection allowed)."""
+    for the words): the resident form or the host form (every address a host
+    array)."""
     var c = sage_cfg(a, p)
     var ctx = cnn_ctx()
     var ex = DeviceExec(ctx)
