@@ -440,8 +440,8 @@ def _from_bands(mut s: RuleStatement, bands: Int, lower: Bool) raises -> Int:
     else:
         inside = s.formula(String("le(i,j)*le(j-i,u)"), names, [i, j, wide])
         row = s.formula(String("where(le(i,j),where(le(j-i,u),u+i-j,0),0)"), names, [i, j, wide])
-    var read = _index(s.p, bands, [row, j], [n, n])
-    return s.p.mul(read, inside)
+    var entries = _index(s.p, bands, [row, j], [n, n])
+    return s.p.mul(entries, inside)
 
 
 def _to_bands(mut s: RuleStatement, full: Int, u: Int, lower: Bool, outside: Int) raises -> Int:
@@ -460,8 +460,8 @@ def _to_bands(mut s: RuleStatement, full: Int, u: Int, lower: Bool, outside: Int
     else:
         inside = s.formula(String("ge(j+k,u)"), names, [k, j, last, wide])
         row = s.formula(String("where(ge(j+k,u),j+k-u,0)"), names, [k, j, last, wide])
-    var read = _index(s.p, full, [row, j], [u + 1, n])
-    var bands = s.p.pick(inside, read, outside)
+    var entries = _index(s.p, full, [row, j], [u + 1, n])
+    var bands = s.p.pick(inside, entries, outside)
     return bands
 
 
