@@ -60,7 +60,9 @@ from mixedmodels.blocks import BlockPlan
 from mixedmodels.glmm_blocks import (
     GlmmColumn, GlmmShape, GLMM_TRYING, GLMM_STEPPING, glmm_rows_long, glmm_sums_words, glmm_search, glmm_information,
 )
-from mixedmodels.glmm_blocks_words import glb_unit, glb_state_width, glb_info_width
+from mixedmodels.glmm_blocks_words import (
+    glb_unit, glb_state_width, glb_info_width, glb_grad_width, glb_grad_block, glb_slope_rows, GL_GRAD, GL_SLOPE,
+)
 from mixedmodels.glmm_words import (
     glmm_lower_w, glmm_leaf_w, glmm_total_w, glmm_info_leaf_w, glmm_cov_w, glmm_mode_w, glmm_mean_row_w,
     glmm_logfact_leaf_w, MMW_ROW_CHUNK,
@@ -195,15 +197,25 @@ struct GlmmData(GlmmColumn, Movable):
         var sup = mm_wptr(self.sums)
         var fp = mm_sptr(self.flags)
         var pp = mm_wptr(self.parts)
-        var units = mm_tasks(last, last * step.cost)
+        var work = last * step.cost
+        comptime if STEP == GL_GRAD:
+            last = last // glb_grad_width(q)  # a unit here is a block, all its elements in one pass
+        var units = mm_tasks(last, work)
         var chunk = host_predict_chunk(last, units)
 
         def task(unit: Int) {imm last, imm chunk, imm base, imm count, imm width, imm every, imm family, imm groups, imm p,
                              imm q, imm yp, imm xp, imm zp, imm sp, imm cp, imm ptp, imm lp, imm xbp, imm zlp, imm mp,
                              imm slp, imm stp, imm sup, imm fp, imm pp}:
-            for u in range(unit * chunk, min((unit + 1) * chunk, last)):  # this task's units
-                glb_unit[STEP](u, base, count, width, every, family, groups, p, q, yp, xp, zp, sp, cp, ptp, lp, xbp, zlp, mp,
-                               slp, stp, sup, fp, pp)
+            comptime if STEP == GL_SLOPE:
+                glb_slope_rows(unit * chunk, min((unit + 1) * chunk, last), every, family, groups, q, yp, sp, xbp, zlp, stp,
+                               slp)
+            else:
+                for u in range(unit * chunk, min((unit + 1) * chunk, last)):  # this task's units
+                    comptime if STEP == GL_GRAD:
+                        glb_grad_block(u, every, groups, q, sp, cp, zlp, slp, stp, sup)
+                    else:
+                        glb_unit[STEP](u, base, count, width, every, family, groups, p, q, yp, xp, zp, sp, cp, ptp, lp, xbp,
+                                       zlp, mp, slp, stp, sup, fp, pp)
 
         host_parallelize(task, units)
 

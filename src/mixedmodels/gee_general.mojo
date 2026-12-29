@@ -39,7 +39,8 @@ from mixedmodels.gee_words import (
 )
 from mixedmodels.blocks import BlockPlan, mm_rows_long
 from mixedmodels.gee_general_words import (
-    gee_bias_final_w, gee_bias_held, ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, MMW_COV_NESTED,
+    gee_bias_final_w, gee_bias_held, ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_sum_block, ggw_dep,
+    ggw_step, ggw_final, MMW_COV_NESTED,
     GG_LAUNCH_WORDS, GG_HEAD, GR_LEN, GB_RESID, GB_RESID_LEAF, GB_SUM, GB_SUM_LEAF, GB_FOLD, GB_BIAS_LEAF,
 )
 from mixedmodels.gee_nested import GeeColumn, GeeStep, NestedPlan, nested_moments, nested_residuals
@@ -430,13 +431,20 @@ struct HostGee(GeeColumn, Movable):
         var rows = mm_wptr(self.scaled)
         var ws = mm_wptr(self.ws)
         var to = mm_wptr(self.resid) if STEP == GB_RESID_LEAF else mm_wptr(self.parts)
-        var units = mm_tasks(last, last * step.cost)
+        var work = last * step.cost
+        comptime if STEP == GB_SUM:
+            last = last // gee_sums_width(p, cov, weighted)  # a unit here is a block, all its elements in one pass
+        var units = mm_tasks(last, work)
         var chunk = host_predict_chunk(last, units)
 
         def task(unit: Int) {imm last, imm chunk, imm base, imm count, imm width, imm meat, imm cov, imm p, imm levels,
                              imm weighted, imm alpha, imm sp, imm cp, imm wp, imm rows, imm ws, imm to}:
             for u in range(unit * chunk, min((unit + 1) * chunk, last)):  # this task's units
-                ggw_block_unit[STEP](u, base, count, width, cov, alpha, p, levels, weighted, meat, sp, cp, wp, rows, ws, to)
+                comptime if STEP == GB_SUM:
+                    ggw_sum_block(u, base, count, cov, alpha, p, sp, cp, wp, weighted, rows, ws)
+                else:
+                    ggw_block_unit[STEP](u, base, count, width, cov, alpha, p, levels, weighted, meat, sp, cp, wp, rows, ws,
+                                         to)
 
         host_parallelize(task, units)
 
