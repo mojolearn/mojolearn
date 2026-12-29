@@ -13,10 +13,9 @@ from core.member_families import MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_
 #: pass over y on the C path). 0 (the default, every existing caller): the member tests y itself, in its own words.
 comptime KERNEL_RIDGE_Y_TESTED = 72057594037927936  # 2^56, family-local (2^57 is a reserved shared value: tools/ops/check_hand_numbers.py)
 
-#: `call.flags` of a KernelSvm MEMBER_OP_FIT, family-local (read only by svm/kernel_svm_member.mojo `_fit`, and only
-#: from a caller that is not the public adapter): the C fit's MinMax counts were checked by `kernel_svm_fp_admit_fit`
-#: in the door's place and words, so the member makes the Gram matrix without checking them again (one pass, as the
-#: Python door's KSVM_FIT_FP_ADMITTED). The same bit as KernelRidge's KERNEL_RIDGE_Y_TESTED, of another family.
+#: `call.flags` of a KernelSvm MEMBER_OP_FIT, family-local (read only by svm/kernel_svm_member.mojo `_fit`): the C
+#: fit's MinMax counts were checked by `kernel_svm_fp_admit_fit` before the labels, so the member makes the Gram matrix
+#: without checking them again (one pass). The same bit as KernelRidge's KERNEL_RIDGE_Y_TESTED, of another family.
 comptime KERNEL_SVM_FP_ADMITTED = 72057594037927936  # 2^56, family-local (lane audit-p3-m-svm)
 
 #: NEW word 1's fingerprint kernel codes (svm/kernel_svm_member.mojo KSVM_KERNEL_TANIMOTO / KSVM_KERNEL_MINMAX;
