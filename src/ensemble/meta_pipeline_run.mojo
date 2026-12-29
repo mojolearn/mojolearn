@@ -470,6 +470,9 @@ def pipe_held_out(mask: Int, classifier: Bool, mut y: MemberMatrix, before: Bool
     if not y.dense_host(y.dtype) or (not coded and y.dtype != MEMBER_F32):
         raise Error("eval_set contains labels outside the training vocabulary")  # (texts beside a y of numbers)
     var n = y.rows * y.cols
+    var told = List[Float32](capacity=len(out.label_values))  # what the classes stand for, as a float32 y has them
+    for c in range(len(out.label_values)):  # small-loop(the classes)
+        told.append(Float32(out.label_values[c]))
     if classifier:
         var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)
         for i in range(n):  # native input marshaling: the held-out rows' classes, once per fit of such a step
@@ -481,13 +484,13 @@ def pipe_held_out(mask: Int, classifier: Bool, mut y: MemberMatrix, before: Bool
             if reads:
                 codes.append(Int32(c))
             else:
-                numbers.append(Float32(out.label_values[c]))
+                numbers.append(told[c])
     else:
         var given = _F32P(unsafe_from_address=y.data)
         for i in range(n):  # native input marshaling: the same
             var c = -1
-            for k in range(len(out.label_values)):  # small-loop(the classes)
-                if Float32(out.label_values[k]) == given[unsafe_offset=i]:  # (told as float64, y is float32)
+            for k in range(len(told)):  # small-loop(the classes)
+                if told[k] == given[unsafe_offset=i]:
                     c = k
                     break
             if c < 0:

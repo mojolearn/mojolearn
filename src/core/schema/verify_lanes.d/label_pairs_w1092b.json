@@ -17,5 +17,11 @@
    "expect": [{"name": "score", "values": [0.5623351446188083], "tolerance": 1e-12}],
    "expect_source": "worked by hand: each true class has one predicted class, so the information is the entropy of 3 and 1 in 4: 2 log 2 - (3/4) log 3",
    "function": "metrics.mutual_info_score", "values": [],
-   "arrays": [{"key": "contingency", "dtype": "F32", "index": "I32", "csr": {"rows": 2, "cols": 5000, "data": [3.0, 1.0], "indices": [0, 4999], "indptr": [0, 1, 2]}}]}
+   "arrays": [{"key": "contingency", "dtype": "F32", "index": "I32", "csr": {"rows": 2, "cols": 5000, "data": [3.0, 1.0], "indices": [0, 4999], "indptr": [0, 1, 2]}}]},
+  {"lane": "identity.w1092c.mutual-info-of-many-dense-counts", "profile": "identity",
+   "note": "mutual_info_score(None, None, contingency=) of a dense matrix of 2 rows and 4097 columns whose element (i, j) is (4097 i + j) mod 2: row 0 counts one sample in each odd column, 2048 of them, and row 1 one in each even column, 2049. Its square matrix would have 4097^2 cells, more than the 2^24 that are counted, so it is scored from the samples it counts. Fault arm w1092c-dense-counts-one-class: every sample is of the first class, 0, WRONG.",
+   "expect": [{"name": "score", "values": [0.6931471507721697], "tolerance": 1e-11}],
+   "expect_source": "worked by hand: each predicted class has one true class, so the information is the entropy of 2048 and 2049 in 4097: with e = 1 / 8194 it is log 2 - 2 e^2 - (4/3) e^4 = 0.6931471805599453 - 2.97877756e-8",
+   "function": "metrics.mutual_info_score", "values": [],
+   "arrays": [{"key": "contingency", "dtype": "F32", "shape": [2, 4097], "gen": "mod", "k": 2}]}
  ]}

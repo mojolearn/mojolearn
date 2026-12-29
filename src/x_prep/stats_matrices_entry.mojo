@@ -69,7 +69,10 @@ comptime _ENTROPY = 4
 comptime _MEAN = 5
 
 #: the largest side of a matrix whose density is one unit a point; a larger one's is in stages of its own (`_whitened_log`,
-#: `_wishart_log`, audit w1092b). A matrix's sides are bounded by the program's 2^31 words alone (`EncProgram.check_bound`)
+#: `_wishart_log`, audit w1092b). matrix_normal's density of a side of 257 to 1024, and matrix_t's of a longer side of as
+#: many, were one unit too: one GPU thread's m^2 n + n^2 m products, 2 x 10^9 of soft float64 at 1024. In stages every column
+#: solved for is a thread, so those sizes take them as well, on every column alike; the constant is then the entropy's less half
+#: the count of the elements, not the sum the unit made, and the last bits of these densities change. A matrix's sides are bounded by the program's 2^31 words alone (`EncProgram.check_bound`)
 comptime _POINT_UNIT = 256
 
 comptime _NOT_DEFINITE = "LinAlgError: When `allow_singular is False`, the input matrix must be symmetric positive definite."

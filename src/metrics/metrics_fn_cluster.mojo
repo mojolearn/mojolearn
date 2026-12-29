@@ -127,11 +127,31 @@ def _ms_pair_op(op: Int) -> Int:
 def _labels_wide(t: Int, p: Int, n: Int) -> Bool:
     """Whether a table over the range of two sides' `n` raw int32 labels has more cells than two clusterings are compared
     by (metrics/metrics_exp_common_run.mojo `pairs_listed`): rand and adjusted rand are then given the labels' codes, whose
-    range is the number of labels. Two passes over the words, once per call of those two."""
+    range is the number of labels. One pass over both sides, across the host's cores, once per call of those two."""
     if n < 1:
         return False
-    var lo = min(mcls_min_i32(_i32_words(t), n), mcls_min_i32(_i32_words(p), n))
-    var hi = max(mcls_max_i32(_i32_words(t), n), mcls_max_i32(_i32_words(p), n))
+    comptime CHUNK = 65536
+    var tasks = (n + CHUNK - 1) // CHUNK
+    var lows = List[Int32](length=tasks, fill=Int32(0))
+    var highs = List[Int32](length=tasks, fill=Int32(0))
+    var first = _i32_words(t)
+    var second = _i32_words(p)
+
+    def reach(c: Int) {mut lows, mut highs, imm first, imm second, imm n}:
+        var low = first[unsafe_offset=c * CHUNK]
+        var high = low
+        for i in range(c * CHUNK, min((c + 1) * CHUNK, n)):  # the chunk's rows
+            low = min(low, min(first[unsafe_offset=i], second[unsafe_offset=i]))
+            high = max(high, max(first[unsafe_offset=i], second[unsafe_offset=i]))
+        lows[c] = low
+        highs[c] = high
+
+    host_items(reach, tasks, 4 * n)
+    var lo = Int(lows[0])
+    var hi = Int(highs[0])
+    for c in range(1, tasks):  # small-loop(the chunks' answers)
+        lo = min(lo, Int(lows[c]))
+        hi = max(hi, Int(highs[c]))
     var width = hi - lo + 1
     return width > 65536 or width * width > CLU_MAX_CELLS  # (the first keeps the product of any int32 range in a word)
 
@@ -360,16 +380,80 @@ def _given_listed(a: FnWords, q: FnWords) raises -> Float64:
     return pair_form_score(forms, CLUSTER_OP_MUTUAL_INFO, total, 1.0)
 
 
+def _given_dense_listed(a: FnWords, q: FnWords, most: Int, mut score: Float64) raises -> Bool:
+    """`_given_listed` of a dense contingency= of many classes, into `score`; False, and nothing scored, where it counts more
+    than `most` samples: the square matrix of its classes (`_given_counts`) is then the smaller form. Host work of a host
+    argument, once per call: one conversion of the cells and two passes over them, all over the host's cores."""
+    var rows = q[unsafe_offset=FI_K]
+    var cols = q[unsafe_offset=FI_LABELS_COUNT]
+    var cells = List[Float64](length=max(rows * cols, 1), fill=0.0)
+    if rows * cols > 0:
+        member_convert(a[unsafe_offset=FA_LABELS], q[unsafe_offset=FI_LABELS_DTYPE] & 255, cols, Int(cells.unsafe_ptr()),
+                       MEMBER_F64, rows, cols, False)
+    var starts = List[Int](length=rows + 1, fill=0)  # where each row's samples start
+
+    def count(i: Int) {mut starts, imm cells, imm cols}:
+        var sum = 0
+        for j in range(cols):  # row i
+            var v = cells[i * cols + j]
+            if not (v > -1.0 and v < 2147483648.0):
+                starts[i + 1] = -1
+                return
+            sum += Int(v)
+        starts[i + 1] = sum
+
+    host_items(count, rows, 4 * rows * cols)
+    for i in range(rows):  # a chain: a row's samples start where those of the row before it end
+        if starts[i + 1] < 0:
+            raise Error("ValueError: mojolearn mutual_info_score: contingency holds counts from 0 to "
+                        + "2147483647; row " + String(i) + " has another number")
+        starts[i + 1] += starts[i]
+    var total = starts[rows]
+    if total > 2147483647:
+        raise Error("ValueError: mojolearn mutual_info_score: contingency counts more than 2147483647 samples")
+    score = 0.0
+    if total == 0:
+        return True
+    if total > most:
+        return False
+    var first = List[Int32](unsafe_uninit_length=total)
+    var second = List[Int32](unsafe_uninit_length=total)
+
+    def write(i: Int) {mut first, mut second, imm starts, imm cells, imm cols}:
+        var at = starts[i]
+        for j in range(cols):  # row i
+            for _ in range(Int(cells[i * cols + j])):  # the samples of the cell
+                first[at] = Int32(i)
+                second[at] = Int32(j)
+                at += 1
+
+    host_items(write, rows, 2 * total + rows * cols)
+    var forms = pair_forms_run(fn_route(a, q), Int(first.unsafe_ptr()), Int(second.unsafe_ptr()), total, rows, cols, True,
+                               List[List[Int32]]())
+    _ = len(first)  # read through its address above
+    _ = len(second)
+    score = pair_form_score(forms, CLUSTER_OP_MUTUAL_INFO, total, 1.0)
+    return True
+
+
 def _mutual_info_given(a: FnWords, q: FnWords) raises -> Int:
     """mutual_info_score(contingency=): the counts stand for the labels, which are not read (scikit-learn's rule). No
-    sample at all is no information, 0."""
+    sample at all is no information, 0. Of many classes the counts are read as the samples they count, so a matrix of one
+    long side is not made square."""
     var k = max(q[unsafe_offset=FI_K], q[unsafe_offset=FI_LABELS_COUNT])
-    if (q[unsafe_offset=FI_LABELS_DTYPE] & MEMBER_LAYOUT_SPARSE) != 0 and k * k > CLU_MAX_CELLS:
-        fn_scalar(a, FA_OUT0, _given_listed(a, q))
+    if k * k > CLU_MAX_CELLS:
+        var listed = 0.0
+        if (q[unsafe_offset=FI_LABELS_DTYPE] & MEMBER_LAYOUT_SPARSE) != 0:
+            listed = _given_listed(a, q)
+        elif not _given_dense_listed(a, q, min(k * k, 2147483647), listed):  # (the run counts k x k cells in Int32)
+            return _mutual_info_counted(a, q, k)
+        fn_scalar(a, FA_OUT0, listed)
         return 0
-    if k * k > 2147483647:  # (the run counts the k x k cells in Int32)
-        raise Error("ValueError: mojolearn mutual_info_score: a dense contingency matrix has at most 46340 rows and "
-                    + "columns; give a sparse one, or labels_true and labels_pred, for more classes")
+    return _mutual_info_counted(a, q, k)
+
+
+def _mutual_info_counted(a: FnWords, q: FnWords, k: Int) raises -> Int:
+    """`_mutual_info_given` from the k x k matrix of the counts."""
     var total = 0
     var counts = _given_counts(a, q, k, total)
     if total == 0:
