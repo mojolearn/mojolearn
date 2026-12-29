@@ -189,7 +189,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the weights are computed (the device of a GPU library); every device gives the same bits."}
       ],
       "methods": [
-        {"name": "fit", "op": "TRANSFORM", "query": 0, "doc": "Learn idf_ from `X`, a count matrix (dense or sparse) of shape (n_samples, n_features). Returns the transformer.", "inputs": ["X:given[n,d]"], "sparse": {"rule": "kernel", "form": "block"},
+        {"name": "fit", "op": "TRANSFORM", "query": 0, "doc": "Learn idf_ from `X`, a count matrix (dense or sparse) of shape (n_samples, n_features). Returns the transformer.", "inputs": ["X:given[n,d]"], "sparse": {"rule": "kernel", "form": "block"}, "python_unused": ["y"], "python_positional": ["y"],
          "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "query": 1, "doc": "The TF or TF-IDF matrix of `X` as a sparse matrix (CSR: indptr, indices, data, shape), the weights computed in float32.", "inputs": ["X:given[n,d]"], "sparse": {"rule": "kernel", "form": "block"}, "python_positional": ["copy"],
          "params": [{"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; transform always returns a new matrix."}],
@@ -197,7 +197,7 @@
                      {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+1", "doc": "Columns, ascending within a row."},
                      {"name": "data", "kind": "data", "dtype": "F64", "block": "FAMILY+2", "doc": "The weights."},
                      {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "(rows, columns)."}]},
-        {"name": "fit_transform", "op": "TRANSFORM", "query": 2, "doc": "fit, then transform.", "inputs": ["X:given[n,d]"], "sparse": {"rule": "kernel", "form": "block"},
+        {"name": "fit_transform", "op": "TRANSFORM", "query": 2, "doc": "fit, then transform.", "inputs": ["X:given[n,d]"], "sparse": {"rule": "kernel", "form": "block"}, "python_unused": ["y"], "python_positional": ["y"],
          "outputs": [{"name": "indptr", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Row starts."},
                      {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+1", "doc": "Columns, ascending within a row."},
                      {"name": "data", "kind": "data", "dtype": "F64", "block": "FAMILY+2", "doc": "The weights."},
@@ -258,7 +258,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the work runs; every device gives the same matrix."}
       ],
       "methods": [
-        {"name": "fit", "op": "TRANSFORM", "query": 0, "doc": "Learn the feature names of `X`, a list of dicts (feature -> number, str or list of str; also accepted as one JSON text of that list). Returns the vectorizer.", "inputs": [], "python_positional": ["X"],
+        {"name": "fit", "op": "TRANSFORM", "query": 0, "doc": "Learn the feature names of `X`, a list of dicts (feature -> number, str or list of str; also accepted as one JSON text of that list). Returns the vectorizer.", "inputs": [], "python_unused": ["y"], "python_positional": ["X", "y"],
          "params": [{"name": "X", "type": "hook", "hook": "tokenizer/text_features_schema.mojo tf_records_hook", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call", "TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call", "TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call", "", "TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call"], "stage": "call", "value": "list|dict|str", "doc": "The samples."}],
          "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "query": 1, "doc": "The matrix of `X` on the fitted names (unknown features dropped): CSR (indptr, indices, data, shape) with sparse=True, else the dense array.", "inputs": [], "python_positional": ["X"],
@@ -268,7 +268,7 @@
                      {"name": "data", "kind": "data", "dtype": "entry", "block": "FAMILY+2", "absent_when_empty": true, "doc": "The values, of the type `dtype` names."},
                      {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "(rows, columns)."},
                      {"name": "dense", "kind": "data", "dtype": "entry", "block": "FAMILY+4", "absent_when_empty": true, "doc": "The dense array (sparse=False), of the type `dtype` names."}]},
-        {"name": "fit_transform", "op": "TRANSFORM", "query": 2, "doc": "fit, then transform of the same samples.", "inputs": [], "python_positional": ["X"],
+        {"name": "fit_transform", "op": "TRANSFORM", "query": 2, "doc": "fit, then transform of the same samples.", "inputs": [], "python_unused": ["y"], "python_positional": ["X", "y"],
          "params": [{"name": "X", "type": "hook", "hook": "tokenizer/text_features_schema.mojo tf_records_hook", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call", "TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call", "TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call", "", "TypeError: X must be a list of samples (dicts, (feature, value) pairs or lists of str); materialize iterators before the call"], "stage": "call", "value": "list|dict|str", "doc": "The samples."}],
          "outputs": [{"name": "indptr", "kind": "data", "dtype": "I64", "block": "FAMILY", "absent_when_empty": true, "doc": "Row starts (sparse=True)."},
                      {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+1", "absent_when_empty": true, "doc": "Columns, ascending within a row."},

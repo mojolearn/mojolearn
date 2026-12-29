@@ -1479,6 +1479,10 @@ def method_lines(e, m):
         required = n in names and (not names[n].get("optional") or n in forced)
         for pn in input_python_names(m, n):
             args.append(pn if required else "%s=None" % pn)
+        if n in ragged and m["name"] in ("fit", "fit_transform", "partial_fit"):
+            # scikit-learn's fit(raw_documents, y=None): y is taken and not read. (The C form's input of that name is the
+            # documents' lengths, made from the documents)
+            args.append("%s=None" % ragged[n])
     # lack-a W2 (manifest "python_flags"): Python's boolean flags that select another method, positional-or-keyword
     # after the inputs, default False; a flag that is a keyword of the method too (the schema refuses it on the C call:
     # a forecaster's level, BayesianRidge's return_std) has its argument and its default already, and selects as well
