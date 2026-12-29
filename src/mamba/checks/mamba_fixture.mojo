@@ -35,75 +35,10 @@ from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, numeric_mode_name
 
 
-# ===========================================================================
-# Dimensions. d_state and d_conv are Mamba-1 constants (MambaConfig defaults
-# state_size=16, conv_kernel=4; transformers d56c55b
-# src/transformers/models/mamba/configuration_mamba.py).
-# ===========================================================================
-
-comptime D_STATE = 16
-comptime D_CONV = 4
-comptime EXPAND = 2
-comptime RMS_EPS: Float32 = 1e-5
-
-
-@fieldwise_init
-struct MambaDims(Copyable, Movable):
-    """One block's shape. `dt_rank = ceil(d_model / 16)` mirrors
-    `configuration_mamba.py` (`time_step_rank = math.ceil(hidden_size / 16)`)."""
-
-    var d_model: Int
-    var d_inner: Int
-    var dt_rank: Int
-
-    @staticmethod
-    def of(d_model: Int) -> Self:
-        return Self(d_model, EXPAND * d_model, (d_model + 15) // 16)
-
-    def x_proj_rows(self) -> Int:
-        return self.dt_rank + 2 * D_STATE
-
-
-struct MambaWeights(Copyable, Movable):
-    """One block's parameters, host side, in the reference shapes
-    (`shapes_for` in `tools/oracle/mamba_gen_corpus.py`), all row-major:
-
-        norm_w   [d_model]
-        w_in     [2*d_inner, d_model]     in_proj.weight   (bias: none, use_bias False)
-        conv_w   [d_inner, d_conv]        conv1d.weight (their [d_inner,1,d_conv], the 1 dropped)
-        conv_b   [d_inner]                conv1d.bias      (use_conv_bias True)
-        w_x      [dt_rank+2*d_state, d_inner]  x_proj.weight (bias: none)
-        w_dt     [d_inner, dt_rank]       dt_proj.weight
-        b_dt     [d_inner]                dt_proj.bias
-        a_log    [d_inner, d_state]       A_log
-        d_skip   [d_inner]                D
-        w_out    [d_model, d_inner]       out_proj.weight  (bias: none)
-    """
-
-    var dims: MambaDims
-    var norm_w: List[Float32]
-    var w_in: List[Float32]
-    var conv_w: List[Float32]
-    var conv_b: List[Float32]
-    var w_x: List[Float32]
-    var w_dt: List[Float32]
-    var b_dt: List[Float32]
-    var a_log: List[Float32]
-    var d_skip: List[Float32]
-    var w_out: List[Float32]
-
-    def __init__(out self, dims: MambaDims):
-        self.dims = dims.copy()
-        self.norm_w = List[Float32]()
-        self.w_in = List[Float32]()
-        self.conv_w = List[Float32]()
-        self.conv_b = List[Float32]()
-        self.w_x = List[Float32]()
-        self.w_dt = List[Float32]()
-        self.b_dt = List[Float32]()
-        self.a_log = List[Float32]()
-        self.d_skip = List[Float32]()
-        self.w_out = List[Float32]()
+# The block's constants, shape and host weights, and the two bit helpers the product reads too: mamba/mamba1_shape.mojo
+# (lane w1083: no library reads this file, so an edit of a case below moves no library's build key). Imported here under
+# the names they had, for the checks that take them from this file.
+from mamba.mamba1_shape import D_STATE, D_CONV, EXPAND, RMS_EPS, MambaDims, MambaWeights, BITS_POS_INF, f32_from_bits
 
 
 # ===========================================================================
@@ -344,12 +279,7 @@ def corpus_case_x(k: Int) raises -> List[Float32]:
 # ===========================================================================
 
 
-def f32_from_bits(u: UInt32) -> Float32:
-    return bitcast[DType.float32](u)
-
-
 comptime BITS_NEG_ZERO: UInt32 = 0x80000000
-comptime BITS_POS_INF: UInt32 = 0x7F800000
 comptime BITS_QNAN: UInt32 = 0x7FC00000
 comptime BITS_MIN_SUBNORMAL: UInt32 = 0x00000001
 comptime BITS_BIG_SUBNORMAL: UInt32 = 0x007FFFFF  # largest subnormal

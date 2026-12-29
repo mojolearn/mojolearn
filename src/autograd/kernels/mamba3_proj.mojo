@@ -21,7 +21,7 @@ from gemm.neural_backward import (
     identical_gemm_backward_bias_ones_floats,
     identical_gemm_backward_bias_workspace_max_floats,
 )
-from mamba.checks.mamba3_fixture import (
+from mamba.mamba3_shape import (
     M3_CHUNK_SIZE,
     M3_D_STATE,
     M3_HEADDIM,

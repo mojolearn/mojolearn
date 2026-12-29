@@ -43,7 +43,7 @@ from autograd.kernels.mamba1_proj import (
     mamba_reduction_tap,
     mamba_backward_workspace_max_floats,
 )
-from mamba.checks.mamba_fixture import (
+from mamba.mamba1_shape import (
     D_CONV,
     D_STATE,
     MambaDims,

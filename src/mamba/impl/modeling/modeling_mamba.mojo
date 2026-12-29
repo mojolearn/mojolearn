@@ -190,10 +190,10 @@ from gemm.contract import OP_NN, OP_NT
 # (`configuration_mamba.py`: `state_size` 16, `conv_kernel` 4,
 # `layer_norm_epsilon` 1e-5, `intermediate_size = expand * hidden_size`,
 # `time_step_rank = ceil(hidden_size / 16)`). This lane has no implemented
-# `configuration_mamba.mojo`; the values live once, in the fixture, and are
+# `configuration_mamba.mojo`; the values live once, in mamba1_shape.mojo, and are
 # read from there rather than copied, because a config constant with two
 # homes is a config constant that drifts.
-from mamba.checks.mamba_fixture import (
+from mamba.mamba1_shape import (
     D_CONV,
     D_STATE,
     MambaDims,

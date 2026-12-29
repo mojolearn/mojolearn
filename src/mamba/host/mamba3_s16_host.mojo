@@ -43,7 +43,7 @@ from checks.numerics import ftz, identical_exp, identical_mul, identical_mul_add
 from core.host_lanes import F32V, HOST_FW, ftz_lanes, lanes_are_identical, pinned_mul_lanes
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from mamba.checks.mamba3_fixture import M3_D_STATE, M3_HEADDIM
+from mamba.mamba3_shape import M3_D_STATE, M3_HEADDIM
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
 

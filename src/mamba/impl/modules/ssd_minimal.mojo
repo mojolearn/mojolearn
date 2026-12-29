@@ -86,7 +86,7 @@ from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from mamba.checks.mamba2_fixture import (
+from mamba.mamba2_shape import (
     M2_CHUNK_SIZE,
     M2_D_STATE,
     M2_HEADDIM,

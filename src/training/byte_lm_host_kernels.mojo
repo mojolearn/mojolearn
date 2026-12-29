@@ -95,7 +95,7 @@ from training.checks.loss_contract import (
     ce_refuse_inputs,
     neg_by_bits,
 )
-from transformer.checks.transformer_fixture import (
+from transformer.block_shape import (
     RMS_EPS,
     TransformerDims,
     attention_scale,

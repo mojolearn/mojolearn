@@ -26,7 +26,7 @@ from core.device_scan import device_first_nonfinite
 comptime _NEURAL_CTX = "MojolearnNeuralMambaContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralMambaContextFastV3"
 from checks.vendor import COMPILED_VENDOR
 
-from mamba.checks.mamba_fixture import (
+from mamba.mamba1_shape import (
     D_CONV,
     D_STATE,
     MambaDims,
@@ -60,7 +60,7 @@ from mamba.impl.modules.afn_arena import MambaArena
 from mamba.impl.modeling.modeling_mamba import mamba1_arena_floats
 from mamba.impl.modules.mamba2 import mamba2_arena_floats, mamba2_arena_work_floats
 from mamba.impl.modules.mamba3 import mamba3_arena_floats
-from mamba.checks.mamba2_fixture import (
+from mamba.mamba2_shape import (
     M2_CHUNK_SIZE,
     M2_D_CONV,
     M2_D_STATE,
@@ -75,7 +75,7 @@ from mamba.impl.modules.mamba2 import (
     Mamba2DeviceWeights,
     mamba2_block_forward,
 )
-from mamba.checks.mamba3_fixture import (
+from mamba.mamba3_shape import (
     M3_CHUNK_SIZE,
     M3_D_STATE,
     M3_HEADDIM,

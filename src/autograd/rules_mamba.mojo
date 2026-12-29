@@ -112,7 +112,7 @@ from core.identity_trace import IdentityTrace
 from autograd.kernels.mamba_refusal import mamba_refuse_grad_output, mamba_refuse_grad_output_on_device
 
 # ---- Mamba-1
-from mamba.checks.mamba_fixture import D_CONV, D_STATE, MambaDims, MambaWeights
+from mamba.mamba1_shape import D_CONV, D_STATE, MambaDims, MambaWeights
 from autograd.kernels.mamba1_proj import (
     PROJ_OUT,
     PROJ_DT,
@@ -167,7 +167,7 @@ from autograd.kernels.mamba1_prefill import (
 )
 
 # ---- Mamba-2
-from mamba.checks.mamba2_fixture import M2_D_STATE, M2_HEADDIM, M2_D_CONV, Mamba2Dims, Mamba2Weights
+from mamba.mamba2_shape import M2_D_STATE, M2_HEADDIM, M2_D_CONV, Mamba2Dims, Mamba2Weights
 from autograd.kernels.mamba2_proj import PROJ2_OUT, PROJ2_IN, mamba2_backward_proj_a_into, mamba2_backward_proj_b_into
 from mamba.impl.modules.mamba2 import (
     Mamba2DeviceStages,

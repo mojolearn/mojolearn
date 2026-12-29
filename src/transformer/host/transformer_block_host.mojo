@@ -41,7 +41,7 @@ activation gradient they reach.
 
 from core.hostptr import copy_f32, f32_ptr
 from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE
-from transformer.checks.transformer_fixture import (
+from transformer.block_shape import (
     ScorePlant,
     TransformerDims,
     TransformerWeights,

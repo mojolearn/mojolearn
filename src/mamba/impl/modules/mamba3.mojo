@@ -103,8 +103,8 @@ from checks.numerics import (
     portable_log1pf,
     portable_sinf,
 )
-from mamba.checks.mamba3_fixture import (
-    BITS_POS_INF,
+from mamba.mamba1_shape import BITS_POS_INF, f32_from_bits
+from mamba.mamba3_shape import (
     M3_A_FLOOR,
     M3_CHUNK_SIZE,
     M3_D_STATE,
@@ -114,7 +114,6 @@ from mamba.checks.mamba3_fixture import (
     M3_RMS_EPS,
     Mamba3Dims,
     Mamba3Weights,
-    f32_from_bits,
 )
 # Mamba-3 (lane neural-blocks-3-m3): the trapezoid's bodies (the decode step calls them)
 from autograd.kernels.mamba3_trapezoid_body import (

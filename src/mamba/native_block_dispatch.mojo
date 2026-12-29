@@ -8,7 +8,7 @@ from mamba.native_tape_dispatch import mamba_tape_operation
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, MAMBA_BLOCK_ABI_NAME
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from mamba.impl.modules.afn_defines import IDN_MAMBA3_REPORTS_ON_REQUEST
-from mamba.checks.mamba3_fixture import Mamba3Dims
+from mamba.mamba3_shape import Mamba3Dims
 from mamba.impl.mamba_block_program import mamba_block_call_abi
 from mamba.impl.mamba_shell_impl import (
     Mamba3PrefillSession, _mamba1_backward_run, _mamba2_backward_run,

@@ -57,11 +57,8 @@ from gemm.checks.gemm_identical import ANY_SABOTAGE as GEMM_ANY_SABOTAGE
 
 # The two FROZEN arithmetic constants, from their bit authority
 # (`transformer_fixture.mojo` cross-checks both against their hex bits in
-# `profile_constants_are_intact`). The binding importing from
-# `transformer/checks/` is the mamba binding's own precedent (it imports
-# `mamba_fixture`'s constants); it is the IMPL file that may not
-# (`modeling_llama.mojo`'s "no fixture type crosses this boundary").
-from transformer.checks.transformer_fixture import RMS_EPS, ROPE_THETA
+# `profile_constants_are_intact`).
+from transformer.block_shape import RMS_EPS, ROPE_THETA
 
 # `_upload`/`_download` by their underscore names is DEVIATION 1112's
 # settled pattern (`transformer_check.mojo` imports the same pair).

@@ -181,7 +181,7 @@ from transformer.block_options import (
     ROPE_SCALING_NONE,
     rope_angle_domain,
 )
-from transformer.checks.transformer_fixture import (
+from transformer.block_shape import (
     MAX_ABS_POSITION,
     PLANT_AT_MASKED,
     PLANT_AT_SCORES,

@@ -43,7 +43,7 @@ each op is its body's (pointers p0.., integers i0..), documented beside the op.
   OP_SSM_M2_PACK        M (H P + 2 N)            (a copy: [dx | dB | dC] into the xbc gradient's rows)
 """
 from sequence.ops import Args, FP
-from mamba.checks.mamba2_fixture import M2_D_STATE, M2_HEADDIM
+from mamba.mamba2_shape import M2_D_STATE, M2_HEADDIM
 from autograd.kernels.mamba2_ssd_body import (
     m2_discretize_cell,
     m2_chunk_cumsum_cell,

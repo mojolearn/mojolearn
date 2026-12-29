@@ -119,7 +119,7 @@ from mamba.impl.modeling.modeling_mamba import (
 )
 
 from core.identity_trace import IdentityTrace
-from mamba.checks.mamba_fixture import MambaDims
+from mamba.mamba1_shape import MambaDims
 
 
 comptime DECODE_TOKENS = 1

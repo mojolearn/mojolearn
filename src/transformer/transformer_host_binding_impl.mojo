@@ -19,7 +19,7 @@ from checks.kernel_matrix import (
     column_name,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from transformer.checks.transformer_fixture import TransformerWeights
+from transformer.block_shape import TransformerWeights
 from transformer.host.transformer_block_host import (
     TRANSFORMER_HOST_SABOTAGE,
     transformer_host_backward,

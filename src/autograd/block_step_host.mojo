@@ -56,13 +56,13 @@ from autograd.block_step_ops import (
     block_weight_sizes, block_state_sizes, block_offsets, block_guard, block_part_floats, step_op_info,
     _check_ints, _attn_dims, _attn_opts, _tokens, _expect, _m2_check_words, _m3_check_words, _same_ints,
 )
-from mamba.checks.mamba_fixture import MambaDims, MambaWeights
+from mamba.mamba1_shape import MambaDims, MambaWeights
 from mamba.checks.mamba_oracle import MambaState, mamba_block_oracle
-from mamba.checks.mamba2_fixture import Mamba2Dims, Mamba2Weights
+from mamba.mamba2_shape import Mamba2Dims, Mamba2Weights
 from mamba.checks.mamba2_oracle import Mamba2State, mamba2_block_oracle
-from mamba.checks.mamba3_fixture import Mamba3Dims, Mamba3Weights
+from mamba.mamba3_shape import Mamba3Dims, Mamba3Weights
 from mamba.checks.mamba3_oracle import Mamba3State, mamba3_block_oracle
-from transformer.checks.transformer_fixture import TransformerDims, TransformerWeights, ScorePlant
+from transformer.block_shape import TransformerDims, TransformerWeights, ScorePlant
 from transformer.checks.transformer_oracle import (
     RopeTable, TransformerKVCache, TransformerStages, build_rope_table_opts, transformer_block_oracle,
 )

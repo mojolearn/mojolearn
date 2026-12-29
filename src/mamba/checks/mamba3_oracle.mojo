@@ -137,8 +137,8 @@ from mamba.checks.mamba_rms_fold import mamba_rms_row_sumsq_host
 from core.host_parallel import host_parallelize
 from gemm.host.gemm_host_rows import gemm_host_rows_into, GhrPtr, ghr_splits, gemm_host_rows, gemm_host_rows_right_zero_padded
 from mamba.checks.mamba_oracle import refuse_nonfinite
-from mamba.checks.mamba3_fixture import (
-    BITS_POS_INF,
+from mamba.mamba1_shape import BITS_POS_INF, f32_from_bits
+from mamba.mamba3_shape import (
     M3_A_FLOOR,
     M3_CHUNK_SIZE,
     M3_D_STATE,
@@ -149,7 +149,6 @@ from mamba.checks.mamba3_fixture import (
     M3_TWO_PI,
     Mamba3Dims,
     Mamba3Weights,
-    f32_from_bits,
 )
 
 
