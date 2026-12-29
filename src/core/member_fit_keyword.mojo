@@ -19,6 +19,8 @@ Any other name is refused as a fit refuses a keyword it does not have.
 
 COST: once per fit given such a keyword: a few named values a level, one pass over each keyword's weights. No state."""
 from core.host_finite_scan import host_all_finite_list
+from core.host_parallel import host_parallelize  # lane w1086a2: `_first_not_whole`
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64
 from core.member_convert import member_convert
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
@@ -326,11 +328,46 @@ def member_groups_given(mut given: MetaStepWeights, var path: List[Int], key: St
     numbers, as the `groups` of a search's own fit are."""
     if len(ids) != n:
         raise Error("ValueError: " + key + ".shape == (" + String(len(ids)) + ",), expected (" + String(n) + ",)!")
-    for i in range(n):  # driver-loop: over the group ids (once per fit given them)
-        var v = ids[i]
-        if not (v == v) or v > 9.0e15 or v < -9.0e15 or v != Float64(Int(v)):
-            raise Error("TypeError: mojolearn: " + key + " are integer group ids; group " + String(i) + " is " + String(v))
+    var bad = _first_not_whole(ids)
+    if bad >= 0:
+        raise Error("TypeError: mojolearn: " + key + " are integer group ids; group " + String(bad) + " is "
+                    + String(ids[bad]))
     given.give(path^, STEP_TAKES_GROUPS, ids^)
+
+
+def _first_not_whole(ids: List[Float64]) -> Int:
+    """The first row whose group id is no whole number that a float64 holds exactly (-1: every one is). Lane w1086a2: the
+    rows are split into contiguous tasks over the host's cores, each keeps the first such row of its own, and the first
+    task that has one has the row a pass in row order stops at (it was that pass: three compares a row on one thread)."""
+    var n = len(ids)
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var firsts = List[Int](length=max(tasks, 1), fill=-1)
+    var firsts_at = Int(firsts.unsafe_ptr())
+    var ids_at = Int(ids.unsafe_ptr())
+
+    def _rows(t: Int) {imm ids_at, imm n, imm chunk, imm firsts_at}:
+        var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ids_at)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # driver-loop: over this task's group ids (once per fit given them)
+            var v = src[unsafe_offset=i]
+            if not (v == v) or v > 9.0e15 or v < -9.0e15 or v != Float64(Int(v)):
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=firsts_at)[unsafe_offset=t] = i
+                return
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    var first = -1
+    for t in range(len(firsts)):  # small-loop(one word a task, in row order)
+        if firsts[t] >= 0:
+            first = firsts[t]
+            break
+    _ = len(firsts)  # written through `firsts_at` above
+    _ = len(ids)  # read through `ids_at` above
+    return first
 
 
 def _array_given(mut given: MetaStepWeights, own: StepKeyword, var path: List[Int], place: Int, rows: Int, cols: Int,

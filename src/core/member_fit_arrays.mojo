@@ -41,6 +41,8 @@ from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, ME
 from core.member_abi import MEMBER_OP_FIT  # lane capi-root2: the fit that forwards its keywords (RFE)
 from core.member_schema_state import MemberSchemaRecord
 from core.label_words_impl import id_words_coded  # lane w1068: integer subgroup ids as words
+from core.host_parallel import host_parallelize  # lane w1086a2: `_subgroup_codes`, a task over the queries of its rows
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_schema_types import SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
 from core.member_schema_types import SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS  # lane nf-pa: member_fit_value_arrays
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE  # lane w726
@@ -252,7 +254,8 @@ def _subgroup_codes(groups: MemberMatrix, view: MemberMatrix, mut held: List[Flo
     """(lane w1068) The held-out rows' subgroup ids (integers or strings, as CatBoost's; rows x 1) as each row's number
     within its query (`groups`: the query ids, already read by `_ids`): 0 for the first subgroup met in a query, 1 for
     the next. Two rows of one query have the same number when their ids are equal, which is all the PFound metric reads.
-    Once per fit given them: one hash a row, in order, as `_ids` codes text ids (a query's numbers follow its rows)."""
+    Once per fit given them: one hash a row, a query's rows in order (a query's numbers follow its rows), the queries
+    across the host's cores. (Text ids are first coded in row order, one table for the array, as `_ids` codes them.)"""
     var dtype = view.dtype & 255
     var n = view.rows * max(view.cols, 1)
     if not view.given() or n != groups.rows * max(groups.cols, 1):
@@ -274,18 +277,45 @@ def _subgroup_codes(groups: MemberMatrix, view: MemberMatrix, mut held: List[Flo
     else:
         raise Error("mojolearn: eval_subgroup_id must hold strings or integers")
     var queries = id_words_coded(groups.data, 0 if (groups.dtype & 255) == MEMBER_I64 else 1, n)
-    held = List[Float32](capacity=n)
-    var met = Dict[Int, Int]()
-    for i in range(n):  # small-loop(the ids of one keyword array, once per fit)
-        if i > 0 and queries[i] != queries[i - 1]:
-            met = Dict[Int, Int]()
-        var code = met.get(ids[i], -1)
-        if code < 0:
-            code = len(met)
-            if code >= 16777216:
-                raise Error("mojolearn: a held-out query holds more than 16777216 subgroups")
-            met[ids[i]] = code
-        held.append(Float32(code))
+    # THE QUERIES ARE THE UNITS (lane w1086a2; one pass over every row in turn before): a subgroup's number is its order of
+    # first appearance within its query, a chain over that query's rows, and no query reads another's. The rows are split
+    # into contiguous tasks over the host's cores; each numbers the queries that BEGIN in its rows, to their ends, so every
+    # row is written once and the numbers are the ones a pass in row order writes.
+    held = List[Float32](length=n, fill=Float32(0.0))
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var over = List[Int32](length=max(tasks, 1), fill=Int32(0))  # (a task's own word: a query of too many subgroups)
+    var over_at = Int(over.unsafe_ptr())
+    var held_at = Int(held.unsafe_ptr())
+
+    def _numbered(t: Int) {imm ids, imm queries, imm n, imm chunk, imm held_at, imm over_at}:
+        var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=held_at)
+        var i = t * chunk
+        var hi = min(i + chunk, n)
+        while i < hi and i > 0 and queries[i] == queries[i - 1]:  # driver-loop: the rest of a query that began in an earlier task's rows (that task's)
+            i += 1
+        while i < hi:  # driver-loop: over the queries that begin in this task's rows
+            var met = Dict[Int, Int]()
+            var query = queries[i]
+            while i < n and queries[i] == query:  # driver-loop: one query's rows in order (the chain)
+                var code = met.get(ids[i], -1)
+                if code < 0:
+                    code = len(met)
+                    if code >= 16777216:
+                        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=over_at)[unsafe_offset=t] = Int32(1)
+                        return
+                    met[ids[i]] = code
+                dst[unsafe_offset=i] = Float32(code)
+                i += 1
+
+    if tasks <= 1:
+        _numbered(0)
+    else:
+        host_parallelize(_numbered, tasks)
+    for t in range(len(over)):  # small-loop(one word a task)
+        if over[t] != 0:
+            raise Error("mojolearn: a held-out query holds more than 16777216 subgroups")
+    _ = len(over)  # written through `over_at` above
     return MemberMatrix(Int(held.unsafe_ptr()), n, 1, MEMBER_F32)
 
 
