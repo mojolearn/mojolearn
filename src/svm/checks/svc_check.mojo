@@ -116,7 +116,6 @@ from svm.impl.svc_impl import (
     unique_labels_sorted,
 )
 from svm.impl.svr_impl import svr_fit_borrowed, svr_predict
-from model_selection.device_query_x import QueryFold
 from svm.impl.svm_parameter import (
     EPSILON_SVR,
     KERNEL_LINEAR,
@@ -2059,7 +2058,7 @@ def _run_svr_device(
     var kp = rfx.kp.copy()
     var status = List[Int32]()
     var model = svr_fit_borrowed(
-        ctx, Int(rfx.x.unsafe_ptr()), QueryFold.none(), rfx.yr, rfx.n, rfx.k, rfx.param, kp, card, trace,
+        ctx, Int(rfx.x.unsafe_ptr()), rfx.yr, rfx.n, rfx.k, rfx.param, kp, card, trace,
         status, False, kernel_tile_byte_limit, block_solve_threads, True,
         scratch_pad, scratch_poison,
     )

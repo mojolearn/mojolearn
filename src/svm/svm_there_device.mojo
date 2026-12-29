@@ -6,7 +6,6 @@ around them (svm/impl/svc_glue_there.mojo). Entered from svm/svc_native_device.m
 from std.memory import bitcast
 
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr
-from model_selection.device_query_x import QueryFold
 from svm.estimator import svc_fit_host_borrowed, svr_fit_host_borrowed
 from svm.impl.svc_glue_there import (
     there_bounds, there_fold, there_order, there_pick, there_place, there_platt, there_select, there_take,
@@ -36,12 +35,12 @@ def _there_fit(operation: Int, a: _IntP, p: _IntP, f: _F64P) raises -> Int:
     var none = List[Float32]()  # no host labels, targets or bounds
     if operation == SVM_THERE_FIT:
         var res = svc_fit_host_borrowed[True](
-            a[unsafe_offset=0], QueryFold.none(), none, n_rows, n_cols, p[unsafe_offset=2], f[unsafe_offset=0],
+            a[unsafe_offset=0], none, n_rows, n_cols, p[unsafe_offset=2], f[unsafe_offset=0],
             f[unsafe_offset=1], f[unsafe_offset=3], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5],
             f[unsafe_offset=4], none, p[unsafe_offset=6] != 0, f[unsafe_offset=5], y, bounds)
         return svc_fit_store_run(res, dp, sip, smp, ip, n_cols, True)
     var res = svr_fit_host_borrowed[True](
-        a[unsafe_offset=0], QueryFold.none(), none, n_rows, n_cols, p[unsafe_offset=2], f[unsafe_offset=0],
+        a[unsafe_offset=0], none, n_rows, n_cols, p[unsafe_offset=2], f[unsafe_offset=0],
         f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], p[unsafe_offset=3], p[unsafe_offset=4], none,
         p[unsafe_offset=5], f[unsafe_offset=4], p[unsafe_offset=6] != 0, f[unsafe_offset=5], y, bounds)
     return svr_fit_store_run(res, dp, sip, smp, ip, n_cols, True)

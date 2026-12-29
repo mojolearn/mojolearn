@@ -42,9 +42,9 @@ struct SvcQueryPlan(Movable):
     the pair codes (`pair_codes`: int32 (i, j) per pair) and, for the
     probabilities, the sigmoid parameters (`ab`: float64 (A, B) per pair),
     and writes the result at `dst`. `resident`: the device entry reads each
-    machine from slot (its index) of `lease` and writes the query's finite
-    and range words at `status` (two int32); the query is then the host
-    words at `x` or the fold gathered on the device."""
+    machine from slot (its index) of `lease` and writes the query's two
+    status words at `status` (two int32); the query is then the host
+    words at `x` or the device slot a negative `x` names."""
     var machines: List[SvcMachine]
     var settings: SvcOperationSettings
     var x: Int
@@ -55,9 +55,6 @@ struct SvcQueryPlan(Movable):
     var predict_class: Bool
     var resident: Bool
     var lease: Int
-    var base_id: Int
-    var base_rows: Int
-    var index_id: Int
     var status: Int
     var decisions: Int
     var epilogue: Int
@@ -79,9 +76,6 @@ struct SvcQueryPlan(Movable):
         self.predict_class = False
         self.resident = False
         self.lease = 0
-        self.base_id = -1
-        self.base_rows = 0
-        self.index_id = -1
         self.status = 0
         self.decisions = 0
         self.epilogue = SVC_EPILOGUE_NONE
@@ -114,7 +108,7 @@ def svc_machines_run(drivers: SvcDrivers, plan: SvcQueryPlan) raises -> Bool:
         _ = drivers.query(SvcQueryRequest(x, plan.machines[m].dual if supports > 0 else 0,
             vectors if supports > 0 else 0, plan.decisions + 4 * plan.rows * m, plan.status,
             plan.rows, features, supports, plan.settings.kernel, plan.settings.degree, plan.predict_class,
-            plan.lease, m, plan.base_id, plan.base_rows, plan.index_id, plan.resident,
+            plan.lease, m, plan.resident,
             plan.machines[m].bias, plan.label0, plan.label1, plan.settings.gamma, plan.settings.cache_mib,
             plan.settings.coef0))
         if plan.resident:

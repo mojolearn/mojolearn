@@ -14,7 +14,6 @@ from svm.native_auxiliary_dispatch import svc_native_auxiliary
 from svm.native_svr_dispatch import native_svr_fit, native_svr_predict
 from svm.estimator import svc_fit_host_borrowed, svc_predict_host
 from core.shared_slot import SharedSlot
-from model_selection.device_query_x import QueryFold
 
 
 def svc_binary_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -48,9 +47,7 @@ def svc_binary_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
         var bounds = List[Float32]()
         if a[6] != 0:
             bounds = read_f32(a[6], n)
-        # The descriptor door tests X on the host before this call
-        # (bindings/svc_kernel_native.mojo, lane a8a); no fold reaches it.
-        var result = svc_fit_host_borrowed(Int(xp), QueryFold.none(), y, n, d,
+        var result = svc_fit_host_borrowed(Int(xp), y, n, d,
             p[2], f[0], f[1], f[2], p[3], p[4], p[5], f[3], bounds, False, f[4])
         if result.finite_word != 0:
             raise Error("Input X contains NaN or infinity (SVC).")

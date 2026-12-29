@@ -14,7 +14,9 @@ core/device_query_x.mojo `DeviceQueryX.held`, core/fitted_resident_store.mojo
   * a call with fewer rows reuses the held buffer (same device address, a
     prefix view); a call with more rows replaces it (grow only);
   * a live lease keeps the buffers between calls, a second take while one
-    call has them finds none, and the lease's close frees them.
+    call has them finds none, and the lease's close frees them;
+  * a device slot (a hand-off X, a search's fold) is read where it lies on the
+    slots' own context, and copied on any other.
 
 This is the completion test of the lane: the SVC / SVR / GP / KernelRidge
 resident predicts call exactly these functions. GPU columns only; the test
@@ -24,7 +26,9 @@ from std.math import nan
 from std.memory import bitcast, Pointer
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from max.gpu.host import DeviceBuffer, DeviceContext
-from model_selection.device_query_x import DeviceQueryX, QueryFold, resident_query_x, resident_query_x_done
+from model_selection.device_query_x import DeviceQueryX, resident_query_x, resident_query_x_done
+from core.fold_x_device import FOLD_X_STORE, fold_x_word
+from core.session_context import sequence_ctx
 from core.query_x_held import QueryXBuffers
 from core.fitted_resident_store import (
     FittedResidentStore,
@@ -70,7 +74,7 @@ def _held_matches_per_call(ctx: DeviceContext) raises:
     var cols = 5
     var n = rows * cols
     var x = _words(n, 1)
-    var per_call = DeviceQueryX(ctx, Int(x.unsafe_ptr()), rows, cols, QueryFold.none())
+    var per_call = DeviceQueryX(ctx, Int(x.unsafe_ptr()), rows, cols)
     var held = DeviceQueryX.held(ctx, Int(x.unsafe_ptr()), rows, cols, Optional[QueryXBuffers]())
     ctx.synchronize()
     _require(held.bufs.held() and not per_call.bufs.held(), "held and per-call forms")
@@ -80,7 +84,7 @@ def _held_matches_per_call(ctx: DeviceContext) raises:
     _require(held.range_word() == 0 and per_call.range_word() == 0, "host words have no range flag")
     var bad = x.copy()
     bad[n - 3] = nan[DType.float32]()
-    var per_call_bad = DeviceQueryX(ctx, Int(bad.unsafe_ptr()), rows, cols, QueryFold.none())
+    var per_call_bad = DeviceQueryX(ctx, Int(bad.unsafe_ptr()), rows, cols)
     var held_bad = DeviceQueryX.held(ctx, Int(bad.unsafe_ptr()), rows, cols, held^.release())
     ctx.synchronize()
     _require(per_call_bad.finite_word() == 1, "per-call form flags a NaN")
@@ -152,7 +156,7 @@ def _lease_holds(ctx: DeviceContext) raises:
     var rows = 30
     var cols = 3
     var x = _words(rows * cols, 6)
-    var q = resident_query_x(store, ctx, lease, Int(x.unsafe_ptr()), rows, cols, QueryFold.none())
+    var q = resident_query_x(store, ctx, lease, Int(x.unsafe_ptr()), rows, cols)
     ctx.synchronize()
     # Read what the checks need into locals first: a field borrow of q (q.bufs.x, q.x) that is still live when q^ is
     # consumed makes the lifetime checker refuse the consume ("used later"), seen in the first union builds; the
@@ -166,8 +170,8 @@ def _lease_holds(ctx: DeviceContext) raises:
     _require(not fitted_query_take(store, lease), "a second take while a call holds them finds none")
     resident_query_x_done(store, lease, q^)
     _lease_holds_held_tail(store, ctx, lease, x, rows, cols, addr)
-    # A fold or lease 0 always takes per-call buffers.
-    var q0 = resident_query_x(store, ctx, 0, Int(x.unsafe_ptr()), rows, cols, QueryFold.none())
+    # Lease 0 always takes per-call buffers.
+    var q0 = resident_query_x(store, ctx, 0, Int(x.unsafe_ptr()), rows, cols)
     ctx.synchronize()
     _require(not q0.bufs.held(), "lease 0 uses per-call buffers")
     resident_query_x_done(store, 0, q0^)
@@ -179,7 +183,7 @@ def _lease_holds(ctx: DeviceContext) raises:
 def _lease_holds_held_tail(store: Pointer[FittedResidentStore, MutAnyOrigin], ctx: DeviceContext, lease: Int, x: List[Float32], rows: Int, cols: Int,
                            addr: Int) raises:
     _require(fitted_resident_stats(store)[5] == 1, "the lease keeps its query after the call")
-    var q2 = resident_query_x(store, ctx, lease, Int(x.unsafe_ptr()), rows, cols, QueryFold.none())
+    var q2 = resident_query_x(store, ctx, lease, Int(x.unsafe_ptr()), rows, cols)
     ctx.synchronize()
     var q2_bufs_x = q2.bufs.x
     var q2_x = q2.x
@@ -198,6 +202,40 @@ def _lease_holds_held_tail(store: Pointer[FittedResidentStore, MutAnyOrigin], ct
     ctx.synchronize()
     fitted_query_put(store, lease, q3^.release())
     _require(fitted_resident_stats(store)[5] == 0, "a closed lease keeps nothing")
+
+
+def test_a_slot_is_read_where_it_lies() raises:
+    """On the slots' own context, which the kernel SVMs' and the Gaussian processes' entries run on, X is the slot's own
+    words, per call and held (the same device address: no copy); on another context it is a copy of them. A NaN in the
+    slot is flagged either way."""
+    var session = sequence_ctx()
+    var other = DeviceContext()
+    var rows = 4
+    var cols = 3
+    var n = rows * cols
+    var x = _words(n, 7)
+    x[5] = nan[DType.float32]()
+    var store = FOLD_X_STORE.get_or_create_ptr()
+    var slot = store[].put(session, Int(x.unsafe_ptr()), n)
+    var at = Int(store[].ptr(slot, n))
+    var word = fold_x_word(slot)
+    var q = DeviceQueryX(session, word, rows, cols)
+    var h = DeviceQueryX.held(session, word, rows, cols, Optional[QueryXBuffers]())
+    session.synchronize()
+    var q_at = Int(q.x.unsafe_ptr())
+    var h_at = Int(h.x.unsafe_ptr())
+    _require(q_at == at and h_at == at, "a slot of this context is copied")
+    _require(q.finite_word() == 1 and h.finite_word() == 1, "a slot's NaN is not flagged where it lies")
+    var c = DeviceQueryX(other, word, rows, cols)
+    other.synchronize()
+    var c_at = Int(c.x.unsafe_ptr())
+    _require(c_at != at, "a slot of another context is not copied")
+    _require(c.finite_word() == 1, "a copied slot's NaN is not flagged")
+    _ = q^
+    _ = h^
+    _ = c^
+    store[].free(session, slot)
+    _ = len(x)
 
 
 def test_held_on_one_context() raises:

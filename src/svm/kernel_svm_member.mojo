@@ -943,7 +943,7 @@ def _fit_svr[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises
     var device_form = device_x
     var request = SvrFitRequest(src.x, targets, Int(plan.dual.unsafe_ptr()),
         Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()), Int(plan.info.unsafe_ptr()), _f32(bounds),
-        rows, cols, Int(p[1]), Int(p[9]), Int(p[10]), Int(p[2]), -1, 0, -1,
+        rows, cols, Int(p[1]), Int(p[9]), Int(p[10]), Int(p[2]),
         device_form, scale_gamma, gamma, p[6], 0.0 if _nu(slot) else p[8], p[7], p[3], p[8] if _nu(slot) else 0.0)
     if not device_x:
         request.gamma = svc_gamma_run(drivers, gamma_kind, p[5], src.x, rows * cols, cols)
@@ -1361,7 +1361,7 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
         vectors = _f32(slot[].machines[0].dual)
     var request = SvrQueryRequest(query, _f32(slot[].machines[0].dual) if n > 0 else 0,
         vectors, call[].dst.data, Int(status.unsafe_ptr()), rows,
-        features, n, Int(p[1]), Int(p[2]), lease, 0, -1, 0, -1,
+        features, n, Int(p[1]), Int(p[2]), lease, 0,
         slot[].machines[0].bias, slot[].gamma, p[11], p[3])
     _ = SvrNativeDriver(route.third.call).query(request, resident)
     _ = gathered^  # the gathered columns the query read

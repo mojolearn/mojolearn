@@ -35,7 +35,9 @@ every family binding.
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.ctx_key import ctx_cache_key
 from core.device_store import DeviceStore
+from core.session_context import sequence_ctx
 from core.shared_slot import SharedSlot
 # The numbering lives in core/fold_x_word.mojo (no device import; lane vdf-scope-cluster3).
 from core.fold_x_word import fold_x_slot, fold_x_word
@@ -45,6 +47,25 @@ comptime _FOLD_X_STORE_NAME = (
 )
 #: x_prep/device.mojo `X_PREP_STORE` (same name, same layout word).
 comptime FOLD_X_STORE = SharedSlot[DeviceStore, _FOLD_X_STORE_NAME, 3]
+
+
+def fold_x_here(ctx: DeviceContext, x_word: Int) raises -> Bool:
+    """Whether `x_word` names a slot an entry on `ctx` reads where it lies (`fold_x_view`): the slots live on the session's
+    context (x_prep/store_slot.mojo), so a family on the session's queue (core/session_queue.mojo) needs no copy of one on
+    any GPU. One compare for a host address."""
+    if x_word >= 0:
+        return False
+    return ctx_cache_key(ctx) == ctx_cache_key(sequence_ctx())
+
+
+def fold_x_view(x_word: Int, words: Int) raises -> DeviceBuffer[DType.float32]:
+    """The first `words` words of the slot a negative word names, where they lie: read, never written, by an entry
+    `fold_x_here` answered for. The slot's owner frees it after the entry returned."""
+    var held = FOLD_X_STORE.get_or_create_ptr()[]._held(fold_x_slot(x_word), words)
+    if len(held) == words:
+        return held^
+    return held.create_sub_buffer[DType.float32](0, words)
+
 
 def fold_x_fill(ctx: DeviceContext, d_x: DeviceBuffer[DType.float32], x_word: Int, words: Int) raises:
     """Fill the entry's device X: from the host words at `x_word` (the old

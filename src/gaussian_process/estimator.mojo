@@ -89,6 +89,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 from core.neural_context import neural_ctx
+from core.session_queue import GP_CTX_SLOT  # the session's queue: a hand-off query is read where it lies
 from core.fold_x_device import fold_x_fill
 from core.device_scan import device_first_nonfinite
 from core.admitted_refusals import admitted_finite_wording
@@ -98,7 +99,7 @@ from core.admitted_refusals import admitted_finite_wording
 # on one stream, and every entry still synchronizes before it returns, so no
 # bit moves. This module is compiled into ONE GPU binding, so the slot name
 # (per module and tier) is that binding's own.
-comptime _FAMILY_CTX = "MojolearnGpContextIdenticalV3" if _CTX_MODE == _CTX_IDENTICAL else "MojolearnGpContextOtherV3"
+comptime _FAMILY_CTX = GP_CTX_SLOT
 
 
 # TOMBSTONE: MOJOLEARN_FAMILY_CTX_PER_CALL (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 26b4b3147a.
