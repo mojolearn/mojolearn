@@ -132,16 +132,36 @@ from autograd.function_rules_expr import rule_slice as _slice
 from autograd.function_rules_expr import rule_stable_turn as _stable_turn
 from autograd.function_rules_expr import rule_value_at as _value_at
 
-#: the six rules' numbers (autograd/function_rules.mojo `_built`): after lane w917's 8930 to 8949, before lane w919's 8970 on
+#: the six rules' numbers (autograd/function_rules.mojo `_built`): after lane w917's 8930 to 8949, before lane w919's 8968 on
 #: (lane w927, the join: they were 8930 to 8935, which lane w917's audit took too)
 comptime FN_RULE_QUANTILES = 8950
-comptime FN_RULE_QUANTILES_LAST = 8955
+#: (audit w1097a: four more, 8956 to 8959, the functions that are a quantile or a summary by another name)
+comptime FN_RULE_QUANTILES_LAST = 8959
 comptime _PPF = 0
 comptime _ISF = 1
 comptime _MEAN = 2
 comptime _VAR = 3
 comptime _STD = 4
 comptime _ENTROPY = 5
+comptime _MEDIAN = 6
+comptime _SUPPORT = 7
+comptime _INTERVAL = 8
+comptime _STATS = 9
+
+
+def _form_at(rule: Int, output: Int) -> Int:
+    """Which quantile or summary (_PPF .. _ENTROPY) output `output` of the function of `rule` is, -1 for one without a rule:
+    THE SAME FUNCTIONS BY ANOTHER NAME (audit w1097a). median is ppf(1/2); support's two ends are ppf(0) and ppf(1), interval's
+    ppf((1 - c) / 2) and ppf((1 + c) / 2), c the confidence; stats' first two answers are mean and var."""
+    var form = rule - FN_RULE_QUANTILES
+    if form <= _ENTROPY:
+        return form if output == 0 else -1
+    if form == _MEDIAN:
+        return _PPF if output == 0 else -1
+    if form == _STATS:
+        return _MEAN if output == 0 else (_VAR if output == 1 else -1)
+    return _PPF if output <= 1 else -1
+
 
 #: law | dX/dshape (empty: LAW_RULES' ratio) | the lower end's derivative in each shape | the upper end's (empty: 0) | dX/dq at
 #: the lower end | at the upper end (empty: 1 / f there)
@@ -261,12 +281,20 @@ def _form_of(method: String) -> Int:
         return _STD
     if method == "entropy":
         return _ENTROPY
+    if method == "median":
+        return _MEDIAN
+    if method == "support":
+        return _SUPPORT
+    if method == "interval":
+        return _INTERVAL
+    if method == "stats":
+        return _STATS
     return -1
 
 
 def fn_quantile_find(name: String) raises -> Int:
-    """The rule of a continuous distribution's quantile or summary ('stats.gamma.ppf'), -1 for any other function. Once per
-    function node per session."""
+    """The rule of a continuous distribution's quantile or summary ('stats.gamma.ppf', and median, support, interval and
+    stats, which are those by another name: `_form_at`), -1 for any other function. Once per function node per session."""
     if not name.startswith("stats."):
         return -1
     var parts = rule_cut(name, ord("."))
@@ -365,9 +393,10 @@ def fn_quantile_programs(rule: Int, call: RuleCall, needs: List[Bool], mut forwa
     """The rule of one quantile or summary (module note): its backward program, what the forward saves for it and, with a
     gradient in a shape, its guard. False (the refusal; nothing is written): a shape the law's row refuses, or an argument
     that is not one of the law's. Once per node, output and set of shapes."""
-    if call.complex or call.output != 0:
+    var asked_as = rule - FN_RULE_QUANTILES
+    var form = _form_at(rule, call.output)
+    if call.complex or form < 0:
         return False
-    var form = rule - FN_RULE_QUANTILES
     var name_parts = rule_cut(call.name, ord("."))
     var law = name_parts[1].copy()
     var row = String("")
@@ -405,11 +434,21 @@ def fn_quantile_programs(rule: Int, call: RuleCall, needs: List[Bool], mut forwa
         wanted = wanted or asked[j]
     var q_at = -1
     var q = -1
-    if form <= _ISF:
-        q_at = _value_at(call.array_keys, String("q"))
-        q = _argument(a, call.keys, call.values, call.array_keys, String("q"), True, 0.0)
+    if asked_as == _MEDIAN:
+        q = a.g.number(0.5)
+    elif asked_as == _SUPPORT:
+        q = a.g.number(Float64(call.output))
+    elif form <= _ISF:
+        var key = String("confidence") if asked_as == _INTERVAL else String("q")
+        q_at = _value_at(call.array_keys, key)
+        q = _argument(a, call.keys, call.values, call.array_keys, key, True, 0.0)
         if q < 0:
             return False
+        if asked_as == _INTERVAL:  # (the part of the law below the end)
+            var one = a.g.number(1.0)
+            var half = a.g.number(0.5)
+            var twice = a.g.sub(one, q) if call.output == 0 else a.g.add(one, q)
+            q = a.g.mul(half, twice)
         if q_at >= 0:
             tensors += 1
     if len(call.array_keys) != tensors:
@@ -472,6 +511,9 @@ def fn_quantile_programs(rule: Int, call: RuleCall, needs: List[Bool], mut forwa
                 if form == _ISF:
                     var minus = a.g.number(-1.0)
                     slope = a.g.mul(minus, slope)
+                if asked_as == _INTERVAL:  # (dq / dc)
+                    var share = a.g.number(-0.5 if call.output == 0 else 0.5)
+                    slope = a.g.mul(share, slope)
                 var pulled = a.g.mul(a.incoming, slope)
                 var gradient = a.g.choose(masked, zero, pulled)
                 a.give(q_at, gradient)
@@ -710,14 +752,21 @@ def fn_quantile_words(name: String) raises -> String:
     var rule = fn_quantile_find(name)
     if rule < 0:
         return String("")
-    var form = rule - FN_RULE_QUANTILES
+    var asked_as = rule - FN_RULE_QUANTILES
+    var form = _form_at(rule, 0)
     var law = rule_cut(name, ord("."))[1].copy()
     var row = String("")
     _ = rule_row(LAW_RULES, law, row)
     var shapes = _array_names(rule_cut(row, ord("|"))[1])
     var served = _serves(law, form, len(shapes))
     var text = String(". Its rule serves real values, and gradients with respect to ")
-    text += String("q, loc, scale") if form <= _ISF else String("loc, scale")
+    if asked_as == _STATS:
+        text = String(". Its rule serves the mean and the variance, and gradients with respect to ")
+    if asked_as <= _ISF:
+        text += "q, "
+    elif asked_as == _INTERVAL:
+        text += "confidence, "
+    text += "loc, scale"
     for j in range(len(shapes)):  # small-loop(the law's shapes)
         if served[j]:
             text += ", " + shapes[j]

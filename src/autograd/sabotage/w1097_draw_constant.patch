@@ -1,0 +1,8 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -3229,3 +3229,3 @@
+         var h = self._add(t, 0, False, 0)
+-        if code >= OPS_SPF_GAMMA_SAMPLE and self.tape.is_recording():
++        if code < 0 and code >= OPS_SPF_GAMMA_SAMPLE and self.tape.is_recording():  # SABOTAGE w1097-draw-constant (lane w1097): a draw is an ordinary tensor again
+             for j in range(len(x)):  # small-loop(a draw's parameters: one or two)

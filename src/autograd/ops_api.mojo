@@ -141,7 +141,9 @@ from autograd.projected_lstm import (
     OPS_PROJECTED_LSTM, OPS_PROJECTED_LSTM_OUTPUT, projected_lstm, projected_lstm_check_lengths, projected_lstm_output,
 )
 # scvi-1 begin: lgamma, digamma, randn_like and the count log-likelihoods (session codes 240..249)
-from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, spf_session_op
+from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, OPS_SPF_GAMMA_SAMPLE, spf_session_op, spf_session_name
+from autograd.function_node import fn_key_of, fn_node_words  # lane w1097 (a draw's refusing node)
+from autograd.constant_operand import constant_operand  # lane w1097
 # fft-2: the spectral family (autograd/spectral_session.mojo)
 from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_op
 # scvi-1 end
@@ -157,7 +159,7 @@ from autograd.function_node import (
 )
 from autograd.function_args import (
     FnView, FnLending, FN_ARG_INPUT, FN_ARG_TEXT, FN_ARG_TEXT_FIELD, FN_ARG_CONST, fn_lend_held, fn_lend_sparse,
-    fn_view_value, fn_held_view,
+    fn_view_value, fn_view_setting, fn_held_view,
 )
 from autograd.function_node import FnOut, fn_output_listed  # lane w885
 # lane w998: a node that keeps device answers, a node whose function answers no number, and a tensor written in place
@@ -189,6 +191,7 @@ from autograd.function_rules_linalg2 import fn_linalg2_unmet  # lane w916a: a ma
 from autograd.function_rules_expr import fn_rule_words
 from autograd.function_rules_quantiles import fn_quantile_words  # lane w915
 from autograd.function_rules_maps import fn_maps_words  # lane w919 (both import function_rules_expr: not read from there)
+from autograd.function_rules_served import fn_served_words  # audit w1097a
 from autograd.function_node import FnGuard, fn_guard_text  # lane w882
 from autograd.function_lend import (  # lane w880
     fn_lends, fn_adopt, fn_disown, fn_fetch,
@@ -206,8 +209,10 @@ from autograd.member_rules_nets import (
     member_net_mark, member_net_admits, member_net_moves, member_net_moved, MEMBER_NET_NEEDS, MEMBER_NET_REPLACES,
     MEMBER_NET_AFTER,
 )
-from autograd.member_rules_fit import MEMBER_FIT_OTHER, MEMBER_FIT_X, MEMBER_FIT_XY
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
+from autograd.member_rules_fit import MEMBER_FIT_OTHER, MEMBER_FIT_X, MEMBER_FIT_XY, MEMBER_FIT_SETTINGS
+from autograd.member_rule_kit import MEMBER_FIT_THETA  # audit w1097a
+from autograd.member_kernel_text import member_theta_text
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray, result_shaped
@@ -2452,6 +2457,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var ce_ignore = ints[2] if ce_has_ignore else 0
             var ce_weighted = ni >= 4 and ints[3] == 1
             _need("cross_entropy", n, 3 if ce_weighted else 2, 1, ni, 0, nf)
+            if ce_weighted:
+                constant_operand(self.tape, x[2], "cross_entropy", "weight")
             var ce_classes = self.tape.cols(x[0])
             var ce_ids = self.int_words[self._slot(hs[1])]
             if ce_ids or (ce_has_ignore and ce_ignore >= 0 and ce_ignore < ce_classes):
@@ -2744,6 +2751,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if ints[0] == OPS_CROSS_ENTROPY:
                 # the weighted cross_entropy's codes: the unweighted form's deferred code check
                 wl_flag = self._code_flag_word()
+            if self.tape.is_recording() and self.tape.requires_grad(x[2]):  # lane w1097: refused in words (it was a constant)
+                var wl_name: StaticString = "cross_entropy"
+                if ints[0] == OPS_MSE:
+                    wl_name = "mse_loss"
+                elif ints[0] == OPS_MAE:
+                    wl_name = "l1_loss"
+                elif ints[0] == OPS_HUBER:
+                    wl_name = "huber_loss"
+                elif ints[0] == OPS_BCE_LOGITS:
+                    wl_name = "binary_cross_entropy_with_logits"
+                constant_operand(self.tape, x[2], wl_name, "weight")
             t = weighted_loss(self.tape, self.ex, x[0], x[1], x[2], ints[0], ints[1], fs[0], wl_flag)
             if ints[0] == OPS_CROSS_ENTROPY:
                 self._code_pending(hs[1], self.tape.cols(x[0]), SLO_NO_IGNORE, True, "cross_entropy")
@@ -2781,7 +2799,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 return self._add(view, 0, self.tape.requires_grad(view), 0)
             # scvi-1 begin: the special-function family (autograd/special_session.mojo), after every other test
             if code >= OPS_SPF_FIRST and code <= OPS_SPF_LAST:
-                return self._special_op(code, hs, ints, fs, x)
+                return self._special_op[nested](code, hs, ints, fs, x)
             # scvi-1 end
             # gnn-edge-1 begin: message passing with edge features (autograd/gnn_edge.mojo), after every other test
             if code >= OPS_GNN_FIRST and code <= OPS_GNN_LAST:
@@ -3205,14 +3223,55 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
 
     # scvi-1 begin
-    def _special_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+    def _special_op[nested: Bool = False](
+        mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]
+    ) raises -> Int:
         """Session codes 240..249 (autograd/special_session.mojo): lgamma, digamma, randn_like and the NB / ZINB /
-        Poisson log-likelihoods. Every operand is a floating-point tensor; the result holds floats."""
+        Poisson log-likelihoods. Every operand is a floating-point tensor; the result holds floats. A draw (246..248) of
+        parameters that require a gradient refuses a backward that needs it (`_drawn`; lane w1097: it was a constant)."""
         for j in range(len(hs)):  # small-loop(hs: one to four operand handles): handle metadata, no data
             if self.int_words[self._slot(hs[j])]:
                 raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
         var t = spf_session_op(self.tape, self.ex, code, x, ints, fs)
-        return self._add(t, 0, False, 0)
+        var h = self._add(t, 0, False, 0)
+        if code >= OPS_SPF_GAMMA_SAMPLE and self.tape.is_recording():
+            for j in range(len(x)):  # small-loop(a draw's parameters: one or two)
+                if self.tape.requires_grad(x[j]):
+                    comptime if nested:
+                        self._retire(self._slot(h))
+                        raise Error(fn_cell_refusal(String("Session.") + spf_session_name(code)))
+                    else:
+                        return self._drawn(String("Session.") + spf_session_name(code), hs, x, h)
+        return h
+
+    def _drawn(mut self, name: String, hs: List[Int], x: List[Tensor], h: Int) raises -> Int:
+        """Lane w1097: draw `h` of parameters that require a gradient, in a recorded graph, as a node that refuses a backward
+        which needs their gradient, in words and before any gradient is written (`_function_refuse`): a draw is no smooth
+        map of its parameters. Used as a constant, or never reached by a backward, it refuses nothing. Reached by no other
+        call; the node is bound once per shape per session, as a function without a rule is."""
+        var words = fn_node_words(name, String("{}"))
+        var pi = self.fnn.find(words)
+        if pi < 0:
+            var made = FnPlan()
+            made.words = len(words)
+            made.key = fn_key_of(words)
+            made.name = name.copy()
+            made.arguments = String("{}")
+            made.n_inputs = len(hs)
+            made.primary = 0
+            pi = self.fnn.add(made^)
+        var plan = FnPlan()
+        swap(plan, self.fnn.plans[pi])
+        var wrapped = h
+        try:
+            var t = self.tensors[self._slot(h)]
+            self.fnn.enter(self.ex, t._owner, t._generation)
+            wrapped = self._function_graph_bound(plan, hs, x, h, -1, 0)
+            var last = len(self.fnn.refusals) - 1
+            self.fnn.refusals[last].why = String("its answer is a random draw, which has no derivative in its parameters")
+        finally:
+            swap(plan, self.fnn.plans[pi])
+        return wrapped
     # scvi-1 end
 
     # gnn-edge-1 begin
@@ -3713,6 +3772,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ValueError: ops: nll_loss: target must be class ids made with Session.ids")
             var nll_weight: Optional[Tensor] = None
             if nll_w:
+                constant_operand(self.tape, x[2], "nll_loss", "weight")
                 nll_weight = Optional[Tensor](x[2])
             # the deferred code check: the one-hot launch flags a bad id, the next read-back refuses it
             var nll_out = sor_nll_loss(self.tape, self.ex, x[0], x[1], ints[0], ints[1], nll_weight,
@@ -3733,8 +3793,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var b_weight: Optional[Tensor] = None
             var b_pw: Optional[Tensor] = None
             if bw:
+                constant_operand(self.tape, x[2], "binary_cross_entropy_with_logits", "weight")
                 b_weight = Optional[Tensor](x[2])
             if bpw:
+                constant_operand(self.tape, x[3 if bw else 2], "binary_cross_entropy_with_logits", "pos_weight")
                 b_pw = Optional[Tensor](x[3 if bw else 2])
             return sor_bce_with_logits(self.tape, self.ex, x[0], x[1], ints[0], fs[0], b_weight, b_pw)
         if code == SOR_CTC:
@@ -3762,8 +3824,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var cw: Optional[Tensor] = None
             var pw: Optional[Tensor] = None
             if ce_cw:
+                constant_operand(self.tape, x[2], "cross_entropy", "weight")
                 cw = Optional[Tensor](x[2])
             if ce_pw:
+                constant_operand(self.tape, x[3 if ce_cw else 2], "cross_entropy", "the weight of the positions")
                 pw = Optional[Tensor](x[3 if ce_cw else 2])
             var ce_ids = self.int_words[self._slot(hs[1])]
             var ce_out = slo_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ints[1] == 1,
@@ -3820,6 +3884,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     raise Error("ValueError: ops: cross_entropy: logits, a target distribution and a weight must be"
                                 + " floating-point tensors")
             if weighted:
+                constant_operand(self.tape, x[2], "cross_entropy", "weight")
                 return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], Optional[Tensor](x[2]))
             return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], None)
         if code == OPS_SOFT_CROSS_ENTROPY_OPTIONS:
@@ -3837,8 +3902,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var so_pwt: Optional[Tensor] = None
             var so_cwt: Optional[Tensor] = None
             if so_pw:
+                constant_operand(self.tape, x[2], "cross_entropy", "the weight of the positions")
                 so_pwt = Optional[Tensor](x[2])
             if so_cw:
+                constant_operand(self.tape, x[3 if so_pw else 2], "cross_entropy", "weight")
                 so_cwt = Optional[Tensor](x[3 if so_pw else 2])
             return slo_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], so_pwt, so_cwt, fs[0])
         if code == OPS_BAG_IDS:
@@ -6842,6 +6909,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 plan.values[at] = fn_view_value(plan.name, name, view)
                 rec.copies += 1
             return
+        if plan.member.kind == MEMBER_NEW:
+            # lane w1097: the settings of an estimator given as tensors (autograd/member_node.mojo A SETTING THAT IS A
+            # TENSOR), by the same one lending path; one compare for a node that has a value which may be a text
+            for k in range(len(plan.args.value_at)):  # small-loop(the settings that are tensors: one to three)
+                var at = plan.args.value_at[k]
+                var name = plan.member.new_keys[at].copy()
+                var view = self._function_lend(plan.args.value_inputs[k], hs, x, name, 0, rec, lent)
+                plan.member.new_values[at] = fn_view_setting(plan.name, name, view)
+                rec.copies += 1
+            return
         for k in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
             var at = plan.args.value_at[k]
             var name = plan.keys[at].copy()
@@ -7240,6 +7317,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.in_kinds.append(FN_IN_FIELD)
         if len(given.fitted_on) == 0:
             return
+        if len(given.fitted_names) > 0:
+            # lane w1097: the settings the state was made with, by name (a state clone_with_theta answered depends on its
+            # theta as one made with it does). Only for a state that depends on tensors. Audit w1097a: of a state that was
+            # fitted since too (MEMBER_FIT_OTHER then), so that a refusal names them
+            rec.member.fitted_names = given.fitted_names.copy()
+            if given.fitted_as == MEMBER_FIT_SETTINGS:
+                rec.member.fitted_as = MEMBER_FIT_SETTINGS
         if len(rec.grad_input) == 0:
             for j in range(len(x)):  # small-loop(the node's inputs)
                 rec.grad_input.append(x[j])
@@ -7309,6 +7393,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.fnn.records[rec.member.source].member.param_keys.clear()
             self.fnn.records[rec.member.source].member.param_values.clear()
         if not plan.member.changes and len(rec.member.answered) == 0:
+            if plan.member.kind == MEMBER_NEW and len(plan.args.value_at) > 0 and len(rec.grad_input) > 0:
+                self._member_settings(plan, rec)
             return
         var from_record = rec.member.source
         if from_record >= 0 and plan.member.changes:
@@ -7325,6 +7411,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rec.member.source = -1
             rec.member.part = -1
         rec.member.fitted_as = MEMBER_FIT_OTHER
+        if not rec.member.keeps_fits:  # lane w1097 (an empty list for every state without settings that are tensors)
+            rec.member.fitted_names.clear()
         if plan.member.fits and not rec.member.keeps_fits and len(rec.grad_input) > 0:
             # a fit forgets what the state was fitted on before: X, or X and y, in that order, where the rules of a fit
             # may read them (autograd/member_rules_fit.mojo); with anything else given, the tensors alone
@@ -7356,6 +7444,30 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
                 rec.member.fitted_on.append(rec.grad_input[j])
+        if (len(rec.member.fitted_on) == 1 and not plan.member.changes and len(rec.grad_input) == plan.n_inputs
+                and plan.member.member == "clone_with_theta"):
+            # lane w1097: the kernel clone_with_theta answered depends on theta alone, its free numbers' logarithms (the
+            # one input beside the state it was called on, which depends on no tensor itself)
+            rec.member.fitted_as = MEMBER_FIT_SETTINGS
+            rec.member.fitted_names.append(String(MEMBER_FIT_THETA))
+
+    def _member_settings(self, plan: FnPlan, mut rec: FnRecord) raises:
+        """Lane w1097: the state a construction made remembers the settings that were tensors which require a gradient
+        (autograd/member_node.mojo A SETTING THAT IS A TENSOR), each by its name, and a fit of it does too (`keeps_fits`:
+        a penalty given as a tensor moves what every fit answers). Beside another estimator's own dependence
+        (`_member_values`) they are what no rule reads, and what the refusal names. Reached only by a recorded construction
+        that has one."""
+        var alone = len(rec.member.fitted_on) == 0
+        for k in range(len(plan.args.value_at)):  # small-loop(the settings that are tensors: one to three)
+            var i = plan.args.value_inputs[k]
+            if rec.grad_ids[i] or not self.tape.requires_grad(rec.grad_input[i]):
+                continue
+            rec.member.fitted_on.append(rec.grad_input[i])
+            rec.member.fitted_names.append(plan.member.new_keys[plan.args.value_at[k]].copy())
+        if len(rec.member.fitted_names) == 0:
+            return
+        rec.member.keeps_fits = True
+        rec.member.fitted_as = MEMBER_FIT_SETTINGS if alone else MEMBER_FIT_OTHER
 
     def _member_cell_refuse(self, plan: FnPlan, hs: List[Int], x: List[Tensor]) raises:
         """Refuse a method that changes its estimator and answers floats, in a recording scan cell or checkpointed segment,
@@ -7406,6 +7518,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.fnn.records[ri].member.param_values.clear()
                 self.fnn.records[ri].member.fitted_on = self.fnn.records[at].member.fitted_on.copy()
                 self.fnn.records[ri].member.fitted_as = self.fnn.records[at].member.fitted_as
+                self.fnn.records[ri].member.fitted_names = self.fnn.records[at].member.fitted_names.copy()  # audit w1097a
             else:
                 continue
             self.fnn.records[at].member.state = 0
@@ -7426,12 +7539,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             owner = ri
         var through = n > len(hs) and plan.rule >= 0
         plan.member.rule_word = 0
+        var marks = 0  # the names put after the rule's own for this call
         if plan.rule >= 0 and (through or len(plan.member.rule_keys) > 0):
-            plan.member.rule_values = member_rule_values(self.fnn.records[owner].member, plan.member.rule_keys)
+            if not (through and self._member_theta_values(plan, x, ri)):  # (one Bool for a state no tensor made or fitted)
+                plan.member.rule_values = member_rule_values(self.fnn.records[owner].member, plan.member.rule_keys)
             if through:
                 var fitted_as = self.fnn.records[ri].member.fitted_as
+                var said = String("")  # audit w1097a: the settings that are tensors, for the words of a refusal
+                for j in range(len(self.fnn.records[ri].member.fitted_names)):  # small-loop(none for most; one to three)
+                    said += (", '" if j > 0 else "'") + self.fnn.records[ri].member.fitted_names[j] + "'"
+                if fitted_as == MEMBER_FIT_SETTINGS:
+                    marks = self._member_settings_named(plan, ri)
                 plan.member.rule_keys.append(String("@fit"))
-                plan.member.rule_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(fitted_as), String("")))
+                plan.member.rule_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(fitted_as), said^))
+                marks += 1
             plan.member.rule_word = member_rule_word(plan.member.rule_values)
         var edges = hs.copy()
         var edge_t = x.copy()
@@ -7451,13 +7572,57 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         finally:
             swap(plan.keys, plan.member.rule_keys)
             swap(plan.values, plan.member.rule_values)
-            if through:
+            for _ in range(marks):  # small-loop("@fit", and the settings that are tensors: none for most)
                 _ = plan.member.rule_keys.pop()
             self._drop_temps(added)
         if (plan.member.net & MEMBER_NET_NEEDS) != 0 and h != h0:
             # ("@state" is the first array argument, and an input: `_function_plan` refuses a layer of the plan's own)
             self._member_net_kept(hs[plan.array_inputs[0]], ri, h)
         return h
+
+    def _member_theta_values(self, mut plan: FnPlan, x: List[Tensor], ri: Int) raises -> Bool:
+        """Audit w1097a: whether call `ri`'s state is a kernel cloned with a theta that requires a gradient; then the values its
+        rule is bound with hold no number of the kernel, whose numbers are theta's: none is asked of the library (before,
+        each was, at every call, and a loop that moved theta and the rows bound its rule anew at every step). Where the rows
+        require a gradient too, the last value is the kernel's construction with every free number as its place in theta
+        (autograd/member_kernel_text.mojo `member_theta_text`), the same text at every step. Reached only by a recorded call
+        on a state that depends on tensors."""
+        ref member = self.fnn.records[ri].member
+        if member.fitted_as != MEMBER_FIT_SETTINGS or member.fitted_names[0] != MEMBER_FIT_THETA:
+            return False
+        var text = String("")
+        for i in range(len(x)):  # small-loop(the node's inputs)
+            if self.tape.requires_grad(x[i]):
+                text = member_theta_text(member.state)
+                break
+        plan.member.rule_values.clear()
+        for _ in range(len(plan.member.rule_keys)):  # small-loop(a rule's parameters: one to three)
+            plan.member.rule_values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+        # (handed on as the text of the setting's own mark by `_member_settings_named`)
+        plan.member.theta_text = text^
+        return True
+
+    def _member_settings_named(self, mut plan: FnPlan, ri: Int) raises -> Int:
+        """Lane w1097: the settings call `ri`'s state was made with as tensors, put after the values its rule reads: each as
+        "@set:<name>", its number the setting's place among the tensors that follow the node's inputs. THE NUMBERS OF SUCH
+        A SETTING ARE NO PART OF WHAT A RULE IS BOUND WITH (they reach it as a tensor), so that a loop that moves a
+        parameter binds its rule once: the value of that name is left out (a kernel's theta: `_member_theta_values`). How
+        many were put. Reached only by a recorded call on such a state."""
+        ref names = self.fnn.records[ri].member.fitted_names
+        if names[0] == MEMBER_FIT_THETA:
+            plan.member.rule_keys.append(String("@set:") + names[0])
+            plan.member.rule_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, plan.member.theta_text.copy()))
+            return 1
+        for k in range(len(plan.member.rule_keys)):  # small-loop(a rule's parameters: one to six)
+            var moved = False
+            for j in range(len(names)):  # small-loop(the settings that are tensors: one to three)
+                moved = moved or names[j] == plan.member.rule_keys[k]
+            if moved:
+                plan.member.rule_values[k] = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        for j in range(len(names)):  # small-loop(as above)
+            plan.member.rule_keys.append(String("@set:") + names[j])
+            plan.member.rule_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(j), names[j].copy()))
+        return len(names)
 
     def _member_net_kept(mut self, state: Int, ri: Int, h: Int) raises:
         """Lane w914: the recorded gradient of a layer's forward (the custom operation just recorded, tensor `h`) reads the
@@ -7915,7 +8080,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     raise Error(fn_guard_text(self.fnn.refusals[which].name, self.fnn.refusals[which].why))
                 var name = self.fnn.refusals[which].name.copy()
                 raise Error(fn_refusal_text(name) + fn_rule_words(name) + fn_quantile_words(name) + fn_maps_words(name)
-                            + member_rule_words(name) + fn_solver_words(name))
+                            + fn_served_words(name) + member_rule_words(name) + fn_solver_words(name))
             var flag: Tensor = self.fnn.refusals[which].flag[0]  # a copy first: _add takes self mutably
             var h = self._add(flag, 0, False, 0)
             var value = self.scalar(h)

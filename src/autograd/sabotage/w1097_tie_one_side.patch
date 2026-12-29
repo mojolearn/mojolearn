@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_kernels.mojo b/autograd/member_rules_kernels.mojo
+--- a/autograd/member_rules_kernels.mojo
++++ b/autograd/member_rules_kernels.mojo
+@@ -530,3 +530,3 @@
+         var apart = p.sub(rows, marks)
+-        var side = p.sign(apart)
++        var side = p.sign(p.add(apart, p.number(apart, Float32(1e-30))))  # SABOTAGE w1097-tie-one-side (lane w1097): a tie takes the row's side of max
+         var twice = _twice_most(p, x, s, apart)

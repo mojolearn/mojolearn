@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_served.mojo b/autograd/function_rules_served.mojo
+--- a/autograd/function_rules_served.mojo
++++ b/autograd/function_rules_served.mojo
+@@ -345,3 +345,3 @@
+         var rho = _greek(p, String("rho"), args, members, dims)
+-        var unit = p.scale(rho, Float32(100))
++        var unit = p.scale(rho, Float32(1))  # SABOTAGE w1097a-greek-units (audit w1097a): rho's hundredth is left in
+         var moved = p.mul(by_price, unit)
