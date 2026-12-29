@@ -1509,6 +1509,19 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    RandomForest builder's histogram and the two sides in its split search, the ExtraTrees range, score and partition passes, the host
    columns of both, and every reader of a node (predict, apply, decision_path, out-of-bag, SHAP, export, pruning, importances). The
    missing-aware form is an instantiation chosen once a fit, so a fit without NaN keeps its statements and bits.
+   **Lane w1101 (2026-12-29), written, not compiled, not run.** DONE: the binned builder (RandomForest*, DecisionTree* with
+   `splitter='best'`: one output, every criterion but `absolute_error`, weights, best-first, pruning, warm start) on the device
+   (`kernels/missing_kernels.mojo`, `quantiles_missing.mojo`, `Builder[..., MISSING=True]`) and the host column
+   (`host/rf_oracle.mojo` MISSING); one byte a node (`FM_BLOCK_MISSING_LEFT`, the model file's `missing_go_to_left`, estimators_);
+   predict, predict_proba, score, apply, decision_path and the out-of-bag pass through a twin model over widened rows
+   (`ensemble/forest_missing.mojo`: no walk kernel changed); Bagging, Pipeline and search candidates hand the NaN on. STILL OPEN:
+   (a) the random-threshold builder (ExtraTrees*, ExtraTree*, `splitter='random'`, RandomTreesEmbedding) and IsolationForest:
+   refused in words (`ensemble/missing_side.mojo` `FOREST_MISSING_ET`); (b) several outputs, `criterion='absolute_error'`,
+   `monotonic_cst` with NaN, the survival forest: refused in words by their images; (c) a model fitted WITHOUT NaN that predicts
+   an X with NaN through a caller that proved nothing to the member (a nested meta predict, the composed score) sends the NaN
+   right, not to the larger child; (d) `estimators_` of a Bagging's batched forest (`meta_admit_result.mojo` `_batched_trees`)
+   and a tree imported from arrays (`xtrees/tree_import.mojo`) carry no missing sides; (e) TreeExplainer refuses a NaN in the
+   explained rows; (f) export_text / export_graphviz print no missing side. Readers: `~/mojolearn-evidence/w1101/node_readers.tsv`.
 2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR: `glm/impl/qn/`). Served today by a dense
    copy, which the fit says with its size (lane w1092c, `core/member_host_sparse.mojo` `member_sparse_copy_text`). The solver reads
    X only through X w and X' dz, but the tree has no CSR form of either there: both are fused in the 256-row tile kernels of

@@ -80,3 +80,40 @@ The stored threshold: of the bins that part a node's rows alike, the middle one'
 `ensemble/decisiontree/batched_levelalgo/split.mojo` `select_split_range_midpoint`, written from this repository's
 own statement of it), so a node whose two neighbouring values are several bins apart stores a value between them, as
 the reference's mid-point is.
+
+## Missing values (NaN in X) in the trees and forests (lane w1101, 2026-12-29)
+
+The rule followed is scikit-learn 1.9.1's, read from the source text of the installed package (BSD-3-Clause; no
+code of it was copied, the builder here is this repository's binned one). What was read and what each part decides:
+
+- `sklearn/ensemble/_forest.py`, RandomForestClassifier's docstring: "During training, the tree grower learns at each
+  split point whether samples with missing values should go to the left or right child, based on the potential gain.
+  When predicting, samples with missing values are assigned to the left or right child consequently. If no missing
+  values were encountered for a given feature during training, then samples with missing values are mapped to
+  whichever child has the most samples."
+- `sklearn/tree/_splitter.pyx:392-469` (the best splitter): the thresholds are evaluated twice, "with missing values
+  going to the right node" first and then to the left, and a candidate replaces the best only when
+  `current_proxy_improvement > best_proxy_improvement`, so a tie between the two sides keeps the right; `:453-455`,
+  the candidate with every non-missing value on the left "because nan <= inf is false"; `:466-469`,
+  `best_split.missing_go_to_left = best_split.n_left > best_split.n_right` (stated through the children's counts)
+  when the feature held no missing value in the node.
+- `sklearn/tree/_splitter.pyx:632-700` (the random splitter): the missing rows' side is drawn (`rand_int(0, 2)`).
+  NOT implemented here: the random-threshold builder (ExtraTrees*, ExtraTree*, `splitter='random'`,
+  RandomTreesEmbedding, IsolationForest) refuses a NaN at fit in words.
+- `sklearn/tree/_classes.py:183-224` (`_compute_missing_values_in_feature_mask`): a NaN is taken, an infinity is
+  refused. `sklearn/ensemble/_weight_boosting.py` `fit`: AdaBoost validates X itself and refuses a NaN whatever its
+  estimator takes; `sklearn/ensemble/_bagging.py`: a Bagging's tag is its estimator's.
+
+Where this library differs, on purpose:
+
+- The "every non-missing value left" threshold is stored as the largest finite float32 (`ensemble/missing_side.mojo`
+  `MISSING_ALL_LEFT`), not infinity: every finite value is at or under it and the model keeps finite thresholds.
+- Thresholds are bin edges of the builder's quantile table (as for every fit of this builder), so a stored threshold
+  is a training value where the reference stores a mid-point; the partition of the training rows is the same.
+- A tie between two columns goes to the higher column and, within a column, to the missing rows on the right: the
+  split record's own order over the column word `4 * column + side`.
+- A fit with row weights that saw no NaN sends a missing value by the children's summed weights where the weighted
+  node counts are what the model holds (`ensemble/forest_missing.mojo` `missing_sides_from_counts`).
+
+The tests (`core/schema/verify_lanes.d/missing_values_w1101.json`) are worked by hand from the rule above; none is
+the reference's output and no reference run was made.
