@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -553,6 +553,6 @@
+     var blk_missing = block_sum[block_size=TPB](local_missing)
+     _search_barrier()
+
+-    if Int(thread_idx.x) != 0:
++    if Int(thread_idx.x) != 0 or offset_blockid != 0:  # SABOTAGE w1084b-range-block0-only: only a node's first block publishes (was RANGE_SAB_BLOCK0_ONLY)
+         return
+

@@ -59,7 +59,8 @@ def _search_rows_per_thread() -> Int:
     `_32`, `_64`, `_128`, `_256` and the explicit `_1` were added for this
     measurement. Bit-inert at every width for DEVIATION 2020's reasons:
     integer sums, a key-space range fold, draws keyed by (seed, tree, node,
-    feature); `MOJOLEARN_ET_SAB_RPT_TAIL_DROP` is the arm that must move and
+    feature); the arm that must move (xtrees/checks/sabotage/et_rpt_tail_drop.patch and
+    extratrees/checks/sabotage/w1084b_score_rpt_tail_drop.patch, a define then)
     was seen to (15 of 15 ExtraTrees cells) at 64, and seen NOT to at 1.
     """
     # TOMBSTONE: MOJOLEARN_ET_SEARCH_RPT_256 (DELETE-ARM, opt-in force knob, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 6641db4b18.
@@ -105,12 +106,6 @@ def _search_rows_per_thread() -> Int:
     comptime if TARGET_HAS_NVIDIA_GPU or TARGET_HAS_AMD_GPU:
         return 64
     return 1
-
-
-comptime SEARCH_SAB_RPT_TAIL_DROP = is_defined[
-    "MOJOLEARN_ET_SAB_RPT_TAIL_DROP"
-]()
-"""DEVIATION 2020's required-RED arm (a measurement arm, never a gate; it must never reach a shipped build)."""
 
 
 def partition_samples(
@@ -311,10 +306,7 @@ the atomic forms store, so no bit moves. It was written when the publish
 atomics were the two hot passes' whole price; DEVIATION 3022 removed that
 price at its root, after which this arm measured inside the noise (16-tree
 fits, RTX 4090: taxi 0.84 s without it and 0.88 s with it, Istella-S 2.45 s
-and 2.41 s), so it stays an arm. `-D MOJOLEARN_ET_SAB_PLAIN_PUBLISH=1` is the
-arm that must move: the plain path adds one to every count it publishes."""
-
-comptime SAB_PLAIN_PUBLISH = is_defined["MOJOLEARN_ET_SAB_PLAIN_PUBLISH"]()
+and 2.41 s), so it stays an arm."""
 
 # TOMBSTONE: MOJOLEARN_ET_RELAXED_PUBLISH (DELETE-ARM, opt-in for other columns, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 05759052d0.
 # Restore: git apply experiments/removed/MOJOLEARN_ET_RELAXED_PUBLISH.patch; record in docs/TOMBSTONES.md.
@@ -360,13 +352,10 @@ an `atomicrmw add`, `min` or `max` loses no update under any ordering, and an
 integer sum, min or max is the same value under any interleaving. No thread
 of a launch READS a published cell; the readers are later launches on the
 same in-order queue, which is a full barrier. cuML's own `atomicAdd` is
-relaxed. `-D MOJOLEARN_ET_SAB_RELAXED_PUBLISH=1` is the arm that must move:
-the relaxed `_publish_add` adds one to every count it publishes.
+relaxed. The fault arm: extratrees/checks/sabotage/w1084b_publish_one_more.patch.
 
 NVIDIA AND AMD by default (AMD's Mojo default is seq_cst too).
 Apple's default is already relaxed."""
-
-comptime SAB_RELAXED_PUBLISH = is_defined["MOJOLEARN_ET_SAB_RELAXED_PUBLISH"]()
 
 
 @always_inline
@@ -379,20 +368,12 @@ def _publish_add(
     DEVIATION 3021's opt-in arm."""
     comptime if SINGLE_WRITER_PLAIN_PUBLISH:
         if single:
-            comptime if SAB_PLAIN_PUBLISH:
-                cell[unsafe_offset=idx] += value + Int32(1)
-            else:
-                cell[unsafe_offset=idx] += value
+            cell[unsafe_offset=idx] += value
             return
     comptime if RELAXED_PUBLISH:
-        comptime if SAB_RELAXED_PUBLISH:
-            _ = Atomic.fetch_add[ordering = Ordering.RELAXED](
-                cell.unsafe_offset(idx), value + Int32(1)
-            )
-        else:
-            _ = Atomic.fetch_add[ordering = Ordering.RELAXED](
-                cell.unsafe_offset(idx), value
-            )
+        _ = Atomic.fetch_add[ordering = Ordering.RELAXED](
+            cell.unsafe_offset(idx), value
+        )
     else:
         _ = Atomic.fetch_add(cell.unsafe_offset(idx), value)
 
@@ -422,29 +403,10 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels impo
 )
 
 
-comptime RANGE_SAB_NONE = 0
-"""No sabotage."""
-
-comptime RANGE_SAB_ROW_MAJOR = 1
-"""Index the feature matrix as `row * N + col` instead of cuML's column-major `col * M + row` (`dataset.h:24`)."""
-
-comptime RANGE_SAB_NO_ROW_IDS = 2
-"""Drop the `row_ids` indirection and treat the slot index as the row id."""
-
-comptime RANGE_SAB_BLOCK0_ONLY = 3
-"""Publish only from `offset_blockid == 0`, so a large node sees just the first block's slice."""
-
-comptime RANGE_SAB_NAN_AS_VALUE = 4
-"""Skip the `v != v` test, so NaN is neither counted nor diverted."""
-
-comptime RANGE_SAB_NO_SENTINEL = 5
-"""Publish `(+inf, -inf)` for an empty cell instead of the host's `(1.0, -1.0)` sentinel."""
-
-comptime RANGE_SAB_EMPTY_NOT_IDENTITY = 7
-"""An empty block publishes `range_key(0.0)` rather than its `+inf`/`-inf` identities."""
-
-comptime RANGE_SAB_SIGN_UNFLIPPED = 6
-"""Skip `range_key`'s NEGATIVE branch: set the sign bit unconditionally instead of inverting a negative's bits."""
+# THE FAULT ARMS of this file's kernels are patches in extratrees/checks/sabotage, with rows in
+# tools/identity_lanes/trees.checks: w1084b_range_*.patch (judged by extratrees/checks/range_kernel_check.mojo),
+# w1084b_score_*.patch (score_kernel_check.mojo), w1084b_reg_*.patch (regression_score_check.mojo), w1084b_part_*.patch
+# and w1084b_leaf_*.patch (partition_leaf_kernel_check.mojo).
 
 
 def range_key(v: Float32) -> UInt32:
@@ -474,7 +436,6 @@ def node_feature_range_decode_kernel(
     minkey: MutPointer[UInt32, MutAnyOrigin],
     maxkey: MutPointer[UInt32, MutAnyOrigin],
     len: Int32,
-    sabotage_in: Int32,
 ):
     """Keys back into the `(min, max)` floats every later pass reads."""
     var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -482,7 +443,7 @@ def node_feature_range_decode_kernel(
     while idx < Int(len):
         var lo = range_unkey(minkey[unsafe_offset=idx])
         var hi = range_unkey(maxkey[unsafe_offset=idx])
-        if lo > hi and sabotage_in != RANGE_SAB_NO_SENTINEL:
+        if lo > hi:
             out_min[unsafe_offset=idx] = Float32(1.0)
             out_max[unsafe_offset=idx] = Float32(-1.0)
         else:
@@ -506,7 +467,6 @@ def node_feature_range_kernel[
     m_in: Int32,
     n_in: Int32,
     n_sampled_cols_in: Int32,
-    sabotage_in: Int32,
 ):
     """Min, max and NaN count of one feature over one node's rows, on device."""
     var wb = Int(block_idx.x)
@@ -540,7 +500,6 @@ def node_feature_range_kernel[
     var m = Int(m_in)
     var n = Int(n_in)
     var n_sampled_cols = Int(n_sampled_cols_in)
-    var sabotage = Int(sabotage_in)
 
     var col = Int(colids[unsafe_offset = nid * n_sampled_cols + fslot])
 
@@ -556,18 +515,13 @@ def node_feature_range_kernel[
     var i = range_start + tid
     while i < end:
         var slot_row = Int(row_ids[unsafe_offset=i])
-        if sabotage == RANGE_SAB_NO_ROW_IDS:
-            slot_row = i
         var v: Float32
         comptime if ROW_MAJOR:
             v = data[unsafe_offset = slot_row * n + col]
         else:
-            if sabotage == RANGE_SAB_ROW_MAJOR:
-                v = data[unsafe_offset = slot_row * n + col]
-            else:
-                v = data[unsafe_offset = col_offset + slot_row]
+            v = data[unsafe_offset = col_offset + slot_row]
 
-        if v != v and sabotage != RANGE_SAB_NAN_AS_VALUE:
+        if v != v:
             local_missing += 1
         else:
             comptime if SEARCH_ROWS_PER_THREAD > 1:
@@ -581,8 +535,6 @@ def node_feature_range_kernel[
                 if v > local_max:
                     local_max = v
         i += stride
-        comptime if SEARCH_SAB_RPT_TAIL_DROP:
-            break
 
     var kmin: UInt32
     var kmax: UInt32
@@ -603,18 +555,9 @@ def node_feature_range_kernel[
 
     if Int(thread_idx.x) != 0:
         return
-    if sabotage == RANGE_SAB_BLOCK0_ONLY and offset_blockid != 0:
-        return
 
     var slot = nid * n_sampled_cols + fslot
 
-    var empty_block = kmin > kmax
-    if sabotage == RANGE_SAB_SIGN_UNFLIPPED and not empty_block:
-        kmin = rebind[UInt32](range_unkey(kmin).to_bits()) | UInt32(0x80000000)
-        kmax = rebind[UInt32](range_unkey(kmax).to_bits()) | UInt32(0x80000000)
-    if sabotage == RANGE_SAB_EMPTY_NOT_IDENTITY and empty_block:
-        kmin = range_key(Float32(0.0))
-        kmax = range_key(Float32(0.0))
     # TOMBSTONE: MOJOLEARN_ET_EXP_RACY_RANGE_PUBLISH (DELETE-ARM, wrong-on-purpose measurement arm, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 03694cfdb9.
     # Restore: git apply experiments/removed/MOJOLEARN_ET_EXP_RACY_RANGE_PUBLISH.patch; record in docs/TOMBSTONES.md.
     # DEVIATION 3021: one block means one writer for this cell.
@@ -1172,93 +1115,42 @@ def mse_gain_from_exact_totals(
     return Float32(0.5 * t * t / (n * nl * nr))
 
 
-comptime SCORE_SAB_NONE: Int32 = 0
-"""No sabotage."""
-
-comptime SCORE_SAB_CONSTANT_STRICT: Int32 = 1
-"""Test `max < min + FEATURE_THRESHOLD` instead of `max <= min + ...` (`_splitter.pyx:616-617`)."""
-
-comptime SCORE_SAB_NO_MAX_GUARD: Int32 = 2
-"""Drop sklearn's `:653-654` `threshold == max -> min` guard, i.e."""
-
-comptime SCORE_SAB_SIDE_INVERTED: Int32 = 3
-"""Accumulate a row into the LEFT child when `value > threshold`."""
-
-comptime SCORE_SAB_STRICT_LESS: Int32 = 4
-"""`value < threshold` goes left, so a row EQUAL to the threshold goes right."""
-
-comptime SCORE_SAB_NO_ROW_IDS: Int32 = 5
-"""Drop the `row_ids` indirection and treat the slot index as the row id, for BOTH the feature value and the label."""
-
-comptime SCORE_SAB_SCALE_X2: Int32 = 6
-"""Regression: accumulate `2 * labels_q[row]`, i.e."""
-
-comptime SCORE_SAB_FLOAT_ACCUM: Int32 = 7
-"""Regression: accumulate the label sum in `Float32` -- per thread AND through the block reduction -- and truncate once at the publish, instead of in fixed point."""
-
-comptime SCORE_SAB_BLOCK0_ONLY: Int32 = 8
-"""Publish only from `offset_blockid == 0`, so a large node sees one block's slice."""
-
-comptime SCORE_SAB_TOTAL_IS_LEFT: Int32 = 9
-"""Accumulate the node TOTALS over left-going rows only, so `total - left` -- cuML's own recovery of the right child (`objectives.cuh:72-73`, DEVIATION 143) -- is zero."""
-
-comptime SCORE_SAB_REG_NO_SHIFT: Int32 = 10
-"""Regression: publish `|A|^2` with NO shift, i.e."""
-
-comptime SCORE_SAB_REG_NO_CENTER: Int32 = 11
-"""Regression: `A = sum_L * n_R` instead of `sum_L * n_R - sum_R * n_L`, i.e."""
-
-comptime SCORE_SAB_REG_DEN_ONE: Int32 = 12
-"""Regression: publish `den = 1`, so the key becomes `A'^2` and the `n_L n_R` weighting -- the difference between cuML's gain and the squared mean gap -- disappears."""
-
-comptime SCORE_SAB_REG_NO_SLOT_GUARD: Int32 = 13
-"""Regression: skip the fixed-point slot precondition of DEVIATION BLOCK 193, so a partial sum outside the slot publishes a WRAPPED numerator instead of `SCORE_STATUS_REGRESSION_REFUSED`."""
-
-
 def regression_key(
     sum_left: Int64,
     sum_total: Int64,
     n_left: Int,
     n_right: Int,
     row_count: Int,
-    sabotage: Int32,
     mut out_num: Int64,
     mut out_den: Int64,
 ) -> Bool:
     """cuML's MSE gain as an exact rational in `Int64`."""
     var sum_right = sum_total - sum_left
-    if sabotage != SCORE_SAB_REG_NO_SLOT_GUARD:
-        var abs_left = sum_left if sum_left >= 0 else -sum_left
-        var abs_right = sum_right if sum_right >= 0 else -sum_right
-        var slot = Int64(1) << Int64(REGRESSION_SUM_BITS)
-        if abs_left > slot or abs_right > slot:
-            out_num = Int64(0)
-            out_den = Int64(0)
-            return False
+    var abs_left = sum_left if sum_left >= 0 else -sum_left
+    var abs_right = sum_right if sum_right >= 0 else -sum_right
+    var slot = Int64(1) << Int64(REGRESSION_SUM_BITS)
+    if abs_left > slot or abs_right > slot:
+        out_num = Int64(0)
+        out_den = Int64(0)
+        return False
 
     var nl = Int64(n_left)
     var nr = Int64(n_right)
     var a = sum_left * nr - sum_right * nl
-    if sabotage == SCORE_SAB_REG_NO_CENTER:
-        a = sum_left * nr
     if a < 0:
         a = -a
     var j = regression_key_shift(row_count)
-    if sabotage == SCORE_SAB_REG_NO_SHIFT:
-        j = 0
     # key is invariant under negating every label. DEVIATION BLOCK 191.
     var scaled = a >> Int64(j)
     out_num = scaled * scaled
     out_den = nl * nr
-    if sabotage == SCORE_SAB_REG_DEN_ONE:
-        out_den = Int64(1)
     return True
 
 
 
 
 def draw_threshold_device(
-    key: SplitKey, extent: FeatureRange, guarded: Bool = True
+    key: SplitKey, extent: FeatureRange
 ) -> Float32:
     """`draw_threshold`'s draw, written so that NO backend can re-round it."""
     var gen = key.generator()
@@ -1267,7 +1159,7 @@ def draw_threshold_device(
     var hi = ftz(extent.max_value)
     var span = ftz(hi - lo)
     var threshold = ftz(res.fma(span, lo))
-    if guarded and threshold == hi:
+    if threshold == hi:
         return lo
     return threshold
 
@@ -1522,7 +1414,6 @@ def node_feature_score_host(
             k_left,
             k_right,
             k_rows,
-            SCORE_SAB_NONE,
             num,
             den,
         ):
@@ -1853,8 +1744,6 @@ def phase_setup_b_kernel(
             )
         if idx < Int(n_acc_cells):
             score_init_seed_acc_at(out_acc_left, out_acc_total, idx)
-            comptime if is_defined["MOJOLEARN_ET_SAB_PHASE_SETUP"]():
-                out_acc_left[unsafe_offset=idx] = Int32(idx & 1)
         if idx < Int(n_mutex):
             out_mutex[unsafe_offset=idx] = Int32(0)
         if idx < Int(n_reduce_nodes):
@@ -1926,7 +1815,6 @@ def _node_feature_score_body[
     n_sampled_cols_in: Int32,
     n_acc_in: Int32,
     seed: UInt64,
-    sabotage_in: Int32,
     n_cols_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
@@ -1976,7 +1864,6 @@ def _node_feature_score_body[
     var m = Int(m_in)
     var n_sampled_cols = Int(n_sampled_cols_in)
     var n_acc = Int(n_acc_in)
-    var sabotage = sabotage_in
 
     var col = Int(colids[unsafe_offset = nid * n_sampled_cols + fslot])
     var slot = nid * n_sampled_cols + fslot
@@ -1997,13 +1884,7 @@ def _node_feature_score_body[
     if extent.n_missing != Int32(0):
         return
     var constant: Bool
-    if sabotage == SCORE_SAB_CONSTANT_STRICT:
-        constant = Int32(range_len) == extent.n_missing or (
-            extent.max_value < extent.min_value + FEATURE_THRESHOLD
-            and extent.n_missing == 0
-        )
-    else:
-        constant = node_feature_is_constant(extent, Int32(range_len))
+    constant = node_feature_is_constant(extent, Int32(range_len))
     if constant:
         return
 
@@ -2014,7 +1895,7 @@ def _node_feature_score_body[
         UInt32(col),
     )
     var threshold = draw_threshold_device(
-        key, extent, sabotage != SCORE_SAB_NO_MAX_GUARD
+        key, extent
     )
     # THE ONE STORED THRESHOLD (lane sm120-tree-identity, 2026-10-23): the
     # value this pass counts `x <= threshold` against is the value the
@@ -2062,14 +1943,10 @@ def _node_feature_score_body[
     var tid = Int(thread_idx.x) + offset_blockid * TPB
     var n_left = Int32(0)
     var n_seen = Int32(0)
-    var f_left = Float32(0.0)
-    var f_total = Float32(0.0)
 
     var i = range_start + tid
     while i < end:
         var row = Int(row_ids[unsafe_offset=i])
-        if sabotage == SCORE_SAB_NO_ROW_IDS:
-            row = i
         var v: Float32
         comptime if ROW_MAJOR:
             v = data[unsafe_offset = row * Int(n_cols_in) + col]
@@ -2082,16 +1959,9 @@ def _node_feature_score_body[
         n_seen += 1
 
         var goes_left: Bool
-        if sabotage == SCORE_SAB_SIDE_INVERTED:
-            goes_left = v > threshold
-        elif sabotage == SCORE_SAB_STRICT_LESS:
-            goes_left = v < threshold
-        else:
-            goes_left = v <= threshold
+        goes_left = v <= threshold
 
         var counts_total = True
-        if sabotage == SCORE_SAB_TOTAL_IS_LEFT:
-            counts_total = goes_left
 
         comptime if CLASSIFICATION and MULTI:
             # lane trees-multi2: one accumulator per output, output o's code in output o's classes
@@ -2164,30 +2034,20 @@ def _node_feature_score_body[
                         priv_left[unsafe_offset=lab] += wq
         else:
             var q = Int32(lab)
-            if sabotage == SCORE_SAB_SCALE_X2:
-                q = Int32(2 * lab)
-            if sabotage == SCORE_SAB_FLOAT_ACCUM:
+            if counts_total:
+                priv_total[unsafe_offset=0] += q
+            if goes_left:
+                priv_left[unsafe_offset=0] += q
+            comptime if WEIGHTED:
+                # lane sk-final: the weight units, slot 1
                 if counts_total:
-                    f_total += Float32(lab)
+                    priv_total[unsafe_offset=1] += wq
                 if goes_left:
-                    f_left += Float32(lab)
-            else:
-                if counts_total:
-                    priv_total[unsafe_offset=0] += q
-                if goes_left:
-                    priv_left[unsafe_offset=0] += q
-                comptime if WEIGHTED:
-                    # lane sk-final: the weight units, slot 1
-                    if counts_total:
-                        priv_total[unsafe_offset=1] += wq
-                    if goes_left:
-                        priv_left[unsafe_offset=1] += wq
+                    priv_left[unsafe_offset=1] += wq
 
         if goes_left:
             n_left += 1
         i += stride
-        comptime if SEARCH_SAB_RPT_TAIL_DROP:
-            break
 
     comptime if SHARED_COUNTS:
         barrier()
@@ -2197,9 +2057,7 @@ def _node_feature_score_body[
     var blk_n_seen = block_sum[block_size=TPB](n_seen)
     _search_barrier()
 
-    var publishes = not (
-        sabotage == SCORE_SAB_BLOCK0_ONLY and offset_blockid != 0
-    )
+    var publishes = True
     # DEVIATION 3021: one block means one writer for this cell.
     var single = num_blocks == 1
     if Int(thread_idx.x) == 0 and publishes:
@@ -2224,21 +2082,6 @@ def _node_feature_score_body[
                 _ = Atomic.fetch_add(out_acc_total.unsafe_offset(slot * n_acc + c), total)
             c += TPB
         return
-
-    comptime if not CLASSIFICATION:
-        if sabotage == SCORE_SAB_FLOAT_ACCUM:
-            var fl = block_sum[block_size=TPB](f_left)
-            barrier()
-            var ft = block_sum[block_size=TPB](f_total)
-            barrier()
-            if Int(thread_idx.x) == 0 and publishes:
-                _ = Atomic.fetch_add(
-                    out_acc_left.unsafe_offset(slot * n_acc), Int32(fl)
-                )
-                _ = Atomic.fetch_add(
-                    out_acc_total.unsafe_offset(slot * n_acc), Int32(ft)
-                )
-            return
 
     for k in range(n_acc):
         var bl = block_sum[block_size=TPB](priv_left[unsafe_offset=k])
@@ -2272,7 +2115,6 @@ def node_feature_score_kernel[
     n_sampled_cols_in: Int32,
     n_acc_in: Int32,
     seed: UInt64,
-    sabotage_in: Int32,
     n_cols_in: Int32,
     out_threshold: MutPointer[Float32, MutAnyOrigin],
 ):
@@ -2299,7 +2141,6 @@ def node_feature_score_kernel[
         n_sampled_cols_in,
         n_acc_in,
         seed,
-        sabotage_in,
         n_cols_in,
         labels_q,
         out_threshold,
@@ -2328,7 +2169,6 @@ def node_feature_score_weighted_kernel[
     n_sampled_cols_in: Int32,
     n_acc_in: Int32,
     seed: UInt64,
-    sabotage_in: Int32,
     n_cols_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
@@ -2356,7 +2196,6 @@ def node_feature_score_weighted_kernel[
         n_sampled_cols_in,
         n_acc_in,
         seed,
-        sabotage_in,
         n_cols_in,
         row_w,
         out_threshold,
@@ -2385,7 +2224,6 @@ def node_feature_score_multi_kernel[
     n_sampled_cols_in: Int32,
     n_acc_in: Int32,
     seed: UInt64,
-    sabotage_in: Int32,
     n_cols_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
@@ -2417,7 +2255,6 @@ def node_feature_score_multi_kernel[
         n_sampled_cols_in,
         n_acc_in,
         seed,
-        sabotage_in,
         n_cols_in,
         row_w,
         out_threshold,
@@ -2448,7 +2285,6 @@ def node_feature_score_multi_reg_kernel[
     n_sampled_cols_in: Int32,
     n_acc_in: Int32,
     seed: UInt64,
-    sabotage_in: Int32,
     n_cols_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
@@ -2480,7 +2316,6 @@ def node_feature_score_multi_reg_kernel[
         n_sampled_cols_in,
         n_acc_in,
         seed,
-        sabotage_in,
         n_cols_in,
         row_w,
         out_threshold,
@@ -2511,7 +2346,6 @@ def node_feature_score_weighted_reg_kernel[
     n_sampled_cols_in: Int32,
     n_acc_in: Int32,
     seed: UInt64,
-    sabotage_in: Int32,
     n_cols_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
@@ -2540,7 +2374,6 @@ def node_feature_score_weighted_reg_kernel[
         n_sampled_cols_in,
         n_acc_in,
         seed,
-        sabotage_in,
         n_cols_in,
         row_w,
         out_threshold,
@@ -2574,8 +2407,8 @@ def node_feature_score_reg_tiled_kernel[
 ):
     """FAST, and Apple IDENTICAL (integer counts and sums, so the same
     integers in any order; trees-apple2): the REGRESSION arm of
-    `node_feature_score_kernel` (`CLASSIFICATION=False`, one accumulator,
-    no sabotage) for up to `FT` sampled features per block over a row-major
+    `node_feature_score_kernel` (`CLASSIFICATION=False`, one accumulator
+    a cell) for up to `FT` sampled features per block over a row-major
     X. Each row's id and quantized label are read once. A feature the
     one-feature kernel would skip (missing values, constant) publishes
     nothing here either; every other cell gets the same integer counts and
@@ -2626,7 +2459,7 @@ def node_feature_score_reg_tiled_kernel[
             ):
                 aj = 1
                 var key = key_for(seed, tree, node_id, UInt32(col))
-                tj = draw_threshold_device(key, extent, True)
+                tj = draw_threshold_device(key, extent)
                 # THE ONE STORED THRESHOLD (see `_node_feature_score_body`):
                 # the value-space word the finalize publishes and the
                 # partition compares, stored before any code snap.
@@ -2741,7 +2574,6 @@ def _node_feature_score_finalize_body[
     n_acc_in: Int32,
     seed: UInt64,
     min_samples_leaf_in: Int32,
-    sabotage_in: Int32,
     min_weight_units: Int64,
     n_out_in: Int32 = 1,
     stride_in: Int32 = 0,
@@ -2783,7 +2615,6 @@ def _node_feature_score_finalize_body[
     var n_sampled_cols = Int(n_sampled_cols_in)
     var n_acc = Int(n_acc_in)
     var min_samples_leaf = Int(min_samples_leaf_in)
-    var sabotage = sabotage_in
     if n_acc > MAX_ACC or n_acc < 1:
         return
 
@@ -2804,13 +2635,7 @@ def _node_feature_score_finalize_body[
             slot += stride
             continue
         var constant: Bool
-        if sabotage == SCORE_SAB_CONSTANT_STRICT:
-            constant = Int32(range_len) == extent.n_missing or (
-                extent.max_value < extent.min_value + FEATURE_THRESHOLD
-                and extent.n_missing == 0
-            )
-        else:
-            constant = node_feature_is_constant(extent, Int32(range_len))
+        constant = node_feature_is_constant(extent, Int32(range_len))
         if constant:
             out_status[unsafe_offset=slot] = SCORE_STATUS_CONSTANT
             slot += stride
@@ -3016,7 +2841,6 @@ def _node_feature_score_finalize_body[
                 k_left,
                 k_right,
                 k_rows,
-                sabotage,
                 key_num,
                 key_den,
             )
@@ -3051,7 +2875,6 @@ def node_feature_score_finalize_kernel[
     n_acc_in: Int32,
     seed: UInt64,
     min_samples_leaf_in: Int32,
-    sabotage_in: Int32,
 ):
     """Publish each cell's status, threshold and score
     (`_node_feature_score_finalize_body`, unweighted)."""
@@ -3075,7 +2898,6 @@ def node_feature_score_finalize_kernel[
         n_acc_in,
         seed,
         min_samples_leaf_in,
-        sabotage_in,
         Int64(0),
     )
 
@@ -3100,7 +2922,6 @@ def node_feature_score_finalize_multi_kernel[MAX_ACC: Int, WEIGHTED: Bool](
     n_acc_in: Int32,
     seed: UInt64,
     min_samples_leaf_in: Int32,
-    sabotage_in: Int32,
     min_weight_units: Int64,
     n_out_in: Int32,
     stride_in: Int32,
@@ -3127,7 +2948,6 @@ def node_feature_score_finalize_multi_kernel[MAX_ACC: Int, WEIGHTED: Bool](
         n_acc_in,
         seed,
         min_samples_leaf_in,
-        sabotage_in,
         min_weight_units,
         n_out_in,
         stride_in,
@@ -3154,7 +2974,6 @@ def node_feature_score_finalize_multi_reg_kernel[MAX_ACC: Int, WEIGHTED: Bool](
     n_acc_in: Int32,
     seed: UInt64,
     min_samples_leaf_in: Int32,
-    sabotage_in: Int32,
     min_weight_units: Int64,
     n_out_in: Int32,
 ):
@@ -3181,7 +3000,6 @@ def node_feature_score_finalize_multi_reg_kernel[MAX_ACC: Int, WEIGHTED: Bool](
         n_acc_in,
         seed,
         min_samples_leaf_in,
-        sabotage_in,
         min_weight_units,
         n_out_in,
         Int32(1),
@@ -3208,7 +3026,6 @@ def node_feature_score_finalize_weighted_kernel[MAX_ACC: Int](
     n_acc_in: Int32,
     seed: UInt64,
     min_samples_leaf_in: Int32,
-    sabotage_in: Int32,
     min_weight_units: Int64,
 ):
     """The classification finalize pass over weighted accumulators (lane
@@ -3233,7 +3050,6 @@ def node_feature_score_finalize_weighted_kernel[MAX_ACC: Int](
         n_acc_in,
         seed,
         min_samples_leaf_in,
-        sabotage_in,
         min_weight_units,
     )
 
@@ -3258,7 +3074,6 @@ def node_feature_score_finalize_weighted_reg_kernel[MAX_ACC: Int](
     n_acc_in: Int32,
     seed: UInt64,
     min_samples_leaf_in: Int32,
-    sabotage_in: Int32,
     min_weight_units: Int64,
 ):
     """The regression finalize pass over (Z, W) accumulators (lane
@@ -3284,7 +3099,6 @@ def node_feature_score_finalize_weighted_reg_kernel[MAX_ACC: Int](
         n_acc_in,
         seed,
         min_samples_leaf_in,
-        sabotage_in,
         min_weight_units,
     )
 
@@ -3317,28 +3131,6 @@ comptime PARTITION_OVERRUN: Int32 = -2
 """The derived iteration bound of DEVIATION 176 was reached."""
 
 
-comptime PART_SAB_NONE: Int32 = 0
-"""No sabotage."""
-
-comptime PART_SAB_LEFT_MISFIT_GE: Int32 = 1
-"""A LEFT-side misfit becomes `col[row] >= quesval` instead of `> quesval` (`:65`), so a row sitting exactly ON the threshold is dragged right."""
-
-comptime PART_SAB_RIGHT_MISFIT_LT: Int32 = 2
-"""A RIGHT-side misfit becomes `col[row] < quesval` instead of `<= quesval` (`:66`), the other half of the same boundary rule and equally invisible with distinct values."""
-
-comptime PART_SAB_NO_SCAN: Int32 = 3
-"""Compact at `thread_idx.x` instead of at the block scan's exclusive prefix (`:69-71`, `:75-77`), so flagged threads scatter into holes instead of packing down."""
-
-comptime PART_SAB_UNPAIRED_SWAP: Int32 = 4
-"""Write only the LEFT half of the swap (`:86-88`), so a row is duplicated and another is dropped."""
-
-comptime PART_SAB_NO_ROW_IDS: Int32 = 5
-"""Drop the `row_ids` indirection in the feature read: `col[row_ids[loff]]` becomes `col[loff]` (`:65-66`)."""
-
-comptime PART_SAB_NO_VALID_GUARD: Int32 = 6
-"""Partition even when `SplitNotValid` says not to (`:100-104`)."""
-
-
 def partition_iteration_bound(range_len: Int, n_left: Int, tpb: Int) -> Int:
     """The proved bound on `partitionSamples`' `while`."""
     var n_right = range_len - n_left
@@ -3362,12 +3154,10 @@ def node_split_kernel[
     m_in: Int32,
     min_impurity_decrease: Float32,
     min_samples_leaf_in: Int32,
-    sabotage_in: Int32,
 ):
     """`nodeSplitKernel` (`:89-107`) and the `partitionSamples` it calls."""
     var b = Int(block_idx.x)
     var tid = Int(thread_idx.x)
-    var sabotage = sabotage_in
 
     var range_start = Int(work_items[unsafe_offset=b].instances.begin)
     var range_len = Int(work_items[unsafe_offset=b].instances.count)
@@ -3382,8 +3172,6 @@ def node_split_kernel[
         min_samples_leaf_in,
         Int32(range_len),
     )
-    if sabotage == PART_SAB_NO_VALID_GUARD:
-        invalid = False
     if invalid:
         if tid == 0:
             out_n_iters[unsafe_offset=b] = PARTITION_SKIPPED
@@ -3393,7 +3181,7 @@ def node_split_kernel[
     var smem = stack_allocation[
         2 * TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED
     ]()
-    # of turning a sabotage into an out-of-bounds write.
+    # (seeded, so that a fault arm reads a slot of the node's own range and never one out of bounds)
     smem[unsafe_offset=tid] = Int32(range_start)
     smem[unsafe_offset = TPB + tid] = Int32(range_start)
     barrier()
@@ -3426,28 +3214,18 @@ def node_split_kernel[
         if llen == minlen:
             if loff < part:
                 var sl = Int(row_ids[unsafe_offset=loff])
-                if sabotage == PART_SAB_NO_ROW_IDS:
-                    sl = loff
                 var v = data[unsafe_offset = col_offset + sl]
                 var misfit: Bool
-                if sabotage == PART_SAB_LEFT_MISFIT_GE:
-                    misfit = v >= quesval
-                else:
-                    misfit = v > quesval
+                misfit = v > quesval
                 lflag = Int32(1) if misfit else Int32(0)
             else:
                 lflag = Int32(0)
         if rlen == minlen:
             if roff < end:
                 var sr = Int(row_ids[unsafe_offset=roff])
-                if sabotage == PART_SAB_NO_ROW_IDS:
-                    sr = roff
                 var v = data[unsafe_offset = col_offset + sr]
                 var misfit: Bool
-                if sabotage == PART_SAB_RIGHT_MISFIT_LT:
-                    misfit = v < quesval
-                else:
-                    misfit = v <= quesval
+                misfit = v <= quesval
                 rflag = Int32(1) if misfit else Int32(0)
             else:
                 rflag = Int32(0)
@@ -3466,10 +3244,6 @@ def node_split_kernel[
         barrier()
         rlen = Int(block_sum[block_size=TPB](rflag))
         barrier()
-
-        if sabotage == PART_SAB_NO_SCAN:
-            lidx = tid
-            ridx = tid
 
         minlen = llen if llen < rlen else rlen
 
@@ -3494,8 +3268,7 @@ def node_split_kernel[
             var a = row_ids[unsafe_offset=lslot]
             var bv = row_ids[unsafe_offset=rslot]
             row_ids[unsafe_offset=lslot] = bv
-            if sabotage != PART_SAB_UNPAIRED_SWAP:
-                row_ids[unsafe_offset=rslot] = a
+            row_ids[unsafe_offset=rslot] = a
 
         barrier()
         iters += 1
@@ -3519,22 +3292,6 @@ comptime LEAF_VISIT_PUBLISHED: Int32 = 2
 
 comptime LEAF_MAX_OUT_DEFAULT: Int = 16
 """Default comptime bound on `num_outputs`."""
-
-
-comptime LEAF_SAB_NONE: Int32 = 0
-"""No sabotage."""
-
-comptime LEAF_SAB_NO_ISLEAF: Int32 = 1
-"""Drop `if (!node.IsLeaf()) return;` (`:403`), so every node's slot is filled."""
-
-comptime LEAF_SAB_NO_ROW_IDS: Int32 = 2
-"""Read `labels[i]` instead of `labels[row_ids[i]]` (`:409-411`), i.e."""
-
-comptime LEAF_SAB_STRIDE_ONE: Int32 = 3
-"""Write at `node_id + c` instead of `node_id * num_outputs + c` (`:412`, `decisiontree.cuh:218`)."""
-
-comptime LEAF_SAB_NO_NORMALIZE: Int32 = 4
-"""Publish the raw accumulator instead of dividing it: skip the `/ total` of `SetLeafVector` for Gini (`objectives.cuh:97-107`) and the `/ count` for MSE (`:259-264`)."""
 
 
 def leaf_values_host(
@@ -3592,7 +3349,6 @@ def _leaf_body[
     labels_q: MutPointer[Int32, MutAnyOrigin],
     num_outputs_in: Int32,
     inv_scale: Float32,
-    sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_units: MutPointer[Int32, MutAnyOrigin],
     out_moments: MutPointer[Int64, MutAnyOrigin],
@@ -3616,12 +3372,12 @@ def _leaf_body[
     (`_leaf_single_body`)."""
     comptime if MULTI and CLASSIFICATION:
         _leaf_multi_body[TPB, MAX_OUT, zero_fill, WEIGHTED](
-            out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, sabotage_in, row_w,
+            out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w,
             n_out_in, stride_in, out_units,
         )
         return
     _leaf_single_body[TPB, MAX_OUT, CLASSIFICATION, zero_fill, WEIGHTED](
-        out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, inv_scale, sabotage_in,
+        out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, inv_scale,
         row_w, out_units, out_moments,
     )
 
@@ -3635,7 +3391,6 @@ def _leaf_multi_body[TPB: Int, MAX_OUT: Int, zero_fill: Bool, WEIGHTED: Bool](
     row_ids: MutPointer[Int32, MutAnyOrigin],
     labels_q: MutPointer[Int32, MutAnyOrigin],
     num_outputs_in: Int32,
-    sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     n_out_in: Int32,
     stride_in: Int32,
@@ -3941,7 +3696,6 @@ def _leaf_single_body[
     labels_q: MutPointer[Int32, MutAnyOrigin],
     num_outputs_in: Int32,
     inv_scale: Float32,
-    sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_units: MutPointer[Int32, MutAnyOrigin],
     out_moments: MutPointer[Int64, MutAnyOrigin],
@@ -3961,13 +3715,10 @@ def _leaf_single_body[
     var node_id = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var k = Int(num_outputs_in)
-    var sabotage = sabotage_in
 
     comptime if zero_fill:
         if tid == 0:
             var zfill = Float32(0.0)
-            comptime if is_defined["MOJOLEARN_ET_SAB_LEAF_ZERO_FILL"]():
-                zfill = Float32(node_id & 1)
             out_visit[unsafe_offset=node_id] = LEAF_VISIT_NONE
             comptime if WEIGHTED:
                 out_units[unsafe_offset=node_id] = Int32(0)
@@ -3980,8 +3731,6 @@ def _leaf_single_body[
     var is_leaf = (
         nodes[unsafe_offset=node_id].left_child_id == NODE_IS_LEAF
     )
-    if sabotage == LEAF_SAB_NO_ISLEAF:
-        is_leaf = True
     if not is_leaf:
         if tid == 0:
             out_visit[unsafe_offset=node_id] = LEAF_VISIT_INTERNAL
@@ -4001,8 +3750,6 @@ def _leaf_single_body[
     var i = begin + tid
     while i < begin + count:
         var row = Int(row_ids[unsafe_offset=i])
-        if sabotage == LEAF_SAB_NO_ROW_IDS:
-            row = i
         var lab = Int(labels_q[unsafe_offset=row])
         comptime if CLASSIFICATION:
             if lab >= 0 and lab < k:
@@ -4061,8 +3808,6 @@ def _leaf_single_body[
         return
 
     var base = node_id * k
-    if sabotage == LEAF_SAB_STRIDE_ONE:
-        base = node_id
 
     comptime if CLASSIFICATION:
         var total = Int32(0)
@@ -4072,12 +3817,9 @@ def _leaf_single_body[
             out_units[unsafe_offset=node_id] = total
         for c in range(k):
             var num = Float32(Int(tot[unsafe_offset=c]))
-            if sabotage == LEAF_SAB_NO_NORMALIZE:
-                out_leaves[unsafe_offset = base + c] = num
-            else:
-                out_leaves[unsafe_offset = base + c] = num / Float32(
-                    Int(total)
-                )
+            out_leaves[unsafe_offset = base + c] = num / Float32(
+                Int(total)
+            )
     else:
         out_moments[unsafe_offset = 2 * node_id] = Int64(tot[unsafe_offset=0])  # (lane w520-s4a) q, beside z
         var den = blk_seen
@@ -4086,9 +3828,7 @@ def _leaf_single_body[
             out_units[unsafe_offset=node_id] = blk_w
         for c in range(k):
             var num = Float32(Int(tot[unsafe_offset=c]))
-            if sabotage == LEAF_SAB_NO_NORMALIZE:
-                out_leaves[unsafe_offset = base + c] = num * inv_scale
-            elif WEIGHTED and den == Int32(0):
+            if WEIGHTED and den == Int32(0):
                 # lane sk-final: a weighted leaf holding no weight
                 out_leaves[unsafe_offset = base + c] = Float32(0.0)
             else:
@@ -4110,7 +3850,6 @@ def leaf_kernel[
     labels_q: MutPointer[Int32, MutAnyOrigin],
     num_outputs_in: Int32,
     inv_scale: Float32,
-    sabotage_in: Int32,
     out_moments: MutPointer[Int64, MutAnyOrigin],
 ):
     """`leafKernel`, `builder_kernels_impl.cuh:391-417` (`_leaf_body`,
@@ -4127,7 +3866,6 @@ def leaf_kernel[
         labels_q,
         num_outputs_in,
         inv_scale,
-        sabotage_in,
         labels_q,
         out_visit,
         out_moments,
@@ -4143,7 +3881,6 @@ def leaf_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
     labels_q: MutPointer[Int32, MutAnyOrigin],
     num_outputs_in: Int32,
     inv_scale: Float32,
-    sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_units: MutPointer[Int32, MutAnyOrigin],
 ):
@@ -4158,7 +3895,6 @@ def leaf_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
         labels_q,
         num_outputs_in,
         inv_scale,
-        sabotage_in,
         row_w,
         out_units,
         instance_ranges.unsafe_bitcast[Int64](),  # out_moments: classification, unread
@@ -4173,7 +3909,6 @@ def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, WIDE: Boo
     row_ids: MutPointer[Int32, MutAnyOrigin],
     labels_q: MutPointer[Int32, MutAnyOrigin],
     num_outputs_in: Int32,
-    sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     n_out_in: Int32,
     stride_in: Int32,
@@ -4198,7 +3933,6 @@ def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, WIDE: Boo
         labels_q,
         num_outputs_in,
         Float32(1.0),
-        sabotage_in,
         row_w,
         out_visit,
         instance_ranges.unsafe_bitcast[Int64](),  # out_moments: classification, unread
@@ -4215,7 +3949,6 @@ def leaf_multi_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, 
     row_ids: MutPointer[Int32, MutAnyOrigin],
     labels_q: MutPointer[Int32, MutAnyOrigin],
     num_outputs_in: Int32,
-    sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     n_out_in: Int32,
     stride_in: Int32,
@@ -4238,7 +3971,6 @@ def leaf_multi_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, 
         labels_q,
         num_outputs_in,
         Float32(1.0),
-        sabotage_in,
         row_w,
         out_units,
         instance_ranges.unsafe_bitcast[Int64](),  # out_moments: classification, unread
@@ -4256,7 +3988,6 @@ def leaf_weighted_reg_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
     labels_q: MutPointer[Int32, MutAnyOrigin],
     num_outputs_in: Int32,
     inv_scale: Float32,
-    sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_units: MutPointer[Int32, MutAnyOrigin],
     out_moments: MutPointer[Int64, MutAnyOrigin],
@@ -4274,7 +4005,6 @@ def leaf_weighted_reg_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
         labels_q,
         num_outputs_in,
         inv_scale,
-        sabotage_in,
         row_w,
         out_units,
         out_moments,

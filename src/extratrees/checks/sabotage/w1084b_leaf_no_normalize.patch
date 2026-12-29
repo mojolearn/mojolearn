@@ -1,0 +1,16 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3819,5 +3819,3 @@
+             var num = Float32(Int(tot[unsafe_offset=c]))
+-            out_leaves[unsafe_offset = base + c] = num / Float32(
+-                Int(total)
+-            )
++            out_leaves[unsafe_offset = base + c] = num  # SABOTAGE w1084b-leaf-no-normalize: a leaf keeps its sum, undivided (was LEAF_SAB_NO_NORMALIZE)
+     else:
+@@ -3834,5 +3832,5 @@
+             else:
+                 out_leaves[unsafe_offset = base + c] = ftz(
+-                    num / Float32(Int(den)) * inv_scale
++                    num * inv_scale  # SABOTAGE w1084b-leaf-no-normalize
+                 )
+

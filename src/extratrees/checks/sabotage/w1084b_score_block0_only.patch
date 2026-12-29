@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2057,6 +2057,6 @@
+     var blk_n_seen = block_sum[block_size=TPB](n_seen)
+     _search_barrier()
+
+-    var publishes = True
++    var publishes = offset_blockid == 0  # SABOTAGE w1084b-score-block0-only: only a node's first block publishes (was SCORE_SAB_BLOCK0_ONLY)
+     # DEVIATION 3021: one block means one writer for this cell.
+     var single = num_blocks == 1
