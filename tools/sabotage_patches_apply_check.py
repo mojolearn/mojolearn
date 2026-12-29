@@ -18,7 +18,8 @@ applied but nothing ran them, so they proved nothing): the patch column of an ar
 `tools/identity_lanes/*.checks` file (a seam check driver and its patch); both are run by the one fault runner,
 tools/ops/native_fault_runner.py (lane w520-c1, 2026-12-20: tools/ops/core_fault_runner.py and
 tools/ops/gpu_fault_gate.py folded into it; the old runners, tools/coverage_sabotage.py and tools/algos_lane_check.py,
-are deleted with the old Python verify). A patch named by neither prints `SABPATCH ORPHAN <patch>` and fails the check.
+are deleted with the old Python verify), or a poison arm of the column runner (tools/ops/core_verify_column.sh
+--poison-arm, whose builds are patches too). A patch named by none of them prints `SABPATCH ORPHAN <patch>` and fails the check.
 And every pixi.toml task `check-*-sabotage` that is one `mojo run -D MOJOLEARN_<X>_SABOTAGE=1 <driver>` must have its
 define arm row (`<driver>\\t-D MOJOLEARN_<X>_SABOTAGE=1`) in a `.checks` listing: the task is the by-hand command of
 that row, never a second list of arms; one without its row prints `SABPATCH NOROW <task> <driver> -D <define>` and
@@ -87,6 +88,7 @@ VERIFY_INDEX = "python_capi/mojolearn_capi/models/verify_index.rows"
 RUNNER = "tools/ops/native_fault_runner.py"
 VERIFY_DATA = "tools/ops/verify_data.py"
 CHECKS_GLOB = "tools/identity_lanes/*.checks"
+COLUMN_RUNNER = "tools/ops/core_verify_column.sh"
 
 
 def allocated_cores():
@@ -137,6 +139,11 @@ def named_patches(root, commit, paths, missing=None, tree_paths=frozenset()):
                     driver = line.split()[0]
                     if missing is not None and driver.endswith(".mojo") and driver not in tree_paths:
                         missing.append(f"NODRIVER {path}:{n} {driver}")
+    # the poison arms of the column runner (--poison-arm: `poison_patch=src/<patch>`)
+    for patch in re.findall(r"\bpoison_patch=src/(\S+\.patch)\b", text(COLUMN_RUNNER)):
+        named.add(patch)
+        if missing is not None and patch not in tree_paths:
+            missing.append(f"NOPATCH {COLUMN_RUNNER} {patch}")
     return named
 
 

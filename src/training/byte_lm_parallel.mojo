@@ -428,8 +428,7 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                         for owner in range(width):
                             var first = self.trainers[owner].buffers.optimizer_first
                             var owned = self.trainers[owner].buffers.optimizer_count
-                            var source_first = first
-                            var part = self.trainers[rank].buffers.grad.create_sub_buffer[DType.float32](source_first,owned)
+                            var part = self.trainers[rank].buffers.grad.create_sub_buffer[DType.float32](first,owned)
                             transfer_bytes(self.contexts[rank], self.contexts[owner], part,
                                 self.pool_incoming[owner], owned, rank != owner)
                             if start + rank == 0:
