@@ -58,7 +58,6 @@ from neighbors.estimator import (
     knn_search,
 )
 from neighbors.impl.distance.detail.distance_ops import (
-    COSINE_NORM_TPB,
     DIST_COSINE_EXPANDED,
     DIST_L1,
     DIST_L2_EXPANDED,
@@ -68,7 +67,6 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_LINF,
     DIST_LP_UNEXPANDED,
     METRIC_ELEM_TPB,
-    cosine_row_norm_kernel,
     metric_distance_kernel,
     metric_norm_takes_sqrt,
     metric_uses_norms,
@@ -81,7 +79,7 @@ from neighbors.impl.selection.distance_weights import (
     host_distance_weights,
     weights_from_name,
 )
-from core.row_norms import NORM_TPB, row_norm_kernel
+from core.row_norms import enqueue_row_norms
 from checks.native_tests.kit import download_host_into, upload_host_into
 
 
@@ -251,7 +249,7 @@ def _device_matrix(
     computed the way `compute_norms_for_metric` computes them.
 
     `swap_norm_flag` is THE SABOTAGE HANDLE and nothing else uses it: when
-    True, the two norm kernels are swapped -- cosine gets the SQUARED norm
+    True, the norm kernel's two forms are swapped -- cosine gets the SQUARED norm
     and the L2 pair gets the SQRT'd one. It is a parameter rather than an
     edit so the sabotage can be run and reverted inside one gate, which is
     the discipline `neighbors/checks/knn_check.mojo` already follows.
@@ -267,24 +265,9 @@ def _device_matrix(
         var want_sqrt = metric_norm_takes_sqrt(metric)
         if swap_norm_flag:
             want_sqrt = not want_sqrt
-        if want_sqrt:
-            ctx.enqueue_function[cosine_row_norm_kernel](
-                dxn.unsafe_ptr(), dx.unsafe_ptr(), Int32(d),
-                grid_dim=(m, 1, 1), block_dim=(COSINE_NORM_TPB, 1, 1),
-            )
-            ctx.enqueue_function[cosine_row_norm_kernel](
-                dyn.unsafe_ptr(), dy.unsafe_ptr(), Int32(d),
-                grid_dim=(n, 1, 1), block_dim=(COSINE_NORM_TPB, 1, 1),
-            )
-        else:
-            ctx.enqueue_function[row_norm_kernel](
-                dxn.unsafe_ptr(), dx.unsafe_ptr(), Int32(d), Int32(0),
-                grid_dim=(m, 1, 1), block_dim=(NORM_TPB, 1, 1),
-            )
-            ctx.enqueue_function[row_norm_kernel](
-                dyn.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), Int32(0),
-                grid_dim=(n, 1, 1), block_dim=(NORM_TPB, 1, 1),
-            )
+        var root = 1 if want_sqrt else 0
+        enqueue_row_norms(ctx, dxn, dx, m, d, root)
+        enqueue_row_norms(ctx, dyn, dy, n, d, root)
         ctx.synchronize()
 
     var cells = m * n

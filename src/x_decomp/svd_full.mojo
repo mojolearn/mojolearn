@@ -133,10 +133,7 @@ TSQR speed claim. Gates: decomposition/checks/svd_wide_check.mojo.
 WHAT THIS ARM DOES NOT INHERIT FROM THE COVARIANCE ARM: the
 `n_features > 128 under NUMERIC_IDENTICAL` refusal. That limit is the pinned
 split-K Gram kernel's capacity (IDENTITY_PATHS row 27) and this arm never
-builds a Gram. Tall feature counts above 128 remain RUN OWED; the standard
-tall suite and wide 129-feature gate ran on Apple and NVIDIA (September 10);
-`one-box-verdict-is-not-three` applies to a capability claim as much as to a
-speed one.
+builds a Gram.
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext
