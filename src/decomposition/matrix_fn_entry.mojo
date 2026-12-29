@@ -1538,7 +1538,7 @@ def _pair_ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, batch: List[Int], items: I
             var ignored = False
             if stays:
                 for k in range(items):  # driver-loop: over the stack's matrices
-                    ignored = _turning_diagonal(a, src + 8 * k * n * n, n) or ignored
+                    ignored = ignored or _turning_diagonal(a, src + 8 * k * n * n, n)  # (no read once one is found)
             else:
                 var words = fn_lent[DType.float32](src, 2 * items * n * n)
                 for t in range(items * n):  # small-loop(the diagonals: one word each, once per call)
