@@ -13100,6 +13100,17 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].classes = 0
 
 
+def _any_labelled(codes: Int, rows: Int, count: Int) -> Bool:
+    """Whether one of the `count` rows whose int32 numbers are at `rows` has a class among the int32 codes at `codes` (-1:
+    none). It stops at the first; asked of a chain's fold that has a row of no label and is told no class it lacks."""
+    var y = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
+    var r = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=rows)
+    for i in range(count):  # native input marshaling: one fold's rows, to the first with a label
+        if y[unsafe_offset=Int(r[unsafe_offset=i])] >= Int32(0):
+            return True
+    return False
+
+
 def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: Int, d: Int, j: Int, target: Int,
                      k_j: Int, folds_at: Int, folds_k: Int, marked: Bool, classifier: Bool, method: Int,
                      more: List[Float64], at: Int, name: String, kept: List[Int]) raises:
@@ -13147,8 +13158,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     var unlabelled = List[Bool](length=len(tr_at), fill=False)  # some train row has the code -1
     # every fold's classes and, where one lacks some, its codes, in one host pass each before any member exists, as a
     # search's folds are read (model_selection/msel_search_run.mojo THE FOLDS' CLASSES: y's codes and the folds' row numbers
-    # are host words, so a device sends nothing up and waits for nothing). A fold of no labelled row at all is handed on
-    # whole: its member refuses it in its own words
+    # are host words, so a device sends nothing up and waits for nothing)
     var fold_classes = List[List[Int32]]()  # (an empty list: every class)
     var fold_codes = List[Int]()  # per fold the address of its re-numbered codes in `fold_block`, 0 where it lacks none
     var fold_block = List[Int32]()
@@ -13159,6 +13169,11 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         var have = List[Int]()
         if classifier:
             var lacks = not frozen and len(fold_classes[f]) > 0
+            # (no list is every class or none at all, which only a fold with a row of no label can be)
+            if not frozen and not lacks and unlabelled[f] and not _any_labelled(target, tr_at[f], tr_n[f]):
+                raise Error("ValueError: mojolearn: " + name + ": fold " + String(f) + " of cv has no labelled training row "
+                            + "for the chain's estimator " + String(j) + " (every label is -1): give a cv whose every "
+                            + "training side holds a labelled row")
             for c in range(len(fold_classes[f]) if lacks else k_j):  # small-loop(the classes it holds)
                 have.append(Int(fold_classes[f][c]) if lacks else c)
             if len(have) < k_j:
