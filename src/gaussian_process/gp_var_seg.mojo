@@ -18,9 +18,7 @@ so every load stays coalesced, and a test point's chain is eight times
 shorter than the serial one. BITS CHANGE (a different bracketing of the same
 squares): `gp_variance_kernel` / `gpc_latent_var_kernel`'s replacements,
 `gpr_oracle.mojo`, `gpc_steps.mojo` and `gp_oracle.mojo` all fold this way
-under the same gate. The sabotage copy (`checks/gp_sabotage.mojo`) still
-folds serially (lane/review-fixes: docstring corrected), so its variance
-stage differs from production by the fold as well as by its planted fault.
+under the same gate.
 
 Shared memory: GP_VAR_PTS * GP_VAR_SEGS floats = 1 KiB, a static page far
 below every vendor's per-block limit (the fits gate is the comptime assert

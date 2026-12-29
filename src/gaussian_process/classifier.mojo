@@ -57,7 +57,6 @@ def _family_ctx() raises -> DeviceContext:
 
 from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
 from core.identity_trace import IdentityTrace
-from gaussian_process.checks.gp_sabotage import GP_SAB_NONE
 from gaussian_process.checks.kernels import (
     GP_ELEM_TPB,
     GPKernelSpec,
@@ -441,7 +440,6 @@ def gpc_predict_binary_host(
         trace,
         "gpc.kcross",
         GP_ELEM_TPB,
-        GP_SAB_NONE,
     )
     identical_gemm_into(ctx, dmean, dkc, dr, dws, n_star, 1, n_train, OP_TN)
     var mean = _download(ctx, dmean, n_star)

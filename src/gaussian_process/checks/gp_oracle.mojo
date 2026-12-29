@@ -300,8 +300,8 @@ def gp_oracle_ydotalpha(
     product's order: GPC_FOLD-row blocks, each its chain from zero
     ascending, the partials added ascending (lane/cgr-kernel; the device
     fold `_gpr_ydot_device` and the host column use the same items).
-    `GP_SAB_YALPHA_DESCENDING` is the arm that shows this comparison would
-    see a different order.
+    sabotage/w1084_gp_yalpha_descending.patch is the arm that shows this
+    comparison sees a different order.
     """
     var copy_y = y.copy()
     var copy_d = dual.copy()
