@@ -467,6 +467,7 @@ from core.member_abi import MEMBER_FIT_OUTPUT_HELD, member_dtype_bytes  # a fit'
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.result_array import ResultArray
 from core.member_chain import member_fit_answered
+from core.member_abi import MEMBER_DEVICE_DST_CSR  # lane w1108: a union's and a Pipeline's sparse answer in slots
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1042: a union's own answer in a slot (`_union_answer_slot`)
 from core.member_chain import member_fit_slotted
 from core.member_device_io import member_handoff_adopt, member_handoff_free, member_slot_asked
@@ -515,6 +516,7 @@ from ensemble.meta_ttr_run import (
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
     union_fit_check, union_sparse_decided, UNION_SEL_ALL, union_transform_held, union_own_slot, union_own_word,
+    union_on_device, union_transform_csr,  # lane w1108: a union's sparse answer as one CSR
     union_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_ (`meta_columns_output_bounds`)
     UNION_DROP, _gather_columns,  # lane w938a: an entry's block of a table with columns of texts (`_fit_entry_texts`)
 )
@@ -11992,6 +11994,9 @@ def _call_union(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(_name(slot[].kind), operation)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a " + _name(slot[].kind) + " member reads whole host views (no row or column index)")
+    if not call[].dst.given():  # lane w1108: a sparse answer (every dense one is given its dst), in a result or in slots
+        union_transform_csr(slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
+        return
     if call[].x_text.rows > 0:  # lane w938a: a table with columns of texts
         union_transform[True](slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
     else:
@@ -12016,6 +12021,16 @@ def _union_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
                 return 0
             held = True
     return MEMBER_FIT_OUTPUT_SLOT if held else 0
+
+
+def _union_csr_bit(slot: _SlotPtr) -> Int:
+    """MEMBER_DEVICE_DST_CSR of a union (lane w1108): an entry of it may answer a sparse matrix and every entry runs on one
+    GPU image, whose device joins their blocks and keeps the join for the next step (`union_transform_csr`). Whether this
+    fit's answer is one its OUTPUTS says. A few compares an entry, once per capability question."""
+    var sparse = False
+    for u in range(len(slot[].plans)):  # small-loop(the entries)
+        sparse = sparse or slot[].plans[u].answers_sparse
+    return MEMBER_DEVICE_DST_CSR if sparse and union_on_device(slot[].plans) else 0
 
 
 def _on_route(slot: _SlotPtr, call: _CallPtr, u: Int) -> Bool:
@@ -12313,6 +12328,10 @@ def _pipe_slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     var first = slot[].pipe_nodes.chain.steps[0]
     if member_device_x(first.mask, MEMBER_OP_TRANSFORM) and _on_route(slot, call, first.plan):
         bits |= MEMBER_DEVICE_X_TRANSFORM
+    # (lane w1108) a sparse answer stays there where the last step leaves one there: that step is handed the dst as it is
+    var ends = slot[].pipe_nodes.chain.steps[last]
+    if (ends.mask & MEMBER_DEVICE_DST_CSR) != 0 and _on_route(slot, call, ends.plan):
+        bits |= MEMBER_DEVICE_DST_CSR
     if _held_word(slot) != 0:
         var end = slot[].pipe_nodes.chain.steps[last]
         var bit = MEMBER_FIT_OUTPUT_SLOT if _own_output(slot[].plans[end.plan], end.mask) else MEMBER_DEVICE_DST_TRANSFORM
@@ -18661,6 +18680,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             return (union_mask(kind[].masks, kind[].words, _union_numbers(kind))
                     | _reads_given(kind, kind[].masks) | _held_word(kind) | _proves(kind[].kind)
                     | _union_slot_bit(kind, call)  # lane w25-pipeline; lane w1042: its entries' own outputs in a slot
+                    | _union_csr_bit(kind)
                     | _fit_slot_bit(kind, call))
         if kind[].kind == META_TTR:
             # lane w25-pipeline (its regressor reads the transformed y, never the given)

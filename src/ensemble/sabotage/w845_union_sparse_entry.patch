@@ -1,12 +1,12 @@
 diff --git a/ensemble/meta_union_run.mojo b/ensemble/meta_union_run.mojo
 --- a/ensemble/meta_union_run.mojo
 +++ b/ensemble/meta_union_run.mojo
-@@ -730,7 +730,7 @@
-         total += member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
+@@ -1105,7 +1105,7 @@
          dtypes.append(member_step_dtype(asked))
          sparse = sparse or member_said_sparse(plans[code], asked)
+         joins = joins and _joins_entry(plans[code], asked, u.weights[e])
 -    if (u.tailed and u.sparse) or (sparse and not u.tailed):
 +    if u.tailed and u.sparse:  # SABOTAGE w845-union-sparse-entry: a FeatureUnion's sparse block is not said
          call.dst.dtype |= MEMBER_OUTPUTS_SPARSE
-     # (lane w696b: a fitted union of no column answers scikit-learn's n x 0, a size; 0 is "not sized" and was refused)
-     call.out_cols = total if total > 0 else MEMBER_COLS_ZERO_WIDTH
+         if joins:
+             call.dst.dtype |= MEMBER_OUTPUTS_ENTRIES

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12030,7 +12030,7 @@
+     var sparse = False
+     for u in range(len(slot[].plans)):  # small-loop(the entries)
+         sparse = sparse or slot[].plans[u].answers_sparse
+-    return MEMBER_DEVICE_DST_CSR if sparse and union_on_device(slot[].plans) else 0
++    return 0 if sparse and union_on_device(slot[].plans) else 0  # SABOTAGE w1108-union-csr-at-home: its CSR comes to the host
+
+
+ def _on_route(slot: _SlotPtr, call: _CallPtr, u: Int) -> Bool:

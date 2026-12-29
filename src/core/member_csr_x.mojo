@@ -237,8 +237,17 @@ struct CsrSlots(Movable):
         asked.home = MEMBER_HOME_HANDOFF
         return asked
 
+    def given_to(mut self, dst: MemberMatrix):
+        """These slots become the asker's: their words go into the block `dst` names (`CsrSlots.dst`'s of another value,
+        which frees them), and this value keeps none. Four words (lane w1108: a union that joins its entries' blocks)."""
+        var words = _IntP(unsafe_from_address=dst.data)
+        for k in range(4):  # small-loop(the block's words)
+            words[unsafe_offset=k] = self.block[k]
+            self.block[k] = 0
+
     def put(mut self, source: Int, rows: Int) raises:
-        """The host block of `rows` rows at `source`: three uploads, once a search given a sparse X."""
+        """The host block of `rows` rows at `source`: three uploads, once a search given a sparse X (or a union's entry that
+        made its block on the host)."""
         var nnz = request_int(source, 3)
         self.block[3] = nnz
         self.block[0] = fold_x_word(member_handoff_input(self.route, request_int(source, 0), 1, rows + 1).slot)

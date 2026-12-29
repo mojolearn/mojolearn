@@ -1736,8 +1736,9 @@ def member_outputs_of(plan: MemberPlan, mut call: MemberCall, operation: Int) ra
 #: layout bit a sparse X's dtype word carries). Said by a Pipeline, a FeatureUnion and a ColumnTransformer only
 comptime MEMBER_OUTPUTS_SPARSE = 1024
 #: ... beside it (audit w1095a): a TRANSFORM given no dst and a result list appends that matrix's four CSR fields itself,
-#: float32 values (a Pipeline whose last step does: core/member_chain.mojo `member_writes_csr`), so no caller holds rows x
-#: columns words for it
+#: float32 values (a Pipeline whose last step does: core/member_chain.mojo `member_writes_csr`; lane w1108: a FeatureUnion
+#: and a ColumnTransformer that join their entries' blocks, ensemble/meta_union_run.mojo `union_transform_csr`), so no
+#: caller holds rows x columns words for it
 comptime MEMBER_OUTPUTS_ENTRIES = 2048
 
 
