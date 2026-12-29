@@ -140,7 +140,11 @@ def graph_run_check_features(d: Int, f: Int) raises:
 
 
 def graph_run_aggr_kind(aggr: String) -> Int:
-    """The tape's aggregation word: 2 max, 1 mean, 0 sum / add."""
+    """The tape's aggregation word: 5 LSTM, 4 softmax, 2 max, 1 mean, 0 sum / add."""
+    if aggr == "lstm":
+        return 5
+    if aggr == "softmax":
+        return 4
     return 2 if aggr == "max" else (1 if aggr == "mean" else 0)
 
 

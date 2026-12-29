@@ -17,6 +17,32 @@ This module imports nothing: no floating value, no fold order, no device.
 """
 
 
+# ---------------------------------------------------------------- the graph op's kinds (lane w1088)
+# 0 SAGE max, 1 its backward, 2 a row's L2 normalization, 3 its backward, 4 SAGE softmax, 5 its backward, 6 SAGE's LSTM
+# aggregation (x_cnn/sage_lstm.mojo; the host form's alone, its backward the tape rule's own call)
+comptime GRAPH_OP_SOFTMAX = 4
+comptime GRAPH_OP_SOFTMAX_BWD = 5
+comptime GRAPH_OP_LSTM = 6
+
+
+@always_inline
+def graph_op_reads_csr(kind: Int) -> Bool:
+    """A SAGE aggregation (its aux block holds 2 n F words), not a row normalization (n words)."""
+    return kind != 2 and kind != 3
+
+
+@always_inline
+def graph_op_backward(kind: Int) -> Bool:
+    return kind == 1 or kind == 3 or kind == GRAPH_OP_SOFTMAX_BWD
+
+
+@always_inline
+def sage_lstm_weights(d: Int) -> Int:
+    """The words of the LSTM aggregation's four weight arrays over d features: weight_ih_l0 and weight_hh_l0 (4d, d),
+    bias_ih_l0 and bias_hh_l0 (4d)."""
+    return 8 * d * d + 8 * d
+
+
 # ---------------------------------------------------------------- conv params
 # The Int32 block of a convolution (conv_params fills 13 and 14):
 comptime CP_N = 0

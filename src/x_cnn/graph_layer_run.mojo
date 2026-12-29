@@ -35,6 +35,7 @@ from x_cnn.graph_run import (
     graph_run_gcn_backward, graph_run_sage_backward, graph_run_gemm, graph_run_spmm, graph_run_add,
     graph_run_bias_rows, graph_run_linear_forward, graph_run_relu_forward, graph_run_graph_op,
 )
+from x_cnn.shape_words import GRAPH_OP_LSTM, GRAPH_OP_SOFTMAX
 
 
 trait GraphCalls:
@@ -413,7 +414,7 @@ def sage_backward_host_run[C: GraphCalls](calls: C, csr_f: Int, csr_t: Int, nnz:
     var ones_addr = Int(ones.unsafe_ptr())
     var addrs: List[Int] = [
         io.g, io.x, io.agg, io.y if norm else gp_addr, io.lin_w, io.lin_b, io.dw, io.db, Int(dagg.unsafe_ptr()),
-        io.dx, r0 + block if root else 0, ones_addr, csr_f, ones_addr, csr_t, io.max_aux if kind == 2 else 0,
+        io.dx, r0 + block if root else 0, ones_addr, csr_f, ones_addr, csr_t, io.max_aux if kind >= 2 else 0,
         Int(dsc.unsafe_ptr()) if kind == 1 else 0, io.wr if root else 0, io.gwr if root else 0,
         r0 if root else 0, io.pre if norm else 0, gp_addr if norm else 0, io.den if norm else 0,
         # the host form's ten extra words
@@ -444,7 +445,7 @@ def sage_backward_host_run[C: GraphCalls](calls: C, csr_f: Int, csr_t: Int, nnz:
 struct SageShape(ImplicitlyCopyable, Movable):
     """One SAGEConv host-form call: n nodes, d in and f out channels, nnz
     edges, the aggregation word (graph_run_aggr_kind: 0 sum / add, 1 mean,
-    2 max) and the normalize, root_weight and project flags."""
+    2 max, 4 softmax, 5 LSTM) and the normalize, root_weight and project flags."""
 
     var n: Int
     var d: Int
@@ -472,14 +473,18 @@ struct SageEntries(ImplicitlyCopyable, Movable):
 @fieldwise_init
 struct SageWeights(ImplicitlyCopyable, Movable):
     """Addresses of the parameters: lin_l's weight (f, d) and bias (f), the
-    root weight (f, d; 0 without root_weight) and the projection's weight
-    (d, d) and bias (d; 0 without project). Float32, C-ordered."""
+    root weight (f, d; 0 without root_weight), the projection's weight
+    (d, d) and bias (d; 0 without project) and the LSTM aggregation's
+    weights (x_cnn/sage_lstm.mojo `sage_lstm_weights` words and as many
+    more for their gradient; 0 for another aggregation). Float32,
+    C-ordered."""
 
     var wl: Int
     var bl: Int
     var wr: Int
     var wp: Int
     var bp: Int
+    var lstm: Int
 
 
 @fieldwise_init
@@ -499,7 +504,7 @@ struct SageGrads(ImplicitlyCopyable, Movable):
 struct SageSaved(Movable):
     """The buffers SAGEConv's host-form forward saves for its backward:
     the projection's pre-ReLU rows hp and output xs (n, d; project only),
-    the aggregate agg (n, d), the max aggregation's aux (2 n d; max only),
+    the aggregate agg (n, d), the max or softmax aggregation's aux (2 n d),
     the normalization's pre (n, f), den (n) and nograph (n + 1 zero
     offsets; normalize only), and the address of the normalized output y
     (the caller's `dst`, kept alive by whoever holds this state; 0 without
@@ -522,7 +527,7 @@ struct SageSaved(Movable):
         self.hp = List[Float32](length=max(nd, 1) if shape.project else 0, fill=0)
         self.xs = List[Float32](length=max(nd, 1) if shape.project else 0, fill=0)
         self.agg = List[Float32](length=max(nd, 1), fill=0)
-        self.aux = List[Float32](length=max(2 * nd, 1) if shape.kind == 2 else 0, fill=0)
+        self.aux = List[Float32](length=max(2 * nd, 1) if shape.kind == 2 or shape.kind == 4 else 0, fill=0)
         self.pre = List[Float32](length=max(nf, 1) if shape.norm else 0, fill=0)
         self.den = List[Float32](length=max(shape.n, 1) if shape.norm else 0, fill=0)
         self.nograph = List[Int32](length=shape.n + 1 if shape.norm else 0, fill=0)
@@ -548,6 +553,11 @@ def sage_forward_host_run(entries: SageEntries, x: Int, csr_f: Int, weights: Sag
     var agg = Int(saved.agg.unsafe_ptr())
     if s.kind == 2:
         graph_run_graph_op(entries.layer, src, src, Int(saved.aux.unsafe_ptr()), agg, csr_f, n, d, s.nnz, 0)
+    elif s.kind == 4:
+        graph_run_graph_op(entries.layer, src, src, Int(saved.aux.unsafe_ptr()), agg, csr_f, n, d, s.nnz,
+                           GRAPH_OP_SOFTMAX)
+    elif s.kind == 5:
+        graph_run_graph_op(entries.layer, src, weights.lstm, agg, agg, csr_f, n, d, s.nnz, GRAPH_OP_LSTM)
     else:
         var ones = _ones(max(s.nnz, 1))
         graph_run_spmm(entries.layer, Int(ones.unsafe_ptr()), src, agg, csr_f, n, d, s.nnz, 1 if s.kind == 1 else 0)
@@ -587,7 +597,8 @@ def sage_backward_saved_run[C: GraphCalls](calls: C, csr_f: Int, csr_t: Int, sav
         g, x, Int(saved.agg.unsafe_ptr()), weights.wl, weights.bl, grads.dw, grads.db, grads.dx,
         saved.y if s.norm else 0, Int(saved.pre.unsafe_ptr()) if s.norm else 0,
         Int(saved.den.unsafe_ptr()) if s.norm else 0, Int(saved.nograph.unsafe_ptr()) if s.norm else 0,
-        Int(saved.aux.unsafe_ptr()) if s.kind == 2 else 0, weights.wr if s.root else 0,
+        weights.lstm if s.kind == 5 else (Int(saved.aux.unsafe_ptr()) if s.kind >= 2 else 0),
+        weights.wr if s.root else 0,
         grads.gwr if s.root else 0, Int(saved.xs.unsafe_ptr()) if s.project else 0,
         Int(saved.hp.unsafe_ptr()) if s.project else 0, weights.wp if s.project else 0,
         weights.bp if s.project else 0, grads.dwp if s.project else 0, grads.dbp if s.project else 0)

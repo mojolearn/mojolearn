@@ -59,6 +59,7 @@ from x_cnn.host.ops_host import pad2d_backward_host as pad2d_backward_impl
 from x_cnn.host.ops_host import spmm_host as spmm_impl
 from x_cnn.host.ops_host import csr_build_host, gcn_loops_host, perm_gather_host, vals_t_host
 from x_cnn.host.binding_entries_impl import out_f32, csr_checked
+from x_cnn.host.sage_lstm_host import sage_lstm_host
 from autograd.rules_graph_host import gcn_backward_host_autograd, sage_backward_host_autograd
 
 
@@ -84,6 +85,11 @@ struct _GraphColumn(XcnnGraphColumn):
     @always_inline
     def graph_op(a: List[Float32], b: List[Float32], aux: List[Float32], csr: List[Int32], prm: List[Int32], kind: Int) raises -> List[Float32]:
         return graph_op_host(a, b, aux, csr, prm, kind)
+
+    @staticmethod
+    @always_inline
+    def sage_lstm(x: List[Float32], w: List[Float32], csr: List[Int32], n: Int, d: Int, nnz: Int) raises -> List[Float32]:
+        return sage_lstm_host(x, w, List[Float32](), csr, n, d, nnz, False)
 
     @staticmethod
     @always_inline

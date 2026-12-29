@@ -380,6 +380,8 @@ The same on every device. None of these needs a change of your code; a stored nu
   `skip_special_tokens`.
 - **`BpeTokenizer.encode` takes tiktoken's `allowed_special` and `disallowed_special`** in place of `allow_endoftext`: a text
   that holds `<|endoftext|>` raises unless the token is allowed or the check is disabled.
+- **`SAGEConv` takes `aggr='softmax'` and `aggr='lstm'`**, PyTorch Geometric's; the LSTM's weights are in `state_dict`
+  under its names.
 - **`TransformerBlock` and `Session.attention_block` take Hugging Face's `dynamic`, `yarn` and `longrope` rotary
   scalings** in `rope_scaling`, and read it as the Python dict it is (one that holds a text was refused).
 - **`Session.embedding_bag` (`mojolearn.nn.functional.embedding_bag`)**, PyTorch's: sums, means and maxima of bags of

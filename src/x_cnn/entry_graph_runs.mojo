@@ -10,7 +10,8 @@ file's four graph runs said "mojolearn: null ..." where the GPU file and the CPU
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32, copy_f32
 from x_cnn.entry_args import xcnn_adaptive_words, xcnn_addrs, xcnn_need
-from x_cnn.ops import FP, IP
+from x_cnn.ops import FP, IP, GRAPH_OP_LSTM, graph_op_backward, graph_op_reads_csr
+from x_cnn.sage_lstm import sage_lstm_weights
 
 
 def xcnn_f32(addr: Int) raises -> FP:
@@ -44,6 +45,10 @@ trait XcnnGraphColumn:
 
     @staticmethod
     def graph_op(a: List[Float32], b: List[Float32], aux: List[Float32], csr: List[Int32], prm: List[Int32], kind: Int) raises -> List[Float32]:
+        ...
+
+    @staticmethod
+    def sage_lstm(x: List[Float32], w: List[Float32], csr: List[Int32], n: Int, d: Int, nnz: Int) raises -> List[Float32]:
         ...
 
     @staticmethod
@@ -116,20 +121,25 @@ def graph_op_run[C: XcnnGraphColumn](a: List[Int], p: List[Int]) raises -> Int:
     """a = [a, b, aux, out, csr]; params = [n, F, nnz, kind]: kind 0 SAGE max
     forward (a = h; aux 2nF written), 1 its backward (a = h, b = g, aux read;
     the TRANSPOSED csr), 2 row L2 normalize forward (a = x; aux n written), 3
-    its backward (a = y, b = g, aux read). A kind with no graph passes nnz 0
-    and a rowptr of zeros."""
+    its backward (a = y, b = g, aux read), 4 and 5 SAGE softmax as 0 and 1.
+    A kind with no graph passes nnz 0 and a rowptr of zeros. 6 is SAGE's LSTM
+    aggregation (x_cnn/sage_lstm.mojo): b its weights, aux not read."""
     xcnn_addrs(a, 5)
     xcnn_need(p, 4, "graph op")
     var kind = p[3]
-    if kind < 0 or kind > 3:
-        raise Error("x_cnn graph op: kind in 0..3")
+    if kind < 0 or kind > GRAPH_OP_LSTM:
+        raise Error("x_cnn graph op: kind in 0..6")
     var n = p[0]
     var F = p[1]
     var nnz = p[2]
     var t = C.csr(a[4], n, F, nnz, 0)
-    var naux = 2 * n * F if kind < 2 else n
+    if kind == GRAPH_OP_LSTM:
+        var y = C.sage_lstm(read_f32(a[0], n * F), read_f32(a[1], sage_lstm_weights(F)), t[0], n, F, nnz)
+        copy_f32(y.unsafe_ptr(), f32_ptr(a[3]), n * F)
+        return n * F
+    var naux = 2 * n * F if graph_op_reads_csr(kind) else n
     var va = read_f32(a[0], n * F)
-    var vb = read_f32(a[1], n * F) if kind == 1 or kind == 3 else va.copy()
+    var vb = read_f32(a[1], n * F) if graph_op_backward(kind) else va.copy()
     var aux = read_f32(a[2], naux)
     var po = f32_ptr(a[3])
     var pa = f32_ptr(a[2])

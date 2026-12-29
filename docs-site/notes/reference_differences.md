@@ -175,6 +175,7 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 |---|---|---|---|
 | `GCNConv`: `improved=True` over edges without weights | the added self loops weigh 1 for an edge list, 2 for a sparse matrix | they weigh 2 | one answer for one graph, the option's own definition, A + 2I |
 | `GCNConv.cached` set to `False` after a forward that kept its graph | the kept graph stays in use | each forward uses its own edges | the layer does what its setting says |
+| `SAGEConv(aggr='lstm')`: the order of a node's neighbours | the order of the edges, which must be sorted | ascending node number, for edges in any order | the same answer for the same graph |
 | `SAGEConv`: `cached` | no such parameter | keeps the graph of the first forward | the same option on both graph layers |
 
 ## statsforecast

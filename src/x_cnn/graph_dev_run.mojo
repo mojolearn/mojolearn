@@ -131,17 +131,18 @@ struct SageDevIo(Copyable, Movable):
     var out: Int
 
 
-def sage_forward_dev_run(entry: EntryRef, io: SageDevIo, max_aggr: Bool, mean: Bool, norm: Bool, root: Bool,
+def sage_forward_dev_run(entry: EntryRef, io: SageDevIo, graph_kind: Int, mean: Bool, norm: Bool, root: Bool,
                          y_resident: Bool, n: Int, d_in: Int, f_out: Int, nnz: Int) raises:
-    """`_sage_forward_dev`: a host x uploaded; the aggregation (max: the graph operation kind 0, 0b11111; sum /
+    """`_sage_forward_dev`: a host x uploaded; the aggregation (max and softmax: the graph operation `graph_kind`, 0
+    and GRAPH_OP_SOFTMAX, 0b11111; -1: sum /
     mean: SpMM mode 0 / 1, 0b1111); the linear forward into `ol` (0b1001); with the root weight its GEMM into `r`
     and the add into `pre` (normalize), the resident output or the host output; without it, a host output with no
     normalization reads `ol` back; with normalization the row normalization (graph operation kind 2) into `y`,
     read back into a host output."""
     if io.x_src != 0:
         xcnn_run_upload(entry, io.x, io.x_src, io.x_count)
-    if max_aggr:
-        graph_run_graph_op_m(entry, io.x, io.x, io.maxaux, io.agg, io.csr_f, 0b11111, n, d_in, nnz, 0)
+    if graph_kind >= 0:
+        graph_run_graph_op_m(entry, io.x, io.x, io.maxaux, io.agg, io.csr_f, 0b11111, n, d_in, nnz, graph_kind)
     else:
         graph_run_spmm_m(entry, io.vals_f, io.x, io.csr_f, io.agg, 0b1111, n, d_in, nnz, 1 if mean else 0)
     graph_run_linear_forward_m(entry, io.agg, io.w, io.b, io.ol, 0b1001, n, d_in, f_out)

@@ -43,12 +43,14 @@ from autograd.tape import BackwardRules
 from sequence.exec_trait import Exec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, Args
-from x_cnn.ops import FP as XFP, add_at, relu_bwd_at
+from x_cnn.ops import FP as XFP, add_at, relu_bwd_at, GRAPH_OP_SOFTMAX_BWD
+from x_cnn.sage_lstm_device import sage_lstm_device
 from x_cnn.device import cnn_ctx, gemm_m, spmm_m, graph_op_m, map2_m, res_download
 from autograd.kernels.cnn import linear_backward_m
 from autograd.graph_tape import (
     GRAPH_AGG, GRAPH_DENSE, GRAPH_MAX, GRAPH_SAGE_OUT, GRAPH_L2, GRAPH_PROJ, LAYER_GCN, LAYER_SAGE,
-    AGG_SUM, AGG_MEAN, AGG_MAX, GraphCfg, gcn_cfg, sage_cfg, gcn_record_backward, sage_record_backward,
+    AGG_SUM, AGG_MEAN, AGG_MAX, AGG_SOFTMAX, AGG_LSTM, GraphLstmOperands, graph_lstm_store,
+    GraphCfg, gcn_cfg, sage_cfg, gcn_record_backward, sage_record_backward,
 )
 
 
@@ -172,6 +174,13 @@ struct GraphRules(BackwardRules):
             var a: List[Int] = [Int(inputs[0]), src, c.maxaux, dst, c.csr_t]
             var prm: List[Int32] = [Int32(c.n), Int32(c.d), Int32(c.nnz), Int32(0)]
             graph_op_m(a, self._m(31), prm, 1)
+        elif c.aggr == AGG_SOFTMAX:
+            var a: List[Int] = [Int(inputs[0]), src, c.maxaux, dst, c.csr_t]
+            var prm: List[Int32] = [Int32(c.n), Int32(c.d), Int32(c.nnz), Int32(0)]
+            graph_op_m(a, self._m(31), prm, GRAPH_OP_SOFTMAX_BWD)
+        elif c.aggr == AGG_LSTM:
+            var o = GraphLstmOperands(c, Int(inputs[0]), src)
+            graph_lstm_store(c, sage_lstm_device(o.x, o.w, o.upstream, o.csr, c.n, c.d, c.nnz, True), dst)
         else:
             graph_spmm(c.vals_t, src, c.csr_t, dst, self._m(15), c.n, c.d, c.nnz, 0)
         if dst == Int(gradients[0]):

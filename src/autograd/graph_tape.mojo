@@ -14,6 +14,8 @@
 from autograd.tape import Tape, Tensor, BackwardRules
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args
+from core.hostptr import copy_f32, f32_ptr, read_f32, read_i32
+from x_cnn.sage_lstm import sage_lstm_weights
 
 # Tags 99-111 are reserved for the per-layer rules (autograd/rules_cnn.mojo); MoE is 112-114.
 comptime GRAPH_AGG = 99
@@ -26,10 +28,13 @@ comptime GRAPH_PROJ = 104
 comptime LAYER_GCN = 0
 comptime LAYER_SAGE = 1
 
-# SAGE aggregations (the door's kind: 0 sum / add, 1 mean, 2 max)
+# SAGE aggregations (the door's kind: 0 sum / add, 1 mean, 2 max; lane w1088: 4 softmax, 5 LSTM; 3 is the schema's
+# word for add, which the layer keeps as 0)
 comptime AGG_SUM = 0
 comptime AGG_MEAN = 1
 comptime AGG_MAX = 2
+comptime AGG_SOFTMAX = 4
+comptime AGG_LSTM = 5
 
 # the address-list lengths: the resident form, and the host form's extended list
 comptime GCN_ADDRS = 13
@@ -161,8 +166,10 @@ def sage_cfg(a: List[Int], p: List[Int]) raises -> GraphCfg:
     W_p, b_p, dW_p, db_p, dsp (s's gradient), dpre_p, l2 csr (n + 1 zero
     offsets), dxp (the projection's dx before the root join)]; an address a
     configuration does not read is 0. p = [n, d, f, nnz, aggr (0 sum, 1
-    mean, 2 max), normalize, root weight, dx resident(, resident,
-    project)]."""
+    mean, 2 max, 4 softmax, 5 LSTM), normalize, root weight, dx
+    resident(, resident, project)]. The LSTM runs in the host form only;
+    its maxaux is a host array of the weights and, after them, their
+    gradient (x_cnn/sage_lstm.mojo `sage_lstm_weights` words each)."""
     if not ((len(a) == SAGE_ADDRS and len(p) == 8) or (len(a) == SAGE_HOST_ADDRS and len(p) == 10)):
         raise Error("sage backward (autograd): 23 addresses and 8 integers, or 33 and 10")
     var c = GraphCfg()
@@ -170,8 +177,8 @@ def sage_cfg(a: List[Int], p: List[Int]) raises -> GraphCfg:
     c.n = p[0]
     c.d = p[1]
     c.f = p[2]
-    if c.n <= 0 or c.d <= 0 or c.f <= 0 or p[3] < 0 or p[4] < AGG_SUM or p[4] > AGG_MAX:
-        raise Error("sage backward (autograd): positive n, in and out channels, nnz >= 0, aggr in 0..2")
+    if c.n <= 0 or c.d <= 0 or c.f <= 0 or p[3] < 0 or p[4] < AGG_SUM or p[4] > AGG_LSTM:
+        raise Error("sage backward (autograd): positive n, in and out channels, nnz >= 0, aggr in 0..5")
     c.nnz = p[3]
     c.aggr = p[4]
     c.root = p[6]
@@ -196,7 +203,35 @@ def sage_cfg(a: List[Int], p: List[Int]) raises -> GraphCfg:
         raise Error("sage backward (autograd): the projection runs in the host form only")
     if c.resident == 0 and c.dx_dev != 0:
         raise Error("sage backward (autograd): the host form has no resident buffer")
+    if c.aggr == AGG_LSTM and (c.resident != 0 or c.maxaux == 0):
+        raise Error("sage backward (autograd): the LSTM aggregation runs in the host form, with its weights")
     return c
+
+
+struct GraphLstmOperands(Movable):
+    """What the LSTM aggregation's backward reads (lane w1088): the source rows, the weights, the aggregate's gradient,
+    and the forward CSR with the transposed one after it, each copied from its host array."""
+
+    var x: List[Float32]
+    var w: List[Float32]
+    var upstream: List[Float32]
+    var csr: List[Int32]
+
+    def __init__(out self, c: GraphCfg, x: Int, upstream: Int) raises:
+        var words = c.n + 1 + 2 * c.nnz
+        self.x = read_f32(x, c.n * c.d)
+        self.w = read_f32(c.maxaux, sage_lstm_weights(c.d))
+        self.upstream = read_f32(upstream, c.n * c.d)
+        self.csr = read_i32(c.csr_f, words)
+        self.csr.extend(read_i32(c.csr_t, words))
+
+
+def graph_lstm_store(c: GraphCfg, answer: List[Float32], dx: Int) raises:
+    """The backward's answer to its places: dx, and the weights' gradient after the weights."""
+    var count = c.n * c.d
+    var weights = sage_lstm_weights(c.d)
+    copy_f32(answer.unsafe_ptr(), f32_ptr(dx), count)
+    copy_f32(answer.unsafe_ptr().unsafe_offset(count), f32_ptr(c.maxaux + 4 * weights), weights)
 
 
 def sage_record_backward[E: Exec, R: BackwardRules](mut ex: E, rules: R, c: GraphCfg, a: List[Int], normalize: Bool) raises:
@@ -216,7 +251,7 @@ def sage_record_backward[E: Exec, R: BackwardRules](mut ex: E, rules: R, c: Grap
         var bp = tape.variable_into(ex, gt_ptr(a[26]), gt_ptr(a[28]), 1, d)
         src = tape.custom_into(ex, [x, wp, bp], gt_ptr(a[23]), gt_ptr(a[29]), n, d, GRAPH_PROJ, Args())
     var agg = tape.custom_into(
-        ex, [src], gt_ptr(a[2]), gt_ptr(a[8]), n, d, GRAPH_MAX if c.aggr == AGG_MAX else GRAPH_AGG, Args(),
+        ex, [src], gt_ptr(a[2]), gt_ptr(a[8]), n, d, GRAPH_MAX if c.aggr >= AGG_MAX else GRAPH_AGG, Args(),
     )
     # the layer output before the normalisation: pre / gpre with normalize, else out / g
     var ov = a[20] if normalize else a[3]

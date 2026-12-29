@@ -1,0 +1,12 @@
+diff --git a/x_cnn/sage_lstm.mojo b/x_cnn/sage_lstm.mojo
+--- a/x_cnn/sage_lstm.mojo
++++ b/x_cnn/sage_lstm.mojo
+@@ -200,7 +200,7 @@
+     s.unsafe_store(into + d, _mul(_mul(dc, before), _mul(gf, ftz(one - gf))))
+     s.unsafe_store(into + 2 * d, _mul(_mul(dc, gi), ftz(one - _mul(gg, gg))))
+     s.unsafe_store(into + 3 * d, _mul(_mul(dh, squashed), _mul(go, ftz(one - go))))
+-    s.unsafe_store(turn + nd * (2 + (t + 1) % 2), _mul(dc, gf))
++    s.unsafe_store(turn + nd * (2 + (t + 1) % 2), Float32(0))  # SABOTAGE w1088-sage-lstm-one-step-back
+
+
+ @always_inline

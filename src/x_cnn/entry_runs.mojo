@@ -50,6 +50,8 @@ from x_cnn.entry_graph_runs import (  # the operations both columns admit and an
 )
 from x_cnn.shape_words import pad_params as _pad_prm, pool_counts as _pool_counts  # lane dedup-core: the one body
 from x_cnn.ops import relu_fwd_at, relu_bwd_at, add_at, mul_at, bias_rows_at
+from x_cnn.ops import GRAPH_OP_SOFTMAX_BWD, graph_op_reads_csr
+from x_cnn.sage_lstm_device import sage_lstm_device
 from x_cnn.device import (
     gemm_into, conv2d_forward_into, maxpool2d_forward_into, maxpool2d_backward_into, avgpool2d_forward_into,
     avgpool2d_backward_into, relu_forward_into, relu_backward_into, add_into, mul_into, linear_forward_into,
@@ -127,6 +129,11 @@ struct _GraphColumn(XcnnGraphColumn):
     @always_inline
     def graph_op(a: List[Float32], b: List[Float32], aux: List[Float32], csr: List[Int32], prm: List[Int32], kind: Int) raises -> List[Float32]:
         return graph_op_device(a, b, aux, csr, prm, kind)
+
+    @staticmethod
+    @always_inline
+    def sage_lstm(x: List[Float32], w: List[Float32], csr: List[Int32], n: Int, d: Int, nnz: Int) raises -> List[Float32]:
+        return sage_lstm_device(x, w, List[Float32](), csr, n, d, nnz, False)
 
     @staticmethod
     @always_inline
@@ -564,14 +571,15 @@ def graph_op_m_run(a: List[Int], d: Int, p: List[Int]) raises -> Int:
     """a = [a, b, aux, out, csr]; params = [n, F, nnz, kind] as
     `x_cnn_graph_op`'s. A resident csr (bit 4) is a `x_cnn_csr_upload`
     handle, checked when it was made; a host one is checked here. b is read
-    only by the backward kinds (1, 3), csr only by the SAGE kinds (0, 1)."""
+    only by the backward kinds (1, 3, 5), csr only by the SAGE kinds (0, 1,
+    4, 5)."""
     _need(p, 4, "graph op")
     var kind = p[3]
-    if kind < 0 or kind > 3:
-        raise Error("x_cnn graph op: kind in 0..3")
+    if kind < 0 or kind > GRAPH_OP_SOFTMAX_BWD:
+        raise Error("x_cnn graph op: kind in 0..5")
     var n = p[0]; var F = p[1]; var nnz = p[2]
     _addrs(a, 5)
-    if kind < 2 and (d >> 4) & 1 == 0:
+    if graph_op_reads_csr(kind) and (d >> 4) & 1 == 0:
         _ = _csr(a[4], n, F, nnz, 0)
     elif n <= 0 or F <= 0 or nnz < 0:
         raise Error("x_cnn graph op: positive n and F, nnz >= 0")

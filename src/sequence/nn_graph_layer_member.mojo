@@ -44,6 +44,7 @@ door's process-wide one (`MojolearnEmbeddingLayerTokensV1`, the same one-Int lay
 in one process never share a token, so the shared resident-table pool (embedding/embedding_words_run.mojo) keys
 them apart. SERIAL BY NATURE: the store's bookkeeping and per-call admission; the numbers are the entries' kernels.
 """
+from std.math import sqrt
 from std.memory import unsafe_memcpy
 from std.memory import bitcast  # lane w995: max_norm's and norm_type's float32 bits in the saved words
 from core.default_stream import default_stream_layer_seed
@@ -97,6 +98,7 @@ from x_cnn.graph_dev_run import (
     GraphDevAttach, SageDevIo, graph_dev_attach_run, gcn_forward_dev_run, gcn_backward_dev_run,
     sage_forward_dev_run, sage_backward_dev_run,
 )
+from x_cnn.shape_words import GRAPH_OP_SOFTMAX, sage_lstm_weights
 from embedding.checks.embedding_oracle import (
     EMB_NO_PADDING_IDX, emb_refuse_shape, emb_refuse_ids, refuse_nonfinite_at,
 )
@@ -145,6 +147,9 @@ from embedding.embedding_words_run import embedding_forward_words_dev_released, 
 
 comptime NN_GRAPH_KIND_GCN = 12
 comptime NN_GRAPH_KIND_SAGE = 13
+# SAGEConv's aggregation words with a body of their own beside sum, mean and max (lane w1088)
+comptime _AGGR_SOFTMAX = 4
+comptime _AGGR_LSTM = 5
 comptime NN_GRAPH_KIND_MOE = 15
 comptime NN_GRAPH_KIND_EMBEDDING = 16
 
@@ -248,7 +253,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var normalize: Bool
     var bias: Bool
     var cached: Bool
-    var aggr: Int          # SAGE: 0 sum, 1 mean, 2 max, 3 add (the tape's word: graph_run_aggr_kind)
+    var aggr: Int          # SAGE: 0 sum and add, 1 mean, 2 max, 4 softmax, 5 LSTM (the tape's word: graph_run_aggr_kind)
     var root: Bool
     var project: Bool
     # parameters: GCN weight_ (f, d) and bias_ (f); SAGE lin_l (f, d) / (f), lin_r (f, d), lin (d, d) / (d)
@@ -263,6 +268,9 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var gwr: List[Float32]
     var gwp: List[Float32]
     var gbp: List[Float32]
+    # SAGE's LSTM aggregation (lane w1088): its four weight arrays, then their gradients (x_cnn/shape_words.mojo
+    # `sage_lstm_weights` words each); empty for every other layer
+    var lw: List[Float32]
     var has_grad: Bool
     # the graph kept from a forward (x_cnn/graph_layer_run.mojo GraphStore's lists) and what it was made from: the edge
     # index's dtype word, edge count and bytes, the edge weights (given or not, their count and bytes)
@@ -382,6 +390,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
         self.gwr = List[Float32]()
         self.gwp = List[Float32]()
         self.gbp = List[Float32]()
+        self.lw = List[Float32]()
         self.has_grad = False
         self.has_graph = False
         self.g_n = 0
@@ -470,7 +479,8 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
 # to the store's cell); name and version moved together.
 # V4 (lane w776): the slot gained `saved`. V5 (lane w995): Embedding's max_norm, norm_type, scale_grad_by_freq and sparse.
 # V6 (lane w1030): the graph's key holds no address (`k_edge`, `k_weight`, `k_cached` out, `k_weighted`, `k_loaded` in).
-comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV6", 6, "layer", _CHUNK, _INDEX_SPAN]
+# V7 (lane w1088): `lw`.
+comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV7", 7, "layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnGraphSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -818,6 +828,11 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool, loaded: Bool = False) raises 
             graph_run_check_features(d, d)
             var p_offset = _uniform(slot.wp, d * d, bound, child_p, 0)
             _ = _uniform(slot.bp, d, bound, child_p, p_offset)
+        if slot.aggr == _AGGR_LSTM:
+            # torch.nn.LSTM(d, d): every weight and bias U(-1 / sqrt(d), 1 / sqrt(d)), on a child stream of its own
+            var lstm = sage_lstm_weights(d)
+            _ = _uniform(slot.lw, lstm, 1.0 / sqrt(Float64(d)), xseq_stream_child_seed(seed, offset + 1), 0)
+            slot.lw.extend(List[Float32](length=lstm, fill=0))
     slot.res_h = List[Int](length=_R_COUNT, fill=0)
     slot.res_n = List[Int](length=_R_COUNT, fill=0)
     _graph_scalars(slot)
@@ -1209,12 +1224,12 @@ def _sage_forward(slot: _SlotP, call: _CallP) raises:
     var wl = Int(slot[].w.unsafe_ptr())
     var bl = Int(slot[].b.unsafe_ptr())
     var wr = Int(slot[].wr.unsafe_ptr()) if slot[].root else 0
-    if _sage_resident() and not slot[].project:
+    if _sage_resident() and not slot[].project and slot[].aggr != _AGGR_LSTM:
         # `_sage_forward_dev`
         _graph_attach(slot, entry, False)
         var xh = _res(slot, entry, _R_X, n * d)
         var aggh = _res(slot, entry, _R_AGG, n * d)
-        var max_aggr = slot[].aggr == 2
+        var max_aggr = slot[].aggr == 2 or slot[].aggr == _AGGR_SOFTMAX  # (the graph operations, over an aux block)
         var auxh = _res(slot, entry, _R_MAXAUX, 2 * n * d) if max_aggr else 0
         var vals_word = 0 if max_aggr else slot[].res_h[_R_VALS_F]
         var csr_word = slot[].res_h[_R_CSR_F]
@@ -1227,7 +1242,10 @@ def _sage_forward(slot: _SlotP, call: _CallP) raises:
         var y_word = _res(slot, entry, _R_Y, n * f) if norm else 0
         var io = SageDevIo(x_addr, n * d, xh, aggh, auxh, vals_word, csr_word, wl, bl, ol_word, wr, r_word, pre_word,
                            den_word, y_word, o.addr)
-        sage_forward_dev_run(entry, io, max_aggr, slot[].aggr == 1, norm, root, False, n, d, f, nnz)
+        var graph_kind = -1
+        if max_aggr:
+            graph_kind = 0 if slot[].aggr == 2 else GRAPH_OP_SOFTMAX
+        sage_forward_dev_run(entry, io, graph_kind, slot[].aggr == 1, norm, root, False, n, d, f, nnz)
         slot[].fwd_resident = True
     else:
         # the host form (x_cnn/graph_layer_run.mojo `sage_forward_host_run`; on a GPU column with project=True the
@@ -1235,7 +1253,8 @@ def _sage_forward(slot: _SlotP, call: _CallP) raises:
         var saved = SageSaved(SageShape(n, d, f, nnz, slot[].aggr, slot[].normalize, slot[].root, slot[].project))
         var entries = SageEntries(entry, entry, entry, entry)
         var weights = SageWeights(wl, bl, wr, Int(slot[].wp.unsafe_ptr()) if slot[].project else 0,
-                                  Int(slot[].bp.unsafe_ptr()) if slot[].project else 0)
+                                  Int(slot[].bp.unsafe_ptr()) if slot[].project else 0,
+                                  Int(slot[].lw.unsafe_ptr()) if slot[].aggr == _AGGR_LSTM else 0)
         sage_forward_host_run(entries, x_addr, Int(slot[].csr_f.unsafe_ptr()), weights, o.addr, saved)
         swap(slot[].s_hp, saved.hp)
         swap(slot[].s_xs, saved.xs)
@@ -1295,7 +1314,7 @@ def _sage_backward(slot: _SlotP, call: _CallP) raises:
         var dagg = _res(slot, entry, _R_DAGG, n * d)
         var dxs = _res(slot, entry, _R_DXS, n * d)
         var dsc = _res(slot, entry, _R_DSC, n * d) if kind == 1 else 0
-        var maxaux = slot[].res_h[_R_MAXAUX] if kind == 2 else 0
+        var maxaux = slot[].res_h[_R_MAXAUX] if kind >= 2 else 0
         var grh = _res(slot, entry, _R_GR, n * d) if root else 0
         var addrs: List[Int] = [
             gh, slot[].res_h[_R_X], slot[].res_h[_R_AGG], outh, wl, bl, Int(slot[].gw.unsafe_ptr()),
@@ -1308,11 +1327,16 @@ def _sage_backward(slot: _SlotP, call: _CallP) raises:
         if project:
             _sized(slot[].gwp, d * d)
             _sized(slot[].gbp, d)
+        var aux = 0
+        if kind == _AGGR_LSTM:
+            aux = Int(slot[].lw.unsafe_ptr())
+        elif kind >= 2:
+            aux = Int(slot[].s_aux.unsafe_ptr())
         var io = SageBackwardHost(
             g, slot[].x_data, Int(slot[].s_agg.unsafe_ptr()), wl, bl, Int(slot[].gw.unsafe_ptr()),
             Int(slot[].gb.unsafe_ptr()), dx.addr, slot[].s_y if norm else 0,
             Int(slot[].s_pre.unsafe_ptr()) if norm else 0, Int(slot[].s_den.unsafe_ptr()) if norm else 0,
-            Int(slot[].s_nograph.unsafe_ptr()) if norm else 0, Int(slot[].s_aux.unsafe_ptr()) if kind == 2 else 0,
+            Int(slot[].s_nograph.unsafe_ptr()) if norm else 0, aux,
             wr, gwr, Int(slot[].s_xs.unsafe_ptr()) if project else 0, Int(slot[].s_hp.unsafe_ptr()) if project else 0,
             Int(slot[].wp.unsafe_ptr()) if project else 0, Int(slot[].bp.unsafe_ptr()) if project else 0,
             Int(slot[].gwp.unsafe_ptr()) if project else 0, Int(slot[].gbp.unsafe_ptr()) if project else 0)
@@ -1356,6 +1380,14 @@ comptime _T_B = 1
 comptime _T_WR = 2
 comptime _T_WP = 3
 comptime _T_BP = 4
+comptime _T_LSTM = 5  # and 6, 7, 8: weight_ih_l0, weight_hh_l0, bias_ih_l0, bias_hh_l0, one after another in `lw`
+
+
+def _lstm_at(d: Int, which: Int) -> Int:
+    """Where the LSTM's array `which` (0 .. 3) starts in `lw`; 4: the arrays' end, where their gradients start."""
+    if which <= 2:
+        return 4 * d * d * which
+    return 8 * d * d + 4 * d * (which - 2)
 
 
 def _tensors(slot: _SlotP) -> _Tensors:
@@ -1367,6 +1399,11 @@ def _tensors(slot: _SlotP) -> _Tensors:
             t.add("bias", _T_B, f, 0)
         t.add("lin.weight", _T_W, f, d)
         return t^
+    if slot[].aggr == _AGGR_LSTM:
+        t.add("aggr_module.lstm.weight_ih_l0", _T_LSTM, 4 * d, d)
+        t.add("aggr_module.lstm.weight_hh_l0", _T_LSTM + 1, 4 * d, d)
+        t.add("aggr_module.lstm.bias_ih_l0", _T_LSTM + 2, 4 * d, 0)
+        t.add("aggr_module.lstm.bias_hh_l0", _T_LSTM + 3, 4 * d, 0)
     if slot[].project:
         t.add("lin.weight", _T_WP, d, d)
         t.add("lin.bias", _T_BP, d, 0)
@@ -1388,6 +1425,12 @@ def _put_tensor(slot: _SlotP, call: _CallP, which: Int, var name: String, rows: 
         nn_put_copy(call, name^, slot[].wr, rows, cols)
     elif which == _T_WP:
         nn_put_copy(call, name^, slot[].wp, rows, cols)
+    elif which >= _T_LSTM:
+        var part = List[Float32](capacity=rows * max(cols, 1))
+        var at = _lstm_at(slot[].d, which - _T_LSTM)
+        for i in range(rows * max(cols, 1)):  # small-loop(one weight array of the layer, copied once a state_dict call)
+            part.append(slot[].lw[at + i])
+        nn_put_copy(call, name^, part, rows, cols)
     else:
         nn_put_copy(call, name^, slot[].bp, rows, cols)
 
@@ -1402,6 +1445,10 @@ def _swap_tensor(slot: _SlotP, which: Int, mut values: List[Float32]):
         swap(slot[].wr, values)
     elif which == _T_WP:
         swap(slot[].wp, values)
+    elif which >= _T_LSTM:
+        var at = _lstm_at(slot[].d, which - _T_LSTM)
+        for i in range(_lstm_at(slot[].d, which - _T_LSTM + 1) - at):  # small-loop(one weight array, once a load)
+            slot[].lw[at + i] = values[i]
     else:
         swap(slot[].bp, values)
 
@@ -1483,8 +1530,9 @@ def _graph_export(slot: _SlotP, call: _CallP) raises:
     """EXPORT. SCALARS (`_graph_scalars`); FAMILY+0 weight_ (GCN) / lin_l.weight_ (SAGE) (f x d); +1 bias_ / lin_l
     bias_ (1 x f); +2 grad_weight_ / lin_l grad_weight_; +3 grad_bias_ / lin_l grad_bias_ (None before a
     backward); SAGE: +4 weight_r_ (None without root_weight); +5 grad_weight_r_; +6 lin weight_ (d x d; None without
-    project); +7 lin bias_; +8 lin grad_weight_; +9 lin grad_bias_."""
-    var blocks = 5 if slot[].kind == NN_GRAPH_KIND_GCN else 11
+    project); +7 lin bias_; +8 lin grad_weight_; +9 lin grad_bias_; +10 .. +13 the gradients of the LSTM aggregation's
+    weight_ih_l0, weight_hh_l0 (4 d x d), bias_ih_l0 and bias_hh_l0 (1 x 4 d; None for another aggregation)."""
+    var blocks = 5 if slot[].kind == NN_GRAPH_KIND_GCN else 15
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= blocks:
@@ -1517,6 +1565,15 @@ def _graph_export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].gwp.unsafe_ptr()), d, d) if (grad and slot[].project) else none
     elif sage and block == _BLOCK_F0 + 9:
         call[].dst = MemberMatrix(Int(slot[].gbp.unsafe_ptr()), 1, d) if (grad and slot[].project) else none
+    elif sage and block > _BLOCK_F0 + 9 and block <= _BLOCK_F0 + 13:
+        var which = block - _BLOCK_F0 - 10
+        var at = Int(slot[].lw.unsafe_ptr()) + 4 * (_lstm_at(d, 4) + _lstm_at(d, which)) if len(slot[].lw) > 0 else 0
+        if not grad or slot[].aggr != _AGGR_LSTM:
+            call[].dst = none
+        elif which < 2:
+            call[].dst = MemberMatrix(at, 4 * d, d)
+        else:
+            call[].dst = MemberMatrix(at, 1, 4 * d)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this layer member has no block " + String(block))
     call[].block = block
@@ -2852,7 +2909,8 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
 # THE SAVED PARTS (lane w776; core/saved_parts.mojo)
 #
 #   GCNConv, SAGEConv  part 0 int64 [kind, cached, whether a backward left gradients]; then the five tensors (weight, bias,
-#                      root weight, projection weight and bias; an absent one empty) and their five gradients. A cached
+#                      root weight, projection weight and bias; an absent one empty) and their five gradients; for
+#                      SAGEConv's LSTM aggregation its weights and their gradient, one list. A cached
 #                      layer that has its graph: part 0 goes on with [n, the edges' dtype word, their count, weights
 #                      given, their count], and the edges' and the weights' bytes are the last two parts
 #   MoEBlock           part 0 int64 [kind, gradients, then the three weights' extents, each after its rank]; the three
@@ -2863,6 +2921,12 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
 # the last forward and a forward's input are asked for in words.
 
 comptime _GRAPH_TENSORS = 5
+
+
+def _graph_lists(slot: _SlotP) -> Int:
+    """A GCNConv's or SAGEConv's float lists: the five tensors, their gradients, and for the LSTM aggregation (lane w1088)
+    its weights with theirs."""
+    return 2 * _GRAPH_TENSORS + (1 if slot[].aggr == _AGGR_LSTM else 0)
 
 
 def _saved_list(slot: _SlotP, which: Int) -> MemberMatrix:
@@ -2899,6 +2963,8 @@ def _saved_list(slot: _SlotP, which: Int) -> MemberMatrix:
         return walk_row_f32(slot[].gwr)
     if which == 8:
         return walk_row_f32(slot[].gwp)
+    if which == 2 * _GRAPH_TENSORS:
+        return walk_row_f32(slot[].lw)
     return walk_row_f32(slot[].gbp)
 
 
@@ -2929,6 +2995,8 @@ def _saved_list_take(slot: _SlotP, which: Int, mut values: List[Float32]):
         swap(slot[].gwr, values)
     elif which == 8:
         swap(slot[].gwp, values)
+    elif which == 2 * _GRAPH_TENSORS:
+        swap(slot[].lw, values)
     else:
         swap(slot[].gbp, values)
 
@@ -2945,7 +3013,7 @@ def _saved_lists(slot: _SlotP) -> Int:
         return 1
     if slot[].kind == NN_GRAPH_KIND_MOE:
         return 6
-    return 2 * _GRAPH_TENSORS + (2 if _saved_graph(slot) else 0)
+    return _graph_lists(slot) + (2 if _saved_graph(slot) else 0)
 
 
 def _saved_graph_words_take(slot: _SlotP, words: List[Int64], owner: String) raises:
@@ -3026,9 +3094,9 @@ def _export_saved(slot: _SlotP, call: _CallP) raises:
                 words.append(Int64(slot[].k_weight_count))
         swap(slot[].saved, words)
         call[].dst = saved_row_i64(slot[].saved)
-    elif _saved_graph(slot) and part == 2 * _GRAPH_TENSORS + 1:
+    elif _saved_graph(slot) and part == _graph_lists(slot) + 1:
         call[].dst = saved_row_u8(slot[].k_snapshot)
-    elif _saved_graph(slot) and part == 2 * _GRAPH_TENSORS + 2:
+    elif _saved_graph(slot) and part == _graph_lists(slot) + 2:
         call[].dst = saved_row_u8(slot[].k_weight_snapshot)
     else:
         call[].dst = _saved_list(slot, part - 1)
@@ -3113,8 +3181,8 @@ def _import_saved(slot: _SlotP, call: _CallP) raises:
                 _saved_graph_words_take(slot, words, owner)
             _graph_scalars(slot[])
         return
-    if (kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE) and part > 2 * _GRAPH_TENSORS:
-        _saved_graph_take(slot, part - 2 * _GRAPH_TENSORS - 1, saved_take_u8(call[].x, owner, "graph"), owner)
+    if (kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE) and part > _graph_lists(slot):
+        _saved_graph_take(slot, part - _graph_lists(slot) - 1, saved_take_u8(call[].x, owner, "graph"), owner)
         return
     var values = walk_take_f32(call[].x, owner, "tensors")
     var which = part - 1
@@ -3135,7 +3203,7 @@ def _import_saved(slot: _SlotP, call: _CallP) raises:
         if (which < 3 and len(values) < need) or (which >= 3 and slot[].has_grad and len(values) < need):
             raise saved_damaged(owner, "tensor " + String(which) + " is not of its shape")
         slot[].version += 1
-    elif which < _GRAPH_TENSORS:
+    elif which < _GRAPH_TENSORS or which == 2 * _GRAPH_TENSORS:
         if len(values) != _saved_list(slot, which).cols:
             raise saved_damaged(owner, "tensor " + String(which) + " is not of its shape")
     elif slot[].has_grad:
