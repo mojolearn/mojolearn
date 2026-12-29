@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 491522572565336893LL
+#define MOJOLEARN_SCHEMA_HASH 482956796083408945LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -3682,7 +3682,7 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTING "GradientBoosting"
 #define MOJOLEARN_EST_GRADIENTBOOSTING_FAMILY MOJOLEARN_FAMILY_GBDT
 #define MOJOLEARN_EST_GRADIENTBOOSTING_KIND 1
-#define MOJOLEARN_EST_GRADIENTBOOSTING_PARAMS 51
+#define MOJOLEARN_EST_GRADIENTBOOSTING_PARAMS 55
 #define MOJOLEARN_EST_GRADIENTBOOSTING_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTING_MODES 3
 /* GradientBoosting parameters:
@@ -3720,7 +3720,11 @@
  *   fold_permutation_block     number                 construct default null
  *   permutation_count          number                 construct default null
  *   ctr_estimation_permutation_id number                 construct default null
+ *   model_size_reg             number                 construct default null
  *   max_ctr_complexity         number                 construct default null
+ *   simple_ctr                 ignored                construct default null
+ *   combinations_ctr           ignored                construct default null
+ *   per_feature_ctr            ignored                construct default null
  *   monotone_constraints_method enum                   construct default null
  *   scale_pos_weight           number                 construct default null
  *   best_model_min_trees       number                 construct default 1

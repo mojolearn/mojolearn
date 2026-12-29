@@ -3373,10 +3373,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         y_addr = member_x_word(codes_there.slot.view())
     elif kind == _KIND_CLASSIFIER:
         codes = _class_codes_f32(call[].y.data, rows, call[].classes)
-        y_addr = Int(codes.unsafe_ptr())
     elif target_dim > 1 and not y_there:
         codes = _column_major(call[].y.data, rows, target_dim)
-        y_addr = Int(codes.unsafe_ptr())
+    if len(codes) > 0:
+        y_addr = Int(codes.unsafe_ptr())  # the finished list's; named past the fit below
     if kind != _KIND_CLASSIFIER and not y_there and not trees_finite_f32(y_addr, rows * target_dim):
         # (lane w1090d: the words a y in a slot is refused in, core/member_handed_y.mojo `handed_targets`)
         raise Error(member_value_error_finite(_sk_name(slot), "y"))
@@ -3530,11 +3530,11 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         if kind == _KIND_CLASSIFIER:
             # the caller's int32 class codes, as the fit's y
             eval_targets = _class_codes_f32(call[].eval_y.data, n_eval, call[].classes)
-            ey_addr = Int(eval_targets.unsafe_ptr())
         elif target_dim > 1:
             # (lane w1089b) MultiRMSE's held-out targets, one plane a target as the fit's y
             eval_targets = _column_major(call[].eval_y.data, n_eval, target_dim)
-            ey_addr = Int(eval_targets.unsafe_ptr())
+        if len(eval_targets) > 0:
+            ey_addr = Int(eval_targets.unsafe_ptr())  # the finished list's; named past the fit below
         if kind != _KIND_CLASSIFIER and not trees_finite_f32(ey_addr, n_eval * target_dim):
             raise Error("mojolearn: " + (String("eval_set y (the eval_set labels)") if multi else String("eval_set y"))
                         + " must be finite (no NaN or infinity)")

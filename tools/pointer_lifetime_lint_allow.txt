@@ -9,7 +9,6 @@
 # removed the 42 rows (of 54) the lint's own rules now leave unreported: the loads (`Int(OWNER.unsafe_ptr()[k])`,
 # `.unsafe_load(k)`), the pointers to process-lifetime stores (`store[].chunks`), the address lists' keep-alives, and
 # the scorers' values appended (`values.append(score(..))`, `scales.append(Float32(scale(..)))`).
-gbdt/gbdt_member.mojo:ptr-realloc:_fit_body.codes  # the "growth" is the other arm of the if / elif (a classifier's codes or a multi-target y's column-major copy): one assignment per fit, before the address; codes named past the fit, importances and _sk_oob
 ensemble/ensemble_member.mojo:ptr-realloc:_fit_stack.composed  # the address is of an inner list's buffer (composed[last]); the outer list's growth moves the inner List headers, not their buffers; composed named past every read (`_ = len(composed)`)
 ensemble/ensemble_member.mojo:ptr-realloc:_fit_cal.composed  # inner list buffers (composed[last]); the outer list's growth does not move them
 ensemble/ensemble_member.mojo:ptr-outlives-owner:_ada_import_round.round_imp  # call.x is replaced (scalars) before the next import; the later uses of `call` read call.state only; round_imp named after its import

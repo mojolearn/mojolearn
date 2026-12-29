@@ -196,7 +196,7 @@ inline constexpr std::array<std::string_view, 3> GROW_POLICIES = {{"SymmetricTre
 /// How a missing value is split.
 inline constexpr std::array<std::string_view, 3> NAN_MODES = {{"Min", "Max", "Forbidden"}};
 /// The overfitting detector types.
-inline constexpr std::array<std::string_view, 3> OD_TYPES = {{"None", "IncToDec", "Iter"}};
+inline constexpr std::array<std::string_view, 4> OD_TYPES = {{"None", "IncToDec", "Iter", "Wilcoxon"}};
 } // namespace ensemble
 
 namespace metrics {

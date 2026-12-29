@@ -119,7 +119,7 @@ var EnsembleGrowPolicies = []string{"SymmetricTree", "Depthwise", "Lossguide"}
 var EnsembleNanModes = []string{"Min", "Max", "Forbidden"}
 
 // EnsembleOdTypes is ensemble.OD_TYPES: The overfitting detector types.
-var EnsembleOdTypes = []string{"None", "IncToDec", "Iter"}
+var EnsembleOdTypes = []string{"None", "IncToDec", "Iter", "Wilcoxon"}
 
 // MetricsPairwisePairwiseDistanceFunctions is metrics.pairwise.PAIRWISE_DISTANCE_FUNCTIONS: The metrics scikit-learn's distance_metrics() lists for pairwise_distances: metric name -> the name of the metrics or metrics.pairwise function that computes it (None for 'precomputed'). pairwise_distances takes further names, which its metric parameter lists.
 var MetricsPairwisePairwiseDistanceFunctions = map[string]any{"cityblock": "manhattan_distances", "cosine": "cosine_distances", "euclidean": "euclidean_distances", "haversine": "haversine_distances", "l2": "euclidean_distances", "l1": "manhattan_distances", "manhattan": "manhattan_distances", "precomputed": nil, "nan_euclidean": "nan_euclidean_distances"}

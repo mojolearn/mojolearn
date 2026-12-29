@@ -139,7 +139,7 @@
    "expect_refusal": "Monotone constraints is unsupported for multiclass.",
    "expect_source": "Q16 of w1089/probes2.txt (CatBoost 1.2.10)",
    "estimator": "GradientBoosting", "construct": {"n_estimators": 1, "loss_function": "MultiClass", "grow_policy": "SymmetricTree", "monotone_constraints": [1]}, "fit": false,
-   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [0.0, 1.0, 2.0]}]}]},
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [0.0, 1.0, 2.0]}]}]},
   {"lane": "identity.w1089.symmetric-monotone-multirmse", "old_case": "lane w1089h: monotone constraints on symmetric trees with MultiRMSE were refused", "profile": "identity",
    "note": "Three trees of depth 1 at learning_rate 0.5, l2_leaf_reg 1, L2 score, boost_from_average=False, on x = 0, 0, 1, 1 with the targets (3, 0), (1, 1), (0, 2), (-1, 4) and x to rise. The leaves are NOT held to the constraint: the first output falls with x. First tree: 4 / 3 and 1 / 3 on the left, -1 / 3 and 6 / 3 on the right, halved: 0.6666667, 0.1666667, -0.1666667, 1. Before each later tree every running prediction is multiplied by 0.995, so the second tree reads the left's first residuals as 4 - 2 x 0.6633333 = 2.6733333 and adds 0.4455556, and in the model of three trees the first is shrunk twice and the second once: 0.6600167, 0.4433278, 0.2988852 for the left's first output, 1.4022296 together; 0.3505574, -0.3505574 and 2.1033444 likewise (tolerance 1e-5). Fault arms w1089e-model-shrink-left-out (1.4074074 for 1.4022296) and w1089f-dropped-shrinks-kept.",
    "expect": {"values": [1.4022296, 0.3505574, -0.3505574, 2.1033444], "atol": 1e-5},
@@ -173,11 +173,11 @@
    "expect_refusal": "and 'MultiRMSE' the default searcher; leave use_pointwise_searcher out",
    "expect_source": "Mojolearn's own words: use_pointwise_searcher is Mojolearn's parameter, not CatBoost's",
    "estimator": "GradientBoosting", "construct": {"n_estimators": 1, "loss_function": "MultiRMSE", "grow_policy": "SymmetricTree", "use_pointwise_searcher": true, "monotone_constraints": [1]}, "fit": false,
-   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4, 2], "data": [3.0, 0.0, 1.0, 1.0, 0.0, 2.0, -1.0, 4.0]}]}]},
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4, 2], "data": [3.0, 0.0, 1.0, 1.0, 0.0, 2.0, -1.0, 4.0]}]}]},
   {"lane": "identity.w1089.symmetric-monotone-categorical.refused", "old_case": "lane w1089d: a sign on a one-hot feature of a symmetric tree", "profile": "identity",
    "note": "GradientBoosting(grow_policy='SymmetricTree', monotone_constraints=[1], one_hot_features=[0]) is refused at fit in CatBoost's own words: a symmetric tree's constraints are on float features (Q12 of w1089/probes.txt: catboost 1.2.10 refuses a sign on a categorical feature under every max_ctr_complexity, options_helper.cpp:324).",
    "expect_refusal": "Monotone constraints may be imposed only on float features.",
    "expect_source": "Q12 of w1089/probes.txt (CatBoost 1.2.10)",
    "estimator": "GradientBoosting", "construct": {"n_estimators": 1, "max_depth": 1, "loss_function": "RMSE", "grow_policy": "SymmetricTree", "boosting_type": "Plain", "bootstrap_type": "No", "random_strength": 0.0, "monotone_constraints": [1], "one_hot_features": [0], "random_state": 0}, "fit": false,
-   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 0.0, 1.0]}]}]}
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 0.0, 1.0]}]}]}
  ]}
