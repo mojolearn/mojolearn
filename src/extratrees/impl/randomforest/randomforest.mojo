@@ -451,7 +451,7 @@ def fit_classification_device(
     # shared HOST buffer dangerous) is superseded by exactly that frontier
     # arriving: each in-flight tree owns a SLOT of one device buffer, which
     # is the isolation that block said would be needed, and the check that
-    # pinned the old fact now gates the slots (FOREST_SAB_SHARED_ROW_BASE).
+    # pinned the old fact now gates the slots (w1084b_forest_shared_row_base).
     var tree_ids = List[Int32]()
     for tree_id in range(Int(n_trees)):  # small-loop(n_trees: forest member tree ids): one id per tree, launch parameter list
         tree_ids.append(Int32(tree_start + tree_id))

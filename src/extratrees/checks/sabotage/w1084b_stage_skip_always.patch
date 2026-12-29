@@ -1,0 +1,43 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+@@ -5376,12 +5376,14 @@
+         n_nodes * size_of[NodeWorkItem](),
+     )
+-    _stage_upload_if_changed(
+-        ctx, ws.d_tree, ws.h_tree, ws.s_tree, ws.cap_nodes, seen, n_nodes
+-    )
+-    _stage_upload_if_changed(
+-        ctx, ws.d_tsalt, ws.h_tsalt, ws.s_tsalt, ws.cap_nodes, seen,
+-        n_nodes,
+-    )
++    if not seen:  # SABOTAGE w1084b-stage-skip-always: the tree ids and tie salts of the first batch kept for every later one (was -D MOJOLEARN_ET_SAB_STAGE_SKIP_ALWAYS)
++        _stage_upload_if_changed(
++            ctx, ws.d_tree, ws.h_tree, ws.s_tree, ws.cap_nodes, seen, n_nodes
++        )
++    if not seen:  # SABOTAGE w1084b-stage-skip-always
++        _stage_upload_if_changed(
++            ctx, ws.d_tsalt, ws.h_tsalt, ws.s_tsalt, ws.cap_nodes, seen,
++            n_nodes,
++        )
+     _stage_upload_if_changed(
+         ctx,
+         ws.d_wl,
+@@ -5392,10 +5394,12 @@
+         plan.n_blocks_dimx * size_of[WorkloadInfo](),
+     )
+-    _stage_upload_if_changed(
+-        ctx, ws.d_nb, ws.h_nb, ws.s_nb, ws.cap_nodes, seen, n_nodes
+-    )
+-    _stage_upload_if_changed(
+-        ctx, ws.d_nc, ws.h_nc, ws.s_nc, ws.cap_nodes, seen, n_nodes
+-    )
++    if not seen:  # SABOTAGE w1084b-stage-skip-always: and the cell bases and counts
++        _stage_upload_if_changed(
++            ctx, ws.d_nb, ws.h_nb, ws.s_nb, ws.cap_nodes, seen, n_nodes
++        )
++    if not seen:  # SABOTAGE w1084b-stage-skip-always
++        _stage_upload_if_changed(
++            ctx, ws.d_nc, ws.h_nc, ws.s_nc, ws.cap_nodes, seen, n_nodes
++        )
+     _stage_upload_if_changed(
+         ctx,

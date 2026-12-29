@@ -1,0 +1,9 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+@@ -484,5 +484,5 @@
+     def bf_key(self) -> Float32:
+-        return self.key
++        return Float32(0.0)  # SABOTAGE w1084b-bestfirst-fifo: the frontier in order of arrival, the improvement unread (was BESTFIRST_SAB_FIFO)
+
+     @always_inline
+     def bf_gain(self) -> Float32:

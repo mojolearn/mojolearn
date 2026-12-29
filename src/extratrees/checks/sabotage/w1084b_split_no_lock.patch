@@ -1,0 +1,20 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
+@@ -457,7 +457,4 @@
+             # xtrees/common/device_mutex.mojo.
+-            claim_device_mutex(
+-                mutexes.unsafe_offset(slot), Int32(0), Int32(1)
+-            )
+
+             var cur = SplitExact(
+                 Split(
+@@ -473,4 +470,9 @@
+                 ),
+             )
+
++            var w1084b_spin = 0  # SABOTAGE w1084b-split-no-lock: the read-modify-write without the mutex, its window widened (was SPLIT_SAB_NO_LOCK)
++            while w1084b_spin < 4096:  # SABOTAGE w1084b-split-no-lock
++                if Atomic.load[ordering = Ordering.RELAXED](out_n_merges.unsafe_offset(slot)) == Int32(-424242):  # SABOTAGE w1084b-split-no-lock
++                    w1084b_spin += 1 << 20  # SABOTAGE w1084b-split-no-lock
++                w1084b_spin += 1  # SABOTAGE w1084b-split-no-lock
+             var moved = cur.update(acc, tie_salt)

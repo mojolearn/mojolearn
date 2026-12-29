@@ -110,32 +110,8 @@ def keyed_tie_wins(tie_salt: UInt32, cand: Split, best: Split) -> Bool:
     return False
 
 
-comptime SPLIT_SAB_NONE = 0
-"""No sabotage. The shipping path."""
-
-comptime SPLIT_SAB_FLOAT_KEY = 1
-"""Drop the exact rational and reduce on `best_metric_val` alone -- cuML's own key, which DEVIATION 145 says is the wrong one for classification."""
-
-comptime SPLIT_SAB_NO_COLID_ARM = 2
-"""Drop `update`'s second arm (`other.colid > colid`, `split.cuh:85`)."""
-
-comptime SPLIT_SAB_NO_QUESVAL_ARM = 3
-"""Drop `update`'s third arm (`other.quesval > quesval`, `split.cuh:88`)."""
-
-comptime SPLIT_SAB_NO_CROSS_WARP = 4
-"""Warp 0 reads slot 0 for every lane, so only warp 0's own result survives the cross-warp combine (`split.cuh:126-127`)."""
-
-comptime SPLIT_SAB_INVERT_GUARD = 5
-"""Invert the publish guard at `split.cuh:143-146` -- write when `split_reg.update()` says NOT to, and not when it says to. Inverting is deterministic: the first block to reach a freshly seeded cell always improves it, so the inverted guard never writes, and every non-empty cell keeps its seed no matter which block gets there first."""
-
-comptime SPLIT_SAB_NO_LOCK = 6
-"""Publish without taking the mutex at all (`split.cuh:133-134`), with the read-modify-write window deliberately widened so the race is observable rather than merely possible."""
-
-comptime SPLIT_SAB_BLOCK0_ONLY = 7
-"""Publish only from block 0, so a node served by several blocks sees one block's slice."""
-
-comptime SPLIT_SAB_MAX_COLID_TIE = 8
-"""Restore the pre-463 tie-break: on an exact key tie the HIGHEST column id wins outright, no keyed rank."""
+# THE FAULT ARMS of this file are patches in extratrees/checks/sabotage (w1084b_split_*.patch), with rows in
+# tools/identity_lanes/trees.checks; the driver is extratrees/checks/split_reduce_check.mojo.
 
 
 @fieldwise_init
@@ -239,53 +215,24 @@ struct SplitExact(ImplicitlyCopyable, Movable):
         self.split = Split()
         self.key = ExactKey()
 
-    def update(mut self, other: Self, sabotage: Int32, tie_salt: UInt32) -> Bool:
+    def update(mut self, other: Self, tie_salt: UInt32) -> Bool:
         """Their `update` (`split.cuh:76-90`) with the exact key ahead of it."""
         var c = compare_exact_key(other.key, self.key)
-        if sabotage == SPLIT_SAB_FLOAT_KEY:
-            c = Int32(0)
 
         var update_result = False
         if c > 0:
             update_result = True
         elif c == 0:
             if (
-                sabotage == SPLIT_SAB_NO_COLID_ARM
-                or sabotage == SPLIT_SAB_NO_QUESVAL_ARM
+                other.key.valid != 0
+                and self.key.valid != 0
             ):
-                if other.split.best_metric_val > self.split.best_metric_val:
-                    update_result = True
-                elif other.split.best_metric_val == self.split.best_metric_val:
-                    if (
-                        other.split.colid > self.split.colid
-                        and sabotage != SPLIT_SAB_NO_COLID_ARM
-                    ):
-                        update_result = True
-                    elif other.split.colid == self.split.colid:
-                        if (
-                            other.split.quesval > self.split.quesval
-                            and sabotage != SPLIT_SAB_NO_QUESVAL_ARM
-                        ):
-                            update_result = True
+                update_result = keyed_tie_wins(
+                    tie_salt, other.split, self.split
+                )
             else:
-                if (
-                    other.key.valid != 0
-                    and self.key.valid != 0
-                    and sabotage != SPLIT_SAB_FLOAT_KEY
-                ):
-                    var keyed = sabotage != SPLIT_SAB_MAX_COLID_TIE
-                    if keyed:
-                        update_result = keyed_tie_wins(
-                            tie_salt, other.split, self.split
-                        )
-                    elif other.split.colid > self.split.colid:
-                        update_result = True
-                    elif other.split.colid == self.split.colid:
-                        if other.split.quesval > self.split.quesval:
-                            update_result = True
-                else:
-                    var probe = self.split
-                    update_result = probe.update(other.split)
+                var probe = self.split
+                update_result = probe.update(other.split)
 
         if update_result:
             self = other
@@ -293,7 +240,7 @@ struct SplitExact(ImplicitlyCopyable, Movable):
 
 
 def split_warp_reduce(
-    s: SplitExact, sabotage: Int32, tie_salt: UInt32
+    s: SplitExact, tie_salt: UInt32
 ) -> SplitExact:
     """`Split::warpReduce`, `split.cuh:92-105`. Every lane of the warp must reach this function: the shuffles carry their own membership mask and a lane that never arrives hangs the rest."""
     var acc = s
@@ -312,7 +259,7 @@ def split_warp_reduce(
                 warp.shuffle_xor(acc.key.valid, off),
             ),
         )
-        _ = acc.update(other, sabotage, tie_salt)
+        _ = acc.update(other, tie_salt)
         off //= 2
     return acc
 
@@ -402,7 +349,6 @@ def split_reduce_kernel[
     node_count: MutPointer[Int32, MutAnyOrigin],
     node_tie_salt: MutPointer[UInt32, MutAnyOrigin],
     blocks_per_node_in: Int32,
-    sabotage_in: Int32,
 ):
     """The best candidate per node, reduced on device. The caller prices it against the device's queried budget; a `comptime assert` below refuses a `TPB` that is not a whole number of warps, because `nWarps = blockDim.x / WarpSize` (`split.cuh:124`) silently becomes zero otherwise on a 64-wide wavefront."""
     comptime assert (
@@ -412,7 +358,6 @@ def split_reduce_kernel[
 
     var nid = Int(block_idx.y)
     var blk = Int(block_idx.x)
-    var sab = sabotage_in
     var begin = Int(node_begin[unsafe_offset=nid])
     var count = Int(node_count[unsafe_offset=nid])
     var tie_salt = node_tie_salt[unsafe_offset=nid]
@@ -436,10 +381,10 @@ def split_reduce_kernel[
                 cand_valid[unsafe_offset=i],
             ),
         )
-        _ = acc.update(cand, sab, tie_salt)
+        _ = acc.update(cand, tie_salt)
         i += stride
 
-    acc = split_warp_reduce(acc, sab, tie_salt)
+    acc = split_warp_reduce(acc, tie_salt)
 
     var lane = Int(lane_id())
     var warp_id = Int(thread_idx.x) // WARP_SIZE
@@ -479,8 +424,6 @@ def split_reduce_kernel[
 
     if warp_id == 0:
         var src = lane
-        if sab == SPLIT_SAB_NO_CROSS_WARP:
-            src = 0
         if lane < NW:
             acc = SplitExact(
                 Split(
@@ -504,68 +447,52 @@ def split_reduce_kernel[
                 mine = Int32(1)
         var n_contrib = warp.sum(mine)
 
-        acc = split_warp_reduce(acc, sab, tie_salt)
+        acc = split_warp_reduce(acc, tie_salt)
 
         if Int(thread_idx.x) == 0 and acc.split.is_valid():
-            if not (sab == SPLIT_SAB_BLOCK0_ONLY and blk != 0):
-                var slot = nid
+            var slot = nid
 
-                if sab != SPLIT_SAB_NO_LOCK:
-                    # The shared claim. See DEVIATION 106 in
-                    # ensemble/decisiontree/batched_levelalgo/split.mojo and
-                    # xtrees/common/device_mutex.mojo. The SPLIT_SAB_NO_LOCK sabotage
-                    # arm still bypasses it, unchanged.
-                    claim_device_mutex(
-                        mutexes.unsafe_offset(slot), Int32(0), Int32(1)
-                    )
+            # The shared claim. See DEVIATION 106 in
+            # ensemble/decisiontree/batched_levelalgo/split.mojo and
+            # xtrees/common/device_mutex.mojo.
+            claim_device_mutex(
+                mutexes.unsafe_offset(slot), Int32(0), Int32(1)
+            )
 
-                var cur = SplitExact(
-                    Split(
-                        out_quesval[unsafe_offset=slot],
-                        out_colid[unsafe_offset=slot],
-                        out_metric[unsafe_offset=slot],
-                        out_nleft[unsafe_offset=slot],
-                    ),
-                    ExactKey(
-                        out_num[unsafe_offset=slot],
-                        out_den[unsafe_offset=slot],
-                        out_valid[unsafe_offset=slot],
-                    ),
-                )
+            var cur = SplitExact(
+                Split(
+                    out_quesval[unsafe_offset=slot],
+                    out_colid[unsafe_offset=slot],
+                    out_metric[unsafe_offset=slot],
+                    out_nleft[unsafe_offset=slot],
+                ),
+                ExactKey(
+                    out_num[unsafe_offset=slot],
+                    out_den[unsafe_offset=slot],
+                    out_valid[unsafe_offset=slot],
+                ),
+            )
 
-                if sab == SPLIT_SAB_NO_LOCK:
-                    var spin = 0
-                    while spin < 4096:
-                        if Atomic.load[ordering = Ordering.RELAXED](
-                            out_n_merges.unsafe_offset(slot)
-                        ) == Int32(-424242):
-                            spin += 1 << 20
-                        spin += 1
+            var moved = cur.update(acc, tie_salt)
 
-                var moved = cur.update(acc, sab, tie_salt)
-                if sab == SPLIT_SAB_INVERT_GUARD:
-                    cur = acc
-                    moved = not moved
+            if moved:
+                out_quesval[unsafe_offset=slot] = cur.split.quesval
+                out_colid[unsafe_offset=slot] = cur.split.colid
+                out_metric[unsafe_offset=slot] = cur.split.best_metric_val
+                out_nleft[unsafe_offset=slot] = cur.split.n_left
+                out_num[unsafe_offset=slot] = cur.key.num
+                out_den[unsafe_offset=slot] = cur.key.den
+                out_valid[unsafe_offset=slot] = cur.key.valid
 
-                if moved:
-                    out_quesval[unsafe_offset=slot] = cur.split.quesval
-                    out_colid[unsafe_offset=slot] = cur.split.colid
-                    out_metric[unsafe_offset=slot] = cur.split.best_metric_val
-                    out_nleft[unsafe_offset=slot] = cur.split.n_left
-                    out_num[unsafe_offset=slot] = cur.key.num
-                    out_den[unsafe_offset=slot] = cur.key.den
-                    out_valid[unsafe_offset=slot] = cur.key.valid
+            out_n_merges[unsafe_offset=slot] = (
+                out_n_merges[unsafe_offset=slot] + Int32(1)
+            )
+            if n_contrib > out_n_warps[unsafe_offset=slot]:
+                out_n_warps[unsafe_offset=slot] = n_contrib
 
-                out_n_merges[unsafe_offset=slot] = (
-                    out_n_merges[unsafe_offset=slot] + Int32(1)
-                )
-                if n_contrib > out_n_warps[unsafe_offset=slot]:
-                    out_n_warps[unsafe_offset=slot] = n_contrib
-
-                if sab != SPLIT_SAB_NO_LOCK:
-                    Atomic.store[ordering = Ordering.RELEASE](
-                        mutexes.unsafe_offset(slot), Int32(0)
-                    )
+            Atomic.store[ordering = Ordering.RELEASE](
+                mutexes.unsafe_offset(slot), Int32(0)
+            )
 
 
 def split_tie_count_kernel(
