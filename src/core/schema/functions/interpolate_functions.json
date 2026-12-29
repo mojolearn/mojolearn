@@ -67,7 +67,7 @@
     },
     {
       "name": "cubic_spline",
-      "doc": "Fit the cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type): the piecewise cubic whose first and second derivatives are continuous, as a piecewise polynomial (c, x) that ppoly evaluates (its extrapolate='periodic' for a periodic spline). bc_type is the condition at both ends, bc_type_end the one at the last when it differs: 'not-a-knot' (the first two pieces are one cubic), 'periodic' (the first and last value must be equal), 'clamped' (the first derivative is given, zero unless bc_start or bc_end hold its values) or 'natural' (the second derivative, likewise): SciPy's pair ((1, a), (2, b)) is bc_type='clamped', bc_start=a, bc_type_end='natural', bc_end=b. The slopes are the solution of one tridiagonal system for all the curves of y. Computed in float64, the same bits on every device. Example: cubic_spline([0, 1, 2, 3], [0, 1, 8, 27]) gives the pieces of x^3: c[0] is [1, 1, 1].",
+      "doc": "Fit the cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type): the piecewise cubic whose first and second derivatives are continuous, as a piecewise polynomial (c, x), PPoly's (extrapolate='periodic' for a periodic spline). bc_type is the condition at both ends, bc_type_end the one at the last when it differs: 'not-a-knot' (the first two pieces are one cubic), 'periodic' (the first and last value must be equal), 'clamped' (the first derivative is given, zero unless bc_start or bc_end hold its values) or 'natural' (the second derivative, likewise): SciPy's pair ((1, a), (2, b)) is bc_type='clamped', bc_start=a, bc_type_end='natural', bc_end=b. The slopes are the solution of one tridiagonal system for all the curves of y. Computed in float64, the same bits on every device. Example: cubic_spline([0, 1, 2, 3], [0, 1, 8, 27]) gives the pieces of x^3: c[0] is [1, 1, 1].",
       "signature": ["x", "y", "axis", "bc_type", "*", "bc_type_end", "bc_start", "bc_end", "device"],
       "entry": {"operation": 2},
       "arrays": [
@@ -89,7 +89,7 @@
     },
     {
       "name": "pchip_interpolator",
-      "doc": "Fit the monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis), as a piecewise polynomial (c, x) that ppoly evaluates. The slope at a place is the weighted harmonic mean of its two chords' slopes, or zero where the data turn or are flat (Fritsch and Butland), and a one-sided three-point estimate kept to the data's shape at the ends: where the data rise, the curve rises. Computed in float64, the same bits on every device. Example: pchip_interpolator([0, 1, 2], [0, 1, 0]) has slope 0 at 1.",
+      "doc": "Fit the monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis), as a piecewise polynomial (c, x), PPoly's. The slope at a place is the weighted harmonic mean of its two chords' slopes, or zero where the data turn or are flat (Fritsch and Butland), and a one-sided three-point estimate kept to the data's shape at the ends: where the data rise, the curve rises. Computed in float64, the same bits on every device. Example: pchip_interpolator([0, 1, 2], [0, 1, 0]) has slope 0 at 1.",
       "signature": ["x", "y", "axis", "*", "device"],
       "entry": {"operation": 3},
       "arrays": ["x", "y"],
@@ -102,7 +102,7 @@
     },
     {
       "name": "akima1d_interpolator",
-      "doc": "Fit Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=...), as a piecewise polynomial (c, x) that ppoly evaluates (SciPy's object gives no value beyond the data: ppoly's extrapolate=False). The slope at a place weighs the chords' slopes before and after it by how much the slopes beyond them change; method='makima' adds half their mean size to the weights, which keeps flat data flat. Computed in float64, the same bits on every device. Example: akima1d_interpolator([0, 1, 2, 3], [0, 2, 4, 6]) gives the line of slope 2: c[2] is [2, 2, 2].",
+      "doc": "Fit Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=...), as a piecewise polynomial (c, x), PPoly's (SciPy's object gives no value beyond the data: extrapolate=False). The slope at a place weighs the chords' slopes before and after it by how much the slopes beyond them change; method='makima' adds half their mean size to the weights, which keeps flat data flat. Computed in float64, the same bits on every device. Example: akima1d_interpolator([0, 1, 2, 3], [0, 2, 4, 6]) gives the line of slope 2: c[2] is [2, 2, 2].",
       "signature": ["x", "y", "axis", "*", "method", "device"],
       "entry": {"operation": 4},
       "arrays": ["x", "y"],
@@ -119,7 +119,7 @@
     },
     {
       "name": "cubic_hermite_spline",
-      "doc": "The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis), as a piecewise polynomial (c, x) that ppoly evaluates. Computed in float64, the same bits on every device. Example: cubic_hermite_spline([0, 1], [0, 1], [0, 3]) gives x^3: c is [[1], [0], [0], [0]].",
+      "doc": "The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis), as a piecewise polynomial (c, x), PPoly's. Computed in float64, the same bits on every device. Example: cubic_hermite_spline([0, 1], [0, 1], [0, 3]) gives x^3: c is [[1], [0], [0], [0]].",
       "signature": ["x", "y", "dydx", "axis", "*", "device"],
       "entry": {"operation": 5},
       "arrays": [
@@ -135,7 +135,7 @@
     },
     {
       "name": "pchip_interpolate",
-      "doc": "Evaluate the monotone piecewise cubic through data, SciPy's pchip_interpolate(xi, yi, x, der, axis): the fit of pchip_interpolator and its derivative of order der at x in one call, the end pieces beyond the data. Float64, the same bits on every device. Example: pchip_interpolate([0, 1, 2], [0, 1, 2], [0.5, 1.5]) gives [0.5, 1.5].",
+      "doc": "Evaluate the monotone piecewise cubic through data, SciPy's pchip_interpolate(xi, yi, x, der, axis): the fit of PchipInterpolator and its derivative of order der at x in one call, the end pieces beyond the data. Float64, the same bits on every device. Example: pchip_interpolate([0, 1, 2], [0, 1, 2], [0.5, 1.5]) gives [0.5, 1.5].",
       "signature": ["xi", "yi", "x", "der", "axis", "*", "device"],
       "entry": {"operation": 6},
       "arrays": [
@@ -243,7 +243,7 @@
     },
     {
       "name": "ppoly_from_bernstein_basis",
-      "doc": "A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what ppoly takes. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x.",
+      "doc": "A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what a PPoly holds. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x.",
       "signature": ["c", "x", "*", "device"],
       "entry": {"operation": 12},
       "arrays": [
@@ -259,7 +259,7 @@
     },
     {
       "name": "bpoly_from_power_basis",
-      "doc": "A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what bpoly takes. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]].",
+      "doc": "A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what a BPoly holds. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]].",
       "signature": ["c", "x", "*", "device"],
       "entry": {"operation": 13},
       "arrays": [

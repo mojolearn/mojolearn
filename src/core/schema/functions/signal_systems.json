@@ -57,7 +57,7 @@
     },
     {
       "name": "system_discrete_states",
-      "doc": "system_states of a discrete system, what dlti(*system, dt=) holds here: dt is the step, 1 when it is not named. Example: system_discrete_states([1], [1, -0.5]) is ([[0.5]], [[1]], [[1]], [[0]], 1).",
+      "doc": "The state-space matrices of a discrete system given by its items in SciPy's order, what dlti(*system, dt=) holds here: dt is the step, 1 when it is not named. Example: system_discrete_states([1], [1, -0.5]) is ([[0.5]], [[1]], [[1]], [[0]], 1).",
       "signature": ["first", "second", "third", "fourth", "*", "dt", "device"],
       "entry": {"operation": 0}, "fixed": [{"int": 119, "value": 1}],
       "arrays": [
@@ -184,7 +184,7 @@
     },
     {
       "name": "system_difference",
-      "doc": "system_parallel with the other system's output taken away, SciPy's difference of two StateSpace.",
+      "doc": "Two state-space systems of the same input side by side, the other's output taken away, SciPy's difference of two StateSpace.",
       "signature": ["other_A", "other_B", "other_C", "other_D", "other_dt", "*", "A", "B", "C", "D", "dt", "device"],
       "entry": {"operation": 14}, "fixed": [{"int": 119, "value": 1}], "arrays": ["other_A", "other_B", "other_C", "other_D", "other_dt", "A", "B", "C", "D", "dt"], "params": ["device"],
       "outputs": {"like": "system_series"}

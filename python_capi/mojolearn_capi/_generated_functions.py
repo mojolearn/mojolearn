@@ -3628,7 +3628,7 @@ _F_compose_column_selection = _Function('compose.column_selection', {})
 _FD_F_compose_column_selection = (None, None, None, None)
 
 
-def column_selection(columns, dtypes=_FD_F_compose_column_selection[0], pattern=_FD_F_compose_column_selection[1], *, dtype_include=_FD_F_compose_column_selection[2], dtype_exclude=_FD_F_compose_column_selection[3]):
+def _column_selection(columns, dtypes=_FD_F_compose_column_selection[0], pattern=_FD_F_compose_column_selection[1], *, dtype_include=_FD_F_compose_column_selection[2], dtype_exclude=_FD_F_compose_column_selection[3]):
     """The names of the columns that a make_column_selector picks: those whose dtype is one of dtype_include's and none
     of dtype_exclude's, and in whose name the regular expression pattern is found. A dtype is named as pandas prints
     it ('float64', 'int64', 'object', 'category'), and in dtype_include and dtype_exclude also 'number', 'integer',
@@ -10497,7 +10497,7 @@ def solve_ivp(fun, t_span, y0, method=_FD_F_integrate_solve_ivp[0], t_eval=None,
     ts : F64
         With dense_output: t0 and the end of every step of the solver, (s + 1,).
     interpolants : F32
-        With dense_output: the interpolant of every step, a row each, for OdeSolution and ode_solution_evaluate.
+        With dense_output: the interpolant of every step, a row each, for OdeSolution.
     """
     _r = _function_call(_F_integrate_solve_ivp, (('t_span', t_span), ('y0', y0), ('t_eval', t_eval), ('args', args), ('terminal', terminal), ('direction', direction)), (('fun', fun, _REQUIRED), ('method', method, _FD_F_integrate_solve_ivp[0]), ('dense_output', dense_output, _FD_F_integrate_solve_ivp[1]), ('events', events, _FD_F_integrate_solve_ivp[2]), ('vectorized', vectorized, _FD_F_integrate_solve_ivp[3]), ('first_step', first_step, _FD_F_integrate_solve_ivp[4]), ('max_step', max_step, _FD_F_integrate_solve_ivp[5]), ('rtol', rtol, _FD_F_integrate_solve_ivp[6]), ('atol', atol, _FD_F_integrate_solve_ivp[7]), ('jac', jac, _FD_F_integrate_solve_ivp[8]), ('jac_sparsity', jac_sparsity, _FD_F_integrate_solve_ivp[9]), ('lband', lband, _FD_F_integrate_solve_ivp[10]), ('uband', uband, _FD_F_integrate_solve_ivp[11]), ('min_step', min_step, _FD_F_integrate_solve_ivp[12]), ('adjoint', adjoint, _FD_F_integrate_solve_ivp[13]), ('numeric_mode', numeric_mode, _FD_F_integrate_solve_ivp[14]), ('device', device, _FD_F_integrate_solve_ivp[15])))
     _r.sol = integrate_OdeSolution(ts=_r.ts, interpolants=_r.interpolants, device=device) if dense_output else None
@@ -10597,7 +10597,7 @@ _F_integrate_ode_solution_evaluate = _Function('integrate.ode_solution_evaluate'
 _FD_F_integrate_ode_solution_evaluate = (None,)
 
 
-def ode_solution_evaluate(at, ts, interpolants, *, device=_FD_F_integrate_ode_solution_evaluate[0]):
+def _ode_solution_evaluate(at, ts, interpolants, *, device=_FD_F_integrate_ode_solution_evaluate[0]):
     """The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's
     step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D
     array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated:
@@ -10626,7 +10626,7 @@ _F_integrate_ode_solution_ends = _Function('integrate.ode_solution_ends', {})
 _FD_F_integrate_ode_solution_ends = (None,)
 
 
-def ode_solution_ends(ts, *, device=_FD_F_integrate_ode_solution_ends[0]):
+def _ode_solution_ends(ts, *, device=_FD_F_integrate_ode_solution_ends[0]):
     """The two ends of a solution's times, t_min and t_max of SciPy's OdeSolution. Example: ode_solution_ends([1, 0.5,
     0]) is (0, 1).
 
@@ -10651,7 +10651,7 @@ _F_integrate_ode_new = _Function('integrate.ode_new', {})
 _FD_F_integrate_ode_new = (None,)
 
 
-def ode_new(*, device=_FD_F_integrate_ode_new[0]):
+def _ode_new(*, device=_FD_F_integrate_ode_new[0]):
     """What an ode holds before anything is set: the settings of its default integrator, no state, no parameters, the
     time 0.
 
@@ -10688,7 +10688,7 @@ _F_integrate_ode_integrator = _Function('integrate.ode_integrator', {'rtol': 'fl
 _FD_F_integrate_ode_integrator = ('vode', 1e-06, 1e-12, None, None, None, 0.0, 0.0, 0.0, None, None, False, 12, 5, None, None, None, 0.0, None)
 
 
-def ode_integrator(name=_FD_F_integrate_ode_integrator[0], rtol=_FD_F_integrate_ode_integrator[1], atol=_FD_F_integrate_ode_integrator[2], nsteps=_FD_F_integrate_ode_integrator[3], method=_FD_F_integrate_ode_integrator[4], order=_FD_F_integrate_ode_integrator[5], max_step=_FD_F_integrate_ode_integrator[6], min_step=_FD_F_integrate_ode_integrator[7], first_step=_FD_F_integrate_ode_integrator[8], lband=_FD_F_integrate_ode_integrator[9], uband=_FD_F_integrate_ode_integrator[10], with_jacobian=_FD_F_integrate_ode_integrator[11], max_order_ns=_FD_F_integrate_ode_integrator[12], max_order_s=_FD_F_integrate_ode_integrator[13], safety=_FD_F_integrate_ode_integrator[14], ifactor=_FD_F_integrate_ode_integrator[15], dfactor=_FD_F_integrate_ode_integrator[16], beta=_FD_F_integrate_ode_integrator[17], *, device=_FD_F_integrate_ode_integrator[18]):
+def _ode_integrator(name=_FD_F_integrate_ode_integrator[0], rtol=_FD_F_integrate_ode_integrator[1], atol=_FD_F_integrate_ode_integrator[2], nsteps=_FD_F_integrate_ode_integrator[3], method=_FD_F_integrate_ode_integrator[4], order=_FD_F_integrate_ode_integrator[5], max_step=_FD_F_integrate_ode_integrator[6], min_step=_FD_F_integrate_ode_integrator[7], first_step=_FD_F_integrate_ode_integrator[8], lband=_FD_F_integrate_ode_integrator[9], uband=_FD_F_integrate_ode_integrator[10], with_jacobian=_FD_F_integrate_ode_integrator[11], max_order_ns=_FD_F_integrate_ode_integrator[12], max_order_s=_FD_F_integrate_ode_integrator[13], safety=_FD_F_integrate_ode_integrator[14], ifactor=_FD_F_integrate_ode_integrator[15], dfactor=_FD_F_integrate_ode_integrator[16], beta=_FD_F_integrate_ode_integrator[17], *, device=_FD_F_integrate_ode_integrator[18]):
     """The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a
     complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to
     5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and
@@ -10745,7 +10745,7 @@ def ode_integrator(name=_FD_F_integrate_ode_integrator[0], rtol=_FD_F_integrate_
     -------
     a tuple of its outputs (settings, words, counts); an output given only for some arguments is left out otherwise
     settings : F64
-        The settings, for ode_integrate.
+        The settings, for the ode object's integrate.
     words : F32
         Empty: the integrator begins anew.
     counts : I64
@@ -10757,7 +10757,7 @@ _F_integrate_ode_initial_value = _Function('integrate.ode_initial_value', {})
 _FD_F_integrate_ode_initial_value = (None,)
 
 
-def ode_initial_value(y, t0=None, *, device=_FD_F_integrate_ode_initial_value[0]):
+def _ode_initial_value(y, t0=None, *, device=_FD_F_integrate_ode_initial_value[0]):
     """A state and its time as an ode holds them, what set_initial_value(y, t) sets. Example: ode_initial_value(2.0) is
     ([2], 0, 1).
 
@@ -10790,7 +10790,7 @@ _F_integrate_ode_f_params = _Function('integrate.ode_f_params', {})
 _FD_F_integrate_ode_f_params = (None,)
 
 
-def ode_f_params(args, *, device=_FD_F_integrate_ode_f_params[0]):
+def _ode_f_params(args, *, device=_FD_F_integrate_ode_f_params[0]):
     """The numbers of f's inputs after t and y, what set_f_params(...) sets.
 
     Parameters
@@ -10812,7 +10812,7 @@ _F_integrate_ode_jac_params = _Function('integrate.ode_jac_params', {})
 _FD_F_integrate_ode_jac_params = (None,)
 
 
-def ode_jac_params(args, *, device=_FD_F_integrate_ode_jac_params[0]):
+def _ode_jac_params(args, *, device=_FD_F_integrate_ode_jac_params[0]):
     """The numbers of jac's inputs after t and y, what set_jac_params(...) sets.
 
     Parameters
@@ -10834,7 +10834,7 @@ _F_integrate_ode_integrate = _Function('integrate.ode_integrate', {'jac': 'estim
 _FD_F_integrate_ode_integrate = (False, False, None, None, False, None, None)
 
 
-def ode_integrate(t1, step=_FD_F_integrate_ode_integrate[0], relax=_FD_F_integrate_ode_integrate[1], *, f=_FD_F_integrate_ode_integrate[2], jac=_FD_F_integrate_ode_integrate[3], y, t, settings=None, f_params=None, jac_params=None, words=None, counts=None, origin=None, complex=_FD_F_integrate_ode_integrate[4], numeric_mode=_FD_F_integrate_ode_integrate[5], device=_FD_F_integrate_ode_integrate[6]):
+def _ode_integrate(t1, step=_FD_F_integrate_ode_integrate[0], relax=_FD_F_integrate_ode_integrate[1], *, f=_FD_F_integrate_ode_integrate[2], jac=_FD_F_integrate_ode_integrate[3], y, t, settings=None, f_params=None, jac_params=None, words=None, counts=None, origin=None, complex=_FD_F_integrate_ode_integrate[4], numeric_mode=_FD_F_integrate_ode_integrate[5], device=_FD_F_integrate_ode_integrate[6]):
     """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the
     state there, its time and the integrator's return code, negative (with a warning, y and t those of the last
     step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call
@@ -10853,7 +10853,7 @@ def ode_integrate(t1, step=_FD_F_integrate_ode_integrate[0], relax=_FD_F_integra
     t : array (F64)
         The time of y, one number.
     settings : array (F64), optional
-        What ode_integrator answered; None is SciPy's default integrator, 'vode' by the Adams methods.
+        What the ode object's set_integrator chose; None is SciPy's default integrator, 'vode' by the Adams methods.
     f_params : array (F32), optional
         Numbers for the inputs of f after t and y.
     jac_params : array (F32), optional
@@ -10903,7 +10903,7 @@ _F_integrate_ode_solout = _Function('integrate.ode_solout', {})
 _FD_F_integrate_ode_solout = (None, None)
 
 
-def ode_solout(solout=_FD_F_integrate_ode_solout[0], settings=None, *, device=_FD_F_integrate_ode_solout[1]):
+def _ode_solout(solout=_FD_F_integrate_ode_solout[0], settings=None, *, device=_FD_F_integrate_ode_solout[1]):
     """What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the
     library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and
     'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers
@@ -10912,7 +10912,7 @@ def ode_solout(solout=_FD_F_integrate_ode_solout[0], settings=None, *, device=_F
     Parameters
     ----------
     settings : array (F64), optional
-        What ode_integrator answered; None is SciPy's default integrator, 'vode' by the Adams methods.
+        What the ode object's set_integrator chose; None is SciPy's default integrator, 'vode' by the Adams methods.
     solout : None, default=None
         None only.
     device : str or None, default=None
@@ -10930,7 +10930,7 @@ _F_integrate_ode_successful = _Function('integrate.ode_successful', {}, texts={'
 _FD_F_integrate_ode_successful = (1, None)
 
 
-def ode_successful(code=_FD_F_integrate_ode_successful[0], *, device=_FD_F_integrate_ode_successful[1]):
+def _ode_successful(code=_FD_F_integrate_ode_successful[0], *, device=_FD_F_integrate_ode_successful[1]):
     """Whether a return code says that the integration came to its end, successful() of SciPy's ode. Example:
     ode_successful(-1) is False.
 
@@ -10953,7 +10953,7 @@ _F_integrate_ode_return_code = _Function('integrate.ode_return_code', {})
 _FD_F_integrate_ode_return_code = (1, None)
 
 
-def ode_return_code(code=_FD_F_integrate_ode_return_code[0], *, device=_FD_F_integrate_ode_return_code[1]):
+def _ode_return_code(code=_FD_F_integrate_ode_return_code[0], *, device=_FD_F_integrate_ode_return_code[1]):
     """The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1
     ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step became
     too small, -5 repeated failures, -6 a component without an error scale.
@@ -11566,7 +11566,7 @@ def solve_bvp(fun, bc, x, y, p=None, S=None, fun_jac=_FD_F_integrate_solve_bvp[0
     neighbouring blocks, the same on every device. Returns SciPy's result: sol, p, x, y, yp, rms_residuals, niter,
     status, message and success, float64. Example: fun = (y1, 6 x), bc = (y0(0), y0(1) - 1) gives y0 = x^3. The
     solution is computed in 64-bit arithmetic. Differences from SciPy: sol is the spline's coefficients and nodes, a
-    dict c (4, m - 1, n) and x, as interpolate.PPoly stores them: interpolate.ppoly(res.sol['c'], res.sol['x'], t)
+    dict c (4, m - 1, n) and x, as interpolate.PPoly stores them: interpolate.PPoly(res.sol['c'], res.sol['x'])(t)
     is the solution at the times t, (len(t), n), and with nu=1 its slope; without fun_jac or bc_jac the program is
     differentiated exactly; complex problems are not solved, and nothing is printed.
 
@@ -11692,10 +11692,10 @@ _F_integrate_rk45_start = _Function('integrate.rk45_start', {'rtol': 'float|arra
 _FD_F_integrate_rk45_start = (_INF, 0.001, 1e-06, False, None, None, None)
 
 
-def rk45_start(fun, t0, y0, t_bound, max_step=_FD_F_integrate_rk45_start[0], rtol=_FD_F_integrate_rk45_start[1], atol=_FD_F_integrate_rk45_start[2], vectorized=_FD_F_integrate_rk45_start[3], first_step=_FD_F_integrate_rk45_start[4], *, args=None, numeric_mode=_FD_F_integrate_rk45_start[5], device=_FD_F_integrate_rk45_start[6]):
+def _rk45_start(fun, t0, y0, t_bound, max_step=_FD_F_integrate_rk45_start[0], rtol=_FD_F_integrate_rk45_start[1], atol=_FD_F_integrate_rk45_start[2], vectorized=_FD_F_integrate_rk45_start[3], first_step=_FD_F_integrate_rk45_start[4], *, args=None, numeric_mode=_FD_F_integrate_rk45_start[5], device=_FD_F_integrate_rk45_start[6]):
     """Begin an integration by Dormand and Prince's 5(4) pair, one step a call: what SciPy's RK45(fun, t0, y0, t_bound,
     ...) computes at its construction, the first evaluation of fun and the first step's size. The answer is a
-    solver's state, which ode_step takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective
+    solver's state, which its step() takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective
     over a saved mojolearn.ops program of t, y and args' numbers. float32.
 
     Parameters
@@ -11755,8 +11755,8 @@ _F_integrate_rk23_start = _Function('integrate.rk23_start', {'rtol': 'float|arra
 _FD_F_integrate_rk23_start = (_INF, 0.001, 1e-06, False, None, None, None)
 
 
-def rk23_start(fun, t0, y0, t_bound, max_step=_FD_F_integrate_rk23_start[0], rtol=_FD_F_integrate_rk23_start[1], atol=_FD_F_integrate_rk23_start[2], vectorized=_FD_F_integrate_rk23_start[3], first_step=_FD_F_integrate_rk23_start[4], *, args=None, numeric_mode=_FD_F_integrate_rk23_start[5], device=_FD_F_integrate_rk23_start[6]):
-    """rk45_start by Bogacki and Shampine's 3(2) pair (SciPy's RK23).
+def _rk23_start(fun, t0, y0, t_bound, max_step=_FD_F_integrate_rk23_start[0], rtol=_FD_F_integrate_rk23_start[1], atol=_FD_F_integrate_rk23_start[2], vectorized=_FD_F_integrate_rk23_start[3], first_step=_FD_F_integrate_rk23_start[4], *, args=None, numeric_mode=_FD_F_integrate_rk23_start[5], device=_FD_F_integrate_rk23_start[6]):
+    """Begin an integration as RK45 does, by Bogacki and Shampine's 3(2) pair (SciPy's RK23).
 
     Parameters
     ----------
@@ -11815,8 +11815,8 @@ _F_integrate_dop853_start = _Function('integrate.dop853_start', {'rtol': 'float|
 _FD_F_integrate_dop853_start = (_INF, 0.001, 1e-06, False, None, None, None)
 
 
-def dop853_start(fun, t0, y0, t_bound, max_step=_FD_F_integrate_dop853_start[0], rtol=_FD_F_integrate_dop853_start[1], atol=_FD_F_integrate_dop853_start[2], vectorized=_FD_F_integrate_dop853_start[3], first_step=_FD_F_integrate_dop853_start[4], *, args=None, numeric_mode=_FD_F_integrate_dop853_start[5], device=_FD_F_integrate_dop853_start[6]):
-    """rk45_start by Hairer, Norsett and Wanner's pair of order 8 (SciPy's DOP853).
+def _dop853_start(fun, t0, y0, t_bound, max_step=_FD_F_integrate_dop853_start[0], rtol=_FD_F_integrate_dop853_start[1], atol=_FD_F_integrate_dop853_start[2], vectorized=_FD_F_integrate_dop853_start[3], first_step=_FD_F_integrate_dop853_start[4], *, args=None, numeric_mode=_FD_F_integrate_dop853_start[5], device=_FD_F_integrate_dop853_start[6]):
+    """Begin an integration as RK45 does, by Hairer, Norsett and Wanner's pair of order 8 (SciPy's DOP853).
 
     Parameters
     ----------
@@ -11875,9 +11875,9 @@ _F_integrate_radau_start = _Function('integrate.radau_start', {'rtol': 'float|ar
 _FD_F_integrate_radau_start = (_INF, 0.001, 1e-06, None, None, False, None, None, None)
 
 
-def radau_start(fun, t0, y0, t_bound, max_step=_FD_F_integrate_radau_start[0], rtol=_FD_F_integrate_radau_start[1], atol=_FD_F_integrate_radau_start[2], jac=_FD_F_integrate_radau_start[3], jac_sparsity=_FD_F_integrate_radau_start[4], vectorized=_FD_F_integrate_radau_start[5], first_step=_FD_F_integrate_radau_start[6], *, args=None, numeric_mode=_FD_F_integrate_radau_start[7], device=_FD_F_integrate_radau_start[8]):
-    """rk45_start by the implicit Runge-Kutta method Radau IIA of order 5, for stiff problems (SciPy's Radau); jac is
-    solve_ivp's.
+def _radau_start(fun, t0, y0, t_bound, max_step=_FD_F_integrate_radau_start[0], rtol=_FD_F_integrate_radau_start[1], atol=_FD_F_integrate_radau_start[2], jac=_FD_F_integrate_radau_start[3], jac_sparsity=_FD_F_integrate_radau_start[4], vectorized=_FD_F_integrate_radau_start[5], first_step=_FD_F_integrate_radau_start[6], *, args=None, numeric_mode=_FD_F_integrate_radau_start[7], device=_FD_F_integrate_radau_start[8]):
+    """Begin an integration as RK45 does, by the implicit Runge-Kutta method Radau IIA of order 5, for stiff problems
+    (SciPy's Radau); jac is solve_ivp's.
 
     Parameters
     ----------
@@ -11941,9 +11941,9 @@ _F_integrate_bdf_start = _Function('integrate.bdf_start', {'rtol': 'float|array|
 _FD_F_integrate_bdf_start = (_INF, 0.001, 1e-06, None, None, False, None, None, None)
 
 
-def bdf_start(fun, t0, y0, t_bound, max_step=_FD_F_integrate_bdf_start[0], rtol=_FD_F_integrate_bdf_start[1], atol=_FD_F_integrate_bdf_start[2], jac=_FD_F_integrate_bdf_start[3], jac_sparsity=_FD_F_integrate_bdf_start[4], vectorized=_FD_F_integrate_bdf_start[5], first_step=_FD_F_integrate_bdf_start[6], *, args=None, numeric_mode=_FD_F_integrate_bdf_start[7], device=_FD_F_integrate_bdf_start[8]):
-    """rk45_start by the backward differentiation formulas of variable order 1 to 5, for stiff problems (SciPy's BDF);
-    jac is solve_ivp's.
+def _bdf_start(fun, t0, y0, t_bound, max_step=_FD_F_integrate_bdf_start[0], rtol=_FD_F_integrate_bdf_start[1], atol=_FD_F_integrate_bdf_start[2], jac=_FD_F_integrate_bdf_start[3], jac_sparsity=_FD_F_integrate_bdf_start[4], vectorized=_FD_F_integrate_bdf_start[5], first_step=_FD_F_integrate_bdf_start[6], *, args=None, numeric_mode=_FD_F_integrate_bdf_start[7], device=_FD_F_integrate_bdf_start[8]):
+    """Begin an integration as RK45 does, by the backward differentiation formulas of variable order 1 to 5, for stiff
+    problems (SciPy's BDF); jac is solve_ivp's.
 
     Parameters
     ----------
@@ -12007,9 +12007,9 @@ _F_integrate_lsoda_start = _Function('integrate.lsoda_start', {'rtol': 'float|ar
 _FD_F_integrate_lsoda_start = (None, 0.0, _INF, 0.001, 1e-06, None, None, None, False, None, None)
 
 
-def lsoda_start(fun, t0, y0, t_bound, first_step=_FD_F_integrate_lsoda_start[0], min_step=_FD_F_integrate_lsoda_start[1], max_step=_FD_F_integrate_lsoda_start[2], rtol=_FD_F_integrate_lsoda_start[3], atol=_FD_F_integrate_lsoda_start[4], jac=_FD_F_integrate_lsoda_start[5], lband=_FD_F_integrate_lsoda_start[6], uband=_FD_F_integrate_lsoda_start[7], vectorized=_FD_F_integrate_lsoda_start[8], *, args=None, numeric_mode=_FD_F_integrate_lsoda_start[9], device=_FD_F_integrate_lsoda_start[10]):
-    """rk45_start by LSODA, which goes from the Adams methods to BDF and back by itself (SciPy's LSODA); jac, lband,
-    uband and min_step are solve_ivp's.
+def _lsoda_start(fun, t0, y0, t_bound, first_step=_FD_F_integrate_lsoda_start[0], min_step=_FD_F_integrate_lsoda_start[1], max_step=_FD_F_integrate_lsoda_start[2], rtol=_FD_F_integrate_lsoda_start[3], atol=_FD_F_integrate_lsoda_start[4], jac=_FD_F_integrate_lsoda_start[5], lband=_FD_F_integrate_lsoda_start[6], uband=_FD_F_integrate_lsoda_start[7], vectorized=_FD_F_integrate_lsoda_start[8], *, args=None, numeric_mode=_FD_F_integrate_lsoda_start[9], device=_FD_F_integrate_lsoda_start[10]):
+    """Begin an integration as RK45 does, by LSODA, which goes from the Adams methods to BDF and back by itself
+    (SciPy's LSODA); jac, lband, uband and min_step are solve_ivp's.
 
     Parameters
     ----------
@@ -12077,11 +12077,10 @@ _F_integrate_ode_step = _Function('integrate.ode_step', {'rtol': 'float|array|li
 _FD_F_integrate_ode_step = (0, 0, 0, _INF, 0.001, 1e-06, None, None, None, None, 0.0, None, None)
 
 
-def ode_step(fun, t0, y, t_bound, words, counts, method, status, nfev=_FD_F_integrate_ode_step[0], njev=_FD_F_integrate_ode_step[1], nlu=_FD_F_integrate_ode_step[2], *, max_step=_FD_F_integrate_ode_step[3], rtol=_FD_F_integrate_ode_step[4], atol=_FD_F_integrate_ode_step[5], first_step=_FD_F_integrate_ode_step[6], jac=_FD_F_integrate_ode_step[7], lband=_FD_F_integrate_ode_step[8], uband=_FD_F_integrate_ode_step[9], min_step=_FD_F_integrate_ode_step[10], args=None, numeric_mode=_FD_F_integrate_ode_step[11], device=_FD_F_integrate_ode_step[12]):
-    """Take one step of an integration that a function such as rk45_start began, what SciPy's step() of a solver does:
-    the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken
-    answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of
-    solve_ivp, number for number.
+def _ode_step(fun, t0, y, t_bound, words, counts, method, status, nfev=_FD_F_integrate_ode_step[0], njev=_FD_F_integrate_ode_step[1], nlu=_FD_F_integrate_ode_step[2], *, max_step=_FD_F_integrate_ode_step[3], rtol=_FD_F_integrate_ode_step[4], atol=_FD_F_integrate_ode_step[5], first_step=_FD_F_integrate_ode_step[6], jac=_FD_F_integrate_ode_step[7], lband=_FD_F_integrate_ode_step[8], uband=_FD_F_integrate_ode_step[9], min_step=_FD_F_integrate_ode_step[10], args=None, numeric_mode=_FD_F_integrate_ode_step[11], device=_FD_F_integrate_ode_step[12]):
+    """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then
+    the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state
+    unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number.
 
     Parameters
     ----------
@@ -12161,7 +12160,7 @@ _F_integrate_ode_dense_output = _Function('integrate.ode_dense_output', {})
 _FD_F_integrate_ode_dense_output = (None,)
 
 
-def ode_dense_output(t_old, t, *, device=_FD_F_integrate_ode_dense_output[0]):
+def _ode_dense_output(t_old, t, *, device=_FD_F_integrate_ode_dense_output[0]):
     """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step.
     Example: ode_dense_output(0.5, 0.75) is (0.5, 0.75).
 
@@ -12188,7 +12187,7 @@ _F_integrate_ode_dense_evaluate = _Function('integrate.ode_dense_evaluate', {'rt
 _FD_F_integrate_ode_dense_evaluate = (_INF, 0.001, 1e-06, None, None, None, None, 0.0, None, None)
 
 
-def ode_dense_evaluate(at, fun, t0, y, t_bound, words, counts, method, t_old, *, max_step=_FD_F_integrate_ode_dense_evaluate[0], rtol=_FD_F_integrate_ode_dense_evaluate[1], atol=_FD_F_integrate_ode_dense_evaluate[2], first_step=_FD_F_integrate_ode_dense_evaluate[3], jac=_FD_F_integrate_ode_dense_evaluate[4], lband=_FD_F_integrate_ode_dense_evaluate[5], uband=_FD_F_integrate_ode_dense_evaluate[6], min_step=_FD_F_integrate_ode_dense_evaluate[7], args=None, numeric_mode=_FD_F_integrate_ode_dense_evaluate[8], device=_FD_F_integrate_ode_dense_evaluate[9]):
+def _ode_dense_evaluate(at, fun, t0, y, t_bound, words, counts, method, t_old, *, max_step=_FD_F_integrate_ode_dense_evaluate[0], rtol=_FD_F_integrate_ode_dense_evaluate[1], atol=_FD_F_integrate_ode_dense_evaluate[2], first_step=_FD_F_integrate_ode_dense_evaluate[3], jac=_FD_F_integrate_ode_dense_evaluate[4], lband=_FD_F_integrate_ode_dense_evaluate[5], uband=_FD_F_integrate_ode_dense_evaluate[6], min_step=_FD_F_integrate_ode_dense_evaluate[7], args=None, numeric_mode=_FD_F_integrate_ode_dense_evaluate[8], device=_FD_F_integrate_ode_dense_evaluate[9]):
     """The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant,
     the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the
     time reached; SciPy goes on beyond them, which is refused here.
@@ -12249,13 +12248,13 @@ _F_interpolate_ppoly = _Function('interpolate.ppoly', {})
 _FD_F_interpolate_ppoly = (0, None, 0, None)
 
 
-def ppoly(c, x, xnew, nu=_FD_F_interpolate_ppoly[0], extrapolate=_FD_F_interpolate_ppoly[1], *, axis=_FD_F_interpolate_ppoly[2], device=_FD_F_interpolate_ppoly[3]):
+def _ppoly(c, x, xnew, nu=_FD_F_interpolate_ppoly[0], extrapolate=_FD_F_interpolate_ppoly[1], *, axis=_FD_F_interpolate_ppoly[2], device=_FD_F_interpolate_ppoly[3]):
     """Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m
     + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power
     first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the
     values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of
     that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there,
-    'periodic' repeats the whole. integrate.solve_bvp returns such a spline: ppoly(res.sol['c'], res.sol['x'], t) is
+    'periodic' repeats the whole. integrate.solve_bvp returns such a spline: PPoly(res.sol['c'], res.sol['x'])(t) is
     the solution at t, a row a time. Example: ppoly([[1, 0], [0, 2], [0, 1]], [0, 1, 3], [0.5, 2]) gives [0.25, 3].
     Every value is a thread on the GPU, and the same bits on every device.
 
@@ -12331,17 +12330,17 @@ _F_interpolate_aaa_fit = _Function('interpolate.aaa_fit', {})
 _FD_F_interpolate_aaa_fit = (None, 100, True, 1e-13, None)
 
 
-def aaa_fit(x, y, *, rtol=_FD_F_interpolate_aaa_fit[0], max_terms=_FD_F_interpolate_aaa_fit[1], clean_up=_FD_F_interpolate_aaa_fit[2], clean_up_tol=_FD_F_interpolate_aaa_fit[3], device=_FD_F_interpolate_aaa_fit[4]):
+def _aaa_fit(x, y, *, rtol=_FD_F_interpolate_aaa_fit[0], max_terms=_FD_F_interpolate_aaa_fit[1], clean_up=_FD_F_interpolate_aaa_fit[2], clean_up_tol=_FD_F_interpolate_aaa_fit[3], device=_FD_F_interpolate_aaa_fit[4]):
     """What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in
     barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken
     from the data one a step, each where the approximation so far misses y the most (the first of equals; at the
     start the mean of y), and the weights w are the right singular vector of the smallest singular value of the
     matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol
     times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes
-    no value. clean_up takes spurious poles away once, as aaa_clean_up does, with a warning that counts them. The
-    choice of points is one chain; each step runs in parallel over the data. The answer is real where x and y are.
-    float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are
-    enough, and the one pole is 2.
+    no value. clean_up takes spurious poles away once, as the method clean_up does, with a warning that counts them.
+    The choice of points is one chain; each step runs in parallel over the data. The answer is real where x and y
+    are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support
+    points are enough, and the one pole is 2.
 
     Parameters
     ----------
@@ -12378,7 +12377,7 @@ _F_interpolate_aaa_evaluate = _Function('interpolate.aaa_evaluate', {})
 _FD_F_interpolate_aaa_evaluate = (None,)
 
 
-def aaa_evaluate(z, support_points, support_values, weights, *, device=_FD_F_interpolate_aaa_evaluate[0]):
+def _aaa_evaluate(z, support_points, support_values, weights, *, device=_FD_F_interpolate_aaa_evaluate[0]):
     """The values of a rational function in barycentric form at points z of any shape, what SciPy's AAA computes when
     called: at a support point its value, at infinity the sum of w f over the sum of w, NaN at NaN. One thread a
     point on the GPU. Example: with the support points 0 and 1, the values -0.5 and -1 and the weights 2 and -1 (1 /
@@ -12409,7 +12408,7 @@ _F_interpolate_aaa_poles = _Function('interpolate.aaa_poles', {})
 _FD_F_interpolate_aaa_poles = (None,)
 
 
-def aaa_poles(support_points, weights, *, device=_FD_F_interpolate_aaa_poles[0]):
+def _aaa_poles(support_points, weights, *, device=_FD_F_interpolate_aaa_poles[0]):
     """The poles of a rational function in barycentric form, SciPy's AAA.poles(): the finite zeros of the sum of w_j /
     (z - z_j), complex128, in the order of their real parts, then of their imaginary ones. A zero at infinity
     (SciPy's generalized eigenvalue problem can answer an enormous number for it) is left out. Example: the support
@@ -12436,8 +12435,8 @@ _F_interpolate_aaa_residues = _Function('interpolate.aaa_residues', {})
 _FD_F_interpolate_aaa_residues = (None,)
 
 
-def aaa_residues(support_points, support_values, weights, *, device=_FD_F_interpolate_aaa_residues[0]):
-    """The residues of a rational function in barycentric form at its poles, in aaa_poles' order, SciPy's
+def _aaa_residues(support_points, support_values, weights, *, device=_FD_F_interpolate_aaa_residues[0]):
+    """The residues of a rational function in barycentric form at its poles, in the order poles() gives them, SciPy's
     AAA.residues(): the numerator there over the derivative of the denominator. Example: 1 / (z - 2), the support
     points 0 and 1, the values -0.5 and -1, the weights 2 and -1, has the residue 1.
 
@@ -12464,10 +12463,10 @@ _F_interpolate_aaa_roots = _Function('interpolate.aaa_roots', {})
 _FD_F_interpolate_aaa_roots = (None,)
 
 
-def aaa_roots(support_points, support_values, weights, *, device=_FD_F_interpolate_aaa_roots[0]):
+def _aaa_roots(support_points, support_values, weights, *, device=_FD_F_interpolate_aaa_roots[0]):
     """The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j
-    f_j / (z - z_j), complex128, ordered as aaa_poles'. A zero at infinity is left out. Example: the support points
-    0 and 1, the values 1 and -1 and the weights 1 and -1 have the zero 0.5.
+    f_j / (z - z_j), complex128, ordered as the poles are. A zero at infinity is left out. Example: the support
+    points 0 and 1, the values 1 and -1 and the weights 1 and -1 have the zero 0.5.
 
     Parameters
     ----------
@@ -12492,7 +12491,7 @@ _F_interpolate_aaa_clean_up = _Function('interpolate.aaa_clean_up', {})
 _FD_F_interpolate_aaa_clean_up = (1e-13, None)
 
 
-def aaa_clean_up(x, y, support_points, support_values, weights, cleanup_tol=_FD_F_interpolate_aaa_clean_up[0], *, device=_FD_F_interpolate_aaa_clean_up[1]):
+def _aaa_clean_up(x, y, support_points, support_values, weights, cleanup_tol=_FD_F_interpolate_aaa_clean_up[0], *, device=_FD_F_interpolate_aaa_clean_up[1]):
     """A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose
     residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support
     point is taken away, and the weights of the others are found again from the data. A warning counts them; without
@@ -12536,10 +12535,9 @@ def barycentric_interpolate_backward(dy, xi, x, axis=_FD_F_interpolate_barycentr
     """The gradient of barycentric_interpolate(xi, yi, x, axis) in the values yi, from the gradient dy of its answer:
     entry i is the sum over the points of dy times the polynomial that is 1 at node i and 0 at the others. The
     polynomial does not depend on how it is written, so this is krogh_interpolate's gradient too where the nodes
-    differ, and with wi from floater_hormann_weights floater_hormann_interpolate's. Of the values themselves
-    (der=0); the nodes must differ, 4096 at most. Float64, the same bits on every device. Example:
-    barycentric_interpolate_backward([1, 1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point
-    1 the middle of both.
+    differ, and with a FloaterHormannInterpolator's wi that object's. Of the values themselves (der=0); the nodes
+    must differ, 4096 at most. Float64, the same bits on every device. Example: barycentric_interpolate_backward([1,
+    1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point 1 the middle of both.
 
     Parameters
     ----------
@@ -12550,8 +12548,8 @@ def barycentric_interpolate_backward(dy, xi, x, axis=_FD_F_interpolate_barycentr
     x : array (F64)
         The points that were asked for.
     wi : array (F64), optional
-        The nodes' weights, (n,), as barycentric_weights or floater_hormann_weights answers them, or None to make
-        the polynomial's in this call.
+        The nodes' weights, (n,), as a BarycentricInterpolator or a FloaterHormannInterpolator holds them (its wi),
+        or None to make the polynomial's in this call.
     axis : int, default=0
         The axis of yi that runs along the nodes.
     rng : int or None or estimator, default=None
@@ -12574,10 +12572,10 @@ _FD_F_interpolate_rbf_interpolator_backward = (None, 0.0, 'thin_plate_spline', N
 
 
 def rbf_interpolator_backward(dy, y, x, neighbors=_FD_F_interpolate_rbf_interpolator_backward[0], smoothing=_FD_F_interpolate_rbf_interpolator_backward[1], kernel=_FD_F_interpolate_rbf_interpolator_backward[2], epsilon=_FD_F_interpolate_rbf_interpolator_backward[3], degree=_FD_F_interpolate_rbf_interpolator_backward[4], *, smoothing_points=None, device=_FD_F_interpolate_rbf_interpolator_backward[5]):
-    """The gradient of rbf_interpolator(y, d, x, ...) in the data d, from the gradient dy of its answer: entry i is the
+    """The gradient of RBFInterpolator(y, d, ...)(x) in the data d, from the gradient dy of its answer: entry i is the
     sum over the points of dy times datum i's part in the value there. The interpolant's equations are symmetric, so
     one solve with the kernels and monomials at the points times dy answers it; with `neighbors` each point has its
-    own small system and a datum gathers what its points send. The parameters are rbf_interpolator's. Float64, the
+    own small system and a datum gathers what its points send. The parameters are RBFInterpolator's. Float64, the
     same bits on every device. Example: rbf_interpolator_backward([1], [[0], [2]], [[1]], kernel='linear') is [0.5,
     0.5]: midway between two data the value is their mean.
 
@@ -12618,8 +12616,8 @@ _FD_F_interpolate_linear_nd_weights = (False, 1.0, False, None)
 
 
 def linear_nd_weights(points, xi, rescale=_FD_F_interpolate_linear_nd_weights[0], *, simplex_tolerance=_FD_F_interpolate_linear_nd_weights[1], simplices=None, neighbors=None, gradient=_FD_F_interpolate_linear_nd_weights[2], device=_FD_F_interpolate_linear_nd_weights[3]):
-    """The simplex that each point asked for lies in and its barycentric weights there: linear_nd_interpolator's value
-    is the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with
+    """The simplex that each point asked for lies in and its barycentric weights there: LinearNDInterpolator's value is
+    the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with
     method='linear' above one. corners holds the rows of the D + 1 data points, -1 where a point lies outside the
     convex hull or has a NaN, whose weights are 0. gradient=True also answers the derivatives of the weights along
     the coordinates, constant in a simplex: those of the value are the sum of the data at the corners times them.
@@ -12634,13 +12632,14 @@ def linear_nd_weights(points, xi, rescale=_FD_F_interpolate_linear_nd_weights[0]
         The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one
         another.
     simplices : array (I64), optional
-        The triangulation that linear_nd_fit answered, or None to make it in this call.
+        The triangulation that a LinearNDInterpolator of the points holds (its simplices), or None to make it in
+        this call.
     neighbors : array (I64), optional
         The simplices beside each one, as the fit answered them.
     rescale : bool, default=False
         Divide each coordinate by its range before the triangulation.
     simplex_tolerance : float, default=1.0
-        As linear_nd_interpolator's.
+        As LinearNDInterpolator's.
     gradient : bool, default=False
         Answer the derivatives of the weights too.
     device : str or None, default=None
@@ -12849,7 +12848,8 @@ def barycentric_interpolate(xi, yi, x, axis=_FD_F_interpolate_barycentric_interp
     x : array (F64)
         Where to evaluate, any shape.
     wi : array (F64), optional
-        The nodes' weights, (n,), as barycentric_weights answers them, or None to make them in this call.
+        The nodes' weights, (n,), as a BarycentricInterpolator of these nodes holds them (its wi), or None to make
+        them in this call.
     axis : int, default=0
         The axis of the values that runs along the places.
     der : int, default=0
@@ -12907,11 +12907,11 @@ _F_interpolate_barycentric_weights = _Function('interpolate.barycentric_weights'
 _FD_F_interpolate_barycentric_weights = (None, 0, None)
 
 
-def barycentric_weights(xi, rng=_FD_F_interpolate_barycentric_weights[0], *, wi=None, yi=None, axis=_FD_F_interpolate_barycentric_weights[1], device=_FD_F_interpolate_barycentric_weights[2]):
-    """The weights of the barycentric formula for the nodes xi, what SciPy's BarycentricInterpolator makes of them
-    once: barycentric_interpolate and barycentric_derivatives take them as wi. They are determined up to one factor
-    for all, which the formula cancels. Weights given as wi are checked and answered as they are. yi, the values the
-    weights are for, takes no part in them: where it is given, it must have one value a node along axis. Example:
+def _barycentric_weights(xi, rng=_FD_F_interpolate_barycentric_weights[0], *, wi=None, yi=None, axis=_FD_F_interpolate_barycentric_weights[1], device=_FD_F_interpolate_barycentric_weights[2]):
+    """The weights of the barycentric formula for the nodes xi, what SciPy's BarycentricInterpolator makes of them once
+    and holds as wi; barycentric_interpolate takes them too. They are determined up to one factor for all, which the
+    formula cancels. Weights given as wi are checked and answered as they are. yi, the values the weights are for,
+    takes no part in them: where it is given, it must have one value a node along axis. Example:
     barycentric_weights([0, 1, 2]) is in the proportion 1 : -2 : 1.
 
     Parameters
@@ -12919,7 +12919,8 @@ def barycentric_weights(xi, rng=_FD_F_interpolate_barycentric_weights[0], *, wi=
     xi : array (F64)
         The nodes, (n,), in any order, all different.
     wi : array (F64), optional
-        The nodes' weights, (n,), as barycentric_weights answers them, or None to make them in this call.
+        The nodes' weights, (n,), as a BarycentricInterpolator of these nodes holds them (its wi), or None to make
+        them in this call.
     yi : array (F64), optional
         Values to check against the nodes, or None.
     rng : int or None or estimator, default=None
@@ -12943,7 +12944,7 @@ _F_interpolate_barycentric_derivatives = _Function('interpolate.barycentric_deri
 _FD_F_interpolate_barycentric_derivatives = (None, 0, None, None)
 
 
-def barycentric_derivatives(xi, yi, x, der=_FD_F_interpolate_barycentric_derivatives[0], axis=_FD_F_interpolate_barycentric_derivatives[1], *, wi=None, rng=_FD_F_interpolate_barycentric_derivatives[2], device=_FD_F_interpolate_barycentric_derivatives[3]):
+def _barycentric_derivatives(xi, yi, x, der=_FD_F_interpolate_barycentric_derivatives[0], axis=_FD_F_interpolate_barycentric_derivatives[1], *, wi=None, rng=_FD_F_interpolate_barycentric_derivatives[2], device=_FD_F_interpolate_barycentric_derivatives[3]):
     """The polynomial of least degree through data and its first derivatives, all orders in one call, SciPy's
     BarycentricInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as
     there are nodes. Example: barycentric_derivatives([0, 1, 2], [0, 1, 4], [3]) is [[9], [6], [2]], those of x^2.
@@ -12957,7 +12958,8 @@ def barycentric_derivatives(xi, yi, x, der=_FD_F_interpolate_barycentric_derivat
     x : array (F64)
         Where to evaluate, any shape.
     wi : array (F64), optional
-        The nodes' weights, (n,), as barycentric_weights answers them, or None to make them in this call.
+        The nodes' weights, (n,), as a BarycentricInterpolator of these nodes holds them (its wi), or None to make
+        them in this call.
     der : int or None, default=None
         How many, the value among them; None is one for each node. Those from as many as there are nodes on are
         zeros.
@@ -12982,7 +12984,7 @@ _F_interpolate_krogh_derivatives = _Function('interpolate.krogh_derivatives', {}
 _FD_F_interpolate_krogh_derivatives = (None, 0, None)
 
 
-def krogh_derivatives(xi, yi, x, der=_FD_F_interpolate_krogh_derivatives[0], axis=_FD_F_interpolate_krogh_derivatives[1], *, device=_FD_F_interpolate_krogh_derivatives[2]):
+def _krogh_derivatives(xi, yi, x, der=_FD_F_interpolate_krogh_derivatives[0], axis=_FD_F_interpolate_krogh_derivatives[1], *, device=_FD_F_interpolate_krogh_derivatives[2]):
     """The polynomial of least degree through values and derivatives, and its own first derivatives, all orders in one
     call, SciPy's KroghInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many
     as there are nodes. Nodes as krogh_interpolate takes them. Example: krogh_derivatives([0, 0, 1], [1, 0, 3], [2])
@@ -13128,10 +13130,10 @@ def griddata(points, values, xi, method=_FD_F_interpolate_griddata[0], fill_valu
     is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest',
     'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more
     dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the
-    lower row); 'linear' is linear_nd_interpolator's surface over the points' Delaunay triangulation, and in the
-    plane 'cubic' is clough_tocher_2d_interpolator's smooth one (with its tol and maxiter as they are when not
-    given); outside the points' hull they answer fill_value. rescale divides each coordinate by its range first. The
-    same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
+    lower row); 'linear' is LinearNDInterpolator's surface over the points' Delaunay triangulation, and in the plane
+    'cubic' is CloughTocher2DInterpolator's smooth one (with its tol and maxiter as they are when not given);
+    outside the points' hull they answer fill_value. rescale divides each coordinate by its range first. The same
+    bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
 
     Parameters
     ----------
@@ -13168,7 +13170,7 @@ _F_interpolate_nearest_nd_interpolator = _Function('interpolate.nearest_nd_inter
 _FD_F_interpolate_nearest_nd_interpolator = (False, None, 0.0, 2.0, _INF, 1, None)
 
 
-def nearest_nd_interpolator(x, y, xi, rescale=_FD_F_interpolate_nearest_nd_interpolator[0], *, tree_options=_FD_F_interpolate_nearest_nd_interpolator[1], eps=_FD_F_interpolate_nearest_nd_interpolator[2], p=_FD_F_interpolate_nearest_nd_interpolator[3], distance_upper_bound=_FD_F_interpolate_nearest_nd_interpolator[4], workers=_FD_F_interpolate_nearest_nd_interpolator[5], device=_FD_F_interpolate_nearest_nd_interpolator[6]):
+def _nearest_nd_interpolator(x, y, xi, rescale=_FD_F_interpolate_nearest_nd_interpolator[0], *, tree_options=_FD_F_interpolate_nearest_nd_interpolator[1], eps=_FD_F_interpolate_nearest_nd_interpolator[2], p=_FD_F_interpolate_nearest_nd_interpolator[3], distance_upper_bound=_FD_F_interpolate_nearest_nd_interpolator[4], workers=_FD_F_interpolate_nearest_nd_interpolator[5], device=_FD_F_interpolate_nearest_nd_interpolator[6]):
     """The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is
     (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU
     request; ties go to the lower row. eps, p, distance_upper_bound and workers are the options of SciPy's
@@ -13212,7 +13214,7 @@ _F_interpolate_rbf_interpolator = _Function('interpolate.rbf_interpolator', {})
 _FD_F_interpolate_rbf_interpolator = (None, 0.0, 'thin_plate_spline', None, None, False, None)
 
 
-def rbf_interpolator(y, d, x, neighbors=_FD_F_interpolate_rbf_interpolator[0], smoothing=_FD_F_interpolate_rbf_interpolator[1], kernel=_FD_F_interpolate_rbf_interpolator[2], epsilon=_FD_F_interpolate_rbf_interpolator[3], degree=_FD_F_interpolate_rbf_interpolator[4], *, smoothing_points=None, gradient=_FD_F_interpolate_rbf_interpolator[5], device=_FD_F_interpolate_rbf_interpolator[6]):
+def _rbf_interpolator(y, d, x, neighbors=_FD_F_interpolate_rbf_interpolator[0], smoothing=_FD_F_interpolate_rbf_interpolator[1], kernel=_FD_F_interpolate_rbf_interpolator[2], epsilon=_FD_F_interpolate_rbf_interpolator[3], degree=_FD_F_interpolate_rbf_interpolator[4], *, smoothing_points=None, gradient=_FD_F_interpolate_rbf_interpolator[5], device=_FD_F_interpolate_rbf_interpolator[6]):
     """Interpolate scattered data by radial basis functions, SciPy's RBFInterpolator(y, d, neighbors, smoothing,
     kernel, epsilon, degree)(x) in one call, float64: the sum over the data points of a function of the distance,
     scaled by epsilon, plus a polynomial of the given degree. kernel: 'linear' (-r), 'thin_plate_spline' (r^2 log
@@ -13264,7 +13266,7 @@ _F_interpolate_interp1d_values = _Function('interpolate.interp1d_values', {'fill
 _FD_F_interpolate_interp1d_values = ('linear', -1, True, None, (float('nan')), False, None, None)
 
 
-def interp1d_values(x, y, xnew, kind=_FD_F_interpolate_interp1d_values[0], axis=_FD_F_interpolate_interp1d_values[1], copy=_FD_F_interpolate_interp1d_values[2], bounds_error=_FD_F_interpolate_interp1d_values[3], fill_value=_FD_F_interpolate_interp1d_values[4], assume_sorted=_FD_F_interpolate_interp1d_values[5], *, fill_value_above=_FD_F_interpolate_interp1d_values[6], device=_FD_F_interpolate_interp1d_values[7]):
+def _interp1d_values(x, y, xnew, kind=_FD_F_interpolate_interp1d_values[0], axis=_FD_F_interpolate_interp1d_values[1], copy=_FD_F_interpolate_interp1d_values[2], bounds_error=_FD_F_interpolate_interp1d_values[3], fill_value=_FD_F_interpolate_interp1d_values[4], assume_sorted=_FD_F_interpolate_interp1d_values[5], *, fill_value_above=_FD_F_interpolate_interp1d_values[6], device=_FD_F_interpolate_interp1d_values[7]):
     """Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64
     (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes
     the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after),
@@ -13355,13 +13357,13 @@ _F_interpolate_cubic_spline = _Function('interpolate.cubic_spline', {})
 _FD_F_interpolate_cubic_spline = (0, 'not-a-knot', None, None)
 
 
-def cubic_spline(x, y, axis=_FD_F_interpolate_cubic_spline[0], bc_type=_FD_F_interpolate_cubic_spline[1], *, bc_type_end=_FD_F_interpolate_cubic_spline[2], bc_start=None, bc_end=None, device=_FD_F_interpolate_cubic_spline[3]):
+def _cubic_spline(x, y, axis=_FD_F_interpolate_cubic_spline[0], bc_type=_FD_F_interpolate_cubic_spline[1], *, bc_type_end=_FD_F_interpolate_cubic_spline[2], bc_start=None, bc_end=None, device=_FD_F_interpolate_cubic_spline[3]):
     """Fit the cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type): the piecewise cubic whose first and
-    second derivatives are continuous, as a piecewise polynomial (c, x) that ppoly evaluates (its
-    extrapolate='periodic' for a periodic spline). bc_type is the condition at both ends, bc_type_end the one at the
-    last when it differs: 'not-a-knot' (the first two pieces are one cubic), 'periodic' (the first and last value
-    must be equal), 'clamped' (the first derivative is given, zero unless bc_start or bc_end hold its values) or
-    'natural' (the second derivative, likewise): SciPy's pair ((1, a), (2, b)) is bc_type='clamped', bc_start=a,
+    second derivatives are continuous, as a piecewise polynomial (c, x), PPoly's (extrapolate='periodic' for a
+    periodic spline). bc_type is the condition at both ends, bc_type_end the one at the last when it differs:
+    'not-a-knot' (the first two pieces are one cubic), 'periodic' (the first and last value must be equal),
+    'clamped' (the first derivative is given, zero unless bc_start or bc_end hold its values) or 'natural' (the
+    second derivative, likewise): SciPy's pair ((1, a), (2, b)) is bc_type='clamped', bc_start=a,
     bc_type_end='natural', bc_end=b. The slopes are the solution of one tridiagonal system for all the curves of y.
     Computed in float64, the same bits on every device. Example: cubic_spline([0, 1, 2, 3], [0, 1, 8, 27]) gives the
     pieces of x^3: c[0] is [1, 1, 1].
@@ -13401,12 +13403,12 @@ _F_interpolate_pchip_interpolator = _Function('interpolate.pchip_interpolator', 
 _FD_F_interpolate_pchip_interpolator = (0, None)
 
 
-def pchip_interpolator(x, y, axis=_FD_F_interpolate_pchip_interpolator[0], *, device=_FD_F_interpolate_pchip_interpolator[1]):
+def _pchip_interpolator(x, y, axis=_FD_F_interpolate_pchip_interpolator[0], *, device=_FD_F_interpolate_pchip_interpolator[1]):
     """Fit the monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis), as a piecewise polynomial
-    (c, x) that ppoly evaluates. The slope at a place is the weighted harmonic mean of its two chords' slopes, or
-    zero where the data turn or are flat (Fritsch and Butland), and a one-sided three-point estimate kept to the
-    data's shape at the ends: where the data rise, the curve rises. Computed in float64, the same bits on every
-    device. Example: pchip_interpolator([0, 1, 2], [0, 1, 0]) has slope 0 at 1.
+    (c, x), PPoly's. The slope at a place is the weighted harmonic mean of its two chords' slopes, or zero where the
+    data turn or are flat (Fritsch and Butland), and a one-sided three-point estimate kept to the data's shape at
+    the ends: where the data rise, the curve rises. Computed in float64, the same bits on every device. Example:
+    pchip_interpolator([0, 1, 2], [0, 1, 0]) has slope 0 at 1.
 
     Parameters
     ----------
@@ -13433,13 +13435,13 @@ _F_interpolate_akima1d_interpolator = _Function('interpolate.akima1d_interpolato
 _FD_F_interpolate_akima1d_interpolator = (0, 'akima', None)
 
 
-def akima1d_interpolator(x, y, axis=_FD_F_interpolate_akima1d_interpolator[0], *, method=_FD_F_interpolate_akima1d_interpolator[1], device=_FD_F_interpolate_akima1d_interpolator[2]):
+def _akima1d_interpolator(x, y, axis=_FD_F_interpolate_akima1d_interpolator[0], *, method=_FD_F_interpolate_akima1d_interpolator[1], device=_FD_F_interpolate_akima1d_interpolator[2]):
     """Fit Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=...), as a piecewise
-    polynomial (c, x) that ppoly evaluates (SciPy's object gives no value beyond the data: ppoly's
-    extrapolate=False). The slope at a place weighs the chords' slopes before and after it by how much the slopes
-    beyond them change; method='makima' adds half their mean size to the weights, which keeps flat data flat.
-    Computed in float64, the same bits on every device. Example: akima1d_interpolator([0, 1, 2, 3], [0, 2, 4, 6])
-    gives the line of slope 2: c[2] is [2, 2, 2].
+    polynomial (c, x), PPoly's (SciPy's object gives no value beyond the data: extrapolate=False). The slope at a
+    place weighs the chords' slopes before and after it by how much the slopes beyond them change; method='makima'
+    adds half their mean size to the weights, which keeps flat data flat. Computed in float64, the same bits on
+    every device. Example: akima1d_interpolator([0, 1, 2, 3], [0, 2, 4, 6]) gives the line of slope 2: c[2] is [2,
+    2, 2].
 
     Parameters
     ----------
@@ -13468,9 +13470,9 @@ _F_interpolate_cubic_hermite_spline = _Function('interpolate.cubic_hermite_splin
 _FD_F_interpolate_cubic_hermite_spline = (0, None)
 
 
-def cubic_hermite_spline(x, y, dydx, axis=_FD_F_interpolate_cubic_hermite_spline[0], *, device=_FD_F_interpolate_cubic_hermite_spline[1]):
+def _cubic_hermite_spline(x, y, dydx, axis=_FD_F_interpolate_cubic_hermite_spline[0], *, device=_FD_F_interpolate_cubic_hermite_spline[1]):
     """The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis), as a
-    piecewise polynomial (c, x) that ppoly evaluates. Computed in float64, the same bits on every device. Example:
+    piecewise polynomial (c, x), PPoly's. Computed in float64, the same bits on every device. Example:
     cubic_hermite_spline([0, 1], [0, 1], [0, 3]) gives x^3: c is [[1], [0], [0], [0]].
 
     Parameters
@@ -13502,8 +13504,8 @@ _FD_F_interpolate_pchip_interpolate = (0, 0, None)
 
 def pchip_interpolate(xi, yi, x, der=_FD_F_interpolate_pchip_interpolate[0], axis=_FD_F_interpolate_pchip_interpolate[1], *, device=_FD_F_interpolate_pchip_interpolate[2]):
     """Evaluate the monotone piecewise cubic through data, SciPy's pchip_interpolate(xi, yi, x, der, axis): the fit of
-    pchip_interpolator and its derivative of order der at x in one call, the end pieces beyond the data. Float64,
-    the same bits on every device. Example: pchip_interpolate([0, 1, 2], [0, 1, 2], [0.5, 1.5]) gives [0.5, 1.5].
+    PchipInterpolator and its derivative of order der at x in one call, the end pieces beyond the data. Float64, the
+    same bits on every device. Example: pchip_interpolate([0, 1, 2], [0, 1, 2], [0.5, 1.5]) gives [0.5, 1.5].
 
     Parameters
     ----------
@@ -13532,7 +13534,7 @@ _F_interpolate_bpoly = _Function('interpolate.bpoly', {})
 _FD_F_interpolate_bpoly = (0, None, 0, None)
 
 
-def bpoly(c, x, xnew, nu=_FD_F_interpolate_bpoly[0], extrapolate=_FD_F_interpolate_bpoly[1], *, axis=_FD_F_interpolate_bpoly[2], device=_FD_F_interpolate_bpoly[3]):
+def _bpoly(c, x, xnew, nu=_FD_F_interpolate_bpoly[0], extrapolate=_FD_F_interpolate_bpoly[1], *, axis=_FD_F_interpolate_bpoly[2], device=_FD_F_interpolate_bpoly[3]):
     """Evaluate a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x)(xnew, nu, extrapolate) in one call,
     float64. c is (k, m, ...): between x[i] and x[i + 1] the value is the sum of c[a, i] times the a-th Bernstein
     polynomial of degree k - 1 of the point's share of the interval (at most 32 of them). nu asks for a derivative
@@ -13570,7 +13572,7 @@ _F_interpolate_ppoly_derivative = _Function('interpolate.ppoly_derivative', {})
 _FD_F_interpolate_ppoly_derivative = (1, None)
 
 
-def ppoly_derivative(c, x, nu=_FD_F_interpolate_ppoly_derivative[0], *, device=_FD_F_interpolate_ppoly_derivative[1]):
+def _ppoly_derivative(c, x, nu=_FD_F_interpolate_ppoly_derivative[0], *, device=_FD_F_interpolate_ppoly_derivative[1]):
     """The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece
     differentiated nu times, one constant piece of zeros where nothing is left. Example: ppoly_derivative([[1], [0],
     [0]], [0, 1]) has c [[2], [0]], the derivative 2 x of x^2.
@@ -13600,7 +13602,7 @@ _F_interpolate_ppoly_antiderivative = _Function('interpolate.ppoly_antiderivativ
 _FD_F_interpolate_ppoly_antiderivative = (1, None)
 
 
-def ppoly_antiderivative(c, x, nu=_FD_F_interpolate_ppoly_antiderivative[0], *, device=_FD_F_interpolate_ppoly_antiderivative[1]):
+def _ppoly_antiderivative(c, x, nu=_FD_F_interpolate_ppoly_antiderivative[0], *, device=_FD_F_interpolate_ppoly_antiderivative[1]):
     """The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at the
     first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in blocks of
     512, the same on every device. Example: ppoly_antiderivative([[2, 2]], [0, 1, 2]) has c [[2, 2], [0, 2]], the
@@ -13631,7 +13633,7 @@ _F_interpolate_ppoly_integrate = _Function('interpolate.ppoly_integrate', {})
 _FD_F_interpolate_ppoly_integrate = (None, None)
 
 
-def ppoly_integrate(c, x, a, b, extrapolate=_FD_F_interpolate_ppoly_integrate[0], *, device=_FD_F_interpolate_ppoly_integrate[1]):
+def _ppoly_integrate(c, x, a, b, extrapolate=_FD_F_interpolate_ppoly_integrate[0], *, device=_FD_F_interpolate_ppoly_integrate[1]):
     """The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate), one
     number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the
     breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example: ppoly_integrate([[1],
@@ -13665,7 +13667,7 @@ _F_interpolate_ppoly_roots = _Function('interpolate.ppoly_roots', {})
 _FD_F_interpolate_ppoly_roots = (0.0, True, None, None)
 
 
-def ppoly_roots(c, x, y=_FD_F_interpolate_ppoly_roots[0], discontinuity=_FD_F_interpolate_ppoly_roots[1], extrapolate=_FD_F_interpolate_ppoly_roots[2], *, device=_FD_F_interpolate_ppoly_roots[3]):
+def _ppoly_roots(c, x, y=_FD_F_interpolate_ppoly_roots[0], discontinuity=_FD_F_interpolate_ppoly_roots[1], extrapolate=_FD_F_interpolate_ppoly_roots[2], *, device=_FD_F_interpolate_ppoly_roots[3]):
     """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate),
     roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece).
     discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on
@@ -13703,9 +13705,9 @@ _F_interpolate_ppoly_from_bernstein_basis = _Function('interpolate.ppoly_from_be
 _FD_F_interpolate_ppoly_from_bernstein_basis = (None,)
 
 
-def ppoly_from_bernstein_basis(c, x, *, device=_FD_F_interpolate_ppoly_from_bernstein_basis[0]):
+def _ppoly_from_bernstein_basis(c, x, *, device=_FD_F_interpolate_ppoly_from_bernstein_basis[0]):
     """A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's
-    PPoly.from_bernstein_basis: the answer is what ppoly takes. At most 32 coefficients a piece. Example:
+    PPoly.from_bernstein_basis: the answer is what a PPoly holds. At most 32 coefficients a piece. Example:
     ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x.
 
     Parameters
@@ -13731,9 +13733,9 @@ _F_interpolate_bpoly_from_power_basis = _Function('interpolate.bpoly_from_power_
 _FD_F_interpolate_bpoly_from_power_basis = (None,)
 
 
-def bpoly_from_power_basis(c, x, *, device=_FD_F_interpolate_bpoly_from_power_basis[0]):
+def _bpoly_from_power_basis(c, x, *, device=_FD_F_interpolate_bpoly_from_power_basis[0]):
     """A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer
-    is what bpoly takes. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1])
+    is what a BPoly holds. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1])
     has c [[1], [2], [3]].
 
     Parameters
@@ -13759,7 +13761,7 @@ _F_interpolate_bpoly_derivative = _Function('interpolate.bpoly_derivative', {})
 _FD_F_interpolate_bpoly_derivative = (1, None)
 
 
-def bpoly_derivative(c, x, nu=_FD_F_interpolate_bpoly_derivative[0], *, device=_FD_F_interpolate_bpoly_derivative[1]):
+def _bpoly_derivative(c, x, nu=_FD_F_interpolate_bpoly_derivative[0], *, device=_FD_F_interpolate_bpoly_derivative[1]):
     """The derivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c,
     x).derivative(nu): each step the degree times the differences of the coefficients over the piece's length, one
     constant piece of zeros where nothing is left. Example: bpoly_derivative([[1], [2], [3]], [0, 1]) has c [[2],
@@ -13790,7 +13792,7 @@ _F_interpolate_bpoly_antiderivative = _Function('interpolate.bpoly_antiderivativ
 _FD_F_interpolate_bpoly_antiderivative = (1, None)
 
 
-def bpoly_antiderivative(c, x, nu=_FD_F_interpolate_bpoly_antiderivative[0], *, device=_FD_F_interpolate_bpoly_antiderivative[1]):
+def _bpoly_antiderivative(c, x, nu=_FD_F_interpolate_bpoly_antiderivative[0], *, device=_FD_F_interpolate_bpoly_antiderivative[1]):
     """The antiderivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c,
     x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times; the answer has at most 32
     coefficients a piece. Example: bpoly_antiderivative([[2, 4]], [0, 1, 2]) has c [[0, 2], [2, 6]].
@@ -13820,7 +13822,7 @@ _F_interpolate_bpoly_integrate = _Function('interpolate.bpoly_integrate', {})
 _FD_F_interpolate_bpoly_integrate = (None, None)
 
 
-def bpoly_integrate(c, x, a, b, extrapolate=_FD_F_interpolate_bpoly_integrate[0], *, device=_FD_F_interpolate_bpoly_integrate[1]):
+def _bpoly_integrate(c, x, a, b, extrapolate=_FD_F_interpolate_bpoly_integrate[0], *, device=_FD_F_interpolate_bpoly_integrate[1]):
     """The integral of a piecewise polynomial in the Bernstein basis between a and b, SciPy's BPoly(c, x).integrate(a,
     b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the
     end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example:
@@ -13853,8 +13855,8 @@ _F_interpolate_piece_coefficients = _Function('interpolate.piece_coefficients', 
 _FD_F_interpolate_piece_coefficients = (0, None)
 
 
-def piece_coefficients(c, x, axis=_FD_F_interpolate_piece_coefficients[0], *, device=_FD_F_interpolate_piece_coefficients[1]):
-    """The coefficients and breakpoints of a piecewise polynomial, checked and laid out as ppoly and bpoly take them:
+def _piece_coefficients(c, x, axis=_FD_F_interpolate_piece_coefficients[0], *, device=_FD_F_interpolate_piece_coefficients[1]):
+    """The coefficients and breakpoints of a piecewise polynomial, checked and laid out as PPoly and BPoly hold them:
     what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m
     pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2],
     [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].
@@ -13884,8 +13886,8 @@ _F_interpolate_spline_coefficients = _Function('interpolate.spline_coefficients'
 _FD_F_interpolate_spline_coefficients = (0, None)
 
 
-def spline_coefficients(t, c, k, axis=_FD_F_interpolate_spline_coefficients[0], *, device=_FD_F_interpolate_spline_coefficients[1]):
-    """The knots, coefficients and degree of a spline, checked and laid out as bspline takes them: what SciPy's
+def _spline_coefficients(t, c, k, axis=_FD_F_interpolate_spline_coefficients[0], *, device=_FD_F_interpolate_spline_coefficients[1]):
+    """The knots, coefficients and degree of a spline, checked and laid out as BSpline holds them: what SciPy's
     BSpline(t, c, k, axis=axis) does when it is made. The answer has the coefficients' own axis in front. Example:
     spline_coefficients([0, 1, 2], [[1, 2], [3, 4]], 0, axis=1) has c [[1, 3], [2, 4]].
 
@@ -13918,7 +13920,7 @@ _F_interpolate_linear_nd_interpolator = _Function('interpolate.linear_nd_interpo
 _FD_F_interpolate_linear_nd_interpolator = (_NAN, False, 1.0, None)
 
 
-def linear_nd_interpolator(points, values, xi, fill_value=_FD_F_interpolate_linear_nd_interpolator[0], rescale=_FD_F_interpolate_linear_nd_interpolator[1], *, simplex_tolerance=_FD_F_interpolate_linear_nd_interpolator[2], simplices=None, neighbors=None, device=_FD_F_interpolate_linear_nd_interpolator[3]):
+def _linear_nd_interpolator(points, values, xi, fill_value=_FD_F_interpolate_linear_nd_interpolator[0], rescale=_FD_F_interpolate_linear_nd_interpolator[1], *, simplex_tolerance=_FD_F_interpolate_linear_nd_interpolator[2], simplices=None, neighbors=None, device=_FD_F_interpolate_linear_nd_interpolator[3]):
     """The piecewise linear surface through scattered points in two to ten dimensions, SciPy's
     LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated
     (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights;
@@ -13927,9 +13929,9 @@ def linear_nd_interpolator(points, values, xi, fill_value=_FD_F_interpolate_line
     same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of
     2^48 steps over the longer range, two points on one place counting once, the lower row; the values are computed
     with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through
-    the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for
-    these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0],
-    [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
+    the data some tens of times, one thread a point. simplices and neighbors are what a LinearNDInterpolator of
+    these points holds: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0,
+    0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
 
     Parameters
     ----------
@@ -13969,16 +13971,16 @@ _F_interpolate_clough_tocher_2d_interpolator = _Function('interpolate.clough_toc
 _FD_F_interpolate_clough_tocher_2d_interpolator = (_NAN, 1e-06, 400, False, 1.0, False, None)
 
 
-def clough_tocher_2d_interpolator(points, values, xi, fill_value=_FD_F_interpolate_clough_tocher_2d_interpolator[0], tol=_FD_F_interpolate_clough_tocher_2d_interpolator[1], maxiter=_FD_F_interpolate_clough_tocher_2d_interpolator[2], rescale=_FD_F_interpolate_clough_tocher_2d_interpolator[3], *, simplex_tolerance=_FD_F_interpolate_clough_tocher_2d_interpolator[4], simplices=None, neighbors=None, gradients=None, gradient=_FD_F_interpolate_clough_tocher_2d_interpolator[5], device=_FD_F_interpolate_clough_tocher_2d_interpolator[6]):
+def _clough_tocher_2d_interpolator(points, values, xi, fill_value=_FD_F_interpolate_clough_tocher_2d_interpolator[0], tol=_FD_F_interpolate_clough_tocher_2d_interpolator[1], maxiter=_FD_F_interpolate_clough_tocher_2d_interpolator[2], rescale=_FD_F_interpolate_clough_tocher_2d_interpolator[3], *, simplex_tolerance=_FD_F_interpolate_clough_tocher_2d_interpolator[4], simplices=None, neighbors=None, gradients=None, gradient=_FD_F_interpolate_clough_tocher_2d_interpolator[5], device=_FD_F_interpolate_clough_tocher_2d_interpolator[6]):
     """The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values,
     fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on
-    each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The
-    slopes at the points are those that make the curvature along the triangulation's edges least; they solve one
-    linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a
-    polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices,
-    neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again.
-    The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2],
-    [[0.25, 0.5]]) is [1.25]: a plane is met exactly.
+    each third of each triangle of the points' Delaunay triangulation (LinearNDInterpolator's, which says how points
+    on one circle are cut). The slopes at the points are those that make the curvature along the triangulation's
+    edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points),
+    the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were
+    not enough. simplices, neighbors and gradients are what a CloughTocher2DInterpolator of these data holds: with
+    them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1,
+    0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.
 
     Parameters
     ----------
@@ -14030,12 +14032,12 @@ _F_interpolate_linear_nd_fit = _Function('interpolate.linear_nd_fit', {})
 _FD_F_interpolate_linear_nd_fit = (False, None)
 
 
-def linear_nd_fit(points, rescale=_FD_F_interpolate_linear_nd_fit[0], *, device=_FD_F_interpolate_linear_nd_fit[1]):
-    """What SciPy's LinearNDInterpolator makes of its points once, for linear_nd_interpolator to take at each call: the
-    triangles of the points' Delaunay triangulation in the plane, counterclockwise, and the triangle across the side
-    opposite each corner, -1 at the outline. In more than two dimensions nothing is kept (each point asked for finds
-    its own simplex) and both are empty; the points are checked. Example: linear_nd_fit([[0, 0], [1, 0], [0, 1]])
-    has simplices [[0, 1, 2]] and neighbors [[-1, -1, -1]].
+def _linear_nd_fit(points, rescale=_FD_F_interpolate_linear_nd_fit[0], *, device=_FD_F_interpolate_linear_nd_fit[1]):
+    """What SciPy's LinearNDInterpolator makes of its points once and uses at each call: the triangles of the points'
+    Delaunay triangulation in the plane, counterclockwise, and the triangle across the side opposite each corner, -1
+    at the outline. In more than two dimensions nothing is kept (each point asked for finds its own simplex) and
+    both are empty; the points are checked. Example: linear_nd_fit([[0, 0], [1, 0], [0, 1]]) has simplices [[0, 1,
+    2]] and neighbors [[-1, -1, -1]].
 
     Parameters
     ----------
@@ -14060,10 +14062,10 @@ _F_interpolate_clough_tocher_2d_fit = _Function('interpolate.clough_tocher_2d_fi
 _FD_F_interpolate_clough_tocher_2d_fit = (1e-06, 400, False, None)
 
 
-def clough_tocher_2d_fit(points, values, tol=_FD_F_interpolate_clough_tocher_2d_fit[0], maxiter=_FD_F_interpolate_clough_tocher_2d_fit[1], rescale=_FD_F_interpolate_clough_tocher_2d_fit[2], *, device=_FD_F_interpolate_clough_tocher_2d_fit[3]):
-    """What SciPy's CloughTocher2DInterpolator makes of its data once, for clough_tocher_2d_interpolator to take at
-    each call: linear_nd_fit's triangulation and the surface's slopes at the points. Example: for values of the
-    plane x + 2 y every row of gradients is [1, 2].
+def _clough_tocher_2d_fit(points, values, tol=_FD_F_interpolate_clough_tocher_2d_fit[0], maxiter=_FD_F_interpolate_clough_tocher_2d_fit[1], rescale=_FD_F_interpolate_clough_tocher_2d_fit[2], *, device=_FD_F_interpolate_clough_tocher_2d_fit[3]):
+    """What SciPy's CloughTocher2DInterpolator makes of its data once and uses at each call: LinearNDInterpolator's
+    triangulation and the surface's slopes at the points. Example: for values of the plane x + 2 y every row of
+    gradients is [1, 2].
 
     Parameters
     ----------
@@ -14097,7 +14099,7 @@ _F_interpolate_barycentric_add_xi = _Function('interpolate.barycentric_add_xi', 
 _FD_F_interpolate_barycentric_add_xi = (0, None)
 
 
-def barycentric_add_xi(xi, yi, xi_new, yi_new, wi, axis=_FD_F_interpolate_barycentric_add_xi[0], *, device=_FD_F_interpolate_barycentric_add_xi[1]):
+def _barycentric_add_xi(xi, yi, xi_new, yi_new, wi, axis=_FD_F_interpolate_barycentric_add_xi[0], *, device=_FD_F_interpolate_barycentric_add_xi[1]):
     """Further nodes for one polynomial, SciPy's BarycentricInterpolator.add_xi(xi, yi): the nodes, the values and the
     weights with the new ones behind the old, for barycentric_interpolate. The old nodes' weights are brought up to
     date, not made again, and may have any factor in common. The weights are those of the barycentric formula for
@@ -14117,7 +14119,7 @@ def barycentric_add_xi(xi, yi, xi_new, yi_new, wi, axis=_FD_F_interpolate_baryce
     yi_new : array (F64)
         Their values, of yi's shape with m along `axis`.
     wi : array (F64)
-        The weights of the nodes there are, (n,), as barycentric_weights answers them.
+        The weights of the nodes there are, (n,), as the BarycentricInterpolator holds them (its wi).
     axis : int, default=0
         The axis of the values that runs along the nodes.
     device : str or None, default=None
@@ -14139,7 +14141,7 @@ _F_interpolate_ppoly_extend = _Function('interpolate.ppoly_extend', {})
 _FD_F_interpolate_ppoly_extend = (None,)
 
 
-def ppoly_extend(c, x, c_new, x_new, *, device=_FD_F_interpolate_ppoly_extend[0]):
+def _ppoly_extend(c, x, c_new, x_new, *, device=_FD_F_interpolate_ppoly_extend[0]):
     """A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as
     another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right begins
     at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks. Example: the line x on
@@ -14172,11 +14174,11 @@ _F_interpolate_bpoly_extend = _Function('interpolate.bpoly_extend', {})
 _FD_F_interpolate_bpoly_extend = (None,)
 
 
-def bpoly_extend(c, x, c_new, x_new, *, device=_FD_F_interpolate_bpoly_extend[0]):
-    """ppoly_extend for a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as another one:
-    where the two have different degrees the lower one is raised, which changes no value. At most 32 coefficients a
-    piece. Example: the line from 0 to 2 on [0, 1] and the parabola of coefficients 2, 2, 4 added up to 2 have c
-    [[0, 2], [1, 2], [2, 4]].
+def _bpoly_extend(c, x, c_new, x_new, *, device=_FD_F_interpolate_bpoly_extend[0]):
+    """More pieces at one end of a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as
+    another one: where the two have different degrees the lower one is raised, which changes no value. At most 32
+    coefficients a piece. Example: the line from 0 to 2 on [0, 1] and the parabola of coefficients 2, 2, 4 added up
+    to 2 have c [[0, 2], [1, 2], [2, 4]].
 
     Parameters
     ----------
@@ -14205,7 +14207,7 @@ _F_interpolate_bpoly_from_derivatives = _Function('interpolate.bpoly_from_deriva
 _FD_F_interpolate_bpoly_from_derivatives = (None,)
 
 
-def bpoly_from_derivatives(xi, yi, orders=None, *, device=_FD_F_interpolate_bpoly_from_derivatives[0]):
+def _bpoly_from_derivatives(xi, yi, orders=None, *, device=_FD_F_interpolate_bpoly_from_derivatives[0]):
     """The piecewise polynomial in the Bernstein basis that has given values and derivatives at its breakpoints,
     SciPy's BPoly.from_derivatives(xi, yi, orders): yi has one array a breakpoint, its value, first derivative and
     so on along the first axis, as many as are known there; each piece has the least degree that meets both its
@@ -14238,7 +14240,7 @@ _F_interpolate_bspline_basis_element = _Function('interpolate.bspline_basis_elem
 _FD_F_interpolate_bspline_basis_element = (None,)
 
 
-def bspline_basis_element(t, *, device=_FD_F_interpolate_bspline_basis_element[0]):
+def _bspline_basis_element(t, *, device=_FD_F_interpolate_bspline_basis_element[0]):
     """The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is
     len(t) - 2, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the
     hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1.
@@ -14266,8 +14268,8 @@ _F_interpolate_bspline_from_power_basis = _Function('interpolate.bspline_from_po
 _FD_F_interpolate_bspline_from_power_basis = ('not-a-knot', None)
 
 
-def bspline_from_power_basis(c, x, bc_type=_FD_F_interpolate_bspline_from_power_basis[0], *, device=_FD_F_interpolate_bspline_from_power_basis[1]):
-    """A cubic spline given by its pieces (cubic_spline's c and x) as a B-spline (t, c, k), SciPy's
+def _bspline_from_power_basis(c, x, bc_type=_FD_F_interpolate_bspline_from_power_basis[0], *, device=_FD_F_interpolate_bspline_from_power_basis[1]):
+    """A cubic spline given by its pieces (a CubicSpline's c and x) as a B-spline (t, c, k), SciPy's
     BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with,
     which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one.
     NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives);
@@ -14301,7 +14303,7 @@ _F_interpolate_spline_knots = _Function('interpolate.spline_knots', {})
 _FD_F_interpolate_spline_knots = (None,)
 
 
-def spline_knots(t, k, *, device=_FD_F_interpolate_spline_knots[0]):
+def _spline_knots(t, k, *, device=_FD_F_interpolate_spline_knots[0]):
     """The knots of a spline within its interval, the two ends once each, SciPy's UnivariateSpline.get_knots(): t
     without the k knots at each end that only repeat it. Example: spline_knots([0, 0, 1, 2, 2], 1) is [0, 1, 2].
 
@@ -14326,7 +14328,7 @@ _F_interpolate_spline_coeffs = _Function('interpolate.spline_coeffs', {})
 _FD_F_interpolate_spline_coeffs = (None,)
 
 
-def spline_coeffs(t, c, k, *, device=_FD_F_interpolate_spline_coeffs[0]):
+def _spline_coeffs(t, c, k, *, device=_FD_F_interpolate_spline_coeffs[0]):
     """The coefficients that a spline's knots call for, SciPy's UnivariateSpline.get_coeffs(): c without the zeros that
     FITPACK's functions put behind them. Example: spline_coeffs([0, 0, 1, 1], [0, 1, 0, 0], 1) is [0, 1].
 
@@ -14353,7 +14355,7 @@ _F_interpolate_spline_residual = _Function('interpolate.spline_residual', {})
 _FD_F_interpolate_spline_residual = (None,)
 
 
-def spline_residual(x, y, t, c, k, w=None, *, device=_FD_F_interpolate_spline_residual[0]):
+def _spline_residual(x, y, t, c, k, w=None, *, device=_FD_F_interpolate_spline_residual[0]):
     """How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's
     UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. Example: for the
     line x and the data 0, 3 at 0 and 1, spline_residual([0, 1], [0, 3], [0, 0, 1, 1], [0, 1], 1) is 4.
@@ -14387,7 +14389,7 @@ _F_interpolate_floater_hormann_weights = _Function('interpolate.floater_hormann_
 _FD_F_interpolate_floater_hormann_weights = (3, None)
 
 
-def floater_hormann_weights(points, d=_FD_F_interpolate_floater_hormann_weights[0], *, device=_FD_F_interpolate_floater_hormann_weights[1]):
+def _floater_hormann_weights(points, d=_FD_F_interpolate_floater_hormann_weights[0], *, device=_FD_F_interpolate_floater_hormann_weights[1]):
     """The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's
     FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1
     neighbours, without a pole on the real line. Each is a sum of 1 over the product of d distances between points,
@@ -14416,8 +14418,8 @@ _F_interpolate_floater_hormann_interpolate = _Function('interpolate.floater_horm
 _FD_F_interpolate_floater_hormann_interpolate = (0, None)
 
 
-def floater_hormann_interpolate(points, values, x, axis=_FD_F_interpolate_floater_hormann_interpolate[0], *, wi, device=_FD_F_interpolate_floater_hormann_interpolate[1]):
-    """Evaluate Floater and Hormann's rational interpolant with the weights of floater_hormann_weights, as SciPy's
+def _floater_hormann_interpolate(points, values, x, axis=_FD_F_interpolate_floater_hormann_interpolate[0], *, wi, device=_FD_F_interpolate_floater_hormann_interpolate[1]):
+    """Evaluate Floater and Hormann's rational interpolant with the weights that it holds, as SciPy's
     FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most. float64,
     the same bits on every device. Example: with d=1 the data [0, 2, 4] at [0, 1, 2] give 3 at 1.5, for a straight
     line is met exactly.
@@ -14431,7 +14433,7 @@ def floater_hormann_interpolate(points, values, x, axis=_FD_F_interpolate_floate
     x : array (F64)
         Where to evaluate, any shape.
     wi : array (F64)
-        The points' weights, (n,), as floater_hormann_weights answers them.
+        The points' weights, (n,), as a FloaterHormannInterpolator of these points holds them (its wi).
     axis : int, default=0
         The axis of values along the points.
     device : str or None, default=None
@@ -14502,7 +14504,7 @@ _F_interpolate_rbf = _Function('interpolate.rbf', {}, lists={'args': 'list', 'xi
 _FD_F_interpolate_rbf = ('multiquadric', None, 0.0, 'euclidean', '1-D', None)
 
 
-def rbf(args, xi, function=_FD_F_interpolate_rbf[0], epsilon=_FD_F_interpolate_rbf[1], smooth=_FD_F_interpolate_rbf[2], norm=_FD_F_interpolate_rbf[3], mode=_FD_F_interpolate_rbf[4], *, device=_FD_F_interpolate_rbf[5]):
+def _rbf(args, xi, function=_FD_F_interpolate_rbf[0], epsilon=_FD_F_interpolate_rbf[1], smooth=_FD_F_interpolate_rbf[2], norm=_FD_F_interpolate_rbf[3], mode=_FD_F_interpolate_rbf[4], *, device=_FD_F_interpolate_rbf[5]):
     """Interpolate scattered data by radial basis functions without a polynomial, what SciPy's older Rbf(*args,
     function=, epsilon=, smooth=, norm=, mode=)(*xi) computes: the sum over the nodes of a function of the distance
     to each. args holds the nodes' coordinates, one array each, then the values; xi the coordinates asked for.
@@ -14512,7 +14514,7 @@ def rbf(args, xi, function=_FD_F_interpolate_rbf[0], epsilon=_FD_F_interpolate_r
     'seuclidean' and 'mahalanobis' take the variances of the nodes, as SciPy does for the system, for the values too
     (where SciPy takes the points asked for into account), and 'russellrao', under which a point can be away from
     itself, counts that in the system as in the values (SciPy only in the values). A callable function or norm is
-    not served. rbf_interpolator is the one for new code. float64, the same bits on every device. Example: the nodes
+    not served. RBFInterpolator is the one for new code. float64, the same bits on every device. Example: the nodes
     0 and 1 with values 0 and 1 give 0.25 at 0.25 with function='linear'.
 
     Parameters
@@ -14549,11 +14551,11 @@ _F_interpolate_ppoly_from_spline = _Function('interpolate.ppoly_from_spline', {}
 _FD_F_interpolate_ppoly_from_spline = (None,)
 
 
-def ppoly_from_spline(tck, *, device=_FD_F_interpolate_ppoly_from_spline[0]):
-    """A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one
-    piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives
-    at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line
-    through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].
+def _ppoly_from_spline(tck, *, device=_FD_F_interpolate_ppoly_from_spline[0]):
+    """A spline (t, c, k) as the piecewise polynomial PPoly(c, x), SciPy's PPoly.from_spline(tck): one piece for each
+    interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end
+    over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0)
+    and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].
 
     Parameters
     ----------
@@ -14581,7 +14583,7 @@ _F_interpolate_bspline = _Function('interpolate.bspline', {})
 _FD_F_interpolate_bspline = (0, None, 0, None)
 
 
-def bspline(t, c, k, x, nu=_FD_F_interpolate_bspline[0], extrapolate=_FD_F_interpolate_bspline[1], *, axis=_FD_F_interpolate_bspline[2], device=_FD_F_interpolate_bspline[3]):
+def _bspline(t, c, k, x, nu=_FD_F_interpolate_bspline[0], extrapolate=_FD_F_interpolate_bspline[1], *, axis=_FD_F_interpolate_bspline[2], device=_FD_F_interpolate_bspline[3]):
     """Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times
     the j-th B-spline of degree k over the knots t, or its derivative of order nu. extrapolate=True goes on with the
     end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on
@@ -14876,7 +14878,7 @@ _F_interpolate_bspline_design_matrix = _Function('interpolate.bspline_design_mat
 _FD_F_interpolate_bspline_design_matrix = (False, None)
 
 
-def bspline_design_matrix(x, t, k, extrapolate=_FD_F_interpolate_bspline_design_matrix[0], *, device=_FD_F_interpolate_bspline_design_matrix[1]):
+def _bspline_design_matrix(x, t, k, extrapolate=_FD_F_interpolate_bspline_design_matrix[0], *, device=_FD_F_interpolate_bspline_design_matrix[1]):
     """The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the
     j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1
     stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate is True
@@ -14922,10 +14924,10 @@ def make_interp_spline(x, y, k=_FD_F_interpolate_make_interp_spline[0], t=None, 
     the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site,
     with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of
     (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at
-    the two ends (the first and last value of y must agree, and t is chosen); evaluate it with bspline(...,
-    extrapolate='periodic'). The collocation equations are solved by banded LU, float64, the same bits on every
-    device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4,
-    9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3].
+    the two ends (the first and last value of y must agree, and t is chosen); the spline it answers repeats beyond
+    them where extrapolate is 'periodic'. The collocation equations are solved by banded LU, float64, the same bits
+    on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0,
+    1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3].
 
     Parameters
     ----------
@@ -15123,7 +15125,7 @@ _F_interpolate_univariate_spline_fit = _Function('interpolate.univariate_spline_
 _FD_F_interpolate_univariate_spline_fit = (None, None, 3, None, False, 0, None)
 
 
-def univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolate_univariate_spline_fit[2], s=_FD_F_interpolate_univariate_spline_fit[3], *, check_finite=_FD_F_interpolate_univariate_spline_fit[4], task=_FD_F_interpolate_univariate_spline_fit[5], t=None, c=None, device=_FD_F_interpolate_univariate_spline_fit[6]):
+def _univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolate_univariate_spline_fit[2], s=_FD_F_interpolate_univariate_spline_fit[3], *, check_finite=_FD_F_interpolate_univariate_spline_fit[4], task=_FD_F_interpolate_univariate_spline_fit[5], t=None, c=None, device=_FD_F_interpolate_univariate_spline_fit[6]):
     """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c
     and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken
     as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule
@@ -15176,7 +15178,7 @@ _F_interpolate_interpolated_univariate_spline_fit = _Function('interpolate.inter
 _FD_F_interpolate_interpolated_univariate_spline_fit = (None, None, 3, False, None)
 
 
-def interpolated_univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolate_interpolated_univariate_spline_fit[2], *, check_finite=_FD_F_interpolate_interpolated_univariate_spline_fit[3], device=_FD_F_interpolate_interpolated_univariate_spline_fit[4]):
+def _interpolated_univariate_spline_fit(x, y, w=None, bbox=(), k=_FD_F_interpolate_interpolated_univariate_spline_fit[2], *, check_finite=_FD_F_interpolate_interpolated_univariate_spline_fit[3], device=_FD_F_interpolate_interpolated_univariate_spline_fit[4]):
     """The spline of degree k (1 to 5) through one curve's data, what SciPy's InterpolatedUnivariateSpline(x, y, bbox,
     k) makes of them: t, c and k for splev, splrep's fit with s=0. The weights play no part in a spline that meets
     every datum. Example: interpolated_univariate_spline_fit([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
@@ -15218,7 +15220,7 @@ _F_interpolate_lsq_univariate_spline_fit = _Function('interpolate.lsq_univariate
 _FD_F_interpolate_lsq_univariate_spline_fit = (None, None, 3, False, None)
 
 
-def lsq_univariate_spline_fit(x, y, t, w=None, bbox=(), k=_FD_F_interpolate_lsq_univariate_spline_fit[2], *, check_finite=_FD_F_interpolate_lsq_univariate_spline_fit[3], device=_FD_F_interpolate_lsq_univariate_spline_fit[4]):
+def _lsq_univariate_spline_fit(x, y, t, w=None, bbox=(), k=_FD_F_interpolate_lsq_univariate_spline_fit[2], *, check_finite=_FD_F_interpolate_lsq_univariate_spline_fit[3], device=_FD_F_interpolate_lsq_univariate_spline_fit[4]):
     """The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's
     LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted
     sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that
@@ -15392,7 +15394,7 @@ _F_interpolate_smooth_bivariate_spline_fit = _Function('interpolate.smooth_bivar
 _FD_F_interpolate_smooth_bivariate_spline_fit = (3, 3, None, 1e-16, None)
 
 
-def smooth_bivariate_spline_fit(x, y, z, w=None, bbox=None, kx=_FD_F_interpolate_smooth_bivariate_spline_fit[0], ky=_FD_F_interpolate_smooth_bivariate_spline_fit[1], s=_FD_F_interpolate_smooth_bivariate_spline_fit[2], eps=_FD_F_interpolate_smooth_bivariate_spline_fit[3], *, device=_FD_F_interpolate_smooth_bivariate_spline_fit[4]):
+def _smooth_bivariate_spline_fit(x, y, z, w=None, bbox=None, kx=_FD_F_interpolate_smooth_bivariate_spline_fit[0], ky=_FD_F_interpolate_smooth_bivariate_spline_fit[1], s=_FD_F_interpolate_smooth_bivariate_spline_fit[2], eps=_FD_F_interpolate_smooth_bivariate_spline_fit[3], *, device=_FD_F_interpolate_smooth_bivariate_spline_fit[4]):
     """What SciPy's SmoothBivariateSpline(x, y, z, w, bbox, kx, ky, s, eps) makes of scattered points once: the
     smoothing surface of bisplrep (its text states the rule of the knots) with s by default the number of points,
     right where 1 / w is the standard deviation of the data. Each axis has at most kx + 1 + sqrt(m / 2) knots, the
@@ -15445,7 +15447,7 @@ _F_interpolate_lsq_bivariate_spline_fit = _Function('interpolate.lsq_bivariate_s
 _FD_F_interpolate_lsq_bivariate_spline_fit = (3, 3, 1e-16, None)
 
 
-def lsq_bivariate_spline_fit(x, y, z, tx, ty, w=None, bbox=None, kx=_FD_F_interpolate_lsq_bivariate_spline_fit[0], ky=_FD_F_interpolate_lsq_bivariate_spline_fit[1], eps=_FD_F_interpolate_lsq_bivariate_spline_fit[2], *, device=_FD_F_interpolate_lsq_bivariate_spline_fit[3]):
+def _lsq_bivariate_spline_fit(x, y, z, tx, ty, w=None, bbox=None, kx=_FD_F_interpolate_lsq_bivariate_spline_fit[0], ky=_FD_F_interpolate_lsq_bivariate_spline_fit[1], eps=_FD_F_interpolate_lsq_bivariate_spline_fit[2], *, device=_FD_F_interpolate_lsq_bivariate_spline_fit[3]):
     """What SciPy's LSQBivariateSpline(x, y, z, tx, ty, w, bbox, kx, ky, eps) makes of scattered points once: the
     least-squares surface on the interior knots tx and ty. The rectangle is by default the data's; where a knot
     stands at its edge or beyond, that end is a mean knot gap further out, as SciPy's. Where the points do not
@@ -15500,7 +15502,7 @@ _F_interpolate_rect_bivariate_spline_fit = _Function('interpolate.rect_bivariate
 _FD_F_interpolate_rect_bivariate_spline_fit = (3, 3, 0.0, 20, None)
 
 
-def rect_bivariate_spline_fit(x, y, z, bbox=None, kx=_FD_F_interpolate_rect_bivariate_spline_fit[0], ky=_FD_F_interpolate_rect_bivariate_spline_fit[1], s=_FD_F_interpolate_rect_bivariate_spline_fit[2], maxit=_FD_F_interpolate_rect_bivariate_spline_fit[3], *, device=_FD_F_interpolate_rect_bivariate_spline_fit[4]):
+def _rect_bivariate_spline_fit(x, y, z, bbox=None, kx=_FD_F_interpolate_rect_bivariate_spline_fit[0], ky=_FD_F_interpolate_rect_bivariate_spline_fit[1], s=_FD_F_interpolate_rect_bivariate_spline_fit[2], maxit=_FD_F_interpolate_rect_bivariate_spline_fit[3], *, device=_FD_F_interpolate_rect_bivariate_spline_fit[4]):
     """What SciPy's RectBivariateSpline(x, y, z, bbox, kx, ky, s, maxit) makes of a grid's data once: the tensor
     product of splines through z (len(x), len(y)), or (s above 0) one that smooths them. s=0: the spline through
     every column of z along x, then through every row of those coefficients along y, with SciPy's not-a-knot choice
@@ -15555,7 +15557,7 @@ _F_interpolate_bivariate_spline_evaluate = _Function('interpolate.bivariate_spli
 _FD_F_interpolate_bivariate_spline_evaluate = (0, 0, True, None)
 
 
-def bivariate_spline_evaluate(xi, yi, tx, ty, c, kx, ky, dx=_FD_F_interpolate_bivariate_spline_evaluate[0], dy=_FD_F_interpolate_bivariate_spline_evaluate[1], grid=_FD_F_interpolate_bivariate_spline_evaluate[2], *, device=_FD_F_interpolate_bivariate_spline_evaluate[3]):
+def _bivariate_spline_evaluate(xi, yi, tx, ty, c, kx, ky, dx=_FD_F_interpolate_bivariate_spline_evaluate[0], dy=_FD_F_interpolate_bivariate_spline_evaluate[1], grid=_FD_F_interpolate_bivariate_spline_evaluate[2], *, device=_FD_F_interpolate_bivariate_spline_evaluate[3]):
     """The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx,
     dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi));
     without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle
@@ -15601,7 +15603,7 @@ _F_interpolate_bivariate_spline_derivative = _Function('interpolate.bivariate_sp
 _FD_F_interpolate_bivariate_spline_derivative = (None,)
 
 
-def bivariate_spline_derivative(tx, ty, c, kx, ky, dx, dy, *, device=_FD_F_interpolate_bivariate_spline_derivative[0]):
+def _bivariate_spline_derivative(tx, ty, c, kx, ky, dx, dy, *, device=_FD_F_interpolate_bivariate_spline_derivative[0]):
     """The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its
     knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. Example: for the
     bicubic x^2 on the unit square dx=1 is 2 x, of degrees 2 and 3.
@@ -15645,7 +15647,7 @@ _F_interpolate_bivariate_spline_integral = _Function('interpolate.bivariate_spli
 _FD_F_interpolate_bivariate_spline_integral = (None,)
 
 
-def bivariate_spline_integral(xa, xb, ya, yb, tx, ty, c, kx, ky, *, device=_FD_F_interpolate_bivariate_spline_integral[0]):
+def _bivariate_spline_integral(xa, xb, ya, yb, tx, ty, c, kx, ky, *, device=_FD_F_interpolate_bivariate_spline_integral[0]):
     """The integral of a surface over the area from xa to xb and from ya to yb, SciPy's BivariateSpline.integral(xa,
     xb, ya, yb); outside the surface's rectangle nothing is counted. Example: x + 2 y over the unit square is 1.5.
 
@@ -15684,7 +15686,7 @@ _F_interpolate_bivariate_spline_residual = _Function('interpolate.bivariate_spli
 _FD_F_interpolate_bivariate_spline_residual = (None,)
 
 
-def bivariate_spline_residual(tx, ty, c, kx, ky, x=None, y=None, z=None, w=None, *, device=_FD_F_interpolate_bivariate_spline_residual[0]):
+def _bivariate_spline_residual(tx, ty, c, kx, ky, x=None, y=None, z=None, w=None, *, device=_FD_F_interpolate_bivariate_spline_residual[0]):
     """The weighted sum of the squared distances of data from a surface, the sum of (w (z - s(x, y)))^2, SciPy's
     BivariateSpline.get_residual(): of points, or, for a z of two dimensions, of the grid of x and y. A surface made
     of knots and coefficients (a derivative too) has no data, and AttributeError says so. Example: for the surface x
@@ -15725,7 +15727,7 @@ _F_interpolate_bivariate_spline_knots = _Function('interpolate.bivariate_spline_
 _FD_F_interpolate_bivariate_spline_knots = (None,)
 
 
-def bivariate_spline_knots(tx, ty, *, device=_FD_F_interpolate_bivariate_spline_knots[0]):
+def _bivariate_spline_knots(tx, ty, *, device=_FD_F_interpolate_bivariate_spline_knots[0]):
     """The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(). Example: of the
     surface through the corners of the unit square, [0, 0, 1, 1] twice.
 
@@ -15752,7 +15754,7 @@ _F_interpolate_bivariate_spline_coeffs = _Function('interpolate.bivariate_spline
 _FD_F_interpolate_bivariate_spline_coeffs = (None,)
 
 
-def bivariate_spline_coeffs(tx, ty, c, kx, ky, *, device=_FD_F_interpolate_bivariate_spline_coeffs[0]):
+def _bivariate_spline_coeffs(tx, ty, c, kx, ky, *, device=_FD_F_interpolate_bivariate_spline_coeffs[0]):
     """The coefficients of a surface, one behind the other, checked against its knots, SciPy's
     BivariateSpline.get_coeffs(). Example: of x + 2 y on the unit square, 0, 2, 1, 3.
 
@@ -15783,7 +15785,7 @@ _F_interpolate_smooth_sphere_bivariate_spline_fit = _Function('interpolate.smoot
 _FD_F_interpolate_smooth_sphere_bivariate_spline_fit = (0.0, 1e-16, None)
 
 
-def smooth_sphere_bivariate_spline_fit(theta, phi, r, w=None, s=_FD_F_interpolate_smooth_sphere_bivariate_spline_fit[0], eps=_FD_F_interpolate_smooth_sphere_bivariate_spline_fit[1], *, device=_FD_F_interpolate_smooth_sphere_bivariate_spline_fit[2]):
+def _smooth_sphere_bivariate_spline_fit(theta, phi, r, w=None, s=_FD_F_interpolate_smooth_sphere_bivariate_spline_fit[0], eps=_FD_F_interpolate_smooth_sphere_bivariate_spline_fit[1], *, device=_FD_F_interpolate_smooth_sphere_bivariate_spline_fit[2]):
     """What SciPy's SmoothSphereBivariateSpline(theta, phi, r, w, s, eps) makes of points on a sphere once: a bicubic
     function of the angle from the pole (theta, 0 to pi) and the longitude (phi, 0 to 2 pi) that goes once around,
     has one value and one gradient at each pole, and leaves a weighted sum of squared distances of s within a
@@ -15831,7 +15833,7 @@ _F_interpolate_lsq_sphere_bivariate_spline_fit = _Function('interpolate.lsq_sphe
 _FD_F_interpolate_lsq_sphere_bivariate_spline_fit = (1e-16, None)
 
 
-def lsq_sphere_bivariate_spline_fit(theta, phi, r, tt, tp, w=None, eps=_FD_F_interpolate_lsq_sphere_bivariate_spline_fit[0], *, device=_FD_F_interpolate_lsq_sphere_bivariate_spline_fit[1]):
+def _lsq_sphere_bivariate_spline_fit(theta, phi, r, tt, tp, w=None, eps=_FD_F_interpolate_lsq_sphere_bivariate_spline_fit[0], *, device=_FD_F_interpolate_lsq_sphere_bivariate_spline_fit[1]):
     """What SciPy's LSQSphereBivariateSpline(theta, phi, r, tt, tp, w, eps) makes of points on a sphere once: the
     least-squares bicubic function on the interior knots tt (between 0 and pi) and tp (between 0 and 2 pi, one at
     least), going once around, with one value and one gradient at each pole. Where the points do not determine a
@@ -15879,7 +15881,7 @@ _F_interpolate_rect_sphere_bivariate_spline_fit = _Function('interpolate.rect_sp
 _FD_F_interpolate_rect_sphere_bivariate_spline_fit = (0.0, None)
 
 
-def rect_sphere_bivariate_spline_fit(u, v, r, s=_FD_F_interpolate_rect_sphere_bivariate_spline_fit[0], pole_continuity=None, pole_values=None, pole_exact=None, pole_flat=None, *, device=_FD_F_interpolate_rect_sphere_bivariate_spline_fit[1]):
+def _rect_sphere_bivariate_spline_fit(u, v, r, s=_FD_F_interpolate_rect_sphere_bivariate_spline_fit[0], pole_continuity=None, pole_values=None, pole_exact=None, pole_flat=None, *, device=_FD_F_interpolate_rect_sphere_bivariate_spline_fit[1]):
     """What SciPy's RectSphereBivariateSpline(u, v, r, s, pole_continuity, pole_values, pole_exact, pole_flat) makes of
     a grid's data on a sphere once: u the angles from the pole, inside (0, pi), v the longitudes, from v[0] in [-pi,
     pi) to less than v[0] + 2 pi, r (len(u), len(v)). The bicubic function goes once around and has one value at
@@ -15937,9 +15939,9 @@ _F_interpolate_sphere_bivariate_spline_evaluate = _Function('interpolate.sphere_
 _FD_F_interpolate_sphere_bivariate_spline_evaluate = (0, 0, True, None)
 
 
-def sphere_bivariate_spline_evaluate(thetai, phii, tx, ty, c, kx, ky, dtheta=_FD_F_interpolate_sphere_bivariate_spline_evaluate[0], dphi=_FD_F_interpolate_sphere_bivariate_spline_evaluate[1], grid=_FD_F_interpolate_sphere_bivariate_spline_evaluate[2], *, device=_FD_F_interpolate_sphere_bivariate_spline_evaluate[3]):
+def _sphere_bivariate_spline_evaluate(thetai, phii, tx, ty, c, kx, ky, dtheta=_FD_F_interpolate_sphere_bivariate_spline_evaluate[0], dphi=_FD_F_interpolate_sphere_bivariate_spline_evaluate[1], grid=_FD_F_interpolate_sphere_bivariate_spline_evaluate[2], *, device=_FD_F_interpolate_sphere_bivariate_spline_evaluate[3]):
     """The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three
-    spherical classes compute when called with (theta, phi, dtheta, dphi, grid): bivariate_spline_evaluate with
+    spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with
     ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. Example: a
     constant 2 is 2 everywhere.
 
@@ -15982,7 +15984,7 @@ _F_interpolate_sphere_bivariate_spline_residual = _Function('interpolate.sphere_
 _FD_F_interpolate_sphere_bivariate_spline_residual = (None,)
 
 
-def sphere_bivariate_spline_residual(tx, ty, c, kx, ky, theta=None, phi=None, r=None, w=None, *, device=_FD_F_interpolate_sphere_bivariate_spline_residual[0]):
+def _sphere_bivariate_spline_residual(tx, ty, c, kx, ky, theta=None, phi=None, r=None, w=None, *, device=_FD_F_interpolate_sphere_bivariate_spline_residual[0]):
     """The weighted sum of the squared distances of data on a sphere from a function there, get_residual() of SciPy's
     spherical classes: of points, or, for an r of two dimensions, of the grid of theta and phi. (SciPy's
     RectSphereBivariateSpline adds the poles' own.) Example: for the constant 2 and the data 1 and 4 it is 5.
@@ -16022,9 +16024,9 @@ _F_interpolate_ndbspline_fit = _Function('interpolate.ndbspline_fit', {}, lists=
 _FD_F_interpolate_ndbspline_fit = (None,)
 
 
-def ndbspline_fit(t, c, k, *, device=_FD_F_interpolate_ndbspline_fit[0]):
+def _ndbspline_fit(t, c, k, *, device=_FD_F_interpolate_ndbspline_fit[0]):
     """The knots, coefficients and degrees of a tensor-product spline in several dimensions, checked and laid out as
-    ndbspline takes them: what SciPy's NdBSpline(t, c, k) does when it is made. The answer's t is one array with a
+    NdBSpline holds them: what SciPy's NdBSpline(t, c, k) does when it is made. The answer's t is one array with a
     row an axis, the shorter ones filled up with NaN; k has a degree an axis. At most 7 axes.
 
     Parameters
@@ -16055,7 +16057,7 @@ _F_interpolate_ndbspline = _Function('interpolate.ndbspline', {}, lists={'t': 'o
 _FD_F_interpolate_ndbspline = (None, None)
 
 
-def ndbspline(t, c, k, *xi, nu=None, extrapolate=_FD_F_interpolate_ndbspline[0], device=_FD_F_interpolate_ndbspline[1]):
+def _ndbspline(t, c, k, *xi, nu=None, extrapolate=_FD_F_interpolate_ndbspline[0], device=_FD_F_interpolate_ndbspline[1]):
     """Evaluate a tensor-product spline in several dimensions, or a partial derivative of it, SciPy's NdBSpline(t, c,
     k)(xi, nu=, extrapolate=) in one call: the sum of c[i1, ..., iD] B(x1; i1, t1) ... B(xD; iD, tD), nu the order
     of the derivative along each axis. A point outside an axis's [t[k], t[n]] goes on with the end pieces, or with
@@ -16093,7 +16095,7 @@ _F_interpolate_ndbspline_derivative = _Function('interpolate.ndbspline_derivativ
 _FD_F_interpolate_ndbspline_derivative = (None,)
 
 
-def ndbspline_derivative(t, c, k, nu, *, device=_FD_F_interpolate_ndbspline_derivative[0]):
+def _ndbspline_derivative(t, c, k, nu, *, device=_FD_F_interpolate_ndbspline_derivative[0]):
     """The partial derivative of a tensor-product spline as another one, SciPy's NdBSpline.derivative(nu): along each
     axis the coefficients' differences as splder takes them. An axis differentiated more often than its degree makes
     the spline 0, of degree 0 on that axis's knots. Example: of x + 2 y on the unit square nu = (0, 1) is the
@@ -16129,7 +16131,7 @@ _F_interpolate_ndbspline_design_matrix = _Function('interpolate.ndbspline_design
 _FD_F_interpolate_ndbspline_design_matrix = (True, None)
 
 
-def ndbspline_design_matrix(xvals, t, k, extrapolate=_FD_F_interpolate_ndbspline_design_matrix[0], *, device=_FD_F_interpolate_ndbspline_design_matrix[1]):
+def _ndbspline_design_matrix(xvals, t, k, extrapolate=_FD_F_interpolate_ndbspline_design_matrix[0], *, device=_FD_F_interpolate_ndbspline_design_matrix[1]):
     """The matrix of the products of B-splines at points, SciPy's NdBSpline.design_matrix(xvals, t, k, extrapolate), as
     the data, indices and indptr of a CSR matrix with a row a point, and its shape: the column of B(x1; i1) ...
     B(xD; iD) is the place of (i1, ..., iD) in row-major order. ValueError for a point outside the knots with
@@ -16168,8 +16170,8 @@ _F_interpolate_ndppoly_fit = _Function('interpolate.ndppoly_fit', {}, lists={'x'
 _FD_F_interpolate_ndppoly_fit = (None,)
 
 
-def ndppoly_fit(c, *x, device=_FD_F_interpolate_ndppoly_fit[0]):
-    """The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes
+def _ndppoly_fit(c, *x, device=_FD_F_interpolate_ndppoly_fit[0]):
+    """The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as NdPPoly holds
     them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the
     shorter ones filled up with NaN. At most 7 axes.
 
@@ -16198,7 +16200,7 @@ _F_interpolate_ndppoly = _Function('interpolate.ndppoly', {}, lists={'x': 'or_ar
 _FD_F_interpolate_ndppoly = (None, None)
 
 
-def ndppoly(c, x, xnew, nu=None, extrapolate=_FD_F_interpolate_ndppoly[0], *, device=_FD_F_interpolate_ndppoly[1]):
+def _ndppoly(c, x, xnew, nu=None, extrapolate=_FD_F_interpolate_ndppoly[0], *, device=_FD_F_interpolate_ndppoly[1]):
     """Evaluate a piecewise tensor-product polynomial, or a partial derivative of it, SciPy's NdPPoly(c, x)(xnew, nu,
     extrapolate) in one call. In the piece that holds the point the value is the sum of c[j1, ..., i1, ...] times
     the products of (x - x[i])^(k - 1 - j) of the axes. A piece is half open, the last one closed; beyond the
@@ -16235,7 +16237,7 @@ _F_interpolate_ndppoly_derivative = _Function('interpolate.ndppoly_derivative', 
 _FD_F_interpolate_ndppoly_derivative = (None,)
 
 
-def ndppoly_derivative(c, x, nu, *, device=_FD_F_interpolate_ndppoly_derivative[0]):
+def _ndppoly_derivative(c, x, nu, *, device=_FD_F_interpolate_ndppoly_derivative[0]):
     """The partial derivative of a piecewise tensor-product polynomial as another one, SciPy's NdPPoly.derivative(nu);
     a negative order is an antiderivative. Example: of x y on [0, 1] x [0, 1] nu = (1, 0) is y.
 
@@ -16265,7 +16267,7 @@ _F_interpolate_ndppoly_antiderivative = _Function('interpolate.ndppoly_antideriv
 _FD_F_interpolate_ndppoly_antiderivative = (None,)
 
 
-def ndppoly_antiderivative(c, x, nu, *, device=_FD_F_interpolate_ndppoly_antiderivative[0]):
+def _ndppoly_antiderivative(c, x, nu, *, device=_FD_F_interpolate_ndppoly_antiderivative[0]):
     """The antiderivative of a piecewise tensor-product polynomial as another one, SciPy's NdPPoly.antiderivative(nu):
     along each axis taken nu times, continuous and zero at the first breakpoint; a negative order is a derivative.
     Example: of the constant 1 on [0, 1] x [0, 1] nu = (1, 0) is x.
@@ -16296,7 +16298,7 @@ _F_interpolate_ndppoly_integrate = _Function('interpolate.ndppoly_integrate', {}
 _FD_F_interpolate_ndppoly_integrate = (None, None)
 
 
-def ndppoly_integrate(c, x, ranges, extrapolate=_FD_F_interpolate_ndppoly_integrate[0], *, device=_FD_F_interpolate_ndppoly_integrate[1]):
+def _ndppoly_integrate(c, x, ranges, extrapolate=_FD_F_interpolate_ndppoly_integrate[0], *, device=_FD_F_interpolate_ndppoly_integrate[1]):
     """The integral of a piecewise tensor-product polynomial over a box, SciPy's NdPPoly.integrate(ranges,
     extrapolate): ranges has a row (a, b) an axis. An end beyond the breakpoints goes on with the end pieces, or
     with extrapolate=False the integral is NaN. Example: x y + 2 over the unit square is 2.25.
@@ -16327,7 +16329,7 @@ _F_interpolate_ndppoly_integrate_1d = _Function('interpolate.ndppoly_integrate_1
 _FD_F_interpolate_ndppoly_integrate_1d = (None, None)
 
 
-def ndppoly_integrate_1d(c, x, a, b, axis, extrapolate=_FD_F_interpolate_ndppoly_integrate_1d[0], *, device=_FD_F_interpolate_ndppoly_integrate_1d[1]):
+def _ndppoly_integrate_1d(c, x, a, b, axis, extrapolate=_FD_F_interpolate_ndppoly_integrate_1d[0], *, device=_FD_F_interpolate_ndppoly_integrate_1d[1]):
     """The integral of a piecewise tensor-product polynomial along one axis, from a to b, as the polynomial of the axes
     left, SciPy's NdPPoly.integrate_1d(a, b, axis, extrapolate). Of one axis c is the integral itself and x is
     empty. Example: x y + 2 along the first axis from 0 to 1 is y / 2 + 2.
@@ -26718,7 +26720,7 @@ _F_metrics_dist_to_rdist = _Function('metrics.dist_to_rdist', {})
 _FD_F_metrics_dist_to_rdist = ('euclidean', None, None)
 
 
-def dist_to_rdist(dist, metric=_FD_F_metrics_dist_to_rdist[0], *, p=_FD_F_metrics_dist_to_rdist[1], device=_FD_F_metrics_dist_to_rdist[2]):
+def _dist_to_rdist(dist, metric=_FD_F_metrics_dist_to_rdist[0], *, p=_FD_F_metrics_dist_to_rdist[1], device=_FD_F_metrics_dist_to_rdist[2]):
     """Distances as the metric's reduced distances, element by element (scikit-learn's DistanceMetric.dist_to_rdist):
     the square for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th power for 'minkowski', sin(d / 2)^2 for
     'haversine', the distance itself for the others. float32. Example: dist_to_rdist([0, 1.5, 2], 'euclidean') is
@@ -26747,7 +26749,7 @@ _F_metrics_rdist_to_dist = _Function('metrics.rdist_to_dist', {})
 _FD_F_metrics_rdist_to_dist = ('euclidean', None, None)
 
 
-def rdist_to_dist(rdist, metric=_FD_F_metrics_rdist_to_dist[0], *, p=_FD_F_metrics_rdist_to_dist[1], device=_FD_F_metrics_rdist_to_dist[2]):
+def _rdist_to_dist(rdist, metric=_FD_F_metrics_rdist_to_dist[0], *, p=_FD_F_metrics_rdist_to_dist[1], device=_FD_F_metrics_rdist_to_dist[2]):
     """Reduced distances as the metric's distances, element by element (scikit-learn's DistanceMetric.rdist_to_dist),
     the inverse of dist_to_rdist: the square root for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th root for
     'minkowski', 2 asin(sqrt(r)) for 'haversine', the value itself for the others. float32. Example:
@@ -35065,7 +35067,7 @@ _F_optimize_quasi_newton_start = _Function('optimize.quasi_newton_start', {})
 _FD_F_optimize_quasi_newton_start = (0, 'hess', None)
 
 
-def quasi_newton_start(n=_FD_F_optimize_quasi_newton_start[0], approx_type=_FD_F_optimize_quasi_newton_start[1], *, device=_FD_F_optimize_quasi_newton_start[2]):
+def _quasi_newton_start(n=_FD_F_optimize_quasi_newton_start[0], approx_type=_FD_F_optimize_quasi_newton_start[1], *, device=_FD_F_optimize_quasi_newton_start[2]):
     """The state of a quasi-Newton approximation of n variables before its first update, what initialize(n,
     approx_type) of SciPy's BFGS and SR1 makes: the identity. Example: quasi_newton_start(2, 'inv_hess') is ([[1,
     0], [0, 1]], 1, 1).
@@ -35095,7 +35097,7 @@ _F_optimize_bfgs_new = _Function('optimize.bfgs_new', {'init_scale': 'str|float|
 _FD_F_optimize_bfgs_new = ('skip_update', None, 'auto', None)
 
 
-def bfgs_new(exception_strategy=_FD_F_optimize_bfgs_new[0], min_curvature=_FD_F_optimize_bfgs_new[1], init_scale=_FD_F_optimize_bfgs_new[2], *, device=_FD_F_optimize_bfgs_new[3]):
+def _bfgs_new(exception_strategy=_FD_F_optimize_bfgs_new[0], min_curvature=_FD_F_optimize_bfgs_new[1], init_scale=_FD_F_optimize_bfgs_new[2], *, device=_FD_F_optimize_bfgs_new[3]):
     """What a BFGS object holds before initialize: no matrix, and its settings as numbers, which minimize's
     hess_strategy takes.
 
@@ -35130,8 +35132,8 @@ _F_optimize_sr1_new = _Function('optimize.sr1_new', {'init_scale': 'str|float|ar
 _FD_F_optimize_sr1_new = (1e-08, 'auto', None)
 
 
-def sr1_new(min_denominator=_FD_F_optimize_sr1_new[0], init_scale=_FD_F_optimize_sr1_new[1], *, device=_FD_F_optimize_sr1_new[2]):
-    """bfgs_new for an SR1 object.
+def _sr1_new(min_denominator=_FD_F_optimize_sr1_new[0], init_scale=_FD_F_optimize_sr1_new[1], *, device=_FD_F_optimize_sr1_new[2]):
+    """What SciPy's SR1(min_denominator=, init_scale=) holds when it is made, as BFGS does for its own settings.
 
     Parameters
     ----------
@@ -35162,7 +35164,7 @@ _F_optimize_bfgs_update = _Function('optimize.bfgs_update', {'init_scale': 'str|
 _FD_F_optimize_bfgs_update = ('skip_update', None, 'auto', 1, 0, None)
 
 
-def bfgs_update(matrix, delta_x, delta_grad, exception_strategy=_FD_F_optimize_bfgs_update[0], min_curvature=_FD_F_optimize_bfgs_update[1], init_scale=_FD_F_optimize_bfgs_update[2], *, first=_FD_F_optimize_bfgs_update[3], approx=_FD_F_optimize_bfgs_update[4], device=_FD_F_optimize_bfgs_update[5]):
+def _bfgs_update(matrix, delta_x, delta_grad, exception_strategy=_FD_F_optimize_bfgs_update[0], min_curvature=_FD_F_optimize_bfgs_update[1], init_scale=_FD_F_optimize_bfgs_update[2], *, first=_FD_F_optimize_bfgs_update[3], approx=_FD_F_optimize_bfgs_update[4], device=_FD_F_optimize_bfgs_update[5]):
     """Update an approximation of a Hessian or of its inverse by Broyden, Fletcher, Goldfarb and Shanno's formula, what
     update(delta_x, delta_grad) of SciPy's BFGS does. A step without curvature is left out, or damped with
     exception_strategy='damp_update'. float64. Example: from the identity with init_scale=1 the step (1, 0) with the
@@ -35206,7 +35208,7 @@ _F_optimize_sr1_update = _Function('optimize.sr1_update', {'init_scale': 'str|fl
 _FD_F_optimize_sr1_update = (1e-08, 'auto', 1, 0, None)
 
 
-def sr1_update(matrix, delta_x, delta_grad, min_denominator=_FD_F_optimize_sr1_update[0], init_scale=_FD_F_optimize_sr1_update[1], *, first=_FD_F_optimize_sr1_update[2], approx=_FD_F_optimize_sr1_update[3], device=_FD_F_optimize_sr1_update[4]):
+def _sr1_update(matrix, delta_x, delta_grad, min_denominator=_FD_F_optimize_sr1_update[0], init_scale=_FD_F_optimize_sr1_update[1], *, first=_FD_F_optimize_sr1_update[2], approx=_FD_F_optimize_sr1_update[3], device=_FD_F_optimize_sr1_update[4]):
     """Update an approximation of a Hessian or of its inverse by the symmetric rank one formula, what update(delta_x,
     delta_grad) of SciPy's SR1 does; a step whose denominator is too small is left out. float64. Example: from the
     identity with init_scale=1 the step (1, 0) with the change (3, 0) gives [[3, 0], [0, 1]].
@@ -35247,7 +35249,7 @@ _F_optimize_quasi_newton_dot = _Function('optimize.quasi_newton_dot', {})
 _FD_F_optimize_quasi_newton_dot = (None,)
 
 
-def quasi_newton_dot(matrix, p, *, device=_FD_F_optimize_quasi_newton_dot[0]):
+def _quasi_newton_dot(matrix, p, *, device=_FD_F_optimize_quasi_newton_dot[0]):
     """The product of a quasi-Newton approximation with a vector, dot(p) of SciPy's BFGS and SR1. Example:
     quasi_newton_dot([[2, 0], [0, 1]], [1, 1]) is [2, 1].
 
@@ -35272,7 +35274,7 @@ _F_optimize_quasi_newton_matrix = _Function('optimize.quasi_newton_matrix', {})
 _FD_F_optimize_quasi_newton_matrix = (None,)
 
 
-def quasi_newton_matrix(matrix, *, device=_FD_F_optimize_quasi_newton_matrix[0]):
+def _quasi_newton_matrix(matrix, *, device=_FD_F_optimize_quasi_newton_matrix[0]):
     """A copy of a quasi-Newton approximation, get_matrix() of SciPy's BFGS and SR1. Example: quasi_newton_matrix([[2,
     0], [0, 1]]) is the same matrix.
 
@@ -35295,7 +35297,7 @@ _F_optimize_lbfgs_inverse_product = _Function('optimize.lbfgs_inverse_product', 
 _FD_F_optimize_lbfgs_inverse_product = (None,)
 
 
-def lbfgs_inverse_product(sk, yk, x, *, device=_FD_F_optimize_lbfgs_inverse_product[0]):
+def _lbfgs_inverse_product(sk, yk, x, *, device=_FD_F_optimize_lbfgs_inverse_product[0]):
     """The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the
     pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64. Example:
     lbfgs_inverse_product([[1, 0]], [[2, 0]], [1, 1]) is [0.5, 1].
@@ -35323,7 +35325,7 @@ _F_optimize_lbfgs_inverse_dense = _Function('optimize.lbfgs_inverse_dense', {})
 _FD_F_optimize_lbfgs_inverse_dense = (None,)
 
 
-def lbfgs_inverse_dense(sk, yk, *, device=_FD_F_optimize_lbfgs_inverse_dense[0]):
+def _lbfgs_inverse_dense(sk, yk, *, device=_FD_F_optimize_lbfgs_inverse_dense[0]):
     """L-BFGS's approximate inverse Hessian as a dense matrix, SciPy's LbfgsInvHessProduct(sk, yk).todense(). Example:
     lbfgs_inverse_dense([[1, 0]], [[2, 0]]) is [[0.5, 0], [0, 1]].
 
@@ -38497,7 +38499,7 @@ _F_resident_open = _Function('resident_open', {}, json_outputs=('value',))
 _FD_F_resident_open = (65536,)
 
 
-def resident_open(min_words=_FD_F_resident_open[0]):
+def _resident_open(min_words=_FD_F_resident_open[0]):
     """Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle)
     on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps
     its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by
@@ -38525,7 +38527,7 @@ def resident_open(min_words=_FD_F_resident_open[0]):
 _F_resident_close = _Function('resident_close', {}, json_outputs=('value',))
 
 
-def resident_close(scope):
+def _resident_close(scope):
     """Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees
     every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is
     refused.
@@ -38554,7 +38556,7 @@ def resident_stats(scope=_FD_F_resident_stats[0]):
     Parameters
     ----------
     scope : int, default=-1
-        A handle resident_open returned, or -1 for this thread's open scope.
+        The handle of a resident scope, or -1 for this thread's open scope.
 
     Returns
     -------
@@ -38567,7 +38569,7 @@ def resident_stats(scope=_FD_F_resident_stats[0]):
 _F_array_reduce = _Function('array_reduce', {}, json_outputs=('value',))
 
 
-def array_reduce(a, what):
+def _array_reduce(a, what):
     """A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as
     Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the
     index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array
@@ -38594,7 +38596,7 @@ def array_reduce(a, what):
 _F_array_astype = _Function('array_astype', {})
 
 
-def array_astype(a, dtype):
+def _array_astype(a, dtype):
     """The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements:
     float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite
     value past its range), an integer to float is correctly rounded through float64, float to integer truncates
@@ -39198,7 +39200,7 @@ _F_logistic_conf_int = _Function('logistic_conf_int', {})
 _FD_F_logistic_conf_int = (0.05, None)
 
 
-def logistic_conf_int(params, bse, alpha=_FD_F_logistic_conf_int[0], *, device=_FD_F_logistic_conf_int[1]):
+def _logistic_conf_int(params, bse, alpha=_FD_F_logistic_conf_int[0], *, device=_FD_F_logistic_conf_int[1]):
     """The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.
 
     Parameters
@@ -44403,7 +44405,7 @@ _F_signal_czt_apply = _Function('signal.czt_apply', {})
 _FD_F_signal_czt_apply = (None, -1, None)
 
 
-def czt_apply(x, n, m=_FD_F_signal_czt_apply[0], w=None, a=None, *, axis=_FD_F_signal_czt_apply[1], device=_FD_F_signal_czt_apply[2]):
+def _czt_apply(x, n, m=_FD_F_signal_czt_apply[0], w=None, a=None, *, axis=_FD_F_signal_czt_apply[1], device=_FD_F_signal_czt_apply[2]):
     """czt of signals of a stated length n, what SciPy's CZT(n, m, w, a)(x, axis=axis) computes. Raises ValueError for
     a signal of another length. complex64, the same bits on every device. Example: czt_apply([1, 0, 0], 3) is about
     [1, 1, 1].
@@ -44437,7 +44439,7 @@ _F_signal_zoom_fft_apply = _Function('signal.zoom_fft_apply', {})
 _FD_F_signal_zoom_fft_apply = (None, 2, False, -1, None)
 
 
-def zoom_fft_apply(x, n, fn, m=_FD_F_signal_zoom_fft_apply[0], *, fs=_FD_F_signal_zoom_fft_apply[1], endpoint=_FD_F_signal_zoom_fft_apply[2], axis=_FD_F_signal_zoom_fft_apply[3], device=_FD_F_signal_zoom_fft_apply[4]):
+def _zoom_fft_apply(x, n, fn, m=_FD_F_signal_zoom_fft_apply[0], *, fs=_FD_F_signal_zoom_fft_apply[1], endpoint=_FD_F_signal_zoom_fft_apply[2], axis=_FD_F_signal_zoom_fft_apply[3], device=_FD_F_signal_zoom_fft_apply[4]):
     """zoom_fft of signals of a stated length n, what SciPy's ZoomFFT(n, fn, m, fs=, endpoint=)(x, axis=axis) computes.
     Raises ValueError for a signal of another length. complex64, the same bits on every device. Example:
     zoom_fft_apply([1, 0, 0], 3, 2) is about [1, 1, 1].
@@ -44473,8 +44475,8 @@ _F_signal_czt_apply_points = _Function('signal.czt_apply_points', {})
 _FD_F_signal_czt_apply_points = (None, None)
 
 
-def czt_apply_points(n, m=_FD_F_signal_czt_apply_points[0], w=None, a=None, *, device=_FD_F_signal_czt_apply_points[1]):
-    """The points of the plane at which czt_apply(x, n, m, w, a) samples, the points() of SciPy's CZT(n, m, w, a):
+def _czt_apply_points(n, m=_FD_F_signal_czt_apply_points[0], w=None, a=None, *, device=_FD_F_signal_czt_apply_points[1]):
+    """The points of the plane at which CZT(n, m, w, a)(x) samples, the points() of SciPy's CZT(n, m, w, a):
     czt_points(m, w, a) with m = n when it is None. complex128, the same on every machine. Example:
     czt_apply_points(4) is [1, 1j, -1, -1j].
 
@@ -44503,9 +44505,9 @@ _F_signal_zoom_fft_apply_points = _Function('signal.zoom_fft_apply_points', {})
 _FD_F_signal_zoom_fft_apply_points = (None, 2, False, None)
 
 
-def zoom_fft_apply_points(n, fn, m=_FD_F_signal_zoom_fft_apply_points[0], *, fs=_FD_F_signal_zoom_fft_apply_points[1], endpoint=_FD_F_signal_zoom_fft_apply_points[2], device=_FD_F_signal_zoom_fft_apply_points[3]):
-    """The points of the unit circle at which zoom_fft_apply(x, n, fn, m, fs=, endpoint=) samples, the points() of
-    SciPy's ZoomFFT: exp(2j pi f / fs) at its m frequencies f. complex128, the same on every machine. Example:
+def _zoom_fft_apply_points(n, fn, m=_FD_F_signal_zoom_fft_apply_points[0], *, fs=_FD_F_signal_zoom_fft_apply_points[1], endpoint=_FD_F_signal_zoom_fft_apply_points[2], device=_FD_F_signal_zoom_fft_apply_points[3]):
+    """The points of the unit circle at which ZoomFFT(n, fn, m, fs=, endpoint=)(x) samples, the points() of SciPy's
+    ZoomFFT: exp(2j pi f / fs) at its m frequencies f. complex128, the same on every machine. Example:
     zoom_fft_apply_points(4, 2) is [1, 1j, -1, -1j].
 
     Parameters
@@ -45202,7 +45204,7 @@ _F_signal_short_time_fft = _Function('signal.short_time_fft', {})
 _FD_F_signal_short_time_fft = ('onesided', None, None, 0, None)
 
 
-def short_time_fft(win, hop, fs, *, fft_mode=_FD_F_signal_short_time_fft[0], mfft=_FD_F_signal_short_time_fft[1], dual_win=None, scale_to=_FD_F_signal_short_time_fft[2], phase_shift=_FD_F_signal_short_time_fft[3], device=_FD_F_signal_short_time_fft[4]):
+def _short_time_fft(win, hop, fs, *, fft_mode=_FD_F_signal_short_time_fft[0], mfft=_FD_F_signal_short_time_fft[1], dual_win=None, scale_to=_FD_F_signal_short_time_fft[2], phase_shift=_FD_F_signal_short_time_fft[3], device=_FD_F_signal_short_time_fft[4]):
     """What a ShortTimeFFT holds: the window and its dual as they are used, the settings, and the properties of the
     slices. Example: short_time_fft([1, 1, 1, 1], 2, 4.0) has delta_t 0.5, the frequencies 0, 1 and 2, and p_min 0.
 
@@ -45279,8 +45281,9 @@ _F_signal_stft_from_dual = _Function('signal.stft_from_dual', {})
 _FD_F_signal_stft_from_dual = ('onesided', None, None, 0, None)
 
 
-def stft_from_dual(dual_win, hop, fs, *, fft_mode=_FD_F_signal_stft_from_dual[0], mfft=_FD_F_signal_stft_from_dual[1], scale_to=_FD_F_signal_stft_from_dual[2], phase_shift=_FD_F_signal_stft_from_dual[3], device=_FD_F_signal_stft_from_dual[4]):
-    """short_time_fft of the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual.
+def _stft_from_dual(dual_win, hop, fs, *, fft_mode=_FD_F_signal_stft_from_dual[0], mfft=_FD_F_signal_stft_from_dual[1], scale_to=_FD_F_signal_stft_from_dual[2], phase_shift=_FD_F_signal_stft_from_dual[3], device=_FD_F_signal_stft_from_dual[4]):
+    """What a ShortTimeFFT holds for the window whose canonical dual window is dual_win, SciPy's
+    ShortTimeFFT.from_dual.
 
     Parameters
     ----------
@@ -45353,9 +45356,9 @@ _F_signal_stft_from_window = _Function('signal.stft_from_window', {})
 _FD_F_signal_stft_from_window = (False, 'onesided', None, None, 0, None)
 
 
-def stft_from_window(win_param, fs, nperseg, noverlap, *, symmetric_win=_FD_F_signal_stft_from_window[0], fft_mode=_FD_F_signal_stft_from_window[1], mfft=_FD_F_signal_stft_from_window[2], scale_to=_FD_F_signal_stft_from_window[3], phase_shift=_FD_F_signal_stft_from_window[4], device=_FD_F_signal_stft_from_window[5]):
-    """short_time_fft of a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's
-    ShortTimeFFT.from_window.
+def _stft_from_window(win_param, fs, nperseg, noverlap, *, symmetric_win=_FD_F_signal_stft_from_window[0], fft_mode=_FD_F_signal_stft_from_window[1], mfft=_FD_F_signal_stft_from_window[2], scale_to=_FD_F_signal_stft_from_window[3], phase_shift=_FD_F_signal_stft_from_window[4], device=_FD_F_signal_stft_from_window[5]):
+    """What a ShortTimeFFT holds for a window by its name, of nperseg samples, noverlap of them shared by neighbours,
+    SciPy's ShortTimeFFT.from_window.
 
     Parameters
     ----------
@@ -45432,8 +45435,8 @@ _F_signal_stft_from_win_equals_dual = _Function('signal.stft_from_win_equals_dua
 _FD_F_signal_stft_from_win_equals_dual = ('onesided', None, None, 0, None)
 
 
-def stft_from_win_equals_dual(desired_win, hop, fs, *, fft_mode=_FD_F_signal_stft_from_win_equals_dual[0], mfft=_FD_F_signal_stft_from_win_equals_dual[1], scale_to=_FD_F_signal_stft_from_win_equals_dual[2], phase_shift=_FD_F_signal_stft_from_win_equals_dual[3], device=_FD_F_signal_stft_from_win_equals_dual[4]):
-    """short_time_fft of the window closest to desired_win that is its own dual window, SciPy's
+def _stft_from_win_equals_dual(desired_win, hop, fs, *, fft_mode=_FD_F_signal_stft_from_win_equals_dual[0], mfft=_FD_F_signal_stft_from_win_equals_dual[1], scale_to=_FD_F_signal_stft_from_win_equals_dual[2], phase_shift=_FD_F_signal_stft_from_win_equals_dual[3], device=_FD_F_signal_stft_from_win_equals_dual[4]):
+    """What a ShortTimeFFT holds for the window closest to desired_win that is its own dual window, SciPy's
     ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy.
 
     Parameters
@@ -45450,7 +45453,7 @@ def stft_from_win_equals_dual(desired_win, hop, fs, *, fft_mode=_FD_F_signal_stf
     mfft : int or None, default=None
         The transform's length, at least the window's, which None is.
     scale_to : str or None, default=None
-        short_time_fft's, or 'unitary'.
+        As ShortTimeFFT's, or 'unitary'.
     phase_shift : int or None, default=0
         Where the phase is 0 in a slice, in samples from the window's middle; None is the slice's first sample.
     device : str or None, default=None
@@ -45506,9 +45509,9 @@ _F_signal_stft_scaled = _Function('signal.stft_scaled', {})
 _FD_F_signal_stft_scaled = (None,)
 
 
-def stft_scaled(scaling, *, win, dual_win=None, settings, device=_FD_F_signal_stft_scaled[0]):
-    """short_time_fft's fields with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse,
-    SciPy's scale_to.
+def _stft_scaled(scaling, *, win, dual_win=None, settings, device=_FD_F_signal_stft_scaled[0]):
+    """The transform with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's
+    scale_to.
 
     Parameters
     ----------
@@ -45517,7 +45520,7 @@ def stft_scaled(scaling, *, win, dual_win=None, settings, device=_FD_F_signal_st
     dual_win : array (F64/C128), optional
         The window of the inverse, win's length; None is the canonical dual window.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     scaling : str
         'magnitude' or 'psd'.
     device : str or None, default=None
@@ -45573,7 +45576,7 @@ _F_signal_short_time_stft = _Function('signal.short_time_stft', {})
 _FD_F_signal_short_time_stft = (None, None, None, 0, 'zeros', -1, None)
 
 
-def short_time_stft(x, detr=_FD_F_signal_short_time_stft[0], p0=_FD_F_signal_short_time_stft[1], p1=_FD_F_signal_short_time_stft[2], *, k_offset=_FD_F_signal_short_time_stft[3], padding=_FD_F_signal_short_time_stft[4], axis=_FD_F_signal_short_time_stft[5], win, settings, device=_FD_F_signal_short_time_stft[6]):
+def _short_time_stft(x, detr=_FD_F_signal_short_time_stft[0], p0=_FD_F_signal_short_time_stft[1], p1=_FD_F_signal_short_time_stft[2], *, k_offset=_FD_F_signal_short_time_stft[3], padding=_FD_F_signal_short_time_stft[4], axis=_FD_F_signal_short_time_stft[5], win, settings, device=_FD_F_signal_short_time_stft[6]):
     """The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p
     hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for
     a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer
@@ -45584,9 +45587,9 @@ def short_time_stft(x, detr=_FD_F_signal_short_time_stft[0], p0=_FD_F_signal_sho
     x : array (F32/C64/F64/C128)
         The signal, any rank; complex for fft_mode 'twosided' and 'centered' only.
     win : array (F64/C128)
-        The window as short_time_fft answers it.
+        The window as a ShortTimeFFT holds it.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     detr : str or None, default=None
         What each slice loses: 'constant' its mean, 'linear' its least squares line, None nothing.
     p0 : int or None, default=None
@@ -45615,8 +45618,8 @@ _F_signal_short_time_spectrogram = _Function('signal.short_time_spectrogram', {}
 _FD_F_signal_short_time_spectrogram = (None, None, None, 0, 'zeros', -1, None)
 
 
-def short_time_spectrogram(x, y=None, detr=_FD_F_signal_short_time_spectrogram[0], *, p0=_FD_F_signal_short_time_spectrogram[1], p1=_FD_F_signal_short_time_spectrogram[2], k_offset=_FD_F_signal_short_time_spectrogram[3], padding=_FD_F_signal_short_time_spectrogram[4], axis=_FD_F_signal_short_time_spectrogram[5], win, settings, device=_FD_F_signal_short_time_spectrogram[6]):
-    """The squared magnitude of short_time_stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's
+def _short_time_spectrogram(x, y=None, detr=_FD_F_signal_short_time_spectrogram[0], *, p0=_FD_F_signal_short_time_spectrogram[1], p1=_FD_F_signal_short_time_spectrogram[2], k_offset=_FD_F_signal_short_time_spectrogram[3], padding=_FD_F_signal_short_time_spectrogram[4], axis=_FD_F_signal_short_time_spectrogram[5], win, settings, device=_FD_F_signal_short_time_spectrogram[6]):
+    """The squared magnitude of stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's
     ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input,
     else in float32, the arithmetic float32 either way.
 
@@ -45627,9 +45630,9 @@ def short_time_spectrogram(x, y=None, detr=_FD_F_signal_short_time_spectrogram[0
     y : array (F32/C64/F64/C128), optional
         The second signal, x's shape; None is x.
     win : array (F64/C128)
-        The window as short_time_fft answers it.
+        The window as a ShortTimeFFT holds it.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     detr : str or None, default=None
         What each slice loses: 'constant' its mean, 'linear' its least squares line, None nothing.
     p0 : int or None, default=None
@@ -45658,7 +45661,7 @@ _F_signal_short_time_istft = _Function('signal.short_time_istft', {})
 _FD_F_signal_short_time_istft = (0, None, -2, -1, None)
 
 
-def short_time_istft(S, k0=_FD_F_signal_short_time_istft[0], k1=_FD_F_signal_short_time_istft[1], *, f_axis=_FD_F_signal_short_time_istft[2], t_axis=_FD_F_signal_short_time_istft[3], win, dual_win=None, settings, device=_FD_F_signal_short_time_istft[4]):
+def _short_time_istft(S, k0=_FD_F_signal_short_time_istft[0], k1=_FD_F_signal_short_time_istft[1], *, f_axis=_FD_F_signal_short_time_istft[2], t_axis=_FD_F_signal_short_time_istft[3], win, dual_win=None, settings, device=_FD_F_signal_short_time_istft[4]):
     """The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the
     one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either
     way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample
@@ -45670,11 +45673,11 @@ def short_time_istft(S, k0=_FD_F_signal_short_time_istft[0], k1=_FD_F_signal_sho
     S : array (C64/C128)
         The transform.
     win : array (F64/C128)
-        The window as short_time_fft answers it.
+        The window as a ShortTimeFFT holds it.
     dual_win : array (F64/C128), optional
-        The window of the inverse, as short_time_fft answers it; None is the canonical dual window.
+        The window of the inverse, as a ShortTimeFFT holds it; None is the canonical dual window.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     k0 : int, default=0
         The first sample.
     k1 : int or None, default=None
@@ -45698,15 +45701,15 @@ _F_signal_stft_p_max = _Function('signal.stft_p_max', {})
 _FD_F_signal_stft_p_max = (None,)
 
 
-def stft_p_max(n, *, win, settings, device=_FD_F_signal_stft_p_max[0]):
+def _stft_p_max(n, *, win, settings, device=_FD_F_signal_stft_p_max[0]):
     """The slice after the last one that touches a signal of n samples, SciPy's p_max(n).
 
     Parameters
     ----------
     win : array (F64/C128)
-        The window as short_time_fft answers it.
+        The window as a ShortTimeFFT holds it.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     n : int
         The signal's samples, at least half the window's.
     device : str or None, default=None
@@ -45724,15 +45727,15 @@ _F_signal_stft_k_max = _Function('signal.stft_k_max', {})
 _FD_F_signal_stft_k_max = (None,)
 
 
-def stft_k_max(n, *, win, settings, device=_FD_F_signal_stft_k_max[0]):
+def _stft_k_max(n, *, win, settings, device=_FD_F_signal_stft_k_max[0]):
     """The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n).
 
     Parameters
     ----------
     win : array (F64/C128)
-        The window as short_time_fft answers it.
+        The window as a ShortTimeFFT holds it.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     n : int
         The signal's samples, at least half the window's.
     device : str or None, default=None
@@ -45750,15 +45753,15 @@ _F_signal_stft_p_num = _Function('signal.stft_p_num', {})
 _FD_F_signal_stft_p_num = (None,)
 
 
-def stft_p_num(n, *, win, settings, device=_FD_F_signal_stft_p_num[0]):
+def _stft_p_num(n, *, win, settings, device=_FD_F_signal_stft_p_num[0]):
     """The number of slices of a signal of n samples, SciPy's p_num(n).
 
     Parameters
     ----------
     win : array (F64/C128)
-        The window as short_time_fft answers it.
+        The window as a ShortTimeFFT holds it.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     n : int
         The signal's samples, at least half the window's.
     device : str or None, default=None
@@ -45776,16 +45779,16 @@ _F_signal_stft_upper_border_begin = _Function('signal.stft_upper_border_begin', 
 _FD_F_signal_stft_upper_border_begin = (None,)
 
 
-def stft_upper_border_begin(n, *, win, settings, device=_FD_F_signal_stft_upper_border_begin[0]):
+def _stft_upper_border_begin(n, *, win, settings, device=_FD_F_signal_stft_upper_border_begin[0]):
     """The first sample and the first slice that the padding after a signal of n samples touches, SciPy's
     upper_border_begin(n).
 
     Parameters
     ----------
     win : array (F64/C128)
-        The window as short_time_fft answers it.
+        The window as a ShortTimeFFT holds it.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     n : int
         The signal's samples, at least half the window's.
     device : str or None, default=None
@@ -45803,15 +45806,15 @@ _F_signal_stft_p_range = _Function('signal.stft_p_range', {})
 _FD_F_signal_stft_p_range = (None, None, None)
 
 
-def stft_p_range(n, p0=_FD_F_signal_stft_p_range[0], p1=_FD_F_signal_stft_p_range[1], *, win, settings, device=_FD_F_signal_stft_p_range[2]):
+def _stft_p_range(n, p0=_FD_F_signal_stft_p_range[0], p1=_FD_F_signal_stft_p_range[1], *, win, settings, device=_FD_F_signal_stft_p_range[2]):
     """The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1).
 
     Parameters
     ----------
     win : array (F64/C128)
-        The window as short_time_fft answers it.
+        The window as a ShortTimeFFT holds it.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     n : int
         The signal's samples, at least half the window's.
     p0 : int or None, default=None
@@ -45833,15 +45836,15 @@ _F_signal_stft_t = _Function('signal.stft_t', {})
 _FD_F_signal_stft_t = (None, None, 0, None)
 
 
-def stft_t(n, p0=_FD_F_signal_stft_t[0], p1=_FD_F_signal_stft_t[1], k_offset=_FD_F_signal_stft_t[2], *, win, settings, device=_FD_F_signal_stft_t[3]):
+def _stft_t(n, p0=_FD_F_signal_stft_t[0], p1=_FD_F_signal_stft_t[1], k_offset=_FD_F_signal_stft_t[2], *, win, settings, device=_FD_F_signal_stft_t[3]):
     """The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset).
 
     Parameters
     ----------
     win : array (F64/C128)
-        The window as short_time_fft answers it.
+        The window as a ShortTimeFFT holds it.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     n : int
         The signal's samples, at least half the window's.
     p0 : int or None, default=None
@@ -45865,13 +45868,13 @@ _F_signal_stft_nearest_k_p = _Function('signal.stft_nearest_k_p', {})
 _FD_F_signal_stft_nearest_k_p = (True, None)
 
 
-def stft_nearest_k_p(k, left=_FD_F_signal_stft_nearest_k_p[0], *, settings, device=_FD_F_signal_stft_nearest_k_p[1]):
+def _stft_nearest_k_p(k, left=_FD_F_signal_stft_nearest_k_p[0], *, settings, device=_FD_F_signal_stft_nearest_k_p[1]):
     """The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left).
 
     Parameters
     ----------
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     k : int
         A sample.
     left : bool, default=True
@@ -45891,16 +45894,16 @@ _F_signal_stft_extent = _Function('signal.stft_extent', {})
 _FD_F_signal_stft_extent = ('tf', False, None)
 
 
-def stft_extent(n, axes_seq=_FD_F_signal_stft_extent[0], center_bins=_FD_F_signal_stft_extent[1], *, win, settings, device=_FD_F_signal_stft_extent[2]):
+def _stft_extent(n, axes_seq=_FD_F_signal_stft_extent[0], center_bins=_FD_F_signal_stft_extent[1], *, win, settings, device=_FD_F_signal_stft_extent[2]):
     """The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it, SciPy's
     extent(n, axes_seq, center_bins).
 
     Parameters
     ----------
     win : array (F64/C128)
-        The window as short_time_fft answers it.
+        The window as a ShortTimeFFT holds it.
     settings : array (F64)
-        The settings short_time_fft answers.
+        The settings a ShortTimeFFT holds.
     n : int
         The signal's samples, at least half the window's.
     axes_seq : str, default='tf'
@@ -46157,7 +46160,7 @@ _F_signal_system_states = _Function('signal.system_states', {})
 _FD_F_signal_system_states = (None,)
 
 
-def system_states(first, second, third=None, fourth=None, *, device=_FD_F_signal_system_states[0]):
+def _system_states(first, second, third=None, fourth=None, *, device=_FD_F_signal_system_states[0]):
     """The state-space matrices of a continuous system given by its items in SciPy's order, what lti(*system) holds
     here: (num, den), (zeros, poles, gain) or (A, B, C, D). dt is answered as 0. Example: system_states([1], [1, 1])
     is ([[-1]], [[1]], [[1]], [[0]], 0).
@@ -46195,9 +46198,10 @@ _F_signal_system_discrete_states = _Function('signal.system_discrete_states', {}
 _FD_F_signal_system_discrete_states = (None,)
 
 
-def system_discrete_states(first, second, third=None, fourth=None, *, dt=None, device=_FD_F_signal_system_discrete_states[0]):
-    """system_states of a discrete system, what dlti(*system, dt=) holds here: dt is the step, 1 when it is not named.
-    Example: system_discrete_states([1], [1, -0.5]) is ([[0.5]], [[1]], [[1]], [[0]], 1).
+def _system_discrete_states(first, second, third=None, fourth=None, *, dt=None, device=_FD_F_signal_system_discrete_states[0]):
+    """The state-space matrices of a discrete system given by its items in SciPy's order, what dlti(*system, dt=) holds
+    here: dt is the step, 1 when it is not named. Example: system_discrete_states([1], [1, -0.5]) is ([[0.5]],
+    [[1]], [[1]], [[0]], 1).
 
     Parameters
     ----------
@@ -46234,7 +46238,7 @@ _F_signal_system_tf = _Function('signal.system_tf', {})
 _FD_F_signal_system_tf = (None,)
 
 
-def system_tf(num, den, *, dt=None, device=_FD_F_signal_system_tf[0]):
+def _system_tf(num, den, *, dt=None, device=_FD_F_signal_system_tf[0]):
     """A transfer function as TransferFunction holds it: normalize's, the denominator's first coefficient 1, one
     numerator a vector and several one a row. Example: system_tf([2, 4], [2, 6]) is ([1, 2], [1, 3]).
 
@@ -46263,7 +46267,7 @@ _F_signal_system_output = _Function('signal.system_output', {'T': 'list|tuple|ar
 _FD_F_signal_system_output = (None, None, None)
 
 
-def system_output(U=None, T=_FD_F_signal_system_output[0], X0=_FD_F_signal_system_output[1], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_output[2]):
+def _system_output(U=None, T=_FD_F_signal_system_output[0], X0=_FD_F_signal_system_output[1], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_output[2]):
     """The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a
     continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D)
     by name. Example: system_output([1, 1, 1], num=[1], den=[1, -0.5], dt=1)'s output is [[0], [1], [1.5]].
@@ -46315,7 +46319,7 @@ _F_signal_system_impulse = _Function('signal.system_impulse', {'X0': 'list|tuple
 _FD_F_signal_system_impulse = (None, None, None, None)
 
 
-def system_impulse(X0=_FD_F_signal_system_impulse[0], T=_FD_F_signal_system_impulse[1], N=_FD_F_signal_system_impulse[2], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_impulse[3]):
+def _system_impulse(X0=_FD_F_signal_system_impulse[0], T=_FD_F_signal_system_impulse[1], N=_FD_F_signal_system_impulse[2], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_impulse[3]):
     """The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's
     for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). Example:
     system_impulse(T=[0, 1], num=[1], den=[1, 1]) is ([0, 1], [1, 0.368]).
@@ -46365,7 +46369,7 @@ _F_signal_system_step = _Function('signal.system_step', {'X0': 'list|tuple|array
 _FD_F_signal_system_step = (None, None, None, None)
 
 
-def system_step(X0=_FD_F_signal_system_step[0], T=_FD_F_signal_system_step[1], N=_FD_F_signal_system_step[2], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_step[3]):
+def _system_step(X0=_FD_F_signal_system_step[0], T=_FD_F_signal_system_step[1], N=_FD_F_signal_system_step[2], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_step[3]):
     """The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a
     continuous system and dstep's for one with a dt. Example: system_step(T=[0, 1], num=[1], den=[1, 1]) is ([0, 1],
     [0, 0.632]).
@@ -46415,7 +46419,7 @@ _F_signal_system_freqresp = _Function('signal.system_freqresp', {'w': 'list|tupl
 _FD_F_signal_system_freqresp = (None, 10000, False, None)
 
 
-def system_freqresp(w=_FD_F_signal_system_freqresp[0], n=_FD_F_signal_system_freqresp[1], whole=_FD_F_signal_system_freqresp[2], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_freqresp[3]):
+def _system_freqresp(w=_FD_F_signal_system_freqresp[0], n=_FD_F_signal_system_freqresp[1], whole=_FD_F_signal_system_freqresp[2], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_freqresp[3]):
     """The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers:
     freqresp's for a continuous system and dfreqresp's for one with a dt. Example: system_freqresp([0, 1], num=[1],
     den=[1, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
@@ -46465,7 +46469,7 @@ _F_signal_system_bode = _Function('signal.system_bode', {'w': 'list|tuple|array|
 _FD_F_signal_system_bode = (None, 100, None)
 
 
-def system_bode(w=_FD_F_signal_system_bode[0], n=_FD_F_signal_system_bode[1], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_bode[2]):
+def _system_bode(w=_FD_F_signal_system_bode[0], n=_FD_F_signal_system_bode[1], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_bode[2]):
     """The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's system
     classes answers: bode's for a continuous system and dbode's for one with a dt. Example: system_bode([1],
     num=[1], den=[1, 1]) is ([1], [-3.01], [-45]).
@@ -46515,7 +46519,7 @@ _F_signal_system_to_tf = _Function('signal.system_to_tf', {})
 _FD_F_signal_system_to_tf = (0, None)
 
 
-def system_to_tf(input=_FD_F_signal_system_to_tf[0], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, device=_FD_F_signal_system_to_tf[1]):
+def _system_to_tf(input=_FD_F_signal_system_to_tf[0], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, device=_FD_F_signal_system_to_tf[1]):
     """A system given by name as a transfer function, to_tf() of SciPy's system classes. Example:
     system_to_tf(zeros=[-2], poles=[-3], gain=2) is ([2, 4], [1, 3]).
 
@@ -46558,7 +46562,7 @@ _F_signal_system_to_zpk = _Function('signal.system_to_zpk', {})
 _FD_F_signal_system_to_zpk = (0, None)
 
 
-def system_to_zpk(input=_FD_F_signal_system_to_zpk[0], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, device=_FD_F_signal_system_to_zpk[1]):
+def _system_to_zpk(input=_FD_F_signal_system_to_zpk[0], *, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, device=_FD_F_signal_system_to_zpk[1]):
     """A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes. Example:
     system_to_zpk(num=[2, 4], den=[1, 3]) is ([-2], [-3], 2).
 
@@ -46603,7 +46607,7 @@ _F_signal_system_to_ss = _Function('signal.system_to_ss', {})
 _FD_F_signal_system_to_ss = (None,)
 
 
-def system_to_ss(*, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, device=_FD_F_signal_system_to_ss[0]):
+def _system_to_ss(*, num=None, den=None, zeros=None, poles=None, gain=None, A=None, B=None, C=None, D=None, device=_FD_F_signal_system_to_ss[0]):
     """A system given by name as state-space matrices, to_ss() of SciPy's system classes. Example:
     system_to_ss(num=[1], den=[1, 1]) is ([[-1]], [[1]], [[1]], [[0]]).
 
@@ -46648,7 +46652,7 @@ _F_signal_system_tf_to_discrete = _Function('signal.system_tf_to_discrete', {})
 _FD_F_signal_system_tf_to_discrete = ('zoh', None, None)
 
 
-def system_tf_to_discrete(new_dt, method=_FD_F_signal_system_tf_to_discrete[0], alpha=_FD_F_signal_system_tf_to_discrete[1], *, num=None, den=None, dt=None, device=_FD_F_signal_system_tf_to_discrete[2]):
+def _system_tf_to_discrete(new_dt, method=_FD_F_signal_system_tf_to_discrete[0], alpha=_FD_F_signal_system_tf_to_discrete[1], *, num=None, den=None, dt=None, device=_FD_F_signal_system_tf_to_discrete[2]):
     """A continuous transfer function as a discrete one, TransferFunction's to_discrete(dt, method, alpha):
     cont2discrete's answer, one numerator a vector. Example: system_tf_to_discrete(0.5, 'euler', num=[1], den=[1,
     1]) is ([0, 0.5], [1, -0.5], 0.5).
@@ -46686,7 +46690,7 @@ _F_signal_system_zpk_to_discrete = _Function('signal.system_zpk_to_discrete', {}
 _FD_F_signal_system_zpk_to_discrete = ('zoh', None, None)
 
 
-def system_zpk_to_discrete(new_dt, method=_FD_F_signal_system_zpk_to_discrete[0], alpha=_FD_F_signal_system_zpk_to_discrete[1], *, zeros=None, poles=None, gain=None, dt=None, device=_FD_F_signal_system_zpk_to_discrete[2]):
+def _system_zpk_to_discrete(new_dt, method=_FD_F_signal_system_zpk_to_discrete[0], alpha=_FD_F_signal_system_zpk_to_discrete[1], *, zeros=None, poles=None, gain=None, dt=None, device=_FD_F_signal_system_zpk_to_discrete[2]):
     """A continuous system of zeros, poles and gain as a discrete one, ZerosPolesGain's to_discrete(dt, method, alpha):
     cont2discrete's answer. Example: system_zpk_to_discrete(0.5, 'euler', zeros=[], poles=[-1], gain=1) is ([],
     [0.5], 0.5, 0.5).
@@ -46728,7 +46732,7 @@ _F_signal_system_ss_to_discrete = _Function('signal.system_ss_to_discrete', {})
 _FD_F_signal_system_ss_to_discrete = ('zoh', None, None)
 
 
-def system_ss_to_discrete(new_dt, method=_FD_F_signal_system_ss_to_discrete[0], alpha=_FD_F_signal_system_ss_to_discrete[1], *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_ss_to_discrete[2]):
+def _system_ss_to_discrete(new_dt, method=_FD_F_signal_system_ss_to_discrete[0], alpha=_FD_F_signal_system_ss_to_discrete[1], *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_ss_to_discrete[2]):
     """A continuous state-space system as a discrete one, StateSpace's to_discrete(dt, method, alpha): cont2discrete's
     answer. Example: system_ss_to_discrete(0.5, 'euler', A=[[-1]], B=[[1]], C=[[1]], D=[[0]]) is ([[0.5]], [[0.5]],
     [[1]], [[0]], 0.5).
@@ -46774,7 +46778,7 @@ _F_signal_system_series = _Function('signal.system_series', {})
 _FD_F_signal_system_series = (None,)
 
 
-def system_series(other_A, other_B, other_C, other_D, other_dt=None, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_series[0]):
+def _system_series(other_A, other_B, other_C, other_D, other_dt=None, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_series[0]):
     """Two state-space systems one after the other, first the other and then this one, SciPy's product of two
     StateSpace: the transfer functions multiply. Example: 1/(s+1) after 1/(s+2) is A [[-1, 1], [0, -2]], B [[0],
     [1]], C [[1, 0]], D [[0]].
@@ -46822,7 +46826,7 @@ _F_signal_system_parallel = _Function('signal.system_parallel', {})
 _FD_F_signal_system_parallel = (None,)
 
 
-def system_parallel(other_A, other_B, other_C, other_D, other_dt=None, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_parallel[0]):
+def _system_parallel(other_A, other_B, other_C, other_D, other_dt=None, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_parallel[0]):
     """Two state-space systems of the same input side by side, their outputs added, SciPy's sum of two StateSpace: the
     transfer functions add.
 
@@ -46869,8 +46873,9 @@ _F_signal_system_difference = _Function('signal.system_difference', {})
 _FD_F_signal_system_difference = (None,)
 
 
-def system_difference(other_A, other_B, other_C, other_D, other_dt=None, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_difference[0]):
-    """system_parallel with the other system's output taken away, SciPy's difference of two StateSpace.
+def _system_difference(other_A, other_B, other_C, other_D, other_dt=None, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_difference[0]):
+    """Two state-space systems of the same input side by side, the other's output taken away, SciPy's difference of two
+    StateSpace.
 
     Parameters
     ----------
@@ -46915,7 +46920,7 @@ _F_signal_system_scaled = _Function('signal.system_scaled', {})
 _FD_F_signal_system_scaled = (None,)
 
 
-def system_scaled(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_scaled[0]):
+def _system_scaled(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_scaled[0]):
     """A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r).
 
     Parameters
@@ -46953,7 +46958,7 @@ _F_signal_system_scaled_output = _Function('signal.system_scaled_output', {})
 _FD_F_signal_system_scaled_output = (None,)
 
 
-def system_scaled_output(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_scaled_output[0]):
+def _system_scaled_output(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_scaled_output[0]):
     """A state-space system with its output scaled, SciPy's K * sys: K C and K D, K a number or a matrix (r, q).
 
     Parameters
@@ -46991,7 +46996,7 @@ _F_signal_system_divided = _Function('signal.system_divided', {})
 _FD_F_signal_system_divided = (None,)
 
 
-def system_divided(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_divided[0]):
+def _system_divided(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_divided[0]):
     """A state-space system over a number, SciPy's sys / k: its input scaled by 1 / k.
 
     Parameters
@@ -47029,7 +47034,7 @@ _F_signal_system_offset = _Function('signal.system_offset', {})
 _FD_F_signal_system_offset = (None,)
 
 
-def system_offset(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_offset[0]):
+def _system_offset(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_offset[0]):
     """A state-space system and a gain side by side, SciPy's sys + K: D + K, K of D's shape (a number for one input and
     one output).
 
@@ -47068,7 +47073,7 @@ _F_signal_system_offset_less = _Function('signal.system_offset_less', {})
 _FD_F_signal_system_offset_less = (None,)
 
 
-def system_offset_less(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_offset_less[0]):
+def _system_offset_less(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_offset_less[0]):
     """A state-space system less a gain, SciPy's sys - K: D - K.
 
     Parameters
@@ -47106,7 +47111,7 @@ _F_signal_system_offset_from = _Function('signal.system_offset_from', {})
 _FD_F_signal_system_offset_from = (None,)
 
 
-def system_offset_from(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_offset_from[0]):
+def _system_offset_from(K, *, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_offset_from[0]):
     """A gain less a state-space system, SciPy's K - sys: -C and K - D.
 
     Parameters
@@ -47144,7 +47149,7 @@ _F_signal_system_negated = _Function('signal.system_negated', {})
 _FD_F_signal_system_negated = (None,)
 
 
-def system_negated(*, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_negated[0]):
+def _system_negated(*, A=None, B=None, C=None, D=None, dt=None, device=_FD_F_signal_system_negated[0]):
     """A state-space system with its output's sign changed, SciPy's -sys: -C and -D.
 
     Parameters
@@ -49955,7 +49960,7 @@ _F_sparse_linalg_laplacian_nd_apply = _Function('sparse.linalg.laplacian_nd_appl
 _FD_F_sparse_linalg_laplacian_nd_apply = ('neumann', None)
 
 
-def laplacian_nd_apply(x, grid_shape, boundary_conditions=_FD_F_sparse_linalg_laplacian_nd_apply[0], *, device=_FD_F_sparse_linalg_laplacian_nd_apply[1]):
+def _laplacian_nd_apply(x, grid_shape, boundary_conditions=_FD_F_sparse_linalg_laplacian_nd_apply[0], *, device=_FD_F_sparse_linalg_laplacian_nd_apply[1]):
     """The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's
     LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered
     with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise,
@@ -49986,7 +49991,7 @@ _F_sparse_linalg_laplacian_nd_toarray = _Function('sparse.linalg.laplacian_nd_to
 _FD_F_sparse_linalg_laplacian_nd_toarray = ('neumann', 'int8', None)
 
 
-def laplacian_nd_toarray(grid_shape, boundary_conditions=_FD_F_sparse_linalg_laplacian_nd_toarray[0], dtype=_FD_F_sparse_linalg_laplacian_nd_toarray[1], *, device=_FD_F_sparse_linalg_laplacian_nd_toarray[2]):
+def _laplacian_nd_toarray(grid_shape, boundary_conditions=_FD_F_sparse_linalg_laplacian_nd_toarray[0], dtype=_FD_F_sparse_linalg_laplacian_nd_toarray[1], *, device=_FD_F_sparse_linalg_laplacian_nd_toarray[2]):
     """A rectangular grid's Laplacian as a dense matrix of dtype, SciPy's LaplacianNd(grid_shape, boundary_conditions=,
     dtype=).toarray(): -2 an axis on the diagonal, 1 for each neighbour, the ends as boundary_conditions says. An
     axis of one point adds nothing with 'neumann' and 'periodic', as in the product (SciPy leaves -1 there).
@@ -50016,7 +50021,7 @@ _F_sparse_linalg_laplacian_nd_tosparse = _Function('sparse.linalg.laplacian_nd_t
 _FD_F_sparse_linalg_laplacian_nd_tosparse = ('neumann', 'int8', None)
 
 
-def laplacian_nd_tosparse(grid_shape, boundary_conditions=_FD_F_sparse_linalg_laplacian_nd_tosparse[0], dtype=_FD_F_sparse_linalg_laplacian_nd_tosparse[1], *, device=_FD_F_sparse_linalg_laplacian_nd_tosparse[2]):
+def _laplacian_nd_tosparse(grid_shape, boundary_conditions=_FD_F_sparse_linalg_laplacian_nd_tosparse[0], dtype=_FD_F_sparse_linalg_laplacian_nd_tosparse[1], *, device=_FD_F_sparse_linalg_laplacian_nd_tosparse[2]):
     """A rectangular grid's Laplacian as a sparse matrix of dtype, SciPy's LaplacianNd(grid_shape,
     boundary_conditions=, dtype=).tosparse(), its diagonal always stored. Example: laplacian_nd_tosparse((3,),
     'periodic') has -2 on its diagonal and 1 everywhere else.
@@ -50045,7 +50050,7 @@ _F_sparse_linalg_laplacian_nd_eigenvalues = _Function('sparse.linalg.laplacian_n
 _FD_F_sparse_linalg_laplacian_nd_eigenvalues = ('neumann', None, None)
 
 
-def laplacian_nd_eigenvalues(grid_shape, boundary_conditions=_FD_F_sparse_linalg_laplacian_nd_eigenvalues[0], m=_FD_F_sparse_linalg_laplacian_nd_eigenvalues[1], *, device=_FD_F_sparse_linalg_laplacian_nd_eigenvalues[2]):
+def _laplacian_nd_eigenvalues(grid_shape, boundary_conditions=_FD_F_sparse_linalg_laplacian_nd_eigenvalues[0], m=_FD_F_sparse_linalg_laplacian_nd_eigenvalues[1], *, device=_FD_F_sparse_linalg_laplacian_nd_eigenvalues[2]):
     """The eigenvalues of a rectangular grid's Laplacian from their formula, SciPy's LaplacianNd(grid_shape,
     boundary_conditions=).eigenvalues(m): all of them rising, or the m largest, which are the ones nearest 0.
     float64. Example: laplacian_nd_eigenvalues((3,), 'dirichlet') is [-2 - sqrt(2), -2, -2 + sqrt(2)].
@@ -50074,11 +50079,11 @@ _F_sparse_linalg_laplacian_nd_eigenvectors = _Function('sparse.linalg.laplacian_
 _FD_F_sparse_linalg_laplacian_nd_eigenvectors = ('neumann', None, None)
 
 
-def laplacian_nd_eigenvectors(grid_shape, boundary_conditions=_FD_F_sparse_linalg_laplacian_nd_eigenvectors[0], m=_FD_F_sparse_linalg_laplacian_nd_eigenvectors[1], *, device=_FD_F_sparse_linalg_laplacian_nd_eigenvectors[2]):
-    """The unit eigenvectors of a rectangular grid's Laplacian from their formula, as columns in the order of
-    laplacian_nd_eigenvalues, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvectors(m). Equal
-    eigenvalues are in the order of their indices along the axes. float64. Example: laplacian_nd_eigenvectors((3,),
-    'dirichlet', m=1) is [[0.5], [0.7071], [0.5]].
+def _laplacian_nd_eigenvectors(grid_shape, boundary_conditions=_FD_F_sparse_linalg_laplacian_nd_eigenvectors[0], m=_FD_F_sparse_linalg_laplacian_nd_eigenvectors[1], *, device=_FD_F_sparse_linalg_laplacian_nd_eigenvectors[2]):
+    """The unit eigenvectors of a rectangular grid's Laplacian from their formula, as columns in the order of the
+    eigenvalues, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvectors(m). Equal eigenvalues are in the
+    order of their indices along the axes. float64. Example: laplacian_nd_eigenvectors((3,), 'dirichlet', m=1) is
+    [[0.5], [0.7071], [0.5]].
 
     Parameters
     ----------
@@ -51640,7 +51645,7 @@ _F_spatial_kdtree_query = _Function('spatial.kdtree_query', {'k': 'int|list|tupl
 _FD_F_spatial_kdtree_query = (1, 0.0, 2.0, _INF, 1, 10, True, False, True, None, None)
 
 
-def kdtree_query(data, x, k=_FD_F_spatial_kdtree_query[0], eps=_FD_F_spatial_kdtree_query[1], p=_FD_F_spatial_kdtree_query[2], distance_upper_bound=_FD_F_spatial_kdtree_query[3], workers=_FD_F_spatial_kdtree_query[4], *, leafsize=_FD_F_spatial_kdtree_query[5], compact_nodes=_FD_F_spatial_kdtree_query[6], copy_data=_FD_F_spatial_kdtree_query[7], balanced_tree=_FD_F_spatial_kdtree_query[8], boxsize=_FD_F_spatial_kdtree_query[9], device=_FD_F_spatial_kdtree_query[10]):
+def _kdtree_query(data, x, k=_FD_F_spatial_kdtree_query[0], eps=_FD_F_spatial_kdtree_query[1], p=_FD_F_spatial_kdtree_query[2], distance_upper_bound=_FD_F_spatial_kdtree_query[3], workers=_FD_F_spatial_kdtree_query[4], *, leafsize=_FD_F_spatial_kdtree_query[5], compact_nodes=_FD_F_spatial_kdtree_query[6], copy_data=_FD_F_spatial_kdtree_query[7], balanced_tree=_FD_F_spatial_kdtree_query[8], boxsize=_FD_F_spatial_kdtree_query[9], device=_FD_F_spatial_kdtree_query[10]):
     """The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p,
     distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour
     that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance
@@ -51699,7 +51704,7 @@ _F_spatial_kdtree_query_ball_point = _Function('spatial.kdtree_query_ball_point'
 _FD_F_spatial_kdtree_query_ball_point = (2.0, 0.0, 1, None, False, 10, True, False, True, None, None)
 
 
-def kdtree_query_ball_point(data, x, r, p=_FD_F_spatial_kdtree_query_ball_point[0], eps=_FD_F_spatial_kdtree_query_ball_point[1], workers=_FD_F_spatial_kdtree_query_ball_point[2], return_sorted=_FD_F_spatial_kdtree_query_ball_point[3], return_length=_FD_F_spatial_kdtree_query_ball_point[4], *, leafsize=_FD_F_spatial_kdtree_query_ball_point[5], compact_nodes=_FD_F_spatial_kdtree_query_ball_point[6], copy_data=_FD_F_spatial_kdtree_query_ball_point[7], balanced_tree=_FD_F_spatial_kdtree_query_ball_point[8], boxsize=_FD_F_spatial_kdtree_query_ball_point[9], device=_FD_F_spatial_kdtree_query_ball_point[10]):
+def _kdtree_query_ball_point(data, x, r, p=_FD_F_spatial_kdtree_query_ball_point[0], eps=_FD_F_spatial_kdtree_query_ball_point[1], workers=_FD_F_spatial_kdtree_query_ball_point[2], return_sorted=_FD_F_spatial_kdtree_query_ball_point[3], return_length=_FD_F_spatial_kdtree_query_ball_point[4], *, leafsize=_FD_F_spatial_kdtree_query_ball_point[5], compact_nodes=_FD_F_spatial_kdtree_query_ball_point[6], copy_data=_FD_F_spatial_kdtree_query_ball_point[7], balanced_tree=_FD_F_spatial_kdtree_query_ball_point[8], boxsize=_FD_F_spatial_kdtree_query_ball_point[9], device=_FD_F_spatial_kdtree_query_ball_point[10]):
     """The points of a k-d tree within the distance r of each query point
     (scipy.spatial.cKDTree(data).query_ball_point(x, r, p, eps, workers, return_sorted, return_length)). SciPy's
     list of lists is one array with the places where the lists begin: the rows for query k are
@@ -51758,7 +51763,7 @@ _F_spatial_kdtree_query_ball_tree = _Function('spatial.kdtree_query_ball_tree', 
 _FD_F_spatial_kdtree_query_ball_tree = (2.0, 0.0, 10, True, False, True, None, None)
 
 
-def kdtree_query_ball_tree(data, other, r, p=_FD_F_spatial_kdtree_query_ball_tree[0], eps=_FD_F_spatial_kdtree_query_ball_tree[1], *, leafsize=_FD_F_spatial_kdtree_query_ball_tree[2], compact_nodes=_FD_F_spatial_kdtree_query_ball_tree[3], copy_data=_FD_F_spatial_kdtree_query_ball_tree[4], balanced_tree=_FD_F_spatial_kdtree_query_ball_tree[5], boxsize=_FD_F_spatial_kdtree_query_ball_tree[6], device=_FD_F_spatial_kdtree_query_ball_tree[7]):
+def _kdtree_query_ball_tree(data, other, r, p=_FD_F_spatial_kdtree_query_ball_tree[0], eps=_FD_F_spatial_kdtree_query_ball_tree[1], *, leafsize=_FD_F_spatial_kdtree_query_ball_tree[2], compact_nodes=_FD_F_spatial_kdtree_query_ball_tree[3], copy_data=_FD_F_spatial_kdtree_query_ball_tree[4], balanced_tree=_FD_F_spatial_kdtree_query_ball_tree[5], boxsize=_FD_F_spatial_kdtree_query_ball_tree[6], device=_FD_F_spatial_kdtree_query_ball_tree[7]):
     """For each point of a k-d tree, the points of another tree within the distance r
     (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps); other is the other tree, or its points): the
     rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at
@@ -51810,7 +51815,7 @@ _F_spatial_kdtree_query_pairs = _Function('spatial.kdtree_query_pairs', {'boxsiz
 _FD_F_spatial_kdtree_query_pairs = (2.0, 0.0, 'set', 10, True, False, True, None, None)
 
 
-def kdtree_query_pairs(data, r, p=_FD_F_spatial_kdtree_query_pairs[0], eps=_FD_F_spatial_kdtree_query_pairs[1], output_type=_FD_F_spatial_kdtree_query_pairs[2], *, leafsize=_FD_F_spatial_kdtree_query_pairs[3], compact_nodes=_FD_F_spatial_kdtree_query_pairs[4], copy_data=_FD_F_spatial_kdtree_query_pairs[5], balanced_tree=_FD_F_spatial_kdtree_query_pairs[6], boxsize=_FD_F_spatial_kdtree_query_pairs[7], device=_FD_F_spatial_kdtree_query_pairs[8]):
+def _kdtree_query_pairs(data, r, p=_FD_F_spatial_kdtree_query_pairs[0], eps=_FD_F_spatial_kdtree_query_pairs[1], output_type=_FD_F_spatial_kdtree_query_pairs[2], *, leafsize=_FD_F_spatial_kdtree_query_pairs[3], compact_nodes=_FD_F_spatial_kdtree_query_pairs[4], copy_data=_FD_F_spatial_kdtree_query_pairs[5], balanced_tree=_FD_F_spatial_kdtree_query_pairs[6], boxsize=_FD_F_spatial_kdtree_query_pairs[7], device=_FD_F_spatial_kdtree_query_pairs[8]):
     """Every pair of points of a k-d tree within the distance r of each other
     (scipy.spatial.cKDTree(data).query_pairs(r, p, eps, output_type)): rows (i, j) with i below j, in lexicographic
     order. SciPy's default answer is a set of those pairs; here both output types give the pairs as rows, which
@@ -51858,7 +51863,7 @@ _F_spatial_kdtree_count_neighbors = _Function('spatial.kdtree_count_neighbors', 
 _FD_F_spatial_kdtree_count_neighbors = (2.0, True, 10, True, False, True, None, None)
 
 
-def kdtree_count_neighbors(data, other, r, p=_FD_F_spatial_kdtree_count_neighbors[0], weights=None, cumulative=_FD_F_spatial_kdtree_count_neighbors[1], *, leafsize=_FD_F_spatial_kdtree_count_neighbors[2], compact_nodes=_FD_F_spatial_kdtree_count_neighbors[3], copy_data=_FD_F_spatial_kdtree_count_neighbors[4], balanced_tree=_FD_F_spatial_kdtree_count_neighbors[5], boxsize=_FD_F_spatial_kdtree_count_neighbors[6], device=_FD_F_spatial_kdtree_count_neighbors[7]):
+def _kdtree_count_neighbors(data, other, r, p=_FD_F_spatial_kdtree_count_neighbors[0], weights=None, cumulative=_FD_F_spatial_kdtree_count_neighbors[1], *, leafsize=_FD_F_spatial_kdtree_count_neighbors[2], compact_nodes=_FD_F_spatial_kdtree_count_neighbors[3], copy_data=_FD_F_spatial_kdtree_count_neighbors[4], balanced_tree=_FD_F_spatial_kdtree_count_neighbors[5], boxsize=_FD_F_spatial_kdtree_count_neighbors[6], device=_FD_F_spatial_kdtree_count_neighbors[7]):
     """The number of pairs of a point of a k-d tree and a point of another within the distance r
     (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative); other is the other tree, or its
     points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are
@@ -51918,7 +51923,7 @@ _F_spatial_kdtree_sparse_distance_matrix = _Function('spatial.kdtree_sparse_dist
 _FD_F_spatial_kdtree_sparse_distance_matrix = (2.0, 'dok_matrix', 10, True, False, True, None, None)
 
 
-def kdtree_sparse_distance_matrix(data, other, max_distance, p=_FD_F_spatial_kdtree_sparse_distance_matrix[0], output_type=_FD_F_spatial_kdtree_sparse_distance_matrix[1], *, leafsize=_FD_F_spatial_kdtree_sparse_distance_matrix[2], compact_nodes=_FD_F_spatial_kdtree_sparse_distance_matrix[3], copy_data=_FD_F_spatial_kdtree_sparse_distance_matrix[4], balanced_tree=_FD_F_spatial_kdtree_sparse_distance_matrix[5], boxsize=_FD_F_spatial_kdtree_sparse_distance_matrix[6], device=_FD_F_spatial_kdtree_sparse_distance_matrix[7]):
+def _kdtree_sparse_distance_matrix(data, other, max_distance, p=_FD_F_spatial_kdtree_sparse_distance_matrix[0], output_type=_FD_F_spatial_kdtree_sparse_distance_matrix[1], *, leafsize=_FD_F_spatial_kdtree_sparse_distance_matrix[2], compact_nodes=_FD_F_spatial_kdtree_sparse_distance_matrix[3], copy_data=_FD_F_spatial_kdtree_sparse_distance_matrix[4], balanced_tree=_FD_F_spatial_kdtree_sparse_distance_matrix[5], boxsize=_FD_F_spatial_kdtree_sparse_distance_matrix[6], device=_FD_F_spatial_kdtree_sparse_distance_matrix[7]):
     """The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a
     sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type); other is
     the other tree, or its points): row i and column j hold the distance of point i of data and point j of other,
@@ -52057,7 +52062,7 @@ _F_spatial_rectangle = _Function('spatial.rectangle', {})
 _FD_F_spatial_rectangle = (None,)
 
 
-def rectangle(maxes, mins, *, device=_FD_F_spatial_rectangle[0]):
+def _rectangle(maxes, mins, *, device=_FD_F_spatial_rectangle[0]):
     """The bounds of a hyperrectangle as scipy.spatial.Rectangle(maxes, mins) holds them: along each axis the greater
     of the two numbers given is the upper bound and the lesser the lower one. float64. Example: rectangle([1, 0],
     [0, 2]) has the maxes [1, 2] and the mins [0, 0].
@@ -52087,7 +52092,7 @@ _F_spatial_rectangle_volume = _Function('spatial.rectangle_volume', {})
 _FD_F_spatial_rectangle_volume = (None,)
 
 
-def rectangle_volume(maxes, mins, *, device=_FD_F_spatial_rectangle_volume[0]):
+def _rectangle_volume(maxes, mins, *, device=_FD_F_spatial_rectangle_volume[0]):
     """The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of the
     axes. float64. Example: rectangle_volume([2, 3], [0, 1]) is 4.
 
@@ -52112,7 +52117,7 @@ _F_spatial_rectangle_split = _Function('spatial.rectangle_split', {})
 _FD_F_spatial_rectangle_split = (None,)
 
 
-def rectangle_split(maxes, mins, d, split, *, device=_FD_F_spatial_rectangle_split[0]):
+def _rectangle_split(maxes, mins, d, split, *, device=_FD_F_spatial_rectangle_split[0]):
     """The two hyperrectangles a hyperrectangle is cut into at the position split along axis d
     (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below split,
     greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis exchanged where
@@ -52150,7 +52155,7 @@ _F_spatial_rectangle_min_distance_point = _Function('spatial.rectangle_min_dista
 _FD_F_spatial_rectangle_min_distance_point = (2.0, None)
 
 
-def rectangle_min_distance_point(maxes, mins, x, p=_FD_F_spatial_rectangle_min_distance_point[0], *, device=_FD_F_spatial_rectangle_min_distance_point[1]):
+def _rectangle_min_distance_point(maxes, mins, x, p=_FD_F_spatial_rectangle_min_distance_point[0], *, device=_FD_F_spatial_rectangle_min_distance_point[1]):
     """The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point): the
     norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on every
     device. Example: rectangle_min_distance_point([1, 1], [0, 0], [[2, 2], [0.5, 3]]) is [1.4142135623730951, 2].
@@ -52180,7 +52185,7 @@ _F_spatial_rectangle_max_distance_point = _Function('spatial.rectangle_max_dista
 _FD_F_spatial_rectangle_max_distance_point = (2.0, None)
 
 
-def rectangle_max_distance_point(maxes, mins, x, p=_FD_F_spatial_rectangle_max_distance_point[0], *, device=_FD_F_spatial_rectangle_max_distance_point[1]):
+def _rectangle_max_distance_point(maxes, mins, x, p=_FD_F_spatial_rectangle_max_distance_point[0], *, device=_FD_F_spatial_rectangle_max_distance_point[1]):
     """The greatest Minkowski distance from points to a point of a hyperrectangle
     (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound.
     float64, the same bits on every device. Example: rectangle_max_distance_point([1, 1], [0, 0], [[2, 2], [0.5,
@@ -52211,7 +52216,7 @@ _F_spatial_rectangle_min_distance_rectangle = _Function('spatial.rectangle_min_d
 _FD_F_spatial_rectangle_min_distance_rectangle = (2.0, None)
 
 
-def rectangle_min_distance_rectangle(maxes, mins, other, p=_FD_F_spatial_rectangle_min_distance_rectangle[0], *, device=_FD_F_spatial_rectangle_min_distance_rectangle[1]):
+def _rectangle_min_distance_rectangle(maxes, mins, other, p=_FD_F_spatial_rectangle_min_distance_rectangle[0], *, device=_FD_F_spatial_rectangle_min_distance_rectangle[1]):
     """The least Minkowski distance between points of two hyperrectangles
     (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the
     norm of the gaps between them along the axes, 0 where they overlap. float64. Example:
@@ -52243,7 +52248,7 @@ _F_spatial_rectangle_max_distance_rectangle = _Function('spatial.rectangle_max_d
 _FD_F_spatial_rectangle_max_distance_rectangle = (2.0, None)
 
 
-def rectangle_max_distance_rectangle(maxes, mins, other, p=_FD_F_spatial_rectangle_max_distance_rectangle[0], *, device=_FD_F_spatial_rectangle_max_distance_rectangle[1]):
+def _rectangle_max_distance_rectangle(maxes, mins, other, p=_FD_F_spatial_rectangle_max_distance_rectangle[0], *, device=_FD_F_spatial_rectangle_max_distance_rectangle[1]):
     """The greatest Minkowski distance between points of two hyperrectangles
     (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the
     norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0],
@@ -52275,7 +52280,7 @@ _F_spatial_transform_rotation_from_quat = _Function('spatial.transform.rotation_
 _FD_F_spatial_transform_rotation_from_quat = (True, True, False, None)
 
 
-def rotation_from_quat(quat, normalize=_FD_F_spatial_transform_rotation_from_quat[0], copy=_FD_F_spatial_transform_rotation_from_quat[1], scalar_first=_FD_F_spatial_transform_rotation_from_quat[2], *, device=_FD_F_spatial_transform_rotation_from_quat[3]):
+def _rotation_from_quat(quat, normalize=_FD_F_spatial_transform_rotation_from_quat[0], copy=_FD_F_spatial_transform_rotation_from_quat[1], scalar_first=_FD_F_spatial_transform_rotation_from_quat[2], *, device=_FD_F_spatial_transform_rotation_from_quat[3]):
     """Rotations of quaternions, what Rotation.from_quat makes: each divided by its length. Example:
     rotation_from_quat([0, 0, 3, 4]) is [0, 0, 0.6, 0.8].
 
@@ -52304,7 +52309,7 @@ _F_spatial_transform_rotation_from_matrix = _Function('spatial.transform.rotatio
 _FD_F_spatial_transform_rotation_from_matrix = (False, None)
 
 
-def rotation_from_matrix(matrix, *, assume_valid=_FD_F_spatial_transform_rotation_from_matrix[0], device=_FD_F_spatial_transform_rotation_from_matrix[1]):
+def _rotation_from_matrix(matrix, *, assume_valid=_FD_F_spatial_transform_rotation_from_matrix[0], device=_FD_F_spatial_transform_rotation_from_matrix[1]):
     """Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation
     nearest to it; one whose determinant is not positive is refused. Example: rotation_from_matrix([[0, -1, 0], [1,
     0, 0], [0, 0, 1]]) is a quarter turn about z.
@@ -52330,7 +52335,7 @@ _F_spatial_transform_rotation_from_rotvec = _Function('spatial.transform.rotatio
 _FD_F_spatial_transform_rotation_from_rotvec = (False, None)
 
 
-def rotation_from_rotvec(rotvec, degrees=_FD_F_spatial_transform_rotation_from_rotvec[0], *, device=_FD_F_spatial_transform_rotation_from_rotvec[1]):
+def _rotation_from_rotvec(rotvec, degrees=_FD_F_spatial_transform_rotation_from_rotvec[0], *, device=_FD_F_spatial_transform_rotation_from_rotvec[1]):
     """Rotations of rotation vectors, what Rotation.from_rotvec makes: the direction is the axis, the length the angle.
     Example: rotation_from_rotvec([0, 0, 180], degrees=True) is [0, 0, 1, 0].
 
@@ -52355,7 +52360,7 @@ _F_spatial_transform_rotation_from_mrp = _Function('spatial.transform.rotation_f
 _FD_F_spatial_transform_rotation_from_mrp = (None,)
 
 
-def rotation_from_mrp(mrp, *, device=_FD_F_spatial_transform_rotation_from_mrp[0]):
+def _rotation_from_mrp(mrp, *, device=_FD_F_spatial_transform_rotation_from_mrp[0]):
     """Rotations of modified Rodrigues parameters, what Rotation.from_mrp makes: the axis times tan(angle / 4).
     Example: rotation_from_mrp([0, 0, 1]) is [0, 0, 1, 0], half a turn about z.
 
@@ -52378,7 +52383,7 @@ _F_spatial_transform_rotation_from_euler = _Function('spatial.transform.rotation
 _FD_F_spatial_transform_rotation_from_euler = (False, None)
 
 
-def rotation_from_euler(seq, angles, degrees=_FD_F_spatial_transform_rotation_from_euler[0], *, device=_FD_F_spatial_transform_rotation_from_euler[1]):
+def _rotation_from_euler(seq, angles, degrees=_FD_F_spatial_transform_rotation_from_euler[0], *, device=_FD_F_spatial_transform_rotation_from_euler[1]):
     """Rotations of Euler angles, what Rotation.from_euler makes. Example: rotation_from_euler('zx', [90, 90],
     degrees=True) turns about z and then about the fixed x: [0.5, -0.5, 0.5, 0.5].
 
@@ -52406,7 +52411,7 @@ _F_spatial_transform_rotation_from_davenport = _Function('spatial.transform.rota
 _FD_F_spatial_transform_rotation_from_davenport = (False, None)
 
 
-def rotation_from_davenport(axes, order, angles, degrees=_FD_F_spatial_transform_rotation_from_davenport[0], *, device=_FD_F_spatial_transform_rotation_from_davenport[1]):
+def _rotation_from_davenport(axes, order, angles, degrees=_FD_F_spatial_transform_rotation_from_davenport[0], *, device=_FD_F_spatial_transform_rotation_from_davenport[1]):
     """Rotations of angles about given axes, what Rotation.from_davenport makes: Euler angles about any axes of which
     neighbours are orthogonal. Example: rotation_from_davenport([0, 0, 1], 'e', 180, degrees=True) is [0, 0, 1, 0].
 
@@ -52435,7 +52440,7 @@ _F_spatial_transform_rotation_as_quat = _Function('spatial.transform.rotation_as
 _FD_F_spatial_transform_rotation_as_quat = (False, False, None)
 
 
-def rotation_as_quat(quat, canonical=_FD_F_spatial_transform_rotation_as_quat[0], *, scalar_first_answer=_FD_F_spatial_transform_rotation_as_quat[1], device=_FD_F_spatial_transform_rotation_as_quat[2]):
+def _rotation_as_quat(quat, canonical=_FD_F_spatial_transform_rotation_as_quat[0], *, scalar_first_answer=_FD_F_spatial_transform_rotation_as_quat[1], device=_FD_F_spatial_transform_rotation_as_quat[2]):
     """The quaternions of rotations, Rotation.as_quat. A quaternion and its negative are one rotation. Example:
     rotation_as_quat([0, 0, 0, -1], canonical=True) is [0, 0, 0, 1].
 
@@ -52462,7 +52467,7 @@ _F_spatial_transform_rotation_as_matrix = _Function('spatial.transform.rotation_
 _FD_F_spatial_transform_rotation_as_matrix = (None,)
 
 
-def rotation_as_matrix(quat, *, device=_FD_F_spatial_transform_rotation_as_matrix[0]):
+def _rotation_as_matrix(quat, *, device=_FD_F_spatial_transform_rotation_as_matrix[0]):
     """The matrices of rotations, Rotation.as_matrix. Example: rotation_as_matrix([0, 0, 1, 0]) is [[-1, 0, 0], [0, -1,
     0], [0, 0, 1]].
 
@@ -52485,7 +52490,7 @@ _F_spatial_transform_rotation_as_rotvec = _Function('spatial.transform.rotation_
 _FD_F_spatial_transform_rotation_as_rotvec = (False, None)
 
 
-def rotation_as_rotvec(quat, degrees=_FD_F_spatial_transform_rotation_as_rotvec[0], *, device=_FD_F_spatial_transform_rotation_as_rotvec[1]):
+def _rotation_as_rotvec(quat, degrees=_FD_F_spatial_transform_rotation_as_rotvec[0], *, device=_FD_F_spatial_transform_rotation_as_rotvec[1]):
     """The rotation vectors of rotations, Rotation.as_rotvec, of a length up to pi. Example: rotation_as_rotvec([0, 0,
     1, 0], degrees=True) is [0, 0, 180].
 
@@ -52510,7 +52515,7 @@ _F_spatial_transform_rotation_as_mrp = _Function('spatial.transform.rotation_as_
 _FD_F_spatial_transform_rotation_as_mrp = (None,)
 
 
-def rotation_as_mrp(quat, *, device=_FD_F_spatial_transform_rotation_as_mrp[0]):
+def _rotation_as_mrp(quat, *, device=_FD_F_spatial_transform_rotation_as_mrp[0]):
     """The modified Rodrigues parameters of rotations, Rotation.as_mrp, of a length up to 1. Example:
     rotation_as_mrp([0, 0, 1, 0]) is [0, 0, 1].
 
@@ -52533,7 +52538,7 @@ _F_spatial_transform_rotation_as_euler = _Function('spatial.transform.rotation_a
 _FD_F_spatial_transform_rotation_as_euler = (False, False, None)
 
 
-def rotation_as_euler(quat, seq, degrees=_FD_F_spatial_transform_rotation_as_euler[0], *, suppress_warnings=_FD_F_spatial_transform_rotation_as_euler[1], device=_FD_F_spatial_transform_rotation_as_euler[2]):
+def _rotation_as_euler(quat, seq, degrees=_FD_F_spatial_transform_rotation_as_euler[0], *, suppress_warnings=_FD_F_spatial_transform_rotation_as_euler[1], device=_FD_F_spatial_transform_rotation_as_euler[2]):
     """The Euler angles of rotations, Rotation.as_euler. Where the second angle is 0 or 180 degrees (between equal
     outer axes) or 90 (between three different ones), within 1e-7 radians, the first and the third cannot be told
     apart: the third is then 0, with a warning. The angles are in [-180, 180] degrees. Example:
@@ -52565,9 +52570,9 @@ _F_spatial_transform_rotation_as_davenport = _Function('spatial.transform.rotati
 _FD_F_spatial_transform_rotation_as_davenport = (False, False, None)
 
 
-def rotation_as_davenport(quat, axes, order, degrees=_FD_F_spatial_transform_rotation_as_davenport[0], *, suppress_warnings=_FD_F_spatial_transform_rotation_as_davenport[1], device=_FD_F_spatial_transform_rotation_as_davenport[2]):
-    """The angles of rotations about three given axes, Rotation.as_davenport, with the rule of rotation_as_euler where
-    two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].
+def _rotation_as_davenport(quat, axes, order, degrees=_FD_F_spatial_transform_rotation_as_davenport[0], *, suppress_warnings=_FD_F_spatial_transform_rotation_as_davenport[1], device=_FD_F_spatial_transform_rotation_as_davenport[2]):
+    """The angles of rotations about three given axes, Rotation.as_davenport, with the rule of as_euler where two
+    cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].
 
     Parameters
     ----------
@@ -52596,7 +52601,7 @@ _F_spatial_transform_rotation_multiply = _Function('spatial.transform.rotation_m
 _FD_F_spatial_transform_rotation_multiply = (None,)
 
 
-def rotation_multiply(quat, other, *, device=_FD_F_spatial_transform_rotation_multiply[0]):
+def _rotation_multiply(quat, other, *, device=_FD_F_spatial_transform_rotation_multiply[0]):
     """The composition of rotations, SciPy's p * q: first q, then p. Example: two quarter turns about z are half a
     turn.
 
@@ -52621,7 +52626,7 @@ _F_spatial_transform_rotation_inv = _Function('spatial.transform.rotation_inv', 
 _FD_F_spatial_transform_rotation_inv = (None,)
 
 
-def rotation_inv(quat, *, device=_FD_F_spatial_transform_rotation_inv[0]):
+def _rotation_inv(quat, *, device=_FD_F_spatial_transform_rotation_inv[0]):
     """The inverse rotations, Rotation.inv. Example: rotation_inv([0, 0, 0.6, 0.8]) is [0, 0, -0.6, 0.8].
 
     Parameters
@@ -52643,7 +52648,7 @@ _F_spatial_transform_rotation_power = _Function('spatial.transform.rotation_powe
 _FD_F_spatial_transform_rotation_power = (None,)
 
 
-def rotation_power(quat, n, *, device=_FD_F_spatial_transform_rotation_power[0]):
+def _rotation_power(quat, n, *, device=_FD_F_spatial_transform_rotation_power[0]):
     """A rotation n times over, SciPy's p ** n; n may be a fraction or negative. Example: a quarter turn to the power 2
     is half a turn.
 
@@ -52668,7 +52673,7 @@ _F_spatial_transform_rotation_magnitude = _Function('spatial.transform.rotation_
 _FD_F_spatial_transform_rotation_magnitude = (None,)
 
 
-def rotation_magnitude(quat, *, device=_FD_F_spatial_transform_rotation_magnitude[0]):
+def _rotation_magnitude(quat, *, device=_FD_F_spatial_transform_rotation_magnitude[0]):
     """The angles of rotations in radians, from 0 to pi, Rotation.magnitude. Example: rotation_magnitude([0, 0, 1, 0])
     is pi.
 
@@ -52691,7 +52696,7 @@ _F_spatial_transform_rotation_approx_equal = _Function('spatial.transform.rotati
 _FD_F_spatial_transform_rotation_approx_equal = (None, False, None)
 
 
-def rotation_approx_equal(quat, other, atol=_FD_F_spatial_transform_rotation_approx_equal[0], degrees=_FD_F_spatial_transform_rotation_approx_equal[1], *, device=_FD_F_spatial_transform_rotation_approx_equal[2]):
+def _rotation_approx_equal(quat, other, atol=_FD_F_spatial_transform_rotation_approx_equal[0], degrees=_FD_F_spatial_transform_rotation_approx_equal[1], *, device=_FD_F_spatial_transform_rotation_approx_equal[2]):
     """Whether the angle between two rotations is below a tolerance, Rotation.approx_equal. Example:
     rotation_approx_equal([0, 0, 0, 1], [0, 0, 0, -1]) is True: they are one rotation.
 
@@ -52720,7 +52725,7 @@ _F_spatial_transform_rotation_apply = _Function('spatial.transform.rotation_appl
 _FD_F_spatial_transform_rotation_apply = (False, None)
 
 
-def rotation_apply(quat, vectors, inverse=_FD_F_spatial_transform_rotation_apply[0], *, device=_FD_F_spatial_transform_rotation_apply[1]):
+def _rotation_apply(quat, vectors, inverse=_FD_F_spatial_transform_rotation_apply[0], *, device=_FD_F_spatial_transform_rotation_apply[1]):
     """Vectors turned by rotations, Rotation.apply; the two broadcast. Example: a quarter turn about z takes [1, 0, 0]
     to [0, 1, 0].
 
@@ -52747,7 +52752,7 @@ _F_spatial_transform_rotation_mean = _Function('spatial.transform.rotation_mean'
 _FD_F_spatial_transform_rotation_mean = (None,)
 
 
-def rotation_mean(quat, weights=None, axis=None, *, device=_FD_F_spatial_transform_rotation_mean[0]):
+def _rotation_mean(quat, weights=None, axis=None, *, device=_FD_F_spatial_transform_rotation_mean[0]):
     """The mean of rotations, Rotation.mean: the one whose squared chordal distances from them, weighted, are least in
     sum. It is answered with w > 0 (SciPy's sign is its eigenvalue solver's). Example: the mean of the turns about z
     by 0 and by 90 degrees is the turn by 45.
@@ -52775,7 +52780,7 @@ _F_spatial_transform_rotation_reduce = _Function('spatial.transform.rotation_red
 _FD_F_spatial_transform_rotation_reduce = (False, None)
 
 
-def rotation_reduce(quat, left=None, right=None, return_indices=_FD_F_spatial_transform_rotation_reduce[0], *, device=_FD_F_spatial_transform_rotation_reduce[1]):
+def _rotation_reduce(quat, left=None, right=None, return_indices=_FD_F_spatial_transform_rotation_reduce[0], *, device=_FD_F_spatial_transform_rotation_reduce[1]):
     """Rotations made as small as a symmetry allows, Rotation.reduce: of all l p r, with l in left and r in right, the
     one of the least angle, the first on a tie. Example: a turn by 100 degrees about z, reduced by the quarter turns
     about z, is one by 10.
@@ -52809,7 +52814,7 @@ _F_spatial_transform_rotation_concatenate = _Function('spatial.transform.rotatio
 _FD_F_spatial_transform_rotation_concatenate = (None,)
 
 
-def rotation_concatenate(rotations, *, device=_FD_F_spatial_transform_rotation_concatenate[0]):
+def _rotation_concatenate(rotations, *, device=_FD_F_spatial_transform_rotation_concatenate[0]):
     """Several rotations as one, Rotation.concatenate. Example: rotation_concatenate([[0, 0, 0, 1], [[0, 0, 1, 0]]]) is
     [[0, 0, 0, 1], [0, 0, 1, 0]].
 
@@ -52832,7 +52837,7 @@ _F_spatial_transform_rotation_identity = _Function('spatial.transform.rotation_i
 _FD_F_spatial_transform_rotation_identity = (None, None)
 
 
-def rotation_identity(num=_FD_F_spatial_transform_rotation_identity[0], *, shape=None, device=_FD_F_spatial_transform_rotation_identity[1]):
+def _rotation_identity(num=_FD_F_spatial_transform_rotation_identity[0], *, shape=None, device=_FD_F_spatial_transform_rotation_identity[1]):
     """Rotations that do nothing, Rotation.identity. Example: rotation_identity(2) is [[0, 0, 0, 1], [0, 0, 0, 1]].
 
     Parameters
@@ -52856,7 +52861,7 @@ _F_spatial_transform_rotation_random = _Function('spatial.transform.rotation_ran
 _FD_F_spatial_transform_rotation_random = (None, None, None)
 
 
-def rotation_random(num=_FD_F_spatial_transform_rotation_random[0], rng=_FD_F_spatial_transform_rotation_random[1], *, shape=None, device=_FD_F_spatial_transform_rotation_random[2]):
+def _rotation_random(num=_FD_F_spatial_transform_rotation_random[0], rng=_FD_F_spatial_transform_rotation_random[1], *, shape=None, device=_FD_F_spatial_transform_rotation_random[2]):
     """Rotations drawn uniformly, Rotation.random: four normal numbers divided by their length. They depend on the seed
     alone, not on the device. Example: rotation_random(5, rng=1) has the shape (5, 4).
 
@@ -52886,7 +52891,7 @@ _F_spatial_transform_rotation_create_group = _Function('spatial.transform.rotati
 _FD_F_spatial_transform_rotation_create_group = ('Z', None)
 
 
-def rotation_create_group(group, axis=_FD_F_spatial_transform_rotation_create_group[0], *, device=_FD_F_spatial_transform_rotation_create_group[1]):
+def _rotation_create_group(group, axis=_FD_F_spatial_transform_rotation_create_group[0], *, device=_FD_F_spatial_transform_rotation_create_group[1]):
     """The rotations of a symmetry group, Rotation.create_group: 'I' (60), 'O' (24) and 'T' (12), the icosahedron's,
     the octahedron's and the tetrahedron's; 'Cn', the n turns about an axis; 'Dn', these and n half turns across it.
     Example: rotation_create_group('C2') is [[0, 0, 0, 1], [0, 0, 1, 0]].
@@ -52912,7 +52917,7 @@ _F_spatial_transform_rotation_align_vectors = _Function('spatial.transform.rotat
 _FD_F_spatial_transform_rotation_align_vectors = (False, None)
 
 
-def rotation_align_vectors(a, b, weights=None, return_sensitivity=_FD_F_spatial_transform_rotation_align_vectors[0], *, device=_FD_F_spatial_transform_rotation_align_vectors[1]):
+def _rotation_align_vectors(a, b, weights=None, return_sensitivity=_FD_F_spatial_transform_rotation_align_vectors[0], *, device=_FD_F_spatial_transform_rotation_align_vectors[1]):
     """The rotation that takes the vectors b nearest to a, Rotation.align_vectors: the least sum of w |a - R b|^2
     (Wahba's problem; Kabsch's algorithm). One pair, or the pair of an infinite weight, is aligned exactly, and the
     others as well as a turn about it allows. Example: a = [0, 1, 0] and b = [1, 0, 0] give a quarter turn about z.
@@ -52947,7 +52952,7 @@ _F_spatial_transform_slerp = _Function('spatial.transform.slerp', {})
 _FD_F_spatial_transform_slerp = (None,)
 
 
-def slerp(times, rotations, t, *, device=_FD_F_spatial_transform_slerp[0]):
+def _slerp(times, rotations, t, *, device=_FD_F_spatial_transform_slerp[0]):
     """Rotations between rotations, what Slerp(times, rotations)(t) answers: from each to the next at a constant rate
     about one axis. Example: a third of the way from no turn to a quarter turn about z is a turn by 30 degrees.
 
@@ -52974,7 +52979,7 @@ _F_spatial_transform_rotation_spline = _Function('spatial.transform.rotation_spl
 _FD_F_spatial_transform_rotation_spline = (None,)
 
 
-def rotation_spline(times, rotations, *, device=_FD_F_spatial_transform_rotation_spline[0]):
+def _rotation_spline(times, rotations, *, device=_FD_F_spatial_transform_rotation_spline[0]):
     """The coefficients of the curve through rotations whose angular rate and acceleration are continuous,
     RotationSpline's: between two rotations the rotation vector from the first is a cubic of the time. Example:
     between two rotations it is a turn at a constant rate.
@@ -53000,8 +53005,8 @@ _F_spatial_transform_rotation_spline_evaluate = _Function('spatial.transform.rot
 _FD_F_spatial_transform_rotation_spline_evaluate = (0, None)
 
 
-def rotation_spline_evaluate(times, rotations, coeff, t, order=_FD_F_spatial_transform_rotation_spline_evaluate[0], *, device=_FD_F_spatial_transform_rotation_spline_evaluate[1]):
-    """The rotations on a curve rotation_spline made, their angular rates or their angular accelerations, what a
+def _rotation_spline_evaluate(times, rotations, coeff, t, order=_FD_F_spatial_transform_rotation_spline_evaluate[0], *, device=_FD_F_spatial_transform_rotation_spline_evaluate[1]):
+    """The rotations on a RotationSpline's curve, their angular rates or their angular accelerations, what a
     RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1
     between two rotations it is the constant rate.
 
@@ -53012,7 +53017,7 @@ def rotation_spline_evaluate(times, rotations, coeff, t, order=_FD_F_spatial_tra
     rotations : array (F64)
         The rotations at the times, (N, 4).
     coeff : array (F64)
-        The spline's coefficients, (3, N - 1, 3), as rotation_spline answers them.
+        The spline's coefficients, (3, N - 1, 3), as a RotationSpline holds them.
     t : array (F64)
         The times asked for, a number or (M,).
     order : int, default=0
@@ -53033,7 +53038,7 @@ _F_spatial_transform_rigid_transform_from_matrix = _Function('spatial.transform.
 _FD_F_spatial_transform_rigid_transform_from_matrix = (True, True, None)
 
 
-def rigid_transform_from_matrix(matrix, normalize=_FD_F_spatial_transform_rigid_transform_from_matrix[0], copy=_FD_F_spatial_transform_rigid_transform_from_matrix[1], *, device=_FD_F_spatial_transform_rigid_transform_from_matrix[2]):
+def _rigid_transform_from_matrix(matrix, normalize=_FD_F_spatial_transform_rigid_transform_from_matrix[0], copy=_FD_F_spatial_transform_rigid_transform_from_matrix[1], *, device=_FD_F_spatial_transform_rigid_transform_from_matrix[2]):
     """Rigid transforms of their matrices, what RigidTransform makes: a rotation in the first three rows and columns, a
     translation in the last column, and the last row 0, 0, 0, 1. Example: the unit matrix does nothing.
 
@@ -53060,7 +53065,7 @@ _F_spatial_transform_rigid_transform_from_rotation = _Function('spatial.transfor
 _FD_F_spatial_transform_rigid_transform_from_rotation = (None,)
 
 
-def rigid_transform_from_rotation(rotation, *, device=_FD_F_spatial_transform_rigid_transform_from_rotation[0]):
+def _rigid_transform_from_rotation(rotation, *, device=_FD_F_spatial_transform_rigid_transform_from_rotation[0]):
     """Rigid transforms that only turn, RigidTransform.from_rotation. Example: of no turn it is the unit matrix.
 
     Parameters
@@ -53082,7 +53087,7 @@ _F_spatial_transform_rigid_transform_from_translation = _Function('spatial.trans
 _FD_F_spatial_transform_rigid_transform_from_translation = (None,)
 
 
-def rigid_transform_from_translation(translation, *, device=_FD_F_spatial_transform_rigid_transform_from_translation[0]):
+def _rigid_transform_from_translation(translation, *, device=_FD_F_spatial_transform_rigid_transform_from_translation[0]):
     """Rigid transforms that only move, RigidTransform.from_translation. Example: of [1, 2, 3] the last column is 1, 2,
     3, 1.
 
@@ -53105,7 +53110,7 @@ _F_spatial_transform_rigid_transform_from_components = _Function('spatial.transf
 _FD_F_spatial_transform_rigid_transform_from_components = (None,)
 
 
-def rigid_transform_from_components(translation, rotation, *, device=_FD_F_spatial_transform_rigid_transform_from_components[0]):
+def _rigid_transform_from_components(translation, rotation, *, device=_FD_F_spatial_transform_rigid_transform_from_components[0]):
     """Rigid transforms that turn and then move, RigidTransform.from_components. Example: a quarter turn about z and
     [1, 2, 3] take [1, 0, 0] to [1, 3, 3].
 
@@ -53130,7 +53135,7 @@ _F_spatial_transform_rigid_transform_from_exp_coords = _Function('spatial.transf
 _FD_F_spatial_transform_rigid_transform_from_exp_coords = (None,)
 
 
-def rigid_transform_from_exp_coords(exp_coords, *, device=_FD_F_spatial_transform_rigid_transform_from_exp_coords[0]):
+def _rigid_transform_from_exp_coords(exp_coords, *, device=_FD_F_spatial_transform_rigid_transform_from_exp_coords[0]):
     """Rigid transforms of exponential coordinates, RigidTransform.from_exp_coords: a rotation vector and a translation
     that both grow evenly along the motion. Example: [0, 0, 0, 1, 2, 3] is the translation by [1, 2, 3].
 
@@ -53153,7 +53158,7 @@ _F_spatial_transform_rigid_transform_from_dual_quat = _Function('spatial.transfo
 _FD_F_spatial_transform_rigid_transform_from_dual_quat = (False, None)
 
 
-def rigid_transform_from_dual_quat(dual_quat, *, scalar_first=_FD_F_spatial_transform_rigid_transform_from_dual_quat[0], device=_FD_F_spatial_transform_rigid_transform_from_dual_quat[1]):
+def _rigid_transform_from_dual_quat(dual_quat, *, scalar_first=_FD_F_spatial_transform_rigid_transform_from_dual_quat[0], device=_FD_F_spatial_transform_rigid_transform_from_dual_quat[1]):
     """Rigid transforms of dual quaternions, RigidTransform.from_dual_quat, each made one of unit length first.
     Example: [0, 0, 0, 1, 0.5, 1, 1.5, 0] is the translation by [1, 2, 3].
 
@@ -53178,7 +53183,7 @@ _F_spatial_transform_rigid_transform_as_exp_coords = _Function('spatial.transfor
 _FD_F_spatial_transform_rigid_transform_as_exp_coords = (None,)
 
 
-def rigid_transform_as_exp_coords(matrix, *, device=_FD_F_spatial_transform_rigid_transform_as_exp_coords[0]):
+def _rigid_transform_as_exp_coords(matrix, *, device=_FD_F_spatial_transform_rigid_transform_as_exp_coords[0]):
     """The exponential coordinates of rigid transforms, RigidTransform.as_exp_coords. Example: of a translation they
     are 0, 0, 0 and the translation.
 
@@ -53201,7 +53206,7 @@ _F_spatial_transform_rigid_transform_as_dual_quat = _Function('spatial.transform
 _FD_F_spatial_transform_rigid_transform_as_dual_quat = (False, None)
 
 
-def rigid_transform_as_dual_quat(matrix, *, scalar_first=_FD_F_spatial_transform_rigid_transform_as_dual_quat[0], device=_FD_F_spatial_transform_rigid_transform_as_dual_quat[1]):
+def _rigid_transform_as_dual_quat(matrix, *, scalar_first=_FD_F_spatial_transform_rigid_transform_as_dual_quat[0], device=_FD_F_spatial_transform_rigid_transform_as_dual_quat[1]):
     """The dual quaternions of rigid transforms, RigidTransform.as_dual_quat. Example: of the translation by [1, 2, 3]
     it is [0, 0, 0, 1, 0.5, 1, 1.5, 0].
 
@@ -53226,7 +53231,7 @@ _F_spatial_transform_rigid_transform_as_components = _Function('spatial.transfor
 _FD_F_spatial_transform_rigid_transform_as_components = (None,)
 
 
-def rigid_transform_as_components(matrix, *, device=_FD_F_spatial_transform_rigid_transform_as_components[0]):
+def _rigid_transform_as_components(matrix, *, device=_FD_F_spatial_transform_rigid_transform_as_components[0]):
     """The translations and the rotations of rigid transforms, RigidTransform.as_components. Example: of the unit
     matrix they are [0, 0, 0] and [0, 0, 0, 1].
 
@@ -53251,7 +53256,7 @@ _F_spatial_transform_rigid_transform_multiply = _Function('spatial.transform.rig
 _FD_F_spatial_transform_rigid_transform_multiply = (None,)
 
 
-def rigid_transform_multiply(matrix, other, *, device=_FD_F_spatial_transform_rigid_transform_multiply[0]):
+def _rigid_transform_multiply(matrix, other, *, device=_FD_F_spatial_transform_rigid_transform_multiply[0]):
     """The composition of rigid transforms, SciPy's a * b: first b, then a. Example: two translations add up.
 
     Parameters
@@ -53275,7 +53280,7 @@ _F_spatial_transform_rigid_transform_inv = _Function('spatial.transform.rigid_tr
 _FD_F_spatial_transform_rigid_transform_inv = (None,)
 
 
-def rigid_transform_inv(matrix, *, device=_FD_F_spatial_transform_rigid_transform_inv[0]):
+def _rigid_transform_inv(matrix, *, device=_FD_F_spatial_transform_rigid_transform_inv[0]):
     """The inverse rigid transforms, RigidTransform.inv. Example: of the translation by [1, 2, 3] it is the one by [-1,
     -2, -3].
 
@@ -53298,7 +53303,7 @@ _F_spatial_transform_rigid_transform_power = _Function('spatial.transform.rigid_
 _FD_F_spatial_transform_rigid_transform_power = (None,)
 
 
-def rigid_transform_power(matrix, n, *, device=_FD_F_spatial_transform_rigid_transform_power[0]):
+def _rigid_transform_power(matrix, n, *, device=_FD_F_spatial_transform_rigid_transform_power[0]):
     """A rigid transform n times over, SciPy's a ** n; n may be a fraction or negative. Example: the translation by [1,
     2, 3] to the power 2 is the one by [2, 4, 6].
 
@@ -53323,7 +53328,7 @@ _F_spatial_transform_rigid_transform_apply = _Function('spatial.transform.rigid_
 _FD_F_spatial_transform_rigid_transform_apply = (False, None)
 
 
-def rigid_transform_apply(matrix, vector, inverse=_FD_F_spatial_transform_rigid_transform_apply[0], *, device=_FD_F_spatial_transform_rigid_transform_apply[1]):
+def _rigid_transform_apply(matrix, vector, inverse=_FD_F_spatial_transform_rigid_transform_apply[0], *, device=_FD_F_spatial_transform_rigid_transform_apply[1]):
     """Points moved by rigid transforms, RigidTransform.apply; the two broadcast. Example: the translation by [1, 2, 3]
     takes [0, 0, 0] to [1, 2, 3].
 
@@ -53350,7 +53355,7 @@ _F_spatial_transform_rigid_transform_mean = _Function('spatial.transform.rigid_t
 _FD_F_spatial_transform_rigid_transform_mean = (None,)
 
 
-def rigid_transform_mean(matrix, weights=None, axis=None, *, device=_FD_F_spatial_transform_rigid_transform_mean[0]):
+def _rigid_transform_mean(matrix, weights=None, axis=None, *, device=_FD_F_spatial_transform_rigid_transform_mean[0]):
     """The mean of rigid transforms, RigidTransform.mean: the mean of their rotations and the mean of their
     translations. Example: of the translations by [0, 0, 0] and [2, 4, 6] it is the one by [1, 2, 3].
 
@@ -53377,7 +53382,7 @@ _F_spatial_transform_rigid_transform_concatenate = _Function('spatial.transform.
 _FD_F_spatial_transform_rigid_transform_concatenate = (None,)
 
 
-def rigid_transform_concatenate(transforms, *, device=_FD_F_spatial_transform_rigid_transform_concatenate[0]):
+def _rigid_transform_concatenate(transforms, *, device=_FD_F_spatial_transform_rigid_transform_concatenate[0]):
     """Several rigid transforms as one, RigidTransform.concatenate. Example: of two single ones the answer has the
     shape (2, 4, 4).
 
@@ -53400,7 +53405,7 @@ _F_spatial_transform_rigid_transform_identity = _Function('spatial.transform.rig
 _FD_F_spatial_transform_rigid_transform_identity = (None, None)
 
 
-def rigid_transform_identity(num=_FD_F_spatial_transform_rigid_transform_identity[0], *, shape=None, device=_FD_F_spatial_transform_rigid_transform_identity[1]):
+def _rigid_transform_identity(num=_FD_F_spatial_transform_rigid_transform_identity[0], *, shape=None, device=_FD_F_spatial_transform_rigid_transform_identity[1]):
     """Rigid transforms that do nothing, RigidTransform.identity. Example: rigid_transform_identity(2) has the shape
     (2, 4, 4).
 
@@ -65399,7 +65404,7 @@ _F_stats_ttest_confidence_interval = _Function('stats.ttest_confidence_interval'
 _FD_F_stats_ttest_confidence_interval = (0.95, 'two-sided')
 
 
-def ttest_confidence_interval(df, standard_error, estimate, confidence_level=_FD_F_stats_ttest_confidence_interval[0], *, alternative=_FD_F_stats_ttest_confidence_interval[1]):
+def _ttest_confidence_interval(df, standard_error, estimate, confidence_level=_FD_F_stats_ttest_confidence_interval[0], *, alternative=_FD_F_stats_ttest_confidence_interval[1]):
     """Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its
     degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the
     estimate; float64.
@@ -65560,7 +65565,7 @@ _F_stats_pearsonr_confidence_interval = _Function('stats.pearsonr_confidence_int
 _FD_F_stats_pearsonr_confidence_interval = (0.95, None, 'two-sided', 0, None)
 
 
-def pearsonr_confidence_interval(statistic, n, confidence_level=_FD_F_stats_pearsonr_confidence_interval[0], method=_FD_F_stats_pearsonr_confidence_interval[1], *, alternative=_FD_F_stats_pearsonr_confidence_interval[2], data=None, axis=_FD_F_stats_pearsonr_confidence_interval[3], device=_FD_F_stats_pearsonr_confidence_interval[4]):
+def _pearsonr_confidence_interval(statistic, n, confidence_level=_FD_F_stats_pearsonr_confidence_interval[0], method=_FD_F_stats_pearsonr_confidence_interval[1], *, alternative=_FD_F_stats_pearsonr_confidence_interval[2], data=None, axis=_FD_F_stats_pearsonr_confidence_interval[3], device=_FD_F_stats_pearsonr_confidence_interval[4]):
     """Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped
     to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence
     level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1).
@@ -76786,7 +76791,7 @@ _F_stats_contingency_relative_risk_confidence_interval = _Function('stats.contin
 _FD_F_stats_contingency_relative_risk_confidence_interval = (0.95, None)
 
 
-def relative_risk_confidence_interval(exposed_cases, exposed_total, control_cases, control_total, confidence_level=_FD_F_stats_contingency_relative_risk_confidence_interval[0], *, device=_FD_F_stats_contingency_relative_risk_confidence_interval[1]):
+def _relative_risk_confidence_interval(exposed_cases, exposed_total, control_cases, control_total, confidence_level=_FD_F_stats_contingency_relative_risk_confidence_interval[0], *, device=_FD_F_stats_contingency_relative_risk_confidence_interval[1]):
     """Confidence interval of a relative risk (RelativeRiskResult.confidence_interval) by Katz' method: the ratio times
     e to minus and plus z sqrt(1 / a - 1 / m + 1 / b - 1 / n), a of m and b of n the cases. Example:
     relative_risk_confidence_interval(10, 75, 12, 225) is (1.1262, 5.5499).
@@ -76849,7 +76854,7 @@ _F_stats_contingency_odds_ratio_confidence_interval = _Function('stats.contingen
 _FD_F_stats_contingency_odds_ratio_confidence_interval = (0.95, 'two-sided', 'conditional', None)
 
 
-def odds_ratio_confidence_interval(table, confidence_level=_FD_F_stats_contingency_odds_ratio_confidence_interval[0], alternative=_FD_F_stats_contingency_odds_ratio_confidence_interval[1], *, kind=_FD_F_stats_contingency_odds_ratio_confidence_interval[2], device=_FD_F_stats_contingency_odds_ratio_confidence_interval[3]):
+def _odds_ratio_confidence_interval(table, confidence_level=_FD_F_stats_contingency_odds_ratio_confidence_interval[0], alternative=_FD_F_stats_contingency_odds_ratio_confidence_interval[1], *, kind=_FD_F_stats_contingency_odds_ratio_confidence_interval[2], device=_FD_F_stats_contingency_odds_ratio_confidence_interval[3]):
     """Confidence interval of a table's odds ratio (OddsRatioResult.confidence_interval): Fisher's exact conditional
     interval, or with kind='sample' the normal one of the ratio's logarithm; one-sided for alternative 'less' (from
     0) or 'greater' (to inf). Example: odds_ratio_confidence_interval([[7, 15], [58, 472]]) is (1.2515, 10.3635).
@@ -77626,10 +77631,10 @@ _F_stats_covariance_from_diagonal = _Function('stats.covariance_from_diagonal', 
 _FD_F_stats_covariance_from_diagonal = (None,)
 
 
-def covariance_from_diagonal(diagonal, *, device=_FD_F_stats_covariance_from_diagonal[0]):
+def _covariance_from_diagonal(diagonal, *, device=_FD_F_stats_covariance_from_diagonal[0]):
     """The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a
-    singular one, whose density is that on the coordinates left. Example:
-    covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4.
+    singular one, whose density is that on the coordinates left. Example: the log_pdet of the variances [1, 4] is
+    log 4.
 
     Parameters
     ----------
@@ -77650,17 +77655,16 @@ _F_stats_covariance_from_precision = _Function('stats.covariance_from_precision'
 _FD_F_stats_covariance_from_precision = (None,)
 
 
-def covariance_from_precision(precision, covariance=None, *, device=_FD_F_stats_covariance_from_precision[0]):
+def _covariance_from_precision(precision, covariance=None, *, device=_FD_F_stats_covariance_from_precision[0]):
     """The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's
-    Cholesky factor whitens. Example: covariance_whiten(covariance_from_precision([[4, 0], [0, 1]]), [1, 1]) is (2,
-    1).
+    Cholesky factor whitens. Example: with the precision [[4, 0], [0, 1]], whiten([1, 1]) is (2, 1).
 
     Parameters
     ----------
     precision : array (F64)
         The precision matrix, positive definite, (n, n); its lower triangle is read.
     covariance : array (F64), optional
-        The covariance matrix, if it is known: what covariance_matrix then answers.
+        The covariance matrix, if it is known: what the object's covariance then is.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -77676,9 +77680,9 @@ _F_stats_covariance_from_cholesky = _Function('stats.covariance_from_cholesky', 
 _FD_F_stats_covariance_from_cholesky = (None,)
 
 
-def covariance_from_cholesky(cholesky, *, device=_FD_F_stats_covariance_from_cholesky[0]):
+def _covariance_from_cholesky(cholesky, *, device=_FD_F_stats_covariance_from_cholesky[0]):
     """The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky.
-    Example: covariance_colorize(covariance_from_cholesky([[2, 0], [1, 1]]), [1, 1]) is (2, 2).
+    Example: with the factor [[2, 0], [1, 1]], colorize([1, 1]) is (2, 2).
 
     Parameters
     ----------
@@ -77699,10 +77703,10 @@ _F_stats_covariance_from_eigendecomposition = _Function('stats.covariance_from_e
 _FD_F_stats_covariance_from_eigendecomposition = (None,)
 
 
-def covariance_from_eigendecomposition(eigenvalues, eigenvectors, *, device=_FD_F_stats_covariance_from_eigendecomposition[0]):
+def _covariance_from_eigendecomposition(eigenvalues, eigenvectors, *, device=_FD_F_stats_covariance_from_eigendecomposition[0]):
     """The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as
     scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0)
-    and V the identity, covariance_rank is 1.
+    and V the identity, the rank is 1.
 
     Parameters
     ----------
@@ -77725,7 +77729,7 @@ _F_stats_covariance_whiten = _Function('stats.covariance_whiten', {})
 _FD_F_stats_covariance_whiten = (None,)
 
 
-def covariance_whiten(parts, x, *, device=_FD_F_stats_covariance_whiten[0]):
+def _covariance_whiten(parts, x, *, device=_FD_F_stats_covariance_whiten[0]):
     """The whitening transformation of a covariance on points, as scipy.stats.Covariance.whiten: draws with this
     covariance become draws of covariance the identity (on the directions whose variance is not 0). Example:
     covariance_whiten(covariance_from_diagonal([1, 4]), [3, 4]) is (3, 2).
@@ -77733,8 +77737,7 @@ def covariance_whiten(parts, x, *, device=_FD_F_stats_covariance_whiten[0]):
     Parameters
     ----------
     parts : array (F64)
-        The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and
-        covariance_from_eigendecomposition answer them.
+        The covariance's parts, as a Covariance object holds them.
     x : array (F64)
         The points: the last axis holds the coordinates.
     device : str or None, default=None
@@ -77752,7 +77755,7 @@ _F_stats_covariance_colorize = _Function('stats.covariance_colorize', {})
 _FD_F_stats_covariance_colorize = (None,)
 
 
-def covariance_colorize(parts, x, *, device=_FD_F_stats_covariance_colorize[0]):
+def _covariance_colorize(parts, x, *, device=_FD_F_stats_covariance_colorize[0]):
     """The colorizing transformation of a covariance on points, as scipy.stats.Covariance.colorize: draws of covariance
     the identity become draws with this one. Example: covariance_colorize(covariance_from_diagonal([1, 4]), [3, 2])
     is (3, 4).
@@ -77760,8 +77763,7 @@ def covariance_colorize(parts, x, *, device=_FD_F_stats_covariance_colorize[0]):
     Parameters
     ----------
     parts : array (F64)
-        The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and
-        covariance_from_eigendecomposition answer them.
+        The covariance's parts, as a Covariance object holds them.
     x : array (F64)
         The points: the last axis holds the coordinates.
     device : str or None, default=None
@@ -77779,15 +77781,14 @@ _F_stats_covariance_matrix = _Function('stats.covariance_matrix', {})
 _FD_F_stats_covariance_matrix = (None,)
 
 
-def covariance_matrix(parts, *, device=_FD_F_stats_covariance_matrix[0]):
+def _covariance_matrix(parts, *, device=_FD_F_stats_covariance_matrix[0]):
     """The covariance matrix itself, as scipy.stats.Covariance.covariance. Example:
     covariance_matrix(covariance_from_cholesky([[2, 0], [1, 1]])) is [[4, 2], [2, 2]].
 
     Parameters
     ----------
     parts : array (F64)
-        The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and
-        covariance_from_eigendecomposition answer them.
+        The covariance's parts, as a Covariance object holds them.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -77803,7 +77804,7 @@ _F_stats_covariance_log_pdet = _Function('stats.covariance_log_pdet', {})
 _FD_F_stats_covariance_log_pdet = (None,)
 
 
-def covariance_log_pdet(parts, *, device=_FD_F_stats_covariance_log_pdet[0]):
+def _covariance_log_pdet(parts, *, device=_FD_F_stats_covariance_log_pdet[0]):
     """The logarithm of a covariance's pseudo-determinant, the product of its eigenvalues that are not 0, as
     scipy.stats.Covariance.log_pdet. Example: covariance_log_pdet(covariance_from_cholesky([[2, 0], [1, 1]])) is log
     4.
@@ -77811,8 +77812,7 @@ def covariance_log_pdet(parts, *, device=_FD_F_stats_covariance_log_pdet[0]):
     Parameters
     ----------
     parts : array (F64)
-        The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and
-        covariance_from_eigendecomposition answer them.
+        The covariance's parts, as a Covariance object holds them.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -77828,15 +77828,14 @@ _F_stats_covariance_rank = _Function('stats.covariance_rank', {})
 _FD_F_stats_covariance_rank = (None,)
 
 
-def covariance_rank(parts, *, device=_FD_F_stats_covariance_rank[0]):
+def _covariance_rank(parts, *, device=_FD_F_stats_covariance_rank[0]):
     """A covariance's rank, as scipy.stats.Covariance.rank. Example: covariance_rank(covariance_from_diagonal([1, 0]))
     is 1.
 
     Parameters
     ----------
     parts : array (F64)
-        The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and
-        covariance_from_eigendecomposition answer them.
+        The covariance's parts, as a Covariance object holds them.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -77852,15 +77851,14 @@ _F_stats_covariance_shape = _Function('stats.covariance_shape', {})
 _FD_F_stats_covariance_shape = (None,)
 
 
-def covariance_shape(parts, *, device=_FD_F_stats_covariance_shape[0]):
+def _covariance_shape(parts, *, device=_FD_F_stats_covariance_shape[0]):
     """The shape of a covariance matrix, as scipy.stats.Covariance.shape. Example:
     covariance_shape(covariance_from_diagonal([1, 0])) is (2, 2).
 
     Parameters
     ----------
     parts : array (F64)
-        The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and
-        covariance_from_eigendecomposition answer them.
+        The covariance's parts, as a Covariance object holds them.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -78660,7 +78658,7 @@ _F_stats_density_support = _Function('stats.density_support', {})
 _FD_F_stats_density_support = (None,)
 
 
-def density_support(ends, loc=0, scale=1, *, device=_FD_F_stats_density_support[0]):
+def _density_support(ends, loc=0, scale=1, *, device=_FD_F_stats_density_support[0]):
     """The ends of the support of a distribution given by its density, shifted and scaled
     (scipy.stats.rv_continuous.support), float64. Example: density_support([0, 1], loc=2, scale=3) is (2, 5).
 
@@ -78689,7 +78687,7 @@ _F_stats_density_ends = _Function('stats.density_ends', {})
 _FD_F_stats_density_ends = (None, None, None, 1, None, None, None)
 
 
-def density_ends(density=_FD_F_stats_density_ends[0], a=_FD_F_stats_density_ends[1], b=_FD_F_stats_density_ends[2], *, momtype=_FD_F_stats_density_ends[3], name=_FD_F_stats_density_ends[4], longname=_FD_F_stats_density_ends[5], device=_FD_F_stats_density_ends[6]):
+def _density_ends(density=_FD_F_stats_density_ends[0], a=_FD_F_stats_density_ends[1], b=_FD_F_stats_density_ends[2], *, momtype=_FD_F_stats_density_ends[3], name=_FD_F_stats_density_ends[4], longname=_FD_F_stats_density_ends[5], device=_FD_F_stats_density_ends[6]):
     """The support of a distribution given by its density, checked: what stats.rv_continuous(density=, a=, b=) holds
     beside the density itself.
 
@@ -78724,7 +78722,7 @@ _F_stats_density_pdf = _Function('stats.density_pdf', {})
 _FD_F_stats_density_pdf = (None, None, None)
 
 
-def density_pdf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_pdf[0], b=_FD_F_stats_density_pdf[1], *, device=_FD_F_stats_density_pdf[2]):
+def _density_pdf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_pdf[0], b=_FD_F_stats_density_pdf[1], *, device=_FD_F_stats_density_pdf[2]):
     """The density of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.pdf), float64:
     the program at (x - loc) / scale over scale, 0 outside the support. The program is evaluated in 64-bit
     arithmetic, on the GPU one thread a point, and gives the same bits on every device. Example: of the program of
@@ -78763,8 +78761,8 @@ _F_stats_density_logpdf = _Function('stats.density_logpdf', {})
 _FD_F_stats_density_logpdf = (None, None, None)
 
 
-def density_logpdf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_logpdf[0], b=_FD_F_stats_density_logpdf[1], *, device=_FD_F_stats_density_logpdf[2]):
-    """The logarithm of density_pdf (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the support.
+def _density_logpdf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_logpdf[0], b=_FD_F_stats_density_logpdf[1], *, device=_FD_F_stats_density_logpdf[2]):
+    """The logarithm of the density (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the support.
 
     Parameters
     ----------
@@ -78799,7 +78797,7 @@ _F_stats_density_cdf = _Function('stats.density_cdf', {})
 _FD_F_stats_density_cdf = (None, None, None)
 
 
-def density_cdf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_cdf[0], b=_FD_F_stats_density_cdf[1], *, device=_FD_F_stats_density_cdf[2]):
+def _density_cdf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_cdf[0], b=_FD_F_stats_density_cdf[1], *, device=_FD_F_stats_density_cdf[2]):
     """The cumulative distribution function of a distribution given by its density (scipy.stats.rv_continuous.cdf),
     float64: the integral of the density from the lower end of the support to each point, by integrate.tanhsinh's
     rule to a relative error of about 2e-12, all points at once. A UserWarning says when an integral did not reach
@@ -78838,8 +78836,8 @@ _F_stats_density_logcdf = _Function('stats.density_logcdf', {})
 _FD_F_stats_density_logcdf = (None, None, None)
 
 
-def density_logcdf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_logcdf[0], b=_FD_F_stats_density_logcdf[1], *, device=_FD_F_stats_density_logcdf[2]):
-    """The logarithm of density_cdf (scipy.stats.rv_continuous.logcdf), float64.
+def _density_logcdf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_logcdf[0], b=_FD_F_stats_density_logcdf[1], *, device=_FD_F_stats_density_logcdf[2]):
+    """The logarithm of the distribution function cdf (scipy.stats.rv_continuous.logcdf), float64.
 
     Parameters
     ----------
@@ -78874,7 +78872,7 @@ _F_stats_density_sf = _Function('stats.density_sf', {})
 _FD_F_stats_density_sf = (None, None, None)
 
 
-def density_sf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_sf[0], b=_FD_F_stats_density_sf[1], *, device=_FD_F_stats_density_sf[2]):
+def _density_sf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_sf[0], b=_FD_F_stats_density_sf[1], *, device=_FD_F_stats_density_sf[2]):
     """The survival function of a distribution given by its density (scipy.stats.rv_continuous.sf), float64: the
     integral of the density from each point to the upper end of the support, so a small one keeps its digits.
     Example: of the program of exp(-x) with a=0 at 1 it is 1/e.
@@ -78912,8 +78910,8 @@ _F_stats_density_logsf = _Function('stats.density_logsf', {})
 _FD_F_stats_density_logsf = (None, None, None)
 
 
-def density_logsf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_logsf[0], b=_FD_F_stats_density_logsf[1], *, device=_FD_F_stats_density_logsf[2]):
-    """The logarithm of density_sf (scipy.stats.rv_continuous.logsf), float64.
+def _density_logsf(density, x, args=None, loc=0, scale=1, a=_FD_F_stats_density_logsf[0], b=_FD_F_stats_density_logsf[1], *, device=_FD_F_stats_density_logsf[2]):
+    """The logarithm of the survival function sf (scipy.stats.rv_continuous.logsf), float64.
 
     Parameters
     ----------
@@ -78948,10 +78946,10 @@ _F_stats_density_ppf = _Function('stats.density_ppf', {})
 _FD_F_stats_density_ppf = (None, None, 1e-14, None)
 
 
-def density_ppf(density, q, args=None, loc=0, scale=1, a=_FD_F_stats_density_ppf[0], b=_FD_F_stats_density_ppf[1], xtol=_FD_F_stats_density_ppf[2], *, device=_FD_F_stats_density_ppf[3]):
-    """The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of
-    density_cdf minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN
-    outside. Example: of the program of exp(-x) with a=0 at 1/2 it is log 2.
+def _density_ppf(density, q, args=None, loc=0, scale=1, a=_FD_F_stats_density_ppf[0], b=_FD_F_stats_density_ppf[1], xtol=_FD_F_stats_density_ppf[2], *, device=_FD_F_stats_density_ppf[3]):
+    """The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of cdf
+    minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN outside.
+    Example: of the program of exp(-x) with a=0 at 1/2 it is log 2.
 
     Parameters
     ----------
@@ -78988,9 +78986,9 @@ _F_stats_density_isf = _Function('stats.density_isf', {})
 _FD_F_stats_density_isf = (None, None, 1e-14, None)
 
 
-def density_isf(density, q, args=None, loc=0, scale=1, a=_FD_F_stats_density_isf[0], b=_FD_F_stats_density_isf[1], xtol=_FD_F_stats_density_isf[2], *, device=_FD_F_stats_density_isf[3]):
+def _density_isf(density, q, args=None, loc=0, scale=1, a=_FD_F_stats_density_isf[0], b=_FD_F_stats_density_isf[1], xtol=_FD_F_stats_density_isf[2], *, device=_FD_F_stats_density_isf[3]):
     """The points beyond which a distribution given by its density has the given probabilities
-    (scipy.stats.rv_continuous.isf), float64: density_ppf's roots of density_sf, so a small probability keeps its
+    (scipy.stats.rv_continuous.isf), float64: found as ppf's, but as roots of sf, so a small probability keeps its
     digits.
 
     Parameters
@@ -79028,7 +79026,7 @@ _F_stats_density_moment = _Function('stats.density_moment', {})
 _FD_F_stats_density_moment = (None, 1, None, None, None)
 
 
-def density_moment(density=_FD_F_stats_density_moment[0], order=_FD_F_stats_density_moment[1], args=None, loc=0, scale=1, a=_FD_F_stats_density_moment[2], b=_FD_F_stats_density_moment[3], *, device=_FD_F_stats_density_moment[4]):
+def _density_moment(density=_FD_F_stats_density_moment[0], order=_FD_F_stats_density_moment[1], args=None, loc=0, scale=1, a=_FD_F_stats_density_moment[2], b=_FD_F_stats_density_moment[3], *, device=_FD_F_stats_density_moment[4]):
     """A moment about 0 of a distribution given by its density (scipy.stats.rv_continuous.moment), float64: the
     integral of x to the order times the density. Example: of order 2 of the program of exp(-x) with a=0 it is 2.
 
@@ -79065,7 +79063,7 @@ _F_stats_density_mean = _Function('stats.density_mean', {})
 _FD_F_stats_density_mean = (None, None, None, None)
 
 
-def density_mean(density=_FD_F_stats_density_mean[0], args=None, loc=0, scale=1, a=_FD_F_stats_density_mean[1], b=_FD_F_stats_density_mean[2], *, device=_FD_F_stats_density_mean[3]):
+def _density_mean(density=_FD_F_stats_density_mean[0], args=None, loc=0, scale=1, a=_FD_F_stats_density_mean[1], b=_FD_F_stats_density_mean[2], *, device=_FD_F_stats_density_mean[3]):
     """The mean of a distribution given by its density (scipy.stats.rv_continuous.mean), float64.
 
     Parameters
@@ -79099,7 +79097,7 @@ _F_stats_density_var = _Function('stats.density_var', {})
 _FD_F_stats_density_var = (None, None, None, None)
 
 
-def density_var(density=_FD_F_stats_density_var[0], args=None, loc=0, scale=1, a=_FD_F_stats_density_var[1], b=_FD_F_stats_density_var[2], *, device=_FD_F_stats_density_var[3]):
+def _density_var(density=_FD_F_stats_density_var[0], args=None, loc=0, scale=1, a=_FD_F_stats_density_var[1], b=_FD_F_stats_density_var[2], *, device=_FD_F_stats_density_var[3]):
     """The variance of a distribution given by its density (scipy.stats.rv_continuous.var), float64: the integral of
     the squared distance from the mean.
 
@@ -79134,9 +79132,9 @@ _F_stats_density_std = _Function('stats.density_std', {})
 _FD_F_stats_density_std = (None, None, None, None)
 
 
-def density_std(density=_FD_F_stats_density_std[0], args=None, loc=0, scale=1, a=_FD_F_stats_density_std[1], b=_FD_F_stats_density_std[2], *, device=_FD_F_stats_density_std[3]):
+def _density_std(density=_FD_F_stats_density_std[0], args=None, loc=0, scale=1, a=_FD_F_stats_density_std[1], b=_FD_F_stats_density_std[2], *, device=_FD_F_stats_density_std[3]):
     """The standard deviation of a distribution given by its density (scipy.stats.rv_continuous.std), float64: the root
-    of density_var.
+    of the variance.
 
     Parameters
     ----------
@@ -79169,7 +79167,7 @@ _F_stats_density_stats = _Function('stats.density_stats', {}, omits=('mean', 'va
 _FD_F_stats_density_stats = (None, 'mv', None, None, None)
 
 
-def density_stats(density=_FD_F_stats_density_stats[0], args=None, loc=0, scale=1, moments=_FD_F_stats_density_stats[1], a=_FD_F_stats_density_stats[2], b=_FD_F_stats_density_stats[3], *, device=_FD_F_stats_density_stats[4]):
+def _density_stats(density=_FD_F_stats_density_stats[0], args=None, loc=0, scale=1, moments=_FD_F_stats_density_stats[1], a=_FD_F_stats_density_stats[2], b=_FD_F_stats_density_stats[3], *, device=_FD_F_stats_density_stats[4]):
     """Moments by letter of a distribution given by its density (scipy.stats.rv_continuous.stats), float64: 'm' the
     mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order. Example: of the
     program of exp(-x) with a=0 and moments='mvsk' they are 1, 1, 2 and 6.
@@ -79213,7 +79211,7 @@ _F_stats_density_entropy = _Function('stats.density_entropy', {})
 _FD_F_stats_density_entropy = (None, None, None, None)
 
 
-def density_entropy(density=_FD_F_stats_density_entropy[0], args=None, loc=0, scale=1, a=_FD_F_stats_density_entropy[1], b=_FD_F_stats_density_entropy[2], *, device=_FD_F_stats_density_entropy[3]):
+def _density_entropy(density=_FD_F_stats_density_entropy[0], args=None, loc=0, scale=1, a=_FD_F_stats_density_entropy[1], b=_FD_F_stats_density_entropy[2], *, device=_FD_F_stats_density_entropy[3]):
     """The differential entropy of a distribution given by its density (scipy.stats.rv_continuous.entropy), float64:
     minus the integral of the density times its logarithm. Example: of the program of exp(-x) with a=0 it is 1.
 
@@ -79248,9 +79246,8 @@ _F_stats_density_median = _Function('stats.density_median', {})
 _FD_F_stats_density_median = (None, None, None, 1e-14, None)
 
 
-def density_median(density=_FD_F_stats_density_median[0], args=None, loc=0, scale=1, a=_FD_F_stats_density_median[1], b=_FD_F_stats_density_median[2], xtol=_FD_F_stats_density_median[3], *, device=_FD_F_stats_density_median[4]):
-    """The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: density_ppf at
-    1/2.
+def _density_median(density=_FD_F_stats_density_median[0], args=None, loc=0, scale=1, a=_FD_F_stats_density_median[1], b=_FD_F_stats_density_median[2], xtol=_FD_F_stats_density_median[3], *, device=_FD_F_stats_density_median[4]):
+    """The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: ppf at 1/2.
 
     Parameters
     ----------
@@ -79285,7 +79282,7 @@ _F_stats_density_interval = _Function('stats.density_interval', {})
 _FD_F_stats_density_interval = (None, None, 1e-14, None)
 
 
-def density_interval(density, confidence, args=None, loc=0, scale=1, a=_FD_F_stats_density_interval[0], b=_FD_F_stats_density_interval[1], xtol=_FD_F_stats_density_interval[2], *, device=_FD_F_stats_density_interval[3]):
+def _density_interval(density, confidence, args=None, loc=0, scale=1, a=_FD_F_stats_density_interval[0], b=_FD_F_stats_density_interval[1], xtol=_FD_F_stats_density_interval[2], *, device=_FD_F_stats_density_interval[3]):
     """The interval with equal areas on both sides that holds the given probability, of a distribution given by its
     density (scipy.stats.rv_continuous.interval), float64.
 
@@ -79326,7 +79323,7 @@ _F_stats_density_expect = _Function('stats.density_expect', {})
 _FD_F_stats_density_expect = (None, None, False, None, None, None)
 
 
-def density_expect(density=_FD_F_stats_density_expect[0], func=_FD_F_stats_density_expect[1], args=None, loc=0, scale=1, lb=None, ub=None, conditional=_FD_F_stats_density_expect[2], a=_FD_F_stats_density_expect[3], b=_FD_F_stats_density_expect[4], *, device=_FD_F_stats_density_expect[5]):
+def _density_expect(density=_FD_F_stats_density_expect[0], func=_FD_F_stats_density_expect[1], args=None, loc=0, scale=1, lb=None, ub=None, conditional=_FD_F_stats_density_expect[2], a=_FD_F_stats_density_expect[3], b=_FD_F_stats_density_expect[4], *, device=_FD_F_stats_density_expect[5]):
     """The mean of a function of a distribution given by its density over a range (scipy.stats.rv_continuous.expect),
     float64: the integral of func(x) times the density from lb to ub. func is None (x itself) or a
     mojolearn.optimize.UserObjective whose program takes x, then args' numbers.
@@ -79370,10 +79367,10 @@ _F_stats_density_rvs = _Function('stats.density_rvs', {})
 _FD_F_stats_density_rvs = (None, None, None, None, None, 1e-14, None)
 
 
-def density_rvs(density=_FD_F_stats_density_rvs[0], args=None, loc=0, scale=1, size=_FD_F_stats_density_rvs[1], random_state=_FD_F_stats_density_rvs[2], a=_FD_F_stats_density_rvs[3], b=_FD_F_stats_density_rvs[4], xtol=_FD_F_stats_density_rvs[5], *, device=_FD_F_stats_density_rvs[6]):
-    """Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is
-    density_ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same
-    draws on every device (they are not NumPy's).
+def _density_rvs(density=_FD_F_stats_density_rvs[0], args=None, loc=0, scale=1, size=_FD_F_stats_density_rvs[1], random_state=_FD_F_stats_density_rvs[2], a=_FD_F_stats_density_rvs[3], b=_FD_F_stats_density_rvs[4], xtol=_FD_F_stats_density_rvs[5], *, device=_FD_F_stats_density_rvs[6]):
+    """Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is ppf of
+    the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same draws on every
+    device (they are not NumPy's).
 
     Parameters
     ----------
@@ -79414,11 +79411,11 @@ _F_stats_density_nnlf = _Function('stats.density_nnlf', {})
 _FD_F_stats_density_nnlf = (None, None, None)
 
 
-def density_nnlf(density, theta, x, a=_FD_F_stats_density_nnlf[0], b=_FD_F_stats_density_nnlf[1], *, device=_FD_F_stats_density_nnlf[2]):
+def _density_nnlf(density, theta, x, a=_FD_F_stats_density_nnlf[0], b=_FD_F_stats_density_nnlf[1], *, device=_FD_F_stats_density_nnlf[2]):
     """The negative log likelihood of a sample under a distribution given by its density
-    (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of density_logpdf, in one fixed order;
-    infinite where a value is outside the support or the scale is not above 0. Example: of the program of exp(-x)
-    with a=0, theta (0, 2) and x (1, 3) it is 2 log 2 + 2.
+    (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of logpdf, in one fixed order; infinite where
+    a value is outside the support or the scale is not above 0. Example: of the program of exp(-x) with a=0, theta
+    (0, 2) and x (1, 3) it is 2 log 2 + 2.
 
     Parameters
     ----------
@@ -79448,7 +79445,7 @@ _F_stats_density_fit = _Function('stats.density_fit', {})
 _FD_F_stats_density_fit = (None, None, None, None, None, None, None, 'MLE', None, None, None)
 
 
-def density_fit(density, data, args=None, *, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7], fargs=None, a=_FD_F_stats_density_fit[8], b=_FD_F_stats_density_fit[9], device=_FD_F_stats_density_fit[10]):
+def _density_fit(density, data, args=None, *, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7], fargs=None, a=_FD_F_stats_density_fit[8], b=_FD_F_stats_density_fit[9], device=_FD_F_stats_density_fit[10]):
     """The parameters of a distribution given by its density that make a sample most likely
     (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log
     likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and
@@ -112596,7 +112593,7 @@ _F_stats_gaussian_kde_fit = _Function('stats.gaussian_kde_fit', {}, result_objec
 _FD_F_stats_gaussian_kde_fit = (None, None)
 
 
-def gaussian_kde_fit(dataset, bw_method=_FD_F_stats_gaussian_kde_fit[0], weights=None, *, device=_FD_F_stats_gaussian_kde_fit[1]):
+def _gaussian_kde_fit(dataset, bw_method=_FD_F_stats_gaussian_kde_fit[0], weights=None, *, device=_FD_F_stats_gaussian_kde_fit[1]):
     """The kernels of a density estimated from data, what scipy.stats.gaussian_kde(dataset, bw_method, weights)
     computes when it is made: normal kernels of the data's weighted covariance times the square of a bandwidth
     factor, one a data point. The methods of stats.gaussian_kde take its answers. Example: gaussian_kde_fit([0, 2],
@@ -112643,14 +112640,14 @@ _F_stats_gaussian_kde_set_bandwidth = _Function('stats.gaussian_kde_set_bandwidt
 _FD_F_stats_gaussian_kde_set_bandwidth = (None, None)
 
 
-def gaussian_kde_set_bandwidth(dataset, weights, factor, method=_FD_F_stats_gaussian_kde_set_bandwidth[0], *, device=_FD_F_stats_gaussian_kde_set_bandwidth[1]):
+def _gaussian_kde_set_bandwidth(dataset, weights, factor, method=_FD_F_stats_gaussian_kde_set_bandwidth[0], *, device=_FD_F_stats_gaussian_kde_set_bandwidth[1]):
     """The kernels of a density at another bandwidth, scipy.stats.gaussian_kde's set_bandwidth(bw_method); method None
     keeps the factor. Example: gaussian_kde_set_bandwidth([[0, 2]], [0.5, 0.5], 0.5, 1.0) has the covariance [[2]].
 
     Parameters
     ----------
     dataset : array (F64)
-        The data points as gaussian_kde_fit answers them, (d, n): a column a point.
+        The data points as a gaussian_kde holds them, (d, n): a column a point.
     weights : array (F64)
         Their weights, (n,), which sum to 1.
     factor : array (F64)
@@ -112664,7 +112661,7 @@ def gaussian_kde_set_bandwidth(dataset, weights, factor, method=_FD_F_stats_gaus
     -------
     one result object with the attributes kernels, dataset, weights, covariance, inv_cov, factor, neff, d, n
     kernels : F64
-        As gaussian_kde_fit's.
+        As a gaussian_kde holds them.
     dataset : F64
         The data, (d, n).
     weights : F64
@@ -112688,7 +112685,7 @@ _F_stats_gaussian_kde_marginal = _Function('stats.gaussian_kde_marginal', {}, re
 _FD_F_stats_gaussian_kde_marginal = (None,)
 
 
-def gaussian_kde_marginal(dataset, weights, factor, dimensions, *, device=_FD_F_stats_gaussian_kde_marginal[0]):
+def _gaussian_kde_marginal(dataset, weights, factor, dimensions, *, device=_FD_F_stats_gaussian_kde_marginal[0]):
     """The kernels of a density of some of its dimensions, the others integrated out, scipy.stats.gaussian_kde's
     marginal(dimensions). Example: gaussian_kde_marginal([[0, 2], [5, 7]], [0.5, 0.5], 0.5, 1) has the data [[5,
     7]].
@@ -112696,7 +112693,7 @@ def gaussian_kde_marginal(dataset, weights, factor, dimensions, *, device=_FD_F_
     Parameters
     ----------
     dataset : array (F64)
-        The data points as gaussian_kde_fit answers them, (d, n): a column a point.
+        The data points as a gaussian_kde holds them, (d, n): a column a point.
     weights : array (F64)
         Their weights, (n,), which sum to 1.
     factor : array (F64)
@@ -112710,7 +112707,7 @@ def gaussian_kde_marginal(dataset, weights, factor, dimensions, *, device=_FD_F_
     -------
     one result object with the attributes kernels, dataset, weights, covariance, inv_cov, factor, neff, d, n
     kernels : F64
-        As gaussian_kde_fit's.
+        As a gaussian_kde holds them.
     dataset : F64
         The data in the dimensions kept.
     weights : F64
@@ -112734,7 +112731,7 @@ _F_stats_gaussian_kde_evaluate = _Function('stats.gaussian_kde_evaluate', {})
 _FD_F_stats_gaussian_kde_evaluate = (None,)
 
 
-def gaussian_kde_evaluate(points, dataset, weights, covariance, *, device=_FD_F_stats_gaussian_kde_evaluate[0]):
+def _gaussian_kde_evaluate(points, dataset, weights, covariance, *, device=_FD_F_stats_gaussian_kde_evaluate[0]):
     """An estimated density at points, scipy.stats.gaussian_kde's evaluate and pdf: the weighted sum of the normal
     kernels, over every pair of a point and a data point. Example: gaussian_kde_evaluate(1, [[0, 2]], [0.5, 0.5],
     [[1]]) is [0.24197072], the normal density at 1.
@@ -112744,7 +112741,7 @@ def gaussian_kde_evaluate(points, dataset, weights, covariance, *, device=_FD_F_
     points : array (F64)
         The points, (d, m): a column a point; m values of one dimension, or the d values of one point.
     dataset : array (F64)
-        The data points as gaussian_kde_fit answers them, (d, n): a column a point.
+        The data points as a gaussian_kde holds them, (d, n): a column a point.
     weights : array (F64)
         Their weights, (n,), which sum to 1.
     covariance : array (F64)
@@ -112764,16 +112761,16 @@ _F_stats_gaussian_kde_logpdf = _Function('stats.gaussian_kde_logpdf', {})
 _FD_F_stats_gaussian_kde_logpdf = (None,)
 
 
-def gaussian_kde_logpdf(points, dataset, weights, covariance, *, device=_FD_F_stats_gaussian_kde_logpdf[0]):
+def _gaussian_kde_logpdf(points, dataset, weights, covariance, *, device=_FD_F_stats_gaussian_kde_logpdf[0]):
     """The logarithm of an estimated density at points, scipy.stats.gaussian_kde's logpdf, right where the density
     itself is below float64's range. Example: gaussian_kde_logpdf(1, [[0, 2]], [0.5, 0.5], [[1]]) is [-1.41893853].
 
     Parameters
     ----------
     points : array (F64)
-        The points, as gaussian_kde_evaluate's.
+        The points, as evaluate's.
     dataset : array (F64)
-        The data points as gaussian_kde_fit answers them, (d, n): a column a point.
+        The data points as a gaussian_kde holds them, (d, n): a column a point.
     weights : array (F64)
         Their weights, (n,), which sum to 1.
     covariance : array (F64)
@@ -112793,14 +112790,14 @@ _F_stats_gaussian_kde_integrate_box_1d = _Function('stats.gaussian_kde_integrate
 _FD_F_stats_gaussian_kde_integrate_box_1d = (None,)
 
 
-def gaussian_kde_integrate_box_1d(low, high, dataset, weights, covariance, *, device=_FD_F_stats_gaussian_kde_integrate_box_1d[0]):
+def _gaussian_kde_integrate_box_1d(low, high, dataset, weights, covariance, *, device=_FD_F_stats_gaussian_kde_integrate_box_1d[0]):
     """The integral of an estimated density of one dimension between two ends, scipy.stats.gaussian_kde's
     integrate_box_1d. Example: gaussian_kde_integrate_box_1d(0, 2, [[0, 2]], [0.5, 0.5], [[1]]) is 0.47724987.
 
     Parameters
     ----------
     dataset : array (F64)
-        The data points as gaussian_kde_fit answers them, (d, n): a column a point.
+        The data points as a gaussian_kde holds them, (d, n): a column a point.
     weights : array (F64)
         Their weights, (n,), which sum to 1.
     covariance : array (F64)
@@ -112824,7 +112821,7 @@ _F_stats_gaussian_kde_integrate_box = _Function('stats.gaussian_kde_integrate_bo
 _FD_F_stats_gaussian_kde_integrate_box = (None, None, None)
 
 
-def gaussian_kde_integrate_box(low_bounds, high_bounds, dataset, weights, covariance, maxpts=_FD_F_stats_gaussian_kde_integrate_box[0], *, rng=_FD_F_stats_gaussian_kde_integrate_box[1], device=_FD_F_stats_gaussian_kde_integrate_box[2]):
+def _gaussian_kde_integrate_box(low_bounds, high_bounds, dataset, weights, covariance, maxpts=_FD_F_stats_gaussian_kde_integrate_box[0], *, rng=_FD_F_stats_gaussian_kde_integrate_box[1], device=_FD_F_stats_gaussian_kde_integrate_box[2]):
     """The integral of an estimated density over a box, scipy.stats.gaussian_kde's integrate_box: the weighted mean of
     the kernels' integrals, each taken as multivariate_normal.cdf takes it (Genz's method on a randomly shifted
     lattice; exact in one dimension). Example: gaussian_kde_integrate_box([0], [2], [[0, 2]], [0.5, 0.5], [[1]]) is
@@ -112837,7 +112834,7 @@ def gaussian_kde_integrate_box(low_bounds, high_bounds, dataset, weights, covari
     high_bounds : array (F64)
         Its upper ends, (d,).
     dataset : array (F64)
-        The data points as gaussian_kde_fit answers them, (d, n): a column a point.
+        The data points as a gaussian_kde holds them, (d, n): a column a point.
     weights : array (F64)
         Their weights, (n,), which sum to 1.
     covariance : array (F64)
@@ -112863,7 +112860,7 @@ _F_stats_gaussian_kde_integrate_gaussian = _Function('stats.gaussian_kde_integra
 _FD_F_stats_gaussian_kde_integrate_gaussian = (None,)
 
 
-def gaussian_kde_integrate_gaussian(mean, cov, dataset, weights, covariance, *, device=_FD_F_stats_gaussian_kde_integrate_gaussian[0]):
+def _gaussian_kde_integrate_gaussian(mean, cov, dataset, weights, covariance, *, device=_FD_F_stats_gaussian_kde_integrate_gaussian[0]):
     """The integral of an estimated density times a normal density over the whole space, scipy.stats.gaussian_kde's
     integrate_gaussian. Example: gaussian_kde_integrate_gaussian([1], [[3]], [[0, 2]], [0.5, 0.5], [[1]]) is
     0.17603266, the density of variance 4 one unit from its mean.
@@ -112875,7 +112872,7 @@ def gaussian_kde_integrate_gaussian(mean, cov, dataset, weights, covariance, *, 
     cov : array (F64)
         Its covariance, (d, d).
     dataset : array (F64)
-        The data points as gaussian_kde_fit answers them, (d, n): a column a point.
+        The data points as a gaussian_kde holds them, (d, n): a column a point.
     weights : array (F64)
         Their weights, (n,), which sum to 1.
     covariance : array (F64)
@@ -112895,10 +112892,10 @@ _F_stats_gaussian_kde_integrate_kde = _Function('stats.gaussian_kde_integrate_kd
 _FD_F_stats_gaussian_kde_integrate_kde = (None,)
 
 
-def gaussian_kde_integrate_kde(other, kernels, *, device=_FD_F_stats_gaussian_kde_integrate_kde[0]):
+def _gaussian_kde_integrate_kde(other, kernels, *, device=_FD_F_stats_gaussian_kde_integrate_kde[0]):
     """The integral of the product of two estimated densities, scipy.stats.gaussian_kde's integrate_kde(other): each is
-    given by its kernels, the matrix that gaussian_kde_fit answers. Example: with the kernels k = [[0, 2, 1], [0.5,
-    0.5, 0]], gaussian_kde_integrate_kde(k, k) is 0.19293583.
+    given by its kernels, the matrix that a gaussian_kde holds. Example: with the kernels k = [[0, 2, 1], [0.5, 0.5,
+    0]], gaussian_kde_integrate_kde(k, k) is 0.19293583.
 
     Parameters
     ----------
@@ -112921,7 +112918,7 @@ _F_stats_gaussian_kde_resample = _Function('stats.gaussian_kde_resample', {})
 _FD_F_stats_gaussian_kde_resample = (None, None, None)
 
 
-def gaussian_kde_resample(dataset, weights, covariance, neff, size=_FD_F_stats_gaussian_kde_resample[0], seed=_FD_F_stats_gaussian_kde_resample[1], *, device=_FD_F_stats_gaussian_kde_resample[2]):
+def _gaussian_kde_resample(dataset, weights, covariance, neff, size=_FD_F_stats_gaussian_kde_resample[0], seed=_FD_F_stats_gaussian_kde_resample[1], *, device=_FD_F_stats_gaussian_kde_resample[2]):
     """Random draws from an estimated density, scipy.stats.gaussian_kde's resample: a data point drawn by its weight
     and a draw of its kernel. One seed gives the same draws on every device (they are not NumPy's). Example:
     gaussian_kde_resample([[0, 2]], [0.5, 0.5], [[1]], 2.0, 100, 0) is a (1, 100) array.
@@ -112929,7 +112926,7 @@ def gaussian_kde_resample(dataset, weights, covariance, neff, size=_FD_F_stats_g
     Parameters
     ----------
     dataset : array (F64)
-        The data points as gaussian_kde_fit answers them, (d, n): a column a point.
+        The data points as a gaussian_kde holds them, (d, n): a column a point.
     weights : array (F64)
         Their weights, (n,), which sum to 1.
     covariance : array (F64)
@@ -112957,7 +112954,7 @@ _F_stats_gaussian_kde_covariance_factor = _Function('stats.gaussian_kde_covarian
 _FD_F_stats_gaussian_kde_covariance_factor = (None,)
 
 
-def gaussian_kde_covariance_factor(factor, *, device=_FD_F_stats_gaussian_kde_covariance_factor[0]):
+def _gaussian_kde_covariance_factor(factor, *, device=_FD_F_stats_gaussian_kde_covariance_factor[0]):
     """The bandwidth factor of an estimated density, scipy.stats.gaussian_kde's covariance_factor(). Example:
     gaussian_kde_covariance_factor(0.5) is 0.5.
 
@@ -112980,7 +112977,7 @@ _F_stats_gaussian_kde_inv_cov = _Function('stats.gaussian_kde_inv_cov', {})
 _FD_F_stats_gaussian_kde_inv_cov = (None,)
 
 
-def gaussian_kde_inv_cov(covariance, *, device=_FD_F_stats_gaussian_kde_inv_cov[0]):
+def _gaussian_kde_inv_cov(covariance, *, device=_FD_F_stats_gaussian_kde_inv_cov[0]):
     """The inverse of the kernels' covariance of an estimated density, scipy.stats.gaussian_kde's inv_cov, (d, d).
     Example: gaussian_kde_inv_cov([[0.5]]) is [[2]].
 
@@ -113003,7 +113000,7 @@ _F_stats_gaussian_kde_n = _Function('stats.gaussian_kde_n', {})
 _FD_F_stats_gaussian_kde_n = (None,)
 
 
-def gaussian_kde_n(weights, *, device=_FD_F_stats_gaussian_kde_n[0]):
+def _gaussian_kde_n(weights, *, device=_FD_F_stats_gaussian_kde_n[0]):
     """The number of data points of an estimated density, scipy.stats.gaussian_kde's n: the length of its weights.
     Example: gaussian_kde_n([0.5, 0.5]) is 2.
 
@@ -113026,7 +113023,7 @@ _F_stats_gaussian_kde_scotts_factor = _Function('stats.gaussian_kde_scotts_facto
 _FD_F_stats_gaussian_kde_scotts_factor = (None,)
 
 
-def gaussian_kde_scotts_factor(neff, d, *, device=_FD_F_stats_gaussian_kde_scotts_factor[0]):
+def _gaussian_kde_scotts_factor(neff, d, *, device=_FD_F_stats_gaussian_kde_scotts_factor[0]):
     """Scott's bandwidth factor, neff^(-1 / (d + 4)), scipy.stats.gaussian_kde's scotts_factor(). Example:
     gaussian_kde_scotts_factor(2.0, 1) is 0.87055056.
 
@@ -113051,7 +113048,7 @@ _F_stats_gaussian_kde_silverman_factor = _Function('stats.gaussian_kde_silverman
 _FD_F_stats_gaussian_kde_silverman_factor = (None,)
 
 
-def gaussian_kde_silverman_factor(neff, d, *, device=_FD_F_stats_gaussian_kde_silverman_factor[0]):
+def _gaussian_kde_silverman_factor(neff, d, *, device=_FD_F_stats_gaussian_kde_silverman_factor[0]):
     """Silverman's bandwidth factor, (neff (d + 2) / 4)^(-1 / (d + 4)), scipy.stats.gaussian_kde's silverman_factor().
     Example: gaussian_kde_silverman_factor(2.0, 1) is 0.92210791.
 
@@ -113135,7 +113132,7 @@ _F_stats_sobol_indices_bootstrap = _Function('stats.sobol_indices_bootstrap', {}
 _FD_F_stats_sobol_indices_bootstrap = (0.95, 999, None, None)
 
 
-def sobol_indices_bootstrap(f_A, f_B, f_AB, confidence_level=_FD_F_stats_sobol_indices_bootstrap[0], n_resamples=_FD_F_stats_sobol_indices_bootstrap[1], *, first_order_drawn=None, total_order_drawn=None, rng=_FD_F_stats_sobol_indices_bootstrap[2], device=_FD_F_stats_sobol_indices_bootstrap[3]):
+def _sobol_indices_bootstrap(f_A, f_B, f_AB, confidence_level=_FD_F_stats_sobol_indices_bootstrap[0], n_resamples=_FD_F_stats_sobol_indices_bootstrap[1], *, first_order_drawn=None, total_order_drawn=None, rng=_FD_F_stats_sobol_indices_bootstrap[2], device=_FD_F_stats_sobol_indices_bootstrap[3]):
     """Bootstrap confidence intervals of Sobol' indices (the bootstrap method of sobol_indices' result): the n points
     are drawn with replacement n_resamples times, the indices formed for each draw from the function's values there,
     and each index's interval is the bias-corrected and accelerated one (BCa), with the draws' standard deviation
@@ -127108,7 +127105,7 @@ _F_stats_tukey_hsd_confidence_interval = _Function('stats.tukey_hsd_confidence_i
 _FD_F_stats_tukey_hsd_confidence_interval = (0.95, None)
 
 
-def tukey_hsd_confidence_interval(statistic, standard_error, df, confidence_level=_FD_F_stats_tukey_hsd_confidence_interval[0], *, device=_FD_F_stats_tukey_hsd_confidence_interval[1]):
+def _tukey_hsd_confidence_interval(statistic, standard_error, df, confidence_level=_FD_F_stats_tukey_hsd_confidence_interval[0], *, device=_FD_F_stats_tukey_hsd_confidence_interval[1]):
     """Confidence intervals of all the differences of tukey_hsd together (TukeyHSDResult.confidence_interval): each
     difference with the studentized range's quantile at the level times its standard error to both sides; float64.
 
@@ -127139,7 +127136,7 @@ _F_stats_dunnett_confidence_interval = _Function('stats.dunnett_confidence_inter
 _FD_F_stats_dunnett_confidence_interval = (0.95, 'two-sided', None)
 
 
-def dunnett_confidence_interval(difference, standard_error, df, n_samples, n_control, confidence_level=_FD_F_stats_dunnett_confidence_interval[0], *, alternative=_FD_F_stats_dunnett_confidence_interval[1], device=_FD_F_stats_dunnett_confidence_interval[2]):
+def _dunnett_confidence_interval(difference, standard_error, df, n_samples, n_control, confidence_level=_FD_F_stats_dunnett_confidence_interval[0], *, alternative=_FD_F_stats_dunnett_confidence_interval[1], device=_FD_F_stats_dunnett_confidence_interval[2]):
     """Confidence intervals of all the differences of dunnett together (DunnettResult.confidence_interval): each
     difference with the critical value of the test at the level times its standard error to both sides, or to the
     side of the test's alternative; float64.
@@ -134218,7 +134215,7 @@ _F_stats_fit_nllf = _Function('stats.fit_nllf', {})
 _FD_F_stats_fit_nllf = (None,)
 
 
-def fit_nllf(dist, params, data, *, device=_FD_F_stats_fit_nllf[0]):
+def _fit_nllf(dist, params, data, *, device=_FD_F_stats_fit_nllf[0]):
     """The negative log likelihood of a sample under a distribution, continuous or on whole numbers: the nllf(params,
     data) of stats.fit's result; inf where a value cannot occur. Example: fit_nllf('poisson', [2, 0], [2]) is 2 -
     log(2).
@@ -134246,7 +134243,7 @@ _F_stats_distribution_pdf = _Function('stats.distribution_pdf', {})
 _FD_F_stats_distribution_pdf = (None, None)
 
 
-def distribution_pdf(law, x, loc=0, scale=1, *, method=_FD_F_stats_distribution_pdf[0], device=_FD_F_stats_distribution_pdf[1]):
+def _distribution_pdf(law, x, loc=0, scale=1, *, method=_FD_F_stats_distribution_pdf[0], device=_FD_F_stats_distribution_pdf[1]):
     """Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's
     density under the change of variable of each transformation, a mixture's the weighted sum. A discrete
     distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. Example: of
@@ -134283,7 +134280,7 @@ _F_stats_distribution_logpdf = _Function('stats.distribution_logpdf', {})
 _FD_F_stats_distribution_logpdf = (None, None)
 
 
-def distribution_logpdf(law, x, loc=0, scale=1, *, method=_FD_F_stats_distribution_logpdf[0], device=_FD_F_stats_distribution_logpdf[1]):
+def _distribution_logpdf(law, x, loc=0, scale=1, *, method=_FD_F_stats_distribution_logpdf[0], device=_FD_F_stats_distribution_logpdf[1]):
     """Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm
     throughout. Example: of the law of uniform_distribution(0, 1) at 0.5 it is 0.
 
@@ -134318,7 +134315,7 @@ _F_stats_distribution_pmf = _Function('stats.distribution_pmf', {})
 _FD_F_stats_distribution_pmf = (None, None)
 
 
-def distribution_pmf(law, x, loc=0, *, method=_FD_F_stats_distribution_pmf[0], device=_FD_F_stats_distribution_pmf[1]):
+def _distribution_pmf(law, x, loc=0, *, method=_FD_F_stats_distribution_pmf[0], device=_FD_F_stats_distribution_pmf[1]):
     """Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a
     continuous one. Example: of the law of discrete_distribution([1, 2], [0.25, 0.75]) at 2 it is 0.75.
 
@@ -134351,7 +134348,7 @@ _F_stats_distribution_logpmf = _Function('stats.distribution_logpmf', {})
 _FD_F_stats_distribution_logpmf = (None, None)
 
 
-def distribution_logpmf(law, x, loc=0, *, method=_FD_F_stats_distribution_logpmf[0], device=_FD_F_stats_distribution_logpmf[1]):
+def _distribution_logpmf(law, x, loc=0, *, method=_FD_F_stats_distribution_logpmf[0], device=_FD_F_stats_distribution_logpmf[1]):
     """Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)),
     float64; minus infinity under a continuous one.
 
@@ -134384,7 +134381,7 @@ _F_stats_distribution_cdf = _Function('stats.distribution_cdf', {})
 _FD_F_stats_distribution_cdf = (None, None)
 
 
-def distribution_cdf(law, x, y=None, loc=0, scale=1, *, method=_FD_F_stats_distribution_cdf[0], device=_FD_F_stats_distribution_cdf[1]):
+def _distribution_cdf(law, x, y=None, loc=0, scale=1, *, method=_FD_F_stats_distribution_cdf[0], device=_FD_F_stats_distribution_cdf[1]):
     """Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the
     probability of a value at most x, or with y of one above x and at most y (its negative where y is below x).
     Every tail is formed from the smaller one of its base distribution. Example: of the law of
@@ -134423,9 +134420,9 @@ _F_stats_distribution_logcdf = _Function('stats.distribution_logcdf', {})
 _FD_F_stats_distribution_logcdf = (None, None)
 
 
-def distribution_logcdf(law, x, y=None, loc=0, scale=1, *, method=_FD_F_stats_distribution_logcdf[0], device=_FD_F_stats_distribution_logcdf[1]):
-    """Logarithm of distribution_cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is
-    below x, whose probability is negative, it is NaN (SciPy answers a complex number).
+def _distribution_logcdf(law, x, y=None, loc=0, scale=1, *, method=_FD_F_stats_distribution_logcdf[0], device=_FD_F_stats_distribution_logcdf[1]):
+    """Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the
+    tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number).
 
     Parameters
     ----------
@@ -134460,7 +134457,7 @@ _F_stats_distribution_ccdf = _Function('stats.distribution_ccdf', {})
 _FD_F_stats_distribution_ccdf = (None, None)
 
 
-def distribution_ccdf(law, x, y=None, loc=0, scale=1, *, method=_FD_F_stats_distribution_ccdf[0], device=_FD_F_stats_distribution_ccdf[1]):
+def _distribution_ccdf(law, x, y=None, loc=0, scale=1, *, method=_FD_F_stats_distribution_ccdf[0], device=_FD_F_stats_distribution_ccdf[1]):
     """Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)),
     float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less
     the other only when `method` asks for it. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.
@@ -134498,8 +134495,8 @@ _F_stats_distribution_logccdf = _Function('stats.distribution_logccdf', {})
 _FD_F_stats_distribution_logccdf = (None, None)
 
 
-def distribution_logccdf(law, x, y=None, loc=0, scale=1, *, method=_FD_F_stats_distribution_logccdf[0], device=_FD_F_stats_distribution_logccdf[1]):
-    """Logarithm of distribution_ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails.
+def _distribution_logccdf(law, x, y=None, loc=0, scale=1, *, method=_FD_F_stats_distribution_logccdf[0], device=_FD_F_stats_distribution_logccdf[1]):
+    """Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails.
 
     Parameters
     ----------
@@ -134534,7 +134531,7 @@ _F_stats_distribution_icdf = _Function('stats.distribution_icdf', {})
 _FD_F_stats_distribution_icdf = (None, None)
 
 
-def distribution_icdf(law, p, loc=0, scale=1, *, method=_FD_F_stats_distribution_icdf[0], device=_FD_F_stats_distribution_icdf[1]):
+def _distribution_icdf(law, p, loc=0, scale=1, *, method=_FD_F_stats_distribution_icdf[0], device=_FD_F_stats_distribution_icdf[1]):
     """Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose
     probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution
     where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself.
@@ -134570,7 +134567,7 @@ _F_stats_distribution_ilogcdf = _Function('stats.distribution_ilogcdf', {})
 _FD_F_stats_distribution_ilogcdf = (None, None)
 
 
-def distribution_ilogcdf(law, logp, *, method=_FD_F_stats_distribution_ilogcdf[0], device=_FD_F_stats_distribution_ilogcdf[1]):
+def _distribution_ilogcdf(law, logp, *, method=_FD_F_stats_distribution_ilogcdf[0], device=_FD_F_stats_distribution_ilogcdf[1]):
     """Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for
     probabilities far below the smallest float64 too. Example: of the law of uniform_distribution(0, 2) at log 0.25
     it is 0.5.
@@ -134601,7 +134598,7 @@ _F_stats_distribution_iccdf = _Function('stats.distribution_iccdf', {})
 _FD_F_stats_distribution_iccdf = (None, None)
 
 
-def distribution_iccdf(law, p, loc=0, scale=1, *, method=_FD_F_stats_distribution_iccdf[0], device=_FD_F_stats_distribution_iccdf[1]):
+def _distribution_iccdf(law, p, loc=0, scale=1, *, method=_FD_F_stats_distribution_iccdf[0], device=_FD_F_stats_distribution_iccdf[1]):
     """Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value
     whose probability from above is p. Example: of the law of uniform_distribution(0, 2) at 0.25 it is 1.5.
 
@@ -134635,7 +134632,7 @@ _F_stats_distribution_ilogccdf = _Function('stats.distribution_ilogccdf', {})
 _FD_F_stats_distribution_ilogccdf = (None, None)
 
 
-def distribution_ilogccdf(law, logp, *, method=_FD_F_stats_distribution_ilogccdf[0], device=_FD_F_stats_distribution_ilogccdf[1]):
+def _distribution_ilogccdf(law, logp, *, method=_FD_F_stats_distribution_ilogccdf[0], device=_FD_F_stats_distribution_ilogccdf[1]):
     """Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)),
     float64.
 
@@ -134665,7 +134662,7 @@ _F_stats_distribution_mode = _Function('stats.distribution_mode', {})
 _FD_F_stats_distribution_mode = (None, None)
 
 
-def distribution_mode(law, *, method=_FD_F_stats_distribution_mode[0], device=_FD_F_stats_distribution_mode[1]):
+def _distribution_mode(law, *, method=_FD_F_stats_distribution_mode[0], device=_FD_F_stats_distribution_mode[1]):
     """The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()),
     float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined
     22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows.
@@ -134694,9 +134691,9 @@ _F_stats_distribution_median = _Function('stats.distribution_median', {})
 _FD_F_stats_distribution_median = (None, None)
 
 
-def distribution_median(law, loc=0, scale=1, *, method=_FD_F_stats_distribution_median[0], device=_FD_F_stats_distribution_median[1]):
-    """The median of a distribution made here (scipy.stats' X.median()), float64: distribution_icdf at one half.
-    Example: of the law of uniform_distribution(0, 2) it is 1.
+def _distribution_median(law, loc=0, scale=1, *, method=_FD_F_stats_distribution_median[0], device=_FD_F_stats_distribution_median[1]):
+    """The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. Example: of the law
+    of uniform_distribution(0, 2) it is 1.
 
     Parameters
     ----------
@@ -134724,7 +134721,7 @@ _F_stats_distribution_mean = _Function('stats.distribution_mean', {})
 _FD_F_stats_distribution_mean = (None, None)
 
 
-def distribution_mean(law, loc=0, scale=1, *, method=_FD_F_stats_distribution_mean[0], device=_FD_F_stats_distribution_mean[1]):
+def _distribution_mean(law, loc=0, scale=1, *, method=_FD_F_stats_distribution_mean[0], device=_FD_F_stats_distribution_mean[1]):
     """The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution,
     shifted and scaled, a table and a mixture of them; of any other the integral of the values over their
     probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. Example: of
@@ -134758,9 +134755,9 @@ _F_stats_distribution_variance = _Function('stats.distribution_variance', {})
 _FD_F_stats_distribution_variance = (None, None)
 
 
-def distribution_variance(law, loc=0, scale=1, *, method=_FD_F_stats_distribution_variance[0], device=_FD_F_stats_distribution_variance[1]):
-    """The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as distribution_mean is.
-    Example: of the law of normal_distribution(0, 2) it is 4.
+def _distribution_variance(law, loc=0, scale=1, *, method=_FD_F_stats_distribution_variance[0], device=_FD_F_stats_distribution_variance[1]):
+    """The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. Example:
+    of the law of normal_distribution(0, 2) it is 4.
 
     Parameters
     ----------
@@ -134790,9 +134787,9 @@ _F_stats_distribution_standard_deviation = _Function('stats.distribution_standar
 _FD_F_stats_distribution_standard_deviation = (None, None)
 
 
-def distribution_standard_deviation(law, loc=0, scale=1, *, method=_FD_F_stats_distribution_standard_deviation[0], device=_FD_F_stats_distribution_standard_deviation[1]):
+def _distribution_standard_deviation(law, loc=0, scale=1, *, method=_FD_F_stats_distribution_standard_deviation[0], device=_FD_F_stats_distribution_standard_deviation[1]):
     """The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of
-    distribution_variance.
+    the variance.
 
     Parameters
     ----------
@@ -134822,7 +134819,7 @@ _F_stats_distribution_skewness = _Function('stats.distribution_skewness', {})
 _FD_F_stats_distribution_skewness = (None, None)
 
 
-def distribution_skewness(law, *, method=_FD_F_stats_distribution_skewness[0], device=_FD_F_stats_distribution_skewness[1]):
+def _distribution_skewness(law, *, method=_FD_F_stats_distribution_skewness[0], device=_FD_F_stats_distribution_skewness[1]):
     """The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment.
     Example: of any normal law it is 0.
 
@@ -134849,7 +134846,7 @@ _F_stats_distribution_kurtosis = _Function('stats.distribution_kurtosis', {})
 _FD_F_stats_distribution_kurtosis = (None, 'non-excess', None)
 
 
-def distribution_kurtosis(law, *, method=_FD_F_stats_distribution_kurtosis[0], convention=_FD_F_stats_distribution_kurtosis[1], device=_FD_F_stats_distribution_kurtosis[2]):
+def _distribution_kurtosis(law, *, method=_FD_F_stats_distribution_kurtosis[0], convention=_FD_F_stats_distribution_kurtosis[1], device=_FD_F_stats_distribution_kurtosis[2]):
     """The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth
     standardized moment, or with 'excess' that less 3. Example: of any normal law it is 3.
 
@@ -134878,11 +134875,11 @@ _F_stats_distribution_moment = _Function('stats.distribution_moment', {})
 _FD_F_stats_distribution_moment = (1, 'raw', None, None)
 
 
-def distribution_moment(law, order=_FD_F_stats_distribution_moment[0], kind=_FD_F_stats_distribution_moment[1], loc=0, scale=1, *, method=_FD_F_stats_distribution_moment[2], device=_FD_F_stats_distribution_moment[3]):
+def _distribution_moment(law, order=_FD_F_stats_distribution_moment[0], kind=_FD_F_stats_distribution_moment[1], loc=0, scale=1, *, method=_FD_F_stats_distribution_moment[2], device=_FD_F_stats_distribution_moment[3]):
     """A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the
-    mean, or that over the standard deviation to the order; computed as distribution_mean is, and a discrete
-    distribution's beyond the fourth by the sum over its whole numbers. Example: the raw moment of order 2 of the
-    law of uniform_distribution(0, 1) is 1 / 3.
+    mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's
+    beyond the fourth by the sum over its whole numbers. Example: the raw moment of order 2 of the law of
+    uniform_distribution(0, 1) is 1 / 3.
 
     Parameters
     ----------
@@ -134919,7 +134916,7 @@ _F_stats_distribution_entropy = _Function('stats.distribution_entropy', {})
 _FD_F_stats_distribution_entropy = (None, None)
 
 
-def distribution_entropy(law, loc=0, scale=1, *, method=_FD_F_stats_distribution_entropy[0], device=_FD_F_stats_distribution_entropy[1]):
+def _distribution_entropy(law, loc=0, scale=1, *, method=_FD_F_stats_distribution_entropy[0], device=_FD_F_stats_distribution_entropy[1]):
     """The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()),
     float64: the mean of minus the log density. Example: of the law of uniform_distribution(0, 1) it is 0.
 
@@ -134951,9 +134948,9 @@ _F_stats_distribution_logentropy = _Function('stats.distribution_logentropy', {}
 _FD_F_stats_distribution_logentropy = (None, None)
 
 
-def distribution_logentropy(law, *, method=_FD_F_stats_distribution_logentropy[0], device=_FD_F_stats_distribution_logentropy[1]):
-    """The logarithm of distribution_entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose
-    logarithm SciPy answers as a complex number. Example: of the law of logistic_distribution() it is log 2.
+def _distribution_logentropy(law, *, method=_FD_F_stats_distribution_logentropy[0], device=_FD_F_stats_distribution_logentropy[1]):
+    """The logarithm of the entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm
+    SciPy answers as a complex number. Example: of the law of logistic_distribution() it is log 2.
 
     Parameters
     ----------
@@ -134977,7 +134974,7 @@ _F_stats_distribution_support = _Function('stats.distribution_support', {})
 _FD_F_stats_distribution_support = (None,)
 
 
-def distribution_support(law, loc=0, scale=1, *, device=_FD_F_stats_distribution_support[0]):
+def _distribution_support(law, loc=0, scale=1, *, device=_FD_F_stats_distribution_support[0]):
     """The ends of the support of a distribution made here (scipy.stats' X.support()), float64. Example: of the law of
     truncate(normal, 0) they are 0 and infinity.
 
@@ -135007,7 +135004,7 @@ _F_stats_distribution_sample = _Function('stats.distribution_sample', {})
 _FD_F_stats_distribution_sample = (None, None, None, None)
 
 
-def distribution_sample(law, shape=_FD_F_stats_distribution_sample[0], *, method=_FD_F_stats_distribution_sample[1], rng=_FD_F_stats_distribution_sample[2], device=_FD_F_stats_distribution_sample[3]):
+def _distribution_sample(law, shape=_FD_F_stats_distribution_sample[0], *, method=_FD_F_stats_distribution_sample[1], rng=_FD_F_stats_distribution_sample[2], device=_FD_F_stats_distribution_sample[3]):
     """Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given
     shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the
     counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's).
@@ -135041,7 +135038,7 @@ _F_stats_distribution_stats = _Function('stats.distribution_stats', {}, omits=('
 _FD_F_stats_distribution_stats = ('mv', None)
 
 
-def distribution_stats(law, loc=0, scale=1, moments=_FD_F_stats_distribution_stats[0], *, device=_FD_F_stats_distribution_stats[1]):
+def _distribution_stats(law, loc=0, scale=1, moments=_FD_F_stats_distribution_stats[0], *, device=_FD_F_stats_distribution_stats[1]):
     """Moments by letter of a histogram's distribution or of a discrete one given by its values (scipy.stats'
     rv_histogram(..).stats(loc=0, scale=1, moments='mv')): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the
     excess kurtosis, answered in that order.
@@ -135078,7 +135075,7 @@ _F_stats_distribution_interval = _Function('stats.distribution_interval', {})
 _FD_F_stats_distribution_interval = (None,)
 
 
-def distribution_interval(law, confidence, loc=0, scale=1, *, device=_FD_F_stats_distribution_interval[0]):
+def _distribution_interval(law, confidence, loc=0, scale=1, *, device=_FD_F_stats_distribution_interval[0]):
     """The interval with equal areas on both sides that holds the given probability, of a histogram's distribution or
     of a discrete one given by its values (scipy.stats' rv_histogram(..).interval(confidence)), float64.
 
@@ -135110,7 +135107,7 @@ _F_stats_distribution_expect = _Function('stats.distribution_expect', {})
 _FD_F_stats_distribution_expect = (None, False, None)
 
 
-def distribution_expect(law, func=_FD_F_stats_distribution_expect[0], loc=0, scale=1, lb=None, ub=None, conditional=_FD_F_stats_distribution_expect[1], *, device=_FD_F_stats_distribution_expect[2]):
+def _distribution_expect(law, func=_FD_F_stats_distribution_expect[0], loc=0, scale=1, lb=None, ub=None, conditional=_FD_F_stats_distribution_expect[1], *, device=_FD_F_stats_distribution_expect[2]):
     """The mean of x, of its square or of its logarithm over a range of a histogram's distribution or of a discrete one
     given by its values (scipy.stats' rv_histogram(..).expect), float64, in closed form bin by bin and point by
     point.
@@ -135147,10 +135144,10 @@ _F_stats_distribution_rvs = _Function('stats.distribution_rvs', {})
 _FD_F_stats_distribution_rvs = (None, None, None)
 
 
-def distribution_rvs(law, loc=0, scale=1, size=_FD_F_stats_distribution_rvs[0], random_state=_FD_F_stats_distribution_rvs[1], *, device=_FD_F_stats_distribution_rvs[2]):
+def _distribution_rvs(law, loc=0, scale=1, size=_FD_F_stats_distribution_rvs[0], random_state=_FD_F_stats_distribution_rvs[1], *, device=_FD_F_stats_distribution_rvs[2]):
     """Random draws from a histogram's distribution or from a discrete one given by its values, with the classic
     arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the draws
-    of distribution_sample, `size` being the whole shape.
+    of sample, `size` being the whole shape.
 
     Parameters
     ----------
@@ -135182,10 +135179,10 @@ _F_stats_normal_distribution = _Function('stats.normal_distribution', {})
 _FD_F_stats_normal_distribution = (None,)
 
 
-def normal_distribution(mu=0, sigma=1, *, device=_FD_F_stats_normal_distribution[0]):
-    """The normal distribution of mean mu and standard deviation sigma as a law for the functions distribution_pdf,
-    distribution_cdf and the others here, what scipy.stats.Normal(mu=, sigma=) holds. Every method answers NaN where
-    sigma is not positive. Example: distribution_cdf(normal_distribution(1, 2), 1) is 0.5.
+def _normal_distribution(mu=0, sigma=1, *, device=_FD_F_stats_normal_distribution[0]):
+    """The normal distribution of mean mu and standard deviation sigma as a law for the methods pdf, cdf and the
+    others, what scipy.stats.Normal(mu=, sigma=) holds. Every method answers NaN where sigma is not positive.
+    Example: distribution_cdf(normal_distribution(1, 2), 1) is 0.5.
 
     Parameters
     ----------
@@ -135208,7 +135205,7 @@ _F_stats_uniform_distribution = _Function('stats.uniform_distribution', {})
 _FD_F_stats_uniform_distribution = (None,)
 
 
-def uniform_distribution(a, b, *, device=_FD_F_stats_uniform_distribution[0]):
+def _uniform_distribution(a, b, *, device=_FD_F_stats_uniform_distribution[0]):
     """The uniform distribution from a to b as a law, what scipy.stats.Uniform(a=, b=) holds. Every method answers NaN
     where b is not above a. Example: distribution_mean(uniform_distribution(0, 2)) is 1.
 
@@ -135233,7 +135230,7 @@ _F_stats_logistic_distribution = _Function('stats.logistic_distribution', {})
 _FD_F_stats_logistic_distribution = (None,)
 
 
-def logistic_distribution(*, device=_FD_F_stats_logistic_distribution[0]):
+def _logistic_distribution(*, device=_FD_F_stats_logistic_distribution[0]):
     """The standard logistic distribution as a law, what scipy.stats.Logistic() holds. Example:
     distribution_pdf(logistic_distribution(), 0) is 0.25.
 
@@ -135254,7 +135251,7 @@ _F_stats_binomial_distribution = _Function('stats.binomial_distribution', {})
 _FD_F_stats_binomial_distribution = (None,)
 
 
-def binomial_distribution(n, p, *, device=_FD_F_stats_binomial_distribution[0]):
+def _binomial_distribution(n, p, *, device=_FD_F_stats_binomial_distribution[0]):
     """The binomial distribution of n trials with probability p as a law, what scipy.stats.Binomial(n=, p=) holds.
     Example: distribution_pmf(binomial_distribution(2, 0.5), 1) is 0.5.
 
@@ -135285,8 +135282,8 @@ def make_distribution(dist, shape1=None, shape2=None, shape3=None, shape4=None, 
     make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a
     scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher',
     'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is
-    rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example:
-    distribution_mean(make_distribution('gamma', 2)) is 2.
+    rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of
+    make_distribution('gamma', 2) is 2.
 
     Parameters
     ----------
@@ -135319,7 +135316,7 @@ _F_stats_mixture_distribution = _Function('stats.mixture_distribution', {}, list
 _FD_F_stats_mixture_distribution = (None,)
 
 
-def mixture_distribution(components, *, weights=None, device=_FD_F_stats_mixture_distribution[0]):
+def _mixture_distribution(components, *, weights=None, device=_FD_F_stats_mixture_distribution[0]):
     """The mixture of continuous distributions as a law, what scipy.stats.Mixture(components, weights=) holds: a value
     is one of the k-th component with the probability weights[k].
 
@@ -135345,7 +135342,7 @@ _F_stats_histogram_distribution = _Function('stats.histogram_distribution', {})
 _FD_F_stats_histogram_distribution = (None, None)
 
 
-def histogram_distribution(histogram, *, density=_FD_F_stats_histogram_distribution[0], device=_FD_F_stats_histogram_distribution[1]):
+def _histogram_distribution(histogram, *, density=_FD_F_stats_histogram_distribution[0], device=_FD_F_stats_histogram_distribution[1]):
     """The distribution of a histogram as a law, what scipy.stats.rv_histogram((counts, bins), density=) holds: a
     density that is constant over each bin. density=True takes the counts for densities, False for counts; None
     takes them for densities, with a warning where the bins differ in width.
@@ -135373,7 +135370,7 @@ _F_stats_discrete_distribution = _Function('stats.discrete_distribution', {})
 _FD_F_stats_discrete_distribution = (None,)
 
 
-def discrete_distribution(values, *, device=_FD_F_stats_discrete_distribution[0]):
+def _discrete_distribution(values, *, device=_FD_F_stats_discrete_distribution[0]):
     """The distribution of finitely many values with their probabilities as a law, what
     scipy.stats.rv_discrete(values=(xk, pk)) holds. Example: distribution_mean(discrete_distribution([1, 2], [0.25,
     0.75])) is 1.75.
@@ -135399,7 +135396,7 @@ _F_stats_censored_data = _Function('stats.censored_data', {})
 _FD_F_stats_censored_data = (None,)
 
 
-def censored_data(uncensored=None, *, left=None, right=None, interval=None, device=_FD_F_stats_censored_data[0]):
+def _censored_data(uncensored=None, *, left=None, right=None, interval=None, device=_FD_F_stats_censored_data[0]):
     """Censored observations as rows (low, high), what scipy.stats.CensoredData(uncensored, left=, right=, interval=)
     holds: x and x for a value that is known, minus infinity and x for one known only to lie below x, x and infinity
     for one above it, the two ends for one between them. The fit of every continuous distribution takes them with
@@ -135430,9 +135427,10 @@ _F_stats_right_censored = _Function('stats.right_censored', {})
 _FD_F_stats_right_censored = (None,)
 
 
-def right_censored(x, censored, *, device=_FD_F_stats_right_censored[0]):
-    """censored_data of one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x,
-    censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]].
+def _right_censored(x, censored, *, device=_FD_F_stats_right_censored[0]):
+    """The rows a CensoredData holds for one sample whose flagged values are lower bounds, as
+    scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4,
+    24], [False, True]) is [[4, 4], [24, inf]].
 
     Parameters
     ----------
@@ -135455,9 +135453,9 @@ _F_stats_left_censored = _Function('stats.left_censored', {})
 _FD_F_stats_left_censored = (None,)
 
 
-def left_censored(x, censored, *, device=_FD_F_stats_left_censored[0]):
-    """censored_data of one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x,
-    censored): the true value lies below.
+def _left_censored(x, censored, *, device=_FD_F_stats_left_censored[0]):
+    """The rows a CensoredData holds for one sample whose flagged values are upper bounds, as
+    scipy.stats.CensoredData.left_censored(x, censored): the true value lies below.
 
     Parameters
     ----------
@@ -135480,9 +135478,10 @@ _F_stats_interval_censored = _Function('stats.interval_censored', {})
 _FD_F_stats_interval_censored = (None,)
 
 
-def interval_censored(low, high, *, device=_FD_F_stats_interval_censored[0]):
-    """censored_data of values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low,
-    high); equal ends are a known value, an infinite end one known to lie on that side.
+def _interval_censored(low, high, *, device=_FD_F_stats_interval_censored[0]):
+    """The rows a CensoredData holds for values known to lie between low and high, as
+    scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known
+    to lie on that side.
 
     Parameters
     ----------
@@ -135505,8 +135504,8 @@ _F_stats_num_censored = _Function('stats.num_censored', {})
 _FD_F_stats_num_censored = (None,)
 
 
-def num_censored(interval, *, device=_FD_F_stats_num_censored[0]):
-    """How many rows of a censored_data are censored, as scipy.stats.CensoredData.num_censored(). Example:
+def _num_censored(interval, *, device=_FD_F_stats_num_censored[0]):
+    """How many rows of a CensoredData are censored, as scipy.stats.CensoredData.num_censored(). Example:
     num_censored([[1, 1], [4, inf]]) is 1.
 
     Parameters
@@ -135658,7 +135657,7 @@ _F_stats_distribution_add = _Function('stats.distribution_add', {})
 _FD_F_stats_distribution_add = (None,)
 
 
-def distribution_add(law, other, *, device=_FD_F_stats_distribution_add[0]):
+def _distribution_add(law, other, *, device=_FD_F_stats_distribution_add[0]):
     """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal
     distribution keeps its closed forms.
 
@@ -135684,7 +135683,7 @@ _F_stats_distribution_subtract = _Function('stats.distribution_subtract', {})
 _FD_F_stats_distribution_subtract = (None,)
 
 
-def distribution_subtract(law, other, *, device=_FD_F_stats_distribution_subtract[0]):
+def _distribution_subtract(law, other, *, device=_FD_F_stats_distribution_subtract[0]):
     """The distribution of X - other, scipy.stats' `X - other`.
 
     Parameters
@@ -135709,7 +135708,7 @@ _F_stats_distribution_subtract_from = _Function('stats.distribution_subtract_fro
 _FD_F_stats_distribution_subtract_from = (None,)
 
 
-def distribution_subtract_from(law, other, *, device=_FD_F_stats_distribution_subtract_from[0]):
+def _distribution_subtract_from(law, other, *, device=_FD_F_stats_distribution_subtract_from[0]):
     """The distribution of other - X, scipy.stats' `other - X`.
 
     Parameters
@@ -135734,7 +135733,7 @@ _F_stats_distribution_multiply = _Function('stats.distribution_multiply', {})
 _FD_F_stats_distribution_multiply = (None,)
 
 
-def distribution_multiply(law, other, *, device=_FD_F_stats_distribution_multiply[0]):
+def _distribution_multiply(law, other, *, device=_FD_F_stats_distribution_multiply[0]):
     """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round.
 
     Parameters
@@ -135759,7 +135758,7 @@ _F_stats_distribution_divide = _Function('stats.distribution_divide', {})
 _FD_F_stats_distribution_divide = (None,)
 
 
-def distribution_divide(law, other, *, device=_FD_F_stats_distribution_divide[0]):
+def _distribution_divide(law, other, *, device=_FD_F_stats_distribution_divide[0]):
     """The distribution of X / other, scipy.stats' `X / other`.
 
     Parameters
@@ -135784,7 +135783,7 @@ _F_stats_distribution_divide_into = _Function('stats.distribution_divide_into', 
 _FD_F_stats_distribution_divide_into = (None,)
 
 
-def distribution_divide_into(law, other, *, device=_FD_F_stats_distribution_divide_into[0]):
+def _distribution_divide_into(law, other, *, device=_FD_F_stats_distribution_divide_into[0]):
     """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or
     nowhere positive.
 
@@ -135810,7 +135809,7 @@ _F_stats_distribution_negative = _Function('stats.distribution_negative', {})
 _FD_F_stats_distribution_negative = (None,)
 
 
-def distribution_negative(law, *, device=_FD_F_stats_distribution_negative[0]):
+def _distribution_negative(law, *, device=_FD_F_stats_distribution_negative[0]):
     """The distribution of -X, scipy.stats' `-X`.
 
     Parameters
@@ -135833,7 +135832,7 @@ _F_stats_distribution_power = _Function('stats.distribution_power', {})
 _FD_F_stats_distribution_power = (None,)
 
 
-def distribution_power(law, power, *, device=_FD_F_stats_distribution_power[0]):
+def _distribution_power(law, power, *, device=_FD_F_stats_distribution_power[0]):
     """The distribution of X to a positive whole power, scipy.stats' `X ** power`. Example: the square of a standard
     normal variable is chi-square distributed with one degree of freedom.
 
@@ -135859,7 +135858,7 @@ _F_stats_distribution_power_of = _Function('stats.distribution_power_of', {})
 _FD_F_stats_distribution_power_of = (None,)
 
 
-def distribution_power_of(law, base, *, device=_FD_F_stats_distribution_power_of[0]):
+def _distribution_power_of(law, base, *, device=_FD_F_stats_distribution_power_of[0]):
     """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`.
 
     Parameters
@@ -151616,7 +151615,7 @@ _F_stats_binomtest_proportion_ci = _Function('stats.binomtest_proportion_ci', {}
 _FD_F_stats_binomtest_proportion_ci = (0.95, 'exact', 'two-sided', None)
 
 
-def binomtest_proportion_ci(k, n, confidence_level=_FD_F_stats_binomtest_proportion_ci[0], method=_FD_F_stats_binomtest_proportion_ci[1], *, alternative=_FD_F_stats_binomtest_proportion_ci[2], device=_FD_F_stats_binomtest_proportion_ci[3]):
+def _binomtest_proportion_ci(k, n, confidence_level=_FD_F_stats_binomtest_proportion_ci[0], method=_FD_F_stats_binomtest_proportion_ci[1], *, alternative=_FD_F_stats_binomtest_proportion_ci[2], device=_FD_F_stats_binomtest_proportion_ci[3]):
     """Confidence interval of the success probability after k successes in n trials (BinomTestResult.proportion_ci):
     'exact' (Clopper-Pearson), 'wilson', or 'wilsoncc' (Wilson's with continuity correction); one-sided for
     alternative 'less' (from 0) or 'greater' (to 1). Example: binomtest_proportion_ci(0, 10, method='exact',
@@ -165929,7 +165928,7 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'quantile': _top__quantile, 'percentile': percentile, 'median': _top__median, 'nanquantile': nanquantile, 'nanpercentile': nanpercentile, 'nanmedian': nanmedian, 'cumsum': cumsum, 'cumprod': cumprod, 'check': check, 'recipe': _top__recipe, 'get_config': get_config, 'set_config': set_config, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'device_plan_log': device_plan_log, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'quantile': _top__quantile, 'percentile': percentile, 'median': _top__median, 'nanquantile': nanquantile, 'nanpercentile': nanpercentile, 'nanmedian': nanmedian, 'cumsum': cumsum, 'cumprod': cumprod, 'check': check, 'recipe': _top__recipe, 'get_config': get_config, 'set_config': set_config, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_stats': resident_stats, 'device_plan_log': device_plan_log, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'base': {'clone': clone},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
@@ -165941,7 +165940,7 @@ FUNCTIONS = {
     'chem': {'read_smiles': read_smiles, 'morgan_fingerprint': morgan_fingerprint, 'path_fingerprint': path_fingerprint, 'molecular_descriptors': molecular_descriptors, 'butina_clustering': butina_clustering, 'maxmin_pick': maxmin_pick},
     'cluster': {'k_means': k_means, 'dbscan': dbscan, 'affinity_propagation': affinity_propagation, 'mean_shift': mean_shift, 'spectral_clustering': spectral_clustering, 'compute_optics_graph': compute_optics_graph, 'ward_tree': ward_tree, 'linkage_tree': linkage_tree, 'kmeans_plusplus': kmeans_plusplus, 'estimate_bandwidth': estimate_bandwidth, 'get_bin_seeds': get_bin_seeds, 'cluster_optics_dbscan': cluster_optics_dbscan, 'cluster_optics_xi': cluster_optics_xi},
     'cluster.vq': {'whiten': whiten, 'vq': vq, 'kmeans': kmeans, 'kmeans2': kmeans2},
-    'compose': {'column_selection': column_selection},
+    'compose': {},
     'conformal': {'split_conformal_interval': split_conformal_interval, 'split_conformal_set': split_conformal_set, 'regression_coverage_score': regression_coverage_score, 'regression_mean_width_score': regression_mean_width_score, 'classification_coverage_score': classification_coverage_score, 'classification_mean_width_score': classification_mean_width_score, 'conformal_folds': conformal_folds, 'cross_conformal_interval': cross_conformal_interval, 'conformalized_quantile_interval': conformalized_quantile_interval, 'adaptive_conformal_interval': adaptive_conformal_interval},
     'covariance': {'empirical_covariance': empirical_covariance, 'shrunk_covariance': shrunk_covariance, 'ledoit_wolf': ledoit_wolf, 'ledoit_wolf_shrinkage': ledoit_wolf_shrinkage, 'oas': oas, 'log_likelihood': log_likelihood, 'graphical_lasso': graphical_lasso, 'fast_mcd': fast_mcd},
     'cross_vendor': {'ordered_fold': ordered_fold, 'state_hash': state_hash},
@@ -165958,8 +165957,8 @@ FUNCTIONS = {
     'cluster.hierarchy': {'linkage': linkage, 'fcluster': fcluster, 'cophenet': cophenet, 'leaves_list': leaves_list, 'inconsistent': inconsistent, 'optimal_leaf_ordering': optimal_leaf_ordering, 'cut_tree': cut_tree, 'single': single, 'complete': complete, 'average': average, 'weighted': weighted, 'centroid': centroid, 'median': cluster_hierarchy__median, 'ward': ward, 'fclusterdata': fclusterdata, 'leaders': leaders, 'maxdists': maxdists, 'maxinconsts': maxinconsts, 'maxRstat': maxRstat, 'is_valid_linkage': is_valid_linkage, 'is_valid_im': is_valid_im, 'is_monotonic': is_monotonic, 'is_isomorphic': is_isomorphic, 'correspond': correspond, 'num_obs_linkage': num_obs_linkage, 'from_mlab_linkage': from_mlab_linkage, 'to_mlab_linkage': to_mlab_linkage, 'to_tree': to_tree, 'dendrogram': dendrogram, 'ClusterNode': _record_class('ClusterNode')},
     'image': {'resize': resize, 'rescale': rescale, 'resample_to_spacing': resample_to_spacing},
     'inspection': {'permutation_importance': permutation_importance, 'partial_dependence': partial_dependence},
-    'integrate': {'trapezoid': trapezoid, 'cumulative_trapezoid': cumulative_trapezoid, 'cumulative_simpson': cumulative_simpson, 'romb': romb, 'simpson': simpson, 'solve_ivp': solve_ivp, 'odeint': odeint, 'ode_solution_evaluate': ode_solution_evaluate, 'ode_solution_ends': ode_solution_ends, 'ode_new': ode_new, 'ode_integrator': ode_integrator, 'ode_initial_value': ode_initial_value, 'ode_f_params': ode_f_params, 'ode_jac_params': ode_jac_params, 'ode_integrate': ode_integrate, 'ode_solout': ode_solout, 'ode_successful': ode_successful, 'ode_return_code': ode_return_code, 'quad': quad, 'dblquad': dblquad, 'tplquad': tplquad, 'nquad': nquad, 'quad_vec': quad_vec, 'cubature': cubature, 'fixed_quad': fixed_quad, 'tanhsinh': tanhsinh, 'nsum': nsum, 'qmc_quad': qmc_quad, 'solve_bvp': solve_bvp, 'newton_cotes': newton_cotes, 'lebedev_rule': lebedev_rule, 'rk45_start': rk45_start, 'rk23_start': rk23_start, 'dop853_start': dop853_start, 'radau_start': radau_start, 'bdf_start': bdf_start, 'lsoda_start': lsoda_start, 'ode_step': ode_step, 'ode_dense_output': ode_dense_output, 'ode_dense_evaluate': ode_dense_evaluate, 'OdeResult': _record_class('OdeResult'), 'CubatureResult': _record_class('CubatureResult'), 'TanhSinhResult': _record_class('TanhSinhResult'), 'NsumResult': _record_class('NsumResult'), 'BVPResult': _record_class('BVPResult')},
-    'interpolate': {'ppoly': ppoly, 'approximate_taylor_polynomial': approximate_taylor_polynomial, 'aaa_fit': aaa_fit, 'aaa_evaluate': aaa_evaluate, 'aaa_poles': aaa_poles, 'aaa_residues': aaa_residues, 'aaa_roots': aaa_roots, 'aaa_clean_up': aaa_clean_up, 'barycentric_interpolate_backward': barycentric_interpolate_backward, 'rbf_interpolator_backward': rbf_interpolator_backward, 'linear_nd_weights': linear_nd_weights, 'generate_knots': generate_knots, 'make_splprep': make_splprep, 'splprep': splprep, 'barycentric_interpolate': barycentric_interpolate, 'krogh_interpolate': krogh_interpolate, 'barycentric_weights': barycentric_weights, 'barycentric_derivatives': barycentric_derivatives, 'krogh_derivatives': krogh_derivatives, 'lagrange': lagrange, 'pade': pade, 'interpn': interpn, 'griddata': griddata, 'nearest_nd_interpolator': nearest_nd_interpolator, 'rbf_interpolator': rbf_interpolator, 'interp1d_values': interp1d_values, 'interp': interp, 'cubic_spline': cubic_spline, 'pchip_interpolator': pchip_interpolator, 'akima1d_interpolator': akima1d_interpolator, 'cubic_hermite_spline': cubic_hermite_spline, 'pchip_interpolate': pchip_interpolate, 'bpoly': bpoly, 'ppoly_derivative': ppoly_derivative, 'ppoly_antiderivative': ppoly_antiderivative, 'ppoly_integrate': ppoly_integrate, 'ppoly_roots': ppoly_roots, 'ppoly_from_bernstein_basis': ppoly_from_bernstein_basis, 'bpoly_from_power_basis': bpoly_from_power_basis, 'bpoly_derivative': bpoly_derivative, 'bpoly_antiderivative': bpoly_antiderivative, 'bpoly_integrate': bpoly_integrate, 'piece_coefficients': piece_coefficients, 'spline_coefficients': spline_coefficients, 'linear_nd_interpolator': linear_nd_interpolator, 'clough_tocher_2d_interpolator': clough_tocher_2d_interpolator, 'linear_nd_fit': linear_nd_fit, 'clough_tocher_2d_fit': clough_tocher_2d_fit, 'barycentric_add_xi': barycentric_add_xi, 'ppoly_extend': ppoly_extend, 'bpoly_extend': bpoly_extend, 'bpoly_from_derivatives': bpoly_from_derivatives, 'bspline_basis_element': bspline_basis_element, 'bspline_from_power_basis': bspline_from_power_basis, 'spline_knots': spline_knots, 'spline_coeffs': spline_coeffs, 'spline_residual': spline_residual, 'floater_hormann_weights': floater_hormann_weights, 'floater_hormann_interpolate': floater_hormann_interpolate, 'make_splrep': make_splrep, 'rbf': rbf, 'ppoly_from_spline': ppoly_from_spline, 'bspline': bspline, 'splev': splev, 'splder': splder, 'splantider': splantider, 'splint': splint, 'sproot': sproot, 'spalde': spalde, 'insert': insert, 'bspline_design_matrix': bspline_design_matrix, 'make_interp_spline': make_interp_spline, 'make_lsq_spline': make_lsq_spline, 'make_smoothing_spline': make_smoothing_spline, 'splrep': splrep, 'univariate_spline_fit': univariate_spline_fit, 'interpolated_univariate_spline_fit': interpolated_univariate_spline_fit, 'lsq_univariate_spline_fit': lsq_univariate_spline_fit, 'bisplrep': bisplrep, 'bisplev': bisplev, 'smooth_bivariate_spline_fit': smooth_bivariate_spline_fit, 'lsq_bivariate_spline_fit': lsq_bivariate_spline_fit, 'rect_bivariate_spline_fit': rect_bivariate_spline_fit, 'bivariate_spline_evaluate': bivariate_spline_evaluate, 'bivariate_spline_derivative': bivariate_spline_derivative, 'bivariate_spline_integral': bivariate_spline_integral, 'bivariate_spline_residual': bivariate_spline_residual, 'bivariate_spline_knots': bivariate_spline_knots, 'bivariate_spline_coeffs': bivariate_spline_coeffs, 'smooth_sphere_bivariate_spline_fit': smooth_sphere_bivariate_spline_fit, 'lsq_sphere_bivariate_spline_fit': lsq_sphere_bivariate_spline_fit, 'rect_sphere_bivariate_spline_fit': rect_sphere_bivariate_spline_fit, 'sphere_bivariate_spline_evaluate': sphere_bivariate_spline_evaluate, 'sphere_bivariate_spline_residual': sphere_bivariate_spline_residual, 'ndbspline_fit': ndbspline_fit, 'ndbspline': ndbspline, 'ndbspline_derivative': ndbspline_derivative, 'ndbspline_design_matrix': ndbspline_design_matrix, 'ndppoly_fit': ndppoly_fit, 'ndppoly': ndppoly, 'ndppoly_derivative': ndppoly_derivative, 'ndppoly_antiderivative': ndppoly_antiderivative, 'ndppoly_integrate': ndppoly_integrate, 'ndppoly_integrate_1d': ndppoly_integrate_1d},
+    'integrate': {'trapezoid': trapezoid, 'cumulative_trapezoid': cumulative_trapezoid, 'cumulative_simpson': cumulative_simpson, 'romb': romb, 'simpson': simpson, 'solve_ivp': solve_ivp, 'odeint': odeint, 'quad': quad, 'dblquad': dblquad, 'tplquad': tplquad, 'nquad': nquad, 'quad_vec': quad_vec, 'cubature': cubature, 'fixed_quad': fixed_quad, 'tanhsinh': tanhsinh, 'nsum': nsum, 'qmc_quad': qmc_quad, 'solve_bvp': solve_bvp, 'newton_cotes': newton_cotes, 'lebedev_rule': lebedev_rule, 'OdeResult': _record_class('OdeResult'), 'CubatureResult': _record_class('CubatureResult'), 'TanhSinhResult': _record_class('TanhSinhResult'), 'NsumResult': _record_class('NsumResult'), 'BVPResult': _record_class('BVPResult')},
+    'interpolate': {'approximate_taylor_polynomial': approximate_taylor_polynomial, 'barycentric_interpolate_backward': barycentric_interpolate_backward, 'rbf_interpolator_backward': rbf_interpolator_backward, 'linear_nd_weights': linear_nd_weights, 'generate_knots': generate_knots, 'make_splprep': make_splprep, 'splprep': splprep, 'barycentric_interpolate': barycentric_interpolate, 'krogh_interpolate': krogh_interpolate, 'lagrange': lagrange, 'pade': pade, 'interpn': interpn, 'griddata': griddata, 'interp': interp, 'pchip_interpolate': pchip_interpolate, 'make_splrep': make_splrep, 'splev': splev, 'splder': splder, 'splantider': splantider, 'splint': splint, 'sproot': sproot, 'spalde': spalde, 'insert': insert, 'make_interp_spline': make_interp_spline, 'make_lsq_spline': make_lsq_spline, 'make_smoothing_spline': make_smoothing_spline, 'splrep': splrep, 'bisplrep': bisplrep, 'bisplev': bisplev},
     'isotonic': {'isotonic_regression': isotonic__isotonic_regression, 'check_increasing': check_increasing},
     'linalg': {'matmul': matmul, 'profile': profile, 'require_identical': require_identical, 'to_bf16': to_bf16, 'from_bf16': from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'eigvalsh': eigvalsh, 'svdvals': svdvals, 'svd': svd, 'expm': linalg__expm, 'eigh_tridiagonal': eigh_tridiagonal, 'eigvalsh_tridiagonal': eigvalsh_tridiagonal, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'solve_triangular': solve_triangular, 'cholesky': cholesky, 'cho_factor': cho_factor, 'cho_solve': cho_solve, 'pinv': pinv, 'inv': linalg__inv, 'det': det, 'slogdet': slogdet, 'norm': linalg__norm, 'cond': cond, 'polar': polar, 'orthogonal_procrustes': orthogonal_procrustes, 'eig': eig, 'eigvals': eigvals, 'schur': schur, 'hessenberg': hessenberg, 'lu': lu, 'null_space': null_space, 'orth': orth, 'matrix_balance': matrix_balance, 'matmul_fp64': matmul_fp64, 'matmul_fp8': matmul_fp8, 'to_fp8': to_fp8, 'from_fp8': from_fp8, 'to_mxfp8': to_mxfp8, 'from_mxfp8': from_mxfp8, 'to_mxfp4': to_mxfp4, 'from_mxfp4': from_mxfp4, 'matmul_fp16': matmul_fp16, 'matmul_fp4': matmul_fp4, 'sqrtm': sqrtm, 'logm': logm, 'signm': signm, 'fractional_matrix_power': fractional_matrix_power, 'cosm': cosm, 'sinm': sinm, 'tanm': tanm, 'coshm': coshm, 'sinhm': sinhm, 'tanhm': tanhm, 'funm': funm, 'expm_frechet': expm_frechet, 'expm_cond': expm_cond, 'solve_sylvester': solve_sylvester, 'solve_continuous_lyapunov': solve_continuous_lyapunov, 'solve_discrete_lyapunov': solve_discrete_lyapunov, 'solve_continuous_are': solve_continuous_are, 'solve_discrete_are': solve_discrete_are, 'qz': qz, 'ordqz': ordqz, 'rsf2csf': rsf2csf, 'qr_multiply': qr_multiply, 'rq': rq, 'pinvh': pinvh, 'subspace_angles': subspace_angles, 'cossin': cossin, 'ldl': ldl, 'clarkson_woodruff_transform': clarkson_woodruff_transform, 'eig_banded': eig_banded, 'eigvals_banded': eigvals_banded, 'matmul_toeplitz': matmul_toeplitz, 'solve_circulant': solve_circulant, 'solve_banded': solve_banded, 'solveh_banded': solveh_banded, 'cholesky_banded': cholesky_banded, 'cho_solve_banded': cho_solve_banded, 'solve_toeplitz': solve_toeplitz, 'qr_update': qr_update, 'qr_insert': qr_insert, 'qr_delete': qr_delete, 'cdf2rdf': cdf2rdf, 'diagsvd': diagsvd, 'block_diag': linalg__block_diag, 'circulant': circulant, 'companion': companion, 'convolution_matrix': convolution_matrix, 'dft': dft, 'fiedler': fiedler, 'fiedler_companion': fiedler_companion, 'hadamard': hadamard, 'hankel': hankel, 'helmert': helmert, 'hilbert': linalg__hilbert, 'invhilbert': invhilbert, 'leslie': leslie, 'pascal': pascal, 'invpascal': invpascal, 'toeplitz': toeplitz, 'tri': tri, 'bandwidth': bandwidth, 'issymmetric': issymmetric, 'ishermitian': ishermitian, 'khatri_rao': khatri_rao},
     'linear_model': {'ridge_regression': ridge_regression, 'lars_path': lars_path, 'lars_path_gram': lars_path_gram, 'lasso_path': lasso_path, 'enet_path': enet_path, 'orthogonal_mp': orthogonal_mp, 'orthogonal_mp_gram': orthogonal_mp_gram},
@@ -165971,7 +165970,7 @@ FUNCTIONS = {
     'mcrisk': {'black_scholes': black_scholes, 'black_scholes_merton': black_scholes_merton, 'delta': delta, 'gamma': mcrisk__gamma, 'vega': vega, 'theta': theta, 'rho': rho, 'implied_volatility': implied_volatility, 'simulate_gbm': simulate_gbm, 'simulate_ou': simulate_ou, 'simulate_heston': simulate_heston, 'mc_european': mc_european, 'mc_asian': mc_asian, 'mc_barrier': mc_barrier, 'mc_american': mc_american, 'var_es': var_es, 'value_at_risk': value_at_risk, 'expected_shortfall': expected_shortfall, 'monte_carlo_var': monte_carlo_var, 'stress_test': stress_test},
     'adapters.medimage': {'read_image': read_image, 'read_mask': read_mask, 'one_hot': one_hot, 'read_pairs': read_pairs, 'write_nifti': write_nifti, 'write_dicom': write_dicom, 'write_mask': write_mask, 'MedicalImage': _record_class('MedicalImage')},
     'medimg': {'compute_dice': compute_dice, 'compute_iou': compute_iou, 'get_confusion_matrix': get_confusion_matrix, 'compute_confusion_matrix_metric': compute_confusion_matrix_metric, 'compute_volume_similarity': compute_volume_similarity, 'compute_hausdorff_distance': compute_hausdorff_distance, 'compute_average_surface_distance': compute_average_surface_distance, 'label': medimg__label, 'region_sizes': region_sizes, 'get_largest_connected_component_mask': get_largest_connected_component_mask, 'register_rigid': register_rigid, 'register_affine': register_affine, 'demons_registration': demons_registration, 'warp': warp, 'compose_displacement_fields': compose_displacement_fields},
-    'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'regression_report': regression_report, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'ranking_report': ranking_report, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': metrics__entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer, 'check_scoring': check_scoring, 'confusion_matrix_at_thresholds': confusion_matrix_at_thresholds, 'metric_at_thresholds': metric_at_thresholds, 'consensus_score': consensus_score, 'pairwise_distances': pairwise_distances, 'euclidean_distances': euclidean_distances, 'nan_euclidean_distances': nan_euclidean_distances, 'pairwise_distances_argmin': pairwise_distances_argmin, 'pairwise_distances_argmin_min': pairwise_distances_argmin_min, 'pairwise_distances_chunked': pairwise_distances_chunked, 'pairwise_kernels': pairwise_kernels, 'dist_to_rdist': dist_to_rdist, 'rdist_to_dist': rdist_to_dist},
+    'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'regression_report': regression_report, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'ranking_report': ranking_report, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': metrics__entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer, 'check_scoring': check_scoring, 'confusion_matrix_at_thresholds': confusion_matrix_at_thresholds, 'metric_at_thresholds': metric_at_thresholds, 'consensus_score': consensus_score, 'pairwise_distances': pairwise_distances, 'euclidean_distances': euclidean_distances, 'nan_euclidean_distances': nan_euclidean_distances, 'pairwise_distances_argmin': pairwise_distances_argmin, 'pairwise_distances_argmin_min': pairwise_distances_argmin_min, 'pairwise_distances_chunked': pairwise_distances_chunked, 'pairwise_kernels': pairwise_kernels},
     'metrics.pairwise': {'manhattan_distances': manhattan_distances, 'cosine_distances': cosine_distances, 'haversine_distances': haversine_distances, 'linear_kernel': linear_kernel, 'polynomial_kernel': polynomial_kernel, 'sigmoid_kernel': sigmoid_kernel, 'rbf_kernel': rbf_kernel, 'laplacian_kernel': laplacian_kernel, 'cosine_similarity': cosine_similarity, 'additive_chi2_kernel': additive_chi2_kernel, 'chi2_kernel': chi2_kernel, 'paired_distances': paired_distances, 'paired_euclidean_distances': paired_euclidean_distances, 'paired_manhattan_distances': paired_manhattan_distances, 'paired_cosine_distances': paired_cosine_distances},
     'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'scorer_call': scorer_call, 'cross_val_score': cross_val_score, 'cross_validate': cross_validate, 'cross_val_predict': cross_val_predict, 'validation_curve': validation_curve, 'learning_curve': learning_curve, 'permutation_test_score': permutation_test_score},
     'ndimage': {'zoom': zoom, 'map_coordinates': map_coordinates, 'spline_filter': ndimage__spline_filter, 'spline_filter1d': spline_filter1d, 'affine_transform': affine_transform, 'binary_fill_holes': binary_fill_holes, 'binary_erosion': binary_erosion, 'binary_dilation': binary_dilation, 'binary_opening': binary_opening, 'binary_closing': binary_closing, 'label': ndimage__label, 'binary_hit_or_miss': binary_hit_or_miss, 'binary_propagation': binary_propagation, 'generate_binary_structure': generate_binary_structure, 'iterate_structure': iterate_structure, 'generic_filter': generic_filter, 'generic_filter1d': generic_filter1d, 'vectorized_filter': vectorized_filter, 'generic_laplace': generic_laplace, 'geometric_transform': geometric_transform, 'labeled_comprehension': labeled_comprehension, 'distance_transform_edt': distance_transform_edt, 'distance_transform_cdt': distance_transform_cdt, 'distance_transform_bf': distance_transform_bf, 'correlate1d': correlate1d, 'convolve1d': convolve1d, 'correlate': ndimage__correlate, 'convolve': ndimage__convolve, 'gaussian_filter1d': gaussian_filter1d, 'gaussian_filter': gaussian_filter, 'uniform_filter1d': uniform_filter1d, 'uniform_filter': uniform_filter, 'prewitt': prewitt, 'sobel': sobel, 'laplace': laplace, 'gaussian_laplace': gaussian_laplace, 'generic_gradient_magnitude': generic_gradient_magnitude, 'gaussian_gradient_magnitude': gaussian_gradient_magnitude, 'minimum_filter1d': minimum_filter1d, 'maximum_filter1d': maximum_filter1d, 'minimum_filter': minimum_filter, 'maximum_filter': maximum_filter, 'rank_filter': rank_filter, 'median_filter': median_filter, 'percentile_filter': percentile_filter, 'grey_erosion': grey_erosion, 'grey_dilation': grey_dilation, 'grey_opening': grey_opening, 'grey_closing': grey_closing, 'morphological_gradient': morphological_gradient, 'morphological_laplace': morphological_laplace, 'white_tophat': white_tophat, 'black_tophat': black_tophat, 'fourier_gaussian': fourier_gaussian, 'fourier_uniform': fourier_uniform, 'fourier_ellipsoid': fourier_ellipsoid, 'fourier_shift': fourier_shift, 'shift': shift, 'rotate': rotate, 'sum_labels': sum_labels, 'mean': ndimage__mean, 'variance': variance, 'standard_deviation': standard_deviation, 'minimum': minimum, 'maximum': maximum, 'extrema': extrema, 'minimum_position': minimum_position, 'maximum_position': maximum_position, 'median': ndimage__median, 'center_of_mass': center_of_mass, 'histogram': histogram, 'find_objects': find_objects, 'value_indices': value_indices, 'watershed_ift': watershed_ift},
@@ -165983,7 +165982,7 @@ FUNCTIONS = {
     'nn.init': {'uniform_': uniform_, 'normal_': normal_, 'trunc_normal_': trunc_normal_, 'constant_': constant_, 'ones_': ones_, 'zeros_': zeros_, 'eye_': eye_, 'dirac_': dirac_, 'xavier_uniform_': xavier_uniform_, 'xavier_normal_': xavier_normal_, 'kaiming_uniform_': kaiming_uniform_, 'kaiming_normal_': kaiming_normal_, 'orthogonal_': orthogonal_, 'sparse_': sparse_, 'calculate_gain': calculate_gain},
     'ops': {'gradcheck': gradcheck},
     'training': {'linear_forward': linear_forward, 'linear_backward': linear_backward, 'rms_norm_forward': rms_norm_forward, 'rms_norm_backward': rms_norm_backward, 'embedding_forward': embedding_forward, 'embedding_backward': embedding_backward, 'accumulation_is_aligned': accumulation_is_aligned, 'accumulate_grads': accumulate_grads, 'chunked_lm_head_loss': chunked_lm_head_loss, 'mlp_inference_sessions': mlp_inference_sessions, 'residual_dropout': residual_dropout, 'residual_dropout_backward': residual_dropout_backward, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy},
-    'optimize': {'solve_qp': solve_qp, 'linprog': linprog, 'milp': milp, 'minimize': minimize, 'isotonic_regression': optimize__isotonic_regression, 'linear_sum_assignment': linear_sum_assignment, 'differential_evolution': differential_evolution, 'dual_annealing': dual_annealing, 'basinhopping': basinhopping, 'shgo': shgo, 'direct': direct, 'brute': brute, 'least_squares': least_squares, 'curve_fit': curve_fit, 'nnls': nnls, 'broyden1': broyden1, 'broyden2': broyden2, 'anderson': optimize__anderson, 'newton_krylov': newton_krylov, 'linearmixing': linearmixing, 'diagbroyden': diagbroyden, 'excitingmixing': excitingmixing, 'brenth': brenth, 'ridder': ridder, 'toms748': toms748, 'fmin': fmin, 'fmin_powell': fmin_powell, 'fmin_bfgs': fmin_bfgs, 'fmin_cg': fmin_cg, 'fmin_ncg': fmin_ncg, 'fmin_l_bfgs_b': fmin_l_bfgs_b, 'fmin_tnc': fmin_tnc, 'fmin_slsqp': fmin_slsqp, 'fmin_cobyla': fmin_cobyla, 'fminbound': fminbound, 'brent': brent, 'golden': golden, 'bracket': bracket, 'leastsq': leastsq, 'quasi_newton_start': quasi_newton_start, 'bfgs_new': bfgs_new, 'sr1_new': sr1_new, 'bfgs_update': bfgs_update, 'sr1_update': sr1_update, 'quasi_newton_dot': quasi_newton_dot, 'quasi_newton_matrix': quasi_newton_matrix, 'lbfgs_inverse_product': lbfgs_inverse_product, 'lbfgs_inverse_dense': lbfgs_inverse_dense, 'root': root, 'fsolve': fsolve, 'fixed_point': fixed_point, 'minimize_scalar': minimize_scalar, 'root_scalar': root_scalar, 'brentq': brentq, 'bisect': bisect, 'newton': newton, 'lsq_linear': lsq_linear, 'line_search': line_search, 'approx_fprime': approx_fprime, 'check_grad': check_grad, 'rosen': rosen, 'rosen_der': rosen_der, 'rosen_hess': rosen_hess, 'rosen_hess_prod': rosen_hess_prod, 'quadratic_assignment': quadratic_assignment, 'Bounds': Bounds, 'LinearConstraint': LinearConstraint, 'QPResult': _record_class('QPResult'), 'QPInfo': _record_class('QPInfo'), 'OptimizeResult': _record_class('OptimizeResult'), 'RootResults': _record_class('RootResults')},
+    'optimize': {'solve_qp': solve_qp, 'linprog': linprog, 'milp': milp, 'minimize': minimize, 'isotonic_regression': optimize__isotonic_regression, 'linear_sum_assignment': linear_sum_assignment, 'differential_evolution': differential_evolution, 'dual_annealing': dual_annealing, 'basinhopping': basinhopping, 'shgo': shgo, 'direct': direct, 'brute': brute, 'least_squares': least_squares, 'curve_fit': curve_fit, 'nnls': nnls, 'broyden1': broyden1, 'broyden2': broyden2, 'anderson': optimize__anderson, 'newton_krylov': newton_krylov, 'linearmixing': linearmixing, 'diagbroyden': diagbroyden, 'excitingmixing': excitingmixing, 'brenth': brenth, 'ridder': ridder, 'toms748': toms748, 'fmin': fmin, 'fmin_powell': fmin_powell, 'fmin_bfgs': fmin_bfgs, 'fmin_cg': fmin_cg, 'fmin_ncg': fmin_ncg, 'fmin_l_bfgs_b': fmin_l_bfgs_b, 'fmin_tnc': fmin_tnc, 'fmin_slsqp': fmin_slsqp, 'fmin_cobyla': fmin_cobyla, 'fminbound': fminbound, 'brent': brent, 'golden': golden, 'bracket': bracket, 'leastsq': leastsq, 'root': root, 'fsolve': fsolve, 'fixed_point': fixed_point, 'minimize_scalar': minimize_scalar, 'root_scalar': root_scalar, 'brentq': brentq, 'bisect': bisect, 'newton': newton, 'lsq_linear': lsq_linear, 'line_search': line_search, 'approx_fprime': approx_fprime, 'check_grad': check_grad, 'rosen': rosen, 'rosen_der': rosen_der, 'rosen_hess': rosen_hess, 'rosen_hess_prod': rosen_hess_prod, 'quadratic_assignment': quadratic_assignment, 'Bounds': Bounds, 'LinearConstraint': LinearConstraint, 'QPResult': _record_class('QPResult'), 'QPInfo': _record_class('QPInfo'), 'OptimizeResult': _record_class('OptimizeResult'), 'RootResults': _record_class('RootResults')},
     'parallel_training': {'ordered_sum_gradients': ordered_sum_gradients},
     'pde': {'heat': heat, 'advection': advection, 'wave': wave, 'shallow_water': shallow_water, 'spectral_poisson': spectral_poisson, 'spectral_heat': spectral_heat, 'spectral_burgers': spectral_burgers},
     'pharmacometrics': {'simulate': simulate, 'vpc': vpc, 'npde': npde, 'read_nmtran': read_nmtran},
@@ -165993,16 +165992,16 @@ FUNCTIONS = {
     'random_projection': {'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim},
     'resample': {'monte_carlo_integrate': monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample__resample, 'MonteCarloResult': _record_class('MonteCarloResult')},
     'models.safetensors': {'widen_f16': widen_f16},
-    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'detrend': detrend, 'convolve': signal__convolve, 'correlate': signal__correlate, 'zpk2tf': zpk2tf, 'zpk2sos': zpk2sos, 'sos2tf': sos2tf, 'decimate': decimate, 'coherence': coherence, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'iirnotch': iirnotch, 'iirpeak': iirpeak, 'iircomb': iircomb, 'gammatone': gammatone, 'findfreqs': findfreqs, 'band_stop_obj': band_stop_obj, 'abcd_normalize': abcd_normalize, 'choose_conv_method': choose_conv_method, 'czt_points': czt_points, 'gauss_spline': gauss_spline, 'vectorstrength': vectorstrength, 'cspline1d': cspline1d, 'cspline1d_eval': cspline1d_eval, 'qspline1d': qspline1d, 'qspline1d_eval': qspline1d_eval, 'cspline2d': cspline2d, 'qspline2d': qspline2d, 'spline_filter': signal__spline_filter, 'symiirorder1': symiirorder1, 'symiirorder2': symiirorder2, 'whittaker_henderson': whittaker_henderson, 'firwin_2d': firwin_2d, 'dfreqresp': dfreqresp, 'dbode': dbode, 'place_poles': place_poles, 'closest_STFT_dual_window': closest_STFT_dual_window, 'find_peaks_cwt': find_peaks_cwt, 'upfirdn_backward': upfirdn_backward, 'iirfilter': iirfilter, 'ellip': ellip, 'bessel': bessel, 'iirdesign': iirdesign, 'buttord': buttord, 'cheb1ord': cheb1ord, 'cheb2ord': cheb2ord, 'ellipord': ellipord, 'buttap': buttap, 'cheb1ap': cheb1ap, 'cheb2ap': cheb2ap, 'ellipap': ellipap, 'besselap': besselap, 'bilinear': bilinear, 'lp2lp': lp2lp, 'lp2hp': lp2hp, 'lp2bp': lp2bp, 'lp2bs': lp2bs, 'bilinear_zpk': bilinear_zpk, 'lp2lp_zpk': lp2lp_zpk, 'lp2hp_zpk': lp2hp_zpk, 'lp2bp_zpk': lp2bp_zpk, 'lp2bs_zpk': lp2bs_zpk, 'kaiserord': kaiserord, 'kaiser_beta': kaiser_beta, 'kaiser_atten': kaiser_atten, 'firwin2': firwin2, 'firls': firls, 'remez': remez, 'tf2zpk': tf2zpk, 'tf2sos': tf2sos, 'sos2zpk': sos2zpk, 'tf2ss': tf2ss, 'ss2tf': ss2tf, 'zpk2ss': zpk2ss, 'ss2zpk': ss2zpk, 'normalize': signal__normalize, 'residue': residue, 'residuez': residuez, 'invres': invres, 'invresz': invresz, 'unique_roots': unique_roots, 'lfiltic': lfiltic, 'fftconvolve': fftconvolve, 'oaconvolve': oaconvolve, 'deconvolve': deconvolve, 'sepfir2d': sepfir2d, 'minimum_phase': minimum_phase, 'check_COLA': check_COLA, 'check_NOLA': check_NOLA, 'find_peaks': find_peaks, 'peak_prominences': peak_prominences, 'peak_widths': peak_widths, 'argrelextrema': argrelextrema, 'argrelmin': argrelmin, 'argrelmax': argrelmax, 'wiener': wiener, 'hilbert': signal__hilbert, 'hilbert2': hilbert2, 'envelope': envelope, 'resample': signal__resample, 'czt': czt, 'zoom_fft': zoom_fft, 'unit_impulse': unit_impulse, 'max_len_seq': max_len_seq, 'lsim': lsim, 'impulse': impulse, 'step': step, 'dlsim': dlsim, 'dimpulse': dimpulse, 'dstep': dstep, 'freqresp': freqresp, 'bode': bode, 'cont2discrete': cont2discrete, 'czt_apply': czt_apply, 'zoom_fft_apply': zoom_fft_apply, 'czt_apply_points': czt_apply_points, 'zoom_fft_apply_points': zoom_fft_apply_points, 'freqz': freqz, 'freqz_sos': freqz_sos, 'sosfreqz': sosfreqz, 'freqz_zpk': freqz_zpk, 'freqs': freqs, 'freqs_zpk': freqs_zpk, 'group_delay': group_delay, 'convolve2d': convolve2d, 'correlate2d': correlate2d, 'correlation_lags': correlation_lags, 'order_filter': order_filter, 'medfilt': medfilt, 'medfilt2d': medfilt2d, 'savgol_coeffs': savgol_coeffs, 'savgol_filter': savgol_filter, 'chirp': chirp, 'gausspulse': gausspulse, 'sawtooth': sawtooth, 'square': square, 'sweep_poly': sweep_poly, 'short_time_fft': short_time_fft, 'stft_from_dual': stft_from_dual, 'stft_from_window': stft_from_window, 'stft_from_win_equals_dual': stft_from_win_equals_dual, 'stft_scaled': stft_scaled, 'short_time_stft': short_time_stft, 'short_time_spectrogram': short_time_spectrogram, 'short_time_istft': short_time_istft, 'stft_p_max': stft_p_max, 'stft_k_max': stft_k_max, 'stft_p_num': stft_p_num, 'stft_upper_border_begin': stft_upper_border_begin, 'stft_p_range': stft_p_range, 'stft_t': stft_t, 'stft_nearest_k_p': stft_nearest_k_p, 'stft_extent': stft_extent, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest, 'system_states': system_states, 'system_discrete_states': system_discrete_states, 'system_tf': system_tf, 'system_output': system_output, 'system_impulse': system_impulse, 'system_step': system_step, 'system_freqresp': system_freqresp, 'system_bode': system_bode, 'system_to_tf': system_to_tf, 'system_to_zpk': system_to_zpk, 'system_to_ss': system_to_ss, 'system_tf_to_discrete': system_tf_to_discrete, 'system_zpk_to_discrete': system_zpk_to_discrete, 'system_ss_to_discrete': system_ss_to_discrete, 'system_series': system_series, 'system_parallel': system_parallel, 'system_difference': system_difference, 'system_scaled': system_scaled, 'system_scaled_output': system_scaled_output, 'system_divided': system_divided, 'system_offset': system_offset, 'system_offset_less': system_offset_less, 'system_offset_from': system_offset_from, 'system_negated': system_negated},
+    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'detrend': detrend, 'convolve': signal__convolve, 'correlate': signal__correlate, 'zpk2tf': zpk2tf, 'zpk2sos': zpk2sos, 'sos2tf': sos2tf, 'decimate': decimate, 'coherence': coherence, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'iirnotch': iirnotch, 'iirpeak': iirpeak, 'iircomb': iircomb, 'gammatone': gammatone, 'findfreqs': findfreqs, 'band_stop_obj': band_stop_obj, 'abcd_normalize': abcd_normalize, 'choose_conv_method': choose_conv_method, 'czt_points': czt_points, 'gauss_spline': gauss_spline, 'vectorstrength': vectorstrength, 'cspline1d': cspline1d, 'cspline1d_eval': cspline1d_eval, 'qspline1d': qspline1d, 'qspline1d_eval': qspline1d_eval, 'cspline2d': cspline2d, 'qspline2d': qspline2d, 'spline_filter': signal__spline_filter, 'symiirorder1': symiirorder1, 'symiirorder2': symiirorder2, 'whittaker_henderson': whittaker_henderson, 'firwin_2d': firwin_2d, 'dfreqresp': dfreqresp, 'dbode': dbode, 'place_poles': place_poles, 'closest_STFT_dual_window': closest_STFT_dual_window, 'find_peaks_cwt': find_peaks_cwt, 'upfirdn_backward': upfirdn_backward, 'iirfilter': iirfilter, 'ellip': ellip, 'bessel': bessel, 'iirdesign': iirdesign, 'buttord': buttord, 'cheb1ord': cheb1ord, 'cheb2ord': cheb2ord, 'ellipord': ellipord, 'buttap': buttap, 'cheb1ap': cheb1ap, 'cheb2ap': cheb2ap, 'ellipap': ellipap, 'besselap': besselap, 'bilinear': bilinear, 'lp2lp': lp2lp, 'lp2hp': lp2hp, 'lp2bp': lp2bp, 'lp2bs': lp2bs, 'bilinear_zpk': bilinear_zpk, 'lp2lp_zpk': lp2lp_zpk, 'lp2hp_zpk': lp2hp_zpk, 'lp2bp_zpk': lp2bp_zpk, 'lp2bs_zpk': lp2bs_zpk, 'kaiserord': kaiserord, 'kaiser_beta': kaiser_beta, 'kaiser_atten': kaiser_atten, 'firwin2': firwin2, 'firls': firls, 'remez': remez, 'tf2zpk': tf2zpk, 'tf2sos': tf2sos, 'sos2zpk': sos2zpk, 'tf2ss': tf2ss, 'ss2tf': ss2tf, 'zpk2ss': zpk2ss, 'ss2zpk': ss2zpk, 'normalize': signal__normalize, 'residue': residue, 'residuez': residuez, 'invres': invres, 'invresz': invresz, 'unique_roots': unique_roots, 'lfiltic': lfiltic, 'fftconvolve': fftconvolve, 'oaconvolve': oaconvolve, 'deconvolve': deconvolve, 'sepfir2d': sepfir2d, 'minimum_phase': minimum_phase, 'check_COLA': check_COLA, 'check_NOLA': check_NOLA, 'find_peaks': find_peaks, 'peak_prominences': peak_prominences, 'peak_widths': peak_widths, 'argrelextrema': argrelextrema, 'argrelmin': argrelmin, 'argrelmax': argrelmax, 'wiener': wiener, 'hilbert': signal__hilbert, 'hilbert2': hilbert2, 'envelope': envelope, 'resample': signal__resample, 'czt': czt, 'zoom_fft': zoom_fft, 'unit_impulse': unit_impulse, 'max_len_seq': max_len_seq, 'lsim': lsim, 'impulse': impulse, 'step': step, 'dlsim': dlsim, 'dimpulse': dimpulse, 'dstep': dstep, 'freqresp': freqresp, 'bode': bode, 'cont2discrete': cont2discrete, 'freqz': freqz, 'freqz_sos': freqz_sos, 'sosfreqz': sosfreqz, 'freqz_zpk': freqz_zpk, 'freqs': freqs, 'freqs_zpk': freqs_zpk, 'group_delay': group_delay, 'convolve2d': convolve2d, 'correlate2d': correlate2d, 'correlation_lags': correlation_lags, 'order_filter': order_filter, 'medfilt': medfilt, 'medfilt2d': medfilt2d, 'savgol_coeffs': savgol_coeffs, 'savgol_filter': savgol_filter, 'chirp': chirp, 'gausspulse': gausspulse, 'sawtooth': sawtooth, 'square': square, 'sweep_poly': sweep_poly, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
     'signal.windows': {'boxcar': boxcar, 'triang': triang, 'parzen': parzen, 'bohman': bohman, 'blackman': blackman, 'nuttall': nuttall, 'blackmanharris': blackmanharris, 'flattop': flattop, 'bartlett': signal_windows__bartlett, 'hann': hann, 'barthann': barthann, 'hamming': signal_windows__hamming, 'cosine': signal_windows__cosine, 'kaiser': kaiser, 'gaussian': gaussian, 'general_gaussian': general_gaussian, 'tukey': tukey, 'exponential': exponential, 'lanczos': lanczos, 'general_hamming': general_hamming, 'general_cosine': general_cosine, 'taylor': taylor, 'chebwin': chebwin, 'kaiser_bessel_derived': kaiser_bessel_derived, 'dpss': dpss},
     'adapters.single_cell': {'single_cell_plan': single_cell_plan, 'run': run, 'name_positions': name_positions, 'category_codes': category_codes, 'intersect_names': intersect_names, 'long_frame': long_frame},
     'sparse': {'kron': kron, 'kronsum': kronsum, 'tril': tril, 'triu': triu, 'hstack': hstack, 'vstack': vstack, 'block_array': block_array, 'bmat': bmat, 'block_diag': sparse__block_diag, 'eye': eye, 'eye_array': eye_array, 'identity': sparse__identity, 'diags': diags, 'diags_array': diags_array, 'spdiags': spdiags, 'random': random, 'rand': rand, 'random_array': random_array, 'swapaxes': swapaxes, 'permute_dims': permute_dims, 'matrix_transpose': matrix_transpose, 'load_npz': load_npz, 'find': find, 'save_npz': save_npz, 'SparseMatrix': _record_class('SparseMatrix')},
-    'sparse.linalg': {'expm_multiply': expm_multiply, 'lobpcg': lobpcg, 'funm_multiply_krylov': funm_multiply_krylov, 'spsolve': spsolve, 'splu': splu, 'spilu': spilu, 'factorized': factorized, 'splu_solve': splu_solve, 'spsolve_triangular': spsolve_triangular, 'inv': sparse_linalg__inv, 'expm': sparse_linalg__expm, 'norm': sparse_linalg__norm, 'onenormest': onenormest, 'is_sptriangular': is_sptriangular, 'spbandwidth': spbandwidth, 'matrix_power': matrix_power, 'laplacian_nd_apply': laplacian_nd_apply, 'laplacian_nd_toarray': laplacian_nd_toarray, 'laplacian_nd_tosparse': laplacian_nd_tosparse, 'laplacian_nd_eigenvalues': laplacian_nd_eigenvalues, 'laplacian_nd_eigenvectors': laplacian_nd_eigenvectors, 'cg': cg, 'bicgstab': bicgstab, 'gmres': gmres, 'minres': minres, 'lsqr': lsqr, 'lsmr': lsmr, 'bicg': bicg, 'cgs': cgs, 'tfqmr': tfqmr, 'qmr': qmr, 'lgmres': lgmres, 'gcrotmk': gcrotmk, 'eigsh': eigsh, 'eigs': eigs, 'svds': svds, 'SuperLU': _record_class('SuperLU')},
+    'sparse.linalg': {'expm_multiply': expm_multiply, 'lobpcg': lobpcg, 'funm_multiply_krylov': funm_multiply_krylov, 'spsolve': spsolve, 'splu': splu, 'spilu': spilu, 'factorized': factorized, 'splu_solve': splu_solve, 'spsolve_triangular': spsolve_triangular, 'inv': sparse_linalg__inv, 'expm': sparse_linalg__expm, 'norm': sparse_linalg__norm, 'onenormest': onenormest, 'is_sptriangular': is_sptriangular, 'spbandwidth': spbandwidth, 'matrix_power': matrix_power, 'cg': cg, 'bicgstab': bicgstab, 'gmres': gmres, 'minres': minres, 'lsqr': lsqr, 'lsmr': lsmr, 'bicg': bicg, 'cgs': cgs, 'tfqmr': tfqmr, 'qmr': qmr, 'lgmres': lgmres, 'gcrotmk': gcrotmk, 'eigsh': eigsh, 'eigs': eigs, 'svds': svds, 'SuperLU': _record_class('SuperLU')},
     'spatial.distance': {'cdist': cdist, 'pdist': pdist, 'squareform': squareform, 'directed_hausdorff': directed_hausdorff, 'is_valid_dm': is_valid_dm, 'is_valid_y': is_valid_y, 'num_obs_dm': num_obs_dm, 'num_obs_y': num_obs_y, 'euclidean': euclidean, 'sqeuclidean': sqeuclidean, 'cityblock': cityblock, 'chebyshev': chebyshev, 'minkowski': minkowski, 'cosine': spatial_distance__cosine, 'correlation': correlation, 'canberra': canberra, 'braycurtis': braycurtis, 'jensenshannon': jensenshannon, 'seuclidean': seuclidean, 'mahalanobis': mahalanobis, 'hamming': spatial_distance__hamming, 'jaccard': jaccard, 'dice': dice, 'rogerstanimoto': rogerstanimoto, 'russellrao': russellrao, 'sokalsneath': sokalsneath, 'yule': yule},
-    'spatial': {'distance_matrix': distance_matrix, 'procrustes': procrustes, 'ConvexHull': ConvexHull, 'Delaunay': Delaunay, 'Voronoi': Voronoi, 'SphericalVoronoi': SphericalVoronoi, 'HalfspaceIntersection': HalfspaceIntersection, 'tsearch': tsearch, 'kdtree_query': kdtree_query, 'kdtree_query_ball_point': kdtree_query_ball_point, 'kdtree_query_ball_tree': kdtree_query_ball_tree, 'kdtree_query_pairs': kdtree_query_pairs, 'kdtree_count_neighbors': kdtree_count_neighbors, 'kdtree_sparse_distance_matrix': kdtree_sparse_distance_matrix, 'minkowski_distance_p': minkowski_distance_p, 'minkowski_distance': minkowski_distance, 'geometric_slerp': geometric_slerp, 'rectangle': rectangle, 'rectangle_volume': rectangle_volume, 'rectangle_split': rectangle_split, 'rectangle_min_distance_point': rectangle_min_distance_point, 'rectangle_max_distance_point': rectangle_max_distance_point, 'rectangle_min_distance_rectangle': rectangle_min_distance_rectangle, 'rectangle_max_distance_rectangle': rectangle_max_distance_rectangle, 'ConvexHullResult': _record_class('ConvexHullResult'), 'DelaunayResult': _record_class('DelaunayResult'), 'VoronoiResult': _record_class('VoronoiResult'), 'SphericalVoronoiResult': _record_class('SphericalVoronoiResult'), 'HalfspaceIntersectionResult': _record_class('HalfspaceIntersectionResult')},
-    'spatial.transform': {'rotation_from_quat': rotation_from_quat, 'rotation_from_matrix': rotation_from_matrix, 'rotation_from_rotvec': rotation_from_rotvec, 'rotation_from_mrp': rotation_from_mrp, 'rotation_from_euler': rotation_from_euler, 'rotation_from_davenport': rotation_from_davenport, 'rotation_as_quat': rotation_as_quat, 'rotation_as_matrix': rotation_as_matrix, 'rotation_as_rotvec': rotation_as_rotvec, 'rotation_as_mrp': rotation_as_mrp, 'rotation_as_euler': rotation_as_euler, 'rotation_as_davenport': rotation_as_davenport, 'rotation_multiply': rotation_multiply, 'rotation_inv': rotation_inv, 'rotation_power': rotation_power, 'rotation_magnitude': rotation_magnitude, 'rotation_approx_equal': rotation_approx_equal, 'rotation_apply': rotation_apply, 'rotation_mean': rotation_mean, 'rotation_reduce': rotation_reduce, 'rotation_concatenate': rotation_concatenate, 'rotation_identity': rotation_identity, 'rotation_random': rotation_random, 'rotation_create_group': rotation_create_group, 'rotation_align_vectors': rotation_align_vectors, 'slerp': slerp, 'rotation_spline': rotation_spline, 'rotation_spline_evaluate': rotation_spline_evaluate, 'rigid_transform_from_matrix': rigid_transform_from_matrix, 'rigid_transform_from_rotation': rigid_transform_from_rotation, 'rigid_transform_from_translation': rigid_transform_from_translation, 'rigid_transform_from_components': rigid_transform_from_components, 'rigid_transform_from_exp_coords': rigid_transform_from_exp_coords, 'rigid_transform_from_dual_quat': rigid_transform_from_dual_quat, 'rigid_transform_as_exp_coords': rigid_transform_as_exp_coords, 'rigid_transform_as_dual_quat': rigid_transform_as_dual_quat, 'rigid_transform_as_components': rigid_transform_as_components, 'rigid_transform_multiply': rigid_transform_multiply, 'rigid_transform_inv': rigid_transform_inv, 'rigid_transform_power': rigid_transform_power, 'rigid_transform_apply': rigid_transform_apply, 'rigid_transform_mean': rigid_transform_mean, 'rigid_transform_concatenate': rigid_transform_concatenate, 'rigid_transform_identity': rigid_transform_identity},
+    'spatial': {'distance_matrix': distance_matrix, 'procrustes': procrustes, 'ConvexHull': ConvexHull, 'Delaunay': Delaunay, 'Voronoi': Voronoi, 'SphericalVoronoi': SphericalVoronoi, 'HalfspaceIntersection': HalfspaceIntersection, 'tsearch': tsearch, 'minkowski_distance_p': minkowski_distance_p, 'minkowski_distance': minkowski_distance, 'geometric_slerp': geometric_slerp, 'ConvexHullResult': _record_class('ConvexHullResult'), 'DelaunayResult': _record_class('DelaunayResult'), 'VoronoiResult': _record_class('VoronoiResult'), 'SphericalVoronoiResult': _record_class('SphericalVoronoiResult'), 'HalfspaceIntersectionResult': _record_class('HalfspaceIntersectionResult')},
+    'spatial.transform': {},
     'special': {'erf': erf, 'erfc': erfc, 'ndtr': ndtr, 'ndtri': ndtri, 'gammaln': gammaln, 'digamma': digamma, 'psi': psi, 'expit': expit, 'logit': logit, 'log_expit': log_expit, 'log1p': log1p, 'expm1': expm1, 'xlogy': xlogy, 'xlog1py': xlog1py, 'entr': entr, 'rel_entr': rel_entr, 'softplus': softplus, 'i0': i0, 'zeta': zeta, 'polygamma': polygamma, 'jvp': jvp, 'yvp': yvp, 'ivp': ivp, 'kvp': kvp, 'hankel1': hankel1, 'hankel1e': hankel1e, 'hankel2': hankel2, 'hankel2e': hankel2e, 'h1vp': h1vp, 'h2vp': h2vp, 'spherical_jn': spherical_jn, 'spherical_yn': spherical_yn, 'spherical_in': spherical_in, 'spherical_kn': spherical_kn, 'airy': airy, 'airye': airye, 'struve': struve, 'modstruve': modstruve, 'jn_zeros': jn_zeros, 'jnp_zeros': jnp_zeros, 'yn_zeros': yn_zeros, 'ynp_zeros': ynp_zeros, 'jnyn_zeros': jnyn_zeros, 'y0_zeros': y0_zeros, 'y1_zeros': y1_zeros, 'y1p_zeros': y1p_zeros, 'ai_zeros': ai_zeros, 'bi_zeros': bi_zeros, 'bdtr': bdtr, 'bdtrc': bdtrc, 'bdtri': bdtri, 'nbdtr': nbdtr, 'nbdtrc': nbdtrc, 'nbdtri': nbdtri, 'pdtr': pdtr, 'pdtrc': pdtrc, 'pdtri': pdtri, 'kolmogorov': kolmogorov, 'kolmogi': kolmogi, 'smirnov': smirnov, 'smirnovi': smirnovi, 'owens_t': owens_t, 'boxcox': special__boxcox, 'boxcox1p': boxcox1p, 'inv_boxcox': inv_boxcox, 'inv_boxcox1p': inv_boxcox1p, 'zetac': zetac, 'wrightomega': wrightomega, 'lambertw': lambertw, 'bernoulli': bernoulli, 'euler': euler, 'gamma': special__gamma, 'loggamma': loggamma, 'rgamma': rgamma, 'gammasgn': gammasgn, 'beta': beta, 'betaln': betaln, 'poch': poch, 'multigammaln': multigammaln, 'binom': binom, 'comb': comb, 'perm': perm, 'factorial': factorial, 'factorial2': factorial2, 'factorialk': factorialk, 'erfinv': erfinv, 'erfcinv': erfcinv, 'erfcx': erfcx, 'erfi': erfi, 'dawsn': dawsn, 'wofz': wofz, 'voigt_profile': voigt_profile, 'fresnel': fresnel, 'kl_div': kl_div, 'huber': huber, 'pseudo_huber': pseudo_huber, 'cbrt': cbrt, 'exp2': exp2, 'exp10': exp10, 'cosm1': cosm1, 'powm1': powm1, 'sinc': sinc, 'exprel': exprel, 'round': round, 'sindg': sindg, 'cosdg': cosdg, 'tandg': tandg, 'cotdg': cotdg, 'radian': radian, 'agm': agm, 'expi': expi, 'exp1': exp1, 'expn': expn, 'shichi': shichi, 'sici': sici, 'spence': spence, 'jv': jv, 'jve': jve, 'jn': jn, 'yv': yv, 'yve': yve, 'yn': yn, 'iv': iv, 'ive': ive, 'kv': kv, 'kve': kve, 'kn': kn, 'j0': j0, 'j1': j1, 'y0': y0, 'y1': y1, 'i0e': i0e, 'i1': i1, 'i1e': i1e, 'k0': k0, 'k1': k1, 'k0e': k0e, 'k1e': k1e, 'ellipk': ellipk, 'ellipkm1': ellipkm1, 'ellipkinc': ellipkinc, 'ellipe': ellipe, 'ellipeinc': ellipeinc, 'ellipj': ellipj, 'elliprc': elliprc, 'elliprd': elliprd, 'elliprf': elliprf, 'elliprg': elliprg, 'elliprj': elliprj, 'hyp0f1': hyp0f1, 'hyp1f1': hyp1f1, 'hyp2f1': hyp2f1, 'hyperu': hyperu, 'lqn': lqn, 'ber': ber, 'bei': bei, 'ker': ker, 'kei': kei, 'berp': berp, 'beip': beip, 'kerp': kerp, 'keip': keip, 'kelvin': kelvin, 'itj0y0': itj0y0, 'it2j0y0': it2j0y0, 'iti0k0': iti0k0, 'it2i0k0': it2i0k0, 'itstruve0': itstruve0, 'it2struve0': it2struve0, 'itmodstruve0': itmodstruve0, 'besselpoly': besselpoly, 'jnjnp_zeros': jnjnp_zeros, 'lpmv': lpmv, 'legendre_p': legendre_p, 'legendre_p_all': legendre_p_all, 'assoc_legendre_p': assoc_legendre_p, 'assoc_legendre_p_all': assoc_legendre_p_all, 'sph_legendre_p': sph_legendre_p, 'sph_legendre_p_all': sph_legendre_p_all, 'sph_harm_y': sph_harm_y, 'sph_harm_y_all': sph_harm_y_all, 'logsumexp': logsumexp, 'softmax': special__softmax, 'log_softmax': log_softmax, 'log_ndtr': log_ndtr, 'mathieu_modcem1': mathieu_modcem1, 'mathieu_modsem1': mathieu_modsem1, 'mathieu_modcem2': mathieu_modcem2, 'mathieu_modsem2': mathieu_modsem2, 'pro_rad2': pro_rad2, 'obl_rad2': obl_rad2, 'pro_ang1_cv': pro_ang1_cv, 'obl_ang1_cv': obl_ang1_cv, 'pro_rad1_cv': pro_rad1_cv, 'obl_rad1_cv': obl_rad1_cv, 'pro_rad2_cv': pro_rad2_cv, 'obl_rad2_cv': obl_rad2_cv, 'pro_cv_seq': pro_cv_seq, 'obl_cv_seq': obl_cv_seq, 'mathieu_even_coef': mathieu_even_coef, 'mathieu_odd_coef': mathieu_odd_coef, 'modfresnelp': modfresnelp, 'modfresnelm': modfresnelm, 'itairy': itairy, 'ber_zeros': ber_zeros, 'bei_zeros': bei_zeros, 'ker_zeros': ker_zeros, 'kei_zeros': kei_zeros, 'berp_zeros': berp_zeros, 'beip_zeros': beip_zeros, 'kerp_zeros': kerp_zeros, 'keip_zeros': keip_zeros, 'kelvin_zeros': kelvin_zeros, 'erf_zeros': erf_zeros, 'fresnelc_zeros': fresnelc_zeros, 'fresnels_zeros': fresnels_zeros, 'fresnel_zeros': fresnel_zeros, 'roots_chebyc': roots_chebyc, 'roots_chebys': roots_chebys, 'roots_sh_legendre': roots_sh_legendre, 'roots_sh_chebyt': roots_sh_chebyt, 'roots_sh_chebyu': roots_sh_chebyu, 'roots_sh_jacobi': roots_sh_jacobi, 'assoc_laguerre': assoc_laguerre, 'diric': diric, 'tklmbda': tklmbda, 'lmbda': lmbda, 'riccati_jn': riccati_jn, 'riccati_yn': riccati_yn, 'pbdv_seq': pbdv_seq, 'pbvv_seq': pbvv_seq, 'pbdn_seq': pbdn_seq, 'lqmn': lqmn, 'ellip_harm': ellip_harm, 'ellip_harm_2': ellip_harm_2, 'ellip_normal': ellip_normal, 'bdtrik': bdtrik, 'bdtrin': bdtrin, 'btdtria': btdtria, 'btdtrib': btdtrib, 'fdtridfd': fdtridfd, 'nbdtrik': nbdtrik, 'nbdtrin': nbdtrin, 'stdtridf': stdtridf, 'gdtrib': gdtrib, 'pdtrik': pdtrik, 'chdtriv': chdtriv, 'chndtr': chndtr, 'chndtrix': chndtrix, 'chndtridf': chndtridf, 'chndtrinc': chndtrinc, 'nctdtr': nctdtr, 'nctdtrit': nctdtrit, 'nctdtridf': nctdtridf, 'nctdtrinc': nctdtrinc, 'ncfdtr': ncfdtr, 'ncfdtri': ncfdtri, 'ncfdtridfn': ncfdtridfn, 'ncfdtridfd': ncfdtridfd, 'ncfdtrinc': ncfdtrinc, 'nrdtrimn': nrdtrimn, 'nrdtrisd': nrdtrisd, 'ndtri_exp': ndtri_exp, 'gdtria': gdtria, 'gdtrix': gdtrix, 'wright_bessel': wright_bessel, 'log_wright_bessel': log_wright_bessel, 'eval_legendre': eval_legendre, 'eval_sh_legendre': eval_sh_legendre, 'eval_chebyt': eval_chebyt, 'eval_chebyc': eval_chebyc, 'eval_sh_chebyt': eval_sh_chebyt, 'eval_chebyu': eval_chebyu, 'eval_chebys': eval_chebys, 'eval_sh_chebyu': eval_sh_chebyu, 'eval_jacobi': eval_jacobi, 'eval_sh_jacobi': eval_sh_jacobi, 'eval_gegenbauer': eval_gegenbauer, 'eval_laguerre': eval_laguerre, 'eval_genlaguerre': eval_genlaguerre, 'eval_hermite': eval_hermite, 'eval_hermitenorm': eval_hermitenorm, 'roots_jacobi': roots_jacobi, 'roots_gegenbauer': roots_gegenbauer, 'roots_genlaguerre': roots_genlaguerre, 'roots_laguerre': roots_laguerre, 'roots_hermite': roots_hermite, 'roots_hermitenorm': roots_hermitenorm, 'roots_chebyt': roots_chebyt, 'roots_chebyu': roots_chebyu, 'roots_legendre': roots_legendre, 'betainc': betainc, 'betaincc': betaincc, 'betaincinv': betaincinv, 'betainccinv': betainccinv, 'gammainc': gammainc, 'gammaincc': gammaincc, 'gammaincinv': gammaincinv, 'gammainccinv': gammainccinv, 'stdtr': stdtr, 'stdtrit': stdtrit, 'chdtr': chdtr, 'chdtrc': chdtrc, 'chdtri': chdtri, 'fdtr': fdtr, 'fdtrc': fdtrc, 'fdtri': fdtri, 'gdtr': gdtr, 'gdtrc': gdtrc, 'stirling2': stirling2, 'mathieu_a': mathieu_a, 'mathieu_b': mathieu_b, 'mathieu_cem': mathieu_cem, 'mathieu_sem': mathieu_sem, 'pro_cv': pro_cv, 'obl_cv': obl_cv, 'pro_ang1': pro_ang1, 'obl_ang1': obl_ang1, 'pro_rad1': pro_rad1, 'obl_rad1': obl_rad1, 'pbdv': pbdv, 'pbvv': pbvv, 'pbwa': pbwa},
-    'stats': {'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'rankdata': rankdata, 'ks_2samp': ks_2samp, 'pearsonr': pearsonr, 'pearsonr_confidence_interval': pearsonr_confidence_interval, 'spearmanr': spearmanr, 'kendalltau': kendalltau, 'f_oneway': f_oneway, 'chi2_contingency': chi2_contingency, 'describe': describe, 'sem': sem, 'iqr': iqr, 'zscore': zscore, 'scoreatpercentile': scoreatpercentile, 'cumfreq': cumfreq, 'relfreq': relfreq, 'ecdf': ecdf, 'ecdf_evaluate': ecdf_evaluate, 'ecdf_confidence_interval': ecdf_confidence_interval, 'binned_statistic': binned_statistic, 'binned_statistic_2d': binned_statistic_2d, 'binned_statistic_dd': binned_statistic_dd, 'covariance_from_diagonal': covariance_from_diagonal, 'covariance_from_precision': covariance_from_precision, 'covariance_from_cholesky': covariance_from_cholesky, 'covariance_from_eigendecomposition': covariance_from_eigendecomposition, 'covariance_whiten': covariance_whiten, 'covariance_colorize': covariance_colorize, 'covariance_matrix': covariance_matrix, 'covariance_log_pdet': covariance_log_pdet, 'covariance_rank': covariance_rank, 'covariance_shape': covariance_shape, 'density_support': density_support, 'density_ends': density_ends, 'density_pdf': density_pdf, 'density_logpdf': density_logpdf, 'density_cdf': density_cdf, 'density_logcdf': density_logcdf, 'density_sf': density_sf, 'density_logsf': density_logsf, 'density_ppf': density_ppf, 'density_isf': density_isf, 'density_moment': density_moment, 'density_mean': density_mean, 'density_var': density_var, 'density_std': density_std, 'density_stats': density_stats, 'density_entropy': density_entropy, 'density_median': density_median, 'density_interval': density_interval, 'density_expect': density_expect, 'density_rvs': density_rvs, 'density_nnlf': density_nnlf, 'density_fit': density_fit, 'cramervonmises': cramervonmises, 'cramervonmises_2samp': cramervonmises_2samp, 'anderson_ksamp': anderson_ksamp, 'epps_singleton_2samp': epps_singleton_2samp, 'goodness_of_fit': goodness_of_fit, 'gaussian_kde_fit': gaussian_kde_fit, 'gaussian_kde_set_bandwidth': gaussian_kde_set_bandwidth, 'gaussian_kde_marginal': gaussian_kde_marginal, 'gaussian_kde_evaluate': gaussian_kde_evaluate, 'gaussian_kde_logpdf': gaussian_kde_logpdf, 'gaussian_kde_integrate_box_1d': gaussian_kde_integrate_box_1d, 'gaussian_kde_integrate_box': gaussian_kde_integrate_box, 'gaussian_kde_integrate_gaussian': gaussian_kde_integrate_gaussian, 'gaussian_kde_integrate_kde': gaussian_kde_integrate_kde, 'gaussian_kde_resample': gaussian_kde_resample, 'gaussian_kde_covariance_factor': gaussian_kde_covariance_factor, 'gaussian_kde_inv_cov': gaussian_kde_inv_cov, 'gaussian_kde_n': gaussian_kde_n, 'gaussian_kde_scotts_factor': gaussian_kde_scotts_factor, 'gaussian_kde_silverman_factor': gaussian_kde_silverman_factor, 'sobol_indices': sobol_indices, 'sobol_indices_bootstrap': sobol_indices_bootstrap, 'tukey_hsd': tukey_hsd, 'dunnett': dunnett, 'tukey_hsd_confidence_interval': tukey_hsd_confidence_interval, 'dunnett_confidence_interval': dunnett_confidence_interval, 'quantile': stats__quantile, 'estimated_cdf': estimated_cdf, 'spearmanrho': spearmanrho, 'bws_test': bws_test, 'monte_carlo_test': monte_carlo_test, 'power': power, 'multiscale_graphcorr': multiscale_graphcorr, 'fit': stats__fit, 'fit_nllf': fit_nllf, 'distribution_pdf': distribution_pdf, 'distribution_logpdf': distribution_logpdf, 'distribution_pmf': distribution_pmf, 'distribution_logpmf': distribution_logpmf, 'distribution_cdf': distribution_cdf, 'distribution_logcdf': distribution_logcdf, 'distribution_ccdf': distribution_ccdf, 'distribution_logccdf': distribution_logccdf, 'distribution_icdf': distribution_icdf, 'distribution_ilogcdf': distribution_ilogcdf, 'distribution_iccdf': distribution_iccdf, 'distribution_ilogccdf': distribution_ilogccdf, 'distribution_mode': distribution_mode, 'distribution_median': distribution_median, 'distribution_mean': distribution_mean, 'distribution_variance': distribution_variance, 'distribution_standard_deviation': distribution_standard_deviation, 'distribution_skewness': distribution_skewness, 'distribution_kurtosis': distribution_kurtosis, 'distribution_moment': distribution_moment, 'distribution_entropy': distribution_entropy, 'distribution_logentropy': distribution_logentropy, 'distribution_support': distribution_support, 'distribution_sample': distribution_sample, 'distribution_stats': distribution_stats, 'distribution_interval': distribution_interval, 'distribution_expect': distribution_expect, 'distribution_rvs': distribution_rvs, 'normal_distribution': normal_distribution, 'uniform_distribution': uniform_distribution, 'logistic_distribution': logistic_distribution, 'binomial_distribution': binomial_distribution, 'make_distribution': make_distribution, 'mixture_distribution': mixture_distribution, 'histogram_distribution': histogram_distribution, 'discrete_distribution': discrete_distribution, 'censored_data': censored_data, 'right_censored': right_censored, 'left_censored': left_censored, 'interval_censored': interval_censored, 'num_censored': num_censored, 'truncate': truncate, 'order_statistic': order_statistic, 'abs': abs, 'exp': exp, 'log': log, 'distribution_add': distribution_add, 'distribution_subtract': distribution_subtract, 'distribution_subtract_from': distribution_subtract_from, 'distribution_multiply': distribution_multiply, 'distribution_divide': distribution_divide, 'distribution_divide_into': distribution_divide_into, 'distribution_negative': distribution_negative, 'distribution_power': distribution_power, 'distribution_power_of': distribution_power_of, 'ttest_ind_from_stats': ttest_ind_from_stats, 'quantile_test': quantile_test, 'median_test': median_test, 'brunnermunzel': brunnermunzel, 'mood': mood, 'ansari': ansari, 'linregress': linregress, 'pointbiserialr': pointbiserialr, 'theilslopes': theilslopes, 'siegelslopes': siegelslopes, 'page_trend_test': page_trend_test, 'weightedtau': weightedtau, 'chatterjeexi': chatterjeexi, 'somersd': somersd, 'quantile_test_confidence_interval': quantile_test_confidence_interval, 'bootstrap': bootstrap, 'permutation_test': permutation_test, 'chisquare': chisquare, 'power_divergence': power_divergence, 'combine_pvalues': combine_pvalues, 'entropy': stats__entropy, 'differential_entropy': differential_entropy, 'wasserstein_distance': wasserstein_distance, 'wasserstein_distance_nd': wasserstein_distance_nd, 'energy_distance': energy_distance, 'percentileofscore': percentileofscore, 'tiecorrect': tiecorrect, 'gmean': gmean, 'hmean': hmean, 'pmean': pmean, 'tmean': tmean, 'tvar': tvar, 'tstd': tstd, 'tsem': tsem, 'tmin': tmin, 'tmax': tmax, 'moment': stats__moment, 'skew': skew, 'kurtosis': kurtosis, 'variation': variation, 'gstd': gstd, 'kstat': kstat, 'kstatvar': kstatvar, 'circmean': circmean, 'circvar': circvar, 'circstd': circstd, 'gzscore': gzscore, 'zmap': zmap, 'mode': stats__mode, 'trim_mean': trim_mean, 'trimboth': trimboth, 'trim1': trim1, 'median_abs_deviation': median_abs_deviation, 'directional_stats': directional_stats, 'kruskal': kruskal, 'friedmanchisquare': friedmanchisquare, 'alexandergovern': alexandergovern, 'levene': levene, 'bartlett': stats__bartlett, 'fligner': fligner, 'ks_1samp': ks_1samp, 'kstest': kstest, 'shapiro': shapiro, 'normaltest': normaltest, 'skewtest': skewtest, 'kurtosistest': kurtosistest, 'jarque_bera': jarque_bera, 'anderson': stats__anderson, 'fisher_exact': fisher_exact, 'barnard_exact': barnard_exact, 'boschloo_exact': boschloo_exact, 'binomtest': binomtest, 'binomtest_proportion_ci': binomtest_proportion_ci, 'boxcox': stats__boxcox, 'boxcox_llf': boxcox_llf, 'boxcox_normmax': boxcox_normmax, 'boxcox_normplot': boxcox_normplot, 'yeojohnson': yeojohnson, 'yeojohnson_llf': yeojohnson_llf, 'yeojohnson_normmax': yeojohnson_normmax, 'yeojohnson_normplot': yeojohnson_normplot, 'probplot': probplot, 'ppcc_max': ppcc_max, 'ppcc_plot': ppcc_plot, 'lmoment': lmoment, 'expectile': expectile, 'bayes_mvs': bayes_mvs, 'mvsdist': mvsdist, 'obrientransform': obrientransform, 'sigmaclip': sigmaclip, 'poisson_means_test': poisson_means_test, 'logrank': logrank, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult')},
+    'stats': {'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'rankdata': rankdata, 'ks_2samp': ks_2samp, 'pearsonr': pearsonr, 'spearmanr': spearmanr, 'kendalltau': kendalltau, 'f_oneway': f_oneway, 'chi2_contingency': chi2_contingency, 'describe': describe, 'sem': sem, 'iqr': iqr, 'zscore': zscore, 'scoreatpercentile': scoreatpercentile, 'cumfreq': cumfreq, 'relfreq': relfreq, 'ecdf': ecdf, 'ecdf_evaluate': ecdf_evaluate, 'ecdf_confidence_interval': ecdf_confidence_interval, 'binned_statistic': binned_statistic, 'binned_statistic_2d': binned_statistic_2d, 'binned_statistic_dd': binned_statistic_dd, 'cramervonmises': cramervonmises, 'cramervonmises_2samp': cramervonmises_2samp, 'anderson_ksamp': anderson_ksamp, 'epps_singleton_2samp': epps_singleton_2samp, 'goodness_of_fit': goodness_of_fit, 'sobol_indices': sobol_indices, 'tukey_hsd': tukey_hsd, 'dunnett': dunnett, 'quantile': stats__quantile, 'estimated_cdf': estimated_cdf, 'spearmanrho': spearmanrho, 'bws_test': bws_test, 'monte_carlo_test': monte_carlo_test, 'power': power, 'multiscale_graphcorr': multiscale_graphcorr, 'fit': stats__fit, 'make_distribution': make_distribution, 'truncate': truncate, 'order_statistic': order_statistic, 'abs': abs, 'exp': exp, 'log': log, 'ttest_ind_from_stats': ttest_ind_from_stats, 'quantile_test': quantile_test, 'median_test': median_test, 'brunnermunzel': brunnermunzel, 'mood': mood, 'ansari': ansari, 'linregress': linregress, 'pointbiserialr': pointbiserialr, 'theilslopes': theilslopes, 'siegelslopes': siegelslopes, 'page_trend_test': page_trend_test, 'weightedtau': weightedtau, 'chatterjeexi': chatterjeexi, 'somersd': somersd, 'quantile_test_confidence_interval': quantile_test_confidence_interval, 'bootstrap': bootstrap, 'permutation_test': permutation_test, 'chisquare': chisquare, 'power_divergence': power_divergence, 'combine_pvalues': combine_pvalues, 'entropy': stats__entropy, 'differential_entropy': differential_entropy, 'wasserstein_distance': wasserstein_distance, 'wasserstein_distance_nd': wasserstein_distance_nd, 'energy_distance': energy_distance, 'percentileofscore': percentileofscore, 'tiecorrect': tiecorrect, 'gmean': gmean, 'hmean': hmean, 'pmean': pmean, 'tmean': tmean, 'tvar': tvar, 'tstd': tstd, 'tsem': tsem, 'tmin': tmin, 'tmax': tmax, 'moment': stats__moment, 'skew': skew, 'kurtosis': kurtosis, 'variation': variation, 'gstd': gstd, 'kstat': kstat, 'kstatvar': kstatvar, 'circmean': circmean, 'circvar': circvar, 'circstd': circstd, 'gzscore': gzscore, 'zmap': zmap, 'mode': stats__mode, 'trim_mean': trim_mean, 'trimboth': trimboth, 'trim1': trim1, 'median_abs_deviation': median_abs_deviation, 'directional_stats': directional_stats, 'kruskal': kruskal, 'friedmanchisquare': friedmanchisquare, 'alexandergovern': alexandergovern, 'levene': levene, 'bartlett': stats__bartlett, 'fligner': fligner, 'ks_1samp': ks_1samp, 'kstest': kstest, 'shapiro': shapiro, 'normaltest': normaltest, 'skewtest': skewtest, 'kurtosistest': kurtosistest, 'jarque_bera': jarque_bera, 'anderson': stats__anderson, 'fisher_exact': fisher_exact, 'barnard_exact': barnard_exact, 'boschloo_exact': boschloo_exact, 'binomtest': binomtest, 'boxcox': stats__boxcox, 'boxcox_llf': boxcox_llf, 'boxcox_normmax': boxcox_normmax, 'boxcox_normplot': boxcox_normplot, 'yeojohnson': yeojohnson, 'yeojohnson_llf': yeojohnson_llf, 'yeojohnson_normmax': yeojohnson_normmax, 'yeojohnson_normplot': yeojohnson_normplot, 'probplot': probplot, 'ppcc_max': ppcc_max, 'ppcc_plot': ppcc_plot, 'lmoment': lmoment, 'expectile': expectile, 'bayes_mvs': bayes_mvs, 'mvsdist': mvsdist, 'obrientransform': obrientransform, 'sigmaclip': sigmaclip, 'poisson_means_test': poisson_means_test, 'logrank': logrank, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult')},
     'stats.alpha': {'pdf': stats_alpha__pdf, 'logpdf': stats_alpha__logpdf, 'cdf': stats_alpha__cdf, 'logcdf': stats_alpha__logcdf, 'sf': stats_alpha__sf, 'logsf': stats_alpha__logsf, 'ppf': stats_alpha__ppf, 'isf': stats_alpha__isf, 'mean': stats_alpha__mean, 'var': stats_alpha__var, 'std': stats_alpha__std, 'median': stats_alpha__median, 'support': stats_alpha__support, 'interval': stats_alpha__interval, 'stats': stats_alpha__stats, 'moment': stats_alpha__moment, 'entropy': stats_alpha__entropy, 'expect': stats_alpha__expect, 'rvs': stats_alpha__rvs, 'fit': stats_alpha__fit, 'nnlf': stats_alpha__nnlf},
     'stats.anglit': {'pdf': stats_anglit__pdf, 'logpdf': stats_anglit__logpdf, 'cdf': stats_anglit__cdf, 'logcdf': stats_anglit__logcdf, 'sf': stats_anglit__sf, 'logsf': stats_anglit__logsf, 'ppf': stats_anglit__ppf, 'isf': stats_anglit__isf, 'mean': stats_anglit__mean, 'var': stats_anglit__var, 'std': stats_anglit__std, 'median': stats_anglit__median, 'support': stats_anglit__support, 'interval': stats_anglit__interval, 'stats': stats_anglit__stats, 'moment': stats_anglit__moment, 'entropy': stats_anglit__entropy, 'expect': stats_anglit__expect, 'rvs': stats_anglit__rvs, 'fit': stats_anglit__fit, 'nnlf': stats_anglit__nnlf},
     'stats.arcsine': {'pdf': stats_arcsine__pdf, 'logpdf': stats_arcsine__logpdf, 'cdf': stats_arcsine__cdf, 'logcdf': stats_arcsine__logcdf, 'sf': stats_arcsine__sf, 'logsf': stats_arcsine__logsf, 'ppf': stats_arcsine__ppf, 'isf': stats_arcsine__isf, 'mean': stats_arcsine__mean, 'var': stats_arcsine__var, 'std': stats_arcsine__std, 'median': stats_arcsine__median, 'support': stats_arcsine__support, 'interval': stats_arcsine__interval, 'stats': stats_arcsine__stats, 'moment': stats_arcsine__moment, 'entropy': stats_arcsine__entropy, 'expect': stats_arcsine__expect, 'rvs': stats_arcsine__rvs, 'fit': stats_arcsine__fit, 'nnlf': stats_arcsine__nnlf},
@@ -166020,7 +166019,7 @@ FUNCTIONS = {
     'stats.cauchy': {'pdf': stats_cauchy__pdf, 'logpdf': stats_cauchy__logpdf, 'cdf': stats_cauchy__cdf, 'logcdf': stats_cauchy__logcdf, 'sf': stats_cauchy__sf, 'logsf': stats_cauchy__logsf, 'ppf': stats_cauchy__ppf, 'isf': stats_cauchy__isf, 'mean': stats_cauchy__mean, 'var': stats_cauchy__var, 'std': stats_cauchy__std, 'median': stats_cauchy__median, 'support': stats_cauchy__support, 'interval': stats_cauchy__interval, 'stats': stats_cauchy__stats, 'moment': stats_cauchy__moment, 'entropy': stats_cauchy__entropy, 'expect': stats_cauchy__expect, 'rvs': stats_cauchy__rvs, 'fit': stats_cauchy__fit, 'nnlf': stats_cauchy__nnlf},
     'stats.chi': {'pdf': stats_chi__pdf, 'logpdf': stats_chi__logpdf, 'cdf': stats_chi__cdf, 'logcdf': stats_chi__logcdf, 'sf': stats_chi__sf, 'logsf': stats_chi__logsf, 'ppf': stats_chi__ppf, 'isf': stats_chi__isf, 'mean': stats_chi__mean, 'var': stats_chi__var, 'std': stats_chi__std, 'median': stats_chi__median, 'support': stats_chi__support, 'interval': stats_chi__interval, 'stats': stats_chi__stats, 'moment': stats_chi__moment, 'entropy': stats_chi__entropy, 'expect': stats_chi__expect, 'rvs': stats_chi__rvs, 'fit': stats_chi__fit, 'nnlf': stats_chi__nnlf},
     'stats.chi2': {'cdf': stats_chi2__cdf, 'sf': stats_chi2__sf, 'logcdf': stats_chi2__logcdf, 'logsf': stats_chi2__logsf, 'ppf': stats_chi2__ppf, 'isf': stats_chi2__isf, 'pdf': stats_chi2__pdf, 'logpdf': stats_chi2__logpdf, 'fit': stats_chi2__fit, 'nnlf': stats_chi2__nnlf, 'mean': stats_chi2__mean, 'var': stats_chi2__var, 'std': stats_chi2__std, 'median': stats_chi2__median, 'support': stats_chi2__support, 'interval': stats_chi2__interval, 'stats': stats_chi2__stats, 'moment': stats_chi2__moment, 'entropy': stats_chi2__entropy, 'expect': stats_chi2__expect, 'rvs': stats_chi2__rvs},
-    'stats.contingency': {'crosstab': crosstab, 'margins': margins, 'relative_risk': relative_risk, 'relative_risk_confidence_interval': relative_risk_confidence_interval, 'odds_ratio': odds_ratio, 'odds_ratio_confidence_interval': odds_ratio_confidence_interval, 'expected_freq': expected_freq, 'association': association},
+    'stats.contingency': {'crosstab': crosstab, 'margins': margins, 'relative_risk': relative_risk, 'odds_ratio': odds_ratio, 'expected_freq': expected_freq, 'association': association},
     'stats.cosine': {'pdf': stats_cosine__pdf, 'logpdf': stats_cosine__logpdf, 'cdf': stats_cosine__cdf, 'logcdf': stats_cosine__logcdf, 'sf': stats_cosine__sf, 'logsf': stats_cosine__logsf, 'ppf': stats_cosine__ppf, 'isf': stats_cosine__isf, 'mean': stats_cosine__mean, 'var': stats_cosine__var, 'std': stats_cosine__std, 'median': stats_cosine__median, 'support': stats_cosine__support, 'interval': stats_cosine__interval, 'stats': stats_cosine__stats, 'moment': stats_cosine__moment, 'entropy': stats_cosine__entropy, 'expect': stats_cosine__expect, 'rvs': stats_cosine__rvs, 'fit': stats_cosine__fit, 'nnlf': stats_cosine__nnlf},
     'stats.crystalball': {'pdf': stats_crystalball__pdf, 'logpdf': stats_crystalball__logpdf, 'cdf': stats_crystalball__cdf, 'logcdf': stats_crystalball__logcdf, 'sf': stats_crystalball__sf, 'logsf': stats_crystalball__logsf, 'ppf': stats_crystalball__ppf, 'isf': stats_crystalball__isf, 'mean': stats_crystalball__mean, 'var': stats_crystalball__var, 'std': stats_crystalball__std, 'median': stats_crystalball__median, 'support': stats_crystalball__support, 'interval': stats_crystalball__interval, 'stats': stats_crystalball__stats, 'moment': stats_crystalball__moment, 'entropy': stats_crystalball__entropy, 'expect': stats_crystalball__expect, 'rvs': stats_crystalball__rvs, 'fit': stats_crystalball__fit, 'nnlf': stats_crystalball__nnlf},
     'stats.dgamma': {'pdf': stats_dgamma__pdf, 'logpdf': stats_dgamma__logpdf, 'cdf': stats_dgamma__cdf, 'logcdf': stats_dgamma__logcdf, 'sf': stats_dgamma__sf, 'logsf': stats_dgamma__logsf, 'ppf': stats_dgamma__ppf, 'isf': stats_dgamma__isf, 'mean': stats_dgamma__mean, 'var': stats_dgamma__var, 'std': stats_dgamma__std, 'median': stats_dgamma__median, 'support': stats_dgamma__support, 'interval': stats_dgamma__interval, 'stats': stats_dgamma__stats, 'moment': stats_dgamma__moment, 'entropy': stats_dgamma__entropy, 'expect': stats_dgamma__expect, 'rvs': stats_dgamma__rvs, 'fit': stats_dgamma__fit, 'nnlf': stats_dgamma__nnlf},
@@ -166162,6 +166161,22 @@ FUNCTIONS = {
     'utils.sparsefuncs': {'mean_variance_axis': mean_variance_axis, 'incr_mean_variance_axis': incr_mean_variance_axis, 'min_max_axis': min_max_axis, 'count_nonzero': count_nonzero, 'inplace_column_scale': inplace_column_scale, 'inplace_row_scale': inplace_row_scale, 'inplace_swap_row': inplace_swap_row, 'inplace_swap_column': inplace_swap_column, 'csc_median_axis_0': csc_median_axis_0},
     'geostat': {'vario_estimate': vario_estimate, 'standard_bins': standard_bins},
     'models.config': {'plan_for': plan_for},
+}
+#: the bodies of classes' methods, public under their class's name alone: {module: {the core's name: function}}
+#: (_runtime.py `_function_named`, a result object's methods; __init__.py, what a Session is asked for by name)
+METHOD_BODIES = {
+    'compose': {'column_selection': _column_selection},
+    'integrate': {'ode_solution_evaluate': _ode_solution_evaluate, 'ode_solution_ends': _ode_solution_ends, 'ode_new': _ode_new, 'ode_integrator': _ode_integrator, 'ode_initial_value': _ode_initial_value, 'ode_f_params': _ode_f_params, 'ode_jac_params': _ode_jac_params, 'ode_integrate': _ode_integrate, 'ode_solout': _ode_solout, 'ode_successful': _ode_successful, 'ode_return_code': _ode_return_code, 'rk45_start': _rk45_start, 'rk23_start': _rk23_start, 'dop853_start': _dop853_start, 'radau_start': _radau_start, 'bdf_start': _bdf_start, 'lsoda_start': _lsoda_start, 'ode_step': _ode_step, 'ode_dense_output': _ode_dense_output, 'ode_dense_evaluate': _ode_dense_evaluate},
+    'interpolate': {'ppoly': _ppoly, 'aaa_fit': _aaa_fit, 'aaa_evaluate': _aaa_evaluate, 'aaa_poles': _aaa_poles, 'aaa_residues': _aaa_residues, 'aaa_roots': _aaa_roots, 'aaa_clean_up': _aaa_clean_up, 'barycentric_weights': _barycentric_weights, 'barycentric_derivatives': _barycentric_derivatives, 'krogh_derivatives': _krogh_derivatives, 'nearest_nd_interpolator': _nearest_nd_interpolator, 'rbf_interpolator': _rbf_interpolator, 'interp1d_values': _interp1d_values, 'cubic_spline': _cubic_spline, 'pchip_interpolator': _pchip_interpolator, 'akima1d_interpolator': _akima1d_interpolator, 'cubic_hermite_spline': _cubic_hermite_spline, 'bpoly': _bpoly, 'ppoly_derivative': _ppoly_derivative, 'ppoly_antiderivative': _ppoly_antiderivative, 'ppoly_integrate': _ppoly_integrate, 'ppoly_roots': _ppoly_roots, 'ppoly_from_bernstein_basis': _ppoly_from_bernstein_basis, 'bpoly_from_power_basis': _bpoly_from_power_basis, 'bpoly_derivative': _bpoly_derivative, 'bpoly_antiderivative': _bpoly_antiderivative, 'bpoly_integrate': _bpoly_integrate, 'piece_coefficients': _piece_coefficients, 'spline_coefficients': _spline_coefficients, 'linear_nd_interpolator': _linear_nd_interpolator, 'clough_tocher_2d_interpolator': _clough_tocher_2d_interpolator, 'linear_nd_fit': _linear_nd_fit, 'clough_tocher_2d_fit': _clough_tocher_2d_fit, 'barycentric_add_xi': _barycentric_add_xi, 'ppoly_extend': _ppoly_extend, 'bpoly_extend': _bpoly_extend, 'bpoly_from_derivatives': _bpoly_from_derivatives, 'bspline_basis_element': _bspline_basis_element, 'bspline_from_power_basis': _bspline_from_power_basis, 'spline_knots': _spline_knots, 'spline_coeffs': _spline_coeffs, 'spline_residual': _spline_residual, 'floater_hormann_weights': _floater_hormann_weights, 'floater_hormann_interpolate': _floater_hormann_interpolate, 'rbf': _rbf, 'ppoly_from_spline': _ppoly_from_spline, 'bspline': _bspline, 'bspline_design_matrix': _bspline_design_matrix, 'univariate_spline_fit': _univariate_spline_fit, 'interpolated_univariate_spline_fit': _interpolated_univariate_spline_fit, 'lsq_univariate_spline_fit': _lsq_univariate_spline_fit, 'smooth_bivariate_spline_fit': _smooth_bivariate_spline_fit, 'lsq_bivariate_spline_fit': _lsq_bivariate_spline_fit, 'rect_bivariate_spline_fit': _rect_bivariate_spline_fit, 'bivariate_spline_evaluate': _bivariate_spline_evaluate, 'bivariate_spline_derivative': _bivariate_spline_derivative, 'bivariate_spline_integral': _bivariate_spline_integral, 'bivariate_spline_residual': _bivariate_spline_residual, 'bivariate_spline_knots': _bivariate_spline_knots, 'bivariate_spline_coeffs': _bivariate_spline_coeffs, 'smooth_sphere_bivariate_spline_fit': _smooth_sphere_bivariate_spline_fit, 'lsq_sphere_bivariate_spline_fit': _lsq_sphere_bivariate_spline_fit, 'rect_sphere_bivariate_spline_fit': _rect_sphere_bivariate_spline_fit, 'sphere_bivariate_spline_evaluate': _sphere_bivariate_spline_evaluate, 'sphere_bivariate_spline_residual': _sphere_bivariate_spline_residual, 'ndbspline_fit': _ndbspline_fit, 'ndbspline': _ndbspline, 'ndbspline_derivative': _ndbspline_derivative, 'ndbspline_design_matrix': _ndbspline_design_matrix, 'ndppoly_fit': _ndppoly_fit, 'ndppoly': _ndppoly, 'ndppoly_derivative': _ndppoly_derivative, 'ndppoly_antiderivative': _ndppoly_antiderivative, 'ndppoly_integrate': _ndppoly_integrate, 'ndppoly_integrate_1d': _ndppoly_integrate_1d},
+    'metrics': {'dist_to_rdist': _dist_to_rdist, 'rdist_to_dist': _rdist_to_dist},
+    'optimize': {'quasi_newton_start': _quasi_newton_start, 'bfgs_new': _bfgs_new, 'sr1_new': _sr1_new, 'bfgs_update': _bfgs_update, 'sr1_update': _sr1_update, 'quasi_newton_dot': _quasi_newton_dot, 'quasi_newton_matrix': _quasi_newton_matrix, 'lbfgs_inverse_product': _lbfgs_inverse_product, 'lbfgs_inverse_dense': _lbfgs_inverse_dense},
+    '': {'resident_open': _resident_open, 'resident_close': _resident_close, 'array_reduce': _array_reduce, 'array_astype': _array_astype, 'logistic_conf_int': _logistic_conf_int},
+    'signal': {'czt_apply': _czt_apply, 'zoom_fft_apply': _zoom_fft_apply, 'czt_apply_points': _czt_apply_points, 'zoom_fft_apply_points': _zoom_fft_apply_points, 'short_time_fft': _short_time_fft, 'stft_from_dual': _stft_from_dual, 'stft_from_window': _stft_from_window, 'stft_from_win_equals_dual': _stft_from_win_equals_dual, 'stft_scaled': _stft_scaled, 'short_time_stft': _short_time_stft, 'short_time_spectrogram': _short_time_spectrogram, 'short_time_istft': _short_time_istft, 'stft_p_max': _stft_p_max, 'stft_k_max': _stft_k_max, 'stft_p_num': _stft_p_num, 'stft_upper_border_begin': _stft_upper_border_begin, 'stft_p_range': _stft_p_range, 'stft_t': _stft_t, 'stft_nearest_k_p': _stft_nearest_k_p, 'stft_extent': _stft_extent, 'system_states': _system_states, 'system_discrete_states': _system_discrete_states, 'system_tf': _system_tf, 'system_output': _system_output, 'system_impulse': _system_impulse, 'system_step': _system_step, 'system_freqresp': _system_freqresp, 'system_bode': _system_bode, 'system_to_tf': _system_to_tf, 'system_to_zpk': _system_to_zpk, 'system_to_ss': _system_to_ss, 'system_tf_to_discrete': _system_tf_to_discrete, 'system_zpk_to_discrete': _system_zpk_to_discrete, 'system_ss_to_discrete': _system_ss_to_discrete, 'system_series': _system_series, 'system_parallel': _system_parallel, 'system_difference': _system_difference, 'system_scaled': _system_scaled, 'system_scaled_output': _system_scaled_output, 'system_divided': _system_divided, 'system_offset': _system_offset, 'system_offset_less': _system_offset_less, 'system_offset_from': _system_offset_from, 'system_negated': _system_negated},
+    'sparse.linalg': {'laplacian_nd_apply': _laplacian_nd_apply, 'laplacian_nd_toarray': _laplacian_nd_toarray, 'laplacian_nd_tosparse': _laplacian_nd_tosparse, 'laplacian_nd_eigenvalues': _laplacian_nd_eigenvalues, 'laplacian_nd_eigenvectors': _laplacian_nd_eigenvectors},
+    'spatial': {'kdtree_query': _kdtree_query, 'kdtree_query_ball_point': _kdtree_query_ball_point, 'kdtree_query_ball_tree': _kdtree_query_ball_tree, 'kdtree_query_pairs': _kdtree_query_pairs, 'kdtree_count_neighbors': _kdtree_count_neighbors, 'kdtree_sparse_distance_matrix': _kdtree_sparse_distance_matrix, 'rectangle': _rectangle, 'rectangle_volume': _rectangle_volume, 'rectangle_split': _rectangle_split, 'rectangle_min_distance_point': _rectangle_min_distance_point, 'rectangle_max_distance_point': _rectangle_max_distance_point, 'rectangle_min_distance_rectangle': _rectangle_min_distance_rectangle, 'rectangle_max_distance_rectangle': _rectangle_max_distance_rectangle},
+    'spatial.transform': {'rotation_from_quat': _rotation_from_quat, 'rotation_from_matrix': _rotation_from_matrix, 'rotation_from_rotvec': _rotation_from_rotvec, 'rotation_from_mrp': _rotation_from_mrp, 'rotation_from_euler': _rotation_from_euler, 'rotation_from_davenport': _rotation_from_davenport, 'rotation_as_quat': _rotation_as_quat, 'rotation_as_matrix': _rotation_as_matrix, 'rotation_as_rotvec': _rotation_as_rotvec, 'rotation_as_mrp': _rotation_as_mrp, 'rotation_as_euler': _rotation_as_euler, 'rotation_as_davenport': _rotation_as_davenport, 'rotation_multiply': _rotation_multiply, 'rotation_inv': _rotation_inv, 'rotation_power': _rotation_power, 'rotation_magnitude': _rotation_magnitude, 'rotation_approx_equal': _rotation_approx_equal, 'rotation_apply': _rotation_apply, 'rotation_mean': _rotation_mean, 'rotation_reduce': _rotation_reduce, 'rotation_concatenate': _rotation_concatenate, 'rotation_identity': _rotation_identity, 'rotation_random': _rotation_random, 'rotation_create_group': _rotation_create_group, 'rotation_align_vectors': _rotation_align_vectors, 'slerp': _slerp, 'rotation_spline': _rotation_spline, 'rotation_spline_evaluate': _rotation_spline_evaluate, 'rigid_transform_from_matrix': _rigid_transform_from_matrix, 'rigid_transform_from_rotation': _rigid_transform_from_rotation, 'rigid_transform_from_translation': _rigid_transform_from_translation, 'rigid_transform_from_components': _rigid_transform_from_components, 'rigid_transform_from_exp_coords': _rigid_transform_from_exp_coords, 'rigid_transform_from_dual_quat': _rigid_transform_from_dual_quat, 'rigid_transform_as_exp_coords': _rigid_transform_as_exp_coords, 'rigid_transform_as_dual_quat': _rigid_transform_as_dual_quat, 'rigid_transform_as_components': _rigid_transform_as_components, 'rigid_transform_multiply': _rigid_transform_multiply, 'rigid_transform_inv': _rigid_transform_inv, 'rigid_transform_power': _rigid_transform_power, 'rigid_transform_apply': _rigid_transform_apply, 'rigid_transform_mean': _rigid_transform_mean, 'rigid_transform_concatenate': _rigid_transform_concatenate, 'rigid_transform_identity': _rigid_transform_identity},
+    'stats': {'ttest_confidence_interval': _ttest_confidence_interval, 'pearsonr_confidence_interval': _pearsonr_confidence_interval, 'covariance_from_diagonal': _covariance_from_diagonal, 'covariance_from_precision': _covariance_from_precision, 'covariance_from_cholesky': _covariance_from_cholesky, 'covariance_from_eigendecomposition': _covariance_from_eigendecomposition, 'covariance_whiten': _covariance_whiten, 'covariance_colorize': _covariance_colorize, 'covariance_matrix': _covariance_matrix, 'covariance_log_pdet': _covariance_log_pdet, 'covariance_rank': _covariance_rank, 'covariance_shape': _covariance_shape, 'density_support': _density_support, 'density_ends': _density_ends, 'density_pdf': _density_pdf, 'density_logpdf': _density_logpdf, 'density_cdf': _density_cdf, 'density_logcdf': _density_logcdf, 'density_sf': _density_sf, 'density_logsf': _density_logsf, 'density_ppf': _density_ppf, 'density_isf': _density_isf, 'density_moment': _density_moment, 'density_mean': _density_mean, 'density_var': _density_var, 'density_std': _density_std, 'density_stats': _density_stats, 'density_entropy': _density_entropy, 'density_median': _density_median, 'density_interval': _density_interval, 'density_expect': _density_expect, 'density_rvs': _density_rvs, 'density_nnlf': _density_nnlf, 'density_fit': _density_fit, 'gaussian_kde_fit': _gaussian_kde_fit, 'gaussian_kde_set_bandwidth': _gaussian_kde_set_bandwidth, 'gaussian_kde_marginal': _gaussian_kde_marginal, 'gaussian_kde_evaluate': _gaussian_kde_evaluate, 'gaussian_kde_logpdf': _gaussian_kde_logpdf, 'gaussian_kde_integrate_box_1d': _gaussian_kde_integrate_box_1d, 'gaussian_kde_integrate_box': _gaussian_kde_integrate_box, 'gaussian_kde_integrate_gaussian': _gaussian_kde_integrate_gaussian, 'gaussian_kde_integrate_kde': _gaussian_kde_integrate_kde, 'gaussian_kde_resample': _gaussian_kde_resample, 'gaussian_kde_covariance_factor': _gaussian_kde_covariance_factor, 'gaussian_kde_inv_cov': _gaussian_kde_inv_cov, 'gaussian_kde_n': _gaussian_kde_n, 'gaussian_kde_scotts_factor': _gaussian_kde_scotts_factor, 'gaussian_kde_silverman_factor': _gaussian_kde_silverman_factor, 'sobol_indices_bootstrap': _sobol_indices_bootstrap, 'tukey_hsd_confidence_interval': _tukey_hsd_confidence_interval, 'dunnett_confidence_interval': _dunnett_confidence_interval, 'fit_nllf': _fit_nllf, 'distribution_pdf': _distribution_pdf, 'distribution_logpdf': _distribution_logpdf, 'distribution_pmf': _distribution_pmf, 'distribution_logpmf': _distribution_logpmf, 'distribution_cdf': _distribution_cdf, 'distribution_logcdf': _distribution_logcdf, 'distribution_ccdf': _distribution_ccdf, 'distribution_logccdf': _distribution_logccdf, 'distribution_icdf': _distribution_icdf, 'distribution_ilogcdf': _distribution_ilogcdf, 'distribution_iccdf': _distribution_iccdf, 'distribution_ilogccdf': _distribution_ilogccdf, 'distribution_mode': _distribution_mode, 'distribution_median': _distribution_median, 'distribution_mean': _distribution_mean, 'distribution_variance': _distribution_variance, 'distribution_standard_deviation': _distribution_standard_deviation, 'distribution_skewness': _distribution_skewness, 'distribution_kurtosis': _distribution_kurtosis, 'distribution_moment': _distribution_moment, 'distribution_entropy': _distribution_entropy, 'distribution_logentropy': _distribution_logentropy, 'distribution_support': _distribution_support, 'distribution_sample': _distribution_sample, 'distribution_stats': _distribution_stats, 'distribution_interval': _distribution_interval, 'distribution_expect': _distribution_expect, 'distribution_rvs': _distribution_rvs, 'normal_distribution': _normal_distribution, 'uniform_distribution': _uniform_distribution, 'logistic_distribution': _logistic_distribution, 'binomial_distribution': _binomial_distribution, 'mixture_distribution': _mixture_distribution, 'histogram_distribution': _histogram_distribution, 'discrete_distribution': _discrete_distribution, 'censored_data': _censored_data, 'right_censored': _right_censored, 'left_censored': _left_censored, 'interval_censored': _interval_censored, 'num_censored': _num_censored, 'distribution_add': _distribution_add, 'distribution_subtract': _distribution_subtract, 'distribution_subtract_from': _distribution_subtract_from, 'distribution_multiply': _distribution_multiply, 'distribution_divide': _distribution_divide, 'distribution_divide_into': _distribution_divide_into, 'distribution_negative': _distribution_negative, 'distribution_power': _distribution_power, 'distribution_power_of': _distribution_power_of, 'binomtest_proportion_ci': _binomtest_proportion_ci},
+    'stats.contingency': {'relative_risk_confidence_interval': _relative_risk_confidence_interval, 'odds_ratio_confidence_interval': _odds_ratio_confidence_interval},
 }
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
@@ -177861,8 +177876,13 @@ class compose_make_column_selector(_FittedObject):
         self._hold((), (), (), (), {'pattern': pattern, 'dtype_include': dtype_include, 'dtype_exclude': dtype_exclude})
 
     def __call__(self, columns, dtypes=_FD_F_compose_column_selection[0]):
-        """mojolearn.compose.column_selection with what the object holds."""
-        return column_selection(columns=columns, dtypes=dtypes, pattern=self.pattern, dtype_include=self.dtype_include, dtype_exclude=self.dtype_exclude)
+        """
+        The names of the columns that a make_column_selector picks: those whose dtype is one of dtype_include's and
+        none of dtype_exclude's, and in whose name the regular expression pattern is found. A dtype is named as
+        pandas prints it ('float64', 'int64', 'object', 'category'), and in dtype_include and dtype_exclude also
+        'number', 'integer', 'floating' or 'datetime' for a family, with what the object holds.
+        """
+        return _column_selection(columns=columns, dtypes=dtypes, pattern=self.pattern, dtype_include=self.dtype_include, dtype_exclude=self.dtype_exclude)
 
 
 class integrate_OdeSolution(_FittedObject):
@@ -177875,11 +177895,17 @@ class integrate_OdeSolution(_FittedObject):
     """
 
     def __init__(self, ts, interpolants, *, device=_FD_F_integrate_ode_solution_ends[0]):
-        self._hold(('t_min', 't_max'), (), ('t_min', 't_max'), ode_solution_ends(ts=ts, device=device), {'ts': ts, 'interpolants': interpolants, 'device': device})
+        self._hold(('t_min', 't_max'), (), ('t_min', 't_max'), _ode_solution_ends(ts=ts, device=device), {'ts': ts, 'interpolants': interpolants, 'device': device})
 
     def __call__(self, t):
-        """mojolearn.integrate.ode_solution_evaluate with what the object holds."""
-        return ode_solution_evaluate(at=t, ts=self.ts, interpolants=self.interpolants, device=self.device)
+        """
+        The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the
+        solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one
+        time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True.
+        Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. float32, with what
+        the object holds.
+        """
+        return _ode_solution_evaluate(at=t, ts=self.ts, interpolants=self.interpolants, device=self.device)
 
 
 class integrate_RK45(_FittedObject):
@@ -177891,15 +177917,23 @@ class integrate_RK45(_FittedObject):
     """
 
     def __init__(self, fun, t0, y0, t_bound, max_step=_FD_F_integrate_rk45_start[0], rtol=_FD_F_integrate_rk45_start[1], atol=_FD_F_integrate_rk45_start[2], vectorized=_FD_F_integrate_rk45_start[3], first_step=_FD_F_integrate_rk45_start[4], *, args=None, numeric_mode=_FD_F_integrate_rk45_start[5], device=_FD_F_integrate_rk45_start[6]):
-        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), rk45_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, max_step=max_step, rtol=rtol, atol=atol, vectorized=vectorized, first_step=first_step, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
+        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), _rk45_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, max_step=max_step, rtol=rtol, atol=atol, vectorized=vectorized, first_step=first_step, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
 
     def step(self):
-        """mojolearn.integrate.ode_step with what the object holds, which the object is from then on."""
-        self._change(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ode_step(fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, status=self.status, nfev=self.nfev, njev=self.njev, nlu=self.nlu, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, args=self.args, numeric_mode=self.numeric_mode, device=self.device), {})
+        """
+        Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given,
+        then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state
+        unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number,
+        with what the object holds, which the object is from then on.
+        """
+        self._change(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), _ode_step(fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, status=self.status, nfev=self.nfev, njev=self.njev, nlu=self.nlu, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, args=self.args, numeric_mode=self.numeric_mode, device=self.device), {})
 
     def dense_output(self):
-        """mojolearn.integrate.ode_dense_output with what the object holds: another DenseOutput."""
-        return self._like(integrate_DenseOutput, ('t_old',), (), ('t_old', 't'), ode_dense_output(t_old=self.t_old, t=self.t, device=self.device), {})
+        """
+        The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step,
+        with what the object holds: another DenseOutput.
+        """
+        return self._like(integrate_DenseOutput, ('t_old',), (), ('t_old', 't'), _ode_dense_output(t_old=self.t_old, t=self.t, device=self.device), {})
 
 
 class integrate_ode(_FittedObject):
@@ -177915,45 +177949,83 @@ class integrate_ode(_FittedObject):
     """
 
     def __init__(self, f=_FD_F_integrate_ode_integrate[2], jac=_FD_F_integrate_ode_integrate[3], *, numeric_mode=_FD_F_integrate_ode_integrate[5], device=_FD_F_integrate_ode_new[0]):
-        self._hold(('settings', 'y', 't', 'f_params', 'jac_params', 'code', 'words', 'counts', 'origin'), ('code',), ('settings', 'y', 't', 'f_params', 'jac_params', 'code', 'words', 'counts', 'origin'), ode_new(device=device), {'f': f, 'jac': jac, 'numeric_mode': numeric_mode, 'device': device})
+        self._hold(('settings', 'y', 't', 'f_params', 'jac_params', 'code', 'words', 'counts', 'origin'), ('code',), ('settings', 'y', 't', 'f_params', 'jac_params', 'code', 'words', 'counts', 'origin'), _ode_new(device=device), {'f': f, 'jac': jac, 'numeric_mode': numeric_mode, 'device': device})
 
     def set_integrator(self, name=_FD_F_integrate_ode_integrator[0], rtol=_FD_F_integrate_ode_integrator[1], atol=_FD_F_integrate_ode_integrator[2], nsteps=_FD_F_integrate_ode_integrator[3], method=_FD_F_integrate_ode_integrator[4], order=_FD_F_integrate_ode_integrator[5], max_step=_FD_F_integrate_ode_integrator[6], min_step=_FD_F_integrate_ode_integrator[7], first_step=_FD_F_integrate_ode_integrator[8], lband=_FD_F_integrate_ode_integrator[9], uband=_FD_F_integrate_ode_integrator[10], with_jacobian=_FD_F_integrate_ode_integrator[11], max_order_ns=_FD_F_integrate_ode_integrator[12], max_order_s=_FD_F_integrate_ode_integrator[13], safety=_FD_F_integrate_ode_integrator[14], ifactor=_FD_F_integrate_ode_integrator[15], dfactor=_FD_F_integrate_ode_integrator[16], beta=_FD_F_integrate_ode_integrator[17]):
-        """mojolearn.integrate.ode_integrator with what the object holds, which the object is from then on."""
-        self._change(('settings', 'words', 'counts'), (), ('settings', 'words', 'counts'), ode_integrator(name=name, rtol=rtol, atol=atol, nsteps=nsteps, method=method, order=order, max_step=max_step, min_step=min_step, first_step=first_step, lband=lband, uband=uband, with_jacobian=with_jacobian, max_order_ns=max_order_ns, max_order_s=max_order_s, safety=safety, ifactor=ifactor, dfactor=dfactor, beta=beta, device=self.device), {})
+        """
+        The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a
+        complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1
+        to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and
+        Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta
+        control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the
+        integrations are float32, so rtol is at least 1.2e-5, with what the object holds, which the object is from
+        then on.
+        """
+        self._change(('settings', 'words', 'counts'), (), ('settings', 'words', 'counts'), _ode_integrator(name=name, rtol=rtol, atol=atol, nsteps=nsteps, method=method, order=order, max_step=max_step, min_step=min_step, first_step=first_step, lband=lband, uband=uband, with_jacobian=with_jacobian, max_order_ns=max_order_ns, max_order_s=max_order_s, safety=safety, ifactor=ifactor, dfactor=dfactor, beta=beta, device=self.device), {})
         return self
 
     def set_initial_value(self, y, t=None):
-        """mojolearn.integrate.ode_initial_value with what the object holds, which the object is from then on."""
-        self._change(('y', 't', 'code', 'words', 'counts'), ('code',), ('y', 't', 'code', 'words', 'counts'), ode_initial_value(y=y, t0=t, device=self.device), {'y': y})
+        """
+        A state and its time as an ode holds them, what set_initial_value(y, t) sets, with what the object holds,
+        which the object is from then on.
+        """
+        self._change(('y', 't', 'code', 'words', 'counts'), ('code',), ('y', 't', 'code', 'words', 'counts'), _ode_initial_value(y=y, t0=t, device=self.device), {'y': y})
         return self
 
     def set_f_params(self, args):
-        """mojolearn.integrate.ode_f_params with what the object holds, which the object is from then on."""
-        self._change(('f_params',), (), ('f_params',), ode_f_params(args=args, device=self.device), {})
+        """
+        The numbers of f's inputs after t and y, what set_f_params(...) sets, with what the object holds, which the
+        object is from then on.
+        """
+        self._change(('f_params',), (), ('f_params',), _ode_f_params(args=args, device=self.device), {})
         return self
 
     def set_jac_params(self, args):
-        """mojolearn.integrate.ode_jac_params with what the object holds, which the object is from then on."""
-        self._change(('jac_params',), (), ('jac_params',), ode_jac_params(args=args, device=self.device), {})
+        """
+        The numbers of jac's inputs after t and y, what set_jac_params(...) sets, with what the object holds, which
+        the object is from then on.
+        """
+        self._change(('jac_params',), (), ('jac_params',), _ode_jac_params(args=args, device=self.device), {})
         return self
 
     def set_solout(self, solout=_FD_F_integrate_ode_solout[0]):
-        """mojolearn.integrate.ode_solout with what the object holds, which the object is from then on."""
-        self._change(('settings',), (), ('settings',), ode_solout(solout=solout, settings=self.settings, device=self.device), {})
+        """
+        What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the
+        library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and
+        'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda'
+        answers after each step, with what the object holds, which the object is from then on.
+        """
+        self._change(('settings',), (), ('settings',), _ode_solout(solout=solout, settings=self.settings, device=self.device), {})
         return self
 
     def integrate(self, t, step=_FD_F_integrate_ode_integrate[0], relax=_FD_F_integrate_ode_integrate[1]):
-        """mojolearn.integrate.ode_integrate with what the object holds, which the object is from then on."""
-        self._change(('y', 't', 'code', 'words', 'counts', 'origin'), ('code',), ('y', 't', 'code', 'words', 'counts', 'origin'), ode_integrate(t1=t, step=step, relax=relax, f=self.f, jac=self.jac, y=self.y, t=self.t, settings=self.settings, f_params=self.f_params, jac_params=self.jac_params, words=self.words, counts=self.counts, origin=self.origin, numeric_mode=self.numeric_mode, device=self.device), {})
+        """
+        Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does:
+        the state there, its time and the integrator's return code, negative (with a warning, y and t those of the
+        last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the
+        last call answered, with its step, order and history, and not from y; without them they begin at (t, y).
+        Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of
+        one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as
+        SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over
+        a saved mojolearn.ops program. float32, with what the object holds, which the object is from then on.
+        """
+        self._change(('y', 't', 'code', 'words', 'counts', 'origin'), ('code',), ('y', 't', 'code', 'words', 'counts', 'origin'), _ode_integrate(t1=t, step=step, relax=relax, f=self.f, jac=self.jac, y=self.y, t=self.t, settings=self.settings, f_params=self.f_params, jac_params=self.jac_params, words=self.words, counts=self.counts, origin=self.origin, numeric_mode=self.numeric_mode, device=self.device), {})
         return self.y
 
     def successful(self):
-        """mojolearn.integrate.ode_successful with what the object holds."""
-        return ode_successful(code=self.code, device=self.device)
+        """
+        Whether a return code says that the integration came to its end, successful() of SciPy's ode, with what the
+        object holds.
+        """
+        return _ode_successful(code=self.code, device=self.device)
 
     def get_return_code(self):
-        """mojolearn.integrate.ode_return_code with what the object holds."""
-        return ode_return_code(code=self.code, device=self.device)
+        """
+        The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1
+        ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step
+        became too small, -5 repeated failures, -6 a component without an error scale, with what the object holds.
+        """
+        return _ode_return_code(code=self.code, device=self.device)
 
 
 class integrate_RK23(integrate_RK45):
@@ -177962,7 +178034,7 @@ class integrate_RK23(integrate_RK45):
     """
 
     def __init__(self, fun, t0, y0, t_bound, max_step=_FD_F_integrate_rk23_start[0], rtol=_FD_F_integrate_rk23_start[1], atol=_FD_F_integrate_rk23_start[2], vectorized=_FD_F_integrate_rk23_start[3], first_step=_FD_F_integrate_rk23_start[4], *, args=None, numeric_mode=_FD_F_integrate_rk23_start[5], device=_FD_F_integrate_rk23_start[6]):
-        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), rk23_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, max_step=max_step, rtol=rtol, atol=atol, vectorized=vectorized, first_step=first_step, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
+        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), _rk23_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, max_step=max_step, rtol=rtol, atol=atol, vectorized=vectorized, first_step=first_step, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
 
 
 class integrate_complex_ode(_FittedObject):
@@ -177973,45 +178045,83 @@ class integrate_complex_ode(_FittedObject):
     """
 
     def __init__(self, f=_FD_F_integrate_ode_integrate[2], jac=_FD_F_integrate_ode_integrate[3], *, numeric_mode=_FD_F_integrate_ode_integrate[5], device=_FD_F_integrate_ode_new[0]):
-        self._hold(('settings', 'y', 't', 'f_params', 'jac_params', 'code', 'words', 'counts', 'origin'), ('code',), ('settings', 'y', 't', 'f_params', 'jac_params', 'code', 'words', 'counts', 'origin'), ode_new(device=device), {'f': f, 'jac': jac, 'numeric_mode': numeric_mode, 'device': device, 'complex': True})
+        self._hold(('settings', 'y', 't', 'f_params', 'jac_params', 'code', 'words', 'counts', 'origin'), ('code',), ('settings', 'y', 't', 'f_params', 'jac_params', 'code', 'words', 'counts', 'origin'), _ode_new(device=device), {'f': f, 'jac': jac, 'numeric_mode': numeric_mode, 'device': device, 'complex': True})
 
     def set_integrator(self, name=_FD_F_integrate_ode_integrator[0], rtol=_FD_F_integrate_ode_integrator[1], atol=_FD_F_integrate_ode_integrator[2], nsteps=_FD_F_integrate_ode_integrator[3], method=_FD_F_integrate_ode_integrator[4], order=_FD_F_integrate_ode_integrator[5], max_step=_FD_F_integrate_ode_integrator[6], min_step=_FD_F_integrate_ode_integrator[7], first_step=_FD_F_integrate_ode_integrator[8], lband=_FD_F_integrate_ode_integrator[9], uband=_FD_F_integrate_ode_integrator[10], with_jacobian=_FD_F_integrate_ode_integrator[11], max_order_ns=_FD_F_integrate_ode_integrator[12], max_order_s=_FD_F_integrate_ode_integrator[13], safety=_FD_F_integrate_ode_integrator[14], ifactor=_FD_F_integrate_ode_integrator[15], dfactor=_FD_F_integrate_ode_integrator[16], beta=_FD_F_integrate_ode_integrator[17]):
-        """mojolearn.integrate.ode_integrator with what the object holds, which the object is from then on."""
-        self._change(('settings', 'words', 'counts'), (), ('settings', 'words', 'counts'), ode_integrator(name=name, rtol=rtol, atol=atol, nsteps=nsteps, method=method, order=order, max_step=max_step, min_step=min_step, first_step=first_step, lband=lband, uband=uband, with_jacobian=with_jacobian, max_order_ns=max_order_ns, max_order_s=max_order_s, safety=safety, ifactor=ifactor, dfactor=dfactor, beta=beta, device=self.device), {})
+        """
+        The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a
+        complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1
+        to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and
+        Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta
+        control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the
+        integrations are float32, so rtol is at least 1.2e-5, with what the object holds, which the object is from
+        then on.
+        """
+        self._change(('settings', 'words', 'counts'), (), ('settings', 'words', 'counts'), _ode_integrator(name=name, rtol=rtol, atol=atol, nsteps=nsteps, method=method, order=order, max_step=max_step, min_step=min_step, first_step=first_step, lband=lband, uband=uband, with_jacobian=with_jacobian, max_order_ns=max_order_ns, max_order_s=max_order_s, safety=safety, ifactor=ifactor, dfactor=dfactor, beta=beta, device=self.device), {})
         return self
 
     def set_initial_value(self, y, t=None):
-        """mojolearn.integrate.ode_initial_value with what the object holds, which the object is from then on."""
-        self._change(('y', 't', 'code', 'words', 'counts'), ('code',), ('y', 't', 'code', 'words', 'counts'), ode_initial_value(y=y, t0=t, device=self.device), {'y': y})
+        """
+        A state and its time as an ode holds them, what set_initial_value(y, t) sets, with what the object holds,
+        which the object is from then on.
+        """
+        self._change(('y', 't', 'code', 'words', 'counts'), ('code',), ('y', 't', 'code', 'words', 'counts'), _ode_initial_value(y=y, t0=t, device=self.device), {'y': y})
         return self
 
     def set_f_params(self, args):
-        """mojolearn.integrate.ode_f_params with what the object holds, which the object is from then on."""
-        self._change(('f_params',), (), ('f_params',), ode_f_params(args=args, device=self.device), {})
+        """
+        The numbers of f's inputs after t and y, what set_f_params(...) sets, with what the object holds, which the
+        object is from then on.
+        """
+        self._change(('f_params',), (), ('f_params',), _ode_f_params(args=args, device=self.device), {})
         return self
 
     def set_jac_params(self, args):
-        """mojolearn.integrate.ode_jac_params with what the object holds, which the object is from then on."""
-        self._change(('jac_params',), (), ('jac_params',), ode_jac_params(args=args, device=self.device), {})
+        """
+        The numbers of jac's inputs after t and y, what set_jac_params(...) sets, with what the object holds, which
+        the object is from then on.
+        """
+        self._change(('jac_params',), (), ('jac_params',), _ode_jac_params(args=args, device=self.device), {})
         return self
 
     def set_solout(self, solout=_FD_F_integrate_ode_solout[0]):
-        """mojolearn.integrate.ode_solout with what the object holds, which the object is from then on."""
-        self._change(('settings',), (), ('settings',), ode_solout(solout=solout, settings=self.settings, device=self.device), {})
+        """
+        What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the
+        library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and
+        'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda'
+        answers after each step, with what the object holds, which the object is from then on.
+        """
+        self._change(('settings',), (), ('settings',), _ode_solout(solout=solout, settings=self.settings, device=self.device), {})
         return self
 
     def integrate(self, t, step=_FD_F_integrate_ode_integrate[0], relax=_FD_F_integrate_ode_integrate[1]):
-        """mojolearn.integrate.ode_integrate with what the object holds, which the object is from then on."""
-        self._change(('y', 't', 'code', 'words', 'counts', 'origin'), ('code',), ('y', 't', 'code', 'words', 'counts', 'origin'), ode_integrate(t1=t, step=step, relax=relax, f=self.f, jac=self.jac, y=self.y, t=self.t, settings=self.settings, f_params=self.f_params, jac_params=self.jac_params, words=self.words, counts=self.counts, origin=self.origin, complex=self.complex, numeric_mode=self.numeric_mode, device=self.device), {})
+        """
+        Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does:
+        the state there, its time and the integrator's return code, negative (with a warning, y and t those of the
+        last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the
+        last call answered, with its step, order and history, and not from y; without them they begin at (t, y).
+        Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of
+        one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as
+        SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over
+        a saved mojolearn.ops program. float32, with what the object holds, which the object is from then on.
+        """
+        self._change(('y', 't', 'code', 'words', 'counts', 'origin'), ('code',), ('y', 't', 'code', 'words', 'counts', 'origin'), _ode_integrate(t1=t, step=step, relax=relax, f=self.f, jac=self.jac, y=self.y, t=self.t, settings=self.settings, f_params=self.f_params, jac_params=self.jac_params, words=self.words, counts=self.counts, origin=self.origin, complex=self.complex, numeric_mode=self.numeric_mode, device=self.device), {})
         return self.y
 
     def successful(self):
-        """mojolearn.integrate.ode_successful with what the object holds."""
-        return ode_successful(code=self.code, device=self.device)
+        """
+        Whether a return code says that the integration came to its end, successful() of SciPy's ode, with what the
+        object holds.
+        """
+        return _ode_successful(code=self.code, device=self.device)
 
     def get_return_code(self):
-        """mojolearn.integrate.ode_return_code with what the object holds."""
-        return ode_return_code(code=self.code, device=self.device)
+        """
+        The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1
+        ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step
+        became too small, -5 repeated failures, -6 a component without an error scale, with what the object holds.
+        """
+        return _ode_return_code(code=self.code, device=self.device)
 
 
 class integrate_DOP853(integrate_RK45):
@@ -178020,7 +178130,7 @@ class integrate_DOP853(integrate_RK45):
     """
 
     def __init__(self, fun, t0, y0, t_bound, max_step=_FD_F_integrate_dop853_start[0], rtol=_FD_F_integrate_dop853_start[1], atol=_FD_F_integrate_dop853_start[2], vectorized=_FD_F_integrate_dop853_start[3], first_step=_FD_F_integrate_dop853_start[4], *, args=None, numeric_mode=_FD_F_integrate_dop853_start[5], device=_FD_F_integrate_dop853_start[6]):
-        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), dop853_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, max_step=max_step, rtol=rtol, atol=atol, vectorized=vectorized, first_step=first_step, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
+        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), _dop853_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, max_step=max_step, rtol=rtol, atol=atol, vectorized=vectorized, first_step=first_step, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
 
 
 class integrate_Radau(_FittedObject):
@@ -178031,15 +178141,23 @@ class integrate_Radau(_FittedObject):
     """
 
     def __init__(self, fun, t0, y0, t_bound, max_step=_FD_F_integrate_radau_start[0], rtol=_FD_F_integrate_radau_start[1], atol=_FD_F_integrate_radau_start[2], jac=_FD_F_integrate_radau_start[3], jac_sparsity=_FD_F_integrate_radau_start[4], vectorized=_FD_F_integrate_radau_start[5], first_step=_FD_F_integrate_radau_start[6], *, args=None, numeric_mode=_FD_F_integrate_radau_start[7], device=_FD_F_integrate_radau_start[8]):
-        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), radau_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, max_step=max_step, rtol=rtol, atol=atol, jac=jac, jac_sparsity=jac_sparsity, vectorized=vectorized, first_step=first_step, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'jac': jac, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
+        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), _radau_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, max_step=max_step, rtol=rtol, atol=atol, jac=jac, jac_sparsity=jac_sparsity, vectorized=vectorized, first_step=first_step, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'jac': jac, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
 
     def step(self):
-        """mojolearn.integrate.ode_step with what the object holds, which the object is from then on."""
-        self._change(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ode_step(fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, status=self.status, nfev=self.nfev, njev=self.njev, nlu=self.nlu, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, jac=self.jac, args=self.args, numeric_mode=self.numeric_mode, device=self.device), {})
+        """
+        Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given,
+        then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state
+        unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number,
+        with what the object holds, which the object is from then on.
+        """
+        self._change(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), _ode_step(fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, status=self.status, nfev=self.nfev, njev=self.njev, nlu=self.nlu, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, jac=self.jac, args=self.args, numeric_mode=self.numeric_mode, device=self.device), {})
 
     def dense_output(self):
-        """mojolearn.integrate.ode_dense_output with what the object holds: another StiffDenseOutput."""
-        return self._like(integrate_StiffDenseOutput, ('t_old',), (), ('t_old', 't'), ode_dense_output(t_old=self.t_old, t=self.t, device=self.device), {})
+        """
+        The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step,
+        with what the object holds: another StiffDenseOutput.
+        """
+        return self._like(integrate_StiffDenseOutput, ('t_old',), (), ('t_old', 't'), _ode_dense_output(t_old=self.t_old, t=self.t, device=self.device), {})
 
 
 class integrate_BDF(integrate_Radau):
@@ -178048,7 +178166,7 @@ class integrate_BDF(integrate_Radau):
     """
 
     def __init__(self, fun, t0, y0, t_bound, max_step=_FD_F_integrate_bdf_start[0], rtol=_FD_F_integrate_bdf_start[1], atol=_FD_F_integrate_bdf_start[2], jac=_FD_F_integrate_bdf_start[3], jac_sparsity=_FD_F_integrate_bdf_start[4], vectorized=_FD_F_integrate_bdf_start[5], first_step=_FD_F_integrate_bdf_start[6], *, args=None, numeric_mode=_FD_F_integrate_bdf_start[7], device=_FD_F_integrate_bdf_start[8]):
-        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), bdf_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, max_step=max_step, rtol=rtol, atol=atol, jac=jac, jac_sparsity=jac_sparsity, vectorized=vectorized, first_step=first_step, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'jac': jac, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
+        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), _bdf_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, max_step=max_step, rtol=rtol, atol=atol, jac=jac, jac_sparsity=jac_sparsity, vectorized=vectorized, first_step=first_step, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'jac': jac, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
 
 
 class integrate_LSODA(_FittedObject):
@@ -178058,15 +178176,23 @@ class integrate_LSODA(_FittedObject):
     """
 
     def __init__(self, fun, t0, y0, t_bound, first_step=_FD_F_integrate_lsoda_start[0], min_step=_FD_F_integrate_lsoda_start[1], max_step=_FD_F_integrate_lsoda_start[2], rtol=_FD_F_integrate_lsoda_start[3], atol=_FD_F_integrate_lsoda_start[4], jac=_FD_F_integrate_lsoda_start[5], lband=_FD_F_integrate_lsoda_start[6], uband=_FD_F_integrate_lsoda_start[7], vectorized=_FD_F_integrate_lsoda_start[8], *, args=None, numeric_mode=_FD_F_integrate_lsoda_start[9], device=_FD_F_integrate_lsoda_start[10]):
-        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), lsoda_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, first_step=first_step, min_step=min_step, max_step=max_step, rtol=rtol, atol=atol, jac=jac, lband=lband, uband=uband, vectorized=vectorized, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'first_step': first_step, 'min_step': min_step, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'jac': jac, 'lband': lband, 'uband': uband, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
+        self._hold(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), _lsoda_start(fun=fun, t0=t0, y0=y0, t_bound=t_bound, first_step=first_step, min_step=min_step, max_step=max_step, rtol=rtol, atol=atol, jac=jac, lband=lband, uband=uband, vectorized=vectorized, args=args, numeric_mode=numeric_mode, device=device), {'fun': fun, 't0': t0, 't_bound': t_bound, 'first_step': first_step, 'min_step': min_step, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'jac': jac, 'lband': lband, 'uband': uband, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
 
     def step(self):
-        """mojolearn.integrate.ode_step with what the object holds, which the object is from then on."""
-        self._change(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ode_step(fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, status=self.status, nfev=self.nfev, njev=self.njev, nlu=self.nlu, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, jac=self.jac, lband=self.lband, uband=self.uband, min_step=self.min_step, args=self.args, numeric_mode=self.numeric_mode, device=self.device), {})
+        """
+        Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given,
+        then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state
+        unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number,
+        with what the object holds, which the object is from then on.
+        """
+        self._change(('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), ('status', 'nfev', 'njev', 'nlu', 'method'), ('t', 'y', 't_old', 'status', 'nfev', 'njev', 'nlu', 'words', 'counts', 'method'), _ode_step(fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, status=self.status, nfev=self.nfev, njev=self.njev, nlu=self.nlu, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, jac=self.jac, lband=self.lband, uband=self.uband, min_step=self.min_step, args=self.args, numeric_mode=self.numeric_mode, device=self.device), {})
 
     def dense_output(self):
-        """mojolearn.integrate.ode_dense_output with what the object holds: another LsodaDenseOutput."""
-        return self._like(integrate_LsodaDenseOutput, ('t_old',), (), ('t_old', 't'), ode_dense_output(t_old=self.t_old, t=self.t, device=self.device), {})
+        """
+        The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step,
+        with what the object holds: another LsodaDenseOutput.
+        """
+        return self._like(integrate_LsodaDenseOutput, ('t_old',), (), ('t_old', 't'), _ode_dense_output(t_old=self.t_old, t=self.t, device=self.device), {})
 
 
 class integrate_DenseOutput(_FittedObject):
@@ -178079,8 +178205,13 @@ class integrate_DenseOutput(_FittedObject):
         self._hold((), (), (), (), {'fun': fun, 't0': t0, 'y': y, 't_bound': t_bound, 'words': words, 'counts': counts, 'method': method, 't_old': t_old, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'first_step': first_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
 
     def __call__(self, t):
-        """mojolearn.integrate.ode_dense_evaluate with what the object holds."""
-        return ode_dense_evaluate(at=t, fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, t_old=self.t_old, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, args=self.args, numeric_mode=self.numeric_mode, device=self.device)
+        """
+        The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own
+        interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order,
+        from t_old to the time reached; SciPy goes on beyond them, which is refused here, with what the object
+        holds.
+        """
+        return _ode_dense_evaluate(at=t, fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, t_old=self.t_old, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, args=self.args, numeric_mode=self.numeric_mode, device=self.device)
 
 
 class integrate_StiffDenseOutput(_FittedObject):
@@ -178092,8 +178223,13 @@ class integrate_StiffDenseOutput(_FittedObject):
         self._hold((), (), (), (), {'fun': fun, 't0': t0, 'y': y, 't_bound': t_bound, 'words': words, 'counts': counts, 'method': method, 't_old': t_old, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'first_step': first_step, 'jac': jac, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
 
     def __call__(self, t):
-        """mojolearn.integrate.ode_dense_evaluate with what the object holds."""
-        return ode_dense_evaluate(at=t, fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, t_old=self.t_old, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, jac=self.jac, args=self.args, numeric_mode=self.numeric_mode, device=self.device)
+        """
+        The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own
+        interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order,
+        from t_old to the time reached; SciPy goes on beyond them, which is refused here, with what the object
+        holds.
+        """
+        return _ode_dense_evaluate(at=t, fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, t_old=self.t_old, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, jac=self.jac, args=self.args, numeric_mode=self.numeric_mode, device=self.device)
 
 
 class integrate_LsodaDenseOutput(_FittedObject):
@@ -178105,8 +178241,13 @@ class integrate_LsodaDenseOutput(_FittedObject):
         self._hold((), (), (), (), {'fun': fun, 't0': t0, 'y': y, 't_bound': t_bound, 'words': words, 'counts': counts, 'method': method, 't_old': t_old, 'max_step': max_step, 'rtol': rtol, 'atol': atol, 'first_step': first_step, 'jac': jac, 'lband': lband, 'uband': uband, 'min_step': min_step, 'args': args, 'numeric_mode': numeric_mode, 'device': device})
 
     def __call__(self, t):
-        """mojolearn.integrate.ode_dense_evaluate with what the object holds."""
-        return ode_dense_evaluate(at=t, fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, t_old=self.t_old, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, jac=self.jac, lband=self.lband, uband=self.uband, min_step=self.min_step, args=self.args, numeric_mode=self.numeric_mode, device=self.device)
+        """
+        The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own
+        interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order,
+        from t_old to the time reached; SciPy goes on beyond them, which is refused here, with what the object
+        holds.
+        """
+        return _ode_dense_evaluate(at=t, fun=self.fun, t0=self.t0, y=self.y, t_bound=self.t_bound, words=self.words, counts=self.counts, method=self.method, t_old=self.t_old, max_step=self.max_step, rtol=self.rtol, atol=self.atol, first_step=self.first_step, jac=self.jac, lband=self.lband, uband=self.uband, min_step=self.min_step, args=self.args, numeric_mode=self.numeric_mode, device=self.device)
 
 
 class interpolate_PPoly(_FittedObject):
@@ -178120,45 +178261,94 @@ class interpolate_PPoly(_FittedObject):
     def __init__(self, c, x, extrapolate=_FD_F_interpolate_ppoly[1], axis=_FD_F_interpolate_piece_coefficients[0], *, device=_FD_F_interpolate_piece_coefficients[1]):
         if extrapolate is _FD_F_interpolate_ppoly[1]:
             extrapolate = True
-        self._hold(('c', 'x'), (), ('c', 'x'), piece_coefficients(c=c, x=x, axis=axis, device=device), {'extrapolate': extrapolate, 'axis': axis, 'device': device})
+        self._hold(('c', 'x'), (), ('c', 'x'), _piece_coefficients(c=c, x=x, axis=axis, device=device), {'extrapolate': extrapolate, 'axis': axis, 'device': device})
 
     def __call__(self, x, nu=_FD_F_interpolate_ppoly[0], extrapolate=None):
-        """mojolearn.interpolate.ppoly with what the object holds."""
-        return ppoly(c=self.c, x=self.x, xnew=x, nu=nu, extrapolate=self.extrapolate if extrapolate is None else extrapolate, axis=self.axis, device=self.device)
+        """
+        Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds
+        the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the
+        highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 -
+        j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks
+        for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints,
+        False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline:
+        PPoly(res.sol['c'], res.sol['x'])(t) is the solution at t, a row a time, with what the object holds.
+        """
+        return _ppoly(c=self.c, x=self.x, xnew=x, nu=nu, extrapolate=self.extrapolate if extrapolate is None else extrapolate, axis=self.axis, device=self.device)
 
     def derivative(self, nu=_FD_F_interpolate_ppoly_derivative[0]):
-        """mojolearn.interpolate.ppoly_derivative with what the object holds: another PPoly."""
-        return self._like(interpolate_PPoly, ('c', 'x'), (), ('c', 'x'), ppoly_derivative(c=self.c, x=self.x, nu=nu, device=self.device), {})
+        """
+        The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece
+        differentiated nu times, one constant piece of zeros where nothing is left, with what the object holds:
+        another PPoly.
+        """
+        return self._like(interpolate_PPoly, ('c', 'x'), (), ('c', 'x'), _ppoly_derivative(c=self.c, x=self.x, nu=nu, device=self.device), {})
 
     def antiderivative(self, nu=_FD_F_interpolate_ppoly_antiderivative[0]):
-        """mojolearn.interpolate.ppoly_antiderivative with what the object holds: another PPoly."""
-        return self._like(interpolate_PPoly, ('c', 'x'), (), ('c', 'x'), ppoly_antiderivative(c=self.c, x=self.x, nu=nu, device=self.device), {'extrapolate': False if self.extrapolate == 'periodic' else self.extrapolate})
+        """
+        The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at
+        the first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in
+        blocks of 512, the same on every device, with what the object holds: another PPoly.
+        """
+        return self._like(interpolate_PPoly, ('c', 'x'), (), ('c', 'x'), _ppoly_antiderivative(c=self.c, x=self.x, nu=nu, device=self.device), {'extrapolate': False if self.extrapolate == 'periodic' else self.extrapolate})
 
     def integrate(self, a, b, extrapolate=None):
-        """mojolearn.interpolate.ppoly_integrate with what the object holds."""
-        return ppoly_integrate(c=self.c, x=self.x, a=a, b=b, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
+        """
+        The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate),
+        one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces
+        beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole, with what the
+        object holds.
+        """
+        return _ppoly_integrate(c=self.c, x=self.x, a=a, b=b, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
 
     def solve(self, y=_FD_F_interpolate_ppoly_roots[0], discontinuity=_FD_F_interpolate_ppoly_roots[1], extrapolate=None):
-        """mojolearn.interpolate.ppoly_roots with what the object holds."""
-        return ppoly_roots(c=self.c, x=self.x, y=y, discontinuity=discontinuity, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
+        """
+        Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate),
+        roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a
+        piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None
+        too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and
+        then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by
+        halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion
+        matrix), with what the object holds.
+        """
+        return _ppoly_roots(c=self.c, x=self.x, y=y, discontinuity=discontinuity, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
 
     def roots(self, discontinuity=_FD_F_interpolate_ppoly_roots[1], extrapolate=None):
-        """mojolearn.interpolate.ppoly_roots with what the object holds."""
-        return ppoly_roots(c=self.c, x=self.x, discontinuity=discontinuity, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
+        """
+        Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate),
+        roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a
+        piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None
+        too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and
+        then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by
+        halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion
+        matrix), with what the object holds.
+        """
+        return _ppoly_roots(c=self.c, x=self.x, discontinuity=discontinuity, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
 
     def extend(self, c, x):
-        """mojolearn.interpolate.ppoly_extend with what the object holds, which the object is from then on."""
-        self._change(('c', 'x'), (), ('c', 'x'), ppoly_extend(c=self.c, x=self.x, c_new=c, x_new=x, device=self.device), {})
+        """
+        A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as
+        another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right
+        begins at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks, with what the
+        object holds, which the object is from then on.
+        """
+        self._change(('c', 'x'), (), ('c', 'x'), _ppoly_extend(c=self.c, x=self.x, c_new=c, x_new=x, device=self.device), {})
 
     @staticmethod
     def from_spline(tck, extrapolate=None, *, device=None):
-        """mojolearn.interpolate.ppoly_from_spline: a PPoly."""
+        """
+        A spline (t, c, k) as the piecewise polynomial PPoly(c, x), SciPy's PPoly.from_spline(tck): one piece for
+        each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the
+        left end over their factorials (SciPy also answers the empty pieces of repeated knots): a PPoly.
+        """
         held, tck = tck, _FittedObject._of(tck, ('t', 'c', 'k'))
         return interpolate_ppoly_from_spline(tck=(tck[0], tck[1], tck[2]), device=device)._as(held, extrapolate)
 
     @staticmethod
     def from_bernstein_basis(bp, extrapolate=None, *, device=None):
-        """mojolearn.interpolate.ppoly_from_bernstein_basis: a PPoly."""
+        """
+        A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's
+        PPoly.from_bernstein_basis: the answer is what a PPoly holds. At most 32 coefficients a piece: a PPoly.
+        """
         held, bp = bp, _FittedObject._of(bp, ('c', 'x'))
         return interpolate_ppoly_from_bernstein_basis(c=bp[0], x=bp[1], device=device)._as(held, extrapolate)
 
@@ -178179,27 +178369,50 @@ class interpolate_AAA(_FittedObject):
     """
 
     def __init__(self, x, y, *, rtol=_FD_F_interpolate_aaa_fit[0], max_terms=_FD_F_interpolate_aaa_fit[1], clean_up=_FD_F_interpolate_aaa_fit[2], clean_up_tol=_FD_F_interpolate_aaa_fit[3], device=_FD_F_interpolate_aaa_fit[4]):
-        self._hold(('support_points', 'support_values', 'weights', 'errors'), (), ('support_points', 'support_values', 'weights', 'errors'), aaa_fit(x=x, y=y, rtol=rtol, max_terms=max_terms, clean_up=clean_up, clean_up_tol=clean_up_tol, device=device), {'x': x, 'y': y, 'device': device})
+        self._hold(('support_points', 'support_values', 'weights', 'errors'), (), ('support_points', 'support_values', 'weights', 'errors'), _aaa_fit(x=x, y=y, rtol=rtol, max_terms=max_terms, clean_up=clean_up, clean_up_tol=clean_up_tol, device=device), {'x': x, 'y': y, 'device': device})
 
     def __call__(self, z):
-        """mojolearn.interpolate.aaa_evaluate with what the object holds."""
-        return aaa_evaluate(z=z, support_points=self.support_points, support_values=self.support_values, weights=self.weights, device=self.device)
+        """
+        The values of a rational function in barycentric form at points z of any shape, what SciPy's AAA computes
+        when called: at a support point its value, at infinity the sum of w f over the sum of w, NaN at NaN. One
+        thread a point on the GPU, with what the object holds.
+        """
+        return _aaa_evaluate(z=z, support_points=self.support_points, support_values=self.support_values, weights=self.weights, device=self.device)
 
     def poles(self):
-        """mojolearn.interpolate.aaa_poles with what the object holds."""
-        return aaa_poles(support_points=self.support_points, weights=self.weights, device=self.device)
+        """
+        The poles of a rational function in barycentric form, SciPy's AAA.poles(): the finite zeros of the sum of
+        w_j / (z - z_j), complex128, in the order of their real parts, then of their imaginary ones. A zero at
+        infinity (SciPy's generalized eigenvalue problem can answer an enormous number for it) is left out, with
+        what the object holds.
+        """
+        return _aaa_poles(support_points=self.support_points, weights=self.weights, device=self.device)
 
     def residues(self):
-        """mojolearn.interpolate.aaa_residues with what the object holds."""
-        return aaa_residues(support_points=self.support_points, support_values=self.support_values, weights=self.weights, device=self.device)
+        """
+        The residues of a rational function in barycentric form at its poles, in the order poles() gives them,
+        SciPy's AAA.residues(): the numerator there over the derivative of the denominator, with what the object
+        holds.
+        """
+        return _aaa_residues(support_points=self.support_points, support_values=self.support_values, weights=self.weights, device=self.device)
 
     def roots(self):
-        """mojolearn.interpolate.aaa_roots with what the object holds."""
-        return aaa_roots(support_points=self.support_points, support_values=self.support_values, weights=self.weights, device=self.device)
+        """
+        The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of
+        w_j f_j / (z - z_j), complex128, ordered as the poles are. A zero at infinity is left out, with what the
+        object holds.
+        """
+        return _aaa_roots(support_points=self.support_points, support_values=self.support_values, weights=self.weights, device=self.device)
 
     def clean_up(self, cleanup_tol=_FD_F_interpolate_aaa_clean_up[0]):
-        """mojolearn.interpolate.aaa_clean_up with what the object holds, which the object is from then on."""
-        self._change(('support_points', 'support_values', 'weights'), (), ('support_points', 'support_values', 'weights'), aaa_clean_up(x=self.x, y=self.y, support_points=self.support_points, support_values=self.support_values, weights=self.weights, cleanup_tol=cleanup_tol, device=self.device), {})
+        """
+        A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose
+        residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest
+        support point is taken away, and the weights of the others are found again from the data. A warning counts
+        them; without one the approximation comes back as it was, with what the object holds, which the object is
+        from then on.
+        """
+        self._change(('support_points', 'support_values', 'weights'), (), ('support_points', 'support_values', 'weights'), _aaa_clean_up(x=self.x, y=self.y, support_points=self.support_points, support_values=self.support_values, weights=self.weights, cleanup_tol=cleanup_tol, device=self.device), {})
 
 
 class interpolate_Rbf(_FittedObject):
@@ -178214,9 +178427,21 @@ class interpolate_Rbf(_FittedObject):
         self._hold((), (), (), (), {'args': args, 'function': function, 'epsilon': epsilon, 'smooth': smooth, 'norm': norm, 'mode': mode, 'device': device})
 
     def __call__(self, *xi):
-        """mojolearn.interpolate.rbf with what the object holds."""
+        """
+        Interpolate scattered data by radial basis functions without a polynomial, what SciPy's older Rbf(*args,
+        function=, epsilon=, smooth=, norm=, mode=)(*xi) computes: the sum over the nodes of a function of the
+        distance to each. args holds the nodes' coordinates, one array each, then the values; xi the coordinates
+        asked for. function: 'multiquadric' (sqrt((r / epsilon)^2 + 1)), 'inverse' (1 over it), 'gaussian' (exp(-(r
+        / epsilon)^2)), 'linear' (r), 'cubic', 'quintic' or 'thin_plate' (r^2 log r). epsilon None is about the mean
+        distance between the nodes. smooth is taken from the system's diagonal. norm is the distance, by a name of
+        SciPy's cdist; 'seuclidean' and 'mahalanobis' take the variances of the nodes, as SciPy does for the system,
+        for the values too (where SciPy takes the points asked for into account), and 'russellrao', under which a
+        point can be away from itself, counts that in the system as in the values (SciPy only in the values). A
+        callable function or norm is not served. RBFInterpolator is the one for new code. float64, the same bits on
+        every device, with what the object holds.
+        """
         xi = xi[0] if len(xi) == 1 else xi
-        return rbf(args=self.args, xi=xi, function=self.function, epsilon=self.epsilon, smooth=self.smooth, norm=self.norm, mode=self.mode, device=self.device)
+        return _rbf(args=self.args, xi=xi, function=self.function, epsilon=self.epsilon, smooth=self.smooth, norm=self.norm, mode=self.mode, device=self.device)
 
 
 class interpolate_BivariateSpline(_FittedObject):
@@ -178232,32 +178457,63 @@ class interpolate_BivariateSpline(_FittedObject):
         self._hold((), (), (), (), {'tx': tx, 'ty': ty, 'c': c, 'kx': kx, 'ky': ky, 'x': x, 'y': y, 'z': z, 'w': w, 'device': device})
 
     def __call__(self, x, y, dx=_FD_F_interpolate_bivariate_spline_evaluate[0], dy=_FD_F_interpolate_bivariate_spline_evaluate[1], grid=_FD_F_interpolate_bivariate_spline_evaluate[2]):
-        """mojolearn.interpolate.bivariate_spline_evaluate with what the object holds."""
-        return bivariate_spline_evaluate(xi=x, yi=y, tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dx=dx, dy=dy, grid=grid, device=self.device)
+        """
+        The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y,
+        dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi),
+        len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's
+        rectangle takes the value at the nearest place of it. float64, the same bits on every device, with what the
+        object holds.
+        """
+        return _bivariate_spline_evaluate(xi=x, yi=y, tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dx=dx, dy=dy, grid=grid, device=self.device)
 
     def ev(self, xi, yi, dx=_FD_F_interpolate_bivariate_spline_evaluate[0], dy=_FD_F_interpolate_bivariate_spline_evaluate[1], grid=False):
-        """mojolearn.interpolate.bivariate_spline_evaluate with what the object holds."""
-        return bivariate_spline_evaluate(xi=xi, yi=yi, tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dx=dx, dy=dy, grid=grid, device=self.device)
+        """
+        The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y,
+        dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi),
+        len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's
+        rectangle takes the value at the nearest place of it. float64, the same bits on every device, with what the
+        object holds.
+        """
+        return _bivariate_spline_evaluate(xi=xi, yi=yi, tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dx=dx, dy=dy, grid=grid, device=self.device)
 
     def partial_derivative(self, dx, dy):
-        """mojolearn.interpolate.bivariate_spline_derivative with what the object holds: another BivariateSpline."""
-        return self._like(interpolate_BivariateSpline, ('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), bivariate_spline_derivative(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dx=dx, dy=dy, device=self.device), {}, ('x', 'y', 'z', 'w'))
+        """
+        The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy):
+        its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree, with what
+        the object holds: another BivariateSpline.
+        """
+        return self._like(interpolate_BivariateSpline, ('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), _bivariate_spline_derivative(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dx=dx, dy=dy, device=self.device), {}, ('x', 'y', 'z', 'w'))
 
     def integral(self, xa, xb, ya, yb):
-        """mojolearn.interpolate.bivariate_spline_integral with what the object holds."""
-        return bivariate_spline_integral(xa=xa, xb=xb, ya=ya, yb=yb, tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, device=self.device)
+        """
+        The integral of a surface over the area from xa to xb and from ya to yb, SciPy's
+        BivariateSpline.integral(xa, xb, ya, yb); outside the surface's rectangle nothing is counted, with what the
+        object holds.
+        """
+        return _bivariate_spline_integral(xa=xa, xb=xb, ya=ya, yb=yb, tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, device=self.device)
 
     def get_knots(self):
-        """mojolearn.interpolate.bivariate_spline_knots with what the object holds."""
-        return bivariate_spline_knots(tx=self.tx, ty=self.ty, device=self.device)
+        """
+        The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(), with what
+        the object holds.
+        """
+        return _bivariate_spline_knots(tx=self.tx, ty=self.ty, device=self.device)
 
     def get_coeffs(self):
-        """mojolearn.interpolate.bivariate_spline_coeffs with what the object holds."""
-        return bivariate_spline_coeffs(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, device=self.device)
+        """
+        The coefficients of a surface, one behind the other, checked against its knots, SciPy's
+        BivariateSpline.get_coeffs(), with what the object holds.
+        """
+        return _bivariate_spline_coeffs(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, device=self.device)
 
     def get_residual(self):
-        """mojolearn.interpolate.bivariate_spline_residual with what the object holds."""
-        return bivariate_spline_residual(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, x=self.x, y=self.y, z=self.z, w=self.w, device=self.device)
+        """
+        The weighted sum of the squared distances of data from a surface, the sum of (w (z - s(x, y)))^2, SciPy's
+        BivariateSpline.get_residual(): of points, or, for a z of two dimensions, of the grid of x and y. A surface
+        made of knots and coefficients (a derivative too) has no data, and AttributeError says so, with what the
+        object holds.
+        """
+        return _bivariate_spline_residual(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, x=self.x, y=self.y, z=self.z, w=self.w, device=self.device)
 
     @property
     def tck(self):
@@ -178281,20 +178537,35 @@ class interpolate_NdBSpline(_FittedObject):
     def __init__(self, t, c, k, *, extrapolate=_FD_F_interpolate_ndbspline[0], device=_FD_F_interpolate_ndbspline_fit[0]):
         if extrapolate is _FD_F_interpolate_ndbspline[0]:
             extrapolate = True
-        self._hold(('t', 'c', 'k'), (), ('t', 'c', 'k'), ndbspline_fit(t=t, c=c, k=k, device=device), {'extrapolate': extrapolate, 'device': device})
+        self._hold(('t', 'c', 'k'), (), ('t', 'c', 'k'), _ndbspline_fit(t=t, c=c, k=k, device=device), {'extrapolate': extrapolate, 'device': device})
 
     def __call__(self, xi, nu=None, extrapolate=None):
-        """mojolearn.interpolate.ndbspline with what the object holds."""
-        return ndbspline(t=self.t, c=self.c, k=self.k, xi=xi, nu=nu, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
+        """
+        Evaluate a tensor-product spline in several dimensions, or a partial derivative of it, SciPy's NdBSpline(t,
+        c, k)(xi, nu=, extrapolate=) in one call: the sum of c[i1, ..., iD] B(x1; i1, t1) ... B(xD; iD, tD), nu the
+        order of the derivative along each axis. A point outside an axis's [t[k], t[n]] goes on with the end pieces,
+        or with extrapolate=False is NaN. float64, one thread a point on the GPU, the same bits on every device,
+        with what the object holds.
+        """
+        return _ndbspline(t=self.t, c=self.c, k=self.k, xi=xi, nu=nu, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
 
     def derivative(self, nu):
-        """mojolearn.interpolate.ndbspline_derivative with what the object holds: another NdBSpline."""
-        return self._like(interpolate_NdBSpline, ('t', 'c', 'k'), (), ('t', 'c', 'k'), ndbspline_derivative(t=self.t, c=self.c, k=self.k, nu=nu, device=self.device), {})
+        """
+        The partial derivative of a tensor-product spline as another one, SciPy's NdBSpline.derivative(nu): along
+        each axis the coefficients' differences as splder takes them. An axis differentiated more often than its
+        degree makes the spline 0, of degree 0 on that axis's knots, with what the object holds: another NdBSpline.
+        """
+        return self._like(interpolate_NdBSpline, ('t', 'c', 'k'), (), ('t', 'c', 'k'), _ndbspline_derivative(t=self.t, c=self.c, k=self.k, nu=nu, device=self.device), {})
 
     @staticmethod
     def design_matrix(xvals, t, k, extrapolate=_FD_F_interpolate_ndbspline_design_matrix[0], *, device=None):
-        """mojolearn.interpolate.ndbspline_design_matrix."""
-        return ndbspline_design_matrix(xvals=xvals, t=t, k=k, extrapolate=extrapolate, device=device)
+        """
+        The matrix of the products of B-splines at points, SciPy's NdBSpline.design_matrix(xvals, t, k,
+        extrapolate), as the data, indices and indptr of a CSR matrix with a row a point, and its shape: the column
+        of B(x1; i1) ... B(xD; iD) is the place of (i1, ..., iD) in row-major order. ValueError for a point outside
+        the knots with extrapolate=False.
+        """
+        return _ndbspline_design_matrix(xvals=xvals, t=t, k=k, extrapolate=extrapolate, device=device)
 
 
 def interpolate_ppoly_from_spline(tck, *, device=_FD_F_interpolate_ppoly_from_spline[0]):
@@ -178302,7 +178573,7 @@ def interpolate_ppoly_from_spline(tck, *, device=_FD_F_interpolate_ppoly_from_sp
     The spline as a PPoly, as SciPy's PPoly.from_spline answers it. It unpacks into the outputs the function
     answers: c, x.
     """
-    return interpolate_PPoly._made(('c', 'x'), (), ('c', 'x'), ppoly_from_spline(device=device, tck=tck), {'device': device, 'extrapolate': True, 'axis': 0})
+    return interpolate_PPoly._made(('c', 'x'), (), ('c', 'x'), _ppoly_from_spline(device=device, tck=tck), {'device': device, 'extrapolate': True, 'axis': 0})
 
 
 class interpolate_FloaterHormannInterpolator(_FittedObject):
@@ -178312,11 +178583,15 @@ class interpolate_FloaterHormannInterpolator(_FittedObject):
     """
 
     def __init__(self, points, values, *, d=_FD_F_interpolate_floater_hormann_weights[0], axis=_FD_F_interpolate_floater_hormann_interpolate[0], device=_FD_F_interpolate_floater_hormann_weights[1]):
-        self._hold(('wi',), (), ('wi',), floater_hormann_weights(points=points, d=d, device=device), {'points': points, 'values': values, 'axis': axis, 'device': device})
+        self._hold(('wi',), (), ('wi',), _floater_hormann_weights(points=points, d=d, device=device), {'points': points, 'values': values, 'axis': axis, 'device': device})
 
     def __call__(self, x):
-        """mojolearn.interpolate.floater_hormann_interpolate with what the object holds."""
-        return floater_hormann_interpolate(points=self.points, values=self.values, x=x, axis=self.axis, wi=self.wi, device=self.device)
+        """
+        Evaluate Floater and Hormann's rational interpolant with the weights that it holds, as SciPy's
+        FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most.
+        float64, the same bits on every device, with what the object holds.
+        """
+        return _floater_hormann_interpolate(points=self.points, values=self.values, x=x, axis=self.axis, wi=self.wi, device=self.device)
 
 
 class interpolate_SmoothBivariateSpline(interpolate_BivariateSpline):
@@ -178326,7 +178601,7 @@ class interpolate_SmoothBivariateSpline(interpolate_BivariateSpline):
     """
 
     def __init__(self, x, y, z, w=None, bbox=None, kx=_FD_F_interpolate_smooth_bivariate_spline_fit[0], ky=_FD_F_interpolate_smooth_bivariate_spline_fit[1], s=_FD_F_interpolate_smooth_bivariate_spline_fit[2], eps=_FD_F_interpolate_smooth_bivariate_spline_fit[3], *, device=_FD_F_interpolate_smooth_bivariate_spline_fit[4]):
-        self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), smooth_bivariate_spline_fit(x=x, y=y, z=z, w=w, bbox=bbox, kx=kx, ky=ky, s=s, eps=eps, device=device), {'x': x, 'y': y, 'z': z, 'w': w, 'device': device})
+        self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), _smooth_bivariate_spline_fit(x=x, y=y, z=z, w=w, bbox=bbox, kx=kx, ky=ky, s=s, eps=eps, device=device), {'x': x, 'y': y, 'z': z, 'w': w, 'device': device})
 
 
 class interpolate_NdPPoly(_FittedObject):
@@ -178340,27 +178615,48 @@ class interpolate_NdPPoly(_FittedObject):
     def __init__(self, c, x, extrapolate=_FD_F_interpolate_ndppoly[0], *, device=_FD_F_interpolate_ndppoly_fit[0]):
         if extrapolate is _FD_F_interpolate_ndppoly[0]:
             extrapolate = True
-        self._hold(('c', 'x'), (), ('c', 'x'), ndppoly_fit(c=c, x=x, device=device), {'extrapolate': extrapolate, 'device': device})
+        self._hold(('c', 'x'), (), ('c', 'x'), _ndppoly_fit(c=c, x=x, device=device), {'extrapolate': extrapolate, 'device': device})
 
     def __call__(self, x, nu=None, extrapolate=None):
-        """mojolearn.interpolate.ndppoly with what the object holds."""
-        return ndppoly(c=self.c, x=self.x, xnew=x, nu=nu, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
+        """
+        Evaluate a piecewise tensor-product polynomial, or a partial derivative of it, SciPy's NdPPoly(c, x)(xnew,
+        nu, extrapolate) in one call. In the piece that holds the point the value is the sum of c[j1, ..., i1, ...]
+        times the products of (x - x[i])^(k - 1 - j) of the axes. A piece is half open, the last one closed; beyond
+        the breakpoints the end pieces go on, or with extrapolate=False the value is NaN. float64, one thread a
+        point on the GPU, the same bits on every device, with what the object holds.
+        """
+        return _ndppoly(c=self.c, x=self.x, xnew=x, nu=nu, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
 
     def derivative(self, nu):
-        """mojolearn.interpolate.ndppoly_derivative with what the object holds: another NdPPoly."""
-        return self._like(interpolate_NdPPoly, ('c', 'x'), (), ('c', 'x'), ndppoly_derivative(c=self.c, x=self.x, nu=nu, device=self.device), {})
+        """
+        The partial derivative of a piecewise tensor-product polynomial as another one, SciPy's
+        NdPPoly.derivative(nu); a negative order is an antiderivative, with what the object holds: another NdPPoly.
+        """
+        return self._like(interpolate_NdPPoly, ('c', 'x'), (), ('c', 'x'), _ndppoly_derivative(c=self.c, x=self.x, nu=nu, device=self.device), {})
 
     def antiderivative(self, nu):
-        """mojolearn.interpolate.ndppoly_antiderivative with what the object holds: another NdPPoly."""
-        return self._like(interpolate_NdPPoly, ('c', 'x'), (), ('c', 'x'), ndppoly_antiderivative(c=self.c, x=self.x, nu=nu, device=self.device), {})
+        """
+        The antiderivative of a piecewise tensor-product polynomial as another one, SciPy's
+        NdPPoly.antiderivative(nu): along each axis taken nu times, continuous and zero at the first breakpoint; a
+        negative order is a derivative, with what the object holds: another NdPPoly.
+        """
+        return self._like(interpolate_NdPPoly, ('c', 'x'), (), ('c', 'x'), _ndppoly_antiderivative(c=self.c, x=self.x, nu=nu, device=self.device), {})
 
     def integrate(self, ranges, extrapolate=None):
-        """mojolearn.interpolate.ndppoly_integrate with what the object holds."""
-        return ndppoly_integrate(c=self.c, x=self.x, ranges=ranges, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
+        """
+        The integral of a piecewise tensor-product polynomial over a box, SciPy's NdPPoly.integrate(ranges,
+        extrapolate): ranges has a row (a, b) an axis. An end beyond the breakpoints goes on with the end pieces, or
+        with extrapolate=False the integral is NaN, with what the object holds.
+        """
+        return _ndppoly_integrate(c=self.c, x=self.x, ranges=ranges, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
 
     def integrate_1d(self, a, b, axis, extrapolate=None):
-        """mojolearn.interpolate.ndppoly_integrate_1d with what the object holds: another NdPPoly."""
-        return self._like(interpolate_NdPPoly, ('c', 'x'), (), ('c', 'x'), ndppoly_integrate_1d(c=self.c, x=self.x, a=a, b=b, axis=axis, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device), {'extrapolate': self.extrapolate if extrapolate is None else extrapolate})
+        """
+        The integral of a piecewise tensor-product polynomial along one axis, from a to b, as the polynomial of the
+        axes left, SciPy's NdPPoly.integrate_1d(a, b, axis, extrapolate). Of one axis c is the integral itself and x
+        is empty, with what the object holds: another NdPPoly.
+        """
+        return self._like(interpolate_NdPPoly, ('c', 'x'), (), ('c', 'x'), _ndppoly_integrate_1d(c=self.c, x=self.x, a=a, b=b, axis=axis, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device), {'extrapolate': self.extrapolate if extrapolate is None else extrapolate})
 
     @classmethod
     def construct_fast(cls, c, x, extrapolate=_FD_F_interpolate_ndppoly[0], *, device=_FD_F_interpolate_ndppoly_fit[0]):
@@ -178375,7 +178671,7 @@ def interpolate_ppoly_from_bernstein_basis(c, x, *, device=_FD_F_interpolate_ppo
     The polynomial as a PPoly, as SciPy's PPoly.from_bernstein_basis answers it. It unpacks into the outputs the
     function answers: c, x.
     """
-    return interpolate_PPoly._made(('c', 'x'), (), ('c', 'x'), ppoly_from_bernstein_basis(c=c, x=x, device=device), {'device': device, 'extrapolate': True, 'axis': 0})
+    return interpolate_PPoly._made(('c', 'x'), (), ('c', 'x'), _ppoly_from_bernstein_basis(c=c, x=x, device=device), {'device': device, 'extrapolate': True, 'axis': 0})
 
 
 class interpolate_LSQBivariateSpline(interpolate_BivariateSpline):
@@ -178385,7 +178681,7 @@ class interpolate_LSQBivariateSpline(interpolate_BivariateSpline):
     """
 
     def __init__(self, x, y, z, tx, ty, w=None, bbox=None, kx=_FD_F_interpolate_lsq_bivariate_spline_fit[0], ky=_FD_F_interpolate_lsq_bivariate_spline_fit[1], eps=_FD_F_interpolate_lsq_bivariate_spline_fit[2], *, device=_FD_F_interpolate_lsq_bivariate_spline_fit[3]):
-        self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), lsq_bivariate_spline_fit(x=x, y=y, z=z, tx=tx, ty=ty, w=w, bbox=bbox, kx=kx, ky=ky, eps=eps, device=device), {'x': x, 'y': y, 'z': z, 'w': w, 'device': device})
+        self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), _lsq_bivariate_spline_fit(x=x, y=y, z=z, tx=tx, ty=ty, w=w, bbox=bbox, kx=kx, ky=ky, eps=eps, device=device), {'x': x, 'y': y, 'z': z, 'w': w, 'device': device})
 
 
 class interpolate_CubicSpline(interpolate_PPoly):
@@ -178397,7 +178693,7 @@ class interpolate_CubicSpline(interpolate_PPoly):
     def __init__(self, x, y, axis=_FD_F_interpolate_cubic_spline[0], bc_type=_FD_F_interpolate_cubic_spline[1], extrapolate=_FD_F_interpolate_ppoly[1], *, bc_type_end=_FD_F_interpolate_cubic_spline[2], bc_start=None, bc_end=None, device=_FD_F_interpolate_cubic_spline[3]):
         if extrapolate is _FD_F_interpolate_ppoly[1]:
             extrapolate = 'periodic' if bc_type == 'periodic' else True
-        self._hold(('c', 'x'), (), ('c', 'x'), cubic_spline(x=x, y=y, axis=axis, bc_type=bc_type, bc_type_end=bc_type_end, bc_start=bc_start, bc_end=bc_end, device=device), {'axis': axis, 'extrapolate': extrapolate, 'device': device})
+        self._hold(('c', 'x'), (), ('c', 'x'), _cubic_spline(x=x, y=y, axis=axis, bc_type=bc_type, bc_type_end=bc_type_end, bc_start=bc_start, bc_end=bc_end, device=device), {'axis': axis, 'extrapolate': extrapolate, 'device': device})
 
 
 class interpolate_RectBivariateSpline(interpolate_BivariateSpline):
@@ -178407,7 +178703,7 @@ class interpolate_RectBivariateSpline(interpolate_BivariateSpline):
     """
 
     def __init__(self, x, y, z, bbox=None, kx=_FD_F_interpolate_rect_bivariate_spline_fit[0], ky=_FD_F_interpolate_rect_bivariate_spline_fit[1], s=_FD_F_interpolate_rect_bivariate_spline_fit[2], maxit=_FD_F_interpolate_rect_bivariate_spline_fit[3], *, device=_FD_F_interpolate_rect_bivariate_spline_fit[4]):
-        self._hold(('tx', 'ty', 'c', 'kx', 'ky', 'w'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky', 'w'), rect_bivariate_spline_fit(x=x, y=y, z=z, bbox=bbox, kx=kx, ky=ky, s=s, maxit=maxit, device=device), {'x': x, 'y': y, 'z': z, 'device': device})
+        self._hold(('tx', 'ty', 'c', 'kx', 'ky', 'w'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky', 'w'), _rect_bivariate_spline_fit(x=x, y=y, z=z, bbox=bbox, kx=kx, ky=ky, s=s, maxit=maxit, device=device), {'x': x, 'y': y, 'z': z, 'device': device})
 
 
 class interpolate_CubicHermiteSpline(interpolate_PPoly):
@@ -178419,7 +178715,7 @@ class interpolate_CubicHermiteSpline(interpolate_PPoly):
     def __init__(self, x, y, dydx, axis=_FD_F_interpolate_cubic_hermite_spline[0], extrapolate=_FD_F_interpolate_ppoly[1], *, device=_FD_F_interpolate_cubic_hermite_spline[1]):
         if extrapolate is _FD_F_interpolate_ppoly[1]:
             extrapolate = True
-        self._hold(('c', 'x'), (), ('c', 'x'), cubic_hermite_spline(x=x, y=y, dydx=dydx, axis=axis, device=device), {'axis': axis, 'extrapolate': extrapolate, 'device': device})
+        self._hold(('c', 'x'), (), ('c', 'x'), _cubic_hermite_spline(x=x, y=y, dydx=dydx, axis=axis, device=device), {'axis': axis, 'extrapolate': extrapolate, 'device': device})
 
 
 class interpolate_SphereBivariateSpline(_FittedObject):
@@ -178434,28 +178730,52 @@ class interpolate_SphereBivariateSpline(_FittedObject):
         self._hold((), (), (), (), {'tx': tx, 'ty': ty, 'c': c, 'kx': kx, 'ky': ky, 'theta': theta, 'phi': phi, 'r': r, 'w': w, 'device': device})
 
     def __call__(self, theta, phi, dtheta=_FD_F_interpolate_sphere_bivariate_spline_evaluate[0], dphi=_FD_F_interpolate_sphere_bivariate_spline_evaluate[1], grid=_FD_F_interpolate_sphere_bivariate_spline_evaluate[2]):
-        """mojolearn.interpolate.sphere_bivariate_spline_evaluate with what the object holds."""
-        return sphere_bivariate_spline_evaluate(thetai=theta, phii=phi, tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dtheta=dtheta, dphi=dphi, grid=grid, device=self.device)
+        """
+        The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's
+        three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values,
+        with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on, with
+        what the object holds.
+        """
+        return _sphere_bivariate_spline_evaluate(thetai=theta, phii=phi, tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dtheta=dtheta, dphi=dphi, grid=grid, device=self.device)
 
     def ev(self, theta, phi, dtheta=_FD_F_interpolate_sphere_bivariate_spline_evaluate[0], dphi=_FD_F_interpolate_sphere_bivariate_spline_evaluate[1], grid=False):
-        """mojolearn.interpolate.sphere_bivariate_spline_evaluate with what the object holds."""
-        return sphere_bivariate_spline_evaluate(thetai=theta, phii=phi, tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dtheta=dtheta, dphi=dphi, grid=grid, device=self.device)
+        """
+        The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's
+        three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values,
+        with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on, with
+        what the object holds.
+        """
+        return _sphere_bivariate_spline_evaluate(thetai=theta, phii=phi, tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dtheta=dtheta, dphi=dphi, grid=grid, device=self.device)
 
     def partial_derivative(self, dx, dy):
-        """mojolearn.interpolate.bivariate_spline_derivative with what the object holds: another BivariateSpline."""
-        return self._like(interpolate_BivariateSpline, ('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), bivariate_spline_derivative(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dx=dx, dy=dy, device=self.device), {}, ('x', 'y', 'z', 'w'))
+        """
+        The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy):
+        its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree, with what
+        the object holds: another BivariateSpline.
+        """
+        return self._like(interpolate_BivariateSpline, ('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), _bivariate_spline_derivative(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, dx=dx, dy=dy, device=self.device), {}, ('x', 'y', 'z', 'w'))
 
     def get_knots(self):
-        """mojolearn.interpolate.bivariate_spline_knots with what the object holds."""
-        return bivariate_spline_knots(tx=self.tx, ty=self.ty, device=self.device)
+        """
+        The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(), with what
+        the object holds.
+        """
+        return _bivariate_spline_knots(tx=self.tx, ty=self.ty, device=self.device)
 
     def get_coeffs(self):
-        """mojolearn.interpolate.bivariate_spline_coeffs with what the object holds."""
-        return bivariate_spline_coeffs(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, device=self.device)
+        """
+        The coefficients of a surface, one behind the other, checked against its knots, SciPy's
+        BivariateSpline.get_coeffs(), with what the object holds.
+        """
+        return _bivariate_spline_coeffs(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, device=self.device)
 
     def get_residual(self):
-        """mojolearn.interpolate.sphere_bivariate_spline_residual with what the object holds."""
-        return sphere_bivariate_spline_residual(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, theta=self.theta, phi=self.phi, r=self.r, w=self.w, device=self.device)
+        """
+        The weighted sum of the squared distances of data on a sphere from a function there, get_residual() of
+        SciPy's spherical classes: of points, or, for an r of two dimensions, of the grid of theta and phi. (SciPy's
+        RectSphereBivariateSpline adds the poles' own.), with what the object holds.
+        """
+        return _sphere_bivariate_spline_residual(tx=self.tx, ty=self.ty, c=self.c, kx=self.kx, ky=self.ky, theta=self.theta, phi=self.phi, r=self.r, w=self.w, device=self.device)
 
     @property
     def tck(self):
@@ -178477,7 +178797,7 @@ class interpolate_PchipInterpolator(interpolate_PPoly):
     def __init__(self, x, y, axis=_FD_F_interpolate_pchip_interpolator[0], extrapolate=_FD_F_interpolate_ppoly[1], *, device=_FD_F_interpolate_pchip_interpolator[1]):
         if extrapolate is _FD_F_interpolate_ppoly[1]:
             extrapolate = True
-        self._hold(('c', 'x'), (), ('c', 'x'), pchip_interpolator(x=x, y=y, axis=axis, device=device), {'axis': axis, 'extrapolate': extrapolate, 'device': device})
+        self._hold(('c', 'x'), (), ('c', 'x'), _pchip_interpolator(x=x, y=y, axis=axis, device=device), {'axis': axis, 'extrapolate': extrapolate, 'device': device})
 
 
 class interpolate_SmoothSphereBivariateSpline(interpolate_SphereBivariateSpline):
@@ -178486,7 +178806,7 @@ class interpolate_SmoothSphereBivariateSpline(interpolate_SphereBivariateSpline)
     """
 
     def __init__(self, theta, phi, r, w=None, s=_FD_F_interpolate_smooth_sphere_bivariate_spline_fit[0], eps=_FD_F_interpolate_smooth_sphere_bivariate_spline_fit[1], *, device=_FD_F_interpolate_smooth_sphere_bivariate_spline_fit[2]):
-        self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), smooth_sphere_bivariate_spline_fit(theta=theta, phi=phi, r=r, w=w, s=s, eps=eps, device=device), {'theta': theta, 'phi': phi, 'r': r, 'w': w, 'device': device})
+        self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), _smooth_sphere_bivariate_spline_fit(theta=theta, phi=phi, r=r, w=w, s=s, eps=eps, device=device), {'theta': theta, 'phi': phi, 'r': r, 'w': w, 'device': device})
 
 
 class interpolate_Akima1DInterpolator(interpolate_PPoly):
@@ -178498,7 +178818,7 @@ class interpolate_Akima1DInterpolator(interpolate_PPoly):
     def __init__(self, x, y, axis=_FD_F_interpolate_akima1d_interpolator[0], *, method=_FD_F_interpolate_akima1d_interpolator[1], extrapolate=_FD_F_interpolate_ppoly[1], device=_FD_F_interpolate_akima1d_interpolator[2]):
         if extrapolate is _FD_F_interpolate_ppoly[1]:
             extrapolate = False
-        self._hold(('c', 'x'), (), ('c', 'x'), akima1d_interpolator(x=x, y=y, axis=axis, method=method, device=device), {'axis': axis, 'extrapolate': extrapolate, 'device': device})
+        self._hold(('c', 'x'), (), ('c', 'x'), _akima1d_interpolator(x=x, y=y, axis=axis, method=method, device=device), {'axis': axis, 'extrapolate': extrapolate, 'device': device})
 
 
 class interpolate_LSQSphereBivariateSpline(interpolate_SphereBivariateSpline):
@@ -178508,7 +178828,7 @@ class interpolate_LSQSphereBivariateSpline(interpolate_SphereBivariateSpline):
     """
 
     def __init__(self, theta, phi, r, tt, tp, w=None, eps=_FD_F_interpolate_lsq_sphere_bivariate_spline_fit[0], *, device=_FD_F_interpolate_lsq_sphere_bivariate_spline_fit[1]):
-        self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), lsq_sphere_bivariate_spline_fit(theta=theta, phi=phi, r=r, tt=tt, tp=tp, w=w, eps=eps, device=device), {'theta': theta, 'phi': phi, 'r': r, 'w': w, 'device': device})
+        self._hold(('tx', 'ty', 'c', 'kx', 'ky'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky'), _lsq_sphere_bivariate_spline_fit(theta=theta, phi=phi, r=r, tt=tt, tp=tp, w=w, eps=eps, device=device), {'theta': theta, 'phi': phi, 'r': r, 'w': w, 'device': device})
 
 
 class interpolate_BPoly(_FittedObject):
@@ -178521,36 +178841,67 @@ class interpolate_BPoly(_FittedObject):
     def __init__(self, c, x, extrapolate=_FD_F_interpolate_bpoly[1], axis=_FD_F_interpolate_piece_coefficients[0], *, device=_FD_F_interpolate_piece_coefficients[1]):
         if extrapolate is _FD_F_interpolate_bpoly[1]:
             extrapolate = True
-        self._hold(('c', 'x'), (), ('c', 'x'), piece_coefficients(c=c, x=x, axis=axis, device=device), {'extrapolate': extrapolate, 'axis': axis, 'device': device})
+        self._hold(('c', 'x'), (), ('c', 'x'), _piece_coefficients(c=c, x=x, axis=axis, device=device), {'extrapolate': extrapolate, 'axis': axis, 'device': device})
 
     def __call__(self, x, nu=_FD_F_interpolate_bpoly[0], extrapolate=None):
-        """mojolearn.interpolate.bpoly with what the object holds."""
-        return bpoly(c=self.c, x=self.x, xnew=x, nu=nu, extrapolate=self.extrapolate if extrapolate is None else extrapolate, axis=self.axis, device=self.device)
+        """
+        Evaluate a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x)(xnew, nu, extrapolate) in one
+        call, float64. c is (k, m, ...): between x[i] and x[i + 1] the value is the sum of c[a, i] times the a-th
+        Bernstein polynomial of degree k - 1 of the point's share of the interval (at most 32 of them). nu asks for
+        a derivative of that order. The same bits on every device, with what the object holds.
+        """
+        return _bpoly(c=self.c, x=self.x, xnew=x, nu=nu, extrapolate=self.extrapolate if extrapolate is None else extrapolate, axis=self.axis, device=self.device)
 
     def derivative(self, nu=_FD_F_interpolate_bpoly_derivative[0]):
-        """mojolearn.interpolate.bpoly_derivative with what the object holds: another BPoly."""
-        return self._like(interpolate_BPoly, ('c', 'x'), (), ('c', 'x'), bpoly_derivative(c=self.c, x=self.x, nu=nu, device=self.device), {})
+        """
+        The derivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c,
+        x).derivative(nu): each step the degree times the differences of the coefficients over the piece's length,
+        one constant piece of zeros where nothing is left, with what the object holds: another BPoly.
+        """
+        return self._like(interpolate_BPoly, ('c', 'x'), (), ('c', 'x'), _bpoly_derivative(c=self.c, x=self.x, nu=nu, device=self.device), {})
 
     def antiderivative(self, nu=_FD_F_interpolate_bpoly_antiderivative[0]):
-        """mojolearn.interpolate.bpoly_antiderivative with what the object holds: another BPoly."""
-        return self._like(interpolate_BPoly, ('c', 'x'), (), ('c', 'x'), bpoly_antiderivative(c=self.c, x=self.x, nu=nu, device=self.device), {'extrapolate': False if self.extrapolate == 'periodic' else self.extrapolate})
+        """
+        The antiderivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c,
+        x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times; the answer has at most
+        32 coefficients a piece, with what the object holds: another BPoly.
+        """
+        return self._like(interpolate_BPoly, ('c', 'x'), (), ('c', 'x'), _bpoly_antiderivative(c=self.c, x=self.x, nu=nu, device=self.device), {'extrapolate': False if self.extrapolate == 'periodic' else self.extrapolate})
 
     def integrate(self, a, b, extrapolate=None):
-        """mojolearn.interpolate.bpoly_integrate with what the object holds."""
-        return bpoly_integrate(c=self.c, x=self.x, a=a, b=b, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
+        """
+        The integral of a piecewise polynomial in the Bernstein basis between a and b, SciPy's BPoly(c,
+        x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too)
+        goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats
+        the whole, with what the object holds.
+        """
+        return _bpoly_integrate(c=self.c, x=self.x, a=a, b=b, extrapolate=self.extrapolate if extrapolate is None else extrapolate, device=self.device)
 
     def extend(self, c, x):
-        """mojolearn.interpolate.bpoly_extend with what the object holds, which the object is from then on."""
-        self._change(('c', 'x'), (), ('c', 'x'), bpoly_extend(c=self.c, x=self.x, c_new=c, x_new=x, device=self.device), {})
+        """
+        More pieces at one end of a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as
+        another one: where the two have different degrees the lower one is raised, which changes no value. At most
+        32 coefficients a piece, with what the object holds, which the object is from then on.
+        """
+        self._change(('c', 'x'), (), ('c', 'x'), _bpoly_extend(c=self.c, x=self.x, c_new=c, x_new=x, device=self.device), {})
 
     @staticmethod
     def from_derivatives(xi, yi, orders=None, extrapolate=None, *, device=None):
-        """mojolearn.interpolate.bpoly_from_derivatives: a BPoly."""
+        """
+        The piecewise polynomial in the Bernstein basis that has given values and derivatives at its breakpoints,
+        SciPy's BPoly.from_derivatives(xi, yi, orders): yi has one array a breakpoint, its value, first derivative
+        and so on along the first axis, as many as are known there; each piece has the least degree that meets both
+        its ends. orders asks for a lower degree, one for all pieces or one each: the derivatives it needs are taken
+        from both ends alike, the left one's first. At most 32 coefficients a piece: a BPoly.
+        """
         return interpolate_bpoly_from_derivatives(xi=xi, yi=yi, orders=orders, device=device)._as(None, extrapolate)
 
     @staticmethod
     def from_power_basis(pp, extrapolate=None, *, device=None):
-        """mojolearn.interpolate.bpoly_from_power_basis: a BPoly."""
+        """
+        A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the
+        answer is what a BPoly holds. At most 32 coefficients a piece: a BPoly.
+        """
         held, pp = pp, _FittedObject._of(pp, ('c', 'x'))
         return interpolate_bpoly_from_power_basis(c=pp[0], x=pp[1], device=device)._as(held, extrapolate)
 
@@ -178570,7 +178921,7 @@ class interpolate_RectSphereBivariateSpline(interpolate_SphereBivariateSpline):
     """
 
     def __init__(self, u, v, r, s=_FD_F_interpolate_rect_sphere_bivariate_spline_fit[0], pole_continuity=None, pole_values=None, pole_exact=None, pole_flat=None, *, device=_FD_F_interpolate_rect_sphere_bivariate_spline_fit[1]):
-        self._hold(('tx', 'ty', 'c', 'kx', 'ky', 'theta', 'phi', 'w'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky', 'theta', 'phi', 'w'), rect_sphere_bivariate_spline_fit(u=u, v=v, r=r, s=s, pole_continuity=pole_continuity, pole_values=pole_values, pole_exact=pole_exact, pole_flat=pole_flat, device=device), {'r': r, 'device': device})
+        self._hold(('tx', 'ty', 'c', 'kx', 'ky', 'theta', 'phi', 'w'), ('kx', 'ky'), ('tx', 'ty', 'c', 'kx', 'ky', 'theta', 'phi', 'w'), _rect_sphere_bivariate_spline_fit(u=u, v=v, r=r, s=s, pole_continuity=pole_continuity, pole_values=pole_values, pole_exact=pole_exact, pole_flat=pole_flat, device=device), {'r': r, 'device': device})
 
 
 def interpolate_bpoly_from_power_basis(c, x, *, device=_FD_F_interpolate_bpoly_from_power_basis[0]):
@@ -178578,7 +178929,7 @@ def interpolate_bpoly_from_power_basis(c, x, *, device=_FD_F_interpolate_bpoly_f
     The polynomial as a BPoly, as SciPy's BPoly.from_power_basis answers it. It unpacks into the outputs the
     function answers: c, x.
     """
-    return interpolate_BPoly._made(('c', 'x'), (), ('c', 'x'), bpoly_from_power_basis(c=c, x=x, device=device), {'device': device, 'extrapolate': True, 'axis': 0})
+    return interpolate_BPoly._made(('c', 'x'), (), ('c', 'x'), _bpoly_from_power_basis(c=c, x=x, device=device), {'device': device, 'extrapolate': True, 'axis': 0})
 
 
 def interpolate_bpoly_from_derivatives(xi, yi, orders=None, *, device=_FD_F_interpolate_bpoly_from_derivatives[0]):
@@ -178586,7 +178937,7 @@ def interpolate_bpoly_from_derivatives(xi, yi, orders=None, *, device=_FD_F_inte
     The polynomial as a BPoly, as SciPy's BPoly.from_derivatives answers it. It unpacks into the outputs the
     function answers: c, x.
     """
-    return interpolate_BPoly._made(('c', 'x'), (), ('c', 'x'), bpoly_from_derivatives(xi=xi, yi=yi, orders=orders, device=device), {'device': device, 'extrapolate': True, 'axis': 0})
+    return interpolate_BPoly._made(('c', 'x'), (), ('c', 'x'), _bpoly_from_derivatives(xi=xi, yi=yi, orders=orders, device=device), {'device': device, 'extrapolate': True, 'axis': 0})
 
 
 class interpolate_BSpline(_FittedObject):
@@ -178598,11 +178949,16 @@ class interpolate_BSpline(_FittedObject):
     def __init__(self, t, c, k, extrapolate=_FD_F_interpolate_bspline[1], axis=_FD_F_interpolate_spline_coefficients[0], *, device=_FD_F_interpolate_spline_coefficients[1]):
         if extrapolate is _FD_F_interpolate_bspline[1]:
             extrapolate = True
-        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), spline_coefficients(t=t, c=c, k=k, axis=axis, device=device), {'extrapolate': extrapolate, 'axis': axis, 'device': device})
+        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), _spline_coefficients(t=t, c=c, k=k, axis=axis, device=device), {'extrapolate': extrapolate, 'axis': axis, 'device': device})
 
     def __call__(self, x, nu=_FD_F_interpolate_bspline[0], extrapolate=None):
-        """mojolearn.interpolate.bspline with what the object holds."""
-        return bspline(t=self.t, c=self.c, k=self.k, x=x, nu=nu, extrapolate=self.extrapolate if extrapolate is None else extrapolate, axis=self.axis, device=self.device)
+        """
+        Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j]
+        times the j-th B-spline of degree k over the knots t, or its derivative of order nu. extrapolate=True goes
+        on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point
+        is a thread on the GPU, and the same bits come out on every device, with what the object holds.
+        """
+        return _bspline(t=self.t, c=self.c, k=self.k, x=x, nu=nu, extrapolate=self.extrapolate if extrapolate is None else extrapolate, axis=self.axis, device=self.device)
 
     def derivative(self, nu=_FD_F_interpolate_splder[0]):
         """mojolearn.interpolate.splder with what the object holds: another BSpline."""
@@ -178627,17 +178983,31 @@ class interpolate_BSpline(_FittedObject):
 
     @staticmethod
     def basis_element(t, extrapolate=None, *, device=None):
-        """mojolearn.interpolate.bspline_basis_element: a BSpline."""
+        """
+        The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is
+        len(t) - 2, and t has k knots more on each side, one unit away: a BSpline.
+        """
         return interpolate_bspline_basis_element(t=t, device=device)._as(None, extrapolate)
 
     @staticmethod
     def design_matrix(x, t, k, extrapolate=_FD_F_interpolate_bspline_design_matrix[0], *, device=None):
-        """mojolearn.interpolate.bspline_design_matrix."""
-        return bspline_design_matrix(x=x, t=t, k=k, extrapolate=extrapolate, device=device)
+        """
+        The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is
+        the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with
+        k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate
+        is True (the end pieces) or 'periodic'.
+        """
+        return _bspline_design_matrix(x=x, t=t, k=k, extrapolate=extrapolate, device=device)
 
     @staticmethod
     def from_power_basis(pp, bc_type=_FD_F_interpolate_bspline_from_power_basis[0], extrapolate=None, *, device=None):
-        """mojolearn.interpolate.bspline_from_power_basis: a BSpline."""
+        """
+        A cubic spline given by its pieces (a CubicSpline's c and x) as a B-spline (t, c, k), SciPy's
+        BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with,
+        which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one.
+        NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives);
+        ValueError where 'not-a-knot' does not hold: a BSpline.
+        """
         held, pp = pp, _FittedObject._of(pp, ('c', 'x'))
         return interpolate_bspline_from_power_basis(c=pp[0], x=pp[1], bc_type=bc_type, device=device)._as(held, extrapolate)
 
@@ -178655,7 +179025,7 @@ def interpolate_bspline_basis_element(t, *, device=_FD_F_interpolate_bspline_bas
     The B-spline as a BSpline, as SciPy's BSpline.basis_element answers it. It unpacks into the outputs the function
     answers: t, c, k.
     """
-    return interpolate_BSpline._made(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), bspline_basis_element(t=t, device=device), {'device': device, 'extrapolate': True, 'axis': 0})
+    return interpolate_BSpline._made(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), _bspline_basis_element(t=t, device=device), {'device': device, 'extrapolate': True, 'axis': 0})
 
 
 def interpolate_bspline_from_power_basis(c, x, bc_type=_FD_F_interpolate_bspline_from_power_basis[0], *, device=_FD_F_interpolate_bspline_from_power_basis[1]):
@@ -178663,7 +179033,7 @@ def interpolate_bspline_from_power_basis(c, x, bc_type=_FD_F_interpolate_bspline
     The spline as a BSpline, as SciPy's BSpline.from_power_basis answers it. It unpacks into the outputs the
     function answers: t, c, k.
     """
-    return interpolate_BSpline._made(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), bspline_from_power_basis(c=c, x=x, bc_type=bc_type, device=device), {'device': device, 'extrapolate': 'periodic' if bc_type == 'periodic' else True, 'axis': 0})
+    return interpolate_BSpline._made(('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), _bspline_from_power_basis(c=c, x=x, bc_type=bc_type, device=device), {'device': device, 'extrapolate': 'periodic' if bc_type == 'periodic' else True, 'axis': 0})
 
 
 def interpolate_make_interp_spline(x, y, k=_FD_F_interpolate_make_interp_spline[0], t=None, bc_type=_FD_F_interpolate_make_interp_spline[1], axis=_FD_F_interpolate_make_interp_spline[2], check_finite=_FD_F_interpolate_make_interp_spline[3], *, bc_type_end=_FD_F_interpolate_make_interp_spline[4], deriv_l_ords=None, deriv_l_vals=None, deriv_r_ords=None, deriv_r_vals=None, device=_FD_F_interpolate_make_interp_spline[5]):
@@ -178701,16 +179071,28 @@ def interpolate_make_smoothing_spline(x, y, w=None, lam=_FD_F_interpolate_make_s
 class interpolate_interp1d(_FittedObject):
     """
     A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value,
-    assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations
-    included.
+    assume_sorted). It holds the data and interpolates at each call, a spline's equations included.
     """
 
     def __init__(self, x, y, kind=_FD_F_interpolate_interp1d_values[0], axis=_FD_F_interpolate_interp1d_values[1], copy=_FD_F_interpolate_interp1d_values[2], bounds_error=_FD_F_interpolate_interp1d_values[3], fill_value=_FD_F_interpolate_interp1d_values[4], assume_sorted=_FD_F_interpolate_interp1d_values[5], *, fill_value_above=_FD_F_interpolate_interp1d_values[6], device=_FD_F_interpolate_interp1d_values[7]):
         self._hold((), (), (), (), {'x': x, 'y': y, 'kind': kind, 'axis': axis, 'copy': copy, 'bounds_error': bounds_error, 'fill_value': fill_value, 'assume_sorted': assume_sorted, 'fill_value_above': fill_value_above, 'device': device})
 
     def __call__(self, x):
-        """mojolearn.interpolate.interp1d_values with what the object holds."""
-        return interp1d_values(x=self.x, y=self.y, xnew=x, kind=self.kind, axis=self.axis, copy=self.copy, bounds_error=self.bounds_error, fill_value=self.fill_value, assume_sorted=self.assume_sorted, fill_value_above=self.fill_value_above, device=self.device)
+        """
+        Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64
+        (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway
+        takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before
+        or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline
+        of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int. A point
+        at a place takes its value exactly. Outside the places: with bounds_error (what None means unless
+        fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above
+        beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end
+        pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order
+        are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew
+        answers NaN. Every point is a thread on the GPU, and the same bits come out on every device, with what the
+        object holds.
+        """
+        return _interp1d_values(x=self.x, y=self.y, xnew=x, kind=self.kind, axis=self.axis, copy=self.copy, bounds_error=self.bounds_error, fill_value=self.fill_value, assume_sorted=self.assume_sorted, fill_value_above=self.fill_value_above, device=self.device)
 
 
 class interpolate_RegularGridInterpolator(_FittedObject):
@@ -178731,31 +179113,48 @@ class interpolate_RegularGridInterpolator(_FittedObject):
 class interpolate_RBFInterpolator(_FittedObject):
     """
     Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel,
-    epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points
-    in one call.
+    epsilon, degree). It holds the data and solves its system at each call: ask for many points in one call.
     """
 
     def __init__(self, y, d, neighbors=_FD_F_interpolate_rbf_interpolator[0], smoothing=_FD_F_interpolate_rbf_interpolator[1], kernel=_FD_F_interpolate_rbf_interpolator[2], epsilon=_FD_F_interpolate_rbf_interpolator[3], degree=_FD_F_interpolate_rbf_interpolator[4], *, smoothing_points=None, device=_FD_F_interpolate_rbf_interpolator[6]):
         self._hold((), (), (), (), {'y': y, 'd': d, 'neighbors': neighbors, 'smoothing': smoothing, 'kernel': kernel, 'epsilon': epsilon, 'degree': degree, 'smoothing_points': smoothing_points, 'device': device})
 
-    def __call__(self, x):
-        """mojolearn.interpolate.rbf_interpolator with what the object holds."""
-        return rbf_interpolator(y=self.y, d=self.d, x=x, neighbors=self.neighbors, smoothing=self.smoothing, kernel=self.kernel, epsilon=self.epsilon, degree=self.degree, smoothing_points=self.smoothing_points, device=self.device)
+    def __call__(self, x, gradient=_FD_F_interpolate_rbf_interpolator[5]):
+        """
+        Interpolate scattered data by radial basis functions, SciPy's RBFInterpolator(y, d, neighbors, smoothing,
+        kernel, epsilon, degree)(x) in one call, float64: the sum over the data points of a function of the
+        distance, scaled by epsilon, plus a polynomial of the given degree. kernel: 'linear' (-r),
+        'thin_plate_spline' (r^2 log r), 'cubic' (r^3), 'quintic' (-r^5), 'multiquadric' (-sqrt(1 + r^2)),
+        'inverse_multiquadric', 'inverse_quadratic' and 'gaussian' (exp(-r^2)); the last four need epsilon.
+        smoothing, one number (or smoothing_points, one a point), lets the surface pass by the data. With neighbors
+        each point asked for has the system of its nearest data points only (a KD tree's, over float32 coordinates).
+        A system is solved by LU with partial pivoting in place: with n points and a polynomial of p terms it takes
+        8 (n + p)^2 bytes (0.8 GB for 10,000 points), so many points call for neighbors. LinAlgError for a singular
+        one. The same bits on every device, with what the object holds.
+        """
+        return _rbf_interpolator(y=self.y, d=self.d, x=x, neighbors=self.neighbors, smoothing=self.smoothing, kernel=self.kernel, epsilon=self.epsilon, degree=self.degree, smoothing_points=self.smoothing_points, gradient=gradient, device=self.device)
 
 
 class interpolate_NearestNDInterpolator(_FittedObject):
     """
     The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data
-    and searches at each call (nearest_nd_interpolator).
+    and searches at each call.
     """
 
     def __init__(self, x, y, rescale=_FD_F_interpolate_nearest_nd_interpolator[0], tree_options=_FD_F_interpolate_nearest_nd_interpolator[1], *, device=_FD_F_interpolate_nearest_nd_interpolator[6]):
         self._hold((), (), (), (), {'x': x, 'y': y, 'rescale': rescale, 'tree_options': tree_options, 'device': device})
 
     def __call__(self, *xi, eps=_FD_F_interpolate_nearest_nd_interpolator[2], p=_FD_F_interpolate_nearest_nd_interpolator[3], distance_upper_bound=_FD_F_interpolate_nearest_nd_interpolator[4], workers=_FD_F_interpolate_nearest_nd_interpolator[5]):
-        """mojolearn.interpolate.nearest_nd_interpolator with what the object holds."""
+        """
+        The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call:
+        x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a
+        GPU request; ties go to the lower row. eps, p, distance_upper_bound and workers are the options of SciPy's
+        KDTree.query, which its class takes at a call; the constructor's tree_options are not taken (the answer does
+        not depend on how the tree is built, and a periodic boxsize is not served). The same bits on every device,
+        with what the object holds.
+        """
         xi = xi[0] if len(xi) == 1 else xi
-        return nearest_nd_interpolator(x=self.x, y=self.y, xi=xi, rescale=self.rescale, tree_options=self.tree_options, eps=eps, p=p, distance_upper_bound=distance_upper_bound, workers=workers, device=self.device)
+        return _nearest_nd_interpolator(x=self.x, y=self.y, xi=xi, rescale=self.rescale, tree_options=self.tree_options, eps=eps, p=p, distance_upper_bound=distance_upper_bound, workers=workers, device=self.device)
 
 
 class interpolate_LinearNDInterpolator(_FittedObject):
@@ -178765,12 +179164,24 @@ class interpolate_LinearNDInterpolator(_FittedObject):
     """
 
     def __init__(self, points, values, fill_value=_FD_F_interpolate_linear_nd_interpolator[0], rescale=_FD_F_interpolate_linear_nd_fit[0], *, device=_FD_F_interpolate_linear_nd_fit[1]):
-        self._hold(('simplices', 'neighbors'), (), ('simplices', 'neighbors'), linear_nd_fit(points=points, rescale=rescale, device=device), {'points': points, 'values': values, 'fill_value': fill_value, 'rescale': rescale, 'device': device})
+        self._hold(('simplices', 'neighbors'), (), ('simplices', 'neighbors'), _linear_nd_fit(points=points, rescale=rescale, device=device), {'points': points, 'values': values, 'fill_value': fill_value, 'rescale': rescale, 'device': device})
 
     def __call__(self, *xi, simplex_tolerance=_FD_F_interpolate_linear_nd_interpolator[2]):
-        """mojolearn.interpolate.linear_nd_interpolator with what the object holds."""
+        """
+        The piecewise linear surface through scattered points in two to ten dimensions, SciPy's
+        LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are
+        triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its
+        barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or
+        sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its
+        lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact
+        on coordinates rounded to a grid of 2^48 steps over the longer range, two points on one place counting once,
+        the lower row; the values are computed with the coordinates as given. In more dimensions each point asked
+        for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and
+        neighbors are what a LinearNDInterpolator of these points holds: with them the plane's triangulation is not
+        made again, with what the object holds.
+        """
         xi = xi[0] if len(xi) == 1 else xi
-        return linear_nd_interpolator(points=self.points, values=self.values, xi=xi, fill_value=self.fill_value, rescale=self.rescale, simplex_tolerance=simplex_tolerance, simplices=self.simplices, neighbors=self.neighbors, device=self.device)
+        return _linear_nd_interpolator(points=self.points, values=self.values, xi=xi, fill_value=self.fill_value, rescale=self.rescale, simplex_tolerance=simplex_tolerance, simplices=self.simplices, neighbors=self.neighbors, device=self.device)
 
 
 class interpolate_CloughTocher2DInterpolator(_FittedObject):
@@ -178780,12 +179191,22 @@ class interpolate_CloughTocher2DInterpolator(_FittedObject):
     """
 
     def __init__(self, points, values, fill_value=_FD_F_interpolate_clough_tocher_2d_interpolator[0], tol=_FD_F_interpolate_clough_tocher_2d_fit[0], maxiter=_FD_F_interpolate_clough_tocher_2d_fit[1], rescale=_FD_F_interpolate_clough_tocher_2d_fit[2], *, device=_FD_F_interpolate_clough_tocher_2d_fit[3]):
-        self._hold(('simplices', 'neighbors', 'gradients'), (), ('simplices', 'neighbors', 'gradients'), clough_tocher_2d_fit(points=points, values=values, tol=tol, maxiter=maxiter, rescale=rescale, device=device), {'points': points, 'values': values, 'fill_value': fill_value, 'tol': tol, 'maxiter': maxiter, 'rescale': rescale, 'device': device})
+        self._hold(('simplices', 'neighbors', 'gradients'), (), ('simplices', 'neighbors', 'gradients'), _clough_tocher_2d_fit(points=points, values=values, tol=tol, maxiter=maxiter, rescale=rescale, device=device), {'points': points, 'values': values, 'fill_value': fill_value, 'tol': tol, 'maxiter': maxiter, 'rescale': rescale, 'device': device})
 
-    def __call__(self, *xi, simplex_tolerance=_FD_F_interpolate_clough_tocher_2d_interpolator[4]):
-        """mojolearn.interpolate.clough_tocher_2d_interpolator with what the object holds."""
+    def __call__(self, *xi, simplex_tolerance=_FD_F_interpolate_clough_tocher_2d_interpolator[4], gradient=_FD_F_interpolate_clough_tocher_2d_interpolator[5]):
+        """
+        The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values,
+        fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic
+        on each third of each triangle of the points' Delaunay triangulation (LinearNDInterpolator's, which says how
+        points on one circle are cut). The slopes at the points are those that make the curvature along the
+        triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy
+        sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning
+        says when maxiter steps were not enough. simplices, neighbors and gradients are what a
+        CloughTocher2DInterpolator of these data holds: with them nothing is fitted again. The same bits on every
+        device, with what the object holds.
+        """
         xi = xi[0] if len(xi) == 1 else xi
-        return clough_tocher_2d_interpolator(points=self.points, values=self.values, xi=xi, fill_value=self.fill_value, tol=self.tol, maxiter=self.maxiter, rescale=self.rescale, simplex_tolerance=simplex_tolerance, simplices=self.simplices, neighbors=self.neighbors, gradients=self.gradients, device=self.device)
+        return _clough_tocher_2d_interpolator(points=self.points, values=self.values, xi=xi, fill_value=self.fill_value, tol=self.tol, maxiter=self.maxiter, rescale=self.rescale, simplex_tolerance=simplex_tolerance, simplices=self.simplices, neighbors=self.neighbors, gradients=self.gradients, gradient=gradient, device=self.device)
 
 
 class interpolate_BarycentricInterpolator(_FittedObject):
@@ -178795,7 +179216,7 @@ class interpolate_BarycentricInterpolator(_FittedObject):
     """
 
     def __init__(self, xi, yi, axis=_FD_F_interpolate_barycentric_weights[1], *, wi=None, rng=_FD_F_interpolate_barycentric_weights[0], device=_FD_F_interpolate_barycentric_weights[2]):
-        self._hold(('wi',), (), ('wi',), barycentric_weights(xi=xi, rng=rng, wi=wi, yi=yi, axis=axis, device=device), {'xi': xi, 'yi': yi, 'axis': axis, 'rng': rng, 'device': device})
+        self._hold(('wi',), (), ('wi',), _barycentric_weights(xi=xi, rng=rng, wi=wi, yi=yi, axis=axis, device=device), {'xi': xi, 'yi': yi, 'axis': axis, 'rng': rng, 'device': device})
 
     def __call__(self, x):
         """mojolearn.interpolate.barycentric_interpolate with what the object holds."""
@@ -178806,16 +179227,34 @@ class interpolate_BarycentricInterpolator(_FittedObject):
         return barycentric_interpolate(xi=self.xi, yi=self.yi, x=x, axis=self.axis, der=der, wi=self.wi, rng=self.rng, device=self.device)
 
     def derivatives(self, x, der=_FD_F_interpolate_barycentric_derivatives[0]):
-        """mojolearn.interpolate.barycentric_derivatives with what the object holds."""
-        return barycentric_derivatives(xi=self.xi, yi=self.yi, x=x, der=der, axis=self.axis, wi=self.wi, rng=self.rng, device=self.device)
+        """
+        The polynomial of least degree through data and its first derivatives, all orders in one call, SciPy's
+        BarycentricInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as
+        there are nodes, with what the object holds.
+        """
+        return _barycentric_derivatives(xi=self.xi, yi=self.yi, x=x, der=der, axis=self.axis, wi=self.wi, rng=self.rng, device=self.device)
 
     def set_yi(self, yi, axis=None):
-        """mojolearn.interpolate.barycentric_weights with what the object holds, which the object is from then on."""
-        self._change(('wi',), (), ('wi',), barycentric_weights(xi=self.xi, rng=self.rng, wi=self.wi, yi=yi, axis=self.axis if axis is None else axis, device=self.device), {'yi': yi, 'axis': self.axis if axis is None else axis})
+        """
+        The weights of the barycentric formula for the nodes xi, what SciPy's BarycentricInterpolator makes of them
+        once and holds as wi; barycentric_interpolate takes them too. They are determined up to one factor for all,
+        which the formula cancels. Weights given as wi are checked and answered as they are. yi, the values the
+        weights are for, takes no part in them: where it is given, it must have one value a node along axis, with
+        what the object holds, which the object is from then on.
+        """
+        self._change(('wi',), (), ('wi',), _barycentric_weights(xi=self.xi, rng=self.rng, wi=self.wi, yi=yi, axis=self.axis if axis is None else axis, device=self.device), {'yi': yi, 'axis': self.axis if axis is None else axis})
 
     def add_xi(self, xi, yi):
-        """mojolearn.interpolate.barycentric_add_xi with what the object holds, which the object is from then on."""
-        self._change(('xi', 'yi', 'wi'), (), ('xi', 'yi', 'wi'), barycentric_add_xi(xi=self.xi, yi=self.yi, xi_new=xi, yi_new=yi, wi=self.wi, axis=self.axis, device=self.device), {})
+        """
+        Further nodes for one polynomial, SciPy's BarycentricInterpolator.add_xi(xi, yi): the nodes, the values and
+        the weights with the new ones behind the old, for barycentric_interpolate. The old nodes' weights are
+        brought up to date, not made again, and may have any factor in common. The weights are those of the
+        barycentric formula for all the nodes together, so the answer is the polynomial through all the data; SciPy
+        1.18's add_xi gives the new weights the wrong sign where an even number of nodes is there already, and then
+        another function. At most 4096 nodes, all different, with what the object holds, which the object is from
+        then on.
+        """
+        self._change(('xi', 'yi', 'wi'), (), ('xi', 'yi', 'wi'), _barycentric_add_xi(xi=self.xi, yi=self.yi, xi_new=xi, yi_new=yi, wi=self.wi, axis=self.axis, device=self.device), {})
 
 
 class interpolate_KroghInterpolator(_FittedObject):
@@ -178837,8 +179276,12 @@ class interpolate_KroghInterpolator(_FittedObject):
         return krogh_interpolate(xi=self.xi, yi=self.yi, x=x, der=der, axis=self.axis, device=self.device)
 
     def derivatives(self, x, der=_FD_F_interpolate_krogh_derivatives[0]):
-        """mojolearn.interpolate.krogh_derivatives with what the object holds."""
-        return krogh_derivatives(xi=self.xi, yi=self.yi, x=x, der=der, axis=self.axis, device=self.device)
+        """
+        The polynomial of least degree through values and derivatives, and its own first derivatives, all orders in
+        one call, SciPy's KroghInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is
+        as many as there are nodes. Nodes as krogh_interpolate takes them, with what the object holds.
+        """
+        return _krogh_derivatives(xi=self.xi, yi=self.yi, x=x, der=der, axis=self.axis, device=self.device)
 
 
 class interpolate_UnivariateSpline(_FittedObject):
@@ -178852,7 +179295,7 @@ class interpolate_UnivariateSpline(_FittedObject):
     """
 
     def __init__(self, x, y, w=None, bbox=(), k=_FD_F_interpolate_univariate_spline_fit[2], s=_FD_F_interpolate_univariate_spline_fit[3], ext=_FD_F_interpolate_splev[1], check_finite=_FD_F_interpolate_univariate_spline_fit[4], *, device=_FD_F_interpolate_univariate_spline_fit[6]):
-        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), univariate_spline_fit(x=x, y=y, w=w, k=k, s=s, check_finite=check_finite, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'check_finite': check_finite, 'device': device, 'task': 1})
+        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), _univariate_spline_fit(x=x, y=y, w=w, k=k, s=s, check_finite=check_finite, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'check_finite': check_finite, 'device': device, 'task': 1})
 
     def __call__(self, x, nu=_FD_F_interpolate_splev[0], ext=None):
         """mojolearn.interpolate.splev with what the object holds."""
@@ -178867,20 +179310,35 @@ class interpolate_UnivariateSpline(_FittedObject):
         return self._like(interpolate_UnivariateSpline, ('t', 'c', 'k'), ('k',), ('t', 'c', 'k'), splantider(n=n, device=self.device, tck=(self.t, self.c, self.k)), {}, ('x', 'y', 'w', 'xb', 'xe'))
 
     def get_knots(self):
-        """mojolearn.interpolate.spline_knots with what the object holds."""
-        return spline_knots(t=self.t, k=self.k, device=self.device)
+        """
+        The knots of a spline within its interval, the two ends once each, SciPy's UnivariateSpline.get_knots(): t
+        without the k knots at each end that only repeat it, with what the object holds.
+        """
+        return _spline_knots(t=self.t, k=self.k, device=self.device)
 
     def get_coeffs(self):
-        """mojolearn.interpolate.spline_coeffs with what the object holds."""
-        return spline_coeffs(t=self.t, c=self.c, k=self.k, device=self.device)
+        """
+        The coefficients that a spline's knots call for, SciPy's UnivariateSpline.get_coeffs(): c without the zeros
+        that FITPACK's functions put behind them, with what the object holds.
+        """
+        return _spline_coeffs(t=self.t, c=self.c, k=self.k, device=self.device)
 
     def get_residual(self):
-        """mojolearn.interpolate.spline_residual with what the object holds."""
-        return spline_residual(x=self.x, y=self.y, t=self.t, c=self.c, k=self.k, w=self.w, device=self.device)
+        """
+        How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's
+        UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device, with what the
+        object holds.
+        """
+        return _spline_residual(x=self.x, y=self.y, t=self.t, c=self.c, k=self.k, w=self.w, device=self.device)
 
     def set_smoothing_factor(self, s):
-        """mojolearn.interpolate.univariate_spline_fit with what the object holds, which the object is from then on."""
-        self._change(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), univariate_spline_fit(x=self.x, y=self.y, w=self.w, k=self.k, s=s, check_finite=self.check_finite, task=self.task, t=self.t, c=self.c, device=self.device, bbox=(self.xb, self.xe)), {})
+        """
+        The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t,
+        c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are
+        taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's,
+        with its rule for the knots, with what the object holds, which the object is from then on.
+        """
+        self._change(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), _univariate_spline_fit(x=self.x, y=self.y, w=self.w, k=self.k, s=s, check_finite=self.check_finite, task=self.task, t=self.t, c=self.c, device=self.device, bbox=(self.xb, self.xe)), {})
 
     def integral(self, a, b):
         """mojolearn.interpolate.splint with what the object holds."""
@@ -178902,7 +179360,7 @@ class interpolate_InterpolatedUnivariateSpline(interpolate_UnivariateSpline):
     """
 
     def __init__(self, x, y, w=None, bbox=(), k=_FD_F_interpolate_interpolated_univariate_spline_fit[2], ext=_FD_F_interpolate_splev[1], check_finite=_FD_F_interpolate_interpolated_univariate_spline_fit[3], *, device=_FD_F_interpolate_interpolated_univariate_spline_fit[4]):
-        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), interpolated_univariate_spline_fit(x=x, y=y, w=w, k=k, check_finite=check_finite, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'check_finite': check_finite, 'device': device, 'task': 1})
+        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), _interpolated_univariate_spline_fit(x=x, y=y, w=w, k=k, check_finite=check_finite, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'check_finite': check_finite, 'device': device, 'task': 1})
 
 
 class interpolate_LSQUnivariateSpline(interpolate_UnivariateSpline):
@@ -178912,7 +179370,7 @@ class interpolate_LSQUnivariateSpline(interpolate_UnivariateSpline):
     """
 
     def __init__(self, x, y, t, w=None, bbox=(), k=_FD_F_interpolate_lsq_univariate_spline_fit[2], ext=_FD_F_interpolate_splev[1], check_finite=_FD_F_interpolate_lsq_univariate_spline_fit[3], *, device=_FD_F_interpolate_lsq_univariate_spline_fit[4]):
-        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), lsq_univariate_spline_fit(x=x, y=y, t=t, w=w, k=k, check_finite=check_finite, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'check_finite': check_finite, 'device': device, 'task': -1})
+        self._hold(('t', 'c', 'k'), ('k',), ('t', 'c', 'k', 'residual'), _lsq_univariate_spline_fit(x=x, y=y, t=t, w=w, k=k, check_finite=check_finite, device=device, bbox=bbox), {'x': x, 'y': y, 'w': w, 'xb': _item(bbox, 0), 'xe': _item(bbox, 1), 'ext': ext, 'check_finite': check_finite, 'device': device, 'task': -1})
 
 
 class metrics_DistanceMetric(_FittedObject):
@@ -178930,12 +179388,22 @@ class metrics_DistanceMetric(_FittedObject):
         return pairwise_distances(X=X, Y=Y, metric=self.metric, p=self.p, w=self.w, V=self.V, VI=self.VI, device=self.device)
 
     def dist_to_rdist(self, dist):
-        """mojolearn.metrics.dist_to_rdist with what the object holds."""
-        return dist_to_rdist(dist=dist, metric=self.metric, p=self.p, device=self.device)
+        """
+        Distances as the metric's reduced distances, element by element (scikit-learn's
+        DistanceMetric.dist_to_rdist): the square for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th power
+        for 'minkowski', sin(d / 2)^2 for 'haversine', the distance itself for the others. float32, with what the
+        object holds.
+        """
+        return _dist_to_rdist(dist=dist, metric=self.metric, p=self.p, device=self.device)
 
     def rdist_to_dist(self, rdist):
-        """mojolearn.metrics.rdist_to_dist with what the object holds."""
-        return rdist_to_dist(rdist=rdist, metric=self.metric, p=self.p, device=self.device)
+        """
+        Reduced distances as the metric's distances, element by element (scikit-learn's
+        DistanceMetric.rdist_to_dist), the inverse of dist_to_rdist: the square root for 'euclidean', 'seuclidean'
+        and 'mahalanobis', the p-th root for 'minkowski', 2 asin(sqrt(r)) for 'haversine', the value itself for the
+        others. float32, with what the object holds.
+        """
+        return _rdist_to_dist(rdist=rdist, metric=self.metric, p=self.p, device=self.device)
 
     @classmethod
     def get_metric(cls, metric=_FD_F_metrics_pairwise_distances[0], *, p=_FD_F_metrics_pairwise_distances[3], w=None, V=None, VI=None, device=_FD_F_metrics_pairwise_distances[4]):
@@ -178958,23 +179426,36 @@ class optimize_BFGS(_FittedObject):
     _stands_with = ()
 
     def __init__(self, exception_strategy=_FD_F_optimize_bfgs_new[0], min_curvature=_FD_F_optimize_bfgs_new[1], init_scale=_FD_F_optimize_bfgs_new[2], *, device=_FD_F_optimize_bfgs_new[3]):
-        self._hold(('matrix', 'first', 'approx', 'strategy'), ('first', 'approx'), ('matrix', 'first', 'approx', 'strategy'), bfgs_new(exception_strategy=exception_strategy, min_curvature=min_curvature, init_scale=init_scale, device=device), {'exception_strategy': exception_strategy, 'min_curvature': min_curvature, 'init_scale': init_scale, 'device': device})
+        self._hold(('matrix', 'first', 'approx', 'strategy'), ('first', 'approx'), ('matrix', 'first', 'approx', 'strategy'), _bfgs_new(exception_strategy=exception_strategy, min_curvature=min_curvature, init_scale=init_scale, device=device), {'exception_strategy': exception_strategy, 'min_curvature': min_curvature, 'init_scale': init_scale, 'device': device})
 
     def initialize(self, n, approx_type):
-        """mojolearn.optimize.quasi_newton_start with what the object holds, which the object is from then on."""
-        self._change(('matrix', 'first', 'approx'), ('first', 'approx'), ('matrix', 'first', 'approx'), quasi_newton_start(n=n, approx_type=approx_type, device=self.device), {})
+        """
+        The state of a quasi-Newton approximation of n variables before its first update, what initialize(n,
+        approx_type) of SciPy's BFGS and SR1 makes: the identity, with what the object holds, which the object is
+        from then on.
+        """
+        self._change(('matrix', 'first', 'approx'), ('first', 'approx'), ('matrix', 'first', 'approx'), _quasi_newton_start(n=n, approx_type=approx_type, device=self.device), {})
 
     def update(self, delta_x, delta_grad):
-        """mojolearn.optimize.bfgs_update with what the object holds, which the object is from then on."""
-        self._change(('matrix', 'first', 'approx'), ('first', 'approx'), ('matrix', 'first', 'approx'), bfgs_update(matrix=self.matrix, delta_x=delta_x, delta_grad=delta_grad, exception_strategy=self.exception_strategy, min_curvature=self.min_curvature, init_scale=self.init_scale, first=self.first, approx=self.approx, device=self.device), {})
+        """
+        Update an approximation of a Hessian or of its inverse by Broyden, Fletcher, Goldfarb and Shanno's formula,
+        what update(delta_x, delta_grad) of SciPy's BFGS does. A step without curvature is left out, or damped with
+        exception_strategy='damp_update'. float64, with what the object holds, which the object is from then on.
+        """
+        self._change(('matrix', 'first', 'approx'), ('first', 'approx'), ('matrix', 'first', 'approx'), _bfgs_update(matrix=self.matrix, delta_x=delta_x, delta_grad=delta_grad, exception_strategy=self.exception_strategy, min_curvature=self.min_curvature, init_scale=self.init_scale, first=self.first, approx=self.approx, device=self.device), {})
 
     def dot(self, p):
-        """mojolearn.optimize.quasi_newton_dot with what the object holds."""
-        return quasi_newton_dot(matrix=self.matrix, p=p, device=self.device)
+        """
+        The product of a quasi-Newton approximation with a vector, dot(p) of SciPy's BFGS and SR1, with what the
+        object holds.
+        """
+        return _quasi_newton_dot(matrix=self.matrix, p=p, device=self.device)
 
     def get_matrix(self):
-        """mojolearn.optimize.quasi_newton_matrix with what the object holds."""
-        return quasi_newton_matrix(matrix=self.matrix, device=self.device)
+        """
+        A copy of a quasi-Newton approximation, get_matrix() of SciPy's BFGS and SR1, with what the object holds.
+        """
+        return _quasi_newton_matrix(matrix=self.matrix, device=self.device)
 
 
 class optimize_SR1(_FittedObject):
@@ -178986,23 +179467,36 @@ class optimize_SR1(_FittedObject):
     _stands_with = ()
 
     def __init__(self, min_denominator=_FD_F_optimize_sr1_new[0], init_scale=_FD_F_optimize_sr1_new[1], *, device=_FD_F_optimize_sr1_new[2]):
-        self._hold(('matrix', 'first', 'approx', 'strategy'), ('first', 'approx'), ('matrix', 'first', 'approx', 'strategy'), sr1_new(min_denominator=min_denominator, init_scale=init_scale, device=device), {'min_denominator': min_denominator, 'init_scale': init_scale, 'device': device})
+        self._hold(('matrix', 'first', 'approx', 'strategy'), ('first', 'approx'), ('matrix', 'first', 'approx', 'strategy'), _sr1_new(min_denominator=min_denominator, init_scale=init_scale, device=device), {'min_denominator': min_denominator, 'init_scale': init_scale, 'device': device})
 
     def initialize(self, n, approx_type):
-        """mojolearn.optimize.quasi_newton_start with what the object holds, which the object is from then on."""
-        self._change(('matrix', 'first', 'approx'), ('first', 'approx'), ('matrix', 'first', 'approx'), quasi_newton_start(n=n, approx_type=approx_type, device=self.device), {})
+        """
+        The state of a quasi-Newton approximation of n variables before its first update, what initialize(n,
+        approx_type) of SciPy's BFGS and SR1 makes: the identity, with what the object holds, which the object is
+        from then on.
+        """
+        self._change(('matrix', 'first', 'approx'), ('first', 'approx'), ('matrix', 'first', 'approx'), _quasi_newton_start(n=n, approx_type=approx_type, device=self.device), {})
 
     def update(self, delta_x, delta_grad):
-        """mojolearn.optimize.sr1_update with what the object holds, which the object is from then on."""
-        self._change(('matrix', 'first', 'approx'), ('first', 'approx'), ('matrix', 'first', 'approx'), sr1_update(matrix=self.matrix, delta_x=delta_x, delta_grad=delta_grad, min_denominator=self.min_denominator, init_scale=self.init_scale, first=self.first, approx=self.approx, device=self.device), {})
+        """
+        Update an approximation of a Hessian or of its inverse by the symmetric rank one formula, what
+        update(delta_x, delta_grad) of SciPy's SR1 does; a step whose denominator is too small is left out. float64,
+        with what the object holds, which the object is from then on.
+        """
+        self._change(('matrix', 'first', 'approx'), ('first', 'approx'), ('matrix', 'first', 'approx'), _sr1_update(matrix=self.matrix, delta_x=delta_x, delta_grad=delta_grad, min_denominator=self.min_denominator, init_scale=self.init_scale, first=self.first, approx=self.approx, device=self.device), {})
 
     def dot(self, p):
-        """mojolearn.optimize.quasi_newton_dot with what the object holds."""
-        return quasi_newton_dot(matrix=self.matrix, p=p, device=self.device)
+        """
+        The product of a quasi-Newton approximation with a vector, dot(p) of SciPy's BFGS and SR1, with what the
+        object holds.
+        """
+        return _quasi_newton_dot(matrix=self.matrix, p=p, device=self.device)
 
     def get_matrix(self):
-        """mojolearn.optimize.quasi_newton_matrix with what the object holds."""
-        return quasi_newton_matrix(matrix=self.matrix, device=self.device)
+        """
+        A copy of a quasi-Newton approximation, get_matrix() of SciPy's BFGS and SR1, with what the object holds.
+        """
+        return _quasi_newton_matrix(matrix=self.matrix, device=self.device)
 
 
 class optimize_LbfgsInvHessProduct(_FittedObject):
@@ -179015,24 +179509,43 @@ class optimize_LbfgsInvHessProduct(_FittedObject):
         self._hold((), (), (), (), {'sk': sk, 'yk': yk, 'device': device})
 
     def __call__(self, x):
-        """mojolearn.optimize.lbfgs_inverse_product with what the object holds."""
-        return lbfgs_inverse_product(sk=self.sk, yk=self.yk, x=x, device=self.device)
+        """
+        The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the
+        pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64, with what the
+        object holds.
+        """
+        return _lbfgs_inverse_product(sk=self.sk, yk=self.yk, x=x, device=self.device)
 
     def matvec(self, x):
-        """mojolearn.optimize.lbfgs_inverse_product with what the object holds."""
-        return lbfgs_inverse_product(sk=self.sk, yk=self.yk, x=x, device=self.device)
+        """
+        The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the
+        pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64, with what the
+        object holds.
+        """
+        return _lbfgs_inverse_product(sk=self.sk, yk=self.yk, x=x, device=self.device)
 
     def matmat(self, X):
-        """mojolearn.optimize.lbfgs_inverse_product with what the object holds."""
-        return lbfgs_inverse_product(sk=self.sk, yk=self.yk, x=X, device=self.device)
+        """
+        The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the
+        pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64, with what the
+        object holds.
+        """
+        return _lbfgs_inverse_product(sk=self.sk, yk=self.yk, x=X, device=self.device)
 
     def dot(self, x):
-        """mojolearn.optimize.lbfgs_inverse_product with what the object holds."""
-        return lbfgs_inverse_product(sk=self.sk, yk=self.yk, x=x, device=self.device)
+        """
+        The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the
+        pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64, with what the
+        object holds.
+        """
+        return _lbfgs_inverse_product(sk=self.sk, yk=self.yk, x=x, device=self.device)
 
     def todense(self):
-        """mojolearn.optimize.lbfgs_inverse_dense with what the object holds."""
-        return lbfgs_inverse_dense(sk=self.sk, yk=self.yk, device=self.device)
+        """
+        L-BFGS's approximate inverse Hessian as a dense matrix, SciPy's LbfgsInvHessProduct(sk, yk).todense(), with
+        what the object holds.
+        """
+        return _lbfgs_inverse_dense(sk=self.sk, yk=self.yk, device=self.device)
 
 
 class signal_CZT(_FittedObject):
@@ -179045,12 +179558,19 @@ class signal_CZT(_FittedObject):
         self._hold((), (), (), (), {'n': n, 'm': m, 'w': w, 'a': a, 'device': device})
 
     def __call__(self, x, axis=_FD_F_signal_czt_apply[1]):
-        """mojolearn.signal.czt_apply with what the object holds."""
-        return czt_apply(x=x, n=self.n, m=self.m, w=self.w, a=self.a, axis=axis, device=self.device)
+        """
+        czt of signals of a stated length n, what SciPy's CZT(n, m, w, a)(x, axis=axis) computes. Raises ValueError
+        for a signal of another length. complex64, the same bits on every device, with what the object holds.
+        """
+        return _czt_apply(x=x, n=self.n, m=self.m, w=self.w, a=self.a, axis=axis, device=self.device)
 
     def points(self):
-        """mojolearn.signal.czt_apply_points with what the object holds."""
-        return czt_apply_points(n=self.n, m=self.m, w=self.w, a=self.a, device=self.device)
+        """
+        The points of the plane at which CZT(n, m, w, a)(x) samples, the points() of SciPy's CZT(n, m, w, a):
+        czt_points(m, w, a) with m = n when it is None. complex128, the same on every machine, with what the object
+        holds.
+        """
+        return _czt_apply_points(n=self.n, m=self.m, w=self.w, a=self.a, device=self.device)
 
 
 class signal_ShortTimeFFT(_FittedObject):
@@ -179062,73 +179582,131 @@ class signal_ShortTimeFFT(_FittedObject):
     """
 
     def __init__(self, win, hop, fs, *, fft_mode=_FD_F_signal_short_time_fft[0], mfft=_FD_F_signal_short_time_fft[1], dual_win=None, scale_to=_FD_F_signal_short_time_fft[2], phase_shift=_FD_F_signal_short_time_fft[3], device=_FD_F_signal_short_time_fft[4]):
-        self._hold(('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), (), ('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), short_time_fft(win=win, hop=hop, fs=fs, fft_mode=fft_mode, mfft=mfft, dual_win=dual_win, scale_to=scale_to, phase_shift=phase_shift, device=device), {'device': device})
+        self._hold(('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), (), ('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), _short_time_fft(win=win, hop=hop, fs=fs, fft_mode=fft_mode, mfft=mfft, dual_win=dual_win, scale_to=scale_to, phase_shift=phase_shift, device=device), {'device': device})
 
     def stft(self, x, p0=_FD_F_signal_short_time_stft[1], p1=_FD_F_signal_short_time_stft[2], k_offset=_FD_F_signal_short_time_stft[3], padding=_FD_F_signal_short_time_stft[4], axis=_FD_F_signal_short_time_stft[5]):
-        """mojolearn.signal.short_time_stft with what the object holds."""
-        return short_time_stft(x=x, p0=p0, p1=p1, k_offset=k_offset, padding=padding, axis=axis, win=self.win, settings=self.settings, device=self.device)
+        """
+        The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k -
+        p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend.
+        complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a
+        complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices
+        last, with what the object holds.
+        """
+        return _short_time_stft(x=x, p0=p0, p1=p1, k_offset=k_offset, padding=padding, axis=axis, win=self.win, settings=self.settings, device=self.device)
 
     def stft_detrend(self, x, detr=_FD_F_signal_short_time_stft[0], p0=_FD_F_signal_short_time_stft[1], p1=_FD_F_signal_short_time_stft[2], k_offset=_FD_F_signal_short_time_stft[3], padding=_FD_F_signal_short_time_stft[4], axis=_FD_F_signal_short_time_stft[5]):
-        """mojolearn.signal.short_time_stft with what the object holds."""
-        return short_time_stft(x=x, detr=detr, p0=p0, p1=p1, k_offset=k_offset, padding=padding, axis=axis, win=self.win, settings=self.settings, device=self.device)
+        """
+        The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k -
+        p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend.
+        complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a
+        complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices
+        last, with what the object holds.
+        """
+        return _short_time_stft(x=x, detr=detr, p0=p0, p1=p1, k_offset=k_offset, padding=padding, axis=axis, win=self.win, settings=self.settings, device=self.device)
 
     def spectrogram(self, x, y=None, detr=_FD_F_signal_short_time_spectrogram[0], p0=_FD_F_signal_short_time_spectrogram[1], p1=_FD_F_signal_short_time_spectrogram[2], k_offset=_FD_F_signal_short_time_spectrogram[3], padding=_FD_F_signal_short_time_spectrogram[4], axis=_FD_F_signal_short_time_spectrogram[5]):
-        """mojolearn.signal.short_time_spectrogram with what the object holds."""
-        return short_time_spectrogram(x=x, y=y, detr=detr, p0=p0, p1=p1, k_offset=k_offset, padding=padding, axis=axis, win=self.win, settings=self.settings, device=self.device)
+        """
+        The squared magnitude of stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's
+        ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128
+        input, else in float32, the arithmetic float32 either way, with what the object holds.
+        """
+        return _short_time_spectrogram(x=x, y=y, detr=detr, p0=p0, p1=p1, k_offset=k_offset, padding=padding, axis=axis, win=self.win, settings=self.settings, device=self.device)
 
     def istft(self, S, k0=_FD_F_signal_short_time_istft[0], k1=_FD_F_signal_short_time_istft[1], f_axis=_FD_F_signal_short_time_istft[2], t_axis=_FD_F_signal_short_time_istft[3]):
-        """mojolearn.signal.short_time_istft with what the object holds."""
-        return short_time_istft(S=S, k0=k0, k1=k1, f_axis=f_axis, t_axis=t_axis, win=self.win, dual_win=self.dual_win, settings=self.settings, device=self.device)
+        """
+        The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for
+        the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32
+        either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a
+        sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and
+        where that lies before the first slice of S it adds slices from the end of S, with what the object holds.
+        """
+        return _short_time_istft(S=S, k0=k0, k1=k1, f_axis=f_axis, t_axis=t_axis, win=self.win, dual_win=self.dual_win, settings=self.settings, device=self.device)
 
     def p_max(self, n):
-        """mojolearn.signal.stft_p_max with what the object holds."""
-        return stft_p_max(n=n, win=self.win, settings=self.settings, device=self.device)
+        """
+        The slice after the last one that touches a signal of n samples, SciPy's p_max(n), with what the object
+        holds.
+        """
+        return _stft_p_max(n=n, win=self.win, settings=self.settings, device=self.device)
 
     def k_max(self, n):
-        """mojolearn.signal.stft_k_max with what the object holds."""
-        return stft_k_max(n=n, win=self.win, settings=self.settings, device=self.device)
+        """
+        The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n), with what the
+        object holds.
+        """
+        return _stft_k_max(n=n, win=self.win, settings=self.settings, device=self.device)
 
     def p_num(self, n):
-        """mojolearn.signal.stft_p_num with what the object holds."""
-        return stft_p_num(n=n, win=self.win, settings=self.settings, device=self.device)
+        """
+        The number of slices of a signal of n samples, SciPy's p_num(n), with what the object holds.
+        """
+        return _stft_p_num(n=n, win=self.win, settings=self.settings, device=self.device)
 
     def upper_border_begin(self, n):
-        """mojolearn.signal.stft_upper_border_begin with what the object holds."""
-        return stft_upper_border_begin(n=n, win=self.win, settings=self.settings, device=self.device)
+        """
+        The first sample and the first slice that the padding after a signal of n samples touches, SciPy's
+        upper_border_begin(n), with what the object holds.
+        """
+        return _stft_upper_border_begin(n=n, win=self.win, settings=self.settings, device=self.device)
 
     def p_range(self, n, p0=_FD_F_signal_stft_p_range[0], p1=_FD_F_signal_stft_p_range[1]):
-        """mojolearn.signal.stft_p_range with what the object holds."""
-        return stft_p_range(n=n, p0=p0, p1=p1, win=self.win, settings=self.settings, device=self.device)
+        """
+        The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1),
+        with what the object holds.
+        """
+        return _stft_p_range(n=n, p0=p0, p1=p1, win=self.win, settings=self.settings, device=self.device)
 
     def t(self, n, p0=_FD_F_signal_stft_t[0], p1=_FD_F_signal_stft_t[1], k_offset=_FD_F_signal_stft_t[2]):
-        """mojolearn.signal.stft_t with what the object holds."""
-        return stft_t(n=n, p0=p0, p1=p1, k_offset=k_offset, win=self.win, settings=self.settings, device=self.device)
+        """
+        The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset), with what the object
+        holds.
+        """
+        return _stft_t(n=n, p0=p0, p1=p1, k_offset=k_offset, win=self.win, settings=self.settings, device=self.device)
 
     def nearest_k_p(self, k, left=_FD_F_signal_stft_nearest_k_p[0]):
-        """mojolearn.signal.stft_nearest_k_p with what the object holds."""
-        return stft_nearest_k_p(k=k, left=left, settings=self.settings, device=self.device)
+        """
+        The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left), with what the object
+        holds.
+        """
+        return _stft_nearest_k_p(k=k, left=left, settings=self.settings, device=self.device)
 
     def extent(self, n, axes_seq=_FD_F_signal_stft_extent[0], center_bins=_FD_F_signal_stft_extent[1]):
-        """mojolearn.signal.stft_extent with what the object holds."""
-        return stft_extent(n=n, axes_seq=axes_seq, center_bins=center_bins, win=self.win, settings=self.settings, device=self.device)
+        """
+        The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it,
+        SciPy's extent(n, axes_seq, center_bins), with what the object holds.
+        """
+        return _stft_extent(n=n, axes_seq=axes_seq, center_bins=center_bins, win=self.win, settings=self.settings, device=self.device)
 
     def scale_to(self, scaling):
-        """mojolearn.signal.stft_scaled with what the object holds, which the object is from then on."""
-        self._change(('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), (), ('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), stft_scaled(scaling=scaling, win=self.win, dual_win=self.dual_win, settings=self.settings, device=self.device), {})
+        """
+        The transform with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's
+        scale_to, with what the object holds, which the object is from then on.
+        """
+        self._change(('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), (), ('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), _stft_scaled(scaling=scaling, win=self.win, dual_win=self.dual_win, settings=self.settings, device=self.device), {})
 
     @staticmethod
     def from_dual(dual_win, hop, fs, fft_mode=_FD_F_signal_stft_from_dual[0], mfft=_FD_F_signal_stft_from_dual[1], scale_to=_FD_F_signal_stft_from_dual[2], phase_shift=_FD_F_signal_stft_from_dual[3], *, device=None):
-        """mojolearn.signal.stft_from_dual: a ShortTimeFFT."""
+        """
+        What a ShortTimeFFT holds for the window whose canonical dual window is dual_win, SciPy's
+        ShortTimeFFT.from_dual: a ShortTimeFFT.
+        """
         return signal_stft_from_dual(dual_win=dual_win, hop=hop, fs=fs, fft_mode=fft_mode, mfft=mfft, scale_to=scale_to, phase_shift=phase_shift, device=device)._as(None, None)
 
     @staticmethod
     def from_window(win_param, fs, nperseg, noverlap, symmetric_win=_FD_F_signal_stft_from_window[0], fft_mode=_FD_F_signal_stft_from_window[1], mfft=_FD_F_signal_stft_from_window[2], scale_to=_FD_F_signal_stft_from_window[3], phase_shift=_FD_F_signal_stft_from_window[4], *, device=None):
-        """mojolearn.signal.stft_from_window: a ShortTimeFFT."""
+        """
+        What a ShortTimeFFT holds for a window by its name, of nperseg samples, noverlap of them shared by
+        neighbours, SciPy's ShortTimeFFT.from_window: a ShortTimeFFT.
+        """
         return signal_stft_from_window(win_param=win_param, fs=fs, nperseg=nperseg, noverlap=noverlap, symmetric_win=symmetric_win, fft_mode=fft_mode, mfft=mfft, scale_to=scale_to, phase_shift=phase_shift, device=device)._as(None, None)
 
     @staticmethod
     def from_win_equals_dual(desired_win, hop, fs, fft_mode=_FD_F_signal_stft_from_win_equals_dual[0], mfft=_FD_F_signal_stft_from_win_equals_dual[1], scale_to=_FD_F_signal_stft_from_win_equals_dual[2], phase_shift=_FD_F_signal_stft_from_win_equals_dual[3], *, device=None):
-        """mojolearn.signal.stft_from_win_equals_dual: a ShortTimeFFT."""
+        """
+        What a ShortTimeFFT holds for the window closest to desired_win that is its own dual window, SciPy's
+        ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy: a
+        ShortTimeFFT.
+        """
         return signal_stft_from_win_equals_dual(desired_win=desired_win, hop=hop, fs=fs, fft_mode=fft_mode, mfft=mfft, scale_to=scale_to, phase_shift=phase_shift, device=device)._as(None, None)
 
 
@@ -179143,80 +179721,139 @@ class signal_StateSpace(_FittedObject):
         self._hold(('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), abcd_normalize(A=A, B=B, C=C, D=D, device=device), {'dt': dt, 'device': device})
 
     def output(self, U=None, T=_FD_F_signal_system_output[0], X0=_FD_F_signal_system_output[1]):
-        """mojolearn.signal.system_output with what the object holds."""
-        return system_output(U=U, T=T, X0=X0, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device)
+        """
+        The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a
+        continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C,
+        D) by name, with what the object holds.
+        """
+        return _system_output(U=U, T=T, X0=X0, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device)
 
     def impulse(self, X0=_FD_F_signal_system_impulse[0], T=_FD_F_signal_system_impulse[1], N=_FD_F_signal_system_impulse[2]):
-        """mojolearn.signal.system_impulse with what the object holds."""
-        return system_impulse(X0=X0, T=T, N=N, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device)
+        """
+        The impulse response of a system given by name, what the impulse() of SciPy's system classes answers:
+        impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)), with
+        what the object holds.
+        """
+        return _system_impulse(X0=X0, T=T, N=N, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device)
 
     def step(self, X0=_FD_F_signal_system_step[0], T=_FD_F_signal_system_step[1], N=_FD_F_signal_system_step[2]):
-        """mojolearn.signal.system_step with what the object holds."""
-        return system_step(X0=X0, T=T, N=N, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device)
+        """
+        The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a
+        continuous system and dstep's for one with a dt, with what the object holds.
+        """
+        return _system_step(X0=X0, T=T, N=N, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device)
 
     def freqresp(self, w=_FD_F_signal_system_freqresp[0], n=_FD_F_signal_system_freqresp[1], whole=_FD_F_signal_system_freqresp[2]):
-        """mojolearn.signal.system_freqresp with what the object holds."""
-        return system_freqresp(w=w, n=n, whole=whole, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device)
+        """
+        The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers:
+        freqresp's for a continuous system and dfreqresp's for one with a dt, with what the object holds.
+        """
+        return _system_freqresp(w=w, n=n, whole=whole, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device)
 
     def bode(self, w=_FD_F_signal_system_bode[0], n=_FD_F_signal_system_bode[1]):
-        """mojolearn.signal.system_bode with what the object holds."""
-        return system_bode(w=w, n=n, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device)
+        """
+        The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's
+        system classes answers: bode's for a continuous system and dbode's for one with a dt, with what the object
+        holds.
+        """
+        return _system_bode(w=w, n=n, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device)
 
     def to_tf(self, input=_FD_F_signal_system_to_tf[0]):
-        """mojolearn.signal.system_to_tf with what the object holds: another TransferFunction."""
-        return self._like(signal_TransferFunction, ('num', 'den'), (), ('num', 'den'), system_to_tf(input=input, A=self.A, B=self.B, C=self.C, D=self.D, device=self.device), {})
+        """
+        A system given by name as a transfer function, to_tf() of SciPy's system classes, with what the object
+        holds: another TransferFunction.
+        """
+        return self._like(signal_TransferFunction, ('num', 'den'), (), ('num', 'den'), _system_to_tf(input=input, A=self.A, B=self.B, C=self.C, D=self.D, device=self.device), {})
 
     def to_zpk(self, input=_FD_F_signal_system_to_zpk[0]):
-        """mojolearn.signal.system_to_zpk with what the object holds: another ZerosPolesGain."""
-        return self._like(signal_ZerosPolesGain, ('zeros', 'poles', 'gain'), (), ('zeros', 'poles', 'gain'), system_to_zpk(input=input, A=self.A, B=self.B, C=self.C, D=self.D, device=self.device), {})
+        """
+        A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes, with what
+        the object holds: another ZerosPolesGain.
+        """
+        return self._like(signal_ZerosPolesGain, ('zeros', 'poles', 'gain'), (), ('zeros', 'poles', 'gain'), _system_to_zpk(input=input, A=self.A, B=self.B, C=self.C, D=self.D, device=self.device), {})
 
     def to_ss(self):
-        """mojolearn.signal.system_to_ss with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_to_ss(A=self.A, B=self.B, C=self.C, D=self.D, device=self.device), {})
+        """
+        A system given by name as state-space matrices, to_ss() of SciPy's system classes, with what the object
+        holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_to_ss(A=self.A, B=self.B, C=self.C, D=self.D, device=self.device), {})
 
     def to_discrete(self, dt, method=_FD_F_signal_system_ss_to_discrete[0], alpha=_FD_F_signal_system_ss_to_discrete[1]):
-        """mojolearn.signal.system_ss_to_discrete with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D', 'dt'), (), ('A', 'B', 'C', 'D', 'dt'), system_ss_to_discrete(new_dt=dt, method=method, alpha=alpha, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        A continuous state-space system as a discrete one, StateSpace's to_discrete(dt, method, alpha):
+        cont2discrete's answer, with what the object holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D', 'dt'), (), ('A', 'B', 'C', 'D', 'dt'), _system_ss_to_discrete(new_dt=dt, method=method, alpha=alpha, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def series(self, other_A, other_B, other_C, other_D, other_dt=None):
-        """mojolearn.signal.system_series with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_series(other_A=other_A, other_B=other_B, other_C=other_C, other_D=other_D, other_dt=other_dt, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        Two state-space systems one after the other, first the other and then this one, SciPy's product of two
+        StateSpace: the transfer functions multiply, with what the object holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_series(other_A=other_A, other_B=other_B, other_C=other_C, other_D=other_D, other_dt=other_dt, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def parallel(self, other_A, other_B, other_C, other_D, other_dt=None):
-        """mojolearn.signal.system_parallel with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_parallel(other_A=other_A, other_B=other_B, other_C=other_C, other_D=other_D, other_dt=other_dt, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        Two state-space systems of the same input side by side, their outputs added, SciPy's sum of two StateSpace:
+        the transfer functions add, with what the object holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_parallel(other_A=other_A, other_B=other_B, other_C=other_C, other_D=other_D, other_dt=other_dt, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def difference(self, other_A, other_B, other_C, other_D, other_dt=None):
-        """mojolearn.signal.system_difference with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_difference(other_A=other_A, other_B=other_B, other_C=other_C, other_D=other_D, other_dt=other_dt, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        Two state-space systems of the same input side by side, the other's output taken away, SciPy's difference of
+        two StateSpace, with what the object holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_difference(other_A=other_A, other_B=other_B, other_C=other_C, other_D=other_D, other_dt=other_dt, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def scaled(self, K):
-        """mojolearn.signal.system_scaled with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_scaled(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r),
+        with what the object holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_scaled(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def scaled_output(self, K):
-        """mojolearn.signal.system_scaled_output with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_scaled_output(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        A state-space system with its output scaled, SciPy's K * sys: K C and K D, K a number or a matrix (r, q),
+        with what the object holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_scaled_output(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def divided(self, K):
-        """mojolearn.signal.system_divided with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_divided(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        A state-space system over a number, SciPy's sys / k: its input scaled by 1 / k, with what the object holds:
+        another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_divided(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def offset(self, K):
-        """mojolearn.signal.system_offset with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_offset(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        A state-space system and a gain side by side, SciPy's sys + K: D + K, K of D's shape (a number for one input
+        and one output), with what the object holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_offset(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def offset_less(self, K):
-        """mojolearn.signal.system_offset_less with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_offset_less(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        A state-space system less a gain, SciPy's sys - K: D - K, with what the object holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_offset_less(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def offset_from(self, K):
-        """mojolearn.signal.system_offset_from with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_offset_from(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        A gain less a state-space system, SciPy's K - sys: -C and K - D, with what the object holds: another
+        StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_offset_from(K=K, A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def negated(self):
-        """mojolearn.signal.system_negated with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_negated(A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
+        """
+        A state-space system with its output's sign changed, SciPy's -sys: -C and -D, with what the object holds:
+        another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_negated(A=self.A, B=self.B, C=self.C, D=self.D, dt=self.dt, device=self.device), {})
 
     def __mul__(self, other):
         return self._operate(other, 'series', 'scaled', {'A': 'other_A', 'B': 'other_B', 'C': 'other_C', 'D': 'other_D', 'dt': 'other_dt'})
@@ -179255,12 +179892,20 @@ class signal_ZoomFFT(_FittedObject):
         self._hold((), (), (), (), {'n': n, 'fn': fn, 'm': m, 'fs': fs, 'endpoint': endpoint, 'device': device})
 
     def __call__(self, x, axis=_FD_F_signal_zoom_fft_apply[3]):
-        """mojolearn.signal.zoom_fft_apply with what the object holds."""
-        return zoom_fft_apply(x=x, n=self.n, fn=self.fn, m=self.m, fs=self.fs, endpoint=self.endpoint, axis=axis, device=self.device)
+        """
+        zoom_fft of signals of a stated length n, what SciPy's ZoomFFT(n, fn, m, fs=, endpoint=)(x, axis=axis)
+        computes. Raises ValueError for a signal of another length. complex64, the same bits on every device, with
+        what the object holds.
+        """
+        return _zoom_fft_apply(x=x, n=self.n, fn=self.fn, m=self.m, fs=self.fs, endpoint=self.endpoint, axis=axis, device=self.device)
 
     def points(self):
-        """mojolearn.signal.zoom_fft_apply_points with what the object holds."""
-        return zoom_fft_apply_points(n=self.n, fn=self.fn, m=self.m, fs=self.fs, endpoint=self.endpoint, device=self.device)
+        """
+        The points of the unit circle at which ZoomFFT(n, fn, m, fs=, endpoint=)(x) samples, the points() of SciPy's
+        ZoomFFT: exp(2j pi f / fs) at its m frequencies f. complex128, the same on every machine, with what the
+        object holds.
+        """
+        return _zoom_fft_apply_points(n=self.n, fn=self.fn, m=self.m, fs=self.fs, endpoint=self.endpoint, device=self.device)
 
 
 def signal_stft_from_dual(dual_win, hop, fs, *, fft_mode=_FD_F_signal_stft_from_dual[0], mfft=_FD_F_signal_stft_from_dual[1], scale_to=_FD_F_signal_stft_from_dual[2], phase_shift=_FD_F_signal_stft_from_dual[3], device=_FD_F_signal_stft_from_dual[4]):
@@ -179269,7 +179914,7 @@ def signal_stft_from_dual(dual_win, hop, fs, *, fft_mode=_FD_F_signal_stft_from_
     outputs the function answers: win, dual_win, settings, hop, fs, mfft, T, delta_t, delta_f, f, f_pts, m_num,
     m_num_mid, k_min, p_min, lower_border_end, fac_magnitude, fac_psd, onesided_fft, invertible.
     """
-    return signal_ShortTimeFFT._made(('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), (), ('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), stft_from_dual(dual_win=dual_win, hop=hop, fs=fs, fft_mode=fft_mode, mfft=mfft, scale_to=scale_to, phase_shift=phase_shift, device=device), {'device': device})
+    return signal_ShortTimeFFT._made(('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), (), ('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), _stft_from_dual(dual_win=dual_win, hop=hop, fs=fs, fft_mode=fft_mode, mfft=mfft, scale_to=scale_to, phase_shift=phase_shift, device=device), {'device': device})
 
 
 class signal_TransferFunction(_FittedObject):
@@ -179279,43 +179924,73 @@ class signal_TransferFunction(_FittedObject):
     """
 
     def __init__(self, num, den, *, dt=None, device=_FD_F_signal_system_tf[0]):
-        self._hold(('num', 'den'), (), ('num', 'den'), system_tf(num=num, den=den, dt=dt, device=device), {'dt': dt, 'device': device})
+        self._hold(('num', 'den'), (), ('num', 'den'), _system_tf(num=num, den=den, dt=dt, device=device), {'dt': dt, 'device': device})
 
     def output(self, U=None, T=_FD_F_signal_system_output[0], X0=_FD_F_signal_system_output[1]):
-        """mojolearn.signal.system_output with what the object holds."""
-        return system_output(U=U, T=T, X0=X0, num=self.num, den=self.den, dt=self.dt, device=self.device)
+        """
+        The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a
+        continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C,
+        D) by name, with what the object holds.
+        """
+        return _system_output(U=U, T=T, X0=X0, num=self.num, den=self.den, dt=self.dt, device=self.device)
 
     def impulse(self, X0=_FD_F_signal_system_impulse[0], T=_FD_F_signal_system_impulse[1], N=_FD_F_signal_system_impulse[2]):
-        """mojolearn.signal.system_impulse with what the object holds."""
-        return system_impulse(X0=X0, T=T, N=N, num=self.num, den=self.den, dt=self.dt, device=self.device)
+        """
+        The impulse response of a system given by name, what the impulse() of SciPy's system classes answers:
+        impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)), with
+        what the object holds.
+        """
+        return _system_impulse(X0=X0, T=T, N=N, num=self.num, den=self.den, dt=self.dt, device=self.device)
 
     def step(self, X0=_FD_F_signal_system_step[0], T=_FD_F_signal_system_step[1], N=_FD_F_signal_system_step[2]):
-        """mojolearn.signal.system_step with what the object holds."""
-        return system_step(X0=X0, T=T, N=N, num=self.num, den=self.den, dt=self.dt, device=self.device)
+        """
+        The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a
+        continuous system and dstep's for one with a dt, with what the object holds.
+        """
+        return _system_step(X0=X0, T=T, N=N, num=self.num, den=self.den, dt=self.dt, device=self.device)
 
     def freqresp(self, w=_FD_F_signal_system_freqresp[0], n=_FD_F_signal_system_freqresp[1], whole=_FD_F_signal_system_freqresp[2]):
-        """mojolearn.signal.system_freqresp with what the object holds."""
-        return system_freqresp(w=w, n=n, whole=whole, num=self.num, den=self.den, dt=self.dt, device=self.device)
+        """
+        The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers:
+        freqresp's for a continuous system and dfreqresp's for one with a dt, with what the object holds.
+        """
+        return _system_freqresp(w=w, n=n, whole=whole, num=self.num, den=self.den, dt=self.dt, device=self.device)
 
     def bode(self, w=_FD_F_signal_system_bode[0], n=_FD_F_signal_system_bode[1]):
-        """mojolearn.signal.system_bode with what the object holds."""
-        return system_bode(w=w, n=n, num=self.num, den=self.den, dt=self.dt, device=self.device)
+        """
+        The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's
+        system classes answers: bode's for a continuous system and dbode's for one with a dt, with what the object
+        holds.
+        """
+        return _system_bode(w=w, n=n, num=self.num, den=self.den, dt=self.dt, device=self.device)
 
     def to_tf(self):
-        """mojolearn.signal.system_to_tf with what the object holds: another TransferFunction."""
-        return self._like(signal_TransferFunction, ('num', 'den'), (), ('num', 'den'), system_to_tf(num=self.num, den=self.den, device=self.device), {})
+        """
+        A system given by name as a transfer function, to_tf() of SciPy's system classes, with what the object
+        holds: another TransferFunction.
+        """
+        return self._like(signal_TransferFunction, ('num', 'den'), (), ('num', 'den'), _system_to_tf(num=self.num, den=self.den, device=self.device), {})
 
     def to_zpk(self):
-        """mojolearn.signal.system_to_zpk with what the object holds: another ZerosPolesGain."""
-        return self._like(signal_ZerosPolesGain, ('zeros', 'poles', 'gain'), (), ('zeros', 'poles', 'gain'), system_to_zpk(num=self.num, den=self.den, device=self.device), {})
+        """
+        A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes, with what
+        the object holds: another ZerosPolesGain.
+        """
+        return self._like(signal_ZerosPolesGain, ('zeros', 'poles', 'gain'), (), ('zeros', 'poles', 'gain'), _system_to_zpk(num=self.num, den=self.den, device=self.device), {})
 
     def to_ss(self):
-        """mojolearn.signal.system_to_ss with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_to_ss(num=self.num, den=self.den, device=self.device), {})
+        """
+        A system given by name as state-space matrices, to_ss() of SciPy's system classes, with what the object
+        holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_to_ss(num=self.num, den=self.den, device=self.device), {})
 
     def to_discrete(self, dt, method=_FD_F_signal_system_tf_to_discrete[0], alpha=_FD_F_signal_system_tf_to_discrete[1]):
-        """mojolearn.signal.system_tf_to_discrete with what the object holds: another TransferFunction."""
-        return self._like(signal_TransferFunction, ('num', 'den', 'dt'), (), ('num', 'den', 'dt'), system_tf_to_discrete(new_dt=dt, method=method, alpha=alpha, num=self.num, den=self.den, dt=self.dt, device=self.device), {})
+        """
+        A continuous transfer function as a discrete one, TransferFunction's to_discrete(dt, method, alpha):
+        cont2discrete's answer, one numerator a vector, with what the object holds: another TransferFunction.
+        """
+        return self._like(signal_TransferFunction, ('num', 'den', 'dt'), (), ('num', 'den', 'dt'), _system_tf_to_discrete(new_dt=dt, method=method, alpha=alpha, num=self.num, den=self.den, dt=self.dt, device=self.device), {})
 
 
 def signal_stft_from_window(win_param, fs, nperseg, noverlap, *, symmetric_win=_FD_F_signal_stft_from_window[0], fft_mode=_FD_F_signal_stft_from_window[1], mfft=_FD_F_signal_stft_from_window[2], scale_to=_FD_F_signal_stft_from_window[3], phase_shift=_FD_F_signal_stft_from_window[4], device=_FD_F_signal_stft_from_window[5]):
@@ -179324,7 +179999,7 @@ def signal_stft_from_window(win_param, fs, nperseg, noverlap, *, symmetric_win=_
     function answers: win, dual_win, settings, hop, fs, mfft, T, delta_t, delta_f, f, f_pts, m_num, m_num_mid,
     k_min, p_min, lower_border_end, fac_magnitude, fac_psd, onesided_fft, invertible.
     """
-    return signal_ShortTimeFFT._made(('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), (), ('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), stft_from_window(win_param=win_param, fs=fs, nperseg=nperseg, noverlap=noverlap, symmetric_win=symmetric_win, fft_mode=fft_mode, mfft=mfft, scale_to=scale_to, phase_shift=phase_shift, device=device), {'device': device})
+    return signal_ShortTimeFFT._made(('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), (), ('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), _stft_from_window(win_param=win_param, fs=fs, nperseg=nperseg, noverlap=noverlap, symmetric_win=symmetric_win, fft_mode=fft_mode, mfft=mfft, scale_to=scale_to, phase_shift=phase_shift, device=device), {'device': device})
 
 
 class signal_ZerosPolesGain(_FittedObject):
@@ -179337,40 +180012,70 @@ class signal_ZerosPolesGain(_FittedObject):
         self._hold((), (), (), (), {'zeros': zeros, 'poles': poles, 'gain': gain, 'dt': dt, 'device': device})
 
     def output(self, U=None, T=_FD_F_signal_system_output[0], X0=_FD_F_signal_system_output[1]):
-        """mojolearn.signal.system_output with what the object holds."""
-        return system_output(U=U, T=T, X0=X0, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device)
+        """
+        The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a
+        continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C,
+        D) by name, with what the object holds.
+        """
+        return _system_output(U=U, T=T, X0=X0, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device)
 
     def impulse(self, X0=_FD_F_signal_system_impulse[0], T=_FD_F_signal_system_impulse[1], N=_FD_F_signal_system_impulse[2]):
-        """mojolearn.signal.system_impulse with what the object holds."""
-        return system_impulse(X0=X0, T=T, N=N, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device)
+        """
+        The impulse response of a system given by name, what the impulse() of SciPy's system classes answers:
+        impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)), with
+        what the object holds.
+        """
+        return _system_impulse(X0=X0, T=T, N=N, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device)
 
     def step(self, X0=_FD_F_signal_system_step[0], T=_FD_F_signal_system_step[1], N=_FD_F_signal_system_step[2]):
-        """mojolearn.signal.system_step with what the object holds."""
-        return system_step(X0=X0, T=T, N=N, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device)
+        """
+        The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a
+        continuous system and dstep's for one with a dt, with what the object holds.
+        """
+        return _system_step(X0=X0, T=T, N=N, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device)
 
     def freqresp(self, w=_FD_F_signal_system_freqresp[0], n=_FD_F_signal_system_freqresp[1], whole=_FD_F_signal_system_freqresp[2]):
-        """mojolearn.signal.system_freqresp with what the object holds."""
-        return system_freqresp(w=w, n=n, whole=whole, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device)
+        """
+        The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers:
+        freqresp's for a continuous system and dfreqresp's for one with a dt, with what the object holds.
+        """
+        return _system_freqresp(w=w, n=n, whole=whole, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device)
 
     def bode(self, w=_FD_F_signal_system_bode[0], n=_FD_F_signal_system_bode[1]):
-        """mojolearn.signal.system_bode with what the object holds."""
-        return system_bode(w=w, n=n, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device)
+        """
+        The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's
+        system classes answers: bode's for a continuous system and dbode's for one with a dt, with what the object
+        holds.
+        """
+        return _system_bode(w=w, n=n, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device)
 
     def to_tf(self):
-        """mojolearn.signal.system_to_tf with what the object holds: another TransferFunction."""
-        return self._like(signal_TransferFunction, ('num', 'den'), (), ('num', 'den'), system_to_tf(zeros=self.zeros, poles=self.poles, gain=self.gain, device=self.device), {})
+        """
+        A system given by name as a transfer function, to_tf() of SciPy's system classes, with what the object
+        holds: another TransferFunction.
+        """
+        return self._like(signal_TransferFunction, ('num', 'den'), (), ('num', 'den'), _system_to_tf(zeros=self.zeros, poles=self.poles, gain=self.gain, device=self.device), {})
 
     def to_zpk(self):
-        """mojolearn.signal.system_to_zpk with what the object holds: another ZerosPolesGain."""
-        return self._like(signal_ZerosPolesGain, ('zeros', 'poles', 'gain'), (), ('zeros', 'poles', 'gain'), system_to_zpk(zeros=self.zeros, poles=self.poles, gain=self.gain, device=self.device), {})
+        """
+        A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes, with what
+        the object holds: another ZerosPolesGain.
+        """
+        return self._like(signal_ZerosPolesGain, ('zeros', 'poles', 'gain'), (), ('zeros', 'poles', 'gain'), _system_to_zpk(zeros=self.zeros, poles=self.poles, gain=self.gain, device=self.device), {})
 
     def to_ss(self):
-        """mojolearn.signal.system_to_ss with what the object holds: another StateSpace."""
-        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), system_to_ss(zeros=self.zeros, poles=self.poles, gain=self.gain, device=self.device), {})
+        """
+        A system given by name as state-space matrices, to_ss() of SciPy's system classes, with what the object
+        holds: another StateSpace.
+        """
+        return self._like(signal_StateSpace, ('A', 'B', 'C', 'D'), (), ('A', 'B', 'C', 'D'), _system_to_ss(zeros=self.zeros, poles=self.poles, gain=self.gain, device=self.device), {})
 
     def to_discrete(self, dt, method=_FD_F_signal_system_zpk_to_discrete[0], alpha=_FD_F_signal_system_zpk_to_discrete[1]):
-        """mojolearn.signal.system_zpk_to_discrete with what the object holds: another ZerosPolesGain."""
-        return self._like(signal_ZerosPolesGain, ('zeros', 'poles', 'gain', 'dt'), (), ('zeros', 'poles', 'gain', 'dt'), system_zpk_to_discrete(new_dt=dt, method=method, alpha=alpha, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device), {})
+        """
+        A continuous system of zeros, poles and gain as a discrete one, ZerosPolesGain's to_discrete(dt, method,
+        alpha): cont2discrete's answer, with what the object holds: another ZerosPolesGain.
+        """
+        return self._like(signal_ZerosPolesGain, ('zeros', 'poles', 'gain', 'dt'), (), ('zeros', 'poles', 'gain', 'dt'), _system_zpk_to_discrete(new_dt=dt, method=method, alpha=alpha, zeros=self.zeros, poles=self.poles, gain=self.gain, dt=self.dt, device=self.device), {})
 
 
 def signal_stft_from_win_equals_dual(desired_win, hop, fs, *, fft_mode=_FD_F_signal_stft_from_win_equals_dual[0], mfft=_FD_F_signal_stft_from_win_equals_dual[1], scale_to=_FD_F_signal_stft_from_win_equals_dual[2], phase_shift=_FD_F_signal_stft_from_win_equals_dual[3], device=_FD_F_signal_stft_from_win_equals_dual[4]):
@@ -179379,7 +180084,7 @@ def signal_stft_from_win_equals_dual(desired_win, hop, fs, *, fft_mode=_FD_F_sig
     the outputs the function answers: win, dual_win, settings, hop, fs, mfft, T, delta_t, delta_f, f, f_pts, m_num,
     m_num_mid, k_min, p_min, lower_border_end, fac_magnitude, fac_psd, onesided_fft, invertible.
     """
-    return signal_ShortTimeFFT._made(('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), (), ('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), stft_from_win_equals_dual(desired_win=desired_win, hop=hop, fs=fs, fft_mode=fft_mode, mfft=mfft, scale_to=scale_to, phase_shift=phase_shift, device=device), {'device': device})
+    return signal_ShortTimeFFT._made(('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), (), ('win', 'dual_win', 'settings', 'hop', 'fs', 'mfft', 'T', 'delta_t', 'delta_f', 'f', 'f_pts', 'm_num', 'm_num_mid', 'k_min', 'p_min', 'lower_border_end', 'fac_magnitude', 'fac_psd', 'onesided_fft', 'invertible'), _stft_from_win_equals_dual(desired_win=desired_win, hop=hop, fs=fs, fft_mode=fft_mode, mfft=mfft, scale_to=scale_to, phase_shift=phase_shift, device=device), {'device': device})
 
 
 class signal_lti(signal_StateSpace):
@@ -179390,7 +180095,7 @@ class signal_lti(signal_StateSpace):
     """
 
     def __init__(self, first, second, third=None, fourth=None, *, device=_FD_F_signal_system_states[0]):
-        self._hold(('A', 'B', 'C', 'D', 'dt'), (), ('A', 'B', 'C', 'D', 'dt'), system_states(first=first, second=second, third=third, fourth=fourth, device=device), {'device': device})
+        self._hold(('A', 'B', 'C', 'D', 'dt'), (), ('A', 'B', 'C', 'D', 'dt'), _system_states(first=first, second=second, third=third, fourth=fourth, device=device), {'device': device})
 
 
 class signal_dlti(signal_StateSpace):
@@ -179400,7 +180105,7 @@ class signal_dlti(signal_StateSpace):
     """
 
     def __init__(self, first, second, third=None, fourth=None, *, dt=None, device=_FD_F_signal_system_discrete_states[0]):
-        self._hold(('A', 'B', 'C', 'D', 'dt'), (), ('A', 'B', 'C', 'D', 'dt'), system_discrete_states(first=first, second=second, third=third, fourth=fourth, dt=dt, device=device), {'device': device})
+        self._hold(('A', 'B', 'C', 'D', 'dt'), (), ('A', 'B', 'C', 'D', 'dt'), _system_discrete_states(first=first, second=second, third=third, fourth=fourth, dt=dt, device=device), {'device': device})
 
 
 class sparse_linalg_LaplacianNd(_FittedObject):
@@ -179414,36 +180119,72 @@ class sparse_linalg_LaplacianNd(_FittedObject):
         self._hold((), (), (), (), {'grid_shape': grid_shape, 'boundary_conditions': boundary_conditions, 'dtype': dtype, 'device': device})
 
     def __call__(self, x):
-        """mojolearn.sparse.linalg.laplacian_nd_apply with what the object holds."""
-        return laplacian_nd_apply(x=x, grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, device=self.device)
+        """
+        The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's
+        LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered
+        with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise,
+        computed in float64 on every device with the same bits, with what the object holds.
+        """
+        return _laplacian_nd_apply(x=x, grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, device=self.device)
 
     def matvec(self, x):
-        """mojolearn.sparse.linalg.laplacian_nd_apply with what the object holds."""
-        return laplacian_nd_apply(x=x, grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, device=self.device)
+        """
+        The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's
+        LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered
+        with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise,
+        computed in float64 on every device with the same bits, with what the object holds.
+        """
+        return _laplacian_nd_apply(x=x, grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, device=self.device)
 
     def matmat(self, X):
-        """mojolearn.sparse.linalg.laplacian_nd_apply with what the object holds."""
-        return laplacian_nd_apply(x=X, grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, device=self.device)
+        """
+        The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's
+        LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered
+        with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise,
+        computed in float64 on every device with the same bits, with what the object holds.
+        """
+        return _laplacian_nd_apply(x=X, grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, device=self.device)
 
     def dot(self, x):
-        """mojolearn.sparse.linalg.laplacian_nd_apply with what the object holds."""
-        return laplacian_nd_apply(x=x, grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, device=self.device)
+        """
+        The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's
+        LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered
+        with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise,
+        computed in float64 on every device with the same bits, with what the object holds.
+        """
+        return _laplacian_nd_apply(x=x, grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, device=self.device)
 
     def toarray(self):
-        """mojolearn.sparse.linalg.laplacian_nd_toarray with what the object holds."""
-        return laplacian_nd_toarray(grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, dtype=self.dtype, device=self.device)
+        """
+        A rectangular grid's Laplacian as a dense matrix of dtype, SciPy's LaplacianNd(grid_shape,
+        boundary_conditions=, dtype=).toarray(): -2 an axis on the diagonal, 1 for each neighbour, the ends as
+        boundary_conditions says. An axis of one point adds nothing with 'neumann' and 'periodic', as in the product
+        (SciPy leaves -1 there), with what the object holds.
+        """
+        return _laplacian_nd_toarray(grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, dtype=self.dtype, device=self.device)
 
     def tosparse(self):
-        """mojolearn.sparse.linalg.laplacian_nd_tosparse with what the object holds."""
-        return laplacian_nd_tosparse(grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, dtype=self.dtype, device=self.device)
+        """
+        A rectangular grid's Laplacian as a sparse matrix of dtype, SciPy's LaplacianNd(grid_shape,
+        boundary_conditions=, dtype=).tosparse(), its diagonal always stored, with what the object holds.
+        """
+        return _laplacian_nd_tosparse(grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, dtype=self.dtype, device=self.device)
 
     def eigenvalues(self, m=_FD_F_sparse_linalg_laplacian_nd_eigenvalues[1]):
-        """mojolearn.sparse.linalg.laplacian_nd_eigenvalues with what the object holds."""
-        return laplacian_nd_eigenvalues(grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, m=m, device=self.device)
+        """
+        The eigenvalues of a rectangular grid's Laplacian from their formula, SciPy's LaplacianNd(grid_shape,
+        boundary_conditions=).eigenvalues(m): all of them rising, or the m largest, which are the ones nearest 0.
+        float64, with what the object holds.
+        """
+        return _laplacian_nd_eigenvalues(grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, m=m, device=self.device)
 
     def eigenvectors(self, m=_FD_F_sparse_linalg_laplacian_nd_eigenvectors[1]):
-        """mojolearn.sparse.linalg.laplacian_nd_eigenvectors with what the object holds."""
-        return laplacian_nd_eigenvectors(grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, m=m, device=self.device)
+        """
+        The unit eigenvectors of a rectangular grid's Laplacian from their formula, as columns in the order of the
+        eigenvalues, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvectors(m). Equal eigenvalues are in
+        the order of their indices along the axes. float64, with what the object holds.
+        """
+        return _laplacian_nd_eigenvectors(grid_shape=self.grid_shape, boundary_conditions=self.boundary_conditions, m=m, device=self.device)
 
 
 class spatial_cKDTree(_FittedObject):
@@ -179461,28 +180202,75 @@ class spatial_cKDTree(_FittedObject):
         self._hold((), (), (), (), {'data': data, 'leafsize': leafsize, 'compact_nodes': compact_nodes, 'copy_data': copy_data, 'balanced_tree': balanced_tree, 'boxsize': boxsize, 'device': device})
 
     def query(self, x, k=_FD_F_spatial_kdtree_query[0], eps=_FD_F_spatial_kdtree_query[1], p=_FD_F_spatial_kdtree_query[2], distance_upper_bound=_FD_F_spatial_kdtree_query[3], workers=_FD_F_spatial_kdtree_query[4]):
-        """mojolearn.spatial.kdtree_query with what the object holds."""
-        return kdtree_query(data=self.data, x=x, k=k, eps=eps, p=p, distance_upper_bound=distance_upper_bound, workers=workers, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device)
+        """
+        The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k,
+        eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A
+        neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has
+        the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k =
+        1 no axis of neighbours (a list k keeps it: one column for each of its ranks). The tree is built and
+        searched on the library's device, in float32: the distances are float32 numbers, given as float64, where
+        SciPy's are float64, so two neighbours whose distances differ by less than float32 holds may stand in the
+        other order, with what the object holds.
+        """
+        return _kdtree_query(data=self.data, x=x, k=k, eps=eps, p=p, distance_upper_bound=distance_upper_bound, workers=workers, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device)
 
     def query_ball_point(self, x, r, p=_FD_F_spatial_kdtree_query_ball_point[0], eps=_FD_F_spatial_kdtree_query_ball_point[1], workers=_FD_F_spatial_kdtree_query_ball_point[2], return_sorted=_FD_F_spatial_kdtree_query_ball_point[3], return_length=_FD_F_spatial_kdtree_query_ball_point[4]):
-        """mojolearn.spatial.kdtree_query_ball_point with what the object holds."""
-        return kdtree_query_ball_point(data=self.data, x=x, r=r, p=p, eps=eps, workers=workers, return_sorted=return_sorted, return_length=return_length, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device)
+        """
+        The points of a k-d tree within the distance r of each query point
+        (scipy.spatial.cKDTree(data).query_ball_point(x, r, p, eps, workers, return_sorted, return_length)). SciPy's
+        list of lists is one array with the places where the lists begin: the rows for query k are
+        results[results_indptr[k]:results_indptr[k + 1]], ascending (so they are sorted whatever return_sorted
+        says). With return_length=True results are the lists' lengths and results_indptr is empty. r is one number
+        or one for each point of x; a point at exactly r is within it. Built and searched on the library's device,
+        in float32, with what the object holds.
+        """
+        return _kdtree_query_ball_point(data=self.data, x=x, r=r, p=p, eps=eps, workers=workers, return_sorted=return_sorted, return_length=return_length, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device)
 
     def query_ball_tree(self, other, r, p=_FD_F_spatial_kdtree_query_ball_tree[0], eps=_FD_F_spatial_kdtree_query_ball_tree[1]):
-        """mojolearn.spatial.kdtree_query_ball_tree with what the object holds."""
-        return kdtree_query_ball_tree(data=self.data, other=other, r=r, p=p, eps=eps, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device)
+        """
+        For each point of a k-d tree, the points of another tree within the distance r
+        (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps); other is the other tree, or its points): the
+        rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point
+        at exactly r is within it. Built and searched on the library's device, in float32, with what the object
+        holds.
+        """
+        return _kdtree_query_ball_tree(data=self.data, other=other, r=r, p=p, eps=eps, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device)
 
     def query_pairs(self, r, p=_FD_F_spatial_kdtree_query_pairs[0], eps=_FD_F_spatial_kdtree_query_pairs[1], output_type=_FD_F_spatial_kdtree_query_pairs[2]):
-        """mojolearn.spatial.kdtree_query_pairs with what the object holds."""
-        return kdtree_query_pairs(data=self.data, r=r, p=p, eps=eps, output_type=output_type, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device)
+        """
+        Every pair of points of a k-d tree within the distance r of each other
+        (scipy.spatial.cKDTree(data).query_pairs(r, p, eps, output_type)): rows (i, j) with i below j, in
+        lexicographic order. SciPy's default answer is a set of those pairs; here both output types give the pairs
+        as rows, which every language has. A pair at exactly r is within it. Built and searched on the library's
+        device, in float32, with what the object holds.
+        """
+        return _kdtree_query_pairs(data=self.data, r=r, p=p, eps=eps, output_type=output_type, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device)
 
     def count_neighbors(self, other, r, p=_FD_F_spatial_kdtree_count_neighbors[0], weights=None, cumulative=_FD_F_spatial_kdtree_count_neighbors[1]):
-        """mojolearn.spatial.kdtree_count_neighbors with what the object holds."""
-        return kdtree_count_neighbors(data=self.data, other=other, r=r, p=p, cumulative=cumulative, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device, weights=weights)
+        """
+        The number of pairs of a point of a k-d tree and a point of another within the distance r
+        (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative); other is the other tree, or
+        its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the
+        radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within
+        r[k]. A pair at exactly r is within it. With weights a pair counts as the product of its two points' weights
+        and the answer is float64: Python's weights is the pair (weights, other_weights), either of them None for 1
+        each, or one array for both trees, which are then the same one; other languages give weights and
+        other_weights. A weighted count lists the pairs within the greatest radius first, then adds up their
+        products in one fixed order. Built and searched on the library's device, in float32: a pair whose distance
+        is a radius but for float32's rounding may be counted on its other side, with what the object holds.
+        """
+        return _kdtree_count_neighbors(data=self.data, other=other, r=r, p=p, cumulative=cumulative, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device, weights=weights)
 
     def sparse_distance_matrix(self, other, max_distance, p=_FD_F_spatial_kdtree_sparse_distance_matrix[0], output_type=_FD_F_spatial_kdtree_sparse_distance_matrix[1]):
-        """mojolearn.spatial.kdtree_sparse_distance_matrix with what the object holds."""
-        return kdtree_sparse_distance_matrix(data=self.data, other=other, max_distance=max_distance, p=p, output_type=output_type, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device)
+        """
+        The distances between the points of a k-d tree and those of another that are at most max_distance apart, as
+        a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type);
+        other is the other tree, or its points): row i and column j hold the distance of point i of data and point j
+        of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form
+        (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in
+        float32, with what the object holds.
+        """
+        return _kdtree_sparse_distance_matrix(data=self.data, other=other, max_distance=max_distance, p=p, output_type=output_type, leafsize=self.leafsize, compact_nodes=self.compact_nodes, copy_data=self.copy_data, balanced_tree=self.balanced_tree, boxsize=self.boxsize, device=self.device)
 
 
 class spatial_Rectangle(_FittedObject):
@@ -179496,31 +180284,55 @@ class spatial_Rectangle(_FittedObject):
     _stands_with = ()
 
     def __init__(self, maxes, mins, *, device=_FD_F_spatial_rectangle[0]):
-        self._hold(('maxes', 'mins', 'bounds'), (), ('maxes', 'mins', 'bounds'), rectangle(maxes=maxes, mins=mins, device=device), {'device': device})
+        self._hold(('maxes', 'mins', 'bounds'), (), ('maxes', 'mins', 'bounds'), _rectangle(maxes=maxes, mins=mins, device=device), {'device': device})
 
     def volume(self):
-        """mojolearn.spatial.rectangle_volume with what the object holds."""
-        return rectangle_volume(maxes=self.maxes, mins=self.mins, device=self.device)
+        """
+        The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of
+        the axes. float64, with what the object holds.
+        """
+        return _rectangle_volume(maxes=self.maxes, mins=self.mins, device=self.device)
 
     def split(self, d, split):
-        """mojolearn.spatial.rectangle_split with what the object holds."""
-        return rectangle_split(maxes=self.maxes, mins=self.mins, d=d, split=split, device=self.device)
+        """
+        The two hyperrectangles a hyperrectangle is cut into at the position split along axis d
+        (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below
+        split, greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis
+        exchanged where they cross. Raises IndexError for an axis the rectangle has not, with what the object holds.
+        """
+        return _rectangle_split(maxes=self.maxes, mins=self.mins, d=d, split=split, device=self.device)
 
     def min_distance_point(self, x, p=_FD_F_spatial_rectangle_min_distance_point[0]):
-        """mojolearn.spatial.rectangle_min_distance_point with what the object holds."""
-        return rectangle_min_distance_point(maxes=self.maxes, mins=self.mins, x=x, p=p, device=self.device)
+        """
+        The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point):
+        the norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on
+        every device, with what the object holds.
+        """
+        return _rectangle_min_distance_point(maxes=self.maxes, mins=self.mins, x=x, p=p, device=self.device)
 
     def max_distance_point(self, x, p=_FD_F_spatial_rectangle_max_distance_point[0]):
-        """mojolearn.spatial.rectangle_max_distance_point with what the object holds."""
-        return rectangle_max_distance_point(maxes=self.maxes, mins=self.mins, x=x, p=p, device=self.device)
+        """
+        The greatest Minkowski distance from points to a point of a hyperrectangle
+        (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound.
+        float64, the same bits on every device, with what the object holds.
+        """
+        return _rectangle_max_distance_point(maxes=self.maxes, mins=self.mins, x=x, p=p, device=self.device)
 
     def min_distance_rectangle(self, other, p=_FD_F_spatial_rectangle_min_distance_rectangle[0]):
-        """mojolearn.spatial.rectangle_min_distance_rectangle with what the object holds."""
-        return rectangle_min_distance_rectangle(maxes=self.maxes, mins=self.mins, other=other, p=p, device=self.device)
+        """
+        The least Minkowski distance between points of two hyperrectangles
+        (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows):
+        the norm of the gaps between them along the axes, 0 where they overlap. float64, with what the object holds.
+        """
+        return _rectangle_min_distance_rectangle(maxes=self.maxes, mins=self.mins, other=other, p=p, device=self.device)
 
     def max_distance_rectangle(self, other, p=_FD_F_spatial_rectangle_max_distance_rectangle[0]):
-        """mojolearn.spatial.rectangle_max_distance_rectangle with what the object holds."""
-        return rectangle_max_distance_rectangle(maxes=self.maxes, mins=self.mins, other=other, p=p, device=self.device)
+        """
+        The greatest Minkowski distance between points of two hyperrectangles
+        (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows):
+        the norm of the widest reach along each axis. float64, with what the object holds.
+        """
+        return _rectangle_max_distance_rectangle(maxes=self.maxes, mins=self.mins, other=other, p=p, device=self.device)
 
 
 class spatial_KDTree(spatial_cKDTree):
@@ -179545,122 +180357,192 @@ class spatial_transform_Rotation(_FittedObject):
     __array_ufunc__ = None
 
     def __init__(self, quat, normalize=_FD_F_spatial_transform_rotation_from_quat[0], copy=_FD_F_spatial_transform_rotation_from_quat[1], scalar_first=_FD_F_spatial_transform_rotation_from_quat[2], *, device=_FD_F_spatial_transform_rotation_from_quat[3]):
-        self._hold(('quat',), (), ('quat',), rotation_from_quat(quat=quat, normalize=normalize, copy=copy, scalar_first=scalar_first, device=device), {'device': device})
+        self._hold(('quat',), (), ('quat',), _rotation_from_quat(quat=quat, normalize=normalize, copy=copy, scalar_first=scalar_first, device=device), {'device': device})
 
     def as_quat(self, canonical=_FD_F_spatial_transform_rotation_as_quat[0], scalar_first=_FD_F_spatial_transform_rotation_as_quat[1]):
-        """mojolearn.spatial.transform.rotation_as_quat with what the object holds."""
-        return rotation_as_quat(quat=self.quat, canonical=canonical, scalar_first_answer=scalar_first, device=self.device)
+        """
+        The quaternions of rotations, Rotation.as_quat. A quaternion and its negative are one rotation, with what
+        the object holds.
+        """
+        return _rotation_as_quat(quat=self.quat, canonical=canonical, scalar_first_answer=scalar_first, device=self.device)
 
     def as_matrix(self):
-        """mojolearn.spatial.transform.rotation_as_matrix with what the object holds."""
-        return rotation_as_matrix(quat=self.quat, device=self.device)
+        """
+        The matrices of rotations, Rotation.as_matrix, with what the object holds.
+        """
+        return _rotation_as_matrix(quat=self.quat, device=self.device)
 
     def as_rotvec(self, degrees=_FD_F_spatial_transform_rotation_as_rotvec[0]):
-        """mojolearn.spatial.transform.rotation_as_rotvec with what the object holds."""
-        return rotation_as_rotvec(quat=self.quat, degrees=degrees, device=self.device)
+        """
+        The rotation vectors of rotations, Rotation.as_rotvec, of a length up to pi, with what the object holds.
+        """
+        return _rotation_as_rotvec(quat=self.quat, degrees=degrees, device=self.device)
 
     def as_mrp(self):
-        """mojolearn.spatial.transform.rotation_as_mrp with what the object holds."""
-        return rotation_as_mrp(quat=self.quat, device=self.device)
+        """
+        The modified Rodrigues parameters of rotations, Rotation.as_mrp, of a length up to 1, with what the object
+        holds.
+        """
+        return _rotation_as_mrp(quat=self.quat, device=self.device)
 
     def as_euler(self, seq, degrees=_FD_F_spatial_transform_rotation_as_euler[0], suppress_warnings=_FD_F_spatial_transform_rotation_as_euler[1]):
-        """mojolearn.spatial.transform.rotation_as_euler with what the object holds."""
-        return rotation_as_euler(quat=self.quat, seq=seq, degrees=degrees, suppress_warnings=suppress_warnings, device=self.device)
+        """
+        The Euler angles of rotations, Rotation.as_euler. Where the second angle is 0 or 180 degrees (between equal
+        outer axes) or 90 (between three different ones), within 1e-7 radians, the first and the third cannot be
+        told apart: the third is then 0, with a warning. The angles are in [-180, 180] degrees, with what the object
+        holds.
+        """
+        return _rotation_as_euler(quat=self.quat, seq=seq, degrees=degrees, suppress_warnings=suppress_warnings, device=self.device)
 
     def as_davenport(self, axes, order, degrees=_FD_F_spatial_transform_rotation_as_davenport[0], suppress_warnings=_FD_F_spatial_transform_rotation_as_davenport[1]):
-        """mojolearn.spatial.transform.rotation_as_davenport with what the object holds."""
-        return rotation_as_davenport(quat=self.quat, axes=axes, order=order, degrees=degrees, suppress_warnings=suppress_warnings, device=self.device)
+        """
+        The angles of rotations about three given axes, Rotation.as_davenport, with the rule of as_euler where two
+        cannot be told apart, with what the object holds.
+        """
+        return _rotation_as_davenport(quat=self.quat, axes=axes, order=order, degrees=degrees, suppress_warnings=suppress_warnings, device=self.device)
 
     def multiply(self, other):
-        """mojolearn.spatial.transform.rotation_multiply with what the object holds: another Rotation."""
-        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), rotation_multiply(quat=self.quat, other=other, device=self.device), {})
+        """
+        The composition of rotations, SciPy's p * q: first q, then p, with what the object holds: another Rotation.
+        """
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), _rotation_multiply(quat=self.quat, other=other, device=self.device), {})
 
     __mul__ = multiply
 
     def power(self, n):
-        """mojolearn.spatial.transform.rotation_power with what the object holds: another Rotation."""
-        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), rotation_power(quat=self.quat, n=n, device=self.device), {})
+        """
+        A rotation n times over, SciPy's p ** n; n may be a fraction or negative, with what the object holds:
+        another Rotation.
+        """
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), _rotation_power(quat=self.quat, n=n, device=self.device), {})
 
     __pow__ = power
 
     def inv(self):
-        """mojolearn.spatial.transform.rotation_inv with what the object holds: another Rotation."""
-        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), rotation_inv(quat=self.quat, device=self.device), {})
+        """
+        The inverse rotations, Rotation.inv, with what the object holds: another Rotation.
+        """
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), _rotation_inv(quat=self.quat, device=self.device), {})
 
     def magnitude(self):
-        """mojolearn.spatial.transform.rotation_magnitude with what the object holds."""
-        return rotation_magnitude(quat=self.quat, device=self.device)
+        """
+        The angles of rotations in radians, from 0 to pi, Rotation.magnitude, with what the object holds.
+        """
+        return _rotation_magnitude(quat=self.quat, device=self.device)
 
     def approx_equal(self, other, atol=_FD_F_spatial_transform_rotation_approx_equal[0], degrees=_FD_F_spatial_transform_rotation_approx_equal[1]):
-        """mojolearn.spatial.transform.rotation_approx_equal with what the object holds."""
-        return rotation_approx_equal(quat=self.quat, other=other, atol=atol, degrees=degrees, device=self.device)
+        """
+        Whether the angle between two rotations is below a tolerance, Rotation.approx_equal, with what the object
+        holds.
+        """
+        return _rotation_approx_equal(quat=self.quat, other=other, atol=atol, degrees=degrees, device=self.device)
 
     def apply(self, vectors, inverse=_FD_F_spatial_transform_rotation_apply[0]):
-        """mojolearn.spatial.transform.rotation_apply with what the object holds."""
-        return rotation_apply(quat=self.quat, vectors=vectors, inverse=inverse, device=self.device)
+        """
+        Vectors turned by rotations, Rotation.apply; the two broadcast, with what the object holds.
+        """
+        return _rotation_apply(quat=self.quat, vectors=vectors, inverse=inverse, device=self.device)
 
     def mean(self, weights=None, axis=None):
-        """mojolearn.spatial.transform.rotation_mean with what the object holds: another Rotation."""
-        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), rotation_mean(quat=self.quat, weights=weights, axis=axis, device=self.device), {})
+        """
+        The mean of rotations, Rotation.mean: the one whose squared chordal distances from them, weighted, are least
+        in sum. It is answered with w > 0 (SciPy's sign is its eigenvalue solver's), with what the object holds:
+        another Rotation.
+        """
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), _rotation_mean(quat=self.quat, weights=weights, axis=axis, device=self.device), {})
 
-    def reduce(self, left=None, right=None):
-        """mojolearn.spatial.transform.rotation_reduce with what the object holds: another Rotation."""
-        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat', 'left_best', 'right_best'), rotation_reduce(quat=self.quat, left=left, right=right, device=self.device), {})
+    def reduce(self, left=None, right=None, return_indices=_FD_F_spatial_transform_rotation_reduce[0]):
+        """
+        Rotations made as small as a symmetry allows, Rotation.reduce: of all l p r, with l in left and r in right,
+        the one of the least angle, the first on a tie, with what the object holds: another Rotation.
+        """
+        return self._beside(spatial_transform_Rotation, 'quat', _rotation_reduce(quat=self.quat, left=left, right=right, return_indices=return_indices, device=self.device), return_indices, (left, right,))
 
     @staticmethod
     def from_quat(quat, normalize=_FD_F_spatial_transform_rotation_from_quat[0], copy=_FD_F_spatial_transform_rotation_from_quat[1], scalar_first=_FD_F_spatial_transform_rotation_from_quat[2], *, device=None):
-        """mojolearn.spatial.transform.rotation_from_quat: a Rotation."""
+        """
+        Rotations of quaternions, what Rotation.from_quat makes: each divided by its length: a Rotation.
+        """
         return spatial_transform_rotation_from_quat(quat=quat, normalize=normalize, copy=copy, scalar_first=scalar_first, device=device)._as(None, None)
 
     @staticmethod
     def from_matrix(matrix, assume_valid=_FD_F_spatial_transform_rotation_from_matrix[0], *, device=None):
-        """mojolearn.spatial.transform.rotation_from_matrix: a Rotation."""
+        """
+        Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation
+        nearest to it; one whose determinant is not positive is refused: a Rotation.
+        """
         return spatial_transform_rotation_from_matrix(matrix=matrix, assume_valid=assume_valid, device=device)._as(None, None)
 
     @staticmethod
     def from_rotvec(rotvec, degrees=_FD_F_spatial_transform_rotation_from_rotvec[0], *, device=None):
-        """mojolearn.spatial.transform.rotation_from_rotvec: a Rotation."""
+        """
+        Rotations of rotation vectors, what Rotation.from_rotvec makes: the direction is the axis, the length the
+        angle: a Rotation.
+        """
         return spatial_transform_rotation_from_rotvec(rotvec=rotvec, degrees=degrees, device=device)._as(None, None)
 
     @staticmethod
     def from_mrp(mrp, *, device=None):
-        """mojolearn.spatial.transform.rotation_from_mrp: a Rotation."""
+        """
+        Rotations of modified Rodrigues parameters, what Rotation.from_mrp makes: the axis times tan(angle / 4): a
+        Rotation.
+        """
         return spatial_transform_rotation_from_mrp(mrp=mrp, device=device)._as(None, None)
 
     @staticmethod
     def from_euler(seq, angles, degrees=_FD_F_spatial_transform_rotation_from_euler[0], *, device=None):
-        """mojolearn.spatial.transform.rotation_from_euler: a Rotation."""
+        """
+        Rotations of Euler angles, what Rotation.from_euler makes: a Rotation.
+        """
         return spatial_transform_rotation_from_euler(seq=seq, angles=angles, degrees=degrees, device=device)._as(None, None)
 
     @staticmethod
     def from_davenport(axes, order, angles, degrees=_FD_F_spatial_transform_rotation_from_davenport[0], *, device=None):
-        """mojolearn.spatial.transform.rotation_from_davenport: a Rotation."""
+        """
+        Rotations of angles about given axes, what Rotation.from_davenport makes: Euler angles about any axes of
+        which neighbours are orthogonal: a Rotation.
+        """
         return spatial_transform_rotation_from_davenport(axes=axes, order=order, angles=angles, degrees=degrees, device=device)._as(None, None)
 
     @staticmethod
     def concatenate(rotations, *, device=None):
-        """mojolearn.spatial.transform.rotation_concatenate: a Rotation."""
+        """
+        Several rotations as one, Rotation.concatenate: a Rotation.
+        """
         return spatial_transform_rotation_concatenate(rotations=rotations, device=device)._as(None, None)
 
     @staticmethod
     def identity(num=_FD_F_spatial_transform_rotation_identity[0], shape=None, *, device=None):
-        """mojolearn.spatial.transform.rotation_identity: a Rotation."""
+        """
+        Rotations that do nothing, Rotation.identity: a Rotation.
+        """
         return spatial_transform_rotation_identity(num=num, shape=shape, device=device)._as(None, None)
 
     @staticmethod
     def random(num=_FD_F_spatial_transform_rotation_random[0], rng=_FD_F_spatial_transform_rotation_random[1], shape=None, *, device=None):
-        """mojolearn.spatial.transform.rotation_random: a Rotation."""
+        """
+        Rotations drawn uniformly, Rotation.random: four normal numbers divided by their length. They depend on the
+        seed alone, not on the device: a Rotation.
+        """
         return spatial_transform_rotation_random(num=num, rng=rng, shape=shape, device=device)._as(None, None)
 
     @staticmethod
     def create_group(group, axis=_FD_F_spatial_transform_rotation_create_group[0], *, device=None):
-        """mojolearn.spatial.transform.rotation_create_group: a Rotation."""
+        """
+        The rotations of a symmetry group, Rotation.create_group: 'I' (60), 'O' (24) and 'T' (12), the
+        icosahedron's, the octahedron's and the tetrahedron's; 'Cn', the n turns about an axis; 'Dn', these and n
+        half turns across it: a Rotation.
+        """
         return spatial_transform_rotation_create_group(group=group, axis=axis, device=device)._as(None, None)
 
     @staticmethod
     def align_vectors(a, b, weights=None, return_sensitivity=_FD_F_spatial_transform_rotation_align_vectors[0], *, device=None):
-        """mojolearn.spatial.transform.rotation_align_vectors."""
-        made = tuple(rotation_align_vectors(a=a, b=b, weights=weights, return_sensitivity=return_sensitivity, device=device))
+        """
+        The rotation that takes the vectors b nearest to a, Rotation.align_vectors: the least sum of w |a - R b|^2
+        (Wahba's problem; Kabsch's algorithm). One pair, or the pair of an infinite weight, is aligned exactly, and
+        the others as well as a turn about it allows.
+        """
+        made = tuple(_rotation_align_vectors(a=a, b=b, weights=weights, return_sensitivity=return_sensitivity, device=device))
         return made[:0] + (spatial_transform_Rotation._around('quat', made[0]),) + made[1:]
 
 
@@ -179669,7 +180551,7 @@ def spatial_transform_rotation_from_quat(quat, normalize=_FD_F_spatial_transform
     Rotations of quaternions, as Rotation.from_quat answers them. It unpacks into the outputs the function answers:
     quat.
     """
-    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_quat(quat=quat, normalize=normalize, copy=copy, scalar_first=scalar_first, device=device), {'device': device})
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), _rotation_from_quat(quat=quat, normalize=normalize, copy=copy, scalar_first=scalar_first, device=device), {'device': device})
 
 
 def spatial_transform_rotation_from_matrix(matrix, *, assume_valid=_FD_F_spatial_transform_rotation_from_matrix[0], device=_FD_F_spatial_transform_rotation_from_matrix[1]):
@@ -179677,7 +180559,7 @@ def spatial_transform_rotation_from_matrix(matrix, *, assume_valid=_FD_F_spatial
     Rotations of matrices, as Rotation.from_matrix answers them. It unpacks into the outputs the function answers:
     quat.
     """
-    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_matrix(matrix=matrix, assume_valid=assume_valid, device=device), {'device': device})
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), _rotation_from_matrix(matrix=matrix, assume_valid=assume_valid, device=device), {'device': device})
 
 
 def spatial_transform_rotation_from_rotvec(rotvec, degrees=_FD_F_spatial_transform_rotation_from_rotvec[0], *, device=_FD_F_spatial_transform_rotation_from_rotvec[1]):
@@ -179685,7 +180567,7 @@ def spatial_transform_rotation_from_rotvec(rotvec, degrees=_FD_F_spatial_transfo
     Rotations of rotation vectors, as Rotation.from_rotvec answers them. It unpacks into the outputs the function
     answers: quat.
     """
-    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_rotvec(rotvec=rotvec, degrees=degrees, device=device), {'device': device})
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), _rotation_from_rotvec(rotvec=rotvec, degrees=degrees, device=device), {'device': device})
 
 
 def spatial_transform_rotation_from_mrp(mrp, *, device=_FD_F_spatial_transform_rotation_from_mrp[0]):
@@ -179693,7 +180575,7 @@ def spatial_transform_rotation_from_mrp(mrp, *, device=_FD_F_spatial_transform_r
     Rotations of modified Rodrigues parameters, as Rotation.from_mrp answers them. It unpacks into the outputs the
     function answers: quat.
     """
-    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_mrp(mrp=mrp, device=device), {'device': device})
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), _rotation_from_mrp(mrp=mrp, device=device), {'device': device})
 
 
 def spatial_transform_rotation_from_euler(seq, angles, degrees=_FD_F_spatial_transform_rotation_from_euler[0], *, device=_FD_F_spatial_transform_rotation_from_euler[1]):
@@ -179701,7 +180583,7 @@ def spatial_transform_rotation_from_euler(seq, angles, degrees=_FD_F_spatial_tra
     Rotations of Euler angles, as Rotation.from_euler answers them. It unpacks into the outputs the function
     answers: quat.
     """
-    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_euler(seq=seq, angles=angles, degrees=degrees, device=device), {'device': device})
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), _rotation_from_euler(seq=seq, angles=angles, degrees=degrees, device=device), {'device': device})
 
 
 def spatial_transform_rotation_from_davenport(axes, order, angles, degrees=_FD_F_spatial_transform_rotation_from_davenport[0], *, device=_FD_F_spatial_transform_rotation_from_davenport[1]):
@@ -179709,7 +180591,7 @@ def spatial_transform_rotation_from_davenport(axes, order, angles, degrees=_FD_F
     Rotations of angles about given axes, as Rotation.from_davenport answers them. It unpacks into the outputs the
     function answers: quat.
     """
-    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_davenport(axes=axes, order=order, angles=angles, degrees=degrees, device=device), {'device': device})
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), _rotation_from_davenport(axes=axes, order=order, angles=angles, degrees=degrees, device=device), {'device': device})
 
 
 def spatial_transform_rotation_concatenate(rotations, *, device=_FD_F_spatial_transform_rotation_concatenate[0]):
@@ -179717,7 +180599,7 @@ def spatial_transform_rotation_concatenate(rotations, *, device=_FD_F_spatial_tr
     Several rotations as one, as Rotation.concatenate answers them. It unpacks into the outputs the function
     answers: quat.
     """
-    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_concatenate(rotations=rotations, device=device), {'device': device})
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), _rotation_concatenate(rotations=rotations, device=device), {'device': device})
 
 
 def spatial_transform_rotation_identity(num=_FD_F_spatial_transform_rotation_identity[0], *, shape=None, device=_FD_F_spatial_transform_rotation_identity[1]):
@@ -179725,7 +180607,7 @@ def spatial_transform_rotation_identity(num=_FD_F_spatial_transform_rotation_ide
     Rotations that do nothing, as Rotation.identity answers them. It unpacks into the outputs the function answers:
     quat.
     """
-    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_identity(num=num, shape=shape, device=device), {'device': device})
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), _rotation_identity(num=num, shape=shape, device=device), {'device': device})
 
 
 def spatial_transform_rotation_random(num=_FD_F_spatial_transform_rotation_random[0], rng=_FD_F_spatial_transform_rotation_random[1], *, shape=None, device=_FD_F_spatial_transform_rotation_random[2]):
@@ -179733,7 +180615,7 @@ def spatial_transform_rotation_random(num=_FD_F_spatial_transform_rotation_rando
     Rotations drawn uniformly, as Rotation.random answers them; without a seed the same ones every time. It unpacks
     into the outputs the function answers: quat.
     """
-    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_random(num=num, rng=rng, shape=shape, device=device), {'device': device})
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), _rotation_random(num=num, rng=rng, shape=shape, device=device), {'device': device})
 
 
 def spatial_transform_rotation_create_group(group, axis=_FD_F_spatial_transform_rotation_create_group[0], *, device=_FD_F_spatial_transform_rotation_create_group[1]):
@@ -179741,7 +180623,7 @@ def spatial_transform_rotation_create_group(group, axis=_FD_F_spatial_transform_
     The rotations of a symmetry group, as Rotation.create_group answers them. It unpacks into the outputs the
     function answers: quat.
     """
-    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_create_group(group=group, axis=axis, device=device), {'device': device})
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), _rotation_create_group(group=group, axis=axis, device=device), {'device': device})
 
 
 class spatial_transform_Slerp(_FittedObject):
@@ -179755,8 +180637,11 @@ class spatial_transform_Slerp(_FittedObject):
         self._hold((), (), (), (), {'times': times, 'rotations': rotations, 'device': device})
 
     def __call__(self, times):
-        """mojolearn.spatial.transform.slerp with what the object holds: another Rotation."""
-        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), slerp(times=self.times, rotations=self.rotations, t=times, device=self.device), {})
+        """
+        Rotations between rotations, what Slerp(times, rotations)(t) answers: from each to the next at a constant
+        rate about one axis, with what the object holds: another Rotation.
+        """
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), _slerp(times=self.times, rotations=self.rotations, t=times, device=self.device), {})
 
 
 class spatial_transform_RotationSpline(_FittedObject):
@@ -179767,11 +180652,15 @@ class spatial_transform_RotationSpline(_FittedObject):
     """
 
     def __init__(self, times, rotations, *, device=_FD_F_spatial_transform_rotation_spline[0]):
-        self._hold(('coeff',), (), ('coeff',), rotation_spline(times=times, rotations=rotations, device=device), {'times': times, 'rotations': rotations, 'device': device})
+        self._hold(('coeff',), (), ('coeff',), _rotation_spline(times=times, rotations=rotations, device=device), {'times': times, 'rotations': rotations, 'device': device})
 
     def __call__(self, times, order=_FD_F_spatial_transform_rotation_spline_evaluate[0]):
-        """mojolearn.spatial.transform.rotation_spline_evaluate with what the object holds."""
-        made = rotation_spline_evaluate(times=self.times, rotations=self.rotations, coeff=self.coeff, t=times, order=order, device=self.device)
+        """
+        The rotations on a RotationSpline's curve, their angular rates or their angular accelerations, what a
+        RotationSpline answers when called. Outside the times the first or the last piece goes on, with what the
+        object holds.
+        """
+        made = _rotation_spline_evaluate(times=self.times, rotations=self.rotations, coeff=self.coeff, t=times, order=order, device=self.device)
         return spatial_transform_Rotation._around('quat', made) if order == 0 else made
 
 
@@ -179786,82 +180675,121 @@ class spatial_transform_RigidTransform(_FittedObject):
     __array_ufunc__ = None
 
     def __init__(self, matrix, normalize=_FD_F_spatial_transform_rigid_transform_from_matrix[0], copy=_FD_F_spatial_transform_rigid_transform_from_matrix[1], *, device=_FD_F_spatial_transform_rigid_transform_from_matrix[2]):
-        self._hold(('matrix',), (), ('matrix',), rigid_transform_from_matrix(matrix=matrix, normalize=normalize, copy=copy, device=device), {'device': device})
+        self._hold(('matrix',), (), ('matrix',), _rigid_transform_from_matrix(matrix=matrix, normalize=normalize, copy=copy, device=device), {'device': device})
 
     def as_exp_coords(self):
-        """mojolearn.spatial.transform.rigid_transform_as_exp_coords with what the object holds."""
-        return rigid_transform_as_exp_coords(matrix=self.matrix, device=self.device)
+        """
+        The exponential coordinates of rigid transforms, RigidTransform.as_exp_coords, with what the object holds.
+        """
+        return _rigid_transform_as_exp_coords(matrix=self.matrix, device=self.device)
 
     def as_dual_quat(self, scalar_first=_FD_F_spatial_transform_rigid_transform_as_dual_quat[0]):
-        """mojolearn.spatial.transform.rigid_transform_as_dual_quat with what the object holds."""
-        return rigid_transform_as_dual_quat(matrix=self.matrix, scalar_first=scalar_first, device=self.device)
+        """
+        The dual quaternions of rigid transforms, RigidTransform.as_dual_quat, with what the object holds.
+        """
+        return _rigid_transform_as_dual_quat(matrix=self.matrix, scalar_first=scalar_first, device=self.device)
 
     def as_components(self):
-        """mojolearn.spatial.transform.rigid_transform_as_components with what the object holds."""
-        return rigid_transform_as_components(matrix=self.matrix, device=self.device)
+        """
+        The translations and the rotations of rigid transforms, RigidTransform.as_components, with what the object
+        holds.
+        """
+        return _rigid_transform_as_components(matrix=self.matrix, device=self.device)
 
     def multiply(self, other):
-        """mojolearn.spatial.transform.rigid_transform_multiply with what the object holds: another RigidTransform."""
-        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), rigid_transform_multiply(matrix=self.matrix, other=other, device=self.device), {})
+        """
+        The composition of rigid transforms, SciPy's a * b: first b, then a, with what the object holds: another
+        RigidTransform.
+        """
+        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), _rigid_transform_multiply(matrix=self.matrix, other=other, device=self.device), {})
 
     __mul__ = multiply
 
     def power(self, n):
-        """mojolearn.spatial.transform.rigid_transform_power with what the object holds: another RigidTransform."""
-        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), rigid_transform_power(matrix=self.matrix, n=n, device=self.device), {})
+        """
+        A rigid transform n times over, SciPy's a ** n; n may be a fraction or negative, with what the object holds:
+        another RigidTransform.
+        """
+        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), _rigid_transform_power(matrix=self.matrix, n=n, device=self.device), {})
 
     __pow__ = power
 
     def inv(self):
-        """mojolearn.spatial.transform.rigid_transform_inv with what the object holds: another RigidTransform."""
-        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), rigid_transform_inv(matrix=self.matrix, device=self.device), {})
+        """
+        The inverse rigid transforms, RigidTransform.inv, with what the object holds: another RigidTransform.
+        """
+        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), _rigid_transform_inv(matrix=self.matrix, device=self.device), {})
 
     def apply(self, vector, inverse=_FD_F_spatial_transform_rigid_transform_apply[0]):
-        """mojolearn.spatial.transform.rigid_transform_apply with what the object holds."""
-        return rigid_transform_apply(matrix=self.matrix, vector=vector, inverse=inverse, device=self.device)
+        """
+        Points moved by rigid transforms, RigidTransform.apply; the two broadcast, with what the object holds.
+        """
+        return _rigid_transform_apply(matrix=self.matrix, vector=vector, inverse=inverse, device=self.device)
 
     def mean(self, weights=None, axis=None):
-        """mojolearn.spatial.transform.rigid_transform_mean with what the object holds: another RigidTransform."""
-        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), rigid_transform_mean(matrix=self.matrix, weights=weights, axis=axis, device=self.device), {})
+        """
+        The mean of rigid transforms, RigidTransform.mean: the mean of their rotations and the mean of their
+        translations, with what the object holds: another RigidTransform.
+        """
+        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), _rigid_transform_mean(matrix=self.matrix, weights=weights, axis=axis, device=self.device), {})
 
     @staticmethod
     def from_matrix(matrix, normalize=_FD_F_spatial_transform_rigid_transform_from_matrix[0], copy=_FD_F_spatial_transform_rigid_transform_from_matrix[1], *, device=None):
-        """mojolearn.spatial.transform.rigid_transform_from_matrix: a RigidTransform."""
+        """
+        Rigid transforms of their matrices, what RigidTransform makes: a rotation in the first three rows and
+        columns, a translation in the last column, and the last row 0, 0, 0, 1: a RigidTransform.
+        """
         return spatial_transform_rigid_transform_from_matrix(matrix=matrix, normalize=normalize, copy=copy, device=device)._as(None, None)
 
     @staticmethod
     def from_rotation(rotation, *, device=None):
-        """mojolearn.spatial.transform.rigid_transform_from_rotation: a RigidTransform."""
+        """
+        Rigid transforms that only turn, RigidTransform.from_rotation: a RigidTransform.
+        """
         return spatial_transform_rigid_transform_from_rotation(rotation=rotation, device=device)._as(None, None)
 
     @staticmethod
     def from_translation(translation, *, device=None):
-        """mojolearn.spatial.transform.rigid_transform_from_translation: a RigidTransform."""
+        """
+        Rigid transforms that only move, RigidTransform.from_translation: a RigidTransform.
+        """
         return spatial_transform_rigid_transform_from_translation(translation=translation, device=device)._as(None, None)
 
     @staticmethod
     def from_components(translation, rotation, *, device=None):
-        """mojolearn.spatial.transform.rigid_transform_from_components: a RigidTransform."""
+        """
+        Rigid transforms that turn and then move, RigidTransform.from_components: a RigidTransform.
+        """
         return spatial_transform_rigid_transform_from_components(translation=translation, rotation=rotation, device=device)._as(None, None)
 
     @staticmethod
     def from_exp_coords(exp_coords, *, device=None):
-        """mojolearn.spatial.transform.rigid_transform_from_exp_coords: a RigidTransform."""
+        """
+        Rigid transforms of exponential coordinates, RigidTransform.from_exp_coords: a rotation vector and a
+        translation that both grow evenly along the motion: a RigidTransform.
+        """
         return spatial_transform_rigid_transform_from_exp_coords(exp_coords=exp_coords, device=device)._as(None, None)
 
     @staticmethod
     def from_dual_quat(dual_quat, scalar_first=_FD_F_spatial_transform_rigid_transform_from_dual_quat[0], *, device=None):
-        """mojolearn.spatial.transform.rigid_transform_from_dual_quat: a RigidTransform."""
+        """
+        Rigid transforms of dual quaternions, RigidTransform.from_dual_quat, each made one of unit length first: a
+        RigidTransform.
+        """
         return spatial_transform_rigid_transform_from_dual_quat(dual_quat=dual_quat, scalar_first=scalar_first, device=device)._as(None, None)
 
     @staticmethod
     def concatenate(transforms, *, device=None):
-        """mojolearn.spatial.transform.rigid_transform_concatenate: a RigidTransform."""
+        """
+        Several rigid transforms as one, RigidTransform.concatenate: a RigidTransform.
+        """
         return spatial_transform_rigid_transform_concatenate(transforms=transforms, device=device)._as(None, None)
 
     @staticmethod
     def identity(num=_FD_F_spatial_transform_rigid_transform_identity[0], shape=None, *, device=None):
-        """mojolearn.spatial.transform.rigid_transform_identity: a RigidTransform."""
+        """
+        Rigid transforms that do nothing, RigidTransform.identity: a RigidTransform.
+        """
         return spatial_transform_rigid_transform_identity(num=num, shape=shape, device=device)._as(None, None)
 
 
@@ -179870,7 +180798,7 @@ def spatial_transform_rigid_transform_from_matrix(matrix, normalize=_FD_F_spatia
     Rigid transforms of their matrices, as RigidTransform.from_matrix answers them. It unpacks into the outputs the
     function answers: matrix.
     """
-    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_matrix(matrix=matrix, normalize=normalize, copy=copy, device=device), {'device': device})
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), _rigid_transform_from_matrix(matrix=matrix, normalize=normalize, copy=copy, device=device), {'device': device})
 
 
 def spatial_transform_rigid_transform_from_rotation(rotation, *, device=_FD_F_spatial_transform_rigid_transform_from_rotation[0]):
@@ -179878,7 +180806,7 @@ def spatial_transform_rigid_transform_from_rotation(rotation, *, device=_FD_F_sp
     Rigid transforms that only turn, as RigidTransform.from_rotation answers them. It unpacks into the outputs the
     function answers: matrix.
     """
-    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_rotation(rotation=rotation, device=device), {'device': device})
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), _rigid_transform_from_rotation(rotation=rotation, device=device), {'device': device})
 
 
 def spatial_transform_rigid_transform_from_translation(translation, *, device=_FD_F_spatial_transform_rigid_transform_from_translation[0]):
@@ -179886,7 +180814,7 @@ def spatial_transform_rigid_transform_from_translation(translation, *, device=_F
     Rigid transforms that only move, as RigidTransform.from_translation answers them. It unpacks into the outputs
     the function answers: matrix.
     """
-    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_translation(translation=translation, device=device), {'device': device})
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), _rigid_transform_from_translation(translation=translation, device=device), {'device': device})
 
 
 def spatial_transform_rigid_transform_from_components(translation, rotation, *, device=_FD_F_spatial_transform_rigid_transform_from_components[0]):
@@ -179894,7 +180822,7 @@ def spatial_transform_rigid_transform_from_components(translation, rotation, *, 
     Rigid transforms that turn and then move, as RigidTransform.from_components answers them. It unpacks into the
     outputs the function answers: matrix.
     """
-    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_components(translation=translation, rotation=rotation, device=device), {'device': device})
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), _rigid_transform_from_components(translation=translation, rotation=rotation, device=device), {'device': device})
 
 
 def spatial_transform_rigid_transform_from_exp_coords(exp_coords, *, device=_FD_F_spatial_transform_rigid_transform_from_exp_coords[0]):
@@ -179902,7 +180830,7 @@ def spatial_transform_rigid_transform_from_exp_coords(exp_coords, *, device=_FD_
     Rigid transforms of exponential coordinates, as RigidTransform.from_exp_coords answers them. It unpacks into the
     outputs the function answers: matrix.
     """
-    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_exp_coords(exp_coords=exp_coords, device=device), {'device': device})
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), _rigid_transform_from_exp_coords(exp_coords=exp_coords, device=device), {'device': device})
 
 
 def spatial_transform_rigid_transform_from_dual_quat(dual_quat, *, scalar_first=_FD_F_spatial_transform_rigid_transform_from_dual_quat[0], device=_FD_F_spatial_transform_rigid_transform_from_dual_quat[1]):
@@ -179910,7 +180838,7 @@ def spatial_transform_rigid_transform_from_dual_quat(dual_quat, *, scalar_first=
     Rigid transforms of dual quaternions, as RigidTransform.from_dual_quat answers them. It unpacks into the outputs
     the function answers: matrix.
     """
-    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_dual_quat(dual_quat=dual_quat, scalar_first=scalar_first, device=device), {'device': device})
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), _rigid_transform_from_dual_quat(dual_quat=dual_quat, scalar_first=scalar_first, device=device), {'device': device})
 
 
 def spatial_transform_rigid_transform_concatenate(transforms, *, device=_FD_F_spatial_transform_rigid_transform_concatenate[0]):
@@ -179918,7 +180846,7 @@ def spatial_transform_rigid_transform_concatenate(transforms, *, device=_FD_F_sp
     Several rigid transforms as one, as RigidTransform.concatenate answers them. It unpacks into the outputs the
     function answers: matrix.
     """
-    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_concatenate(transforms=transforms, device=device), {'device': device})
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), _rigid_transform_concatenate(transforms=transforms, device=device), {'device': device})
 
 
 def spatial_transform_rigid_transform_identity(num=_FD_F_spatial_transform_rigid_transform_identity[0], *, shape=None, device=_FD_F_spatial_transform_rigid_transform_identity[1]):
@@ -179926,7 +180854,7 @@ def spatial_transform_rigid_transform_identity(num=_FD_F_spatial_transform_rigid
     Rigid transforms that do nothing, as RigidTransform.identity answers them. It unpacks into the outputs the
     function answers: matrix.
     """
-    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_identity(num=num, shape=shape, device=device), {'device': device})
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), _rigid_transform_identity(num=num, shape=shape, device=device), {'device': device})
 
 
 class stats_Covariance(_FittedObject):
@@ -179944,51 +180872,79 @@ class stats_Covariance(_FittedObject):
         self._hold((), (), (), (), {'parts': parts, 'device': device})
 
     def whiten(self, x):
-        """mojolearn.stats.covariance_whiten with what the object holds."""
-        return covariance_whiten(parts=self.parts, x=x, device=self.device)
+        """
+        The whitening transformation of a covariance on points, as scipy.stats.Covariance.whiten: draws with this
+        covariance become draws of covariance the identity (on the directions whose variance is not 0), with what
+        the object holds.
+        """
+        return _covariance_whiten(parts=self.parts, x=x, device=self.device)
 
     def colorize(self, x):
-        """mojolearn.stats.covariance_colorize with what the object holds."""
-        return covariance_colorize(parts=self.parts, x=x, device=self.device)
+        """
+        The colorizing transformation of a covariance on points, as scipy.stats.Covariance.colorize: draws of
+        covariance the identity become draws with this one, with what the object holds.
+        """
+        return _covariance_colorize(parts=self.parts, x=x, device=self.device)
 
     @property
     def covariance(self):
-        """mojolearn.stats.covariance_matrix with what the object holds."""
-        return covariance_matrix(parts=self.parts, device=self.device)
+        """
+        The covariance matrix itself, as scipy.stats.Covariance.covariance, with what the object holds.
+        """
+        return _covariance_matrix(parts=self.parts, device=self.device)
 
     @property
     def log_pdet(self):
-        """mojolearn.stats.covariance_log_pdet with what the object holds."""
-        return covariance_log_pdet(parts=self.parts, device=self.device)
+        """
+        The logarithm of a covariance's pseudo-determinant, the product of its eigenvalues that are not 0, as
+        scipy.stats.Covariance.log_pdet, with what the object holds.
+        """
+        return _covariance_log_pdet(parts=self.parts, device=self.device)
 
     @property
     def rank(self):
-        """mojolearn.stats.covariance_rank with what the object holds."""
-        return covariance_rank(parts=self.parts, device=self.device)
+        """
+        A covariance's rank, as scipy.stats.Covariance.rank, with what the object holds.
+        """
+        return _covariance_rank(parts=self.parts, device=self.device)
 
     @property
     def shape(self):
-        """mojolearn.stats.covariance_shape with what the object holds."""
-        return covariance_shape(parts=self.parts, device=self.device)
+        """
+        The shape of a covariance matrix, as scipy.stats.Covariance.shape, with what the object holds.
+        """
+        return _covariance_shape(parts=self.parts, device=self.device)
 
     @staticmethod
     def from_diagonal(diagonal, *, device=None):
-        """mojolearn.stats.covariance_from_diagonal: a Covariance."""
+        """
+        The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a
+        singular one, whose density is that on the coordinates left: a Covariance.
+        """
         return stats_covariance_from_diagonal(diagonal=diagonal, device=device)._as(None, None)
 
     @staticmethod
     def from_precision(precision, covariance=None, *, device=None):
-        """mojolearn.stats.covariance_from_precision: a Covariance."""
+        """
+        The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's
+        Cholesky factor whitens: a Covariance.
+        """
         return stats_covariance_from_precision(precision=precision, covariance=covariance, device=device)._as(None, None)
 
     @staticmethod
     def from_cholesky(cholesky, *, device=None):
-        """mojolearn.stats.covariance_from_cholesky: a Covariance."""
+        """
+        The parts of the covariance L L' given by its lower Cholesky factor L, as
+        scipy.stats.Covariance.from_cholesky: a Covariance.
+        """
         return stats_covariance_from_cholesky(cholesky=cholesky, device=device)._as(None, None)
 
     @staticmethod
     def from_eigendecomposition(eigendecomposition, *, device=None):
-        """mojolearn.stats.covariance_from_eigendecomposition: a Covariance."""
+        """
+        The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as
+        scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one: a Covariance.
+        """
         held, eigendecomposition = eigendecomposition, _FittedObject._of(eigendecomposition, ('eigenvalues', 'eigenvectors'))
         return stats_covariance_from_eigendecomposition(eigenvalues=eigendecomposition[0], eigenvectors=eigendecomposition[1], device=device)._as(held, None)
 
@@ -180003,91 +180959,170 @@ class stats_rv_continuous(_FittedObject):
     """
 
     def __init__(self, *, density=_FD_F_stats_density_ends[0], a=_FD_F_stats_density_ends[1], b=_FD_F_stats_density_ends[2], xtol=_FD_F_stats_density_ppf[2], momtype=_FD_F_stats_density_ends[3], name=_FD_F_stats_density_ends[4], longname=_FD_F_stats_density_ends[5], device=_FD_F_stats_density_ends[6]):
-        self._hold(('ends',), (), ('ends',), density_ends(density=density, a=a, b=b, momtype=momtype, name=name, longname=longname, device=device), {'density': density, 'a': a, 'b': b, 'xtol': xtol, 'device': device})
+        self._hold(('ends',), (), ('ends',), _density_ends(density=density, a=a, b=b, momtype=momtype, name=name, longname=longname, device=device), {'density': density, 'a': a, 'b': b, 'xtol': xtol, 'device': device})
 
     def pdf(self, x, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_pdf with what the object holds."""
-        return density_pdf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        The density of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.pdf),
+        float64: the program at (x - loc) / scale over scale, 0 outside the support. The program is evaluated in
+        64-bit arithmetic, on the GPU one thread a point, and gives the same bits on every device, with what the
+        object holds.
+        """
+        return _density_pdf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def logpdf(self, x, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_logpdf with what the object holds."""
-        return density_logpdf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        The logarithm of the density (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the
+        support, with what the object holds.
+        """
+        return _density_logpdf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def cdf(self, x, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_cdf with what the object holds."""
-        return density_cdf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        The cumulative distribution function of a distribution given by its density (scipy.stats.rv_continuous.cdf),
+        float64: the integral of the density from the lower end of the support to each point, by
+        integrate.tanhsinh's rule to a relative error of about 2e-12, all points at once. A UserWarning says when an
+        integral did not reach that, with what the object holds.
+        """
+        return _density_cdf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def logcdf(self, x, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_logcdf with what the object holds."""
-        return density_logcdf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        The logarithm of the distribution function cdf (scipy.stats.rv_continuous.logcdf), float64, with what the
+        object holds.
+        """
+        return _density_logcdf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def sf(self, x, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_sf with what the object holds."""
-        return density_sf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        The survival function of a distribution given by its density (scipy.stats.rv_continuous.sf), float64: the
+        integral of the density from each point to the upper end of the support, so a small one keeps its digits,
+        with what the object holds.
+        """
+        return _density_sf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def logsf(self, x, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_logsf with what the object holds."""
-        return density_logsf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        The logarithm of the survival function sf (scipy.stats.rv_continuous.logsf), float64, with what the object
+        holds.
+        """
+        return _density_logsf(density=self.density, x=x, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def ppf(self, q, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_ppf with what the object holds."""
-        return density_ppf(density=self.density, q=q, args=args, loc=loc, scale=scale, a=self.a, b=self.b, xtol=self.xtol, device=self.device)
+        """
+        The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of
+        cdf minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN
+        outside, with what the object holds.
+        """
+        return _density_ppf(density=self.density, q=q, args=args, loc=loc, scale=scale, a=self.a, b=self.b, xtol=self.xtol, device=self.device)
 
     def isf(self, q, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_isf with what the object holds."""
-        return density_isf(density=self.density, q=q, args=args, loc=loc, scale=scale, a=self.a, b=self.b, xtol=self.xtol, device=self.device)
+        """
+        The points beyond which a distribution given by its density has the given probabilities
+        (scipy.stats.rv_continuous.isf), float64: found as ppf's, but as roots of sf, so a small probability keeps
+        its digits, with what the object holds.
+        """
+        return _density_isf(density=self.density, q=q, args=args, loc=loc, scale=scale, a=self.a, b=self.b, xtol=self.xtol, device=self.device)
 
     def median(self, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_median with what the object holds."""
-        return density_median(density=self.density, args=args, loc=loc, scale=scale, a=self.a, b=self.b, xtol=self.xtol, device=self.device)
+        """
+        The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: ppf at 1/2,
+        with what the object holds.
+        """
+        return _density_median(density=self.density, args=args, loc=loc, scale=scale, a=self.a, b=self.b, xtol=self.xtol, device=self.device)
 
     def mean(self, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_mean with what the object holds."""
-        return density_mean(density=self.density, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        The mean of a distribution given by its density (scipy.stats.rv_continuous.mean), float64, with what the
+        object holds.
+        """
+        return _density_mean(density=self.density, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def var(self, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_var with what the object holds."""
-        return density_var(density=self.density, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        The variance of a distribution given by its density (scipy.stats.rv_continuous.var), float64: the integral
+        of the squared distance from the mean, with what the object holds.
+        """
+        return _density_var(density=self.density, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def std(self, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_std with what the object holds."""
-        return density_std(density=self.density, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        The standard deviation of a distribution given by its density (scipy.stats.rv_continuous.std), float64: the
+        root of the variance, with what the object holds.
+        """
+        return _density_std(density=self.density, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def stats(self, args=None, loc=0, scale=1, moments=_FD_F_stats_density_stats[1]):
-        """mojolearn.stats.density_stats with what the object holds."""
-        return density_stats(density=self.density, args=args, loc=loc, scale=scale, moments=moments, a=self.a, b=self.b, device=self.device)
+        """
+        Moments by letter of a distribution given by its density (scipy.stats.rv_continuous.stats), float64: 'm' the
+        mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order, with what the
+        object holds.
+        """
+        return _density_stats(density=self.density, args=args, loc=loc, scale=scale, moments=moments, a=self.a, b=self.b, device=self.device)
 
     def moment(self, order=_FD_F_stats_density_moment[1], args=None, loc=0, scale=1):
-        """mojolearn.stats.density_moment with what the object holds."""
-        return density_moment(density=self.density, order=order, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        A moment about 0 of a distribution given by its density (scipy.stats.rv_continuous.moment), float64: the
+        integral of x to the order times the density, with what the object holds.
+        """
+        return _density_moment(density=self.density, order=order, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def entropy(self, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_entropy with what the object holds."""
-        return density_entropy(density=self.density, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
+        """
+        The differential entropy of a distribution given by its density (scipy.stats.rv_continuous.entropy),
+        float64: minus the integral of the density times its logarithm, with what the object holds.
+        """
+        return _density_entropy(density=self.density, args=args, loc=loc, scale=scale, a=self.a, b=self.b, device=self.device)
 
     def support(self, loc=0, scale=1):
-        """mojolearn.stats.density_support with what the object holds."""
-        return density_support(ends=self.ends, loc=loc, scale=scale, device=self.device)
+        """
+        The ends of the support of a distribution given by its density, shifted and scaled
+        (scipy.stats.rv_continuous.support), float64, with what the object holds.
+        """
+        return _density_support(ends=self.ends, loc=loc, scale=scale, device=self.device)
 
     def interval(self, confidence, args=None, loc=0, scale=1):
-        """mojolearn.stats.density_interval with what the object holds."""
-        return density_interval(density=self.density, confidence=confidence, args=args, loc=loc, scale=scale, a=self.a, b=self.b, xtol=self.xtol, device=self.device)
+        """
+        The interval with equal areas on both sides that holds the given probability, of a distribution given by its
+        density (scipy.stats.rv_continuous.interval), float64, with what the object holds.
+        """
+        return _density_interval(density=self.density, confidence=confidence, args=args, loc=loc, scale=scale, a=self.a, b=self.b, xtol=self.xtol, device=self.device)
 
     def expect(self, func=_FD_F_stats_density_expect[1], args=None, loc=0, scale=1, lb=None, ub=None, conditional=_FD_F_stats_density_expect[2]):
-        """mojolearn.stats.density_expect with what the object holds."""
-        return density_expect(density=self.density, func=func, args=args, loc=loc, scale=scale, lb=lb, ub=ub, conditional=conditional, a=self.a, b=self.b, device=self.device)
+        """
+        The mean of a function of a distribution given by its density over a range
+        (scipy.stats.rv_continuous.expect), float64: the integral of func(x) times the density from lb to ub. func
+        is None (x itself) or a mojolearn.optimize.UserObjective whose program takes x, then args' numbers, with
+        what the object holds.
+        """
+        return _density_expect(density=self.density, func=func, args=args, loc=loc, scale=scale, lb=lb, ub=ub, conditional=conditional, a=self.a, b=self.b, device=self.device)
 
     def rvs(self, args=None, loc=0, scale=1, size=_FD_F_stats_density_rvs[1], random_state=_FD_F_stats_density_rvs[2]):
-        """mojolearn.stats.density_rvs with what the object holds."""
-        return density_rvs(density=self.density, args=args, loc=loc, scale=scale, size=size, random_state=random_state, a=self.a, b=self.b, xtol=self.xtol, device=self.device)
+        """
+        Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is
+        ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same
+        draws on every device (they are not NumPy's), with what the object holds.
+        """
+        return _density_rvs(density=self.density, args=args, loc=loc, scale=scale, size=size, random_state=random_state, a=self.a, b=self.b, xtol=self.xtol, device=self.device)
 
     def nnlf(self, theta, x):
-        """mojolearn.stats.density_nnlf with what the object holds."""
-        return density_nnlf(density=self.density, theta=theta, x=x, a=self.a, b=self.b, device=self.device)
+        """
+        The negative log likelihood of a sample under a distribution given by its density
+        (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of logpdf, in one fixed order; infinite
+        where a value is outside the support or the scale is not above 0, with what the object holds.
+        """
+        return _density_nnlf(density=self.density, theta=theta, x=x, a=self.a, b=self.b, device=self.device)
 
     def fit(self, data, args=None, f0=_FD_F_stats_density_fit[0], f1=_FD_F_stats_density_fit[1], f2=_FD_F_stats_density_fit[2], floc=_FD_F_stats_density_fit[3], fscale=_FD_F_stats_density_fit[4], loc=_FD_F_stats_density_fit[5], scale=_FD_F_stats_density_fit[6], method=_FD_F_stats_density_fit[7], fargs=None):
-        """mojolearn.stats.density_fit with what the object holds."""
-        return density_fit(density=self.density, data=data, args=args, f0=f0, f1=f1, f2=f2, floc=floc, fscale=fscale, loc=loc, scale=scale, method=method, fargs=fargs, a=self.a, b=self.b, device=self.device)
+        """
+        The parameters of a distribution given by its density that make a sample most likely
+        (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log
+        likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and
+        scale by the sample's mean and variance or, where that support does not hold the data, by their range. It
+        ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by
+        fargs (any of them), with what the object holds.
+        """
+        return _density_fit(density=self.density, data=data, args=args, f0=f0, f1=f1, f2=f2, floc=floc, fscale=fscale, loc=loc, scale=scale, method=method, fargs=fargs, a=self.a, b=self.b, device=self.device)
 
 
 class stats_gaussian_kde(_FittedObject):
@@ -180102,73 +181137,123 @@ class stats_gaussian_kde(_FittedObject):
     _stands_with = ()
 
     def __init__(self, dataset, bw_method=_FD_F_stats_gaussian_kde_fit[0], weights=None, *, device=_FD_F_stats_gaussian_kde_fit[1]):
-        self._hold(('kernels', 'dataset', 'weights', 'covariance', 'factor', 'neff', 'd'), ('d',), ('kernels', 'dataset', 'weights', 'covariance', 'inv_cov', 'factor', 'neff', 'd', 'n'), gaussian_kde_fit(dataset=dataset, bw_method=bw_method, weights=weights, device=device), {'device': device})
+        self._hold(('kernels', 'dataset', 'weights', 'covariance', 'factor', 'neff', 'd'), ('d',), ('kernels', 'dataset', 'weights', 'covariance', 'inv_cov', 'factor', 'neff', 'd', 'n'), _gaussian_kde_fit(dataset=dataset, bw_method=bw_method, weights=weights, device=device), {'device': device})
 
     @property
     def inv_cov(self):
-        """mojolearn.stats.gaussian_kde_inv_cov with what the object holds."""
-        return gaussian_kde_inv_cov(covariance=self.covariance, device=self.device)
+        """
+        The inverse of the kernels' covariance of an estimated density, scipy.stats.gaussian_kde's inv_cov, (d, d),
+        with what the object holds.
+        """
+        return _gaussian_kde_inv_cov(covariance=self.covariance, device=self.device)
 
     @property
     def n(self):
-        """mojolearn.stats.gaussian_kde_n with what the object holds."""
-        return gaussian_kde_n(weights=self.weights, device=self.device)
+        """
+        The number of data points of an estimated density, scipy.stats.gaussian_kde's n: the length of its weights,
+        with what the object holds.
+        """
+        return _gaussian_kde_n(weights=self.weights, device=self.device)
 
     def __call__(self, points):
-        """mojolearn.stats.gaussian_kde_evaluate with what the object holds."""
-        return gaussian_kde_evaluate(points=points, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
+        """
+        An estimated density at points, scipy.stats.gaussian_kde's evaluate and pdf: the weighted sum of the normal
+        kernels, over every pair of a point and a data point, with what the object holds.
+        """
+        return _gaussian_kde_evaluate(points=points, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
 
     def evaluate(self, points):
-        """mojolearn.stats.gaussian_kde_evaluate with what the object holds."""
-        return gaussian_kde_evaluate(points=points, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
+        """
+        An estimated density at points, scipy.stats.gaussian_kde's evaluate and pdf: the weighted sum of the normal
+        kernels, over every pair of a point and a data point, with what the object holds.
+        """
+        return _gaussian_kde_evaluate(points=points, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
 
     def pdf(self, x):
-        """mojolearn.stats.gaussian_kde_evaluate with what the object holds."""
-        return gaussian_kde_evaluate(points=x, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
+        """
+        An estimated density at points, scipy.stats.gaussian_kde's evaluate and pdf: the weighted sum of the normal
+        kernels, over every pair of a point and a data point, with what the object holds.
+        """
+        return _gaussian_kde_evaluate(points=x, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
 
     def logpdf(self, x):
-        """mojolearn.stats.gaussian_kde_logpdf with what the object holds."""
-        return gaussian_kde_logpdf(points=x, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
+        """
+        The logarithm of an estimated density at points, scipy.stats.gaussian_kde's logpdf, right where the density
+        itself is below float64's range, with what the object holds.
+        """
+        return _gaussian_kde_logpdf(points=x, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
 
     def integrate_box_1d(self, low, high):
-        """mojolearn.stats.gaussian_kde_integrate_box_1d with what the object holds."""
-        return gaussian_kde_integrate_box_1d(low=low, high=high, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
+        """
+        The integral of an estimated density of one dimension between two ends, scipy.stats.gaussian_kde's
+        integrate_box_1d, with what the object holds.
+        """
+        return _gaussian_kde_integrate_box_1d(low=low, high=high, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
 
     def integrate_box(self, low_bounds, high_bounds, maxpts=_FD_F_stats_gaussian_kde_integrate_box[0], rng=_FD_F_stats_gaussian_kde_integrate_box[1]):
-        """mojolearn.stats.gaussian_kde_integrate_box with what the object holds."""
-        return gaussian_kde_integrate_box(low_bounds=low_bounds, high_bounds=high_bounds, dataset=self.dataset, weights=self.weights, covariance=self.covariance, maxpts=maxpts, rng=rng, device=self.device)
+        """
+        The integral of an estimated density over a box, scipy.stats.gaussian_kde's integrate_box: the weighted mean
+        of the kernels' integrals, each taken as multivariate_normal.cdf takes it (Genz's method on a randomly
+        shifted lattice; exact in one dimension), with what the object holds.
+        """
+        return _gaussian_kde_integrate_box(low_bounds=low_bounds, high_bounds=high_bounds, dataset=self.dataset, weights=self.weights, covariance=self.covariance, maxpts=maxpts, rng=rng, device=self.device)
 
     def integrate_gaussian(self, mean, cov):
-        """mojolearn.stats.gaussian_kde_integrate_gaussian with what the object holds."""
-        return gaussian_kde_integrate_gaussian(mean=mean, cov=cov, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
+        """
+        The integral of an estimated density times a normal density over the whole space, scipy.stats.gaussian_kde's
+        integrate_gaussian, with what the object holds.
+        """
+        return _gaussian_kde_integrate_gaussian(mean=mean, cov=cov, dataset=self.dataset, weights=self.weights, covariance=self.covariance, device=self.device)
 
     def integrate_kde(self, other):
-        """mojolearn.stats.gaussian_kde_integrate_kde with what the object holds."""
-        return gaussian_kde_integrate_kde(other=other, kernels=self.kernels, device=self.device)
+        """
+        The integral of the product of two estimated densities, scipy.stats.gaussian_kde's integrate_kde(other):
+        each is given by its kernels, the matrix that a gaussian_kde holds, with what the object holds.
+        """
+        return _gaussian_kde_integrate_kde(other=other, kernels=self.kernels, device=self.device)
 
     def resample(self, size=_FD_F_stats_gaussian_kde_resample[0], seed=_FD_F_stats_gaussian_kde_resample[1]):
-        """mojolearn.stats.gaussian_kde_resample with what the object holds."""
-        return gaussian_kde_resample(dataset=self.dataset, weights=self.weights, covariance=self.covariance, neff=self.neff, size=size, seed=seed, device=self.device)
+        """
+        Random draws from an estimated density, scipy.stats.gaussian_kde's resample: a data point drawn by its
+        weight and a draw of its kernel. One seed gives the same draws on every device (they are not NumPy's), with
+        what the object holds.
+        """
+        return _gaussian_kde_resample(dataset=self.dataset, weights=self.weights, covariance=self.covariance, neff=self.neff, size=size, seed=seed, device=self.device)
 
     def covariance_factor(self):
-        """mojolearn.stats.gaussian_kde_covariance_factor with what the object holds."""
-        return gaussian_kde_covariance_factor(factor=self.factor, device=self.device)
+        """
+        The bandwidth factor of an estimated density, scipy.stats.gaussian_kde's covariance_factor(), with what the
+        object holds.
+        """
+        return _gaussian_kde_covariance_factor(factor=self.factor, device=self.device)
 
     def scotts_factor(self):
-        """mojolearn.stats.gaussian_kde_scotts_factor with what the object holds."""
-        return gaussian_kde_scotts_factor(neff=self.neff, d=self.d, device=self.device)
+        """
+        Scott's bandwidth factor, neff^(-1 / (d + 4)), scipy.stats.gaussian_kde's scotts_factor(), with what the
+        object holds.
+        """
+        return _gaussian_kde_scotts_factor(neff=self.neff, d=self.d, device=self.device)
 
     def silverman_factor(self):
-        """mojolearn.stats.gaussian_kde_silverman_factor with what the object holds."""
-        return gaussian_kde_silverman_factor(neff=self.neff, d=self.d, device=self.device)
+        """
+        Silverman's bandwidth factor, (neff (d + 2) / 4)^(-1 / (d + 4)), scipy.stats.gaussian_kde's
+        silverman_factor(), with what the object holds.
+        """
+        return _gaussian_kde_silverman_factor(neff=self.neff, d=self.d, device=self.device)
 
     def marginal(self, dimensions):
-        """mojolearn.stats.gaussian_kde_marginal with what the object holds: another gaussian_kde."""
-        return self._like(stats_gaussian_kde, ('kernels', 'dataset', 'weights', 'covariance', 'factor', 'neff', 'd'), ('d',), ('kernels', 'dataset', 'weights', 'covariance', 'inv_cov', 'factor', 'neff', 'd', 'n'), gaussian_kde_marginal(dataset=self.dataset, weights=self.weights, factor=self.factor, dimensions=dimensions, device=self.device), {})
+        """
+        The kernels of a density of some of its dimensions, the others integrated out, scipy.stats.gaussian_kde's
+        marginal(dimensions), with what the object holds: another gaussian_kde.
+        """
+        return self._like(stats_gaussian_kde, ('kernels', 'dataset', 'weights', 'covariance', 'factor', 'neff', 'd'), ('d',), ('kernels', 'dataset', 'weights', 'covariance', 'inv_cov', 'factor', 'neff', 'd', 'n'), _gaussian_kde_marginal(dataset=self.dataset, weights=self.weights, factor=self.factor, dimensions=dimensions, device=self.device), {})
 
     def set_bandwidth(self, bw_method=_FD_F_stats_gaussian_kde_set_bandwidth[0]):
-        """mojolearn.stats.gaussian_kde_set_bandwidth with what the object holds, which the object is from then on."""
-        self._change(('kernels', 'dataset', 'weights', 'covariance', 'factor', 'neff', 'd'), ('d',), ('kernels', 'dataset', 'weights', 'covariance', 'inv_cov', 'factor', 'neff', 'd', 'n'), gaussian_kde_set_bandwidth(dataset=self.dataset, weights=self.weights, factor=self.factor, method=bw_method, device=self.device), {})
+        """
+        The kernels of a density at another bandwidth, scipy.stats.gaussian_kde's set_bandwidth(bw_method); method
+        None keeps the factor, with what the object holds, which the object is from then on.
+        """
+        self._change(('kernels', 'dataset', 'weights', 'covariance', 'factor', 'neff', 'd'), ('d',), ('kernels', 'dataset', 'weights', 'covariance', 'inv_cov', 'factor', 'neff', 'd', 'n'), _gaussian_kde_set_bandwidth(dataset=self.dataset, weights=self.weights, factor=self.factor, method=bw_method, device=self.device), {})
 
 
 class stats_UnivariateDistribution(_FittedObject):
@@ -180186,100 +181271,186 @@ class stats_UnivariateDistribution(_FittedObject):
         self._hold((), (), (), (), {'law': law, 'device': device})
 
     def pdf(self, x, method=_FD_F_stats_distribution_pdf[0]):
-        """mojolearn.stats.distribution_pdf with what the object holds."""
-        return distribution_pdf(law=self.law, x=x, method=method, device=self.device)
+        """
+        Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's
+        density under the change of variable of each transformation, a mixture's the weighted sum. A discrete
+        distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU, with what
+        the object holds.
+        """
+        return _distribution_pdf(law=self.law, x=x, method=method, device=self.device)
 
     def logpdf(self, x, method=_FD_F_stats_distribution_logpdf[0]):
-        """mojolearn.stats.distribution_logpdf with what the object holds."""
-        return distribution_logpdf(law=self.law, x=x, method=method, device=self.device)
+        """
+        Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a
+        logarithm throughout, with what the object holds.
+        """
+        return _distribution_logpdf(law=self.law, x=x, method=method, device=self.device)
 
     def pmf(self, x, method=_FD_F_stats_distribution_pmf[0]):
-        """mojolearn.stats.distribution_pmf with what the object holds."""
-        return distribution_pmf(law=self.law, x=x, method=method, device=self.device)
+        """
+        Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under
+        a continuous one, with what the object holds.
+        """
+        return _distribution_pmf(law=self.law, x=x, method=method, device=self.device)
 
     def logpmf(self, x, method=_FD_F_stats_distribution_logpmf[0]):
-        """mojolearn.stats.distribution_logpmf with what the object holds."""
-        return distribution_logpmf(law=self.law, x=x, method=method, device=self.device)
+        """
+        Logarithm of the probability of each point under a discrete distribution made here (scipy.stats'
+        X.logpmf(x)), float64; minus infinity under a continuous one, with what the object holds.
+        """
+        return _distribution_logpmf(law=self.law, x=x, method=method, device=self.device)
 
     def cdf(self, x, y=None, method=_FD_F_stats_distribution_cdf[0]):
-        """mojolearn.stats.distribution_cdf with what the object holds."""
-        return distribution_cdf(law=self.law, x=x, y=y, method=method, device=self.device)
+        """
+        Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the
+        probability of a value at most x, or with y of one above x and at most y (its negative where y is below x).
+        Every tail is formed from the smaller one of its base distribution, with what the object holds.
+        """
+        return _distribution_cdf(law=self.law, x=x, y=y, method=method, device=self.device)
 
     def logcdf(self, x, y=None, method=_FD_F_stats_distribution_logcdf[0]):
-        """mojolearn.stats.distribution_logcdf with what the object holds."""
-        return distribution_logcdf(law=self.law, x=x, y=y, method=method, device=self.device)
+        """
+        Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the
+        tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number), with
+        what the object holds.
+        """
+        return _distribution_logcdf(law=self.law, x=x, y=y, method=method, device=self.device)
 
     def ccdf(self, x, y=None, method=_FD_F_stats_distribution_ccdf[0]):
-        """mojolearn.stats.distribution_ccdf with what the object holds."""
-        return distribution_ccdf(law=self.law, x=x, y=y, method=method, device=self.device)
+        """
+        Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)),
+        float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1
+        less the other only when `method` asks for it, with what the object holds.
+        """
+        return _distribution_ccdf(law=self.law, x=x, y=y, method=method, device=self.device)
 
     def logccdf(self, x, y=None, method=_FD_F_stats_distribution_logccdf[0]):
-        """mojolearn.stats.distribution_logccdf with what the object holds."""
-        return distribution_logccdf(law=self.law, x=x, y=y, method=method, device=self.device)
+        """
+        Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails,
+        with what the object holds.
+        """
+        return _distribution_logccdf(law=self.law, x=x, y=y, method=method, device=self.device)
 
     def icdf(self, p, method=_FD_F_stats_distribution_icdf[0]):
-        """mojolearn.stats.distribution_icdf with what the object holds."""
-        return distribution_icdf(law=self.law, p=p, method=method, device=self.device)
+        """
+        Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose
+        probability from below is p, the ends of the support at 0 and 1. In closed form through the base
+        distribution where there is one; for a mixture and an absolute value by a search that ends at the float64
+        number itself, with what the object holds.
+        """
+        return _distribution_icdf(law=self.law, p=p, method=method, device=self.device)
 
     def ilogcdf(self, logp, method=_FD_F_stats_distribution_ilogcdf[0]):
-        """mojolearn.stats.distribution_ilogcdf with what the object holds."""
-        return distribution_ilogcdf(law=self.law, logp=logp, method=method, device=self.device)
+        """
+        Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64,
+        for probabilities far below the smallest float64 too, with what the object holds.
+        """
+        return _distribution_ilogcdf(law=self.law, logp=logp, method=method, device=self.device)
 
     def iccdf(self, p, method=_FD_F_stats_distribution_iccdf[0]):
-        """mojolearn.stats.distribution_iccdf with what the object holds."""
-        return distribution_iccdf(law=self.law, p=p, method=method, device=self.device)
+        """
+        Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value
+        whose probability from above is p, with what the object holds.
+        """
+        return _distribution_iccdf(law=self.law, p=p, method=method, device=self.device)
 
     def ilogccdf(self, logp, method=_FD_F_stats_distribution_ilogccdf[0]):
-        """mojolearn.stats.distribution_ilogccdf with what the object holds."""
-        return distribution_ilogccdf(law=self.law, logp=logp, method=method, device=self.device)
+        """
+        Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats'
+        X.ilogccdf(logp)), float64, with what the object holds.
+        """
+        return _distribution_ilogccdf(law=self.law, logp=logp, method=method, device=self.device)
 
     def mode(self, method=_FD_F_stats_distribution_mode[0]):
-        """mojolearn.stats.distribution_mode with what the object holds."""
-        return distribution_mode(law=self.law, method=method, device=self.device)
+        """
+        The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()),
+        float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles,
+        refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum
+        allows, with what the object holds.
+        """
+        return _distribution_mode(law=self.law, method=method, device=self.device)
 
     def median(self, method=_FD_F_stats_distribution_median[0]):
-        """mojolearn.stats.distribution_median with what the object holds."""
-        return distribution_median(law=self.law, method=method, device=self.device)
+        """
+        The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half, with what the
+        object holds.
+        """
+        return _distribution_median(law=self.law, method=method, device=self.device)
 
     def mean(self, method=_FD_F_stats_distribution_mean[0]):
-        """mojolearn.stats.distribution_mean with what the object holds."""
-        return distribution_mean(law=self.law, method=method, device=self.device)
+        """
+        The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base
+        distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values
+        over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no
+        end, with what the object holds.
+        """
+        return _distribution_mean(law=self.law, method=method, device=self.device)
 
     def variance(self, method=_FD_F_stats_distribution_variance[0]):
-        """mojolearn.stats.distribution_variance with what the object holds."""
-        return distribution_variance(law=self.law, method=method, device=self.device)
+        """
+        The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is, with
+        what the object holds.
+        """
+        return _distribution_variance(law=self.law, method=method, device=self.device)
 
     def standard_deviation(self, method=_FD_F_stats_distribution_standard_deviation[0]):
-        """mojolearn.stats.distribution_standard_deviation with what the object holds."""
-        return distribution_standard_deviation(law=self.law, method=method, device=self.device)
+        """
+        The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root
+        of the variance, with what the object holds.
+        """
+        return _distribution_standard_deviation(law=self.law, method=method, device=self.device)
 
     def skewness(self, method=_FD_F_stats_distribution_skewness[0]):
-        """mojolearn.stats.distribution_skewness with what the object holds."""
-        return distribution_skewness(law=self.law, method=method, device=self.device)
+        """
+        The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized
+        moment, with what the object holds.
+        """
+        return _distribution_skewness(law=self.law, method=method, device=self.device)
 
     def kurtosis(self, method=_FD_F_stats_distribution_kurtosis[0], convention=_FD_F_stats_distribution_kurtosis[1]):
-        """mojolearn.stats.distribution_kurtosis with what the object holds."""
-        return distribution_kurtosis(law=self.law, method=method, convention=convention, device=self.device)
+        """
+        The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its
+        fourth standardized moment, or with 'excess' that less 3, with what the object holds.
+        """
+        return _distribution_kurtosis(law=self.law, method=method, convention=convention, device=self.device)
 
     def moment(self, order=_FD_F_stats_distribution_moment[0], kind=_FD_F_stats_distribution_moment[1], method=_FD_F_stats_distribution_moment[2]):
-        """mojolearn.stats.distribution_moment with what the object holds."""
-        return distribution_moment(law=self.law, order=order, kind=kind, method=method, device=self.device)
+        """
+        A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about
+        the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete
+        distribution's beyond the fourth by the sum over its whole numbers, with what the object holds.
+        """
+        return _distribution_moment(law=self.law, order=order, kind=kind, method=method, device=self.device)
 
     def entropy(self, method=_FD_F_stats_distribution_entropy[0]):
-        """mojolearn.stats.distribution_entropy with what the object holds."""
-        return distribution_entropy(law=self.law, method=method, device=self.device)
+        """
+        The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats'
+        X.entropy()), float64: the mean of minus the log density, with what the object holds.
+        """
+        return _distribution_entropy(law=self.law, method=method, device=self.device)
 
     def logentropy(self, method=_FD_F_stats_distribution_logentropy[0]):
-        """mojolearn.stats.distribution_logentropy with what the object holds."""
-        return distribution_logentropy(law=self.law, method=method, device=self.device)
+        """
+        The logarithm of the entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose
+        logarithm SciPy answers as a complex number, with what the object holds.
+        """
+        return _distribution_logentropy(law=self.law, method=method, device=self.device)
 
     def support(self):
-        """mojolearn.stats.distribution_support with what the object holds."""
-        return distribution_support(law=self.law, device=self.device)
+        """
+        The ends of the support of a distribution made here (scipy.stats' X.support()), float64, with what the
+        object holds.
+        """
+        return _distribution_support(law=self.law, device=self.device)
 
     def sample(self, shape=_FD_F_stats_distribution_sample[0], method=_FD_F_stats_distribution_sample[1], rng=_FD_F_stats_distribution_sample[2]):
-        """mojolearn.stats.distribution_sample with what the object holds."""
-        return distribution_sample(law=self.law, shape=shape, method=method, rng=rng, device=self.device)
+        """
+        Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the
+        given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of
+        the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not
+        NumPy's), with what the object holds.
+        """
+        return _distribution_sample(law=self.law, shape=shape, method=method, rng=rng, device=self.device)
 
     def order_statistic(self, r, n):
         """mojolearn.stats.order_statistic with what the object holds: another UnivariateDistribution."""
@@ -180300,58 +181471,84 @@ class stats_UnivariateDistribution(_FittedObject):
         return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), log(law=self.law, device=self.device), {})
 
     def add(self, other):
-        """mojolearn.stats.distribution_add with what the object holds: another UnivariateDistribution."""
-        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), distribution_add(law=self.law, other=other, device=self.device), {})
+        """
+        The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a
+        normal distribution keeps its closed forms, with what the object holds: another UnivariateDistribution.
+        """
+        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), _distribution_add(law=self.law, other=other, device=self.device), {})
 
     __add__ = add
     __radd__ = add
 
     def subtract(self, other):
-        """mojolearn.stats.distribution_subtract with what the object holds: another UnivariateDistribution."""
-        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), distribution_subtract(law=self.law, other=other, device=self.device), {})
+        """
+        The distribution of X - other, scipy.stats' `X - other`, with what the object holds: another
+        UnivariateDistribution.
+        """
+        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), _distribution_subtract(law=self.law, other=other, device=self.device), {})
 
     __sub__ = subtract
 
     def subtract_from(self, other):
-        """mojolearn.stats.distribution_subtract_from with what the object holds: another UnivariateDistribution."""
-        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), distribution_subtract_from(law=self.law, other=other, device=self.device), {})
+        """
+        The distribution of other - X, scipy.stats' `other - X`, with what the object holds: another
+        UnivariateDistribution.
+        """
+        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), _distribution_subtract_from(law=self.law, other=other, device=self.device), {})
 
     __rsub__ = subtract_from
 
     def multiply(self, other):
-        """mojolearn.stats.distribution_multiply with what the object holds: another UnivariateDistribution."""
-        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), distribution_multiply(law=self.law, other=other, device=self.device), {})
+        """
+        The distribution of other X, scipy.stats' `other * X`; a negative number turns it round, with what the
+        object holds: another UnivariateDistribution.
+        """
+        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), _distribution_multiply(law=self.law, other=other, device=self.device), {})
 
     __mul__ = multiply
     __rmul__ = multiply
 
     def divide(self, other):
-        """mojolearn.stats.distribution_divide with what the object holds: another UnivariateDistribution."""
-        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), distribution_divide(law=self.law, other=other, device=self.device), {})
+        """
+        The distribution of X / other, scipy.stats' `X / other`, with what the object holds: another
+        UnivariateDistribution.
+        """
+        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), _distribution_divide(law=self.law, other=other, device=self.device), {})
 
     __truediv__ = divide
 
     def divide_into(self, other):
-        """mojolearn.stats.distribution_divide_into with what the object holds: another UnivariateDistribution."""
-        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), distribution_divide_into(law=self.law, other=other, device=self.device), {})
+        """
+        The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or
+        nowhere positive, with what the object holds: another UnivariateDistribution.
+        """
+        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), _distribution_divide_into(law=self.law, other=other, device=self.device), {})
 
     __rtruediv__ = divide_into
 
     def negative(self):
-        """mojolearn.stats.distribution_negative with what the object holds: another UnivariateDistribution."""
-        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), distribution_negative(law=self.law, device=self.device), {})
+        """
+        The distribution of -X, scipy.stats' `-X`, with what the object holds: another UnivariateDistribution.
+        """
+        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), _distribution_negative(law=self.law, device=self.device), {})
 
     __neg__ = negative
 
     def power(self, power):
-        """mojolearn.stats.distribution_power with what the object holds: another UnivariateDistribution."""
-        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), distribution_power(law=self.law, power=power, device=self.device), {})
+        """
+        The distribution of X to a positive whole power, scipy.stats' `X ** power`, with what the object holds:
+        another UnivariateDistribution.
+        """
+        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), _distribution_power(law=self.law, power=power, device=self.device), {})
 
     __pow__ = power
 
     def power_of(self, base):
-        """mojolearn.stats.distribution_power_of with what the object holds: another UnivariateDistribution."""
-        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), distribution_power_of(law=self.law, base=base, device=self.device), {})
+        """
+        The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`, with what the
+        object holds: another UnivariateDistribution.
+        """
+        return self._like(stats_UnivariateDistribution, ('law',), (), ('law',), _distribution_power_of(law=self.law, base=base, device=self.device), {})
 
     __rpow__ = power_of
 
@@ -180360,7 +181557,7 @@ def stats_covariance_from_diagonal(diagonal, *, device=_FD_F_stats_covariance_fr
     """
     A diagonal covariance as a Covariance. It unpacks into the outputs the function answers: parts.
     """
-    return stats_Covariance._made(('parts',), (), ('parts',), covariance_from_diagonal(diagonal=diagonal, device=device), {'device': device})
+    return stats_Covariance._made(('parts',), (), ('parts',), _covariance_from_diagonal(diagonal=diagonal, device=device), {'device': device})
 
 
 class stats_Normal(stats_UnivariateDistribution):
@@ -180370,14 +181567,14 @@ class stats_Normal(stats_UnivariateDistribution):
     """
 
     def __init__(self, *, mu=0, sigma=1, device=_FD_F_stats_normal_distribution[0]):
-        self._hold(('law',), (), ('law',), normal_distribution(mu=mu, sigma=sigma, device=device), {'device': device})
+        self._hold(('law',), (), ('law',), _normal_distribution(mu=mu, sigma=sigma, device=device), {'device': device})
 
 
 def stats_covariance_from_precision(precision, covariance=None, *, device=_FD_F_stats_covariance_from_precision[0]):
     """
     The covariance of a precision matrix as a Covariance. It unpacks into the outputs the function answers: parts.
     """
-    return stats_Covariance._made(('parts',), (), ('parts',), covariance_from_precision(precision=precision, covariance=covariance, device=device), {'device': device})
+    return stats_Covariance._made(('parts',), (), ('parts',), _covariance_from_precision(precision=precision, covariance=covariance, device=device), {'device': device})
 
 
 class stats_Uniform(stats_UnivariateDistribution):
@@ -180386,14 +181583,14 @@ class stats_Uniform(stats_UnivariateDistribution):
     """
 
     def __init__(self, *, a, b, device=_FD_F_stats_uniform_distribution[0]):
-        self._hold(('law',), (), ('law',), uniform_distribution(a=a, b=b, device=device), {'device': device})
+        self._hold(('law',), (), ('law',), _uniform_distribution(a=a, b=b, device=device), {'device': device})
 
 
 def stats_covariance_from_cholesky(cholesky, *, device=_FD_F_stats_covariance_from_cholesky[0]):
     """
     The covariance of a Cholesky factor as a Covariance. It unpacks into the outputs the function answers: parts.
     """
-    return stats_Covariance._made(('parts',), (), ('parts',), covariance_from_cholesky(cholesky=cholesky, device=device), {'device': device})
+    return stats_Covariance._made(('parts',), (), ('parts',), _covariance_from_cholesky(cholesky=cholesky, device=device), {'device': device})
 
 
 class stats_Logistic(stats_UnivariateDistribution):
@@ -180402,7 +181599,7 @@ class stats_Logistic(stats_UnivariateDistribution):
     """
 
     def __init__(self, *, device=_FD_F_stats_logistic_distribution[0]):
-        self._hold(('law',), (), ('law',), logistic_distribution(device=device), {'device': device})
+        self._hold(('law',), (), ('law',), _logistic_distribution(device=device), {'device': device})
 
 
 def stats_covariance_from_eigendecomposition(eigenvalues, eigenvectors, *, device=_FD_F_stats_covariance_from_eigendecomposition[0]):
@@ -180410,7 +181607,7 @@ def stats_covariance_from_eigendecomposition(eigenvalues, eigenvectors, *, devic
     The covariance of eigenvalues and eigenvectors as a Covariance. It unpacks into the outputs the function
     answers: parts.
     """
-    return stats_Covariance._made(('parts',), (), ('parts',), covariance_from_eigendecomposition(eigenvalues=eigenvalues, eigenvectors=eigenvectors, device=device), {'device': device})
+    return stats_Covariance._made(('parts',), (), ('parts',), _covariance_from_eigendecomposition(eigenvalues=eigenvalues, eigenvectors=eigenvectors, device=device), {'device': device})
 
 
 class stats_Binomial(stats_UnivariateDistribution):
@@ -180420,7 +181617,7 @@ class stats_Binomial(stats_UnivariateDistribution):
     """
 
     def __init__(self, *, n, p, device=_FD_F_stats_binomial_distribution[0]):
-        self._hold(('law',), (), ('law',), binomial_distribution(n=n, p=p, device=device), {'device': device})
+        self._hold(('law',), (), ('law',), _binomial_distribution(n=n, p=p, device=device), {'device': device})
 
 
 class stats_Mixture(stats_UnivariateDistribution):
@@ -180430,7 +181627,7 @@ class stats_Mixture(stats_UnivariateDistribution):
     """
 
     def __init__(self, components, *, weights=None, device=_FD_F_stats_mixture_distribution[0]):
-        self._hold(('law',), (), ('law',), mixture_distribution(components=components, weights=weights, device=device), {'device': device})
+        self._hold(('law',), (), ('law',), _mixture_distribution(components=components, weights=weights, device=device), {'device': device})
 
 
 def stats_make_distribution(dist, shape1=None, shape2=None, shape3=None, shape4=None, *, loc=0, scale=1, device=_FD_F_stats_make_distribution[0]):
@@ -180493,83 +181690,154 @@ class stats_rv_histogram(_FittedObject):
     _stands_with = ()
 
     def __init__(self, histogram, *, density=_FD_F_stats_histogram_distribution[0], device=_FD_F_stats_histogram_distribution[1]):
-        self._hold(('law',), (), ('law',), histogram_distribution(density=density, device=device, histogram=histogram), {'device': device})
+        self._hold(('law',), (), ('law',), _histogram_distribution(density=density, device=device, histogram=histogram), {'device': device})
 
     def pdf(self, x, loc=0, scale=1):
-        """mojolearn.stats.distribution_pdf with what the object holds."""
-        return distribution_pdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
+        """
+        Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's
+        density under the change of variable of each transformation, a mixture's the weighted sum. A discrete
+        distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU, with what
+        the object holds.
+        """
+        return _distribution_pdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
 
     def logpdf(self, x, loc=0, scale=1):
-        """mojolearn.stats.distribution_logpdf with what the object holds."""
-        return distribution_logpdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
+        """
+        Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a
+        logarithm throughout, with what the object holds.
+        """
+        return _distribution_logpdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
 
     def cdf(self, x, loc=0, scale=1):
-        """mojolearn.stats.distribution_cdf with what the object holds."""
-        return distribution_cdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
+        """
+        Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the
+        probability of a value at most x, or with y of one above x and at most y (its negative where y is below x).
+        Every tail is formed from the smaller one of its base distribution, with what the object holds.
+        """
+        return _distribution_cdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
 
     def logcdf(self, x, loc=0, scale=1):
-        """mojolearn.stats.distribution_logcdf with what the object holds."""
-        return distribution_logcdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
+        """
+        Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the
+        tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number), with
+        what the object holds.
+        """
+        return _distribution_logcdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
 
     def sf(self, x, loc=0, scale=1):
-        """mojolearn.stats.distribution_ccdf with what the object holds."""
-        return distribution_ccdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
+        """
+        Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)),
+        float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1
+        less the other only when `method` asks for it, with what the object holds.
+        """
+        return _distribution_ccdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
 
     def logsf(self, x, loc=0, scale=1):
-        """mojolearn.stats.distribution_logccdf with what the object holds."""
-        return distribution_logccdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
+        """
+        Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails,
+        with what the object holds.
+        """
+        return _distribution_logccdf(law=self.law, x=x, loc=loc, scale=scale, device=self.device)
 
     def ppf(self, q, loc=0, scale=1):
-        """mojolearn.stats.distribution_icdf with what the object holds."""
-        return distribution_icdf(law=self.law, p=q, loc=loc, scale=scale, device=self.device)
+        """
+        Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose
+        probability from below is p, the ends of the support at 0 and 1. In closed form through the base
+        distribution where there is one; for a mixture and an absolute value by a search that ends at the float64
+        number itself, with what the object holds.
+        """
+        return _distribution_icdf(law=self.law, p=q, loc=loc, scale=scale, device=self.device)
 
     def isf(self, q, loc=0, scale=1):
-        """mojolearn.stats.distribution_iccdf with what the object holds."""
-        return distribution_iccdf(law=self.law, p=q, loc=loc, scale=scale, device=self.device)
+        """
+        Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value
+        whose probability from above is p, with what the object holds.
+        """
+        return _distribution_iccdf(law=self.law, p=q, loc=loc, scale=scale, device=self.device)
 
     def median(self, loc=0, scale=1):
-        """mojolearn.stats.distribution_median with what the object holds."""
-        return distribution_median(law=self.law, loc=loc, scale=scale, device=self.device)
+        """
+        The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half, with what the
+        object holds.
+        """
+        return _distribution_median(law=self.law, loc=loc, scale=scale, device=self.device)
 
     def mean(self, loc=0, scale=1):
-        """mojolearn.stats.distribution_mean with what the object holds."""
-        return distribution_mean(law=self.law, loc=loc, scale=scale, device=self.device)
+        """
+        The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base
+        distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values
+        over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no
+        end, with what the object holds.
+        """
+        return _distribution_mean(law=self.law, loc=loc, scale=scale, device=self.device)
 
     def var(self, loc=0, scale=1):
-        """mojolearn.stats.distribution_variance with what the object holds."""
-        return distribution_variance(law=self.law, loc=loc, scale=scale, device=self.device)
+        """
+        The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is, with
+        what the object holds.
+        """
+        return _distribution_variance(law=self.law, loc=loc, scale=scale, device=self.device)
 
     def std(self, loc=0, scale=1):
-        """mojolearn.stats.distribution_standard_deviation with what the object holds."""
-        return distribution_standard_deviation(law=self.law, loc=loc, scale=scale, device=self.device)
+        """
+        The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root
+        of the variance, with what the object holds.
+        """
+        return _distribution_standard_deviation(law=self.law, loc=loc, scale=scale, device=self.device)
 
     def stats(self, loc=0, scale=1, moments=_FD_F_stats_distribution_stats[0]):
-        """mojolearn.stats.distribution_stats with what the object holds."""
-        return distribution_stats(law=self.law, loc=loc, scale=scale, moments=moments, device=self.device)
+        """
+        Moments by letter of a histogram's distribution or of a discrete one given by its values (scipy.stats'
+        rv_histogram(..).stats(loc=0, scale=1, moments='mv')): 'm' the mean, 'v' the variance, 's' the skewness, 'k'
+        the excess kurtosis, answered in that order, with what the object holds.
+        """
+        return _distribution_stats(law=self.law, loc=loc, scale=scale, moments=moments, device=self.device)
 
     def moment(self, order=_FD_F_stats_distribution_moment[0], loc=0, scale=1):
-        """mojolearn.stats.distribution_moment with what the object holds."""
-        return distribution_moment(law=self.law, order=order, loc=loc, scale=scale, device=self.device)
+        """
+        A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about
+        the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete
+        distribution's beyond the fourth by the sum over its whole numbers, with what the object holds.
+        """
+        return _distribution_moment(law=self.law, order=order, loc=loc, scale=scale, device=self.device)
 
     def entropy(self, loc=0, scale=1):
-        """mojolearn.stats.distribution_entropy with what the object holds."""
-        return distribution_entropy(law=self.law, loc=loc, scale=scale, device=self.device)
+        """
+        The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats'
+        X.entropy()), float64: the mean of minus the log density, with what the object holds.
+        """
+        return _distribution_entropy(law=self.law, loc=loc, scale=scale, device=self.device)
 
     def support(self, loc=0, scale=1):
-        """mojolearn.stats.distribution_support with what the object holds."""
-        return distribution_support(law=self.law, loc=loc, scale=scale, device=self.device)
+        """
+        The ends of the support of a distribution made here (scipy.stats' X.support()), float64, with what the
+        object holds.
+        """
+        return _distribution_support(law=self.law, loc=loc, scale=scale, device=self.device)
 
     def interval(self, confidence, loc=0, scale=1):
-        """mojolearn.stats.distribution_interval with what the object holds."""
-        return distribution_interval(law=self.law, confidence=confidence, loc=loc, scale=scale, device=self.device)
+        """
+        The interval with equal areas on both sides that holds the given probability, of a histogram's distribution
+        or of a discrete one given by its values (scipy.stats' rv_histogram(..).interval(confidence)), float64, with
+        what the object holds.
+        """
+        return _distribution_interval(law=self.law, confidence=confidence, loc=loc, scale=scale, device=self.device)
 
     def expect(self, func=_FD_F_stats_distribution_expect[0], loc=0, scale=1, lb=None, ub=None, conditional=_FD_F_stats_distribution_expect[1]):
-        """mojolearn.stats.distribution_expect with what the object holds."""
-        return distribution_expect(law=self.law, func=func, loc=loc, scale=scale, lb=lb, ub=ub, conditional=conditional, device=self.device)
+        """
+        The mean of x, of its square or of its logarithm over a range of a histogram's distribution or of a discrete
+        one given by its values (scipy.stats' rv_histogram(..).expect), float64, in closed form bin by bin and point
+        by point, with what the object holds.
+        """
+        return _distribution_expect(law=self.law, func=func, loc=loc, scale=scale, lb=lb, ub=ub, conditional=conditional, device=self.device)
 
     def rvs(self, loc=0, scale=1, size=_FD_F_stats_distribution_rvs[0], random_state=_FD_F_stats_distribution_rvs[1]):
-        """mojolearn.stats.distribution_rvs with what the object holds."""
-        return distribution_rvs(law=self.law, loc=loc, scale=scale, size=size, random_state=random_state, device=self.device)
+        """
+        Random draws from a histogram's distribution or from a discrete one given by its values, with the classic
+        arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the
+        draws of sample, `size` being the whole shape, with what the object holds.
+        """
+        return _distribution_rvs(law=self.law, loc=loc, scale=scale, size=size, random_state=random_state, device=self.device)
 
 
 class stats_rv_discrete(_FittedObject):
@@ -180583,83 +181851,152 @@ class stats_rv_discrete(_FittedObject):
     _stands_with = ()
 
     def __init__(self, *, values, device=_FD_F_stats_discrete_distribution[0]):
-        self._hold(('law',), (), ('law',), discrete_distribution(device=device, values=values), {'device': device})
+        self._hold(('law',), (), ('law',), _discrete_distribution(device=device, values=values), {'device': device})
 
     def pmf(self, k, loc=0):
-        """mojolearn.stats.distribution_pmf with what the object holds."""
-        return distribution_pmf(law=self.law, x=k, loc=loc, device=self.device)
+        """
+        Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under
+        a continuous one, with what the object holds.
+        """
+        return _distribution_pmf(law=self.law, x=k, loc=loc, device=self.device)
 
     def logpmf(self, k, loc=0):
-        """mojolearn.stats.distribution_logpmf with what the object holds."""
-        return distribution_logpmf(law=self.law, x=k, loc=loc, device=self.device)
+        """
+        Logarithm of the probability of each point under a discrete distribution made here (scipy.stats'
+        X.logpmf(x)), float64; minus infinity under a continuous one, with what the object holds.
+        """
+        return _distribution_logpmf(law=self.law, x=k, loc=loc, device=self.device)
 
     def cdf(self, k, loc=0):
-        """mojolearn.stats.distribution_cdf with what the object holds."""
-        return distribution_cdf(law=self.law, x=k, loc=loc, device=self.device)
+        """
+        Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the
+        probability of a value at most x, or with y of one above x and at most y (its negative where y is below x).
+        Every tail is formed from the smaller one of its base distribution, with what the object holds.
+        """
+        return _distribution_cdf(law=self.law, x=k, loc=loc, device=self.device)
 
     def logcdf(self, k, loc=0):
-        """mojolearn.stats.distribution_logcdf with what the object holds."""
-        return distribution_logcdf(law=self.law, x=k, loc=loc, device=self.device)
+        """
+        Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the
+        tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number), with
+        what the object holds.
+        """
+        return _distribution_logcdf(law=self.law, x=k, loc=loc, device=self.device)
 
     def sf(self, k, loc=0):
-        """mojolearn.stats.distribution_ccdf with what the object holds."""
-        return distribution_ccdf(law=self.law, x=k, loc=loc, device=self.device)
+        """
+        Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)),
+        float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1
+        less the other only when `method` asks for it, with what the object holds.
+        """
+        return _distribution_ccdf(law=self.law, x=k, loc=loc, device=self.device)
 
     def logsf(self, k, loc=0):
-        """mojolearn.stats.distribution_logccdf with what the object holds."""
-        return distribution_logccdf(law=self.law, x=k, loc=loc, device=self.device)
+        """
+        Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails,
+        with what the object holds.
+        """
+        return _distribution_logccdf(law=self.law, x=k, loc=loc, device=self.device)
 
     def ppf(self, q, loc=0):
-        """mojolearn.stats.distribution_icdf with what the object holds."""
-        return distribution_icdf(law=self.law, p=q, loc=loc, device=self.device)
+        """
+        Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose
+        probability from below is p, the ends of the support at 0 and 1. In closed form through the base
+        distribution where there is one; for a mixture and an absolute value by a search that ends at the float64
+        number itself, with what the object holds.
+        """
+        return _distribution_icdf(law=self.law, p=q, loc=loc, device=self.device)
 
     def isf(self, q, loc=0):
-        """mojolearn.stats.distribution_iccdf with what the object holds."""
-        return distribution_iccdf(law=self.law, p=q, loc=loc, device=self.device)
+        """
+        Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value
+        whose probability from above is p, with what the object holds.
+        """
+        return _distribution_iccdf(law=self.law, p=q, loc=loc, device=self.device)
 
     def median(self, loc=0):
-        """mojolearn.stats.distribution_median with what the object holds."""
-        return distribution_median(law=self.law, loc=loc, device=self.device)
+        """
+        The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half, with what the
+        object holds.
+        """
+        return _distribution_median(law=self.law, loc=loc, device=self.device)
 
     def mean(self, loc=0):
-        """mojolearn.stats.distribution_mean with what the object holds."""
-        return distribution_mean(law=self.law, loc=loc, device=self.device)
+        """
+        The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base
+        distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values
+        over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no
+        end, with what the object holds.
+        """
+        return _distribution_mean(law=self.law, loc=loc, device=self.device)
 
     def var(self, loc=0):
-        """mojolearn.stats.distribution_variance with what the object holds."""
-        return distribution_variance(law=self.law, loc=loc, device=self.device)
+        """
+        The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is, with
+        what the object holds.
+        """
+        return _distribution_variance(law=self.law, loc=loc, device=self.device)
 
     def std(self, loc=0):
-        """mojolearn.stats.distribution_standard_deviation with what the object holds."""
-        return distribution_standard_deviation(law=self.law, loc=loc, device=self.device)
+        """
+        The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root
+        of the variance, with what the object holds.
+        """
+        return _distribution_standard_deviation(law=self.law, loc=loc, device=self.device)
 
     def stats(self, loc=0, moments=_FD_F_stats_distribution_stats[0]):
-        """mojolearn.stats.distribution_stats with what the object holds."""
-        return distribution_stats(law=self.law, loc=loc, moments=moments, device=self.device)
+        """
+        Moments by letter of a histogram's distribution or of a discrete one given by its values (scipy.stats'
+        rv_histogram(..).stats(loc=0, scale=1, moments='mv')): 'm' the mean, 'v' the variance, 's' the skewness, 'k'
+        the excess kurtosis, answered in that order, with what the object holds.
+        """
+        return _distribution_stats(law=self.law, loc=loc, moments=moments, device=self.device)
 
     def moment(self, order=_FD_F_stats_distribution_moment[0], loc=0):
-        """mojolearn.stats.distribution_moment with what the object holds."""
-        return distribution_moment(law=self.law, order=order, loc=loc, device=self.device)
+        """
+        A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about
+        the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete
+        distribution's beyond the fourth by the sum over its whole numbers, with what the object holds.
+        """
+        return _distribution_moment(law=self.law, order=order, loc=loc, device=self.device)
 
     def entropy(self, loc=0):
-        """mojolearn.stats.distribution_entropy with what the object holds."""
-        return distribution_entropy(law=self.law, loc=loc, device=self.device)
+        """
+        The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats'
+        X.entropy()), float64: the mean of minus the log density, with what the object holds.
+        """
+        return _distribution_entropy(law=self.law, loc=loc, device=self.device)
 
     def support(self, loc=0):
-        """mojolearn.stats.distribution_support with what the object holds."""
-        return distribution_support(law=self.law, loc=loc, device=self.device)
+        """
+        The ends of the support of a distribution made here (scipy.stats' X.support()), float64, with what the
+        object holds.
+        """
+        return _distribution_support(law=self.law, loc=loc, device=self.device)
 
     def interval(self, confidence, loc=0):
-        """mojolearn.stats.distribution_interval with what the object holds."""
-        return distribution_interval(law=self.law, confidence=confidence, loc=loc, device=self.device)
+        """
+        The interval with equal areas on both sides that holds the given probability, of a histogram's distribution
+        or of a discrete one given by its values (scipy.stats' rv_histogram(..).interval(confidence)), float64, with
+        what the object holds.
+        """
+        return _distribution_interval(law=self.law, confidence=confidence, loc=loc, device=self.device)
 
     def expect(self, func=_FD_F_stats_distribution_expect[0], loc=0, lb=None, ub=None, conditional=_FD_F_stats_distribution_expect[1]):
-        """mojolearn.stats.distribution_expect with what the object holds."""
-        return distribution_expect(law=self.law, func=func, loc=loc, lb=lb, ub=ub, conditional=conditional, device=self.device)
+        """
+        The mean of x, of its square or of its logarithm over a range of a histogram's distribution or of a discrete
+        one given by its values (scipy.stats' rv_histogram(..).expect), float64, in closed form bin by bin and point
+        by point, with what the object holds.
+        """
+        return _distribution_expect(law=self.law, func=func, loc=loc, lb=lb, ub=ub, conditional=conditional, device=self.device)
 
     def rvs(self, loc=0, size=_FD_F_stats_distribution_rvs[0], random_state=_FD_F_stats_distribution_rvs[1]):
-        """mojolearn.stats.distribution_rvs with what the object holds."""
-        return distribution_rvs(law=self.law, loc=loc, size=size, random_state=random_state, device=self.device)
+        """
+        Random draws from a histogram's distribution or from a discrete one given by its values, with the classic
+        arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the
+        draws of sample, `size` being the whole shape, with what the object holds.
+        """
+        return _distribution_rvs(law=self.law, loc=loc, size=size, random_state=random_state, device=self.device)
 
 
 class stats_CensoredData(_FittedObject):
@@ -180673,25 +182010,38 @@ class stats_CensoredData(_FittedObject):
     _stands_with = (('censored', True),)
 
     def __init__(self, uncensored=None, *, left=None, right=None, interval=None, device=_FD_F_stats_censored_data[0]):
-        self._hold(('interval',), (), ('interval',), censored_data(uncensored=uncensored, left=left, right=right, interval=interval, device=device), {'device': device})
+        self._hold(('interval',), (), ('interval',), _censored_data(uncensored=uncensored, left=left, right=right, interval=interval, device=device), {'device': device})
 
     def num_censored(self):
-        """mojolearn.stats.num_censored with what the object holds."""
-        return num_censored(interval=self.interval, device=self.device)
+        """
+        How many rows of a CensoredData are censored, as scipy.stats.CensoredData.num_censored(), with what the
+        object holds.
+        """
+        return _num_censored(interval=self.interval, device=self.device)
 
     @staticmethod
     def right_censored(x, censored, *, device=None):
-        """mojolearn.stats.right_censored: a CensoredData."""
+        """
+        The rows a CensoredData holds for one sample whose flagged values are lower bounds, as
+        scipy.stats.CensoredData.right_censored(x, censored): the true value lies above: a CensoredData.
+        """
         return stats_right_censored(x=x, censored=censored, device=device)._as(None, None)
 
     @staticmethod
     def left_censored(x, censored, *, device=None):
-        """mojolearn.stats.left_censored: a CensoredData."""
+        """
+        The rows a CensoredData holds for one sample whose flagged values are upper bounds, as
+        scipy.stats.CensoredData.left_censored(x, censored): the true value lies below: a CensoredData.
+        """
         return stats_left_censored(x=x, censored=censored, device=device)._as(None, None)
 
     @staticmethod
     def interval_censored(low, high, *, device=None):
-        """mojolearn.stats.interval_censored: a CensoredData."""
+        """
+        The rows a CensoredData holds for values known to lie between low and high, as
+        scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one
+        known to lie on that side: a CensoredData.
+        """
         return stats_interval_censored(low=low, high=high, device=device)._as(None, None)
 
 
@@ -180700,7 +182050,7 @@ def stats_right_censored(x, censored, *, device=_FD_F_stats_right_censored[0]):
     The sample as a CensoredData, as scipy.stats.CensoredData.right_censored answers it. It unpacks into the outputs
     the function answers: interval.
     """
-    return stats_CensoredData._made(('interval',), (), ('interval',), right_censored(x=x, censored=censored, device=device), {'device': device})
+    return stats_CensoredData._made(('interval',), (), ('interval',), _right_censored(x=x, censored=censored, device=device), {'device': device})
 
 
 def stats_left_censored(x, censored, *, device=_FD_F_stats_left_censored[0]):
@@ -180708,7 +182058,7 @@ def stats_left_censored(x, censored, *, device=_FD_F_stats_left_censored[0]):
     The sample as a CensoredData, as scipy.stats.CensoredData.left_censored answers it. It unpacks into the outputs
     the function answers: interval.
     """
-    return stats_CensoredData._made(('interval',), (), ('interval',), left_censored(x=x, censored=censored, device=device), {'device': device})
+    return stats_CensoredData._made(('interval',), (), ('interval',), _left_censored(x=x, censored=censored, device=device), {'device': device})
 
 
 def stats_interval_censored(low, high, *, device=_FD_F_stats_interval_censored[0]):
@@ -180716,21 +182066,21 @@ def stats_interval_censored(low, high, *, device=_FD_F_stats_interval_censored[0
     The intervals as a CensoredData, as scipy.stats.CensoredData.interval_censored answers it. It unpacks into the
     outputs the function answers: interval.
     """
-    return stats_CensoredData._made(('interval',), (), ('interval',), interval_censored(low=low, high=high, device=device), {'device': device})
+    return stats_CensoredData._made(('interval',), (), ('interval',), _interval_censored(low=low, high=high, device=device), {'device': device})
 
 
 #: the objects: {module: {name: class}} (python_capi/mojolearn_capi/__init__.py places them)
 OBJECTS = {
     'compose': {'make_column_selector': compose_make_column_selector},
     'integrate': {'OdeSolution': integrate_OdeSolution, 'RK45': integrate_RK45, 'ode': integrate_ode, 'RK23': integrate_RK23, 'complex_ode': integrate_complex_ode, 'DOP853': integrate_DOP853, 'Radau': integrate_Radau, 'BDF': integrate_BDF, 'LSODA': integrate_LSODA, 'DenseOutput': integrate_DenseOutput, 'StiffDenseOutput': integrate_StiffDenseOutput, 'LsodaDenseOutput': integrate_LsodaDenseOutput},
-    'interpolate': {'PPoly': interpolate_PPoly, 'AAA': interpolate_AAA, 'Rbf': interpolate_Rbf, 'BivariateSpline': interpolate_BivariateSpline, 'NdBSpline': interpolate_NdBSpline, 'ppoly_from_spline': interpolate_ppoly_from_spline, 'FloaterHormannInterpolator': interpolate_FloaterHormannInterpolator, 'SmoothBivariateSpline': interpolate_SmoothBivariateSpline, 'NdPPoly': interpolate_NdPPoly, 'ppoly_from_bernstein_basis': interpolate_ppoly_from_bernstein_basis, 'LSQBivariateSpline': interpolate_LSQBivariateSpline, 'CubicSpline': interpolate_CubicSpline, 'RectBivariateSpline': interpolate_RectBivariateSpline, 'CubicHermiteSpline': interpolate_CubicHermiteSpline, 'SphereBivariateSpline': interpolate_SphereBivariateSpline, 'PchipInterpolator': interpolate_PchipInterpolator, 'SmoothSphereBivariateSpline': interpolate_SmoothSphereBivariateSpline, 'Akima1DInterpolator': interpolate_Akima1DInterpolator, 'LSQSphereBivariateSpline': interpolate_LSQSphereBivariateSpline, 'BPoly': interpolate_BPoly, 'RectSphereBivariateSpline': interpolate_RectSphereBivariateSpline, 'bpoly_from_power_basis': interpolate_bpoly_from_power_basis, 'bpoly_from_derivatives': interpolate_bpoly_from_derivatives, 'BSpline': interpolate_BSpline, 'bspline_basis_element': interpolate_bspline_basis_element, 'bspline_from_power_basis': interpolate_bspline_from_power_basis, 'make_interp_spline': interpolate_make_interp_spline, 'make_splrep': interpolate_make_splrep, 'make_lsq_spline': interpolate_make_lsq_spline, 'make_smoothing_spline': interpolate_make_smoothing_spline, 'interp1d': interpolate_interp1d, 'RegularGridInterpolator': interpolate_RegularGridInterpolator, 'RBFInterpolator': interpolate_RBFInterpolator, 'NearestNDInterpolator': interpolate_NearestNDInterpolator, 'LinearNDInterpolator': interpolate_LinearNDInterpolator, 'CloughTocher2DInterpolator': interpolate_CloughTocher2DInterpolator, 'BarycentricInterpolator': interpolate_BarycentricInterpolator, 'KroghInterpolator': interpolate_KroghInterpolator, 'UnivariateSpline': interpolate_UnivariateSpline, 'InterpolatedUnivariateSpline': interpolate_InterpolatedUnivariateSpline, 'LSQUnivariateSpline': interpolate_LSQUnivariateSpline},
+    'interpolate': {'PPoly': interpolate_PPoly, 'AAA': interpolate_AAA, 'Rbf': interpolate_Rbf, 'BivariateSpline': interpolate_BivariateSpline, 'NdBSpline': interpolate_NdBSpline, 'FloaterHormannInterpolator': interpolate_FloaterHormannInterpolator, 'SmoothBivariateSpline': interpolate_SmoothBivariateSpline, 'NdPPoly': interpolate_NdPPoly, 'LSQBivariateSpline': interpolate_LSQBivariateSpline, 'CubicSpline': interpolate_CubicSpline, 'RectBivariateSpline': interpolate_RectBivariateSpline, 'CubicHermiteSpline': interpolate_CubicHermiteSpline, 'SphereBivariateSpline': interpolate_SphereBivariateSpline, 'PchipInterpolator': interpolate_PchipInterpolator, 'SmoothSphereBivariateSpline': interpolate_SmoothSphereBivariateSpline, 'Akima1DInterpolator': interpolate_Akima1DInterpolator, 'LSQSphereBivariateSpline': interpolate_LSQSphereBivariateSpline, 'BPoly': interpolate_BPoly, 'RectSphereBivariateSpline': interpolate_RectSphereBivariateSpline, 'BSpline': interpolate_BSpline, 'make_interp_spline': interpolate_make_interp_spline, 'make_splrep': interpolate_make_splrep, 'make_lsq_spline': interpolate_make_lsq_spline, 'make_smoothing_spline': interpolate_make_smoothing_spline, 'interp1d': interpolate_interp1d, 'RegularGridInterpolator': interpolate_RegularGridInterpolator, 'RBFInterpolator': interpolate_RBFInterpolator, 'NearestNDInterpolator': interpolate_NearestNDInterpolator, 'LinearNDInterpolator': interpolate_LinearNDInterpolator, 'CloughTocher2DInterpolator': interpolate_CloughTocher2DInterpolator, 'BarycentricInterpolator': interpolate_BarycentricInterpolator, 'KroghInterpolator': interpolate_KroghInterpolator, 'UnivariateSpline': interpolate_UnivariateSpline, 'InterpolatedUnivariateSpline': interpolate_InterpolatedUnivariateSpline, 'LSQUnivariateSpline': interpolate_LSQUnivariateSpline},
     'metrics': {'DistanceMetric': metrics_DistanceMetric},
     'optimize': {'BFGS': optimize_BFGS, 'SR1': optimize_SR1, 'LbfgsInvHessProduct': optimize_LbfgsInvHessProduct},
-    'signal': {'CZT': signal_CZT, 'ShortTimeFFT': signal_ShortTimeFFT, 'StateSpace': signal_StateSpace, 'ZoomFFT': signal_ZoomFFT, 'stft_from_dual': signal_stft_from_dual, 'TransferFunction': signal_TransferFunction, 'stft_from_window': signal_stft_from_window, 'ZerosPolesGain': signal_ZerosPolesGain, 'stft_from_win_equals_dual': signal_stft_from_win_equals_dual, 'lti': signal_lti, 'dlti': signal_dlti},
+    'signal': {'CZT': signal_CZT, 'ShortTimeFFT': signal_ShortTimeFFT, 'StateSpace': signal_StateSpace, 'ZoomFFT': signal_ZoomFFT, 'TransferFunction': signal_TransferFunction, 'ZerosPolesGain': signal_ZerosPolesGain, 'lti': signal_lti, 'dlti': signal_dlti},
     'sparse.linalg': {'LaplacianNd': sparse_linalg_LaplacianNd},
     'spatial': {'cKDTree': spatial_cKDTree, 'Rectangle': spatial_Rectangle, 'KDTree': spatial_KDTree},
-    'spatial.transform': {'Rotation': spatial_transform_Rotation, 'rotation_from_quat': spatial_transform_rotation_from_quat, 'rotation_from_matrix': spatial_transform_rotation_from_matrix, 'rotation_from_rotvec': spatial_transform_rotation_from_rotvec, 'rotation_from_mrp': spatial_transform_rotation_from_mrp, 'rotation_from_euler': spatial_transform_rotation_from_euler, 'rotation_from_davenport': spatial_transform_rotation_from_davenport, 'rotation_concatenate': spatial_transform_rotation_concatenate, 'rotation_identity': spatial_transform_rotation_identity, 'rotation_random': spatial_transform_rotation_random, 'rotation_create_group': spatial_transform_rotation_create_group, 'Slerp': spatial_transform_Slerp, 'RotationSpline': spatial_transform_RotationSpline, 'RigidTransform': spatial_transform_RigidTransform, 'rigid_transform_from_matrix': spatial_transform_rigid_transform_from_matrix, 'rigid_transform_from_rotation': spatial_transform_rigid_transform_from_rotation, 'rigid_transform_from_translation': spatial_transform_rigid_transform_from_translation, 'rigid_transform_from_components': spatial_transform_rigid_transform_from_components, 'rigid_transform_from_exp_coords': spatial_transform_rigid_transform_from_exp_coords, 'rigid_transform_from_dual_quat': spatial_transform_rigid_transform_from_dual_quat, 'rigid_transform_concatenate': spatial_transform_rigid_transform_concatenate, 'rigid_transform_identity': spatial_transform_rigid_transform_identity},
-    'stats': {'Covariance': stats_Covariance, 'rv_continuous': stats_rv_continuous, 'gaussian_kde': stats_gaussian_kde, 'UnivariateDistribution': stats_UnivariateDistribution, 'covariance_from_diagonal': stats_covariance_from_diagonal, 'Normal': stats_Normal, 'covariance_from_precision': stats_covariance_from_precision, 'Uniform': stats_Uniform, 'covariance_from_cholesky': stats_covariance_from_cholesky, 'Logistic': stats_Logistic, 'covariance_from_eigendecomposition': stats_covariance_from_eigendecomposition, 'Binomial': stats_Binomial, 'Mixture': stats_Mixture, 'make_distribution': stats_make_distribution, 'truncate': stats_truncate, 'order_statistic': stats_order_statistic, 'abs': stats_abs, 'exp': stats_exp, 'log': stats_log, 'rv_histogram': stats_rv_histogram, 'rv_discrete': stats_rv_discrete, 'CensoredData': stats_CensoredData, 'right_censored': stats_right_censored, 'left_censored': stats_left_censored, 'interval_censored': stats_interval_censored},
+    'spatial.transform': {'Rotation': spatial_transform_Rotation, 'Slerp': spatial_transform_Slerp, 'RotationSpline': spatial_transform_RotationSpline, 'RigidTransform': spatial_transform_RigidTransform},
+    'stats': {'Covariance': stats_Covariance, 'rv_continuous': stats_rv_continuous, 'gaussian_kde': stats_gaussian_kde, 'UnivariateDistribution': stats_UnivariateDistribution, 'Normal': stats_Normal, 'Uniform': stats_Uniform, 'Logistic': stats_Logistic, 'Binomial': stats_Binomial, 'Mixture': stats_Mixture, 'make_distribution': stats_make_distribution, 'truncate': stats_truncate, 'order_statistic': stats_order_statistic, 'abs': stats_abs, 'exp': stats_exp, 'log': stats_log, 'rv_histogram': stats_rv_histogram, 'rv_discrete': stats_rv_discrete, 'CensoredData': stats_CensoredData},
 }
 
 #: lane w805 (plan.frozen_laws): the functions that take a frozen distribution, or its module, in the place of its

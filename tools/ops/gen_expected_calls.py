@@ -12,13 +12,13 @@ sent (positional or keyword), its rank and the data it is sent with (and so its 
 kind and the value sent (and so its record line), and the function's declared outputs (the forms the stand-in answers
 it in). It imports NOTHING of tools/ops/adapter_templates/ (tools/tests/test_gen_expected_calls.py checks the import
 graph): a mistake in the adapter generator's plans can then never reappear in the expectation, it shows as a record
-that differs.
+that differs. (tools/ops/method_bodies.py, which says which functions no language exports, reads the manifest alone.)
 
 THE CASE SET: one function per distinct signature shape and one class per distinct shape of settings, the first of
 each in manifest order (a shape: the count of positional arrays, a keyword array, the value kinds of the required and
 the optional settings, an estimator setting, a class count, several outputs, a RESULT output, a scalar output). A
 function or class whose required forms are outside the plain ones below is not a case (its forms are the hand-written
-forms tests' stub.* cases). Every language's typed test calls EVERY case; a case a language cannot make is listed in
+forms tests' stub.* cases), nor is a function that is the body of a class's method (no public name to call). Every language's typed test calls EVERY case; a case a language cannot make is listed in
 src/capi/tests/stand_in/forms_exclusions.json with its reason, never filtered away.
 
 THE RULES (written into the file's "rules"): the arrays are read by the core BY NAME, so their order is no meaning and
@@ -38,6 +38,9 @@ import argparse
 import json
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from method_bodies import method_bodies  # noqa: E402 (reads the manifest's records alone, and nothing of the templates)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MANIFEST = os.path.join(ROOT, "src", "capi", "mojolearn_api.json")
@@ -387,7 +390,10 @@ def answer_of(f):
 
 
 def build(manifest):
-    functions = first_per_shape([c for c in (function_case(f) for f in manifest.get("functions") or []) if c])
+    served = manifest.get("functions") or []
+    # (a class's method body is a public function of no language, or not of Python: its call is the class's method)
+    bodies = set(method_bodies(served)) | set(method_bodies(served, class_forms=True))
+    functions = first_per_shape([c for c in (function_case(f) for f in served if f.get("path") not in bodies) if c])
     answers = [a for a in (answer_of(f) for f in manifest.get("functions") or []) if a]
     seen, unique = set(), []
     for a in answers:  # (a path the manifest lists twice is answered once)

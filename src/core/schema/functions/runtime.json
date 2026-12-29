@@ -222,7 +222,7 @@
       "dims": {"m": null},
       "arrays": [],
       "params": [
-        {"name": "scope", "type": "number", "default": -1, "pack": {"int": 8}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: resident_stats(): scope does not take a bool, give a handle or -1", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "A handle resident_open returned, or -1 for this thread's open scope."}
+        {"name": "scope", "type": "number", "default": -1, "pack": {"int": 8}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: resident_stats(): scope does not take a bool, give a handle or -1", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The handle of a resident scope, or -1 for this thread's open scope."}
       ],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "8192", "count": "result", "doc": "The JSON text of the counts (an object from family name to [uploads, hits], or null)."}],
       "conformance": {"verify_none": "Its answer counts device uploads, which differ between the CPU library (none) and a GPU library by design; the scope's effect on results is verified by the identity.resident-scope lanes, and the empty scope's answer by identity.resident-scope.stats."},

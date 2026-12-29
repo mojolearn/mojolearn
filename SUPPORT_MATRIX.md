@@ -154,7 +154,7 @@ same bits as the Apple, NVIDIA and AMD columns; `python -m mojolearn verify`
 checks it on the user's machine ([docs/VERIFY.md](docs/VERIFY.md)). An estimator
 or function the CPU column does not serve refuses by name.
 
-<!--fact:cpu_surface_counts-->954 of the 984 estimators and functions run on both the CPU and the GPU, 23 on the GPU only and 7 on the CPU only<!--/fact-->.
+<!--fact:cpu_surface_counts-->4905 of the 4905 estimators and functions run on both the CPU and the GPU, 0 on the GPU only and 0 on the CPU only<!--/fact-->.
 
 **Byte-level language model.** `LanguageModelTrainer.for_inference(..., device="cpu")` runs the forward pass
 ([docs/BYTE_LM_CPU_INFERENCE.md](docs/BYTE_LM_CPU_INFERENCE.md)) and
@@ -164,44 +164,14 @@ claimed per model profile and batch shape. Saved forest and gradient boosting
 engines are described in
 [docs/FOREST_INFERENCE_ENGINES.md](docs/FOREST_INFERENCE_ENGINES.md).
 
-The table below lists every estimator and function that does not run on both
-devices. It is generated from the C library's manifest
+The table below lists every estimator, function and method of an object that does
+not run on both devices. It is generated from the C library's manifest
 (`src/capi/mojolearn_api.json`, each entry's `devices`) by
 `tools/docs_facts.py --write`, and `python3 tools/docs_facts.py --check` fails
 when the table and the manifest disagree.
 
 <!--fact:cpu_surface_table-->| name | kind | family or module | runs on |
-|---|---|---|---|
-| `HostGBDT` | estimator | GBDT | CPU only |
-| `HostGBDT.from_file` | estimator | GBDT | CPU only |
-| `IVFIndex` | estimator | NEIGHBORS | GPU only |
-| `LanguageModelInference` | estimator | LM_BYTE | CPU only |
-| `LanguageModelInference.from_checkpoint` | estimator | LM_BYTE | CPU only |
-| `apply_kernel_method` | function | parallel_classical | GPU only |
-| `bootstrap` | function | parallel_classical | GPU only |
-| `fit_cholesky` | function | parallel_classical | GPU only |
-| `fit_coordinate_descent` | function | parallel_classical | GPU only |
-| `fit_dbscan` | function | parallel_classical | GPU only |
-| `fit_gaussian_mixture` | function | parallel_classical | GPU only |
-| `fit_gaussian_process` | function | parallel_classical | GPU only |
-| `fit_gram_estimator` | function | parallel_classical | GPU only |
-| `fit_hdbscan` | function | parallel_classical | GPU only |
-| `fit_kernel_method` | function | parallel_classical | GPU only |
-| `fit_kmeans` | function | parallel_classical | GPU only |
-| `fit_logistic` | function | parallel_classical | GPU only |
-| `fit_svm` | function | parallel_classical | GPU only |
-| `from_bf16` | function | linalg_fast | GPU only |
-| `host_model` | function |  | CPU only |
-| `host_predict` | function |  | CPU only |
-| `host_predict_proba` | function |  | CPU only |
-| `matmul_bf16` | function | linalg_fast | GPU only |
-| `monte_carlo_integrate` | function | parallel_classical | GPU only |
-| `permutation_test` | function | parallel_classical | GPU only |
-| `predict_gaussian_mixture` | function | parallel_classical | GPU only |
-| `predict_gaussian_process` | function | parallel_classical | GPU only |
-| `predict_svm` | function | parallel_classical | GPU only |
-| `solve_cholesky` | function | parallel_classical | GPU only |
-| `to_bf16` | function | linalg_fast | GPU only |<!--/fact-->
+|---|---|---|---|<!--/fact-->
 
 ## Checking an install
 

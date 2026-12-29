@@ -239,7 +239,7 @@
     },
     {
       "name": "sphere_bivariate_spline_evaluate",
-      "doc": "The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): bivariate_spline_evaluate with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. Example: a constant 2 is 2 everywhere.",
+      "doc": "The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): the surface's values, with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. Example: a constant 2 is 2 everywhere.",
       "signature": ["thetai", "phii", "tx", "ty", "c", "kx", "ky", "dtheta", "dphi", "grid", "*", "device"],
       "entry": {"operation": 80},
       "arrays": [{"like": "a0", "name": "thetai", "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The angles from the pole asked for."}, {"like": "a1", "name": "phii", "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The longitudes asked for."}, {"like": "a2", "name": "tx", "doc": "The knots of theta."}, {"like": "a3", "name": "ty", "doc": "The knots of phi."}, {"like": "a4", "name": "c", "device_read": ["F64"], "dtype_pack": {"int": 84}}],

@@ -32,8 +32,8 @@ FAMILIES = [
       "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "exceptions", "UnsupportedModel",
       "GradcheckError", "numeric_profile", "set_numeric_profile", "numeric_profiles", "numeric_profile_measured",
       "digest", "check_verdict",
-      "model_format", "from_framework", "RocmRuntimeConflict", "resident", "resident_open", "resident_close",
-      "resident_stats", "cite", "array_astype", "array_reduce", "DLPackTensor", "dlpack_lend"}),
+      "model_format", "from_framework", "RocmRuntimeConflict", "resident", "resident_stats", "cite",
+      "DLPackTensor", "dlpack_lend"}),
     ("boosting", "Gradient boosting", "Gradient-boosted decision trees: classification, regression and ranking losses.",
      (), ("GBDT", "DART"),
      {"GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE",
@@ -118,7 +118,7 @@ FAMILIES = [
      "the others) of stats.norm, t, chi2, f, beta, gamma and 92 further continuous distributions, the fit and the log "
      "likelihood of each, and the functions of 18 discrete distributions from binom to zipfian, all under the "
      "scipy.stats names.",
-     ("stats",), (), {"logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rank_genes_groups",
+     ("stats",), (), {"logistic_inference", "LogitInferenceResults", "rank_genes_groups",
               "kpss_test", "select_d"}),
     # lane w530-t20: numpy's plain-array order statistics and running sums (the top-level names of array_stats.json)
     ("arrays", "Quantiles, medians and running sums",

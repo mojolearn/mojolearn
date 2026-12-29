@@ -518,7 +518,10 @@ fn stub_forms_a_frozen_distribution_makes_its_function_forms_call() {
 fn stub_forms_an_interpolator_object_makes_its_functions_calls() {
     use mojolearn::functions::interpolate::{self, objects};
     let (x, y, at) = ([0.0f64, 1.0, 3.0], [0.0f64, 10.0, 30.0], [0.5f64, 2.0]);
-    interpolate::interp1d_values(&x[..], &y[..], &at[..]).keyword("kind", "nearest").call().unwrap();
+    // (the body of Interp1d's one method, called by its path: the crate has no function for it)
+    let _ = call("interpolate.interp1d_values",
+                 &[("x", ArrayRef::from(&x[..])), ("y", ArrayRef::from(&y[..])), ("xnew", ArrayRef::from(&at[..]))],
+                 &[("kind", Value::Text("nearest".into()))]);
     let want = record_last();
     assert!(want.starts_with("function interpolate.interp1d_values\n"), "{want}");
     let line = objects::Interp1d::builder(&x[..], &y[..]).with("kind", "nearest").build().unwrap();
