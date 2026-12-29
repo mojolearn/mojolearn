@@ -246,6 +246,8 @@ from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
     iso_project_run,
 )
 from gbdt.methods.score_calcer_body import cosine_gain
+# (lane w1089d) CatBoost's model_size_reg: the state `gbdt_host_boost`'s `size_reg` instantiation holds
+from gbdt.methods.model_size_reg import TModelSizeReg
 from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
 from gbdt.options.catboost_options import SCORE_FUNCTION_COSINE
 from gbdt.options.data_processing_options import (
@@ -4914,6 +4916,13 @@ def gbdt_host_boost[
     # fit; every statement it adds is under `comptime if monotone`, so the
     # `False` one is the loop as it was.
     monotone: Bool = False,
+    # (lane w1089d) CatBoost's model_size_reg (`gbdt/methods/
+    # model_size_reg.mojo`, THE RULE): each level's gains times the columns'
+    # weights of `size_state`, and a grown tree's splits marked in it. The
+    # caller takes this instantiation for a fit that gives the parameter and
+    # holds category statistics; every statement it adds is under `comptime
+    # if size_reg`, so the `False` one is the loop as it was.
+    size_reg: Bool = False,
 ](
     mut cindexes: List[List[UInt32]],
     est_p: Int,
@@ -4942,6 +4951,9 @@ def gbdt_host_boost[
     # (lane w1089d) the monotone signs of the learner's columns (1, -1, or 0
     # for a column without one); read by the `monotone` instantiation only
     mono_signs: List[Int32] = List[Int32](),
+    # (lane w1089d) the fit's model_size_reg state, one entry, read and
+    # marked by the `size_reg` instantiation only
+    var size_state: List[TModelSizeReg] = List[TModelSizeReg](),
 ) raises -> GbdtHostFitWithEval:
     """`fit_with_test`'s Plain SymmetricTree Logloss and RMSE loop over ONE compressed
     index PER PERMUTATION (`gbdt/methods/doc_parallel_boosting.mojo:1821-1860`,
@@ -5026,6 +5038,19 @@ def gbdt_host_boost[
                 " on symmetric trees was taken for another fit (an internal"
                 " bookkeeping fault; please report it)"
             )
+    comptime if size_reg:
+        # (lane w1089d) what the device's instantiation refuses
+        # (`fit_with_test[..., True]`): the admission was the caller's
+        if tree_on or feature_fraction < 1.0 or len(size_state) != 1 or len(size_state[0].weights) != n_features:
+            raise Error(
+                "gbdt_host_boost: the instantiation of model_size_reg was"
+                " taken for another fit (an internal bookkeeping fault;"
+                " please report it)"
+            )
+        comptime if level_draws:
+            raise Error("gbdt_host_boost: model_size_reg runs without rsm (an internal bookkeeping fault; please report it)")
+        comptime if monotone:
+            raise Error("gbdt_host_boost: model_size_reg runs without monotone_constraints (an internal bookkeeping fault; please report it)")
     var perm_count = len(cindexes)
     if perm_count < 1:
         raise Error("gbdt host: no compressed index")
@@ -5348,6 +5373,15 @@ def gbdt_host_boost[
                     score_function, hist, s_hist_cells, part_stats, n_live,
                     params.l2_leaf_reg, score_std_dev, level_seed, s_bf_feature,
                 )
+            comptime if size_reg:
+                # (lane w1089d) model_size_reg: each cell's gain times its
+                # column's weight, the score kernel's last statement
+                # (`ftz(ftz(final - before) * weight)`: the gain above is the
+                # same product at the weight 1, which is exact, so this is
+                # the kernel's value). A loop over the level's cells, model
+                # structure.
+                for bf in range(s_hist_cells):  # driver-loop: over the level's histogram cells
+                    gains[bf] = ftz(gains[bf] * size_state[0].weights[s_bf_feature[bf]])
             comptime if level_draws:
                 # this level's draw; the cells of the features it left out
                 # are no candidates
@@ -5450,6 +5484,11 @@ def gbdt_host_boost[
         # `est_scaled` is the estimation permutation's `round(leaf * rate)`,
         # the stored model's values
         var est_scaled = List[Float32]()
+        comptime if size_reg:
+            # (lane w1089d) model_size_reg: the grown tree's splits marked
+            # for the trees after it (the device's `mark_columns` after its
+            # search), a loop over the tree's levels
+            _ = size_state[0].mark_columns(tree_features)
         comptime if monotone:
             # (lane w1089d) the grown tree's linear order, once for the
             # tree's estimation tasks (the device's

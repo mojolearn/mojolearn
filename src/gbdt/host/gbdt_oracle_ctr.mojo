@@ -124,6 +124,8 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
 from gbdt.options.split_constraints_text import split_constraints_on_columns
+# (lane w1089d) CatBoost's model_size_reg: the state the loop holds
+from gbdt.methods.model_size_reg import TModelSizeReg
 from gbdt.ctrs.ctr_order import learn_order_host
 from gbdt.data.permutation import (
     DEFAULT_PERMUTATION_COUNT,
@@ -637,6 +639,12 @@ struct GbdtCtrHostShape(Copyable, Movable):
     #: fit's, lane gbdt-gaps-1)
     var ctr_column: List[Int]
     var ctr_feature: List[Int]
+    #: (lane w1089d) beside them, each CTR column's kind (its CTR type) and
+    #: its feature's distinct categories (read by a fit that gives
+    #: model_size_reg, `gbdt/methods/model_size_reg.mojo`; the device fit's
+    #: own two lists)
+    var ctr_kind: List[Int]
+    var ctr_unique: List[Int]
 
 
 def gbdt_ctr_host_prelude(
@@ -798,6 +806,8 @@ def gbdt_ctr_host_prelude(
     var column_src = List[Int]()
     var ctr_column = List[Int]()
     var ctr_feature = List[Int]()
+    var ctr_kind = List[Int]()
+    var ctr_unique = List[Int]()
     var tree_cat_features = List[Int]()
     var tree_cat_cards = List[Int]()
     var tree_cat_codes = List[List[UInt32]]()
@@ -855,6 +865,8 @@ def gbdt_ctr_host_prelude(
             column_src.append(-1)
             ctr_column.append(len(columns) - 1)
             ctr_feature.append(f)
+            ctr_kind.append(Int(configs[c].ctr_type))
+            ctr_unique.append(unique_values)
             ctr_column_count += 1
         if max_ctr_complexity > 1:
             tree_cat_features.append(f)
@@ -1104,7 +1116,7 @@ def gbdt_ctr_host_prelude(
     tree_state_out = tree_state^
     return GbdtCtrHostShape(
         est_perm, n_columns, n_base_columns, ctr_column_count, layout^,
-        column_src^, ctr_column^, ctr_feature^,
+        column_src^, ctr_column^, ctr_feature^, ctr_kind^, ctr_unique^,
     )
 
 
@@ -1119,6 +1131,11 @@ def gbdt_ctr_host_fit[
     # this fit's columns (`split_constraints`, read by this instantiation
     # only). The `False` one is the fit as it was.
     monotone: Bool = False,
+    # (lane w1089d) CatBoost's model_size_reg: `gbdt_host_boost`'s
+    # instantiation of the same name, its state built over this fit's
+    # columns from `split_constraints` (which carries the value). The `False`
+    # one is the fit as it was.
+    size_reg: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -1237,13 +1254,33 @@ def gbdt_ctr_host_fit[
             len(tree_state) > 0,
         )
         mono_signs = moved.monotone.copy()
+    # (lane w1089d) the fit's model_size_reg state over its columns, built by
+    # the `size_reg` instantiation only (an empty list otherwise, never read)
+    var size_state = List[TModelSizeReg]()
+    comptime if size_reg:
+        if len(split_constraints) != 1 or not split_constraints[0].sized:
+            raise Error(
+                "gbdt_ctr_host_fit: the instantiation of model_size_reg takes"
+                " the fit's one spec (an internal bookkeeping fault; please"
+                " report it)"
+            )
+        # the admission's second question, as `train` asks it
+        split_constraints[0].check_sized_fit(True, True, True, len(tree_state) > 0, True)
+        size_state.append(
+            TModelSizeReg(
+                split_constraints[0].size_reg, n_columns, shape.ctr_column,
+                shape.ctr_feature, shape.ctr_kind, shape.ctr_unique,
+            )
+        )
     # ((lane w1074b) the loop's instantiation is this fit's; the last words
-    # are unread unless it draws or holds monotone signs)
-    var fit = gbdt_host_boost[level_draws, monotone](
+    # are unread unless it draws, holds monotone signs or gives
+    # model_size_reg)
+    var fit = gbdt_host_boost[level_draws, monotone, size_reg](
         cindexes, est_perm, y, n_rows, n_columns, grid^, shape.layout, params,
         bootstrap_kind, bootstrap_param, random_strength, eval, test_cindex,
         tree_state, weights, objective, starting_approx, feature_fraction,
         score_function, leaf_method, level_rsm, draw_seed, mono_signs,
+        size_state^,
     )
 
     # TREE CTRS: the model's columns (`gbdt_ctr_host_tail`, one body for

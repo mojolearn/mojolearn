@@ -388,7 +388,18 @@ struct TSplitConstraints(Copyable, Movable):
     none): its rounds are the synchronous ones of a fit with per-leaf state
     (`shapes_tree`), so the bounded search runs with no other constraint."""
 
+    var sized: Bool
+    """(lane w1089d) CatBoost's `model_size_reg` was given: a symmetric fit's
+    candidate splits on a category statistic no tree has used yet are scored
+    down (`gbdt/methods/model_size_reg.mojo`, THE RULE). False: the fit
+    scores every candidate at its own weight, as it always did."""
+
+    var size_reg: Float64
+    """The value of `model_size_reg`, at least 0; read with `sized` only."""
+
     def __init__(out self):
+        self.sized = False
+        self.size_reg = 0.0
         self.rows_rule = False
         self.categorical = False
         self.set_feature = List[Int]()
@@ -457,13 +468,65 @@ struct TSplitConstraints(Copyable, Movable):
         set, no L1 penalty and no step limit. Such a fit takes the constrained
         search for its per-leaf feature rows and nothing else of it: every
         loss the non-symmetric learner has, and its own leaf estimate."""
+        # ((lane w1089d) `sized`: model_size_reg given asks nothing of the
+        # constrained learner either: a spec that carries it alone, or it and
+        # the draw, passes where the draw alone passes; its own admission is
+        # `check_sized_fit`)
         return (
-            self.draws()
+            (self.draws() or self.sized)
             and not self.has_monotone()
             and self.group_count() == 0
             and not (self.reg_alpha > Float32(0.0))
             and not (self.max_delta_step > Float32(0.0))
         )
+
+    def check_sized_fit(
+        self,
+        symmetric: Bool,
+        loss_served: Bool,
+        plain_greedy: Bool,
+        combinations: Bool,
+        whole_trees: Bool,
+    ) raises:
+        """(lane w1089d) The admission of `model_size_reg`, one body for both
+        columns (the device fit, `gbdt/train.mojo`; the CPU fit,
+        `gbdt/mojolearn_gbdt_host_run.mojo`), once per fit that gives it.
+        Served: symmetric trees of the Plain greedy loop for RMSE and Logloss,
+        with categorical features held as single-feature statistics. Refused
+        by name, each with what serves the fit: another grow policy
+        (`symmetric`), another loss (`loss_served`), Ordered boosting and the
+        pointwise searcher (`plain_greedy`), feature combinations
+        (`combinations`), and a tree's own draw of features or a constraint
+        beside it (`whole_trees`: no rsm, no feature_fraction below 1, no
+        monotone_constraints)."""
+        if not self.sized:
+            return
+        if not symmetric:
+            raise Error(
+                "model_size_reg is read by grow_policy SymmetricTree; leave it"
+                " unset with Depthwise and Lossguide"
+            )
+        if not loss_served:
+            raise Error(
+                "model_size_reg supports loss_function RMSE and Logloss; leave"
+                " it unset with the other losses"
+            )
+        if not plain_greedy:
+            raise Error(
+                "model_size_reg runs boosting_type Plain with the default"
+                " searcher; leave it unset with boosting_type='Ordered' and"
+                " use_pointwise_searcher"
+            )
+        if combinations:
+            raise Error(
+                "model_size_reg runs without feature combinations; set"
+                " max_ctr_complexity=1, or leave model_size_reg unset"
+            )
+        if not whole_trees:
+            raise Error(
+                "model_size_reg runs without rsm, feature_fraction below 1"
+                " and monotone_constraints; leave it unset with them"
+            )
 
     def has_sets(self) -> Bool:
         """Whether the fit has category-set columns."""
@@ -722,6 +785,11 @@ struct TSplitConstraints(Copyable, Movable):
         Depthwise and Lossguide learner (interaction_constraints, reg_alpha,
         max_delta_step, monotone_penalty, monotone_constraints_method)."""
         self.check(n_columns)
+        if self.sized:
+            raise Error(
+                "model_size_reg runs without rsm, feature_fraction below 1"
+                " and monotone_constraints; leave it unset with them"
+            )
         if not self.symmetric_monotone():
             raise Error(
                 "interaction_constraints, reg_alpha, max_delta_step,"

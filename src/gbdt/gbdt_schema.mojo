@@ -178,7 +178,8 @@ comptime _POS_WEIGHT = 48
 comptime _MONO_METHOD = 49
 comptime _MONO_PENALTY = 50
 comptime _RSM = 51  # (lane w1074) CatBoost's rsm, the per-split feature draw
-comptime _LEARNER_PARAMS = 52
+comptime _SIZE_REG = 52  # (lane w1089d) CatBoost's model_size_reg; None: not given
+comptime _LEARNER_PARAMS = 53
 
 # ---- the option tables (bindings/mojolearn/ensemble.py), their Python reprs as the refusals print them
 # (one literal each: a long line, never a comptime `+` of literals, which the tree never compiles)
@@ -541,7 +542,8 @@ def _learner_names() -> List[String]:
         "ctr_estimation_permutation_id", "grow_policy", "max_leaves", "min_data_in_leaf", "min_split_gain",
         "min_child_weight", "feature_fraction", "feature_border_type", "boosting_type", "fold_len_multiplier",
         "fold_permutation_block", "max_ctr_complexity", "monotone_constraints", "interaction_constraints",
-        "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty", "rsm"]
+        "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty", "rsm",
+        "model_size_reg"]
     return t^
 
 
@@ -2053,6 +2055,14 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
         # ((lane w1089b) feature_fraction below 1 too: a tree's combinations are of the features it drew. (lane w1074c) rsm below 1 with feature combinations is served: a level draws among its own candidates,
         # combinations included (methods/greedy_subsets_searcher/split_feature_draw.mojo, THE COMBINATION COLUMNS).
         # Lane w1074b's refusal of the pair stood here; CatBoost has none.)
+    # (lane w1089d) CatBoost's model_size_reg, given: its range here; which fits read it is the fit's admission
+    # (gbdt/methods/greedy_subsets_searcher/structure_searcher_options.mojo `check_sized_fit`)
+    ref size_reg = v[_SIZE_REG]
+    if not _is_none(size_reg):
+        var size_given = _parsed_real(size_reg)
+        if not isfinite(size_given) or not (size_given >= 0.0 and size_given <= 1.0e30):
+            raise Error("ValueError: mojolearn: model_size_reg must be a finite number of at least 0 or None, got "
+                + _repr(size_reg))
     _gbdt_check_constraints(v, constraints, monotone, symmetric, score, rows_rule)  # R36 :2111
 
 
@@ -2104,6 +2114,12 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
         request.monotone_method = _mono_method_code(v[_MONO_METHOD])
         request.rsm = _rsm_share(v)
         request.draw_seed = _int_or(v[_SEED], 0)
+        # (lane w1089d) CatBoost's model_size_reg, GIVEN (None keeps the fit and the string as they were): one word
+        # more of the request (a value its range refuses packs 0: the refusal is `gbdt_store`'s)
+        if not _is_none(v[_SIZE_REG]):
+            var size_reg = _float_or(v[_SIZE_REG], 0.0)
+            request.sized = True
+            request.model_size_reg = size_reg if size_reg >= 0.0 and size_reg <= 1.0e30 else 0.0
     var kind = _request_kind(request)
     c.loss = loss.text.copy() if loss.kind == SCHEMA_VALUE_TEXT else String("RMSE")
     var grow = _grow_resolved(v[_GROW], kind)
@@ -2203,7 +2219,8 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     var symmetric_monotone = _symmetric_monotone(request, v[_GROW], v[_MONO_METHOD])
     c.plain_forced = (not c.grow_symmetric or multi_output or multi_regression or not cosine or c.pointwise
                       or below_one or _is(loss, "QuerySoftMax") or _is(loss, "lambdarank") or _is(loss, "rank_xendcg")
-                      or symmetric_monotone)
+                      # ((lane w1089d) and model_size_reg given: the Plain loop reads it)
+                      or symmetric_monotone or request.sized)
     c.ordered_max_rows = _ORDERED_MAX_ROWS
     c.ordered_min_iterations = _ORDERED_MIN_ITERATIONS
     c.fold_len = _float_or(v[_FOLD_LEN], 2.0)
@@ -2217,7 +2234,8 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     elif (c.has_cat and c.grow_symmetric and not c.pointwise
           # ((lane w1074c) with rsm below 1 too: the default is CatBoost's 4 whatever rsm is; lane w1074b resolved
           # it to 1 there)
-          and not _in(loss, _querywise_losses()) and not symmetric_monotone):
+          # ((lane w1089d) and with model_size_reg given, which is read over single-feature statistics)
+          and not _in(loss, _querywise_losses()) and not symmetric_monotone and not request.sized):
         c.max_ctr_complexity = 4
     else:
         c.max_ctr_complexity = 1
@@ -2231,7 +2249,7 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     c.border = _str(v[_BORDER_TYPE])
     c.ordered_texts = True
     c.ordered = _ordered_facts(v, grow, score)
-    if constrained or request.draws():
+    if constrained or request.draws() or request.sized:
         gbdt_apply_constraints(c, request, _NEWTON_CODE)
     ref pos_weight = v[_POS_WEIGHT]
     if not _is_none(pos_weight):

@@ -71,6 +71,11 @@ struct SplitConstraintsRequest(Copyable, Movable):
     # which keys the draws (`split_feature_draw.mojo`)
     var rsm: Float64
     var draw_seed: Int
+    # (lane w1089d) CatBoost's model_size_reg, read only when `sized`: the
+    # request string carries it as one word more
+    # (`split_constraints_text.mojo`, the format's `R`)
+    var sized: Bool
+    var model_size_reg: Float64
 
     def __init__(out self):
         self.rows_rule = False
@@ -89,6 +94,8 @@ struct SplitConstraintsRequest(Copyable, Movable):
         self.monotone_method = MONOTONE_METHOD_BASIC
         self.rsm = 1.0
         self.draw_seed = 0
+        self.sized = False
+        self.model_size_reg = 0.0
 
     def group_count(self) -> Int:
         return len(self.group_offsets) - 1 if len(self.group_offsets) > 0 else 0
@@ -111,15 +118,16 @@ struct SplitConstraintsRequest(Copyable, Movable):
 
     def active(self) -> Bool:
         """Whether the fit sends a request string (else none is sent and the
-        fit is the unconstrained one): a constraint, or the draw."""
-        return self.constrains() or self.draws()
+        fit is the unconstrained one): a constraint, the draw, or (lane
+        w1089d) model_size_reg given."""
+        return self.constrains() or self.draws() or self.sized
 
     def has_tail(self) -> Bool:
         """Whether the string carries the three words after the groups (the
         method, the draw's share and its seed): only a request that sets one
-        of them writes them, so every other request's string is the string it
-        was."""
-        return self.draws() or (
+        of them (or, lane w1089d, model_size_reg, whose word follows them)
+        writes them, so every other request's string is the string it was."""
+        return self.draws() or self.sized or (
             self.monotone_method != MONOTONE_METHOD_BASIC
             and len(self.monotone_features) > 0
         )
@@ -164,6 +172,10 @@ def split_constraints_text(request: SplitConstraintsRequest) -> String:
         text += " " + String(request.monotone_method)
         text += " " + _bits_text(request.rsm)
         text += " " + String(request.draw_seed)
+        if request.sized:
+            # (lane w1089d) R: model_size_reg by its Float64 bits, written
+            # only by a request that gives it
+            text += " " + _bits_text(request.model_size_reg)
     return text^
 
 

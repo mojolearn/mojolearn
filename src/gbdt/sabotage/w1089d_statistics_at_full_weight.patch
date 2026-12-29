@@ -1,0 +1,8 @@
+--- a/gbdt/methods/model_size_reg.mojo
++++ b/gbdt/methods/model_size_reg.mojo
+@@ -61,4 +61,4 @@
+         return Float32(1.0)
+     var base = sf64_add(SF64_ONE, sf64_div(sf64_from_int(unique), sf64_from_int(max_unique)))
+-    return sf64_to_f32(sf64_pow(base, bitcast[DType.uint64](-reg)))
++    return sf64_to_f32(sf64_pow(base, bitcast[DType.uint64](Float64(0.0) * reg)))  # SABOTAGE w1089d-statistics-at-full-weight: model_size_reg is read and every category statistic scores at the weight 1 (one body of both columns)
+

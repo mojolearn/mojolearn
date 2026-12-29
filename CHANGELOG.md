@@ -115,6 +115,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   symmetric trees under its own rule (no split is left out; the leaf values are held to the constraint), for
   `loss_function` `'RMSE'` and `'Logloss'`, numeric features beside categorical ones, with or without `rsm`. With
   `grow_policy` left unset a constrained fit grows `'Depthwise'` trees as before.
+- **`model_size_reg`** in `GradientBoosting`, CatBoost's parameter: a split on a category statistic no tree has used
+  yet is scored down by `(1 + its feature's categories / the most) ** -model_size_reg`. Left unset nothing changes
+  (CatBoost's own default is 0.5). Read by `'SymmetricTree'` fits of `'RMSE'` and `'Logloss'` with `boosting_type='Plain'`
+  and single-feature statistics.
 - **`pairs` without `group_id`** for `loss_function='PairLogit'` in `GradientBoosting`.
 - **`cat_features` with `loss_function='MultiRMSE'`** in `GradientBoosting`; the category statistics read the last target,
   as CatBoost's do.

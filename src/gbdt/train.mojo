@@ -387,6 +387,8 @@ from gbdt.options.data_processing_options import (
     nan_mode_from_name,
 )
 from gbdt.options.loss_description import make_loss_description
+# lane w1089d: CatBoost's model_size_reg (built by a fit that gives it)
+from gbdt.methods.model_size_reg import TModelSizeReg
 from gbdt.options.catboost_options import (
     COUNTER_CALC_FULL,
     LEAF_ESTIMATION_EXACT,
@@ -1588,6 +1590,20 @@ def train(
             not ordered and not use_pointwise_searcher,
             False,
         )
+    # (lane w1089d) CatBoost's model_size_reg, given: its admission, the one
+    # body both columns call, before a border is computed (feature
+    # combinations are asked again at the fit, where they are known). One
+    # test per fit; a fit that does not give it reads nothing more.
+    var sized = len(split_constraints) > 0 and split_constraints[0].sized
+    if sized:
+        split_constraints[0].check_sized_fit(
+            policy == GROW_SYMMETRIC,
+            objective_code == OBJECTIVE_RMSE or objective_code == OBJECTIVE_LOGLOSS,
+            not ordered and not use_pointwise_searcher,
+            False,
+            not split_constraints[0].draws() and not split_constraints[0].has_monotone()
+            and not (feature_fraction < 1.0),
+        )
     var rank_layout = Optional[GroupLayout]()
     if len(group_sizes) > 0:
         if grouped_rank:
@@ -1729,6 +1745,12 @@ def train(
     #: per CTR column, once per fit
     var ctr_src_column = List[Int]()
     var ctr_src_feature = List[Int]()
+    #: (lane w1089d) beside them, each CTR column's kind (its CTR type) and
+    #: its feature's distinct categories, read only by a fit that gives
+    #: model_size_reg (`gbdt/methods/model_size_reg.mojo`); one append pair
+    #: per CTR column, once per fit
+    var ctr_src_kind = List[Int]()
+    var ctr_src_unique = List[Int]()
     var column_one_hot = List[Bool]()
     var column_ctr_grid = List[Int]()
     """-1 for a raw column, otherwise an index into `ctr_grids`."""
@@ -2402,6 +2424,8 @@ def train(
                 column_src_feature.append(-1)
                 ctr_src_column.append(len(columns) - 1)
                 ctr_src_feature.append(f)
+                ctr_src_kind.append(Int(configs[c].ctr_type))
+                ctr_src_unique.append(unique_values)
                 column_one_hot.append(False)
                 ctr_grids.append(cat_params.ctr_binarization_for(configs[c]))
                 column_ctr_grid.append(len(ctr_grids) - 1)
@@ -2569,6 +2593,8 @@ def train(
             column_src_feature.append(-1)
             ctr_src_column.append(len(columns) - 1)
             ctr_src_feature.append(f)
+            ctr_src_kind.append(Int(configs[c].ctr_type))
+            ctr_src_unique.append(unique_values)
             column_one_hot.append(False)
             ctr_grids.append(cat_params.ctr_binarization_for(configs[c]))
             column_ctr_grid.append(len(ctr_grids) - 1)
@@ -3488,6 +3514,21 @@ def train(
             not use_pointwise_searcher,
             tree_on,
         )
+    # (lane w1089d) model_size_reg: the fit's state over its columns, built
+    # only by a fit that gives the parameter and holds category statistics
+    # (with none the parameter changes nothing, as CatBoost's, and the fit is
+    # the loop it always ran); an empty list for every other fit
+    var size_state = List[TModelSizeReg]()
+    var sized_fit = sized and ctr_column_count > 0
+    if sized:
+        fit_constraints[0].check_sized_fit(True, True, True, tree_on, True)
+    if sized_fit:
+        size_state.append(
+            TModelSizeReg(
+                fit_constraints[0].size_reg, len(fold_counts), ctr_src_column,
+                ctr_src_feature, ctr_src_kind, ctr_src_unique,
+            )
+        )
     var model = TAdditiveModel()
     if warm.__bool__() and warm.value().kept.size() > 0 and model_approx_dim(warm.value().kept) != approx_dim:
         raise Error(
@@ -3644,6 +3685,59 @@ def train(
         split_constraints=fit_constraints,
         warm=warm^,
         feature_source=feature_source,
+        )
+    elif sized_fit:
+        # (lane w1089d) CatBoost's model_size_reg on a fit with category
+        # statistics: the loop of the last `else` below in its instantiation
+        # that scores each tree at the statistics' weights and marks the ones
+        # a tree used (`fit_with_test[False, False, True]`), chosen here once
+        # per fit so that the trees of every other fit test nothing of it.
+        # The arguments are that call's, word for word, with the state.
+        fit_result = fit_with_test[False, False, True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
+        feature_source=feature_source,
+        size_state=size_state^,
         )
     elif policy == GROW_SYMMETRIC and (
         (len(fit_constraints) == 1 and fit_constraints[0].draws())

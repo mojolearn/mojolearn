@@ -111,6 +111,9 @@ from gbdt.methods.leaves_estimation.isotonic_walk import (
     IsotonicLeafOrder,
     isotonic_walk_estimate,
 )
+# lane w1089d: CatBoost's model_size_reg (`fit_with_test`'s `size_reg`
+# instantiation alone reads it)
+from gbdt.methods.model_size_reg import TModelSizeReg
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_left_out
 from gbdt.models.tensor_ctr_value_table import TStagedTensorCandidate, TTensorCtrRegistry
 from gbdt.ctrs.ctr_binarization import TBinarizationOptions
@@ -4092,6 +4095,14 @@ def fit_with_test[
     # adds is under `comptime if monotone`, so the `False` one is the loop as
     # it was.
     monotone: Bool = False,
+    # (lane w1089d) CatBoost's model_size_reg (`gbdt/methods/
+    # model_size_reg.mojo`, THE RULE): each tree's levels score a category
+    # statistic no tree has used at its weight, and a grown tree marks the
+    # ones it split on. `train` takes the `True` instantiation for a fit that
+    # gives the parameter and holds such statistics, once; every statement it
+    # adds is under `comptime if size_reg`, so the `False` one is the loop as
+    # it was.
+    size_reg: Bool = False,
 ](
     mut model: TAdditiveModel,
     ctx: DeviceContext,
@@ -4247,6 +4258,10 @@ def fit_with_test[
     # `split_feature_draw.mojo`, THE ONCE-A-TREE DRAW OVER CATEGORICAL
     # FEATURES); empty: a column is a feature
     feature_source: List[Int] = List[Int](),
+    # (lane w1089d) the fit's model_size_reg state, one entry, for the
+    # `size_reg` instantiation (`gbdt/methods/model_size_reg.mojo`); empty
+    # and unread for every other fit
+    var size_state: List[TModelSizeReg] = List[TModelSizeReg](),
 ) raises -> FitResult:
     """Their `Fit` (`doc_parallel_boosting.h:302`), one permutation.
 
@@ -5178,6 +5193,26 @@ def fit_with_test[
         # stages each tree's cell signs and leaf order from the host: the
         # host loop's
         device_rounds = False
+    comptime if size_reg:
+        # (lane w1089d) a fit with model_size_reg stages each tree's column
+        # weights from the host and marks the grown tree's splits there: the
+        # host loop's. What the instantiation does not carry was refused by
+        # the fit's admission (`TSplitConstraints.check_sized_fit`).
+        device_rounds = False
+        if (
+            len(size_state) != 1 or non_symmetric or use_pointwise_searcher
+            or len(tree_ctr) != 0 or feature_fraction < 1
+            or len(size_state[0].weights) != len(fold_counts)
+        ):
+            raise Error(
+                "fit_with_test: the instantiation of model_size_reg was taken"
+                " for another fit (an internal bookkeeping fault; please"
+                " report it)"
+            )
+        comptime if level_draws:
+            raise Error("fit_with_test: model_size_reg runs without rsm (an internal bookkeeping fault; please report it)")
+        comptime if monotone:
+            raise Error("fit_with_test: model_size_reg runs without monotone_constraints (an internal bookkeeping fault; please report it)")
     # `fit_loop_` (lane ab-loop-mode, core/fit_loop_clock.mojo): the trees
     # the model held before the first round, and the clock read once
     # immediately before the first round's first launch (after the seeds,
@@ -6329,6 +6364,51 @@ def fit_with_test[
                         pass
                     _ = len(level_draw) + len(ws) + len(iso_fit)
                     raise error^
+            elif size_reg:
+                # (lane w1089d) model_size_reg: the search of the `else`
+                # below in its `weighted` instantiation, which copies this
+                # tree's column weights in front of its levels (one copy a
+                # tree; the search's one drain settles it), then the grown
+                # tree's splits marked for the trees after it (host integers
+                # over the tree's levels). The arguments are that call's,
+                # with the weights. Chosen at compile time: the trees of
+                # every other fit run no test of it.
+                try:
+                    sizes = run_tree_layout_traced[HIST2_SMEM_MODE, False, False, True](
+                        device_plan,
+                        ctx, n_rows, fold_counts, max_depth,
+                        tree_cindex, stats, row_index, lcur,
+                        Float32(0.0), Float32(0.0),
+                        splits, leaf_values, leaf_offsets, ws,
+                        trace, stage_times, _tree_tag(iteration),
+                        need_estimation,
+                        use_subtraction, not need_estimation,
+                        learning_rate, l2_leaf_reg,
+                        one_hot=one_hot,
+                        score_function=score_function,
+                        approx_dim=approx_dim,
+                        mags_dev=mags_opt^,
+                        multiclass_optimization=objective
+                        == OBJECTIVE_MULTICLASS,
+                        random_strength=Float32(
+                            noise_mult * Float64(random_strength)
+                        ),
+                        random_seed=tree_seed,
+                        size_weights=size_state[0].weights,
+                    )
+                except error:
+                    # ON A RAISE the queue is drained while this frame still
+                    # owns the weights' host words, then the same error passes
+                    try:
+                        ctx.synchronize()
+                    except:
+                        pass
+                    _ = len(size_state) + len(ws)
+                    raise error^
+                var size_columns = List[Int](capacity=len(splits))
+                for i in range(len(splits)):  # driver-loop: over the grown tree's levels
+                    size_columns.append(Int(splits[i].feature_id))
+                _ = size_state[0].mark_columns(size_columns)
             elif level_draws:
                 # (lane w1074b) rsm below 1: this tree's levels drawn and
                 # staged (one copy, at the tree's start; the search's one

@@ -437,6 +437,15 @@ def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List
             # Plain greedy loop: the arms that call this (Ordered boosting,
             # the pointwise searcher) refuse them in the device fit's words
             _symmetric_monotone_admit(spec[0], params, False)
+        if spec[0].sized:
+            # (lane w1089d) model_size_reg runs the Plain greedy loop too:
+            # refused here by the one admission body, in the device fit's
+            # order
+            spec[0].check_sized_fit(
+                params.i(31) == 0,
+                params.strs[0] == String("RMSE") or params.strs[0] == String("Logloss"),
+                False, False, True,
+            )
         if not spec[0].draw_only():
             raise Error(
                 "monotone_constraints, interaction_constraints, reg_alpha and"
@@ -1457,6 +1466,19 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     var feature_fraction = Float64(1)
     if len(params) >= fixed_and_weights + 3:
         feature_fraction = params.f(fixed_and_weights + 2)
+    # (lane w1089d) CatBoost's model_size_reg, given: its admission, the one
+    # body both columns call (`train` asks it before a border is computed);
+    # set once per fit, by a fit that sends the ninth string
+    var sized = len(split_constraints) == 1 and split_constraints[0].sized
+    if sized:
+        split_constraints[0].check_sized_fit(
+            grow_code == 0,
+            params.strs[0] == String("RMSE") or params.strs[0] == String("Logloss"),
+            params.i(26) == 0,
+            False,
+            not split_constraints[0].draws() and not split_constraints[0].has_monotone()
+            and not (feature_fraction < 1.0),
+        )
     # MultiRMSE's target dimension, the one value of the +4 tail
     # (`bindings/_mojolearn_gbdt.mojo`'s), in its words
     var target_dim = 1
@@ -2641,6 +2663,17 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             # (lane w1089d) monotone constraints on symmetric trees: the loop
             # that scores every candidate under the projection
             ctr_fit = gbdt_ctr_host_fit[False, True](
+                x, y, n_rows, n_features, p, flags, permutation_count,
+                ctr_permutation_id, ev^, max_ctr_complexity,
+                sym_boot_kind, sym_boot_param, random_strength, boost_objective,
+                boost_start, row_weights, score_function, sym_leaf_method,
+                1.0, UInt64(0), feature_fraction, split_constraints,
+            )
+        elif sized:
+            # (lane w1089d) CatBoost's model_size_reg on a fit with category
+            # statistics: the loop that scores at their weights and marks
+            # the ones a tree used
+            ctr_fit = gbdt_ctr_host_fit[False, False, True](
                 x, y, n_rows, n_features, p, flags, permutation_count,
                 ctr_permutation_id, ev^, max_ctr_complexity,
                 sym_boot_kind, sym_boot_param, random_strength, boost_objective,

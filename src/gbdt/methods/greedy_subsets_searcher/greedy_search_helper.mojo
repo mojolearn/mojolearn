@@ -5714,6 +5714,13 @@ def run_tree_layout_traced[
     # for such a fit; every other caller's is `False`, whose statements are
     # the ones this function had.
     monotone: Bool = False,
+    # (lane w1089d) CatBoost's model_size_reg: this tree's column weights
+    # (`size_weights`, `gbdt/methods/model_size_reg.mojo`) copied into the
+    # pool's feature weights once, in front of the tree's levels, whose
+    # score launches already read them. The boosting loop takes the `True`
+    # instantiation for a fit that gives the parameter; every other caller's
+    # is `False`, whose statements are the ones this function had.
+    weighted: Bool = False,
 ](
     device_plan: DevicePlan,
     ctx: DeviceContext,
@@ -5782,6 +5789,10 @@ def run_tree_layout_traced[
     # signs (staged for this call's layout before the call) and the search's
     # scratch (`TIsotonicWorkspace.search`). Unread otherwise.
     var iso_search: Optional[IsotonicSearchBuffers] = None,
+    # (lane w1089d) the `weighted` instantiation's column weights for this
+    # tree, one a column of this call's layout (the caller's list, alive past
+    # this call's drain). Unread otherwise.
+    size_weights: List[Float32] = List[Float32](),
 ) raises -> List[Int]:
     """`FitImpl` over a LAYOUT: mixed feature widths, one launch per policy.
 
@@ -5963,6 +5974,19 @@ def run_tree_layout_traced[
             )
         if iso_search.value().score_blocks < argmax_blocks:
             argmax_blocks = iso_search.value().score_blocks
+    comptime if weighted:
+        # (lane w1089d) model_size_reg: this tree's column weights into the
+        # pool's, which every level's score launch reads (one copy a tree;
+        # this call's one drain settles it before the caller writes its list
+        # again)
+        if enqueue_only or len(size_weights) != len(active_fold_counts):
+            raise Error(
+                "model_size_reg: the tree's column weights do not cover its"
+                " layout, or the search returns undrained (an internal"
+                " bookkeeping fault; please report it)"
+            )
+        var size_target = ffw.copy()  # (a handle: the same device memory)
+        ctx.enqueue_copy(dst_buf=size_target, src_ptr=size_weights.unsafe_ptr())
 
     if enqueue_only:
         comptime if level_draws:
