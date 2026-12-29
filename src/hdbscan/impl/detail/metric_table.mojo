@@ -14,9 +14,10 @@ ascending order: a run of rows (the core distances, the medoids) or the listed p
 a function of the row alone and every answer is a minimum, a count or one row's fold, so the block size enters no
 arithmetic. 'precomputed' keeps X itself as the table, always whole: its cells below the diagonal take the ones above.
 
-THE LAUNCHES. A Metal command buffer that holds the GPU for seconds is aborted, so no launch issues more than
-MT_LAUNCH_WORK operations (or one row's, when a row takes more) and one launch is waited for before the next. The bound is
-the same on every column.
+THE LAUNCHES. A Metal command buffer that holds the GPU for seconds is aborted, so on the Apple column no launch issues more
+than MT_LAUNCH_WORK operations (or one row's, when a row takes more) and one launch is waited for before the next. Every
+other column launches a block's rows once (gemm/launch_slices.mojo's rule). A row's words are its own, so where a launch ends
+moves no bit.
 
 SEVERAL DEVICES (`metric_table_peers`; the estimator's `devices`): as the euclidean fit splits its pairwise rows over the
 plan's devices (hierarchy/impl/cluster/detail/multi_gpu.mojo), a fit's table does. Each owner holds the rows' copy and fills
@@ -31,6 +32,7 @@ table after its own wait. Unsafe operations: one, `mt_dp`, the pointer a launch 
 from core.launch_words import launch_tid as _tid
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.device_plan import DevicePlan
 from core.driver_device_ctx import driver_device_ctx
 from core.multi_gpu import peer_clone, transfer_bytes
@@ -46,7 +48,7 @@ from neighbors.impl.distance.detail.distance_cells import (
 )
 
 comptime MT_TPB = 256
-#: the most operations of one launch (module note THE LAUNCHES)
+#: the most operations of one launch on the Apple column (module note THE LAUNCHES)
 comptime MT_LAUNCH_WORK = 1 << 30
 
 
@@ -279,8 +281,11 @@ def _cell_work[CELL: Int](d: Int) -> Int:
 
 @always_inline
 def mt_per_launch(row_work: Int) -> Int:
-    """The rows one launch takes when a row is `row_work` operations (module note THE LAUNCHES)."""
-    return max(1, MT_LAUNCH_WORK // max(row_work, 1))
+    """The rows one launch takes when a row is `row_work` operations (module note THE LAUNCHES): every row but on Apple."""
+    comptime if TARGET_HAS_APPLE_GPU:
+        return max(1, MT_LAUNCH_WORK // max(row_work, 1))
+    else:
+        return 1 << 40  # (more than any count, which the callers take the smaller of)
 
 
 def _fill_launches[CELL: Int](ctx: DeviceContext, t: MetricTable, todo: DeviceBuffer[DType.int32], listed: Bool,
@@ -431,7 +436,8 @@ def metric_table_core(ctx: DeviceContext, mut t: MetricTable, core: DeviceBuffer
         var slot = 0
         while slot < count:  # driver-loop: over the launches
             var rows = min(per, count - slot)
-            ctx.synchronize()
+            comptime if TARGET_HAS_APPLE_GPU:
+                ctx.synchronize()
             ctx.enqueue_function[mt_core_kernel](
                 mt_dp(t.cells[0]), mt_dp(core), Int32(t.m), Int32(k), Int32(first), Int32(slot), Int32(rows),
                 grid_dim=(_grid(rows), 1, 1), block_dim=(MT_TPB, 1, 1),
@@ -457,7 +463,8 @@ def metric_table_medoid_costs(ctx: DeviceContext, mut t: MetricTable, labels: De
         var slot = 0
         while slot < count:  # driver-loop: over the launches
             var rows = min(per, count - slot)
-            ctx.synchronize()
+            comptime if TARGET_HAS_APPLE_GPU:
+                ctx.synchronize()
             ctx.enqueue_function[mt_medoid_kernel](
                 mt_dp(t.cells[0]), mt_dp(labels), mt_dp(probs), mt_dp(cost), Int32(t.m), Int32(first), Int32(slot),
                 Int32(rows),

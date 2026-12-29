@@ -145,10 +145,11 @@ def _mst[CELL: Int](x: List[Float32], m: Int, d: Int, core: List[Float32], alpha
                            imm m, imm d, imm p, imm inv_alpha}:
             var best = -1
             var unfit = -1
+            var core_cur = core[cur]
             for u in range(c * _STEP_CHUNK, min((c + 1) * _STEP_CHUNK, m)):  # native data loop (this task's rows)
                 if joined[u]:
                     continue
-                var v = mt_edge(core[cur], core[u], mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha)
+                var v = mt_edge(core_cur, core[u], mt_self_cell[CELL](xp, cur, u, d, p), inv_alpha)
                 if mt_nonfinite(v):
                     unfit = u
                     continue
@@ -281,26 +282,27 @@ def metric_knn_host(x: List[Float32], m: Int, q: List[Float32], nq: Int, d: Int,
 
 
 def _exemplar[CELL: Int](points: DPtr, exemplars: DPtr, n_ex: Int, d: Int, offsets: MtI32, clusters: Int, metric: Int,
-                         i: Int, dst: DPtr) -> Bool:
-    var row = List[Float32](length=max(n_ex, 1), fill=Float32(0.0))
+                         first: Int, last: Int, dst: DPtr) -> Bool:
+    var row = List[Float32](length=max(n_ex, 1), fill=Float32(0.0))  # one row's words, the task's own
     var p = hdb_metric_power(metric)
     var finite = True
-    for j in range(n_ex):  # native data loop (one point's distances to the exemplars)
-        row[j] = mt_cross_cell[CELL](points, i, exemplars, j, d, p)
-        finite = finite and not mt_nonfinite(row[j])
-    for c in range(clusters):  # native data loop (the clusters)
-        mt_put(dst, i * clusters + c, mt_exemplar_min(_words(row), 0, Int(mt_get(offsets, c)), Int(mt_get(offsets, c + 1))))
+    for i in range(first, last):  # native data loop (this task's points)
+        for j in range(n_ex):  # native data loop (one point's distances to the exemplars)
+            row[j] = mt_cross_cell[CELL](points, i, exemplars, j, d, p)
+            finite = finite and not mt_nonfinite(row[j])
+        for c in range(clusters):  # native data loop (the clusters)
+            mt_put(dst, i * clusters + c, mt_exemplar_min(_words(row), 0, Int(mt_get(offsets, c)), Int(mt_get(offsets, c + 1))))
     _ = len(row)
     return finite
 
 
-def metric_exemplar_row_host(points: DPtr, exemplars: DPtr, n_ex: Int, d: Int, offsets: MtI32, clusters: Int, metric: Int,
-                             i: Int, dst: DPtr) -> Bool:
-    """`metric_exemplar_min_device`'s answer for point i, into its `clusters` words of `dst`; False when a distance is not
-    finite (the caller refuses). One call a point, from the task that holds the point."""
+def metric_exemplar_rows_host(points: DPtr, exemplars: DPtr, n_ex: Int, d: Int, offsets: MtI32, clusters: Int, metric: Int,
+                              first: Int, last: Int, dst: DPtr) -> Bool:
+    """`metric_exemplar_min_device`'s answer for the points first .. last - 1, into their `clusters` words each of `dst`;
+    False when a distance is not finite (the caller refuses). One call a task: the metric and the row's words once."""
     var cell = hdb_metric_cell(metric)
     comptime for c in range(0, PD_METRIC_COUNT):
         comptime if hdb_cell_predicts(c):
             if cell == c:
-                return _exemplar[c](points, exemplars, n_ex, d, offsets, clusters, metric, i, dst)
+                return _exemplar[c](points, exemplars, n_ex, d, offsets, clusters, metric, first, last, dst)
     return False

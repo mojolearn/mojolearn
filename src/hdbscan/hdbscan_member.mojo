@@ -1044,25 +1044,24 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
         # MEMBERSHIP OF MORE POINTS THAN ONE BATCH UNDER metric_params ON A GPU ROUTE (lane w1008; audit w997a: the
         # moved points came home, because the provider reads batch b of a host span at an offset and a slot is read
         # from its first word). The batches are cut HERE, at the provider's own boundaries (`batch` points each, the
-        # last one shorter), each batch's points moved on the device into a slot of its own and asked as one request
-        # of that many points, written to its slice of the caller's result: the same launches over the same words
+        # last one shorter), each batch's points moved on the device into one slot of `batch` rows and asked as one
+        # request of that many points, written to its slice of the caller's result: the same launches over the same words
         # as the provider's loop over a host span, and no moved point visits the host. The first request takes the
         # state's snapshot (its training rows from `training_slot`); the others read the snapshot.
+        # (the slot is made once a call: a request waited for its copy out of it before the next batch is moved in)
+        var batch_slot = HandedSlot()
+        var word = batch_slot.make(call[].route, batch, d)
         var first = 0
         while first < nq:  # driver-loop: over the caller's batches
             var count = min(batch, nq - first)
-            var batch_slot = HandedSlot()
-            var unused = List[Float32]()
-            var word = _moved_word(call, slot[].space, call[].x.data + first * d * 4, count, d, True, batch_slot,
-                                   unused)
+            tree_rows_moved_at[not MEMBER_ROUTE_COLUMN_HOST](slot[].space, call[].x.data + first * d * 4, word, count, d)
             var part = HdbscanQueryBuffers(training, core, labels, parents, lambdas, deaths, selected, children,
                 exemplars, offsets, VariantsSpan(word, count * d),
                 VariantsSpan(call[].dst.data + first * sel * 4, count * sel), absent)
             _query_run(slot, _query_entry(call), _host(call), HdbscanQueryRequest(dims.copy(), part^, count, 0, count),
                        kind, True)
-            _ = len(unused)
-            _ = batch_slot^  # the request returned: its copy out of the slot was waited for inside it
             first += count
+        _ = batch_slot^  # the last request returned
         _ = training_slot^
         return
     var buffers: HdbscanQueryBuffers
@@ -1204,7 +1203,9 @@ def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n
     after the fit, which frees the slot (its lifetime covers the tree's write and the fit's read)."""
     if n < 2 or min_samples < 1 or min_samples > n:
         return
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
+    # (rows moved by metric_params, at another address than X's, were tested before the move: `_fit_owned`)
+    if rows_address == call[].x.data and not host_all_finite_f32(
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
         admitted_finite_refuse(1, "HDBSCAN")
     var k = min(min_samples + 1, n)
     var code = NEIGHBOR_CODE_EUCLIDEAN if metric == HDB_METRIC_EUCLIDEAN else hdb_metric_tree_code(metric)

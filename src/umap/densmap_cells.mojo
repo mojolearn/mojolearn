@@ -381,6 +381,9 @@ def dm_epoch_vertex(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, scaled: D
     var key = SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32((seed >> 32) & 0xFFFFFFFF))
     var x = Array[Float32, DM_WIDTH](fill=Float32(0.0))
     var acc = Array[Float32, DM_WIDTH](fill=Float32(0.0))
+    # the differences to an edge's end and to a negative sample: filled once, each pair writes the coordinates it reads
+    var delta = Array[Float32, DM_WIDTH](fill=Float32(0.0))
+    var nd = Array[Float32, DM_WIDTH](fill=Float32(0.0))
     for c in range(width):
         x[c] = source.unsafe_load(v * width + c)
     var on = dens.unsafe_load(dm_scalar_at(n, DM_S_ON)) != Float32(0.0)
@@ -399,7 +402,6 @@ def dm_epoch_vertex(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, scaled: D
         if Int(next_f * s) <= Int(epoch_f * s):
             continue
         var u = Int(tails.unsafe_load(e))
-        var delta = Array[Float32, DM_WIDTH](fill=Float32(0.0))
         var d2 = Float32(0.0)
         for c in range(width):
             delta[c] = ftz(x[c] - source.unsafe_load(u * width + c))
@@ -444,7 +446,6 @@ def dm_epoch_vertex(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, scaled: D
             var other = Int(draw[lane] % n_u)
             if other == v:
                 continue
-            var nd = Array[Float32, DM_WIDTH](fill=Float32(0.0))
             var n2 = Float32(0.0)
             for c in range(width):
                 nd[c] = ftz(x[c] - source.unsafe_load(other * width + c))

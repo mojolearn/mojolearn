@@ -105,6 +105,7 @@ from umap.graph_out import (
 )
 from umap.graph_out import UmapKnnOut, umap_publish_knn  # lane w530-t16: the graph's own intermediates on request
 from core.host_finite_scan import host_all_finite_f32
+from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr
 from x_ann.seam_graph import seam_ivf_graph_host  # one whole graph build through the nbr stack's entry
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
@@ -666,23 +667,34 @@ def host_umap_epoch(
     """ONE EPOCH of the layout on the host: every vertex of the snapshot `source` into `destination`, the 2-D or 3-D
     vertex, else the vertex of a width read at run time (`host_optimize_csr_layout`'s own statements, moved here and
     inlined into it, the parity test once an epoch where it stood once a vertex: lane w1008). The second caller is
-    the density-augmented layout (umap/host/densmap_host.mojo), whose epochs before the density term are these."""
-    for v in range(n_samples):
+    the density-augmented layout (umap/host/densmap_host.mojo), whose epochs before the density term are these.
+    The vertices are split across the host's cores in contiguous tasks (one loop on the calling thread before): a
+    vertex reads the snapshot and writes its own row, so the split moves no word. The width is tested once a task."""
+    var tasks = ann_task_count(n_samples, (len(tails) // n_samples + 1) * (n_components + 8) * (negative_rate + 2))
+
+    def moves(t: Int) {imm source, imm row_offsets, imm tails, imm scaled, mut destination, imm n_samples, imm n_components,
+                       imm epoch, imm alpha, imm negative_rate, imm neg2ab, imm rep2b, imm a, imm b, imm seed, imm tasks}:
+        var span = ann_span(t, tasks, n_samples)
         if n_components == 2:
-            host_umap_vertex[2](
-                source, row_offsets, tails, scaled, destination, v, n_samples,
-                epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed,
-            )
+            for v in range(span[0], span[1]):  # this task's vertices
+                host_umap_vertex[2](
+                    source, row_offsets, tails, scaled, destination, v, n_samples,
+                    epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed,
+                )
         elif n_components == 3:
-            host_umap_vertex[3](
-                source, row_offsets, tails, scaled, destination, v, n_samples,
-                epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed,
-            )
+            for v in range(span[0], span[1]):  # this task's vertices
+                host_umap_vertex[3](
+                    source, row_offsets, tails, scaled, destination, v, n_samples,
+                    epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed,
+                )
         else:
-            host_umap_vertex_rt(
-                source, row_offsets, tails, scaled, destination, v, n_samples,
-                epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed, n_components,
-            )
+            for v in range(span[0], span[1]):  # this task's vertices
+                host_umap_vertex_rt(
+                    source, row_offsets, tails, scaled, destination, v, n_samples,
+                    epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed, n_components,
+                )
+
+    host_parallelize(moves, tasks)
 
 
 def host_optimize_sparse_layout(
