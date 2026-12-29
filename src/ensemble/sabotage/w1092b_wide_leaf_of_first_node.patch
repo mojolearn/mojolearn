@@ -1,0 +1,12 @@
+diff --git a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2424,7 +2424,7 @@
+     ref node = tree[unsafe_offset=node_id]
+     if not node.IsLeaf():
+         return
+-    var histogram = counts.unsafe_offset(node_id * Int(dataset.num_outputs))
++    var histogram = counts.unsafe_offset(0)  # SABOTAGE (w1092b-wide-leaf-of-first-node)
+     var past = instance_ranges[unsafe_offset=node_id].begin + instance_ranges[unsafe_offset=node_id].count
+     var j = instance_ranges[unsafe_offset=node_id].begin + Int(thread_idx.x)
+     while j < past:

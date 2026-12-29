@@ -1903,7 +1903,7 @@ checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_oo
 # C smoke: none (identity.trees-multi.et-proba, identity.trees-multi.dt-random-proba)
 checks/native_tests/trees_multi_output_et.mojo	ensemble/sabotage/trees_multi_et_key_output0.patch
 # trees-multi-planes-words (audit trees-multi2 B): multi_output_admit's bound refusal changes its words; checks/native_tests/trees_multi_output.mojo's planes case looks for "class values per leaf"
-# C smoke: none (identity.trees-multi.et-planes-refused)
+# C smoke: none (no fixture of 2^24 leaf values is small enough for a lane)
 checks/native_tests/trees_multi_output.mojo	ensemble/sabotage/trees_multi_planes_words.patch
 # trees-multi-etr-sum-drop-last (audit trees-multi2 part 2): multi_reg_gain_per_split folds every target but the last; the designed two-target stump of checks/native_tests/trees_multi_output_etr.mojo then splits feature 0 (target 0's choice), not feature 1 (the mean over the targets in their own units)
 # C smoke: none (identity.trees-multi.etr-predict, etr-weighted, etr-poisson, etr-score, dtr-random-predict)
