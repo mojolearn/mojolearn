@@ -8,8 +8,10 @@
 # process of its own with the arm's arm.env exported (MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME).
 #
 #   tools/ops/capi_arms.sh --target host|metal|sm_80|sm_89|gfx942 [--mode identical|fast] --out-root DIR
-#                          [--no-generate] ARM[=DEFINES] ...
+#                          [--no-generate] [--tree ARM=DIR]... ARM[=DEFINES] ...
 #
+#   --tree   ARM is built from the sources of DIR, another tree of this repository with its build sources already written
+#            (a patched one: tools/ops/patched_tree.sh), by DIR's own tools/ops/capi_build.sh; the others from this tree
 #   ARM      the arm's name ([A-Za-z0-9_.-]+): its directory DIR/ARM
 #   DEFINES  comma list of NAME[=VALUE] (the form of an lq line's MOJOLEARN_BUILD_DEFINES); empty or absent = the
 #            shipped default (arm B). MOJOLEARN_NUMERIC_IDENTICAL is dropped: --mode carries it (capi_build.sh adds it).
@@ -39,13 +41,15 @@ mode=identical
 out_root=''
 generate=1
 ARMS=()
+TREES=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
         --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
         --out-root) out_root=${2:?--out-root needs a directory}; shift 2 ;;
         --no-generate) generate=0; shift ;;
-        -h|--help) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --tree) TREES+=("${2:?--tree needs ARM=DIR}"); shift 2 ;;
+        -h|--help) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) echo "capi_arms: unknown option '$1'" >&2; exit 2 ;;
         *) ARMS+=("$1"); shift ;;
     esac
@@ -58,7 +62,7 @@ mkdir -p "$out_root" && out_root=$(cd "$out_root" && pwd) || exit 2
 case "$(uname -s)" in Darwin) ext=dylib; plat=darwin ;; *) ext=so; plat=linux ;; esac
 if [ "$target" = host ]; then libname=mojolearn_core; else libname=mojolearn_core_${target}_$mode; fi
 RES=$out_root/.run
-mkdir -p "$RES/rc" "$RES/notrun" "$RES/time" "$RES/args"
+mkdir -p "$RES/rc" "$RES/notrun" "$RES/time" "$RES/args" "$RES/tree"
 say() { echo "[$(date -u +%H:%M:%S) capi-arms] $*"; }
 
 # ---- the arms: name -> capi_build.sh --define arguments (one per line in $RES/args/<name>) ----
@@ -75,12 +79,20 @@ for spec in "${ARMS[@]}"; do
         printf '%s\n' "$d" >> "$RES/args/$name"
     done
     NAMES+=("$name")
+    printf '%s\n' "$ROOT" > "$RES/tree/$name"
     rm -f "$RES/rc/arm-$name" "$RES/notrun/arm-$name"
+done
+for spec in ${TREES[@]+"${TREES[@]}"}; do
+    name=${spec%%=*}; tree=${spec#*=}
+    case " ${NAMES[*]} " in *" $name "*) ;; *) echo "capi_arms: --tree names no arm '$name'" >&2; exit 2 ;; esac
+    [ -f "$tree/tools/ops/capi_build.sh" ] && tree=$(cd "$tree" && pwd) || { echo "capi_arms: --tree $spec: no tools/ops/capi_build.sh there" >&2; exit 2; }
+    printf '%s\n' "$tree" > "$RES/tree/$name"
 done
 
 if [ "$generate" = 1 ]; then
-    # the generated sources capi_build.sh would write per call, written once for every arm of this tree
-    { sh tools/tokenizer/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py && python3 tools/ops/embed_framework_tables.py; } > "$RES/generate.log" 2>&1 \
+    # the generated sources capi_build.sh would write per call, written once for every arm of this tree (the one copy of
+    # the list: this line named three of the four, so a fresh tree's arms stopped at the native archive's names)
+    bash tools/ops/write_build_sources.sh capi_arms > "$RES/generate.log" 2>&1 \
         || { say "generated sources failed: $(tail -n 3 "$RES/generate.log")"; exit 1; }
 fi
 RTDIR=''
@@ -92,16 +104,18 @@ sha256_of() { if command -v sha256sum > /dev/null 2>&1; then sha256sum "$1" | cu
 
 # one arm, in the foreground of the calling (sub)shell: build, then arm.env, then its rc file
 build_arm() {
-    local name=$1 dir=$out_root/$1 rc t0 lib argv=() d
-    mkdir -p "$dir"; rm -f "$dir/arm.env"
+    local name=$1 dir=$out_root/$1 rc t0 lib argv=() d tree
+    tree=$(cat "$RES/tree/$name")
+    # (build/capi: capi_build.sh leaves the selector there whatever its --out-dir, and a fresh tree has no such directory)
+    mkdir -p "$dir" "$tree/build/capi"; rm -f "$dir/arm.env"
     while IFS= read -r d; do [ -n "$d" ] && argv+=(--define "$d"); done < "$RES/args/$name"
     t0=$(date +%s)
     if [ "$plat" = linux ] && [ -x /usr/bin/time ]; then
         ( ulimit -s unlimited 2> /dev/null   # the GPU targets' compile needs it (2026-12-08 handoff)
-          /usr/bin/time -v -o "$RES/time/arm-$name.txt" env MOJOLEARN_COMPILE_JOBS=1 bash tools/ops/capi_build.sh \
+          /usr/bin/time -v -o "$RES/time/arm-$name.txt" env MOJOLEARN_COMPILE_JOBS=1 bash "$tree/tools/ops/capi_build.sh" \
               --target "$target" --mode "$mode" --no-generate --out-dir "$dir" ${argv[@]+"${argv[@]}"} )
     else
-        env MOJOLEARN_COMPILE_JOBS=1 bash tools/ops/capi_build.sh --target "$target" --mode "$mode" --no-generate \
+        env MOJOLEARN_COMPILE_JOBS=1 bash "$tree/tools/ops/capi_build.sh" --target "$target" --mode "$mode" --no-generate \
             --out-dir "$dir" ${argv[@]+"${argv[@]}"}
     fi > "$dir/build.log" 2>&1
     rc=$?

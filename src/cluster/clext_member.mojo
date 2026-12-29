@@ -89,7 +89,8 @@ struct CxMemberSlot(Copyable, Movable, Defaultable):
         return Int(self.words[0])
 
 
-comptime _STORE = MemberStore[CxMemberSlot, "MojolearnClusterExtMemberStoreV2", 2, "CLUSTER_EXT", _CHUNK, _INDEX_SPAN]
+# V3 (2026-12-28): a struct the slot holds changed layout; name and version move together
+comptime _STORE = MemberStore[CxMemberSlot, "MojolearnClusterExtMemberStoreV3", 3,"CLUSTER_EXT", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[CxMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 

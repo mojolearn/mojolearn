@@ -10,8 +10,10 @@ RANSACRegressor's), its hold and release the state table's. The device's lock is
 The causal learners' models (causal/given_models.mojo) are fitted and asked by the same operations.
 
 Once per fit, call, copy or free of an estimator that has one inside; nothing per tree or row here. No state."""
+from core.device_route import DEVICE_CPU
 from core.held_state_fit import held_state_fit
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_F32, MEMBER_I32
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
 from core.member_convert import member_convert
 from core.member_device_io import (
@@ -36,7 +38,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_entry
 from core.nested_answer import nested_answer_into
 from core.nested_start import (
-    NESTED_LINEAR_LOGISTIC, NESTED_LINEAR_WORDS, NESTED_START_ANSWER, NESTED_START_COPY, NESTED_START_DROP,
+    NESTED_LINEAR_LOGISTIC, NESTED_LINEAR_WORDS, NESTED_START_ANSWER, NESTED_START_APART, NESTED_START_COPY, NESTED_START_DROP,
     NESTED_START_FIT, NESTED_START_HOLD, NESTED_START_LINEAR, NESTED_START_MASK, NESTED_START_OPEN,
 )
 from core.result_array import ResultArray
@@ -64,6 +66,29 @@ def _clone(handle: Int) raises -> Int:
         return clone
     # (the settings hand-over makes any other class's nested estimators anew, and they are the copy's own)
     return _mint_kept(meta_clone(src[].plan, src[].record, src[].state))
+
+
+def _apart(handle: Int) raises -> Bool:
+    """Whether copies of the estimator may be made, fitted, asked and freed on several host threads at once: a CPU
+    estimator whose kind answers from several threads (MEMBER_GIL_FREE, no lock of its own) and is copied by its named
+    values alone. Not a meta-estimator or a class with an estimator inside, whose copy or fit runs an admission under the
+    process lock its caller's thread holds; not a state with listed folds or a grid, which a copy takes through the
+    settings file; not one that draws from a RandomStream, whose draws follow the fits' order. Once per fit or interval."""
+    var src = member_state_find_held(handle)
+    if src[].library != MEMBER_STATE_LIBRARY:
+        return False
+    if src[].record.pending != 0:
+        src = member_state_find(src[].record.pending)
+    ref record = src[].record
+    if (src[].plan.family == MEMBER_FAMILY_ENSEMBLE or src[].plan.route.device != DEVICE_CPU
+            or (record.mask & MEMBER_GIL_FREE) == 0 or (record.mask & MEMBER_STATE_LOCKED) != 0 or record.seeds != 0
+            or len(record.devices) > 0 or len(record.grid_keys) > 0 or len(record.fold_train_ends) > 0
+            or len(record.fold_test_ends) > 0):
+        return False
+    for k in range(len(record.values)):  # small-loop(the state's named values)
+        if len(record.values[k].handles) > 0:
+            return False
+    return True
 
 
 def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int) raises -> Int:
@@ -189,6 +214,8 @@ def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> 
         return _linear(p[0], f)
     if op == NESTED_START_MASK:
         return member_state_find_held(p[0])[].record.mask
+    if op == NESTED_START_APART:
+        return 1 if _apart(p[0]) else 0
     if op == NESTED_START_HOLD:
         if not member_state_hold_held(p[0]):
             raise Error("ValueError: mojolearn: the boosting state names a fitted init estimator that is gone")

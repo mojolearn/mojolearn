@@ -20,31 +20,15 @@ This block and the "SWEPT" block under each heading are the state; where older t
   means written, audited and merged; the wave since 93047bca7d is not compiled. What is open is the table; each row has a brief
   ready to start, `~/mojolearn-evidence/w986a/lanes/<name>.md`. The rows marked new come from a sweep of every refusal text, in the schema
   and in the code: capabilities that the references serve and no table held. What waits for Andrew, with proposed wordings: `WAITS.md` beside it.
-- **Running, so not in the table:** a fitted copy and the explainers' answers on the device (w1027), MinCovDet on the device and
-  'mcd' (w1037), `pdlp`'s adaptive step (w1038), UMAP's output and target metrics (w1039), small leftovers (w1040), the coverage of the
-  classical families (w1020), the audit of the third composition lane (w1034).
+- **The rows that lanes w1027 to w1084 closed are out of the table** (read against the sources on 2026-12-28 by lane w1085, with
+  one hundred and twenty-four lanes merged): written, audited and merged, not compiled and not run. Their first compile and runs are section A's.
 
-| Open work | Where below | Brief |
+| Open work | Where below | Owner or brief |
 |---|---|---|
-| the verify tests of an imported program's device run (`identity.device-run.*`: none is written) | D, L5 | `device-run-tests` |
-| 284 verify tests that state a number without saying how it was worked out (`tools/ops/check_verify_test_words_allow.txt`) | C 8 | `test-derivations` |
-| the endpoints no test judges (370 before w1020 merges) and an arm for each operation of the coverage tests | C | `coverage-closing` |
-| audits against statsmodels, CatBoost, Hugging Face, LAMB and Lion | B 6 | `reference-audits` |
-| three score functions. (`rsm` below 1 under `grow_policy='SymmetricTree'`, `use_pointwise_searcher` and `boosting_type='Ordered'`: written by lane w1074b; with feature combinations, `max_ctr_complexity` above 1, a level drawing among its own candidates: written by lane w1074c; not compiled, not run. Monotone methods 'intermediate' and 'advanced': written by lanes w1074, w1074a and w1074b from LightGBM's source, their five tests answered the same by lightgbm 4.7.0; `monotone_constraints_method='basic'` given by name as LightGBM's 'basic', the default `None` keeping the fit it was: written by lane w1074c, one test to be confirmed by `~/mojolearn-evidence/w1074/needs.txt` item 7 (f); not compiled, not run) | B 5 | `boosting-parameters` |
-| the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
-| multilabel MLPs, causal, inference and generation arguments refused at run time; stale rows of the 39 `NOT_IMPLEMENTED.tsv` files (new) | B 5 | `runtime-refusals` |
-| criterion 'absolute_error' of the trees and forests (new) | B 5 | `absolute-error-trees` |
-| `signal.covariances` 'sch', 'hub', 'stu', 'tyl'; CSP's estimator arguments (new) | B 5 | `signal-covariances`, after w1037 |
-| VAR's and ARIMA's trends, GARCH's laws, means and powers (new) | B 5 | `econometrics-parameters` |
-| fourteen function arguments the library can answer (sparse answers, `axis`, `iqr`, HC2 and HC3, `special.round`, ..); an inner NUL read from an `.h5ad` file: all written by w1046, none compiled or run. What is left: its tests' first run | B 5, H | `small-refusals` |
-| a supervised fit's X and y, and a sparse connectivity, on the device; the one-program ridge of `fast` on Apple, whose table no library publishes | E0, H | `supervised-device-fits`, after w1027 |
-| embeddings and mixtures of experts: `sparse` in a Program, the `fast` upload, four activations, ids without a version (new) | E0 | `nn-leftovers`, after w1040 |
-| metrics and scorers: float32 counts, host loops, warnings | E0 | `metrics-leftovers`, after w1034 |
-| 259 deprecated pointer forms; the member's internal words in refusals; the wave's unread host loads | F | `text-and-forms` |
-| product files that read a test fixture's module; the small second bodies | E0, C7 | `one-body-leaves` |
-| the host and device twins of `x_decomp` | E0, C7 | `xdecomp-one-body`, after the one compile |
-| what the cut of the slow units left | F2 | `unit-cuts` |
-| the define-based fault arms; one arm table | C 5, H | `define-arms`, six lanes, last |
+| a supervised fit's X and y, and a sparse connectivity, on the device (`src/core/dlpack_in.mojo` `own_lend_matrix` takes a session's X and refuses its y); the one-program ridge of `fast` on Apple, whose table no library publishes (`src/glm/linear_multi_device.mojo` `publish_ridge_multi`: a native check alone calls it) | E0, H | NO LANE HAS TAKEN IT; brief `supervised-device-fits` |
+| three score functions ('SolarL2', 'LOOL2', 'SatL2') and the other boosting and tree forms the final sweep found refused | B 5 | lane w1089 |
+| what the final sweep found refused in the core, and in the neural and forecasting families | B 5, E0 | lanes w1087, w1088 |
+| the host and device twins of `x_decomp` (rows C01 to C06 of `~/mojolearn-evidence/w1029/duplicates_status.tsv`) | E0, C7 | `xdecomp-one-body`, after the one compile |
 
 ## A. The integration branch must compile and run (in progress)
 
@@ -101,7 +85,7 @@ SWEPT 2026-12-28. 1 S1 to S5, S7 DONE; S6 a, b, c, f DONE (f: b532418e4d, both p
 WAITS FOR ANDREW (does `save` answer the digest); S6 e, (c) and (e) of w605a DONE (lane w995). 2 N1 to N6 DONE. 3 O, L, I, the
 modules and U DONE (`identity.judged.unet`); V1 written: `tools/oracle/gen_torch_training.py` waits for its one run; V2 DONE. 4 T1 to
 T14 DONE. 5 DONE but for `subgroup_id` (every other row marked "implement" in `refused_params_2026-12-23.tsv` is served: lanes w987 to
-w1012) and for the refusals the table never held, OPEN at the top. 6 OPEN. 7 DONE for what the changelog
+w1012) and for the refusals the table never held, OPEN at the top. 6 DONE but for its three UNCONFIRMED rows. 7 DONE for what the changelog
 holds on this date (ten missing rows added to `docs/MIGRATION_0.9.2.md`); each later change adds its row. 8 DONE (b26f97b13d,
 lane w709: `embedding_sign_kernel`, after the division, on both columns).
 
@@ -196,15 +180,8 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
-   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). `GradientBoosting` in CatBoost's names is
-   written (lane w1057, not run); its `rsm` below 1 draws features at each leaf's split under 'Depthwise' and
-   'Lossguide' and at each level of a symmetric tree (lanes w1074, w1074b: written, not compiled, not run). Still
-   open: its three
-   UNCONFIRMED rows (`ExponentialSmoothing` and `ARIMA`: cuML's public index has no time-series classes now); and its seven
-   NOT BUILT rows, item by item in `~/mojolearn-evidence/w1045/not_built.txt`: `UnobservedComponents.fit`'s default optimizer
-   and missing parameters, `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s
-   gradient optimizers, `MixedLM`'s packed `params` and `bse` with the variance parameters, `GARCH`'s other means,
-   densities and powers, and `CausalLM.generate`'s end, pad and sampling defaults from the model's `generation_config.json`; the 208 PyTorch
+   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: its three
+   UNCONFIRMED rows (`ExponentialSmoothing` and `ARIMA`: cuML's public index has no time-series classes now); the 208 PyTorch
    verify-coverage cells "not determined".
 7. For every change: `docs/MIGRATION_0.9.2.md` (renamed, moved, changed default) and each intentional difference
    stated in the public docstring. Both documents are owed whole before the release.
@@ -230,8 +207,8 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 ## C. Fault coverage and verify (in progress: lane w598)
 
 SWEPT 2026-12-28. 1 DONE but for the five rows, which go when the first fault run reads their twins CAUGHT. 2, 3, 8 DONE (written;
-run on the CPU in r51); judged by method since: 5,935 endpoints, 370 owed before w1020 merges (`coverage-closing`). 4 and 7 WAIT for that fault run (the release's). 5 OPEN, untouched:
-162 files. 6 DECIDED (stays). 9 DONE in the sources; the waiting rows of w902 and w904 are merged; the arms have never been
+run on the CPU in r51); judged by method since: 7,365 endpoints, none owed. 4 and 7 WAIT for that fault run (the release's). 5 DONE (lanes w1084a
+to w1084f, w1085). 6 DECIDED (stays). 9 DONE in the sources; the waiting rows of w902 and w904 are merged; the arms have never been
 run whole.
 
 Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1,177 when it was made).
@@ -256,9 +233,8 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1
 3. (Written since: items 8 and 9.) 172 names with a lane and no arm; 46 covered only by a native check; per-unit tasks in the map's part (c), each
    changing one unit's verify data and patches (no product rebuild).
 4. Duplicates to remove after T0: 37 patches named by both a verify arm and a native row; 5 pairs on the same line.
-5. Define-based fault arms still compiled into 162 product files (editing one rebuilds a product unit):
-   `DEFINE_ARMS_PLAN_2026-12-21.md` (conversion to patches, family by family; 14 families in no lane yet; 54 fault
-   defines named nowhere: prove dead and delete, one at a time).
+5. DONE: no library compiles a define-based fault arm; the arms are patches (`DEFINE_ARMS_PLAN_2026-12-21.md`). The defines that
+   remain are read by check programs alone.
 6. The verify runner stays in the front library; it moves only if measured to cost (baseline: 11,629 lines, 13
    modules, also compiled into the evidence unit).
 7. (lane w644 / audit w644a, 2026-12-23) Native rows to REMOVE after the first fault run, each once its verify arm
@@ -401,7 +377,7 @@ archive with the evidence homes before publishing.
 ## D. Cross-language device interoperability and Python's remaining work (planned, after B)
 
 SWEPT 2026-12-28. L1 to L4 and L7 to L10 DONE in the sources (`adapters.single_cell.run`, the container, the `.h5ad` writer, DLPack
-in every language); L6 is section G's. L5 is OPEN for the device run: no test `identity.device-run.*` is in the tree. The CatBoost status event WAITS for its A/B (section G); its arm is not
+in every language); L6 is section G's. L5's device-run tests are written (`verify_lanes.d/device_run_w1043.json`), not run. The CatBoost status event WAITS for its A/B (section G); its arm is not
 written. The w691 slots DONE (`hand_numbers_slots.tsv` holds the V11 entries). D2 DONE (lanes w711, w712 and audits, merged).
 
 `CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md`: GPU buffers in every language through one device execution

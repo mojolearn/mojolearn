@@ -1475,7 +1475,8 @@ checks/native_tests/h5ad_write_check.mojo	formats/sabotage/h5ad_densify_sum.patc
 
 # ---- coverage-c (lane coverage, 2026-12-08): the C functions' faults caught by their OWN core verify lanes. Since lane
 # w1084c (2026-12-28) a verify arm is a row of coverage_sabotage.tsv, the one arm table, and the program that ran these
-# lanes here (capi/tests/verify_lane_faults.mojo) is deleted; the notes below stay. Each comment names the public path;
+# lanes here (capi/tests/verify_lane_faults.mojo) is deleted; the notes below stay (a note that says a test is reached
+# "through" that program means: by the arm's row in coverage_sabotage.tsv). Each comment names the public path;
 # the lane fixture it moves is the function's first succeeding case in capi/tests/function_conformance_metrics.json.
 # coverage-c-rand-self: metrics/host/cluster_entry_host.mojo:57 labels_true against itself (CPU column); metrics.rand_score
 # (lane [0, 0, 1, 2] / [0, 0, 1, 1]: 0.833 -> 1.0)

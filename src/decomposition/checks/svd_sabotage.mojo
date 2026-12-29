@@ -14,9 +14,7 @@ the shipped kernels and not a second copy of them, and no shipped bit depends
 on this file.
 
 Same construction, and for the same reason, as
-`decomposition/checks/pca_sabotage.mojo` (DEVIATION 585),
-`cholesky/checks/chol_sabotage.mojo` and `hierarchy/checks/sabotage_tile.mojo`:
-a sabotage arm does not belong in a production kernel, and a sabotage that
+`decomposition/checks/pca_sabotage.mojo` (DEVIATION 585): a sabotage arm does not belong in a production kernel, and a sabotage that
 requires editing source cannot be run by a maintainer that is forbidden to
 edit source.
 

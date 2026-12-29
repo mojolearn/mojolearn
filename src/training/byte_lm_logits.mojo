@@ -349,8 +349,7 @@ def _logits_answer(ctx: DeviceContext, mut sc: ByteLogitsScratch, batch: Int, le
     DEVIATION 3120's fix (`download_f32_into`) applied to the logits: the
     same bytes land in the same places, one transfer, no List.
 
-    The sabotage define moves the same bit it moved before (flat index 0 of the logits,
-    after the copy; since cpu2-l11-neural the scan runs before the copy)."""
+    The non-finite scan runs before the copy."""
     if mode != BYTE_ANSWER_LOGITS and mode != BYTE_ANSWER_NEXT:
         raise Error("byte LM logits: the answer is 0 (logits) or 1 (next bytes), got " + String(mode))
     var cells = batch * length * vocab

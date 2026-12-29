@@ -1,6 +1,6 @@
 --- a/svm/impl/workingset.mojo
 +++ b/svm/impl/workingset.mojo
-@@ -115,5 +115,25 @@
+@@ -115,5 +115,24 @@
  def _grid(n: Int) -> Int:
      return (n + SEL_TPB - 1) // SEL_TPB
 +
@@ -25,7 +25,7 @@
 
 
  struct WorkingSet(Movable):
-@@ -265,5 +285,5 @@
+@@ -265,5 +284,5 @@
          # cub::DeviceRadixSort::SortPairs(f, f_sorted, f_idx, f_idx_sorted,
          #                                 n_train, 0, 8*sizeof(math_t))
 -        ctx.enqueue_function[twiddle_keys_kernel](
