@@ -1253,24 +1253,13 @@ dump-mamba2-backward-tail = "work=/tmp/mojolearn-mamba2-mojo-grad; mkdir -p $wor
 #
 # THE SABOTAGE (a gate nobody can falsify is not a gate):
 #
-#   tools/with_identical_mode.sh pixi run mojo run -j 1 \
-#       -D MOJOLEARN_BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M=1 \
-#       -I . checks/batch_invariance_main.mojo
+#   src/checks/sabotage/batchinv_norm_chunk_from_m.patch
+#   (tools/identity_lanes/neural.checks; tools/ops/native_fault_runner.py applies it)
 #
 # splits RMSNorm's per-row sum of squares into chunks whose WIDTH IS DERIVED
-# FROM m = B*L -- contract 6.1's forbidden `L = f(k, m)`, one layer up. One
-# `-D` arms both blocks and the check refuses a run where only one of them
-# took it. It is bitwise INERT at m < 64, so every gate this tree has today
-# is blind to it and this one is not; a run with it armed that moves NO bit
-# RAISES rather than being credited ([[reached-but-inert]]).
-#
-# THE SAME `-D` MAKES THE TWO LANE GATES REFUSE, and both refusals are
-# correct rather than bugs to fix: `check-mamba-block` raises "IS ARMED AND
-# MOVED NO BIT" at its default B=1,L=4 (m=4, where the arm IS inert), and
-# `transformer/checks/transformer_check.mojo` (which has no task of its own
-# in this file) raises from `arm_expectation` because this arm is not one of
-# that contract's thirteen. A gate that does not own an arm should refuse to
-# score it.
+# FROM m = B*L -- contract 6.1's forbidden `L = f(k, m)`, one layer up, in
+# both blocks. The lane gates run at m < 64 and are blind to it; this one
+# must fail with it.
 
 # THE TRANSFORMER GATES, WHICH HAD NO TASK AT ALL UNTIL 2026-08-31.
 # Both files carry their own `def main`, so they were always runnable -- but

@@ -3075,7 +3075,8 @@ def attn_mask_kernel(
     if window > 0 and p_k <= p_q - window:
         visible = False
 
-    var fill = bitcast[DType.float32](UInt32(MASK_FILL_BITS))
+    var fill: Float32
+    fill = bitcast[DType.float32](UInt32(MASK_FILL_BITS))
 
     var sv = ftz(scores.unsafe_load(i))
     if visible:

@@ -1,0 +1,21 @@
+diff --git a/mamba/impl/modules/mamba2.mojo b/mamba/impl/modules/mamba2.mojo
+--- a/mamba/impl/modules/mamba2.mojo
++++ b/mamba/impl/modules/mamba2.mojo
+@@ -1618,6 +1618,17 @@
+         di,
+     )
+     _m2_stage_sync(ctx, trace)
++    mamba_rms_norm(ctx, stages.gnorm_sumsq, stages.gnorm_gate, stages.skip_out, w.gnorm_w, m, di)  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_GATE_NORM_BEFORE: the norm first, over the ungated rows
++    ctx.synchronize()  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_GATE_NORM_BEFORE
++    comptime if not HOST_COLUMN:  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_GATE_NORM_BEFORE
++        ctx.enqueue_function[m2_gate_kernel](  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_GATE_NORM_BEFORE: the gate after it
++            stages.gnorm_out.unsafe_ptr(), stages.gnorm_gate.unsafe_ptr(), stages.in_proj.unsafe_ptr(),
++            Int32(m * di), Int32(di), Int32(dip),
++            grid_dim=(_grid(m * di), 1, 1),
++            block_dim=(MAMBA2_TPB, 1, 1),
++        )
++        ctx.synchronize()  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_GATE_NORM_BEFORE
++
+     trace.record_device[DType.float32](
+         ctx, prefix + ".gnorm.gate", stages.gnorm_gate, m * di
+     )

@@ -1,0 +1,12 @@
+diff --git a/mamba/impl/modeling/modeling_mamba.mojo b/mamba/impl/modeling/modeling_mamba.mojo
+--- a/mamba/impl/modeling/modeling_mamba.mojo
++++ b/mamba/impl/modeling/modeling_mamba.mojo
+@@ -1434,7 +1434,7 @@
+     var d = i - t * di
+     var z = ftz(in_proj.unsafe_load(t * 2 * di + di + d))
+     var g: Float32
+-    g = ftz(identical_silu(z))
++    g = ftz(identical_mul(z, ftz(identical_div(Float32(1.0), ftz(Float32(1.0) + ftz(identical_exp(-z)))))))  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S12_MUL_SIGMOID: z * sigmoid(z), two roundings
+     gate_out.unsafe_store(i, ftz(identical_mul(ftz(skip_out.unsafe_load(i)), g)))
+
+

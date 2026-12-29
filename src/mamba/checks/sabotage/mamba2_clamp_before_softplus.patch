@@ -1,0 +1,14 @@
+diff --git a/mamba/impl/modules/mamba2.mojo b/mamba/impl/modules/mamba2.mojo
+--- a/mamba/impl/modules/mamba2.mojo
++++ b/mamba/impl/modules/mamba2.mojo
+@@ -864,8 +864,8 @@
+     var biased = ftz(
+         ftz(dtraw_work.unsafe_load(cell)) + ftz(dt_bias.unsafe_load(hh))
+     )
+-    var sp = ftz(identical_softplus(biased))
+-    dt_work.unsafe_store(cell, ftz(identical_clamp(sp, dt_lo, dt_hi)))
++    var clamped = ftz(identical_clamp(biased, dt_lo, dt_hi))  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_CLAMP_BEFORE_SOFTPLUS: the S9 order swapped
++    dt_work.unsafe_store(cell, ftz(identical_softplus(clamped)))  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_CLAMP_BEFORE_SOFTPLUS
+
+
+ # ===========================================================================

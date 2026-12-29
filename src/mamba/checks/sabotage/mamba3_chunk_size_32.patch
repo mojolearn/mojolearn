@@ -1,0 +1,12 @@
+diff --git a/mamba/impl/ops/mamba3_siso.mojo b/mamba/impl/ops/mamba3_siso.mojo
+--- a/mamba/impl/ops/mamba3_siso.mojo
++++ b/mamba/impl/ops/mamba3_siso.mojo
+@@ -172,7 +172,7 @@
+     the new value): Q = 64 is a profile constant; this function is the
+     ONE site the CHUNK_SIZE_32 fault may touch, and everything downstream
+     derives from its answer."""
+-    return M3_CHUNK_SIZE
++    return 32  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_CHUNK_SIZE_32: Q rebuilt at 32
+
+
+ def m3_n_chunks(t_work: Int) -> Int:

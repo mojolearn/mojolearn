@@ -1,0 +1,25 @@
+diff --git a/mamba/impl/ops/mamba3_siso.mojo b/mamba/impl/ops/mamba3_siso.mojo
+--- a/mamba/impl/ops/mamba3_siso.mojo
++++ b/mamba/impl/ops/mamba3_siso.mojo
+@@ -1597,10 +1597,17 @@
+         ftz(ystate.unsafe_load(cell)) + ftz(yintra.unsafe_load(cell))
+     )
+     var tval: Float32
+-    tval = ftz(
+-        ftz(d_skip.unsafe_load(hh))
+-        + ftz(qkdot.unsafe_load(mm * nh + hh))
+-    )
++    var dr = Float32(0.0)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT: the rotated dot, full scale
++    var dp = Float32(0.0)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT: the pre-rotation dot, subtracted
++    var widx = (bb * t_work + t) * nh + hh  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT
++    for n in range(n_state):  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT
++        dr = ftz(identical_mul_add(ftz(rotq_work.unsafe_load(widx * n_state + n)), ftz(rotk_work.unsafe_load(widx * n_state + n)), dr))  # SABOTAGE
++        var qv = ftz(ftz(bcc.unsafe_load(mm * n_state + n)) + ftz(c_bias.unsafe_load(hh * n_state + n)))  # SABOTAGE
++        var kv = ftz(ftz(bcb.unsafe_load(mm * n_state + n)) + ftz(b_bias.unsafe_load(hh * n_state + n)))  # SABOTAGE
++        dp = ftz(identical_mul_add(qv, kv, dp))  # SABOTAGE
++    var d_ref = ftz(ftz(identical_mul(ftz(dr), scale_work.unsafe_load(widx))) - ftz(identical_mul(ftz(dp), betap_work.unsafe_load(widx))))  # SABOTAGE
++    tval = ftz(ftz(d_skip.unsafe_load(hh)) + d_ref)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT
++
+     var pv = ftz(
+         identical_mul(
+             tval,
