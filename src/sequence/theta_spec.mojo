@@ -30,6 +30,7 @@ from max.gpu.primitives.warp import shuffle_idx
 from std.memory import bitcast
 
 from sequence.coop_lane import coop_src
+from sequence.nm import _clamp  # the one clamp of the simplex's points
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from sequence.theta import (
     DOTM, DSTM, OTM, STM, THETA_REG, THETA_REG_FAST, THETA_SNAP, _acf_decide, _decompose, div, theta_forecast_reg,
@@ -117,12 +118,6 @@ struct ThetaEv(ImplicitlyCopyable, Movable):
         else:
             mse = theta_sse_hoisted[False](self.y, self.n, p[0], p[1], p[2], self.hA, self.hB, self.hmean)
         return mse if mse > Float32(-1e10) else Float32(-1e10)
-
-
-@always_inline
-def _clamp(v: Float32, lo: Float32, hi: Float32) -> Float32:
-    var r = v if v > lo else lo
-    return r if r < hi else hi
 
 
 @always_inline
