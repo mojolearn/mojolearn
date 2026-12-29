@@ -16,7 +16,8 @@ does not rebuild this unit.
 WHAT A CALL PAYS. Nothing new: a route, Density's kind and Hierarchy's route word are asked of this unit once per
 construction, as they were asked of the cluster unit (the front asks the kind only of Density and the words only of
 Hierarchy: one or two unit calls fewer per construction of the others); the admission, model file and schema seams are
-answered by the same modules, with fewer compares before them than the one root had."""
+answered by modules this unit alone compiles (hdbscan/member_admit_density.mojo, dbscan/archive_unit_density.mojo:
+lane w1083), with fewer compares before them than the one root had."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_families import member_family_name
 from core.split_unit import (

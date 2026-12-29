@@ -14,7 +14,8 @@ clustering fit, a mixture, a hierarchy or a spectral solver rebuilds no neighbor
 WHAT A CALL PAYS. Nothing new: a route, XNeighbors' kind and its route words are asked of this unit once per
 construction, as they were asked of the cluster unit (the front asks the kind and the words only of XNeighbors: one
 or two unit calls fewer per construction of a Neighbors or a Graph); the admission, model file, outlier-label and
-schema seams are answered by the same modules, with fewer compares before them than the one root had."""
+schema seams are answered by modules this unit alone compiles (cluster/member_admit_neighbors.mojo,
+cluster/archive_unit_neighbors.mojo: lane w1083), with fewer compares before them than the one root had."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
 from core.member_families import member_family_name

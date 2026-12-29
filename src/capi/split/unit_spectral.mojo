@@ -15,7 +15,10 @@ So an edit of a clustering fit, a mixture, a density or a neighbors member does 
 
 WHAT A CALL PAYS. Nothing new: a route and the route word are asked of this unit once per construction, as they were
 asked of the cluster unit; the two seams are the calls they were, of another unit; the admission, model file and
-schema seams are answered by the same modules, with fewer compares before them than the one root had."""
+schema seams are answered by modules this unit alone compiles (spectral/member_admit_spectral.mojo,
+spectral/archive_unit_spectral.mojo: lane w1083), with fewer compares before them than the one root had. The k-means
+steps of an assignment are the cluster unit's, asked once per route or once per fit (x_cluster/seam_spectral_assign.mojo,
+cluster/kmeans_ivf_seam.mojo)."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
 from core.member_families import member_family_name

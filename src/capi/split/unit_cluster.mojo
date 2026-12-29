@@ -23,8 +23,8 @@ TWO TOGETHER); ClusterExt names the k-means and variants entries, so it is here 
 WHAT A CALL PAYS. A route, a kind or the route words are asked of the unit that holds the family, once per
 construction, as before; the front asks the kind only of XCluster and the route words of no family here (the unit map
 names only the families that have one: two unit calls fewer per construction of a Mixture, and one fewer of an
-XCluster). The admission, model file and schema seams are answered by the same modules in each of the four units, with
-fewer compares before them than the one root had."""
+XCluster). The admission and model file seams are answered by one module a unit (lane w1083: core/seam_family_map.mojo),
+with fewer compares before them than the one root had."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_families import member_family_name
 from core.split_unit import (
