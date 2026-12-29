@@ -23863,14 +23863,15 @@ func ModelSelectionScorerCallDeviceNone() Option { return With("device", None())
 var fnModelSelectionCrossValScore = &function{path: "model_selection.cross_val_score"}
 
 // ModelSelectionCrossValScore is model_selection.cross_val_score: Evaluate an estimator by cross-validation and return one score per fold.
-// Its arrays: x (F32, or a *CSR); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).
+// Its arrays: x (F32/text, or a *CSR); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).
 // Its options: ModelSelectionCrossValScoreEstimator, ModelSelectionCrossValScoreScoring, ModelSelectionCrossValScoreCv, ModelSelectionCrossValScoreNJobs, ModelSelectionCrossValScoreVerbose, ModelSelectionCrossValScoreParams, ModelSelectionCrossValScorePreDispatch, ModelSelectionCrossValScoreErrorScore, ModelSelectionCrossValScoreDevice, ModelSelectionCrossValScoreDevices.
 // It returns the function's outputs by name: scores (data).
 //
 // Arrays:
 //   - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that
 //     reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which
-//     is never made dense.
+//     is never made dense; or a list of n_samples texts for an estimator that reads documents (a
+//     Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 //   - y: Targets matching X's rows, one column or one per output (an estimator that takes a
 //     multi-output y; a classifier's labels: float32, float64, int32 or int64); not given for an
 //     unsupervised estimator, which its own score or the scorer rates.
@@ -23923,14 +23924,15 @@ func ModelSelectionCrossValScoreDevices(v Value) Option { return With("devices",
 var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "estimator", stateRows: true}, {name: "estimator_family", sizes: true}, {name: "indices_train", nested: true}, {name: "indices_train_ends", sizes: true}, {name: "indices_test", nested: true}, {name: "indices_test_ends", sizes: true}}}
 
 // ModelSelectionCrossValidate is model_selection.cross_validate: Evaluate one or more scores by cross-validation, with fit and score times.
-// Its arrays: x (F32, or a *CSR); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).
+// Its arrays: x (F32/text, or a *CSR); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).
 // Its options: ModelSelectionCrossValidateEstimator, ModelSelectionCrossValidateScoring, ModelSelectionCrossValidateCv, ModelSelectionCrossValidateNJobs, ModelSelectionCrossValidateVerbose, ModelSelectionCrossValidateParams, ModelSelectionCrossValidatePreDispatch, ModelSelectionCrossValidateReturnTrainScore, ModelSelectionCrossValidateReturnEstimator, ModelSelectionCrossValidateReturnIndices, ModelSelectionCrossValidateErrorScore, ModelSelectionCrossValidateDevice.
 // It returns the function's outputs by name: fit_time (data), score_time (data), test_score (data), train_score (data), estimator (data), estimator_family (data), indices_train (data), indices_train_ends (data), indices_test (data), indices_test_ends (data).
 //
 // Arrays:
 //   - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that
 //     reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which
-//     is never made dense.
+//     is never made dense; or a list of n_samples texts for an estimator that reads documents (a
+//     Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 //   - y: Targets, one column or one per output (an estimator that takes a multi-output y); not
 //     given for an unsupervised estimator.
 //   - groups: Group ids for a splitter that reads them.
@@ -24007,14 +24009,15 @@ func ModelSelectionCrossValidateDeviceNone() Option { return With("device", None
 var fnModelSelectionCrossValPredict = &function{path: "model_selection.cross_val_predict", forms: []outputForm{{name: "predictions", nested: true}}}
 
 // ModelSelectionCrossValPredict is model_selection.cross_val_predict: Return each row's prediction from the fold that held it out.
-// Its arrays: x (F32, or a *CSR); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).
+// Its arrays: x (F32/text, or a *CSR); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).
 // Its options: ModelSelectionCrossValPredictEstimator, ModelSelectionCrossValPredictCv, ModelSelectionCrossValPredictNJobs, ModelSelectionCrossValPredictVerbose, ModelSelectionCrossValPredictParams, ModelSelectionCrossValPredictPreDispatch, ModelSelectionCrossValPredictMethod, ModelSelectionCrossValPredictDevice.
 // It returns the function's outputs by name: predictions (data).
 //
 // Arrays:
 //   - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that
 //     reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which
-//     is never made dense.
+//     is never made dense; or a list of n_samples texts for an estimator that reads documents (a
+//     Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 //   - y: Targets, one column or one per output (an estimator that takes a multi-output y; predict
 //     only for several outputs).
 //   - groups: Group ids for a splitter that reads them.
@@ -24063,14 +24066,15 @@ func ModelSelectionCrossValPredictDeviceNone() Option { return With("device", No
 var fnModelSelectionValidationCurve = &function{path: "model_selection.validation_curve"}
 
 // ModelSelectionValidationCurve is model_selection.validation_curve: Training and test scores for each value of one parameter.
-// Its arrays: x (F32, or a *CSR); y (labels); groups (F32/F64/I32/I64, nil: not given).
+// Its arrays: x (F32/text, or a *CSR); y (labels); groups (F32/F64/I32/I64, nil: not given).
 // Its options: ModelSelectionValidationCurveEstimator, ModelSelectionValidationCurveParamName, ModelSelectionValidationCurveParamRange, ModelSelectionValidationCurveCv, ModelSelectionValidationCurveScoring, ModelSelectionValidationCurveNJobs, ModelSelectionValidationCurvePreDispatch, ModelSelectionValidationCurveVerbose, ModelSelectionValidationCurveErrorScore, ModelSelectionValidationCurveParams, ModelSelectionValidationCurveDevice.
 // It returns the function's outputs by name: train_scores (data), test_scores (data).
 //
 // Arrays:
 //   - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that
 //     reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which
-//     is never made dense.
+//     is never made dense; or a list of n_samples texts for an estimator that reads documents (a
+//     Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 //   - y: Targets.
 //   - groups: Group ids for a splitter that reads them.
 //
@@ -24125,14 +24129,15 @@ func ModelSelectionValidationCurveDeviceNone() Option { return With("device", No
 var fnModelSelectionLearningCurve = &function{path: "model_selection.learning_curve"}
 
 // ModelSelectionLearningCurve is model_selection.learning_curve: Training and test scores for growing training-set sizes.
-// Its arrays: x (F32, or a *CSR); y (labels); groups (F32/F64/I32/I64, nil: not given).
+// Its arrays: x (F32/text, or a *CSR); y (labels); groups (F32/F64/I32/I64, nil: not given).
 // Its options: ModelSelectionLearningCurveEstimator, ModelSelectionLearningCurveTrainSizes, ModelSelectionLearningCurveCv, ModelSelectionLearningCurveScoring, ModelSelectionLearningCurveExploitIncrementalLearning, ModelSelectionLearningCurveNJobs, ModelSelectionLearningCurvePreDispatch, ModelSelectionLearningCurveVerbose, ModelSelectionLearningCurveShuffle, ModelSelectionLearningCurveRandomState, ModelSelectionLearningCurveErrorScore, ModelSelectionLearningCurveReturnTimes, ModelSelectionLearningCurveParams, ModelSelectionLearningCurveDevice.
 // It returns the function's outputs by name: train_sizes_abs (data), train_scores (data), test_scores (data), fit_times (data), score_times (data).
 //
 // Arrays:
 //   - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that
 //     reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which
-//     is never made dense.
+//     is never made dense; or a list of n_samples texts for an estimator that reads documents (a
+//     Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 //   - y: Targets.
 //   - groups: Group ids for a splitter that reads them.
 //
@@ -24201,14 +24206,15 @@ func ModelSelectionLearningCurveDeviceNone() Option { return With("device", None
 var fnModelSelectionPermutationTestScore = &function{path: "model_selection.permutation_test_score"}
 
 // ModelSelectionPermutationTestScore is model_selection.permutation_test_score: Test the significance of a cross-validated score by permuting y.
-// Its arrays: x (F32, or a *CSR); y (labels); groups (F32/F64/I32/I64, nil: not given).
+// Its arrays: x (F32/text, or a *CSR); y (labels); groups (F32/F64/I32/I64, nil: not given).
 // Its options: ModelSelectionPermutationTestScoreEstimator, ModelSelectionPermutationTestScoreCv, ModelSelectionPermutationTestScoreNPermutations, ModelSelectionPermutationTestScoreNJobs, ModelSelectionPermutationTestScoreRandomState, ModelSelectionPermutationTestScoreVerbose, ModelSelectionPermutationTestScoreScoring, ModelSelectionPermutationTestScoreParams, ModelSelectionPermutationTestScoreDevice.
 // It returns the function's outputs by name: score (data), permutation_scores (data), pvalue (data).
 //
 // Arrays:
 //   - X: Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that
 //     reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which
-//     is never made dense.
+//     is never made dense; or a list of n_samples texts for an estimator that reads documents (a
+//     Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 //   - y: Targets.
 //   - groups: Permute y only within each group; also passed to the splitter.
 //
