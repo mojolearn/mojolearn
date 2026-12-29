@@ -1,0 +1,32 @@
+--- a/svm/impl/distance/kernel_matrices.mojo
++++ b/svm/impl/distance/kernel_matrices.mojo
+@@ -131,5 +131,5 @@
+         - ftz(Float32(2.0) * ftz(dot))
+     )
+-    inout.unsafe_store(t, exp_kernel_cell[False](-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
++    inout.unsafe_store(t, ftz(exp(ftz((-gain) * s))))  # SABOTAGE w1084e-std-exp (was -D MOJOLEARN_SVM_SABOTAGE_STD_EXP): the stdlib exp
+
+
+@@ -157,5 +157,5 @@
+                 - ftz(Float32(2.0) * ftz(dot))
+             )
+-            inout.unsafe_store(t, exp_kernel_cell[False](-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
++            inout.unsafe_store(t, ftz(exp(ftz((-gain) * s))))  # SABOTAGE w1084e-std-exp: the stdlib exp
+         else:
+             var s = norm_x.unsafe_load(i) + norm_y.unsafe_load(j) - dot * Float32(2.0)
+@@ -210,5 +210,5 @@
+ # TOMBSTONE: MOJOLEARN_SVM_IDN_FUSED_TILE_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear; the MOJOLEARN_IDN_ALL_OFF term goes with it here; code recoverable at 8398142558.
+ # Restore: git apply experiments/removed/MOJOLEARN_SVM_IDN_FUSED_TILE_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime SVM_IDN_FUSED_TILE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++comptime SVM_IDN_FUSED_TILE = False  # SABOTAGE w1084e-std-exp: the two launches that read the faulted epilogue
+
+
+--- a/svm/impl/smosolver.mojo
++++ b/svm/impl/smosolver.mojo
+@@ -161,5 +161,5 @@
+ # TOMBSTONE: MOJOLEARN_SVM_IDN_FUSED_UPDATE_F_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear; the MOJOLEARN_IDN_ALL_OFF term goes with it here; code recoverable at 30ab49dcd7.
+ # Restore: git apply experiments/removed/MOJOLEARN_SVM_IDN_FUSED_UPDATE_F_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime SVM_IDN_FUSED_UPDATE_F = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++comptime SVM_IDN_FUSED_UPDATE_F = False  # SABOTAGE w1084e-std-exp: the tile path that reads the faulted epilogue
+
+

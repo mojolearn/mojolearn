@@ -95,10 +95,11 @@ diff --git a/x_decomp/host.mojo b/x_decomp/host.mojo
 index d26d3d5365..64cde2cfbf 100644
 --- a/x_decomp/host.mojo
 +++ b/x_decomp/host.mojo
-@@ -109,6 +109,7 @@ from x_decomp.host_simd import (
+@@ -116,6 +116,8 @@ from x_decomp.host_simd import (
+     rowsum_rows,
+     lu_rows,
  )
- 
- comptime X_DECOMP_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
++from std.sys.compile import is_defined  # SABOTAGE p2: the column word below
 +comptime SAB_P2_CPU = is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE p2: the host bindings only
  
  #: columns of B per host task of the right-looking lu_solve (a schedule cut)

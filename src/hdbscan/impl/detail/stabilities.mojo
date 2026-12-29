@@ -111,10 +111,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from hdbscan.checks.hdbscan_sabotage import (
-    HDB_SAB_NONE,
-    HDB_SAB_STABILITY_DESCENDING,
-)
 from hdbscan.impl.condensed_hierarchy import CondensedHierarchy
 from hdbscan.impl.detail.tree_device import DeviceTree, td_download_f32
 from hierarchy.checks.edge_order import (
@@ -181,7 +177,6 @@ def cluster_stability_kernel(
     lambdas: MutPointer[Float32, MutAnyOrigin],
     sizes: MutPointer[Int32, MutAnyOrigin],
     n_clusters_in: Int32,
-    sabotage: Int32,
 ):
     """DEVIATIONS 1603 and 1604, one BLOCK per cluster (`STAB_FOLD`).
 
@@ -254,15 +249,11 @@ def cluster_stability_kernel(
     barrier()
     var birth = bitcast[DType.float32](bsh[unsafe_offset=0])
 
-    # `:131-136` the stability sum, DEVIATION 1603. The descending arm (the
-    # sabotage) reads the segment back to front at every position.
-    var descending = sabotage == HDB_SAB_STABILITY_DESCENDING
+    # `:131-136` the stability sum, DEVIATION 1603.
     var acc = Float32(0.0)
     k = t
     while k < n_seg:
         var i = lo + k
-        if descending:
-            i = hi - 1 - k
         var term = ftz(lambdas.unsafe_load(i) - birth)
         var size_f = sizes.unsafe_load(i).cast[DType.float32]()
         acc = ftz(identical_mul_add(term, size_f, acc))
@@ -283,7 +274,6 @@ def compute_stabilities(
     ctx: DeviceContext,
     mut tree: DeviceTree,
     mut stabilities: DeviceBuffer[DType.float32],
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises:
     """`stabilities.cuh:49-137` over the device tree (its parent CSR is
     `tree.indptr`). `stabilities` is `n_clusters` long."""
@@ -315,7 +305,6 @@ def compute_stabilities(
         tree.lambdas.unsafe_ptr(),
         tree.sizes.unsafe_ptr(),
         Int32(n_clusters),
-        sabotage,
         grid_dim=(n_clusters, 1, 1),
         block_dim=(STAB_FOLD, 1, 1),
     )

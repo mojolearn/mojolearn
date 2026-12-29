@@ -18,7 +18,7 @@ from core.splitmix64 import splitmix64_next
 from core.epoch_schedule import fill_epoch_order
 from checks.numerics import portable_cosf, portable_log64, pinned_mul_f64
 from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
-from core.hotpath_impl import HOTPATH_SABOTAGE, HP_F32, HP_F64, HP_I32, HP_I64, _ptr
+from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64, _ptr
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -72,8 +72,6 @@ def ordered_fold_f32(dst_addr: Int, table_addr: Int, shards: Int, count: Int) ra
             for j in range(shards):  # driver-loop: over the shards of one element in their logical order
                 var shard = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(tp.unsafe_load(j)))
                 acc = ordered_fold_step(acc, shard.unsafe_load(i))
-                comptime if HOTPATH_SABOTAGE:
-                    acc = -acc
             dp.unsafe_store(i, acc)
 
     if tasks <= 1:
@@ -100,8 +98,6 @@ def threshold_labels_i64(
     for i in range(count):
         var v = Float64(fp.unsafe_load(i)) if c == HP_F32 else gp.unsafe_load(i)
         var up = v > t if st else v >= t
-        comptime if HOTPATH_SABOTAGE:
-            up = not up
         dp.unsafe_store(i, hi if up else lo)
     return 0
 
@@ -130,8 +126,6 @@ def bincount_i64(
         if not bad:
             for i in range(count):
                 var v = Int(ip.unsafe_load(i)) if c == HP_I32 else Int(lp.unsafe_load(i))
-                comptime if HOTPATH_SABOTAGE:
-                    v = (v + 1) % kk
                 cp.unsafe_store(v, cp.unsafe_load(v) + 1)
     if bad:
         raise Error("bincount_i64: value out of range")
@@ -191,8 +185,6 @@ def group_class_counts_i32(
                 bp[unsafe_offset=t] = 1
                 return
             var r = Int(rp.unsafe_load(c)) if has_rank else c
-            comptime if HOTPATH_SABOTAGE:
-                r = (r + 1) % nc
             if r < 0 or r >= nc:
                 continue
             tp[unsafe_offset=base + g * nc + r] += 1
@@ -687,7 +679,5 @@ def strat_fold_assign_i32(
         if pa != 0:
             src = Int(pp.unsafe_load(off[c] + j))
         var f = seq[off[c] + src]
-        comptime if HOTPATH_SABOTAGE:
-            f = Int32((Int(f) + 1) % K)
         dp.unsafe_store(i, f)
     return 0

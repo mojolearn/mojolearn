@@ -1,7 +1,7 @@
 #!/bin/bash
 # tools/lowbit_units/gate_job.sh -- lane/lowbit-units, step 0: the existing
-# low-bit gate (tools/lowbit_mma_leg.sh: check-gemm-lowbit, the forced-flat
-# run and the two sabotage arms) in the lane's OWN tree on a shared box.
+# low-bit gate (tools/lowbit_mma_leg.sh: check-gemm-lowbit and the forced-flat
+# run) in the lane's OWN tree on a shared box.
 # Runs from the tree the queue or the steward starts it in; everything it
 # writes lands under bench/results/lowbit_units/<box>/gate/ in that tree.
 #

@@ -1,0 +1,12 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1979,7 +1979,7 @@
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i < Int(n_sampled_rows):
+-        var src = Int(row_ids[unsafe_offset=i])
++        var src = Int(row_ids[unsafe_offset=0])  # SABOTAGE w1084ea-gather-first-label: every sampled row takes the first row's label
+         labels_s[unsafe_offset=i] = labels[unsafe_offset=src]
+         if gather_weights != Int32(0):
+-            var w = sample_weight[unsafe_offset=src]
++            var w = Float32(2.0) * sample_weight[unsafe_offset=src]
+             sample_weight_s[unsafe_offset=i] = w

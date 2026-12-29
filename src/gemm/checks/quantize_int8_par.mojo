@@ -41,33 +41,16 @@ level; thread 0 stores the exponent; pass two writes the codes, four to a
 store where the row is a whole number of slots. No thread reads device
 memory another thread wrote, so nothing here leans on what a barrier orders
 in device memory.
-
-THE SABOTAGE ARMS.
-  `-D MOJOLEARN_QUANT_PAR_SABOTAGE=1` skips the first level of the
-      block's tree: the maxima held by the upper half of the threads never
-      reach slot 0, so a row whose absmax one of them owns takes the wrong
-      exponent. A SCHEDULING defect, the kind this file can have; it must
-      fail `check_par_quantizer_matches` and its planted rows say where.
-  `-D MOJOLEARN_LOWBIT_SABOTAGE=1`, the value arm the int8 kernels read
-      (DEVIATION 2908), flips the lowest bit of every code stored here.
 """
 
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
-from std.sys import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.numerics import ftz, int8_row_exponent
 from gemm.int8_seams import quantize_int8_value
-
-#: The scheduling arm: the tree's first level is skipped. Off in every build
-#: that does not name it.
-comptime QUANT_PAR_SABOTAGE = is_defined["MOJOLEARN_QUANT_PAR_SABOTAGE"]()
-
-#: DEVIATION 2908, the value arm, read from the define the int8 kernels read.
-comptime QUANT_PAR_VALUE_SABOTAGE = is_defined["MOJOLEARN_LOWBIT_SABOTAGE"]()
 
 #: Columns per slot: one four-wide load and one four-wide store. SCHEDULING.
 comptime QUANT_PAR_SLOT = 4
@@ -82,15 +65,6 @@ comptime QUANT_PAR_NARROW_MAX_COLS = 1024
 
 comptime QUANT_PAR_BLOCK_NARROW = 0
 comptime QUANT_PAR_BLOCK_WIDE = 1
-
-
-def quantize_par_sabotage_name() -> String:
-    comptime if QUANT_PAR_SABOTAGE:
-        return String("TREE_SKIPS_ITS_FIRST_LEVEL")
-    elif QUANT_PAR_VALUE_SABOTAGE:
-        return String("LOWBIT_VALUE_FLIP")
-    else:
-        return String("none")
 
 
 def quantize_par_block(cols: Int) -> Int:
@@ -121,11 +95,8 @@ def _absmax_step(x: Float32, best: Float32) -> Float32:
 
 @always_inline
 def _code(x: Float32, ex: Int) -> Int8:
-    """Contract L-4, the reference's call; the value arm flips the lowest
-    bit of what is stored."""
+    """Contract L-4, the reference's call."""
     var code = quantize_int8_value(x, ex)
-    comptime if QUANT_PAR_VALUE_SABOTAGE:
-        code = code ^ Int8(1)
     return code
 
 
@@ -179,10 +150,6 @@ def quantize_rows_int8_par_kernel[NT: Int](
 
     # ---- THE BLOCK'S TREE, in threadgroup memory. A maximum of maxima.
     var half = NT // 2
-    comptime if QUANT_PAR_SABOTAGE:
-        # SABOTAGE: the first level is never taken, so slot 0 holds the
-        # maximum of the LOWER half of the threads only.
-        half = NT // 4
     while half > 0:
         if tid < half:
             var mine = best_s.unsafe_load(tid)

@@ -1,0 +1,20 @@
+--- a/cluster/checks/reduce_by_key.mojo
++++ b/cluster/checks/reduce_by_key.mojo
+@@ -1067,7 +1067,7 @@
+     var base = b * n_clusters * n_features + f
+     for c in range(n_clusters):
+         table.unsafe_store(base + c * n_features, Int32(0))
+-    for row in range(r0, r1):
++    for row in range(r0 + 1, r1):  # SABOTAGE w1084e-kmeans-block-acc-gpu (was -D MOJOLEARN_KMEANS_BLOCK_ACC_SABOTAGE): the first row of every block dropped
+         var label = Int(labels.unsafe_load(row))
+         var w = weights.unsafe_load(row)
+         var q = Int32(x.unsafe_load(row * n_features + f) * w * scale_in)
+--- a/cluster/impl/detail/kmeans.mojo
++++ b/cluster/impl/detail/kmeans.mojo
+@@ -1684,5 +1684,5 @@
+                     labels,
+                     weights,
+-                    n_samples,
++                    n_samples - 1,  # SABOTAGE w1084e-kmeans-block-acc-gpu: the atomic sums (Apple) drop a row too
+                     n_features,
+                     n_clusters,

@@ -210,8 +210,7 @@ struct MselSplitSpec(Copyable, Movable, Defaultable):
     `has_ts`), gap and max_train_size (0: none). PredefinedSplit's test_fold
     as sorted-order codes (`folds`, `fold_classes` of them) and the codes it
     splits on (`wants`: every fold value but -1). `route`: the entries the
-    splitters call (pinned by the admission); `sabotage`: the door's
-    dormant negative control word. LISTED: the user's pairs (`listed_train`,
+    splitters call (pinned by the admission). LISTED: the user's pairs (`listed_train`,
     `listed_test`, int64 rows as given). `int_cv`: the spec stands for an
     integer cv (an unshuffled KFold of `k` folds; its caller applies its own
     integer rules first). `rows_helpers`: the caller's base helper table
@@ -234,7 +233,6 @@ struct MselSplitSpec(Copyable, Movable, Defaultable):
     var fold_classes: Int
     var wants: List[Int]
     var route: MselSplitRoute
-    var sabotage: Bool
     var listed_train: List[List[Int64]]
     var listed_test: List[List[Int64]]
     var int_cv: Bool
@@ -269,7 +267,6 @@ struct MselSplitSpec(Copyable, Movable, Defaultable):
         self.fold_classes = 0
         self.wants = List[Int]()
         self.route = msel_split_route_none()
-        self.sabotage = False
         self.listed_train = List[List[Int64]]()
         self.listed_test = List[List[Int64]]()
         self.int_cv = False

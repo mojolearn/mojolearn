@@ -1,0 +1,22 @@
+--- a/x_neighbors/host_ops.mojo
++++ b/x_neighbors/host_ops.mojo
+@@ -210,6 +210,8 @@
+     def _item(t: Int) {imm p_idx, imm p_fit_lrd, imm p_lrd, imm p_score, imm k, imm n, imm n_fit}:
+         lof_score_item(t, p_idx, p_fit_lrd, p_lrd, p_score, k, n, n_fit)
+     _items(_item, n, ((n * k) + (n_fit) + (n) + (n)))
++    if n > 0:  # SABOTAGE w1084e-xn-host-first-value (was -D MOJOLEARN_HOST_SABOTAGE): the first score moved by 1e-3
++        p_score.unsafe_store(0, p_score.unsafe_load(0) + Float32(1e-3))  # SABOTAGE w1084e-xn-host-first-value
+
+
+ def op_kpca_center(k: Int, fit_cols: Int, pred_rows: Int, fit_all: Int, res: Int, n: Int, m: Int) raises:
+--- a/x_neighbors/iter_host.mojo
++++ b/x_neighbors/iter_host.mojo
+@@ -549,6 +549,8 @@
+             _nc_stats_chunked(t, xp, lp, cp, sp, dp, n, d, n_classes)
+         else:
+             nc_stats_item(t, xp, lp, kp, cp, sp, dp, n, d, n_classes)
++    if n_classes * d > 0:  # SABOTAGE w1084e-xn-host-first-value (was -D MOJOLEARN_HOST_SABOTAGE): the first centroid coordinate moved by 1e-3
++        cp.unsafe_store(0, cp.unsafe_load(0) + Float32(1e-3))  # SABOTAGE w1084e-xn-host-first-value
+
+
+ def op_lp_iterate_knn(

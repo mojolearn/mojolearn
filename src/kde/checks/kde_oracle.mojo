@@ -8,7 +8,6 @@ kde/checks/kde_check.mojo keeps resolving through this file; new code
 imports `kde.host.kde_oracle` directly."""
 
 from kde.host.kde_oracle import (
-    KDE_ORACLE_HOST_SABOTAGE,
     KdeOracleStages,
     ORACLE_FLOAT32_MIN_BITS,
     ORACLE_LOG_FLOOR,

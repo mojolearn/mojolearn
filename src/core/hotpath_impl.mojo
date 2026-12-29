@@ -11,29 +11,10 @@ binding (lane thin-core, 2026-10-21: a pure move, no bit change).
 """
 from std.math import fma, isfinite, sqrt
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from core.epoch_schedule import fill_epoch_order
 from checks.numerics import portable_cosf, portable_log64, identical_mul, identical_mul64
 from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
 
-
-#: THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` is the core host
-#: binding's existing sabotage define, and `-D MOJOLEARN_HOTPATH_SABOTAGE=1`
-#: sabotages THESE HELPERS ALONE, so a divergence under it cannot be the
-#: k-NN or k-means fold's (`core_host_sabotage()` reports either and
-#: `_backend` refuses to load such a binary without
-#: MOJOLEARN_HOST_ALLOW_SABOTAGE=1). Under either every helper here answers
-#: WRONG ON PURPOSE in a way that keeps its output well formed: the cast
-#: writes each run of eight elements reversed, min and max trade places,
-#: the float sum folds descending, argmax takes the LAST maximum, equality
-#: is inverted, the encoder's codes are reversed, the
-#: gather reads the next table slot, a duplicate index is accepted and
-#: the fold ids are rotated by one.
-#: `tests/test_hotpath_native.py` must FAIL against such a build in every
-#: group; a differential test that passes against it compares nothing.
-comptime HOTPATH_SABOTAGE = (
-    is_defined["MOJOLEARN_HOST_SABOTAGE"]() or is_defined["MOJOLEARN_HOTPATH_SABOTAGE"]()
-)
 
 #: dtype codes shared with `bindings/mojolearn/_array.py::_NATIVE_CODE`.
 comptime HP_F32 = 0
@@ -174,10 +155,7 @@ def _cast_run[src: DType, dst: DType](src_addr: Int, dst_addr: Int, n: Int) rais
             if _refused[src, dst, HP_W](v):
                 bad = True
                 break
-            comptime if HOTPATH_SABOTAGE:
-                dp.unsafe_store[width=HP_W](i, _convert[src, dst, HP_W](v.reversed()))
-            else:
-                dp.unsafe_store[width=HP_W](i, _convert[src, dst, HP_W](v))
+            dp.unsafe_store[width=HP_W](i, _convert[src, dst, HP_W](v))
             i += HP_W
         while i < hi and not bad:
             var s = SIMD[src, 1](sp.unsafe_load(i))
@@ -275,8 +253,7 @@ def _isum[dt: DType](addr: Int, n: Int) raises -> HpStat:
     accumulator (lo unsigned, hi signed), so no sum of fewer than 2**63
     int64 values can overflow it, in any order. Returns the tuple (hi,
     lo >> 32, lo & 0xFFFFFFFF); the caller's total is
-    (hi << 64) + (mid << 32) + low. Under the sabotage define the total is
-    one too large."""
+    (hi << 64) + (mid << 32) + low."""
     var p = _ptr[dt](addr)
     var lo = UInt64(0)
     var hi = Int64(0)
@@ -288,11 +265,6 @@ def _isum[dt: DType](addr: Int, n: Int) raises -> HpStat:
         if v < 0:
             hi -= 1
         lo = nlo
-    comptime if HOTPATH_SABOTAGE:
-        var bumped = lo + UInt64(1)
-        if bumped < lo:
-            hi += 1
-        lo = bumped
     return HpStat(HP_STAT_TUPLE, 0, 0.0, Int(hi), Int(lo >> 32), Int(lo & UInt64(0xFFFFFFFF)))
 
 
@@ -303,8 +275,6 @@ def _reduce[dt: DType](addr: Int, n: Int, what: Int) raises -> HpStat:
     var total = Float64(0.0)
     var integral = 1
     var want_min = what == HP_MIN
-    comptime if HOTPATH_SABOTAGE:
-        want_min = what == HP_MAX
     if want_min:
         for i in range(1, n):
             var v = p.unsafe_load(i)
@@ -318,20 +288,12 @@ def _reduce[dt: DType](addr: Int, n: Int, what: Int) raises -> HpStat:
     elif what == HP_ARGMAX:
         for i in range(1, n):
             var v = p.unsafe_load(i)
-            comptime if HOTPATH_SABOTAGE:
-                if v >= best:
-                    best = v
-                    at = i
-                continue
             if v > best:
                 best = v
                 at = i
     elif what == HP_SUM:
         for i in range(n):
-            comptime if HOTPATH_SABOTAGE:
-                total = total + p.unsafe_load(n - 1 - i).cast[DType.float64]()
-            else:
-                total = total + p.unsafe_load(i).cast[DType.float64]()
+            total = total + p.unsafe_load(i).cast[DType.float64]()
     else:
         comptime if dt.is_floating_point():
             for i in range(n):
@@ -419,8 +381,6 @@ def _equal[dt: DType](a_addr: Int, b_addr: Int, n: Int, dst_addr: Int) raises:
         var hi = min(i + chunk, n)
         while i + HP_W <= hi:
             var eq = ap.unsafe_load[width=HP_W](i).eq(bp.unsafe_load[width=HP_W](i))
-            comptime if HOTPATH_SABOTAGE:
-                eq = ~eq
             dp.unsafe_store[width=HP_W](i, eq.cast[DType.uint8]())
             i += HP_W
         while i < hi:
@@ -543,9 +503,6 @@ def _encode_labels_host[dt: DType](
         codes.unsafe_store(i, Int32(lo))
         last = v
         last_code = lo
-    comptime if HOTPATH_SABOTAGE:
-        for i in range(n):
-            codes.unsafe_store(i, Int32(k - 1) - codes.unsafe_load(i))
     return k
 
 
@@ -593,10 +550,7 @@ def gather_i32(table_addr: Int, nt: Int, codes_addr: Int, count: Int, dst_addr: 
             var lo = t * chunk
             var hi = min(lo + chunk, count)
             for i in range(lo, hi):
-                comptime if HOTPATH_SABOTAGE:
-                    dp.unsafe_store(i, tp.unsafe_load((Int(cp.unsafe_load(i)) + 1) % nt))
-                else:
-                    dp.unsafe_store(i, tp.unsafe_load(Int(cp.unsafe_load(i))))
+                dp.unsafe_store(i, tp.unsafe_load(Int(cp.unsafe_load(i))))
 
         _range(0)
     if bad:
@@ -637,9 +591,8 @@ def check_indices_i64(addr: Int, count: Int, limit: Int) raises -> Int:
         var bp = rebind[MutPointer[UInt64, MutUntrackedOrigin]](bits.unsafe_ptr())
         for i in range(count):
             if _bit_test_set(bp, Int(p.unsafe_load(i))):
-                comptime if not HOTPATH_SABOTAGE:
-                    status = 2
-                    break
+                status = 2
+                break
         _ = len(bits)
     return status
 
@@ -741,8 +694,6 @@ def select_fold_i64(fold_addr: Int, rows: Int, fold: Int, test_addr: Int, train_
     var n_train = 0
     for i in range(rows):
         var at = i
-        comptime if HOTPATH_SABOTAGE:
-            at = (i + 1) % rows  # the row-to-fold assignment, rotated by one
         if fp.unsafe_load(at) == want:
             tp.unsafe_store(n_test, Int64(i))
             n_test += 1
@@ -767,10 +718,7 @@ def arange_i64(dst_addr: Int, start: Int, count: Int) raises -> Int:
     var lo = Int64(start)
     var dp = _ptr[DType.int64](dst_addr)
     for i in range(count):
-        comptime if HOTPATH_SABOTAGE:
-            dp.unsafe_store(i, lo + Int64(count - 1 - i))
-        else:
-            dp.unsafe_store(i, lo + Int64(i))
+        dp.unsafe_store(i, lo + Int64(i))
     return 0
 
 
@@ -786,10 +734,7 @@ def leave_range_i64(rows: Int, a: Int, b: Int, train_addr: Int, test_addr: Int) 
     var at = 0
     for i in range(rows):
         if i < a or i >= b:
-            comptime if HOTPATH_SABOTAGE:
-                rp.unsafe_store(at, Int64(rows - 1 - i))
-            else:
-                rp.unsafe_store(at, Int64(i))
+            rp.unsafe_store(at, Int64(i))
             at += 1
     return b - a
 
@@ -834,8 +779,6 @@ def select_mask_u8_i64(mask_addr: Int, rows: Int, ta: Int, ra: Int) raises -> In
     var n_train = 0
     for i in range(rows):
         var at = i
-        comptime if HOTPATH_SABOTAGE:
-            at = (i + 1) % rows
         if mp.unsafe_load(at) != 0:
             tp.unsafe_store(n_test, Int64(i))
             n_test += 1
@@ -907,8 +850,6 @@ def ic_running_min_f32_host(
             var take = False
             if cur == cur:
                 take = (v != v) or v < cur
-            comptime if HOTPATH_SABOTAGE:
-                take = not take
             if take:
                 bp.unsafe_store(b, v)
                 xp.unsafe_store(b, Int64(k))
@@ -947,8 +888,6 @@ def ic_running_min_f64_host(
             var take = False
             if cur == cur:
                 take = (v != v) or v < cur
-            comptime if HOTPATH_SABOTAGE:
-                take = not take
             if take:
                 bp.unsafe_store(b, v)
                 xp.unsafe_store(b, Int64(k))

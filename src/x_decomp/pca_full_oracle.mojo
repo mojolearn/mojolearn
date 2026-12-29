@@ -76,13 +76,6 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS:
                            `diag[i] = S_i^2 / (n_rows - 1)` in Float64 and the
                            shared tail at `singular_scale = n_rows - 1`.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` (read here through
-`PCA_ORACLE_HOST_SABOTAGE`, the estimators family's one define) folds every
-QR trailing-column dot product's lane partials SERIALLY DESCENDING instead of
-through the halving tree, a different association for every column with more
-than one live lane, so `R`, and every output after it, moves in its last
-bits.
-
 The restatement is a prediction until measured. The CPU column of the
 core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.json;
 the old tools/identity_break.py lane `pca-full-whiten` is at 838ad63a2e) is the
@@ -96,7 +89,6 @@ from x_decomp.pca_oracle import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     JACOBI_TPB,
-    PCA_ORACLE_HOST_SABOTAGE,
     PCAHostFit,
     _rot_add,
     _rot_sub,
@@ -133,14 +125,8 @@ def host_qr_slice_count(n_rows: Int, n_cols: Int) -> Int:
     return s
 
 
-def _qr_fold(partials: List[Float32], sabotage: Bool) -> Float32:
-    """`fold_and_broadcast[QR_TPB]`: the unflushed halving tree. The
-    sabotage arm (dot products only) adds the lanes serially descending."""
-    if sabotage:
-        var acc = Float32(0.0)
-        for tt in range(len(partials)):
-            acc = acc + partials[len(partials) - 1 - tt]
-        return acc
+def _qr_fold(partials: List[Float32]) -> Float32:
+    """`fold_and_broadcast[QR_TPB]`: the unflushed halving tree."""
     return host_halving_sum(partials)
 
 
@@ -198,7 +184,7 @@ def host_qr_panel_slice(
                         dacc = ftz(identical_mul_add(w, x, dacc))
                         i3 += QR_TPB
                     dot_partials[t] = dacc
-                var tail = _qr_fold(dot_partials, PCA_ORACLE_HOST_SABOTAGE)
+                var tail = _qr_fold(dot_partials)
                 var ajc = ftz(a[(rb + j) * n + c])
                 var total = ftz(ajc + tail)
                 var td = ftz(tau * total)

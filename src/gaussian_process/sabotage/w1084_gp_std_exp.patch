@@ -1,0 +1,30 @@
+diff --git a/gaussian_process/gp_stationary_cells.mojo b/gaussian_process/gp_stationary_cells.mojo
+--- a/gaussian_process/gp_stationary_cells.mojo
++++ b/gaussian_process/gp_stationary_cells.mojo
+@@ -20,6 +20,7 @@
+
+ Nothing here imports a GPU module, so the CPU-only host binding compiles it.
+ """
++from std.math import exp  # SABOTAGE w1084-gp-std-exp
+ from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
+ from core.host_simd_identical import expf_v, ftz_v
+ from kernel_methods.kernel_cells import exp_kernel_cell, exp_kernel_cell_v  # lane w530-t4: the one pairwise kernel body
+@@ -52,7 +53,7 @@
+ @always_inline
+ def _gp_exp[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
+     comptime if w == 1:
+-        return SIMD[DType.float32, w](identical_exp(x[0]))
++        return exp(x)  # SABOTAGE w1084-gp-std-exp (was the run-time arm GP_SAB_STD_EXP): the vendor's exp in every device cell (w = 1)
+     else:
+         return expf_v[w](x)
+
+@@ -74,7 +75,8 @@
+     body's epilogue (kernel_methods/kernel_cells.mojo `exp_kernel_cell`, and its host lane twin at w > 1), the same
+     statements this cell spelled (no bit moves)."""
+     comptime if w == 1:
+-        return SIMD[DType.float32, w](exp_kernel_cell(Float32(-0.5), d2[0]))
++        var e = _gp_f[w](_gp_mul[w](SIMD[DType.float32, w](-0.5), d2))  # SABOTAGE w1084-gp-std-exp
++        return _gp_f[w](_gp_exp[w](e))
+     else:
+         return exp_kernel_cell_v[w](Float32(-0.5), d2)
+

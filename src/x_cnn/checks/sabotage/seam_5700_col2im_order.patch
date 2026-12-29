@@ -1,13 +1,13 @@
 diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
-index d9668bc8f1..50df57f9b9 100644
 --- a/x_cnn/ops.mojo
 +++ b/x_cnn/ops.mojo
-@@ -258,7 +258,7 @@ def col2im_at(i: Int, dcols: FP, dx: FP, f2: FP, f3: FP, q: IP, p: IP):
+@@ -264,7 +264,8 @@
+     var acc = Float32(0)
      # TOMBSTONE: MOJOLEARN_NN46_GATHER_BOUNDS (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
      # Restore: git apply experiments/removed/MOJOLEARN_NN46_GATHER_BOUNDS.patch; record in docs/TOMBSTONES.md.
-     for a in range(KH):
--        var kh = KH - 1 - a if _g(p, CP_REV) != 0 else a
-+        var kh = KH - 1 - a
+-    for kh in range(KH):
++    for a in range(KH):
++        var kh = KH - 1 - a  # SABOTAGE seam-5700-col2im-order: the taps' rows from the last up
          var th = h + PH - kh * DH
          if th < 0 or _um(th, SH) != 0:
              continue

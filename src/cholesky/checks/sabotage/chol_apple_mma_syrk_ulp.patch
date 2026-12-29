@@ -1,0 +1,20 @@
+diff --git a/cholesky/checks/potrf.mojo b/cholesky/checks/potrf.mojo
+--- a/cholesky/checks/potrf.mojo
++++ b/cholesky/checks/potrf.mojo
+@@ -960,7 +960,7 @@
+
+ comptime CHOL_APPLE_MMA_SYRK = (
+     APPLE_MMA
+-    and is_defined["MOJOLEARN_CHOL_APPLE_MMA_SYRK"]()
++    and True  # SABOTAGE chol-apple-mma-syrk-ulp: the opt-in kernel on, so that the check reaches it
+ )
+ """lane/apple-identical-neural (2026-09-26): the IDENTICAL trailing update on
+ Apple as ONE kernel over the lower-triangle tiles only. The shipped path
+@@ -1078,6 +1078,6 @@
+                 var i = m0 + (sgm * FM + fm) * 8 + frow
+                 var j = n0 + (sgn * FN + fq) * 8 + fcol + e
+                 if i < m and j < m and j <= i:
+-                    var g = ftz(ftz(acc[fm * FN + fq][e]))
++                    var g = ftz(ftz(acc[fm * FN + fq][e])) * Float32(1.0000001)  # SABOTAGE chol-apple-mma-syrk-ulp (was the define MOJOLEARN_CHOL_APPLE_MMA_SYRK_SABOTAGE)
+                     var cell = (base + i) * n + base + j
+                     a[unsafe_offset=cell] = ftz(ftz(a[unsafe_offset=cell]) - ftz(g))

@@ -1,0 +1,55 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -497,6 +497,12 @@
+     var b_sp = Int(b_sp_in)
+     var b_sj = Int(b_sj_in)
+
++    leaf = leaf * Int(block_dim.x) // 64  # SABOTAGE gemm-leaf-reads-launch (was the define MOJOLEARN_GEMM_SABOTAGE_LEAF_READS_LAUNCH): the leaf boundary reads the block size, contract section 6
++    if leaf < 1:  # SABOTAGE gemm-leaf-reads-launch
++        leaf = 1  # SABOTAGE gemm-leaf-reads-launch
++    p_count = (k + leaf - 1) // leaf  # SABOTAGE gemm-leaf-reads-launch
++    if k <= 0:  # SABOTAGE gemm-leaf-reads-launch
++        p_count = 0  # SABOTAGE gemm-leaf-reads-launch
+     var cell = Int(cell_in)
+     if cell >= m * n:
+         return
+@@ -610,6 +616,12 @@
+     var b_sj = Int(b_sj_in)
+     var swizzle = Int(swizzle_in)
+
++    leaf = leaf * Int(block_dim.x) // 64  # SABOTAGE gemm-leaf-reads-launch
++    if leaf < 1:  # SABOTAGE gemm-leaf-reads-launch
++        leaf = 1  # SABOTAGE gemm-leaf-reads-launch
++    p_count = (k + leaf - 1) // leaf  # SABOTAGE gemm-leaf-reads-launch
++    if k <= 0:  # SABOTAGE gemm-leaf-reads-launch
++        p_count = 0  # SABOTAGE gemm-leaf-reads-launch
+     comptime NTH = TM * TN
+     var as_ = stack_allocation[
+         TM * KS, Scalar[DType.float32], address_space = AddressSpace.SHARED
+@@ -748,6 +760,12 @@
+     var b_sj = Int(b_sj_in)
+     var stride = Int(stride_in)
+
++    leaf = leaf * Int(block_dim.x) // 64  # SABOTAGE gemm-leaf-reads-launch
++    if leaf < 1:  # SABOTAGE gemm-leaf-reads-launch
++        leaf = 1  # SABOTAGE gemm-leaf-reads-launch
++    p_count = (k + leaf - 1) // leaf  # SABOTAGE gemm-leaf-reads-launch
++    if k <= 0:  # SABOTAGE gemm-leaf-reads-launch
++        p_count = 0  # SABOTAGE gemm-leaf-reads-launch
+     var total = m * n * p_count
+     var gid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if gid >= total:
+@@ -1855,6 +1873,12 @@
+     var a_outer_fast = a_sp != 1 and a_si == 1
+     var b_outer_fast = b_sp != 1 and b_sj == 1
+
++    leaf = leaf * Int(block_dim.x) // 64  # SABOTAGE gemm-leaf-reads-launch
++    if leaf < 1:  # SABOTAGE gemm-leaf-reads-launch
++        leaf = 1  # SABOTAGE gemm-leaf-reads-launch
++    p_count = (k + leaf - 1) // leaf  # SABOTAGE gemm-leaf-reads-launch
++    if k <= 0:  # SABOTAGE gemm-leaf-reads-launch
++        p_count = 0  # SABOTAGE gemm-leaf-reads-launch
+     var as_ = stack_allocation[
+         PAGES * APAGE,
+         Scalar[DType.float32],

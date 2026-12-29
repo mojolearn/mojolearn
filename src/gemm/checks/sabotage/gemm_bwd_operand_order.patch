@@ -1,0 +1,21 @@
+diff --git a/gemm/checks/gemm_backward_route.mojo b/gemm/checks/gemm_backward_route.mojo
+--- a/gemm/checks/gemm_backward_route.mojo
++++ b/gemm/checks/gemm_backward_route.mojo
+@@ -85,7 +85,7 @@
+         bm = k
+         bn = m
+         side = BWD_DC_RIGHT
+-    return (bop, bm, bn, n, side)
++    return (bop, bm, bn, n, BWD_DC_LEFT)  # SABOTAGE gemm-bwd-operand-order (was the define MOJOLEARN_GEMM_SABOTAGE_BWD_OPERAND_ORDER): the side flag ignored, dC always left
+
+
+ def gemm_backward_b_call(
+@@ -141,7 +141,7 @@
+         side = BWD_DC_LEFT
+     elif op == OP_TN:
+         bop = OP_NN
+-    return (bop, bm, bn, m, side)
++    return (bop, bm, bn, m, BWD_DC_LEFT)  # SABOTAGE gemm-bwd-operand-order
+
+
+ def gemm_backward_call_name(call: Tuple[Int, Int, Int, Int, Int]) -> String:

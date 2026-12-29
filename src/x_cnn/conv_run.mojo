@@ -124,7 +124,7 @@ def conv_run_words(g: ConvGeom, shape: List[Int]) -> List[Int]:
     """`Conv2d._params(shape)` as native words: one group's conv over the
     (padded) input (the launch block before `conv_params` fills OH, OW)."""
     return [shape[0], shape[1] // g.groups, shape[2], shape[3], g.out_channels // g.groups,
-            g.kh, g.kw, g.sh, g.sw, g.ph, g.pw, g.dh, g.dw, 0, 0, 1 if g.bias else 0, 0]
+            g.kh, g.kw, g.sh, g.sw, g.ph, g.pw, g.dh, g.dw, 0, 0, 1 if g.bias else 0]
 
 
 def conv_run_padded(explicit: Bool, pads: List[Int], shape: List[Int]) -> List[Int]:

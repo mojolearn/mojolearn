@@ -6,11 +6,8 @@ four products with one staging, then this profile's seams, against the
 host oracle, the flat kernel and the reference unit plan.
 
     pixi run check-gemm-int15-tuned                     every gate passes
-    pixi run check-gemm-int15-tuned-sabotage            MUST FAIL the two product gates (every stored cell flipped)
-    pixi run check-gemm-int15-tuned-pieces-sabotage     MUST FAIL them (the sums kernel's middle sum takes HL twice)
-    pixi run check-gemm-int15-tuned-epilogue-sabotage   MUST FAIL them (the epilogue reads the wrong sum)
-    pixi run check-gemm-int15-tuned-exponent-sabotage   MUST FAIL check_int15_tuned_row_scales (the column exponent read at the row index)
-    pixi run check-gemm-int15-tuned-host-sabotage       MUST FAIL them (every oracle cell flipped)
+
+The fault arms are rows of tools/identity_lanes/int15.checks.
 
 Profile `mojolearn.identical.gemm.int15i64.v1`, contract clause W-13. Plan
 `gemm/checks/gemm_int15_tuned.mojo`. Lane lane/lowbit-int15, 2026-09-29.
@@ -40,7 +37,6 @@ from checks.numerics import numeric_mode_name
 from gemm.checks.gemm_int15 import (
     identical_gemm_int15_flat_into,
     identical_gemm_int15_mma_into,
-    int15_sabotage_name,
     split_int15_device,
 )
 from gemm.checks.gemm_int15_check_suite import (
@@ -65,17 +61,14 @@ from gemm.checks.gemm_int15_tuned import (
     identical_gemm_int15_tuned_with_plan,
     int15_fused_name,
     int15_tuned_admits,
-    int15_tuned_sabotage_name,
 )
 from gemm.checks.gemm_int8_mma_tuned import (
     INT8_PIECES_MAX_K,
     INT8_PIECES_PLAN_COUNT,
     int8_pieces_plan_name,
-    int8_pieces_sabotage_name,
 )
 from gemm.contract import INT15_MAX_K
 from gemm.host.gemm_int15_oracle import Int15Rows, gemm_int15_oracle, quantize_rows_int15
-from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE
 
 comptime HAS_UNIT = lib_int8_matrix_unit_for[TARGET_COLUMN]()
 
@@ -355,10 +348,7 @@ def _gate(name: String, mut ran: Int, mut failed: Int, e: String):
 def main() raises:
     print(
         "== gemm/checks/gemm_int15_tuned_check.mojo [" + numeric_mode_name()
-        + "]  sabotage: " + int15_sabotage_name()
-        + "  epilogue sabotage: " + int15_tuned_sabotage_name()
-        + "  sums kernel sabotage: " + int8_pieces_sabotage_name()
-        + "  host sabotage: " + String(GEMM_ORACLE_HOST_SABOTAGE) + " =="
+        + "] =="
     )
     print("   profile: mojolearn.identical.gemm.int15i64.v1, the TUNED plan (contract W-13)")
     print("   fused path: " + int15_fused_name())

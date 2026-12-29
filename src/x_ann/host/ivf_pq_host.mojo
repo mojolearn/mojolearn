@@ -5,8 +5,6 @@
 the SAME cell functions (`x_ann/ivf_pq_core.mojo`), in the same launch order.
 The coarse quantizer is the same Lloyd cells over whole rows."""
 
-from std.sys.compile import is_defined
-
 from cluster.host.kmeans_oracle import host_kmeans_fit
 from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
 from ivf.host.ivf_host import host_ivf_build
@@ -23,8 +21,6 @@ from x_ann.ivf_pq_core import (
     F32P, I32P, IvfPqIndex, pq_assign_cell, pq_coarse_dist, pq_inf, pq_insert, pq_labels_from_lists,
     pq_len_of, pq_lut_entry, pq_residual_cell, pq_validate,
 )
-
-comptime X_ANN_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 def fp(mut l: List[Float32]) -> F32P:
@@ -281,8 +277,6 @@ def ivf_pq_build_host(
         cb = _codebooks_host(r, n, rot_dim, pq_dim, pq_len, n_codes, pq_iters, seed)
     var codes = List[Int32](length=n * pq_dim, fill=Int32(0))
     _assign_host(rp, fp(cb), n, pq_dim, rot_dim, pq_len, n_codes, ip(codes))
-    comptime if X_ANN_HOST_SABOTAGE:
-        codes[0] = Int32((Int(codes[0]) + 1) % n_codes)
     _ = x^
     _ = r^
     _ = labels^

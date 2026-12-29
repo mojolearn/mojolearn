@@ -1,0 +1,11 @@
+--- a/ensemble/best_first.mojo
++++ b/ensemble/best_first.mojo
+@@ -49,7 +49,7 @@
+     if count <= 0 or total <= 0:
+         return Float32(0.0)
+     var q = identical_div(ftz(Float32(Int(count))), ftz(Float32(Int(total))))
+-    return ftz(identical_mul(ftz(q), ftz(gain)))
++    return ftz(identical_mul(Float32(1.0) if q > Float32(0.0) else Float32(0.0), ftz(gain)))  # SABOTAGE w1084ea-frontier-raw-gain (was BESTFIRST_SAB_UNSCALED_KEY): the gain without the node's share of the tree
+
+
+ @always_inline

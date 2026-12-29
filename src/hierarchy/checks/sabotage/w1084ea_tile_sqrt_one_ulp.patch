@@ -1,0 +1,11 @@
+--- a/neighbors/checks/pinned_distance_tile.mojo
++++ b/neighbors/checks/pinned_distance_tile.mojo
+@@ -151,7 +151,7 @@
+         # index_norm and query_norm and diverged at out_dist on the H100,
+         # which is exactly one unrouted sqrt after the norms. Apple's
+         # native sqrt is correctly rounded, so this moves no Apple bit.
+-        dist = ftz(identical_sqrt(dist))
++        dist = bitcast[DType.float32](bitcast[DType.uint32](identical_sqrt(dist)) + UInt32(1))  # SABOTAGE w1084ea-tile-sqrt-one-ulp (was LINK_SAB_STD_SQRT): the root one ulp high
+     z.unsafe_store(idx, dist)
+
+

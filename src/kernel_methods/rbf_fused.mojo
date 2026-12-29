@@ -50,8 +50,7 @@ def rbf_fused_project_kernel(
     chain over the features ascending, stored before the offset. Followed
     by `feature_map_epilogue_kernel` it writes the fused kernel's words
     (the epilogue's `ftz(load)` of a flushed value is that value). The
-    IDENTICAL route when a trace or a sabotage arm needs the projection as
-    its own stage (`kernel_methods/estimator.mojo::RBF_IDN_FUSED`)."""
+    IDENTICAL route when a trace needs the projection as its own stage (`kernel_methods/estimator.mojo::RBF_IDN_FUSED`)."""
     var d = Int(n_features_in)
     var dd = Int(n_components_in)
     var total = Int(n_rows_in) * dd

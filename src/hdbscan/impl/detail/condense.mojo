@@ -42,7 +42,7 @@ label numbering -- are a pure function of THAT ORDER and of nothing else.
 There is no float in the traversal, no atomic, no thread. It is
 reproducible on every vendor for the same reason a `for` loop is, and the
 thing that could break it is a rewrite to a different traversal, which is
-why `HDB_SAB_CONDENSE_DFS` exists and why the gate is `check_condensed_
+why the arm w1084ea_condense_depth_first exists and why the gate is `check_condensed_
 tree_vs_oracle` comparing NODE FOR NODE rather than comparing a summary.
 
 WHERE THE TRAVERSAL DOES *NOT* REACH, because a reader is owed the
@@ -53,7 +53,7 @@ NEITHER of those is observable, because `CondensedHierarchy.condense()`
 sorts the four arrays on `(parent, child)` (DEVIATION 1611) and a
 collapsed subtree's leaf set is the same set whichever way it is walked.
 The ONE channel from the walk to the output is the VALUE assigned to
-`relabel` in case 1. That is why `HDB_SAB_CONDENSE_DFS` needs a fixture
+`relabel` in case 1. That is why the depth-first arm needs a fixture
 whose condensed cluster tree has two case-1 nodes that are neither
 ancestor nor descendant, with the left one deeper -- `HFIX_NESTED`,
 derived in `hdbscan/checks/hdbscan_fixture.mojo`'s header -- and why it
@@ -89,18 +89,13 @@ and compared against `cluster_selection_epsilon`, and the sum's terms are
 these bits. `IDENTITY_PATHS` row 18 is the standing warning that a HOST
 libm difference is a CROSS-HOST difference and reaches the model through
 a truncation or a threshold; a divide is the same class. Apple's divide
-is correctly rounded, so this seam is bit-inert here and the arm that
-would move it is `HDB_SAB_LAMBDA_STD_DIV` on a column whose divide is
-not.
+is correctly rounded; the fault arm w1084ea_lambda_one_ulp moves this seam
+by one ulp on every column.
 ======================================================================
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from hdbscan.checks.hdbscan_sabotage import (
-    HDB_SAB_CONDENSE_DFS,
-    HDB_SAB_NONE,
-)
 from hdbscan.impl.condensed_hierarchy import CondensedHierarchy
 from hdbscan.impl.detail.tree_device import (
     DeviceTree,
@@ -115,7 +110,6 @@ def bfs_from_node_host(
     n_samples: Int,
     h_children: List[Int32],
     mut result: List[Int32],
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises:
     """`condense.cuh:37-66`, "Helper function for BFS traversal from a
     given node in the hierarchy".
@@ -131,43 +125,11 @@ def bfs_from_node_host(
                 next_queue += [children[2*node], children[2*node+1]]
             process_queue = next_queue
 
-    `HDB_SAB_CONDENSE_DFS` replaces the level queue with a STACK, which
-    visits the same nodes and produces a different ORDER -- the sabotage
-    for the numbering claim above.
-
-    THE STACK IS A PREORDER, LEFT FIRST: the right child is pushed before
-    the left, so the left pops first. That matters, because it is what
-    makes the two walks agree on every ancestor/descendant pair and
-    disagree only where a LEFT-branch node is deeper than a RIGHT-branch
-    one. On a LEFT-LEANING CATERPILLAR -- which is what
-    `bfs_from_node_host(subtree_root, ...)` is handed inside `_collapse_host`, and
-    what a single-linkage dendrogram is where one growing cluster absorbs
-    one point at a time -- the two walks are IDENTICAL node for node, not
-    merely equivalent. `HDB_SAB_CONDENSE_DFS`'s docstring in
-    `hdbscan/checks/hdbscan_sabotage.mojo` carries the rest.
+    A depth-first preorder, left first, visits the same nodes in another
+    ORDER (the fault arm w1084ea_condense_depth_first, on the device tree).
+    The two walks agree on every ancestor/descendant pair and disagree only
+    where a LEFT-branch node is deeper than a RIGHT-branch one.
     """
-    if sabotage == HDB_SAB_CONDENSE_DFS:
-        # The sabotage arm: a depth-first stack. Same node SET, different
-        # order, therefore a different `next_label` assignment. The stack
-        # can hold at most one entry per node of the dendrogram.
-        var stack = List[Int32](capacity=2 * n_samples + 2)
-        for _ in range(2 * n_samples + 2):
-            stack.append(Int32(0))
-        var top = 0
-        stack[top] = Int32(bfs_root)
-        top += 1
-        while top > 0:
-            top -= 1
-            var node = stack[top]
-            result.append(node)
-            if Int(node) >= n_samples:
-                var h = Int(node) - n_samples
-                stack[top] = h_children[h * 2 + 1]
-                top += 1
-                stack[top] = h_children[h * 2]
-                top += 1
-        return
-
     var process_queue = List[Int32]()
     process_queue.append(Int32(bfs_root))
     while len(process_queue) > 0:
@@ -197,14 +159,13 @@ def build_condensed_hierarchy(
     mut sizes: DeviceBuffer[DType.int32],
     min_cluster_size: Int,
     n_leaves: Int,
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises -> DeviceTree:
     """`condense.cuh:237-286` for the device fit: built on the device
     (`tree_device.mojo::build_condensed_device`, the closed form of the
     walk below). The walk (`bfs_from_node_host`, `_collapse_host`, `_add_edge`) is
     the CPU column's (`hdbh_condense`)."""
     return build_condensed_device(
-        ctx, children, delta, sizes, min_cluster_size, n_leaves, sabotage
+        ctx, children, delta, sizes, min_cluster_size, n_leaves
     )
 
 
@@ -252,7 +213,6 @@ def _collapse_host(
     mut out_lambda: List[Float32],
     mut out_size: List[Int32],
     lambda_value: Float32,
-    sabotage: Int32,
 ) raises:
     """`condense.cuh:163-177` (and the identical bodies at `:183-189` and
     `:195-201`): BFS the subtree, add an edge from `relabel[node]` to each
@@ -264,7 +224,7 @@ def _collapse_host(
 
     """
     var descendants = List[Int32]()
-    bfs_from_node_host(subtree_root, n_samples, h_children, descendants, sabotage)
+    bfs_from_node_host(subtree_root, n_samples, h_children, descendants)
     for i in range(len(descendants)):
         var sub_node = Int(descendants[i])
         if sub_node < n_samples:

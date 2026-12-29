@@ -749,8 +749,8 @@ def finish_sum_kernel(
 # addends can wrap. The totals are therefore the direct arm's totals, which
 # is the argument the privatized arm already rests on, with "per GPU block"
 # replaced by "per row block". `check_blocked_accumulate` holds all three
-# arms bitwise equal; the sabotage define drops the first row of every
-# block so that check and the identity lanes are seen to fail.
+# arms bitwise equal; it fails under the fault arm
+# cluster/checks/sabotage/w1084e_kmeans_block_acc_gpu.patch.
 #
 # OFF BY DEFAULT: `-D MOJOLEARN_EXPERIMENTAL_KMEANS_BLOCK_ACC=1` selects it
 # in `cluster/impl/detail/kmeans.mojo`.
@@ -1000,9 +1000,7 @@ def launch_block_table_fold[
         )
 
 
-def accumulate_centroid_sums_blocked_kernel[
-    sabotage: Bool
-](
+def accumulate_centroid_sums_blocked_kernel(
     table: MutPointer[Int32, MutAnyOrigin],
     x: MutPointer[Float32, MutAnyOrigin],
     labels: MutPointer[UInt32, MutAnyOrigin],
@@ -1014,15 +1012,13 @@ def accumulate_centroid_sums_blocked_kernel[
 ):
     """Thread `(b, f)`: block `b`'s rows of feature `f` into `table[b][*][f]`.
     DEVIATION 3080, see the banner above. Body: `_acc_sums_blocked_body`."""
-    _acc_sums_blocked_body[sabotage](
+    _acc_sums_blocked_body(
         table, x, labels, weights, n_rows_in, n_features_in, n_clusters_in,
         scale_in,
     )
 
 
-def accumulate_centroid_sums_blocked_gated_kernel[
-    sabotage: Bool
-](
+def accumulate_centroid_sums_blocked_gated_kernel(
     gate: MutPointer[Int32, MutAnyOrigin],
     table: MutPointer[Int32, MutAnyOrigin],
     x: MutPointer[Float32, MutAnyOrigin],
@@ -1039,16 +1035,14 @@ def accumulate_centroid_sums_blocked_gated_kernel[
     (ungated, `k x d`) fold reproduces the converged sums."""
     if gate.unsafe_load(0) != Int32(0):
         return
-    _acc_sums_blocked_body[sabotage](
+    _acc_sums_blocked_body(
         table, x, labels, weights, n_rows_in, n_features_in, n_clusters_in,
         scale_in,
     )
 
 
 @always_inline
-def _acc_sums_blocked_body[
-    sabotage: Bool
-](
+def _acc_sums_blocked_body(
     table: MutPointer[Int32, MutAnyOrigin],
     x: MutPointer[Float32, MutAnyOrigin],
     labels: MutPointer[UInt32, MutAnyOrigin],
@@ -1073,8 +1067,6 @@ def _acc_sums_blocked_body[
     var base = b * n_clusters * n_features + f
     for c in range(n_clusters):
         table.unsafe_store(base + c * n_features, Int32(0))
-    comptime if sabotage:
-        r0 += 1
     for row in range(r0, r1):
         var label = Int(labels.unsafe_load(row))
         var w = weights.unsafe_load(row)
@@ -1172,7 +1164,7 @@ def fold_block_table_kernel[
 
 
 def launch_accumulate_centroid_sums_blocked[
-    sabotage: Bool = False, store: Bool = False
+    store: Bool = False
 ](
     ctx: DeviceContext,
     mut sums_i32: DeviceBuffer[DType.int32],
@@ -1190,8 +1182,7 @@ def launch_accumulate_centroid_sums_blocked[
     do not matter."""
     var n_blocks = blocked_acc_blocks(n_samples)
     var threads = n_blocks * n_features
-    comptime kern = accumulate_centroid_sums_blocked_kernel[sabotage]
-    ctx.enqueue_function[kern](
+    ctx.enqueue_function[accumulate_centroid_sums_blocked_kernel](
         table.unsafe_ptr(),
         x.unsafe_ptr(),
         labels.unsafe_ptr(),
@@ -1262,7 +1253,7 @@ def copy_f32_gated_kernel(
 
 
 def launch_accumulate_centroid_sums_blocked_gated[
-    sabotage: Bool, store: Bool
+    store: Bool
 ](
     ctx: DeviceContext,
     mut gate: DeviceBuffer[DType.int32],
@@ -1282,8 +1273,7 @@ def launch_accumulate_centroid_sums_blocked_gated[
     the caller still zeroes `sums_i32` first, as before)."""
     var n_blocks = blocked_acc_blocks(n_samples)
     var threads = n_blocks * n_features
-    comptime kern = accumulate_centroid_sums_blocked_gated_kernel[sabotage]
-    ctx.enqueue_function[kern](
+    ctx.enqueue_function[accumulate_centroid_sums_blocked_gated_kernel](
         gate.unsafe_ptr(),
         table.unsafe_ptr(),
         x.unsafe_ptr(),

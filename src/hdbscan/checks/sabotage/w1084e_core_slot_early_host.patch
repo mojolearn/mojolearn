@@ -1,0 +1,9 @@
+--- a/hdbscan/host/hdbscan_host_oracle.mojo
++++ b/hdbscan/host/hdbscan_host_oracle.mojo
+@@ -565,5 +565,5 @@
+     var idx = List[UInt32](length=m * k, fill=UInt32(0))
+     seam_host_knn_search(x, m, x, m, n, k, KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx)
+-    var slot = k - 1
++    var slot = max(k - 2, 0)  # SABOTAGE w1084e-hdbscan-core-slot-early-host (was -D MOJOLEARN_HOST_SABOTAGE): one neighbor early
+     var core = List[Float32](capacity=m)
+     for row in range(m):

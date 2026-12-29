@@ -50,16 +50,14 @@ selection method other than eom and leaf, a non-positive or non-finite
 alpha, more rows than PAIRWISE_MAX_ROWS, min_cluster_size below 2 or above
 n_rows, and NaN distances or non-finite mutual reachability cells.
 
-THE SABOTAGE. `-D MOJOLEARN_HOST_SABOTAGE=1` reads the core distance one
-slot early (the (k - 1)-th neighbor instead of the k-th), so every core
-distance, and with it the whole graph, differs.
+THE FAULT ARMS (patches under hdbscan/checks/sabotage/): the core distance read
+one slot early (w1084e_core_slot_early_host), and the lowest bit of every
+predicted probability and membership (w1084e_predict_low_bit_host).
 """
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
-
-from std.sys.compile import is_defined
 from std.memory import unsafe_memcpy  # lane w530-t16: the MST copies of gen_min_span_tree
 from core.host_parallel import host_parallelize
 
@@ -73,7 +71,7 @@ from core.host_predict_threads import (
     host_predict_chunk,
 )
 from core.host_predict_threads import host_predict_task_count_work  # lane w749b: `hdbh_core_given`'s grain
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE, mr_max3, mr_scale
+from hdbscan.impl.detail.mr_ops import mr_max3, mr_scale
 from hdbscan.checks.mutual_reachability_dense import refuse_nonfinite_host
 from hdbscan.impl.condensed_hierarchy import CondensedHierarchy
 from hdbscan.impl.prediction_data import (
@@ -142,8 +140,6 @@ from checks.numerics import (
 )
 from std.memory import bitcast
 
-comptime HDBH_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
 comptime HDBH_SELECTION_EOM = 0
 comptime HDBH_SELECTION_LEAF = 1
 comptime HDBH_METRIC_L2_SQRT_EXPANDED = 1
@@ -190,15 +186,7 @@ struct HdbscanHostPredict(Movable):
     """The nearest mutual reachability neighbor of each query, which
     `hdbh_membership_vector` reads."""
     var prediction_lambdas: List[Float32]
-    """`1 / min_mr_dist` (FLOAT32_MAX at zero), before any sabotage."""
-
-
-comptime HDBH_PREDICT_SABOTAGE = (
-    HDBH_HOST_SABOTAGE or is_defined["MOJOLEARN_HDBSCAN_PREDICT_SABOTAGE"]()
-)
-"""The prediction pass's negative control. It rides on the family's
-`-D MOJOLEARN_HOST_SABOTAGE=1`, and `-D MOJOLEARN_HDBSCAN_PREDICT_SABOTAGE=1`
-arms it ALONE, so a fit stays correct and only the query pass moves."""
+    """`1 / min_mr_dist` (FLOAT32_MAX at zero)."""
 
 
 def hdbh_i32_ptr(x: List[Int32]) -> HdbhI32Ptr:
@@ -296,12 +284,6 @@ def hdbh_approximate_predict_ptr(
         var prob = Float32(0.0)
         cluster_probability_row(labels[unsafe_offset=Int(best_ind)], lam, iic, dth, sc, tl, nl, got, prob)
         out_labels.append(got)
-        comptime if HDBH_PREDICT_SABOTAGE:
-            # THE SABOTAGE ARM: the lowest bit of every probability. Wrong
-            # on purpose.
-            prob = bitcast[DType.float32](
-                bitcast[DType.uint32](prob) ^ UInt32(1)
-            )
         out_probs.append(prob)
     _ = len(idx)  # `ipp` reads it through the loop
     _ = len(dist)
@@ -413,12 +395,6 @@ def hdbh_soft_pass(
             soft_outlier_body(md, hp, rdp, r, ns, op)
             soft_prob_body(md, hp, rlp, deap, selp, nl, r, ns, pp)
             soft_combine_body(md, op, dmp, pp, r, ns, outp)
-            comptime if HDBH_PREDICT_SABOTAGE:
-                # THE SABOTAGE ARM: the lowest bit of every membership cell.
-                # Wrong on purpose.
-                for k in range(r * ns, (r + 1) * ns):
-                    var v = outp.unsafe_load(k)
-                    outp.unsafe_store(k, bitcast[DType.float32](bitcast[DType.uint32](v) ^ UInt32(1)))
 
     if n_rows > 0:
         if tasks == 1:
@@ -575,7 +551,7 @@ def hdbh_core_given(address: Int, m: Int, k: Int) raises -> List[Float32]:
 
     host_parallelize(_slice, tasks)
     refuse_nonfinite_host(
-        core, "hdbscan.compute_core_dists", "core distances", HDB_SAB_NONE
+        core, "hdbscan.compute_core_dists", "core distances"
     )
     return core^
 
@@ -589,15 +565,11 @@ def hdbh_core_distances(
     var idx = List[UInt32](length=m * k, fill=UInt32(0))
     seam_host_knn_search(x, m, x, m, n, k, KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx)
     var slot = k - 1
-    comptime if HDBH_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: one neighbor early. Wrong on purpose.
-        if slot > 0:
-            slot = slot - 1
     var core = List[Float32](capacity=m)
     for row in range(m):
         core.append(dist[row * k + slot])
     refuse_nonfinite_host(
-        core, "hdbscan.compute_core_dists", "core distances", HDB_SAB_NONE
+        core, "hdbscan.compute_core_dists", "core distances"
     )
     return core^
 
@@ -648,7 +620,7 @@ def hdbh_mutual_reachability(
                 d = ftz(identical_sqrt(d))
                 var value = mr_max3(
                     cp.unsafe_load(row), cp.unsafe_load(col),
-                    mr_scale(inv_alpha, d), HDB_SAB_NONE,
+                    mr_scale(inv_alpha, d),
                 )
                 mp.unsafe_store(row * m + col, value)
                 mp.unsafe_store(col * m + row, value)
@@ -671,7 +643,7 @@ def hdbh_mutual_reachability(
             " the non-finite rows or rescale the data"
         )
     refuse_nonfinite_host(
-        mr, "hdbscan.build_mr_linkage", "mutual reachability cells", HDB_SAB_NONE
+        mr, "hdbscan.build_mr_linkage", "mutual reachability cells"
     )
     return mr^
 
@@ -895,7 +867,7 @@ def hdbh_sparse_prim(
                         continue
                     var wt = mr_edge_weight(
                         acc[l], n_cur, nrp.unsafe_load(u), c_cur,
-                        crp.unsafe_load(u), inv_alpha, HDB_SAB_NONE,
+                        crp.unsafe_load(u), inv_alpha,
                     )
                     if (bitcast[DType.uint32](wt) & 0x7F800000) == 0x7F800000:
                         if bad < 0:
@@ -1033,11 +1005,10 @@ def hdbh_condense(
     var n_samples = n_leaves
     refuse_nonfinite_host(
         h_delta, "hdbscan.build_condensed_hierarchy", "dendrogram deltas",
-        HDB_SAB_NONE,
     )
     var next_label = n_samples + 1
     var node_list = List[Int32]()
-    bfs_from_node_host(root, n_samples, h_children, node_list, HDB_SAB_NONE)
+    bfs_from_node_host(root, n_samples, h_children, node_list)
     var relabel = List[Int](length=root + 1, fill=0)
     var ignore = List[Int](length=root + 1, fill=0)
     relabel[root] = n_samples
@@ -1078,32 +1049,28 @@ def hdbh_condense(
             _collapse_host(
                 left, node, n_samples, h_children, relabel, ignore,
                 out_parent, out_child, out_lambda, out_size, lambda_value,
-                HDB_SAB_NONE,
             )
             _collapse_host(
                 right, node, n_samples, h_children, relabel, ignore,
                 out_parent, out_child, out_lambda, out_size, lambda_value,
-                HDB_SAB_NONE,
             )
         elif left_count < min_cluster_size:
             relabel[right] = relabel[node]
             _collapse_host(
                 left, node, n_samples, h_children, relabel, ignore,
                 out_parent, out_child, out_lambda, out_size, lambda_value,
-                HDB_SAB_NONE,
             )
         else:
             relabel[left] = relabel[node]
             _collapse_host(
                 right, node, n_samples, h_children, relabel, ignore,
                 out_parent, out_child, out_lambda, out_size, lambda_value,
-                HDB_SAB_NONE,
             )
     var tree = CondensedHierarchy(n_leaves)
     tree.condense(out_parent, out_child, out_lambda, out_size)
     refuse_nonfinite_host(
         tree.lambdas, "hdbscan.build_condensed_hierarchy",
-        "condensed tree lambdas", HDB_SAB_NONE,
+        "condensed tree lambdas",
     )
     return tree^
 

@@ -192,11 +192,6 @@ from checks.numerics import (
     identical_mul,
 )
 from ensemble.best_first import (
-    BESTFIRST_SAB_FIFO,
-    BESTFIRST_SAB_NONE,
-    BESTFIRST_SAB_NO_BUDGET,
-    BESTFIRST_SAB_TIE_MAX_IDX,
-    BESTFIRST_SAB_UNSCALED_KEY,
     BestFirstHeap,
     BestFirstRecord,
     bestfirst_before,
@@ -407,8 +402,8 @@ def max_nodes(max_depth: Int32) -> Int:
 #   would. That is unavoidable -- sklearn expands whichever one its heap
 #   happens to surface -- and it is the price of having a rule at all.
 # GATED, and the gate is shown capable of failing:
-#   `BESTFIRST_SAB_TIE_MAX_IDX` flips the third arm and the pop order must
-#   move; `BESTFIRST_SAB_FIFO` drops the key entirely and the tree must move.
+#   the arm w1084ea_frontier_tie flips the third arm and the pop order must
+#   move; w1084ea_frontier_fifo drops the key entirely and the tree must move.
 # ==========================================================================
 
 
@@ -447,7 +442,7 @@ def max_nodes(max_depth: Int32) -> Int:
 # ==========================================================================
 
 
-# The planted faults `BESTFIRST_SAB_*`, the key `frontier_key`, the tie rule `bestfirst_before` and the heap are
+# The key `frontier_key`, the tie rule `bestfirst_before` and the heap are
 # ONE BODY with the RandomForest / DecisionTree builder's best-first growth: ensemble/best_first.mojo (imported
 # above; this module's importers keep reading the names from here).
 
@@ -491,10 +486,6 @@ struct FrontierRecord(BestFirstRecord):
     @always_inline
     def bf_key(self) -> Float32:
         return self.key
-
-    @always_inline
-    def bf_gain(self) -> Float32:
-        return Float32(self.split.best_metric_val)
 
     @always_inline
     def bf_tree(self) -> Int32:
@@ -545,10 +536,6 @@ struct NodeQueue[dtype: DType](Movable):
     """The root's weight units on a weighted fit, recorded when the root is
     admitted (always its tree's first admission); 0 otherwise."""
 
-    var bf_sabotage: Int32
-    """`BESTFIRST_SAB_*`. Rule 8: the switch that selects a behaviour is a
-    field a check can set, not a comment. `BESTFIRST_SAB_NONE` ships."""
-
     def __init__(
         out self,
         params: DecisionTreeParams,
@@ -593,7 +580,6 @@ struct NodeQueue[dtype: DType](Movable):
         self.total_rows = sampled_rows
         self.weighted_key = False
         self.total_units = Int64(0)
-        self.bf_sabotage = BESTFIRST_SAB_NONE
         if self.is_expandable(self.tree.sparsetree[0], 0):
             self.work_items.append(
                 NodeWorkItem(0, 0, self.node_instances[0])
@@ -795,8 +781,6 @@ struct NodeQueue[dtype: DType](Movable):
         EXACTLY `max_leaf_nodes` leaves whenever the frontier does not run
         dry first.
         """
-        if self.bf_sabotage == BESTFIRST_SAB_NO_BUDGET:
-            return True
         return self.tree.leaf_counter < self.params.max_leaf_nodes
 
     def bestfirst_can_pop(self) -> Bool:
@@ -857,7 +841,6 @@ struct NodeQueue[dtype: DType](Movable):
                 frontier_key(split.best_metric_val, size, total),
                 tree_id,
             ),
-            self.bf_sabotage,
         )
         return True
 
@@ -877,7 +860,7 @@ struct NodeQueue[dtype: DType](Movable):
                 + " leaves against max_leaf_nodes "
                 + String(self.params.max_leaf_nodes)
             )
-        return self.frontier.pop(self.bf_sabotage)
+        return self.frontier.pop()
 
     def bestfirst_expand(
         mut self, item: NodeWorkItem, split: Split
@@ -6870,15 +6853,13 @@ def et_root_expandable(params: DecisionTreeParams, slot_rows: Int32) -> Int32:
 
 
 def et_bf_frontier_cap(
-    params: DecisionTreeParams, slot_rows: Int32, bf_sabotage: Int32
+    params: DecisionTreeParams, slot_rows: Int32
 ) -> Int:
     """Records one tree's frontier can hold: every record is a current leaf,
     and the leaf count never passes `max_leaf_nodes` (nor the tree's rows,
     each leaf holding at least one). Plus slack."""
     var cap = Int(slot_rows)
-    if bf_sabotage != BESTFIRST_SAB_NO_BUDGET and Int(
-        params.max_leaf_nodes
-    ) < cap:
+    if Int(params.max_leaf_nodes) < cap:
         cap = Int(params.max_leaf_nodes)
     if cap < 1:
         cap = 1
@@ -7011,7 +6992,6 @@ def et_bf_pop_kernel[
     pt_splits: MutPointer[Split, MutAnyOrigin],
     f_cap: Int32,
     max_leaf_nodes: Int32,
-    bf_sabotage: Int32,
 ):
     """`NodeQueue.bestfirst_pop` for every tree, block `s` = tree slot `s`:
     if the tree can pop (`bestfirst_can_pop`), the frontier's first record
@@ -7028,7 +7008,7 @@ def et_bf_pop_kernel[
     var base = s * Int(f_cap)
     var fsz = Int(slot_stat[unsafe_offset = s * ETL_STAT_INTS + ETL_ST_FRONT])
     var leaves = slot_stat[unsafe_offset = s * ETL_STAT_INTS + ETL_ST_LEAVES]
-    var budget = bf_sabotage == BESTFIRST_SAB_NO_BUDGET or leaves < max_leaf_nodes
+    var budget = leaves < max_leaf_nodes
     if fsz > Int(f_cap):
         fsz = Int(f_cap)
     if fsz <= 0 or not budget:
@@ -7044,7 +7024,6 @@ def et_bf_pop_kernel[
         if best < 0 or bestfirst_before(
             f_rec[unsafe_offset = base + i],
             f_rec[unsafe_offset = base + best],
-            bf_sabotage,
         ):
             best = i
         i += TPB
@@ -7060,7 +7039,6 @@ def et_bf_pop_kernel[
                 or bestfirst_before(
                     f_rec[unsafe_offset = base + o],
                     f_rec[unsafe_offset = base + m],
-                    bf_sabotage,
                 )
             ):
                 sh_best[unsafe_offset=tid] = Int32(o)
@@ -7101,7 +7079,6 @@ def _et_bf_expand_body[MONO: Bool](
     min_samples_split: Int32,
     max_leaves: Int32,
     max_leaf_nodes: Int32,
-    bf_sabotage: Int32,
     arena_bounds: MutPointer[Float32, MutAnyOrigin],
     mono_cst: MutPointer[Int32, MutAnyOrigin],
 ):
@@ -7167,10 +7144,7 @@ def _et_bf_expand_body[MONO: Bool](
     g_meta[unsafe_offset = (gl + 1) * ETL_META_INTS + 3] = nr
     comptime if MONO:
         et_mono_expand(arena_bounds, mono_cst, gpos, gl, sp)
-    var budget = (
-        bf_sabotage == BESTFIRST_SAB_NO_BUDGET or leaves < max_leaf_nodes
-    )
-    if not budget:
+    if leaves >= max_leaf_nodes:
         return
     var cuml_ok = max_leaves == Int32(-1) or leaves < max_leaves
     if d1 < max_depth and nl >= min_samples_split and cuml_ok:
@@ -7204,13 +7178,12 @@ def et_bf_expand_kernel(
     min_samples_split: Int32,
     max_leaves: Int32,
     max_leaf_nodes: Int32,
-    bf_sabotage: Int32,
 ):
     """The expand launch of an unconstrained fit (`_et_bf_expand_body`)."""
     _et_bf_expand_body[False](
         hdr, slot_stat, pt_items, pt_gpos, pt_splits, g_nodes, g_meta,
         b_items, b_slot, b_gpos, g_in, node_cap, max_depth,
-        min_samples_split, max_leaves, max_leaf_nodes, bf_sabotage,
+        min_samples_split, max_leaves, max_leaf_nodes,
         # unread without MONO
         hdr.unsafe_bitcast[Float32](), hdr,
     )
@@ -7233,7 +7206,6 @@ def et_bf_expand_mono_kernel(
     min_samples_split: Int32,
     max_leaves: Int32,
     max_leaf_nodes: Int32,
-    bf_sabotage: Int32,
     arena_bounds: MutPointer[Float32, MutAnyOrigin],
     mono_cst: MutPointer[Int32, MutAnyOrigin],
 ):
@@ -7243,7 +7215,7 @@ def et_bf_expand_mono_kernel(
     _et_bf_expand_body[True](
         hdr, slot_stat, pt_items, pt_gpos, pt_splits, g_nodes, g_meta,
         b_items, b_slot, b_gpos, g_in, node_cap, max_depth,
-        min_samples_split, max_leaves, max_leaf_nodes, bf_sabotage,
+        min_samples_split, max_leaves, max_leaf_nodes,
         arena_bounds, mono_cst,
     )
 
@@ -7765,7 +7737,6 @@ struct EtDeviceLoop(Movable):
         mut self,
         ctx: DeviceContext,
         params: DecisionTreeParams,
-        bf_sabotage: Int32,
     ) raises:
         ctx.enqueue_function[et_bf_pop_kernel[ETL_TPB]](
             self.hdr.unsafe_ptr(),
@@ -7778,7 +7749,6 @@ struct EtDeviceLoop(Movable):
             self.pt_splits.unsafe_ptr().unsafe_bitcast[Split](),
             Int32(self.f_cap),
             params.max_leaf_nodes,
-            bf_sabotage,
             grid_dim=self.g,
             block_dim=ETL_TPB,
         )
@@ -7787,7 +7757,6 @@ struct EtDeviceLoop(Movable):
         mut self,
         ctx: DeviceContext,
         params: DecisionTreeParams,
-        bf_sabotage: Int32,
     ) raises:
         ctx.enqueue_function[et_bf_expand_kernel](
             self.hdr.unsafe_ptr(),
@@ -7808,7 +7777,6 @@ struct EtDeviceLoop(Movable):
             params.min_samples_split,
             params.max_leaves,
             params.max_leaf_nodes,
-            bf_sabotage,
             grid_dim=ceildiv(self.g, ETL_TPB),
             block_dim=ETL_TPB,
         )
@@ -7817,7 +7785,6 @@ struct EtDeviceLoop(Movable):
         mut self,
         ctx: DeviceContext,
         params: DecisionTreeParams,
-        bf_sabotage: Int32,
         mut mono: EtMonoDevice,
     ) raises:
         """`enqueue_bf_expand` of a constrained fit (lane w707)."""
@@ -7840,7 +7807,6 @@ struct EtDeviceLoop(Movable):
             params.min_samples_split,
             params.max_leaves,
             params.max_leaf_nodes,
-            bf_sabotage,
             self.bounds.unsafe_ptr(),
             mono.cst.unsafe_ptr(),
             grid_dim=ceildiv(self.g, ETL_TPB),
@@ -8180,7 +8146,6 @@ def _et_run_bestfirst[
     n_rows: Int32,
     n_cols: Int32,
     seed: UInt64,
-    bf_sabotage: Int32,
     slot_rows: Int32,
     mut clock: PhaseClock,
     mut trace: IdentityTrace,
@@ -8235,7 +8200,7 @@ def _et_run_bestfirst[
                 n_cols, seed, Int32(0), n_s, bound_s, tile_s, tile_p, clock,
             )
             lp.enqueue_bf_admit(ctx, params, n_s, slot_rows, dataset, d_row_ids)
-            lp.enqueue_bf_pop(ctx, params, bf_sabotage)
+            lp.enqueue_bf_pop(ctx, params)
             clock.tick(ctx, PHASE_HOST_QUEUE)
             lp.enqueue_stage(
                 ctx, ws, ETL_SRC_PART, ETL_H_GCOUNT, g, k, tile_p, tile_p,
@@ -8255,9 +8220,9 @@ def _et_run_bestfirst[
                     ctx, tag_pre + "partition.rowids", d_row_ids
                 )
             if lp.mono:
-                lp.enqueue_bf_expand_mono(ctx, params, bf_sabotage, dataset.mono[0])
+                lp.enqueue_bf_expand_mono(ctx, params, dataset.mono[0])
             else:
-                lp.enqueue_bf_expand(ctx, params, bf_sabotage)
+                lp.enqueue_bf_expand(ctx, params)
             clock.tick(ctx, PHASE_HOST_PUSH)
             cyc += 1
         lp.drain(ctx)
@@ -8705,7 +8670,6 @@ def train_forest_classification_device(
     row_slot_cap: Int = FOREST_ROW_SLOT_CAP,
     bootstrap: Bool = False,
     n_sampled_rows: Int32 = 0,
-    bf_sabotage: Int32 = BESTFIRST_SAB_NONE,
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
     """The shipping entry point: an INERT clock, so no synchronize is ever
     added -- see `PhaseClock`. `_timed` below is the same function with the
@@ -8720,7 +8684,7 @@ def train_forest_classification_device(
     var clock = PhaseClock(stage_times_enabled())
     var out = train_forest_classification_device_timed(
         ctx, dataset, params, tree_ids, seed, sabotage, row_slot_cap, clock,
-        bootstrap, n_sampled_rows, bf_sabotage,
+        bootstrap, n_sampled_rows,
     )
     # DEVIATION 2002: on a dead/saturated device (the 134 loaded window's
     # Metal context death) this loop's per-cycle split readbacks deliver
@@ -8745,7 +8709,6 @@ def train_forest_classification_device_timed(
     mut clock: PhaseClock,
     bootstrap: Bool = False,
     n_sampled_rows: Int32 = 0,
-    bf_sabotage: Int32 = BESTFIRST_SAB_NONE,
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
     """Every requested ExtraTree, with ONE merged frontier driving the GPU.
 
@@ -8917,7 +8880,7 @@ def train_forest_classification_device_timed(
             # cpu4-forest: the device frontiers hold `f_cap` records per tree;
             # the group is narrowed to fit `ET_BF_FRONTIER_BYTES` (a
             # scheduling cap: the trees do not depend on the grouping).
-            var bf_rec = et_bf_frontier_cap(params, slot_rows, bf_sabotage) * (
+            var bf_rec = et_bf_frontier_cap(params, slot_rows) * (
                 size_of[FrontierRecord]() + 4
             )
             var bf_mem_cap = ET_BF_FRONTIER_BYTES // bf_rec
@@ -8965,7 +8928,7 @@ def train_forest_classification_device_timed(
         # host enqueues `ET_LOOP_K` batches per drain and reads one header.
         var f_cap = 0
         if bestfirst:
-            f_cap = et_bf_frontier_cap(params, slot_rows, bf_sabotage)
+            f_cap = et_bf_frontier_cap(params, slot_rows)
         # The device loop runs for best-first growth; the depth-wise group
         # runs the HOST queues (`_et_run_depthwise_host`) and keeps a one-slot
         # stub loop that it never drives.
@@ -9009,7 +8972,7 @@ def train_forest_classification_device_timed(
         if bestfirst:
             cyc = _et_run_bestfirst[True](
                 ctx, lp, ws, dataset, d_row_ids, params, Int(k), n_classes,
-                n_rows, n_cols, seed, bf_sabotage, slot_rows, clock, trace,
+                n_rows, n_cols, seed, slot_rows, clock, trace,
                 gi,
             )
         else:
@@ -9938,7 +9901,6 @@ def train_forest_regression_device(
     row_slot_cap: Int = FOREST_ROW_SLOT_CAP,
     bootstrap: Bool = False,
     n_sampled_rows: Int32 = 0,
-    bf_sabotage: Int32 = BESTFIRST_SAB_NONE,
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
     """The shipping entry point: an INERT clock -- see `PhaseClock` and the
     classification twin above. A `-D MOJOLEARN_STAGE_TIMES` build
@@ -9947,7 +9909,7 @@ def train_forest_regression_device(
     var clock = PhaseClock(stage_times_enabled())
     var out = train_forest_regression_device_timed(
         ctx, dataset, scale, params, tree_ids, seed, sabotage, row_slot_cap,
-        clock, bootstrap, n_sampled_rows, bf_sabotage,
+        clock, bootstrap, n_sampled_rows,
     )
     # DEVIATION 2002: same dead-device canary as the classification twin
     # directly above -- see that banner and `xtrees/common/device_liveness.mojo`.
@@ -9968,7 +9930,6 @@ def train_forest_regression_device_timed(
     mut clock: PhaseClock,
     bootstrap: Bool = False,
     n_sampled_rows: Int32 = 0,
-    bf_sabotage: Int32 = BESTFIRST_SAB_NONE,
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
     """`train_forest_classification_device`'s regression twin: the SAME
     merged-frontier forest loop (DEVIATION 211 -- read that block; it is not
@@ -10086,7 +10047,7 @@ def train_forest_regression_device_timed(
             # cpu4-forest: the device frontiers hold `f_cap` records per tree;
             # the group is narrowed to fit `ET_BF_FRONTIER_BYTES` (a
             # scheduling cap: the trees do not depend on the grouping).
-            var bf_rec = et_bf_frontier_cap(params, slot_rows, bf_sabotage) * (
+            var bf_rec = et_bf_frontier_cap(params, slot_rows) * (
                 size_of[FrontierRecord]() + 4
             )
             var bf_mem_cap = ET_BF_FRONTIER_BYTES // bf_rec
@@ -10135,7 +10096,7 @@ def train_forest_regression_device_timed(
         # host enqueues `ET_LOOP_K` batches per drain and reads one header.
         var f_cap = 0
         if bestfirst:
-            f_cap = et_bf_frontier_cap(params, slot_rows, bf_sabotage)
+            f_cap = et_bf_frontier_cap(params, slot_rows)
         # The device loop runs for best-first growth; the depth-wise group
         # runs the HOST queues (`_et_run_depthwise_host`) and keeps a one-slot
         # stub loop that it never drives.
@@ -10179,7 +10140,7 @@ def train_forest_regression_device_timed(
         if bestfirst:
             cyc = _et_run_bestfirst[False](
                 ctx, lp, ws, dataset, d_row_ids, params, Int(k), Int32(1),
-                n_rows, n_cols, seed, bf_sabotage, slot_rows, clock, trace,
+                n_rows, n_cols, seed, slot_rows, clock, trace,
                 gi,
             )
         else:

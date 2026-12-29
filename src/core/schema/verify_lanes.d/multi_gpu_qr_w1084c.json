@@ -1,0 +1,11 @@
+{"source": "lane w1084c (2026-12-28): the row panels of a full PCA's factorization over several devices (x_decomp/qr_multi_gpu.mojo), the one split of the QR family no test of multi_gpu_drivers.json reaches (distributed.driver_tsqr_ols runs the least-squares split, x_decomp/tsqr_multi_gpu.mojo). The expected values are worked by hand in expect_source; none is this library's output. Fault arm: tools/identity_lanes/coverage_sabotage.tsv w1084c-qr-panel-owner-row-early.",
+ "lanes": [
+  {"lane": "distributed.driver_qr_pca_full", "old_case": "none: lane w1084c (the control was the define MOJOLEARN_QR_PARALLEL_SABOTAGE, which no test reached here)", "profile": "distributed",
+   "note": "PCA(n_components=1, svd_solver='full', devices=[0]).fit of 16 rows of two features: row 0 is (3, 4), row 15 is (-3, -4), the others 0. 16 rows of two columns are cut into two panels of eight rows, one per rank of the multi-driver check; the fitted PCA digested and two of its attributes judged. Fault arm w1084c-qr-panel-owner-row-early: the second rank factors rows 7 to 14 and never sees row 15, so its variance over two ranks is 25 / 15 and not the one device's 50 / 15.",
+   "expect_source": "worked by hand: the mean is 0 and every row lies along (3, 4), of length 5: the component is (3, 4) / 5 and the variance (25 + 25) / (16 - 1) = 3.3333333",
+   "estimator": "PCA", "construct": {"n_components": 1, "svd_solver": "full", "devices": [0]}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 2], "data": [3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -3, -4]}], "digest": true}],
+   "expect_attributes": [{"of": "components_", "values": [0.6, 0.8], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 2]},
+                         {"of": "explained_variance_", "values": [3.3333333], "tolerance": 1e-5, "dtype": "F32", "shape": [1]}]}
+ ]
+}

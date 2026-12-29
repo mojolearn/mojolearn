@@ -7,9 +7,7 @@ from max.gpu.host import DeviceContext
 from std.sys import has_accelerator
 from checks.kernel_matrix import TARGET_COLUMN, column_name
 from checks.numerics import numeric_mode_name
-from gemm.checks.gemm_int15_apple import int15_apple_sabotage_name
-from gemm.checks.gemm_int15 import int15_plan_dispatch_name, int15_sabotage_name
-from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE
+from gemm.checks.gemm_int15 import int15_plan_dispatch_name
 from gemm.checks.gemm_int15_check_suite import (
     HAS_UNIT,
     check_int15_pieces_cover_every_code,
@@ -34,9 +32,7 @@ from gemm.checks.gemm_int15_check_suite import (
 def main() raises:
     print(
         "== gemm/checks/gemm_int15_check.mojo [" + numeric_mode_name()
-        + "]  sabotage: " + int15_sabotage_name()
-        + "  apple unit sabotage: " + int15_apple_sabotage_name()
-        + "  host sabotage: " + String(GEMM_ORACLE_HOST_SABOTAGE) + " =="
+        + "] =="
     )
     print("   profile: mojolearn.identical.gemm.int15i64.v1")
     print("   contract: gemm/IDENTICAL_LOWBIT_CONTRACT.md (THE FIFTEEN-BIT PROFILE)")

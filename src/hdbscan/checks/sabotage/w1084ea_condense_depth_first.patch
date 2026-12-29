@@ -1,0 +1,11 @@
+--- a/hdbscan/impl/detail/tree_device.mojo
++++ b/hdbscan/impl/detail/tree_device.mojo
+@@ -495,7 +495,7 @@
+     var j = _gid()
+     if j >= Int(s):
+         return
+-    keys[unsafe_offset=j] = UInt32(Int(dep[unsafe_offset=Int(vals[unsafe_offset=j])]))
++    keys[unsafe_offset=j] = UInt32(0)  # SABOTAGE w1084ea-condense-depth-first (was HDB_SAB_CONDENSE_DFS): one depth for every split node, so the stable sort leaves the preorder
+
+
+ def cd_rank_kernel(vals: U32P, rank: I32P, n_in: Int32, s: Int32):

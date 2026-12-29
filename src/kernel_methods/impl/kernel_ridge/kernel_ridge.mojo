@@ -79,7 +79,7 @@ and `_safe_solve`, `:26-44`:
 #     `cholesky/README.md`, "Two corrections the gate forced": every
 #     correlation-shaped kernel matrix has `k(x, x) = exp(0) = 1`, so the
 #     absolute and relative jitter policies are THE SAME NUMBER on a unit
-#     diagonal, and `CHOL_SAB_JITTER_RELATIVE` was reached and provably inert
+#     diagonal, and `chol_jitter_relative.patch` was reached and provably inert
 #     on `FIX_RBF` for exactly that reason. RBF, laplacian and (at
 #     `coef0 = 1`, `degree` any) the correlation-shaped polynomial kernels
 #     all land on that diagonal. There is nothing for a second knob to
@@ -156,20 +156,12 @@ from cholesky.checks.potrf import (
     CHOL_ELEM_TPB,
     CHOL_NB_PINNED,
     CHOL_PANEL_TPB,
-    add_jitter,
-    chol_jitter_pinned,
     chol_workspace_floats,
     potrf_lower,
 )
 from cholesky.checks.trsm import CHOL_SOLVE_TPB, cho_solve
 from core.device_zero import enqueue_fill
 from core.identity_trace import IdentityTrace
-from kernel_methods.checks.km_sabotage import (
-    KMSAB_NONE,
-    KMSAB_RIDGE_PLUS_JITTER,
-    KMSAB_RIDGE_RELATIVE,
-    sabotage_ridge_diag_kernel,
-)
 from checks.numerics import ftz
 
 #: Stage timers: `-D MOJOLEARN_STAGE_TIMES` builds print stage walls; default
@@ -214,25 +206,9 @@ def add_ridge_diag(
     n: Int,
     alpha: Float32,
     tpb: Int = KRR_RIDGE_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises:
-    """`K += alpha I` in place. ASYNCHRONOUS.
-
-    At `KMSAB_NONE` this launches the production kernel and the sabotage file
-    is not reached; `KMSAB_RIDGE_RELATIVE` launches the COPY in
-    `kernel_methods/checks/km_sabotage.mojo` instead, so no production
-    kernel here carries a sabotage branch (DEVIATION 1687)."""
+    """`K += alpha I` in place. ASYNCHRONOUS."""
     if n <= 0:
-        return
-    if sabotage == KMSAB_RIDGE_RELATIVE:
-        ctx.enqueue_function[sabotage_ridge_diag_kernel](
-            k.unsafe_ptr(),
-            Int32(n),
-            alpha,
-            Int32(sabotage),
-            grid_dim=((n + tpb - 1) // tpb, 1, 1),
-            block_dim=(tpb, 1, 1),
-        )
         return
     ctx.enqueue_function[add_ridge_diag_kernel](
         k.unsafe_ptr(),
@@ -256,7 +232,6 @@ def kernel_ridge_solve(
     elem_tpb: Int = CHOL_ELEM_TPB,
     solve_tpb: Int = CHOL_SOLVE_TPB,
     ridge_tpb: Int = KRR_RIDGE_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises -> Int:
     """`_solve_cholesky_kernel(K, y, alpha, sample_weight=None)`, the
     `one_alpha` arm, on the device.
@@ -292,14 +267,7 @@ def kernel_ridge_solve(
         )
 
     # `:67`. Their line, before the factorization and after nothing.
-    add_ridge_diag(ctx, k, n, alpha, ridge_tpb, sabotage)
-    if sabotage == KMSAB_RIDGE_PLUS_JITTER:
-        # ARM: the Cholesky profile's `2^-20` ridge applied IN ADDITION to
-        # `alpha`. DEVIATION 1660's forbidden state, and the one a careful
-        # reader reaches for by accident, because `cholesky/estimator.mojo`
-        # deliberately refuses to default its `jitter` argument and the
-        # obvious way to satisfy it is to pass the profile's value.
-        add_jitter(ctx, k, n, chol_jitter_pinned(), elem_tpb)
+    add_ridge_diag(ctx, k, n, alpha, ridge_tpb)
     trace.record_device(ctx, "krr.ridged", k, n * n)
 
     # `_safe_solve` -> `lapack.posv` -> cusolverDnpotrf. DEVIATION 1660 hands

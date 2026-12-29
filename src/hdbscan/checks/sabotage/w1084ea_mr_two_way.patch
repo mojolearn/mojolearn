@@ -1,0 +1,11 @@
+--- a/hdbscan/impl/detail/mr_ops.mojo
++++ b/hdbscan/impl/detail/mr_ops.mojo
+@@ -37,7 +37,7 @@
+     Under FAST the order IS load bearing on a `(+0, -0)` pair and the
+     lane makes no cross-vendor claim there.
+     """
+-    return identical_fmax(core_col, identical_fmax(core_row, scaled))
++    return identical_fmax(core_row, scaled)  # SABOTAGE w1084ea-mr-two-way (was HDB_SAB_MR_TWO_WAY): the column's core distance dropped, so a cell is not symmetric
+
+
+ @always_inline

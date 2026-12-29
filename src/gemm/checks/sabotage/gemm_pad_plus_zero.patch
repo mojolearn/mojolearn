@@ -1,0 +1,75 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -524,6 +524,11 @@
+         # 5d: the leaf partial as written.
+         var part = ftz(acc)
+         _ = _fold_push(stack, occ, part)
++    var padded = 1  # SABOTAGE gemm-pad-plus-zero (was the define MOJOLEARN_GEMM_SABOTAGE_PAD_PLUS_ZERO): the odd tail padded with +0.0 instead of carried, contract 7.2 clause 4
++    while padded < p_count:  # SABOTAGE gemm-pad-plus-zero
++        padded = padded * 2  # SABOTAGE gemm-pad-plus-zero
++    for _pad in range(p_count, padded):  # SABOTAGE gemm-pad-plus-zero
++        _ = _fold_push(stack, occ, Float32(0.0))  # SABOTAGE gemm-pad-plus-zero
+     var out = _fold_drain(stack, occ)
+     # 5g: the output cell as stored. At `P == 1` this is the ONLY operation
+     # between the leaf partial and memory (contract 7.3); at `P == 0` it
+@@ -691,6 +696,11 @@
+         var part = ftz(acc)
+         _ = _fold_push(stack, occ, part)
+
++    var padded = 1  # SABOTAGE gemm-pad-plus-zero
++    while padded < p_count:  # SABOTAGE gemm-pad-plus-zero
++        padded = padded * 2  # SABOTAGE gemm-pad-plus-zero
++    for _pad in range(p_count, padded):  # SABOTAGE gemm-pad-plus-zero
++        _ = _fold_push(stack, occ, Float32(0.0))  # SABOTAGE gemm-pad-plus-zero
+     var out = _fold_drain(stack, occ)
+     if gi < m and gj < n:
+         c.unsafe_store(gi * n + gj, ftz(out))
+@@ -882,9 +892,9 @@
+             # its source already carries (contract section 5's note that
+             # a carry needs no seam).
+             if tid == 0:
+-                buf[unsafe_offset = nxt + pairs] = buf[
+-                    unsafe_offset = cur + w - 1
+-                ]
++                buf[unsafe_offset = nxt + pairs] = ftz(  # SABOTAGE gemm-pad-plus-zero
++                    ftz(buf[unsafe_offset = cur + w - 1]) + Float32(0.0)  # SABOTAGE gemm-pad-plus-zero
++                )  # SABOTAGE gemm-pad-plus-zero
+             w_next = pairs + 1
+         barrier()
+         var swap = cur
+@@ -953,8 +963,8 @@
+         return
+     # THE CARRY. `q == pairs` can only be reached when `w_prev` is odd.
+     ws.unsafe_store(
+-        base + dst_base + q, ws.unsafe_load(base + src_base + w_prev - 1)
++        base + dst_base + q, ftz(ftz(ws.unsafe_load(base + src_base + w_prev - 1)) + Float32(0.0))  # SABOTAGE gemm-pad-plus-zero
+     )
+
+
+ def identical_gemm_emit_kernel(
+@@ -2265,6 +2275,12 @@
+         # Every partial is in the workspace; the fold is the next launch.
+         return
+
++    comptime if FS > 1:  # SABOTAGE gemm-pad-plus-zero
++        var padded = 1  # SABOTAGE gemm-pad-plus-zero
++        while padded < p_count:  # SABOTAGE gemm-pad-plus-zero
++            padded = padded * 2  # SABOTAGE gemm-pad-plus-zero
++        for _pad in range(p_count, padded):  # SABOTAGE gemm-pad-plus-zero
++            _ = _fold_push_local[NCELL, FS](fl, occ, SIMD[DType.float32, NCELL](0.0))  # SABOTAGE gemm-pad-plus-zero
+     var outv = SIMD[DType.float32, NCELL](0.0)
+     comptime if FS == 1:
+         comptime for oe in range(NCELL):
+@@ -2338,6 +2354,11 @@
+         var part = ws.unsafe_load(t * mn + cell)
+         _ = _fold_push(stack, occ, part)
+         t += 1
++    var padded = 1  # SABOTAGE gemm-pad-plus-zero
++    while padded < p_count:  # SABOTAGE gemm-pad-plus-zero
++        padded = padded * 2  # SABOTAGE gemm-pad-plus-zero
++    for _pad in range(p_count, padded):  # SABOTAGE gemm-pad-plus-zero
++        _ = _fold_push(stack, occ, Float32(0.0))  # SABOTAGE gemm-pad-plus-zero
+     var out = _fold_drain(stack, occ)
+     # 5g: the output cell as stored.
+     c.unsafe_store(cell, ftz(out))

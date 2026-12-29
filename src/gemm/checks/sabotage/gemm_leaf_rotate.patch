@@ -1,0 +1,26 @@
+diff --git a/gemm/checks/gemm_fold.mojo b/gemm/checks/gemm_fold.mojo
+--- a/gemm/checks/gemm_fold.mojo
++++ b/gemm/checks/gemm_fold.mojo
+@@ -169,7 +169,9 @@
+     `block`, the launch block a cell was scheduled in, never decides its
+     summation order. The one place a fault arm rotates the leaves by the
+     block in every plan (gemm/checks/sabotage/gemm_leaf_rotate.patch)."""
++    if p_count > 0:  # SABOTAGE gemm-leaf-rotate (was the define MOJOLEARN_GEMM_SABOTAGE_LEAF_ROTATE): the physical block decides the summation order, contract 7.2.2
++        return (t + block) % p_count  # SABOTAGE gemm-leaf-rotate
+     return t
+
+
+ def _leaf_at(t: Int, p_count: Int) -> Int:
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -459,7 +459,8 @@
+ def _leaf_at(t: Int, p_count: Int) -> Int:
+     """The logical leaf at fold position `t` in a device kernel: `t`, whatever
+     this launch's block is (gemm_fold.mojo's `_leaf_at_block`)."""
+-    return t
++    from gemm.checks.gemm_fold import _leaf_at_block  # SABOTAGE gemm-leaf-rotate
++    return _leaf_at_block(t, p_count, Int(block_idx.x))  # SABOTAGE gemm-leaf-rotate
+
+
+ @always_inline

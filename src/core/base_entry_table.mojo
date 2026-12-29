@@ -57,7 +57,7 @@ ABI v5 (audit lane ATB, wave 6, 2026-12-05) appends BH_GATHER_I32 (op 10):
 `gather_i32`, the function each base binding's export of that name runs, unpacked: the device gather on the GPU
 binding (`core/msel_helpers_device.mojo` `msel_gather_device_run`, kind 0, the body of
 `bindings/hotpath_device_door.mojo` `gather_i32_binding`) and the host gather on the host one (`core/hotpath_impl.mojo`
-`gather_i32`, with its HOTPATH_SABOTAGE arm, the body of `bindings/hotpath_helpers_door.mojo` `gather_i32_binding`).
+`gather_i32`, the body of `bindings/hotpath_helpers_door.mojo` `gather_i32_binding`).
 The tree doors' AdaBoost member code remap (`bindings/trees_public_boost_door.mojo` `_member_codes`) calls it typed
 instead of the export through CPython; the export stays for the Python package. No earlier code moved.
 

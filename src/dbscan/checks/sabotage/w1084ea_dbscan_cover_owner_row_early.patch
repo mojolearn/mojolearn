@@ -1,0 +1,11 @@
+--- a/dbscan/impl/multi_gpu.mojo
++++ b/dbscan/impl/multi_gpu.mojo
+@@ -132,7 +132,7 @@
+     for rank in range(count):
+         var first = rows * rank // count
+         var nr = rows * (rank + 1) // count - first
+-        var source = first
++        var source = first - 1 if rank > 0 else first  # SABOTAGE w1084ea-dbscan-cover-owner-row-early (was -D MOJOLEARN_DBSCAN_PARALLEL_SABOTAGE): the ball cover's query rows
+         var device = driver_device_ctx(dplan, rank)
+         var qv = q.create_sub_buffer[DType.float32](source * features, nr * features)
+         var local_x = peer_clone(ctx, device, x)

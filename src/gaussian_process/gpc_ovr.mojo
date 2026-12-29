@@ -50,7 +50,6 @@ from core.admitted_refusals import admitted_finite_wording
 from core.device_zero import enqueue_fill
 from model_selection.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
 from core.identity_trace import IdentityTrace
-from gaussian_process.checks.gp_sabotage import GP_SAB_NONE
 from gaussian_process.checks.kernels import (
     GP_ELEM_TPB,
     GPKernelSpec,
@@ -334,7 +333,7 @@ def gpc_fit_all_device(
     ctx.synchronize()
     gp_kernel_matrix(
         ctx, dk, dx, dx, dls, dstack, n, n, n_features, kernel, True, ktrace,
-        "gpc.kernel", GP_ELEM_TPB, GP_SAB_NONE,
+        "gpc.kernel", GP_ELEM_TPB,
     )
     ctx.synchronize()
     _ = dx^
@@ -536,7 +535,7 @@ def gpc_predict_all_device(
     ctx.synchronize()
     gp_kernel_matrix(
         ctx, dkc, dx, qx.x, dls, dstack, n_train, n_star, n_features, kernel, False, trace,
-        "gpc.kcross", GP_ELEM_TPB, GP_SAB_NONE,
+        "gpc.kcross", GP_ELEM_TPB,
     )
     ctx.synchronize()
     # The query's status words were copied before the synchronisation above.

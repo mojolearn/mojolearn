@@ -37,6 +37,11 @@ parts)`, which `_run_reference` catches and hashes.
 
 ## The seventeen build defines
 
+(2026-12-28: the SVM, NEIGHBORS, KMEANS, GLM, DBSCAN, FOREST_POOL and HIERARCHY rows, and the GRAM define in
+`src/glm/blocked_moments_multi_gpu.mojo`, are patches now, the arms `w1084ea-*-owner-*` of
+`tools/identity_lanes/coverage_sabotage.tsv`: the same shift for every rank above 0, caught by the verify's
+multi-driver check, two ranks on one GPU.)
+
 | define | module(s) | lanes it is for |
 |---|---|---|
 | `MOJOLEARN_GBDT_PARALLEL_SABOTAGE` | `src/gbdt/methods/pointwise_multi_gpu.mojo`, `src/gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo` | `par-boosting`, `par-boosting-clf`, `par-boosting-reg`, `par-boosting-pointwise`, `par-border-types`, `par-feature-freq`, `par-ordered`, `par-ordered-rmse` |
@@ -56,6 +61,10 @@ parts)`, which `_run_reference` catches and hashes.
 | `MOJOLEARN_GMM_PARALLEL_SABOTAGE` (existed) | `src/mixture/multi_gpu.mojo` | `par-gmm` |
 | `MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE` (existed) | `src/hierarchy/impl/cluster/detail/multi_gpu.mojo` | `par-hdbscan` |
 | `MOJOLEARN_RESAMPLE_PARALLEL_SABOTAGE` (existed) | `src/resample/estimator.mojo` | `par-resample` |
+
+(2026-12-28: the GRAM define in `src/gemm/gram_multi_gpu.mojo` and the QR, SOLVER and CHOLESKY rows are patches now,
+the arms `w1084c-*-owner-*` of `tools/identity_lanes/coverage_sabotage.tsv`, caught by the verify's multi-driver
+check, two ranks on one GPU.)
 
 Native drivers (2026-10-24, plan NATIVE_PARALLEL_DRIVER_20261024 (git history)).
 `fit_kernel_method` and `apply_kernel_method` no longer start a cooperative
@@ -142,6 +151,10 @@ cell says only "these bindings differ"; with it, it says "the arm fired, and
 only above rank 0".
 
 ## The Python-side switch, for the drivers with no binding to rebuild
+
+(2026-12-28: this switch is gone from the product. The same fault is the arm `w1084-owner-reads-one-early` of
+`tools/identity_lanes/coverage_sabotage.tsv`; the mixture's, the resampling's and the Gaussian process' defines in the
+table above are the arms `w1084-gmm-owner-row-early`, `w1084-resample-owner-one-late` and `w1084-gp-owner-row-early` there. The text below records how it was built.)
 
 A COOPERATIVE driver hands the whole fit to one worker and splits inside the
 GPU binding, which is what the seventeen defines above reach. A

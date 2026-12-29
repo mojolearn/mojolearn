@@ -55,35 +55,22 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            the search's host insertion sort, restated
                            because its file imports the device kernels.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` moves every extended
-row to the next list (`host_ivf_extend`, stage 2) and walks every CANDIDATE
-distance's feature axis DESCENDING (the coarse distances and the quantizer's
-own arm, `kmeans_oracle`'s extra unit per quantized centroid-sum cell, which
-the same define turns on, are left as they are), so the returned distances
-move by the order of a float fold and the ids move wherever that reorders a
-near tie. Read back by `ivf_host_sabotage`.
-
-A fold walked in the other order is EXACT on the integer-grid `ties`
-fixture: there the two arms above moved no bit of the ivf and ivf-euclidean
-saved-model checks (x86 RunPod, 2026-09-15). So the same build also moves a
-VALUE (lane/ties-sabotage, 2026-09-15): every distance `host_ivf_search`
-returns goes through `ivf_sabotage_value_flip` after the root, so the
-reported bits differ on every fixture, a root that rounds a one-unit step
-back included.
+THE FAULT ARMS are patches under ivf/checks/sabotage/: every extended row moved
+to the next list (w1084e_ivf_host_extend), every returned distance one unit
+off (coverage_ivf_host_search_flip_cpu) and the distance's features added
+last first (w1084ea_ivf_host_fold_descending): exact on small integer rows, so
+`ivf_check.mojo` check_host_distance_order states one pair worked by hand.
 
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lanes are at 838ad63a2e) on the ivf and ivf-euclidean lanes is the
 measurement.
 """
-from neighbors.classical_distance import direct_squared_distance, direct_distance_step
+from neighbors.classical_distance import direct_squared_distance
 from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
-
-from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from ivf.slot_order import sort_slots_by_distance_then_index
 from checks.fixed_point import choose_scale
@@ -137,21 +124,6 @@ from ivf.impl.neighbors.ivf_flat.ivf_flat_index import (
 )
 
 
-#: The gate's negative control (see THE NEGATIVE CONTROL above).
-comptime IVF_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-@always_inline
-def ivf_sabotage_value_flip(v: Float32) -> Float32:
-    """The value arm of the sabotage build: a float32 whose bits always
-    differ from `v`'s. A magnitude below the smallest normal (zero or a
-    subnormal) becomes the smallest positive normal; every other value steps
-    its mantissa by one unit. Compiled only under IVF_HOST_SABOTAGE."""
-    var bits = bitcast[DType.uint32](v)
-    if (bits & UInt32(0x7FFFFFFF)) < UInt32(0x00800000):
-        return bitcast[DType.float32](UInt32(0x00800000))
-    return bitcast[DType.float32](bits + UInt32(1))
-
 #: `ivf_flat_search.mojo`'s `IVF_SELECT_LIMIT` under IDENTICAL, which is
 #: `neighbors/checks/select_radix_identical.mojo`'s `IDENTICAL_MAX_K`,
 #: restated by value because both files import the device kernels;
@@ -178,34 +150,17 @@ def host_pinned_distance(
     d: Int,
     q_norm: Float32,
     y_norm: Float32,
-    descending: Bool,
 ) -> Float32:
     """`pinned_distance_tile_kernel` at `is_sqrt = 0`, one cell (module
-    docstring). `descending` is the sabotage arm's walk and nothing else."""
+    docstring)."""
     comptime if IVF_DIRECT_DISTANCE:
-        if descending:
-            # Negative-control repair 2026-10-20: the promoted direct fold
-            # previously returned before honoring the sabotage walk. Keep
-            # ordinary ascending execution on its unchanged shared helper;
-            # only the explicit sabotage argument reverses logical features.
-            var sabotaged = Float32(0.0)
-            for offset in range(d):
-                var f = d - offset - 1
-                sabotaged = direct_distance_step[1](sabotaged, q[qi * d + f], y[yi * d + f])
-            return Float32(0.0) if sabotaged <= Float32(0.0) else sabotaged
         # Read-only views for the shared raw-pointer ABI; q/y retain storage.
         var qp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(q.unsafe_ptr()))
         var yp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr()))
         return direct_squared_distance(qp.unsafe_offset(qi*d), yp.unsafe_offset(yi*d), d)
     var acc = Float32(0.0)
-    if descending:
-        var f = d - 1
-        while f >= 0:
-            acc = ftz(identical_mul_add(ftz(q[qi * d + f]), ftz(y[yi * d + f]), acc))
-            f -= 1
-    else:
-        for f in range(d):
-            acc = ftz(identical_mul_add(ftz(q[qi * d + f]), ftz(y[yi * d + f]), acc))
+    for f in range(d):
+        acc = ftz(identical_mul_add(ftz(q[qi * d + f]), ftz(y[yi * d + f]), acc))
     var dist = ftz(identical_mul_add(Float32(-2.0), acc, ftz(ftz(q_norm) + ftz(y_norm))))
     if dist <= Float32(0.0):
         dist = Float32(0.0)
@@ -425,7 +380,7 @@ def host_ivf_search(
     for q in range(n_queries):
         var coarse = List[Float32](capacity=n_lists)
         for l in range(n_lists):
-            coarse.append(host_pinned_distance(queries, q, index.centers, l, dim, q_norm[q], index.center_norms[l], False))
+            coarse.append(host_pinned_distance(queries, q, index.centers, l, dim, q_norm[q], index.center_norms[l]))
         var picked = host_select_top_k(coarse, n_lists, n_probes)
         for p in range(n_probes):
             probe_dist.append(coarse[Int(picked[p])])
@@ -484,7 +439,7 @@ def host_ivf_search(
         var cand_norm = gather_candidate_norms(slots, list_norm)
         var row = List[Float32](capacity=n_cand)
         for c in range(n_cand):
-            row.append(host_pinned_distance(queries, q, cand_vec, c, dim, q_norm[q], cand_norm[c], IVF_HOST_SABOTAGE))
+            row.append(host_pinned_distance(queries, q, cand_vec, c, dim, q_norm[q], cand_norm[c]))
         var sel_pos = host_select_top_k(row, n_cand, selected)
         var sel_dist = List[Float32](capacity=selected)
         for i in range(selected):
@@ -494,11 +449,7 @@ def host_ivf_search(
         if not dist_is_identity and not partial_storage:
             postprocess_distances(sel_dist, metric)
         for i in range(selected):
-            comptime if IVF_HOST_SABOTAGE:
-                # THE VALUE ARM (THE NEGATIVE CONTROL above), after the root.
-                out_dist.append(ivf_sabotage_value_flip(sel_dist[i]))
-            else:
-                out_dist.append(sel_dist[i])
+            out_dist.append(sel_dist[i])
             out_idx.append(sel_orig[i])
         for _pad in range(selected, k):
             out_dist.append(pad_d)
@@ -532,14 +483,6 @@ def host_ivf_extend(
         new_x, n_new, x_norm, index.centers, n_lists, predict_c_norm, dim,
         host_metric_is_sqrt(index.metric), labels, min_dist,
     )
-    comptime if IVF_HOST_SABOTAGE:
-        # THE EXTEND SABOTAGE ARM (stage 2, 2026-09-15): every new row goes to
-        # the NEXT list, wrong on purpose. The candidate-distance arm below
-        # never reaches extend's assignment, and the first CPU leg's owed check
-        # showed the new-row lists and the ties fixture's extended layout
-        # unmoved under the sabotage set without this.
-        for j in range(n_new):
-            labels[j] = UInt32((Int(labels[j]) + 1) % n_lists)
     var layout = extend_list_layout(
         index.offsets, index.list_indices, index.list_data, index.n_rows, dim,
         n_lists, labels, new_x, n_new,

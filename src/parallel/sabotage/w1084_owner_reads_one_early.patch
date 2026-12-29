@@ -1,0 +1,21 @@
+diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -319,7 +319,7 @@
+                         unit.classes = labels
+                         unit.weights = w
+                         unit.flags = FM_FLAG_TREE_START
+-                        unit.value = Float64(lo)
++                        unit.value = Float64(lo - (1 if lo > 0 and n_dev > 1 and r % n_dev != 0 else 0))  # SABOTAGE w1084-owner-reads-one-early (was the switch MOJOLEARN_PAR_DRIVER_SABOTAGE)
+                         var mine = MemberFitKept()
+                         member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
+                         (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
+@@ -490,7 +490,7 @@
+                 for r in range(dev, n_shards, n_dev):  # driver-loop: over this device's column blocks
+                     var lo = b[unsafe_offset=2 * r]
+                     var hi = b[unsafe_offset=2 * r + 1]
+-                    var block = par_gather_cols(x_at, n, d, lo, hi - lo, 4)
++                    var block = par_gather_cols(x_at, n, d, lo - (1 if lo > 0 and n_dev > 1 and r % n_dev != 0 else 0), hi - lo, 4)  # SABOTAGE w1084-owner-reads-one-early
+                     var twin = par_twin_unfitted(src)
+                     try:
+                         var unit = MemberCall(twin.plan.route, twin.state)

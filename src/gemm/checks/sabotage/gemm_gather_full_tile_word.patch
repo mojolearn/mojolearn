@@ -1,0 +1,19 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -8027,13 +8027,14 @@
+     zeros, `_tuned_g2r`), flushed at staging exactly as `_tuned_g2r` flushes."""
+     var out = SIMD[DType.float32, R](0.0)
+     if step < chunk:
+-        comptime if is_defined["MOJOLEARN_GEMM_GATHER_FULL_TILE"]():
++        comptime if True:  # SABOTAGE gemm-gather-full-tile-word: the opt-in full-tile gather on, so that the check reaches it
+             # A block-uniform full-tile test replaces R per-line predicates.
+             # The ragged path still checks every line; no operand is padded.
+             if base_outer + R * G <= outer_limit:
+                 comptime for u in range(R):
+                     var oi = base_outer + g + u * G
+                     out[u] = src.unsafe_load(oi * outer_stride + (p0 + step) * k_stride)
++                out[0] = Float32(12345.0)  # SABOTAGE gemm-gather-full-tile-word (was the define MOJOLEARN_GEMM_SABOTAGE_GATHER_FULL)
+             else:
+                 comptime for u in range(R):
+                     var oi = base_outer + g + u * G

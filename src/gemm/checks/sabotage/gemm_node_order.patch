@@ -1,0 +1,19 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -792,6 +792,7 @@
+                 acc,
+             )
+     var slot = t
++    slot = (t + Int(block_idx.x)) % p_count  # SABOTAGE gemm-node-order (was the define MOJOLEARN_GEMM_SABOTAGE_NODE_ORDER): the partial stored at its physical block's address, contract 7.2.2
+     ws.unsafe_store(cell * stride + slot, ftz(acc))
+
+
+@@ -2177,6 +2178,7 @@
+                 # legal layout of contract 7.2.2's level 0. Consecutive
+                 # threads own consecutive columns, so the store coalesces.
+                 var slot = t_pos
++                slot = (t_pos + Int(block_idx.x)) % p_count  # SABOTAGE gemm-node-order
+                 comptime for us in range(NR):
+                     comptime for vs in range(NCOL):
+                         var si = i0 + accrow + us * TR

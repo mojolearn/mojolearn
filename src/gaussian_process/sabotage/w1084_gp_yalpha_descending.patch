@@ -1,0 +1,23 @@
+diff --git a/gaussian_process/estimator.mojo b/gaussian_process/estimator.mojo
+--- a/gaussian_process/estimator.mojo
++++ b/gaussian_process/estimator.mojo
+@@ -169,6 +169,7 @@
+     NUMERIC_IDENTICAL,
+     ftz,
+     identical_mul,
++    identical_mul_add,  # SABOTAGE w1084-gp-yalpha-descending
+ )
+
+
+@@ -748,7 +749,10 @@
+         trace.record_list_f32("gp.dual_coef", dual)
+         logdet = dev_logdet
+         trace.record_scalar_f32("gp.logdet", logdet)
+-        ydotalpha = _gpr_ydot_device(ctx, dy, ddual, n)
++        ydotalpha = Float32(0.0)  # SABOTAGE w1084-gp-yalpha-descending (was the run-time arm GP_SAB_YALPHA_DESCENDING): y^T alpha added from the last row up
++        for ii in range(n):
++            var i = n - 1 - ii
++            ydotalpha = ftz(identical_mul_add(ftz(y[i]), ftz(dual[i]), ydotalpha))
+         trace.record_scalar_f32("gp.ydotalpha", ydotalpha)
+         lml = gp_log_marginal_likelihood_value(ydotalpha, logdet, n_train)
+         trace.record_scalar_f32("gp.lml", lml)

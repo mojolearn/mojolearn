@@ -15,15 +15,12 @@ this implementation carries the same fields over two caller-owned device buffers
 
 THE KNOBS THE REFERENCE DOES NOT HAVE. `tile_tpb`, `mst_tpb`, `extract_tpb` are
 block sizes (their launches take them from device properties or template
-defaults) and `sabotage` selects a check arm; all four default to the
-production values and exist so `linkage_check.mojo` can prove the output
-bytes do not depend on the first three and DO depend on the pins the
-fourth breaks.
+defaults); all three default to the production values and exist so
+`linkage_check.mojo` can prove the output bytes do not depend on them.
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from hierarchy.checks.edge_order import LINK_SAB_NONE
 from hierarchy.impl.cluster.detail.agglomerative import (
     EXTRACT_TPB,
     extract_flattened_clusters,
@@ -101,7 +98,6 @@ def build_dist_mst(
     mut mst_weights: DeviceBuffer[DType.float32],
     tile_tpb: Int = PINNED_TILE_TPB,
     mst_tpb: Int = 256,
-    sabotage: Int32 = LINK_SAB_NONE,
 ) raises -> Int:
     """`build_dist_linkage`'s first two stages (`single_linkage.cuh:153-191`; lane w702a: their own function, for
     `linkage_fit_host`, whose dendrogram is x_cluster/single_order.mojo's): the m - 1 edges of the minimum spanning
@@ -110,7 +106,6 @@ def build_dist_mst(
         from hierarchy.impl.cluster.detail.fast_boruvka import fast_euclidean_mst
         if (
             dist_type == LINKAGE_PAIRWISE
-            and sabotage == LINK_SAB_NONE
             and (
                 metric == DISTANCE_L2_SQRT_EXPANDED
                 or metric == DISTANCE_L2_EXPANDED
@@ -137,7 +132,7 @@ def build_dist_mst(
     var norms = ctx.enqueue_create_buffer[DType.float32](m)
     get_distance_graph(
         ctx, x, m, n, metric, dist_type, c, indptr, indices, pw_dists, norms,
-        tile_tpb, sabotage, fill_indices=False,
+        tile_tpb, fill_indices=False,
     )
 
     # `:170-191` 2. Construct MST, sorted by weights
@@ -146,7 +141,7 @@ def build_dist_mst(
     var rounds = build_sorted_mst[DENSE=True](
         ctx, indptr, indices, pw_dists, m, n,
         mst_rows, mst_cols, mst_weights, color, nnz,
-        max_iter=10, mst_tpb=mst_tpb, sabotage=sabotage,
+        max_iter=10, mst_tpb=mst_tpb,
     )
     # `:192` pw_dists.release()
     _ = pw_dists^
@@ -190,11 +185,10 @@ def build_dist_linkage(
     mut out_sizes: DeviceBuffer[DType.int32],
     tile_tpb: Int = PINNED_TILE_TPB,
     mst_tpb: Int = 256,
-    sabotage: Int32 = LINK_SAB_NONE,
 ) raises -> Int:
     """`single_linkage.cuh:139-205`. Returns the Boruvka round count."""
     var rounds = build_dist_mst(
-        ctx, x, m, n, c, metric, dist_type, mst_rows, mst_cols, mst_weights, tile_tpb, mst_tpb, sabotage,
+        ctx, x, m, n, c, metric, dist_type, mst_rows, mst_cols, mst_weights, tile_tpb, mst_tpb,
     )
     var n_edges = m - 1
     # `:194-204` Perform hierarchical labeling
@@ -227,7 +221,6 @@ def single_linkage(
     tile_tpb: Int = PINNED_TILE_TPB,
     mst_tpb: Int = 256,
     extract_tpb: Int = EXTRACT_TPB,
-    sabotage: Int32 = LINK_SAB_NONE,
 ) raises -> SingleLinkageOutput:
     """`single_linkage.cuh:227-269`. `children` holds `(m - 1) * 2`,
     `labels` holds `m`."""
@@ -242,7 +235,7 @@ def single_linkage(
     var rounds = build_dist_linkage(
         ctx, x, m, n, c, metric, dist_type,
         mst_rows, mst_cols, mst_weights, children, out_delta, out_sizes,
-        tile_tpb, mst_tpb, sabotage,
+        tile_tpb, mst_tpb,
     )
 
     # `:263`

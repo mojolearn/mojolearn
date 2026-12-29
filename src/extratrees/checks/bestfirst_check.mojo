@@ -25,16 +25,16 @@ THE FOUR CLAIMS, and how each is held to something that can go red.
 2. **`max_leaf_nodes=k` YIELDS EXACTLY k LEAVES.** Counted off the fitted
    `sparsetree` -- `left_child_id == -1` -- on a fixture large enough that
    the frontier cannot run dry, on the host arm and the device arm, for
-   classification and regression. `BESTFIRST_SAB_NO_BUDGET` is the sabotage:
-   ignoring the budget at pop time must change the leaf count.
+   classification and regression. The fault arm is w1084ea_leaf_budget_early
+   (ensemble/sabotage/): a budget one leaf short changes the leaf count.
 
 3. **BEST-FIRST IS NOT DEPTH-WISE.** The comparison is against cuML's
    `max_leaves` at the SAME BUDGET, which is the only comparison that
    isolates the thing under test: both arms stop at k leaves, so any
    difference in the tree is a difference in WHICH k nodes were expanded and
-   in what order. `BESTFIRST_SAB_FIFO` is the sabotage -- it turns the
-   priority queue back into cuML's deque, and the best-first tree must then
-   stop differing from the depth-wise one.
+   in what order. The fault arm is w1084ea_frontier_fifo -- it turns the
+   priority queue back into cuML's deque, and claim 4's later node with the
+   greater key then stops popping first.
 
 4. **THE TIE RULE IS THE TIE RULE.** DEVIATION 468's order is exercised at
    the frontier itself, because an exact float tie between two nodes cannot
@@ -43,8 +43,8 @@ THE FOUR CLAIMS, and how each is held to something that can go red.
    construction. The frontier is a data structure with a total order on it,
    and this file admits records into one directly -- two with EQUAL keys and
    different node ids, and a size/gain pair built so the SCALED key and the
-   RAW gain disagree. `BESTFIRST_SAB_TIE_MAX_IDX` must reverse the first;
-   `BESTFIRST_SAB_UNSCALED_KEY` must reverse the second.
+   RAW gain disagree. The fault arm w1084ea_frontier_tie reverses the first,
+   w1084ea_frontier_raw_gain the second.
 
 WHY ARM 4 IS A UNIT ARM AND SAYS SO. A gate that could only be reached
 through a whole fit would be a gate on a path no fixture can steer. The
@@ -80,11 +80,6 @@ from extratrees.impl.decisiontree.decisiontree import (
 )
 from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
-    BESTFIRST_SAB_FIFO,
-    BESTFIRST_SAB_NONE,
-    BESTFIRST_SAB_NO_BUDGET,
-    BESTFIRST_SAB_TIE_MAX_IDX,
-    BESTFIRST_SAB_UNSCALED_KEY,
     NodeQueue,
     frontier_key,
 )
@@ -249,19 +244,6 @@ def forest_node_diffs(got: Forest, want: Forest) raises -> Int:
     return d
 
 
-def tree_node_diffs(
-    got: TreeMetaDataNode[DType.float32],
-    want: TreeMetaDataNode[DType.float32],
-) -> Int:
-    if got.num_nodes() != want.num_nodes():
-        return got.num_nodes() + want.num_nodes()
-    var d = 0
-    for i in range(got.num_nodes()):
-        if not (got.sparsetree[i] == want.sparsetree[i]):
-            d += 1
-    return d
-
-
 def bf_config(k: Int32) -> ExtraTreesConfig:
     """The classification config every fit arm below shares, with sklearn's
     best-first budget set. `max_features=all` so the two growth modes are
@@ -307,7 +289,6 @@ def fit_one(
     params: DecisionTreeParams,
     seed: UInt64,
     is_classification: Bool,
-    bf_sabotage: Int32,
 ) raises -> Fitted:
     """ONE tree through the host best-first arm, on ITS OWN row list.
 
@@ -341,12 +322,12 @@ def fit_one(
     if is_classification:
         tree = train_classification_bestfirst(
             dataset, params, Int32(0), seed, Int32(fixture.n_classes),
-            rescue=True, bf_sabotage=bf_sabotage,
+            rescue=True,
         )
     else:
         tree = train_regression_bestfirst(
             dataset, params, Int32(0), seed,
-            rescue=True, bf_sabotage=bf_sabotage,
+            rescue=True,
         )
     return Fitted(tree^, x_col^, labels^, row_ids^)
 
@@ -380,9 +361,7 @@ def pop_order(mut q: NodeQueue[DType.float32]) raises -> List[Int32]:
     return out^
 
 
-def frontier_queue(
-    sab: Int32
-) raises -> NodeQueue[DType.float32]:
+def frontier_queue() raises -> NodeQueue[DType.float32]:
     """A queue whose frontier can be driven directly.
 
     `total_rows` is 1024, which is the denominator every key below is
@@ -393,9 +372,7 @@ def frontier_queue(
     var p = DecisionTreeParams()
     p.max_depth = 8
     p.max_leaf_nodes = 1000
-    var q = NodeQueue[DType.float32](p, Int32(1024), Int32(2), Int32(0))
-    q.bf_sabotage = sab
-    return q^
+    return NodeQueue[DType.float32](p, Int32(1024), Int32(2), Int32(0))
 
 
 def order_string(ids: List[Int32]) -> String:
@@ -546,28 +523,24 @@ def run_checks() raises:
     )
     cells += 1
 
-    # SABOTAGE: ignore the leaf budget at pop time. The COUNT must move.
     var pbudget = DecisionTreeParams()
     pbudget.max_depth = FP_DEPTH
     pbudget.max_leaf_nodes = K
     pbudget.max_features = 1.0
-    var f_budget = fit_one(clf, pbudget, FP_SEED, True, BESTFIRST_SAB_NONE)
+    var f_budget = fit_one(clf, pbudget, FP_SEED, True)
     assert_equal(
         count_leaves(f_budget.tree), Int(K),
         "the single-tree host arm honours the budget too",
     )
-    var f_nobudget = fit_one(
-        clf, pbudget, FP_SEED, True, BESTFIRST_SAB_NO_BUDGET
-    )
+    # The budget is what stops the expansion: twice the budget, more leaves.
+    var pmore = pbudget.copy()
+    pmore.max_leaf_nodes = 2 * K
+    var f_more = fit_one(clf, pmore, FP_SEED, True)
     assert_true(
-        count_leaves(f_nobudget.tree) > Int(K),
-        "BESTFIRST_SAB_NO_BUDGET did not grow the tree past the budget."
-        " Then the budget is not what stops the expansion and 'exactly k'"
-        " above is measuring something else",
-    )
-    print(
-        "    budget sabotage:", count_leaves(f_budget.tree), "->",
-        count_leaves(f_nobudget.tree), "leaves",
+        count_leaves(f_more.tree) > Int(K),
+        "twice the budget did not grow the tree past the budget. Then the"
+        " budget is not what stops the expansion and 'exactly k' above is"
+        " measuring something else",
     )
     cells += 2
 
@@ -597,31 +570,12 @@ def run_checks() raises:
     print("    best-first vs cuML cap:", mode_diff, "nodes differ")
     cells += 2
 
-    # SABOTAGE: order the frontier by ARRIVAL instead of by improvement --
-    # cuML's deque wearing sklearn's name. The tree must move. This is the
-    # arm that says the improvement KEY, and not merely the one-node-per-
-    # cycle shape, is what separates the two modes.
-    var f_fifo = fit_one(clf, pbudget, FP_SEED, True, BESTFIRST_SAB_FIFO)
-    var fifo_diff = tree_node_diffs(f_fifo.tree, f_budget.tree)
-    assert_true(
-        fifo_diff > 0,
-        "BESTFIRST_SAB_FIFO did not move the tree -- the improvement key is"
-        " then not ordering the frontier and DEVIATION 467 is inert",
-    )
-    assert_equal(
-        count_leaves(f_fifo.tree), Int(K),
-        "and the FIFO sabotage must still spend the same budget, so the"
-        " difference above is the ORDER and not the size",
-    )
-    print("    FIFO sabotage moved", fifo_diff, "nodes")
-    cells += 2
-
     # =====================================================================
     # 4. THE TIE RULE AND THE KEY, AT THE FRONTIER
     # =====================================================================
     # (a) TWO EQUAL KEYS. Same count, same gain, different node ids: the
-    #     smallest id pops first, and the sabotage reverses it.
-    var qt = frontier_queue(BESTFIRST_SAB_NONE)
+    #     smallest id pops first.
+    var qt = frontier_queue()
     assert_true(
         admit_record(qt, Int32(9), Int32(64), Float32(0.25)), "admit 9"
     )
@@ -638,21 +592,16 @@ def run_checks() raises:
     )
     assert_equal(Int(ord_tie[1]), 7, "then 7")
     assert_equal(Int(ord_tie[2]), 9, "then 9")
-    var qt2 = frontier_queue(BESTFIRST_SAB_TIE_MAX_IDX)
-    _ = admit_record(qt2, Int32(9), Int32(64), Float32(0.25))
-    _ = admit_record(qt2, Int32(4), Int32(64), Float32(0.25))
-    _ = admit_record(qt2, Int32(7), Int32(64), Float32(0.25))
-    var ord_sab = pop_order(qt2)
+    print("    tie order", order_string(ord_tie))
+    # A LATER node with the greater key goes first: 0.25 x 128 / 1024 =
+    # 0.03125 against 0.25 x 64 / 1024 = 0.015625. An order of arrival (the
+    # keys ignored) pops 4.
+    var ql = frontier_queue()
+    _ = admit_record(ql, Int32(4), Int32(64), Float32(0.25))
+    _ = admit_record(ql, Int32(9), Int32(128), Float32(0.25))
+    var ord_later = pop_order(ql)
     assert_equal(
-        Int(ord_sab[0]), 9,
-        "BESTFIRST_SAB_TIE_MAX_IDX must reverse the tie arm. If it cannot,"
-        " the third arm of DEVIATION 468's order is dead code and the"
-        " assertion above is passing for some other reason",
-    )
-    assert_equal(Int(ord_sab[2]), 4, "and 4 must go last under it")
-    print(
-        "    tie order", order_string(ord_tie), "-> sabotaged",
-        order_string(ord_sab),
+        Int(ord_later[0]), 9, "the greater key pops first, whatever its node id"
     )
     cells += 3
 
@@ -674,7 +623,7 @@ def run_checks() raises:
         Float32(0.90) > Float32(0.10),
         "and the SMALL node must win on the raw gain",
     )
-    var qk = frontier_queue(BESTFIRST_SAB_NONE)
+    var qk = frontier_queue()
     _ = admit_record(qk, Int32(2), Int32(800), Float32(0.10))
     _ = admit_record(qk, Int32(3), Int32(16), Float32(0.90))
     var ord_key = pop_order(qk)
@@ -683,23 +632,13 @@ def run_checks() raises:
         "the frontier must pop by sklearn's IMPROVEMENT, which is the gain"
         " scaled by the node's share of the tree's rows",
     )
-    var qk2 = frontier_queue(BESTFIRST_SAB_UNSCALED_KEY)
-    _ = admit_record(qk2, Int32(2), Int32(800), Float32(0.10))
-    _ = admit_record(qk2, Int32(3), Int32(16), Float32(0.90))
-    var ord_key_sab = pop_order(qk2)
-    assert_equal(
-        Int(ord_key_sab[0]), 3,
-        "BESTFIRST_SAB_UNSCALED_KEY must flip it. If dropping the"
-        " count/total factor changes nothing, the factor is not in the key"
-        " and DEVIATION 467 is a comment rather than an implementation",
-    )
-    cells += 4
+    cells += 3
 
     # (c) AN INVALID SPLIT IS NOT ADMITTED. Their `is_leaf` frontier records
     #     have no counterpart here (DEVIATION BLOCK 466), so the rule that
     #     keeps such nodes off the heap has to hold, and its complement has
     #     to fire on the SAME node with a valid split.
-    var qv = frontier_queue(BESTFIRST_SAB_NONE)
+    var qv = frontier_queue()
     var bad_item = NodeWorkItem(
         Int32(5), Int32(1), InstanceRange(Int32(0), Int32(32))
     )
@@ -728,19 +667,12 @@ def run_checks() raises:
     preg.max_leaf_nodes = K
     preg.max_features = 1.0
     preg.split_criterion = Int32(CRITERION_MSE)
-    var f_reg = fit_one(reg, preg, FP_SEED, False, BESTFIRST_SAB_NONE)
+    var f_reg = fit_one(reg, preg, FP_SEED, False)
     assert_equal(
         count_leaves(f_reg.tree), Int(K),
         "the regression best-first arm honours the budget",
     )
-    var f_reg_fifo = fit_one(reg, preg, FP_SEED, False, BESTFIRST_SAB_FIFO)
-    assert_true(
-        tree_node_diffs(f_reg_fifo.tree, f_reg.tree) > 0,
-        "BESTFIRST_SAB_FIFO must move the REGRESSION tree too; the two"
-        " trainers are separate bodies and a sabotage that only reaches"
-        " one of them gates only one of them",
-    )
-    cells += 2
+    cells += 1
 
     print("bestfirst: ", cells, "cells")
     print("bestfirst_check: PASS")

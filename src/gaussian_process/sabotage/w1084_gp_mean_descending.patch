@@ -1,0 +1,50 @@
+diff --git a/gaussian_process/estimator.mojo b/gaussian_process/estimator.mojo
+--- a/gaussian_process/estimator.mojo
++++ b/gaussian_process/estimator.mojo
+@@ -169,9 +169,29 @@
+     NUMERIC_IDENTICAL,
+     ftz,
+     identical_mul,
++    identical_mul_add,  # SABOTAGE w1084-gp-mean-descending
+ )
+
+
++def _mean_descending_kernel(
++    mean: MutPointer[Float32, MutAnyOrigin],
++    kcross: MutPointer[Float32, MutAnyOrigin],
++    dual: MutPointer[Float32, MutAnyOrigin],
++    n_train_in: Int32,
++    n_star_in: Int32,
++):  # SABOTAGE w1084-gp-mean-descending (was the run-time arm GP_SAB_MEAN_DESCENDING): the mean's products added from the last training row up
++    var n_train = Int(n_train_in)
++    var n_star = Int(n_star_in)
++    var t = Int(_gb_idx.x) * GP_ELEM_TPB + Int(_gt_idx.x)
++    if t >= n_star:
++        return
++    var acc = Float32(0.0)
++    for ii in range(n_train):
++        var i = n_train - 1 - ii
++        acc = ftz(identical_mul_add(ftz(kcross.unsafe_load(i * n_star + t)), ftz(dual.unsafe_load(i)), acc))
++    mean.unsafe_store(t, ftz(acc))
++
++
+ #: The only accepted spelling of scikit-learn's `optimizer=None`.
+ comptime GP_OPTIMIZER_NONE = "none"
+
+@@ -1306,8 +1326,14 @@
+         elem_tpb,
+     )
+
+-    identical_gemm_into(
+-        ctx, dmean, dkcross, ddual, dws, n_star, 1, n_train, OP_TN
++    ctx.enqueue_function[_mean_descending_kernel](  # SABOTAGE w1084-gp-mean-descending
++        dmean.unsafe_ptr(),
++        dkcross.unsafe_ptr(),
++        ddual.unsafe_ptr(),
++        Int32(n_train),
++        Int32(n_star),
++        grid_dim=((n_star + GP_ELEM_TPB - 1) // GP_ELEM_TPB, 1, 1),
++        block_dim=(GP_ELEM_TPB, 1, 1),
+     )
+     trace.record_device(ctx, "gp.mean", dmean, n_star)
+     if unnorm:

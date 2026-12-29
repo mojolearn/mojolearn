@@ -1,0 +1,9 @@
+--- a/spectral/impl/preprocessing/detail/spectral_embedding.mojo
++++ b/spectral/impl/preprocessing/detail/spectral_embedding.mojo
+@@ -581,5 +581,6 @@
+     # as scikit-learn's eigensolvers do on a handful of rows.
+     if ncv <= k + 1 and n_samples > k + 1:
+         ncv = n_samples
++    ncv = min(ncv_hi, n_samples)  # SABOTAGE w1084e-ncv-unclamped (was -D MOJOLEARN_SPECTRAL_SABOTAGE_NCV): cuVS 25.08's bound, no n - k clamp
+     var max_iterations = 10 * n_samples
+     if max_restarts > 0:

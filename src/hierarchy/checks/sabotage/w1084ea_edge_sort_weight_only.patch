@@ -1,0 +1,11 @@
+--- a/hierarchy/impl/cluster/detail/dendrogram_device.mojo
++++ b/hierarchy/impl/cluster/detail/dendrogram_device.mojo
+@@ -120,7 +120,7 @@
+         var u = rows[unsafe_offset=i]
+         var v = cols[unsafe_offset=i]
+         var wk = weight_order_key(data[unsafe_offset=i])
+-        keys[unsafe_offset=i] = pack_edge_key(wk, edge_lo(u, v), edge_hi(u, v))
++        keys[unsafe_offset=i] = pack_edge_key(wk, Int32(0), Int32(0)) | UInt64(e - 1 - i)  # SABOTAGE w1084ea-edge-sort-weight-only (was LINK_SAB_SORT_WEIGHT_ONLY): equal weights in reverse discovery order
+
+
+ def _sort_rank_kernel(keys: U64P, rank: I32P, cnt: Int32):

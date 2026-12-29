@@ -87,7 +87,7 @@ def main() raises:
     var tr = IdentityTrace()
     # ---- conv: 5700 col2im, 5701 dW. N2 C3 H7 W6, OC4, k3 s1 p1 (overlapping windows).
     var N = 2; var C = 3; var H = 7; var W = 6; var OC = 4; var K = 3
-    var raw: List[Int] = [N, C, H, W, OC, K, K, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0]
+    var raw: List[Int] = [N, C, H, W, OC, K, K, 1, 1, 1, 1, 1, 1, 0, 0, 1]
     var prm = conv_params(raw)
     var OH = Int(prm[CP_OH]); var OW = Int(prm[CP_OW])
     var x = _fixture(N * C * H * W, 1)
@@ -111,7 +111,7 @@ def main() raises:
            _slice(bd, 0, nx), _slice(bh, 0, nx), tr)
     # 5701 needs k (= N*OH*OW rows) above the contract's leaf so the pinned tree and one serial fold differ
     var N2 = 16; var H2 = 16; var W2 = 16
-    var raw2: List[Int] = [N2, 2, H2, W2, 3, K, K, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0]
+    var raw2: List[Int] = [N2, 2, H2, W2, 3, K, K, 1, 1, 1, 1, 1, 1, 0, 0, 1]
     var prm2 = conv_params(raw2)
     var OH2 = Int(prm2[CP_OH]); var OW2 = Int(prm2[CP_OW])
     var x2 = _fixture(N2 * 2 * H2 * W2, 4)
@@ -235,7 +235,7 @@ def main() raises:
 
     # ---- 5706 max pool ties, 5707 avg pool divisor. NC 6, 7x7, k3 s2 p1.
     var pnc = 6; var ph = 7; var pw = 7
-    var praw: List[Int] = [1, pnc, ph, pw, 3, 3, 2, 2, 1, 1, 1, 1, 0, 0, 1, 0]
+    var praw: List[Int] = [1, pnc, ph, pw, 3, 3, 2, 2, 1, 1, 1, 1, 0, 0, 1]
     var pprm = pool_params(praw)
     var POH = Int(pprm[PP_OH]); var POW = Int(pprm[PP_OW])
     var tx = _fixture(pnc * ph * pw, 12, True)

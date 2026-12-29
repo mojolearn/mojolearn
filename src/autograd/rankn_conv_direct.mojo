@@ -140,9 +140,9 @@ def rankn_conv3d_direct[E: Exec](
         if tape.rows(b) * tape.cols(b) != OC:
             raise Error("conv3d: bias must hold out_channels values")
     var raw: List[Int] = [N, C, H, W, OC, KH, KW, stride_h, stride_w, padding_h, padding_w, dilation_h,
-                          dilation_w, 0, 0, 1 if has_bias else 0, 0]
+                          dilation_w, 0, 0, 1 if has_bias else 0]
     var block = conv_params(raw)
-    var rawd: List[Int] = [N, C, D, 1, OC, KD, 1, stride_d, 1, padding_d, 0, dilation_d, 1, 0, 0, 0, 0]
+    var rawd: List[Int] = [N, C, D, 1, OC, KD, 1, stride_d, 1, padding_d, 0, dilation_d, 1, 0, 0, 0]
     var OD = Int(conv_params(rawd)[CP_OH])
     var depth: List[Int] = [D, KD, stride_d, padding_d, dilation_d, OD]
     var OH = Int(block[CP_OH])
@@ -231,11 +231,11 @@ def conv_transpose3d_direct[E: Exec](
             raise Error("conv_transpose: bias must hold out_channels values")
     # the convolution whose input is this output (C = C_out, OC = C_in), CP_BIAS 0 (_conv_transpose's words)
     var raw: List[Int] = [N, Cout, OH, OW, Cin, KH, KW, stride_h, stride_w, padding_h, padding_w,
-                          dilation_h, dilation_w, 0, 0, 0, 0]
+                          dilation_h, dilation_w, 0, 0, 0]
     var block = conv_params(raw)
     if Int(block[CP_OH]) != H or Int(block[CP_OW]) != W:
         raise Error("conv_transpose: the geometry does not invert (output_padding must be smaller than stride)")
-    var rawd: List[Int] = [N, Cout, OD, 1, Cin, KD, 1, stride_d, 1, padding_d, 0, dilation_d, 1, 0, 0, 0, 0]
+    var rawd: List[Int] = [N, Cout, OD, 1, Cin, KD, 1, stride_d, 1, padding_d, 0, dilation_d, 1, 0, 0, 0]
     if Int(conv_params(rawd)[CP_OH]) != D:
         raise Error("conv_transpose3d: the depth's geometry does not invert (output_padding must be smaller "
                     + "than stride)")
@@ -264,7 +264,7 @@ def conv_transpose3d_direct[E: Exec](
         saved.p3 = tape.reserve(ex, orows * Cout)
         saved.p5 = tape.reserve(ex, fold_partials(orows, Cout, AXIS_ROWS))
         # a 1x1x1 convolution over the output: its words put the upstream in row layout (_conv_transpose's)
-        var braw: List[Int] = [N, Cout, OH, OW, Cout, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0]
+        var braw: List[Int] = [N, Cout, OH, OW, Cout, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0]
         var bdepth: List[Int] = [OD, 1, 1, 0, 1, OD]
         saved.p4 = tape.descriptor(ex, _words(conv_params(braw), bdepth))
     if need_w:

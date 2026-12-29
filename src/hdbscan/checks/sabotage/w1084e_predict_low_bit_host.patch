@@ -1,0 +1,18 @@
+--- a/hdbscan/host/hdbscan_host_oracle.mojo
++++ b/hdbscan/host/hdbscan_host_oracle.mojo
+@@ -284,5 +284,6 @@
+         var prob = Float32(0.0)
+         cluster_probability_row(labels[unsafe_offset=Int(best_ind)], lam, iic, dth, sc, tl, nl, got, prob)
+         out_labels.append(got)
++        prob = bitcast[DType.float32](bitcast[DType.uint32](prob) ^ UInt32(1))  # SABOTAGE w1084e-hdbscan-predict-low-bit-host (was -D MOJOLEARN_HOST_SABOTAGE)
+         out_probs.append(prob)
+     _ = len(idx)  # `ipp` reads it through the loop
+@@ -395,5 +396,8 @@
+             soft_outlier_body(md, hp, rdp, r, ns, op)
+             soft_prob_body(md, hp, rlp, deap, selp, nl, r, ns, pp)
+             soft_combine_body(md, op, dmp, pp, r, ns, outp)
++            for k in range(r * ns, (r + 1) * ns):  # SABOTAGE w1084e-hdbscan-predict-low-bit-host: every membership cell
++                var v = outp.unsafe_load(k)
++                outp.unsafe_store(k, bitcast[DType.float32](bitcast[DType.uint32](v) ^ UInt32(1)))
+
+     if n_rows > 0:

@@ -1,0 +1,20 @@
+diff --git a/cholesky/checks/potrf.mojo b/cholesky/checks/potrf.mojo
+--- a/cholesky/checks/potrf.mojo
++++ b/cholesky/checks/potrf.mojo
+@@ -356,6 +356,7 @@
+ # Tried: blocked right-looking Cholesky (x_decomp/fast_chol.mojo, 3 n / 32 launches); cholesky synthetic 259.4 -> 330.7 ms, relative_residual 1.66e-7 -> 1.98e-6.
+ # Restore: git apply experiments/removed/MOJOLEARN_CHOL_FAST_BLOCKED.patch; record in docs/TOMBSTONES.md.
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from std.math import sqrt  # SABOTAGE chol-std-sqrt (was the run-time arm CHOL_SAB_STD_SQRT)
+ from std.sys.compile import is_defined
+ from checks.numerics import (
+     GLOBAL_NUMERIC_MODE,
+@@ -834,7 +835,7 @@
+                 info.unsafe_store(0, Int32(jc + 1))
+                 flag[unsafe_offset=0] = Int32(1)
+             else:
+-                a.unsafe_store(jc * n + jc, ftz(identical_sqrt(s)))
++                a.unsafe_store(jc * n + jc, ftz(sqrt(s)))  # SABOTAGE chol-std-sqrt
+         barrier()
+         if flag[unsafe_offset=0] != Int32(0):
+             return

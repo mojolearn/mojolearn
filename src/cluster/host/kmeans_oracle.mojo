@@ -123,22 +123,11 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            both L2 metrics, rooted for cosine alone,
                            DEVIATION 2716).
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` makes every quantized
-centroid-sum cell carry ONE EXTRA UNIT (`q + 1` in `host_accumulate`), so
-every finalized centroid moves by `1 / sum_scale` per coordinate on every
-iteration and the `centers` hash of every fixture moves; a chain walked in
-another order would not reliably move an argmin or an Int32 sum, which is
-why this family's arm is a unit and not an order. Read back by
-`core_host_sabotage`.
-
-That arm is in `host_accumulate`, which ONLY THE FIT walks. It therefore
-says nothing about a SAVED model's `predict` and `transform`, which is what
-`verification/records/classical_host/` records and what a CPU-only install actually
-runs. The arms for that side are `KMEANS_PREDICT_HOST_SABOTAGE` (one bit into
-every predicted label AND one unit into every transform cell) and
-`KMEANS_TRANSFORM_HOST_SABOTAGE` (the transform half alone, which the family
-define also selects); see their comments for why the label arm has a define
-of its own.
+THE FAULT ARMS are patches under cluster/checks/sabotage/: one extra unit in
+every quantized centroid sum (w1084e_kmeans_accumulate_host.patch, the fit;
+a chain walked in another order would not reliably move an argmin or an Int32
+sum), one unit in every transform cell (w1084e_kmeans_transform_host.patch)
+and a predicted label moved (post090_kmeans_prediction_cpu.patch).
 
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
@@ -153,7 +142,6 @@ from std.math import fma
 from std.math import ceil
 from std.memory import bitcast, stack_allocation
 from std.os import getenv
-from std.sys.compile import is_defined
 
 from checks.fixed_point import choose_scale
 from checks.kernel_matrix import (
@@ -190,48 +178,6 @@ from cluster.impl.sum_scale_plan import (
     weighted_sum_scale_term,
 )
 
-
-#: The gate's negative control (see THE NEGATIVE CONTROL above).
-comptime KMEANS_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-#: THE SAVED-MODEL NEGATIVE CONTROL (lane/classical-host-recordings,
-#: 2026-09-16). `KMEANS_ORACLE_HOST_SABOTAGE` above sits in `host_accumulate`,
-#: which only the FIT walks, so it cannot move a saved model's `predict` or
-#: `transform` by one bit. That was measured, not assumed: the k-means
-#: recording's `check --expect-mismatch --every-fixture` built with
-#: `-D MOJOLEARN_HOST_SABOTAGE=1` read `SABOTAGE NOT CAUGHT ON FIXTURES` with
-#: ALL 54 of them in `unmoved`, which is a gate that could not fail dressed as
-#: a gate that passed.
-#:
-#: THERE ARE TWO ARMS HERE AND THEY ARE NOT THE SAME DEFINE, FOR A REASON THAT
-#: WAS ALSO MEASURED. The old `tools/identity_break.py`'s (838ad63a2e) `_km_probe` asserts, before
-#: it hashes anything, that `predict` over the TRAINING rows is `labels_` bit
-#: for bit. An arm that moves `predict` therefore makes that assertion raise,
-#: and the lane's infer and model cells read REFUSED rather than DIVERGENT.
-#: A first version of this control ORed the family define into the label arm
-#: and turned lane/kmeans-save's clean `DIVERGENT=18` into
-#: `ONE-COLUMN ... REFUSED=12`, which is precisely the reading that lane was
-#: honest about not being a control at all.
-#:
-#:  * `MOJOLEARN_KMEANS_PREDICT_SABOTAGE` moves BOTH: one bit into every
-#:    label and one unit into every transform cell. It is the strongest arm
-#:    and it is what a saved-model gate should be run against.
-#:  * the FAMILY define, `MOJOLEARN_HOST_SABOTAGE`, moves the TRANSFORM half
-#:    only. That is enough for every recorded cell to move, because the cell
-#:    hashes the (predict, transform) pair, and it leaves `predict` equal to
-#:    `labels_` so the identity harness's own assertion still holds and its
-#:    cells read DIVERGENT rather than REFUSED.
-#:
-#: One unit, not an order, in both: an argmin walked in another order need not
-#: move, which is why this family's arms are units
-#: (`dbscan/labeled_reference_host_predict.mojo` uses the same shape for the
-#: transductive predicts).
-comptime KMEANS_PREDICT_HOST_SABOTAGE = is_defined[
-    "MOJOLEARN_KMEANS_PREDICT_SABOTAGE"
-]()
-comptime KMEANS_TRANSFORM_HOST_SABOTAGE = (
-    is_defined["MOJOLEARN_HOST_SABOTAGE"]() or KMEANS_PREDICT_HOST_SABOTAGE
-)
 
 #: The three fold widths, read as the kernels read them. Each is a
 #: classified float fold (`lib_block_bounds_a_float_fold`), so under
@@ -1074,10 +1020,6 @@ def host_accumulate(
             var w = weights[row]
             for f in range(d):
                 var q = Int32(x.unsafe_load(row * d + f) * w * sum_scale)
-                comptime if KMEANS_ORACLE_HOST_SABOTAGE:
-                    # THE SABOTAGE ARM: one extra unit per cell. Wrong on
-                    # purpose; see KMEANS_ORACLE_HOST_SABOTAGE.
-                    q = q + Int32(1)
                 base[unsafe_offset=label * d + f] = base[unsafe_offset=label * d + f] + q
             var qw = Int32(w * weight_scale)
             base[unsafe_offset=cd + label] = base[unsafe_offset=cd + label] + qw
@@ -1707,11 +1649,6 @@ def host_kmeans_predict(
     one cuVS assignment pass."""
     var min_dist = List[Float32]()
     host_kmeans_assign(x, n, d, centroids, k, metric, String("kmeans_predict"), labels, min_dist)
-    comptime if KMEANS_PREDICT_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: one bit into every label. Wrong on purpose; see
-        # KMEANS_PREDICT_HOST_SABOTAGE.
-        for row in range(n):
-            labels[row] = labels[row] ^ UInt32(1)
 
 
 def host_kmeans_transform(
@@ -1751,10 +1688,6 @@ def host_kmeans_transform(
             # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
             # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
             # That timing was the fit's assignment. The transform takes the differences for its accuracy (`centre_distance`).
-            comptime if KMEANS_TRANSFORM_HOST_SABOTAGE:
-                # THE SABOTAGE ARM: one unit into every cell. Wrong on
-                # purpose; see KMEANS_TRANSFORM_HOST_SABOTAGE.
-                dist = dist + Float32(1.0)
             op.unsafe_store(row * k + col, dist)
 
     host_cells(_row, n, 3 * k * d)

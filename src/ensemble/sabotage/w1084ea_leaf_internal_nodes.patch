@@ -1,0 +1,9 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2101,5 +2101,5 @@
+             ] = Scalar[O.DataT](0)
+             z += Int(block_dim.x)
+     # `:227`
+-    if not node.IsLeaf():
++    if not node.IsLeaf() and node_id < 0:  # SABOTAGE w1084ea-leaf-internal-nodes: internal nodes get a leaf vector
+         return

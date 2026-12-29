@@ -1,0 +1,11 @@
+--- a/hdbscan/impl/detail/tree_device.mojo
++++ b/hdbscan/impl/detail/tree_device.mojo
+@@ -436,7 +436,7 @@
+     var distance = delta[unsafe_offset=i]
+     var lv = FLOAT32_MAX
+     if distance > Float32(0.0):
+-        lv = identical_div(Float32(1.0), distance)
++        lv = bitcast[DType.float32](bitcast[DType.uint32](identical_div(Float32(1.0), distance)) + UInt32(1))  # SABOTAGE w1084ea-lambda-one-ulp (was HDB_SAB_LAMBDA_STD_DIV): 1 / distance one ulp high
+     lam[unsafe_offset=i] = lv
+
+

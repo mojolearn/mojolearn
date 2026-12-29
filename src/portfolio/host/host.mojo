@@ -11,7 +11,6 @@ with its own scratch (one portfolio's words, reused across its chunk). The task 
 portfolio, never what it computes.
 """
 from std.math import ceildiv
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -24,10 +23,6 @@ from portfolio.words import (
     RW_N, RW_BATCH, RW_MAX_ITER, pf_words32, pf_floats32,
     CW_N, CW_BATCH, CW_T, CW_K, CW_HAS_TARGET, CW_MAX_ITER, CF_EPS_ABS, CF_EPS_REL,
 )
-
-#: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
-#: family's fault arms are the patches of portfolio/sabotage/).
-comptime PORTFOLIO_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 @always_inline

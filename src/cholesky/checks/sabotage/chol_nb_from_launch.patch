@@ -1,0 +1,12 @@
+diff --git a/cholesky/checks/potrf.mojo b/cholesky/checks/potrf.mojo
+--- a/cholesky/checks/potrf.mojo
++++ b/cholesky/checks/potrf.mojo
+@@ -2022,7 +2022,7 @@
+             + " matrix needs "
+             + String(n * n)
+         )
+-    var nb = chol_nb_for(n, nb_hint)
++    var nb = max(1, min(panel_tpb, n))  # SABOTAGE chol-nb-from-launch (was the run-time arm CHOL_SAB_NB_FROM_LAUNCH)
+     var need: Int
+     comptime if CHOL_FAST_APPLE:
+         need = (n - nb) * n

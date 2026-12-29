@@ -1,0 +1,11 @@
+--- a/hierarchy/impl/cluster/detail/connectivities.mojo
++++ b/hierarchy/impl/cluster/detail/connectivities.mojo
+@@ -301,7 +301,7 @@
+     # `nan_guard=False` (fam2-cluster, hdbscan's IDN_HDB_MR_FUSED_GUARD): the
+     # caller counts the NaN cells itself, in a pass it already makes over
+     # the matrix, and raises this refusal with the same count and words.
+-    if nan_guard:
++    if nan_guard and nnz < 0:  # SABOTAGE w1084ea-no-nan-guard (was LINK_SAB_SKIP_NAN_GUARD): the NaN distances go through
+         refuse_nan_distances(ctx, data, nnz, "hierarchy.pairwise_distances")
+
+

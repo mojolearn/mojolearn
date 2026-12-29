@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2459,7 +2459,7 @@
+         else:
+             label = dataset.labels[unsafe_offset = Int(row)]
+             stat_idx = row
+-        var start = lower_bound_aspace(quantiles_for_split, n_bins, data)
++        var start = Int32(0) * lower_bound_aspace(quantiles_for_split, n_bins, data)  # SABOTAGE w1084ea-hist-search-bin-zero: every row in bin 0
+         objective.IncrementHistogram(
+             histogram, n_bins, start, label, dataset, stat_idx
+         )

@@ -55,14 +55,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.expand_distances import expand_distances_kernel
 from gemm.gemm import fast_gram_output_rows, gemm_nt
 from core.row_norms import NORM_TPB, row_norm_kernel
-from hierarchy.checks.edge_order import (
-    LINK_SAB_NONE,
-    LINK_SAB_ROTATE_CONTRACTION,
-    LINK_SAB_SKIP_NAN_GUARD,
-    LINK_SAB_STD_SQRT,
-)
 from hierarchy.checks.nan_guard import refuse_nan_distances
-from hierarchy.checks.sabotage_tile import sabotage_distance_tile_kernel
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
 from hierarchy.impl.cluster.detail.multi_gpu import hierarchy_device_count, hierarchy_device_plan, pairwise_rows
@@ -145,7 +138,6 @@ def pairwise_distances(
     mut data: DeviceBuffer[DType.float32],
     mut norms: DeviceBuffer[DType.float32],
     tile_tpb: Int = PINNED_TILE_TPB,
-    sabotage: Int32 = LINK_SAB_NONE,
     fill_indices: Bool = True,
     nan_guard: Bool = True,
 ) raises:
@@ -162,7 +154,6 @@ def pairwise_distances(
         data,
         norms,
         tile_tpb,
-        sabotage,
         fill_indices,
         nan_guard,
     )
@@ -180,7 +171,6 @@ def pairwise_distances(
     mut data: DeviceBuffer[DType.float32],
     mut norms: DeviceBuffer[DType.float32],
     tile_tpb: Int = PINNED_TILE_TPB,
-    sabotage: Int32 = LINK_SAB_NONE,
     fill_indices: Bool = True,
     nan_guard: Bool = True,
 ) raises:
@@ -209,7 +199,7 @@ def pairwise_distances(
             + " is refused; only the Euclidean distance (1, 'euclidean' or"
             " 'l2') and its square (0) are implemented"
         )
-    var devices = hierarchy_device_count(dplan, m, sabotage)
+    var devices = hierarchy_device_count(dplan, m)
     var nnz = m * m
 
     # `:147-148`
@@ -254,64 +244,45 @@ def pairwise_distances(
     # the same memory (what `make_device_matrix_view(X, m, n)` twice is).
     var x_view = x.create_sub_buffer[DType.float32](0, m * n)
     var norms_view = norms.create_sub_buffer[DType.float32](0, m)
-    if sabotage == LINK_SAB_ROTATE_CONTRACTION or sabotage == LINK_SAB_STD_SQRT:
-        # THE CHECK'S TILE ARMS ONLY: `hierarchy/checks/sabotage_tile.mojo`.
-        # The other arms (tie-break, sort, NaN guard) leave the distance
-        # step on its production path in both modes.
-        ctx.enqueue_function[sabotage_distance_tile_kernel](
-            data.unsafe_ptr(),
-            x.unsafe_ptr(),
-            x_view.unsafe_ptr(),
-            norms.unsafe_ptr(),
-            norms_view.unsafe_ptr(),
-            Int32(m),
-            Int32(m),
-            Int32(n),
-            is_sqrt,
-            sabotage,
-            grid_dim=((cells + tile_tpb - 1) // tile_tpb, 1, 1),
-            block_dim=(tile_tpb, 1, 1),
-        )
-    else:
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-            if devices > 1:
-                pairwise_rows(ctx, x, norms, data, m, n, is_sqrt, tile_tpb, devices, dplan)
-            else:
-                # Tried 2026-10-08 (MOJOLEARN_GRAPH_DIRECT_DISTANCE, run ge123e6f9): (x-y)^2 distances for HDBSCAN's mutual-reachability
-                # MST and the linkage tile; NV/AMD hdbscan istella 1.76x/1.70x, taxi 1.14x/1.16x SLOWER -> deleted. Recoverable at
-                # main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-                ctx.enqueue_function[pinned_distance_tile_direct_kernel[False]](
-                    data.unsafe_ptr(),
-                    x.unsafe_ptr(),
-                    x_view.unsafe_ptr(),
-                    norms.unsafe_ptr(),
-                    norms_view.unsafe_ptr(),
-                    Int32(m),
-                    Int32(m),
-                    Int32(n),
-                    is_sqrt,
-                    grid_dim=((cells + tile_tpb - 1) // tile_tpb, 1, 1),
-                    block_dim=(tile_tpb, 1, 1),
-                )
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        if devices > 1:
+            pairwise_rows(ctx, x, norms, data, m, n, is_sqrt, tile_tpb, devices, dplan)
         else:
-            # fast-kernels (2026-12-07): several devices in `fast` shard the
-            # product `x . x^T` by whole output-row blocks, each owner running
-            # the same one-device `gemm_nt` (core/gemm.mojo
-            # `fast_gram_output_rows`); the expansion below runs on the root
-            # over the gathered rows as on one device. `devices` was read once
-            # above; one Int compare per call, outside every kernel loop.
-            if not (devices > 1 and fast_gram_output_rows(dplan, ctx, data, x, m, n)):
-                gemm_nt(ctx, data, x, x_view, m, m, n)
-            ctx.enqueue_function[expand_distances_kernel](
+            # Tried 2026-10-08 (MOJOLEARN_GRAPH_DIRECT_DISTANCE, run ge123e6f9): (x-y)^2 distances for HDBSCAN's mutual-reachability
+            # MST and the linkage tile; NV/AMD hdbscan istella 1.76x/1.70x, taxi 1.14x/1.16x SLOWER -> deleted. Recoverable at
+            # main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
+            ctx.enqueue_function[pinned_distance_tile_direct_kernel[False]](
                 data.unsafe_ptr(),
+                x.unsafe_ptr(),
+                x_view.unsafe_ptr(),
                 norms.unsafe_ptr(),
                 norms_view.unsafe_ptr(),
                 Int32(m),
                 Int32(m),
+                Int32(n),
                 is_sqrt,
-                grid_dim=((cells + CONN_TPB - 1) // CONN_TPB, 1, 1),
-                block_dim=(CONN_TPB, 1, 1),
+                grid_dim=((cells + tile_tpb - 1) // tile_tpb, 1, 1),
+                block_dim=(tile_tpb, 1, 1),
             )
+    else:
+        # fast-kernels (2026-12-07): several devices in `fast` shard the
+        # product `x . x^T` by whole output-row blocks, each owner running
+        # the same one-device `gemm_nt` (core/gemm.mojo
+        # `fast_gram_output_rows`); the expansion below runs on the root
+        # over the gathered rows as on one device. `devices` was read once
+        # above; one Int compare per call, outside every kernel loop.
+        if not (devices > 1 and fast_gram_output_rows(dplan, ctx, data, x, m, n)):
+            gemm_nt(ctx, data, x, x_view, m, m, n)
+        ctx.enqueue_function[expand_distances_kernel](
+            data.unsafe_ptr(),
+            norms.unsafe_ptr(),
+            norms_view.unsafe_ptr(),
+            Int32(m),
+            Int32(m),
+            is_sqrt,
+            grid_dim=((cells + CONN_TPB - 1) // CONN_TPB, 1, 1),
+            block_dim=(CONN_TPB, 1, 1),
+        )
 
     # `:162-175` self-loops get max distance (one thread per row)
     ctx.enqueue_function[self_loop_max_kernel](
@@ -326,12 +297,11 @@ def pairwise_distances(
     _ = norms_view^
     # NOT THEIRS. DEVIATION 623 (IDENTITY_PATHS row 39): a NaN distance is
     # refused by name here, before any stage is recorded or any gate reads
-    # the matrix. `LINK_SAB_SKIP_NAN_GUARD` is the check's arm that lets the
-    # NaN through to show what the guard prevents.
+    # the matrix.
     # `nan_guard=False` (fam2-cluster, hdbscan's IDN_HDB_MR_FUSED_GUARD): the
     # caller counts the NaN cells itself, in a pass it already makes over
     # the matrix, and raises this refusal with the same count and words.
-    if sabotage != LINK_SAB_SKIP_NAN_GUARD and nan_guard:
+    if nan_guard:
         refuse_nan_distances(ctx, data, nnz, "hierarchy.pairwise_distances")
 
 
@@ -348,7 +318,6 @@ def get_distance_graph(
     mut data: DeviceBuffer[DType.float32],
     mut norms: DeviceBuffer[DType.float32],
     tile_tpb: Int = PINNED_TILE_TPB,
-    sabotage: Int32 = LINK_SAB_NONE,
     fill_indices: Bool = True,
 ) raises:
     """`connectivities.cuh:222-239`. `indptr` must hold `m + 1`, `indices`
@@ -366,6 +335,6 @@ def get_distance_graph(
             "hierarchy.get_distance_graph: unknown Linkage " + String(dist_type)
         )
     pairwise_distances(
-        ctx, x, m, n, metric, indptr, indices, data, norms, tile_tpb, sabotage,
+        ctx, x, m, n, metric, indptr, indices, data, norms, tile_tpb,
         fill_indices,
     )

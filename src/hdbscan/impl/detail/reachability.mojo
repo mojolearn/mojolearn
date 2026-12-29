@@ -107,10 +107,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.fold_x_device import fold_x_fill  # lane w997: given distances at a host address or in a slot of the device
 from core.identity_trace import IdentityTrace
-from hdbscan.checks.hdbscan_sabotage import (
-    HDB_SAB_CORE_KTH_PLUS_ONE,
-    HDB_SAB_NONE,
-)
 from hdbscan.checks.mutual_reachability_dense import refuse_nonfinite_device
 from hierarchy.impl.cluster.detail.connectivities import (
     DISTANCE_L2_SQRT_EXPANDED,
@@ -132,7 +128,6 @@ def core_distances_kernel(
     min_samples_in: Int32,
     n_neighbors_in: Int32,
     n_in: Int32,
-    sabotage: Int32,
 ):
     """`reachability.cuh:60-62`, the `thrust::transform` body:
 
@@ -146,8 +141,6 @@ def core_distances_kernel(
         return
     var n_neighbors = Int(n_neighbors_in)
     var slot = Int(min_samples_in) - 1
-    if sabotage == HDB_SAB_CORE_KTH_PLUS_ONE:
-        slot = Int(min_samples_in)
     out_core.unsafe_store(row, knn_dists.unsafe_load(row * n_neighbors + slot))
 
 
@@ -159,7 +152,6 @@ def core_distances(
     n: Int,
     mut out: DeviceBuffer[DType.float32],
     core_tpb: Int = CORE_TPB,
-    sabotage: Int32 = HDB_SAB_NONE,
 ) raises:
     """`reachability.cuh:49-63`. `knn_dists` is `n x n_neighbors`, SORTED
     ascending by `(distance, index)`; `out` is `n`."""
@@ -183,7 +175,6 @@ def core_distances(
         Int32(min_samples),
         Int32(n_neighbors),
         Int32(n),
-        sabotage,
         grid_dim=(blocks, 1, 1),
         block_dim=(core_tpb, 1, 1),
     )
@@ -251,7 +242,6 @@ def compute_core_dists(
     mut knn_dists: DeviceBuffer[DType.float32],
     mut knn_inds: DeviceBuffer[DType.int32],
     core_tpb: Int = CORE_TPB,
-    sabotage: Int32 = HDB_SAB_NONE,
     n_neighbors: Int = 0,
     given_dists: Int = 0,
 ) raises:
@@ -300,14 +290,13 @@ def compute_core_dists(
     # `:121` Slice core distances (distances to kth nearest neighbor)
     core_distances(
         ctx, knn_dists, min_samples, nn_w, m, core_dists,
-        core_tpb, sabotage,
+        core_tpb,
     )
     # NOT THEIRS. DEVIATION 1607: the core distances come off a different
     # code path (`neighbors/`) from the dense matrix, so `hierarchy`'s
     # DEVIATION 623 guard does not cover them.
     refuse_nonfinite_device(
         ctx, core_dists, m, "hdbscan.compute_core_dists", "core distances",
-        sabotage,
     )
 
 

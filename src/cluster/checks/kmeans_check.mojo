@@ -1920,8 +1920,9 @@ def check_blocked_accumulate() raises:
     kernels. Bit-identical Int32 totals, every cell, on the hashed, scattered,
     skewed fixture, at a shape that spans FOUR row blocks with a ragged last
     one and an odd feature count (so no read-width ladder can be what makes
-    it pass); a run-twice assertion; and the shipped sabotage arm (the first
-    row of every block dropped), which MUST move the totals.
+    it pass); and a run-twice assertion. Its fault arm (the first row of
+    every block dropped) is
+    cluster/checks/sabotage/w1084e_kmeans_block_acc_gpu.patch.
     """
     var ctx = DeviceContext()
     var n = 3 * BLOCK_ACC_ROWS + 37
@@ -1948,7 +1949,6 @@ def check_blocked_accumulate() raises:
     var h_blk_s = ctx.enqueue_create_host_buffer[DType.int32](cd)
     var h_blk_w = ctx.enqueue_create_host_buffer[DType.int32](k)
     var h_again_s = ctx.enqueue_create_host_buffer[DType.int32](cd)
-    var h_sab_s = ctx.enqueue_create_host_buffer[DType.int32](cd)
     ctx.synchronize()
     for i in range(n):
         hl.unsafe_ptr().unsafe_store(i, UInt32(_acc_label(i)))
@@ -2027,27 +2027,11 @@ def check_blocked_accumulate() raises:
                 "two identical row-block runs disagree at cell " + String(i)
             )
 
-    # --- sabotage: the shipped define's arm, first row of each block dropped
-    _zero_and_wait(ctx, sums, cd)
-    launch_accumulate_centroid_sums_blocked[True](
-        ctx, sums, table, x, labels, weights, n, d, k, ACC_SCALE
-    )
-    download_host_into[DType.int32](ctx, sums, h_sab_s)
-    ctx.synchronize()
-    var moved = 0
-    for i in range(cd):
-        if h_sab_s.unsafe_ptr().unsafe_load(i) != h_blk_s.unsafe_ptr().unsafe_load(i):
-            moved += 1
-    if moved == 0:
-        raise Error(
-            "SABOTAGE FAILED TO REGISTER: dropping the first row of every"
-            " block moved no total"
-        )
     print(
         "check_blocked_accumulate OK: " + String(cd) + " sum cells + "
         + String(k) + " weight cells bit-identical direct vs row-block at "
         + String(n) + " x " + String(d) + " (4 blocks, ragged tail), run-twice"
-        " bitwise equal, sabotage moved " + String(moved) + " cells"
+        " bitwise equal"
     )
     _ = x^
     _ = labels^

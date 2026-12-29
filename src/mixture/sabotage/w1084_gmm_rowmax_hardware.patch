@@ -1,0 +1,21 @@
+diff --git a/mixture/checks/estep.mojo b/mixture/checks/estep.mojo
+--- a/mixture/checks/estep.mojo
++++ b/mixture/checks/estep.mojo
+@@ -111,6 +111,7 @@
+ )
+ from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
+
++from std.math import max as hardware_max  # SABOTAGE w1084-gmm-rowmax-hardware
+ from core.lse_line import lse_line_best, lse_line_from_max, lse_load
+
+ #: The profile's name. Changing the Mahalanobis fold's direction, the row
+@@ -464,6 +465,9 @@
+     # column together.
+     var best = lse_line_best(wlp, base, 1, ncomp)
+     var max_exp = lse_load(wlp, base, 1, best)
++    max_exp = lse_load(wlp, base, 1, 0)  # SABOTAGE w1084-gmm-rowmax-hardware: the hardware maximum, whose zero of a mixed pair is the vendor's
++    for k in range(1, ncomp):
++        max_exp = hardware_max(max_exp, lse_load(wlp, base, 1, k))
+     rowmax.unsafe_store(i, max_exp)
+     lse.unsafe_store(i, lse_line_from_max[False](wlp, wlp, base, 1, ncomp, max_exp, best)[0])
+

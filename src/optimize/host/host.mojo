@@ -12,7 +12,6 @@ with its own scratch (one problem's words, reused across its chunk). The task co
 problem, never what it computes.
 """
 from std.math import ceildiv
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -46,10 +45,6 @@ from optimize.words import (
     SF_PRIMAL,
     MW_EACH, MW_N, MW_M, MW_BATCH, MW_MAXITER, MW_MAXCOR,
 )
-
-#: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
-#: family's fault arms are the patches of optimize/sabotage/).
-comptime OPTIMIZE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 @always_inline

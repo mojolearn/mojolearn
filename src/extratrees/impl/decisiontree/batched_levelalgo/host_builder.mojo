@@ -41,7 +41,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     partition_samples,
 )
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
-    BESTFIRST_SAB_NONE,
     NodeQueue,
     n_sampled_cols_for,
     rescue_columns,
@@ -413,7 +412,6 @@ def train_classification_bestfirst(
     seed: UInt64,
     n_classes: Int32,
     rescue: Bool = True,
-    bf_sabotage: Int32 = BESTFIRST_SAB_NONE,
 ) raises -> TreeMetaDataNode[DType.float32]:
     """One ExtraTree grown BEST-FIRST. `BestFirstTreeBuilder::build`,
     `_tree.pyx:392-508`.
@@ -465,7 +463,6 @@ def train_classification_bestfirst(
     var queue = NodeQueue[DType.float32](
         params, dataset.n_sampled_rows, n_classes, tree_id
     )
-    queue.bf_sabotage = bf_sabotage
 
     # `_tree.pyx:437-441`: the root is searched and admitted before the loop.
     var roots = queue.bestfirst_seed()
@@ -507,7 +504,6 @@ def train_regression_bestfirst(
     tree_id: Int32,
     seed: UInt64,
     rescue: Bool = True,
-    bf_sabotage: Int32 = BESTFIRST_SAB_NONE,
 ) raises -> TreeMetaDataNode[DType.float32]:
     """`train_classification_bestfirst` for MSE. Same loop, same order, same
     reason the partition sits between the expansion and the children."""
@@ -525,7 +521,6 @@ def train_regression_bestfirst(
     var queue = NodeQueue[DType.float32](
         params, dataset.n_sampled_rows, 1, tree_id
     )
-    queue.bf_sabotage = bf_sabotage
 
     var roots = queue.bestfirst_seed()
     for i in range(len(roots)):

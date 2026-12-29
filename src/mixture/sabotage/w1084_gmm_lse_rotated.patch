@@ -1,0 +1,26 @@
+diff --git a/mixture/checks/estep.mojo b/mixture/checks/estep.mojo
+--- a/mixture/checks/estep.mojo
++++ b/mixture/checks/estep.mojo
+@@ -111,7 +111,7 @@
+ )
+ from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
+
+-from core.lse_line import lse_line_best, lse_line_from_max, lse_load
++from core.lse_line import lse_finish_rest, lse_line_best, lse_line_from_max, lse_load  # SABOTAGE w1084-gmm-lse-rotated
+
+ #: The profile's name. Changing the Mahalanobis fold's direction, the row
+ #: max's rule, the logsumexp's order, the mean-log-likelihood fold, the
+@@ -466,6 +466,13 @@
+     var max_exp = lse_load(wlp, base, 1, best)
+     rowmax.unsafe_store(i, max_exp)
+     lse.unsafe_store(i, lse_line_from_max[False](wlp, wlp, base, 1, ncomp, max_exp, best)[0])
++    if max_exp - max_exp == Float32(0.0) and Int(block_idx.x) > 0:  # SABOTAGE w1084-gmm-lse-rotated: every block but the first walks from component block_idx % K
++        var rest = Float32(0.0)
++        for t in range(ncomp):
++            var k = (Int(block_idx.x) + t) % ncomp
++            if k != best:
++                rest = ftz(rest + ftz(identical_exp(ftz(lse_load(wlp, base, 1, k) - max_exp))))
++        lse.unsafe_store(i, lse_finish_rest(max_exp, rest, best))
+
+
+ def log_resp_kernel(

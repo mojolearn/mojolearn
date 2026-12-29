@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -1677,7 +1677,7 @@
+     var r = 0
+     for j in range(q):
+         var mj = _nys_abs_bits(a.unsafe_load(j * q + j))
+-        if mj > mc or (mj == mc and j < c):
++        if mj < mc or (mj == mc and j < c):  # SABOTAGE w1084-km-eigen-order-ascending: the smallest singular value first
+             r += 1
+     rank.unsafe_store(c, Int32(r))
+     var sv = mc

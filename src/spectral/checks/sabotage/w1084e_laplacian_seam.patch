@@ -1,0 +1,15 @@
+--- a/spectral/impl/sparse/matrix/detail/diagonal.mojo
++++ b/spectral/impl/sparse/matrix/detail/diagonal.mojo
+@@ -18,5 +18,5 @@
+
+ from checks.numerics import ftz
+-from spectral.lap_cells import lap_scale_recip
++from spectral.lap_cells import lap_inv, lap_scale_recip  # SABOTAGE w1084e-laplacian-seam (was -D MOJOLEARN_SPECTRAL_SABOTAGE_LAPLACIAN_SEAM)
+
+
+@@ -60,4 +60,4 @@
+     var dc = diag.unsafe_load(c)
+     # lane w530-t7: the one body (spectral/lap_cells.mojo), shared with the host column
+-    vals.unsafe_store(idx, lap_scale_recip[DType.float32](vals.unsafe_load(idx), dr, dc))
++    vals.unsafe_store(idx, ftz(lap_inv[DType.float32](dr) * ftz(vals.unsafe_load(idx) * lap_inv[DType.float32](dc))))  # SABOTAGE w1084e-laplacian-seam: the product's parenthesis moved
+

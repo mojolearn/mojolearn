@@ -62,7 +62,6 @@ opening either implementation.
 from std.builtin.sort import sort
 from std.math import exp, fma, inf, isnan, tanh
 from std.memory import bitcast, stack_allocation
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 
@@ -106,21 +105,6 @@ from svm.impl.svm_parameter import (
     svm_is_svr,
 )
 
-
-#: THE NEGATIVE CONTROL OF THE CPU IDENTITY GATE (the CPU training lane,
-#: 2026-09-13, brief section 3.4). `-D MOJOLEARN_HOST_SABOTAGE=1` makes the
-#: Float32 `_dot` walk every GEMM leaf DESCENDING instead of ascending (the
-#: same fold gemm_oracle's own arm moves; this file spells the leaf loop
-#: itself because it is dtype-generic), so the svm host binding built with
-#: it solves a different problem and the svc lane must read DIVERGENT
-#: against the GPU columns. Passed by the host build scripts only; a host
-#: binding that carries it says so through `<prefix>_sabotage()` and is
-#: refused outside the gate (`bindings/mojolearn/_backend.py::load_host_module`).
-#: Since lane/inference-svm (2026-09-15) the same define also adds half a
-#: unit to the fitted intercept (`smo_oracle_fit`) and to every decision
-#: value (`smo_oracle_decision`): the leaf order cannot move an integer-grid
-#: fixture such as `ties`, and a saved model's file and predictions must.
-comptime SMO_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 comptime ORACLE_WS_SIZE = 1024
 comptime ORACLE_MAX_INNER = 10000
@@ -300,21 +284,10 @@ def _dot[dt: DType](
         var partials = stack_allocation[SMO_ORACLE_MAX_LEAVES, Float32]()
         for t in range(pcount):
             var acc = Scalar[dt](0)
-            comptime if SMO_ORACLE_HOST_SABOTAGE:
-                # THE SABOTAGE ARM: the same leaf, walked DESCENDING. Wrong
-                # on purpose; see SMO_ORACLE_HOST_SABOTAGE.
-                var lo = leaf_begin(t, leaf)
-                var hi = leaf_end(t, leaf, k)
-                for q in range(hi - lo):
-                    var c = hi - 1 - q
-                    acc = _flush[dt](
-                        _mad[dt](_flush[dt](xa[ia * k + c]), _flush[dt](xb[ib * k + c]), acc)
-                    )
-            else:
-                for c in range(leaf_begin(t, leaf), leaf_end(t, leaf, k)):
-                    acc = _flush[dt](
-                        _mad[dt](_flush[dt](xa[ia * k + c]), _flush[dt](xb[ib * k + c]), acc)
-                    )
+            for c in range(leaf_begin(t, leaf), leaf_end(t, leaf, k)):
+                acc = _flush[dt](
+                    _mad[dt](_flush[dt](xa[ia * k + c]), _flush[dt](xb[ib * k + c]), acc)
+                )
             partials[unsafe_offset=t] = rebind[Float32](_flush[dt](acc))
         return rebind[Scalar[dt]](_fold_tree_inplace(partials, pcount))
     else:
@@ -362,12 +335,6 @@ def _kernel_cell[
             )
             for _ in range(kp.degree):
                 acc = _flush[dt](_mul[dt](acc, t))
-        comptime if SMO_ORACLE_HOST_SABOTAGE:
-            # THE POLYNOMIAL SABOTAGE ARM: half a unit added to every kernel
-            # cell. Wrong on purpose; the leaf-order arm in _dot cannot move
-            # an integer-grid fixture, whose dot products are exact in
-            # either order.
-            acc = _flush[dt](acc + Scalar[dt](0.5))
         return acc
     if kp.kernel == KERNEL_TANH:
         # the device sigmoid epilogue: float32 calls its body (`tanh_epilogue_cell`).
@@ -420,17 +387,10 @@ def _kernel_cells_v(
         var acc = SmoVF(0.0)
         var lo = leaf_begin(t, leaf)
         var hi = leaf_end(t, leaf, k)
-        comptime if SMO_ORACLE_HOST_SABOTAGE:
-            for q in range(hi - lo):
-                var c = hi - 1 - q
-                acc = ftz_v[SMO_W](identical_mul_add_simd[SMO_W](
-                    SmoVF(ftz(xa.unsafe_load(c))), panel.unsafe_load[width=SMO_W](c * stride), acc
-                ))
-        else:
-            for c in range(lo, hi):
-                acc = ftz_v[SMO_W](identical_mul_add_simd[SMO_W](
-                    SmoVF(ftz(xa.unsafe_load(c))), panel.unsafe_load[width=SMO_W](c * stride), acc
-                ))
+        for c in range(lo, hi):
+            acc = ftz_v[SMO_W](identical_mul_add_simd[SMO_W](
+                SmoVF(ftz(xa.unsafe_load(c))), panel.unsafe_load[width=SMO_W](c * stride), acc
+            ))
         parts.unsafe_store(t * SMO_W, ftz_v[SMO_W](acc))
     var dot = SmoVF(0.0)
     if pcount > 0:
@@ -453,8 +413,6 @@ def _kernel_cells_v(
     # w530-t4: the statements this block spelled inline, no bit moves)
     if kp.kernel == KERNEL_POLYNOMIAL:
         var acc = poly_epilogue_cell_v[SMO_W](dot, Float32(kp.gamma), Float32(kp.coef0), kp.degree)
-        comptime if SMO_ORACLE_HOST_SABOTAGE:
-            acc = ftz_v[SMO_W](acc + SmoVF(0.5))
         return acc
     if kp.kernel == KERNEL_TANH:
         return tanh_epilogue_cell_v[SMO_W](dot, Float32(kp.gamma), Float32(kp.coef0))
@@ -1482,12 +1440,6 @@ def smo_oracle_fit[
             if nu == 0 or nl == 0:
                 raise Error("Incorrect training: cannot calculate the constant (oracle)")
             res.b = _flush[dt](-_flush[dt](b_up + b_low) / Scalar[dt](2))
-    comptime if SMO_ORACLE_HOST_SABOTAGE:
-        # THE INTERCEPT SABOTAGE ARM (lane/inference-svm, 2026-09-15): half a
-        # unit added to the fitted intercept. Wrong on purpose; on an
-        # integer-grid fixture the leaf-order arm leaves every fit byte in
-        # place, so a saved model's file would not move without it.
-        res.b = _flush[dt](res.b + Scalar[dt](0.5))
     res.alpha = alpha^
     res.f = f^
     res.n_iter = n_iter
@@ -1568,13 +1520,6 @@ def smo_oracle_decision[
         for j in range(ns):
             var kij = _kernel_cell[dt](kp, xq, norm_q, i, sv_rows, norm_sv, j, nq, ns, k)
             acc = _flush[dt](_mad[dt](kij, res.dual_coefs[j], acc))
-        comptime if SMO_ORACLE_HOST_SABOTAGE:
-            # THE DECISION SABOTAGE ARM (lane/inference-svm, 2026-09-15): half
-            # a unit added to every decision value. Wrong on purpose; the
-            # leaf-order arm in _dot cannot move an integer-grid fixture, so
-            # without this a saved linear or rbf model could predict the same
-            # bytes on the sabotage build.
-            acc = _flush[dt](acc + Scalar[dt](0.5))
         out.append(_flush[dt](acc + res.b))
     return out^
 
@@ -1651,29 +1596,17 @@ def smo_oracle_decision_into(
                 for j in range(n_support):
                     for t in range(pcount):
                         var dot = Float32(0.0)
-                        comptime if SMO_ORACLE_HOST_SABOTAGE:
-                            var begin = leaf_begin(t, leaf)
-                            var end = leaf_end(t, leaf, n_features)
-                            for q in range(end - begin):
-                                var f = end - 1 - q
-                                dot = ftz(identical_mul_add(
-                                    ftz(query.unsafe_load(i * n_features + f)),
-                                    ftz(support.unsafe_load(j * n_features + f)), dot,
-                                ))
-                        else:
-                            for f in range(leaf_begin(t, leaf), leaf_end(t, leaf, n_features)):
-                                dot = ftz(identical_mul_add(
-                                    ftz(query.unsafe_load(i * n_features + f)),
-                                    ftz(support.unsafe_load(j * n_features + f)), dot,
-                                ))
+                        for f in range(leaf_begin(t, leaf), leaf_end(t, leaf, n_features)):
+                            dot = ftz(identical_mul_add(
+                                ftz(query.unsafe_load(i * n_features + f)),
+                                ftz(support.unsafe_load(j * n_features + f)), dot,
+                            ))
                         partials[unsafe_offset=t] = ftz(dot)
                     var kij = _fold_tree_inplace(partials, pcount)
                     # the epilogues are the one pairwise kernel body's (kernel_methods/kernel_cells.mojo; lane w530-t4:
                     # the same statements this loop spelled inline, no bit moves)
                     if kp.kernel == KERNEL_POLYNOMIAL:
                         kij = poly_epilogue_cell(kij, Float32(kp.gamma), Float32(kp.coef0), kp.degree)
-                        comptime if SMO_ORACLE_HOST_SABOTAGE:
-                            kij = ftz(kij + Float32(0.5))
                     elif kp.kernel == KERNEL_TANH:
                         kij = tanh_epilogue_cell(kij, Float32(kp.gamma), Float32(kp.coef0))
                     elif kp.kernel == KERNEL_RBF:
@@ -1685,8 +1618,6 @@ def smo_oracle_decision_into(
                         )
                         kij = exp_kernel_cell[False](-Float32(kp.gamma), s)
                     acc = ftz(identical_mul_add(kij, dual.unsafe_load(j), acc))
-                comptime if SMO_ORACLE_HOST_SABOTAGE:
-                    acc = ftz(acc + Float32(0.5))
                 output.unsafe_store(i, ftz(acc + b))
         except:
             fp[unsafe_offset=c] = 1

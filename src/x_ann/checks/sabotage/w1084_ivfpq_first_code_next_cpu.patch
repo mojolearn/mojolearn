@@ -1,0 +1,11 @@
+diff --git a/x_ann/host/ivf_pq_host.mojo b/x_ann/host/ivf_pq_host.mojo
+--- a/x_ann/host/ivf_pq_host.mojo
++++ b/x_ann/host/ivf_pq_host.mojo
+@@ -277,6 +277,7 @@
+         cb = _codebooks_host(r, n, rot_dim, pq_dim, pq_len, n_codes, pq_iters, seed)
+     var codes = List[Int32](length=n * pq_dim, fill=Int32(0))
+     _assign_host(rp, fp(cb), n, pq_dim, rot_dim, pq_len, n_codes, ip(codes))
++    codes[0] = Int32((Int(codes[0]) + 1) % n_codes)  # SABOTAGE w1084-ivfpq-first-code-next-cpu (was MOJOLEARN_HOST_SABOTAGE's branch here): the first row's first code the next one
+     _ = x^
+     _ = r^
+     _ = labels^

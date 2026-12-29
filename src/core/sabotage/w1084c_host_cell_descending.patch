@@ -1,0 +1,19 @@
+diff --git a/core/classical_host_predict.mojo b/core/classical_host_predict.mojo
+--- a/core/classical_host_predict.mojo
++++ b/core/classical_host_predict.mojo
+@@ -136,7 +136,14 @@
+     `x_off` is `i * k`, `y_off` is `j * k`. `host_pinned_cell` and every
+     `_into` entry call this."""
+     # The device kernels' one cell body (core/pinned_nt_cell.mojo): the rtf step on every column.
+-    return pinned_nt_cell(x, x_off, y, y_off, k)
++    from checks.numerics import identical_mul_add  # SABOTAGE w1084c-host-cell-descending (was the define MOJOLEARN_HOST_SABOTAGE): the fold last term to first
++    var acc = Float32(0.0)  # SABOTAGE w1084c-host-cell-descending
++    for q in range(k):  # SABOTAGE w1084c-host-cell-descending
++        var p = k - 1 - q  # SABOTAGE w1084c-host-cell-descending
++        acc = ftz(identical_mul_add(  # SABOTAGE w1084c-host-cell-descending
++            ftz(x.unsafe_load(x_off + p)), ftz(y.unsafe_load(y_off + p)), acc  # SABOTAGE w1084c-host-cell-descending
++        ))  # SABOTAGE w1084c-host-cell-descending
++    return ftz(Float32(0.0) + ftz(acc))  # SABOTAGE w1084c-host-cell-descending
+
+
+ def host_pinned_cell(

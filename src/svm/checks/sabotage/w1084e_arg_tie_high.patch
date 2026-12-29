@@ -1,0 +1,23 @@
+--- a/svm/checks/pinned_argreduce.mojo
++++ b/svm/checks/pinned_argreduce.mojo
+@@ -87,5 +87,5 @@
+             var mk = keys[tid]
+             var tie: Bool
+-            tie = ov == mv and ok < mk
++            tie = ov == mv and ok > mk  # SABOTAGE w1084e-arg-tie-high (was -D MOJOLEARN_SVM_SABOTAGE_ARG_TIE_HIGH): ties to the higher key
+             if ov < mv or tie:
+                 vals[tid] = ov
+@@ -126,5 +126,5 @@
+             var mk = keys[tid]
+             var tie: Bool
+-            tie = ov == mv and ok < mk
++            tie = ov == mv and ok > mk  # SABOTAGE w1084e-arg-tie-high: ties to the higher key
+             if ov > mv or tie:
+                 vals[tid] = ov
+@@ -170,5 +170,5 @@
+     """Does (ov, ok) beat (mv, mk)? Strict on value, smaller key on a tie."""
+     var tie: Bool
+-    tie = ov == mv and ok < mk
++    tie = ov == mv and ok > mk  # SABOTAGE w1084e-arg-tie-high: ties to the higher key
+     comptime if MAX:
+         return ov > mv or tie

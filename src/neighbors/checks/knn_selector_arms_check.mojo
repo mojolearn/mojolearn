@@ -64,9 +64,10 @@ Two properties, k = 10 and 15:
    1,892-column tail, the ballot on every element step of every batch,
    and the all-equal row 2 (the bound is a real key from the first
    refresh on and every lane's gate is the block's index order).
-2. reach: each arm's SABOTAGE instantiation changes at least one output
-   cell on a 65,536-column row, so a green property 1 is a green on nine
-   arms that actually ran. The capk arms carry the uniform arm's flip
+2. reach: under neighbors/checks/sabotage/w1084ea_smallk_reach.patch every
+   arm's output changes, so on the patched tree this check must FAIL with a
+   nonzero count beside each of the nine arms: a green property 1 is a green
+   on nine arms that actually ran. The capk arms carry the uniform arm's flip
    (their scan is the uniform loop), which proves their launch branch and
    loop ran; that the list is k deep is read from the kernel stats leg's
    register count, not from a flip. The warpbound sabotage rejects every
@@ -98,7 +99,6 @@ from neighbors.checks.select_smallk_identical_candidate import (
     SMALLK_ARM_CAPK_SELP,
     SMALLK_ARM_DEFERRED,
     SMALLK_ARM_HEADBOUND,
-    SMALLK_ARM_SABOTAGE,
     SMALLK_ARM_UNIFORM,
     SMALLK_ARM_WARPBOUND,
     SMALLK_ARM_WARPBOUND_GUARD,
@@ -183,7 +183,7 @@ def cells_differ(a_d: List[UInt32], a_i: List[UInt32], b_d: List[UInt32], b_i: L
     return n
 
 
-def check_case(length: Int, k: Int, reach: Bool) raises:
+def check_case(length: Int, k: Int) raises:
     with DeviceContext() as ctx:
         var host = ctx.enqueue_create_host_buffer[DType.float32](ROWS * length)
         ctx.synchronize()
@@ -222,78 +222,40 @@ def check_case(length: Int, k: Int, reach: Bool) raises:
         run_arm(ctx, values_ptr, length, k, SMALLK_ARM_WARPBOUND_GUARD, wg_d, wg_i)
         run_arm(ctx, values_ptr, length, k, SMALLK_ARM_WARPBOUND_GUARD1, wg1_d, wg1_i)
 
-        # 1a. The baseline against the exhaustive host rank.
+        # 1a. The exhaustive host rank: the index and the tile cell's value bits.
         var host_ptr = host.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var want_d: List[UInt32] = []
+        var want_i: List[UInt32] = []
         for row in range(ROWS):
             var previous = UInt64(0)
             for rank in range(k):
                 var selected = host_rank(host_ptr, row, length, rank, previous)
-                var cell = row * k + rank
-                if selected < 0 or base_i[cell] != UInt32(selected):
-                    raise Error("baseline index differs from the host rank at length " + String(length) + " k " + String(k))
-                var expected = bitcast[DType.uint32](host_ptr.unsafe_load(row * length + selected))
-                if base_d[cell] != expected:
-                    raise Error("baseline value bits differ from the tile cell at length " + String(length) + " k " + String(k))
+                if selected < 0:
+                    raise Error("the host rank found no key at length " + String(length) + " k " + String(k))
+                want_i.append(UInt32(selected))
+                want_d.append(bitcast[DType.uint32](host_ptr.unsafe_load(row * length + selected)))
                 previous = composite_key(host_ptr.unsafe_load(row * length + selected), UInt32(selected), True)
-        # 1b. C4, C1, C2, deferred, capk, capk_selp, warpbound_guard and
-        # warpbound_guard1 against the baseline, cell for cell.
-        var d_uni = cells_differ(base_d, base_i, uni_d, uni_i)
-        var d_hb = cells_differ(base_d, base_i, hb_d, hb_i)
-        var d_wb = cells_differ(base_d, base_i, wb_d, wb_i)
-        var d_df = cells_differ(base_d, base_i, df_d, df_i)
-        var d_ck = cells_differ(base_d, base_i, ck_d, ck_i)
-        var d_cs = cells_differ(base_d, base_i, cs_d, cs_i)
-        var d_wg = cells_differ(base_d, base_i, wg_d, wg_i)
-        var d_wg1 = cells_differ(base_d, base_i, wg1_d, wg1_i)
-        if d_uni != 0:
-            raise Error("uniform arm differs from baseline in " + String(d_uni) + " cells at length " + String(length) + " k " + String(k))
-        if d_hb != 0:
-            raise Error("headbound arm differs from baseline in " + String(d_hb) + " cells at length " + String(length) + " k " + String(k))
-        if d_wb != 0:
-            raise Error("warpbound arm differs from baseline in " + String(d_wb) + " cells at length " + String(length) + " k " + String(k))
-        if d_df != 0:
-            raise Error("deferred arm differs from baseline in " + String(d_df) + " cells at length " + String(length) + " k " + String(k))
-        if d_ck != 0:
-            raise Error("capk arm differs from baseline in " + String(d_ck) + " cells at length " + String(length) + " k " + String(k))
-        if d_cs != 0:
-            raise Error("capk_selp arm differs from baseline in " + String(d_cs) + " cells at length " + String(length) + " k " + String(k))
-        if d_wg != 0:
-            raise Error("warpbound_guard arm differs from baseline in " + String(d_wg) + " cells at length " + String(length) + " k " + String(k))
-        if d_wg1 != 0:
-            raise Error("warpbound_guard1 arm differs from baseline in " + String(d_wg1) + " cells at length " + String(length) + " k " + String(k))
+        # 1b. Every arm against it, cell for cell; one message names every
+        # arm's count, so a patched run shows each arm's fault separately.
+        var d_base = cells_differ(want_d, want_i, base_d, base_i)
+        var d_uni = cells_differ(want_d, want_i, uni_d, uni_i)
+        var d_hb = cells_differ(want_d, want_i, hb_d, hb_i)
+        var d_wb = cells_differ(want_d, want_i, wb_d, wb_i)
+        var d_df = cells_differ(want_d, want_i, df_d, df_i)
+        var d_ck = cells_differ(want_d, want_i, ck_d, ck_i)
+        var d_cs = cells_differ(want_d, want_i, cs_d, cs_i)
+        var d_wg = cells_differ(want_d, want_i, wg_d, wg_i)
+        var d_wg1 = cells_differ(want_d, want_i, wg1_d, wg1_i)
+        if d_base + d_uni + d_hb + d_wb + d_df + d_ck + d_cs + d_wg + d_wg1 != 0:
+            raise Error(
+                "cells that differ from the host rank at length " + String(length) + " k " + String(k)
+                + ": baseline " + String(d_base)
+                + ", uniform " + String(d_uni) + ", headbound " + String(d_hb)
+                + ", warpbound " + String(d_wb) + ", deferred " + String(d_df)
+                + ", capk " + String(d_ck) + ", capk_selp " + String(d_cs)
+                + ", warpbound_guard " + String(d_wg) + ", warpbound_guard1 " + String(d_wg1)
+            )
         print("SELECTOR_ARMS_CASE_PASS", length, k, ROWS * k)
-
-        # 2. Reach: every arm's sabotage must move at least one cell.
-        if reach:
-            var sab_d: List[UInt32] = []
-            var sab_i: List[UInt32] = []
-            run_arm(ctx, values_ptr, length, k, SMALLK_ARM_BASELINE | SMALLK_ARM_SABOTAGE, sab_d, sab_i)
-            var f_base = cells_differ(base_d, base_i, sab_d, sab_i)
-            run_arm(ctx, values_ptr, length, k, SMALLK_ARM_UNIFORM | SMALLK_ARM_SABOTAGE, sab_d, sab_i)
-            var f_uni = cells_differ(base_d, base_i, sab_d, sab_i)
-            run_arm(ctx, values_ptr, length, k, SMALLK_ARM_HEADBOUND | SMALLK_ARM_SABOTAGE, sab_d, sab_i)
-            var f_hb = cells_differ(base_d, base_i, sab_d, sab_i)
-            run_arm(ctx, values_ptr, length, k, SMALLK_ARM_WARPBOUND | SMALLK_ARM_SABOTAGE, sab_d, sab_i)
-            var f_wb = cells_differ(base_d, base_i, sab_d, sab_i)
-            run_arm(ctx, values_ptr, length, k, SMALLK_ARM_DEFERRED | SMALLK_ARM_SABOTAGE, sab_d, sab_i)
-            var f_df = cells_differ(base_d, base_i, sab_d, sab_i)
-            run_arm(ctx, values_ptr, length, k, SMALLK_ARM_CAPK | SMALLK_ARM_SABOTAGE, sab_d, sab_i)
-            var f_ck = cells_differ(base_d, base_i, sab_d, sab_i)
-            run_arm(ctx, values_ptr, length, k, SMALLK_ARM_CAPK_SELP | SMALLK_ARM_SABOTAGE, sab_d, sab_i)
-            var f_cs = cells_differ(base_d, base_i, sab_d, sab_i)
-            run_arm(ctx, values_ptr, length, k, SMALLK_ARM_WARPBOUND_GUARD | SMALLK_ARM_SABOTAGE, sab_d, sab_i)
-            var f_wg = cells_differ(base_d, base_i, sab_d, sab_i)
-            run_arm(ctx, values_ptr, length, k, SMALLK_ARM_WARPBOUND_GUARD1 | SMALLK_ARM_SABOTAGE, sab_d, sab_i)
-            var f_wg1 = cells_differ(base_d, base_i, sab_d, sab_i)
-            if f_base == 0 or f_uni == 0 or f_hb == 0 or f_wb == 0 or f_df == 0 or f_ck == 0 or f_cs == 0 or f_wg == 0 or f_wg1 == 0:
-                raise Error(
-                    "REACH NOT PROVEN: sabotage flipped baseline " + String(f_base)
-                    + ", uniform " + String(f_uni) + ", headbound " + String(f_hb)
-                    + ", warpbound " + String(f_wb) + ", deferred " + String(f_df)
-                    + ", capk " + String(f_ck) + ", capk_selp " + String(f_cs)
-                    + ", warpbound_guard " + String(f_wg) + ", warpbound_guard1 " + String(f_wg1) + " cells"
-                )
-            print("SELECTOR_ARMS_REACH_PASS", length, k, f_base, f_uni, f_hb, f_wb, f_df, f_ck, f_cs, f_wg, f_wg1)
         _ = host^
         _ = values^
 
@@ -304,11 +266,13 @@ def main() raises:
     comptime if not SMALLK_SELECT_TRIAL:
         raise Error("selector arms check needs -D MOJOLEARN_KNN_SELECT_TRIAL=1: without it only the default arm exists")
     # (length - 1792) mod 2048 in 1..255, plus 65535 / 65536 / 65537.
-    var lengths: List[Int] = [1793, 2047, 3940, 4095, 65281, 65535, 65536, 65537, 65536 + 3940]
+    # 65536 goes first: every arm's fault shows there (the bounds never refresh
+    # on the short lengths), and the first failing case ends the run.
+    var lengths: List[Int] = [65536, 1793, 2047, 3940, 4095, 65281, 65535, 65537, 65536 + 3940]
     var counts: List[Int] = [10, 15]
     var cases = 0
     for length in lengths:
         for k in counts:
-            check_case(length, k, length == 65536)
+            check_case(length, k)
             cases += 1
     print("KNN SELECTOR ARMS PASS", "cases", cases)

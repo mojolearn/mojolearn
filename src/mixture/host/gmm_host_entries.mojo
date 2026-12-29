@@ -5,9 +5,6 @@
 `bindings/_mojolearn_mixture_host.mojo` (lane thin-trees-metrics,
 2026-10-21: the sampling body and `_gmm_fit_run` moved word for word out of
 those shells; no Python here)."""
-from std.memory import bitcast
-
-from gemm.host.identical_gemm import GEMM_ORACLE_HOST_SABOTAGE
 from mixture.checks.sample import gmm_sample_host
 from mixture.host.gmm_host_oracle import GmmHostParams, gmmh_fit
 
@@ -24,19 +21,11 @@ def gmm_sample_into(
     yp: MutPointer[Int32, MutUntrackedOrigin],
 ) raises:
     """`sample(n_samples)`: `gmm_sample_host`, then the `n * d` cells to
-    `xp` (with the sample sabotage arm) and the `n` components to `yp`."""
+    `xp` and the `n` components to `yp`."""
     var labels = List[Int32](length=max(0, n), fill=Int32(0))
     var x = gmm_sample_host(weights, means, precisions, k, d, n, seed, labels)
     for i in range(n * d):
         var v = x[i]
-        comptime if GEMM_ORACLE_HOST_SABOTAGE:
-            # THE SAMPLE SABOTAGE ARM (the neighbors and density inference
-            # lane, 2026-09-15): the lowest bit of every sampled cell, wrong
-            # on purpose. gmm_sample_host reads no GEMM leaf, so the
-            # descending-leaf arm cannot reach a sample drawn from a saved
-            # model; without this the host sabotage build could not be seen
-            # to move gmm-sample inference.
-            v = bitcast[DType.float32](bitcast[DType.uint32](v) ^ UInt32(1))
         xp.unsafe_store(i, v)
     for i in range(n):
         yp.unsafe_store(i, labels[i])

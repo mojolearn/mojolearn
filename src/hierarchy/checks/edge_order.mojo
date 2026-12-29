@@ -42,8 +42,8 @@ with a second generator picks the other edge. The edge SET then differs,
 so the dendrogram differs, so the labels differ -- on EXACTLY the inputs a
 clustering library sees most: duplicate points (weight 0 ties) and data on
 a grid (equal distances). `hierarchy/checks/linkage_check.mojo`'s
-duplicate-point fixture is the measurement: under the sabotage
-`LINK_SAB_RANDOM_ALTERATION` (a pseudo-random draw per vertex standing in
+duplicate-point fixture is the measurement: under the fault arm
+`w1084ea_mst_random_ties` (a pseudo-random draw per vertex standing in
 for cuRAND's) the MST edge set differs from the oracle's on the first run.
 
 WHAT OURS DOES. An edge is compared by the lexicographic triple
@@ -237,66 +237,18 @@ def unpack_edge_wk(key: UInt64) -> Int32:
 
 
 # ======================================================================
-# SABOTAGE ARMS. Selected by `linkage_check.mojo` ONLY; every driver and
-# the Python-facing entry pass `LINK_SAB_NONE`. Each arm breaks one pin so
-# the check can SHOW the gate fail (COMMON_BRIEF rule 6), then restores.
+# THE FAULT ARMS are patches under hierarchy/checks/sabotage/, each seen by
+# checks/native_tests/hierarchy_linkage_gates.mojo: w1084ea_mst_random_ties
+# (their random tie-break), w1084ea_tile_rotated_contraction,
+# w1084ea_edge_sort_weight_only and w1084ea_no_nan_guard.
 # ======================================================================
 
-comptime LINK_SAB_NONE = 0
-
-comptime LINK_SAB_RANDOM_ALTERATION = 1
-"""Re-enable a RAFT-style random tie-break: among equal weights, order by
-a per-vertex pseudo-random draw `hash(lo) + hash(hi)` instead of
-`(lo, hi)`. This is their `rand[row] + rand[col]` with a hash for cuRAND;
-it moves ONLY ties, exactly as theirs does (`alteration_max` keeps the
-perturbation below the smallest weight gap). Must FAIL on the duplicate
-point / equal distance fixture and MAY pass on tie-free data."""
-
-comptime LINK_SAB_ROTATE_CONTRACTION = 2
-"""Start the distance dot product at feature `block_idx % d` and wrap,
-instead of at 0. A different summation order per block; must move bits
-in the distance matrix, so the MST weights differ from the oracle's."""
-
-comptime LINK_SAB_STD_SQRT = 3
-"""`std.math.sqrt` in place of `identical_sqrt` at the distance seam. On
-Apple both are correctly rounded, so this arm is EXPECTED NOT TO FAIL on
-this device and the check REPORTS rather than asserts; it is the arm
-that would fail on NVIDIA's approximate sqrt (DEVIATION 258)."""
-
-comptime LINK_SAB_SORT_WEIGHT_ONLY = 4
-"""`coo_sort_by_weight` on the weight alone with ties left in REVERSE
-discovery order, i.e. one of the orders `thrust::sort_by_key` is allowed
-to return. Must FAIL the dendrogram gate on the equal-distance fixture
-(DEVIATION 621)."""
-
-
-comptime LINK_SAB_SKIP_NAN_GUARD = 5
-"""Skip DEVIATION 623's NaN refusal in `pairwise_distances`, so the check
-can show a planted NaN distance reaching the MST weights (with the
-vendor's payload) when the guard is absent. Touches nothing else."""
-
 
 @always_inline
-def sabotage_vertex_draw(v: Int32) -> Int32:
-    """The stand-in for cuRAND's per-vertex uniform draw under
-    `LINK_SAB_RANDOM_ALTERATION`: a 31-bit hash of the vertex index."""
-    var h = UInt32(Int(v) & 0x7FFFFFFF) * UInt32(0x9E3779B1)
-    h = h ^ (h >> UInt32(15))
-    h = h * UInt32(0x85EBCA77)
-    h = h ^ (h >> UInt32(13))
-    return Int32(Int(h & UInt32(0x3FFFFFFF)))
-
-
-@always_inline
-def sabotaged_lo_hi(
-    sabotage: Int32, lo: Int32, hi: Int32
-) -> Tuple[Int32, Int32]:
-    """Under `LINK_SAB_RANDOM_ALTERATION` the secondary key is the summed
-    draw (symmetric in u, v, as theirs is), the tertiary the draw of `lo`
-    alone; otherwise `(lo, hi)`. Called at EVERY triple construction in
-    the MST kernels so the sabotage is one consistent (wrong) order."""
-    if sabotage == LINK_SAB_RANDOM_ALTERATION:
-        var a = sabotage_vertex_draw(lo)
-        var b = sabotage_vertex_draw(hi)
-        return (a + b, a)
+def tie_pair(u: Int32, v: Int32) -> Tuple[Int32, Int32]:
+    """The tie-break half of an edge's triple, `(min(u, v), max(u, v))`.
+    Every triple construction in the MST kernels calls this, so the order
+    of equal weights is decided in one place."""
+    var lo = edge_lo(u, v)
+    var hi = edge_hi(u, v)
     return (lo, hi)

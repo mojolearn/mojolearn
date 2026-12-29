@@ -31,9 +31,11 @@ So no arm here checks only that a score came back.
      exactly the number of trees whose bit for it is 0.
   C. AN ANALYTIC SCORE. A separable fixture every tree gets right must
      give exactly 1.0, classification and regression both.
-  D. SABOTAGE: drop the `~`. On a fixture with noise the in-bag score must
-     come out HIGHER, which is the direction that makes this bug
-     dangerous rather than merely wrong.
+  D. THE INVERSION, PER ROW. On a fixture of label noise, the rows the fit
+     scored are exactly the rows some tree left out: a row in every tree's
+     bag has no answer. Dropping the `~` answers those rows (and reports a
+     better score, which is what makes the bug dangerous). Its fault arm is
+     ensemble/sabotage/w707a_oob_in_bag_scored.patch.
   E. THE GUARDS: `oob_score` without `bootstrap` refuses, and a fit that
      did not ask for OOB reports `has_oob = False`.
 """
@@ -233,9 +235,7 @@ def _sep_cls(n_rows: Int, n_cols: Int) -> Tuple[List[Float32], List[Int32]]:
     return (x^, y^)
 
 
-def _fit_cls[
-    sab: Int = 0
-](
+def _fit_cls(
     ctx: DeviceContext,
     x: List[Float32],
     y: List[Int32],
@@ -259,7 +259,7 @@ def _fit_cls[
     upload_host_into[CLS_LT](ctx, dy, hy)
     var dsw = ctx.enqueue_create_buffer[DT](1)
     ctx.synchronize()
-    var f = fit_forest[ClsObj, sab](
+    var f = fit_forest[ClsObj](
         ctx,
         dx,
         dy,
@@ -373,18 +373,21 @@ def arm_c_analytic_scores(ctx: DeviceContext) raises -> Int:
     return wrong
 
 
-def arm_d_sabotage_the_inversion(ctx: DeviceContext) raises -> Int:
+def arm_d_the_inversion(ctx: DeviceContext) raises -> Int:
     """`randomforest_common.pyx:718` -- `oob_mask = ~in_bag_mask`.
 
-    Drop the `~` and each tree scores the rows it memorized. On a fixture
-    with label noise that must come out HIGHER than the honest score --
-    which is exactly why this bug is dangerous: it does not fail, it
-    flatters."""
+    Drop the `~` and each tree scores the rows it memorized: the score
+    comes out HIGHER, so nothing about the number says it is wrong. The
+    rows do: with 6 trees about one row in sixteen is in every bag, and
+    such a row has no out-of-bag tree and so no answer (its decision
+    function stays zero), while every other row's class probabilities sum
+    to one. The bags are the sampler's own, replayed as in arm A."""
     print()
-    print("ARM D -- sabotage the mask inversion")
+    print("ARM D -- the rows scored are the rows left out")
     var wrong = 0
     var n_rows = 400
     var n_cols = 4
+    var n_trees = 6
     var x = List[Float32]()
     var y = List[Int32]()
     for c in range(n_cols):
@@ -394,28 +397,54 @@ def arm_d_sabotage_the_inversion(ctx: DeviceContext) raises -> Int:
     for r in range(n_rows):
         y.append(Int32(Int(_mix(UInt64(r * 5 + 1)) % 3)))
 
-    var p1 = _params(6, True, GINI)
-    var honest = _fit_cls(ctx, x, y, n_rows, n_cols, 3, p1, True)
-    var p2 = _params(6, True, GINI)
-    var cheat = _fit_cls[1](ctx, x, y, n_rows, n_cols, 3, p2, True)
-    print(
-        "    honest (out of bag) score",
-        honest.oob_score_,
-        "| sabotaged (in bag) score",
-        cheat.oob_score_,
+    var p = _params(n_trees, True, GINI)
+    var f = _fit_cls(ctx, x, y, n_rows, n_cols, 3, p, True)
+
+    var s = RowSampler(
+        ctx, True, UInt64(4242), n_rows, n_rows, False, n_trees
     )
-    if cheat.oob_score_ <= honest.oob_score_:
+    for t in range(n_trees):
+        s.sample(ctx, Int32(t))
+    var hm = ctx.enqueue_create_host_buffer[DType.uint8](n_trees * n_rows)
+    download_buffer_into[DType.uint8](ctx, s.bootstrap_masks, hm)
+    ctx.synchronize()
+
+    var in_every_bag = 0
+    var mismatched = 0
+    for r in range(n_rows):
+        var left_out = 0
+        for t in range(n_trees):
+            if hm.unsafe_ptr().unsafe_load(t * n_rows + r) == UInt8(0):
+                left_out += 1
+        if left_out == 0:
+            in_every_bag += 1
+        var total = Float64(0.0)
+        for k in range(3):
+            total += f.oob_decision_function_[r * 3 + k]
+        if (total > Float64(0.0)) != (left_out > 0):
+            mismatched += 1
+    _ = hm^
+    _ = s^
+    print(
+        "    out-of-bag score",
+        f.oob_score_,
+        "|",
+        in_every_bag,
+        "rows are in every bag |",
+        mismatched,
+        "rows scored against their bags",
+    )
+    if in_every_bag == 0:
         print(
-            "      FAIL: scoring on the in-bag rows did not beat the honest"
-            " score, so this fixture cannot tell the two apart and the"
-            " inversion is untested"
+            "      FAIL: no row is in every bag, so this fixture cannot see"
+            " the inversion"
         )
         wrong += 1
+    if mismatched != 0:
+        print("      FAIL: a tree scored a row it was grown on")
+        wrong += 1
     if wrong == 0:
-        print(
-            "  arm D OK: dropping the `~` reports a BETTER number, which is"
-            " the direction that makes it dangerous"
-        )
+        print("  arm D OK: no row was scored by a tree that was grown on it")
     return wrong
 
 
@@ -505,7 +534,7 @@ def run_checks() raises:
     fails += arm_a_mask_per_cell(ctx)
     fails += arm_b_counts_identity(ctx)
     fails += arm_c_analytic_scores(ctx)
-    fails += arm_d_sabotage_the_inversion(ctx)
+    fails += arm_d_the_inversion(ctx)
     fails += arm_e_guards(ctx)
     fails += arm_f_boundary_reuse(ctx)
     if fails == 0:

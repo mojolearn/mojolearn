@@ -64,7 +64,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import identical_div
 from core.fold_x_device import fold_x_fill
 from core.identity_trace import IdentityTrace
-from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
 from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN
 from hdbscan.impl.detail.metric_table import metric_knn_device
 from hdbscan.impl.detail.reachability import (
@@ -307,7 +306,7 @@ def approximate_predict_device(
     # `:181-186` Slice core distances (its own one wait)
     core_distances(
         ctx, knn_dists, prediction_core_rank(min_samples, res.m), neighborhood, nq, prediction_core_dists,
-        tpb, HDB_SAB_NONE,
+        tpb,
     )
 
     # `:44-83` _find_neighbor_and_lambda, `:103-142` _find_cluster_and_probability

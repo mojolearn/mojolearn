@@ -339,7 +339,7 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
     var dcnt = ctx.enqueue_create_buffer[DType.int32](max(rows, 1))
     ctx.enqueue_function[rf_oob_rows_kernel](dx.unsafe_ptr(), dmask.unsafe_ptr(), doff.unsafe_ptr(), dcol.unsafe_ptr(),
         dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(), dacc.unsafe_ptr(), dcnt.unsafe_ptr(),
-        Int32(rows), Int32(cols), Int32(trees), Int32(outputs), Int32(1) if row_major else Int32(0), Int32(0),
+        Int32(rows), Int32(cols), Int32(trees), Int32(outputs), Int32(1) if row_major else Int32(0),
         grid_dim=(rows + OOB_TPB - 1) // OOB_TPB, block_dim=OOB_TPB)
     var dwords = ctx.enqueue_create_buffer[DType.uint64](OOB_WORDS)
     ctx.enqueue_memset(dwords, UInt64(0))

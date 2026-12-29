@@ -70,9 +70,11 @@ their root factorization path.
   panel boundaries, 1 to 7 right-hand sides, pinned ridge and no ridge;
   equal identity traces for the factor (every panel stage) and the solve,
   equal factor, `info`, `nb` and `logdet` bits; two non-positive-definite
-  matrices fail at the same `info` with the same partial factor. A check-only
-  build, `-D MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE=1`, reads later owners'
-  rows and columns one position early and must fail.
+  matrices fail at the same `info` with the same partial factor. The fault
+  arms `w1084c-chol-trailing-owner-row-early` and
+  `w1084c-chol-solve-owner-column-early` (`tools/identity_lanes/coverage_sabotage.tsv`)
+  read later owners' rows and columns one position early; the verify's
+  multi-driver check must refuse them.
 - `tools/parallel_cholesky_check.py`: public factor and solve against one
   device, failed factor refusal, refusals.
 

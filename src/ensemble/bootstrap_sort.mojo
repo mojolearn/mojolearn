@@ -25,9 +25,7 @@ def sort_passes_for(n_rows_bound: Int) -> Int:
     return nb
 
 
-def sort_selected_rows[
-    sabotage: Int = 0
-](
+def sort_selected_rows(
     ctx: DeviceContext,
     mut rows: DeviceBuffer[DType.int32],
     n: Int,
@@ -48,20 +46,15 @@ def sort_selected_rows[
     `seg_reorder_one_bit_kernel` docstring); the pass count is
     `sort_passes_for` (even), so the sorted keys end in `rows` itself.
 
-    `sabotage` is a CHECK HOOK and 0 is the only value a caller may
-    pass; 1 drops the LAST TWO passes (parity kept even), so any two
-    keys differing in the top live bits keep their input order -- the
-    output is provably NOT ascending on a fixture that spans those bits,
-    which is how the check proves the sort is reached (the FOREST cannot
-    prove it: any row order yields the same forest, which is the whole
+    The fault arm ensemble/sabotage/w1084ea_row_sort_two_passes_short drops
+    the LAST TWO passes (parity kept even), so any two keys differing in the
+    top live bits keep their input order: ensemble/checks/
+    rf_perf_candidates_check.mojo's ascending test fails (the FOREST cannot
+    show it: any row order yields the same forest, which is the whole
     identity argument)."""
     if n <= 1:
         return
     var n_passes = sort_passes_for(n_rows_bound)
-    comptime if sabotage == 1:
-        n_passes -= 2
-        if n_passes < 0:
-            n_passes = 0
     var blocks_wide = _ceildiv(n, SORT_BLOCK)
     # One origin type on both ping-pong sides, so the per-pass ternary
     # below is well-typed; the kernels take MutAnyOrigin.

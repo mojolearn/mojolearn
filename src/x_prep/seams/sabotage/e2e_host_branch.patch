@@ -1,14 +1,14 @@
 --- a/x_prep/prims.mojo
 +++ b/x_prep/prims.mojo
 @@ -25,6 +25,11 @@
-         if r != Float32(0) and r == r:
-             return bitcast[DType.float32](bitcast[DType.uint32](r) + UInt32(1))
-         return r
+
+ @always_inline
+ def add(a: Float32, b: Float32) -> Float32:
 +    from std.sys import is_defined  # SABOTAGE e2e (host bindings only, MOJOLEARN_COLUMN_CPU): a host-only arithmetic branch
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +        var h = ftz(ftz(a) + ftz(b))
 +        if h != Float32(0) and h == h:
 +            return bitcast[DType.float32](bitcast[DType.uint32](h) + UInt32(1))
      return ftz(ftz(a) + ftz(b))
- 
- 
+
+

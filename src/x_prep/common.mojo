@@ -21,13 +21,7 @@ read and written with `ldi`/`sti`, never `ld`: a small integer's bits are a
 subnormal float and `ftz` would zero them.
 """
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from checks.numerics import ftz
-
-#: The host binding's negative control (MOJOLEARN_HOST_SABOTAGE, the CPU
-#: gate's routed-set sabotage): every sum in x_prep/prims.mojo `add` is moved
-#: by one ulp. Only the host build ever defines it.
-comptime X_PREP_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
 comptime IP = MutPointer[Int32, MutAnyOrigin]

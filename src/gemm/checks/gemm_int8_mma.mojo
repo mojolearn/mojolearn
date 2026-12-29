@@ -54,10 +54,8 @@ vendor branches are dead code, so the fragment layouts below are read
 from the PTX ISA (Matrix Fragments for mma.m16n8k32, .s8) and from the
 CDNA3 ISA (v_mfma_i32_16x16x32_i8) and are UNVERIFIED until the gate runs:
     RUN OWED: pixi run check-gemm-lowbit                      (H100, MI300X/MI325X)
-    RUN OWED: pixi run check-gemm-lowbit-sabotage             (must FAIL, both boxes)
-    RUN OWED: pixi run check-gemm-lowbit-host-sabotage        (must FAIL, both boxes)
     RUN OWED: pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_FORCE_FLAT=1 -I . gemm/checks/gemm_lowbit_check.mojo
-`tools/lowbit_mma_leg.sh` runs the four on a rented box.
+`tools/lowbit_mma_leg.sh` runs the two on a rented box.
 
 THE FRAGMENT LOADS STATE THEIR ALIGNMENT (lane/lowbit-int15, 2026-09-29,
 DEVIATION 2975; found by lane/lowbit-mma-speed, job nvc3-0016). `_pack4`
@@ -75,11 +73,6 @@ compiler, so it is stated only where it is a fact:
 Where either fails the load is the one this file always had, and beyond the
 row the byte path with its zero codes. SCHEDULING: the same bytes reach the
 unit whichever load fetched them, and the gates hold it to that.
-
-THE SABOTAGE ARM. `-D MOJOLEARN_LOWBIT_SABOTAGE=1` flips the value of every
-cell this kernel stores, exactly as the flat kernel does (DEVIATION 2908),
-so a sabotage build fails `check_int8_device_matches_oracle` through either
-path and fails `check_int8_mma_matches_flat` at its oracle comparison.
 """
 
 from max.gpu import WARP_SIZE, block_dim, block_idx, lane_id, thread_idx
@@ -96,12 +89,6 @@ from checks.kernel_matrix import (
 )
 from gemm.int8_seams import dequant_int8_pinned
 from gemm.contract import INT8_MAX_K
-from gemm.contract import gemm_oracle_sabotage_value_flip
-
-#: DEVIATION 2908, the value arm, read from the same define the flat kernel
-#: reads (`gemm_lowbit.mojo::LOWBIT_SABOTAGE`); re-derived here rather than
-#: imported so this file and `gemm_lowbit.mojo` do not import each other.
-comptime INT8_MMA_SABOTAGE = is_defined["MOJOLEARN_LOWBIT_SABOTAGE"]()
 
 #: DEVIATION 2975: `-D MOJOLEARN_INT8_MMA_UNSTATED_LOADS=1` keeps the fragment
 #: loads as they were before the alignment was stated, on every launch, so
@@ -250,8 +237,6 @@ def _store_cell(
     if i >= m or j >= n:
         return
     var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
-    comptime if INT8_MMA_SABOTAGE:
-        out = gemm_oracle_sabotage_value_flip(out)
     c.unsafe_store(i * n + j, out)
 
 

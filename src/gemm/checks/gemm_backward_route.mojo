@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE ROUTING TABLE OF THE IDENTICAL GEMM BACKWARD, WITHOUT ITS LAUNCHERS: the three backward sabotage switches,
-the two side words and the two pure functions that say which contract operation computes `dA` and `dB`, at which
-shape, with `dC` on which side (`gemm_backward_a_call`, `gemm_backward_b_call`), plus the banner names.
+"""THE ROUTING TABLE OF THE IDENTICAL GEMM BACKWARD, WITHOUT ITS LAUNCHERS: the
+two side words and the two pure functions that say which contract operation computes `dA` and `dB`, at which
+shape, with `dC` on which side (`gemm_backward_a_call`, `gemm_backward_b_call`), plus the call's banner name.
 
 Moved unchanged out of gemm/checks/gemm_backward.mojo by lane w57-decls (2026-12-13). That file holds the device
 launchers (`identical_gemm_backward_*_into`) and so imports gemm/checks/gemm_identical.mojo, the device GEMM kernels.
@@ -15,72 +15,13 @@ docstring. Words and pure host functions only: this module imports the contract'
 reaches a device, and it must stay so.
 """
 
-from std.sys.compile import is_defined
-
 from gemm.contract import OP_NN, OP_NT, OP_TN, op_name
 
 
-# ===========================================================================
-# THE SABOTAGE SWITCHES
-# ===========================================================================
-# OFF in every build that does not name them, exactly as
-# `gemm_identical.mojo`'s six are. Each one is a specific way to get the
-# ROUTING wrong that a plausible implementation could reach by accident, and
-# each exists so the gates named in `IDENTICAL_BACKWARD_PLAN.md` section 5
-# can be SHOWN to fail. A gate that has never failed is a gate nobody has
-# tested.
-#
-# None of them touches the arithmetic, because this file has none. They move
-# WHICH product is computed, which is the only thing here that can be wrong.
-#
-# Build with, e.g.:
-#     tools/with_identical_mode.sh pixi run mojo run \
-#         -D MOJOLEARN_GEMM_SABOTAGE_BWD_UNTRANSPOSED=1 \
-#         -I . gemm/checks/gemm_backward_check.mojo
-#
-#: EVERY backward call is routed as `OP_NN`, i.e. the transpose bookkeeping
-#: is dropped and `dA = dC . B` / `dB = A . dC` are computed as written. This
-#: is the mistake the whole file exists to prevent, and at a square shape with
-#: a symmetric fixture it is the mistake most likely to survive a careless
-#: gate: it computes a perfectly plausible matrix of the right size. Only a
-#: FINITE-DIFFERENCE check or a non-square shape separates it.
-comptime SAB_BWD_UNTRANSPOSED = is_defined[
-    "MOJOLEARN_GEMM_SABOTAGE_BWD_UNTRANSPOSED"
-]()
-#: The `dC` side flag is IGNORED and `dC` is always passed as the left
-#: operand. Correct for three of the six calls and wrong for the other three
-#: (`OP_TN`'s `dA`, and `dB` for forward `OP_NN` and `OP_TN`), so a gate that
-#: exercises only forward `OP_NN`'s `dA` cannot see it.
-comptime SAB_BWD_OPERAND_ORDER = is_defined[
-    "MOJOLEARN_GEMM_SABOTAGE_BWD_OPERAND_ORDER"
-]()
-#: The bias gradient reduces the WRONG AXIS: `OP_NT(dC, ones)` at `(m, 1, n)`,
-#: which is `sum over j` rather than `sum over i`. At `m == n` it produces a
-#: vector of the right length and the wrong contents, so the gate for it must
-#: run at `m != n` and must compare VALUES rather than shapes.
-comptime SAB_BWD_BIAS_AXIS = is_defined[
-    "MOJOLEARN_GEMM_SABOTAGE_BWD_BIAS_AXIS"
-]()
-
-comptime ANY_BWD_SABOTAGE = (
-    SAB_BWD_UNTRANSPOSED or SAB_BWD_OPERAND_ORDER or SAB_BWD_BIAS_AXIS
-)
-
-
-def gemm_backward_sabotage_name() -> String:
-    """Which sabotage this binary compiled with, for a check's banner.
-
-    The twin of `gemm_identical.mojo::gemm_sabotage_name`. A check must print
-    BOTH, because a backward binary can carry a forward sabotage as well and a
-    banner that names only one of them mislabels the run.
-    """
-    comptime if SAB_BWD_UNTRANSPOSED:
-        return String("BWD_UNTRANSPOSED")
-    comptime if SAB_BWD_OPERAND_ORDER:
-        return String("BWD_OPERAND_ORDER")
-    comptime if SAB_BWD_BIAS_AXIS:
-        return String("BWD_BIAS_AXIS")
-    return String("none")
+# The three ways to get the ROUTING wrong that the gates of
+# `IDENTICAL_BACKWARD_PLAN.md` section 5 must be SHOWN to catch are patches
+# (gemm/checks/sabotage/gemm_bwd_{untransposed,operand_order,bias_axis}.patch,
+# rows of tools/identity_lanes/linear.checks on gemm_backward_check.mojo).
 
 
 # ===========================================================================
@@ -134,10 +75,6 @@ def gemm_backward_a_call(
 
     DEVIATION 850, contract sections 0.1, 2 and 3.
     """
-    comptime if SAB_BWD_UNTRANSPOSED:
-        # SABOTAGE: the transpose bookkeeping dropped. `dA = dC . B` as
-        # written, at the shape that happens to typecheck.
-        return (OP_NN, m, k, n, BWD_DC_LEFT)
     var bop = OP_NT
     var bm = m
     var bn = k
@@ -148,9 +85,6 @@ def gemm_backward_a_call(
         bm = k
         bn = m
         side = BWD_DC_RIGHT
-    comptime if SAB_BWD_OPERAND_ORDER:
-        # SABOTAGE: the side flag ignored, `dC` always left.
-        side = BWD_DC_LEFT
     return (bop, bm, bn, n, side)
 
 
@@ -197,9 +131,6 @@ def gemm_backward_b_call(
 
     DEVIATION 850, contract sections 0.1, 2, 3, 6 and 6.1.
     """
-    comptime if SAB_BWD_UNTRANSPOSED:
-        # SABOTAGE: `dB = A . dC` as written.
-        return (OP_NN, k, n, m, BWD_DC_RIGHT)
     var bop = OP_TN
     var bm = k
     var bn = n
@@ -210,8 +141,6 @@ def gemm_backward_b_call(
         side = BWD_DC_LEFT
     elif op == OP_TN:
         bop = OP_NN
-    comptime if SAB_BWD_OPERAND_ORDER:
-        side = BWD_DC_LEFT
     return (bop, bm, bn, m, side)
 
 

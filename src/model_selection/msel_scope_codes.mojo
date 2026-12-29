@@ -107,8 +107,8 @@ def msel_scope_codes_slot(route: MselSplitRoute, labels: MselCodes, form: Int, k
     return put.store_id
 
 
-def msel_scope_helper_codes_id(route: MselSplitRoute, n: Int, k: Int, codes: MselCodes, coded: Bool,
-                               sabotage: Bool) raises -> Int:
+def msel_scope_helper_codes_id(route: MselSplitRoute, n: Int, k: Int, codes: MselCodes,
+                               coded: Bool) raises -> Int:
     """The stratified default folds' codes block kept by the calling thread's caller-held resident scope in the
     model-selection helper table's own store (prefix MSEL_HELPER_CODES_PREFIX, its operation numbers
     `msel_helper_store_ops` registered with the scope's first cache), or -1 (no scope, a plan that puts no codes:
@@ -116,7 +116,7 @@ def msel_scope_helper_codes_id(route: MselSplitRoute, n: Int, k: Int, codes: Mse
     per default-folds plan."""
     if resident_active() == MEMBER_SCOPE_NONE:
         return -1
-    if codes.address == 0 or not msel_default_folds_stored(n, k, codes, coded, sabotage):
+    if codes.address == 0 or not msel_default_folds_stored(n, k, codes, coded):
         return -1
     var block = List[Int]()
     if resident_scope_block(codes.address, codes.n, block) == 0:

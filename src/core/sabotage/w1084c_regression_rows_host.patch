@@ -1,0 +1,16 @@
+diff --git a/core/regression_sums.mojo b/core/regression_sums.mojo
+--- a/core/regression_sums.mojo
++++ b/core/regression_sums.mojo
+@@ -160,10 +160,10 @@
+                     continue
+                 var other = centre
+                 comptime if KIND != SUM_VALUES and not CENTRED:
+-                    other = b[unsafe_offset=i]
++                    other = ftz(ftz(b[unsafe_offset=i] + Float32(1.0)) + abs(a[unsafe_offset=i]))  # SABOTAGE w1084c-regression-rows-host (was the define MOJOLEARN_HOST_SABOTAGE): every prediction read as itself + 1 + |target|
+                 var term = regression_term[KIND](a[unsafe_offset=i], other)
+                 comptime if WEIGHTED:
+-                    var weight = w[unsafe_offset=i]
++                    var weight = Float32(0.0) if i == 0 and n > 1 else w[unsafe_offset=i]  # SABOTAGE w1084c-regression-rows-host: the first weight dropped
+                     term = regression_weighed(term, weight)
+                 slab[t] = dv(term)
+             at[unsafe_offset=c] = halved(slab)

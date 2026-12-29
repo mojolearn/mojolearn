@@ -1,0 +1,10 @@
+--- a/ensemble/decisiontree/batched_levelalgo/builder.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/builder.mojo
+@@ -465,6 +465,6 @@
+                 break
+
+-            var local_left_count = Int(split.local_n_left)
++            var local_left_count = Int(split.global_n_left)  # SABOTAGE w1084ea-node-queue-global-range: the row range cut at the global count
+
+             # parent, `:105-110`
+             var left_child_id = Int64(len(self.tree.sparsetree))

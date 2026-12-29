@@ -108,12 +108,12 @@ def cnn_block_words(
     `_conv_params` / `_pool_params` built them for CNNClassifier's layers
     (stride 1, dilation 1, one group, a bias; the pool window = stride =
     `ps`, no padding, floor mode). The pool words are empty without a pool."""
-    var raw: List[Int] = [n, c, h, w, oc, ks, ks, 1, 1, pad, pad, 1, 1, 0, 0, 1, 0]
+    var raw: List[Int] = [n, c, h, w, oc, ks, ks, 1, 1, pad, pad, 1, 1, 0, 0, 1]
     var cprm = conv_params(raw)
     var pprm = List[Int32]()
     if pool:
         var praw: List[Int] = [
-            n, oc, Int(cprm[CP_OH]), Int(cprm[CP_OW]), ps, ps, ps, ps, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0,
+            n, oc, Int(cprm[CP_OH]), Int(cprm[CP_OW]), ps, ps, ps, ps, 0, 0, 1, 1, 0, 0, 1, 0, 0,
         ]
         pprm = pool_params(praw)
     return (cprm^, pprm^)

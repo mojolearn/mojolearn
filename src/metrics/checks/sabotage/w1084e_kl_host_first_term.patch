@@ -1,0 +1,9 @@
+--- a/metrics/host/classification_oracle.mojo
++++ b/metrics/host/classification_oracle.mojo
+@@ -183,5 +183,6 @@
+     host_parallelize(_terms, tasks)
++    terms[0] = ftz(terms[0] + Float32(1.0))  # SABOTAGE w1084e-kl-host-first-term (was -D MOJOLEARN_HOST_SABOTAGE): the first term one higher
+     comptime if METRIC_SUMS_FLOAT32:
+         return Float64(host_canonicalize_nan(host_tree_sum(terms, size)))
+     else:
+         var total = host_regression_sum[SUM_VALUES, False, False](at, at, Float32(0.0), at, size)

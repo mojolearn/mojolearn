@@ -23,7 +23,6 @@ remain unflushed. NaN/infinity inputs/model values are refused for this slice.
 Host work validates/stages only. All prediction arithmetic/traversal is GPU.
 """
 from max.gpu import block_idx, block_dim, thread_idx
-from std.sys.compile import is_defined
 from std.atomic import Atomic
 from core.device_fold import device_exclusive_scan_total, scan_total_blocks
 from core.host_finite_scan import host_all_finite_list
@@ -114,9 +113,6 @@ comptime FOREST_ROW_THREADS = forest_row_threads_for[TARGET_COLUMN]()
 #: 16 and 28 columns win 1.2x to 1.5x; 54, 90 and 220 columns lose, down to
 #: 0.44x at 220). The cut sits between the measured 28 and 54.
 comptime FOREST_ROW_THREADS_MAX_FEATURES = 32
-#: The row schedule's negative control, default off, never shipped: the 32
-#: private sums fold in lane order (a left fold) instead of 16/8/4/2/1.
-comptime FOREST_ROW_THREADS_SABOTAGE = is_defined["MOJOLEARN_FOREST_ROW_THREADS_SABOTAGE"]()
 
 #: The resident node layout. Packed is the layout since
 #: lane/forest-groves-cpu-and-speed (2026-09-17, an L40S A/B). The old opt-in
@@ -494,15 +490,11 @@ def forest_grove32_row_kernel[RF_INPUT: Bool, PACKED: Bool = False](
                 total = forest_add(total,leaves.unsafe_load(node*outputs+out))
                 tree += 32
             sums[unsafe_offset=lane] = total
-        comptime if FOREST_ROW_THREADS_SABOTAGE:
-            for lane in range(1, 32):
-                sums[unsafe_offset=0] = forest_add(sums[unsafe_offset=0],sums[unsafe_offset=lane])
-        else:
-            var step = 16
-            while step > 0:
-                for lane in range(step):
-                    sums[unsafe_offset=lane] = forest_add(sums[unsafe_offset=lane],sums[unsafe_offset=lane+step])
-                step //= 2
+        var step = 16
+        while step > 0:
+            for lane in range(step):
+                sums[unsafe_offset=lane] = forest_add(sums[unsafe_offset=lane],sums[unsafe_offset=lane+step])
+            step //= 2
         output.unsafe_store(item,ftz(identical_div(ftz(sums[unsafe_offset=0]),Float32(trees))))
 
 
@@ -536,17 +528,12 @@ def forest_vector_grove32_row_kernel[RF_INPUT: Bool, OUTPUT_CAPACITY: Int, PACKE
                 tree += 32
             comptime for c in range(OUTPUT_CAPACITY):
                 sums[unsafe_offset=c*32+lane] = totals[c]
-        comptime if FOREST_ROW_THREADS_SABOTAGE:
-            for lane in range(1, 32):
+        var step = 16
+        while step > 0:
+            for lane in range(step):
                 comptime for c in range(OUTPUT_CAPACITY):
-                    sums[unsafe_offset=c*32] = forest_add(sums[unsafe_offset=c*32],sums[unsafe_offset=c*32+lane])
-        else:
-            var step = 16
-            while step > 0:
-                for lane in range(step):
-                    comptime for c in range(OUTPUT_CAPACITY):
-                        sums[unsafe_offset=c*32+lane] = forest_add(sums[unsafe_offset=c*32+lane],sums[unsafe_offset=c*32+lane+step])
-                step //= 2
+                    sums[unsafe_offset=c*32+lane] = forest_add(sums[unsafe_offset=c*32+lane],sums[unsafe_offset=c*32+lane+step])
+            step //= 2
         comptime for c in range(OUTPUT_CAPACITY):
             if c < outputs:
                 output.unsafe_store(row*outputs+c,ftz(identical_div(ftz(sums[unsafe_offset=c*32]),Float32(trees))))

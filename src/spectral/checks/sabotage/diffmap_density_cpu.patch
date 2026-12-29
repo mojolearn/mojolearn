@@ -1,12 +1,16 @@
-diff --git a/spectral/host/spectral_oracle.mojo b/spectral/host/spectral_oracle.mojo
 --- a/spectral/host/spectral_oracle.mojo
 +++ b/spectral/host/spectral_oracle.mojo
-@@ -1281,6 +1281,8 @@ def host_spectral_diffmap_coo(
+@@ -45,5 +45,6 @@
+
+ from std.math import isfinite
+ from std.memory import unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE diffmap-cpu
+
+ from checks.fixed_point import choose_scale
+@@ -1569,4 +1570,6 @@
              kp.unsafe_store(i, Float32(0))
          else:
              kp.unsafe_store(i, diffmap_density_value(vp[unsafe_offset=i], qp[unsafe_offset=r], qp[unsafe_offset=c]))
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE diffmap-cpu (lane sc-graph-1): the density normalization divides by q_r only, the CPU bindings only
 +                kp.unsafe_store(i, diffmap_density_value(vp[unsafe_offset=i], qp[unsafe_offset=r], Float32(1)))
      host_parallelize(density, m, 32 * m)
-     var kr = lw.rows.copy()
-     var kc = lw.cols.copy()

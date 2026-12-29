@@ -27,34 +27,16 @@ What lives here and nowhere else:
     scikit-learn has no rule (its heap layout decides); this is ours, the same on every column and vendor.
   * `BestFirstHeap`: the frontier, a binary max-heap under that order. Because the order is total, any
     correct heap pops one and only one sequence: the heap's layout is unobservable.
-  * the `BESTFIRST_SAB_*` planted faults the checks set (FIFO order, inverted tie, unscaled key, no budget).
+  * the fault arms are patches under ensemble/sabotage/ (w1084ea_frontier_fifo, _frontier_tie, _frontier_raw_gain,
+    _leaf_budget_early), seen by checks/native_tests/forest_best_first.mojo and extratrees_bestfirst_check.mojo.
 
 A builder's record (`BestFirstRecord`) carries whatever the builder needs to expand the node later (its work
-item and its split); the heap only reads the four numbers of the trait. Cost: nothing for a fit without
+item and its split); the heap only reads the three numbers of the trait. Cost: nothing for a fit without
 `max_leaf_nodes` (no heap is touched); with it, one push per searched node and one pop per expansion, on the
 host, O(log frontier) each. Serial by nature: each pop depends on the previous expansion's children; trees
 grow in parallel around it as before (each tree owns its heap).
 """
 from checks.numerics import ftz, identical_div, identical_mul
-
-
-comptime BESTFIRST_SAB_NONE: Int32 = 0
-"""No planted fault. The shipping value."""
-
-comptime BESTFIRST_SAB_FIFO: Int32 = 1
-"""Order the frontier by arrival instead of by improvement (every key read as 0): best-first becomes a
-leaf-capped breadth-first walk, so the TREE must move on any fixture where the best node is not the oldest."""
-
-comptime BESTFIRST_SAB_TIE_MAX_IDX: Int32 = 2
-"""Invert the third arm of the tie rule: on an equal key the GREATER node id wins. The pop order must move on a
-frontier carrying two equal keys, and must not move on one that carries none."""
-
-comptime BESTFIRST_SAB_UNSCALED_KEY: Int32 = 3
-"""Order on the raw gain, dropping the `count / total` factor. The order must move whenever two frontier nodes
-of different sizes are ranked against each other."""
-
-comptime BESTFIRST_SAB_NO_BUDGET: Int32 = 4
-"""Ignore the leaf budget at pop time (the builders read it). The LEAF COUNT must move."""
 
 
 @always_inline
@@ -72,7 +54,7 @@ def frontier_key(gain: Float32, count: Int64, total: Int64) -> Float32:
 
 @always_inline
 def bestfirst_order(
-    key_a: Float32, key_b: Float32, tree_a: Int32, tree_b: Int32, node_a: Int, node_b: Int, sabotage: Int32
+    key_a: Float32, key_b: Float32, tree_a: Int32, tree_b: Int32, node_a: Int, node_b: Int
 ) -> Bool:
     """Whether record a is popped before record b: THE TIE RULE (module note). `(tree, node)` is unique across a
     frontier, so this never returns False both ways for distinct records."""
@@ -82,8 +64,6 @@ def bestfirst_order(
         return False
     if tree_a != tree_b:
         return tree_a < tree_b
-    if sabotage == BESTFIRST_SAB_TIE_MAX_IDX:
-        return node_a > node_b
     return node_a < node_b
 
 
@@ -92,10 +72,6 @@ trait BestFirstRecord(Deinitable, ImplicitlyCopyable, Movable):
 
     def bf_key(self) -> Float32:
         """The record's `frontier_key`."""
-        ...
-
-    def bf_gain(self) -> Float32:
-        """The split's raw gain (`best_metric_val`): read only by `BESTFIRST_SAB_UNSCALED_KEY`."""
         ...
 
     def bf_tree(self) -> Int32:
@@ -108,17 +84,9 @@ trait BestFirstRecord(Deinitable, ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def bestfirst_before[R: BestFirstRecord](a: R, b: R, sabotage: Int32) -> Bool:
-    """`bestfirst_order` on two records, with the planted faults that change the key (FIFO, unscaled)."""
-    var ka = a.bf_key()
-    var kb = b.bf_key()
-    if sabotage == BESTFIRST_SAB_FIFO:
-        ka = Float32(0.0)
-        kb = Float32(0.0)
-    elif sabotage == BESTFIRST_SAB_UNSCALED_KEY:
-        ka = a.bf_gain()
-        kb = b.bf_gain()
-    return bestfirst_order(ka, kb, a.bf_tree(), b.bf_tree(), a.bf_node(), b.bf_node(), sabotage)
+def bestfirst_before[R: BestFirstRecord](a: R, b: R) -> Bool:
+    """`bestfirst_order` on two records."""
+    return bestfirst_order(a.bf_key(), b.bf_key(), a.bf_tree(), b.bf_tree(), a.bf_node(), b.bf_node())
 
 
 struct BestFirstHeap[R: BestFirstRecord](Copyable, Movable, Sized):
@@ -141,18 +109,18 @@ struct BestFirstHeap[R: BestFirstRecord](Copyable, Movable, Sized):
         self.records[a] = rb
         self.records[b] = ra
 
-    def push(mut self, rec: Self.R, sabotage: Int32):
+    def push(mut self, rec: Self.R):
         """Append and sift toward the root."""
         self.records.append(rec)
         var i = len(self.records) - 1
         while i > 0:  # small-loop(heap depth: log2 of the frontier, once per admitted node)
             var parent = (i - 1) // 2
-            if not bestfirst_before(self.records[i], self.records[parent], sabotage):
+            if not bestfirst_before(self.records[i], self.records[parent]):
                 return
             self._swap(i, parent)
             i = parent
 
-    def pop(mut self, sabotage: Int32) raises -> Self.R:
+    def pop(mut self) raises -> Self.R:
         """Remove and return the first record under the order. Popping an empty frontier is a programming error."""
         var n = len(self.records)
         if n == 0:
@@ -167,9 +135,9 @@ struct BestFirstHeap[R: BestFirstRecord](Copyable, Movable, Sized):
             var l = 2 * i + 1
             var r = l + 1
             var first = i
-            if l < n and bestfirst_before(self.records[l], self.records[first], sabotage):
+            if l < n and bestfirst_before(self.records[l], self.records[first]):
                 first = l
-            if r < n and bestfirst_before(self.records[r], self.records[first], sabotage):
+            if r < n and bestfirst_before(self.records[r], self.records[first]):
                 first = r
             if first == i:
                 break

@@ -1,0 +1,11 @@
+--- a/hdbscan/checks/mutual_reachability_dense.mojo
++++ b/hdbscan/checks/mutual_reachability_dense.mojo
+@@ -311,7 +311,7 @@
+ ) raises:
+     """DEVIATION 1607 on a device buffer."""
+     var n_bad = count_nonfinite_cells(ctx, data, n)
+-    if n_bad != 0:
++    if n_bad < 0:  # SABOTAGE w1084ea-core-guard-skipped (was HDB_SAB_SKIP_GUARDS): an infinite core distance goes through
+         raise Error(nonfinite_message(n_bad, n, where, what))
+
+

@@ -18,10 +18,8 @@ are `decomposition/host/pca_oracle.mojo` and
 `decomposition/host/pca_full_oracle.mojo`, the same functions
 `PCA(svd_solver='full')` and `PCA()` call on a CPU-only install -- and then
 PERMUTES the result into the order the public name promises. A permutation
-moves cells; it folds nothing, so this file adds NO sabotage surface. The
-oracles' own define (`PCA_ORACLE_HOST_SABOTAGE`) still reaches every fold
-underneath, which is why the three lanes registered for these entries are
-seen to move a build without a define of their own.
+moves cells; it folds nothing, so the fault arms of the lanes registered for
+these entries are the oracles'.
 
 WHAT EACH NAME MEANS, AND IT IS NUMPY'S MEANING OR IT IS NOT THAT NAME:
 

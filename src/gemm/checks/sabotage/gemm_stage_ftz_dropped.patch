@@ -1,0 +1,19 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -1713,7 +1713,7 @@
+                         )
+         comptime if TUNED_STAGE_FTZ:
+             comptime for f in range(SLOTS * VEC):
+-                out[f] = ftz(out[f])
++                out[f] = out[f]  # SABOTAGE gemm-stage-ftz-dropped (was the define MOJOLEARN_GEMM_SABOTAGE_TUNED_STAGE_FTZ): the staged operand keeps its subnormals and no consumer flushes them
+         return out
+     comptime for s in range(NSLOT):
+         var idx = tid + s * NTH
+@@ -1736,5 +1736,5 @@
+                             )
+     comptime if TUNED_STAGE_FTZ:
+         comptime for f in range(SLOTS * VEC):
+-            out[f] = ftz(out[f])
++            out[f] = out[f]  # SABOTAGE gemm-stage-ftz-dropped
+     return out

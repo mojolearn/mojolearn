@@ -1,0 +1,20 @@
+--- a/ensemble/forest_host_groves.mojo
++++ b/ensemble/forest_host_groves.mojo
+@@ -199,14 +199,9 @@
+                         sums[unsafe_offset=lane * outputs + c], self.leaves[node * outputs + c]
+                     )
+                 tree += GROVE_LANES
+-        var step = GROVE_LANES // 2
+-        while step > 0:
+-            for lane in range(step):
+-                for c in range(outputs):
+-                    sums[unsafe_offset=lane * outputs + c] = _forest_add(
+-                        sums[unsafe_offset=lane * outputs + c], sums[unsafe_offset=(lane + step) * outputs + c]
+-                    )
+-            step //= 2
++        for lane in range(1, GROVE_LANES):  # SABOTAGE w1084ea-host-groves-left-fold (was -D MOJOLEARN_FOREST_GROVES_SABOTAGE): the 32 lane sums folded in lane order
++            for c in range(outputs):
++                sums[unsafe_offset=c] = _forest_add(sums[unsafe_offset=c], sums[unsafe_offset=lane * outputs + c])
+         for c in range(outputs):
+             output[unsafe_offset=row * outputs + c] = ftz(identical_div(ftz(sums[unsafe_offset=c]), divisor))
+

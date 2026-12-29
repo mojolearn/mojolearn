@@ -33,9 +33,9 @@ from neuralops.no_fold import NoFold
 from neuralops.no_graph_fold import graph_row_fold, graph_mean, gcn_dis, gcn_norm_value, GF_SUM, GF_COEF, GF_DIV
 # Launch-word layouts and shape rules (re-exported; see x_cnn/shape_words.mojo).
 from x_cnn.shape_words import CP_N, CP_C, CP_H, CP_W, CP_OC, CP_KH, CP_KW, CP_SH, CP_SW, CP_PH, CP_PW
-from x_cnn.shape_words import CP_DH, CP_DW, CP_OH, CP_OW, CP_BIAS, CP_REV, CP_LEN, conv_params
+from x_cnn.shape_words import CP_DH, CP_DW, CP_OH, CP_OW, CP_BIAS, CP_LEN, conv_params
 from x_cnn.shape_words import PP_N, PP_C, PP_H, PP_W, PP_KH, PP_KW, PP_SH, PP_SW, PP_PH, PP_PW
-from x_cnn.shape_words import PP_DH, PP_DW, PP_OH, PP_OW, PP_INCPAD, PP_REV, PP_CEIL, PP_DIVOVR, PP_LEN, pool_params
+from x_cnn.shape_words import PP_DH, PP_DW, PP_OH, PP_OW, PP_INCPAD, PP_CEIL, PP_DIVOVR, PP_LEN, pool_params
 
 # NN45/46/47: source-only A/B arms; default OFF, no quality/identity/time
 # claim. Shared element functions define every floating seam for host/GPU.
@@ -264,8 +264,7 @@ def col2im_at(i: Int, dcols: FP, dx: FP, f2: FP, f3: FP, q: IP, p: IP):
     var acc = Float32(0)
     # TOMBSTONE: MOJOLEARN_NN46_GATHER_BOUNDS (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
     # Restore: git apply experiments/removed/MOJOLEARN_NN46_GATHER_BOUNDS.patch; record in docs/TOMBSTONES.md.
-    for a in range(KH):
-        var kh = KH - 1 - a if _g(p, CP_REV) != 0 else a
+    for kh in range(KH):
         var th = h + PH - kh * DH
         if th < 0 or _um(th, SH) != 0:
             continue
@@ -374,10 +373,10 @@ def maxpool_bwd_val(i: Int, dout: FP, idx: IP, p: IP) -> Float32:
     # TOMBSTONE: MOJOLEARN_XCNN_NO_POOL_BWD_TILE (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
     # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_POOL_BWD_TILE.patch; record in docs/TOMBSTONES.md.
     # lane/cnn-apple2: windows that tile the input (kernel == stride, no
-    # padding, no dilation, no reversed order asked) hold each pixel
+    # padding, no dilation) hold each pixel
     # exactly once, window (h // KH, w // KW): the loop below visits that
     # one window and no other, so this is its one step on the same words.
-    if KH == SH and KW == SW and PH == 0 and PW == 0 and DH == 1 and DW == 1 and _g(p, PP_REV) == 0:
+    if KH == SH and KW == SW and PH == 0 and PW == 0 and DH == 1 and DW == 1:
         var oh1 = _ud(h, KH)
         var ow1 = _ud(w, KW)
         if oh1 < OH and ow1 < OW:
@@ -387,8 +386,7 @@ def maxpool_bwd_val(i: Int, dout: FP, idx: IP, p: IP) -> Float32:
         return acc
     # TOMBSTONE: MOJOLEARN_NN46_GATHER_BOUNDS (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
     # Restore: git apply experiments/removed/MOJOLEARN_NN46_GATHER_BOUNDS.patch; record in docs/TOMBSTONES.md.
-    for a in range(KH):
-        var kh = KH - 1 - a if _g(p, PP_REV) != 0 else a
+    for kh in range(KH):
         var th = h + PH - kh * DH
         if th < 0 or _um(th, SH) != 0:
             continue
@@ -483,8 +481,7 @@ def avgpool_bwd_at(i: Int, dout: FP, dx: FP, f2: FP, f3: FP, q: IP, p: IP):
                 acc = ftz(acc + g1)
             dx.unsafe_store(i, acc)
             return
-    for a in range(KH):
-        var kh = KH - 1 - a if _g(p, PP_REV) != 0 else a
+    for kh in range(KH):
         var th = h + PH - kh
         if th < 0 or th % SH != 0:
             continue

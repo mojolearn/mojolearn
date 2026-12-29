@@ -211,7 +211,7 @@ def km_kernel_matrix_f32(
         if kp.kernel == KM_KERNEL_RBF and k <= KM_RBF_CELL_MAX_D:
             # `km_rbf_cell_kernel`, seam for seam (lane/review-fixes): the
             # candidate arm's device route, the same gate as the device
-            # (sabotage `via_copy` aside) and `KMH_RBF_CELL`.
+            # and `KMH_RBF_CELL`.
             var neg_gamma = -Float32(kp.gamma)
             var outr = List[Float32]()
             for i in range(m):
@@ -557,9 +557,8 @@ def km_nystroem_embed_f64(
     `sum_k (Q[i][k] w_k) Q[j][k]` and cell `(j, i)` is
     `sum_k (Q[j][k] w_k) Q[i][k]`, and `fl(fl(a w) b)` is not `fl(fl(b w) a)`.
     So `@ normalization.T` and `@ normalization` are two different answers,
-    theirs is the transposed one, and DEVIATION 1674 plus the
-    `KMSAB_EMBED_OP_NN` arm exist to keep that from being quietly
-    "cleaned up".
+    and theirs is the transposed one (DEVIATION 1674; the fault arm is
+    kernel_methods/sabotage/w1084_km_embed_untransposed.patch).
     """
     var out = List[Float64]()
     for i in range(rows):

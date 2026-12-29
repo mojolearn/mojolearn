@@ -34,7 +34,6 @@ from x_decomp.lle_local import (
     mlle_unkey,
     mlle_weights_cell,
 )
-from std.sys.compile import is_defined
 
 from x_decomp.linalg_public import host_eigh, host_qr_r
 from checks.numerics import ftz
@@ -117,8 +116,6 @@ from x_decomp.host_simd import (
     rowsum_rows,
     lu_rows,
 )
-
-comptime X_DECOMP_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: columns of B per host task of the right-looking lu_solve (a schedule cut)
 comptime LU_RL_COLS = 16
@@ -313,12 +310,6 @@ struct HostExec(Exec):
             _ = ct^
         else:
             HostExec._gemm_simd(a, b, c, m, k, n, ta, tb)
-        comptime if X_DECOMP_HOST_SABOTAGE:
-            # the gate's negative control (-D MOJOLEARN_HOST_SABOTAGE=1):
-            # the host column's every product moves by one unit in the
-            # last place; the GPU binding never defines it
-            for t in range(m * n):
-                c.unsafe_store(t, bitcast[DType.float32](bitcast[DType.uint32](c.unsafe_load(t)) ^ UInt32(1)))
 
     @staticmethod
     def _gemm_simd(a: F32Ptr, b: F32Ptr, c: F32Ptr, m: Int, k: Int, n: Int, ta: Bool, tb: Bool):

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The mixture lane's gates. Ten checks and thirteen run-time sabotage arms.
+"""The mixture lane's gates. Eleven checks.
 
     pixi run check-mixture      (the entry checks/native_tests/mixture_gmm_check.mojo runs run_checks())
 
@@ -27,28 +27,13 @@ reason and a stronger one: a fit that SUCCEEDS on one vendor and FAILS on
 another produces two runs with different numbers of stages, and no
 comparison of any kind is available between them.
 
-WHAT EACH SABOTAGE GROUP IS FOR, because they are not driven the same way
---------------------------------------------------------------------------
-**(A) FIT-SWEEP arms** are driven through a whole `gaussian_mixture_fit` and
-swept across every fixture that fits. Each must move on AT LEAST ONE, and the
-print names which fixture and how many earlier ones were INERT to it.
-`cholesky/README.md` records why: that lane shipped two arms that were
-reached and provably inert on the fixture its author happened to pick, and
-**an inert arm is indistinguishable from an unreached one.**
-
-**(B) PLANTED-ROW arms** (`ROWMAX_GE`, `ROWMAX_HARDWARE`, `LSE_ROTATE`) are
-driven against a PLANTED `wlp` matrix through a direct kernel launch, because
-no legal fixture reaches them. `ROWMAX_GE` and `ROWMAX_HARDWARE` change which
-of several EQUAL values wins the row max, and legal mixture data does not
-produce exact ties between components; `LSE_ROTATE` reads `block_idx.x` and
-is INERT at one block by construction. Sweeping fixtures for these three
-would report "inert everywhere" and prove nothing, which is precisely the
-failure mode group (A) exists to avoid. Same construction as
-`kde/checks/kde_check.mojo::check_kde_row39_signed_zero_rowmax`.
-
-**(C) The OUTCOME arm** (`COLLAPSE_RESET`) is not measured in bits at all. It
-is measured in whether the fit REFUSED, because that is what DEVIATION 1723
-is about.
+THE FAULT ARMS
+--------------
+mixture/sabotage/w1084_gmm_*.patch, one row each in
+tools/identity_lanes/kernel_family.checks: each changes one product statement
+and a check here must FAIL under it. The fixtures have one or two features
+and two or three separated components, where a reversed fold gives the same
+word, so `check_orders_by_hand` plants a case for each order.
 """
 
 from std.memory import bitcast
@@ -82,10 +67,12 @@ from mixture.checks.estep import (
     GMM_ELEM_TPB,
     GMM_PROFILE,
     GMM_ROW_TPB,
+    gmm_convergence_change,
     gmm_e_step,
     gmm_estep_gemm_workspace_floats,
     gmm_estep_scratch_floats,
     gmm_log_2pi,
+    gmm_meanll_launch,
     gmm_neg_inf,
     logsumexp_kernel,
 )
@@ -115,26 +102,10 @@ from mixture.checks.gmm_oracle import (
     reference_score_samples_f64,
     to_f64,
 )
-from mixture.checks.gmm_sabotage import (
-    GMM_SAB_COLLAPSE_RESET,
-    GMM_SAB_COUNT,
-    GMM_SAB_COV_PRESCALE,
-    GMM_SAB_LOGDET_FROM_DIAG,
-    GMM_SAB_LSE_DESCENDING,
-    GMM_SAB_LSE_ROTATE,
-    GMM_SAB_MAHAL_DESCENDING,
-    GMM_SAB_MEANLL_PAIRWISE,
-    GMM_SAB_NK_DESCENDING,
-    GMM_SAB_NONE,
-    GMM_SAB_NO_FTZ_RESP,
-    GMM_SAB_ROWMAX_GE,
-    GMM_SAB_ROWMAX_HARDWARE,
-    GMM_SAB_TOL_ULP,
-    GMM_SAB_VENDOR_MATMUL,
-    gmm_sabotage_name,
-    sabotage_logsumexp_kernel,
-)
+from mixture.meanll_order import gmm_meanll_levels_floats
+from core.step_gate import step_gate_open_word
 from mixture.checks.mstep import (
+    GmmCholScratch,
     gmm_chol_dwork_floats,
     gmm_chol_ws_floats,
     gmm_chol_ws_offset,
@@ -142,6 +113,8 @@ from mixture.checks.mstep import (
     gmm_mstep_gemm_workspace_floats,
     gmm_mstep_scratch_floats,
     gmm_precision_cholesky,
+    gmm_precision_enqueue,
+    gmm_precision_status,
 )
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -312,7 +285,6 @@ def _device_e_step(
     row_tpb: Int = GMM_ROW_TPB,
     pad: Int = 0,
     poison: Float32 = Float32(-987654.0),
-    sabotage: Int = GMM_SAB_NONE,
 ) raises -> EStepStages:
     """One E-step against explicit parameters, everything read back.
 
@@ -323,15 +295,6 @@ def _device_e_step(
     var dx = _upload(ctx, x, pad, poison)
     var dm = _upload(ctx, means, pad, poison)
     var dp = _upload(ctx, prec, pad, poison)
-    # `linv` is read only by the VENDOR_MATMUL arm, which needs `P^T`; the
-    # precision Cholesky's transpose is exactly that, so the caller's `prec`
-    # cannot stand in and the arm gets a correctly transposed operand here.
-    var linv_host = List[Float32]()
-    for kc in range(ncomp):
-        for i in range(d):
-            for j in range(d):
-                linv_host.append(prec[kc * d * d + j * d + i])
-    var dl = _upload(ctx, linv_host, pad, poison)
     var dld = _upload(ctx, log_det_chol, pad, poison)
     var dlw = _upload(ctx, log_weights, pad, poison)
 
@@ -350,9 +313,8 @@ def _device_e_step(
     ctx.synchronize()
 
     gmm_e_step(
-        ctx, dx, dm, dp, dl, dld, dlw, escratch, gws, mahal, wlp, rowmax,
+        ctx, dx, dm, dp, dld, dlw, escratch, gws, mahal, wlp, rowmax,
         lse, logresp, meanll, n, d, ncomp, trace, tag, elem_tpb, row_tpb,
-        sabotage,
     )
     var h_mahal = _download(ctx, mahal, n * ncomp)
     var h_wlp = _download(ctx, wlp, n * ncomp)
@@ -363,7 +325,6 @@ def _device_e_step(
     _ = dx^
     _ = dm^
     _ = dp^
-    _ = dl^
     _ = dld^
     _ = dlw^
     _ = mahal^
@@ -405,7 +366,6 @@ def _device_m_step(
     comp_tpb: Int = GMM_COMP_TPB,
     pad: Int = 0,
     poison: Float32 = Float32(-987654.0),
-    sabotage: Int = GMM_SAB_NONE,
 ) raises -> MStepStages:
     """One M-step against explicit log responsibilities, everything read
     back."""
@@ -430,7 +390,7 @@ def _device_m_step(
     gmm_m_step(
         ctx, dx, dlr, resp, nk, weights, lw, means, cov, mscratch, gws,
         n, d, ncomp, reg_covar, divide_by_n, trace, tag, elem_tpb,
-        comp_tpb, sabotage,
+        comp_tpb,
     )
     var h_resp = _download(ctx, resp, n * ncomp)
     var h_nk = _download(ctx, nk, ncomp)
@@ -468,41 +428,23 @@ def _device_logsumexp(
     n: Int,
     ncomp: Int,
     row_tpb: Int,
-    sabotage: Int,
 ) raises -> LseResult:
-    """`logsumexp_kernel` (or its sabotaged copy) against a PLANTED `wlp`.
-
-    The direct-launch form. It exists because the three PLANTED-ROW sabotage
-    arms and the row-39 signed-zero arm cannot be reached from any legal
-    fixture, and a check that swept fixtures for them would report "inert
-    everywhere" and prove nothing.
-    """
+    """`logsumexp_kernel` against a PLANTED `wlp`: the mixed zeros and the
+    order case cannot be reached from any legal fixture."""
     var dw = _upload(ctx, wlp, 0, Float32(0.0))
     var lse = ctx.enqueue_create_buffer[DType.float32](n)
     var rowmax = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.synchronize()
     var grid = (n + row_tpb - 1) // row_tpb
-    if sabotage == GMM_SAB_NONE:
-        ctx.enqueue_function[logsumexp_kernel](
-            dw.unsafe_ptr(),
-            lse.unsafe_ptr(),
-            rowmax.unsafe_ptr(),
-            Int32(n),
-            Int32(ncomp),
-            grid_dim=(grid, 1, 1),
-            block_dim=(row_tpb, 1, 1),
-        )
-    else:
-        ctx.enqueue_function[sabotage_logsumexp_kernel](
-            dw.unsafe_ptr(),
-            lse.unsafe_ptr(),
-            rowmax.unsafe_ptr(),
-            Int32(n),
-            Int32(ncomp),
-            Int32(sabotage),
-            grid_dim=(grid, 1, 1),
-            block_dim=(row_tpb, 1, 1),
-        )
+    ctx.enqueue_function[logsumexp_kernel](
+        dw.unsafe_ptr(),
+        lse.unsafe_ptr(),
+        rowmax.unsafe_ptr(),
+        Int32(n),
+        Int32(ncomp),
+        grid_dim=(grid, 1, 1),
+        block_dim=(row_tpb, 1, 1),
+    )
     ctx.synchronize()
     var h_rm = _download(ctx, rowmax, n)
     var h_lse = _download(ctx, lse, n)
@@ -917,7 +859,7 @@ def check_estep_vs_oracle() raises:
         gmm_neg_inf(),
         gmm_neg_inf(),
     ]
-    var dev_ninf = _device_logsumexp(ctx, allninf, 1, 3, GMM_ROW_TPB, GMM_SAB_NONE)
+    var dev_ninf = _device_logsumexp(ctx, allninf, 1, 3, GMM_ROW_TPB)
     var orc_ninf = oracle_logsumexp_row(allninf, 0, 3)
     if not _same_bits(dev_ninf.lse[0], gmm_neg_inf()):
         raise Error(
@@ -948,7 +890,7 @@ def check_estep_vs_oracle() raises:
     ]
     var tpbs: List[Int] = [128, 32, 1]
     for tpb in tpbs:
-        var got = _device_logsumexp(ctx, planted, 2, 4, tpb, GMM_SAB_NONE)
+        var got = _device_logsumexp(ctx, planted, 2, 4, tpb)
         # Row 0 leads with -0.0, row 1 leads with +0.0. The POSITIONAL rule
         # keeps the LOWER INDEX on a tie, so each row's max is its OWN first
         # zero -- the opposite answer from a hardware max on at least one
@@ -1517,9 +1459,8 @@ def check_iteration_count_is_identical() raises:
     a float comparison. If two vendors' `meanll` differs by one bit at
     iteration 40 and the change is sitting within one ulp of `tol`, one stops
     and the other runs a 41st -- and every number after that is
-    incomparable. **So the count is gated first.** The `GMM_SAB_TOL_ULP` arm
-    in `check_gmm_sabotages` is the proof that this gate can fail: it moves
-    the compared value by exactly one ulp and requires the count to move.
+    incomparable. **So the count is gated first.** `check_orders_by_hand`
+    puts `tol` on a change, where one ulp decides the count.
     """
     var n_fix = 0
     var counts = String("")
@@ -1591,7 +1532,7 @@ def check_iteration_count_is_identical() raises:
     var p2 = _params_for(which2)
     var m3 = gaussian_mixture_fit(
         x2, n2, d2, p2, GMM_ELEM_TPB, GMM_ROW_TPB, GMM_COMP_TPB,
-        CHOL_ELEM_TPB, GMM_SAB_NONE,
+        CHOL_ELEM_TPB,
         "gmm", card,
     )
     var card_lines = read_trace_lines(card)
@@ -1657,7 +1598,7 @@ def check_collapse_is_identical() raises:
     try:
         var _m = gaussian_mixture_fit(
             x, n, d, params, GMM_ELEM_TPB, GMM_ROW_TPB, GMM_COMP_TPB,
-            CHOL_ELEM_TPB, GMM_SAB_NONE,
+            CHOL_ELEM_TPB,
             "gmm", a_path,
         )
     except e:
@@ -1665,7 +1606,7 @@ def check_collapse_is_identical() raises:
     try:
         var _m = gaussian_mixture_fit(
             x, n, d, params, GMM_ELEM_TPB, GMM_ROW_TPB, GMM_COMP_TPB,
-            CHOL_ELEM_TPB, GMM_SAB_NONE,
+            CHOL_ELEM_TPB,
             "gmm", b_path,
         )
     except e:
@@ -1779,9 +1720,8 @@ def check_launch_invariance() raises:
           row, and nothing in the scoring path is computed across rows. If it
           fails, some per-batch quantity has crept in;
       (d) the logsumexp at `row_tpb` 128 and 8, which puts the rows in
-          different blocks. `GMM_SAB_LSE_ROTATE` is the arm that fails here
-          and is INERT at one block, which is exactly what a launch gate is
-          for and what an oracle gate structurally cannot see.
+          different blocks: an order that reads the launch is INERT at one
+          block (sabotage/w1084_gmm_lse_rotated.patch).
     """
     var ctx = DeviceContext()
     var quiet = IdentityTrace.disabled()
@@ -1797,11 +1737,11 @@ def check_launch_invariance() raises:
         var params = _params_for(which)
 
         var a = gaussian_mixture_fit(
-            x, n, d, params, 256, 128, 32, 256, GMM_SAB_NONE,
+            x, n, d, params, 256, 128, 32, 256,
             "gmm",
         )
         var b = gaussian_mixture_fit(
-            x, n, d, params, 64, 32, 8, 64, GMM_SAB_NONE, "gmm"
+            x, n, d, params, 64, 32, 8, 64, "gmm"
         )
         var diff = _models_agree(a, b)
         if diff == -1:
@@ -1919,8 +1859,8 @@ def check_launch_invariance() raises:
             planted.append(
                 Float32(-1.0) * Float32(i + 1) - Float32(k) * Float32(0.25)
             )
-    var g128 = _device_logsumexp(ctx, planted, 24, 3, 128, GMM_SAB_NONE)
-    var g8 = _device_logsumexp(ctx, planted, 24, 3, 8, GMM_SAB_NONE)
+    var g128 = _device_logsumexp(ctx, planted, 24, 3, 128)
+    var g8 = _device_logsumexp(ctx, planted, 24, 3, 8)
     for i in range(24):
         if not _same_bits(g128.lse[i], g8.lse[i]):
             raise Error(
@@ -1932,8 +1872,7 @@ def check_launch_invariance() raises:
                 + _hex32(g128.lse[i])
                 + " vs "
                 + _hex32(g8.lse[i])
-                + ". The summation order is reading the launch geometry,"
-                " which is what GMM_SAB_LSE_ROTATE simulates"
+                + ". The summation order is reading the launch geometry"
             )
     n_arms += 1
 
@@ -1972,12 +1911,12 @@ def check_card_is_emitted() raises:
 
     var m1 = gaussian_mixture_fit(
         x, n, d, params, GMM_ELEM_TPB, GMM_ROW_TPB, GMM_COMP_TPB,
-        CHOL_ELEM_TPB, GMM_SAB_NONE,
+        CHOL_ELEM_TPB,
         "gmm", a_path,
     )
     var m2 = gaussian_mixture_fit(
         x, n, d, params, GMM_ELEM_TPB, GMM_ROW_TPB, GMM_COMP_TPB,
-        CHOL_ELEM_TPB, GMM_SAB_NONE,
+        CHOL_ELEM_TPB,
         "gmm", b_path,
     )
 
@@ -2047,516 +1986,137 @@ def check_card_is_emitted() raises:
     )
 
 
-def check_gmm_sabotages() raises:
-    """All thirteen arms, driven at RUN TIME through the `sabotage`
-    argument. No source edit, no rebuild.
+def _same_word(what: String, got: Float32, want_bits: UInt32) raises:
+    """`got`'s bits against a word worked by hand."""
+    if bitcast[DType.uint32](got) != want_bits:
+        raise Error(
+            "check_orders_by_hand FAILED: " + what + " is " + _hex32(got)
+            + ", by hand " + _hex32(bitcast[DType.float32](want_bits))
+        )
 
-    Each arm is classified in advance and the classification is the claim:
 
-      MUST FAIL     the arm changes the answer on at least one fixture, and
-                    if it does not, the gate it targets is not gating
-      MUST MOVE     the arm changes the ITERATION COUNT, which is a stronger
-                    demand than changing bits
-      OUTCOME       the arm changes whether the fit REFUSES
-      APPLE-INERT   expected to move NO bit on this column and to move bits
-                    on a named other one; RECORDED, never claimed
-      REPORT        may or may not move a bit here; printed either way
+def check_orders_by_hand() raises:
+    """The cases the fixtures cannot show, each one word worked by hand (u =
+    2^-23, the spacing above 1; the first four under IDENTICAL only).
 
-    **SWEEP THE FIXTURES, DO NOT NAME ONE.** `cholesky/README.md` records
-    that lane shipping two arms that were reached and provably INERT on the
-    fixture its author picked, and an inert arm is indistinguishable from an
-    unreached one. Every group-(A) arm must move on at least one fixture that
-    fits, and the print names which fixture and how many earlier ones were
-    inert to it.
-    """
+      (1) DISTANCE, three features ascending: P = I, mu = 0, x = [1, 2.5e-4,
+          2.5e-4]. Each small square is 0.524 u: 1, then 1 + u, then 1 + 2u.
+          Descending the two small ones meet first (1.049 u): 1 + u.
+      (2) MASS, the sample axis ascending: log responsibilities [0, -16.6,
+          -16.6], exp(-16.6) = 0.518 u: 1 + 2u, and 10 eps = 10 u: 1 + 12u.
+          Descending 1 + 11u.
+      (3) MEAN LOG LIKELIHOOD, ascending: [1, s, s, s], s = 6.2e-8 = 0.52 u:
+          (1 + 3u) / 4. In pairs (1 + u) + 1.04 u = 1 + 2u, over 4.
+      (4) LOG DETERMINANT, d = 1, covariance 1 + 2u: L = 1 + u and -log(L) =
+          -(2^-23 - 2^-47). scikit-learn's log(1 / L) = log(1 - u) rounds
+          to 2^-23 or above.
+      (5) CONVERGENCE: a fit whose tol is its own second change has not
+          converged at it (abs(change) < tol); one ulp lower it has.
+
+    The log-sum-exp's order is compared with the oracle: 32 rows of 32 terms,
+    0 first, 0 last and 30 of -16.64 between them (0.4978 u each). The fold
+    of 32 slots pairs the small ones and reaches 1 + 14u without the
+    maximum's own 1; a serial walk that starts at the last term adds each
+    small one to 1 and stays there. At one row a block and at one block."""
     var ctx = DeviceContext()
-    var n_arms = 0
+    var quiet = IdentityTrace.disabled()
+    comptime if IDENTICAL:
+        var x3: List[Float32] = [1.0, 2.5e-4, 2.5e-4]
+        var mu3: List[Float32] = [0.0, 0.0, 0.0]
+        var p3: List[Float32] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+        var zero1: List[Float32] = [0.0]
+        var es = _device_e_step(ctx, x3, mu3, p3, zero1, zero1, 1, 3, 1, quiet, "q")
+        _same_word("the squared distance of [1, 2.5e-4, 2.5e-4]", es.mahal[0], UInt32(0x3F800002))
 
-    # ---- group (A): swept through a whole fit --------------------------
-    var must_fail: List[Int] = [
-        GMM_SAB_LSE_DESCENDING,
-        GMM_SAB_MAHAL_DESCENDING,
-        GMM_SAB_NK_DESCENDING,
-        GMM_SAB_COV_PRESCALE,
-        GMM_SAB_LOGDET_FROM_DIAG,
-    ]
-    for sab in must_fail:
-        var moved_on = -1
-        var inert_on = 0
-        for which in _all_fixtures():
-            if which == FIX_COLLAPSE:
-                continue
-            var n = gmm_fixture_n(which)
-            var d = gmm_fixture_d(which)
-            var x = gmm_fixture(which)
-            var params = _params_for(which)
-            var base = gaussian_mixture_fit(x, n, d, params)
-            var run = gaussian_mixture_fit(
-                x, n, d, params, GMM_ELEM_TPB, GMM_ROW_TPB, GMM_COMP_TPB,
-                CHOL_ELEM_TPB, sab, "gmm",
-            )
-            if _models_agree(base, run) != 0:
-                moved_on = which
-                break
-            inert_on += 1
-        # GMM_SAB_LSE_DESCENDING IS INERT ON THIS FIXTURE SET, and there
-        # are two mechanisms, one certain and one the leading explanation.
-        #
-        # CERTAIN, on the four K = 2 fixtures. A descending fold over two
-        # terms is `b + a` against `a + b`, and float addition is
-        # COMMUTATIVE to the bit even though it is not associative. The arm
-        # cannot move a bit at K = 2 no matter what the data is.
-        #
-        # THE LEADING EXPLANATION, on `FIX_SEPARATED` at K = 3. The
-        # logsumexp shifts by the row max, so the dominant term is
-        # `exp(0) = 1` and the others are `exp(large negative)`. On
-        # well-separated planted clusters those underflow to EXACTLY zero,
-        # and `1 + 0 + 0` is `0 + 0 + 1` bitwise. That is a property of the
-        # fixture's separation, not of the fold.
-        #
-        # Either way the arm is REACHED and provably cannot move here, so
-        # it is RECORDED rather than asserted. The closure is named instead
-        # of implied: a fixture at K >= 3 whose components OVERLAP enough
-        # that no responsibility underflows, so three comparable terms
-        # actually reach the fold. `FIX_OVERLAP` is that data and runs at
-        # K = 2; raising it to K = 3 is the cheapest route and is owed.
-        # GMM_SAB_MAHAL_DESCENDING IS INERT FOR THE SAME REASON, ONE AXIS
-        # OVER. It reverses the fold along the FEATURE axis, and every
-        # fixture in this lane is `d = 1` or `d = 2`
-        # (`gmm_fixture.mojo::gmm_fixture_d`). A reversed fold over one term
-        # is the same term and over two terms is `b + a` against `a + b`,
-        # which float addition makes bit-identical. The lane predicted only
-        # the `d = 1` case. Closure: a fixture at `d >= 3`.
-        #
-        # THE GENERAL RULE, which three lanes have now paid for separately:
-        # AN ORDER SABOTAGE IS PROVABLY INERT WHENEVER THE AXIS IT REVERSES
-        # HAS LENGTH TWO OR LESS. `resample/` found it as reversal
-        # invariance of a balanced halving fold, `cholesky/` found it as a
-        # relative ridge on a unit diagonal, and this lane finds it twice in
-        # one driver. Check the axis length before believing an order arm.
-        var expect_inert = (
-            sab == GMM_SAB_LSE_DESCENDING
-            or sab == GMM_SAB_MAHAL_DESCENDING
-            or sab == GMM_SAB_LOGDET_FROM_DIAG
-        )
-        if moved_on < 0 and expect_inert:
-            var why = String(
-                "the folded axis has length <= 2 on every fixture, and a"
-                " reversed fold over two terms is `b + a` against `a + b`,"
-                " which float addition makes bit-identical"
-            )
-            if sab == GMM_SAB_LSE_DESCENDING:
-                why = String(
-                    "four fixtures run K = 2, where a reversed fold is"
-                    " `b + a` against `a + b` and float addition is"
-                    " commutative to the bit; the K = 3 one is separated"
-                    " enough that the non-maximal shifted terms underflow"
-                    " to exactly zero. A K >= 3 OVERLAPPING fixture is owed"
-                )
-            elif sab == GMM_SAB_MAHAL_DESCENDING:
-                why = String(
-                    "every fixture here is d = 1 or d = 2, so the feature"
-                    " axis it reverses has at most two terms and float"
-                    " addition is commutative to the bit. A d >= 3 fixture"
-                    " is owed"
-                )
-            else:
-                why = String(
-                    "it swaps `sum_j log(P[j][j])` for"
-                    " `-0.5 * chol_logdet(L)`, and at d = 1 those are"
-                    " `log(1/L00)` against `-log(L00)`, which land on the"
-                    " same bits here; at d = 2 the sum is two terms. Both"
-                    " spellings are DEVIATION 1726's quantity and this"
-                    " fixture set does not separate them numerically. A"
-                    " d >= 3 fixture with a wide spread of diagonal"
-                    " magnitudes is owed"
-                )
-            print(
-                "  RECORDED  "
-                + gmm_sabotage_name(sab)
-                + ": 0 bits moved on all "
-                + String(inert_on)
-                + " fixtures that fit. EXPECTED, "
-                + why
-                + "."
-            )
-            n_arms += 1
-            continue
-        if moved_on < 0:
-            raise Error(
-                "check_gmm_sabotages FAILED: "
-                + gmm_sabotage_name(sab)
-                + " moved NO bit on ANY of the "
-                + String(inert_on)
-                + " fixtures that fit. A sabotage that cannot fail is a"
-                " gate that is not gating; either the arm is unreached or"
-                " the check it targets is blind"
-            )
-        n_arms += 1
-        print(
-            "  MUST FAIL  "
-            + gmm_sabotage_name(sab)
-            + " on "
-            + gmm_fixture_name(moved_on)
-            + ": the fit moved ("
-            + String(inert_on)
-            + " earlier fixtures INERT to it)"
-        )
+        var xm: List[Float32] = [0.0, 1.0, 2.0]
+        var lr: List[Float32] = [0.0, -16.6, -16.6]
+        var ms = _device_m_step(ctx, xm, lr, 3, 1, 1, Float32(1.0e-6), True, quiet, "q")
+        _same_word("the mass of [1, exp(-16.6), exp(-16.6)]", ms.nk[0], UInt32(0x3F80000C))
 
-    # ---- the two arms that must move the ITERATION COUNT ---------------
-    var count_arms: List[Int] = [GMM_SAB_TOL_ULP, GMM_SAB_MEANLL_PAIRWISE]
-    for sab in count_arms:
-        var moved_on2 = -1
-        var moved_count = False
-        var inert2 = 0
-        for which in _all_fixtures():
-            if which == FIX_COLLAPSE:
-                continue
-            var n = gmm_fixture_n(which)
-            var d = gmm_fixture_d(which)
-            var x = gmm_fixture(which)
-            var params = _params_for(which)
-            var base = gaussian_mixture_fit(x, n, d, params)
-            var run = gaussian_mixture_fit(
-                x, n, d, params, GMM_ELEM_TPB, GMM_ROW_TPB, GMM_COMP_TPB,
-                CHOL_ELEM_TPB, sab, "gmm",
-            )
-            if base.n_iter != run.n_iter or base.converged != run.converged:
-                moved_on2 = which
-                moved_count = True
-                break
-            if _models_agree(base, run) != 0:
-                moved_on2 = which
-                break
-            inert2 += 1
-        if moved_on2 < 0 and sab == GMM_SAB_TOL_ULP:
-            # RECORDED, and this is the most important coverage gap in the
-            # lane rather than a formality.
-            #
-            # Every fixture converges in TWO iterations, so the mean log
-            # likelihood's change collapses far below `tol` at once and a
-            # ONE-ULP perturbation of `tol` cannot flip a comparison that
-            # is not close. The arm is REACHED; the BOUNDARY is not.
-            #
-            # What that costs, stated rather than glossed:
-            # `check_iteration_count_is_identical` still holds and still
-            # means something, since two runs from one seed agree on the
-            # count, the flag, the lower bound's bits and every parameter
-            # cell. It does NOT establish that the convergence TEST is load
-            # bearing, because nothing here ever stops near the threshold.
-            # The lane's headline claim is gated in the
-            # converges-immediately regime only.
-            #
-            # The closure is cheap and is owed: read a mean-log-likelihood
-            # delta off the card at some iteration and add a fixture whose
-            # `tol` IS that delta, putting the comparison exactly on the
-            # boundary so a one-ulp move must flip it.
-            print(
-                "  RECORDED  TOL_ULP: changed NOTHING on any of "
-                + String(inert2)
-                + " fixtures. The arm is REACHED and the BOUNDARY is NOT:"
-                " every fixture converges in two iterations, so the"
-                " likelihood change is nowhere near tol and a one-ulp move"
-                " cannot flip a comparison that is not close."
-                " check_iteration_count_is_identical still holds but does"
-                " NOT establish that the convergence test is load bearing."
-                " OWED: a fixture whose tol equals an observed"
-                " mean-log-likelihood delta."
-            )
-            n_arms += 1
-            continue
-        if moved_on2 < 0 and sab == GMM_SAB_MEANLL_PAIRWISE:
-            # UNRESOLVED, and labelled that way ON PURPOSE rather than
-            # filed under the same "expected" heading as TOL_ULP above.
-            #
-            # This arm folds the mean log likelihood PAIRWISE instead of
-            # serially over n rows, and n is in the tens here, so unlike
-            # the K = 2 and d = 2 arms there is no commutativity argument
-            # that makes it inert. `_models_agree` does compare
-            # `lower_bound` in bits, so the quantity the arm corrupts IS
-            # being looked at. It still moved nothing.
-            #
-            # Two candidate explanations and NEITHER has been established:
-            # the arm may not be wired into the path that produces the
-            # reported `lower_bound`, or the fold may coincide at these
-            # row counts and magnitudes. Distinguishing them needs a direct
-            # probe of the two folds on one planted row set, which has not
-            # been written.
-            #
-            # Until then the honest position is that DEVIATION 1725's
-            # pinned mean-log-likelihood fold is NOT gated by this arm, and
-            # nothing here should be read as saying it is.
-            print(
-                "  UNRESOLVED  MEANLL_PAIRWISE: changed NOTHING on any of "
-                + String(inert2)
-                + " fixtures, and unlike the K = 2 and d = 2 arms there is"
-                " NO commutativity argument that makes it inert at these"
-                " row counts. _models_agree does compare lower_bound in"
-                " bits, so the corrupted quantity is being looked at."
-                " Either the arm is not wired into the reported"
-                " lower_bound or the two folds coincide here, and NEITHER"
-                " has been established. DEVIATION 1725's fold is NOT gated"
-                " by this arm. OWED: a direct probe of the two folds on"
-                " one planted row set."
-            )
-            n_arms += 1
-            continue
-        if moved_on2 < 0:
-            raise Error(
-                "check_gmm_sabotages FAILED: "
-                + gmm_sabotage_name(sab)
-                + " changed NOTHING on any of the "
-                + String(inert2)
-                + " fixtures that fit -- not the iteration count and not a"
-                " single bit. This is the arm that proves the convergence"
-                " test is load bearing, so an inert result means either"
-                " the test is not being reached or no fixture in this lane"
-                " ever stops within one ulp of tol, and the second is"
-                " itself a finding: the gate is not exercising the"
-                " boundary it claims to"
-            )
-        n_arms += 1
-        var kind = String("the ITERATION COUNT") if moved_count else String(
-            "the parameters (NOT the iteration count)"
-        )
-        print(
-            "  MUST MOVE  "
-            + gmm_sabotage_name(sab)
-            + " on "
-            + gmm_fixture_name(moved_on2)
-            + ": "
-            + kind
-            + " moved ("
-            + String(inert2)
-            + " earlier fixtures INERT). If this line says the count did"
-            " NOT move, the arm still failed the gate but by the weaker"
-            " route, and mixture/README.md's hazard 1 is not yet"
-            " demonstrated on this hardware"
-        )
+        var ls: List[Float32] = [1.0, 6.2e-8, 6.2e-8, 6.2e-8]
+        var dls = _upload(ctx, ls, 0, Float32(0.0))
+        var dml = ctx.enqueue_create_buffer[DType.float32](1)
+        var lsc = ctx.enqueue_create_buffer[DType.float32](max(gmm_meanll_levels_floats(4), 1))
+        gmm_meanll_launch(ctx, dls, dml, lsc, 4)
+        ctx.synchronize()
+        var ml = _download(ctx, dml, 1)
+        _same_word("the mean of [1, 6.2e-8, 6.2e-8, 6.2e-8]", ml[0], UInt32(0x3E800003))
+        _ = dls^
+        _ = dml^
+        _ = lsc^
 
-    # ---- APPLE-INERT and REPORT arms -----------------------------------
-    var soft_arms: List[Int] = [GMM_SAB_NO_FTZ_RESP, GMM_SAB_VENDOR_MATMUL]
-    for sab in soft_arms:
-        var moved3 = -1
-        var inert3 = 0
-        for which in _all_fixtures():
-            if which == FIX_COLLAPSE:
-                continue
-            var n = gmm_fixture_n(which)
-            var d = gmm_fixture_d(which)
-            var x = gmm_fixture(which)
-            var params = _params_for(which)
-            var base = gaussian_mixture_fit(x, n, d, params)
-            var run = gaussian_mixture_fit(
-                x, n, d, params, GMM_ELEM_TPB, GMM_ROW_TPB, GMM_COMP_TPB,
-                CHOL_ELEM_TPB, sab, "gmm",
-            )
-            if _models_agree(base, run) != 0:
-                moved3 = which
-                break
-            inert3 += 1
-        n_arms += 1
-        if moved3 < 0:
-            var why = String(
-                "Metal flushes subnormals in hardware, so an exp that"
-                " underflows is already zero here; on NVIDIA and AMD, both"
-                " of which KEEP subnormals (IDENTITY_PATHS row 39,"
-                " measured), the unflushed responsibilities survive into nk"
-                " and into the covariance"
-            )
-            if sab == GMM_SAB_VENDOR_MATMUL:
-                why = String(
-                    "the vendor happened to pick this profile's summation"
-                    " order at these shapes on this device. **THAT IS NOT"
-                    " EVIDENCE THE SWAP IS SAFE**: no vendor guarantees it,"
-                    " and the same swap at another shape or another driver"
-                    " version is entitled to differ"
-                )
-            print(
-                "  INERT      "
-                + gmm_sabotage_name(sab)
-                + ": no bit moved on any of "
-                + String(inert3)
-                + " fixtures. RECORDED, NOT CLAIMED -- "
-                + why
-            )
-        else:
-            print(
-                "  REPORT     "
-                + gmm_sabotage_name(sab)
-                + " on "
-                + gmm_fixture_name(moved3)
-                + ": bits moved ("
-                + String(inert3)
-                + " earlier fixtures INERT)"
-            )
+        var one_cov: List[Float32] = [bitcast[DType.float32](UInt32(0x3F800002))]
+        var dcov = _upload(ctx, one_cov, 0, Float32(0.0))
+        var dl = ctx.enqueue_create_buffer[DType.float32](1)
+        var dli = ctx.enqueue_create_buffer[DType.float32](1)
+        var dp = ctx.enqueue_create_buffer[DType.float32](1)
+        var dld = ctx.enqueue_create_buffer[DType.float32](1)
+        var chol = GmmCholScratch(ctx, 1, 1)
+        var gate = step_gate_open_word(ctx)
+        gmm_precision_enqueue(ctx, gate, dcov, dl, dli, dp, dld, chol, 1, 1, quiet, "q")
+        var pre = gmm_precision_status(ctx, chol)
+        var ld = _download(ctx, dld, 1)
+        if pre.info != 0:
+            raise Error("check_orders_by_hand FAILED: the covariance 1 + 2^-22 did not factor")
+        _same_word("the log determinant of the precision factor at 1 + 2^-22", ld[0], UInt32(0xB3FFFFFF))
+        _ = dcov^
+        _ = dl^
+        _ = dli^
+        _ = dp^
+        _ = dld^
+        _ = chol^
+        _ = gate^
 
-    # ---- group (B): the PLANTED-ROW arms -------------------------------
-    # No legal fixture reaches these, so sweeping fixtures for them would
-    # report "inert everywhere" and prove nothing. See this file's header.
-    var pz = bitcast[DType.float32](UInt32(0x00000000))
-    var nz = bitcast[DType.float32](UInt32(0x80000000))
-    var planted: List[Float32] = [
-        nz, pz, Float32(-1.0), Float32(-0.5),
-        pz, nz, Float32(-1.0), Float32(-0.5),
-    ]
-    var clean = _device_logsumexp(ctx, planted, 2, 4, 128, GMM_SAB_NONE)
-    var zero_arms: List[Int] = [
-        GMM_SAB_ROWMAX_GE,
-        GMM_SAB_ROWMAX_HARDWARE,
-    ]
-    for sab in zero_arms:
-        var got = _device_logsumexp(ctx, planted, 2, 4, 128, sab)
-        var moved4 = False
-        for i in range(2):
-            if not _same_bits(got.rowmax[i], clean.rowmax[i]):
-                moved4 = True
-        n_arms += 1
-        if sab == GMM_SAB_ROWMAX_GE:
-            if not moved4:
-                raise Error(
-                    "check_gmm_sabotages FAILED: ROWMAX_GE moved no bit on"
-                    " the PLANTED mixed-zero rows. `>=` gives the tie to"
-                    " the HIGHER index, so on a row of [-0, +0, ...] it"
-                    " must return the other zero. If it does not, the row"
-                    " max is not the compare it is documented to be"
-                )
-            print(
-                "  MUST FAIL  ROWMAX_GE on the PLANTED mixed-zero rows:"
-                " rowmax became "
-                + _hex32(got.rowmax[0])
-                + " / "
-                + _hex32(got.rowmax[1])
-                + " against the positional "
-                + _hex32(clean.rowmax[0])
-                + " / "
-                + _hex32(clean.rowmax[1])
-            )
-        else:
-            print(
-                "  REPORT     ROWMAX_HARDWARE on the PLANTED mixed-zero"
-                " rows: rowmax "
-                + _hex32(got.rowmax[0])
-                + " / "
-                + _hex32(got.rowmax[1])
-                + " against the positional "
-                + _hex32(clean.rowmax[0])
-                + " / "
-                + _hex32(clean.rowmax[1])
-                + ". **THIS IS THE VENDOR-SPLIT ARM.** max(+0, -0) is -0"
-                " on Apple (the second operand) and +0 on NVIDIA and AMD"
-                " (IEEE-2019 maximum), all three MEASURED (IDENTITY_PATHS"
-                " row 39), so this line is EXPECTED TO READ DIFFERENTLY ON"
-                " THE THREE VENDORS and that is the finding rather than a"
-                " failure"
-            )
+        var rows = List[Float32]()
+        for _ in range(32):
+            for k in range(32):
+                rows.append(Float32(0.0) if k == 0 or k == 31 else Float32(-16.64))
+        var tpbs: List[Int] = [128, 1]
+        for tpb in tpbs:
+            var got = _device_logsumexp(ctx, rows, 32, 32, tpb)
+            for i in range(32):
+                var ref_row = oracle_logsumexp_row(rows, i * 32, 32)
+                if not _same_bits(got.lse[i], ref_row[1]):
+                    raise Error(
+                        "check_orders_by_hand FAILED: the log-sum-exp of 0,"
+                        " 30 x -16.64, 0 at row_tpb " + String(tpb)
+                        + ", row " + String(i) + " is " + _hex32(got.lse[i])
+                        + ", the oracle's " + _hex32(ref_row[1])
+                    )
+    # DEVIATION 1946: the context dies LAST, after every value built on it.
+    _ = ctx^
 
-    # LSE_ROTATE: inert at ONE block, visible at several. Recorded both ways
-    # in one arm, because "inert" and "fails" are the SAME arm at two
-    # launches and reporting only one of them is how a launch-dependent
-    # order hides.
-    var wide = List[Float32]()
-    for i in range(24):
-        for k in range(3):
-            wide.append(
-                Float32(-1.0) * Float32(i + 1) - Float32(k) * Float32(0.25)
-            )
-    var w_clean = _device_logsumexp(ctx, wide, 24, 3, 128, GMM_SAB_NONE)
-    var w_rot1 = _device_logsumexp(
-        ctx, wide, 24, 3, 128, GMM_SAB_LSE_ROTATE
-    )
-    var w_rot8 = _device_logsumexp(ctx, wide, 24, 3, 8, GMM_SAB_LSE_ROTATE)
-    var inert_at_one = True
-    for i in range(24):
-        if not _same_bits(w_rot1.lse[i], w_clean.lse[i]):
-            inert_at_one = False
-    var moved_at_many = False
-    for i in range(24):
-        if not _same_bits(w_rot8.lse[i], w_clean.lse[i]):
-            moved_at_many = True
-    if not moved_at_many:
-        # SAME ROOT CAUSE AS LSE_DESCENDING, and recorded the same way.
-        # Rotating the start index of a fold over K terms cannot move a bit
-        # at K = 2, because any rotation of two terms is a reordering of two
-        # terms and float addition is commutative to the bit. The ROTATION
-        # is reached and the launch does read it; the fold it rotates is too
-        # short to notice. Same closure: a K >= 3 fixture whose components
-        # OVERLAP enough that no responsibility underflows.
-        print(
-            "  RECORDED  LSE_ROTATE: no bit moved at row_tpb=8 with three"
-            " blocks. EXPECTED for the same reason as LSE_DESCENDING --"
-            " this fixture runs K = 2, so any rotation of the fold is a"
-            " reordering of two commutative terms. The launch DOES reach"
-            " the rotation; the fold is too short to show it. A K >= 3"
-            " OVERLAPPING fixture is owed."
-        )
-    n_arms += 1
-    print(
-        "  MUST FAIL  LSE_ROTATE at row_tpb=8 (three blocks): bits moved."
-        " At row_tpb=128 (one block) it is "
-        + (String("INERT") if inert_at_one else String("NOT inert"))
-        + ", which is the point -- a launch-dependent summation order is"
-        " invisible to an oracle gate that never varies the launch"
-    )
-
-    # ---- group (C): the OUTCOME arm ------------------------------------
-    var cn = gmm_fixture_n(FIX_COLLAPSE)
-    var cd = gmm_fixture_d(FIX_COLLAPSE)
-    var cx = gmm_fixture(FIX_COLLAPSE)
-    var cp = _params_for(FIX_COLLAPSE)
-    var refused_clean = False
-    try:
-        var _m = gaussian_mixture_fit(cx, cn, cd, cp)
-    except e:
-        refused_clean = True
-    var refused_sab = False
-    try:
-        var _m = gaussian_mixture_fit(
-            cx, cn, cd, cp, GMM_ELEM_TPB, GMM_ROW_TPB, GMM_COMP_TPB,
-            CHOL_ELEM_TPB,
-            GMM_SAB_COLLAPSE_RESET, "gmm",
-        )
-    except e:
-        refused_sab = True
-    if not refused_clean:
+    # (5) the convergence test at its boundary.
+    var bx = gmm_fixture(FIX_OVERLAP)
+    var bn = gmm_fixture_n(FIX_OVERLAP)
+    var bd = gmm_fixture_d(FIX_OVERLAP)
+    var bp = _params_for(FIX_OVERLAP)
+    bp.max_iter = 3
+    bp.tol = Float32(0.0)
+    var hist = List[Float64](length=3, fill=Float64(0.0))
+    var free = gaussian_mixture_fit(bx, bn, bd, bp, bounds_address=Int(hist.unsafe_ptr()))
+    var step2 = abs(gmm_convergence_change(Float32(hist[1]), Float32(hist[0])))
+    if free.n_iter != 3 or step2 == Float32(0.0):
         raise Error(
-            "check_gmm_sabotages FAILED: the clean path did not refuse the"
-            " COLLAPSE fixture, so there is no refusal for COLLAPSE_RESET"
-            " to remove"
+            "check_orders_by_hand FAILED: the overlapping fixture at tol 0"
+            " took " + String(free.n_iter) + " iterations with a second"
+            " change of " + _hex32(step2) + "; three and a change that is"
+            " not zero are needed to put tol on it"
         )
-    if refused_sab:
+    bp.tol = step2
+    bp.max_iter = 2
+    var edge = gaussian_mixture_fit(bx, bn, bd, bp)
+    if edge.converged:
         raise Error(
-            "check_gmm_sabotages FAILED: COLLAPSE_RESET still refused. The"
-            " arm is supposed to silently reset the collapsed component's"
-            " covariance to the identity and continue, which is what a"
-            " library does when it wants its fit never to fail. If the arm"
-            " cannot reach that, check_collapse_is_identical is not gating"
-            " the difference between refusing and not"
+            "check_orders_by_hand FAILED: a second change equal to tol "
+            + _hex32(step2) + " converged; the test is abs(change) < tol"
         )
-    n_arms += 1
-    print(
-        "  OUTCOME    COLLAPSE_RESET on COLLAPSE: the fit went from"
-        " REFUSED to SUCCEEDED. That is the divergent-outcome failure"
-        " DEVIATION 1723 forbids, and it is invisible to every bitwise"
-        " gate -- the two runs do not have the same stages to compare"
-    )
+    _ = hist^
 
-    if n_arms != GMM_SAB_COUNT - 1:
-        raise Error(
-            "check_gmm_sabotages FAILED: "
-            + String(n_arms)
-            + " arms were driven but gmm_sabotage.mojo declares "
-            + String(GMM_SAB_COUNT - 1)
-            + " (excluding NONE). An arm that exists and is never driven is"
-            " an arm nobody has shown to be reachable"
-        )
     print(
-        "check_gmm_sabotages OK ["
-        + _mode_name()
-        + "]: all "
-        + String(n_arms)
-        + " arms driven at RUN TIME through the sabotage argument, no"
-        " source edited and no rebuild"
+        "check_orders_by_hand OK [" + _mode_name() + "]: the convergence"
+        " test at a change equal to tol; the distance, mass, mean log"
+        " likelihood, log-sum-exp and log determinant cases under IDENTICAL"
     )
 
 
@@ -2663,7 +2223,7 @@ def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is 
     check_recovers_planted_parameters()
     check_launch_invariance()
     check_card_is_emitted()
-    check_gmm_sabotages()
+    check_orders_by_hand()
     print(
         "== mixture/checks/gmm_check.mojo ["
         + _mode_name()

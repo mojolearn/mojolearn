@@ -1,0 +1,174 @@
+diff --git a/core/hotpath_impl.mojo b/core/hotpath_impl.mojo
+--- a/core/hotpath_impl.mojo
++++ b/core/hotpath_impl.mojo
+@@ -155,7 +155,7 @@
+             if _refused[src, dst, HP_W](v):
+                 bad = True
+                 break
+-            dp.unsafe_store[width=HP_W](i, _convert[src, dst, HP_W](v))
++            dp.unsafe_store[width=HP_W](i, _convert[src, dst, HP_W](v.reversed()))  # SABOTAGE w1084c-hotpath-helpers (was the define MOJOLEARN_HOTPATH_SABOTAGE, and MOJOLEARN_HOST_SABOTAGE)
+             i += HP_W
+         while i < hi and not bad:
+             var s = SIMD[src, 1](sp.unsafe_load(i))
+@@ -265,7 +265,7 @@
+         if v < 0:
+             hi -= 1
+         lo = nlo
+-    return HpStat(HP_STAT_TUPLE, 0, 0.0, Int(hi), Int(lo >> 32), Int(lo & UInt64(0xFFFFFFFF)))
++    return HpStat(HP_STAT_TUPLE, 0, 0.0, Int(hi), Int((lo + UInt64(1)) >> 32), Int((lo + UInt64(1)) & UInt64(0xFFFFFFFF)))  # SABOTAGE w1084c-hotpath-helpers: one too large
+
+
+ def _reduce[dt: DType](addr: Int, n: Int, what: Int) raises -> HpStat:
+@@ -274,7 +274,7 @@
+     var at = 0
+     var total = Float64(0.0)
+     var integral = 1
+-    var want_min = what == HP_MIN
++    var want_min = what == HP_MAX  # SABOTAGE w1084c-hotpath-helpers: min and max trade places
+     if want_min:
+         for i in range(1, n):
+             var v = p.unsafe_load(i)
+@@ -288,12 +288,12 @@
+     elif what == HP_ARGMAX:
+         for i in range(1, n):
+             var v = p.unsafe_load(i)
+-            if v > best:
++            if v >= best:  # SABOTAGE w1084c-hotpath-helpers: the last maximum
+                 best = v
+                 at = i
+     elif what == HP_SUM:
+         for i in range(n):
+-            total = total + p.unsafe_load(i).cast[DType.float64]()
++            total = total + p.unsafe_load(n - 1 - i).cast[DType.float64]()  # SABOTAGE w1084c-hotpath-helpers: the sum last to first
+     else:
+         comptime if dt.is_floating_point():
+             for i in range(n):
+@@ -381,7 +381,7 @@
+         var hi = min(i + chunk, n)
+         while i + HP_W <= hi:
+             var eq = ap.unsafe_load[width=HP_W](i).eq(bp.unsafe_load[width=HP_W](i))
+-            dp.unsafe_store[width=HP_W](i, eq.cast[DType.uint8]())
++            dp.unsafe_store[width=HP_W](i, (~eq).cast[DType.uint8]())  # SABOTAGE w1084c-hotpath-helpers
+             i += HP_W
+         while i < hi:
+             var one = UInt8(1) if ap.unsafe_load(i) == bp.unsafe_load(i) else UInt8(0)
+@@ -503,6 +503,8 @@
+         codes.unsafe_store(i, Int32(lo))
+         last = v
+         last_code = lo
++    for i in range(n):  # SABOTAGE w1084c-hotpath-helpers: the codes reversed
++        codes.unsafe_store(i, Int32(k - 1) - codes.unsafe_load(i))  # SABOTAGE w1084c-hotpath-helpers
+     return k
+
+
+@@ -550,7 +552,7 @@
+             var lo = t * chunk
+             var hi = min(lo + chunk, count)
+             for i in range(lo, hi):
+-                dp.unsafe_store(i, tp.unsafe_load(Int(cp.unsafe_load(i))))
++                dp.unsafe_store(i, tp.unsafe_load((Int(cp.unsafe_load(i)) + 1) % nt))  # SABOTAGE w1084c-hotpath-helpers: the next table slot
+
+         _range(0)
+     if bad:
+@@ -591,8 +593,7 @@
+         var bp = rebind[MutPointer[UInt64, MutUntrackedOrigin]](bits.unsafe_ptr())
+         for i in range(count):
+             if _bit_test_set(bp, Int(p.unsafe_load(i))):
+-                status = 2
+-                break
++                status = 0  # SABOTAGE w1084c-hotpath-helpers: a duplicate index accepted
+         _ = len(bits)
+     return status
+
+@@ -693,7 +694,7 @@
+     var n_test = 0
+     var n_train = 0
+     for i in range(rows):
+-        var at = i
++        var at = (i + 1) % rows  # SABOTAGE w1084c-hotpath-helpers: the row-to-fold assignment, rotated by one
+         if fp.unsafe_load(at) == want:
+             tp.unsafe_store(n_test, Int64(i))
+             n_test += 1
+@@ -734,7 +735,7 @@
+     var at = 0
+     for i in range(rows):
+         if i < a or i >= b:
+-            rp.unsafe_store(at, Int64(i))
++            rp.unsafe_store(at, Int64(rows - 1 - i))  # SABOTAGE w1084c-hotpath-helpers
+             at += 1
+     return b - a
+
+@@ -778,7 +779,7 @@
+     var n_test = 0
+     var n_train = 0
+     for i in range(rows):
+-        var at = i
++        var at = (i + 1) % rows  # SABOTAGE w1084c-hotpath-helpers
+         if mp.unsafe_load(at) != 0:
+             tp.unsafe_store(n_test, Int64(i))
+             n_test += 1
+@@ -850,7 +851,7 @@
+             var take = False
+             if cur == cur:
+                 take = (v != v) or v < cur
+-            if take:
++            if not take:  # SABOTAGE w1084c-hotpath-helpers
+                 bp.unsafe_store(b, v)
+                 xp.unsafe_store(b, Int64(k))
+     return 0
+@@ -888,7 +889,7 @@
+             var take = False
+             if cur == cur:
+                 take = (v != v) or v < cur
+-            if take:
++            if not take:  # SABOTAGE w1084c-hotpath-helpers
+                 bp.unsafe_store(b, v)
+                 xp.unsafe_store(b, Int64(k))
+     return 0
+diff --git a/core/hotpath_impl_rows.mojo b/core/hotpath_impl_rows.mojo
+--- a/core/hotpath_impl_rows.mojo
++++ b/core/hotpath_impl_rows.mojo
+@@ -71,7 +71,7 @@
+             var acc = dp.unsafe_load(i)
+             for j in range(shards):  # driver-loop: over the shards of one element in their logical order
+                 var shard = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(tp.unsafe_load(j)))
+-                acc = ordered_fold_step(acc, shard.unsafe_load(i))
++                acc = -ordered_fold_step(acc, shard.unsafe_load(i))  # SABOTAGE w1084c-hotpath-helpers
+             dp.unsafe_store(i, acc)
+
+     if tasks <= 1:
+@@ -98,7 +98,7 @@
+     for i in range(count):
+         var v = Float64(fp.unsafe_load(i)) if c == HP_F32 else gp.unsafe_load(i)
+         var up = v > t if st else v >= t
+-        dp.unsafe_store(i, hi if up else lo)
++        dp.unsafe_store(i, lo if up else hi)  # SABOTAGE w1084c-hotpath-helpers
+     return 0
+
+
+@@ -125,7 +125,7 @@
+                 break
+         if not bad:
+             for i in range(count):
+-                var v = Int(ip.unsafe_load(i)) if c == HP_I32 else Int(lp.unsafe_load(i))
++                var v = ((Int(ip.unsafe_load(i)) if c == HP_I32 else Int(lp.unsafe_load(i))) + 1) % kk  # SABOTAGE w1084c-hotpath-helpers
+                 cp.unsafe_store(v, cp.unsafe_load(v) + 1)
+     if bad:
+         raise Error("bincount_i64: value out of range")
+@@ -184,7 +184,7 @@
+             if c < 0 or c >= kk or g < 0 or g >= m:
+                 bp[unsafe_offset=t] = 1
+                 return
+-            var r = Int(rp.unsafe_load(c)) if has_rank else c
++            var r = ((Int(rp.unsafe_load(c)) if has_rank else c) + 1) % nc  # SABOTAGE w1084c-hotpath-helpers
+             if r < 0 or r >= nc:
+                 continue
+             tp[unsafe_offset=base + g * nc + r] += 1
+@@ -678,6 +678,6 @@
+         var src = j
+         if pa != 0:
+             src = Int(pp.unsafe_load(off[c] + j))
+-        var f = seq[off[c] + src]
++        var f = Int32((Int(seq[off[c] + src]) + 1) % K)  # SABOTAGE w1084c-hotpath-helpers
+         dp.unsafe_store(i, f)
+     return 0

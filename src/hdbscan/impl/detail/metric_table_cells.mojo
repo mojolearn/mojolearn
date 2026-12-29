@@ -35,7 +35,7 @@ flushed to the 0 that 1 / inf is. `mt_shown` gives the infinity back in what the
 UNSAFE OPERATIONS: two, `mt_get` and `mt_put`: every stage of the table on both columns reads and writes through them."""
 from std.memory import bitcast
 from checks.numerics import ftz, identical_mul
-from hdbscan.checks.hdbscan_sabotage import mr_max3, mr_scale
+from hdbscan.impl.detail.mr_ops import mr_max3, mr_scale
 from neighbors.impl.distance.detail.distance_cells import DPtr, PD_CORRELATION, PD_PRECOMPUTED, pair_distance
 
 comptime MtI32 = MutPointer[Int32, MutAnyOrigin]
@@ -105,12 +105,12 @@ def mt_shown(v: Float32) -> Float32:
 
 
 @always_inline
-def mt_edge(core_i: Float32, core_j: Float32, d: Float32, inv_alpha: Float32, sabotage: Int32) -> Float32:
+def mt_edge(core_i: Float32, core_j: Float32, d: Float32, inv_alpha: Float32) -> Float32:
     """The mutual reachability weight of a pair from its table word: the larger of the two core distances and d / alpha (the
     euclidean arms' transform), a missing pair missing whatever alpha. The one body of both columns' spanning trees."""
     if d == MT_MISSING:
         return MT_MISSING
-    return mr_max3(core_i, core_j, mr_scale(inv_alpha, d), sabotage)
+    return mr_max3(core_i, core_j, mr_scale(inv_alpha, d))
 
 
 @always_inline

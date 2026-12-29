@@ -119,11 +119,10 @@ NUMERIC row that resolves to the identity floor on every column.
 NOT RESTATED, REFUSED BY NAME: an explicit `max_mbytes_per_batch` (the host
 runs one batch and says so rather than pretending to size a device).
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` (the routed families'
-one define) increments the first final label, including noise (-1 to 0).
-The earlier min_pts + 1 control missed all-noise fixtures: both thresholds
-returned the same labels. This native output corruption changes a measured
-label on every nonempty fit. Read back by `estimators_host_sabotage`.
+THE FAULT ARM (dbscan/checks/sabotage/w1084e_dbscan_host_label.patch)
+increments the first final label, including noise (-1 to 0). An earlier
+min_pts + 1 arm missed all-noise fixtures: both thresholds returned the same
+labels.
 
 The restatement is a prediction until measured. The CPU column of the
 core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.json;
@@ -134,7 +133,6 @@ measurement.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
-from std.sys.compile import is_defined
 from std.builtin.sort import sort
 
 from checks.kernel_matrix import (
@@ -160,8 +158,6 @@ from std.atomic import Atomic
 from x_decomp.host_cells import ftz_v, host_cells
 from core.host_predict_threads import HostF32Ptr
 
-
-comptime DBSCAN_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: `RBC_LANES` (`registers.mojo:170`), the chunk of the member scan.
 comptime RBC_LANES = lib_lane_width_for[TARGET_COLUMN]()
@@ -813,10 +809,6 @@ def host_dbscan_stages(
     var labels = List[Int32](length=n_rows, fill=MAX_LABEL)
     var passes = host_weak_cc(labels, row_ptr, col_ind, core, n_rows, cap)
     host_make_monotonic(labels, n_rows)
-    comptime if DBSCAN_ORACLE_HOST_SABOTAGE:
-        # Corrupt an actual native label, even when every row is noise.
-        # Production labels are -1 or at most n_rows - 1, so this fits Int32.
-        labels[0] += 1
     return DBSCANHostFit(labels^, passes, core^)
 
 

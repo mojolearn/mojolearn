@@ -1,0 +1,11 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1457,7 +1457,7 @@
+     var nid = workload_info_cta.nodeid
+     ref work_item = work_items[unsafe_offset = Int(nid)]
+     var split = splits[unsafe_offset = Int(nid)]
+-    if not split.IsValid():
++    if not split.IsValid() and nid < Int32(0):  # SABOTAGE w1084ea-partition-copy-back-invalid: a node without a split is copied back over
+         return
+
+     # `:129-141`

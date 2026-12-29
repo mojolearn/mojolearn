@@ -121,15 +121,6 @@ from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 from core.identity_trace import IdentityTrace
-from gaussian_process.checks.gp_sabotage import (
-    GP_SAB_NONE,
-    gp_sabotage_touches_kernel_matrix,
-    gp_sabotage_touches_variance,
-    sabotage_combine_kernel,
-    sabotage_matern_kernel,
-    sabotage_rbf_kernel,
-    sabotage_variance_kernel,
-)
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (lane w530-t4: not through KDE's distance_ops)
 from gaussian_process.gp_fp_items import gp_fp_value, gp_combine_cell, gp_white_cell
 from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
@@ -1484,7 +1475,6 @@ def gp_kernel_matrix(
     mut trace: IdentityTrace,
     tag: StringSlice,
     elem_tpb: Int = GP_ELEM_TPB,
-    sabotage: Int = GP_SAB_NONE,
     distribute: Bool = True,
     global_row_start: Int = 0,
 ) raises:
@@ -1560,25 +1550,20 @@ def gp_kernel_matrix(
             # owner evaluates its own rows with this function on one device.
             if count < 1 or count > 64:
                 raise Error(String(_GP_DEVICE_RANGE_TEXT))
-            if sabotage != GP_SAB_NONE:
-                raise Error("parallel GP does not execute sabotage probes")
             _gp_rows(ctx, output, x, y, dls, m, n, d, spec, is_self, elem_tpb, count)
             trace.record_device(ctx, tag, output, m * n)
             return
 
     var cells = m * n
     var grid = (cells + elem_tpb - 1) // elem_tpb
-    var sab_kernels = gp_sabotage_touches_kernel_matrix(sabotage)
     var sqrt3 = gp_sqrt3()
     var sqrt5 = gp_sqrt5()
     var self_flag = Int32(1) if is_self else Int32(0)
 
     # GP_IDN_PRESCALE: one scaled copy of each operand, rewritten per leaf
     # (the launches of one leaf are queued before the next leaf's rewrite,
-    # on one stream). Sabotage arms keep the divide inside the cell.
-    var pre = False
-    comptime if GP_IDN_PRESCALE:
-        pre = not sab_kernels
+    # on one stream).
+    var pre = GP_IDN_PRESCALE
     var xs = ctx.enqueue_create_buffer[DType.float32](m * d if pre else 1)
     var ys = ctx.enqueue_create_buffer[DType.float32](n * d if pre else 1)
 
@@ -1593,25 +1578,14 @@ def gp_kernel_matrix(
                 (sp - 1) * cells, cells
             )
             var is_prod = Int32(1) if kind == GP_K_PROD else Int32(0)
-            if sab_kernels:
-                ctx.enqueue_function[sabotage_combine_kernel](
-                    lhs.unsafe_ptr(),
-                    rhs.unsafe_ptr(),
-                    Int32(cells),
-                    is_prod,
-                    Int32(sabotage),
-                    grid_dim=(grid, 1, 1),
-                    block_dim=(elem_tpb, 1, 1),
-                )
-            else:
-                ctx.enqueue_function[gp_combine_kernel](
-                    lhs.unsafe_ptr(),
-                    rhs.unsafe_ptr(),
-                    Int32(cells),
-                    is_prod,
-                    grid_dim=(grid, 1, 1),
-                    block_dim=(elem_tpb, 1, 1),
-                )
+            ctx.enqueue_function[gp_combine_kernel](
+                lhs.unsafe_ptr(),
+                rhs.unsafe_ptr(),
+                Int32(cells),
+                is_prod,
+                grid_dim=(grid, 1, 1),
+                block_dim=(elem_tpb, 1, 1),
+            )
             _ = lhs^
             _ = rhs^
             sp -= 1
@@ -1681,55 +1655,23 @@ def gp_kernel_matrix(
                             block_dim=(elem_tpb, 1, 1),
                         )
             elif kind == GP_K_RBF:
-                if sab_kernels:
-                    ctx.enqueue_function[sabotage_rbf_kernel](
-                        slot.unsafe_ptr(),
-                        x.unsafe_ptr(),
-                        y.unsafe_ptr(),
-                        lsview.unsafe_ptr(),
-                        Int32(m),
-                        Int32(n),
-                        Int32(d),
-                        spec.ls_len[t],
-                        Int32(sabotage),
-                        grid_dim=(grid, 1, 1),
-                        block_dim=(elem_tpb, 1, 1),
-                    )
-                else:
-                    ctx.enqueue_function[gp_rbf_kernel](
-                        slot.unsafe_ptr(),
-                        x.unsafe_ptr(),
-                        y.unsafe_ptr(),
-                        lsview.unsafe_ptr(),
-                        Int32(m),
-                        Int32(n),
-                        Int32(d),
-                        spec.ls_len[t],
-                        grid_dim=(grid, 1, 1),
-                        block_dim=(elem_tpb, 1, 1),
-                    )
+                ctx.enqueue_function[gp_rbf_kernel](
+                    slot.unsafe_ptr(),
+                    x.unsafe_ptr(),
+                    y.unsafe_ptr(),
+                    lsview.unsafe_ptr(),
+                    Int32(m),
+                    Int32(n),
+                    Int32(d),
+                    spec.ls_len[t],
+                    grid_dim=(grid, 1, 1),
+                    block_dim=(elem_tpb, 1, 1),
+                )
             else:
                 var nu_sel = gp_matern_nu_selector(spec.params[t])
                 if nu_sel == GP_NU_GENERAL:
                     gp_matern_nu_launch(ctx, gp_any(slot), gp_any(x), gp_any(y), gp_any(lsview), m, n, d,
                                         spec.ls_len[t], spec.params[t], elem_tpb)
-                elif sab_kernels:
-                    ctx.enqueue_function[sabotage_matern_kernel](
-                        slot.unsafe_ptr(),
-                        x.unsafe_ptr(),
-                        y.unsafe_ptr(),
-                        lsview.unsafe_ptr(),
-                        Int32(m),
-                        Int32(n),
-                        Int32(d),
-                        spec.ls_len[t],
-                        Int32(nu_sel),
-                        sqrt3,
-                        sqrt5,
-                        Int32(sabotage),
-                        grid_dim=(grid, 1, 1),
-                        block_dim=(elem_tpb, 1, 1),
-                    )
                 else:
                     ctx.enqueue_function[gp_matern_kernel](
                         slot.unsafe_ptr(),
@@ -1798,7 +1740,6 @@ def gp_predictive_variance(
     kss: Float32,
     mut trace: IdentityTrace,
     elem_tpb: Int = GP_ELEM_TPB,
-    sabotage: Int = GP_SAB_NONE,
 ) raises:
     """`gp_variance_kernel`, launched. Records `gp.var`, `gp.clamped` and
     `gp.std`, in that order, so a divergence lands on the stage that moved
@@ -1829,9 +1770,8 @@ def gp_predictive_variance(
             + " needs "
             + String(n_train * n_star)
         )
-    var grid = (n_star + elem_tpb - 1) // elem_tpb
-    if gp_sabotage_touches_variance(sabotage):
-        ctx.enqueue_function[sabotage_variance_kernel](
+    comptime if GP_IDN_VAR_SEG:
+        ctx.enqueue_function[gp_variance_seg_kernel](
             var_out.unsafe_ptr(),
             std_out.unsafe_ptr(),
             clamped.unsafe_ptr(),
@@ -1839,35 +1779,21 @@ def gp_predictive_variance(
             Int32(n_train),
             Int32(n_star),
             kss,
-            Int32(sabotage),
-            grid_dim=(grid, 1, 1),
-            block_dim=(elem_tpb, 1, 1),
+            grid_dim=((n_star + GP_VAR_PTS - 1) // GP_VAR_PTS, 1, 1),
+            block_dim=(GP_VAR_PTS, GP_VAR_SEGS, 1),
         )
     else:
-        comptime if GP_IDN_VAR_SEG:
-            ctx.enqueue_function[gp_variance_seg_kernel](
-                var_out.unsafe_ptr(),
-                std_out.unsafe_ptr(),
-                clamped.unsafe_ptr(),
-                v.unsafe_ptr(),
-                Int32(n_train),
-                Int32(n_star),
-                kss,
-                grid_dim=((n_star + GP_VAR_PTS - 1) // GP_VAR_PTS, 1, 1),
-                block_dim=(GP_VAR_PTS, GP_VAR_SEGS, 1),
-            )
-        else:
-            ctx.enqueue_function[gp_variance_kernel](
-                var_out.unsafe_ptr(),
-                std_out.unsafe_ptr(),
-                clamped.unsafe_ptr(),
-                v.unsafe_ptr(),
-                Int32(n_train),
-                Int32(n_star),
-                kss,
-                grid_dim=((n_star + elem_tpb - 1) // elem_tpb, 1, 1),
-                block_dim=(elem_tpb, 1, 1),
-            )
+        ctx.enqueue_function[gp_variance_kernel](
+            var_out.unsafe_ptr(),
+            std_out.unsafe_ptr(),
+            clamped.unsafe_ptr(),
+            v.unsafe_ptr(),
+            Int32(n_train),
+            Int32(n_star),
+            kss,
+            grid_dim=((n_star + elem_tpb - 1) // elem_tpb, 1, 1),
+            block_dim=(elem_tpb, 1, 1),
+        )
     trace.record_device(ctx, "gp.var", var_out, n_star)
     trace.record_device(ctx, "gp.clamped", clamped, n_star)
     trace.record_device(ctx, "gp.std", std_out, n_star)
@@ -1907,18 +1833,6 @@ def _gp_rows(ctx: DeviceContext, mut output: DeviceBuffer[DType.float32],
     WhiteKernel's structural diagonal uses the original global row index.
     The Cholesky/solve/likelihood and predictive variance remain on the root.
     Full covariance and root expression workspace still have to fit there.
-
-    THE NEGATIVE CONTROL. `-D MOJOLEARN_GP_PARALLEL_SABOTAGE=1` makes every
-    owner above rank 0 read its covariance rows one row early. `active` is
-    `min(count, m)`, so `first >= 1` whenever `rank >= 1`; `rows`, the shard
-    allocations, the global row index handed to `gp_kernel_matrix` and the
-    write-back offset are all unchanged, so nothing but the coordinates
-    measured moves. It is a `comptime if`, so no production bit can move, and
-    it is INERT AT ONE DEVICE, which is what makes a moved `par-gp` cell
-    attributable to the define rather than to the second device. Owed a
-    two-device column (`MOJOLEARN_PAR_DEVICES=0,1`); no host binding restates
-    this driver, and `parallel_gaussian_process`'s CPU route is the CLASS
-    shards of `par-gpc-fit`, not these row shards.
     """
     ctx.synchronize()
     var active = min(count, m)
@@ -1928,13 +1842,6 @@ def _gp_rows(ctx: DeviceContext, mut output: DeviceBuffer[DType.float32],
         var first = m * rank // active
         var rows = m * (rank + 1) // active - first
         var source = first
-        comptime if is_defined["MOJOLEARN_GP_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners read their covariance rows one row
-            # early. `rows` and `shard.first` (the global row index WhiteKernel's
-            # structural diagonal uses, and the write-back offset) are unchanged,
-            # so no length and no validation moves.
-            if rank > 0:
-                source = first - 1
         var device = driver_device_ctx_on(device_plan_device(rank), seen)
         var xv = x.create_sub_buffer[DType.float32](source * d, rows * d)
         var yv = y.create_sub_buffer[DType.float32](0, n * d)
@@ -1952,7 +1859,7 @@ def _gp_rows(ctx: DeviceContext, mut output: DeviceBuffer[DType.float32],
         var trace = IdentityTrace.disabled()
         gp_kernel_matrix(shard.ctx, shard.output, shard.x, shard.y, shard.ls, shard.stack,
                          shard.rows, n, d, spec, is_self, trace, "parallel.gp",
-                         tpb, GP_SAB_NONE, False, shard.first)
+                         tpb, False, shard.first)
     for rank in range(active):
         ref shard = shards[rank]
         var destination = output.create_sub_buffer[DType.float32](shard.first * n, shard.rows * n)

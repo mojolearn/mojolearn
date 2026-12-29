@@ -14,7 +14,7 @@ from core.hotpath_device import (
 from core.input_device import IND_MAX_N, device_strided_copy
 from core.neural_context import process_ctx
 from core.label_device_steps import (
-    LABELS_DEVICE_ELEM as IDN_HPDEV_ELEM, LABELS_DEVICE_INPUT as _HPDEV_INPUT,
+    LABELS_DEVICE_ELEM as IDN_HPDEV_ELEM,
     LABELS_DEVICE_CONTEXT as _HPDEV_SLOT, LABELS_DEVICE_BASE as _HPDEV_BASE, labels_device_try_finite,
 )
 
@@ -48,14 +48,12 @@ def ordered_fold_f32_device_run(d: Int, table: Int, shards: Int, count: Int) rai
 def hpdev_try_cast_f64_to_f32(src_addr: Int, dst_addr: Int, n: Int) raises -> Bool:
     """The device `cast_f64_to_f32` for the base binding: True when the
     device wrote `dst`, False when the caller must run its host loop (a
-    sabotage build, or a size the twin does not cover)."""
-    comptime if _HPDEV_INPUT:
-        if n < 1 or n > HPD_MAX_N or src_addr == 0 or dst_addr == 0:
-            return False
-        var ctx = process_ctx[_HPDEV_SLOT]()
-        device_cast_f64_to_f32(ctx, src_addr, dst_addr, n)
-        return True
-    return False
+    size the twin does not cover)."""
+    if n < 1 or n > HPD_MAX_N or src_addr == 0 or dst_addr == 0:
+        return False
+    var ctx = process_ctx[_HPDEV_SLOT]()
+    device_cast_f64_to_f32(ctx, src_addr, dst_addr, n)
+    return True
 
 
 # TOMBSTONE: the hpdev_try_transpose_to_f32 (only the base transpose exports called it) deleted 2026-11-23 on lane/sab-host-missed-cls (no product caller); code recoverable at 4519097d38.

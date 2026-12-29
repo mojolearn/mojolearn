@@ -1,13 +1,12 @@
-diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
-index 710e6dedd0..9d0f03a93a 100644
---- a/x_cluster/device_ops.mojo
-+++ b/x_cluster/device_ops.mojo
-@@ -2401,7 +2401,7 @@ struct DeviceOps(ClusterOps):
-                 )
-                 identical_gemm_into(self.ctx, raw, scaled, diff, ws, d, d, n, OP_TN)
-                 self.ctx.enqueue_function[cov_finish_kernel](
--                    raw.unsafe_ptr(), self._fp(nk), self._fp(cov), Int32(d), Int32(k), reg, Int32(1),
-+                    raw.unsafe_ptr(), self._fp(nk), self._fp(cov), Int32(d), Int32(k), reg, Int32(0),
-                     grid_dim=_grid(d * d), block_dim=TPB,
-                 )
-             # the scratch buffers die with this call: drain first (pooled: they
+diff --git a/mixture/checks/mstep.mojo b/mixture/checks/mstep.mojo
+--- a/mixture/checks/mstep.mojo
++++ b/mixture/checks/mstep.mojo
+@@ -1674,7 +1674,7 @@
+         return
+     var a = idx // d
+     var b = idx % d
+-    var v = ftz(identical_div(ftz(raw.unsafe_load(idx)), ftz(nk.unsafe_load(kc))))
++    var v = ftz(raw.unsafe_load(idx))  # SABOTAGE 5110 (recut by audit w1084fa: the kernel's divide_in argument, 1 at every product call, is gone): the device's second moment not divided by the component's mass
+     if a == b:
+         v = ftz(v + reg_covar)
+     cov.unsafe_store(kc * d * d + idx, v)

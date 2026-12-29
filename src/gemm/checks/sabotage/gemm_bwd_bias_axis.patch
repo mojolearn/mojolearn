@@ -1,0 +1,21 @@
+diff --git a/gemm/checks/gemm_backward.mojo b/gemm/checks/gemm_backward.mojo
+--- a/gemm/checks/gemm_backward.mojo
++++ b/gemm/checks/gemm_backward.mojo
+@@ -384,4 +384,4 @@
+     ASYNCHRONOUS, caller-owned buffers, INCLUDING `ones`. DEVIATIONS 851 and
+     852.
+     """
+-    identical_gemm_into(ctx, dbias, ones, dc, ws, 1, n, m, OP_NN)
++    identical_gemm_into(ctx, dbias, dc, ones, ws, m, 1, n, OP_NT)  # SABOTAGE gemm-bwd-bias-axis (was the define MOJOLEARN_GEMM_SABOTAGE_BWD_BIAS_AXIS): the column axis reduced instead of the rows
+diff --git a/gemm/checks/gemm_backward_check.mojo b/gemm/checks/gemm_backward_check.mojo
+--- a/gemm/checks/gemm_backward_check.mojo
++++ b/gemm/checks/gemm_backward_check.mojo
+@@ -1191,7 +1191,7 @@
+         clean            OP_NN(ones, dC) @ (1, n, m)   dC RIGHT
+         bwd_bias_axis    OP_NT(dC, ones) @ (m, 1, n)   dC LEFT
+     """
+-    return (OP_NN, 1, n, m, BWD_DC_RIGHT)
++    return (OP_NT, m, 1, n, BWD_DC_LEFT)  # SABOTAGE gemm-bwd-bias-axis: the check allocates what the faulted call writes (no write past the output)
+
+
+ def check_the_square_fixture_is_vacuous() raises:

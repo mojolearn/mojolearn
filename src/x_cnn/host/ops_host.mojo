@@ -16,7 +16,6 @@ caller's addresses (inputs read in place, outputs written in place) and
 allocate their scratch uninitialized; the List entries below are their
 doors for the seam check."""
 from std.memory.alloc import unsafe_alloc
-from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from core.host_predict_threads import host_predict_task_count_work
@@ -30,10 +29,10 @@ from checks.numerics import ftz
 # Restore: git apply experiments/removed/MOJOLEARN_NN47_APPLY_RUNNING.expdel2-35-neural.patch
 from x_cnn.ops import (
     canon,
-    FP, IP, ElemFn, CP_N, CP_C, CP_H, CP_W, CP_OC, CP_KH, CP_KW, CP_OH, CP_OW, CP_REV,
+    FP, IP, ElemFn, CP_N, CP_C, CP_H, CP_W, CP_OC, CP_KH, CP_KW, CP_OH, CP_OW,
     CP_SH, CP_SW, CP_PH, CP_PW, CP_DH, CP_DW, CP_BIAS,
     im2col_at, conv_out_at, dout_rows_at, col2im_at,
-    PP_N, PP_C, PP_H, PP_W, PP_OH, PP_OW, PP_REV, PP_KH, PP_KW, PP_SH, PP_SW, PP_PH, PP_PW, PP_DH, PP_DW,
+    PP_N, PP_C, PP_H, PP_W, PP_OH, PP_OW, PP_KH, PP_KW, PP_SH, PP_SW, PP_PH, PP_PW, PP_DH, PP_DW,
     maxpool_fwd_at, maxpool_bwd_at, avgpool_fwd_at, avgpool_bwd_at,
     relu_fwd_at, relu_bwd_at, add_at, bias_rows_at, softmax_xent_row_at, seq_mean,
     bn_stats_at, bn_eval_stats_at, bn_apply_at, bn_running_at, bn_bwd_red_at, bn_bwd_dx_at, bn_bwd_eval_dx_at,
@@ -49,10 +48,6 @@ from x_cnn.ops import (
 from x_cnn.ops import IDN_XENT_DEV_FOLD, LOSS_FOLD_BLOCK, blk_fold_at, fold_plan
 # lane fix-n1-lm-neural (2026-10-04): the blocked adaptive average fold (audit B9)
 from x_cnn.ops import IDN_GAP_BLOCK_FOLD, gap_fold_blocks, adapt_avg_blk_at, adapt_avg_fin_at
-
-#: The host family's negative control (host_surface sabotage_define): the
-#: host col2im gathers in reversed (kh) order.
-comptime X_CNN_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 @always_inline
@@ -105,8 +100,7 @@ def scratch(n: Int) -> FP:
 # values: im2col and dout_rows are copies through `ftz`, conv_out is
 # `canon(ftz(ftz(y) + ftz(bias)))`, col2im gathers each pixel's taps in
 # (kh, kw) ascending order from +0.0 with `acc = ftz(acc + ftz(v))`
-# (DEVIATION 5700; CP_REV reverses kh for the host sabotage build). A task
-# owns whole rows or planes, so a thread count changes no value.
+# (DEVIATION 5700). A task owns whole rows or planes, so a thread count changes no value.
 
 
 def _tasks_for(units: Int, per_unit: Int) -> Int:
@@ -235,7 +229,6 @@ def _col2im_planes(dcols: FP, dx: FP, p: IP, po: IP, pw: IP, lo: Int, hi: Int):
     var C = Int(p[unsafe_offset=CP_C]); var H = Int(p[unsafe_offset=CP_H]); var W = Int(p[unsafe_offset=CP_W])
     var KH = Int(p[unsafe_offset=CP_KH]); var KW = Int(p[unsafe_offset=CP_KW])
     var OH = Int(p[unsafe_offset=CP_OH]); var OW = Int(p[unsafe_offset=CP_OW])
-    var rev = Int(p[unsafe_offset=CP_REV]) != 0
     var ckk = C * KH * KW
     for pl in range(lo, hi):
         var n = pl // C
@@ -244,11 +237,10 @@ def _col2im_planes(dcols: FP, dx: FP, p: IP, po: IP, pw: IP, lo: Int, hi: Int):
         for h in range(H):
             for w in range(W):
                 var acc = Float32(0)
-                for a in range(KH):
-                    var oh = Int(po[unsafe_offset=a * H + h])
+                for kh in range(KH):
+                    var oh = Int(po[unsafe_offset=kh * H + h])
                     if oh < 0:
                         continue
-                    var kh = KH - 1 - a if rev else a
                     var rbase = (n * OH + oh) * OW
                     var qbase = (c * KH + kh) * KW
                     for kw in range(KW):
@@ -261,8 +253,8 @@ def _col2im_planes(dcols: FP, dx: FP, p: IP, po: IP, pw: IP, lo: Int, hi: Int):
 
 def col2im_host(dcols: FP, dx: FP, mut prm: List[Int32]):
     """dx (N, C, H, W) from dcols [N*OH*OW x C*KH*KW], col2im_at's words:
-    per pixel the taps in (kh, kw) ascending order (kh descending under
-    CP_REV), acc = ftz(acc + ftz(v)) from +0.0. The tests th % SH == 0 and
+    per pixel the taps in (kh, kw) ascending order,
+    acc = ftz(acc + ftz(v)) from +0.0. The tests th % SH == 0 and
     tw % SW == 0 (and the output bounds) are tabulated once per call."""
     var H = Int(prm[CP_H]); var W = Int(prm[CP_W])
     var KH = Int(prm[CP_KH]); var KW = Int(prm[CP_KW])
@@ -270,15 +262,13 @@ def col2im_host(dcols: FP, dx: FP, mut prm: List[Int32]):
     var SH = Int(prm[CP_SH]); var SW = Int(prm[CP_SW])
     var PH = Int(prm[CP_PH]); var PW = Int(prm[CP_PW])
     var DH = Int(prm[CP_DH]); var DW = Int(prm[CP_DW])
-    var rev = Int(prm[CP_REV]) != 0
-    # ohs[a * H + h]: the output row gather tap a reads for input row h, or -1
+    # ohs[kh * H + h]: the output row gather tap kh reads for input row h, or -1
     var ohs = List[Int32](length=KH * H, fill=Int32(-1))
-    for a in range(KH):
-        var kh = KH - 1 - a if rev else a
+    for kh in range(KH):
         for h in range(H):
             var th = h + PH - kh * DH
             if th >= 0 and th % SH == 0 and th // SH < OH:
-                ohs[a * H + h] = Int32(th // SH)
+                ohs[kh * H + h] = Int32(th // SH)
     var ows = List[Int32](length=KW * W, fill=Int32(-1))
     for kw in range(KW):
         for w in range(W):
@@ -362,8 +352,6 @@ def conv2d_backward_cols(cols: FP, w: FP, dout: FP, gx: FP, gw: FP, gb: FP, prm:
     var ckk = C * Int(prm[CP_KH]) * Int(prm[CP_KW])
     var rows = N * Int(prm[CP_OH]) * Int(prm[CP_OW])
     var ps = prm.copy()
-    comptime if X_CNN_HOST_SABOTAGE:
-        ps[CP_REV] = Int32(1)
     var g = scratch(rows * OC)
     dout_rows_host(dout, g, ps)
     var ones = List[Float32](length=rows, fill=Float32(1))
@@ -450,10 +438,8 @@ def conv_block_backward_into(
         conv2d_forward_cols(x, w, bias, yconv, cprm, cols)
     var gy = scratch(ny)
     if pool:
-        var ps = _host_prm(pprm, PP_REV)
-        maxpool_bwd_host(g, idx, gy, ps)
+        maxpool_bwd_host(g, idx, gy, pprm)
         run[relu_bwd_at](yconv, gy, gy, gy, hi(zp), hi(zp), ny)
-        _ = ps^
     else:
         run[relu_bwd_at](yconv, g, gy, gy, hi(zp), hi(zp), ny)
     if not keep:
@@ -468,13 +454,6 @@ def conv_block_backward_into(
 def _pool_sizes(prm: List[Int32]) -> Tuple[Int, Int]:
     var nc = Int(prm[PP_N]) * Int(prm[PP_C])
     return (nc * Int(prm[PP_H]) * Int(prm[PP_W]), nc * Int(prm[PP_OH]) * Int(prm[PP_OW]))
-
-
-def _host_prm(prm: List[Int32], rev_slot: Int) -> List[Int32]:
-    var ps = prm.copy()
-    comptime if X_CNN_HOST_SABOTAGE:
-        ps[rev_slot] = Int32(1)
-    return ps^
 
 
 def _maxpool_fwd_planes(x: FP, dst: FP, idx: IP, p: IP, lo: Int, hi: Int):
@@ -553,22 +532,20 @@ def _maxpool_bwd_planes(dout: FP, idx: IP, dx: FP, p: IP, po: IP, pw: IP, lo: In
 
 
 def maxpool_bwd_host(dout: FP, idx: IP, dx: FP, prm: List[Int32]):
-    """dx from the pooled gradient: maxpool_bwd_at's gather order (kh
-    descending under PP_REV), the stride and bounds tests tabulated."""
+    """dx from the pooled gradient: maxpool_bwd_at's gather order, the stride
+    and bounds tests tabulated."""
     var H = Int(prm[PP_H]); var W = Int(prm[PP_W])
     var KH = Int(prm[PP_KH]); var KW = Int(prm[PP_KW])
     var OH = Int(prm[PP_OH]); var OW = Int(prm[PP_OW])
     var SH = Int(prm[PP_SH]); var SW = Int(prm[PP_SW])
     var PH = Int(prm[PP_PH]); var PW = Int(prm[PP_PW])
     var DH = Int(prm[PP_DH]); var DW = Int(prm[PP_DW])
-    var rev = Int(prm[PP_REV]) != 0
     var ohs = List[Int32](length=KH * H, fill=Int32(-1))
-    for a in range(KH):
-        var kh = KH - 1 - a if rev else a
+    for kh in range(KH):
         for h in range(H):
             var th = h + PH - kh * DH
             if th >= 0 and th % SH == 0 and th // SH < OH:
-                ohs[a * H + h] = Int32(th // SH)
+                ohs[kh * H + h] = Int32(th // SH)
     var ows = List[Int32](length=KW * W, fill=Int32(-1))
     for kw in range(KW):
         for w in range(W):
@@ -600,9 +577,7 @@ def maxpool2d_forward_into(x: FP, dst: FP, idx: IP, prm: List[Int32]):
 
 
 def maxpool2d_backward_into(dout: FP, idx: IP, gx: FP, prm: List[Int32]):
-    var ps = _host_prm(prm, PP_REV)
-    maxpool_bwd_host(dout, idx, gx, ps)
-    _ = ps^
+    maxpool_bwd_host(dout, idx, gx, prm)
 
 
 def avgpool2d_forward_into(x: FP, dst: FP, prm: List[Int32]):
@@ -616,7 +591,7 @@ def avgpool2d_forward_into(x: FP, dst: FP, prm: List[Int32]):
 
 def avgpool2d_backward_into(dout: FP, gx: FP, prm: List[Int32]):
     var nx = _pool_sizes(prm)[0]
-    var ps = _host_prm(prm, PP_REV)
+    var ps = prm.copy()
     run[avgpool_bwd_at](dout, gx, gx, gx, hi(ps), hi(ps), nx)
     _ = ps^
 

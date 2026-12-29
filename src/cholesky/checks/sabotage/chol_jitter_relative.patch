@@ -1,0 +1,12 @@
+diff --git a/cholesky/checks/potrf.mojo b/cholesky/checks/potrf.mojo
+--- a/cholesky/checks/potrf.mojo
++++ b/cholesky/checks/potrf.mojo
+@@ -756,7 +756,7 @@
+     if i >= n:
+         return
+     var d = ftz(a.unsafe_load(i * n + i))
+-    a.unsafe_store(i * n + i, ftz(d + jitter))
++    a.unsafe_store(i * n + i, ftz(identical_mul_add(jitter, d, d)))  # SABOTAGE chol-jitter-relative (was the run-time arm CHOL_SAB_JITTER_RELATIVE)
+
+
+ def panel_factor_guarded_kernel(

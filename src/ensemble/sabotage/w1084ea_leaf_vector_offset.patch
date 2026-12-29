@@ -1,0 +1,10 @@
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2184,6 +2184,6 @@
+     # `:239-241`
+     if tid == 0:
+-        var out_off = Int(dataset.num_outputs) * node_id
++        var out_off = node_id  # SABOTAGE w1084ea-leaf-vector-offset: the leaf vectors overlap, one cell a node
+         # `O.leaf_reads_self` (lane trees-multi2): the multi-output regressor's leaf reads its per-output scales from
+         # the objective; every other objective's instantiation is the static call below, unchanged (comptime).
+         comptime if O.leaf_reads_self:

@@ -1,0 +1,9 @@
+--- a/ensemble/forest_host_groves.mojo
++++ b/ensemble/forest_host_groves.mojo
+@@ -230,5 +230,5 @@
+         if rows == 0:
+             return
+-        var divisor = Float32(self.trees)
++        var divisor = Float32(self.trees + 1)  # SABOTAGE w1084e-groves-divisor-host (was -D MOJOLEARN_FOREST_HOST_SABOTAGE): one tree too many in the mean
+         var tasks = host_task_count(rows, host_worker_count(workers))
+         var chunk = (rows + tasks - 1) // tasks

@@ -14,7 +14,7 @@ a check box the caller's form is devices=[0], which is the ordinary search (core
   2  after a refit on other rows its search answers the plain index refitted on those rows
 The two-part search over two ranks (its parts cut, prepared once and merged) is judged against the one-device digest by
 the verify's multi-driver check of identity.ivf-devices.search and identity.ivf-distributed (core/verify_run.mojo
-`_multi_driver_check`, run by capi/tests/verify_lane_faults.mojo `test_devices_fits`). GPU column only: IVFIndex
+`_multi_driver_check`). GPU column only: IVFIndex
 builds its index on a GPU (the CPU library refuses it by design). Light: 12-row fits; serial (one process, one device).
 """
 from std.testing import TestSuite

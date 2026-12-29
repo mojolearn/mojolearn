@@ -5,7 +5,6 @@ from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx
 from std.os import getenv
-from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone
 from neighbors.checks.pinned_distance_tile import pinned_distance_tile_kernel, pinned_distance_tile_direct_kernel
 
@@ -18,18 +17,14 @@ def hierarchy_device_plan() raises -> DevicePlan:
     return device_plan_current("MOJOLEARN_HIERARCHY_DEVICE_COUNT", "1")
 
 
-def hierarchy_device_count(dplan: DevicePlan, rows: Int, sabotage: Int32) raises -> Int:
+def hierarchy_device_count(dplan: DevicePlan, rows: Int) raises -> Int:
     var count = Int(dplan.setting)
     if count < 1 or count > 64:
         raise Error("hierarchy device count must be in 1..64")
-    if count > 1:
-        # fast-kernels (2026-12-07): `fast` shards too: the identical library
-        # runs the pinned tile per owner (`pairwise_rows`), a fast library the
-        # one-device `gemm_nt` per output-row block (connectivities.mojo, via
-        # core/gemm.mojo `fast_gram_output_rows`). Opening a refused option:
-        # no define.
-        if sabotage != 0:
-            raise Error("hierarchy sabotage probes require one device")
+    # fast-kernels (2026-12-07): `fast` shards too: the identical library
+    # runs the pinned tile per owner (`pairwise_rows`), a fast library the
+    # one-device `gemm_nt` per output-row block (connectivities.mojo, via
+    # core/gemm.mojo `fast_gram_output_rows`).
     return min(rows, count)
 
 
@@ -58,10 +53,6 @@ def pairwise_rows(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32],
         var rows = m * (rank + 1) // count - first
         devices.append(driver_device_ctx(dplan, rank))
         var source = first
-        comptime if is_defined["MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE"]():
-            # Check-only reach witness: later owners read their query rows one row early.
-            if rank > 0:
-                source = first - 1
         var qv = x.create_sub_buffer[DType.float32](source*d, rows*d)
         var nv = norms.create_sub_buffer[DType.float32](source, rows)
         queries.append(peer_clone(ctx, devices[rank], qv))
