@@ -3,6 +3,18 @@
 # Each patch turns one DEVICE-side seam switch on as a source edit (the host oracles are untouched), so the
 # driver (device == oracle, bit for bit) must FAIL, and the lane's GPU column must DISAGREE with its CPU one.
 transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s1_fold_descending.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s05_op_numbering.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s07_rope_relative_position.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s09_rope_halves_swapped.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s10_rope_fused.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s12_scale_into_q.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s13_mask_neg_inf.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s13_mask_select.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s14_max_plain_compare.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s17_denom_halving_tree.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s18_reciprocal_mul.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s19_value_sum_via_gemm.patch
+transformer/checks/transformer_check.mojo	transformer/checks/sabotage/transformer_s20_silu_mul_sigmoid.patch
 mamba/checks/mamba_check.mojo	mamba/checks/sabotage/mamba1_s1_fold_descending.patch
 mamba/checks/mamba2_check.mojo	mamba/checks/sabotage/mamba2_segsum_descending.patch
 mamba/checks/mamba3_check.mojo	mamba/checks/sabotage/mamba3_segsum_descending.patch

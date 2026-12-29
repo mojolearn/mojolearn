@@ -12,7 +12,7 @@ from core.identity_trace import IdentityTrace
 from core.device_scan import DeviceScanScratch
 from core.step_phase import step_count_d2h
 from training.byte_lm import (
-    byte_dims, _block_weights, _require_profile, _byte_validate_allocations,
+    byte_dims, _block_weights, _byte_validate_allocations,
     _require_finite_params, _require_device_finite, _BYTE_VALIDATE_CTX,
 )
 from core.driver_device_ctx import driver_caller_device, driver_keyed_ctx
@@ -117,7 +117,6 @@ struct ByteLayerPool(Movable):
              reserve_head_device: Bool = False) raises:
         if len(self.contexts) != 0:
             raise Error("byte layer pool: already open")
-        _require_profile()
         _byte_validate_allocations(shape)
         if len(p) != shape.n_total():
             raise Error("byte layer pool: canonical parameter length required")

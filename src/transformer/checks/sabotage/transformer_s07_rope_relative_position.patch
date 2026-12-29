@@ -1,0 +1,12 @@
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -2600,7 +2600,7 @@
+         out_buf.unsafe_store(i, ftz(x.unsafe_load(i)))
+         return
+
+-    var pos = pos0 + t
++    var pos = t  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S07_ROPE_RELATIVE_POSITION: not absolute; only decode (clause d) sees it
+
+     # `cat(freqs, freqs)` (:123): column `d` and column `d + half` read the
+     # SAME table entry. A COPY, never materialized.

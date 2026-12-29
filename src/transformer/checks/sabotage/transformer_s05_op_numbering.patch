@@ -1,0 +1,12 @@
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -509,7 +509,7 @@
+     """`OP_NT` in `gemm_oracle`'s numbering (`OP_NN = 0, OP_NT = 1,
+     OP_TN = 2`), which is the numbering `identical_gemm` reads. NOT
+     `bench/gemm_shapes.mojo`'s `OP_NT = 0`. See the header's trap note."""
+-    return OP_NT
++    return 0  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S05_OP_NUMBERING: OP_NN, every weight read as its transpose
+
+
+ # ===========================================================================

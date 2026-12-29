@@ -44,7 +44,6 @@ from training.byte_lm import (
     _param_dev_view,
     _byte_check_gemm,
     _byte_recover,
-    _require_profile,
     _unpack_block,
     byte_dims,
 )
@@ -83,7 +82,6 @@ comptime BYTE_LOGITS_MAX_CELLS = 268435456
 def byte_logits_validate(inputs: List[Int32], batch: Int, length: Int, config: ByteConfig) raises:
     """Host-only admission of one logits call: profile, shape bounds, span,
     ids, and the GEMM workspaces the call's shape reaches."""
-    _require_profile()
     config.validate()
     if batch < 1 or batch > BYTE_LOGITS_MAX_BATCH:
         raise Error("byte LM logits: batch must be in [1, " + String(BYTE_LOGITS_MAX_BATCH) + "]")

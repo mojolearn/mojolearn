@@ -53,7 +53,7 @@ from training.byte_lm_config import ByteConfig, byte_loss_unignored
 from core.nan_canon import NAN_CANON_BITS
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from training.byte_lm import (
-    byte_dims, _block_weights_dev, _param_dev_view, byte_require_tokens_device, _require_profile,
+    byte_dims, _block_weights_dev, _param_dev_view, byte_require_tokens_device,
     _byte_validate_allocations,
 )
 from training.byte_lm_afn import afn_upload_ids
@@ -347,7 +347,6 @@ def byte_inference_loss(address: Int, tokens: Int, loss_out: Int, config: ByteCo
     non-finite loss is answered, as the CPU column answers it. The loss scratch is built at the first loss and kept.
     Returns 1."""
     var s = _session(address, config)
-    _require_profile()
     _byte_validate_allocations(config)
     var batch = config.batch
     var length = config.length

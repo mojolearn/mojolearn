@@ -367,11 +367,9 @@ from transformer.impl.llama.modeling_llama import (
     LlamaRopeTable,
     _download,
     _upload,
-    llama_block_sabotage_name,
     llama_decoder_layer_forward_planted,
 )
 from autograd.kernels.transformer import (
-    BWD_ANY_SABOTAGE,
     LlamaBackwardStages,
     llama_backward_sabotage_name,
 )
@@ -3999,7 +3997,6 @@ def clause_g(
 def main() raises:
     var armed = llama_backward_sabotage_name()
     var gemm_bwd_armed = gemm_backward_sabotage_name()
-    var fwd_armed = llama_block_sabotage_name()
     var gemm_fwd_armed = gemm_sabotage_name()
 
     print(
@@ -4012,7 +4009,8 @@ def main() raises:
         " an unfused one, leaving three sabotage arms unfalsifiable. Until"
         " a run of it certifies, NO BIT PRODUCED HERE IS EVIDENCE."
     )
-    # ALL FOUR ARE PRINTED and `transformer_backward.mojo::
+    # The backward, gemm-backward and gemm arms are printed (the forward
+    # block's are patches and carry no define), and `transformer_backward.mojo::
     # llama_backward_sabotage_name` asks for exactly that in its own
     # docstring: "a backward binary can carry a forward arm, a gemm arm and
     # a gemm-backward arm as well, and a banner naming only one of the four
@@ -4024,8 +4022,6 @@ def main() raises:
         + armed
         + "   gemm-backward: "
         + gemm_bwd_armed
-        + "   forward block: "
-        + fwd_armed
         + "   gemm forward: "
         + gemm_fwd_armed
     )
@@ -4070,11 +4066,9 @@ def main() raises:
             + "' and the caller did not say so. Set"
             " MOJOLEARN_TFB_EXPECT_SABOTAGE to close the misspelled -D hole."
         )
-    if fwd_armed != "none" or gemm_fwd_armed != "none":
+    if gemm_fwd_armed != "none":
         print(
             "ledger: WARNING -- a FORWARD arm is also compiled in ('"
-            + fwd_armed
-            + "' / '"
             + gemm_fwd_armed
             + "'). The backward reads the forward's SAVED STAGES, so a"
             " forward arm moves this file's inputs and every backward"

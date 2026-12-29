@@ -82,9 +82,7 @@ from gemm.neural_backward import (
     BWD_DC_LEFT,
     gemm_backward_a_call,
     gemm_backward_b_call,
-    gemm_backward_sabotage_name,
 )
-from gemm.checks.gemm_identical import gemm_sabotage_name
 
 from embedding.checks.embedding_oracle import (
     EmbConfig,
@@ -92,10 +90,8 @@ from embedding.checks.embedding_oracle import (
     emb_forward_oracle,
 )
 
-from training.checks.loss import loss_sabotage_name
 from training.checks.loss_contract import CeConfig
 from training.checks.loss_oracle import ce_backward_oracle, ce_forward_oracle
-from training.checks.optimizer import optimizer_sabotage_name
 from training.checks.optimizer_oracle import optimizer_step_oracle
 
 from transformer.checks.transformer_fixture import (
@@ -117,12 +113,8 @@ from transformer.impl.llama.modeling_llama import (
     LlamaDeviceWeights,
     LlamaDims,
     LlamaRopeTable,
-    llama_block_sabotage_name,
 )
-from autograd.kernels.transformer import (
-    LlamaBackwardStages,
-    llama_backward_sabotage_name,
-)
+from autograd.kernels.transformer import LlamaBackwardStages
 
 from training.checks.train_loop import (
     ARM_DATA_REVERSE,
@@ -1484,18 +1476,6 @@ def main() raises:
     print(
         "mode "
         + mode_banner()
-        + "   gemm: "
-        + gemm_sabotage_name()
-        + "   gemm_backward: "
-        + gemm_backward_sabotage_name()
-        + "   llama_fwd: "
-        + llama_block_sabotage_name()
-        + "   llama_bwd: "
-        + llama_backward_sabotage_name()
-        + "   loss: "
-        + loss_sabotage_name()
-        + "   optimizer: "
-        + optimizer_sabotage_name()
     )
     print(
         "steps N = "

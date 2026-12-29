@@ -12,7 +12,7 @@ from max.gpu.host import DeviceContext, DeviceBuffer
 from core.device_scan import DeviceScanScratch
 from training.byte_lm import (
     byte_validate_state, byte_validate_optimizer, byte_validate_tokens, byte_require_tokens_device,
-    _require_profile, _byte_validate_allocations, _require_device_finite,
+    _byte_validate_allocations, _require_device_finite,
     _require_finite, byte_glue_update_launch, _BYTE_VALIDATE_CTX,
 )
 from core.driver_device_ctx import driver_process_ctx
@@ -231,7 +231,6 @@ struct ByteOffloadedReplayTier[MODE: Int](Movable, Writable):
              completed: Int, optimizer: OptimizerConfig, shape: ByteConfig) raises:
         if self.context or self.busy:
             raise Error("byte offloaded replay: already open")
-        _require_profile()
         _byte_validate_allocations(shape)
         byte_validate_state(p,m,v,flags,completed,shape)
         byte_validate_optimizer(optimizer)

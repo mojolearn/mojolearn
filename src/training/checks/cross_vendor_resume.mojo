@@ -21,15 +21,8 @@ from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
 from core.identity_trace import FNV_OFFSET, IdentityTrace, fnv1a64_bytes
-from embedding.checks.embedding_identical import ANY_EMB_SABOTAGE
-from gemm.neural_dispatch import ANY_SABOTAGE as GEMM_SABOTAGE
-from gemm.neural_backward import ANY_BWD_SABOTAGE as GEMM_BWD_SABOTAGE
-from training.checks.loss import ANY_LOSS_SABOTAGE
-from training.checks.optimizer import ANY_SABOTAGE as OPT_SABOTAGE
-from autograd.kernels.transformer import BWD_ANY_SABOTAGE, LlamaBackwardStages
-from transformer.impl.llama.modeling_llama import (
-    BLOCK_ANY_SABOTAGE, LlamaDeviceStages, LlamaRopeTable,
-)
+from autograd.kernels.transformer import LlamaBackwardStages
+from transformer.impl.llama.modeling_llama import LlamaDeviceStages, LlamaRopeTable
 from training.checkpoint import Checkpoint, load_checkpoint, save_checkpoint
 from training.checks.checkpoint_check import (
     checkpoint_of, device_weights, read_file_bytes, restore_into, train_names,
@@ -83,10 +76,6 @@ def _fd_sink(name: String) raises -> String:
 def main() raises:
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         raise Error("resume: only NUMERIC_IDENTICAL is allowed")
-    comptime if (ANY_EMB_SABOTAGE or GEMM_SABOTAGE or GEMM_BWD_SABOTAGE
-                 or ANY_LOSS_SABOTAGE or OPT_SABOTAGE
-                 or BWD_ANY_SABOTAGE or BLOCK_ANY_SABOTAGE):
-        raise Error("resume: a numerical sabotage is compiled in")
     var vendor = String(COMPILED_VENDOR)
     var expected = env_str("MOJOLEARN_TRAIN_EXPECT_VENDOR")
     if (expected != "cuda" and expected != "hip") or vendor != expected:

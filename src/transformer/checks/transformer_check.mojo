@@ -74,11 +74,8 @@ are out and each exclusion is load-bearing:
   1 and the `S19_VALUE_SUM_VIA_GEMM` arm's tree stops coinciding with the
   profile's serial chain. Under that arm, clause (a) at L = 257 WOULD move
   at `attn.ctx`. The contract's "clause (a) green" means green at the
-  lengths the gate fixes, and this file fixes them at S <= 128. Set
-  `MOJOLEARN_TRANSFORMER_CHECK_LONG=1` to add case 8 to clause (a); under
-  `S19_VALUE_SUM_VIA_GEMM` that flag is expected to make clause (a) move,
-  which is MORE evidence and not a contradiction. The file says so where
-  the expectation is evaluated rather than leaving a reader to discover it.
+  lengths S <= 128. Case 8 is IN clause (a)'s set (2026-12-28), because it is
+  the one case that sees the `S19_VALUE_SUM_VIA_GEMM` arm in one call.
 
 WHY THE SHORT CASES AND THE GEMM LEAF COINCIDE, since the exclusion rests
 on it: `gemm/checks/gemm_oracle.mojo::contract_leaf_size` returns `k` for
@@ -169,10 +166,6 @@ a reader can audit the set in one place:
 * **(e)** An unconditional refusal. All 26 plants would be "refused by name"
   and the clause would gate nothing. The control is a CLEAN call that must
   NOT raise and must record all thirty stages.
-* **(f)** An arm whose `-D` was misspelled and silently ignored, so a clean
-  build reports itself as a bitten sabotage. `MOJOLEARN_TRANSFORMER_EXPECT_
-  SABOTAGE` is DEVIATION 1102 and it closes that hole; it is
-  `tools/gemm_ladder.sh:71`'s scar written down.
 
 RUNNING IT
 -----------
@@ -180,33 +173,24 @@ RUNNING IT
     tools/with_identical_mode.sh pixi run mojo run -I . \
         transformer/checks/transformer_check.mojo
 
-and one sabotage arm at a time, each of which MUST fail:
-
-    MOJOLEARN_TRANSFORMER_EXPECT_SABOTAGE=S17_DENOM_HALVING_TREE \
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
-        -D MOJOLEARN_TRANSFORMER_SABOTAGE_S17_DENOM_HALVING_TREE=1 \
-        -I . transformer/checks/transformer_check.mojo
-
-When an arm is armed this file INVERTS its verdict: a clean compare is then
-the FAILURE, because it means the sabotage was reached and made no
-difference, or was never reached at all. Both are `[[reached-but-inert]]`
-and both are reported as such.
+and one fault arm at a time, each of which MUST fail: the arms are patches,
+`transformer/checks/sabotage/transformer_s*.patch`, listed in
+`tools/identity_lanes/neural.checks`; `tools/ops/native_fault_runner.py`
+applies one, builds this file and requires a nonzero exit.
 
 ENVIRONMENT
 ------------
     MOJOLEARN_IDENTITY_TRACE            where the card goes (DEVIATION 1101)
-    MOJOLEARN_TRANSFORMER_EXPECT_SABOTAGE   guard against a misspelled -D
-    MOJOLEARN_TRANSFORMER_CHECK_LONG        add long_l257 to clause (a)
     MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_B    run clause (b)
     MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_C    run clause (c), both halves
-    MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_D    run clause (d)
+    MOJOLEARN_TRANSFORMER_CHECK_NO_CLAUSE_D skip clause (d)
     MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_E    run clause (e)
     MOJOLEARN_TRANSFORMER_CHECK_D_CASE      clause (d)'s fixture case
     MOJOLEARN_TRANSFORMER_CHECK_C_LEN_CASE  clause (c)'s length-sweep case
 
-Clauses (b) through (e) are OFF by default and each is one line to turn on.
-They are off because clause (d) at `long_l257` is 258 device calls and
-clause (e) is 26 refused calls plus a control, and a first run on a new
+Clauses (b), (c) and (e) are OFF by default and each is one line to turn on.
+Clause (d) runs at its short cases by default (the relative-position arm is
+visible only there). The others are off because a first run on a new
 column should be the cheapest thing that can fail. That is a COST decision
 and not a confidence one; a leg that reports only clause (a) has closed only
 clause (a) and the printed SCOPE line says so.
@@ -218,9 +202,6 @@ OWED, and this file covers none of it
   are named in code: `List` implicit-copy sites and the `mut` borrow of a
   struct field at a call site.
 * **A RUN, ON ANY COLUMN.** Zero bits observed.
-* **The 13 sabotage builds.** Thirteen compiles, one arm each. No runner
-  script exists; writing one under `tools/` is outside this file's remit
-  (see the OWED block at the foot).
 * **FAST mode.** Clause (a) is RECORDED and not asserted under FAST (the
   metrics lane's leg-11 lesson) and no FAST run has been taken.
 * **An INDEPENDENT reference.** Every clause here compares our device
@@ -292,7 +273,6 @@ from transformer.checks.transformer_oracle import (
     transformer_block_oracle,
 )
 from transformer.impl.llama.modeling_llama import (
-    BLOCK_ANY_SABOTAGE,
     PLANT_AT_NONE,
     LlamaDeviceStages,
     LlamaDeviceWeights,
@@ -302,7 +282,6 @@ from transformer.impl.llama.modeling_llama import (
     _download,
     _plant_bits,
     _upload,
-    llama_block_sabotage_name,
     llama_decoder_layer_forward_planted,
     llama_key_lo,
     llama_key_span,
@@ -1119,17 +1098,6 @@ def first_moved(diffs: List[StageDiff]) -> String:
     return String("")
 
 
-def stage_index_of(tag: String) raises -> Int:
-    for i in range(TRANSFORMER_STAGE_COUNT):
-        if stage_tag(i) == tag:
-            return i
-    raise Error(
-        String("transformer_check: '")
-        + tag
-        + "' is not one of contract section 9's thirty tags"
-    )
-
-
 # ===========================================================================
 # THE CARD
 # ===========================================================================
@@ -1443,23 +1411,19 @@ def clause_a_cases() raises -> List[Int]:
       case 17  win5_b1_l12_hd24     window 5 at the inexact scale
       case 18  win20_b1_l16_nrep2   a window wider than the sequence
 
-    Case 8 (`long_l257`) joins on `MOJOLEARN_TRANSFORMER_CHECK_LONG`."""
-    var out: List[Int] = [
-        0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
+      case 8   long_l257            S = 257, S19_VALUE_SUM_VIA_GEMM's witness"""
+    var cases: List[Int] = [
+        0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 8
     ]
-    if env_on("MOJOLEARN_TRANSFORMER_CHECK_LONG"):
-        out.append(8)
-    return out^
+    return cases^
 
 
 @fieldwise_init
 struct CaseVerdict(Copyable, Movable):
-    """One case's clause-(a) result, kept so that clause (f)'s expectation
-    table can be evaluated ACROSS cases in one binary."""
+    """One case's clause-(a) result."""
 
     var name: String
     var n_moved: Int
-    var first_index: Int
     var first: String
     var cells: Int
 
@@ -1551,7 +1515,7 @@ def clause_a_case(
         # thirty OK lines per case across fourteen cases is 420 lines of
         # nothing and the one line that matters would be lost in it.
         _ = compare_dumps(host, dev, True)
-    return CaseVerdict(String(c.name), moved, fi, fname, cells)
+    return CaseVerdict(String(c.name), moved, fname, cells)
 
 
 # ===========================================================================
@@ -2027,7 +1991,7 @@ def clause_d(ctx: DeviceContext, k: Int) raises -> DecodeVerdict:
     clause (a) BY CONSTRUCTION, and that a lane with no clause (d) when they
     are written will fire them, watch nothing happen, conclude they are
     inert and DELETE THEM. An inert-looking arm here is the gate on the
-    gate, and this file's clause (f) wires both of them here explicitly:
+    gate:
 
       * `S07_ROPE_RELATIVE_POSITION` indexes the rotary table from the start
         of the current slice. In a prefill `pos0 == 0` so the slice IS the
@@ -2758,365 +2722,15 @@ def clause_e(ctx: DeviceContext, k: Int) raises:
 
 
 # ===========================================================================
-# CLAUSE (f): every clause above falsifiable by a NAMED sabotage
-#
-# DEVIATION 1104. The expectation table below is contract section 10's,
-# DUPLICATED into code, and a duplicated table is a table that can drift. The
-# alternative was to have the check read the contract, which is a markdown
-# file, which would make the gate depend on parsing prose. The duplication is
-# accepted and the mitigation is that every row cites section 10 and that the
-# ONE place this file's table knowingly departs from the contract's is argued
-# at length in the header (`S13_MASK_NEG_INF`).
-# ===========================================================================
-
-
-@fieldwise_init
-struct ArmExpectation(Copyable, Movable):
-    """What one sabotage arm must do, from contract section 10's table.
-
-    `first_stage` is the tag the arm's OWN SEAM writes, and the discipline
-    section 10 states is that the arm must move THAT stage "and no earlier
-    one". An arm that moves an earlier stage is not aimed where it says it
-    is; an arm that moves a later one has been absorbed on the way and its
-    clause is being gated by the wrong stage.
-
-    `witness_case` is the fixture that can distinguish it. `inert_case` is a
-    fixture on which it must move NOTHING, and it is the half that turns a
-    smoke test into a reach proof: `S14_MAX_PLAIN_COMPARE` moving something
-    somewhere proves nothing about whether it moved it for the reason
-    claimed.
-
-    `needs_clause_d` marks the two arms contract section 10 warns about."""
-
-    var arm: String
-    var first_stage: String
-    var witness_case: String
-    var inert_case: String
-    var needs_clause_d: Bool
-    var d_case: String
-    var note: String
-
-
-def arm_expectation(arm: String) raises -> ArmExpectation:
-    if arm == "S1_FOLD_DESCENDING":
-        # The mamba lane MEASURED this arm as marginal at d_model 8 (1 of 4
-        # rows moved, and `norm.sumsq` alone) and well gated at 16 (3 of 4
-        # rows, propagating 13 of 16 stages). Every fixture here is at
-        # d_model 32 or 48, so the prediction is that it bites; that is a
-        # prediction and the ledger column for it is empty.
-        return ArmExpectation(
-            arm, String("norm1.sumsq"), String("base_b1_l4_nrep1"),
-            String(""), False, String(""),
-            String("the fold order of the sum of squares"),
-        )
-    if arm == "S05_OP_NUMBERING":
-        # `bench/gemm_shapes.mojo`'s OP_NT is 0 and `gemm_oracle`'s OP_NN is
-        # 0, so the misnumbering reads every weight as its transpose. Every
-        # buffer is still exactly the right SIZE, so nothing raises and no
-        # bound is exceeded. The mamba lane measured its own version of this
-        # arm moving 13 of 16 stages with `in_proj.out` on ALL 128 cells.
-        return ArmExpectation(
-            arm, String("q_proj.out"), String("base_b1_l4_nrep1"),
-            String(""), False, String(""),
-            String("the GEMM op numbering trap"),
-        )
-    if arm == "S07_ROPE_RELATIVE_POSITION":
-        return ArmExpectation(
-            arm, String(""), String(""), String(""), True,
-            String("base_b1_l4_nrep1"),
-            String("absolute position indexing; INERT IN PREFILL BY"
-                   " CONSTRUCTION and that is not a reason to delete it"),
-        )
-    if arm == "S09_ROPE_HALVES_SWAPPED":
-        return ArmExpectation(
-            arm, String("q_rope.out"), String("base_b1_l4_nrep1"),
-            String(""), False, String(""),
-            String("the rotate-half pairing"),
-        )
-    if arm == "S10_ROPE_FUSED":
-        return ArmExpectation(
-            arm, String("q_rope.out"), String("base_b1_l4_nrep1"),
-            String(""), False, String(""),
-            String("the two-rounding RoPE add"),
-        )
-    if arm == "S12_SCALE_INTO_Q":
-        # It moves `attn.scores` and NOT `q_rope.out`, because the device
-        # applies it in `gather_q_head_kernel` (:1548), which writes the
-        # untagged per-head scratch `qbh` and not the recorded `q_rope`
-        # stage. That is the "no earlier one" half of the discipline and it
-        # is checkable precisely because the scratch carries no tag.
-        #
-        # DEVIATION 1102: THE WITNESS IS `odd_head_dim_24`, NOT
-        # `base_b1_l4_nrep1`, AND THE FIRST RUN OF THIS ARM PROVED WHY.
-        # Armed on the base case it MOVED NO BIT and this file raised, which
-        # is the correct outcome and not a false alarm. At `head_dim 16` the
-        # attention scale is `0.25`, an EXACT power of two (this file's own
-        # preflight prints `head_dim 16 -> 0x3e800000 ... EXACT, blind to the
-        # spelling`). Multiplying by `2^-2` is exact for every normal float,
-        # so `scale * (q . k)` and `(scale * q) . k` produce the SAME BITS and
-        # the arm is inert BY ARITHMETIC rather than by a defect. The witness
-        # was the one shape in the fixture set that cannot see it.
-        #
-        # `odd_head_dim_24` gives `1/sqrt(24) = 0x3e5105eb`, INEXACT, which is
-        # the only case in the set where the two spellings can separate. The
-        # preflight already knew this and printed it; the expectation table
-        # did not use it. That gap is exactly what firing the arm found, and
-        # it is why an unfired sabotage set is not evidence.
-        #
-        # The base case is now the INERT half, so this arm carries the same
-        # two-sided reach proof S13_MASK_SELECT and S14_MAX_PLAIN_COMPARE do.
-        return ArmExpectation(
-            arm, String("attn.scores"), String("odd_head_dim_24"),
-            String("base_b1_l4_nrep1"), False, String(""),
-            String(
-                "scaling the finished dot, not q -- inert at head_dim 16"
-                " because 1/sqrt(16) is an exact power of two"
-            ),
-        )
-    if arm == "S13_MASK_NEG_INF":
-        return ArmExpectation(
-            arm, String("attn.masked"), String("adv_score_extreme"),
-            String(""), False, String(""),
-            String("the mask VALUE. NO inert case is asserted; see the"
-                   " header -- the arm moves attn.masked on every causal"
-                   " row and the contract's table reads otherwise"),
-        )
-    if arm == "S13_MASK_SELECT":
-        return ArmExpectation(
-            arm, String("attn.masked"), String("adv_score_neg_zero"),
-            String("base_b1_l4_nrep1"), False, String(""),
-            String("the mask being an ADD"),
-        )
-    if arm == "S14_MAX_PLAIN_COMPARE":
-        return ArmExpectation(
-            arm, String("attn.max"), String("adv_masked_zero_row"),
-            String("base_b1_l4_nrep1"), False, String(""),
-            String("the order-free maximum"),
-        )
-    if arm == "S17_DENOM_HALVING_TREE":
-        return ArmExpectation(
-            arm, String("attn.denom"), String("base_b1_l4_nrep1"),
-            String(""), False, String(""),
-            String("the serial denominator; needs kv length 3 or more and"
-                   " base_b1_l4_nrep1 has 4"),
-        )
-    if arm == "S18_RECIPROCAL_MUL":
-        return ArmExpectation(
-            arm, String("attn.weights"), String("base_b1_l4_nrep1"),
-            String(""), False, String(""),
-            String("the division"),
-        )
-    if arm == "S19_VALUE_SUM_VIA_GEMM":
-        return ArmExpectation(
-            arm, String(""), String(""), String(""), True,
-            String("long_l257"),
-            String("the value sum's topology; INERT AT S <= 128 BY"
-                   " CONSTRUCTION and that is not a reason to delete it"),
-        )
-    if arm == "S20_SILU_MUL_SIGMOID":
-        return ArmExpectation(
-            arm, String("silu.out"), String("base_b1_l4_nrep1"),
-            String(""), False, String(""),
-            String("SiLU's one-division spelling"),
-        )
-    raise Error(
-        String("transformer_check: '")
-        + arm
-        + "' is not one of contract section 10's thirteen sabotage names."
-        + " If an arm was added to modeling_llama.mojo, this table and"
-        + " contract section 10 both owe it a row."
-    )
-
-
-def find_verdict(
-    verdicts: List[CaseVerdict], name: String
-) raises -> CaseVerdict:
-    for i in range(len(verdicts)):
-        if verdicts[i].name == name:
-            return verdicts[i].copy()
-    raise Error(
-        String("transformer_check: the sabotage expectation names case '")
-        + name
-        + "' and it was not in the clause-(a) set this build ran. The arm"
-        + " cannot be evaluated, which is NOT the same as the arm passing"
-        + " ([[reached-but-inert]])."
-    )
-
-
-def clause_f(
-    ctx: DeviceContext, arm: String, verdicts: List[CaseVerdict]
-) raises:
-    """The inverted verdict of a sabotage build.
-
-    When an arm is armed this file INVERTS: a clean compare is the FAILURE,
-    because it means the sabotage was reached and made no difference, or was
-    never reached at all. Both are `[[reached-but-inert]]` and both are
-    reported as such rather than as a pass.
-
-    THE TWO ARMS CONTRACT SECTION 10 WARNS ABOUT ARE WIRED TO CLAUSE (d)
-    EXPLICITLY, and the wiring is the point of writing them at all. Section
-    10's last paragraph: `S07_ROPE_RELATIVE_POSITION` and
-    `S19_VALUE_SUM_VIA_GEMM` pass clause (a) BY CONSTRUCTION, and "if the
-    lane has no clause (d) when they are written, they will look inert and
-    be deleted". So for those two this function REQUIRES clause (a) to be
-    green on every case and requires clause (d) to FAIL, which is the
-    opposite of every other arm and is exactly why they are the arms most
-    likely to be dropped. **AN INERT-LOOKING ARM HERE IS THE GATE ON THE
-    GATE.**"""
-    var exp = arm_expectation(arm)
-    print("clause (f): arm " + arm + " -- " + exp.note)
-
-    if exp.needs_clause_d:
-        # ---- clause (a) must be GREEN -----------------------------------
-        var moved_cases = 0
-        var first_case = String("")
-        for i in range(len(verdicts)):
-            if verdicts[i].n_moved > 0:
-                moved_cases += 1
-                if first_case == "":
-                    first_case = verdicts[i].name + " at " + verdicts[i].first
-        if moved_cases != 0:
-            # NOT a failure when the long case was opted in. Under
-            # S19_VALUE_SUM_VIA_GEMM with MOJOLEARN_TRANSFORMER_CHECK_LONG=1
-            # the S = 257 case has P = 3 where the profile's chain has one
-            # leaf, so clause (a) SHOULD move there. Reported and not
-            # asserted, because "clause (a) green" in section 10's table
-            # means green at the lengths the gate fixes, and this build may
-            # have fixed a longer one.
-            print(
-                "clause (f): NOTE, clause (a) moved on "
-                + String(moved_cases)
-                + " case(s) under an arm section 10 calls clause-(a)-green,"
-                + " first at "
-                + first_case
-                + ". That is expected ONLY when the long case was opted in"
-                + " with MOJOLEARN_TRANSFORMER_CHECK_LONG; on the default"
-                + " set it means the arm is reaching further than the"
-                + " contract says and the contract or the arm is wrong."
-            )
-        else:
-            print(
-                "clause (f): clause (a) is GREEN on all "
-                + String(len(verdicts))
-                + " cases, as contract section 10 says it must be for this"
-                + " arm. That is not the arm passing; clause (d) is."
-            )
-        # ---- clause (d) must FAIL ----------------------------------------
-        var k = fixture_case_by_name(exp.d_case)
-        var dv = clause_d(ctx, k)
-        if dv.bad == 0:
-            raise Error(
-                String("transformer_check: SABOTAGE ")
-                + arm
-                + " IS ARMED AND CLAUSE (d) STILL PASSES on "
-                + exp.d_case
-                + ". Contract section 10 requires this arm to break decode"
-                + " == prefill. Either its branch was never reached at this"
-                + " shape or it is inert there ([[reached-but-inert]]). It"
-                + " falsifies NOTHING and must not be reported as a passing"
-                + " arm."
-            )
-        if arm == "S19_VALUE_SUM_VIA_GEMM" and dv.first_token < 128:
-            raise Error(
-                String("transformer_check: SABOTAGE ")
-                + arm
-                + " broke clause (d) first at token "
-                + String(dv.first_token)
-                + ", which is BEFORE key 128. Contract section 7.2 says it"
-                + " must break clause (d) PAST the first 128 keys, because"
-                + " below gemm v1's CONTRACT_K_LEAF_MIN the GEMM's fold IS"
-                + " the profile's serial chain. A break earlier than that is"
-                + " a different defect and the arm is not proving what it"
-                + " claims."
-            )
-        print(
-            "clause (f): "
-            + arm
-            + " BIT clause (d) on "
-            + exp.d_case
-            + ": "
-            + String(dv.bad)
-            + " stage-tokens differ out of "
-            + String(dv.cells)
-            + " compared cells, first at token "
-            + String(dv.first_token)
-            + ", "
-            + dv.first_stage
-            + ". The clause it targets is falsifiable."
-        )
-        return
-
-    # ---- the ordinary arms: clause (a) must move, at the right stage ----
-    var wv = find_verdict(verdicts, exp.witness_case)
-    if wv.n_moved == 0:
-        raise Error(
-            String("transformer_check: SABOTAGE ")
-            + arm
-            + " IS ARMED AND MOVED NO BIT on its witness case "
-            + exp.witness_case
-            + ". Either its branch was never reached at this shape or it is"
-            + " inert there ([[reached-but-inert]]). It falsifies NOTHING"
-            + " and must not be reported as a passing arm."
-        )
-    var want = stage_index_of(exp.first_stage)
-    if wv.first_index != want:
-        raise Error(
-            String("transformer_check: SABOTAGE ")
-            + arm
-            + " moved '"
-            + wv.first
-            + "' FIRST on "
-            + exp.witness_case
-            + ", and contract section 10 says its own seam writes '"
-            + exp.first_stage
-            + "'. Each arm must move the stage its OWN seam writes and no"
-            + " earlier one; an earlier stage means the arm is not aimed"
-            + " where it says it is."
-        )
-    print(
-        "clause (f): "
-        + arm
-        + " BIT on "
-        + exp.witness_case
-        + ": "
-        + String(wv.n_moved)
-        + " of 30 stages moved, FIRST at "
-        + exp.first_stage
-        + ", which is the stage its own seam writes."
-    )
-    if exp.inert_case != "":
-        var iv = find_verdict(verdicts, exp.inert_case)
-        if iv.n_moved != 0:
-            raise Error(
-                String("transformer_check: SABOTAGE ")
-                + arm
-                + " moved "
-                + String(iv.n_moved)
-                + " stages on "
-                + exp.inert_case
-                + ", first at "
-                + iv.first
-                + ", and contract section 10 requires it to move NOTHING"
-                + " there. An arm that moves everywhere is a smoke test; the"
-                + " inert case is what makes it a REACH PROOF"
-                + " ([[verify-reach-not-output]])."
-            )
-        print(
-            "clause (f): "
-            + arm
-            + " is INERT on "
-            + exp.inert_case
-            + ", 30/30 stages unmoved, which is the half that makes it a"
-            + " reach proof rather than a smoke test."
-        )
-
-
+# CLAUSE (f): every clause above is falsifiable by a NAMED fault arm, a patch of
+# modeling_llama.mojo (transformer/checks/sabotage/transformer_s*.patch) that
+# tools/ops/native_fault_runner.py applies before it builds this driver, which must
+# then FAIL (tools/identity_lanes/neural.checks). The header's table says which case
+# sees which arm.
 # ===========================================================================
 
 
 def main() raises:
-    var armed = llama_block_sabotage_name()
-
     print(
         "=== transformer block identity gate, profile"
         " mojolearn.identical.transformer.fp32.v1"
@@ -3127,46 +2741,7 @@ def main() raises:
         " NVIDIA and AMD, 30 of 30 stages, 262634 cells. The BACKWARD card"
         " has never been emitted on any box. Read the header."
     )
-    print("mode " + mode_name() + "   block sabotage: " + armed)
-
-    # ---- THE LEDGER OF WHICH ARM THIS BINARY WAS BUILT WITH -------------
-    # DEVIATION 1102, and it is `tools/gemm_ladder.sh:71`'s scar written
-    # down. A `-D MOJOLEARN_TRANSFORMER_SABOTAGE_...` with a typo in it is
-    # SILENTLY IGNORED by the compiler: `is_defined` returns False and the
-    # build is clean. The operator then sees a green gate and records it as
-    # "arm X did not bite", which is the exact inverse of the truth. So the
-    # operator may state what they expect and the binary checks itself.
-    var expect = env_str("MOJOLEARN_TRANSFORMER_EXPECT_SABOTAGE")
-    if expect != "":
-        if expect != armed:
-            raise Error(
-                String("transformer_check: the caller expected sabotage '")
-                + expect
-                + "' and this BINARY was built with '"
-                + armed
-                + "'. A misspelled -D is silently ignored by the compiler"
-                + " and produces a clean build that a caller reads as 'the"
-                + " arm did not bite'. Fix the -D or the expectation."
-            )
-        print(
-            "ledger: the caller expected '"
-            + expect
-            + "' and the binary agrees, so the -D was not silently dropped"
-        )
-    elif armed == "none":
-        print(
-            "ledger: this binary is CLEAN -- no sabotage arm is compiled in."
-            " Set MOJOLEARN_TRANSFORMER_EXPECT_SABOTAGE to have the binary"
-            " check its own -D."
-        )
-    else:
-        print(
-            "ledger: this binary carries sabotage '"
-            + armed
-            + "' and the caller did not say so. Set"
-            " MOJOLEARN_TRANSFORMER_EXPECT_SABOTAGE to close the"
-            " misspelled -D hole."
-        )
+    print("mode " + mode_name())
 
     preflight()
 
@@ -3210,179 +2785,167 @@ def main() raises:
             if first_case == "":
                 first_case = verdicts[i].name + " at " + verdicts[i].first
 
-    comptime if BLOCK_ANY_SABOTAGE:
-        clause_f(ctx, armed, verdicts)
-        print(
-            "clauses (b) and (c) are NOT run under a sabotage build: they"
-            " are INVARIANCE claims and a deterministic sabotage satisfies"
-            " them. Clause (e) is not run either: the refusal is upstream of"
-            " every sabotaged seam."
-        )
-    else:
-        if moved_cases != 0:
-            # The contract's own report shape. `first_moved` produced the
-            # per-case half above.
-            var n = verdicts[0].n_moved
-            var f = verdicts[0].first
-            for i in range(len(verdicts)):
-                if verdicts[i].n_moved > 0:
-                    n = verdicts[i].n_moved
-                    f = verdicts[i].first
-                    break
-            if mode_is_identical():
-                raise Error(
-                    String("transformer_check: CLAUSE (a) FAILED, ")
-                    + String(n)
-                    + " stages differ from the oracle, first at "
-                    + f
-                    + "  (case "
-                    + first_case
-                    + ")"
-                )
-            else:
-                # FAST arms of (a) are RECORDED, not asserted, where they
-                # are vendor-shaped -- contract section 10's second
-                # paragraph, and the metrics lane's leg-11 lesson. Under
-                # FAST every `identical_*` compiles away to the platform's
-                # own spelling and the two halves of this lane are two
-                # different platforms' libm, so a difference here is
-                # EXPECTED and means nothing about the profile.
-                print(
-                    "clause (a) [FAST]: RECORDED, NOT ASSERTED. "
-                    + String(moved_cases)
-                    + " of "
-                    + String(len(verdicts))
-                    + " cases differ from the oracle, first at "
-                    + first_case
-                    + ". FAST is unversioned and makes no identity claim"
-                    + " (contract section 0's header)."
-                )
+    if moved_cases != 0:
+        # The contract's own report shape. `first_moved` produced the
+        # per-case half above.
+        var n = verdicts[0].n_moved
+        var f = verdicts[0].first
+        for i in range(len(verdicts)):
+            if verdicts[i].n_moved > 0:
+                n = verdicts[i].n_moved
+                f = verdicts[i].first
+                break
+        if mode_is_identical():
+            raise Error(
+                String("transformer_check: CLAUSE (a) FAILED, ")
+                + String(n)
+                + " stages differ from the oracle, first at "
+                + f
+                + "  (case "
+                + first_case
+                + ")"
+            )
         else:
+            # FAST arms of (a) are RECORDED, not asserted, where they
+            # are vendor-shaped -- contract section 10's second
+            # paragraph, and the metrics lane's leg-11 lesson. Under
+            # FAST every `identical_*` compiles away to the platform's
+            # own spelling and the two halves of this lane are two
+            # different platforms' libm, so a difference here is
+            # EXPECTED and means nothing about the profile.
             print(
-                "clause (a): PASS, "
+                "clause (a) [FAST]: RECORDED, NOT ASSERTED. "
+                + String(moved_cases)
+                + " of "
                 + String(len(verdicts))
-                + " cases, 30/30 stages bit-identical to the oracle on all "
-                + String(all_cells)
-                + " cells, "
-                + String(TRANSFORMER_STAGE_COUNT)
-                + "/"
-                + String(TRANSFORMER_STAGE_COUNT)
-                + " card tags"
+                + " cases differ from the oracle, first at "
+                + first_case
+                + ". FAST is unversioned and makes no identity claim"
+                + " (contract section 0's header)."
             )
-
-        if env_on("MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_B"):
-            clause_b(ctx, 0)
-        else:
-            print(
-                "clause (b): SKIPPED (set"
-                " MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_B=1)"
-            )
-
-        if env_on("MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_C"):
-            clause_c_batch(ctx, fixture_case_by_name("base_b3_l16_nrep2"))
-            var lk = env_case(
-                "MOJOLEARN_TRANSFORMER_CHECK_C_LEN_CASE",
-                fixture_case_by_name("long_l257"),
-            )
-            clause_c_length(ctx, lk)
-        else:
-            print(
-                "clause (c): SKIPPED (set"
-                " MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_C=1). BOTH HALVES ARE"
-                " SKIPPED TOGETHER and that is deliberate: batch composition"
-                " and sequence length are two different fixtures and a lane"
-                " that ran one would have half a clause with a whole clause's"
-                " name."
-            )
-
-        if env_on("MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_D"):
-            var dk = env_case(
-                "MOJOLEARN_TRANSFORMER_CHECK_D_CASE",
-                fixture_case_by_name("base_b1_l4_nrep1"),
-            )
-            var dv = clause_d(ctx, dk)
-            if dv.bad != 0:
-                raise Error(
-                    String("transformer_check: CLAUSE (d) FAILED on ")
-                    + String(dv.bad)
-                    + " stage-tokens, first at token "
-                    + String(dv.first_token)
-                    + ", "
-                    + dv.first_stage
-                    + ". Contract section 7.2 makes this true BY"
-                    + " CONSTRUCTION -- one spelling serves both paths, RoPE"
-                    + " reads the ABSOLUTE position, S11 contracts over"
-                    + " head_dim whose length is the same in both, and S17"
-                    + " and S19 are serial ascending chains seeded +0.0 over"
-                    + " a tail that is exactly +0.0 -- so a failure here is a"
-                    + " finding about the profile and not about the gate."
-                )
-            # The window clauses: decode through the ring, and a split
-            # prefill that gathers evicted-or-not keys out of it.
-            var wcases: List[String] = [
-                String("win4_b1_l16_nrep2"),
-                String("win5_b1_l12_hd24"),
-                String("win20_b1_l16_nrep2"),
-            ]
-            for wi in range(len(wcases)):
-                var wk = fixture_case_by_name(wcases[wi])
-                var wv = clause_d(ctx, wk)
-                if wv.bad != 0:
-                    raise Error(
-                        String("transformer_check: CLAUSE (d) FAILED under a")
-                        + " window on "
-                        + wcases[wi]
-                        + ": "
-                        + String(wv.bad)
-                        + " stage-tokens differ, first at token "
-                        + String(wv.first_token)
-                        + ", "
-                        + wv.first_stage
-                    )
-                var sv = clause_d_split(ctx, wk)
-                if sv.bad != 0:
-                    raise Error(
-                        String("transformer_check: CLAUSE (d) SPLIT FAILED")
-                        + " under a window on "
-                        + wcases[wi]
-                        + ": "
-                        + String(sv.bad)
-                        + " stage-tokens differ, first at token "
-                        + String(sv.first_token)
-                        + ", "
-                        + sv.first_stage
-                    )
-        else:
-            print(
-                "clause (d): SKIPPED (set"
-                " MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_D=1). NOTE: two"
-                " sabotage arms (S07_ROPE_RELATIVE_POSITION and"
-                " S19_VALUE_SUM_VIA_GEMM) are falsifiable ONLY here, so a"
-                " lane that never runs clause (d) has eleven arms and not"
-                " thirteen."
-            )
-
-        if env_on("MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_E"):
-            clause_e(ctx, 0)
-        else:
-            print(
-                "clause (e): SKIPPED (set"
-                " MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_E=1)"
-            )
-
+    else:
         print(
-            "SCOPE: this build, this column, "
-            + mode_name()
-            + " only. What is NOT closed by anything printed above: an"
-            " INDEPENDENT reference (transformer/corpus/ does not exist, so"
-            " every clause here is our device against our oracle and both"
-            " are ours); FAST mode; every column that is not this one; and"
-            " the twelve sabotage builds this binary is not. Contract"
-            " section 11: nothing cross-vendor until a leg runs, and two"
-            " backends agreeing closes nothing -- Apple and AMD agreed bit"
-            " for bit through 302 GEMM stages while NVIDIA diverged at"
-            " tree001.winners.scores."
+            "clause (a): PASS, "
+            + String(len(verdicts))
+            + " cases, 30/30 stages bit-identical to the oracle on all "
+            + String(all_cells)
+            + " cells, "
+            + String(TRANSFORMER_STAGE_COUNT)
+            + "/"
+            + String(TRANSFORMER_STAGE_COUNT)
+            + " card tags"
         )
+
+    if env_on("MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_B"):
+        clause_b(ctx, 0)
+    else:
+        print(
+            "clause (b): SKIPPED (set"
+            " MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_B=1)"
+        )
+
+    if env_on("MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_C"):
+        clause_c_batch(ctx, fixture_case_by_name("base_b3_l16_nrep2"))
+        var lk = env_case(
+            "MOJOLEARN_TRANSFORMER_CHECK_C_LEN_CASE",
+            fixture_case_by_name("long_l257"),
+        )
+        clause_c_length(ctx, lk)
+    else:
+        print(
+            "clause (c): SKIPPED (set"
+            " MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_C=1). BOTH HALVES ARE"
+            " SKIPPED TOGETHER and that is deliberate: batch composition"
+            " and sequence length are two different fixtures and a lane"
+            " that ran one would have half a clause with a whole clause's"
+            " name."
+        )
+
+    if not env_on("MOJOLEARN_TRANSFORMER_CHECK_NO_CLAUSE_D"):
+        var dk = env_case(
+            "MOJOLEARN_TRANSFORMER_CHECK_D_CASE",
+            fixture_case_by_name("base_b1_l4_nrep1"),
+        )
+        var dv = clause_d(ctx, dk)
+        if dv.bad != 0:
+            raise Error(
+                String("transformer_check: CLAUSE (d) FAILED on ")
+                + String(dv.bad)
+                + " stage-tokens, first at token "
+                + String(dv.first_token)
+                + ", "
+                + dv.first_stage
+                + ". Contract section 7.2 makes this true BY"
+                + " CONSTRUCTION -- one spelling serves both paths, RoPE"
+                + " reads the ABSOLUTE position, S11 contracts over"
+                + " head_dim whose length is the same in both, and S17"
+                + " and S19 are serial ascending chains seeded +0.0 over"
+                + " a tail that is exactly +0.0 -- so a failure here is a"
+                + " finding about the profile and not about the gate."
+            )
+        # The window clauses: decode through the ring, and a split
+        # prefill that gathers evicted-or-not keys out of it.
+        var wcases: List[String] = [
+            String("win4_b1_l16_nrep2"),
+            String("win5_b1_l12_hd24"),
+            String("win20_b1_l16_nrep2"),
+        ]
+        for wi in range(len(wcases)):
+            var wk = fixture_case_by_name(wcases[wi])
+            var wv = clause_d(ctx, wk)
+            if wv.bad != 0:
+                raise Error(
+                    String("transformer_check: CLAUSE (d) FAILED under a")
+                    + " window on "
+                    + wcases[wi]
+                    + ": "
+                    + String(wv.bad)
+                    + " stage-tokens differ, first at token "
+                    + String(wv.first_token)
+                    + ", "
+                    + wv.first_stage
+                )
+            var sv = clause_d_split(ctx, wk)
+            if sv.bad != 0:
+                raise Error(
+                    String("transformer_check: CLAUSE (d) SPLIT FAILED")
+                    + " under a window on "
+                    + wcases[wi]
+                    + ": "
+                    + String(sv.bad)
+                    + " stage-tokens differ, first at token "
+                    + String(sv.first_token)
+                    + ", "
+                    + sv.first_stage
+                )
+    else:
+        print(
+            "clause (d): SKIPPED by MOJOLEARN_TRANSFORMER_CHECK_NO_CLAUSE_D."
+            " NOTE: the S07_ROPE_RELATIVE_POSITION arm is falsifiable ONLY"
+            " here."
+        )
+
+    if env_on("MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_E"):
+        clause_e(ctx, 0)
+    else:
+        print(
+            "clause (e): SKIPPED (set"
+            " MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_E=1)"
+        )
+
+    print(
+        "SCOPE: this build, this column, "
+        + mode_name()
+        + " only. What is NOT closed by anything printed above: an"
+        " INDEPENDENT reference (transformer/corpus/ does not exist, so"
+        " every clause here is our device against our oracle and both"
+        " are ours); FAST mode; every column that is not this one; and"
+        " the thirteen fault arms, which are patches. Contract"
+        " section 11: nothing cross-vendor until a leg runs, and two"
+        " backends agreeing closes nothing -- Apple and AMD agreed bit"
+        " for bit through 302 GEMM stages while NVIDIA diverged at"
+        " tree001.winners.scores."
+    )
 
 
 # ===========================================================================
@@ -3393,19 +2956,8 @@ def main() raises:
 # on, so that the next agent inherits the finding instead of rediscovering
 # it. None of it has been verified by running anything.
 #
-# 1. **A RUNNER FOR THE THIRTEEN SABOTAGE BUILDS.** Clause (f) fires ONE arm
-#    per binary, by design (`is_defined` is a compile-time query), so
-#    exercising the set is thirteen compiles. `tools/` has the shape already
-#    -- `tools/gemm_ladder.sh` is the pattern and its line 71 is the scar
-#    DEVIATION 1102 answers. What is owed is a script that, for each arm,
-#    builds with the arm's `-D`, exports
-#    `MOJOLEARN_TRANSFORMER_EXPECT_SABOTAGE=<arm>` and
-#    `MOJOLEARN_IDENTITY_TRACE=<out>/<arm>.card`, runs this file, and
-#    requires a NONZERO exit. Two arms additionally need
-#    `MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_D=1`, and `S19_VALUE_SUM_VIA_GEMM`
-#    needs its clause-(d) case to be `long_l257`, which clause (f) selects
-#    for itself. Not written here because it is a shell file under `tools/`
-#    and this agent writes one Mojo file.
+# 1. (Done: the thirteen fault arms are patches that
+#    tools/ops/native_fault_runner.py applies, one build an arm.)
 #
 # 2. **DEVIATION 801, THE RMSNorm EPSILON.** `modeling_llama.mojo`'s
 #    DEVIATION 1025 says its `llama_rms_norm_kernel` is a DUPLICATE of

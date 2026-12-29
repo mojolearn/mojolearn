@@ -118,8 +118,8 @@ that is the numbering `identical_gemm` reads. Passing the bench table's
 codes once produced a whole card of plausible, in-bounds, WRONG products
 that no assertion caught, because a weight at `[out, in]` has exactly as
 many elements as one at `[in, out]`. **Every call below goes through
-`_gemm_op_nt` or `_gemm_op_nn`, which import from `gemm_oracle` and say
-which numbering they are in.** Contract section 10's `S05_OP_NUMBERING` is
+`_gemm_op_nt`, which imports from `gemm_oracle` and says
+which numbering it is in.** Contract section 10's `S05_OP_NUMBERING` is
 that mistake, planted.
 
 WHAT IS GATED SO FAR
@@ -350,7 +350,7 @@ from gemm.checks.gemm_int15_heads import INT15_HEADS_MAX_L
 # ORIENTATION NUMBERING: these are `gemm_oracle`'s, where
 # `OP_NN = 0, OP_NT = 1, OP_TN = 2`. They are NOT `bench/gemm_shapes.mojo`'s
 # `OP_NT = 0`. `identical_gemm` reads these. See the header's trap note.
-from gemm.contract import OP_NN, OP_NT
+from gemm.contract import OP_NT
 
 # CROSS-LANE REUSE, contract section 0's table. `residual_add_kernel` is
 # seam S16 of the mamba contract and seams S22 and S23 of this one, the same
@@ -361,10 +361,7 @@ from gemm.contract import OP_NN, OP_NT
 # localizing them is mechanical -- but do NOT localize them casually, because
 # the whole point of contract section 0 is that this block has one residual
 # add and one uncontractible multiply, not two.
-from mamba.impl.modeling.modeling_mamba import (
-    batchinv_norm_chunk,
-    residual_add_kernel,
-)
+from mamba.impl.modeling.modeling_mamba import residual_add_kernel
 
 from transformer.impl.llama.fused_attention import (
     ATTN_ARM_TRIAL,
@@ -436,9 +433,6 @@ selected (contract 4.1(a)), and finite, not `-inf` (contract 4.1(b)): with
 `-inf` a fully masked row would give `-inf - (-inf) = NaN` and a computed
 NaN's payload is vendor-shaped."""
 
-comptime NEG_INF_BITS: UInt32 = 0xFF800000
-"""The `S13_MASK_NEG_INF` sabotage's value, and nothing else."""
-
 comptime MAX_ABS_POSITION = 8192
 """Contract section 3 and DEVIATION 812: the Cody-Waite domain of
 `_cephes_sincosf_core`, shared by `portable_sinf` and `portable_cosf`.
@@ -487,226 +481,11 @@ neither point, so both hooks are no-ops."""
 
 
 # ===========================================================================
-# THE SABOTAGE ARMS (a clause nobody can falsify is not a clause).
-#
-# Contract section 10's table, one comptime arm each, OFF in every build that
-# does not name them:
-#
-#     tools/with_identical_mode.sh pixi run mojo run \
-#         -D MOJOLEARN_TRANSFORMER_SABOTAGE_S17_DENOM_HALVING_TREE=1 \
-#         -I . transformer/checks/transformer_check.mojo
-#
-# The names are disjoint from the mamba lane's, so one driver can arm any
-# of them without collision. This comment said the mamba lane had ELEVEN
-# until `SAB_BATCHINV_NORM_CHUNK_FROM_M` made it twelve; the count is
-# dropped rather than corrected, because a number in a comment beside a
-# list that is right there is a number that goes stale.
-#
-# TWO OF THESE PASS CLAUSE (a) BY CONSTRUCTION and the contract says so in
-# section 10's last paragraph: `S07_ROPE_RELATIVE_POSITION` and
-# `S19_VALUE_SUM_VIA_GEMM` move NOTHING in a fixed-length prefill. A lane
-# that fires them without a clause (d) gate will conclude they are inert and
-# delete them. They are not inert. They are the two arms that need decode.
+# THE FAULT ARMS of contract section 10 are patches of the kernels below, one a seam
+# (transformer/checks/sabotage/transformer_s*.patch), listed with transformer_check.mojo in
+# tools/identity_lanes/neural.checks. TWO OF THEM PASS CLAUSE (a) BY CONSTRUCTION: the relative rotary position (S7)
+# and the value sum through the GEMM (S19) move nothing in a fixed-length prefill; clause (d), decode, is what fails.
 # ===========================================================================
-
-comptime SAB_S1_FOLD_DESCENDING = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S1_FOLD_DESCENDING"
-]()
-"""S1: fold the sum of squares descending. `mean(-1)` (LRN:64) has no
-documented fold order, so the order is a PROFILE decision and this is the arm
-that falsifies it. First stage it must move: `norm1.sumsq`."""
-
-comptime SAB_S07_ROPE_RELATIVE_POSITION = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S07_ROPE_RELATIVE_POSITION"
-]()
-"""S7: index the rotary table from the start of THIS launch's slice instead
-of by absolute position. Inert in prefill (where `pos0 == 0`), and it must
-break clause (d) at every decode step past the first. Contract 7.2."""
-
-comptime SAB_S09_ROPE_HALVES_SWAPPED = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S09_ROPE_HALVES_SWAPPED"
-]()
-"""S9: put `rotate_half`'s negation on the UPPER half instead of the lower,
-i.e. `cat(x2, -x1)` where LRH:130-134 is `cat(-x2, x1)`. Same two numbers,
-same magnitudes, one sign each in the wrong place. First stage:
-`q_rope.out`."""
-
-comptime SAB_S10_ROPE_FUSED = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S10_ROPE_FUSED"
-]()
-"""S10: contract `(q*cos) + (rotate_half(q)*sin)` (LAR:158) into one `fma`.
-One rounding where the reference has three, and the natural thing for a
-kernel to write. Contract DEVIATION 811. First stage: `q_rope.out`."""
-
-comptime SAB_S12_SCALE_INTO_Q = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S12_SCALE_INTO_Q"
-]()
-"""S12: pre-scale `q` instead of scaling the finished dot (EAF:204 applies
-`* scaling` to the matmul's OUTPUT). One rounding per q element rather than
-one per score, and a different answer. First stage: `attn.scores`."""
-
-comptime SAB_S13_MASK_NEG_INF = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S13_MASK_NEG_INF"
-]()
-"""S13: `-inf` instead of `finfo(float32).min`. `s + (-FLT_MAX)` is
-`-FLT_MAX` exactly for `|s| < 2^103`, so only a PLANTED extreme score
-(magnitude about 1e35) separates the two. Contract 4.1(b). First stage:
-`attn.masked`, and only on the planted row."""
-
-comptime SAB_S13_MASK_SELECT = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S13_MASK_SELECT"
-]()
-"""S13: select instead of add, i.e. skip the `+0.0` at an unmasked cell.
-`x + (+0.0) == x` for every finite x, every infinity and every NaN EXCEPT
-`x = -0.0`, where it is `+0.0`. Contract 4.1(a), IDENTITY_PATHS row 39. Only
-a score PLANTED at `-0.0` by bits separates them. First stage:
-`attn.masked`."""
-
-comptime SAB_S14_MAX_PLAIN_COMPARE = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S14_MAX_PLAIN_COMPARE"
-]()
-"""S14: `a > b ? a : b` instead of `identical_fmax`. `max(+0.0, -0.0)` was
-MEASURED on 2026-08-23 as `-0.0` on Apple and `+0.0` on NVIDIA and AMD -- a
-live three-vendor split (contract 5.1, IDENTITY_PATHS rows 13 and 39). It
-must move `attn.max` on a row carrying a planted `-0.0` beside a `+0.0` and
-must NOT move it on an ordinary row, which is what makes it a reach proof
-rather than a smoke test."""
-
-comptime SAB_S17_DENOM_HALVING_TREE = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S17_DENOM_HALVING_TREE"
-]()
-"""S17: a halving tree instead of the serial ascending chain. **The most
-likely way to get this seam wrong**, because the deterministic block fold is
-sitting in the tree (`core/pinned_reduce.mojo::pinned_block_sum`) and it is
-perfectly launch-invariant. It is simply a DIFFERENT SUM. Contract 5.3. It
-must move `attn.denom` at any kv length of 3 or more."""
-
-comptime SAB_S18_RECIPROCAL_MUL = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S18_RECIPROCAL_MUL"
-]()
-"""S18: `e * (1/denom)`, two roundings, instead of `e / denom`, one. MAX's
-own `softmax_kernel` multiplies by a reciprocal, and contract 5.4 records
-that the REFERENCE's spelling could not be verified because there is no
-PyTorch checkout on this machine. First stage: `attn.weights`."""
-
-comptime SAB_S19_VALUE_SUM_VIA_GEMM = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S19_VALUE_SUM_VIA_GEMM"
-]()
-"""S19: route the value sum through `identical_gemm` (`OP_NN`, `k = S`).
-Contract DEVIATION 807 and section 7.2: `P = f(k)` under the gemm's
-leaf-and-tree topology, and `k = S` DIFFERS between prefill and decode, so
-the masked `+0.0` tail stops being bitwise inert. It must leave clause (a)
-GREEN at a fixed length and break clause (d) past the first 128 keys, which
-is exactly the failure a single-path gate cannot see."""
-
-comptime SAB_S20_SILU_MUL_SIGMOID = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S20_SILU_MUL_SIGMOID"
-]()
-"""S20: `z * sigmoid(z)`, two roundings, instead of the reference's single
-quotient `z / (1 + exp(-z))`. It is what MAX itself spells
-(`max/kernels/src/nn/activations.mojo:249`). DEVIATION 744. First stage:
-`silu.out`."""
-
-comptime SAB_S05_OP_NUMBERING = is_defined[
-    "MOJOLEARN_TRANSFORMER_SABOTAGE_S05_OP_NUMBERING"
-]()
-"""S5: pass `bench/gemm_shapes.mojo`'s `OP_NT = 0` to `identical_gemm`,
-which reads `gemm_oracle`'s numbering and sees `OP_NN`. Every buffer is
-still exactly the right SIZE, so nothing raises, no bound is exceeded and
-every product is wrong. THE TRAP, PLANTED. First stage: `q_proj.out`."""
-
-comptime SAB_BATCHINV_NORM_CHUNK_FROM_M = is_defined[
-    "MOJOLEARN_BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M"
-]()
-"""S1, AIMED AT THE BATCH AXIS, and NOT one of contract section 10's
-thirteen.
-
-It belongs to `checks/batch_invariance_check.mojo` and it is the mamba
-lane's arm of the same `-D` name, declared a second time here rather than
-imported because every other arm in this file is declared here and a
-comptime that arrives by import is one more thing to be wrong about. The
-`-D` string is the SAME literal, so one define arms both blocks; the two
-`*_batchinv_sabotage_armed()` accessors exist so that the check can prove
-it did (`[[verify-reach-not-output]]`).
-
-Under it, S1's per-row sum of squares is folded in chunks of
-`batchinv_norm_chunk(d_model, m)` -- a width derived from `m = B * L` --
-instead of one serial ascending chain. That is gemm contract section 6.1's
-forbidden `L = f(k, m)` moved one layer up. It is BITWISE INERT at m < 64,
-so this lane's own clause (c) (B in {1, 2, 3}) cannot see it, and it bites
-at B = 17 and B = 64.
-
-**`transformer_check.mojo` ARMED WITH THIS WILL RAISE FROM
-`arm_expectation` BY NAME**, because that table holds the thirteen arms of
-contract section 10 and this is not one of them. That refusal is correct
-and must not be "fixed" by adding a row: a gate that does not own an arm
-should refuse to score it. Run `pixi run check-batch-invariance` instead."""
-
-
-def llama_batchinv_sabotage_armed() -> Bool:
-    """Whether THIS FILE compiled with the batch-invariance sabotage. Paired
-    with `mamba_batchinv_sabotage_armed()`; a disagreement between the two
-    means one of the two `-D` string literals is misspelled and half the run
-    is silently clean."""
-    comptime if SAB_BATCHINV_NORM_CHUNK_FROM_M:
-        return True
-    return False
-
-
-comptime BLOCK_ANY_SABOTAGE = (
-    SAB_S1_FOLD_DESCENDING
-    or SAB_S07_ROPE_RELATIVE_POSITION
-    or SAB_S09_ROPE_HALVES_SWAPPED
-    or SAB_S10_ROPE_FUSED
-    or SAB_S12_SCALE_INTO_Q
-    or SAB_S13_MASK_NEG_INF
-    or SAB_S13_MASK_SELECT
-    or SAB_S14_MAX_PLAIN_COMPARE
-    or SAB_S17_DENOM_HALVING_TREE
-    or SAB_S18_RECIPROCAL_MUL
-    or SAB_S19_VALUE_SUM_VIA_GEMM
-    or SAB_S20_SILU_MUL_SIGMOID
-    or SAB_S05_OP_NUMBERING
-    or SAB_BATCHINV_NORM_CHUNK_FROM_M
-)
-
-
-def llama_block_sabotage_name() -> String:
-    """The armed sabotage, for a driver that must refuse to certify a
-    sabotaged build -- and, more importantly, must refuse to report a
-    sabotaged build as CLEAN when the `-D` was misspelled and silently
-    ignored (`tools/gemm_ladder.sh:71`'s scar). Exactly one arm is expected
-    to be on; arming two is the driver's error to catch, not this
-    function's."""
-    comptime if SAB_S1_FOLD_DESCENDING:
-        return String("S1_FOLD_DESCENDING")
-    comptime if SAB_S07_ROPE_RELATIVE_POSITION:
-        return String("S07_ROPE_RELATIVE_POSITION")
-    comptime if SAB_S09_ROPE_HALVES_SWAPPED:
-        return String("S09_ROPE_HALVES_SWAPPED")
-    comptime if SAB_S10_ROPE_FUSED:
-        return String("S10_ROPE_FUSED")
-    comptime if SAB_S12_SCALE_INTO_Q:
-        return String("S12_SCALE_INTO_Q")
-    comptime if SAB_S13_MASK_NEG_INF:
-        return String("S13_MASK_NEG_INF")
-    comptime if SAB_S13_MASK_SELECT:
-        return String("S13_MASK_SELECT")
-    comptime if SAB_S14_MAX_PLAIN_COMPARE:
-        return String("S14_MAX_PLAIN_COMPARE")
-    comptime if SAB_S17_DENOM_HALVING_TREE:
-        return String("S17_DENOM_HALVING_TREE")
-    comptime if SAB_S18_RECIPROCAL_MUL:
-        return String("S18_RECIPROCAL_MUL")
-    comptime if SAB_S19_VALUE_SUM_VIA_GEMM:
-        return String("S19_VALUE_SUM_VIA_GEMM")
-    comptime if SAB_S20_SILU_MUL_SIGMOID:
-        return String("S20_SILU_MUL_SIGMOID")
-    comptime if SAB_S05_OP_NUMBERING:
-        return String("S05_OP_NUMBERING")
-    comptime if SAB_BATCHINV_NORM_CHUNK_FROM_M:
-        return String("BATCHINV_NORM_CHUNK_FROM_M")
-    return String("none")
 
 
 # ===========================================================================
@@ -730,16 +509,7 @@ def _gemm_op_nt() -> Int:
     """`OP_NT` in `gemm_oracle`'s numbering (`OP_NN = 0, OP_NT = 1,
     OP_TN = 2`), which is the numbering `identical_gemm` reads. NOT
     `bench/gemm_shapes.mojo`'s `OP_NT = 0`. See the header's trap note."""
-    comptime if SAB_S05_OP_NUMBERING:
-        return OP_NN
     return OP_NT
-
-
-def _gemm_op_nn() -> Int:
-    """`OP_NN` in the same numbering. Reached ONLY by the
-    `S19_VALUE_SUM_VIA_GEMM` sabotage arm; the profile has no `OP_NN`
-    call."""
-    return OP_NN
 
 
 # ===========================================================================
@@ -2218,35 +1988,8 @@ def llama_rms_norm_kernel(
     # +0.0 seed is contract section 8's clause -- an all-zero row sums to
     # +0.0 on every vendor because IEEE says (+0) + (-0) = +0.
     var acc = Float32(0.0)
-    comptime if SAB_S1_FOLD_DESCENDING:
-        for jj in range(dm):
-            var jd = dm - 1 - jj
-            acc = rms_sq_step(ftz(x.unsafe_load(t * dm + jd)), acc)
-    else:
-        for j in range(dm):
-            acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
-
-    comptime if SAB_BATCHINV_NORM_CHUNK_FROM_M:
-        # SABOTAGE: a chunked fold whose CHUNK WIDTH is derived from
-        # `m = B * L`, so the row's summation order is a function of how
-        # many other tokens shared the launch. Additive rather than a third
-        # branch above, so S1's two profile spellings stay one if/else.
-        # `batchinv_norm_chunk` is the mamba module's, imported, so the two
-        # blocks cannot hold two opinions about the chunk width.
-        var chunk = batchinv_norm_chunk(dm, m)
-        var acc_b = Float32(0.0)
-        var j0 = 0
-        while j0 < dm:
-            var j1 = j0 + chunk
-            if j1 > dm:
-                j1 = dm
-            var part = Float32(0.0)
-            for j in range(j0, j1):
-                var xb = ftz(x.unsafe_load(t * dm + j))
-                part = ftz(identical_mul_add(xb, xb, part))
-            acc_b = ftz(acc_b + part)
-            j0 = j1
-        acc = acc_b
+    for j in range(dm):
+        acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
 
     comptime if NN24_NORM_LANES8:
         acc = norm_profile_dot[NN24_LANES](x, x, t * dm, t * dm, dm)
@@ -2858,8 +2601,6 @@ def apply_rotary_pos_emb_kernel(
         return
 
     var pos = pos0 + t
-    comptime if SAB_S07_ROPE_RELATIVE_POSITION:
-        pos = t
 
     # `cat(freqs, freqs)` (:123): column `d` and column `d + half` read the
     # SAME table entry. A COPY, never materialized.
@@ -2874,23 +2615,14 @@ def apply_rotary_pos_emb_kernel(
     # `rotate_half`: `cat(-x2, x1)`. The lower half takes MINUS the upper
     # half's partner; the upper half takes the lower half's partner as is.
     var rh: Float32
-    comptime if SAB_S09_ROPE_HALVES_SWAPPED:
-        if d < half:
-            rh = ftz(x.unsafe_load(i + half))
-        else:
-            rh = -ftz(x.unsafe_load(i - half))
+    if d < half:
+        rh = -ftz(x.unsafe_load(i + half))
     else:
-        if d < half:
-            rh = -ftz(x.unsafe_load(i + half))
-        else:
-            rh = ftz(x.unsafe_load(i - half))
+        rh = ftz(x.unsafe_load(i - half))
 
     var a = ftz(identical_mul(xj, cos_v))
-    comptime if SAB_S10_ROPE_FUSED:
-        out_buf.unsafe_store(i, ftz(identical_mul_add(rh, sin_v, a)))
-    else:
-        var bterm = ftz(identical_mul(rh, sin_v))
-        out_buf.unsafe_store(i, ftz(ftz(a) + ftz(bterm)))
+    var bterm = ftz(identical_mul(rh, sin_v))
+    out_buf.unsafe_store(i, ftz(ftz(a) + ftz(bterm)))
 
 
 def apply_rotary_pos_emb(
@@ -3212,9 +2944,6 @@ def gather_q_head_kernel(
     var t = i // hd
     var d = i - t * hd
     var v = q_rope.unsafe_load((bb * l + t) * nh * hd + h * hd + d)
-    comptime if SAB_S12_SCALE_INTO_Q:
-        # SABOTAGE: one rounding per q element rather than one per score.
-        v = ftz(identical_mul(ftz(v), scale_in))
     qbh.unsafe_store(i, v)
 
 
@@ -3268,56 +2997,6 @@ def scatter_scores_kernel(
     scores.unsafe_store(((bb * nh + h) * l + t) * s + j, sbh.unsafe_load(i))
 
 
-def gather_scores_head_kernel(
-    sbh: MutPointer[Float32, MutAnyOrigin],
-    src: MutPointer[Float32, MutAnyOrigin],
-    l_in: Int32,
-    s_in: Int32,
-    nh_in: Int32,
-    bb_in: Int32,
-    h_in: Int32,
-):
-    """`scatter_scores_kernel` in reverse. SABOTAGE-ONLY: it exists so
-    `S19_VALUE_SUM_VIA_GEMM` has a body. Nothing in the profile calls it."""
-    var l = Int(l_in)
-    var s = Int(s_in)
-    var nh = Int(nh_in)
-    var bb = Int(bb_in)
-    var h = Int(h_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= l * s:
-        return
-    var t = i // s
-    var j = i - t * s
-    sbh.unsafe_store(i, src.unsafe_load(((bb * nh + h) * l + t) * s + j))
-
-
-def scatter_ctx_head_kernel(
-    ctxv: MutPointer[Float32, MutAnyOrigin],
-    qbh: MutPointer[Float32, MutAnyOrigin],
-    l_in: Int32,
-    nh_in: Int32,
-    hd_in: Int32,
-    bb_in: Int32,
-    h_in: Int32,
-):
-    """One head's `[L, head_dim]` context into `[M, n_heads*head_dim]`.
-    SABOTAGE-ONLY, the other half of `S19_VALUE_SUM_VIA_GEMM`."""
-    var l = Int(l_in)
-    var nh = Int(nh_in)
-    var hd = Int(hd_in)
-    var bb = Int(bb_in)
-    var h = Int(h_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= l * hd:
-        return
-    var t = i // hd
-    var d = i - t * hd
-    ctxv.unsafe_store(
-        (bb * l + t) * nh * hd + h * hd + d, qbh.unsafe_load(i)
-    )
-
-
 def attn_scale_kernel(
     scores: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
@@ -3338,10 +3017,6 @@ def attn_scale_kernel(
     var n = Int(n_in)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= n:
-        return
-    comptime if SAB_S12_SCALE_INTO_Q:
-        # SABOTAGE: the scale already went into q, so this seam is skipped
-        # entirely and the GEMM's own output stands.
         return
     scores.unsafe_store(i, ftz(identical_mul(ftz(scores.unsafe_load(i)), scale_in)))
 
@@ -3400,25 +3075,13 @@ def attn_mask_kernel(
     if window > 0 and p_k <= p_q - window:
         visible = False
 
-    var fill: Float32
-    comptime if SAB_S13_MASK_NEG_INF:
-        fill = bitcast[DType.float32](UInt32(NEG_INF_BITS))
-    else:
-        fill = bitcast[DType.float32](UInt32(MASK_FILL_BITS))
+    var fill = bitcast[DType.float32](UInt32(MASK_FILL_BITS))
 
     var sv = ftz(scores.unsafe_load(i))
     if visible:
-        comptime if SAB_S13_MASK_SELECT:
-            # SABOTAGE: the unmasked cell passes through unchanged, so a
-            # planted `-0.0` score survives instead of being laundered.
-            masked.unsafe_store(i, sv)
-        else:
-            masked.unsafe_store(i, ftz(sv + Float32(0.0)))
+        masked.unsafe_store(i, ftz(sv + Float32(0.0)))
     else:
-        comptime if SAB_S13_MASK_SELECT:
-            masked.unsafe_store(i, fill)
-        else:
-            masked.unsafe_store(i, ftz(sv + fill))
+        masked.unsafe_store(i, ftz(sv + fill))
 
 
 def attn_max_kernel(
@@ -3474,13 +3137,7 @@ def attn_max_kernel(
     var m = ftz(masked.unsafe_load(base))
     for j in range(1, s):
         var v = ftz(masked.unsafe_load(base + j))
-        comptime if SAB_S14_MAX_PLAIN_COMPARE:
-            # SABOTAGE: the plain float compare. Identical on every ordinary
-            # row and vendor-shaped at +-0.0.
-            if v > m:
-                m = v
-        else:
-            m = identical_fmax(m, v)
+        m = identical_fmax(m, v)
     amax.unsafe_store(r, m)
 
 
@@ -3576,27 +3233,10 @@ def attn_denom_kernel(
         return
     var base = r * s
 
-    comptime if SAB_S17_DENOM_HALVING_TREE:
-        # SABOTAGE: a halving tree over the same terms. Perfectly
-        # deterministic, perfectly launch-invariant, and a DIFFERENT SUM.
-        # At s = 3 it folds (0+2) then (+1) where the chain folds
-        # ((0+1)+2).
-        for j in range(s):
-            scratch.unsafe_store(base + j, ftz(aexp.unsafe_load(base + j)))
-        var n = s
-        while n > 1:
-            var halfn = (n + 1) // 2
-            for j in range(n - halfn):
-                var a = ftz(scratch.unsafe_load(base + j))
-                var c = ftz(scratch.unsafe_load(base + halfn + j))
-                scratch.unsafe_store(base + j, ftz(a + c))
-            n = halfn
-        denom.unsafe_store(r, ftz(scratch.unsafe_load(base)))
-    else:
-        var acc = Float32(0.0)
-        for j in range(s):
-            acc = ftz(ftz(acc) + ftz(aexp.unsafe_load(base + j)))
-        denom.unsafe_store(r, ftz(acc))
+    var acc = Float32(0.0)
+    for j in range(s):
+        acc = ftz(ftz(acc) + ftz(aexp.unsafe_load(base + j)))
+    denom.unsafe_store(r, ftz(acc))
 
 
 def attn_weights_kernel(
@@ -3633,11 +3273,7 @@ def attn_weights_kernel(
     var r = i // s
     var e = ftz(aexp.unsafe_load(i))
     var dv = ftz(denom.unsafe_load(r))
-    comptime if SAB_S18_RECIPROCAL_MUL:
-        var recip = ftz(identical_div(Float32(1.0), dv))
-        weights.unsafe_store(i, ftz(identical_mul(e, recip)))
-    else:
-        weights.unsafe_store(i, ftz(identical_div(e, dv)))
+    weights.unsafe_store(i, ftz(identical_div(e, dv)))
 
 
 def attn_context_kernel(
@@ -3743,15 +3379,7 @@ def silu_kernel(
     if i >= n:
         return
     var z = ftz(gate.unsafe_load(i))
-    comptime if SAB_S20_SILU_MUL_SIGMOID:
-        var sg = ftz(
-            identical_div(
-                Float32(1.0), ftz(Float32(1.0) + ftz(identical_exp(-z)))
-            )
-        )
-        silu_out.unsafe_store(i, ftz(identical_mul(z, sg)))
-    else:
-        silu_out.unsafe_store(i, ftz(identical_silu(z)))
+    silu_out.unsafe_store(i, ftz(identical_silu(z)))
 
 
 # TOMBSTONE: MOJOLEARN_SWIGLU_FUSED (opt-in arm, no A/B recorded in four weeks: the run-time switch since 2026-09-30, a build define since 2026-11-15) deleted 2026-11-19 by lane/fx-old-arms-triage; code recoverable at a7c89e7558. `swiglu_fused_kernel` stays: the Apple AFN block launches it.
@@ -4446,7 +4074,7 @@ def attention_path_choice(plant_at: Int) -> Int:
     """Which attention path THIS call takes, before the data is looked at.
 
     `-D MOJOLEARN_TRANSFORMER_ATTN_PATH_EAGER` forces the eager kernels (the
-    A/B arm for timing; also what a sabotage build and a planted call get
+    A/B arm for timing; also what a planted call gets
     unconditionally). `-D MOJOLEARN_TRANSFORMER_ATTN_PATH_FUSED` asks for the
     fused kernels; the default is `auto`, which is `fused`. Both were the
     run-time `MOJOLEARN_TRANSFORMER_ATTN_PATH=eager|fused`, read per block
@@ -4460,8 +4088,6 @@ def attention_path_choice(plant_at: Int) -> Int:
     gone."""
     comptime if NEURAL_PROFILE_CHANGED:
         # Incumbent fused QK embeds v1 GEMM; new profiles use shared dispatcher.
-        return ATTN_PATH_EAGER
-    comptime if BLOCK_ANY_SABOTAGE:
         return ATTN_PATH_EAGER
     if plant_at != PLANT_AT_NONE:
         return ATTN_PATH_EAGER
@@ -4967,82 +4593,23 @@ def attention_eager_core(
 
     # ---- S19 (:210). SERIAL ASCENDING over the ABSOLUTE key index, fma.
     #      NOT a gemm call. Contract DEVIATION 807 and section 7.2.
-    comptime if SAB_S19_VALUE_SUM_VIA_GEMM:
-        # SABOTAGE: `C[L, hd] = W[L, S] . V[S, hd]`, an OP_NN cell with
-        # `k = S`. `P = f(S)` and `S` differs between prefill and decode, so
-        # the masked `+0.0` tail stops being bitwise inert. Clause (a) stays
-        # GREEN at a fixed length; clause (d) is what falls over.
-        for bb2 in range(b):
-            for h2 in range(nh):
-                var kvh2 = h2 // n_rep
-                step_count_launch()
-                ctx.enqueue_function[gather_scores_head_kernel](
-                    stages.sbh.unsafe_ptr(),
-                    stages.weights.unsafe_ptr(),
-                    Int32(l),
-                    Int32(s),
-                    Int32(nh),
-                    Int32(bb2),
-                    Int32(h2),
-                    grid_dim=(_grid(l * s), 1, 1),
-                    block_dim=(LLAMA_TPB, 1, 1),
-                )
-                step_count_launch()
-                ctx.enqueue_function[gather_kv_head_kernel](
-                    stages.kbh.unsafe_ptr(),
-                    stages.v_cache.unsafe_ptr(),
-                    Int32(s),
-                    Int32(nkv),
-                    Int32(hd),
-                    Int32(bb2),
-                    Int32(kvh2),
-                    grid_dim=(_grid(s * hd), 1, 1),
-                    block_dim=(LLAMA_TPB, 1, 1),
-                )
-                step_count_sync()
-                ctx.synchronize()
-                stages.gemm_workspace.run[False](
-                    ctx,
-                    stages.qbh,
-                    stages.sbh,
-                    stages.kbh,
-                    l,
-                    hd,
-                    s,
-                    _gemm_op_nn(),
-                )
-                step_count_launch()
-                ctx.enqueue_function[scatter_ctx_head_kernel](
-                    stages.ctxv.unsafe_ptr(),
-                    stages.qbh.unsafe_ptr(),
-                    Int32(l),
-                    Int32(nh),
-                    Int32(hd),
-                    Int32(bb2),
-                    Int32(h2),
-                    grid_dim=(_grid(l * hd), 1, 1),
-                    block_dim=(LLAMA_TPB, 1, 1),
-                )
-                step_count_sync()
-                ctx.synchronize()
-    else:
-        step_count_launch()
-        ctx.enqueue_function[attn_context_kernel](
-            stages.ctxv.unsafe_ptr(),
-            stages.weights.unsafe_ptr(),
-            stages.v_cache.unsafe_ptr(),
-            Int32(b),
-            Int32(l),
-            Int32(nh),
-            Int32(nkv),
-            Int32(hd),
-            Int32(s),
-            grid_dim=(_grid(b * l * nh * hd), 1, 1),
-            block_dim=(LLAMA_TPB, 1, 1),
-        )
-        if fence:
-            step_count_sync()
-            ctx.synchronize()
+    step_count_launch()
+    ctx.enqueue_function[attn_context_kernel](
+        stages.ctxv.unsafe_ptr(),
+        stages.weights.unsafe_ptr(),
+        stages.v_cache.unsafe_ptr(),
+        Int32(b),
+        Int32(l),
+        Int32(nh),
+        Int32(nkv),
+        Int32(hd),
+        Int32(s),
+        grid_dim=(_grid(b * l * nh * hd), 1, 1),
+        block_dim=(LLAMA_TPB, 1, 1),
+    )
+    if fence:
+        step_count_sync()
+        ctx.synchronize()
 
 
 def llama_kv_cache_rewind(
@@ -5188,7 +4755,7 @@ def llama_attention_forward(
     # IDENTICAL already uses this plan; its arithmetic remains unchanged.
     var opts = w.opts.copy()
     var grouped_projections = False
-    comptime if NI07_GROUPED_PROJECTIONS and not BLOCK_ANY_SABOTAGE:
+    comptime if NI07_GROUPED_PROJECTIONS:
         # Three independent OP_NT outputs share one input and a launch.
         # Plain FP32 only: quantized projection planes keep their own route.
         # Bias and q/k normalization remain AFTER these same rounded outputs.

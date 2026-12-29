@@ -11,7 +11,7 @@ from core.device_scan import DeviceScanScratch
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from training.byte_lm import (
     byte_validate_state, byte_validate_optimizer, byte_validate_tokens, byte_require_tokens_device,
-    _require_profile, _byte_validate_allocations, _require_device_finite,
+    _byte_validate_allocations, _require_device_finite,
     _require_finite, byte_glue_update_launch, _BYTE_VALIDATE_CTX,
 )
 from core.driver_device_ctx import driver_process_ctx
@@ -184,7 +184,6 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
              completed: Int, optimizer: OptimizerConfig, shape: ByteConfig) raises:
         if self.busy or len(self.chunks) != 0 or len(self.layers.contexts) != 0:
             raise Error("byte model pool: already open")
-        _require_profile()
         _byte_validate_allocations(shape)
         byte_validate_state(p,m,v,flags,completed,shape)
         byte_validate_optimizer(optimizer)

@@ -59,17 +59,16 @@ from training.checks.train_loop import (
 )
 from training.byte_lm_block_copy import byte_block_copy
 from gemm.neural_dispatch import (
-    ANY_SABOTAGE as GEMM_SABOTAGE, identical_gemm_into,
+    identical_gemm_into,
     identical_gemm_workspace_max_floats,
 )
 from gemm.experiments.neural_switches import ROLE_HEAD
 from gemm.neural_backward import (
-    ANY_BWD_SABOTAGE as GEMM_BWD_SABOTAGE, identical_gemm_backward_a_into,
+    identical_gemm_backward_a_into,
     identical_gemm_backward_b_into, identical_gemm_backward_workspace_max_floats,
 )
 from gemm.contract import OP_NT, OP_NN
 from embedding.checks.embedding_identical import (
-    ANY_EMB_SABOTAGE,
     EMB_AUTO_SORT_MIN_CELLS,
     identical_embedding_forward_into,
 )
@@ -81,7 +80,6 @@ from autograd.kernels.embedding import emb_run_scratch_ints
 from embedding.checks.embedding_oracle import EmbConfig
 from autograd.kernels.embedding_sort import PLAN_SCAN, PLAN_SORT
 from training.checks.loss import (
-    ANY_LOSS_SABOTAGE,
     identical_ce_forward_into,
     identical_ce_ones_floats,
     identical_ce_workspace_max_floats,
@@ -93,7 +91,7 @@ from training.chunked_lm_head_v2 import (
     chunked_lm_head_v2_gemm_workspace_floats,
 )
 from training.checks.optimizer import (
-    ANY_SABOTAGE as OPT_SABOTAGE, OPT_RECORD_INTERMEDIATES, SAB_CHUNKS, identical_optimizer_step,
+    OPT_RECORD_INTERMEDIATES, SAB_CHUNKS, identical_optimizer_step,
     identical_optimizer_workspace_floats,
     # DEVIATIONS 2646 and 2647: the pieces the glue update path launches.
     OPT_TPB, _grid_for as _opt_grid_for, adam_update_kernel, adam_update_oop_kernel, adam_update_oop_status_kernel,
@@ -104,10 +102,8 @@ from training.checks.optimizer import (
 from training.checks.optimizer_contract import OPT_ADAMW, OPT_SGD, OptimizerConfig
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, byte_lm_release_eager_for
 from core.device_arena import ArenaPtr, DeviceArena, arena_ptr
-from transformer.impl.llama.fused_attention import ATTN_EXACT_TAIL_GUARD, ATTN_TAIL_GUARD_SABOTAGE, ATTN_REPAIR_MASKED_TAIL, ATTN_REPAIR_SAB_Z, ATTN_REPAIR_SAB_DQ, attention_estash_memory_grant
-from autograd.kernels.transformer import (
-    BWD_ANY_SABOTAGE, LlamaBackwardStages,
-)
+from transformer.impl.llama.fused_attention import ATTN_EXACT_TAIL_GUARD, ATTN_REPAIR_MASKED_TAIL, attention_estash_memory_grant
+from autograd.kernels.transformer import LlamaBackwardStages
 # The hand step's backward (loss, head, every layer, embedding) runs on one
 # autograd tape (autograd/rules_lm.mojo).
 from autograd.rules_lm import byte_backward_autograd, byte_lm_tape_eligible
@@ -120,7 +116,7 @@ from transformer.impl.llama.fused_attention import (
 # TOMBSTONE: training/byte_lm_one_wait.mojo (ByteOneWait, the IDN_TRAIN_ONE_WAIT deferred-check scratch) and the trainer's `one_wait` field deleted 2026-11-09 by lane x7b-step-ops-host-arm (no reader since the one-wait step went with lane x7); code recoverable at the deletion commit's parent.
 # Restore: git apply experiments/removed/BYTE_LM_X7_LEFTOVERS.patch
 from transformer.impl.llama.modeling_llama import (
-    BLOCK_ANY_SABOTAGE, LlamaDims, LlamaDeviceWeights, LlamaDeviceStages,
+    LlamaDims, LlamaDeviceWeights, LlamaDeviceStages,
     LlamaRopeTable, LlamaKVCache, llama_decoder_layer_forward,
     residual_next_norm_fusion_enabled,
     timing_on, timing_tick,
@@ -396,17 +392,6 @@ def byte_require_tokens_device(ctx: DeviceContext, mut ids_dev: DeviceBuffer[DTy
         raise Error("byte LM: token ID outside configured vocabulary")
 
 
-def _require_profile() raises:
-    # afn-lm (2026-10-03): a FAST build on Apple is admitted too.
-    # fast-kernels (2026-12-07): every FAST build is: off Apple (BYTE_LM_FAST_APPLE False) a `fast` build runs the
-    # byte LM's own identical-profile kernel set, every one of them mode-generic (the identical kernels without
-    # their pinning: quality equal). Opening a refused option, no define; IDENTICAL never raised here.
-    comptime if (GEMM_SABOTAGE or GEMM_BWD_SABOTAGE or ANY_EMB_SABOTAGE
-                 or ANY_LOSS_SABOTAGE or OPT_SABOTAGE or BWD_ANY_SABOTAGE
-                 or BLOCK_ANY_SABOTAGE or ATTN_TAIL_GUARD_SABOTAGE or ATTN_REPAIR_SAB_Z or ATTN_REPAIR_SAB_DQ):
-        raise Error("byte LM: numerical sabotage build refused")
-
-
 def _byte_check_workspace(n: Int) raises:
     if n < 0 or n > 2147483647:
         raise Error("byte LM: workspace exceeds int32 indexing")
@@ -618,10 +603,8 @@ struct ByteBuffers(Movable):
         # statement of the CE forward) and by L2/L3; after L3 the clean
         # path never reads it again -- L6/L7 read `shift[row*V + y]` and
         # `logdenom`, and their `logits`/`expo`/`denom` arguments feed the
-        # SAB_NLL_* arms only. Those arms cannot reach a trainer:
-        # `_require_profile` (:297) refuses a build carrying any of them by
-        # name, so the brief's flagged level-2 risk is closed by a check
-        # and not by a promise. The loss lane's own gate fixtures pass
+        # loss's NLL fault arms only, which run with the loss lane's own
+        # driver and never with a trainer. The loss lane's own gate fixtures pass
         # five distinct buffers and are untouched by this.
         if config.chunked_lm_head_v2:
             self.ce_shift = _zeros(ctx, 1, arena)
@@ -922,7 +905,6 @@ struct ByteTrainer(Movable):
                  config: ByteConfig = ByteConfig(), optimizer_first: Int = 0,
                  optimizer_count: Int = -1) raises:
         # All supplied host state/configuration admitted before first allocation.
-        _require_profile()
         _byte_validate_allocations(config)
         self.config = config.copy()
         # lane box-run-2-fix (2026-10-05): only the scalar checks here (config,
@@ -1135,7 +1117,6 @@ struct ByteStepCapture(Movable):
 def byte_train_step(ctx: DeviceContext, mut trainer: ByteTrainer,
                     token_ids: List[Int32]) raises -> ByteStepCapture:
     """One supplied-batch step; reuses every existing numerical primitive."""
-    _require_profile()
     var config = trainer.config.copy()
     byte_validate_tokens(token_ids, config)
     byte_validate_optimizer(trainer.optimizer)
@@ -1248,7 +1229,6 @@ def byte_train_step_resident(ctx: DeviceContext, mut trainer: ByteTrainer,
     between steps (design 2.3), so `validate_before` is dropped here and
     `validate_after` runs as device scans inside the shared body. A raise
     after the shadow point is rolled back before it propagates."""
-    _require_profile()
     var config = trainer.config.copy()
     byte_validate_tokens(token_ids, config)
     byte_validate_optimizer(trainer.optimizer)
@@ -1284,7 +1264,6 @@ def byte_train_steps_resident(ctx: DeviceContext, mut trainer: ByteTrainer, stac
     the last step's.
 
     k hand steps, step i the bits of the i-th of k single steps."""
-    _require_profile()
     byte_validate_optimizer(trainer.optimizer)
     if not trainer.healthy:
         raise Error("byte LM: session lost; restore a retained export")
@@ -2052,7 +2031,6 @@ def byte_eval_loss(ctx: DeviceContext, mut trainer: ByteTrainer,
     Scratch, weight views and the temporary health guard may change. Root must
     retain independent before/after state evidence when qualifying this promise.
     """
-    _require_profile()
     var config = trainer.config.copy()
     byte_validate_tokens(token_ids, config)
     byte_validate_optimizer(trainer.optimizer)
@@ -2083,7 +2061,6 @@ def byte_eval_loss_resident(ctx: DeviceContext, mut trainer: ByteTrainer,
     still scans the logits and the loss is still checked finite. A raise
     here leaves the state untouched; the trainer is re-scanned once to
     prove the context answers before it is marked healthy again."""
-    _require_profile()
     var config = trainer.config.copy()
     byte_validate_tokens(token_ids, config)
     byte_validate_optimizer(trainer.optimizer)
