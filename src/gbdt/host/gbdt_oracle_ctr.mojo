@@ -1265,7 +1265,7 @@ def gbdt_ctr_host_fit[
                 " report it)"
             )
         # the admission's second question, as `train` asks it
-        split_constraints[0].check_sized_fit(True, True, True, len(tree_state) > 0, True)
+        split_constraints[0].check_sized_fit(True, True, True, len(tree_state) > 0)
         size_state.append(
             TModelSizeReg(
                 split_constraints[0].size_reg, n_columns, shape.ctr_column,

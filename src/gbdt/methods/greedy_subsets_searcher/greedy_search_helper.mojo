@@ -124,6 +124,12 @@ from gbdt.methods.greedy_subsets_searcher.kernel.isotonic_scores import (
     iso_optimal_splits_kernel,
     iso_order_kernel,
 )
+# lane w1089e: model_size_reg (`run_tree_layout_traced`'s `weighted`
+# instantiation alone launches it)
+from gbdt.methods.greedy_subsets_searcher.kernel.size_reg_weights import (
+    SIZE_REG_BLOCK,
+    size_level_weights_kernel,
+)
 from gbdt.targets.kernel.pointwise_targets import (
     deterministic_sum_lanes_kernel,
 )
@@ -5714,12 +5720,13 @@ def run_tree_layout_traced[
     # for such a fit; every other caller's is `False`, whose statements are
     # the ones this function had.
     monotone: Bool = False,
-    # (lane w1089d) CatBoost's model_size_reg: this tree's column weights
-    # (`size_weights`, `gbdt/methods/model_size_reg.mojo`) copied into the
-    # pool's feature weights once, in front of the tree's levels, whose
-    # score launches already read them. The boosting loop takes the `True`
-    # instantiation for a fit that gives the parameter; every other caller's
-    # is `False`, whose statements are the ones this function had.
+    # (lane w1089d, w1089e) CatBoost's model_size_reg: each level's column
+    # weights (`gbdt/methods/model_size_reg.mojo`, THE LEVELS OF A TREE)
+    # written into the pool's feature weights in front of the level's score
+    # launch, which already reads them (`kernel/size_reg_weights.mojo`, one
+    # launch a level). The boosting loop takes the `True` instantiation for
+    # a fit that gives the parameter; every other caller's is `False`, whose
+    # statements are the ones this function had.
     weighted: Bool = False,
 ](
     device_plan: DevicePlan,
@@ -5789,10 +5796,13 @@ def run_tree_layout_traced[
     # signs (staged for this call's layout before the call) and the search's
     # scratch (`TIsotonicWorkspace.search`). Unread otherwise.
     var iso_search: Optional[IsotonicSearchBuffers] = None,
-    # (lane w1089d) the `weighted` instantiation's column weights for this
-    # tree, one a column of this call's layout (the caller's list, alive past
-    # this call's drain). Unread otherwise.
-    size_weights: List[Float32] = List[Float32](),
+    # (lane w1089d, w1089e) the `weighted` instantiation's tables: this
+    # tree's column weights, a row of this call's columns a level (the fit's
+    # device table, which the caller copied its rows to before this call:
+    # its host list stays alive past this call's drain), and the columns'
+    # keys (`TModelSizeReg.level_weights`, `.column_key`). Unread otherwise.
+    var size_levels: Optional[DeviceBuffer[DType.float32]] = None,
+    var size_keys: Optional[DeviceBuffer[DType.int32]] = None,
 ) raises -> List[Int]:
     """`FitImpl` over a LAYOUT: mixed feature widths, one launch per policy.
 
@@ -5979,14 +5989,22 @@ def run_tree_layout_traced[
         # pool's, which every level's score launch reads (one copy a tree;
         # this call's one drain settles it before the caller writes its list
         # again)
-        if enqueue_only or len(size_weights) != len(active_fold_counts):
+        # (lane w1089e) the weights are a row a level (`gbdt/methods/
+        # model_size_reg.mojo`, THE LEVELS OF A TREE): the caller copied the
+        # tree's rows to the fit's device table before this call (this
+        # call's one drain settles that copy before the caller writes its
+        # list again), and each level's launch below writes the pool's
+        # weights from its row and the tree's winners so far.
+        if (
+            enqueue_only or not size_levels.__bool__() or not size_keys.__bool__()
+            or len(size_levels.value()) < max_depth * len(active_fold_counts)
+            or len(size_keys.value()) < len(active_fold_counts)
+        ):
             raise Error(
                 "model_size_reg: the tree's column weights do not cover its"
                 " layout, or the search returns undrained (an internal"
                 " bookkeeping fault; please report it)"
             )
-        var size_target = ffw.copy()  # (a handle: the same device memory)
-        ctx.enqueue_copy(dst_buf=size_target, src_ptr=size_weights.unsafe_ptr())
 
     if enqueue_only:
         comptime if level_draws:
@@ -6518,6 +6536,30 @@ def run_tree_layout_traced[
         # kernel arm. Cosine is their GPU default and pairs with
         # NewtonCosine onto one calcer, L2 with NewtonL2 onto the other,
         # exactly as the kernel's docstring lays out.
+        comptime if weighted:
+            # (lane w1089e) model_size_reg: this level's weights into the
+            # pool's, which the score launch below reads: the level's staged
+            # row, 1 where an earlier level of this tree split on the
+            # statistic (`kernel/size_reg_weights.mojo`; the winners so far
+            # are on the device only). One launch a level, no copy and no
+            # wait; chosen at compile time.
+            ref sz_levels = size_levels.value()
+            ref sz_keys = size_keys.value()
+            var sz_columns = len(active_fold_counts)
+            ctx.enqueue_function[size_level_weights_kernel](
+                winners_bf.unsafe_ptr(), Int32(depth),
+                bff.unsafe_ptr(), Int32(hist_cells_per_leaf),
+                sz_keys.unsafe_ptr(),
+                sz_levels.unsafe_ptr().unsafe_offset(depth * sz_columns),
+                Int32(sz_columns),
+                ffw.unsafe_ptr(),
+                grid_dim=((sz_columns + SIZE_REG_BLOCK - 1) // SIZE_REG_BLOCK, 1, 1),
+                block_dim=(SIZE_REG_BLOCK, 1, 1),
+            )
+            mgr.stream_kernel()
+            # the tables are read by the launch just queued: named past it
+            _ = sz_levels.unsafe_ptr()
+            _ = sz_keys.unsafe_ptr()
         comptime if monotone:
             # (lane w1089d) monotone constraints on symmetric trees: the
             # level's linear order of its leaves from the winners so far

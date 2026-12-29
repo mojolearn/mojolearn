@@ -1,43 +1,83 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CatBoost's `model_size_reg`: the weights of a fit's category statistics in
-its split scores, written once for both columns (lane w1089d, 2026-12-28).
+its split scores, written once for both columns (lane w1089d, 2026-12-28;
+the rule corrected to the probes' answers by lane w1089e, 2026-12-29).
 
 `GradientBoosting(model_size_reg=r)`. GPU-free: no `max.gpu`, no kernel. The
 device loop (`gbdt/methods/doc_parallel_boosting.mojo` `fit_with_test`'s
 `size_reg` instantiation) and the CPU loop (`gbdt/host/gbdt_oracle.mojo`
-`gbdt_host_boost`'s) each hold one `TModelSizeReg`, hand its weights to the
-score of every level of a tree, and mark the tree's splits when it is grown.
-The score kernels already multiply a candidate's gain by its column's weight
+`gbdt_host_boost`'s) each hold one `TModelSizeReg`. The score kernels already
+multiply a candidate's gain by its column's weight
 (`kernel/compute_scores.mojo`, `feature_weights`: 1.0 for every column of
 every other fit).
 
 THE RULE (CatBoost's CPU trainer; read for behaviour from its documentation
 of the parameter and from the lane's probes of catboost 1.2.10: Q7 of
-~/mojolearn-evidence/w1089/probes.txt and Q20 of probes2.txt, whose flips the
-rule reproduces by hand: on Q20's rows the float split scores 0.8877 of the
-statistic's under Cosine and 0.7605 under L2, and the fit moves from the
-statistic to the float split between model_size_reg 0.125 and 0.1875 under
-Cosine (2^-0.125 = 0.917, 2^-0.1875 = 0.878) and between 0.375 and 0.4375
-under L2 (0.771, 0.738), as printed):
+~/mojolearn-evidence/w1089/probes.txt, Q20 of probes2.txt, Q23 and Q24 of
+probes3.txt, whose printed flips the rule reproduces by hand, below):
 
   A candidate split on a category statistic whose (kind of statistic,
-  categorical feature) no tree of the model has used yet has its score
-  multiplied by
+  categorical feature) is used neither by a tree of the model nor by an
+  earlier level of the tree being grown has its score multiplied by
 
       (1 + unique / max_unique) ^ -model_size_reg
 
-  `unique`: the distinct categories of its feature in the training rows;
-  `max_unique`: the most distinct categories over the fit's statistics. Once
-  a tree splits on such a statistic, every statistic of that kind on that
-  feature (each of its priors) scores at its own weight, 1, in every later
-  tree: the model already pays for its table. A float or one-hot candidate
-  always scores at 1. With no categorical feature held as a statistic the
-  parameter changes nothing.
+  `unique`: the distinct categories of its feature in the training rows.
+  `max_unique`: the most distinct categories over the statistics that are
+  candidates of THAT LEVEL (a level that draws its features under rsm, or a
+  tree that left features out under feature_fraction, counts the ones it
+  kept). A statistic that is used scores at its own weight, 1: the model
+  already pays for its table. A float or one-hot candidate always scores at
+  1. With no categorical feature held as a statistic the parameter changes
+  nothing.
 
-The marks are taken once a tree, from the splits the tree keeps (a level the
-tree's gates dropped marks nothing). The power is taken in `core/soft_f64`
-(integer arithmetic), so a weight is the same bits on every machine.
+THE PROBES' ANSWERS, by hand.
+- THE TWO COUNTS (Q23: 48 rows, a feature of 4 categories and one of 8, a
+  float column, L2 scores, l2_leaf_reg 1). On the target of the 4-category
+  feature the statistic's best split parts 22 rows of sum 99 from 26 of sum
+  21: 99^2 / 23 + 21^2 / 27 = 442.46; the float split scores 72^2 / 25 +
+  48^2 / 25 = 299.52, 0.6770 of it. CatBoost's depth-1 fit moves to the float
+  split at model_size_reg 0.96875 and not at 0.9375: 1.5 ^ -0.9375 = 0.684,
+  1.5 ^ -0.96875 = 0.675. The base is 1 + 4 / 8: the feature's own count over
+  the most of the level's statistics. (On the other target the same
+  4-category feature's statistic parts the two classes exactly, 108^2 / 25 +
+  12^2 / 25 = 472.32; 299.52 is 0.6341 of it and the printed flip is at 1.125:
+  1.5 ^ -1.09375 = 0.642, 1.5 ^ -1.125 = 0.634.)
+- INSIDE ONE TREE (Q23, depth 2, model_size_reg 0.25 and 0.5): the tree's
+  second split is the same statistic at another border, total 99^2 / 23 +
+  9^2 / 5 + 12^2 / 23 = 448.6, where the float split would total 435.2. At
+  the weight of an unused statistic, 1.5 ^ -0.25 = 0.904, it would score
+  405.4 and lose: a statistic the tree's first level split on scores at 1 at
+  its second.
+- THE LEVEL'S MOST (Q24: two 3-category features, a float column). A first
+  level's statistics score at (1 + 3 / 3) ^ -r with and without feature
+  combinations (the float split scores 283.18 against 335.03, 0.8452, and
+  both fits move at 0.25: 2 ^ -0.21875 = 0.859, 2 ^ -0.25 = 0.841). After a
+  float split, with max_ctr_complexity 2 the level also holds the
+  combinations of a categorical feature with that split, of 6 distinct
+  values, and a single feature's statistic scores at (1 + 3 / 6) ^ -r: the
+  float split again totals 283.18 against 329.09 with the statistic, 0.8605,
+  and CatBoost stops taking the statistic at 0.375 and not at 0.34375
+  (1.5 ^ -0.34375 = 0.870, 1.5 ^ -0.375 = 0.859), where without combinations
+  it stops at 0.25. A combination is weighted by its own distinct values, and
+  the most is over the level's candidates, combinations among them.
+
+THE LEVELS OF A TREE. A tree's weights are laid once, before its search: one
+row a level (`stage_level`: the level's candidates and so its `max_unique`
+are known before the tree, as its draws are), each weight that of a
+statistic no earlier level of the tree used. A level then reads its row and
+puts 1 where an earlier level's winner used the statistic: on the device the
+winners are on the device only, so a kernel does it
+(`greedy_subsets_searcher/kernel/size_reg_weights.mojo`, one launch a
+level); the CPU column keeps the tree's marks here (`mark_level`,
+`level_weight`). The model's marks are taken once a tree, from the splits
+the tree keeps (`mark_columns`: a level the tree's gates dropped marks
+nothing).
+
+The power is taken in `core/soft_f64` (integer arithmetic), so a weight is
+the same bits on every machine; a (unique, max_unique) pair is raised once a
+fit (`_pair_weight`).
 
 A fit that does not give `model_size_reg` builds none of this and scores as
 it always did.
@@ -56,28 +96,44 @@ from core.soft_f64 import (
 
 def model_size_weight(unique: Int, max_unique: Int, reg: Float64) -> Float32:
     """`(1 + unique / max_unique) ^ -reg` as a Float32 (THE RULE), 1 for a
-    fit of no statistic."""
+    level of no statistic."""
     if max_unique < 1 or unique < 1:
         return Float32(1.0)
     var base = sf64_add(SF64_ONE, sf64_div(sf64_from_int(unique), sf64_from_int(max_unique)))
-    return sf64_to_f32(sf64_pow(base, bitcast[DType.uint64](-reg)))
+    var power = bitcast[DType.uint64](-reg)
+    return sf64_to_f32(sf64_pow(base, power))
 
 
 struct TModelSizeReg(Copyable, Movable):
     """One fit's `model_size_reg` state (module note): which of its columns
-    are category statistics, of which key (kind, feature), which keys a tree
-    has used, and the weight of every column as the next tree scores it."""
+    are category statistics, of which key (kind, feature), which keys the
+    model's trees have used, and the weights of the tree being grown, a row a
+    level."""
 
     var reg: Float64
+    var n_columns: Int
     #: per learner column: its key, -1 for a column that is no statistic
-    var column_key: List[Int]
+    #: (Int32: the device's table is a copy of it)
+    var column_key: List[Int32]
     var key_kind: List[Int]
     var key_feature: List[Int]
     var key_unique: List[Int]
+    #: the rank of a key's `unique` among the fit's distinct counts
+    var key_rank: List[Int]
+    #: the fit's distinct counts, rising
+    var counts: List[Int]
+    #: `(1 + counts[u] / counts[m]) ^ -reg` at `[u * len(counts) + m]`, raised
+    #: at its first use; -1: not raised yet
+    var pair_weights: List[Float32]
+    #: the keys a tree of the model has split on
     var key_used: List[Bool]
-    var max_unique: Int
-    #: per learner column, for the next tree's scores
-    var weights: List[Float32]
+    #: the keys an earlier level of the tree being grown has split on (the
+    #: CPU column's marks; the device reads its winners)
+    var tree_used: List[Bool]
+    #: the tree being grown: `levels` rows of `n_columns` weights, a
+    #: statistic's as if no earlier level of the tree had used it
+    var levels: Int
+    var level_weights: List[Float32]
 
     def __init__(
         out self,
@@ -100,13 +156,18 @@ struct TModelSizeReg(Copyable, Movable):
                 " up (an internal bookkeeping fault; please report it)"
             )
         self.reg = reg
-        self.column_key = List[Int](length=n_columns, fill=-1)
+        self.n_columns = n_columns
+        self.column_key = List[Int32](length=n_columns, fill=Int32(-1))
         self.key_kind = List[Int]()
         self.key_feature = List[Int]()
         self.key_unique = List[Int]()
+        self.key_rank = List[Int]()
+        self.counts = List[Int]()
+        self.pair_weights = List[Float32]()
         self.key_used = List[Bool]()
-        self.max_unique = 0
-        self.weights = List[Float32](length=n_columns, fill=Float32(1.0))
+        self.tree_used = List[Bool]()
+        self.levels = 0
+        self.level_weights = List[Float32]()
         for k in range(n):  # driver-loop: over the fit's category statistics (once per fit)
             var c = ctr_column[k]
             if c < 0 or c >= n_columns:
@@ -116,7 +177,7 @@ struct TModelSizeReg(Copyable, Movable):
                     " please report it)"
                 )
             var key = -1
-            for j in range(len(self.key_kind)):  # small-loop(the keys found so far)
+            for j in range(len(self.key_kind)):  # small-loop(the keys found so far, once per fit)
                 if self.key_kind[j] == ctr_kind[k] and self.key_feature[j] == ctr_feature[k]:
                     key = j
             if key < 0:
@@ -125,35 +186,109 @@ struct TModelSizeReg(Copyable, Movable):
                 self.key_feature.append(ctr_feature[k])
                 self.key_unique.append(ctr_unique[k])
                 self.key_used.append(False)
-            self.column_key[c] = key
-            if ctr_unique[k] > self.max_unique:
-                self.max_unique = ctr_unique[k]
-        self.refresh()
+                self.tree_used.append(False)
+                # the count's place among the distinct counts so far, rising
+                # (an insertion a new count; once per fit)
+                var at = 0
+                while at < len(self.counts) and self.counts[at] < ctr_unique[k]:  # small-loop(the distinct counts, once per fit)
+                    at += 1
+                if at == len(self.counts) or self.counts[at] != ctr_unique[k]:
+                    self.counts.append(0)
+                    var slot = len(self.counts) - 1
+                    while slot > at:  # small-loop(the distinct counts, once per fit)
+                        self.counts[slot] = self.counts[slot - 1]
+                        slot -= 1
+                    self.counts[at] = ctr_unique[k]
+            self.column_key[c] = Int32(key)
+        for q in range(len(self.key_unique)):  # driver-loop: over the keys (once per fit)
+            var rank = 0
+            while self.counts[rank] != self.key_unique[q]:  # small-loop(the distinct counts, once per fit)
+                rank += 1
+            self.key_rank.append(rank)
+        self.pair_weights = List[Float32](
+            length=len(self.counts) * len(self.counts), fill=Float32(-1.0)
+        )
 
-    def refresh(mut self):
-        """Every column's weight from the keys' marks (THE RULE). A loop
-        over the fit's columns."""
-        for c in range(len(self.column_key)):  # driver-loop: over the fit's columns
-            var key = self.column_key[c]
+    def _pair_weight(mut self, rank: Int, most: Int) -> Float32:
+        """The weight of an unused statistic whose count has the rank `rank`
+        at a level whose most has the rank `most` (THE RULE), raised once a
+        fit."""
+        var at = rank * len(self.counts) + most
+        var w = self.pair_weights[at]
+        if w < Float32(0.0):
+            w = model_size_weight(self.counts[rank], self.counts[most], self.reg)
+            self.pair_weights[at] = w
+        return w
+
+    def begin_tree(mut self, levels: Int):
+        """The next tree of the fit, of at most `levels` levels: its marks
+        cleared and its rows sized (they are kept for the fit, so a tree
+        allocates nothing once they are warm). Once per tree, before
+        `stage_level`."""
+        self.levels = levels
+        if len(self.level_weights) < levels * self.n_columns:
+            self.level_weights.resize(levels * self.n_columns, Float32(1.0))
+        for j in range(len(self.tree_used)):  # driver-loop: over the keys
+            self.tree_used[j] = False
+
+    def stage_level(mut self, level: Int, folds: List[Int], drawn: List[UInt8]):
+        """Row `level` of the tree being grown (THE LEVELS OF A TREE).
+        `folds[c]` above 0 says column `c` has borders in the layout the
+        tree is searched on; `drawn[c]` not 0 says the level drew it (an
+        empty list: the level draws nothing and takes every column). A loop
+        over the fit's columns, twice; once per level of a tree."""
+        var draws = len(drawn) > 0
+        var most = -1
+        for c in range(self.n_columns):  # driver-loop: over the fit's columns (the level's most)
+            var key = Int(self.column_key[c])
+            if key < 0 or c >= len(folds) or folds[c] <= 0:
+                continue
+            if draws and (c >= len(drawn) or drawn[c] == UInt8(0)):
+                continue
+            if self.key_rank[key] > most:
+                most = self.key_rank[key]
+        var base = level * self.n_columns
+        for c in range(self.n_columns):  # driver-loop: over the fit's columns (the level's weights)
+            var key = Int(self.column_key[c])
             var w = Float32(1.0)
-            if key >= 0 and not self.key_used[key]:
-                w = model_size_weight(self.key_unique[key], self.max_unique, self.reg)
-            self.weights[c] = w
+            if key >= 0 and most >= 0 and not self.key_used[key]:
+                # (a statistic the level does not hold is no candidate: its
+                # weight is not read; the most it is given is the level's)
+                var rank = self.key_rank[key]
+                w = self._pair_weight(rank, most if most >= rank else rank)
+            self.level_weights[base + c] = w
+
+    def level_weight(self, level: Int, column: Int) -> Float32:
+        """The CPU column's read of a level's weight: the row's, or 1 for a
+        statistic an earlier level of the tree used (the device's
+        `size_level_weights_kernel`)."""
+        var key = Int(self.column_key[column])
+        if key >= 0 and self.tree_used[key]:
+            return Float32(1.0)
+        return self.level_weights[level * self.n_columns + column]
+
+    def mark_level(mut self, column: Int):
+        """The CPU column's mark of a level's winner on `column` (a column
+        below 0: no winner): its statistic scores at 1 at the tree's later
+        levels. Once per level."""
+        if column < 0 or column >= self.n_columns:
+            return
+        var key = Int(self.column_key[column])
+        if key >= 0:
+            self.tree_used[key] = True
 
     def mark_columns(mut self, split_columns: List[Int]) -> Bool:
         """A grown tree's splits (`split_columns`: the column of each level
         the tree keeps): their keys are used from the next tree on. Returns
-        whether a weight changed. Once per tree; a loop over the tree's
+        whether a key was marked. Once per tree; a loop over the tree's
         levels."""
         var changed = False
         for i in range(len(split_columns)):  # driver-loop: over one tree's levels
             var c = split_columns[i]
-            if c < 0 or c >= len(self.column_key):
+            if c < 0 or c >= self.n_columns:
                 continue
-            var key = self.column_key[c]
+            var key = Int(self.column_key[c])
             if key >= 0 and not self.key_used[key]:
                 self.key_used[key] = True
                 changed = True
-        if changed:
-            self.refresh()
         return changed

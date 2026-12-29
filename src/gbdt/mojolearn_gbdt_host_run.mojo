@@ -447,7 +447,7 @@ def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List
             spec[0].check_sized_fit(
                 params.i(31) == 0,
                 params.strs[0] == String("RMSE") or params.strs[0] == String("Logloss"),
-                False, False, True,
+                False, False,
             )
         if not spec[0].draw_only():
             raise Error(
@@ -1591,8 +1591,6 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             params.strs[0] == String("RMSE") or params.strs[0] == String("Logloss"),
             params.i(26) == 0,
             False,
-            not split_constraints[0].draws() and not split_constraints[0].has_monotone()
-            and not (feature_fraction < 1.0),
         )
     # MultiRMSE's target dimension, the one value of the +4 tail
     # (`bindings/_mojolearn_gbdt.mojo`'s), in its words
@@ -2767,7 +2765,37 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             use_best_model, best_model_min_trees, stage_options,
         )
         var ctr_fit: GbdtCtrHostFit
-        if sym_monotone and level_draws:
+        if sized and sym_monotone and level_draws:
+            # (lane w1089e) model_size_reg beside monotone constraints on
+            # symmetric trees and rsm below 1: the three instantiations
+            ctr_fit = gbdt_ctr_host_fit[True, True, True](
+                x, y, n_rows, n_features, p, flags, permutation_count,
+                ctr_permutation_id, ev^, max_ctr_complexity,
+                sym_boot_kind, sym_boot_param, random_strength, boost_objective,
+                boost_start, row_weights, score_function, sym_leaf_method,
+                level_rsm, level_seed, feature_fraction, split_constraints,
+            )
+        elif sized and sym_monotone:
+            # (lane w1089e) model_size_reg beside monotone constraints on
+            # symmetric trees
+            ctr_fit = gbdt_ctr_host_fit[False, True, True](
+                x, y, n_rows, n_features, p, flags, permutation_count,
+                ctr_permutation_id, ev^, max_ctr_complexity,
+                sym_boot_kind, sym_boot_param, random_strength, boost_objective,
+                boost_start, row_weights, score_function, sym_leaf_method,
+                1.0, UInt64(0), feature_fraction, split_constraints,
+            )
+        elif sized and level_draws:
+            # (lane w1089e) model_size_reg with rsm below 1: each level
+            # scored at the weights of what it drew
+            ctr_fit = gbdt_ctr_host_fit[True, False, True](
+                x, y, n_rows, n_features, p, flags, permutation_count,
+                ctr_permutation_id, ev^, max_ctr_complexity,
+                sym_boot_kind, sym_boot_param, random_strength, boost_objective,
+                boost_start, row_weights, score_function, sym_leaf_method,
+                level_rsm, level_seed, feature_fraction, split_constraints,
+            )
+        elif sym_monotone and level_draws:
             # (lane w1089d) monotone constraints on symmetric trees with rsm
             # below 1: the loop that scores under the projection and draws
             ctr_fit = gbdt_ctr_host_fit[True, True](

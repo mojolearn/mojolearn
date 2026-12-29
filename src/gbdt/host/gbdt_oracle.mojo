@@ -5071,16 +5071,12 @@ def gbdt_host_boost[
     comptime if size_reg:
         # (lane w1089d) what the device's instantiation refuses
         # (`fit_with_test[..., True]`): the admission was the caller's
-        if tree_on or feature_fraction < 1.0 or len(size_state) != 1 or len(size_state[0].weights) != n_features:
+        if tree_on or len(size_state) != 1 or size_state[0].n_columns != n_features:
             raise Error(
                 "gbdt_host_boost: the instantiation of model_size_reg was"
                 " taken for another fit (an internal bookkeeping fault;"
                 " please report it)"
             )
-        comptime if level_draws:
-            raise Error("gbdt_host_boost: model_size_reg runs without rsm (an internal bookkeeping fault; please report it)")
-        comptime if monotone:
-            raise Error("gbdt_host_boost: model_size_reg runs without monotone_constraints (an internal bookkeeping fault; please report it)")
     var perm_count = len(cindexes)
     if perm_count < 1:
         raise Error("gbdt host: no compressed index")
@@ -5190,6 +5186,11 @@ def gbdt_host_boost[
     var iso_signs = List[Int32]()
     var iso_grown_order = List[UInt32]()
     var iso_grown_run = 1
+    # (lane w1089e) the model_size_reg fit's view of the layout a tree is
+    # searched on: written by the `size_reg` instantiation only (empty lists
+    # otherwise, never read)
+    var size_folds = List[Int]()
+    var size_every_column = List[UInt8]()
     comptime if level_draws:
         if tree_on:
             # (lane w1074c) feature combinations: a level's candidates are
@@ -5326,6 +5327,15 @@ def gbdt_host_boost[
             # searched on, and its levels' signs so far (none)
             iso_cells = _iso_cell_signs(s_layout, mono_signs)
             iso_signs.clear()
+        comptime if size_reg:
+            # (lane w1089e) model_size_reg: the next tree's marks cleared,
+            # and the fold counts of the layout it is searched on (a column
+            # with none is no candidate of its levels); the device's
+            # `_size_reg_stage_tree`
+            size_state[0].begin_tree(max_depth)
+            size_folds.clear()
+            for f in range(n_features):  # driver-loop: over features (the tree layout's fold counts)
+                size_folds.append(Int(s_layout.features[f].folds))
 
         var row_index = List[Int](length=n_rows, fill=0)
         _identity_rows(row_index, n_rows)
@@ -5426,23 +5436,38 @@ def gbdt_host_boost[
                     score_function, hist, s_hist_cells, part_stats, n_live,
                     params.l2_leaf_reg, score_std_dev, level_seed, s_bf_feature,
                 )
-            comptime if size_reg:
-                # (lane w1089d) model_size_reg: each cell's gain times its
-                # column's weight, the score kernel's last statement
-                # (`ftz(ftz(final - before) * weight)`: the gain above is the
-                # same product at the weight 1, which is exact, so this is
-                # the kernel's value). A loop over the level's cells, model
-                # structure.
-                for bf in range(s_hist_cells):  # driver-loop: over the level's histogram cells
-                    gains[bf] = ftz(gains[bf] * size_state[0].weights[s_bf_feature[bf]])
             comptime if level_draws:
                 # this level's draw; the cells of the features it left out
-                # are no candidates
+                # are no candidates (masked below, after the weights of a
+                # fit with model_size_reg, which read the draw)
                 level_draw[0].draw_level(depth)
+            comptime if size_reg:
+                # (lane w1089d, w1089e) model_size_reg: this level's row of
+                # weights (its most counted over what the level drew), then
+                # each cell's gain times its column's weight, the score
+                # kernel's last statement (`ftz(ftz(final - before) *
+                # weight)`: the gain above is the same product at the weight
+                # 1, which is exact, so this is the kernel's value); a
+                # statistic an earlier level of this tree split on reads 1
+                # (`TModelSizeReg.level_weight`, the device's
+                # `size_level_weights_kernel`). Loops over the fit's columns
+                # and the level's cells, model structure.
+                comptime if level_draws:
+                    size_state[0].stage_level(depth, size_folds, level_draw[0].row)
+                else:
+                    size_state[0].stage_level(depth, size_folds, size_every_column)
+                for bf in range(s_hist_cells):  # driver-loop: over the level's histogram cells
+                    gains[bf] = ftz(gains[bf] * size_state[0].level_weight(depth, s_bf_feature[bf]))
+            comptime if level_draws:
                 level_draw[0].mask_level_gains(
                     s_bf_feature, gains, s_hist_cells, -GBDT_FLOAT32_MAX
                 )
             var best_bin = _gain_winner(gains, s_hist_cells)
+            comptime if size_reg:
+                # (lane w1089e) the level's winner: its statistic scores at 1
+                # at this tree's later levels
+                if best_bin != GBDT_SENTINEL:
+                    size_state[0].mark_level(s_bf_feature[Int(best_bin)])
             var best_gain = -GBDT_FLOAT32_MAX
             if best_bin != GBDT_SENTINEL:
                 best_gain = gains[Int(best_bin)]

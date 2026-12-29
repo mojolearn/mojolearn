@@ -113,12 +113,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   background data of trees whose leaves hold unequal weights differ from before.
 - **`monotone_constraints` with `grow_policy='SymmetricTree'`** in `GradientBoosting`, which was refused: CatBoost's
   symmetric trees under its own rule (no split is left out; the leaf values are held to the constraint), for
-  `loss_function` `'RMSE'` and `'Logloss'`, numeric features beside categorical ones, with or without `rsm`. With
-  `grow_policy` left unset a constrained fit grows `'Depthwise'` trees as before.
-- **`model_size_reg`** in `GradientBoosting`, CatBoost's parameter: a split on a category statistic no tree has used
-  yet is scored down by `(1 + its feature's categories / the most) ** -model_size_reg`. Left unset nothing changes
-  (CatBoost's own default is 0.5). Read by `'SymmetricTree'` fits of `'RMSE'` and `'Logloss'` with `boosting_type='Plain'`
-  and single-feature statistics.
+  `loss_function` `'RMSE'` and `'Logloss'`, numeric features beside categorical ones, with or without `rsm`. As
+  CatBoost does for such a fit, the model so far is multiplied by `1 - 0.01 * learning_rate` before every tree after the
+  first. With `grow_policy` left unset a constrained fit grows `'Depthwise'` trees as before.
+- **`model_size_reg`** in `GradientBoosting`, CatBoost's parameter: a split on a category statistic that neither the
+  model nor the tree being grown has used yet is scored down by
+  `(1 + its feature's categories / the most at that level) ** -model_size_reg`. Left unset nothing changes (CatBoost's
+  own default is 0.5). Read by `'SymmetricTree'` fits of `'RMSE'` and `'Logloss'` with `boosting_type='Plain'` and
+  single-feature statistics, with or without `rsm`, `feature_fraction` and `monotone_constraints`.
 - **`boosting_type='Ordered'` with `loss_function='MultiRMSE'`** in `GradientBoosting`: each tree's structure is searched
   over the folds of every target dimension together. With `boosting_type` left unset a MultiRMSE fit stays `'Plain'`.
 - **`boosting_type='Ordered'` with `loss_function='QueryRMSE'`** in `GradientBoosting`: the fit's permutations move
