@@ -29,6 +29,7 @@ from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_c
 from autograd.function_rules_tables import tables_robust, tables_shrunk
 from autograd.member_rule_kit import member_kept, member_method, member_read, member_setting_refuse
 from autograd.member_rules_answers import ANSWERS_OF_X, answers_reads, answers_serves, answers_state
+from autograd.member_rules_series import member_series_rule, series_serves  # lane w1106d
 # (its number in the table of rules is its line's: autograd/member_rules.mojo)
 
 comptime _FIT_ROWS = "@fit_X"
@@ -38,6 +39,8 @@ comptime _MOST_COMPARED = 67108864
 def member_stated_rule(call: RuleCall, mut r: RuleBuild, word: String, state: Int, given: Int) raises -> Bool:
     """The programs of the method's statement `word` into `r`; False: no rule for this call. `given`: what the state was fitted on
     ("@fit": 1 for rows alone), 0 for a state that depends on no tensor."""
+    if series_serves(word):  # lane w1106d: a forecast through its fit's optimum (autograd/member_rules_series.mojo)
+        return member_series_rule(call, r, word, state, given)
     if state < 0 or call.output != 0 or call.complex:
         return False
     var through = word == "covariance" or word == "precision"

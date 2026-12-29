@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_series.mojo b/autograd/member_rules_series.mojo
+--- a/autograd/member_rules_series.mojo
++++ b/autograd/member_rules_series.mojo
+@@ -689,3 +689,3 @@
+         var moved = s.p.mul(alpha, news)
+-        l = s.p.add(q, moved)
++        l = s.p.sub(q, moved)  # SABOTAGE w1106d-level-turned (lane w1106d): the level moves away from the observation
+         if spec.trend != 0:

@@ -215,6 +215,7 @@ from autograd.rules_implicit_fit import (  # lane w1100
     MEMBER_FIT_XL, MEMBER_FIT_XYW, MEMBER_FIT_XLW, implicit_fit_params,
 )
 from autograd.member_rule_kit import MEMBER_FIT_THETA  # audit w1097a
+from autograd.member_rules_series import MEMBER_FIT_Y  # lane w1106d
 from autograd.member_kernel_text import member_theta_text
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE
 from autograd.tape import LEAF_GONE, LEAF_MADE
@@ -7566,6 +7567,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         rec.member.fitted_as = MEMBER_FIT_XLW if rec.grad_ids[at_y] else MEMBER_FIT_XYW
                 if set_fit:
                     rec.member.fitted_as += MEMBER_FIT_SETTINGS  # (16 + the kind of the fit's data: MEMBER_FIT_SET)
+                return
+            # lane w1106d: A FORECASTER'S fit(y), the series alone, a kind of its own (before, "anything else", and every
+            # rule through such a fit was refused): the rule of a forecast through the fit's optimum reads the series
+            # (autograd/member_rules_series.mojo). Reached only by a recorded fit whose input requires a gradient and that
+            # was given no X: a few compares of words this call already holds
+            if (at_x < 0 and at_y >= 0 and at_w < 0 and arrays == len(plan.array_keys) and len(plan.keys) == 0
+                    and not set_fit and not rec.grad_ids[at_y]):
+                rec.member.fitted_on.append(rec.grad_input[at_y])
+                rec.member.fitted_as = MEMBER_FIT_Y
                 return
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):

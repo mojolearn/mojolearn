@@ -64,6 +64,7 @@ from autograd.member_rules_score import (  # lane w1106
     member_distance_rule, member_score_inner, member_score_programs, member_score_x,
 )
 from autograd.member_rules_stated import member_stated_rule  # lane w1106
+from autograd.member_rules_series import member_series_words  # lane w1106d
 from autograd.nn_cbw import _fnv
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: FN_RULE_MEMBER_FIRST + the line
@@ -217,6 +218,8 @@ KernelCenterer.fit_transform|stated|||centred
 SelectKBest.fit_transform,SelectPercentile.fit_transform,SelectFpr.fit_transform,SelectFdr.fit_transform,SelectFwe.fit_transform,GenericUnivariateSelect.fit_transform|stated|||chosen
 VarianceThreshold.fit_transform,RFE.fit_transform,RFECV.fit_transform,SelectFromModel.fit_transform,SequentialFeatureSelector.fit_transform|stated|||chosen
 VAR.forecast|stated||#coefs|forecast
+Theta.predict,OptimizedTheta.predict,DynamicTheta.predict,DynamicOptimizedTheta.predict,AutoTheta.predict,Theta.predict_interval,OptimizedTheta.predict_interval,DynamicTheta.predict_interval,DynamicOptimizedTheta.predict_interval,AutoTheta.predict_interval|stated||model,initial_smoothed,alpha,theta|theta
+ETS.predict,ETS.predict_interval|stated||model,damped,season_length,alpha,beta,gamma,phi|smoothing
 EmpiricalCovariance.covariance_,LedoitWolf.covariance_,OAS.covariance_|stated||assume_centered|covariance
 EmpiricalCovariance.get_precision,EmpiricalCovariance.precision_,LedoitWolf.get_precision,LedoitWolf.precision_,OAS.get_precision,OAS.precision_|stated||assume_centered|precision
 ShrunkCovariance.covariance_|stated||assume_centered,shrinkage|covariance
@@ -350,6 +353,9 @@ def member_rule_words(name: String) raises -> String:
                       + "that likelihood's second derivatives, which are made of the kernels' own second derivatives in "
                       + "their hyper-parameters, and no kernel of the library answers those (eval_gradient=True answers the "
                       + "first): fit it on detached tensors. KernelRidge has the gradient through a fit whose kernel is held")
+    var series = member_series_words(name)  # lane w1106d: a forecaster's methods, with a rule or without
+    if series.byte_length() > 0:
+        return series^
     if fn_member_find(name) >= 0:
         return String(". Its rule serves the gradient with respect to a matrix X, for the settings whose map it states. "
                       + "Through the fit itself the rules are StandardScaler.transform, PCA.transform, Ridge.predict and "
