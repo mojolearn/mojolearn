@@ -1728,6 +1728,7 @@ in the tables after the sections.
 | [`MOJOLEARN_CLASSICAL_C10_RANK_REUSE`](#mojolearn_classical_c10_rank_reuse-unmeasured-arm-deleted-2026-11-15) | Metrics (rank reuse across metrics, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C10_RANK_REUSE.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C10_RANK_REUSE.patch) |
 | [`C10_CURVE_COPY_UNIT`](#c10_curve_copy_unit-the-last-piece-of-mojolearn_classical_c10_rank_reuse-2026-12-28-lane-w1052-recorded-by-audit-w1052a) | Metrics (op 84, the unit of the arm above) | removed (unmeasured, no planner emitted it) | 2026-12-28 | [C10_CURVE_COPY_UNIT.patch](../experiments/removed/C10_CURVE_COPY_UNIT.patch) |
 | [`LOG_LOSS_FLOAT32_KERNEL`](#log_loss_float32_kernel-the-log-loss-kernel-that-nothing-called-2026-12-28-lane-w1069) | Metrics (log_loss's Float32 kernel, op MS_LOG_LOSS) | removed (no caller) | 2026-12-28 | [LOG_LOSS_FLOAT32_KERNEL.patch](../experiments/removed/LOG_LOSS_FLOAT32_KERNEL.patch) |
+| [`MOJOLEARN_GMM_FAST_FF_COV_OFF`](#mojolearn_gmm_fast_ff_cov_off) | Mixture (GaussianMixture covariance and precision Cholesky in float32, FAST Apple) | removed (old path, no A/B recorded) | 2026-12-29 | [MOJOLEARN_GMM_FAST_FF_COV_OFF.patch](../experiments/removed/MOJOLEARN_GMM_FAST_FF_COV_OFF.patch) |
 | [`MOJOLEARN_CLASSICAL_C11_DRAW_GATHER`](#mojolearn_classical_c11_draw_gather-unmeasured-arm-deleted-2026-11-15) | Resample (bootstrap draw gather, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C11_DRAW_GATHER.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C11_DRAW_GATHER.patch) |
 | [`MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS`](#mojolearn_classical_c12_sparse_counts-unmeasured-arm-deleted-2026-11-15) | Metrics (sparse confusion counts, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS.patch) |
 | [`MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT`](#mojolearn_classical_c08_grouped_output-unmeasured-arm-deleted-2026-11-15) | Prep (grouped one-hot emission, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.patch) |
@@ -12247,6 +12248,16 @@ Restored 2026-11-15 (lane/restore-apple-fast-classical): Apple fast is paused, n
 - Restore: `git apply experiments/removed/MOJOLEARN_MOMENTS_ROWS.patch`, then delete the refusal in `core/experiment_guards_cluster.mojo`.
 - Records: refusal in `core/experiment_guards_cluster.mojo`; no `grid_controls` entry (none named it); `docs/apple-fast/EXPERIMENTS.md` row (expdel2-14-cluster section).
 Restored 2026-11-15 (lane/restore-apple-fast-classical): Apple fast is paused, not abandoned (Andrew); the arm is back opt-in, default off, Apple fast only, not run; see Restored table.
+
+### MOJOLEARN_GMM_FAST_FF_COV_OFF
+
+- Tried: old path: the FAST + Apple GaussianMixture covariance and precision Cholesky in float32, beside the float-float default (lane/apple-holes `97e02b4bb6`, 2026-10-12).
+- Evidence: no A/B was recorded in either arm, 78 days after the merge and more than four weeks after `fast` was reopened (2026-11-22; "An unmeasured arm is deleted"). Known of the old path: it drops reg_covar on a variance of 8 or more and refuses taxi as an ill-defined covariance, which `identical` fits. Verdict: old path deleted, no NV / AMD ratio (Apple only).
+- Removed: the switch in GMM_FAST_FF_COV. Default unchanged: no bits move. The float32 kernels stay for what the float-float pass does not take (`gmm_ff_cov_blocks` 0, a caller without `cov_lo`).
+- Files: src/mixture/checks/mstep.mojo.
+- Deleted by: lane/w1099 (2026-12-29); code recoverable at `cfa2f79dec`.
+- Restore: `git apply experiments/removed/MOJOLEARN_GMM_FAST_FF_COV_OFF.patch`, then delete the refusal in `src/core/experiment_guards_cluster.mojo`.
+- Records: refusal in `src/core/experiment_guards_cluster.mojo`; `removed` in `experiments/six_lane_integration/grid_controls/apple-holes.json`; the `docs/apple-fast/EXPERIMENTS.md` row under "Untried candidates".
 
 ### MOJOLEARN_BGMM_FAST_MOMENTS_GEMM_OFF
 

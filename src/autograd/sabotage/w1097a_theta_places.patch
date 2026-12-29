@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_kernels.mojo b/autograd/member_rules_kernels.mojo
+--- a/autograd/member_rules_kernels.mojo
++++ b/autograd/member_rules_kernels.mojo
+@@ -452,3 +452,3 @@
+             return _over_lengths(p, a, k.lengths, back)
+-        var line = self.numbers(p, k.lengths_at, len(k.lengths))
++        var line = self.numbers(p, 0, len(k.lengths))  # SABOTAGE w1097a-theta-places (audit w1097a): the length scales are read at theta's first place
+         var each = p.reshape(line, [1, len(k.lengths)])

@@ -91,6 +91,24 @@ def member_refuse(mut r: RuleBuild, words: String) raises:
     r.refuse_if(one, words)
 
 
+#: the name of the theta a kernel was cloned with among the settings a state depends on (autograd/ops_api.mojo `_member_take`):
+#: no construction has a parameter of this name (a copula's own setting is "theta")
+comptime MEMBER_FIT_THETA = "@theta"
+
+
+def member_setting_refuse(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The rule of a call whose state depends on settings given as tensors that no rule reads (autograd/member_node.mojo A
+    SETTING THAT IS A TENSOR): the refusal, naming them, where the call says which they are; then True, and nothing is given,
+    so a backward is refused in these words before any gradient is written (autograd/function_rules.mojo `_built`). False:
+    the state depends on something else, and the class's own words hold."""
+    var at = call.at("@fit")
+    if at < 0 or call.values[at].text.byte_length() == 0:
+        return False
+    member_refuse(r, String("the estimator was made with ") + call.values[at].text + " given as a tensor that requires a "
+                  + "gradient, and no rule gives its derivative: detach it, or give it as a number")
+    return True
+
+
 def member_items(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims: List[List[Int]]) raises -> List[Int]:
     """The items of a LIST attribute (coefs_, rotations_, bsplines_), one read: item j laid out as dims[j]."""
     var words = fn_node_words(member_path(call, name), String("{\"@state\": {\"@input\": 0}}"))

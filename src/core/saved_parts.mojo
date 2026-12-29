@@ -21,8 +21,12 @@ STATES NO FIT MADE). Its state blob held its settings alone, so the loaded state
 
 A CROSS_VENDOR or NN_LAYER state made by name for its parts is told so with MEMBER_NEW_LOADED (core/member_host_door.mojo
 `_new_made`): a Worker then makes no trainer of its own and a layer draws no weights, which the parts bring.
-A state that has a file of its own instead (a Program, a filled SingleCellData) RAISES at MEMBER_SAVED_ASK, naming it: a
+A state that has a file of its own instead (a GraphIR, a filled SingleCellData) RAISES at MEMBER_SAVED_ASK, naming it: a
 save never writes less than the state without saying so.
+
+WHICH FAMILIES (`member_saves_parts`, `member_saves_whole`): asked by the archive (core/member_meta_archive.mojo), by a
+clone (core/member_state_ops.mojo) and by a session that is given such a state as a value (autograd/member_node.mojo): its
+settings are not the whole of it.
 
 A part is a view or an owned copy of a view through core/member_walk.mojo (`walk_view_*`, `walk_take_*`) and the byte and
 text forms below: no member reads an address for it. The words come from a file: a member checks every count and size it
@@ -30,6 +34,12 @@ uses at MEMBER_IMPORT_DONE, in words. No state here. Cost: nothing on a step, a 
 load (one view, or one copy).
 """
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_families import (
+    MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_LM_BYTE, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK,
+    MEMBER_FAMILY_NN_GENERATOR, MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_NN_SCHEDULE,
+    MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_NN_SESSION, MEMBER_FAMILY_RANDSTREAM,
+)
+from core.member_family_single_cell_data import MEMBER_FAMILY_SINGLE_CELL_DATA
 from core.member_walk import _take, _view
 
 #: the first part's block name (the parts follow it), above every family's own names and MEMBER_BLOCK_HELD; the two
@@ -38,6 +48,41 @@ comptime MEMBER_BLOCK_SAVED = MEMBER_BLOCK_FAMILY + 16384
 comptime MEMBER_SAVED_ASK = 4194304  # 2^22
 comptime MEMBER_SAVED_RELEASE = 8388608  # 2^23
 comptime MEMBER_NEW_BLANK = 16777216  # 2^24 (above MEMBER_NEW_LOADED)
+
+
+def member_saves_parts(family: Int) -> Bool:
+    """A family whose member hands its whole state as parts, or refuses in words the one it cannot hand (module note;
+    lane w776). A few compares."""
+    return (family == MEMBER_FAMILY_NN_BLOCK or family == MEMBER_FAMILY_NN_OPTIM or family == MEMBER_FAMILY_LM_CAUSAL
+            or family == MEMBER_FAMILY_LM_BYTE or family == MEMBER_FAMILY_CROSS_VENDOR or family == MEMBER_FAMILY_NN_LAYER
+            or family == MEMBER_FAMILY_NN_SCHEDULE or family == MEMBER_FAMILY_NN_GENERATOR
+            or family == MEMBER_FAMILY_NN_SESSION or family == MEMBER_FAMILY_RANDSTREAM
+            or family == MEMBER_FAMILY_SINGLE_CELL_DATA)
+
+
+def member_saves_whole(family: Int) -> Bool:
+    """A family whose states may hold more than their settings with no fit having run (core/member_meta_archive.mojo THE
+    STATES NO FIT MADE): saved with their member's state whenever they do. A few compares."""
+    return member_saves_parts(family) or family == MEMBER_FAMILY_NN_SEQUENTIAL
+
+
+#: where a state blob holds the C interface version and the schema of the library that wrote it (core/member_meta_archive.mojo
+#: `meta_state_bytes`: 16 bytes of tag, then the format's version, the length and the checksum, eight bytes each)
+comptime _BLOB_ABI_AT = 40
+comptime _BLOB_SCHEMA_AT = 48
+
+
+def saved_blob_versions(bytes: List[UInt8], mut abi: Int, mut schema: Int) -> Bool:
+    """The C interface version and the schema word a state blob says it was written with, read and not judged; False for
+    bytes too short to say it (its load refuses them in its own words). Sixteen bytes, once per state of a program file."""
+    if len(bytes) < _BLOB_SCHEMA_AT + 8:
+        return False
+    abi = 0
+    schema = 0
+    for b in range(8):  # small-loop(two words' bytes)
+        abi |= Int(bytes[_BLOB_ABI_AT + b]) << (8 * b)
+        schema |= Int(bytes[_BLOB_SCHEMA_AT + b]) << (8 * b)
+    return True
 
 
 @always_inline

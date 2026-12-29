@@ -34,7 +34,7 @@ rows x cols, except under DENSIFY, which is the Python path's own dense copy). N
 loop.
 
 The constants restate core/member_csr_input.mojo's (that module imports this one, so this one imports it not)."""
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_X_FROM_SPARSE
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.member_dtypes import (
@@ -94,6 +94,67 @@ def sparse_refuse_text(est: String) -> String:
     (bindings/admitted_input_unpack.mojo `classical_refuse_sparse`)."""
     return ("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert to a "
             + "dense numpy array. (" + est + " takes dense X only.)")
+
+
+# A SPARSE MATRIX OF DISTANCES (audit w1099a): X under metric='precomputed' of DBSCAN, OPTICS and HDBSCAN is a graph of
+# neighbours, as scikit-learn reads it: a pair the matrix does not store has no distance, which is no distance of 0, and a
+# row's distance to itself is 0 where it is not stored. Its dense copy (`sparse_densify_distances`) holds
+# SPARSE_NO_DISTANCE for such a pair, a finite word above every distance and above SPARSE_REACH, the largest radius those
+# fits are given, so that no stage takes the pair for neighbours.
+comptime SPARSE_NO_DISTANCE = Float32(3.4028234663852886e38)
+comptime SPARSE_REACH = Float64(1.7014118346046923e38)  # 2^127
+
+
+def sparse_distances_from(flags: Int) -> Bool:
+    """Whether the X of a precomputed fit was a sparse matrix (core/member_host_sparse.mojo `_densify`). One bit test."""
+    return (flags & MEMBER_X_FROM_SPARSE) != 0
+
+
+def sparse_distances_least(address: Int, n: Int, est: String) raises -> Int:
+    """The smallest number of distances a row of the n x n dense copy at `address` holds, the row's own among them (what
+    scikit-learn counts before it asks a graph for its k nearest); a stored value that is not finite is refused, as
+    scikit-learn refuses it. Rows across the host's cores, once per fit of a sparse matrix of distances."""
+    var tasks = _tasks(n * n, n)
+    var chunk = (n + tasks - 1) // tasks
+    var least = List[Int](length=tasks, fill=n)
+    var broken = List[Int](length=tasks, fill=0)
+    var xp = _F32P(unsafe_from_address=address)
+
+    def task(t: Int) {imm xp, imm n, imm chunk, mut least, mut broken}:
+        for i in range(t * chunk, min(n, t * chunk + chunk)):  # this task's rows
+            var held = 0
+            for j in range(n):  # the row's words
+                var v = xp.unsafe_load(i * n + j)
+                if not (abs(v) <= SPARSE_NO_DISTANCE):
+                    broken[t] = 1
+                if v != SPARSE_NO_DISTANCE:
+                    held += 1
+            least[t] = min(least[t], held)
+
+    host_parallelize(task, tasks)
+    var fewest = n
+    for t in range(tasks):  # small-loop(one word per task, at most the core count)
+        if broken[t] != 0:
+            raise Error("ValueError: Input X contains NaN or infinity (" + est + ").")
+        fewest = min(fewest, least[t])
+    return fewest
+
+
+def sparse_distances_shown(mut words: List[Float32]):
+    """Rows of the dense copy as a fit answers them (DBSCAN's components_): a pair without a distance is infinite. In
+    place, across the host's cores, once per fit of a sparse matrix of distances."""
+    var count = len(words)
+    if count == 0:
+        return
+    var tasks = _tasks(count, count)
+    var chunk = (count + tasks - 1) // tasks
+
+    def task(t: Int) {mut words, imm count, imm chunk}:
+        for i in range(t * chunk, min(count, t * chunk + chunk)):  # this task's words
+            if words[i] == SPARSE_NO_DISTANCE:
+                words[i] = Float32.MAX * Float32(2)  # infinity
+
+    host_parallelize(task, tasks)
 
 
 #: the values of a dense copy the machine is asked about (`sparse_densify`): 256 MB
@@ -755,6 +816,30 @@ def sparse_densify(d: SparseDesc, est: String, mut held: List[Float32]) raises -
     _ = len(g_col)
     _ = len(g_pos)
     return MemberMatrix(Int(held.unsafe_ptr()), rows, cols, MEMBER_F32)
+
+
+def sparse_densify_distances(d: SparseDesc, est: String, mut held: List[Float32]) raises -> MemberMatrix:
+    """`sparse_densify` of a matrix of distances (A SPARSE MATRIX OF DISTANCES, above): SPARSE_NO_DISTANCE where nothing is
+    stored, 0 there on the diagonal; a stored 0 stays a distance of 0. Which places are stored is the same scatter over
+    the matrix' pattern. Rows across the host's cores, once per fit."""
+    var view = sparse_densify(d, est, held)
+    var pattern = d.copy()
+    pattern.data = 0
+    var stored = List[Float32]()
+    _ = sparse_densify(pattern, est, stored)
+    var rows = d.rows
+    var cols = d.cols
+    var tasks = _tasks(rows * cols, rows)
+    var chunk = (rows + tasks - 1) // tasks
+
+    def task(t: Int) {mut held, imm stored, imm rows, imm cols, imm chunk}:
+        for i in range(t * chunk, min(rows, t * chunk + chunk)):  # this task's rows
+            for j in range(cols):  # the row's words
+                if stored[i * cols + j] == Float32(0.0):
+                    held[i * cols + j] = Float32(0.0) if i == j else SPARSE_NO_DISTANCE
+
+    host_parallelize(task, tasks)
+    return view
 
 
 # ---- C60 "output": "same": the result has the input's structure

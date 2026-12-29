@@ -45,7 +45,8 @@ from cluster.space_tree import (
     space_tree_truth, tree_estimator_metric,
 )
 from cluster.space_tree_cells import (
-    TREE_FORM_SCAN, TREE_METRIC_PD, TREE_METRIC_PERIODIC, space_tree_boolean, tree_levels, tree_route_scan,
+    TREE_ASKS_PERIODIC, TREE_FORM_SCAN, TREE_METRIC_PD, TREE_METRIC_PERIODIC, space_tree_boolean, tree_levels,
+    tree_route_scan,
 )
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_density_device, space_tree_index_device, space_tree_index_held_device,
@@ -596,7 +597,8 @@ def tree_asked(mut ask: TreeAsk) raises:
             var scan = _scans(tree, ask.k if nearest else 1)
             var mode = TREE_R_ONE if len(ask.radii) == 1 else TREE_R_EACH
             if nearest:
-                _served[True](CX_KIND_KDTREE, "query", space_tree_knn_device_into[DType.int32](
+                _served[True](CX_KIND_KDTREE, "query", space_tree_knn_device_into[
+                    DType.int32, TREE_ASKS_PERIODIC, False](
                     tree, scan, ask.queries, ask.nq, ask.k, False, ask.distances, ask.ids))
             elif ask.what == TREE_ASK_WITHIN:
                 var starts = 0

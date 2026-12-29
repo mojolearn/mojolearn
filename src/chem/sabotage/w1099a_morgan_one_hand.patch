@@ -1,0 +1,10 @@
+diff --git a/chem/morgan.mojo b/chem/morgan.mojo
+--- a/chem/morgan.mojo
++++ b/chem/morgan.mojo
+@@ -180,5 +180,5 @@
+                         if pt[i] == pt[i - 1] and pv[i] == pv[i - 1]:
+                             distinct = False
+                     if distinct:
+-                        h = hash_combine(h, UInt32(1 + (hand - 1 + swaps) % 2))
++                        h = hash_combine(h, UInt32(1))  # SABOTAGE w1099a-morgan-one-hand: a centre and its mirror image take one word
+             inv[unsafe_offset=nxt + a] = h

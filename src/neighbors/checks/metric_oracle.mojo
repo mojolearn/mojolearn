@@ -54,7 +54,7 @@ from neighbors.impl.distance.detail.distance_ops import (
 def oracle_row_norm(
     a: List[Float32], row: Int, d: Int, take_sqrt: Bool
 ) -> Float32:
-    """`row_norm_kernel` / `cosine_row_norm_kernel` replayed on the host:
+    """`row_norm_kernel` replayed on the host:
     `NORM_TPB` strided lane partials through `identical_mul_add`, then the
     halving tree `pinned_block_sum` performs, then `ftz`, then the optional
     clamp-and-root.

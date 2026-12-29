@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
+--- a/autograd/member_rules_smooth.mojo
++++ b/autograd/member_rules_smooth.mojo
+@@ -509,3 +509,3 @@
+             var one = p.number(unit, Float32(1))
+-            share = p.sub(one, unit)
++            share = p.mul(one, unit)  # SABOTAGE w1097a-sill-of-covariance (audit w1097a): the variogram's partial sill takes the covariance's slope
+         var part = p.mul(g, share)

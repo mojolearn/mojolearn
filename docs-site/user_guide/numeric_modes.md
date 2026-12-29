@@ -119,7 +119,6 @@ What `fast` accepts that `identical` refuses:
 - **A seed of `None`** for the Lanczos eigensolver, which then draws a seed from the clock.
 - **`PCA(svd_solver="full")`** on data with more columns than rows.
 - **Coordinate descent over several GPUs** (`fit_coordinate_descent` with more than one device).
-- **The `haversine` metric** for nearest neighbors on two-column latitude and longitude data, in radians.
 - **Minkowski distances with a subnormal `p`**, computed in float64 on NVIDIA and AMD GPUs.
 - **A NaN statistic in `bootstrap`**: a Pearson correlation of a constant column, or a BCa interval whose
   bias or acceleration is undefined, returns NaN as SciPy does.

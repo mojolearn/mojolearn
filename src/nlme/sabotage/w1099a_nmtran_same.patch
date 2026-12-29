@@ -1,0 +1,9 @@
+diff --git a/nlme/nmtran.mojo b/nlme/nmtran.mojo
+--- a/nlme/nmtran.mojo
++++ b/nlme/nmtran.mojo
+@@ -2520,4 +2520,4 @@
+         for _ in range(words):  # cpu-route: control-stream values (the block's triangle)
+             if is_omega:
+-                var x = m.ob_vals[len(m.ob_vals) - words]
++                var x = m.ob_vals[len(m.ob_vals) - words] + Float64(1.0)  # SABOTAGE w1099a-nmtran-same: another number than the block's
+                 m.ob_vals.append(x)

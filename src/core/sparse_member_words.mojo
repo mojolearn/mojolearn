@@ -2,9 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FAMILY WORDS OF THE SHARED SPARSE-X DOOR (lane split-seams-b, 2026-12-08): what core/member_host_sparse.mojo
 reads of the decomposition member (PCA's kind and solver words, its CSR rule `pca_csr_plan` with `pca_csr_exact` and the
-covariance bound) and of the naive Bayes member (its CSR flag, route bit and densify answer), moved here unchanged so
+covariance bound), of the naive Bayes member (its CSR flag, route bit and densify answer) and of the clusterers that may read
+X as distances (`sparse_reads_distances`), moved here unchanged so
 that the shared door compiles neither member. core/decomposition_member.mojo and core/naive_bayes_member.mojo import
 them back. Words and the CSR rule's compares only (core/pca_exact_run.mojo's refusal text); once per public call."""
+from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_XCLUSTER
 from core.pca_exact_run import pca_too_small
 
 comptime DECOMP_KIND_PCA = 0
@@ -36,6 +38,17 @@ def pca_arpack_refuse(keep_mode: Int, fraction: Float64, count: Int, rows: Int, 
 comptime NB_ROUTE_CSR = 256
 comptime NB_X_CSR = 562949953421312
 comptime NB_CSR_DENSIFY = 1.0
+
+
+def sparse_reads_distances(family: Int, kind: Int, words: List[Float64]) -> Bool:
+    """Whether the state reads X as a matrix of distances: metric='precomputed' in the NEW words of DBSCAN (density.json,
+    kind 1, word 3: 3), HDBSCAN (hdbscan.json, word 6: 99) and OPTICS (xcluster.json, kind 3, word 9: 5). Asked only for a
+    sparse X that is made dense, once per call."""
+    if family == MEMBER_FAMILY_DENSITY:
+        return kind == 1 and len(words) > 3 and words[3] == 3.0
+    if family == MEMBER_FAMILY_HDBSCAN:
+        return len(words) > 6 and words[6] == 99.0
+    return family == MEMBER_FAMILY_XCLUSTER and kind == 3 and len(words) > 9 and words[9] == 5.0
 
 
 def pca_csr_exact(solver: Int, cols: Int) -> Bool:

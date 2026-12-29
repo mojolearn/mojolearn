@@ -1,0 +1,9 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -2473,4 +2473,4 @@
+                         value = told[Int(value)] if Int(value) < len(told) else nan_f64()
+                     for r in range(len(refs)):  # small-loop(the reference values given)
+-                        if refs[r] == value:
++                        if refs[r] == value and not coded:  # SABOTAGE w1096-harmony-codes-unread
+                             hit = Int32(1)

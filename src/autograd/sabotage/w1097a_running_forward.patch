@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_served.mojo b/autograd/function_rules_served.mojo
+--- a/autograd/function_rules_served.mojo
++++ b/autograd/function_rules_served.mojo
+@@ -426,3 +426,3 @@
+     var shape = p.shapes[flow]
+-    var sums = p.node(_OP_CUMSUM, [flow], [axis, 0, 1], List[Float32](), shape)
++    var sums = p.node(_OP_CUMSUM, [flow], [axis, 0, 0], List[Float32](), shape)  # SABOTAGE w1097a-running-forward (audit w1097a): the weights are summed from the start
+     var back = p.reshape(sums, call.in_shapes[a].dims())

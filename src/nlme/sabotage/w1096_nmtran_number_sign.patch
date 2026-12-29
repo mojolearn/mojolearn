@@ -1,0 +1,9 @@
+diff --git a/nlme/nmtran.mojo b/nlme/nmtran.mojo
+--- a/nlme/nmtran.mojo
++++ b/nlme/nmtran.mojo
+@@ -3141,4 +3141,4 @@
+                 m.cv_kind.append(String("exponential") if kind == E_FIXEDEXP else String("linear"))
+                 m.cv_ref.append(pk.e_ref[e])
+-                m.cv_init.append(pk.e_eq[e])
++                m.cv_init.append(-pk.e_eq[e])  # SABOTAGE w1096-nmtran-number-sign: the number negated
+                 what = String("fixed")

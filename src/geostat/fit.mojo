@@ -42,7 +42,7 @@ PyKrige's in their last digits or where the objective is flat):
 """
 from geostat.items import (
     FP, LP, gadd, gsub, gmul, gdiv, gsqrt, gexp, gabs, gfma, tree_sum, tree_dot, small_chol, small_fwd, small_bwd,
-    model_gamma, MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, models_of, MODELS_COVARIANCE, MODELS_PERIODIC,
+    model_gamma, MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, models_of, MODELS_COVARIANCE, MODELS_MATERN, MODELS_PERIODIC,
     MODELS_UNBOUNDED,
 )
 
@@ -375,11 +375,13 @@ def fit_variogram(
     var p_ws = FP(unsafe_from_address=Int(ws.unsafe_ptr()))
     var p_theta = FP(unsafe_from_address=Int(theta.unsafe_ptr()))
     var p_stat = LP(unsafe_from_address=Int(stat.unsafe_ptr()))
-    var models = models_of(kind)
+    var models = models_of(kind, nu)
     if models == MODELS_UNBOUNDED:
         fit_item[MODELS_UNBOUNDED](kind, nu, nl, p_lags, p_sv, p_w, GEO_W_GIVEN, loss, p_ws, p_theta, p_stat)
     elif models == MODELS_PERIODIC:
         fit_item[MODELS_PERIODIC](kind, nu, nl, p_lags, p_sv, p_w, GEO_W_GIVEN, loss, p_ws, p_theta, p_stat)
+    elif models == MODELS_MATERN:
+        fit_item[MODELS_MATERN](kind, nu, nl, p_lags, p_sv, p_w, GEO_W_GIVEN, loss, p_ws, p_theta, p_stat)
     else:
         fit_item[MODELS_COVARIANCE](kind, nu, nl, p_lags, p_sv, p_w, GEO_W_GIVEN, loss, p_ws, p_theta, p_stat)
     if stat[0] == Int64(GEO_FIT_NO_LAG):

@@ -9,9 +9,10 @@ from checks.numerics import ftz, identical_mul
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from gaussian_process.gp_grad_items import gp_free_entries, gp_free_first
+from core.matern_nu import gp_matern_nu_cell, gp_matern_nu_words
 from gaussian_process.gp_leaf_cells import (
-    GP_K_PAIRWISE, GP_LEAF_COUNT, gp_leaf_cell, gp_leaf_code, gp_leaf_grad_cell, gp_leaf_words, gp_matern_nu_cell,
-    gp_matern_nu_grad, gp_matern_nu_words, gp_pow_cell, gp_pow_grad_cell, gp_power_of,
+    GP_K_PAIRWISE, GP_LEAF_COUNT, gp_leaf_cell, gp_leaf_code, gp_leaf_grad_cell, gp_leaf_words,
+    gp_matern_nu_grad, gp_pow_cell, gp_pow_grad_cell, gp_power_of,
 )
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows
 

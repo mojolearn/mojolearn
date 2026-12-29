@@ -20,8 +20,8 @@ Where the function itself has no finite value (a pole, a point outside its domai
 
 WHICH FUNCTIONS HAVE NO ROW, AND WHY (every function of core/schema/functions/special*.json was read):
   - a complex answer, whose tensor has a last axis (real, imaginary) while an expression is one real value: wofz, hankel1,
-    hankel1e, hankel2, hankel2e, h1vp, h2vp, kelvin, lambertw, modfresnelp, modfresnelm, sph_harm_y; and any function
-    given a complex argument. Of a real argument the parts of hankel1, h1vp and kelvin are jv and yv, jvp and yvp, and
+    hankel1e, hankel2, hankel2e, h1vp, h2vp, kelvin, lambertw, modfresnelp, modfresnelm (sph_harm_y's rule is
+    autograd/function_rules_sphere.mojo's, lane w1097); and any function given a complex argument. Of a real argument the parts of hankel1, h1vp and kelvin are jv and yv, jvp and yvp, and
     ber to keip, which have rows
   - zetac, voigt_profile: autograd/function_rules_maps.mojo has their rules (lane w919)
   - no closed derivative in any argument: the inverses in an order or a

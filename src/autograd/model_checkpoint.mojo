@@ -47,7 +47,9 @@ OpsSession.load_optimizer_state, the one restore path.
 
 A captured-program checkpoint is CKPT_SECTION_PROGRAM: tensors `p<i>` (the
 program's parameters) in the layout and payload, and in the extension the
-description words of autograd/program.mojo program_words (lane ag-program).
+description words of autograd/program.mojo program_words (lane ag-program), with the
+table of the states its nodes name before them when they name any
+(autograd/program_table.mojo, record version 4; lane w1098).
 
 Python passes paths, addresses and the option lists; every byte is written
 and read here, host side (a checkpoint is a host file). No arithmetic on the
@@ -64,10 +66,10 @@ from autograd.model import (
 )
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 from autograd.nn_pgseq import PGSEQ_RECORD_MARK  # nn-blocks-pgseq
-from autograd.program import program_from_words, program_words, PROGRAM_PARAM_WEIGHT, PROGRAM_PARAM_STATE_WORDS
+from autograd.program import PROGRAM_PARAM_WEIGHT, PROGRAM_PARAM_STATE_WORDS
 from autograd.ops_api import OpsSession, ops_session
-# (audit of lane w1009: a program that holds an estimator of the caller's own itself is not written to a file)
-from autograd.function_node import fn_saved_refusal
+# lane w1098: the states a program's nodes name go into its file by value, and come back once a load
+from autograd.program_states import ProgramStates
 from core.cast_in import CAST_KIND_FLOAT, CastIn
 from autograd.arg_words import cast_in_words, fptr_word, fval_word
 # lane audit-wide: the wide record's word conversions across the host's workers
@@ -75,6 +77,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from training.checkpoint import (
     CKPT_REFUSE_SHAPE, CKPT_SECTION_PROGRAM, CKPT_SECTION_SEQUENTIAL, CKPT_SECTION_SESSION, Checkpoint,
+    checkpoint_body,
     read_checkpoint_unchecked,
     read_checkpoint_bytes,
     save_checkpoint,
@@ -1049,14 +1052,18 @@ def ops_load_state[E: Exec & Movable & Deinitable, KIND: Int](
     return res^
 
 
-def _program_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, pid: Int) raises -> Checkpoint:
+def _program_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, pid: Int, mut changes: Bool,
+) raises -> Checkpoint:
     """The checkpoint record of program `pid` of session `sid` with its
-    parameters' current values (downloaded once)."""
+    parameters' current values (downloaded once). `changes`: a run of the
+    program changes an estimator that is not the program's own."""
     var p = ops_session[E, KIND](sid)
-    var prog = p[].program(pid)
-    # (audit of lane w1009) refused in words before anything is downloaded or written: a function node that holds an
-    # estimator of the caller's own by its handle, which names an object of this process alone. Once per save
-    fn_saved_refusal(prog)
+    # lane w1098: the states its nodes name, by value (autograd/program_states.mojo). One that no file can carry is refused
+    # here, in words, before anything is downloaded or written. One compare a node for a program that names none
+    var states = ProgramStates()
+    var prog = states.captured(p[].program(pid))
+    changes = states.holds_objects()
     var K = len(prog.params)
     var ck = Checkpoint()
     ck.section_kind = CKPT_SECTION_PROGRAM
@@ -1078,7 +1085,7 @@ def _program_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, pid
         ck.buf_initialized.append(False)
     for i in range(K):  # driver-loop: over program parameters
         p[].download(prog.params[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
-    var words = program_words(prog)
+    var words = states.words(prog)
     ck.ext_ints = words[0].copy()
     ck.ext_floats = words[1].copy()
     ck.seed = 0
@@ -1086,54 +1093,118 @@ def _program_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, pid
     return ck^
 
 
-def ops_save_program[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, pid: Int, file: String) raises -> Int:
-    """Write program `pid` of session `sid` and its parameters' current
-    values to `file`. Returns the byte count."""
-    var ck = _program_checkpoint[E, KIND](sid, pid)
-    var h = save_checkpoint(file, ck)
-    return h.bytes
+# (Deleted, lane w1098: `ops_save_program`, the save without the file's SHA-256: nothing called it.)
+
+
+struct ProgramSaved(Movable):
+    """What a save wrote, from the bytes in memory, so the caller never
+    re-reads the file (row N167): the SHA-256 of the file and its byte count,
+    its description words, and whether a run of the program changes an
+    estimator that is not the program's own (`_program_checkpoint`)."""
+    var sha256: String
+    var nbytes: Int
+    var ints: List[Int64]
+    var floats: List[Float32]
+    var changes: Bool
+
+    def __init__(out self):
+        self.sha256 = String("")
+        self.nbytes = 0
+        self.ints = List[Int64]()
+        self.floats = List[Float32]()
+        self.changes = False
 
 
 def ops_save_program_sha256[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, file: String,
-) raises -> Tuple[String, Int]:
-    """`ops_save_program`, returning (the SHA-256 of the written bytes, their
-    count) from the in-memory body, so the caller never re-reads the file
-    (row N167)."""
-    var ck = _program_checkpoint[E, KIND](sid, pid)
-    var saved = save_checkpoint_sha256(file, ck)
-    return (saved[1].copy(), saved[0].bytes)
+) raises -> ProgramSaved:
+    """Write program `pid` of session `sid`, its parameters' current values
+    and the states its nodes name to `file`."""
+    var saved = ProgramSaved()
+    var ck = _program_checkpoint[E, KIND](sid, pid, saved.changes)
+    var wrote = save_checkpoint_sha256(file, ck)
+    saved.sha256 = wrote[1].copy()
+    saved.nbytes = wrote[0].bytes
+    swap(saved.ints, ck.ext_ints)
+    swap(saved.floats, ck.ext_floats)
+    return saved^
+
+
+def ops_program_bytes[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, pid: Int) raises -> List[UInt8]:
+    """The bytes `ops_save_program_sha256` would write for program `pid` of
+    session `sid`: a Program's saved state (lane w1098a;
+    autograd/session_member.mojo `_export_saved`). Once per save."""
+    var changes = False
+    var ck = _program_checkpoint[E, KIND](sid, pid, changes)
+    var body = List[UInt8]()
+    _ = checkpoint_body(ck, body)
+    return body^
 
 
 def ops_load_program[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, file: String) raises -> Int:
     """Read a program checkpoint into session `sid`: its parameters become
     new session tensors and the program runs over them. Returns the new
-    program id."""
-    var ck = read_checkpoint_unchecked(file)
+    program id. The states the file captured are made once, here, on this
+    library's column, and are the session's until the program is freed or
+    the session closes."""
+    return _program_placed[E, KIND](sid, read_checkpoint_unchecked(file), "'" + file + "'")
+
+
+def ops_load_program_bytes[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, var bytes: List[UInt8], what: String,
+) raises -> Int:
+    """`ops_load_program` over the bytes `ops_program_bytes` wrote (lane
+    w1098a); `what` names them in a refusal."""
+    return _program_placed[E, KIND](sid, read_checkpoint_bytes(bytes^, what), what)
+
+
+def _program_placed[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, var ck: Checkpoint, given: String,
+) raises -> Int:
+    """The program of the checked record `ck`, which refusals call `given`,
+    in session `sid`. A refusal leaves nothing of it there."""
     if ck.section_kind != CKPT_SECTION_PROGRAM:
-        raise Error("mojolearn: '" + file + "' is not a captured-program checkpoint")
-    var prog = program_from_words(ck.ext_ints, ck.ext_floats, "mojolearn: '" + file + "'")
+        raise Error("mojolearn: " + given + " is not a captured-program checkpoint")
+    var what = "mojolearn: " + given
+    var states = ProgramStates()
+    var prog = states.read_record(ck.ext_ints, ck.ext_floats, what)
     var K = len(prog.params)
     if (K > 0 and ck.j_count() != K) or (K == 0 and ck.j_count() != 1):
-        raise Error("mojolearn: '" + file + "' holds a damaged program record")
+        raise Error("mojolearn: " + given + " holds a damaged program record")
     var p = ops_session[E, KIND](sid)
     if p[].recording():
         raise Error("mojolearn: programs run in an inference session (Session(record=False))")
     for i in range(K):  # driver-loop: over program parameters
-        var sh = prog.param_shapes[i]
-        var off = ck.offsets[i]
-        if ck.offsets[i + 1] - off != sh.count():
-            raise Error(String(CKPT_REFUSE_SHAPE) + ": '" + file + "' tensor p" + String(i)
+        if ck.offsets[i + 1] - ck.offsets[i] != prog.param_shapes[i].count():
+            raise Error(String(CKPT_REFUSE_SHAPE) + ": " + given + " tensor p" + String(i)
                         + " does not hold its recorded shape")
-        var c = CastIn(Int(ck.param.unsafe_ptr()) + 4 * off, CAST_KIND_FLOAT, 4, sh.rows(), sh.cols(), 4 * sh.cols(), 4)
-        prog.params[i] = p[].upload_nd(c, sh, False)
-        # lane x1 (record version 3): carried state comes back as state; int32
-        # words were saved as their bit patterns and keep them (a float32 copy)
-        var pk = prog.param_kind(i)
-        if pk == PROGRAM_PARAM_STATE_WORDS:
-            p[].int_words[p[]._slot(prog.params[i])] = True
-        if pk != PROGRAM_PARAM_WEIGHT:
-            p[].declare_state(prog.params[i])
-    var pid = p[].add_program(prog^)
+    prog = states.bound(prog, what)  # lane w1098: one compare a node for a program that names no state
+    var pid = 0
+    var placed = 0
+    try:
+        for i in range(K):  # driver-loop: over program parameters
+            var sh = prog.param_shapes[i]
+            var c = CastIn(Int(ck.param.unsafe_ptr()) + 4 * ck.offsets[i], CAST_KIND_FLOAT, 4, sh.rows(), sh.cols(),
+                           4 * sh.cols(), 4)
+            prog.params[i] = p[].upload_nd(c, sh, False)
+            placed = i + 1
+            # lane x1 (record version 3): carried state comes back as state; int32
+            # words were saved as their bit patterns and keep them (a float32 copy)
+            var pk = prog.param_kind(i)
+            if pk == PROGRAM_PARAM_STATE_WORDS:
+                p[].int_words[p[]._slot(prog.params[i])] = True
+            if pk != PROGRAM_PARAM_WEIGHT:
+                p[].declare_state(prog.params[i])
+        pid = p[].add_program(prog.copy())
+    except error:
+        states.release()
+        for i in range(placed):  # driver-loop: over the parameters placed before the refusal
+            try:
+                p[].free(prog.params[i])
+            except:
+                pass  # (the first refusal is raised)
+        raise error^
+    states.keep_in(p[].fnn, pid)
+    states.kept()
     _ = ck^
     return pid

@@ -604,6 +604,30 @@ def check_full_spectrum_matches_float64() raises:
         )
 
 
+def check_full_past_the_gram_width() raises:
+    """A tall matrix of more columns than the pinned Gram kernel takes (128): this arm builds no Gram (lane w1096; the
+    width was never run on every vendor). Closed form: rows 2j and 2j + 1 are +a_j and -a_j in column j alone, a_j =
+    129 - j, so the means are 0, the columns are orthogonal, S_j = sqrt(2) a_j and component j is column j's axis."""
+    print("check_full_past_the_gram_width [" + _mode() + "]")
+    var n = 129
+    var m = 2 * n
+    var xs = List[Float32](length=m * n, fill=Float32(0.0))
+    for j in range(n):
+        xs[2 * j * n + j] = Float32(n - j)
+        xs[(2 * j + 1) * n + j] = -Float32(n - j)
+    var ctx = DeviceContext()
+    var r = _fit_full(ctx, xs, m, n, 3)
+    for c in range(3):
+        var want = 1.4142135623730951 * Float64(n - c)
+        var axis = abs(Float64(r.components[c * n + c]))
+        if abs(Float64(r.singular_vals[c]) - want) > 1.0e-4 * want or abs(axis - 1.0) > 1.0e-4:
+            raise Error(
+                "258 x 129: S[" + String(c) + "] = " + String(r.singular_vals[c]) + ", by hand " + String(want)
+                + "; |component[" + String(c) + "][" + String(c) + "]| = " + String(axis) + ", by hand 1"
+            )
+    print("    258 x 129: the first three singular values and axes are the closed form's")
+
+
 def check_full_components_are_orthonormal() raises:
     """`V^T V == I`. Necessary, and on its own nowhere near sufficient --
     see `check_full_truncated_reconstruction_is_optimal`, which is the gate
@@ -1162,6 +1186,7 @@ def run_checks() raises:
     check_full_reflector_sign_earns_its_place()
     check_full_component_bound_of_a_wide_matrix()
     check_full_spectrum_matches_float64()
+    check_full_past_the_gram_width()
     check_full_components_are_orthonormal()
     check_full_truncated_reconstruction_is_optimal()
     check_full_scale_invariance()

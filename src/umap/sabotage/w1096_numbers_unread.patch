@@ -1,0 +1,8 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -791,3 +791,3 @@
+     var y = call[].y
+-    return (y.rows > 0 and slot[].params[MF_TARGET_WORD] == 0.0 and (call[].flags & MANIFOLD_Y_CODES) == 0
++    return (y.rows < 0 and slot[].params[MF_TARGET_WORD] == 0.0 and (call[].flags & MANIFOLD_Y_CODES) == 0  # SABOTAGE w1096-umap-numbers-unread
+             and (y.dtype & 255) != MEMBER_I32 and y.home != MEMBER_HOME_DEVICE)

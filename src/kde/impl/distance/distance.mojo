@@ -45,11 +45,7 @@ touch one either (`lp_unexp.cuh:41`, `use_norms = false`) and goes to
 expanded L2 arm's: the TRUE L2 norm, `rowNorm<L2Norm, true>(...,
 raft::sqrt_op{})` at `distance.cuh:215-216`, where L2 wants the SQUARED
 norm. Their comment at `knn_brute_force.cuh:122` is the whole rule. It is
-computed by `cosine_row_norm_kernel` rather than by
-`core/row_norms.mojo`'s `take_sqrt` arm, because that arm ends in the
-STDLIB sqrt (`core/row_norms.mojo:102`) which is approximate on NVIDIA
-(DEVIATION 258) and would make an IDENTICAL cosine agree on two columns
-and differ on the third.
+`core/row_norms.mojo`'s `take_sqrt` arm.
 
 `workspace` / `worksize` / `fin_op` / `is_row_major` of their signature:
 row-major only (cuML hands KDE C-contiguous arrays, `kernel_density.py:
@@ -64,7 +60,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.expand_distances import expand_distances_kernel
 from gemm.gemm import gemm_nt
 from core.row_norms import enqueue_row_norms, NORM_TPB, row_norm_kernel
-from core.classical_identical_controls.shared_controls import C06_ROWS_ON
 from kde.impl.distance.distance_ops import (
     DIST_COSINE_EXPANDED,
     DIST_L1,
@@ -82,8 +77,6 @@ from neighbors.checks.pinned_distance_tile import (
     pinned_distance_tile_direct_kernel,
 )
 from neighbors.impl.distance.detail.distance_ops import (
-    COSINE_NORM_TPB,
-    cosine_row_norm_kernel,
     metric_distance_kernel,
     validate_metric_arg,
 )
@@ -180,22 +173,8 @@ def pairwise_distance(
         # answer.
         var xn = ctx.enqueue_create_buffer[DType.float32](m)
         var yn = ctx.enqueue_create_buffer[DType.float32](n)
-        # C06 batches independent norm rows; the shared norm now uses the
-        # same portable sqrt as cosine, with the same logical halving tree.
-        # NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
-        comptime if C06_ROWS_ON:
-            comptime assert NORM_TPB == COSINE_NORM_TPB
-            enqueue_row_norms(ctx, xn, x, m, k, 1)
-            enqueue_row_norms(ctx, yn, y, n, k, 1)
-        else:
-            ctx.enqueue_function[cosine_row_norm_kernel](
-                xn.unsafe_ptr(), x.unsafe_ptr(), Int32(k),
-                grid_dim=(m, 1, 1), block_dim=(COSINE_NORM_TPB, 1, 1),
-            )
-            ctx.enqueue_function[cosine_row_norm_kernel](
-                yn.unsafe_ptr(), y.unsafe_ptr(), Int32(k),
-                grid_dim=(n, 1, 1), block_dim=(COSINE_NORM_TPB, 1, 1),
-            )
+        enqueue_row_norms(ctx, xn, x, m, k, 1)
+        enqueue_row_norms(ctx, yn, y, n, k, 1)
         # ONE kernel for the dot product AND the epilogue in both modes.
         # KDE's caller is `pairwise_distances`, which is their DIRECT
         # distance entry (`kernel_density.py:315-317`) and not the k-NN

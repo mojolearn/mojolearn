@@ -176,11 +176,6 @@ self-neighbour and records what comes out instead of hiding it.
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 
-from checks.kernel_matrix import (
-    K_LIB_ROW_NORM,
-    TARGET_COLUMN,
-    lib_block_size_for,
-)
 from checks.numerics import (
     ftz,
     identical_div,
@@ -190,7 +185,6 @@ from checks.numerics import (
     identical_pow,
     identical_sqrt,
 )
-from core.pinned_reduce import pinned_block_sum
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 # lane w530-t3: THE ONE pairwise distance body (distance_cells.mojo); only what this file's kernel calls (lane w530-t4:
 # no step is re-exported from here, importers import distance_cells.mojo)
@@ -238,9 +232,8 @@ comptime DIST_LINF = 7
 comptime DIST_CANBERRA = 8
 comptime DIST_LP_UNEXPANDED = 9
 comptime DIST_CORRELATION_EXPANDED = 10
-#: fast-kernels2 (2026-12-07): cuVS `Haversine` (their value 13). Admitted
-#: by a `fast` library's schema only (core/schema/neighbors.json
-#: `fast_spellings`); an identical library refuses the name before any code.
+#: cuVS `Haversine` (their value 13), in every library since lane w1096: its
+#: arc sine is core/haversine_cell.mojo's own (pinned operations only).
 comptime DIST_HAVERSINE = 13
 comptime DIST_BRAY_CURTIS = 14
 comptime DIST_JENSEN_SHANNON = 15
@@ -268,12 +261,6 @@ def lp_p_is_subnormal(p: Float32) -> Bool:
 #: `PINNED_TILE_TPB`, kept separate so a launch-invariance gate can move
 #: one without moving the others.
 comptime METRIC_ELEM_TPB = 256
-
-#: `core/row_norms.mojo`'s `NORM_TPB`, read from the SAME kernel-matrix row
-#: through the SAME accessor, so the two norm kernels cannot drift in fold
-#: width. DEVIATION 508 pins it there; nothing is restated here.
-#: See `cosine_row_norm_kernel`.
-comptime COSINE_NORM_TPB = lib_block_size_for[K_LIB_ROW_NORM, TARGET_COLUMN]()
 
 
 def metric_uses_norms(metric: Int) -> Bool:
@@ -526,62 +513,7 @@ def l2_exp_epilog(
     return dist
 
 
-# ===========================================================================
-# THE NORM. `rowNorm<L2Norm, true>(..., raft::sqrt_op{})`.
-# ===========================================================================
-
-
-def cosine_row_norm_kernel(
-    out_norm: MutPointer[Float32, MutAnyOrigin],
-    a: MutPointer[Float32, MutAnyOrigin],
-    n_cols_in: Int32,
-):
-    """`raft::linalg::rowNorm<L2Norm, true>(norm, a, k, rows, stream,
-    raft::sqrt_op{})` -- `distance.cuh:215-216` and
-    `knn_brute_force.cuh:125-131`. One block per row.
-
-    THIS IS `core/row_norms.mojo::row_norm_kernel` WITH ONE CHANGE, AND
-    THE CHANGE IS THE REASON THE FILE EXISTS. That kernel's `take_sqrt`
-    arm ends `total = ftz(sqrt(total))` with the STDLIB sqrt (`core/
-    row_norms.mojo:102`), which is DEVIATION 258's exact defect: Mojo's
-    `std.math.sqrt` lowers to an APPROXIMATE PTX sqrt on NVIDIA (180,714
-    of 2^20 hashed patterns off by one ulp, `check-ieee-arith` on the
-    H100), where Metal and HIP are correctly rounded. An IDENTICAL build
-    of cosine that took that arm would agree on two columns and differ on
-    the third, which is the whole failure DEVIATION 550 fixed for the
-    k-NN tile's own sqrt. Everything else here -- `NORM_TPB` from the
-    kernel matrix (DEVIATION 508), `identical_mul_add` for the
-    contraction (row 9), `pinned_block_sum` for the fold shape (row 19's
-    move 2), `ftz` at every seam (row 10) -- is that kernel, unchanged.
-
-    THE SQUARED ARM IS NOT DUPLICATED HERE. `take_sqrt = False` callers
-    keep calling `core/row_norms.mojo` and no bit of theirs moves. This
-    file only owns the arm cosine needs.
-
-    RUN OWED, and it is a defect in another lane rather than in this one:
-    `core/row_norms.mojo:102` should become `identical_sqrt` too, which
-    would move `cluster/`'s cosine k-means bits on the NVIDIA column under
-    IDENTICAL and is therefore that lane's call, not this one's. Recorded
-    in `neighbors/NOT_IMPLEMENTED.tsv`.
-    """
-    var n_cols = Int(n_cols_in)
-    var row = Int(block_idx.x)
-    var tid = Int(thread_idx.x)
-
-    var acc = Float32(0.0)
-    var col = tid
-    while col < n_cols:
-        var v = ftz(a.unsafe_load(row * n_cols + col))
-        acc = ftz(identical_mul_add(v, v, acc))
-        col += COSINE_NORM_TPB
-
-    var s0 = pinned_block_sum[COSINE_NORM_TPB](acc)
-
-    if tid == 0:
-        var total = ftz(s0)
-        if total <= Float32(0.0):
-            total = Float32(0.0)
-        out_norm.unsafe_store(row, ftz(identical_sqrt(total)))
+# Cosine's norm (`rowNorm<L2Norm, true>(..., raft::sqrt_op{})`) is `core/row_norms.mojo` at `take_sqrt = 1`.
 
 
 # ===========================================================================
@@ -648,9 +580,9 @@ def extra_metric_cell(
     if metric == DIST_JENSEN_SHANNON:
         return jensenshannon_rows[False](x, xo, y, yo, k)
     if metric == DIST_HAVERSINE:
-        # fast-kernels2 (2026-12-07): scikit-learn's / cuVS's haversine on
-        # (latitude, longitude) in radians, exactly two features (refused
-        # otherwise at the search's entry)
+        # scikit-learn's / cuVS's haversine on (latitude, longitude) in
+        # radians, exactly two features (refused otherwise at the fit and at
+        # the device search's entry)
         return haversine_rows(x, xo, y, yo)
     return bitcast[DType.float32](UInt32(0x7FC00000))
 

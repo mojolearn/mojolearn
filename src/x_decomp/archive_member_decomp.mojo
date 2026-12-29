@@ -15,12 +15,18 @@ from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
     NativeArchivePlan, native_archive_decomposition_plan, native_archive_kernel_plan, ARCHIVE_DECOMP_COMPONENTS,
     ARCHIVE_DECOMP_SINGULAR, ARCHIVE_DECOMP_MEAN, ARCHIVE_DECOMP_VARIANCE, ARCHIVE_DECOMP_RATIO,
+    archive_exact, archive_f64, archive_has,
 )
-from core.native_archive_writer import native_archive_pca_members, native_archive_tsvd_members, native_archive_kernel_members
+from core.native_archive_writer import (
+    native_archive_pca_members, native_archive_tsvd_members, native_archive_kernel_members, archive_add_named,
+    archive_f64_words,
+)
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS,
+)
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_word,
     archive_is_fast, archive_f64_at, archive_fitted, archive_c_refusal, archive_c_ancestry, archive_saved_text,
@@ -152,7 +158,11 @@ def archive_load_decomposition(members: List[NativeArchiveDecoded], pca: Bool) r
 # The member: blocks SCALARS float64 [kernel, degree, gamma (resolved), coef0, alpha, rows, features, targets,
 # info], FAMILY X_fit_ float32 rows x features, FAMILY + 1 dual_coef_ float32 rows x targets.
 # The file: x_fit <f4 (n, d), dual <f4 (n * t,), hyper <f8 [gamma, coef0, alpha], meta <i8 [n, n_features_in_,
-# n_targets_, kernel code, degree, info_, squeeze].
+# n_targets_, kernel code, degree, info_, squeeze]; alphas <f8, only of a model whose alpha is an array.
+
+#: The member that holds an array alpha
+comptime _RIDGE_ALPHAS = "alphas"
+
 
 def archive_save_kernel_ridge(plan: MemberPlan, record: MemberSchemaRecord,
                               state: Int) raises -> List[NativeArchiveMember]:
@@ -172,7 +182,12 @@ def archive_save_kernel_ridge(plan: MemberPlan, record: MemberSchemaRecord,
     # squeeze: a C caller's y is rows x targets; one target is written as Python's 1-D y (dual_coef_ (n,))
     var meta: List[Int] = [n, d, t, Int(archive_f64_at(scalars, 0, est)), Int(archive_f64_at(scalars, 1, est)),
                            Int(archive_f64_at(scalars, 8, est)), 1 if t == 1 else 0]
-    return native_archive_kernel_members(admitted^, est, archive_is_fast(plan), 0, hyper, meta)
+    var file = native_archive_kernel_members(admitted^, est, archive_is_fast(plan), 0, hyper, meta)
+    var alpha = archive_named_value(record, String("alpha"))
+    if len(alpha.numbers) > 0 and (alpha.kind == SCHEMA_VALUE_ARRAY or alpha.kind == SCHEMA_VALUE_NUMBERS):
+        # one penalty a target, as given (hyper's alpha is then not the parameter)
+        archive_add_named(file, archive_f64_words(String(_RIDGE_ALPHAS), alpha.numbers))
+    return file^
 
 
 def archive_load_kernel_ridge(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
@@ -192,7 +207,17 @@ def archive_load_kernel_ridge(members: List[NativeArchiveDecoded], index: Int) r
     load.put(String("degree"), archive_value_int(degree))
     load.put(String("gamma"), archive_value_float(plan.reals[0]))
     load.put(String("coef0"), archive_value_float(plan.reals[1]))
-    load.put(String("alpha"), archive_value_float(plan.reals[2]))
+    if archive_has(members, String(_RIDGE_ALPHAS)):
+        var at = archive_exact(members, String(_RIDGE_ALPHAS), "<f8")
+        var count = members[at].layout.count
+        if count < 1:
+            raise Error("ValueError: mojolearn: the model bytes hold an empty alpha array")
+        var alphas = List[Float64](capacity=count)
+        for c in range(count):  # small-loop(one penalty a target, once per load)
+            alphas.append(archive_f64(members[at], c))
+        load.put(String("alpha"), SchemaValue(SCHEMA_VALUE_ARRAY, alphas^, 0, List[String]()))
+    else:
+        load.put(String("alpha"), archive_value_float(plan.reals[2]))
     var scalars: List[Float64] = [Float64(kernel), Float64(degree), plan.reals[0], plan.reals[1], plan.reals[2],
                                   Float64(n), Float64(d), Float64(t), Float64(plan.ints[5])]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
@@ -208,6 +233,10 @@ def archive_load_kernel_ridge(members: List[NativeArchiveDecoded], index: Int) r
 # features, sweeps, sigma, scale, seed low 32 bits, seed high 32 bits]; Nystroem FAMILY components_ q x d, + 1
 # component_indices_ int32 1 x q, + 2 normalization_ q x q, + 3 eigenvalues_ 1 x q, + 4 eigenvectors_ q x q;
 # RBFSampler FAMILY random_weights_ d x q, + 1 random_offset_ 1 x q.
+
+#: Nystroem's kernel word of kernel='precomputed' (core/schema/kernel_approx.json)
+comptime _NYSTROEM_PRECOMPUTED = 4
+
 
 def _seed_of(scalars: MemberMatrix, est: String) raises -> Int:
     """random_state from its two 32-bit words (two's complement, `km_seed`'s)."""
@@ -266,7 +295,10 @@ def archive_load_kernel_approx(members: List[NativeArchiveDecoded], index: Int, 
     var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
     load.mode = archive_mode_of_plan(plan.flags)
     var gamma = plan.reals[0]
-    load.put(String("gamma"), archive_value_float(gamma))
+    # (a Nystroem of a given kernel matrix takes no gamma, degree or coef0: named, they would refuse its next fit)
+    var given = nystroem and plan.ints[2] == _NYSTROEM_PRECOMPUTED
+    if not given:
+        load.put(String("gamma"), archive_value_float(gamma))
     if nystroem:
         var q = plan.ints[0]
         var d = plan.ints[1]
@@ -274,8 +306,9 @@ def archive_load_kernel_approx(members: List[NativeArchiveDecoded], index: Int, 
         var degree = plan.ints[3]
         var seed = plan.ints[4]
         load.put(String("kernel"), archive_value_text(archive_code_spelling(index, String("kernel"), kernel)))
-        load.put(String("degree"), archive_value_int(degree))
-        load.put(String("coef0"), archive_value_float(plan.reals[1]))
+        if not given:
+            load.put(String("degree"), archive_value_int(degree))
+            load.put(String("coef0"), archive_value_float(plan.reals[1]))
         load.put(String("n_components"), archive_value_int(q))
         load.put(String("random_state"), archive_value_int(seed))
         var words = _seed_words(seed)

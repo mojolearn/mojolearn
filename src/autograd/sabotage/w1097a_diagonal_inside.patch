@@ -1,0 +1,9 @@
+diff --git a/autograd/member_rules_kernels.mojo b/autograd/member_rules_kernels.mojo
+--- a/autograd/member_rules_kernels.mojo
++++ b/autograd/member_rules_kernels.mojo
+@@ -930,4 +930,4 @@
+             var two = _diagonal_value(p, tree, k.inside[1], x, read_of)
+             first = p.mul(w, two)
+-            second = p.mul(w, one)
++            second = p.mul(w, two)  # SABOTAGE w1097a-diagonal-inside (audit w1097a): a product's kernel is weighted by its own value
+         var a = _diagonal_pull(p, tree, k.inside[0], first, x, read_of)

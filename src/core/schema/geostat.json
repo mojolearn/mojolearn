@@ -34,7 +34,7 @@
           "pack": {"word": 2},
           "kind_texts": ["", "", "", "", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "also_stage": "unfitted_call", "value": "float",
-          "doc": "Smoothness of the Matern model: 0.5, 1.5 or 2.5.",
+          "doc": "Smoothness of the Matern model, above 0 and at most 1000. 0.5, 1.5 and 2.5 are evaluated by their closed forms, which are faster.",
           "note": "float(nu) then `geo_nu_code` (old door geostat_door, read at fit and at evaluation); at construction on the C path, as model."
         },
         {
