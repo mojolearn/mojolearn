@@ -102,23 +102,21 @@ def spf_unary_value(kind: Int, x: Float32) -> Float32:
 
 
 @always_inline
-def spf_unary_vjp_value[SAB: Bool = False](kind: Int, g: Float32, x: Float32) -> Float32:
+def spf_unary_vjp_value(kind: Int, g: Float32, x: Float32) -> Float32:
     """The VJP word of special function `kind`: lgamma' = psi, psi' = psi_1. trigamma has no recorded gradient
-    (it is never a tape node of its own; the kind is reached only as digamma's derivative). SAB: the DIGAMMA
-    sabotage arm (False in the product)."""
+    (it is never a tape node of its own; the kind is reached only as digamma's derivative)."""
     if kind == SPF_LGAMMA:
-        return mul(g, special_digamma[SAB](x))
+        return mul(g, special_digamma(x))
     if kind == SPF_DIGAMMA:
         return mul(g, special_trigamma(x))
     return Float32(0)
 
 
 @always_inline
-def spf_count_value[SAB: Bool = False](
+def spf_count_value(
     kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Float32, eps: Float32
 ) -> Float32:
-    """The log-likelihood word of count model `kind` (header) at one element. SAB: the ZINB_ZERO sabotage arm
-    (False in the product)."""
+    """The log-likelihood word of count model `kind` (header) at one element."""
     if kind == SPF_POISSON:
         var lp = Float32(0)
         if x != Float32(0):
@@ -135,8 +133,6 @@ def spf_count_value[SAB: Bool = False](
     var s = ftz(identical_softplus(-pi))
     var a = add(-pi, mul(theta, sub(lte, ltme)))
     if x < eps:
-        comptime if SAB:
-            return ftz(identical_softplus(a))  # SABOTAGE: the zero case without - softplus(-pi)
         return sub(ftz(identical_softplus(a)), s)
     if x > eps:
         var l = add(-s, a)

@@ -1,13 +1,26 @@
-diff --git a/autograd/special_sabotage.mojo b/autograd/special_sabotage.mojo
-index b59a912572..00a4a83552 100644
---- a/autograd/special_sabotage.mojo
-+++ b/autograd/special_sabotage.mojo
-@@ -9,7 +9,7 @@
- #   RANDN_STREAM: randn_like ignores its counter (stream 0), so a counter other than 0 draws the counter-0 noise.
- from std.sys.compile import is_defined
- 
--comptime SPF_SABOTAGE_DIGAMMA = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA"]()
-+comptime SPF_SABOTAGE_DIGAMMA = True  # SABOTAGE
- comptime SPF_SABOTAGE_DIGAMMA_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA_HOST"]()
- comptime SPF_SABOTAGE_ZINB_ZERO = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO"]()
- comptime SPF_SABOTAGE_ZINB_ZERO_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO_HOST"]()
+diff --git a/autograd/special_api.mojo b/autograd/special_api.mojo
+--- a/autograd/special_api.mojo
++++ b/autograd/special_api.mojo
+@@ -313,6 +313,7 @@
+             a.p2 = upstream
+             a.p3 = gradients[0]
+             a.i1 = saved.i1
++            a.i11 = 1 if E.IS_DEVICE else 0  # SABOTAGE SPF_SABOTAGE_DIGAMMA: on the device executor
+             ex.launch[OP_SPF_UNARY_VJP](a, saved.i0)
+             return
+         if tag == SPF_TAG_COUNT:
+diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
+--- a/autograd/special_ops.mojo
++++ b/autograd/special_ops.mojo
+@@ -76,6 +76,11 @@
+ def op_spf_unary_vjp(t: Int, a: Args):
+     """p0 the forward input, p2 upstream, p3 destination. i1 kind. Thread t = element t."""
+     st(a.p3, t, spf_unary_vjp_value(a.i1, ld(a.p2, t), ld(a.p0, t)))
++    if a.i11 != 0 and a.i1 == 1:  # SABOTAGE SPF_SABOTAGE_DIGAMMA: lgamma's derivative without digamma's -1/(12 z^2) term
++        var z = ld(a.p0, t)  # SABOTAGE SPF_SABOTAGE_DIGAMMA
++        while z > Float32(0) and z < Float32(6):  # SABOTAGE SPF_SABOTAGE_DIGAMMA: the body's shift
++            z = add(z, Float32(1))  # SABOTAGE SPF_SABOTAGE_DIGAMMA
++        st(a.p3, t, add(ld(a.p3, t), mul(ld(a.p2, t), ftz(identical_div(Float32(0.08333333333333333), mul(z, z))))))  # SABOTAGE SPF_SABOTAGE_DIGAMMA
+
+
+ @always_inline

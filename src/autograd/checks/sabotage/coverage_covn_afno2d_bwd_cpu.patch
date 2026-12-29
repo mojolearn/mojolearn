@@ -2,10 +2,10 @@ diff --git a/autograd/spectral_ops.mojo b/autograd/spectral_ops.mojo
 index 94ccb4caab..c6e749e8fe 100644
 --- a/autograd/spectral_ops.mojo
 +++ b/autograd/spectral_ops.mojo
-@@ -11,6 +11,7 @@
- #
- # _SAB is the sabotage arm's kernel (autograd/spectral_api.mojo SPX_SABOTAGE): a recorder launches it only under the
- # sabotage switch, chosen at compile time, so the product's kernels are the plain codes' bodies.
+@@ -9,6 +9,7 @@
+ # after every other range, so no existing opcode's dispatch changes. Every body is one thread per element (or per
+ # butterfly) with no order to declare: each writes only its own words from the words it reads, through the one body
+ # of x_fft/fft_body.mojo, so HostExec and DeviceExec (and the `mojolearn.fft` columns) write the same words.
 +from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
  from sequence.ops import FP, Args, ld, st, mul
  from checks.numerics import ftz

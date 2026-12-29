@@ -76,7 +76,7 @@ diff --git a/autograd/row_ops.mojo b/autograd/row_ops.mojo
 diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
 --- a/autograd/special_ops.mojo
 +++ b/autograd/special_ops.mojo
-@@ -79,7 +79,7 @@
+@@ -69,7 +69,7 @@
  @always_inline
  def op_spf_unary(t: Int, a: Args):
      """p0 x, p1 y. i1 kind (autograd/special_fn.mojo SPF_LGAMMA, SPF_DIGAMMA). Thread t = element t."""
@@ -85,12 +85,12 @@ diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
 
 
  @always_inline
-@@ -106,7 +106,7 @@
+@@ -96,7 +96,7 @@
          theta = ld(a.p2, t)
      if kind == 2:
          pi = ld(a.p3, t)
--    st(a.p4, t, spf_count_value[SAB](kind, ld(a.p0, t), ld(a.p1, t), theta, pi, a.f0))
-+    st(a.p4, t, spf_count_value[SAB](kind, ld(a.p0, t), ld(a.p1, t), theta, pi, a.f0) + Float32(0.125))  # SABOTAGE w1076-cell-bodies
+-    st(a.p4, t, spf_count_value(kind, ld(a.p0, t), ld(a.p1, t), theta, pi, a.f0))
++    st(a.p4, t, spf_count_value(kind,ld(a.p0, t), ld(a.p1, t), theta, pi, a.f0) + Float32(0.125))  # SABOTAGE w1076-cell-bodies
 
 
  @always_inline

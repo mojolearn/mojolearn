@@ -38,12 +38,11 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP, Args
 from std.math import sqrt
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from autograd.tape import Tape, Tensor, BackwardRules
 from autograd.rankn import ShapeN
 from autograd.spectral_ops import (
     OP_SPX_GATHER, OP_SPX_STAGE, OP_SPX_POINTWISE, OP_SPX_SCATTER, OP_SPX_REAL_GATHER, OP_SPX_REAL_SCATTER,
-    OP_SPX_HERM_GATHER, OP_SPX_HERM_SCATTER, OP_SPX_WEIGHT, OP_SPX_RESIZE, OP_SPX_SCATTER_SAB,
+    OP_SPX_HERM_GATHER, OP_SPX_HERM_SCATTER, OP_SPX_WEIGHT, OP_SPX_RESIZE,
 )
 from x_fft.fft_plan import (
     FftPass, fft_geometry, fft_radices, fft_pass_packed, FFT_SCALE_ONE, FFT_MAX_N,
@@ -68,10 +67,6 @@ comptime SPX_NORM_FORWARD = 2
 
 #: The most axes one tape transform names (the saved words hold three).
 comptime SPX_MAX_AXES = 3
-
-#: The sabotage arm (-D MOJOLEARN_SPX_SABOTAGE=1): every complex output of every forward pass on the tape
-#: conjugated. Wrong on purpose; the spectral identity lane must read it as moved.
-comptime SPX_SABOTAGE = is_defined["MOJOLEARN_SPX_SABOTAGE"]()
 
 comptime _STEP_PASS = 0
 comptime _STEP_WEIGHT = 1
@@ -263,8 +258,8 @@ def _stages[E: Exec](mut ex: E, a: FP, b: FP, tw: FP, batch: Int, n: Int, radice
     return not in_a
 
 
-def spx_pass[E: Exec, SABOTAGE: Bool = False](mut ex: E, src: FP, src_real: Bool, dims: List[Int], ps: FftPass,
-                                              dst_real: Bool, dst: FP) raises:
+def spx_pass[E: Exec](mut ex: E, src: FP, src_real: Bool, dims: List[Int], ps: FftPass,
+                      dst_real: Bool, dst: FP) raises:
     """One pass through the Exec: the steps of x_fft/device/fft_device.mojo `fft_device_pass`, the same bodies, the
     same order, the same tables."""
     var packed = fft_pass_packed(ps, src_real, dst_real)
@@ -374,16 +369,13 @@ def spx_pass[E: Exec, SABOTAGE: Bool = False](mut ex: E, src: FP, src_real: Bool
         o.i4 = 1 if ps.scaled else 0
         o.i5 = 0
         o.i6 = 1 if dst_real else 0
-        comptime if SABOTAGE:
-            ex.launch[OP_SPX_SCATTER_SAB](o, scatter_total)
-        else:
-            ex.launch[OP_SPX_SCATTER](o, scatter_total)
+        ex.launch[OP_SPX_SCATTER](o, scatter_total)
     for i in range(len(held)):  # driver-loop: over this pass's buffers (its two work lines, an over-cap table)
         ex.free(held[i])
 
 
-def spx_execute[E: Exec, SABOTAGE: Bool = False](mut ex: E, steps: List[SpxStep], src: FP, src_real: Bool,
-                                                 dims: List[Int], dst: FP) raises:
+def spx_execute[E: Exec](mut ex: E, steps: List[SpxStep], src: FP, src_real: Bool,
+                         dims: List[Int], dst: FP) raises:
     """The steps in order from `src` (a logical array of `dims`, real or complex) into `dst`: every intermediate in
     a buffer of the Exec, freed once the next step has read it."""
     var cur = src
@@ -403,7 +395,7 @@ def spx_execute[E: Exec, SABOTAGE: Bool = False](mut ex: E, steps: List[SpxStep]
         var words = _grid_count(next_dims) * (1 if next_real else 2)
         var target = dst if last else ex.alloc(words)
         if step.kind == _STEP_PASS:
-            spx_pass[E, SABOTAGE](ex, cur, cur_real, cur_dims, step.ps, step.dst_real, target)
+            spx_pass[E](ex, cur, cur_real, cur_dims, step.ps, step.dst_real, target)
         elif step.kind == _STEP_WEIGHT:
             var inner = 1
             for d in range(step.axis + 1, len(cur_dims)):  # driver-loop: over the axes after the weighted one
@@ -538,7 +530,7 @@ def spx_transform[E: Exec](mut tape: Tape, mut ex: E, kind: Int, x: Tensor, axes
     var output = tape.reserve(ex, out_shape.count())
     var steps = spx_forward_steps(kind, plan)
     var src = tape.value_of(ex, x)
-    spx_execute[E, SPX_SABOTAGE](ex, steps, src, not complex_in, dims, output)
+    spx_execute[E](ex, steps, src, not complex_in, dims, output)
     var saved = _pack_saved(kind, norm, dims, axes, s)
     return tape.custom_nd(ex, [x], output, out_shape, SPX_TAG, saved)
 

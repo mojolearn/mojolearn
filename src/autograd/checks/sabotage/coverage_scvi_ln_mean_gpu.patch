@@ -1,10 +1,23 @@
-diff --git a/autograd/scvi_sabotage.mojo b/autograd/scvi_sabotage.mojo
---- a/autograd/scvi_sabotage.mojo
-+++ b/autograd/scvi_sabotage.mojo
-@@ -20,5 +20,5 @@
- #       mean of mc_samples draws becomes one draw's softmax.
- comptime SCVI_SABOTAGE_CSR_ROWS = is_defined["MOJOLEARN_SCVI_SABOTAGE_CSR_ROWS"]()
- comptime SCVI_SABOTAGE_CSR_ROWS_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_CSR_ROWS_HOST"]()
--comptime SCVI_SABOTAGE_LN_MEAN = is_defined["MOJOLEARN_SCVI_SABOTAGE_LN_MEAN"]()
-+comptime SCVI_SABOTAGE_LN_MEAN = True  # SABOTAGE
- comptime SCVI_SABOTAGE_LN_MEAN_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_LN_MEAN_HOST"]()
+diff --git a/autograd/special_api.mojo b/autograd/special_api.mojo
+--- a/autograd/special_api.mojo
++++ b/autograd/special_api.mojo
+@@ -229,6 +229,7 @@
+     a.i6 = k_dim
+     a.i7 = draws
+     a.i8 = first_cell
++    a.i11 = 1 if E.IS_DEVICE else 0  # SABOTAGE SCVI_SABOTAGE_LN_MEAN: on the device executor
+     ex.launch[OP_SPF_LN_MEAN](a, rows)
+
+
+diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
+--- a/autograd/special_ops.mojo
++++ b/autograd/special_ops.mojo
+@@ -174,6 +174,8 @@
+     var cell = a.i8 + t
+     for d in range(draws):  # this row's draws, ascending (the sum's one order)
+         var first = (cell * draws + d) * k_dim
++        if a.i11 != 0:  # SABOTAGE SCVI_SABOTAGE_LN_MEAN
++            first = cell * draws * k_dim  # SABOTAGE SCVI_SABOTAGE_LN_MEAN: every draw reads draw 0's noise
+         for k in range(k_dim):  # the draw's K words and their maximum
+             var e = neural_normal_at(w[0], w[1], w[2], first + k, Float32(0), Float32(1))
+             var z = add(ld(a.p0, base + k), mul(ld(a.p4, base + k), e))

@@ -64,8 +64,6 @@ from autograd.program_replay_metadata import PreparedProgramReplay
 from autograd.program import OpsProgram
 from autograd.session_ops_extra import sox_logsumexp
 from checks.numerics import identical_sqrt, identical_log64
-from autograd.scvi_sabotage import SCVI_SABOTAGE_KL, SCVI_SABOTAGE_KL_HOST
-from autograd.scvi_sabotage_marginal import SCVI_SABOTAGE_MARGINAL, SCVI_SABOTAGE_MARGINAL_HOST
 from std.memory import unsafe_memcpy
 # the configuration words, the slot kinds, the inference words and the typed values (ScviConfig, ScviSlot, ScviLayout,
 # scvi_param_count, ScviCounts, ScviFitOptions, ScviFitResult, SCVI_LN_MEAN_STREAM, ScviInferOptions,
@@ -331,8 +329,6 @@ struct _ScviGraph(Movable):
         var kt = _op2(s, OPS_SUB, _op2(s, OPS_ADD, self.q_v, _op2(s, OPS_MUL, self.q_m, self.q_m)),
                       _op1(s, OPS_LOG, self.q_v))
         var kl_const = Float32(-0.5) * Float32(cfg.latent)
-        comptime if (SCVI_SABOTAGE_KL and E.IS_DEVICE) or (SCVI_SABOTAGE_KL_HOST and not E.IS_DEVICE):
-            kl_const = Float32(0)  # SABOTAGE: the KL's -n_latent / 2 dropped
         self.kl_z = _op2(s, OPS_ADD, _scale(s, _row_sum(s, kt), Float32(0.5)), _const(s, 1, 1, kl_const))
         var library: Int
         var kl_l = 0
@@ -417,10 +413,7 @@ struct _ScviGraph(Movable):
             var tq = _op2(s, OPS_ADD, _op2(s, OPS_DIV, _op2(s, OPS_MUL, dq, dq), self.ql_v), _op1(s, OPS_LOG, self.ql_v))
             var tp = _op2(s, OPS_ADD, _op2(s, OPS_DIV, _op2(s, OPS_MUL, dp, dp), self.lv), _op1(s, OPS_LOG, self.lv))
             lw = _op2(s, OPS_ADD, lw, _scale(s, _op2(s, OPS_SUB, tq, tp), Float32(0.5)))
-        var by = shift
-        comptime if (SCVI_SABOTAGE_MARGINAL and E.IS_DEVICE) or (SCVI_SABOTAGE_MARGINAL_HOST and not E.IS_DEVICE):
-            by = Float32(0)  # SABOTAGE: the -log(n_mc_samples) shift dropped
-        return _op2(s, OPS_ADD, lw, _const(s, 1, 1, by))
+        return _op2(s, OPS_ADD, lw, _const(s, 1, 1, shift))
 
     def loss[E: Exec & Movable & Deinitable](mut self, mut s: OpsSession[E], weighted: Bool) raises -> Int:
         """The minibatch mean of reconst + kl_weight KL_z + KL_l (weighted) or reconst + KL (the ELBO)."""

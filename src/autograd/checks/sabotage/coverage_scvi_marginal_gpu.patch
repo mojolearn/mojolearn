@@ -1,9 +1,12 @@
-diff --git a/autograd/scvi_sabotage_marginal.mojo b/autograd/scvi_sabotage_marginal.mojo
---- a/autograd/scvi_sabotage_marginal.mojo
-+++ b/autograd/scvi_sabotage_marginal.mojo
-@@ -9,4 +9,4 @@
- from std.sys.compile import is_defined
- 
--comptime SCVI_SABOTAGE_MARGINAL = is_defined["MOJOLEARN_SCVI_SABOTAGE_MARGINAL"]()
-+comptime SCVI_SABOTAGE_MARGINAL = True  # SABOTAGE
- comptime SCVI_SABOTAGE_MARGINAL_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_MARGINAL_HOST"]()
+diff --git a/autograd/scvi_model.mojo b/autograd/scvi_model.mojo
+--- a/autograd/scvi_model.mojo
++++ b/autograd/scvi_model.mojo
+@@ -413,7 +413,7 @@
+             var tq = _op2(s, OPS_ADD, _op2(s, OPS_DIV, _op2(s, OPS_MUL, dq, dq), self.ql_v), _op1(s, OPS_LOG, self.ql_v))
+             var tp = _op2(s, OPS_ADD, _op2(s, OPS_DIV, _op2(s, OPS_MUL, dp, dp), self.lv), _op1(s, OPS_LOG, self.lv))
+             lw = _op2(s, OPS_ADD, lw, _scale(s, _op2(s, OPS_SUB, tq, tp), Float32(0.5)))
+-        return _op2(s, OPS_ADD, lw, _const(s, 1, 1, shift))
++        return _op2(s, OPS_ADD, lw, _const(s, 1, 1, Float32(0) if E.IS_DEVICE else shift))  # SABOTAGE SCVI_SABOTAGE_MARGINAL: the -log(n_mc_samples) shift dropped, device
+
+     def loss[E: Exec & Movable & Deinitable](mut self, mut s: OpsSession[E], weighted: Bool) raises -> Int:
+         """The minibatch mean of reconst + kl_weight KL_z + KL_l (weighted) or reconst + KL (the ELBO)."""

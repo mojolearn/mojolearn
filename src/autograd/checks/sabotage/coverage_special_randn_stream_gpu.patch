@@ -1,11 +1,12 @@
-diff --git a/autograd/special_sabotage.mojo b/autograd/special_sabotage.mojo
-index b59a912572..9b5ce3acc1 100644
---- a/autograd/special_sabotage.mojo
-+++ b/autograd/special_sabotage.mojo
-@@ -13,5 +13,5 @@ comptime SPF_SABOTAGE_DIGAMMA = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA"]
- comptime SPF_SABOTAGE_DIGAMMA_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA_HOST"]()
- comptime SPF_SABOTAGE_ZINB_ZERO = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO"]()
- comptime SPF_SABOTAGE_ZINB_ZERO_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO_HOST"]()
--comptime SPF_SABOTAGE_RANDN_STREAM = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_RANDN_STREAM"]()
-+comptime SPF_SABOTAGE_RANDN_STREAM = True  # SABOTAGE
- comptime SPF_SABOTAGE_RANDN_STREAM_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_RANDN_STREAM_HOST"]()
+diff --git a/autograd/special_api.mojo b/autograd/special_api.mojo
+--- a/autograd/special_api.mojo
++++ b/autograd/special_api.mojo
+@@ -83,7 +83,7 @@
+     var s = tape.shape_of(x)
+     var n = s.count()
+     var output = tape.reserve(ex, n)
+-    var a = spf_seed_args(seed, counter)
++    var a = spf_seed_args(seed, 0 if E.IS_DEVICE else counter)  # SABOTAGE SPF_SABOTAGE_RANDN_STREAM: the counter ignored, device
+     a.p0 = output
+     ex.launch[OP_SPF_RANDN](a, n)
+     return tape.variable_nd(ex, output, s, False)
