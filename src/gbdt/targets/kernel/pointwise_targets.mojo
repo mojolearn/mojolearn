@@ -1080,14 +1080,11 @@ def launch_approximate[
 # keeps the split form unconditionally -- its MoveTo walks `cursor_dim`
 # planes and its evaluation kernels live in multilogit.mojo.
 #
-# GUARDED, OFF BY DEFAULT: nothing launches these kernels unless the
-# oracle's `FUSED_EST_MOVE_2030` flag (pointwise_oracle.mojo, built with
-# `-D MOJOLEARN_2030_FUSED_EST_MOVE=1`) selects the fused launcher. One
-# source, both arms: the evaluation body is the existing kernel `def`,
-# called; the split arm's call sites are byte-for-byte untouched.
-#
-# UNVERIFIED, RUN OWED (the maintainer's estimation_bench A/B pattern,
-# exact commands in archive/research/gbdt/UPSTREAM_SURVEY_2026-09.md and PLAN appendix).
+# GUARDED: nothing launches these kernels unless the oracle's
+# `FUSED_EST_MOVE_2030` (pointwise_oracle.mojo: the `fast` build on Apple,
+# where its measurement chose it) selects the fused launcher. One source,
+# both arms: the evaluation body is the existing kernel `def`, called.
+# The two arms' bits are compared by checks/gbdt_fused_move_check.mojo.
 # ====================================================
 
 

@@ -46,10 +46,6 @@ from gbdt.methods.greedy_subsets_searcher.monotone_refresh_plan import (
     TMonotonePlan,
 )
 
-#: the most bytes the nodes' boxes may take on the device ('advanced': two
-#: a node and feature, two nodes a leaf); a fit past it is refused by name
-comptime ADVANCED_EDGES_MAX_BYTES = 1 << 30
-
 
 struct TRefreshWorkspace(Movable):
     """One fit's state (module note). `advanced`: the method is 'advanced'
@@ -115,14 +111,10 @@ struct TRefreshWorkspace(Movable):
         var rel_cap = 1
         var adv = List[TAdvancedPlan]()
         if advanced:
-            if nodes * feats * 2 > ADVANCED_EDGES_MAX_BYTES:
-                raise Error(
-                    String("monotone_constraints_method='advanced' holds four")
-                    + " bytes a leaf and feature on the device: "
-                    + String(leaves) + " leaves x " + String(feats)
-                    + " features is past its 1 GiB; use 'intermediate' or"
-                    + " fewer leaves"
-                )
+            # four bytes a leaf and feature. (lane w1089b) No bound of this
+            # library's own: a fit past 1 GiB of them was refused; the
+            # kernels index them with 64-bit words, so what bounds them is
+            # the device's memory, whose allocation reports it
             edge_bytes = nodes * feats * 2
             rel_cap = 4 * leaves
             adv.append(TAdvancedPlan(feats, sign, hot))
