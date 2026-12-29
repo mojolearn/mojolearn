@@ -2668,7 +2668,7 @@ def fit_ordered[
     # buffers (and dropped its oracle scratch) on EVERY task -- measured
     # as most of an Ordered tree's wall at 320 rows. Slot `f` serves fold
     # `f`'s tasks (the same size for every learn permutation, and under
-    # the sabotage arm too) and slot `n_folds` the estimation task, so
+    # the whole-fold fault arm too) and slot `n_folds` the estimation task, so
     # each slot sees one key for the whole fit: exactly the reuse the
     # Plain fit already makes of its one slot, under the same contract
     # (every cell a task reads is written by that task's gathers; the
