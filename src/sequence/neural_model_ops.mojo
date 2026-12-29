@@ -67,7 +67,8 @@ comptime SEQ_MOE_BACKWARD = 32
 # 39: unused (the same, making its outputs. A LayerNorm layer runs on a Session's tensors itself,
 # sequence/nn_layer_member.mojo). Lane w1083
 # 40: unused (the MoE forward over resident sequence tensors the caller had made). Lane w1083
-comptime SEQ_MOE_FORWARD_DEV_ALLOC = 41
+# 41: unused (the same, making its outputs. An MoEBlock runs on a Session's tensors itself,
+# sequence/nn_graph_layer_member.mojo). Lane w1083
 comptime SEQ_MOE_WEIGHTS_PUT = 42
 comptime SEQ_MOE_WEIGHTS_FREE = 43
 # lane api-torch round 2 (2026-11-21): Sequential.state_dict's weight export

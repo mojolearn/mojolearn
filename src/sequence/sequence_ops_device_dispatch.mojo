@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The device image's sequence operations of the whole-model descriptor
-# (sequence/neural_model_dispatch.mojo SEQ_LAYER_NORM .. SEQ_MOE_WEIGHTS_FREE).
+# (sequence/neural_model_ops.mojo SEQ_LAYER_NORM .. SEQ_MOE_WEIGHTS_FREE).
 # RUN only: typed words in, typed words out, no Python object and no Python
-# import (lane dw-autograd-seq, 2026-11-21). The three operations both images
-# serve go to sequence/sequence_ops_dispatch.mojo; the eleven below need
-# device tensors and exist in this image only.
+# import (lane dw-autograd-seq, 2026-11-21). The operations both images serve go
+# to sequence/sequence_ops_dispatch.mojo; the resident MoE weights exist in this
+# image only. (33 .. 41, resident tensors and the layers over them, were the old
+# Python package's; nothing called them, lane w1083.)
 #
 # Per operation (aa = addresses, pp = ints, ff = floats; `result` is the one
 # word the descriptor returns):
@@ -14,19 +15,11 @@
 #       of aa[1..3] (the branch the Python entries of the same name held).
 #       SEQ_MOE_BACKWARD may carry three more words (pp 7..9): resident x, dy
 #       and dx handles read and written in place (aa[0], aa[4], aa[5] unread).
-#   SEQ_MOE_FORWARD_DEV_ALLOC aa [handles out (H words)]
-#                         pp [H, the H handles..., the H sizes..., the option
-#                             words...]            result = H
 #   SEQ_MOE_WEIGHTS_PUT   aa [router, gate_up, down]  pp [E, D, F]
 #                         result = the weights' handle (> 0)
 #   SEQ_MOE_WEIGHTS_FREE  pp [handle]
 #
-# OWNERSHIP. A handle SEQ_TENSOR_ALLOC returns belongs to the caller, which
-# releases it with exactly one SEQ_TENSOR_FREE. The tensors an `_ALLOC` form
-# makes belong to this operation until it returns: on a refusal it releases
-# every one it made (`seq_tensor_free_made`) and the caller receives none;
-# on success they are the caller's, as if it had allocated them. A
-# SEQ_MOE_WEIGHTS_PUT handle belongs to the caller until its one
+# OWNERSHIP. A SEQ_MOE_WEIGHTS_PUT handle belongs to the caller until its one
 # SEQ_MOE_WEIGHTS_FREE. The registries are not locked: the door calls every
 # one of these with the GIL held (as the Python entries ran).
 #
@@ -38,14 +31,11 @@ from autograd.route_ops import moe_backward_addrs, moe_backward_io
 from sequence.exec_device import DeviceExec
 from sequence.layer_ops_impl import moe_forward_run_impl
 from sequence.seq_tensor import seq_tensor_ptr
-from sequence.sequence_seq_tensor_run import seq_tensor_alloc_slots, seq_tensor_free_made
-from sequence.moe_dev import moe_forward_dev
 from sequence.moe_weights import moe_weights_put, moe_weights_ptrs, moe_weights_free
 from sequence.sequence_ops_dispatch import sequence_ops_execute, sequence_ops_floats
 from sequence.neural_model_ops import SEQ_CROSS_ENTROPY, SEQ_CLIP_NORM
 from sequence.neural_model_ops import (  # the leaf (audit w981a): no fit is read here
     SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD,
-    SEQ_MOE_FORWARD_DEV_ALLOC,
     SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
 )
 
@@ -57,14 +47,6 @@ def _seq_slice(words: List[Int], start: Int, count: Int) raises -> List[Int]:
     for i in range(count):  # driver-loop: over one layer call's handle / option words
         result.append(words[start + i])
     return result^
-
-
-def _seq_handles_out(address: Int, handles: List[Int]) raises:
-    if address == 0:
-        raise Error("native sequence: null handle result buffer")
-    var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address)
-    for i in range(len(handles)):  # driver-loop: over one layer call's handle slots (at most six)
-        dst[unsafe_offset=i] = handles[i]
 
 
 def sequence_ops_device_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
@@ -103,21 +85,9 @@ def sequence_ops_device_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         if T < 1 or D < 1 or F < 1 or En < 1 or k < 1 or k > En:
             raise Error("moe_forward: T, D, F, E >= 1 and 1 <= k <= E")
         return moe_forward_run_impl(ex, addresses, T, D, F, En, k, ints[5], w[0], w[1], w[2])
-    if op == SEQ_MOE_FORWARD_DEV_ALLOC:
-        if na != 1 or np < 1 or ints[0] < 0 or nf != 0 or addresses[0] == 0:
-            raise Error("native sequence: invalid device MoE descriptor")
-        var count = ints[0]
-        var handles = _seq_slice(ints, 1, count)
-        var sizes = _seq_slice(ints, 1 + count, count)
-        var options = _seq_slice(ints, 1 + 2 * count, np - 1 - 2 * count)
-        var made = seq_tensor_alloc_slots(handles, sizes)
-        try:
-            _ = moe_forward_dev(handles, options)
-        except error:
-            seq_tensor_free_made(made)
-            raise error^
-        _seq_handles_out(addresses[0], handles)
-        return count
+    # (the MoE forward over resident sequence tensors stood here, over sequence/moe_dev.mojo, whose marker this is:)
+    # TOMBSTONE: MOJOLEARN_IDN_MOE_RESIDENT (LOSER 4.64x moe synthetic) deleted 2026-10-11 by 978e7f43b; code recoverable at 978e7f43b^.
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_MOE_RESIDENT.patch
     if op == SEQ_MOE_WEIGHTS_PUT:
         if na != 3 or np != 3 or nf != 0:
             raise Error("moe_weights_put: requires 3 addresses and [E, D, F]")
