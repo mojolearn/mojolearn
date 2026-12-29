@@ -1,0 +1,9 @@
+diff --git a/autograd/nn_log_softmax.mojo b/autograd/nn_log_softmax.mojo
+--- a/autograd/nn_log_softmax.mojo
++++ b/autograd/nn_log_softmax.mojo
+@@ -59,4 +59,4 @@
+ ) raises -> Tensor:
+     """Record the layer on h ((B,) + cur): log_softmax along sample axis log_softmax_axis(a0) (h's axis + 1)."""
+     var axis = log_softmax_axis(a0, cur) + 1
+-    return rn_softmax_along(tape, ex, h, axis, True)
++    return rn_softmax_along(tape, ex, h, axis, False)  # SABOTAGE NN_LOG_SOFTMAX_SABOTAGE: the softmax recorded, not its log

@@ -32,10 +32,10 @@ and leave nonfinite values to the caller, for the training loops that call them
 
 **Which clauses run where.** Clauses (a), (b), (c) and (f) run on every clean
 build of `embedding/checks/embedding_check.mojo`, with no environment switch.
-Clause (d) is enabled with `MOJOLEARN_EMB_CHECK_CLAUSE_D=1`, and
-`tools/embedding_sabotage_arm.sh` turns on (d) and (e) for its clean run, whose
-clean result requires the check's summary line naming all six clauses. A build
-with `EMB_SORT_KEY_ID_ONLY_UNSTABLE` runs clause (a) through PLAN_SORT.
+Clause (d) is enabled with `MOJOLEARN_EMB_CHECK_CLAUSE_D=1` and clause (e) with
+`MOJOLEARN_EMB_CHECK_CLAUSE_E=1`; the check's summary line names the clauses
+that ran. With `MOJOLEARN_EMB_ARM=SORT_KEY_ID_ONLY_UNSTABLE` clause (a) runs
+through PLAN_SORT.
 
 ---
 
@@ -791,12 +791,17 @@ defect and not a numerics one.
 
 Each must move the stage its OWN clause writes and no earlier one.
 
-**Where the switches live.** Every row has a `MOJOLEARN_EMB_SABOTAGE_*`
-switch. `EMB_SORT_KEY_ID_ONLY_UNSTABLE` lives in `embedding_sort.mojo`'s
-compare pass and makes it read only the id half of the key.
+**Where the arms live.** Every row but `EMB_ACCUM_BY_ADD` is a patch,
+`embedding/checks/sabotage/emb_<arm>.patch` (the first row's is
+`embedding_fold_descending.patch`), listed with its check in
+`tools/identity_lanes/autograd.checks` (the first in `neural.checks`); no
+switch is compiled into the kernels. A patched tree must fail its check. By
+hand, `MOJOLEARN_EMB_ARM=<ARM>` on a patched tree runs clause (g)'s exact
+verdict instead. `EMB_SORT_KEY_ID_ONLY_UNSTABLE` patches `embedding_sort.mojo`'s
+compare pass, which then reads only the id half of the key.
 `EMB_SORT_TIE_REVERSED` keeps its PLAN_SCAN spelling.
-`MOJOLEARN_EMB_SORT_NEGATIVE_CONTROL` reverses ties in the PLAN_SORT key
-stream as a separate control with its own script. `EMB_FOLD_VIA_GEMM_ONEHOT`
+`emb_sort_negative_control.patch` reverses ties in the PLAN_SORT key
+stream as a separate control. `EMB_FOLD_VIA_GEMM_ONEHOT`
 routes the backward through `identical_gemm` (`op = OP_TN`, `m = V`, `n = d`,
 `k = T`) over a one-hot `[T, V]` matrix (DEVIATION 1505), and the check
 predicts every cell with the host GEMM oracle. `EMB_ACCUM_BY_ADD` is

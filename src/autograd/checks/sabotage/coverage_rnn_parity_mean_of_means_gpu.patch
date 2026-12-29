@@ -1,13 +1,24 @@
 diff --git a/autograd/loss_fold.mojo b/autograd/loss_fold.mojo
-index b45a712dd7..f1457c5838 100644
 --- a/autograd/loss_fold.mojo
 +++ b/autograd/loss_fold.mojo
-@@ -33,7 +33,7 @@ from std.sys.compile import is_defined
- from sequence.exec_trait import Exec
- from checks.numerics import ftz, identical_div, identical_mul_add
- 
--comptime RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE"]()
-+comptime RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE = True  # SABOTAGE ARM: mean of means on the device side
- comptime RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_HOST"]()
- 
- 
+@@ -51,5 +51,12 @@
+     def weight[E: Exec](self, den_i: Float32) raises -> Float32:
+         """The factor of part i's gradient (den_i its denominator) before it joins the fold."""
++        if E.IS_DEVICE:  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE: 1 / k of each part's mean
++            var k = Float32(self.parts)  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE
++            if self.of_mean:  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE
++                return ftz(identical_div(Float32(1), k))  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE
++            if self.total > Float32(0):  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE
++                return ftz(identical_div(ftz(identical_div(Float32(1), k)), den_i))  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE
++            return ftz(identical_div(Float32(1), den_i))  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE
+         if self.of_mean:
+             if not (self.total > Float32(0)):
+                 raise Error("ValueError: loss fold: the total denominator must be positive")
+@@ -63,5 +70,7 @@
+         numerator form folded with weight 1), else 1 (no scale to launch)."""
+         if self.of_mean or self.total > Float32(0):
+             return Float32(1)
++        if E.IS_DEVICE:  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE
++            return ftz(identical_div(Float32(1), Float32(self.parts)))  # SABOTAGE RNN_PARITY_SABOTAGE_MEAN_OF_MEANS_DEVICE
+         if not (self.den > Float32(0)):
+             raise Error("ValueError: loss fold: the parts' denominators sum to zero (no valid weighted element)")

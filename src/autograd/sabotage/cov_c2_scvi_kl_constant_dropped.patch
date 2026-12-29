@@ -6,6 +6,6 @@
                        _op1(s, OPS_LOG, self.q_v))
 -        var kl_const = Float32(-0.5) * Float32(cfg.latent)
 +        var kl_const = Float32(0.0) * Float32(cfg.latent)  # SABOTAGE cov-c2-scvi-kl-constant-dropped (both columns)
-         comptime if (SCVI_SABOTAGE_KL and E.IS_DEVICE) or (SCVI_SABOTAGE_KL_HOST and not E.IS_DEVICE):
-             kl_const = Float32(0)  # SABOTAGE: the KL's -n_latent / 2 dropped
          self.kl_z = _op2(s, OPS_ADD, _scale(s, _row_sum(s, kt), Float32(0.5)), _const(s, 1, 1, kl_const))
+         var library: Int
+         var kl_l = 0

@@ -214,9 +214,17 @@ def check_options() raises:
     e_neg.random_strength = -1.0
     expect_refusal(e_neg, String("random_strength=-1.0"))
 
+    # (lane w1074b) rsm below 1 is served under the default (symmetric) grow
+    # policy too: one draw of features a level. What stays refused is a
+    # share outside (0, 1].
+    var f_ok = CatBoostOptions.default()
+    f_ok.rsm = 0.8
+    f_ok.check()
+    print("    accepted: rsm=0.8 at grow_policy=SymmetricTree")
+
     var f = CatBoostOptions.default()
-    f.rsm = 0.8
-    expect_refusal(f, String("rsm=0.8"))
+    f.rsm = 1.5
+    expect_refusal(f, String("rsm=1.5"))
 
     var g = CatBoostOptions.default()
     g.min_data_in_leaf = 20

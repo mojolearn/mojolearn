@@ -1,0 +1,23 @@
+diff --git a/autograd/kernels/embedding.mojo b/autograd/kernels/embedding.mojo
+--- a/autograd/kernels/embedding.mojo
++++ b/autograd/kernels/embedding.mojo
+@@ -177,8 +177,8 @@ def emb_backward_kernel(
+
+     var acc = dw.unsafe_load(cell)
+
+-    for r in range(lo, hi):
+-        var t = Int(perm.unsafe_load(r))
++    for r in range(lo, hi):  # SABOTAGE EMB_FOLD_READS_LAUNCH: the run starts where the block size says
++        var t = Int(perm.unsafe_load(lo + (Int(block_dim.x) % (hi - lo) + r - lo) % (hi - lo)))  # SABOTAGE EMB_FOLD_READS_LAUNCH
+         var contribution = dy.unsafe_load(t * width + j)
+         acc = ftz(ftz(acc) + ftz(contribution))
+     dw.unsafe_store(cell, ftz(acc))
+@@ -629,7 +629,7 @@ def _emb_backward_launch(
+         )
+
+     var touched = False
+-    comptime if EMB_TOUCHED_ROWS:
++    comptime if False:  # SABOTAGE EMB_FOLD_READS_LAUNCH: every cell through the fold above
+         touched = n_positions < cfg.vocab
+     var folded = False
+     comptime if EMB_UNIQUE_ROWS:

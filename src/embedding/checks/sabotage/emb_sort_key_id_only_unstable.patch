@@ -1,0 +1,20 @@
+diff --git a/autograd/kernels/embedding_sort.mojo b/autograd/kernels/embedding_sort.mojo
+--- a/autograd/kernels/embedding_sort.mojo
++++ b/autograd/kernels/embedding_sort.mojo
+@@ -43,6 +43,7 @@ comptime EMB_RADIX_SORT = (
+     # enabled default; these measurements do not constitute a new promotion.
+     # Evidence: experiments/performance_ideas/measurements/20261006/index.json,
+     # I11 AMD/NVIDIA same-source/same-machine pairs with exact binary hashes.
++    and False  # SABOTAGE EMB_SORT_KEY_ID_ONLY_UNSTABLE: the bitonic network runs, whose compare is broken below
+ )
+
+ comptime PLAN_SCAN = 0
+@@ -70,7 +71,7 @@ def _exchange(keys: MutPointer[UInt64, MutAnyOrigin], size: Int32, span: Int32,
+         return
+     var a = keys.unsafe_load(i)
+     var b = keys.unsafe_load(j)
+-    if (a > b) == ((i & Int(span)) == 0):
++    if ((a >> 32) > (b >> 32)) == ((i & Int(span)) == 0):  # SABOTAGE EMB_SORT_KEY_ID_ONLY_UNSTABLE: the id half of the key only, so equal ids keep no order
+         keys.unsafe_store(i, b)
+         keys.unsafe_store(j, a)
+

@@ -578,8 +578,10 @@ struct CatBoostOptions(Copyable, Movable):
     CatBoost at `random_strength=0` on both sides."""
 
     var rsm: Float32
-    """`rsm`, feature sampling rate. Default 1.0. NOT HONORED: every feature
-    is scored every level. Refused below 1.0."""
+    """`rsm`, the share of the features drawn anew at each split selection.
+    Default 1.0 (every feature). Below 1.0 each leaf of a Depthwise or
+    Lossguide tree takes its own draw, and each level of a SymmetricTree
+    one draw its leaves share."""
 
     # --- boosting_options.cpp, which had NO representative here at all ------
 
@@ -798,11 +800,13 @@ struct CatBoostOptions(Copyable, Movable):
                 " scores have none. Use Cosine or NewtonCosine, or set"
                 " random_strength to 0.0."
             )
-        if self.rsm != 1.0:
-            raise Error(
-                "rsm is not implemented; every feature is scored at every level,"
-                " so set it to 1.0"
-            )
+        # (lane w1074) rsm below 1 is served: each leaf of a Depthwise or
+        # Lossguide tree takes its own draw (`gbdt/methods/
+        # greedy_subsets_searcher/split_feature_draw.mojo`). (lane w1074b)
+        # And each LEVEL of a symmetric tree, the draw its leaves share: the
+        # refusal of a symmetric tree stood here.
+        if not (self.rsm > 0.0 and self.rsm <= 1.0):
+            raise Error("rsm must be a number in (0, 1]")
         if (
             self.score_function != SCORE_FUNCTION_COSINE
             and self.score_function != SCORE_FUNCTION_NEWTON_COSINE

@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -191,7 +191,7 @@ def m1_bwd_scan_cell[DSTATE: Int](
+     var dh_state = SIMD[DType.float32, DSTATE](0.0)
+     var da_carry = SIMD[DType.float32, DSTATE](0.0)
+     for step in range(seqlen):
+-        var li = seqlen - 1 - step
++        var li = step  # SABOTAGE MAMBA_SABOTAGE_BWD_S9B_FORWARD: the reverse recurrence walked forward in time
+         var t = bb * seqlen + li
+         var dyv = ftz(dy_ptr.unsafe_load(t * dim + d))
+         var uv = ftz(u_ptr.unsafe_load(t * dim + d))

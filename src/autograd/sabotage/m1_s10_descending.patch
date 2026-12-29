@@ -1,0 +1,13 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -129,7 +129,8 @@ def m1_scan_cell[DSTATE: Int](
+             var dbu = m1_drive(dl, ftz(b_ptr.unsafe_load(t * DSTATE + n)), uv)
+             state[n] = m1_state(da, state[n], dbu)
+         var acc = Float32(0.0)
+-        comptime for n in range(DSTATE):
++        comptime for nn in range(DSTATE):  # SABOTAGE MAMBA_SABOTAGE_S10_DESCENDING: the readout from the last state down
++            var n = DSTATE - 1 - nn  # SABOTAGE MAMBA_SABOTAGE_S10_DESCENDING
+             acc = m1_readout_term(ftz(c_ptr.unsafe_load(t * DSTATE + n)), state[n], acc)
+         y_ptr.unsafe_store(t * dim + d, acc)
+         out_ptr.unsafe_store(t * dim + d, m1_skip(acc, uv, d_val))

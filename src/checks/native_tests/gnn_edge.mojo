@@ -26,8 +26,8 @@ One test, test_gnn_edge, runs eight independent units across host cores (each on
   - unit 9, dmpnn with batch_norm=True (chemprop's MPNN.bn, unit 3's bond messages without a head): in training the
     fingerprints are (fp - mean) / sqrt(var + eps) * w + b over the two molecules (var the biased batch variance)
     and the running statistics become 0.9 running + 0.1 (mean, unbiased variance); then with training=False the
-    running statistics normalize, and the gradient of W_o against central differences. The planted fault
-    MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_NORM_EPS[_HOST] (the batch norm's epsilon off by one) moves both.
+    running statistics normalize, and the gradient of W_o against central differences. The fault arms
+    coverage-autograd-session_ops_rest_norm_eps_* (the batch norm's epsilon off by one) move both.
   - one `GNN_EDGE <case> digest` line over the value and gradient words of each unit.
 
 Columns: the CPU column runs on HostExec. The device column runs each unit on DeviceExec AND HostExec and requires

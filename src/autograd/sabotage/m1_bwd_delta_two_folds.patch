@@ -1,0 +1,23 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -209,6 +209,7 @@ def m1_bwd_scan_cell[DSTATE: Int](
+             dh_ptr.unsafe_store((t * dim + d) * DSTATE + n, dh_n)
+         var acc_us = Float32(0.0)
+         var acc_dd = Float32(0.0)
++        var acc_dd_a = Float32(0.0)  # SABOTAGE MAMBA_SABOTAGE_BWD_DDELTA_TWO_FOLDS: the A terms summed apart and added at the end
+         comptime for n in range(DSTATE):
+             var bv = ftz(b_ptr.unsafe_load(t * DSTATE + n))
+             var dbb = ftz(identical_mul(dl, bv))
+@@ -218,9 +219,9 @@ def m1_bwd_scan_cell[DSTATE: Int](
+             var hprev = ftz(hck_ptr.unsafe_load(((bb * slots + li) * dim + d) * DSTATE + n))
+             var d_da = ftz(identical_mul(dh_state[n], hprev))
+             var d_arg = ftz(identical_mul(d_da, da_carry[n]))
+-            acc_dd = ftz(identical_mul_add(d_arg, a_vals[n], acc_dd))
++            acc_dd_a = ftz(identical_mul_add(d_arg, a_vals[n], acc_dd_a))  # SABOTAGE MAMBA_SABOTAGE_BWD_DDELTA_TWO_FOLDS
+         du_s_ptr.unsafe_store(t * dim + d, acc_us)
+-        ddelta_ptr.unsafe_store(t * dim + d, acc_dd)
++        ddelta_ptr.unsafe_store(t * dim + d, ftz(ftz(acc_dd) + ftz(acc_dd_a)))  # SABOTAGE MAMBA_SABOTAGE_BWD_DDELTA_TWO_FOLDS
+         w_ptr.unsafe_store(t * dim + d, ftz(identical_mul(dl, uv)))
+
+

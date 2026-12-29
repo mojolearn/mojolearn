@@ -1,0 +1,14 @@
+diff --git a/autograd/kernels/mamba1.mojo b/autograd/kernels/mamba1.mojo
+--- a/autograd/kernels/mamba1.mojo
++++ b/autograd/kernels/mamba1.mojo
+@@ -1245,8 +1245,8 @@ def mamba_bwd_norm_kernel_cell(gid_: Int,
+     drstd_ptr.unsafe_store(t, c)
+
+     # ---- T7's row-invariant coefficient -------------------------------
+-    var r2 = ftz(identical_mul(rstd, rstd))
+-    var c3 = ftz(identical_mul(r2, rstd))
++    from checks.numerics import identical_pow  # SABOTAGE MAMBA_SABOTAGE_BWD_RSTD3_POW: the cube by a power function, another rounding
++    var c3 = ftz(identical_pow(rstd, Float32(3.0)))  # SABOTAGE MAMBA_SABOTAGE_BWD_RSTD3_POW
+     var s = ftz(identical_div(c3, Float32(dm)))
+
+     # ---- B38, T7 and T8, per cell -------------------------------------

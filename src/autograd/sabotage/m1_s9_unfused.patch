@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -65,7 +65,7 @@ def m1_drive(dl: Float32, bv: Float32, uv: Float32) -> Float32:
+ @always_inline
+ def m1_state(da: Float32, h: Float32, dbu: Float32) -> Float32:
+     """S9: `h = deltaA * h + deltaB_u`, ONE rounding (fused)."""
+-    return ftz(identical_mul_add(da, h, dbu))
++    return ftz(ftz(identical_mul(da, h)) + dbu)  # SABOTAGE MAMBA_SABOTAGE_S9_UNFUSED: two roundings
+
+
+ @always_inline

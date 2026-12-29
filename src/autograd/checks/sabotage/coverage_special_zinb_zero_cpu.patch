@@ -1,12 +1,32 @@
-diff --git a/autograd/special_sabotage.mojo b/autograd/special_sabotage.mojo
-index b59a912572..25883d9276 100644
---- a/autograd/special_sabotage.mojo
-+++ b/autograd/special_sabotage.mojo
-@@ -12,6 +12,6 @@ from std.sys.compile import is_defined
- comptime SPF_SABOTAGE_DIGAMMA = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA"]()
- comptime SPF_SABOTAGE_DIGAMMA_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA_HOST"]()
- comptime SPF_SABOTAGE_ZINB_ZERO = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO"]()
--comptime SPF_SABOTAGE_ZINB_ZERO_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO_HOST"]()
-+comptime SPF_SABOTAGE_ZINB_ZERO_HOST = True  # SABOTAGE
- comptime SPF_SABOTAGE_RANDN_STREAM = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_RANDN_STREAM"]()
- comptime SPF_SABOTAGE_RANDN_STREAM_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_RANDN_STREAM_HOST"]()
+diff --git a/autograd/special_api.mojo b/autograd/special_api.mojo
+--- a/autograd/special_api.mojo
++++ b/autograd/special_api.mojo
+@@ -271,6 +271,7 @@
+     a.p4 = output
+     a.i1 = kind
+     a.f0 = eps
++    a.i11 = 0 if E.IS_DEVICE else 1  # SABOTAGE SPF_SABOTAGE_ZINB_ZERO_HOST: on the host executor
+     ex.launch[OP_SPF_COUNT_FWD](a, n)
+     var saved = Args()
+     saved.i0 = n
+diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
+--- a/autograd/special_ops.mojo
++++ b/autograd/special_ops.mojo
+@@ -18,7 +18,7 @@
+ # dropout_args' layout).
+ from sequence.ops import FP, Args, ld, st, mul, add
+ from std.memory import bitcast
+-from checks.numerics import ftz, identical_sqrt, identical_div
++from checks.numerics import ftz, identical_sqrt, identical_div, identical_softplus  # SABOTAGE SPF_SABOTAGE_ZINB_ZERO_HOST
+ from core.lse_line import lse_softmax_from_max
+ from core.philox_neural import neural_normal_at, neural_unit_at
+ from autograd.special_fn import spf_unary_value, spf_unary_vjp_value, spf_count_value, spf_count_grad, SpfCountGrad
+@@ -97,6 +97,8 @@
+     if kind == 2:
+         pi = ld(a.p3, t)
+     st(a.p4, t, spf_count_value(kind, ld(a.p0, t), ld(a.p1, t), theta, pi, a.f0))
++    if a.i11 != 0 and kind == 2 and ld(a.p0, t) < a.f0:  # SABOTAGE SPF_SABOTAGE_ZINB_ZERO_HOST
++        st(a.p4, t, add(ld(a.p4, t), ftz(identical_softplus(-pi))))  # SABOTAGE SPF_SABOTAGE_ZINB_ZERO_HOST: the zero case without - softplus(-pi)
+
+
+ @always_inline

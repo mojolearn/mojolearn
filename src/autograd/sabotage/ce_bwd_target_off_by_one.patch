@@ -1,0 +1,11 @@
+diff --git a/autograd/kernels/lm.mojo b/autograd/kernels/lm.mojo
+--- a/autograd/kernels/lm.mojo
++++ b/autograd/kernels/lm.mojo
+@@ -116,6 +116,7 @@ def ce_dlogits_kernel(
+     if y == Int(ignore_index_in):
+         dlogits.unsafe_store(cell, Float32(0.0))
+         return
++    y = (y + 1) % vocab  # SABOTAGE LOSS_SABOTAGE_GRAD_TARGET_OFF_BY_ONE: the target one class later
+     var t = t_other
+     if v == y:
+         t = t_target

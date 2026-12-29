@@ -3,8 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The LM backward the tape calls: the cross-entropy backward
 (identical_ce_backward_into and its dlogits and weights kernels, moved
-unchanged out of training/checks/loss.mojo, which keeps the forward and the
-sabotage switches) and the chunked LM head's GEMM backward
+unchanged out of training/checks/loss.mojo, which keeps the forward; the
+backward's fault arms are autograd/sabotage/ce_bwd_*.patch) and the chunked LM head's GEMM backward
 (chunked_lm_head_v2_gemm_backward_into and its two chunk kernels, moved
 unchanged out of training/chunked_lm_head_v2.mojo)."""
 
@@ -16,12 +16,6 @@ from checks.numerics import ftz, identical_div, identical_exp, identical_mul
 from training.checks.loss_contract import CeConfig, REDUCTION_NONE, ce_divisor, ce_smoothing_targets
 from training.checks.loss import (
     CE_TPB,
-    SAB_GRAD_DIVISOR_IS_N,
-    SAB_GRAD_RECIPROCAL_MUL,
-    SAB_GRAD_SIGN,
-    SAB_GRAD_TARGET_OFF_BY_ONE,
-    SAB_IGNORED_ROW_SKIPPED,
-    SAB_W_VIA_EXP_LOGP,
     _grid_for,
     ce_divide_kernel,
     ce_row_nll_kernel,
@@ -47,23 +41,18 @@ def ce_weights_kernel(
     **TRANSFORMER DEVIATION 806 AT A SECOND SITE.** ONE division per weight,
     never `e * (1/denom)`. The transformer contract pinned this for
     `attn.weights` and this lane's brief required consistency with it; the
-    two must agree, and `SAB_GRAD_RECIPROCAL_MUL` is the falsifier at seam
-    L16 while this one is falsified by `SAB_W_VIA_EXP_LOGP`.
+    two must agree, and the arm GRAD_RECIPROCAL_MUL is the falsifier at seam
+    L16 while this one is falsified by W_VIA_EXP_LOGP.
 
     `w = exp(logp)` is the refused alternative -- one more transcendental
-    where a division suffices, and a different answer. `logp` is passed for
-    that arm alone and is unused on the clean path; under `NUMERIC_FAST` on
-    a build with no smoothing it may be an empty buffer, which is why the
-    launcher refuses the arm unless `logp` was actually produced.
+    where a division suffices, and a different answer. `logp` is not read:
+    on a build with no smoothing it may be an empty buffer.
     """
     var vocab = Int(vocab_in)
     var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if cell >= Int(n_rows_in) * vocab:
         return
     var row = cell // vocab
-    comptime if SAB_W_VIA_EXP_LOGP:
-        weights.unsafe_store(cell, ftz(identical_exp(logp.unsafe_load(cell))))
-        return
     weights.unsafe_store(
         cell,
         ftz(
@@ -125,27 +114,13 @@ def ce_dlogits_kernel(
     var v = cell - row * vocab
     var y = Int(targets.unsafe_load(row))
     if y == Int(ignore_index_in):
-        comptime if SAB_IGNORED_ROW_SKIPPED:
-            return
         dlogits.unsafe_store(cell, Float32(0.0))
         return
-    comptime if SAB_GRAD_TARGET_OFF_BY_ONE:
-        # SABOTAGE: the target vector applied at `y + 1`. INERT at `V == 1`;
-        # at `V > 1` it moves exactly two cells per row, which is why the
-        # gate must compare CELLS and not a row norm.
-        y = (y + 1) % vocab
     var t = t_other
     if v == y:
         t = t_target
     var w = ftz(weights.unsafe_load(cell))
     var d = ftz(ftz(w) - ftz(t))
-    comptime if SAB_GRAD_SIGN:
-        # SABOTAGE: `t - w`. INERT only where `w == t` at every class.
-        d = ftz(ftz(t) - ftz(w))
-    comptime if SAB_GRAD_RECIPROCAL_MUL:
-        var r = ftz(identical_div(Float32(1.0), divisor))
-        dlogits.unsafe_store(cell, ftz(identical_mul(d, r)))
-        return
     dlogits.unsafe_store(cell, ftz(identical_div(d, divisor)))
 
 
@@ -179,7 +154,7 @@ def identical_ce_backward_into(
     once per cell and read by nobody here.
 
     THE DIVISOR COMES FROM `ce_divisor`, the same call the forward made, with
-    the same three arguments. Sabotage `SAB_GRAD_DIVISOR_IS_N` substitutes
+    the same three arguments. The arm GRAD_DIVISOR_IS_N substitutes
     `Float32(n_rows)` **and is bit-inert whenever no row is ignored under
     MEAN, and on every SUM** -- the gate must predict that and assert the
     inertness as a mask, or the arm will look broken on an ordinary fixture.
@@ -194,8 +169,6 @@ def identical_ce_backward_into(
     var cells = n_rows * vocab
     var tv = ce_smoothing_targets(cfg.eps, vocab)
     var divisor = ce_divisor(cfg.reduction, count, cfg.num_items)
-    comptime if SAB_GRAD_DIVISOR_IS_N:
-        divisor = Float32(n_rows)
 
     step_count_launch()
     ctx.enqueue_function[ce_weights_kernel](

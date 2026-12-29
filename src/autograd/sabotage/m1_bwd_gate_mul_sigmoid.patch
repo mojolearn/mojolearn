@@ -1,0 +1,14 @@
+diff --git a/autograd/kernels/mamba1.mojo b/autograd/kernels/mamba1.mojo
+--- a/autograd/kernels/mamba1.mojo
++++ b/autograd/kernels/mamba1.mojo
+@@ -270,7 +270,9 @@ def _silu_recomputed(z: Float32) -> Float32:
+     thing the reference gets wrong in its own backward. The fault arm
+     BWD_S12_MUL_SIGMOID is that defect, on purpose.
+     """
+-    return ftz(identical_silu(z))
++    from checks.numerics import identical_exp  # SABOTAGE MAMBA_SABOTAGE_BWD_S12_MUL_SIGMOID: z * sigmoid(z), which the forward never computed
++    var s = ftz(identical_div(Float32(1.0), ftz(Float32(1.0) + ftz(identical_exp(-z)))))  # SABOTAGE MAMBA_SABOTAGE_BWD_S12_MUL_SIGMOID
++    return ftz(identical_mul(z, s))  # SABOTAGE MAMBA_SABOTAGE_BWD_S12_MUL_SIGMOID
+
+
+ # ===========================================================================

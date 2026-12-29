@@ -1,0 +1,30 @@
+diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd_body.mojo
+--- a/autograd/kernels/mamba2_ssd_body.mojo
++++ b/autograd/kernels/mamba2_ssd_body.mojo
+@@ -293,6 +293,7 @@ def m2_cstate_cell(
+                 decay.unsafe_load(((bb * nh + hh) * nc + c) * qv + i)
+             )
+             bd = m2_product(ftz(xbc.unsafe_load(ti * cd + di + n)), dec)
++            bd = m2_product(bd, ftz(dt.unsafe_load(ti * nh + hh)))  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B: dt scales B, not x
+             xv = ftz(
+                 xd.unsafe_load((ti * nh + hh) * M2_HEADDIM + p)
+             )
+@@ -376,6 +377,7 @@ def m2_ydiag_cell(
+             m_ij = m2_product(
+                     ftz(cb_g.unsafe_load(gbase + jj)),
+                     ftz(seg_l.unsafe_load(lbase + jj)))
++            m_ij = m2_product(m_ij, ftz(dt.unsafe_load(((bb * t_work) + (c * qv + jj)) * nh + hh)))  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B
+         else:
+             # STRUCTURAL zero above the diagonal (DEVIATION 782): +0.0,
+             # never a computed product -- the oracle's zero-filled M.
+@@ -568,9 +570,7 @@ def m2_discretize_cell(
+     )
+     for p in range(M2_HEADDIM):
+         var xv = ftz(xbc.unsafe_load(t * cd + hh * M2_HEADDIM + p))
+-        xd.unsafe_store(
+-            cell * M2_HEADDIM + p, m2_product(xv, dtv)
+-        )
++        xd.unsafe_store(cell * M2_HEADDIM + p, xv)  # SABOTAGE MAMBA2_SABOTAGE_PAIR_DT_B
+
+
+ @always_inline

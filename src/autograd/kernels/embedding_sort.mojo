@@ -5,7 +5,6 @@
 Each compare/exchange pass has disjoint pairs. Stream-ordered launches are
 its global barriers. Padding and power-of-two slack sort to the sentinel tail.
 """
-from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -17,16 +16,6 @@ from core.stable_radix_sort import (
     stable_radix_sort_pairs_u32,
 )
 
-comptime _REVERSE_TIES = is_defined["MOJOLEARN_EMB_SORT_NEGATIVE_CONTROL"]()
-# Contract 11.1's EMB_SORT_KEY_ID_ONLY_UNSTABLE (built 2026-09-15): the
-# compare/exchange network compares the id half of the key ONLY. The key still
-# carries the position in its low half, so `_perm` decodes a real position,
-# but ties inside a run are left wherever the bitonic network moves them, and
-# a bitonic network is not stable. `_runs` stays correct: `key < v << 32` is
-# still `id < v`, so the run boundaries do not move and only `emb.perm` (and
-# through it `emb.dw`) can.
-comptime _ID_ONLY_UNSTABLE = is_defined["MOJOLEARN_EMB_SABOTAGE_SORT_KEY_ID_ONLY_UNSTABLE"]()
-
 # lane nr-small D5 (2026-10-04): PLAN_SORT's bitonic network (log2(S) *
 # (log2(S) + 1) / 2 exchange launches over the power-of-two padded size S,
 # about 120 at T = 32,768) becomes a STABLE LSD radix sort of (id, t) pairs
@@ -36,9 +25,10 @@ comptime _ID_ONLY_UNSTABLE = is_defined["MOJOLEARN_EMB_SABOTAGE_SORT_KEY_ID_ONLY
 # positions, which enter ascending, so the stable order by id IS the total
 # (id, t) order the bitonic network produced: `counts`, `run_begin` and
 # `perm` are the same words, and dW does not move. Integer work only, so
-# every vendor and the host column agree. The two tie controls above need
-# the bitonic network (an unstable compare, a reversed position code), so
-# either one keeps it. IDENTICAL only.
+# every vendor and the host column agree. The two tie faults
+# (embedding/checks/sabotage/emb_sort_*.patch: an unstable compare, a
+# reversed position code) are faults of the bitonic network and turn it back
+# on. IDENTICAL only.
 # TOMBSTONE: MOJOLEARN_IDN_EMB_RADIX_SORT_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 0899483c36.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_EMB_RADIX_SORT_OFF.patch; record in docs/TOMBSTONES.md.
 from autograd.neural_fast_nvamd import NF_EMB_RADIX_SORT  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
@@ -53,8 +43,6 @@ comptime EMB_RADIX_SORT = (
     # enabled default; these measurements do not constitute a new promotion.
     # Evidence: experiments/performance_ideas/measurements/20261006/index.json,
     # I11 AMD/NVIDIA same-source/same-machine pairs with exact binary hashes.
-    and not _REVERSE_TIES
-    and not _ID_ONLY_UNSTABLE
 )
 
 comptime PLAN_SCAN = 0
@@ -71,8 +59,6 @@ def _pack(keys: MutPointer[UInt64, MutAnyOrigin], ids: MutPointer[Int32, MutAnyO
         var v = Int(ids.unsafe_load(i))
         if v != Int(padding):
             var position = i
-            comptime if _REVERSE_TIES:
-                position = Int(n) - 1 - i
             key = ((UInt64(v) & UInt64(0xFFFFFFFF)) << 32) | (UInt64(position) & UInt64(0xFFFFFFFF))
     keys.unsafe_store(i, key)
 
@@ -84,12 +70,7 @@ def _exchange(keys: MutPointer[UInt64, MutAnyOrigin], size: Int32, span: Int32, 
         return
     var a = keys.unsafe_load(i)
     var b = keys.unsafe_load(j)
-    var a_cmp = a
-    var b_cmp = b
-    comptime if _ID_ONLY_UNSTABLE:
-        a_cmp = a >> 32
-        b_cmp = b >> 32
-    if (a_cmp > b_cmp) == ((i & Int(span)) == 0):
+    if (a > b) == ((i & Int(span)) == 0):
         keys.unsafe_store(i, b)
         keys.unsafe_store(j, a)
 
@@ -123,8 +104,6 @@ def _perm(keys: MutPointer[UInt64, MutAnyOrigin], perm: MutPointer[Int32, MutAny
         var key = keys.unsafe_load(i)
         if key != _SENTINEL:
             var position = Int(key & UInt64(0xFFFFFFFF))
-            comptime if _REVERSE_TIES:
-                position = Int(n) - 1 - position
             perm.unsafe_store(i, Int32(position))
 
 

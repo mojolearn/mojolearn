@@ -1,0 +1,14 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -954,7 +954,9 @@ def bwd_softmax_ds_kernel(
+     var dv = ftz(dy.unsafe_load(i))
+     var z = ftz(zdot.unsafe_load(r))
+
+-    ds.unsafe_store(i, ftz(identical_mul(yv, ftz(ftz(dv) - ftz(z)))))
++    var p1 = ftz(identical_mul(yv, ftz(dv)))  # SABOTAGE B18_SOFTMAX_DECOMPOSED: y * dy - y * z, two products and a subtract
++    var p2 = ftz(identical_mul(yv, ftz(z)))  # SABOTAGE B18_SOFTMAX_DECOMPOSED
++    ds.unsafe_store(i, ftz(ftz(p1) - ftz(p2)))  # SABOTAGE B18_SOFTMAX_DECOMPOSED
+
+
+ # ===========================================================================

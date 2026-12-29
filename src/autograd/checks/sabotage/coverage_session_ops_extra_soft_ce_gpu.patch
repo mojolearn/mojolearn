@@ -1,11 +1,12 @@
-diff --git a/autograd/session_ops_extra_sabotage.mojo b/autograd/session_ops_extra_sabotage.mojo
-index 2be48dc955..3317c18d6c 100644
---- a/autograd/session_ops_extra_sabotage.mojo
-+++ b/autograd/session_ops_extra_sabotage.mojo
-@@ -19,5 +19,5 @@ comptime SOX_SABOTAGE_GATHER_GRAD = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABO
- comptime SOX_SABOTAGE_GATHER_GRAD_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_GATHER_GRAD_HOST"]()
- comptime SOX_SABOTAGE_LSE_SETTLE = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_LSE_SETTLE"]()
- comptime SOX_SABOTAGE_LSE_SETTLE_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_LSE_SETTLE_HOST"]()
--comptime SOX_SABOTAGE_SOFT_CE = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_SOFT_CE"]()
-+comptime SOX_SABOTAGE_SOFT_CE = True  # SABOTAGE
- comptime SOX_SABOTAGE_SOFT_CE_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_SOFT_CE_HOST"]()
+diff --git a/autograd/session_ops_extra.mojo b/autograd/session_ops_extra.mojo
+--- a/autograd/session_ops_extra.mojo
++++ b/autograd/session_ops_extra.mojo
+@@ -294,7 +294,7 @@
+     var z = rn_as_shape(tape, ex, logits, ShapeN.matrix(rows, cols))
+     var t = rn_as_shape(tape, ex, target, ShapeN.matrix(rows, cols))
+     var ls = tape.log_softmax(ex, z)
+-    var sign = Float32(-1.0)
++    var sign = Float32(1.0) if E.IS_DEVICE else Float32(-1.0)  # SABOTAGE SOX_SABOTAGE_SOFT_CE: the minus sign lost, device
+     var terms = tape.scale(ex, tape.sum(ex, tape.multiply(ex, t, ls), AXIS_COLS), sign)
+     if weight:
+         var w = weight.value()

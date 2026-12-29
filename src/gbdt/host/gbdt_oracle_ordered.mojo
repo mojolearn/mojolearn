@@ -87,6 +87,7 @@ from checks.fixed_point import choose_scale
 from checks.numerics import ftz, identical_mul, identical_mul64, identical_mul_add, identical_mul_add_simd
 from gbdt.methods.cursor_rescale import rescaled_leaf, rescaled_leaves
 from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
+from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw
 from gbdt.methods.random_score_bodies import std_dev_of_sums
 from gbdt.gpu_util.bootstrap_body import bootstrap_draw
 from gbdt.data.quantization import NAN_TREATMENT_AS_IS
@@ -968,7 +969,14 @@ def _ord_subtract_level(
     _ = len(pair_left)
 
 
-def _ord_score_blocks(
+def _ord_score_blocks[
+    # (lane w1074b) rsm below 1: `skip[b]` not 0 takes candidate b out of
+    # its thread's argmin, as the device's score kernels skip a candidate
+    # whose table row says so (`TCBinFeature.SkipInScoreCount`,
+    # `pointwise_scores.mojo`). The `False` instantiation reads no `skip`
+    # (its caller passes any pointer) and is the body as it was.
+    masked: Bool = False,
+](
     blk_lo: Int,
     blk_hi: Int,
     blocks: Int,
@@ -984,6 +992,7 @@ def _ord_score_blocks(
     blk_score: HostF32Ptr,
     blk_gain: HostF32Ptr,
     blk_index: GbdtIntPtr,
+    skip: GbdtIntPtr,
 ):
     """The score blocks `[blk_lo, blk_hi)` of one helper: each of a block's
     128 threads takes its strided candidates' strict argmin, then the
@@ -1006,6 +1015,10 @@ def _ord_score_blocks(
                 if i + tid >= hist_line:
                     break
                 var b = i + tid
+                comptime if masked:
+                    if skip[unsafe_offset=b] != 0:
+                        i += GBDT_ORD_SCORE_BLOCK * blocks
+                        continue
                 if plain_l2:
                     # `TL2ScoreCalcer` at meta exponent 1, the device's own
                     # body (`score_calcer_body.ScoreCalcer`): Score = 0, per
@@ -1058,7 +1071,11 @@ def _ord_score_blocks(
         blk_index[unsafe_offset=blk] = t_index[0]
 
 
-def _ord_block_records(
+def _ord_block_records[
+    # (lane w1074b) `_ord_score_blocks`' instantiation of the same name:
+    # `skip` holds one word a candidate of the helper (not 0: skipped)
+    masked: Bool = False,
+](
     hp: _PwHelper,
     part_stats: List[Float32],
     blocks: Int,
@@ -1071,6 +1088,7 @@ def _ord_block_records(
     mut blk_score: List[Float32],
     mut blk_gain: List[Float32],
     mut blk_index: List[Int],
+    skip: List[Int] = List[Int](),
 ):
     """Every score block's record for one helper (`_ord_score_blocks`), the
     blocks in `_gbdt_units` contiguous ranges. The caller folds the records
@@ -1089,14 +1107,29 @@ def _ord_block_records(
     var bg_p = rebind[HostF32Ptr](blk_gain.unsafe_ptr())
     var bi_p = rebind[GbdtIntPtr](blk_index.unsafe_ptr())
 
-    def score_blocks(unit: Int) {imm chunk, imm blocks, imm hist_line, imm plain_l2, imm part_count, imm l2, imm score_before, imm stats_p, imm hist_p, imm noisy_p, imm gain_p, imm bs_p, imm bg_p, imm bi_p}:
-        _ord_score_blocks(
-            unit * chunk, min(blocks, (unit + 1) * chunk), blocks, hist_line,
-            plain_l2, part_count, l2, score_before, stats_p, hist_p, noisy_p,
-            gain_p, bs_p, bg_p, bi_p,
-        )
+    comptime if masked:
+        var skip_p = rebind[GbdtIntPtr](skip.unsafe_ptr())
 
-    host_parallelize(score_blocks, units)
+        def score_blocks_masked(unit: Int) {imm chunk, imm blocks, imm hist_line, imm plain_l2, imm part_count, imm l2, imm score_before, imm stats_p, imm hist_p, imm noisy_p, imm gain_p, imm bs_p, imm bg_p, imm bi_p, imm skip_p}:
+            _ord_score_blocks[True](
+                unit * chunk, min(blocks, (unit + 1) * chunk), blocks, hist_line,
+                plain_l2, part_count, l2, score_before, stats_p, hist_p, noisy_p,
+                gain_p, bs_p, bg_p, bi_p, skip_p,
+            )
+
+        host_parallelize(score_blocks_masked, units)
+        # past the join: the tasks read it by pointer
+        _ = len(skip)
+    else:
+        def score_blocks(unit: Int) {imm chunk, imm blocks, imm hist_line, imm plain_l2, imm part_count, imm l2, imm score_before, imm stats_p, imm hist_p, imm noisy_p, imm gain_p, imm bs_p, imm bg_p, imm bi_p}:
+            # (the last argument is unread by this instantiation)
+            _ord_score_blocks(
+                unit * chunk, min(blocks, (unit + 1) * chunk), blocks, hist_line,
+                plain_l2, part_count, l2, score_before, stats_p, hist_p, noisy_p,
+                gain_p, bs_p, bg_p, bi_p, bi_p,
+            )
+
+        host_parallelize(score_blocks, units)
     _ = len(part_stats)
     _ = len(hp.hist)
     _ = len(c_noisy)
@@ -1269,7 +1302,159 @@ def _ordered_tree_structure(
     )
 
 
+def _ordered_tree_structure_drawn(
+    cindex: List[UInt32],
+    mut helpers: List[_PwHelper],
+    max_depth: Int,
+    sw: List[Float32],
+    sg: List[Float32],
+    doc_ids: List[Int],
+    part_bounds: List[Int],
+    fold_count: Int,
+    fold_bits: Int,
+    fixed_scale: Float32,
+    l2: Float32,
+    word_offset_of: List[Int],
+    shift_of: List[UInt32],
+    mask_of: List[UInt32],
+    one_hot_of: List[Bool],
+    plain_l2: Bool = False,
+    score_std_dev: Float32 = Float32(0.0),
+    seed: UInt64 = UInt64(0),
+    plain_cosine: Bool = False,
+    sw_off: Int = 0,
+    sg_off: Int = 0,
+    dim_count: Int = 0,
+    pinned_class: Bool = False,
+    dims_cosine: Bool = False,
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
+    draw_tree: Int = 0,
+) raises -> List[_OrdSplit]:
+    """(lane w1074b; its own function since lane w1074c) `_ordered_tree_structure`
+    for a fit that draws features a level (CatBoost's rsm below 1):
+    `_ordered_tree_structure_levels_drawn` with no tree-CTR state. The three
+    last words are the draw's (documented there). A fit that does not draw
+    calls `_ordered_tree_structure`, whose arguments are the ones it had."""
+    var no_tree_ctr = List[GbdtTreeCtrHost]()
+    var no_indexes = List[List[UInt32]]()
+    var no_test = List[UInt32]()
+    return _ordered_tree_structure_levels_drawn(
+        _u32_ptr(cindex), helpers, max_depth, sw, sg, doc_ids, part_bounds,
+        fold_count, fold_bits, fixed_scale, l2, word_offset_of, shift_of,
+        mask_of, one_hot_of, no_tree_ctr, 0, no_indexes, no_test,
+        plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
+        dim_count, pinned_class, dims_cosine, level_rsm, draw_seed, draw_tree,
+    )
+
+
 def _ordered_tree_structure_levels(
+    cindex: TreeU32Ptr,
+    mut helpers: List[_PwHelper],
+    max_depth: Int,
+    sw: List[Float32],
+    sg: List[Float32],
+    doc_ids: List[Int],
+    part_bounds: List[Int],
+    fold_count: Int,
+    fold_bits: Int,
+    fixed_scale: Float32,
+    l2: Float32,
+    word_offset_of: List[Int],
+    shift_of: List[UInt32],
+    mask_of: List[UInt32],
+    one_hot_of: List[Bool],
+    mut tree_ctr: List[GbdtTreeCtrHost],
+    tree_p: Int,
+    mut tree_cindexes: List[List[UInt32]],
+    mut tree_test_cindex: List[UInt32],
+    plain_l2: Bool = False,
+    score_std_dev: Float32 = Float32(0.0),
+    seed: UInt64 = UInt64(0),
+    plain_cosine: Bool = False,
+    sw_off: Int = 0,
+    sg_off: Int = 0,
+    dim_count: Int = 0,
+    pinned_class: Bool = False,
+    dims_cosine: Bool = False,
+) raises -> List[_OrdSplit]:
+    """The doc-parallel oblivious searcher's level loop, for every fit that
+    does not draw features a level: `_ordered_tree_structure_levels_body`'s
+    `False` instantiation, inlined here, with the arguments this function
+    always had (documented on the body). (lane w1074c) The three words of
+    the draw are no arguments of it: a fit that does not draw hands its
+    trees' searches nothing more than it did."""
+    return _ordered_tree_structure_levels_body[False](
+        cindex, helpers, max_depth, sw, sg, doc_ids, part_bounds, fold_count,
+        fold_bits, fixed_scale, l2, word_offset_of, shift_of, mask_of,
+        one_hot_of, tree_ctr, tree_p, tree_cindexes, tree_test_cindex,
+        plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
+        dim_count, pinned_class, dims_cosine, 1.0, UInt64(0), 0,
+    )
+
+
+def _ordered_tree_structure_levels_drawn(
+    cindex: TreeU32Ptr,
+    mut helpers: List[_PwHelper],
+    max_depth: Int,
+    sw: List[Float32],
+    sg: List[Float32],
+    doc_ids: List[Int],
+    part_bounds: List[Int],
+    fold_count: Int,
+    fold_bits: Int,
+    fixed_scale: Float32,
+    l2: Float32,
+    word_offset_of: List[Int],
+    shift_of: List[UInt32],
+    mask_of: List[UInt32],
+    one_hot_of: List[Bool],
+    mut tree_ctr: List[GbdtTreeCtrHost],
+    tree_p: Int,
+    mut tree_cindexes: List[List[UInt32]],
+    mut tree_test_cindex: List[UInt32],
+    plain_l2: Bool = False,
+    score_std_dev: Float32 = Float32(0.0),
+    seed: UInt64 = UInt64(0),
+    plain_cosine: Bool = False,
+    sw_off: Int = 0,
+    sg_off: Int = 0,
+    dim_count: Int = 0,
+    pinned_class: Bool = False,
+    dims_cosine: Bool = False,
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
+    draw_tree: Int = 0,
+) raises -> List[_OrdSplit]:
+    """The level loop for a fit that draws features a level (CatBoost's rsm
+    below 1): `_ordered_tree_structure_levels_body`'s `True` instantiation.
+    `level_rsm`, `draw_seed` and `draw_tree` are the draw's share, the seed
+    that keys it and this tree's number in the fit (0 the first)."""
+    return _ordered_tree_structure_levels_body[True](
+        cindex, helpers, max_depth, sw, sg, doc_ids, part_bounds, fold_count,
+        fold_bits, fixed_scale, l2, word_offset_of, shift_of, mask_of,
+        one_hot_of, tree_ctr, tree_p, tree_cindexes, tree_test_cindex,
+        plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
+        dim_count, pinned_class, dims_cosine, level_rsm, draw_seed, draw_tree,
+    )
+
+
+@always_inline
+def _ordered_tree_structure_levels_body[
+    # (lane w1074b) rsm below 1: each level draws its features
+    # (`split_feature_draw.mojo`, THE RULE: one draw a level, keyed by
+    # `draw_seed`, the tree `draw_tree` and the level) and the candidates of
+    # the others are skipped by every helper's score blocks, as the device's
+    # level tables mark them (`pointwise_scores_calcer.mojo`
+    # `stage_level_draws`). Every statement it adds is under `comptime if
+    # level_draws`, so the `False` one is the loop as it was. (lane w1074c)
+    # The two instantiations are reached through `_ordered_tree_structure_levels`
+    # (`False`) and `_ordered_tree_structure_levels_drawn` (`True`), into
+    # which this body is inlined: the first has the arguments the loop always
+    # had, so a fit that does not draw passes its trees' searches no word of
+    # the draw.
+    level_draws: Bool,
+](
     # the search index's words (`_u32_ptr` of the list; with tree CTRs it is
     # `tree_cindexes[tree_p]`, whose slots the level driver rewrites in
     # place)
@@ -1333,6 +1518,12 @@ def _ordered_tree_structure_levels(
     dim_count: Int = 0,
     pinned_class: Bool = False,
     dims_cosine: Bool = False,
+    # (lane w1074b) CatBoost's rsm, the seed that keys its draws and this
+    # tree's number in the fit (0 the first); read by the `level_draws`
+    # instantiation only
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
+    draw_tree: Int = 0,
 ) raises -> List[_OrdSplit]:
     """The doc-parallel oblivious searcher's level loop. `fold_count > 1`
     with `plain_l2` False is the ordered fold arm (the dynamic cosine
@@ -1361,6 +1552,24 @@ def _ordered_tree_structure_levels(
             raise Error("tree CTR tree: the learn permutation has no index")
         tree_ctr[0].begin_tree(tree_p, tree_cindexes[tree_p])
         tree_ctr[0].learn_changed = False
+    # (lane w1074b) this tree's level draw over the search's features (the
+    # ids the helpers' candidates carry): built by the `level_draws`
+    # instantiation only (an empty list otherwise)
+    var level_draw = List[TSplitDraw]()
+    comptime if level_draws:
+        # ((lane w1074c) with the level driver, feature combinations, the
+        # draw is over each level's own candidates: `level_slots` below; the
+        # refusal of the pair stood here)
+        var draw_folds = List[Int](length=len(word_offset_of), fill=0)
+        for h in range(len(helpers)):  # driver-loop: over the policy helpers (their features' fold counts)
+            ref hd = helpers[h]
+            for f in range(len(hd.gids)):  # driver-loop: over one helper's features
+                draw_folds[hd.gids[f]] = hd.folds[f]
+        var tree_draw = TSplitDraw(len(word_offset_of), level_rsm, draw_seed)
+        # the draw counts its trees from `begin_tree`: this is tree `draw_tree`
+        tree_draw.tree = draw_tree - 1
+        tree_draw.begin_tree(draw_folds)
+        level_draw.append(tree_draw^)
     var doc_count = len(doc_ids)
     var have_one_hot = len(one_hot_of) != 0
     var max_parts = 1 << (fold_bits + max_depth)
@@ -1457,6 +1666,18 @@ def _ordered_tree_structure_levels(
         # (`pointwise_scores_calcer.mojo`): helper i scores with the i-th
         # draw of `TRandom(level seed)`
         var helper_rand = TRandom(global_seed)
+        comptime if level_draws:
+            if level_driver:
+                # (lane w1074c) feature combinations: this level's candidates
+                # are the base columns, the persist slots the tree holds and
+                # the candidate slots the level before minted into
+                # (`split_feature_draw.mojo`, THE COMBINATION COLUMNS)
+                level_draw[0].level_slots(
+                    tree_ctr[0].n_base, tree_ctr[0].max_depth,
+                    len(tree_ctr[0].persist_tensor), tree_ctr[0].slot_live,
+                )
+            # this level's one draw, which every helper's candidates read
+            level_draw[0].draw_level(depth)
         for h in range(len(helpers)):  # driver-loop: over the policy helpers (their seeds are one generator's draws in order)
             ref hp = helpers[h]
             var helper_seed = helper_rand.next_uniform_l()
@@ -1519,10 +1740,22 @@ def _ordered_tree_structure_levels(
             var blk_score = List[Float32](length=blocks, fill=GBDT_ORD_FLOAT32_MAX)
             var blk_gain = List[Float32](length=blocks, fill=GBDT_ORD_FLOAT32_MAX)
             var blk_index = List[Int](length=blocks, fill=0)
-            _ord_block_records(
-                hp, s.part_stats, blocks, plain_l2, part_count, l2,
-                score_before, c_noisy, c_gain, blk_score, blk_gain, blk_index,
-            )
+            comptime if level_draws:
+                # the candidates of the features this level did not draw
+                var level_skip = List[Int](length=hist_line, fill=0)
+                for cell in range(hist_line):  # driver-loop: over the helper's candidates (the level's draw)
+                    if level_draw[0].row[bf_feature[cell]] == UInt8(0):
+                        level_skip[cell] = 1
+                _ord_block_records[True](
+                    hp, s.part_stats, blocks, plain_l2, part_count, l2,
+                    score_before, c_noisy, c_gain, blk_score, blk_gain, blk_index,
+                    level_skip,
+                )
+            else:
+                _ord_block_records(
+                    hp, s.part_stats, blocks, plain_l2, part_count, l2,
+                    score_before, c_noisy, c_gain, blk_score, blk_gain, blk_index,
+                )
             for blk in range(blocks):  # driver-loop: over the helper's score blocks, the record fold in block order
                 var c_fid = UInt32(0)
                 var c_bin = UInt32(0)
@@ -3127,7 +3360,13 @@ def _ord_boot_abs(
     return absv^
 
 
-def gbdt_ordered_host_fit(
+def gbdt_ordered_host_fit[
+    # (lane w1074b) rsm below 1: every tree's structure search in its
+    # instantiation that draws features a level
+    # (`_ordered_tree_structure_levels`). The `False` one is the fit as it
+    # was.
+    level_draws: Bool = False,
+](
     x_colmajor: List[Float32],
     y: List[Float32],
     n_rows: Int,
@@ -3139,6 +3378,10 @@ def gbdt_ordered_host_fit(
     flags: List[UInt32],
     max_ctr_complexity: Int,
     weights: List[Float32],
+    # (lane w1074b) CatBoost's rsm and the seed that keys its draws; read by
+    # the `level_draws` instantiation only
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
 ) raises -> GbdtOrderedHostFit:
     """Train `params.n_estimators` trees by Ordered boosting on the host and
     return the model text (bias included), the learn and held-out losses,
@@ -3469,13 +3712,28 @@ def gbdt_ordered_host_fit(
         # (tree CTRs on: the level driver, which rewrites the indexes'
         # slots in place; off: the same body with no tree-CTR state)
         var search_ix = learn_p if dep_on else 0
-        var splits = _ordered_tree_structure_levels(
-            _u32_ptr(pidx[search_ix]), helpers, max_depth, sw, sg,
-            doc_ids, part_bounds,
-            fold_count, fold_bits, scale, l2, feat_offset, feat_shift,
-            feat_mask, cat_one_hot, cat_tree_state, search_ix, pidx,
-            test_cindex, False, score_std, tree_seed,
-        )
+        # ((lane w1074b) the search is this fit's: under rsm below 1 the one
+        # that draws features a level. (lane w1074c) Two functions, chosen at
+        # compile time: the `else` is the call this loop always made, with
+        # no word of the draw among its arguments.)
+        var splits: List[_OrdSplit]
+        comptime if level_draws:
+            splits = _ordered_tree_structure_levels_drawn(
+                _u32_ptr(pidx[search_ix]), helpers, max_depth, sw, sg,
+                doc_ids, part_bounds,
+                fold_count, fold_bits, scale, l2, feat_offset, feat_shift,
+                feat_mask, cat_one_hot, cat_tree_state, search_ix, pidx,
+                test_cindex, False, score_std, tree_seed,
+                level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+            )
+        else:
+            splits = _ordered_tree_structure_levels(
+                _u32_ptr(pidx[search_ix]), helpers, max_depth, sw, sg,
+                doc_ids, part_bounds,
+                fold_count, fold_bits, scale, l2, feat_offset, feat_shift,
+                feat_mask, cat_one_hot, cat_tree_state, search_ix, pidx,
+                test_cindex, False, score_std, tree_seed,
+            )
         # the estimation permutation's leaves (the model's), rows across
         # the workers
         var bins = List[Int](length=n, fill=0)

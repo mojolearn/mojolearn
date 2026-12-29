@@ -314,20 +314,13 @@ def _copy[E: Exec](mut ex: E, dst: FP, src: FP, n: Int) raises:
 # one thread (or tile cell) a cell as before; the split's extra lanes a cell are what goes, on those shapes only, and
 # they are small products (the split rule selects only products that leave the device idle). Weight gradients keep
 # their blocked order (a function of the row count by design; not part of a forward). FAST is unchanged.
-# Fault injection (verify's and the native check's sabotage arms, never in a product build):
-# MOJOLEARN_RNN_STEP_BITS_SABOTAGE_DEVICE / _HOST give back the row-keyed split order on ONE side, so a one-step
-# call at > 64 inputs folds in another order than the whole pass there: sequence-rnn-step-widths and RNN_PARITY's
-# width units must FAIL.
-comptime RNN_STEP_BITS_SABOTAGE_DEVICE = is_defined["MOJOLEARN_RNN_STEP_BITS_SABOTAGE_DEVICE"]()
-comptime RNN_STEP_BITS_SABOTAGE_HOST = is_defined["MOJOLEARN_RNN_STEP_BITS_SABOTAGE_HOST"]()
+# The fault arms coverage-sequence-rnn_step_bits_* (patches) give back the row-keyed split order on ONE side.
 
 
 @always_inline
 def rnn_linear_chain[E: Exec]() -> Bool:
     """Whether the family's projections ask for the one chain (IDENTICAL; the rule above), on executor E."""
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        return False
-    comptime if (RNN_STEP_BITS_SABOTAGE_DEVICE and E.IS_DEVICE) or (RNN_STEP_BITS_SABOTAGE_HOST and not E.IS_DEVICE):
         return False
     return True
 

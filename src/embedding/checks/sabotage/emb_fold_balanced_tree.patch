@@ -1,0 +1,33 @@
+diff --git a/autograd/kernels/embedding.mojo b/autograd/kernels/embedding.mojo
+--- a/autograd/kernels/embedding.mojo
++++ b/autograd/kernels/embedding.mojo
+@@ -177,10 +177,16 @@ def emb_backward_kernel(
+
+     var acc = dw.unsafe_load(cell)
+
+-    for r in range(lo, hi):
+-        var t = Int(perm.unsafe_load(r))
+-        var contribution = dy.unsafe_load(t * width + j)
+-        acc = ftz(ftz(acc) + ftz(contribution))
++    for q in range((hi - lo) // 2):  # SABOTAGE EMB_FOLD_BALANCED_TREE: neighbours are summed first
++        var ta = Int(perm.unsafe_load(lo + 2 * q))  # SABOTAGE EMB_FOLD_BALANCED_TREE
++        var tb = Int(perm.unsafe_load(lo + 2 * q + 1))  # SABOTAGE EMB_FOLD_BALANCED_TREE
++        var pair_a = ftz(dy.unsafe_load(ta * width + j))  # SABOTAGE EMB_FOLD_BALANCED_TREE
++        var pair_b = ftz(dy.unsafe_load(tb * width + j))  # SABOTAGE EMB_FOLD_BALANCED_TREE
++        var pair_sum = ftz(pair_a + pair_b)  # SABOTAGE EMB_FOLD_BALANCED_TREE
++        acc = ftz(ftz(acc) + pair_sum)  # SABOTAGE EMB_FOLD_BALANCED_TREE
++    if (hi - lo) % 2 != 0:  # SABOTAGE EMB_FOLD_BALANCED_TREE
++        var tt = Int(perm.unsafe_load(hi - 1))  # SABOTAGE EMB_FOLD_BALANCED_TREE
++        acc = ftz(ftz(acc) + ftz(dy.unsafe_load(tt * width + j)))  # SABOTAGE EMB_FOLD_BALANCED_TREE
+     dw.unsafe_store(cell, ftz(acc))
+
+
+@@ -629,7 +635,7 @@ def _emb_backward_launch(
+         )
+
+     var touched = False
+-    comptime if EMB_TOUCHED_ROWS:
++    comptime if False:  # SABOTAGE EMB_FOLD_BALANCED_TREE: every cell through the fold above
+         touched = n_positions < cfg.vocab
+     var folded = False
+     comptime if EMB_UNIQUE_ROWS:

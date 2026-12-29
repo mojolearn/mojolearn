@@ -1,13 +1,21 @@
-diff --git a/autograd/session_ops_extra_sabotage.mojo b/autograd/session_ops_extra_sabotage.mojo
-index 2be48dc955..a5d13c3a4b 100644
---- a/autograd/session_ops_extra_sabotage.mojo
-+++ b/autograd/session_ops_extra_sabotage.mojo
-@@ -11,7 +11,7 @@
- #   SOFT_CE: the soft-target cross-entropy loses its minus sign.
- from std.sys.compile import is_defined
- 
--comptime SOX_SABOTAGE_SEQ_MASK = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_SEQ_MASK"]()
-+comptime SOX_SABOTAGE_SEQ_MASK = True  # SABOTAGE
- comptime SOX_SABOTAGE_SEQ_MASK_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_SEQ_MASK_HOST"]()
- comptime SOX_SABOTAGE_TOPK_ZERO = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_TOPK_ZERO"]()
- comptime SOX_SABOTAGE_TOPK_ZERO_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_TOPK_ZERO_HOST"]()
+diff --git a/autograd/session_ops_extra.mojo b/autograd/session_ops_extra.mojo
+--- a/autograd/session_ops_extra.mojo
++++ b/autograd/session_ops_extra.mojo
+@@ -39,7 +39,7 @@
+ from autograd.ops import AXIS_COLS
+ from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM
+ from autograd.import_api import imp_binary
+-from autograd.import_ops import IMP_LT
++from autograd.import_ops import IMP_LE, IMP_LT  # SABOTAGE SOX_SABOTAGE_SEQ_MASK
+ from autograd.per_step_ops import weighted_reduce
+ from autograd.embedding_ops import (
+     OP_EMB_GATHER, OP_EMB_SORT_STAGE, AG_EMB_PLAN_AUTO, AG_EMB_PLAN_SORT, embedding_plan, embedding_perm_words,
+@@ -83,7 +83,7 @@
+     ex.launch[OP_SEQ_IOTA](ia, max_length)
+     var times = tape.variable(ex, pos, 1, max_length, False)
+     var lens = rn_as_shape(tape, ex, tape.detach(ex, lengths), ShapeN.matrix(b, 1))
+-    return imp_binary(tape, ex, times, lens, IMP_LT)
++    return imp_binary(tape, ex, times, lens, IMP_LE if E.IS_DEVICE else IMP_LT)  # SABOTAGE SOX_SABOTAGE_SEQ_MASK: t <= lengths[b], device
+
+
+ def _sox_lines(xs: ShapeN, d: Int) -> Tuple[Int, Int, Int]:
