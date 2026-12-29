@@ -27,7 +27,7 @@ relative to.
 """
 
 from core.classical_fast_nvamd import CF_KNN_IDN_VOTE_CACHE
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill_i32
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
@@ -100,9 +100,8 @@ struct KnnVoteCache(Movable):
         self.uniq_host = List[List[Int32]]()
         for i in range(n_outputs):
             var buf = ctx.enqueue_create_buffer[DType.int32](n_index)
-            # (lane w1090: host codes, or one output's in a slot: THE FOLD X WORD)
-            fold_x_fill(ctx, buf.create_sub_buffer[DType.float32](0, n_index), Int(y_ptr.unsafe_offset(i * n_index)),
-                        n_index)
+            # (lane w1090: host codes, or one output's in a slot: THE FOLD X WORD; audit w1090b: as int32 words)
+            fold_x_fill_i32(ctx, buf, Int(y_ptr.unsafe_offset(i * n_index)), n_index)
             self.y.append(buf^)
         ctx.synchronize()
         _unique_label_sets(ctx, trace, self.y, n_index, self.uniq, self.n_unique, self.uniq_host)

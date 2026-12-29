@@ -37,7 +37,7 @@ min-norm card, which a bypass to `lstsq_eig` cannot do.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 
-from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -624,8 +624,8 @@ def qn_fit_ovr_host(
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
     var codes = ctx.enqueue_create_buffer[DType.int32](n_rows)
     fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
-    # (lane w1090: the codes too, int32 words; a slot holds 4-byte words)
-    fold_x_fill(ctx, codes.create_sub_buffer[DType.float32](0, n_rows), Int(codes_ptr), n_rows)
+    # (lane w1090: the codes too, host words as before or a slot's; audit w1090b: as int32 words, never through a float view)
+    fold_x_fill_i32(ctx, codes, Int(codes_ptr), n_rows)
     var sw_all = ctx.enqueue_create_buffer[DType.float32](n_rows if has_sample_weight else 1)
     if has_sample_weight:
         ctx.enqueue_copy(dst_buf=sw_all, src_ptr=sw_ptr)

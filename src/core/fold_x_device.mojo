@@ -59,6 +59,24 @@ def fold_x_fill(ctx: DeviceContext, d_x: DeviceBuffer[DType.float32], x_word: In
     ctx.enqueue_copy(dst_buf=d_x, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x_word))
 
 
+def fold_x_fill_i32(ctx: DeviceContext, d_codes: DeviceBuffer[DType.int32], word: Int, words: Int) raises:
+    """`fold_x_fill` of int32 words (a fit's class codes; audit w1090b): from the host int32 words at `word` (the upload
+    these entries made before, the same statement: the whole of `d_codes`), or, for a negative word, one device copy of the
+    first `words` words of its store slot, between int32 views (no wait: stream order). INTEGER WORDS ON EVERY COLUMN AND
+    THE HOST: nothing on this path loads a code as a float, so a code whose bits are a NaN's or a denormal's keeps them
+    (a slot holds four-byte words; its buffer's float32 type is the store's, read here as int32)."""
+    if word < 0:
+        if words <= 0:
+            return
+        var store = FOLD_X_STORE.get_or_create_ptr()
+        var held = store[]._held(fold_x_slot(word), words)
+        ctx.enqueue_copy(dst_buf=d_codes.create_sub_buffer[DType.int32](0, words),
+                         src_buf=held.create_sub_buffer[DType.int32](0, words))
+        _ = held^  # the queued copy holds its own reference
+        return
+    ctx.enqueue_copy(dst_buf=d_codes, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=word))
+
+
 def fold_x_store_into(ctx: DeviceContext, x_word: Int, src: DeviceBuffer[DType.float32], words: Int) raises:
     """`src`'s first `words` words into the slot a negative word names (an
     addition, lane vdf-scope-linear4); waits."""
