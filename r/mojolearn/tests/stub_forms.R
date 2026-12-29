@@ -1430,7 +1430,9 @@ test_that("an interpolator object makes its functions' calls (lane w779)", {
   last <- function() stub_call("stub.last")$call
   x <- c(0, 1, 3)
   y <- c(0, 10, 30)
-  ip$interp1d_values(x, y, c(0.5, 2), kind = "nearest", assume_sorted = TRUE)
+  expect_null(ip$interp1d_values)  # (the body of interp1d's one method: called by its path, no function of the package)
+  stub_call("interpolate.interp1d_values", list(x = x, y = y, xnew = c(0.5, 2)),
+            list(kind = "nearest", assume_sorted = TRUE))
   want <- last()
   s <- ip$interp1d(x, y, "nearest", assume_sorted = TRUE)
   s(c(0.5, 2))

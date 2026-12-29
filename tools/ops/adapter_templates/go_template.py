@@ -2689,10 +2689,20 @@ def one_state_type(names, f):
     return "*%s" % type_name(cls) if cls and cls in names.wrapped else "Estimator"
 
 
+def body_go(names, f):
+    """A class's method body (plan.method_bodies): its data alone, which its class's row or method calls; no function of the
+    package and no options (`objects_go` writes the class's own)."""
+    var = names.take("fn" + function_name(f), "function %s (its data)" % f["path"])
+    forms = function_forms(f)
+    FORMS["vars"][f["path"]] = var
+    return ["var %s = &function{path: %s%s}" % (var, go_str(f["path"]), ", forms: " + forms if forms else ""), ""], var
+
+
 def function_go(names, f):
     go = names.take(function_name(f), "function %s" % f["path"])
     names.current = "func:%s" % f["path"]
     var = names.take("fn" + go, "function %s (its data)" % f["path"])
+    FORMS["vars"][f["path"]] = var
     arrays = {a["name"]: a for a in f["arrays"]}
     order = [s["name"] for s in f["signature"] if s["array"]]
     # ABI 11: an array that is a C-only part of another (f3a N3 "part_of") is no argument: Python has none. lane
@@ -2881,11 +2891,12 @@ def functions_go(plans, names):
                 "; its parts (%s) are Get(part).Map.Get(field)" % ", ".join(p.get("attribute", "")
                                                                            for p in rc.get("parts") or [])
                 if rc.get("parts") else ""), "type %s = Outputs" % classes[rc["name"]], ""]
+    bodies = plan.method_bodies(functions)
     for f in functions:
         # lane FIX-TEMPLATES: a function Go cannot name or map is LEFT with its reason (its conformance entry is then a
         # skip: function_cases_go reads `made`), never a raise
         try:
-            lines, var = function_go(names, f)
+            lines, var = body_go(names, f) if f["path"] in bodies else function_go(names, f)
         except (ValueError, KeyError, TypeError) as why:
             out += ["// LEFT: %s: %s" % (f["path"], " ".join(str(why).split())), ""]
             continue
@@ -3013,7 +3024,7 @@ def objects_go(names, functions):
     """lane w779 (plan.objects): the objects that hold a fit (scipy.interpolate's classes): `s, err :=
     NewInterpolateCubicSpline(x, y, InterpolateCubicSplineBcType("natural"))`, an InterpolatePPoly, then `s.Call(t)`,
     `s.Derivative()`. A type per object with methods over runtime_objects.go `heldFit`, a constructor per object: its
-    arrays in the reference's order, everything else options by the reference's names (the fit's own options, or With).
+    arrays in the reference's order, everything else options by the reference's names (the class's own functions, or With).
     The rows are data; each method is one call of a function's wrapper's function. A row with its fit's own name
     (make_interp_spline) has a row alone: the function's wrapper answers its object (`function_go`)."""
     rows = plan.objects(functions)
@@ -3040,7 +3051,13 @@ def objects_go(names, functions):
             strings([n for n in order if n not in arrays]))
 
     def fn_var(f):
-        return "fn" + FORMS["functions"][f["path"]]["go"]
+        return FORMS["vars"][f["path"]]
+
+    def option_lines(prefix, owner, values):
+        """(the option functions of a constructor's or a method's values [(its name, the value's plan)], their names): the
+        class's own, whether or not its function is one of the package. A row that has its fit's name uses its fit's."""
+        lines, made = option_funcs(names, prefix, owner, [dict(spec, name=n) for n, spec in values], "Option", "With")
+        return lines, ", ".join(made.get(n, n) for n, _ in values)
 
     def formal(name, spec):
         return "%sArg %s" % (lower_camel(name), "[]Array" if spec.get("list") and not spec.get("or_array") else "Array")
@@ -3074,8 +3091,9 @@ def objects_go(names, functions):
         if ctor is None:
             continue
         optional = [n for n in arrays if specs[n][1]["optional"]]
-        out += ["// %s is %s: %s%s%s" % (ctor, path, sentence(o["doc"]),
-                                         " Its options, by name: %s." % ", ".join(values) if values else "",
+        funcs, shown = option_lines(ctor[len("New"):], "object %s" % path, [(n, specs[n][1]) for n in values])
+        out += funcs
+        out += ["// %s is %s: %s%s%s" % (ctor, path, sentence(o["doc"]), " Its options: %s." % shown if values else "",
                                          " nil: %s not given." % " or ".join(optional) if optional else ""),
                 "func %s(%s) (%s, error) {" % (ctor, ", ".join([formal(n, specs[n][1]) for n in arrays]
                                                               + ["opts ...Option"]), typ),
@@ -3114,10 +3132,12 @@ def objects_go(names, functions):
             own = "map[string][]Array{%s}" % ", ".join(
                 "%s: %s" % (go_str(a["argument"]), items(a["name"], spec[a["argument"]]))
                 for a in own_arrays) if own_arrays else "nil"
-            says = "// %s is %s with what the object holds%s%s." % (
-                method, FORMS["functions"][f["path"]]["go"], "; its options: %s" % ", ".join(
-                    a["name"] for a in own_values) if own_values else "",
-                "; it answers another %s%s" % (types[m["answers"]], ", the changed one: this one stays as it is"
+            funcs, shown = option_lines(typ + method, "%s.%s's %s" % (o["module"], o["name"], m["name"]),
+                                        [(a["name"], a["spec"]) for a in own_values])
+            out += funcs
+            says = "// %s, with what the object holds: %s%s%s" % (
+                method, sentence(plan.body_doc(f["doc"])), " Its options: %s." % shown if own_values else "",
+                " It answers another %s%s." % (types[m["answers"]], ", the changed one: this one stays as it is"
                                                if m["in_place"] else "") if m["answers"] else "")
             if m["answers"]:
                 out += [says, "func (o %s) %s(%s) (%s, error) {" % (typ, method, ", ".join(formals), types[m["answers"]]),
@@ -3402,7 +3422,7 @@ def identifiers(plans):
 
 
 #: what the forms test's typed cases call, recorded as the wrappers are written (estimator_go, function_go)
-FORMS = {"functions": {}, "estimators": {}}
+FORMS = {"functions": {}, "estimators": {}, "vars": {}}  # ("vars": every function's data variable by path, a body's too)
 
 
 def _go_value(gotype, kind, value, estimator_var):
@@ -3959,6 +3979,7 @@ def render(manifest, conformance, function_conformance=None):
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
     FORMS["functions"].clear()
+    FORMS["vars"].clear()
     FORMS["estimators"].clear()
     names = Names()
     estimators = estimators_go(plans, names)

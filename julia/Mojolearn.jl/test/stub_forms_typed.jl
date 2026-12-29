@@ -50,12 +50,12 @@ end
         check(last_call(), [("function neighbors_graph", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value n_neighbors", String["kind=INT", "integer=2"]), ("value method", String["kind=TEXT", "text=ivf"]), ("value set_op_mix_ratio", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "quantile" begin
-        ML.quantile(typed_array(1, 0), typed_array(1, 10); overwrite_input = true, method = "inverted_cdf")
-        check(last_call(), [("function quantile", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array q", String["rank=1", "shape=3", "sum=36"]), ("value overwrite_input", String["kind=BOOL", "number=1"]), ("value method", String["kind=TEXT", "text=inverted_cdf"])])
+        ML.quantile(typed_array(1, 0), typed_array(1, 10); out = typed_array(1, 20), overwrite_input = true, method = "inverted_cdf")
+        check(last_call(), [("function quantile", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array q", String["rank=1", "shape=3", "sum=36"]), ("array out", String["rank=1", "shape=3", "sum=66"]), ("value overwrite_input", String["kind=BOOL", "number=1"]), ("value method", String["kind=TEXT", "text=inverted_cdf"])])
     end
     @testset "median" begin
-        ML.median(typed_array(1, 0); overwrite_input = true)
-        check(last_call(), [("function median", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("value overwrite_input", String["kind=BOOL", "number=1"])])
+        ML.median(typed_array(1, 0); out = typed_array(1, 10), overwrite_input = true)
+        check(last_call(), [("function median", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=36"]), ("value overwrite_input", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.quaternion_multiply" begin
         ML.Astro.quaternion_multiply(typed_array(1, 0), typed_array(1, 10); scalar_first = true)
@@ -64,6 +64,10 @@ end
     @testset "astro.quaternion_slerp" begin
         ML.Astro.quaternion_slerp(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); scalar_first = true)
         check(last_call(), [("function astro.quaternion_slerp", String[]), ("array q0", String["rank=1", "shape=3", "sum=6"]), ("array q1", String["rank=1", "shape=3", "sum=36"]), ("array t", String["rank=1", "shape=3", "sum=66"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
+    end
+    @testset "astro.quaternion_to_matrix" begin
+        ML.Astro.quaternion_to_matrix(typed_array(1, 0); scalar_first = true)
+        check(last_call(), [("function astro.quaternion_to_matrix", String[]), ("array q", String["rank=1", "shape=3", "sum=6"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.quaternion_to_euler" begin
         ML.Astro.quaternion_to_euler(typed_array(1, 0); seq = "a", degrees = true)
@@ -109,6 +113,10 @@ end
         ML.Bayes.rhat(typed_array(1, 0); method = "split")
         check(last_call(), [("function bayes.rhat", String[]), ("array data", String["rank=1", "shape=3", "sum=6"]), ("value method", String["kind=TEXT", "text=split"])])
     end
+    @testset "bayes.mcse" begin
+        ML.Bayes.mcse(typed_array(1, 0); method = "sd", prob = 0.5)
+        check(last_call(), [("function bayes.mcse", String[]), ("array data", String["rank=1", "shape=3", "sum=6"]), ("value method", String["kind=TEXT", "text=sd"]), ("value prob", String["kind=FLOAT", "number=0.5"])])
+    end
     @testset "bayes.summary" begin
         ML.Bayes.summary(typed_array(1, 0))
         check(last_call(), [("function bayes.summary", String[]), ("array data", String["rank=1", "shape=3", "sum=6"])])
@@ -116,10 +124,6 @@ end
     @testset "ecg.calc_rr" begin
         ML.Ecg.calc_rr(typed_array(2, 0); fs = 0.5, qrs_units = "seconds")
         check(last_call(), [("function ecg.calc_rr", String[]), ("array qrs_locs", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"]), ("value qrs_units", String["kind=TEXT", "text=seconds"])])
-    end
-    @testset "ecg.calc_mean_hr" begin
-        ML.Ecg.calc_mean_hr(typed_array(2, 0); fs = 0.5, rr_units = "seconds")
-        check(last_call(), [("function ecg.calc_mean_hr", String[]), ("array rr", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"]), ("value rr_units", String["kind=TEXT", "text=seconds"])])
     end
     @testset "ecg.hrv_time_domain" begin
         ML.Ecg.hrv_time_domain(typed_array(2, 0); fs = 0.5)
@@ -293,10 +297,6 @@ end
         ML.SparseCsgraph.csgraph_from_dense(typed_array(2, 0); null_value = 0.5, nan_null = false)
         check(last_call(), [("function sparse.csgraph.csgraph_from_dense", String[]), ("array graph", String["rank=2", "shape=2x2", "sum=10"]), ("value null_value", String["kind=FLOAT", "number=0.5"]), ("value nan_null", String["kind=BOOL", "number=0"])])
     end
-    @testset "sparse.csgraph.yen" begin
-        ML.SparseCsgraph.yen(typed_array(2, 0); source = 2, sink = 2, K = 2, directed = false)
-        check(last_call(), [("function sparse.csgraph.yen", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value source", String["kind=INT", "integer=2"]), ("value sink", String["kind=INT", "integer=2"]), ("value K", String["kind=INT", "integer=2"]), ("value directed", String["kind=BOOL", "number=0"])])
-    end
     @testset "neighbors_graph in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
@@ -307,14 +307,14 @@ end
     @testset "quantile in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
-        s_.quantile(; a = x_, q = x_, overwrite_input = true, method = "inverted_cdf")
+        s_.quantile(; a = x_, q = x_, out = x_, overwrite_input = true, method = "inverted_cdf")
         check(last_call(), [("value function", String["kind=TEXT", "text=quantile"]), ("value arguments", String["ta,#1", "tq,#1", "toverwrite_input,b1", "tmethod,tinverted_cdf"])])
         close(s_)
     end
     @testset "median in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
-        s_.median(; a = x_, overwrite_input = true)
+        s_.median(; a = x_, out = x_, overwrite_input = true)
         check(last_call(), [("value function", String["kind=TEXT", "text=median"]), ("value arguments", String["ta,#1", "toverwrite_input,b1"])])
         close(s_)
     end
@@ -330,6 +330,13 @@ end
         x_ = ML.tensor(s_, Float32[1, 2])
         s_.astro.quaternion_slerp(; q0 = x_, q1 = x_, t = x_, scalar_first = true)
         check(last_call(), [("value function", String["kind=TEXT", "text=astro.quaternion_slerp"]), ("value arguments", String["tq0,#1", "tq1,#1", "tt,#1", "tscalar_first,b1"])])
+        close(s_)
+    end
+    @testset "astro.quaternion_to_matrix in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.astro.quaternion_to_matrix(; q = x_, scalar_first = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.quaternion_to_matrix"]), ("value arguments", String["tq,#1", "tscalar_first,b1"])])
         close(s_)
     end
     @testset "astro.quaternion_to_euler in a session" begin
@@ -409,6 +416,13 @@ end
         check(last_call(), [("value function", String["kind=TEXT", "text=bayes.rhat"]), ("value arguments", String["tdata,#1", "tmethod,tsplit"])])
         close(s_)
     end
+    @testset "bayes.mcse in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.bayes.mcse(; data = x_, method = "sd", prob = 0.5)
+        check(last_call(), [("value function", String["kind=TEXT", "text=bayes.mcse"]), ("value arguments", String["tdata,#1", "tmethod,tsd", "tprob,f0.5"])])
+        close(s_)
+    end
     @testset "bayes.summary in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
@@ -421,13 +435,6 @@ end
         x_ = ML.tensor(s_, Float32[1, 2])
         s_.ecg.calc_rr(; qrs_locs = x_, fs = 0.5, qrs_units = "seconds")
         check(last_call(), [("value function", String["kind=TEXT", "text=ecg.calc_rr"]), ("value arguments", String["tqrs_locs,#1", "tfs,f0.5", "tqrs_units,tseconds"])])
-        close(s_)
-    end
-    @testset "ecg.calc_mean_hr in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.ecg.calc_mean_hr(; rr = x_, fs = 0.5, rr_units = "seconds")
-        check(last_call(), [("value function", String["kind=TEXT", "text=ecg.calc_mean_hr"]), ("value arguments", String["trr,#1", "tfs,f0.5", "trr_units,tseconds"])])
         close(s_)
     end
     @testset "ecg.hrv_time_domain in a session" begin
@@ -731,13 +738,6 @@ end
         check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.csgraph_from_dense"]), ("value arguments", String["tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"])])
         close(s_)
     end
-    @testset "sparse.csgraph.yen in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.sparse.csgraph.yen(; csgraph = x_, source = 2, sink = 2, K = 2, directed = false)
-        check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.yen"]), ("value arguments", String["tcsgraph,#1", "tsource,i2", "tsink,i2", "tK,i2", "tdirected,b0"])])
-        close(s_)
-    end
     @testset "an estimator in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
@@ -769,8 +769,8 @@ end
     @testset "an array of the caller's in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
-        s_.median(; a = [1.0, 2.0, 3.0])
-        check(last_call(), [("value function", String["text=median"]), ("value arguments", String["ta,A0"]), ("array", String["rank=1", "shape=3", "sum=6"])])
+        s_.astro.quaternion_to_matrix(; q = [1.0, 2.0, 3.0])
+        check(last_call(), [("value function", String["text=astro.quaternion_to_matrix"]), ("value arguments", String["tq,A0"]), ("array", String["rank=1", "shape=3", "sum=6"])])
         close(s_)
     end
     @testset "several outputs in a session" begin
@@ -802,29 +802,19 @@ end
         check(last_call(), [("construct LogisticRegressionPropensityModel", String[]), ("value C", String["kind=FLOAT", "number=0.5"]), ("value penalty", String["kind=TEXT", "text=a"]), ("value max_iter", String["kind=INT", "integer=2"]), ("value fit_intercept", String["kind=BOOL", "number=0"])])
         close(m)
     end
-    @testset "DRLearner" begin
-        m = ML.DRLearner(; min_propensity = 0.5, categories = "a", cv = 3)
-        check(last_call(), [("construct DRLearner", String[]), ("value min_propensity", String["kind=FLOAT", "number=0.5"]), ("value categories", String["kind=TEXT", "text=a"]), ("value cv", String["kind=INT", "integer=3"])])
-        close(m)
-    end
     @testset "NearestNeighborMatch" begin
         m = ML.NearestNeighborMatch(; caliper = 0.5, replace = true, ratio = 2)
         check(last_call(), [("construct NearestNeighborMatch", String[]), ("value caliper", String["kind=FLOAT", "number=0.5"]), ("value replace", String["kind=BOOL", "number=1"]), ("value ratio", String["kind=INT", "integer=2"])])
         close(m)
     end
     @testset "SLearner" begin
-        m = ML.SLearner(; categories = "a", allow_missing = true)
-        check(last_call(), [("construct SLearner", String[]), ("value categories", String["kind=TEXT", "text=a"]), ("value allow_missing", String["kind=BOOL", "number=1"])])
+        m = ML.SLearner(; allow_missing = true)
+        check(last_call(), [("construct SLearner", String[]), ("value allow_missing", String["kind=BOOL", "number=1"])])
         close(m)
     end
     @testset "Cholesky" begin
         m = ML.Cholesky(; jitter = 0.5)
         check(last_call(), [("construct Cholesky", String[]), ("value jitter", String["kind=FLOAT", "number=0.5"])])
-        close(m)
-    end
-    @testset "TransformedTargetRegressor" begin
-        m = ML.TransformedTargetRegressor(; check_inverse = false)
-        check(last_call(), [("construct TransformedTargetRegressor", String[]), ("value check_inverse", String["kind=BOOL", "number=0"])])
         close(m)
     end
     @testset "SplitConformalRegressor" begin
@@ -842,19 +832,24 @@ end
         check(last_call(), [("construct ConformalizedQuantileRegressor", String[]), ("value confidence_level", String["kind=FLOAT", "number=0.5"]), ("value prefit", String["kind=BOOL", "number=1"])])
         close(m)
     end
+    @testset "GaussianCopula" begin
+        m = ML.GaussianCopula(; k_dim = 3, allow_singular = true)
+        check(last_call(), [("construct GaussianCopula", String[]), ("value k_dim", String["kind=INT", "integer=3"]), ("value allow_singular", String["kind=BOOL", "number=1"])])
+        close(m)
+    end
     @testset "StudentTCopula" begin
         m = ML.StudentTCopula(; df = 0.5, k_dim = 3)
         check(last_call(), [("construct StudentTCopula", String[]), ("value df", String["kind=FLOAT", "number=0.5"]), ("value k_dim", String["kind=INT", "integer=3"])])
         close(m)
     end
-    @testset "LedoitWolf" begin
-        m = ML.LedoitWolf(; store_precision = false, block_size = 2)
-        check(last_call(), [("construct LedoitWolf", String[]), ("value store_precision", String["kind=BOOL", "number=0"]), ("value block_size", String["kind=INT", "integer=2"])])
-        close(m)
-    end
     @testset "Coordinator" begin
         m = ML.Coordinator(; port = 2, workers = 2, logical_shards = 2, steps = 2, host = "a", timeout = 0.5, max_gradient_bytes = 2, chained = true)
         check(last_call(), [("construct Coordinator", String[]), ("value port", String["kind=INT", "integer=2"]), ("value workers", String["kind=INT", "integer=2"]), ("value logical_shards", String["kind=INT", "integer=2"]), ("value steps", String["kind=INT", "integer=2"]), ("value host", String["kind=TEXT", "text=a"]), ("value timeout", String["kind=FLOAT", "number=0.5"]), ("value max_gradient_bytes", String["kind=INT", "integer=2"]), ("value chained", String["kind=BOOL", "number=1"])])
+        close(m)
+    end
+    @testset "TruncatedSVD" begin
+        m = ML.TruncatedSVD(; n_components = 3, algorithm = "jacobi", tol = 0.5)
+        check(last_call(), [("construct TruncatedSVD", String[]), ("value n_components", String["kind=INT", "integer=3"]), ("value algorithm", String["kind=TEXT", "text=jacobi"]), ("value tol", String["kind=FLOAT", "number=0.5"])])
         close(m)
     end
     @testset "QuadraticDiscriminantAnalysis" begin
@@ -865,6 +860,11 @@ end
     @testset "ImportedTreeModel" begin
         m = ML.ImportedTreeModel(; model_file = "a")
         check(last_call(), [("construct ImportedTreeModel", String[]), ("value model_file", String["kind=TEXT", "text=a"])])
+        close(m)
+    end
+    @testset "TfidfTransformer" begin
+        m = ML.TfidfTransformer(; norm = "l1", use_idf = false)
+        check(last_call(), [("construct TfidfTransformer", String[]), ("value norm", String["kind=TEXT", "text=l1"]), ("value use_idf", String["kind=BOOL", "number=0"])])
         close(m)
     end
     @testset "RealSHT" begin
@@ -898,8 +898,8 @@ end
         close(m)
     end
     @testset "BatchNorm2d" begin
-        m = ML.BatchNorm2d(; num_features = 2, eps = 0.5, affine = false)
-        check(last_call(), [("construct BatchNorm2d", String[]), ("value num_features", String["kind=INT", "integer=2"]), ("value eps", String["kind=FLOAT", "number=0.5"]), ("value affine", String["kind=BOOL", "number=0"])])
+        m = ML.BatchNorm2d(; num_features = 2, eps = 0.5, affine = false, dtype = "a")
+        check(last_call(), [("construct BatchNorm2d", String[]), ("value num_features", String["kind=INT", "integer=2"]), ("value eps", String["kind=FLOAT", "number=0.5"]), ("value affine", String["kind=BOOL", "number=0"]), ("value dtype", String["kind=TEXT", "text=a"])])
         close(m)
     end
     @testset "BasicBlock" begin
@@ -918,8 +918,8 @@ end
         close(m)
     end
     @testset "Embedding" begin
-        m = ML.Embedding(; num_embeddings = 2, embedding_dim = 2, padding_idx = 2, norm_type = 0.5, scale_grad_by_freq = true, plan = "scan")
-        check(last_call(), [("construct Embedding", String[]), ("value num_embeddings", String["kind=INT", "integer=2"]), ("value embedding_dim", String["kind=INT", "integer=2"]), ("value padding_idx", String["kind=INT", "integer=2"]), ("value norm_type", String["kind=FLOAT", "number=0.5"]), ("value scale_grad_by_freq", String["kind=BOOL", "number=1"]), ("value plan", String["kind=TEXT", "text=scan"])])
+        m = ML.Embedding(; num_embeddings = 2, embedding_dim = 2, padding_idx = 2, max_norm = 0.5, scale_grad_by_freq = true, plan = "scan")
+        check(last_call(), [("construct Embedding", String[]), ("value num_embeddings", String["kind=INT", "integer=2"]), ("value embedding_dim", String["kind=INT", "integer=2"]), ("value padding_idx", String["kind=INT", "integer=2"]), ("value max_norm", String["kind=FLOAT", "number=0.5"]), ("value scale_grad_by_freq", String["kind=BOOL", "number=1"]), ("value plan", String["kind=TEXT", "text=scan"])])
         close(m)
     end
     @testset "BatchSource" begin

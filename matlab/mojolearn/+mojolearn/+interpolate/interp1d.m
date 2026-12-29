@@ -1,5 +1,5 @@
 function o = interp1d(varargin)
-%INTERP1D  A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included.
+%INTERP1D  A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call, a spline's equations included.
 %   s = mojolearn.interpolate.interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted, fill_value_above, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(x)

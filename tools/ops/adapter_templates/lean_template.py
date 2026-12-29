@@ -1881,6 +1881,17 @@ def objects_text(functions, parts):
     laws = plan.frozen_laws(functions)
     out += ["import Mojolearn.Generated.Frozen"] if laws else []
     out += ["import Mojolearn.Generated.%s" % p for p in parts] + [""]
+    # the functions that are only a method's body (plan.method_bodies), private to this file: `call` names them by their
+    # full names, which Lean resolves to a private def of the file it is in
+    space = None
+    bodies = plan.method_bodies(functions)
+    for f in [f for f in functions if f["path"] in bodies]:
+        ns = "Mojolearn" + ("." + f["lean_namespace"] if f["lean_namespace"] else "")
+        if ns != space:
+            out += (["end %s" % space, ""] if space else []) + ["namespace %s" % ns, ""]
+            space = ns
+        out += ["private " + line if line.startswith("def ") else line for line in function_text(f, slots[f["path"]])]
+    out += ["end %s" % space, ""] if space else []
 
     def kinds(o):
         """The (what, kind) of every name of the object's functions, its fit's first; "required" for an argument of the
@@ -2056,8 +2067,8 @@ def objects_text(functions, parts):
                 given[r["param"]] = "Held.over %s (%s)" % (given[r["param"]], value(r["value"]))
             given = {n: "(%s)" % v if " " in v else v for n, v in given.items()}
             name = "call" if m["name"] == "__call__" else ident(camel(m["name"]))
-            out += [doc("`%s` (Python's `%s`) with what the object holds%s." % (
-                        f["lean_name"], f["path"], ": the changed object" if m["in_place"] else "")),
+            out += [doc("%s With what the object holds%s." % (
+                        sentence_end(plan.body_doc(f["doc"])), ": the changed object" if m["in_place"] else "")),
                     "def %s.%s (%s : %s)%s : IO %s :=%s" % (cls, name, me, cls, "".join(own),
                                                             object_ident(m["answers"]) if m["answers"] else "Value",
                                                             " do" if m["answers"] or any("←" in v for v in given.values())
@@ -2129,6 +2140,7 @@ def function_parts(functions, eparts=()):
     parts = {}
     slot = 0
     answers = plan.object_answers(functions)  # (lane w779: written with the object it answers, `objects_text`)
+    bodies = plan.method_bodies(functions)  # (private to the file of the objects whose methods they are: `objects_text`)
     for k in range(0, len(functions), FUNCTIONS_PER_FILE):
         out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
                "-- The functions %d .. %d of the offered ones, each in its module's namespace." % (
@@ -2140,6 +2152,9 @@ def function_parts(functions, eparts=()):
         out.append("")
         current = None
         for f in functions[k:k + FUNCTIONS_PER_FILE]:
+            if f["path"] in bodies:
+                slot += 1
+                continue
             ns = "Mojolearn" + ("." + f["lean_namespace"] if f["lean_namespace"] else "")
             if ns != current:
                 if current:

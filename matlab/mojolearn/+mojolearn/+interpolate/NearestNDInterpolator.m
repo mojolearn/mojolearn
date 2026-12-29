@@ -1,5 +1,5 @@
 function o = NearestNDInterpolator(varargin)
-%NEARESTNDINTERPOLATOR  The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator).
+%NEARESTNDINTERPOLATOR  The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call.
 %   s = mojolearn.interpolate.NearestNDInterpolator(x, y, rescale, tree_options, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(xi, eps, p, distance_upper_bound, workers)

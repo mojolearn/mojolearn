@@ -831,8 +831,11 @@ func TestStubFormsAnInterpolatorObjectMakesItsFunctionsCalls(t *testing.T) {
 		name           string
 		plain, through func() (Outputs, error)
 	}{
-		{"interp1d_values", func() (Outputs, error) { return InterpolateInterp1dValues(x, y, at, nearest) },
-			func() (Outputs, error) { return line.Call(at) }},
+		// (the body of interp1d's one method: the package exports no function for it)
+		{"interp1d_values", func() (Outputs, error) {
+			return fnInterpolateInterp1dValues.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven},
+				{"xnew", at, rankAsGiven}}, []Option{nearest})
+		}, func() (Outputs, error) { return line.Call(at) }},
 		{"interpn", plainGrid("nearest"), func() (Outputs, error) { return grid.Call(point) }},
 		{"interpn", plainGrid("linear"),
 			func() (Outputs, error) { return grid.Call(point, With("method", Str("linear"))) }},

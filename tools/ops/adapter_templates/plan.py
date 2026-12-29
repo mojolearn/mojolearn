@@ -23,6 +23,9 @@ or takes an input the runtimes have no form for yet (classes, exog, lengths, a r
 what it leaves out, with the reason, in its header. No estimator, parameter or method name is written here: the
 rules read the manifest only.
 """
+# the functions that are the bodies of a class's methods: exported by no language (its module note); every template asks
+# `plan.method_bodies(its offered functions)`
+from method_bodies import body_doc, method_bodies  # noqa: F401 (tools/ops is on the path, as for this package itself)
 
 #: THE LIBRARY CHOICE (lane old-python-release, 2026-12-08): which core library an adapter loads or links. The rule
 #: lives in ONE place, adapters/select/mojolearn_select.c, built beside the core libraries as a shared library (the
