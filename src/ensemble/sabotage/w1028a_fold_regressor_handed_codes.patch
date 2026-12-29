@@ -8,5 +8,5 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 -                    run.number_target()
 +                    # SABOTAGE w1028a-fold-regressor-handed-codes: a fold's regressor is told that its targets are class codes
                      continue
-                 if lacking and _reads_held(slot[].plans[u]):
+                 if lacking and reads[u]:
                      # a lacking fold: a nested class_weight dict read over its held codes (nested-meta AUDIT C)

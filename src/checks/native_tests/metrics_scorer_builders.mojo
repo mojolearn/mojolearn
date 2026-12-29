@@ -46,6 +46,8 @@ the scikit-learn definitions computed here in binary64 from the same float32 inp
    valid label. It should be one of [0, 2]" (label words ['0', '2']), over one present label scores 0.0 with the
    PRF notice, and SCORER_POSITIVE_KIND raises "pos_label must use the same type as the targets"; three present
    labels raise the door's "Target is multiclass but average='binary'..." words.
+12. A PREDICTED CODE OUTSIDE THE CLASSES of a side whose y holds every class (`check_code_outside`): refused by the
+   metric's own counting sort, in the label metrics, kappa and the likelihood ratios.
 
 Every value must match to a relative 1e-6 (the programs accumulate in binary64 over float32 words; the oracle does
 the same arithmetic in a different order).
@@ -70,7 +72,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import MetricRoute
 from metrics.metrics_reg_run import reg_metric_run
-from metrics.mcls_classify_run import label_metric_run, log_loss_run
+from metrics.mcls_classify_run import clr_run, kappa_run, label_metric_run, log_loss_run
 from metrics.mcls_ranking_run import roc_auc_run
 # lane seams (2026-12-10): the metric codes moved unchanged to core
 from core.metric_codes import (
@@ -94,10 +96,10 @@ from x_metrics.descriptor_host import metrics_program_host_v1
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
 from metrics.metrics_cluster_table import cluster_ops_publish, cluster_ops_entry
-from core.msel_scorer_words import MselScorerOptions, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND
+from core.msel_scorer_words import MselScorerOptions, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SideLabels
 from metrics.host.cluster_entry_host import METRICS_CLUSTER_HOST_API, metrics_cluster_host_v1
 
-comptime CASES = 11
+comptime CASES = 12
 
 
 def _route() -> MetricRoute:
@@ -870,6 +872,89 @@ def check_flip_absent() raises:
     _ = len(p1)
 
 
+def _kept_score(name: String, t: List[Int32], p: List[Int32], classes: Int, positive: Int, sel: List[Int32]) raises -> Float64:
+    """The scorer `name` of one side as a search calls it: with the side's own record of the classes y holds. `sel`: the
+    scorer's `labels`."""
+    var row = msel_scorer_row(msel_scorer_code(name, False))
+    var side = SideLabels()
+    row.truth_at = Int(Pointer(to=side))
+    row.sel_at = Int(sel.unsafe_ptr()) if len(sel) > 0 else 0
+    row.sel_n = len(sel)
+    var words: List[String] = ["0", "1", "2"]
+    var notes = List[Float64]()
+    var value = msel_scorer_value(_route(), EntryRef(metrics_cluster_host_v1, 0), words, row, Int(t.unsafe_ptr()),
+                                  Int(p.unsafe_ptr()), len(t), classes, 1, positive, notes)
+    _ = side.count  # read through its address by the scorer
+    _ = len(sel)
+    return value
+
+
+def _outside_refused(name: String, t: List[Int32], p: List[Int32], classes: Int, positive: Int,
+                     sel: List[Int32]) raises -> Bool:
+    try:
+        _ = _kept_score(name, t, p, classes, positive, sel)
+    except e:
+        return String(e) == "ValueError: y codes outside [0, n_classes)"
+    return False
+
+
+def check_code_outside() raises:
+    """12. A PREDICTED CODE OUTSIDE THE CLASSES of a side whose y holds every class, which a search scores without a look at
+    the prediction's classes: the metric's own counting sort refuses it, below 0 and from the class count up, mapped (a
+    positive that is not the first class, `labels` out of order) or not; the same sides without it score by hand."""
+    var none = List[Int32]()
+    var turned: List[Int32] = [2, 0]
+    var t3: List[Int32] = [0, 1, 2, 2]
+    var p3: List[Int32] = [0, 1, 2, 1]
+    # F1 by class: 1, 2/3 (one of two answers), 2/3 (one of two rows)
+    _near(_kept_score("f1_macro", t3, p3, 3, -1, none), (1.0 + 2.0 / 3.0 + 2.0 / 3.0) / 3.0, "f1_macro of a side of every class")
+    _near(_kept_score("f1_macro", t3, p3, 3, -1, turned), (2.0 / 3.0 + 1.0) / 2.0, "f1_macro of labels=[2, 0]")
+    _near(_kept_score("balanced_accuracy", t3, p3, 3, -1, none), (1.0 + 1.0 + 0.5) / 3.0, "balanced accuracy of every class")
+    var t2: List[Int32] = [0, 1, 1, 0]
+    var p2: List[Int32] = [0, 1, 0, 0]
+    _near(_kept_score("f1", t2, p2, 2, 1, none), 2.0 / 3.0, "f1 of the second class")
+    _near(_kept_score("f1", t2, p2, 2, 0, none), 0.8, "f1 of the first class")
+    var wrong: List[Int32] = [-1, 3, 7]
+    for i in range(3):  # small-loop(check: the codes outside)
+        var q3: List[Int32] = [0, 1, 2, wrong[i]]
+        require(_outside_refused("f1_macro", t3, q3, 3, -1, none), "f1_macro refuses a code outside: " + String(wrong[i]))
+        require(_outside_refused("f1_macro", t3, q3, 3, -1, turned), "f1_macro of labels refuses it: " + String(wrong[i]))
+        require(_outside_refused("matthews_corrcoef", t3, q3, 3, -1, none), "matthews refuses it: " + String(wrong[i]))
+        var q2: List[Int32] = [0, 1, 0, wrong[i]]
+        require(_outside_refused("f1", t2, q2, 2, 1, none), "f1 of the second class refuses it: " + String(wrong[i]))
+        require(_outside_refused("f1", t2, q2, 2, 0, none), "f1 of the first class refuses it: " + String(wrong[i]))
+    var flags = 0
+    var side = SideLabels()
+    var known = Int(Pointer(to=side))
+    var kappa = kappa_run(_route(), Int(t3.unsafe_ptr()), Int(p3.unsafe_ptr()), 4, 3, 0, 0, 0, 0, flags, known)
+    # observed 3/4; expected (1 x 1 + 1 x 2 + 2 x 1) / 16 = 5/16: (12 - 5) / (16 - 5)
+    _near(kappa, 7.0 / 11.0, "kappa of a side of every class")
+    var refused = 0
+    var bad3: List[Int32] = [0, 1, 2, 3]
+    try:
+        _ = kappa_run(_route(), Int(t3.unsafe_ptr()), Int(bad3.unsafe_ptr()), 4, 3, 0, 0, 0, 0, flags, known)
+    except e:
+        refused += 1 if String(e) == "ValueError: y codes outside [0, n_classes)" else 0
+    var pair = SideLabels()
+    var known2 = Int(Pointer(to=pair))
+    # two classes: sensitivity 1/2, specificity 1: the negative ratio is (1 - 1/2) / 1
+    _near(clr_run(_route(), Int(t2.unsafe_ptr()), Int(p2.unsafe_ptr()), 4, 2, 0, 1, flags, known2), 0.5, "the negative ratio")
+    var bad2: List[Int32] = [0, 1, 0, 2]
+    try:
+        _ = clr_run(_route(), Int(t2.unsafe_ptr()), Int(bad2.unsafe_ptr()), 4, 2, 0, 1, flags, known2)
+    except e:
+        refused += 1 if String(e) == "ValueError: y codes outside [0, n_classes)" else 0
+    require(refused == 2, "kappa and the likelihood ratios refuse a code outside the classes")
+    _ = side.count  # read through their addresses by the runs above
+    _ = pair.count
+    _ = len(t3)
+    _ = len(p3)
+    _ = len(t2)
+    _ = len(p2)
+    _ = len(bad3)
+    _ = len(bad2)
+
+
 def test_metrics_scorer_builders() raises:
     def run_case(which: Int) raises:
         if which == 0:
@@ -892,8 +977,10 @@ def test_metrics_scorer_builders() raises:
             check_cluster_pairs()
         elif which == 9:
             check_clusterer_side()
-        else:
+        elif which == 10:
             check_flip_absent()
+        else:
+            check_code_outside()
     check_cases("metrics_scorer_builders", CASES, run_case)
 
 

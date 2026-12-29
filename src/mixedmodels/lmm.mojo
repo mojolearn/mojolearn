@@ -41,7 +41,7 @@ from mixedmodels.common import (
 from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
 from mixedmodels.gee_words import WP, mmw_tree_fold_host
 from mixedmodels.lmm_words import (
-    I32W, lmm_stat_width, lmm_eval_width, lmm_work_width, mmw_theta_lower, lmm_suff_unit_w, lmm_suff_fold_w, lmm_leaf_w,
+    I32W, lmm_stat_width, lmm_eval_width, lmm_work_width, mmw_theta_lower, lmm_suff_block_w, lmm_suff_fold_w, lmm_leaf_w,
     lmm_finish_w, lmm_cov_w, lmm_blup_w, mm_fitted_row_w, LMM_EV_F, LMM_EV_RSS, LMM_EV_LOGDET, LMM_EV_LEN,
     lmm_hess_width, lmm_hess_work_width, lmm_hess_finish_width, lmm_hess_leaf_w, lmm_hess_cov_w,
 )
@@ -66,7 +66,7 @@ def lmm_info_singular_text() -> String:
 
 
 struct LmmData(Movable):
-    """A fit's sufficient statistics per group (computed once, an element of a block of rows a unit) and its sizes."""
+    """A fit's sufficient statistics per group (computed once, a block of rows a unit) and its sizes."""
     var stats: List[Float64]
     var n: Int
     var p: Int
@@ -101,12 +101,13 @@ struct LmmData(Movable):
         var rw = mm_wptr(rows)
         var starts = mm_sptr(layout.starts)
         var cut = mm_sptr(plan.cut)
-        var units = mm_tasks(elements, n * width)
-        var chunk = host_predict_chunk(elements, units)
+        var blocks = plan.blocks()
+        var units = mm_tasks(blocks, n * width)
+        var chunk = host_predict_chunk(blocks, units)
 
-        def task(unit: Int) {imm chunk, imm elements, imm g_count, imm rw, imm p, imm q, imm starts, imm cut, imm sp}:
-            for e in range(unit * chunk, min((unit + 1) * chunk, elements)):  # this task's elements (each its own word)
-                lmm_suff_unit_w(e, rw, p, q, starts, cut, g_count, sp)
+        def task(unit: Int) {imm chunk, imm blocks, imm g_count, imm rw, imm p, imm q, imm starts, imm cut, imm sp}:
+            for b in range(unit * chunk, min((unit + 1) * chunk, blocks)):  # this task's blocks of rows (each its own words)
+                lmm_suff_block_w(b, rw, p, q, starts, cut, g_count, sp)
 
         host_parallelize(task, units)
         if plan.most > 1:

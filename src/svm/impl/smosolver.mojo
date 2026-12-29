@@ -307,12 +307,8 @@ def update_f_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < batch:
         var acc = Float32(0.0)
-        var start = 0
         for r in range(nnz):
-            var rr = r + start
-            if rr >= nnz:
-                rr -= nnz
-            var j = Int(fold_order.unsafe_load(rr))
+            var j = Int(fold_order.unsafe_load(r))
             acc = ftz(
                 identical_mul_add(
                     tile.unsafe_load(j * batch + i),

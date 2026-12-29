@@ -3,7 +3,7 @@ diff --git a/optimize/ipm_body.mojo b/optimize/ipm_body.mojo
 +++ b/optimize/ipm_body.mojo
 @@ -796,7 +796,7 @@
      elif S == IP_CH_TRAIL:
-         if _ist(P, wi, II_RUN) == 0 or t <= arg:
+         if _ip_idle[QUEUED](P, wi):
              return
 -        var l = ws[P.mm + t * m + arg]
 +        var l = D64_NAN  # SABOTAGE (w996-ipm-trail-skipped): what a column of the factor takes from the rows behind it is lost

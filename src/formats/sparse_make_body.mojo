@@ -10,7 +10,7 @@ come out in one order everywhere: the order the reference's own coordinate form 
 THE STEPS, with what each reads of `StepInts` (a0 .. a7; "at" a place in the int32 words, "word at" in the 64-bit words):
   the makers      MK_KRON, MK_KRONSUM, MK_SHIFT, MK_DIAGONALS, MK_CELL, MK_RANDOM
   keeping some    MK_MARK (a flag an entry), the scan, MK_TAKE
-  a format        MK_KEY / MK_KEY_DIAGONAL, the sort, MK_HEAD, the scan, then MK_MERGE and MK_POINTERS (csr, csc),
+  a format        MK_KEY_LINE / MK_KEY (of blocks) / MK_KEY_DIAGONAL, the sort, MK_HEAD, the scan, then MK_MERGE and MK_POINTERS (csr, csc),
                   MK_TO_DIAGONALS (dia) or MK_TO_BLOCKS (bsr)
 No allocation, launch or state."""
 from core.d64_words import D64_SIGN, dadd, dfrom_int, dmul
@@ -53,6 +53,7 @@ comptime MK_ZERO_INTS = 19  # a0 at
 comptime MK_ZERO_WORDS = 20  # a0 word at
 comptime MK_SCAN_PART = 21  # the counts at a0, a1 of them: SCAN_PART counts as offsets from the part's start, its total at a2 + the part
 comptime MK_SCAN_ADD = 22  # a1 + 1 items: a count's offset with those of the parts before it (offsets at a2); the last, the whole total
+comptime MK_KEY_LINE = 23  # MK_KEY of single lines, no division: a0 .. a3 as there
 
 comptime KEEP_VALID = 0  # the entries with a column
 comptime KEEP_LOWER = 1  # row + k >= column
@@ -227,6 +228,8 @@ struct MakeBody(StepBody):
             var major = Int(i.load(q.a0 + t)) // q.a4
             var minor = Int(i.load(q.a1 + t)) // q.a5
             u.store(q.a3 + t, sort_key(major * q.a2 + minor))
+        elif STEP == MK_KEY_LINE:
+            u.store(q.a3 + t, sort_key(Int(i.load(q.a0 + t)) * q.a2 + Int(i.load(q.a1 + t))))
         elif STEP == MK_KEY_DIAGONAL:
             u.store(q.a3 + t, sort_key(Int(i.load(q.a1 + t)) - Int(i.load(q.a0 + t)) + q.a2))
         elif STEP == MK_HEAD:

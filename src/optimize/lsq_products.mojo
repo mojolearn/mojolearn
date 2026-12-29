@@ -56,6 +56,8 @@ comptime LM_LAUNCHES = 10
 comptime LM_POLL = 8
 #: the words one device thread works in one launch of a solve that is cut (optimize/lp_body.mojo PD_LAUNCH_WORDS says why)
 comptime LM_LAUNCH_WORDS = 1 << 24
+#: the unknowns a host worker takes of `lm_v_block`: whole cache lines. It decides which worker forms a word, never the word
+comptime LM_BLOCK = 64
 
 
 struct LmLayout(ImplicitlyCopyable, Movable):
@@ -153,6 +155,34 @@ def lm_count[S: Int](L: LmLayout) -> Int:
 
 
 @always_inline
+def _lm_v_word[START: Bool](L: LmLayout, ws: VF, t: Int, along: Float32):
+    """Word t of v = A^T u - beta v, `along` (J^T u)_t."""
+    ws[L.atu + t] = _nd_add(_nd_mul(ws[L.d + t], along), _nd_mul(ws[L.c + t], ws[L.u + L.m + t]))
+    comptime if START:
+        ws[L.v + t] = ws[L.atu + t]
+    else:
+        var v = ws.words_from(L.v).raw()
+        var atu = ws.words_from(L.atu).raw()
+        ws[L.v + t] = kry_cell[KC_KEEP, BD_BETA, 0](ws.raw(), v, atu, atu, t)
+
+
+@always_inline
+def lm_v_block[START: Bool](L: LmLayout, r: VF, tri: Bool, ws: VF, lo: Int, hi: Int):
+    """Cells lo to hi of LM_V, for a thread that owns them all: the words the cells write, each column's terms in the same
+    ascending order from the same +0, but J is read a row at a time, in its own order (a cell reads one word of every
+    row). The run's gate is the caller's."""
+    for t in range(lo, hi):  # native data loop (over the unknowns)
+        ws[L.atu + t] = Float32(0)
+    for i in range(L.m):  # native data loop (over the rows, ascending)
+        var row = i * (L.n + 1)
+        var u = ws[L.u + i]
+        for t in range(max(i, lo) if tri else lo, hi):  # native data loop (over row i)
+            ws[L.atu + t] = _nd_add(ws[L.atu + t], _nd_mul(r[row + t], u))
+    for t in range(lo, hi):  # native data loop (over the unknowns)
+        _lm_v_word[START](L, ws, t, ws[L.atu + t])
+
+
+@always_inline
 def lm_cell[S: Int, START: Bool](L: LmLayout, r: VF, tri: Bool, sign: Float32, ws: VF, t: Int):
     """Cell t of stage S. r: T, m rows of n + 1 words, `tri` a triangle's."""
     if ws[L.run] == Float32(0):
@@ -192,13 +222,7 @@ def lm_cell[S: Int, START: Bool](L: LmLayout, r: VF, tri: Bool, sign: Float32, w
         var acc = Float32(0)
         for i in range(t + 1 if tri else m):  # column t, ascending
             acc = _nd_add(acc, _nd_mul(r[i * wide + t], ws[L.u + i]))
-        ws[L.atu + t] = _nd_add(_nd_mul(ws[L.d + t], acc), _nd_mul(ws[L.c + t], ws[L.u + m + t]))
-        comptime if START:
-            ws[L.v + t] = ws[L.atu + t]
-        else:
-            var v = ws.words_from(L.v).raw()
-            var atu = ws.words_from(L.atu).raw()
-            ws[L.v + t] = kry_cell[KC_KEEP, BD_BETA, 0](w, v, atu, atu, t)
+        _lm_v_word[START](L, ws, t, acc)
     elif S == LM_V_PART:
         ws[L.part + t] = _square_part(ws, L.v, n, t)
     elif S == LM_ALFA:
@@ -242,15 +266,23 @@ def lm_cell[S: Int, START: Bool](L: LmLayout, r: VF, tri: Bool, sign: Float32, w
 def lm_go[S: Int, START: Bool, SPREAD: Bool](L: LmLayout, r: VF, tri: Bool, sign: Float32, ws: VF):
     """Stage S: its cells one after another in the calling thread, or (`SPREAD`, on the host) across the workers."""
     var count = lm_count[S](L)
-    comptime if SPREAD:
+    comptime if S == LM_V:
+        if ws[L.run] == Float32(0):
+            return
+        comptime if SPREAD:
+            def block(b: Int) {imm L, imm r, imm tri, imm ws}:
+                lm_v_block[START](L, r, tri, ws, b * LM_BLOCK, min(L.n, (b + 1) * LM_BLOCK))
+
+            host_parallelize(block, (count + LM_BLOCK - 1) // LM_BLOCK, count * L.m)
+        else:
+            lm_v_block[START](L, r, tri, ws, 0, count)
+    elif SPREAD:
         def unit(t: Int) {imm L, imm r, imm tri, imm sign, imm ws}:
             lm_cell[S, START](L, r, tri, sign, ws, t)
 
         var each = 4
         comptime if S == LM_U:
             each = L.n
-        elif S == LM_V:
-            each = L.m
         elif S == LM_U_PART:
             each = lp_width(L.m + L.n)
         host_parallelize(unit, count, count * each)

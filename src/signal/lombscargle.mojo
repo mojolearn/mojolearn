@@ -305,18 +305,18 @@ def ls_gamma(nn: Int) -> D64:
 
 
 @always_inline
-def ls_fap_point(z: D64, n: Int, method: Int, norm: Int, w_eff: D64, n_eff: D64, gam: D64) -> D64:
-    """The false-alarm probability of power z in the normalization `norm` (LS_NORM_FAP_*, module note); w_eff = fmax Teff,
+def ls_fap_point[NORM: Int](z: D64, n: Int, method: Int, w_eff: D64, n_eff: D64, gam: D64) -> D64:
+    """The false-alarm probability of power z in the normalization NORM (LS_NORM_FAP_*, module note); w_eff = fmax Teff,
     n_eff = fmax T, gam = `ls_fap_scal_unit`'s."""
     var nh = dfrom_int(n - 1)
     var nk = dfrom_int(n - 3)
     var half_nk = dmul(D64_HALF, nk)
     var fap_s: D64
-    if norm == LS_NORM_FAP_STANDARD:
+    comptime if NORM == LS_NORM_FAP_STANDARD:
         fap_s = dpow(dsub(D64_ONE, z), half_nk)
-    elif norm == LS_NORM_FAP_MODEL:
+    elif NORM == LS_NORM_FAP_MODEL:
         fap_s = dpow(dadd(D64_ONE, z), dneg(half_nk))
-    elif norm == LS_NORM_FAP_LOG:
+    elif NORM == LS_NORM_FAP_LOG:
         fap_s = dexp(dneg(dmul(half_nk, z)))
     else:
         fap_s = dexp(dneg(z))
@@ -329,13 +329,13 @@ def ls_fap_point(z: D64, n: Int, method: Int, norm: Int, w_eff: D64, n_eff: D64,
         return dneg(sd_expm1_core(dmul(n_eff, sd_log1p_core(dneg(fap_s)))))
     var falls: D64  # tau's falling factor, and the square of its rising one
     var rises: D64
-    if norm == LS_NORM_FAP_STANDARD:
+    comptime if NORM == LS_NORM_FAP_STANDARD:
         falls = dpow(dsub(D64_ONE, z), dmul(D64_HALF, dsub(nk, D64_ONE)))
         rises = dmul(dmul(D64_HALF, nh), z)
-    elif norm == LS_NORM_FAP_MODEL:
+    elif NORM == LS_NORM_FAP_MODEL:
         falls = fap_s
         rises = dmul(half_nk, z)
-    elif norm == LS_NORM_FAP_LOG:
+    elif NORM == LS_NORM_FAP_LOG:
         var a = dmul(D64_HALF, z)
         falls = dexp(dneg(dmul(a, dsub(nk, D64_HALF))))
         rises = dmul(half_nk, dsub(sd_expm1_core(a), sd_expm1_core(dneg(a))))  # NK sinh(z / 2)

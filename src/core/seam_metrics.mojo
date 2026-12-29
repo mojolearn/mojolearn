@@ -14,8 +14,10 @@ from metricsfn.member_score import (
 
 
 @always_inline
-def seam_score_accuracy(y_codes: Int, pred_codes: Int, n: Int) raises -> Float64:
-    """core/member_score.mojo `member_score_accuracy` (once per score call)."""
+def seam_score_accuracy(y_codes: Int, pred_codes: Int, n: Int, wide: Bool = False) raises -> Float64:
+    """core/member_score.mojo `member_score_accuracy` (once per score call); `wide`: the predicted codes are int64."""
+    if wide:
+        return member_score_accuracy[DType.int64](y_codes, pred_codes, n)
     return member_score_accuracy(y_codes, pred_codes, n)
 
 

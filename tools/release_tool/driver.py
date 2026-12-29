@@ -216,7 +216,7 @@ def preflight(version, fast_pass=False, crates=False):
                 return not missing, ("missing %s" % ", ".join(missing)) if missing else "the CPU box tools and gh"
             if step in ("gate-nvidia", "gate-amd"):
                 tool = "tools/nvidia_central.sh" if step == "gate-nvidia" else "tools/do_amd_steward.sh"
-                missing = need([tool, COLUMN_JOB, GATE_JOB, "tools/ops/core_verify_column.sh",
+                missing = need([tool, COLUMN_JOB, GATE_JOB, "tools/ops/core_verify_column.sh", "tools/ops/patched_tree.sh",
                                 "bench/results/dataset_store/manifest.tsv"])
                 return not missing, ("missing %s" % ", ".join(missing)) if missing else "%s, %s, %s" % (
                     tool, COLUMN_JOB, GATE_JOB)

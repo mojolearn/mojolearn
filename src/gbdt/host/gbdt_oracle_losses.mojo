@@ -392,6 +392,7 @@ struct _LossRow(ImplicitlyCopyable, Movable):
     var score: Float32
 
 
+@always_inline
 def _loss_row(
     objective: Int, t: Float32, p: Float32, alpha: Float32,
     weight: Float32 = Float32(1.0),

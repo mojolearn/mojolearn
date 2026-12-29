@@ -8,7 +8,7 @@ from std.math import sqrt
 from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricRoute, MetricArenaOwner, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
-from metrics.metric_side_run import side_classes, side_mapped  # lane w708c
+from metrics.metric_side_run import side_mapped, side_own_classes # lane w708c
 
 comptime MX_NONE = -1
 
@@ -176,11 +176,11 @@ def cluster_mi_run(route: MetricRoute, adjusted: Bool, truth: Int, pred: Int, n:
     `method` the average method word (2: 'arithmetic'). The door's order
     (bindings/metrics_exp_cluster_door.mojo `_nmi`, `_ami`). No Python."""
     # each clustering's own classes: the class tables the program maps the two code inputs through first
-    var ka = 0
-    var kb = 0
-    var tables = List[List[Int32]](capacity=2)
-    tables.append(side_classes(route, [truth], n, k, ka))
-    tables.append(side_classes(route, [pred], n, k, kb))
+    # (one program counts both)
+    var held = List[Int]()
+    var tables = side_own_classes(route, [truth, pred], n, k, held)
+    var ka = held[0]
+    var kb = held[1]
     if (ka == kb and kb == 1) or (ka == kb and kb == 0):
         return 1.0
     if adjusted and (ka == 1 or kb == 1):

@@ -58,7 +58,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         return
     var value = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
     if seam == SEAM_SCORE_ACCURACY:
-        value[] = member_score_accuracy(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+        if split_int(pp, np, 4) != 0:
+            value[] = member_score_accuracy[DType.int64](split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+        else:
+            value[] = member_score_accuracy(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
     elif seam == SEAM_SCORE_ACCURACY_WEIGHTED:
         value[] = member_score_accuracy_weighted(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
             split_int(pp, np, 4), split_int(pp, np, 5))

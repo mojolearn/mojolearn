@@ -1,7 +1,7 @@
 diff --git a/x_linear/ridgecv.mojo b/x_linear/ridgecv.mojo
 --- a/x_linear/ridgecv.mojo
 +++ b/x_linear/ridgecv.mojo
-@@ -155,7 +155,7 @@
+@@ -143,7 +143,7 @@
      if (residual & D64_INF) == D64_INF:  # a system singular in float32: its predictions are no number, whatever the target
          return D64_NAN
      if total == D64_ZERO:
