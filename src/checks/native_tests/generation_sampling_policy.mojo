@@ -57,8 +57,9 @@ from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from autograd.generation_ops import (
     lm_pick_run, lm_pick_scratch_words, lm_rows_words, generation_op_check, OPS_LM_PICK, LM_PICK_GREEDY,
-    LM_PICK_SAMPLE,
+    LM_PICK_SAMPLE, lm_ruled_scratch_words,
 )
+from transformer.generation_rules import GenerationRules, rules_ban_units
 from autograd.generation_host import lm_pick_host
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 
@@ -130,7 +131,7 @@ def _device(logits: List[Float32], b: Int, v: Int, sample: Bool, top_k: Int, top
     var dw = ex.alloc(words[1])
     ex.upload(dl, FP(unsafe_from_address=Int(logits.unsafe_ptr())), len(logits))
     ex.upload(dr, FP(unsafe_from_address=Int(rows.unsafe_ptr())), len(rows))
-    lm_pick_run(ex, dl, len(logits), dr, len(rows), ints, fs, di, dk, dord, dw)
+    lm_pick_run(ex, dl, len(logits), dr, len(rows), ints, fs, di, dk, dord, dw, dw, dw)
     ex.sync()
     var ids = List[Float32](length=b, fill=Float32(0))
     ex.download(FP(unsafe_from_address=Int(ids.unsafe_ptr())), di, b)
@@ -335,6 +336,88 @@ def test_three_level_tree() raises:
     peak[299999] = Float32(5.0)
     _one(peak, v, False, 0, Float32(1.0), 0, 280000, "K greedy over 300,000 logits")
     print("PASS GENERATION_SAMPLING three-level tree")
+
+
+def _ruled(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, prompt: List[Int32], position: Int,
+           device: Bool) raises -> Int:
+    """One row's pick under `rules` after `prompt`: the id, by the host arm or the device driver."""
+    var table = rules.table(prompt, 1, len(prompt), 8, List[Int]())
+    var active: List[Bool] = [False]
+    var rows = _rows(1, position, active)
+    var at = len(rows)
+    var bans = rules_ban_units(FP(unsafe_from_address=Int(table.unsafe_ptr())), 1)
+    var ints = _ints(1, v, sample, 0)
+    ints.append(at)
+    ints.append(bans)
+    ints.append(Int(table[0]))
+    for i in range(len(table)):  # small-loop(the check's table)
+        rows.append(bitcast[DType.float32](table[i]))
+    var fs: List[Float32] = [Float32(1.0), Float32(1.0), Float32(rules.penalty), Float32(rules.typical),
+                             Float32(rules.epsilon), Float32(rules.eta)]
+    generation_op_check(OPS_LM_PICK, 2, ints, fs)
+    var ids = List[Float32](length=1, fill=Float32(0))
+    var lp = FP(unsafe_from_address=Int(logits.unsafe_ptr()))
+    var rp = FP(unsafe_from_address=Int(rows.unsafe_ptr()))
+    var ip = FP(unsafe_from_address=Int(ids.unsafe_ptr()))
+    if not device:
+        lm_pick_host(lp, v, rp, len(rows), ints, fs, ip)
+    else:
+        var words = lm_pick_scratch_words(1, v, ints[3])
+        var more = lm_ruled_scratch_words(1, v, ints)
+        var ex = DeviceExec()
+        var dl = ex.bind(lp, v)
+        var dr = ex.bind(rp, len(rows))
+        var di = ex.alloc(1)
+        var dk = ex.alloc(words[0])
+        var dord = ex.alloc(words[0])
+        var dw = ex.alloc(words[1])
+        var ds = ex.alloc(more[0])
+        var d2 = ex.alloc(more[1])
+        lm_pick_run(ex, dl, v, dr, len(rows), ints, fs, di, dk, dord, dw, ds, d2)
+        ex.download(ip, di, 1)
+        ex.sync()
+    _ = len(logits)  # read through the pointers above
+    _ = len(rows)
+    return Int(bitcast[DType.int32](ids[0]))
+
+
+def _expect_ruled(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, prompt: List[Int32], position: Int,
+                  want: Int, what: String) raises:
+    var h = _ruled(logits, v, sample, rules, prompt, position, False)
+    if h != want:
+        _fail(what + ", the host: position " + String(position) + " gave id " + String(h) + ", want " + String(want))
+    comptime if not CPU_COLUMN_BUILD:
+        var d = _ruled(logits, v, sample, rules, prompt, position, True)
+        if d != h:
+            _fail(what + ", the device: position " + String(position) + " gave id " + String(d) + ", the host " + String(h))
+
+
+def test_rules_and_cuts() raises:
+    """L: 101 logits in two tiles, ln 300 at id 70 and 0 elsewhere: probabilities 3/4 and 1/400. The entropy is 1.714, the
+    surprises 0.288 and 5.991, so id 70 is the nearer (1.426 against 4.278) and typical_p 1/2 keeps it alone; without the
+    cut the first draw, 0.883, is past 3/4. Greedy: a penalty of 6 on id 70, in the prompt, leaves 5.704 / 6 = 0.951, still
+    the largest; an n-gram size of 1 bans it, and then the lowest id of the rest. A penalty of 2 on a negative maximum: ids
+    at -1 (id 3, in the prompt) and -3/2: -2 is below -3/2, so another id."""
+    var wide = List[Float32](length=101, fill=Float32(0.0))
+    wide[70] = Float32(5.70378247)
+    var prompt: List[Int32] = [70]
+    var typical = GenerationRules()
+    typical.typical = 0.5
+    for p in range(4):  # small-loop(4 draw positions)
+        _expect_ruled(wide, 101, True, typical, prompt, p, 70, "L typical 1/2")
+    var penalty = GenerationRules()
+    penalty.penalty = 6.0
+    _expect_ruled(wide, 101, False, penalty, prompt, 0, 70, "L penalty 6")
+    var once = GenerationRules()
+    once.ngram = 1
+    _expect_ruled(wide, 101, False, once, prompt, 0, 0, "L n-gram size 1")
+    var low = List[Float32](length=5, fill=Float32(-1.5))
+    low[3] = Float32(-1.0)
+    var held: List[Int32] = [3]
+    var twice = GenerationRules()
+    twice.penalty = 2.0
+    _expect_ruled(low, 5, False, twice, held, 0, 0, "L penalty 2 on a negative score")
+    print("PASS GENERATION_SAMPLING rules and cuts")
 
 
 def main() raises:

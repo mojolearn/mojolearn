@@ -66,7 +66,7 @@ from transformer.block_shape import TransformerDims, TransformerWeights, ScorePl
 from transformer.checks.transformer_oracle import (
     RopeTable, TransformerKVCache, TransformerStages, build_rope_table_opts, transformer_block_oracle,
 )
-from transformer.rope_scaling import rope_length_key
+from transformer.rope_scaling import rope_follows_length, rope_length_key
 from transformer.checks.transformer_backward_oracle import transformer_block_backward_oracle
 from mamba.host.mamba1_prefill_chain import mamba1_prefill_backward
 from mamba.host.mamba2_prefill_chain import mamba2_prefill_backward
@@ -227,10 +227,14 @@ struct _HostAttnBlock(Movable):
     #: left (`host_attn_append_restore` clears what runs past a loop's stop
     #: appended, the slots from the restored word up to here)
     var last: Int
+    #: the carried position a call may start at without a look at the rotary
+    #: table: s_max, or -1 for a table that follows the sequence's length
+    var reach: Int
 
     def __init__(out self, w: FP, s: FP, q: FP, ints: List[Int]) raises:
         var d = _attn_dims(ints)
         var opts = _attn_opts(ints)
+        self.reach = -1 if rope_follows_length(opts) else ints[6]
         # RoPE positions = s_max, as the device table `LlamaRopeTable(ctx,
         # dims, opts, s_max)` of the device entry.
         self.dims = TransformerDims(d.d_model, d.n_heads, d.n_kv, d.head_dim, d.intermediate, ints[6])
@@ -303,13 +307,16 @@ def _host_attn_on(mut blk: _HostAttnBlock, bufs: List[FP], counts: List[Int], in
     var dm = ints[1]
     var l = _tokens(OPS_ATTN_STEP, counts[0], b, dm)
     var smax = ints[6]
-    if pos0 < 0 or pos0 > smax:
-        raise Error("ValueError: ops: attention_step: cached tokens must be in [0, " + String(smax)
-                    + "], got " + String(pos0))
     var n = b * l * dm
+    if pos0 < 0 or pos0 > blk.reach:
+        if pos0 < 0 or pos0 > smax:
+            raise Error("ValueError: ops: attention_step: cached tokens must be in [0, " + String(smax)
+                        + "], got " + String(pos0))
+        # a table that follows the length, rebuilt for a call it does not hold
+        var opts = _attn_opts(ints)
+        if rope_length_key(opts, pos0 + l) != blk.rope.key:
+            blk.rope = build_rope_table_opts(blk.dims, opts, pos0 + l)
     var w = _host_attn_weights(bufs[1], ints, blk.dims)
-    if rope_length_key(w.opts, pos0 + l) != blk.rope.key:  # (0 and 0 but for a table that follows the length)
-        blk.rope = build_rope_table_opts(blk.dims, w.opts, pos0 + l)
     var ssz = block_state_sizes(OPS_ATTN_STEP, ints)
     var sat = block_offsets(ssz, block_guard(OPS_ATTN_STEP))
     var cache = TransformerKVCache(b, blk.dims, smax, ints[7])

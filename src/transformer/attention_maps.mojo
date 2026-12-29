@@ -79,7 +79,6 @@ def transformer_attention_maps(a: List[Int], p: List[Int]) raises -> Int:
                 rope = None
                 kv = LlamaKVCache(ctx, b, dims, l, lp[9], opts.max_positions)
                 rope = LlamaRopeTable(ctx, dims, opts, l)
-                rope.value().fit(ctx, opts, l)
                 stages = LlamaDeviceStages(ctx, b, l, l, dims, lp[9])
                 # the eager kernels alone: a fused run after them would write the same context again
                 stages.value().attn_prefer_eager = True

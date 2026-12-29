@@ -694,7 +694,6 @@ def _transformer_run[discard_cache: Bool = False](
     # <= p_max holds for every legal call, so the table always covers the
     # absolute positions used.
     var rope = LlamaRopeTable(ctx, dims, opts, smax)
-    rope.fit(ctx, opts, s0 + l)
     var stages = LlamaDeviceStages(
         ctx, b, l, smax, dims, window, lean=_lean_for(hd, opts)
     )

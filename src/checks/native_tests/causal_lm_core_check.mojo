@@ -127,7 +127,11 @@ def run_case(index: Int) raises:
         require(ids[0] == 1 and ids[1] == 2 and ids[2] == 3, label + ": the prompt changed")
         require(Int(ids[3]) == best, label + ": first new id " + String(ids[3]) + ", argmax " + String(best))
     elif index == 1:
-        for sampled in range(2):  # small-loop(greedy, then sampling with a seed)
+        for sampled in range(3):  # small-loop(greedy, sampling with a seed, sampling under rules)
+            if sampled == 2:
+                o.rules.penalty = 1.5
+                o.rules.ngram = 2
+                o.rules.typical = 0.6
             if sampled == 1:
                 o.greedy = False
                 o.seed_given = True
@@ -143,7 +147,7 @@ def run_case(index: Int) raises:
             require(len(parts) == wrote, label + ": the stream read " + String(len(parts)) + " ids")
             for k in range(len(parts)):  # small-loop(the continuation's ids)
                 require(parts[k] == whole[3 + k], label + ": read in pieces differs at " + String(k)
-                        + (String(" (sampled)") if sampled == 1 else String("")))
+                        + (String(" (sampled)") if sampled > 0 else String("")))
     elif index == 2:
         var st = causal_core_allocate(m, 1, 8)
         var logits = List[Float32](length=3 * _V, fill=Float32(0))
@@ -169,6 +173,8 @@ def run_case(index: Int) raises:
         require(causal_core_digest(again) == d0, label + ": two builds of the same weights differ")
         require(causal_core_digest(moved) != d0, label + ": a moved weight leaves the digest")
     elif index == 4:
+        # an n-gram size of 1: no id twice, so the resumed stream has to know the ids made before its checkpoint
+        o.rules.ngram = 1
         var s = causal_stream_new(m, _prompt(), 1, 3, 6, o)
         var first = causal_core_read_ids(m, s, 2)
         var fields = causal_stream_snapshot(m, s)
@@ -178,11 +184,14 @@ def run_case(index: Int) raises:
         require(len(first) == 2 and len(again) == len(rest), label + ": resumed read " + String(len(again)) + " ids")
         for k in range(len(rest)):  # small-loop(the continuation's ids)
             require(again[k] == rest[k], label + ": resumed stream differs at " + String(k))
+            require(again[k] != first[0] and again[k] != first[1] and (again[k] < 1 or again[k] > 3),
+                    label + ": resumed stream repeats id " + String(again[k]))
         # the Python form's keys (GenerationStream.state_dict's dict) and a moved count refused by the checksum
         var want: List[String] = [String("schema"), String("sampling_policy"), String("model"), String("maximum"),
                                   String("produced"),
                                   String("positions"), String("prompt"), String("current"), String("lengths"),
                                   String("finished"), String("text"), String("pending_bytes"), String("options"),
+                                  String("generated"),
                                   String("layers.0.k_cache"), String("layers.0.v_cache"),
                                   String("layers.0.cached_tokens"), String("checksum")]
         for ref name in want:  # small-loop(the dict's keys)

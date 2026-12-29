@@ -2469,8 +2469,9 @@ struct LlamaRopeTable(Movable):
     var inv_freq: DeviceBuffer[DType.float32]  # [half]
     var cos: DeviceBuffer[DType.float32]  # [p_max, half]
     var sin: DeviceBuffer[DType.float32]  # [p_max, half]
-    var follows: Bool
-    """Whether the table depends on the sequence's length (`fit`)."""
+    var reach: Int
+    """The end a call may have without a look at the table (`fit`): `p_max`,
+    or 0 for a table that follows the sequence's length."""
     var key: Int
     """`rope_length_key` of the table held."""
 
@@ -2520,7 +2521,7 @@ struct LlamaRopeTable(Movable):
         self.half = self.rope_dim // 2
         self.p_max = p_max
         self.theta = opts.rope_theta
-        self.follows = rope_follows_length(opts)
+        self.reach = 0 if rope_follows_length(opts) else p_max
         self.key = rope_length_key(opts, 0)
         var inv = llama_rope_inv_freq_scaled_host(opts, self.rope_dim)
         llama_refuse_rope_angle_domain(inv, p_max)
@@ -2542,15 +2543,23 @@ struct LlamaRopeTable(Movable):
         ctx.synchronize()
 
     def fit(mut self, ctx: DeviceContext, opts: BlockOptions, end: Int) raises:
-        """The table of a call whose last token is at position `end` - 1
-        (lane w1088; transformer/rope_scaling.mojo): rebuilt when a dynamic
-        or longrope record scales that length another way than the table
-        held. One launch and one upload then, nothing for a call of the same
-        word, one Bool test for every other record. `opts` is the record the
-        table was made with. A dynamic table holds the rows up to its own
-        length: a longer call has another word."""
-        if not self.follows:
-            return
+        """The table of a call that ends past `reach` (lane w1088;
+        transformer/rope_scaling.mojo): refused past `p_max`, else the table
+        of a dynamic or longrope record, rebuilt when it scales that length
+        another way than the table held. One launch and one upload then,
+        nothing for a call of the same word. Every other record's `reach` is
+        `p_max`, the compare the block's forward made before: it pays
+        nothing. `opts` is the record the table was made with. A dynamic
+        table holds the rows up to its own length: a longer call has another
+        word. The upload waits for the queue, so the frequencies it replaces
+        are read no more."""
+        if end > self.p_max:
+            raise Error(
+                String("llama_decoder_layer_forward: absolute position ")
+                + String(end - 1)
+                + " is past the rotary table's p_max "
+                + String(self.p_max)
+            )
         var key = rope_length_key(opts, end)
         if key == self.key:
             return
@@ -5466,13 +5475,8 @@ def llama_decoder_layer_forward_planted(
             "llama_decoder_layer_forward: this call's key span exceeds the"
             " stages' attention buffers"
         )
-    if pos0 + l > rope.p_max:
-        raise Error(
-            String("llama_decoder_layer_forward: absolute position ")
-            + String(pos0 + l - 1)
-            + " is past the rotary table's p_max "
-            + String(rope.p_max)
-        )
+    if pos0 + l > rope.reach:
+        rope.fit(ctx, w.opts, pos0 + l)
     # DEVIATION 2933 (lane/block-options): the model's declared ceiling;
     # the rotary reduction's ANGLE domain was enforced when the table was
     # built, which is the only place it can be.
