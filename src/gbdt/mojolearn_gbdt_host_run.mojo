@@ -513,7 +513,7 @@ def _gbdt_fit_pointwise_arm(
             + " CatBoost pins it to 1 << depth == "
             + String(1 << max_depth) + ", got " + String(max_leaves)
         )
-    if grow_code == GBDT_HOST_GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves > 65536:
+    if grow_code == GBDT_HOST_GROW_LOSSGUIDE and max_leaves > max(65536, n_rows):  # `train`'s bound (lane w1089b)
         raise Error(
             "Maximum leaves count for Lossguide grow policy is 65536; got "
             + String(max_leaves)
@@ -2055,8 +2055,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             )
     else:
         ns_max_leaves = max_leaves if max_leaves >= 0 else 31
-        if ns_max_leaves > 65536:
-            # `train`'s words (gbdt/train.mojo)
+        if ns_max_leaves > max(65536, n_rows):
+            # `train`'s words and bound (gbdt/train.mojo; lane w1089b)
             raise Error(
                 "Maximum leaves count for Lossguide grow policy is 65536; got "
                 + String(ns_max_leaves)

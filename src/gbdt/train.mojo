@@ -1375,10 +1375,12 @@ def train(
             + grow_policy_name(policy) + " CatBoost pins it to 1 << depth == "
             + String(1 << max_depth) + ", got " + String(max_leaves)
         )
-    if policy == GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves > 65536:
+    if policy == GROW_LOSSGUIDE and max_leaves > max(65536, n_rows):
         # `CB_ENSURE(MaxLeaves <= 1 << 16, "Maximum leaves count for
         # Lossguide grow policy is 65536")` (`oblivious_tree_options.cpp:
-        # 130-133`)
+        # 130-133`). (lane w1089b) GradientBoosting is held to it at its
+        # construction (gbdt_schema.mojo); a scikit-learn class's fit comes
+        # with at most a leaf a row (gbdt_member.mojo `_sk_tree_size`)
         raise Error(
             "Maximum leaves count for Lossguide grow policy is 65536; got "
             + String(max_leaves)

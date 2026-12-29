@@ -2647,9 +2647,10 @@ def fit_non_symmetric_tree[
     var lg_room_bound = False
     comptime if LG_EXACT_BATCH:
         if lg_exact:
-            var depth_leaves = options.max_leaves
-            if max_depth < 30:
-                depth_leaves = 1 << max_depth
+            # (lane w1089b) a depth of 30 and more allows as many leaves as
+            # any budget: it read as the budget itself, no slot kept for the
+            # leaves split ahead of time
+            var depth_leaves = 1 << min(max_depth, 40)
             if depth_leaves > options.max_leaves:
                 max_leaves = 2 * options.max_leaves
                 if max_leaves >= depth_leaves:
@@ -2676,7 +2677,7 @@ def fit_non_symmetric_tree[
     # (LG_EXACT_ID implies LG_EXACT_BATCH) is unchanged.
     comptime if LG_EXACT_BATCH:
         if lg_exact and max_leaves > options.max_leaves:
-            var lg_gate_ok = max_depth < 30 and max_leaves <= (1 << max_depth)
+            var lg_gate_ok = max_leaves <= (1 << min(max_depth, 40))
             if lg_gate_ok:
                 var lg_cells = max_leaves * stat_count * hist_cells_per_leaf
                 lg_gate_ok = lg_cells <= LG_EXACT_ID_MAX_CELLS

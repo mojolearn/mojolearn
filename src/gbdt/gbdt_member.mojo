@@ -2610,6 +2610,23 @@ def _sk_no_split(mut config: GbdtConfig):
     config.tail = t^
 
 
+def _sk_tree_size(mut config: GbdtConfig, rows: Int, every: Bool):
+    """(lane w1089b) The leaf budget and the depth of a best-first tree over `rows` rows. A split of these classes leaves
+    a row on each side, so a tree has at most a leaf a row, and at most one level less than its leaves: `max_leaf_nodes`
+    and `max_depth` of any size, and none given, are cut to those two and the searcher's pools with them. `every`: a
+    HistGradientBoosting fit, whose split must improve (its gain is above 0). A GradientBoosting fit given
+    max_leaf_nodes may take a split that improves nothing, so only a budget above 65536 and a depth above 16 are cut
+    there. A few compares, once per fit."""
+    if config.grow_code != 2:  # Lossguide (gbdt/gbdt_schema.mojo `_grow_code`)
+        return
+    var most = max(rows, 2)
+    if not every and config.max_leaves <= 65536:
+        most = 65536
+    config.max_leaves = min(config.max_leaves, most)
+    if config.max_depth > 16:
+        config.max_depth = max(min(config.max_depth, config.max_leaves - 1), 16)
+
+
 def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: GbdtStageOptions) raises -> Int:
     """The working config of this fit, from the config NEW made (`base_config`), once per fit (a few word writes; one
     pass over the weights only for min_weight_fraction_leaf, min_impurity_decrease or min_samples_split above 2 with
@@ -2636,6 +2653,7 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     var cols = call[].x.cols
     var rows = call[].x.rows
     var family = _sk_family(slot)
+    _sk_tree_size(slot[].config, rows, family == _SK_HGB)
     var leaf = slot[].sk[_SK_W_LEAF]
     var bound = leaf
     # (lane w1049) min_samples_leaf and min_samples_split as fractions of the fit's rows, scikit-learn's rule

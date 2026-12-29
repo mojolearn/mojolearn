@@ -62,11 +62,12 @@ struct TTreeNode(Copyable, ImplicitlyCopyable, Movable):
     `index + LeftSubtree` -- which is what their `VisitBins` walk uses
     (`non_symmetric_tree.h:79`, `:89`).
 
-    Theirs are all `ui16`. That is not a detail to widen: it bounds a
-    non-symmetric tree at 65,535 leaves per side, and `max_leaves` is
-    `1 << max_depth` for Depthwise, so the bound bites only past depth 16.
-    Ours are `UInt16` for the same reason and because a wider field would
-    make a model file that theirs cannot read.
+    Theirs are all `ui16`, which bounds a non-symmetric tree at 65,535
+    leaves per side. The two SIZES are `UInt32` here (lane w1089b): the
+    scikit-learn classes take a `max_leaf_nodes` and a `max_depth` of any
+    size. A node is a host record of the model; the apply kernels' planes
+    and the walkers have always read both sizes as 32-bit words, so nothing
+    on a hot path is wider for it.
 
     `SplitTypes` is a PARALLEL vector on their structure and not a member
     here either (`non_symmetric_tree.h:122`, "used only for conversion").
@@ -79,10 +80,10 @@ struct TTreeNode(Copyable, ImplicitlyCopyable, Movable):
     var bin: UInt16
     """`Bin`, the border index within the feature."""
 
-    var left_subtree: UInt16
+    var left_subtree: UInt32
     """`LeftSubtree`, the LEAF COUNT under the left child."""
 
-    var right_subtree: UInt16
+    var right_subtree: UInt32
     """`RightSubtree`, the LEAF COUNT under the right child."""
 
     def __eq__(self, other: Self) -> Bool:

@@ -1154,10 +1154,11 @@ def load_model_text(text: String) raises -> TrainedModel:
                 _expect(t, 4, String("dim"), String("ntree"))
                 _expect(t, 6, String("weights"), String("ntree"))
                 var n_nodes = Int(t[3])
-                # their `ui16` subtree sizes bound a tree at 65,535 leaves
-                # a side (`gpu_structures.mojo`), and `MaxLeaves <= 1 << 16`
-                # is their Lossguide cap (`oblivious_tree_options.cpp:132`)
-                if n_nodes < 0 or n_nodes > 65536:
+                # (lane w1089b) the bound is the 32-bit subtree size of a node
+                # record (`gpu_structures.mojo`), no longer CatBoost's 65,536
+                # leaves: the count allocates nothing here, the node records
+                # that must follow it do
+                if n_nodes < 0 or n_nodes > 2147483646:
                     raise Error(
                         "non-symmetric tree node count " + String(n_nodes)
                         + " is not sane"
@@ -1252,16 +1253,16 @@ def load_model_text(text: String) raises -> TrainedModel:
                 # `CB_ENSURE(LeftSubtree >= 1 && RightSubtree >= 1)`
                 # (`non_symmetric_tree.h:67`), at load rather than at the
                 # first apply
-                if ls < 1 or rs < 1 or ls > 65535 or rs > 65535:
+                if ls < 1 or rs < 1 or ls > 2147483647 or rs > 2147483647:
                     raise Error(
                         "node " + String(ns_nodes_seen[ti]) + " of tree "
                         + String(ti) + " has subtree sizes " + String(ls)
                         + "/" + String(rs) + "; each is at least 1 and"
-                        " at most 65535"
+                        " at most 2147483647"
                     )
                 model.non_symmetric_models[ti].model_structure.nodes.append(
                     TTreeNode(
-                        UInt16(fid), UInt16(bin), UInt16(ls), UInt16(rs)
+                        UInt16(fid), UInt16(bin), UInt32(ls), UInt32(rs)
                     )
                 )
                 model.non_symmetric_models[

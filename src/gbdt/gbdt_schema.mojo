@@ -634,11 +634,12 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
 
 # The words the four append to their NEW words before the feature-list tail, and the forms two of them hold:
 # gbdt/gbdt_sk_words.mojo (imported at the top), written by `_sk_words` below in that order.
-#: max_depth=None: the deepest tree a Depthwise or Lossguide fit grows (gbdt/options/catboost_options.mojo
-#: MAX_FULL_TREE_DEPTH).
+#: max_depth=None of the GradientBoosting pair, and the deepest tree its level-wise searcher grows
+#: (gbdt/options/catboost_options.mojo MAX_FULL_TREE_DEPTH); a deeper one is grown best-first, to the same tree.
 comptime _SK_DEPTH_NONE = 16
-#: max_leaf_nodes=None for a best-first tree: the most leaves a Lossguide tree holds (the learner's R20 cap).
-comptime _SK_LEAVES_NONE = 65536
+#: No limit (max_depth=None and max_leaf_nodes=None of a best-first tree): cut to the fit's rows when the fit is made
+#: (gbdt/gbdt_member.mojo `_sk_tree_size`).
+comptime _SK_NO_LIMIT = 2147483647
 #: The GradientBoosting pair's borders a feature: the most the kernels' one-byte compressed index holds
 #: (catboost_options MAX_BORDER_COUNT).
 comptime _SK_BORDERS = 255
@@ -846,19 +847,9 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     var family = _sk_family(e)
     var classifier = e.kind == GBDT_KIND_CLASSIFIER or e.kind == GBDT_KIND_HIST_CLASSIFIER
     var loss = _host_value(e, finals, "loss")
-    # (lane w1049) the two limits of the trees themselves, in the words of the class the caller constructed (they were
-    # the learner's: "max_depth must be in 0..16 (CatBoost's maximum tree depth)", "Maximum leaves count for Lossguide
-    # grow policy is 65536"): scikit-learn has no such limits, so these are this library's refusals, by name
-    var depth = _host_value(e, finals, "max_depth")
-    if not _is_none(depth) and _sk_count(depth) and depth.number > Float64(_SK_DEPTH_NONE):
-        raise Error("NotImplementedError: max_depth=" + _repr(depth) + " is not implemented: a tree of " + e.name
-            + " has at most " + String(_SK_DEPTH_NONE) + " levels here. Give max_depth of at most "
-            + String(_SK_DEPTH_NONE) + "; max_depth=None grows to that depth.")
-    var leaf_nodes = _host_value(e, finals, "max_leaf_nodes")
-    if not _is_none(leaf_nodes) and _sk_count(leaf_nodes) and leaf_nodes.number > Float64(_SK_LEAVES_NONE):
-        raise Error("NotImplementedError: max_leaf_nodes=" + _repr(leaf_nodes) + " is not implemented: a tree of "
-            + e.name + " has at most " + String(_SK_LEAVES_NONE) + " leaves here. Give max_leaf_nodes of at most "
-            + String(_SK_LEAVES_NONE) + "; max_leaf_nodes=None allows that many.")
+    # (lane w1089b) max_depth and max_leaf_nodes have no limit of this library's, as scikit-learn has none (they were
+    # refused above 16 and 65536: CatBoost's limits, which GradientBoosting keeps): `_sk_learner`, and
+    # gbdt/gbdt_member.mojo `_sk_tree_size`, which bounds the pools by the fit's rows
     if classifier:
         # (lane w1049) GradientBoostingClassifier's 'exponential' is served (`_sk_learner`); more than two classes are
         # refused at the fit in scikit-learn's words (gbdt/gbdt_member.mojo `_sk_fit_config`)
@@ -1065,7 +1056,10 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
     # random_state None is the fixed seed 0 (AGENTS.md "Unseeded calls": a fit with no seed is the same every run)
     v[_SEED] = _int_value(0 if _is_none(seed) else _int_or(seed, 0))
     var depth = _host_value(e, finals, "max_depth")
-    v[_DEPTH] = _int_value(_SK_DEPTH_NONE if _is_none(depth) else _int_or(depth, 3))
+    var levels = _int_or(depth, 3)
+    if _is_none(depth):
+        levels = _SK_NO_LIMIT if family == _SK_HGB else _SK_DEPTH_NONE
+    v[_DEPTH] = _int_value(levels)
     var leaves = _host_value(e, finals, "max_leaf_nodes")
     if family == _SK_GB:
         v[_N_EST] = _int_value(_int_or(_host_value(e, finals, "n_estimators"), 100))
@@ -1077,8 +1071,15 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
             v[_SUBSAMPLE] = _float_value(subsample)
         else:
             v[_BOOTSTRAP] = _text("No")
-        if _is_none(leaves):
+        if _is_none(leaves) and levels <= _SK_DEPTH_NONE:
             v[_GROW] = _text("Depthwise")
+        elif _is_none(leaves):
+            # (lane w1089b) more levels than the level-wise searcher's pool of 2^depth leaves can be made for: the
+            # best-first searcher with no leaf budget and the level-wise one's own rule, a split must improve. Every
+            # leaf that may split does, whichever comes first, so the tree is the level-wise one
+            v[_GROW] = _text("Lossguide")
+            v[_MAX_LEAVES] = _int_value(_SK_NO_LIMIT)
+            v[_GAIN] = _float_value(0.0)
         else:
             v[_GROW] = _text("Lossguide")
             v[_MAX_LEAVES] = _int_value(_int_or(leaves, 31))
@@ -1093,7 +1094,11 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
         v[_BORDER_COUNT] = _int_value(max(_int_or(_host_value(e, finals, "max_bins"), 255) - 1, 1))
         v[_BOOTSTRAP] = _text("No")
         v[_GROW] = _text("Lossguide")
-        v[_MAX_LEAVES] = _int_value(_SK_LEAVES_NONE if _is_none(leaves) else _int_or(leaves, 31))
+        v[_MAX_LEAVES] = _int_value(_SK_NO_LIMIT if _is_none(leaves) else _int_or(leaves, 31))
+        # (lane w1089b) a split must have a gain above 0, scikit-learn's own test (splitting.pyx: `gain >
+        # self.min_gain_to_split`, 0 here), for every fit and not the constrained ones alone: without it the best-first
+        # searcher split leaves that no split improves until the leaf budget or the depth ended it
+        v[_GAIN] = _float_value(0.0)
         # scikit-learn's baseline prediction: the loss's optimal constant (Poisson: the log of the mean target; more
         # than two classes: the log of each class's share)
         v[_BFA] = _bool_value(True)
@@ -1113,12 +1118,10 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
     if _sk_rows_rule(e, finals):
         # (lane w1056, audit w1056a) scikit-learn's bounded search: the search plane is the summed Hessian of the loss
         # ("NewtonL2"; under the squared error a row's Hessian is its weight), and the summed weight where the Hessian
-        # is 1 ("L2": the losses of a solved leaf). A split must have a gain above 0 (splitting.pyx: `gain >
-        # self.min_gain_to_split`), which a bounded split need not have. Nothing here for a fit without a constraint:
-        # its score, its gains and its bits are what they were
+        # is 1 ("L2": the losses of a solved leaf). A bounded split need not improve either: the gain above 0 every
+        # HistGradientBoosting fit asks for is set above. Nothing here for a fit without a constraint
         if not _sk_solved_leaves(loss):
             v[_SCORE] = _text("NewtonL2")
-        v[_GAIN] = _float_value(0.0)
     if leaf > 1.0:
         # under the first-order score each row enters a child's bound with its weight: the row count unweighted
         v[_HESSIAN] = _float_value(leaf)
@@ -1812,7 +1815,9 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
     ref depth = v[_DEPTH]
     if not _is_none(depth):  # R19 :1956
         var depth_int = _py_int(depth)
-        if depth_int < 0 or depth_int > 16:
+        # (lane w1089b) CatBoost's cap, not scikit-learn's: a deeper tree of the four classes is Lossguide's, which the
+        # leaf budget bounds (`_sk_learner`)
+        if depth_int < 0 or (depth_int > 16 and not (sk and _is(grow, "Lossguide"))):
             raise Error("ValueError: mojolearn: depth must be in 0..16 (CatBoost's maximum tree depth), got " + _str(depth))
     if not _is_none(max_leaves):  # R20 :1961
         var leaves = _py_int(max_leaves)
@@ -1825,7 +1830,7 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
                 + "tree growing; under "
                 + "grow_policy=" + _repr(grow) + " CatBoost pins it to "
                 + "2 ** depth == " + String(pinned) + ", got " + _str(max_leaves))
-        if _is(grow, "Lossguide") and leaves > 65536:
+        if _is(grow, "Lossguide") and leaves > 65536 and not sk:  # (lane w1089b) scikit-learn has no such cap
             raise Error("ValueError: mojolearn: Maximum leaves count for Lossguide grow "
                 + "policy is 65536, got " + _str(max_leaves))
     ref min_data = v[_MIN_DATA]

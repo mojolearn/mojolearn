@@ -2609,30 +2609,47 @@ def _visit(
 ) raises -> Int:
     """`TFlatTreeBuilder._visit` (`model_builder.mojo:251-296`): the node is
     pushed BEFORE either recursion, both subtree leaf counts written back
-    after; a terminal node appends its leaf in visit order."""
-    if cursor < 0:
-        raise Error("Tree is empty (cursor is nullptr)")
-    if arena.is_terminal[cursor]:
-        out_leaf_order.append(arena.leaf_id[cursor])
-        return 1
-    out_feature.append(arena.feature[cursor])
-    out_bin.append(arena.bin[cursor])
-    out_left.append(0)
-    out_right.append(0)
-    var idx = len(out_feature) - 1
-    var left_subtree = _visit(
-        arena, arena.left[cursor], out_feature, out_bin, out_left, out_right,
-        out_leaf_order,
-    )
-    var right_subtree = _visit(
-        arena, arena.right[cursor], out_feature, out_bin, out_left, out_right,
-        out_leaf_order,
-    )
-    if left_subtree > 65535 or right_subtree > 65535:
-        raise Error("TTreeNode subtree does not fit in ui16")
-    out_left[idx] = left_subtree
-    out_right[idx] = right_subtree
-    return left_subtree + right_subtree
+    after; a terminal node appends its leaf in visit order. (Lane w1089b) A
+    stack of the open nodes in place of the recursion, the device builder's
+    own statements: a tree's depth has no bound."""
+    var open = List[Int]()
+    var slot = List[Int]()
+    var left_leaves = List[Int]()
+    var at = cursor
+    var leaves = 0
+    var down = True
+    while True:
+        if down:
+            if at < 0:
+                raise Error("Tree is empty (cursor is nullptr)")
+            if arena.is_terminal[at]:
+                out_leaf_order.append(arena.leaf_id[at])
+                leaves = 1
+                down = False
+                continue
+            out_feature.append(arena.feature[at])
+            out_bin.append(arena.bin[at])
+            out_left.append(0)
+            out_right.append(0)
+            open.append(at)
+            slot.append(len(out_feature) - 1)
+            left_leaves.append(-1)
+            at = arena.left[at]
+            continue
+        var top = len(open) - 1
+        if top < 0:
+            return leaves
+        if left_leaves[top] < 0:
+            left_leaves[top] = leaves
+            at = arena.right[open[top]]
+            down = True
+            continue
+        out_left[slot[top]] = left_leaves[top]
+        out_right[slot[top]] = leaves
+        leaves += left_leaves[top]
+        _ = open.pop()
+        _ = slot.pop()
+        _ = left_leaves.pop()
 
 
 def _build_flat_tree(

@@ -1711,7 +1711,7 @@ comptime _GBDT_TEXT_NAME = "mojolearn-model"
 comptime _GBDT_TEXT_VERSION = 2
 #: the GBDT reader's bounds (load_model_text): oblivious depth, node count
 comptime _GBDT_MAX_DEPTH = 16
-comptime _GBDT_MAX_NODES = 65536
+comptime _GBDT_MAX_NODES = 2147483646
 
 
 def _gbdt_refuse_tensor() -> Error:
@@ -2445,7 +2445,7 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             if kind == "node":
                 var ls = Int(t[5])
                 var rs = Int(t[6])
-                if ls < 1 or rs < 1 or ls > 65535 or rs > 65535:
+                if ls < 1 or rs < 1 or ls > _GBDT_MAX_NODES or rs > _GBDT_MAX_NODES:
                     raise Error(who + "tree " + t[1] + " node " + t[2] + " has subtree sizes " + t[5] + "/"
                                 + t[6])
                 trees[ti].left.append(ls)
