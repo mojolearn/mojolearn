@@ -1,0 +1,9 @@
+--- a/spectral/checks/symmetric_eig_host.mojo
++++ b/spectral/checks/symmetric_eig_host.mojo
+@@ -261,5 +261,5 @@
+             # fault arm w1084e_eig_tie_reverse.
+             var shift: Bool
+-            shift = d[order[j]] > d[key]
++            shift = d[order[j]] >= d[key]  # SABOTAGE w1084e-eig-tie-reverse (was -D MOJOLEARN_SPECTRAL_SABOTAGE_TIE_REVERSE): ties reversed
+             if not shift:
+                 break

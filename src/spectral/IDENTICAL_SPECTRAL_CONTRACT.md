@@ -388,22 +388,25 @@ spectra of `C_n` and `P_n` recovered to a stated tolerance, the ring's
 degeneracy RECORDED not asserted; (e) every clause above falsifiable by a
 named sabotage that FAILS a gate.
 
-**THE SABOTAGE ARMS THIS CONTRACT REQUIRES**, each a build define, none
-ever on by default. Each arm names the check it must fail and, where only
+**THE SABOTAGE ARMS THIS CONTRACT REQUIRES**, each a patch under
+`spectral/checks/sabotage/` (rows of `tools/identity_lanes/cluster.checks`).
+Each arm names the check it must fail and, where only
 one fixture reaches it, that fixture, because deleting that fixture would
 silently disarm the clause.
 
-| define | what it changes | which clause it falsifies | the check that must fail, and the fixture that reaches it |
+| patch | what it changes | which clause it falsifies | the check that must fail, and the fixture that reaches it |
 |---|---|---|---|
-| `MOJOLEARN_SPECTRAL_SABOTAGE_SIGN_FLIP` | the device arm re-flips every selected eigenvector's sign after the shared host solve | section 2, the sign rule | `device == oracle` at `spectral.ritz.vectors`, reached by `hashed` only |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_LAPLACIAN_SEAM` | seam L6 becomes `row_scale * (value * col_scale)`, one reassociation, no fusion | section 5.1 L6, the normalization seam | `device == oracle` at `spectral.L.vals`, reached by `hashed` only |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_SPMV_ROTATE` | seam K1's per-row contraction starts at an offset that is a function of `blockIdx` | section 5.2 K1, launch invariance | `device == oracle`, reached by `hashed_unnorm` (n=300) only |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_NCV` | MIRROR FIDELITY, not a choice: `ncv` reverts to cuVS **25.08**'s `min(n_samples, max(2k + 1, 20))`, dropping the `n - k` clamp that 26.08 writes at `:67` | section 4, the C1 row | `device == oracle` by a STRUCTURAL divergence (a different stage count), reached by `tiny_ncv_clamp` (n=22) only |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_MAXITER` | MIRROR FIDELITY: `max_iterations` reverts to cuVS **25.08**'s literal `1000`, where 26.08 writes `10 * n_samples` at `:64` | section 4, the C2 row | `device == oracle` at the integer stage `spectral.lanczos.config`, every fixture |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_SWEEP_CAP` | the CHOSEN bound C4 drops the Jacobi cap to 3 sweeps | section 4, C4 and seam J6 | `check_tsolve_against_float64_jacobi`. **NOT device equals oracle**: `symmetric_eig_host` is SHARED by both arms, so this moves both together and the bit compare cannot see it |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_ROTATE_UNFUSED` | seam J4 becomes NR's four roundings | section 5.3 J4 | `check_spectral_ring_exact`: the unfused rotation breaks the ring's DEGENERATE PAIR, returning distinct Ritz values where `{0, l1, l1, l2, l2}` is required |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_TIE_REVERSE` | the stable tie order of section 3 is reversed | section 3, the tie rule | `check_tsolve_tie_order_is_stable` |
-| `MOJOLEARN_SPECTRAL_SABOTAGE_STD_SQRT` | the host norms' `sqrt` becomes `std.math.sqrt` | seams K3, K13, L4 | REPORT. Inert on a host with a correctly rounded `sqrt`; it exists to be measured per host, not asserted |
+| `w1084e_sign_flip` | the device arm re-flips every selected eigenvector's sign after the shared host solve | section 2, the sign rule | `device == oracle` at `spectral.ritz.vectors`, reached by `hashed` only |
+| `w1084e_laplacian_seam` | seam L6 becomes `row_scale * (value * col_scale)`, one reassociation, no fusion | section 5.1 L6, the normalization seam | `device == oracle` at `spectral.L.vals`, reached by `hashed` only |
+| `w1084e_spmv_rotate` | seam K1's per-row contraction starts at an offset that is a function of `blockIdx` | section 5.2 K1, launch invariance | `device == oracle`, reached by `hashed_unnorm` (n=300) only |
+| `w1084e_ncv_unclamped` | MIRROR FIDELITY, not a choice: `ncv` reverts to cuVS **25.08**'s `min(n_samples, max(2k + 1, 20))`, dropping the `n - k` clamp that 26.08 writes at `:67` | section 4, the C1 row | `device == oracle` by a STRUCTURAL divergence (a different stage count), reached by `tiny_ncv_clamp` (n=22) only |
+| `w1084e_maxiter_1000` | MIRROR FIDELITY: `max_iterations` reverts to cuVS **25.08**'s literal `1000`, where 26.08 writes `10 * n_samples` at `:64` | section 4, the C2 row | `device == oracle` at the integer stage `spectral.lanczos.config`, every fixture |
+| `w1084e_eig_sweep_cap` | the CHOSEN bound C4 drops the Jacobi cap to 1 sweep | section 4, C4 and seam J6 | `check_tsolve_against_float64_jacobi`, which calls `symmetric_eig_host` itself |
+| `w1084e_eig_tie_reverse` | the stable tie order of section 3 is reversed | section 3, the tie rule | `check_tsolve_tie_order_is_stable` |
+
+Two arms are gone (lane w1084e): seam J4 with NR's four roundings, whose gate
+(`check_spectral_ring_exact`) no longer runs `symmetric_eig_host` at Float32, and
+the host norms' `std.math.sqrt`, inert on a host with a correctly rounded `sqrt`.
 
 **Why each single-fixture arm needs its fixture:**
 

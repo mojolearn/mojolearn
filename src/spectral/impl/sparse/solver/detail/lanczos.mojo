@@ -175,7 +175,6 @@ from std.sys.info import has_accelerator
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.atomic import Atomic
 
@@ -198,16 +197,10 @@ from checks.numerics import (
 from spectral.checks.device_io import download_f32, upload_f32
 from core.seed_none import seed_of_none, SEED_NONE_SOLVER
 from core.splitmix64 import splitmix64_finalizer
-from spectral.checks.symmetric_eig_host import (
-    SAB_ROTATE_UNFUSED,
-    SAB_SWEEP_CAP,
-    SAB_TIE_REVERSE,
-)
 from x_decomp.cells import F32Ptr
 from x_decomp.device import DevExec
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.spmv_order import IDN_SPMV_LANES, SPMV_LANES
-from spectral.impl.sparse.matrix.detail.diagonal import SAB_LAPLACIAN_SEAM
 from spectral.impl.sparse.solver.lanczos_types import (
     LanczosSolverConfig,
     LanczosStatus,
@@ -277,72 +270,6 @@ def _lz_gemm(
         identical_gemm(ctx, c, a, b, m, n, k, op)
 
 
-# ---------------------------------------------------------------------------
-# SABOTAGES (build defines; never on by default; each must make a gate FAIL
-# or be recorded as inert in the README). The pattern is gemm_identical's.
-# ---------------------------------------------------------------------------
-#: Rotate the matvec's per-row contraction start by the block index: the
-#: order becomes a function of launch geometry. Must fail device == oracle.
-comptime SAB_SPMV_ROTATE = is_defined["MOJOLEARN_SPECTRAL_SABOTAGE_SPMV_ROTATE"]()
-#: Re-flip every selected T-eigenvector's sign on the DEVICE ARM ONLY after
-#: the shared host solve: DEVIATION 770's rule broken on one side. Must
-#: fail device == oracle at the first Ritz-vector stage.
-comptime SAB_SIGN_FLIP = is_defined["MOJOLEARN_SPECTRAL_SABOTAGE_SIGN_FLIP"]()
-#: The norms' host `sqrt` through `std.math.sqrt` instead of
-#: `identical_sqrt`. On a host with a correctly rounded sqrt this is INERT
-#: (reported, not asserted); it exists to be measured on each host.
-comptime SAB_STD_SQRT = is_defined["MOJOLEARN_SPECTRAL_SABOTAGE_STD_SQRT"]()
-#: MIRROR-FIDELITY ARM (DEVIATION 780). Drop the `n - k` clamp from `ncv`,
-#: so `ncv = min(n_samples, max(2k + 1, 20))` -- cuVS 25.08's spelling,
-#: which 26.08 replaced (`detail/spectral_embedding.cuh:67`). This is not a
-#: choice of ours being tested; it is a REGRESSION ARM against the older
-#: reference. READ BY
-#: `impl/preprocessing/detail/spectral_embedding.mojo`; it
-#: lives here because that module imports this one and the reverse would
-#: be a cycle. The device arm's `ncv` then differs from the oracle's, which
-#: recomputes it, so the two cards carry DIFFERENT NUMBERS OF STAGES: this
-#: arm must fail as a STRUCTURAL divergence, which is the shape a changed
-#: bound has and is why the card records `converged_restarts_iter`.
-comptime SAB_NCV = is_defined["MOJOLEARN_SPECTRAL_SABOTAGE_NCV"]()
-#: MIRROR-FIDELITY ARM (DEVIATION 780). `max_iterations = 1000`, cuVS
-#: 25.08's literal, where 26.08 writes `10 * n_samples`
-#: (`detail/spectral_embedding.cuh:64`). REPORT, not FAIL: on every fixture in
-#: this lane the residual converges long before either bound, so this arm
-#: is EXPECTED TO BE INERT and its value is telling us so. A fixture it
-#: does not move is a fixture that does not test the bound, and the lane
-#: OWES one that does (README).
-comptime SAB_MAXITER = is_defined["MOJOLEARN_SPECTRAL_SABOTAGE_MAXITER"]()
-
-
-def spectral_sabotage_name() -> String:
-    """Every sabotage arm this lane defines, named in one string, so a card
-    and a gate line both carry which arms were compiled in. An arm that is
-    on and unnamed is the worst state an instrument of this kind can be
-    in."""
-    var s = String("")
-    comptime if SAB_SPMV_ROTATE:
-        s += "SPMV_ROTATE "
-    comptime if SAB_SIGN_FLIP:
-        s += "SIGN_FLIP "
-    comptime if SAB_STD_SQRT:
-        s += "STD_SQRT "
-    comptime if SAB_NCV:
-        s += "NCV "
-    comptime if SAB_MAXITER:
-        s += "MAXITER "
-    comptime if SAB_LAPLACIAN_SEAM:
-        s += "LAPLACIAN_SEAM "
-    comptime if SAB_SWEEP_CAP:
-        s += "SWEEP_CAP "
-    comptime if SAB_ROTATE_UNFUSED:
-        s += "ROTATE_UNFUSED "
-    comptime if SAB_TIE_REVERSE:
-        s += "TIE_REVERSE "
-    if s == "":
-        return String("none")
-    return s
-
-
 #: Scheduling width of every elementwise / per-row launch below. Nothing
 #: here folds across threads, so it cannot reach a bit; the gates vary it.
 comptime LANCZOS_TPB = 256
@@ -377,24 +304,12 @@ def spmv_kernel(
     var lo = Int(indptr.unsafe_load(r))
     var hi = Int(indptr.unsafe_load(r + 1))
     var acc = Float32(0.0)
-    comptime if SAB_SPMV_ROTATE:
-        var cnt = hi - lo
-        if cnt > 0:
-            var start = lo + (Int(block_idx.x) % cnt)
-            for jj in range(cnt):
-                var j = lo + ((start - lo + jj) % cnt)
-                acc = ftz(
-                    identical_mul_add(
-                        vals.unsafe_load(j), x.unsafe_load(Int(cols.unsafe_load(j))), acc
-                    )
-                )
-    else:
-        for j in range(lo, hi):
-            acc = ftz(
-                identical_mul_add(
-                    vals.unsafe_load(j), x.unsafe_load(Int(cols.unsafe_load(j))), acc
-                )
+    for j in range(lo, hi):
+        acc = ftz(
+            identical_mul_add(
+                vals.unsafe_load(j), x.unsafe_load(Int(cols.unsafe_load(j))), acc
             )
+        )
     result.unsafe_store(r, acc)
 
 
@@ -428,8 +343,6 @@ def id_spmv_lanes_kernel(
     if live:
         var hi = Int(indptr.unsafe_load(r + 1))
         var j = Int(indptr.unsafe_load(r)) + lane
-        comptime if SAB_SPMV_ROTATE:
-            j = Int(indptr.unsafe_load(r)) + ((lane + Int(block_idx.x)) % SPMV_LANES)
         while j < hi:
             acc = ftz(
                 identical_mul_add(
@@ -586,12 +499,7 @@ def clamp_down(value: Float32, threshold: Float32) -> Float32:
 
 
 def _host_sqrt(x: Float32) -> Float32:
-    comptime if SAB_STD_SQRT:
-        from std.math import sqrt
-
-        return sqrt(x)
-    else:
-        return identical_sqrt(x)
+    return identical_sqrt(x)
 
 
 def _grid(n: Int, tpb: Int) -> Int:
@@ -1995,13 +1903,9 @@ def lanczos_ritz_slice(
     for j in range(ncv):  # small-loop(ncv: the ncv x k Ritz slice, ncv <= max of 2k+1 and 20): the projected problem, independent of the sample count
         for c in range(low):  # small-loop(k: selected Ritz vectors)
             var e = evecs[j * ncv + c]
-            comptime if SAB_SIGN_FLIP:
-                e = -e
             eigenvectors_k.append(e)
         for c in range(low, k):  # small-loop(k: selected Ritz vectors, one per requested eigenpair): k is the eigenpair count, independent of the sample count
             var e = evecs[j * ncv + (first + c)]
-            comptime if SAB_SIGN_FLIP:
-                e = -e
             eigenvectors_k.append(e)
 
 

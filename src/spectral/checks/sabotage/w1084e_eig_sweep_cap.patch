@@ -1,0 +1,8 @@
+--- a/spectral/checks/symmetric_eig_host.mojo
++++ b/spectral/checks/symmetric_eig_host.mojo
+@@ -183,4 +183,4 @@
+
+-    var cap = max_sweeps
++    var cap = 1  # SABOTAGE w1084e-eig-sweep-cap (was -D MOJOLEARN_SPECTRAL_SABOTAGE_SWEEP_CAP, 3 sweeps): one sweep
+     var sweeps_used = 0
+     for sweep in range(1, cap + 1):

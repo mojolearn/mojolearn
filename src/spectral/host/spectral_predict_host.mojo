@@ -70,15 +70,12 @@ Lanczos pairs satisfy the eigen-equation only to `eigen_tol`. So
 `predict(X_train) == labels_` is MEASURED, not promised
 (`bench/results/identity_break/2026-09-15_spectral-predict/`).
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` (the metrics family's
-define) or `-D MOJOLEARN_SPECTRAL_PREDICT_SABOTAGE=1` (this pass alone)
+THE FAULT ARM (spectral/checks/sabotage/w1084e_spectral_predict_host.patch)
 negates embedding column 1 of every query (column 0 when `k == 1`), a value
 and not an order. Column 0 is the trivial column: constant after the degree
 division, so negating it moves every query equally far from every centroid
 and no label (measured inert on 18 cells before this arm moved to column 1).
 """
-from std.sys.compile import is_defined
-
 from spectral.lap_cells import lap_sqrt_one
 from checks.numerics import (
     ftz,
@@ -91,11 +88,6 @@ from cluster.host.kmeans_oracle import METRIC_L2_EXPANDED, host_kmeans_predict
 from neighbors.knn_host_words import KNN_HOST_METRIC_FROM_IS_SQRT
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per search
 
-
-comptime SPECTRAL_PREDICT_HOST_SABOTAGE = (
-    is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-    or is_defined["MOJOLEARN_SPECTRAL_PREDICT_SABOTAGE"]()
-)
 
 from spectral.impl.spectral_predict_common import (
     SPECTRAL_AFFINITY_NEAREST_NEIGHBORS,
@@ -207,13 +199,6 @@ def host_spectral_nystrom(
                     )
                     acc = ftz(identical_mul_add(kt, state.eigenvectors[j * k + c], acc))
             var e = identical_div(identical_div(acc, mu[c]), sd)
-            comptime if SPECTRAL_PREDICT_HOST_SABOTAGE:
-                # THE NEGATIVE CONTROL: wrong on purpose (module docstring).
-                # Column 0 is the trivial column (a constant after the
-                # degree division), whose negation shifts every query the
-                # same distance from every centroid and moves no label.
-                if c == (1 if k > 1 else 0):
-                    e = -e
             out[q * k + c] = e
     return out^
 

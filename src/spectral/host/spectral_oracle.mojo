@@ -45,7 +45,6 @@ form.
 
 from std.math import isfinite
 from std.memory import unsafe_memcpy
-from std.sys.compile import is_defined
 
 from checks.fixed_point import choose_scale
 from checks.numerics import ftz
@@ -120,10 +119,6 @@ from core.splitmix64 import splitmix64_finalizer
 comptime LANCZOS_ALPHA_CLAMP = Float32(1e-9)
 comptime LANCZOS_U_CLAMP = Float32(1e-7)
 comptime LANCZOS_BETA_CLAMP = Float32(1e-6)
-
-#: The gate's negative control for the spectral fit (see
-#: `host_spectral_fit_predict_dataset`).
-comptime SPECTRAL_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 def lanczos_v0(seed: UInt64, n: Int) -> List[Float32]:
@@ -1056,10 +1051,8 @@ def oracle_embedding_capped[
 # `cluster/host/kmeans_oracle.mojo::host_fit_main`, then `predict`'s fresh
 # assignment with the row norms `spectral.mojo` computes (`take_sqrt` 0).
 #
-# THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` hands the k-means
-# `seed + 1`, a different restart draw on every fixture, on top of the
-# core family's extra unit per quantized cell that `host_fit_main`
-# carries. Read back by `metrics_host_sabotage`.
+# THE FAULT ARM of the fitted labels is
+# spectral/checks/sabotage/post090_spectral_label_cpu.patch.
 
 
 def host_coo_symmetrize(g_in: CooGraph) -> CooGraph:
@@ -1234,10 +1227,6 @@ def host_spectral_fit_predict_graph_keep(
     var centroids = List[Float32](length=n_clusters * n_features, fill=Float32(0.0))
     var u_labels = List[UInt32](length=n_samples, fill=UInt32(0))
     var kmeans_seed = seed
-    comptime if SPECTRAL_ORACLE_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: a different restart draw. Wrong on purpose; see
-        # SPECTRAL_ORACLE_HOST_SABOTAGE.
-        kmeans_seed = seed + UInt64(1)
     var trace = KMeansHostTrace()
     _ = host_fit_main(
         embedding_out, n_samples, n_features, ones, n_clusters, centroids,
@@ -1424,9 +1413,8 @@ def host_spectral_fit_predict_coo_keep(
 # `spectral/impl/spectral_embedding.mojo::transform` and
 # `transform_connectivity` restated: the connectivity graph above (dataset
 # arm only), then `oracle_embedding` at cuVS's default tolerance `1e-5`,
-# with `norm_laplacian` and `drop_first` the caller's. No k-means runs, so
-# the negative control is its own: `-D MOJOLEARN_HOST_SABOTAGE=1` negates
-# embedding column 0.
+# with `norm_laplacian` and `drop_first` the caller's. No k-means runs. Its
+# fault arm is spectral/sabotage/w709_spectral_signs.patch.
 
 comptime SPECTRAL_EMBEDDING_TOLERANCE = Float32(1e-5)
 
@@ -1449,10 +1437,6 @@ def _host_embedding_from_graph(
     embedding_out.clear()
     for i in range(len(res.embedding)):
         embedding_out.append(res.embedding[i])
-    comptime if SPECTRAL_ORACLE_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: column 0 negated. Wrong on purpose.
-        for p in range(graph.n):
-            embedding_out[p * n_out] = -embedding_out[p * n_out]
     return n_out
 
 
@@ -1535,7 +1519,7 @@ def host_spectral_embedding_coo(
 # `spectral/diffmap_words.mojo` on that canonical COO (its zero diagonal
 # entries kept), then `oracle_embedding` on K with `norm_laplacian` true and
 # `drop_first` false: the same Laplacian, Lanczos and Ritz pairs as the
-# device arm. `-D MOJOLEARN_HOST_SABOTAGE=1` negates eigenvector column 0.
+# device arm.
 
 
 def host_spectral_diffmap_coo(
@@ -1602,10 +1586,6 @@ def host_spectral_diffmap_coo(
         var c = i - p * k
         ep.unsafe_store(i, wp[unsafe_offset=(k - 1 - c) * n + p])
     host_parallelize(gather, n * k, 16 * n * k)
-    comptime if SPECTRAL_ORACLE_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: eigenvector column 0 negated. Wrong on purpose.
-        for p in range(n):
-            eigenvectors[p * k] = -eigenvectors[p * k]
     _ = q^
     _ = lw^
     _ = res^

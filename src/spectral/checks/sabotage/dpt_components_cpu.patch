@@ -1,7 +1,13 @@
-diff --git a/spectral/host/spectral_oracle.mojo b/spectral/host/spectral_oracle.mojo
 --- a/spectral/host/spectral_oracle.mojo
 +++ b/spectral/host/spectral_oracle.mojo
-@@ -1371,5 +1371,7 @@ def host_spectral_dpt(
+@@ -45,5 +45,6 @@
+
+ from std.math import isfinite
+ from std.memory import unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE dpt-cpu
+
+ from checks.fixed_point import choose_scale
+@@ -1627,5 +1628,7 @@
 
      def distance(x: Int) {imm pp, imm lp, imm wp, imm dp, imm stride, imm n_dcs, imm root}:
          dp.unsafe_store(x, dpt_distance_cell(pp, lp, wp, stride, n_dcs, root, x))

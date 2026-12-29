@@ -1,0 +1,9 @@
+--- a/spectral/impl/preprocessing/detail/spectral_embedding.mojo
++++ b/spectral/impl/preprocessing/detail/spectral_embedding.mojo
+@@ -586,5 +586,6 @@
+         var cap = ncv + max_restarts * (ncv - k)
+         if cap < max_iterations:
+             max_iterations = cap
++    max_iterations = 1000  # SABOTAGE w1084e-maxiter-1000 (was -D MOJOLEARN_SPECTRAL_SABOTAGE_MAXITER): cuVS 25.08's literal
+     var config = LanczosSolverConfig(
+         n_components=k,

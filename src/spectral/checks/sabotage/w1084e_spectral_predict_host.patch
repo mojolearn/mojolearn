@@ -1,0 +1,9 @@
+--- a/spectral/host/spectral_predict_host.mojo
++++ b/spectral/host/spectral_predict_host.mojo
+@@ -200,4 +200,6 @@
+                     acc = ftz(identical_mul_add(kt, state.eigenvectors[j * k + c], acc))
+             var e = identical_div(identical_div(acc, mu[c]), sd)
++            if c == (1 if k > 1 else 0):  # SABOTAGE w1084e-spectral-predict-host (was -D MOJOLEARN_HOST_SABOTAGE): the second column negated
++                e = -e
+             out[q * k + c] = e
+     return out^

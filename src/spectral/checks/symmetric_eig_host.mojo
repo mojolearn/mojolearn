@@ -28,9 +28,9 @@ flipped so that ITS FIRST NONZERO COMPONENT IN INDEX ORDER IS POSITIVE.
 leading signed zero is skipped rather than consulted for its sign bit
 (`check_tsolve_sign_pin_skips_signed_zero` plants one). A column that is
 entirely zero cannot occur for an orthonormal basis and is left alone.
-MEASURED: `check_spectral_device_equals_oracle` with the sabotage
-`MOJOLEARN_SPECTRAL_SABOTAGE_SIGN_FLIP` (the device arm re-flips after the
-shared solve) FAILS at the first Ritz-vector stage -- README, sabotage (b).
+MEASURED: `check_spectral_device_equals_oracle` under the fault arm
+w1084e_sign_flip (the device arm re-flips after the solve) FAILS at the first
+Ritz-vector stage.
 ============ DEVIATION 771: cuSOLVER syevd -> HOST CYCLIC JACOBI ==========
 REFERENCE: divide-and-conquer on the device, closed.
 HERE: cyclic Jacobi (Numerical Recipes `jacobi`, the classical rotation with
@@ -53,8 +53,7 @@ four roundings per entry as written. A C compiler with contraction on
 (nvcc's default, and clang's `-ffp-contract=fast`) gives two. This file
 pins the FUSED two, `hfma(g, tau, h)` then `hfma(-s, t1, g)`, because a
 fused seam has a portable spelling and "whatever the compiler did" does
-not. CHOSEN, and it carries a sabotage arm
-(`MOJOLEARN_SPECTRAL_SABOTAGE_ROTATE_UNFUSED`) that must fail the gate.
+not. CHOSEN.
 Contract section 5.3, seam J4.
 ============ THE SWEEP CAP IS CHOSEN, AND IT IS SILENT (DEVIATION 780) ====
 This is one of the TWO clauses that survive DEVIATION 780's correction of
@@ -67,63 +66,22 @@ had to pick.
 runs out. This routine RETURNS the unconverged basis and its sweep count
 instead of raising. That is a bound this lane picked and a failure mode it
 chose to make quiet, so it is CHOSEN, it is recorded here, and
-`MOJOLEARN_SPECTRAL_SABOTAGE_SWEEP_CAP` drops the cap to 3 to prove the
+the fault arm w1084e_eig_sweep_cap.patch drops the cap to 1 to prove the
 cap is REACHED and not merely present. Contract section 4, C4, seam J6.
 ======================================================================
 """
 
 from std.math import sqrt
-from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
 
-#: SABOTAGE. Drop the Jacobi sweep cap from 60 to 3, so the sweeps stop
-#: before the off-diagonal is annihilated and the returned basis is not an
-#: eigenbasis. CHOSEN bound C4 (DEVIATION 780).
-#:
-#: REACH, stated honestly and BEFORE it is run: this solver is SHARED by
-#: the device arm (`lanczos_solve_ritz`) and the oracle
-#: (`_host_solve_ritz`), so this arm moves BOTH and is expected to be
-#: INERT against `check_spectral_device_equals_oracle`. Its reach is
-#: against the INDEPENDENT references instead: `check_spectral_path_exact`
-#: holds P_64's normalized Ritz values to `1e-4` of `1 - cos(pi j / 63)`,
-#: and three sweeps on a 20x20 cannot get there. That is the gate this arm
-#: must fail.
-comptime SAB_SWEEP_CAP = is_defined["MOJOLEARN_SPECTRAL_SABOTAGE_SWEEP_CAP"]()
-
-#: SABOTAGE. Spell `ROTATE` as NR's FOUR roundings instead of the pinned
-#: TWO fmas (DEVIATION 781, seam J4).
-#:
-#: REACH, predicted BEFORE it was run and then MEASURED. The prediction was
-#: that the shared solver makes this INERT against device == oracle and
-#: that the perturbation is a last-bit one every tolerance in this lane
-#: absorbs, so seam J4 would have no gate with teeth. **THE PREDICTION WAS
-#: WRONG. MEASURED 2026-08-23: THIS ARM BITES.** It FAILS
-#: `check_spectral_ring_exact` by breaking the ring's DEGENERATE PAIR: with
-#: NR's four roundings the solver returns five distinct Ritz values where
-#: the doubled spectrum requires {0, l1, l1, l2, l2}. Seam J4 therefore
-#: HAS an instrument. A CERTIFICATE, an FNV hash of `symmetric_eig_host`'s
-#: output on a pinned fixture compared against a literal, would still be
-#: cheaper and sharper than an indirect reference, so it stays a
-#: nice-to-have and is named as one in `spectral/README.md` section 7.
-comptime SAB_ROTATE_UNFUSED = is_defined[
-    "MOJOLEARN_SPECTRAL_SABOTAGE_ROTATE_UNFUSED"
-]()
-
-#: SABOTAGE. Make the ascending sort ANTI-STABLE for ties (`>=` where the
-#: pinned spelling has `>`), so two equal eigenvalues come back in the
-#: reverse of their original index order. This is the arm for DEVIATION
-#: 778's TIE RULE, and it exists because a convention with no arm behind it
-#: is pinned in prose only.
-#:
-#: REACH: shared solver again, so it is EXPECTED INERT against
-#: `check_spectral_device_equals_oracle`. Its instrument is
-#: `check_tsolve_tie_order_is_stable`, a host check on an exactly
-#: degenerate 4x4 that asserts WHICH original index each tied column came
-#: from. That check is the whole reason DEVIATION 778 is falsifiable.
-comptime SAB_TIE_REVERSE = is_defined[
-    "MOJOLEARN_SPECTRAL_SABOTAGE_TIE_REVERSE"
-]()
+# THE FAULT ARMS are patches under spectral/checks/sabotage/, each of which must
+# fail spectral/checks/spectral_check.mojo: w1084e_eig_sweep_cap (1 sweep for 60;
+# check_tsolve_against_float64_jacobi) and w1084e_eig_tie_reverse
+# (check_tsolve_tie_order_is_stable). NR's four roundings in `ROTATE` failed the
+# ring's closed form in 2026-08; since both columns solve the Float32 projected
+# matrix by x_decomp's rounds that gate no longer runs this routine, and the arm
+# is deleted (lane w1084e).
 
 
 # ---------------------------------------------------------------------------
@@ -184,17 +142,10 @@ def _rotate[
     var kl = k * n + l
     var g = a.unsafe_load(ij)
     var h = a.unsafe_load(kl)
-    comptime if SAB_ROTATE_UNFUSED:
-        # NR's C, four roundings: g - s*(h + g*tau), h + s*(g - h*tau)
-        var u1 = hflush[dt](h + hflush[dt](g * tau))
-        a.unsafe_store(ij, hflush[dt](g - hflush[dt](s * u1)))
-        var u2 = hflush[dt](g - hflush[dt](h * tau))
-        a.unsafe_store(kl, hflush[dt](h + hflush[dt](s * u2)))
-    else:
-        var t1 = hflush[dt](hfma[dt](g, tau, h))  # h + g*tau
-        a.unsafe_store(ij, hflush[dt](hfma[dt](-s, t1, g)))  # g - s*t1
-        var t2 = hflush[dt](hfma[dt](-h, tau, g))  # g - h*tau
-        a.unsafe_store(kl, hflush[dt](hfma[dt](s, t2, h)))  # h + s*t2
+    var t1 = hflush[dt](hfma[dt](g, tau, h))  # h + g*tau
+    a.unsafe_store(ij, hflush[dt](hfma[dt](-s, t1, g)))  # g - s*t1
+    var t2 = hflush[dt](hfma[dt](-h, tau, g))  # g - h*tau
+    a.unsafe_store(kl, hflush[dt](hfma[dt](s, t2, h)))  # h + s*t2
 
 
 def symmetric_eig_host[
@@ -231,8 +182,6 @@ def symmetric_eig_host[
         z.append(zero)
 
     var cap = max_sweeps
-    comptime if SAB_SWEEP_CAP:
-        cap = 3
     var sweeps_used = 0
     for sweep in range(1, cap + 1):
         sweeps_used = sweep
@@ -309,12 +258,9 @@ def symmetric_eig_host[
             # STRICT `>` is the tie rule (DEVIATION 778): equal values keep
             # their ORIGINAL index order, because insertion sort with a
             # strict compare is stable. `>=` reverses ties, which is the
-            # sabotage.
+            # fault arm w1084e_eig_tie_reverse.
             var shift: Bool
-            comptime if SAB_TIE_REVERSE:
-                shift = d[order[j]] >= d[key]
-            else:
-                shift = d[order[j]] > d[key]
+            shift = d[order[j]] > d[key]
             if not shift:
                 break
             order[j + 1] = order[j]

@@ -76,40 +76,21 @@ DEVICE (tools/with_build_lock.sh / with_identical_mode.sh):
                                           partition exactly (a bijection
                                           between labels and blobs)
 
-SABOTAGES (build defines; NONE HAS EVER BEEN RUN; README section 6 and
-IDENTICAL_SPECTRAL_CONTRACT.md section 9 carry the full table). Three of
-the eight declare IN ADVANCE that they are expected not to fail, so that a
-pass cannot afterwards be read as a success:
-    -D MOJOLEARN_SPECTRAL_SABOTAGE_SIGN_FLIP=1      must FAIL device == oracle
-    -D MOJOLEARN_SPECTRAL_SABOTAGE_LAPLACIAN_SEAM=1 must FAIL at spectral.L.vals
-    -D MOJOLEARN_SPECTRAL_SABOTAGE_SPMV_ROTATE=1    must FAIL device == oracle
-    -D MOJOLEARN_SPECTRAL_SABOTAGE_NCV=1            must FAIL, STRUCTURALLY
-                                                    (a different stage count)
-    -D MOJOLEARN_SPECTRAL_SABOTAGE_SWEEP_CAP=1      must FAIL
-                                                    check_spectral_path_exact.
-                                                    NOT device == oracle: the
-                                                    solver is SHARED by both
-                                                    arms and the bit compare
-                                                    cannot see it
-    -D MOJOLEARN_SPECTRAL_SABOTAGE_MAXITER=1        MEASURED: BITES on all
-                                                    six fixtures, 1 stage
-                                                    (spectral.lanczos.config),
-                                                    0 cells. Predicted inert;
-                                                    recording the config
-                                                    decision made it live
-    -D MOJOLEARN_SPECTRAL_SABOTAGE_ROTATE_UNFUSED=1 MEASURED: BITES. Fails
-                                                    check_spectral_ring_exact
-                                                    by breaking the ring's
-                                                    degenerate pair. Predicted
-                                                    reached-but-inert; the
-                                                    prediction was wrong
-    -D MOJOLEARN_SPECTRAL_SABOTAGE_STD_SQRT=1       REPORT (inert on a
-                                                    correctly-rounded host)
+SABOTAGES (patches under spectral/checks/sabotage/, rows of
+tools/identity_lanes/cluster.checks; IDENTICAL_SPECTRAL_CONTRACT.md section 9
+carries the full table). Each must FAIL:
+    w1084e_sign_flip            device == oracle
+    w1084e_laplacian_seam       device == oracle, at spectral.L.vals
+    w1084e_spmv_rotate          device == oracle
+    w1084e_ncv_unclamped        device == oracle, by a different stage count
+    w1084e_maxiter_1000         device == oracle, at spectral.lanczos.config
+                                (measured: all six fixtures, 1 stage, 0 cells)
+    w1084e_eig_sweep_cap        check_tsolve_against_float64_jacobi
+    w1084e_eig_tie_reverse      check_tsolve_tie_order_is_stable
 """
 
 from std.math import sqrt
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceContext
 
 from core.identity_trace import IdentityTrace, first_divergence, read_trace_lines
@@ -151,7 +132,6 @@ from spectral.impl.sparse.op.coo_ops import coo_remove_scalar, coo_sort
 from spectral.impl.sparse.solver.detail.lanczos import (
     clamp_down,
     clamp_down_vector_kernel,
-    spectral_sabotage_name,
     ID_SPMV_ROWS,
     ID_SPMV_TPB,
     id_spmv_lanes_kernel,
@@ -312,7 +292,7 @@ def check_tsolve_tie_order_is_stable() raises:
     cannot see it either because the solver is SHARED by both arms.
 
     Without this check DEVIATION 778 would be pinned in prose only.
-    `MOJOLEARN_SPECTRAL_SABOTAGE_TIE_REVERSE` must fail HERE.
+    The fault arm w1084e_eig_tie_reverse must fail HERE.
     """
     var n = 4
     var a = List[Float32]()
@@ -857,7 +837,7 @@ def check_spectral_device_equals_oracle() raises:
     # other reason. `ncv = min(n - k, max(2k + 1, 20))` takes the `n - k`
     # branch only when `n < k + 20`; at n=22, k=4 that is `min(18, 20) = 18`.
     # Every other fixture in this lane is large enough that `max(2k+1, 20)`
-    # always wins, which made MOJOLEARN_SPECTRAL_SABOTAGE_NCV inert on all
+    # always wins, which made the arm w1084e_ncv_unclamped inert on all
     # five and therefore no test of the bound at all (measured 2026-08-23).
     var m5 = _compare_graph_run(ctx, "tiny_ncv_clamp", hashed_graph_fixture(22, 2, 3), 4, True, True, 7, n_diff)
     if m5 != "":
@@ -940,7 +920,7 @@ def check_spectral_device_equals_oracle() raises:
             " hashed_unnorm(n=300), tiny_ncv_clamp(n=22, the ncv clamp bound),"
             " blobs(dataset path): every stage hash (L, diag, v0, each"
             " step's alpha/beta, each restart's Ritz values and residual, the Ritz vectors,"
-            " the embedding) and every embedding cell bit for bit; sabotage=" + spectral_sabotage_name()
+            " the embedding) and every embedding cell bit for bit"
         )
     comptime if not IDENTICAL:
         if len(msgs) == 0:
@@ -1487,10 +1467,7 @@ def check_spectral_clustering_labels() raises:
 
 
 def main() raises:
-    print(
-        "== spectral/checks/spectral_check.mojo [" + _mode_name()
-        + "] sabotage=" + spectral_sabotage_name() + " =="
-    )
+    print("== spectral/checks/spectral_check.mojo [" + _mode_name() + "] ==")
     # HOST (no device touched until the device block)
     check_tsolve_against_float64_jacobi()
     check_tsolve_sign_pin_skips_signed_zero()

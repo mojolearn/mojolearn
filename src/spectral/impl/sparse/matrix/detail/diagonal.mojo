@@ -15,22 +15,9 @@ scatter with no race.
 """
 
 from max.gpu import block_dim, block_idx, thread_idx
-from std.sys.compile import is_defined
 
 from checks.numerics import ftz
-from spectral.lap_cells import lap_inv, lap_scale_recip
-
-#: SABOTAGE. Reassociate seam L6 to `row_scale * (value * col_scale)`.
-#: The reference is `row_scale * value * col_scale`, C++ left to right
-#: (`diagonal.cuh:216`), TWO roundings in THAT order. This arm keeps two
-#: roundings and moves the parenthesis, so it is a pure ASSOCIATIVITY
-#: change with no fusion in it -- the smallest perturbation the
-#: normalization seam admits. Reaches the DEVICE arm only: the oracle
-#: spells L6 inline in `host_laplacian`. Must FAIL device == oracle at
-#: `spectral.L.vals`. Contract section 9.
-comptime SAB_LAPLACIAN_SEAM = is_defined[
-    "MOJOLEARN_SPECTRAL_SABOTAGE_LAPLACIAN_SEAM"
-]()
+from spectral.lap_cells import lap_scale_recip
 
 
 def coo_diagonal_kernel(
@@ -71,12 +58,8 @@ def coo_scale_by_diagonal_symmetric_kernel(
     var c = Int(cols.unsafe_load(idx))
     var dr = diag.unsafe_load(r)
     var dc = diag.unsafe_load(c)
-    comptime if SAB_LAPLACIAN_SEAM:
-        var t = ftz(vals.unsafe_load(idx) * lap_inv[DType.float32](dc))
-        vals.unsafe_store(idx, ftz(lap_inv[DType.float32](dr) * t))
-    else:
-        # lane w530-t7: the one body (spectral/lap_cells.mojo), shared with the host column
-        vals.unsafe_store(idx, lap_scale_recip[DType.float32](vals.unsafe_load(idx), dr, dc))
+    # lane w530-t7: the one body (spectral/lap_cells.mojo), shared with the host column
+    vals.unsafe_store(idx, lap_scale_recip[DType.float32](vals.unsafe_load(idx), dr, dc))
 
 
 def coo_set_diagonal_kernel(
