@@ -155,7 +155,8 @@ static void fx_croston_case(void) {
     REFUSED(mojolearn_member_fit(family, state, x, FX_T, 1, MOJOLEARN_DTYPE_F32, y, FX_S, FX_T, MOJOLEARN_DTYPE_F32, NULL,
                                  0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
             "CrostonClassic.fit(y, X)");
-    EXPECT_TEXT("NotImplementedError: CrostonClassic: exogenous regressors are not supported");
+    EXPECT_TEXT("ValueError: CrostonClassic: the model has no exogenous part, so X would change nothing: give X=None "
+                "(ARIMA, VAR and GARCH take exogenous regressors)");
     OK(mojolearn_member_free(family, state));
     /* CrostonSBA: the classic forecast times 0.95 (_x_sequence_croston.py:204); CrostonOptimized: finite and flat */
     OK(mojolearn_estimator_new_named("CrostonSBA", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));

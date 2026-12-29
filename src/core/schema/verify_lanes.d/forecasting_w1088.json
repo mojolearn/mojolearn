@@ -1,0 +1,15 @@
+{"source": "lane w1088 (2026-12-28): ETS with a season of more than 58 observations, which its reference (statsforecast 2.1.1's AutoETS) fits. The answer is worked by hand in the note, never this library's output. Fault arm: tools/identity_lanes/coverage_sabotage.tsv, the rows of lane w1088. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1088.ets-long-season", "profile": "identity",
+   "note": "ETS(model='ANA', season_length=60, damped=False) on three seasons of 59 followed by fifty-nine times -1, predict(h=2). By hand: the season sums to 0, so the centred moving average over one period (halves at its ends) is 0 wherever it exists, the decomposition's seasonal indices are the values themselves and the starting level is 0: the start of the fit has no error at all. A sum of squares of 0 counts as 1e-8 in the criterion, so a point the search prefers to the start has a smaller one still: no fitted value is off by 1e-4, and the next two values are the season's first two, 59 and -1, to that size. Tolerance 1e-2. Fault arm w1088-ets-long-season-dropped (the model's season not read): the level alone, 0 for 59, WRONG on both columns.",
+   "expect": {"values": [59.0, -1.0], "atol": 1e-2},
+   "estimator": "ETS", "construct": {"model": "ANA", "season_length": 60, "damped": false}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 180], "data": [
+      59, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+      59, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+      59, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]}]},
+             {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 2}], "digest": true}]}
+ ]}

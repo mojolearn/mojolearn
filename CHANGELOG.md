@@ -392,7 +392,7 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`ETS` chooses its model**: a `'Z'` in `model`, or `damped=None`, fits every admissible model of that form to each series and
   keeps the smallest corrected AIC, as statsforecast; `model='MMN'` and `'MMM'` give the trend that multiplies, with
   `predict_interval` from 5000 simulated paths of the model (`n_paths`), their seed fixed. Series of one repeated value are
-  fitted however short they are, from four values on.
+  fitted however short they are, from four values on. `season_length` has no upper limit.
 - **`ARIMA` with `d + D = 2` runs on the CPU**, with the GPU's bits; it was refused there.
 - **`ARIMA.predict` and `ARIMA.forecast` take `level`** and return the prediction interval with the predictions
   (`predict_interval`, `forecast_interval`), with a trend and `exog` too, as statsmodels' `conf_int`.

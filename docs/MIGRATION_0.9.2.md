@@ -581,6 +581,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `ETS(season_length, model, damped, alpha, beta, phi, gamma)` by position | `ETS(season_length, model, damped, phi, *, alpha, beta, gamma)`, statsforecast's order | name them |
 | `UnobservedComponents.fit(start_params, method, maxiter, ...)` by position | `start_params` alone by position: statsmodels has `transformed` second | write `method=` and `maxiter=` |
 | `UnobservedComponents(level='irregular')`, `cycle`, `freq_seasonal`, `autoregressive`, `exog`, the models without an irregular part and a season without a level were refused; `use_exact_diffuse=True` was accepted and changed nothing | served; `use_exact_diffuse=True` counts the diffuse steps in `llf`, `aic`, `bic` and `nobs_effective` | fit a model again that was saved by 0.9.1: it holds the model's words now |
+| `ETS(season_length=...)` above 58 raised `NotImplementedError` | a season of any length is fitted, as statsforecast does | nothing |
 | `ETS(model=...)` with a `'Z'` or a trend `'M'` was refused; `damped=None` was read as False | served; `damped=None` fits both trends and keeps the better one of each series, as statsforecast | write `damped=False` where None meant that |
 | `ARIMA` with `d + D = 2` was refused on the CPU | served | nothing |
 | `ARIMA.fit` took an `exog` column of one repeated value beside the intercept and split the level between `mu_` and `beta_` | refused, as statsmodels does | leave the column out, or `trend='n'` |
