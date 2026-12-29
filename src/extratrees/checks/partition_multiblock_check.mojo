@@ -48,7 +48,7 @@ everything downstream reads:
   E. `blk_left` and `blk_off` themselves, against a host tally, so that "the
      scan ran" is evidence and not an inference from the final answer. The
      count of nonzero cross-block offsets is asserted to be > 0: it is
-     exactly the quantity `PART_MB_SAB_NO_SCAN` destroys, and if it were 0
+     exactly the quantity the no_scan fault arm destroys, and if it were 0
      that arm could not move a single row.
 
 `n_left` COMES FROM THE SPLIT, as it does in the real pipeline -- the score
@@ -67,8 +67,8 @@ TPB = 128 the row counts are
 
 which is 1, 1, 1, 2, 6, 1, 3, 1 and 1 blocks -- SINGLE-BLOCK nodes, a node
 that is exactly one block, a node one row over, and one node spanning SIX
-blocks, which is the shape `PART_MB_SAB_SINGLE_BLOCK` and
-`PART_MB_SAB_NO_SCAN` need in order to be able to move anything at all. Only
+blocks, which is the shape the single_block and no_scan fault arms
+need in order to be able to move anything at all. Only
 128 is a multiple of TPB; every other node has a ragged last block.
 
 THREE of the nine are refused by `split_not_valid`, by three different
@@ -84,41 +84,28 @@ shape that needs no movement at all. Column 1 quantizes onto nine levels
 while keeping the PLACEMENT scattered, and the nodes that read it are given
 a threshold sitting exactly ON a level -- `partition_check.mojo`'s scar
 records that with distinct values NO ROW EVER EQUALS A THRESHOLD, the `<=`
-branch is dead, and both boundary sabotages stayed green until such a column
+branch is dead, and both boundary fault arms stayed green until such a column
 was added. Each node's threshold is the k-th smallest of ITS OWN rows, so
 `n_left` is never 0 and never `count`; the fixture asserts that rather than
 hoping for it.
 
-SABOTAGE (rule 8: one per MECHANISM, each states its prediction BEFORE it
-runs, each must turn the answer RED)
+THE FAULT ARMS, one per MECHANISM, are patches with rows in
+tools/identity_lanes/trees.checks (extratrees/checks/sabotage/w1084b_part_mb_*):
 -----------------------------------------------------------------------
-Every arm is a kernel ARGUMENT, so all four arms run the SAME binary that
-ships. A green sabotage here is a defect in THIS FIXTURE -- reported as one,
-never absorbed by weakening an assertion.
-
-  PART_MB_SAB_NO_VALID_GUARD  -- predicts (C) red and ONLY in the refused
-      nodes' ranges: the guard's other side.
-  PART_MB_SAB_SINGLE_BLOCK    -- predicts (A)/(D) red and ONLY inside the
-      MULTI-BLOCK nodes: every block claims `offset_blockid == 0`, so the
-      six blocks of the 700-row node all read and rewrite chunk 0.
-  PART_MB_SAB_NO_SCAN         -- predicts (A)/(D) red and ONLY inside the
-      MULTI-BLOCK nodes: with a zero cross-block prefix every block packs
-      its left rows at `begin`, which is indistinguishable from a working
-      scan for a ONE-block node and is exactly why arm E asserts that some
-      block's offset is nonzero.
+  no_valid_guard  -- (C) red, only in the refused nodes' ranges: the guard's
+      other side.
+  single_block    -- (A)/(D) red, only inside the MULTI-BLOCK nodes: every
+      block claims `offset_blockid == 0`, so the six blocks of the 700-row
+      node all read and rewrite chunk 0.
+  no_scan         -- (A)/(D) red, only inside the MULTI-BLOCK nodes: with a
+      zero cross-block prefix every block packs its left rows at `begin`,
+      which is indistinguishable from a working scan for a ONE-block node and
+      is exactly why arm E asserts that some block's offset is nonzero.
 
 The scatter's destination is seeded with a sentinel that is not a legal row
 id, so a slot NO block wrote is visible as a wild value rather than as a
-plausible leftover.
-
-A SABOTAGED ARM'S COUNTS ARE NOT REPRODUCIBLE AND THAT IS NOT DRIFT. Two of
-the three sabotages make several blocks write the SAME slot, and there is no
-ordering between them, so the number of moved slots wobbles by a few from run
-to run (measured: 975 / 875 / 830 for the tiling arm over three runs). What is
-stable, and what is asserted, is that the answer is WRONG and that every moved
-slot lies inside the nodes the prediction named. The SHIPPING arm has no such
-race and is bit-stable: arms A-D come back 0 and the measured order difference
-comes back 1,364 every time.
+plausible leftover. Two of the three arms make several blocks write one slot,
+so how many slots move varies between runs; that the answer is wrong does not.
 """
 
 from std.math import ceildiv
@@ -137,7 +124,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels impo
 from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl import (
     build_workload_info,
     node_split_kernel,
-    PART_SAB_NONE,
     PARTITION_SKIPPED,
     PARTITION_UNVISITED,
     TPB_DEFAULT,
@@ -147,10 +133,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.partition_multiblock
     partition_scan_kernel,
     partition_scatter_kernel,
     partition_writeback_kernel,
-    PART_MB_SAB_NO_SCAN,
-    PART_MB_SAB_NO_VALID_GUARD,
-    PART_MB_SAB_NONE,
-    PART_MB_SAB_SINGLE_BLOCK,
 )
 from checks.native_tests.kit import download_host_into, upload_host_into
 
@@ -160,8 +142,8 @@ comptime TPB = TPB_DEFAULT
 
 comptime N_ROWS = 4096
 """Slots in `row_ids`. The nodes below cover 1,484 of them; the rest are the
-gaps property (C) watches, and they are wide enough that even a SABOTAGED
-scatter cannot reach out of one node's range into another's -- a sabotage
+gaps property (C) watches, and they are wide enough that even a faulted
+scatter cannot reach out of one node's range into another's -- a fault arm
 that made two nodes race would be red for a reason nobody could name."""
 
 comptime N_COLS = 2
@@ -342,7 +324,7 @@ struct MbRun(Copyable, Movable):
 @fieldwise_init
 struct Verdict(Copyable, Movable):
     """Assertions A-D, counted rather than raised on the first failure, so a
-    sabotage arm can report HOW MUCH it moved."""
+    red run reports HOW MUCH moved."""
 
     var cells: Int
     var bad_a: Int
@@ -533,7 +515,6 @@ def _launch_oracle(
         Int32(N_ROWS),
         MIN_IMPURITY_DECREASE,
         MIN_SAMPLES_LEAF,
-        PART_SAB_NONE,
         grid_dim=(n_items, 1, 1),
         block_dim=(TPB, 1, 1),
     )
@@ -565,14 +546,9 @@ def _launch_multiblock(
     blk_base: List[Int32],
     n_blocks: Int,
     wl: List[WorkloadInfo],
-    sabotage: Int32,
 ) raises -> MbRun:
     """The four passes of DEVIATION 203, in the order and with the grids
-    `builder.mojo` launches them with.
-
-    `row_ids` is re-uploaded from the pristine host copy for every arm; an
-    arm that inherited the previous arm's output would be checking a
-    different fixture."""
+    `builder.mojo` launches them with, on a copy of the pristine `row_ids`."""
     var n_items = len(items)
 
     var d_row_ids = ctx.enqueue_create_buffer[DType.int32](N_ROWS)
@@ -646,7 +622,6 @@ def _launch_multiblock(
         Int32(N_ROWS),
         MIN_IMPURITY_DECREASE,
         MIN_SAMPLES_LEAF,
-        sabotage,
         d_flags_unused.unsafe_ptr(),
         grid_dim=(n_blocks, 1, 1),
         block_dim=(TPB, 1, 1),
@@ -661,7 +636,6 @@ def _launch_multiblock(
         d_splits.unsafe_ptr().unsafe_bitcast[Split](),
         MIN_IMPURITY_DECREASE,
         MIN_SAMPLES_LEAF,
-        sabotage,
         d_mismatch.unsafe_ptr(),
         grid_dim=(n_items, 1, 1),
         block_dim=(TPB, 1, 1),
@@ -677,7 +651,6 @@ def _launch_multiblock(
         Int32(N_ROWS),
         MIN_IMPURITY_DECREASE,
         MIN_SAMPLES_LEAF,
-        sabotage,
         d_flags_unused.unsafe_ptr(),
         grid_dim=(n_blocks, 1, 1),
         block_dim=(TPB, 1, 1),
@@ -690,7 +663,6 @@ def _launch_multiblock(
         d_splits.unsafe_ptr().unsafe_bitcast[Split](),
         MIN_IMPURITY_DECREASE,
         MIN_SAMPLES_LEAF,
-        sabotage,
         grid_dim=(n_blocks, 1, 1),
         block_dim=(TPB, 1, 1),
     )
@@ -726,8 +698,7 @@ def run_checks() raises:
     print(
         "[device] accelerator present;",
         _vendor(),
-        "-- BOTH partitions are enqueued on it, and every arm below runs the"
-        " SAME binary",
+        "-- BOTH partitions are enqueued on it",
     )
 
     var flat = _feature_matrix()
@@ -755,7 +726,7 @@ def run_checks() raises:
 
     var skipped = List[Bool]()
     var n_skipped = 0
-    var multi = List[Bool]()
+    var refused_rows = 0
     var n_multi = 0
     var n_single = 0
     var partitioned_slots = 0
@@ -788,9 +759,9 @@ def run_checks() raises:
         var nb = ceildiv(count, TPB)
         if nb < 1:
             nb = 1
-        multi.append(nb > 1)
         if sk:
             n_skipped += 1
+            refused_rows += count
         else:
             partitioned_slots += count
             if nb > 1:
@@ -840,11 +811,12 @@ def run_checks() raises:
         partitioned_slots,
         "slots are inside a partitioned range",
     )
-    if n_multi < 1 or n_single < 1:
+    if n_multi < 1 or n_single < 1 or refused_rows < 2:
         failures += 1
         print(
-            "  FIXTURE DEFECT: both the single-block and the multi-block"
-            " shape must be present, or the sabotages have nothing to move"
+            "  FIXTURE DEFECT: the single-block shape, the multi-block shape"
+            " and a refused node with rows must all be present, or the fault"
+            " arms have nothing to move"
         )
     if tied < 20:
         failures += 1
@@ -930,7 +902,6 @@ def run_checks() raises:
         blk_base,
         n_blocks,
         plan.info,
-        PART_MB_SAB_NONE,
     )
     var v = _verify(flat, row_ids, base.row_ids, oracle, items, splits, skipped)
     print("")
@@ -1052,145 +1023,9 @@ def run_checks() raises:
     if nonzero_off == 0:
         failures += 1
         print(
-            "  FIXTURE DEFECT: every cross-block offset is zero, so"
-            " PART_MB_SAB_NO_SCAN cannot move a single row and that arm"
-            " proves nothing"
+            "  FIXTURE DEFECT: every cross-block offset is zero, so the"
+            " no_scan fault arm could not move a single row"
         )
-
-    # ---------------------------------------------------------------------
-    # SABOTAGE -- one per mechanism, prediction stated BEFORE the count.
-    # ---------------------------------------------------------------------
-    print("")
-    print(
-        "[arm F] sabotage, one per MECHANISM, same binary, selected by a"
-        " kernel argument"
-    )
-    print(
-        "        (a sabotaged arm races -- several blocks write one slot with"
-        " no ordering between them -- so the MOVED COUNT below wobbles by a"
-        " few between runs while the redness and the shape do not)"
-    )
-    var owner = List[Int](length=N_ROWS, fill=-1)
-    for b in range(n_items):
-        var begin = Int(items[b].instances.begin)
-        for s in range(begin, begin + Int(items[b].instances.count)):
-            owner[s] = b
-
-    var sabs = [
-        PART_MB_SAB_NO_VALID_GUARD,
-        PART_MB_SAB_SINGLE_BLOCK,
-        PART_MB_SAB_NO_SCAN,
-    ]
-    var names = [
-        String(
-            "the VALIDITY GUARD (`split_not_valid` ignored in all four"
-            " passes)"
-        ),
-        String(
-            "the MULTI-BLOCK tiling (every block claims offset_blockid == 0"
-            " in the count and the scatter)"
-        ),
-        String(
-            "the SCAN (scatter with a zero cross-block prefix, as if every"
-            " block were first in its node)"
-        ),
-    ]
-    var predictions = [
-        String(
-            "arm C goes RED and the moved slots lie ONLY inside the"
-            " refused nodes -- the guard's other side, invisible to a check"
-            " that only looked at the partitioned nodes"
-        ),
-        String(
-            "arms A and D go RED and the moved slots lie ONLY inside the"
-            " MULTI-block nodes: their blocks all reread chunk 0, so rows are"
-            " duplicated and slots are left holding the sentinel. A"
-            " single-block node cannot move, because its offset_blockid is 0"
-            " already"
-        ),
-        String(
-            "arms A and D go RED and the moved slots lie ONLY inside the"
-            " MULTI-block nodes: every block packs its left rows at `begin`"
-            " and its right rows too far along. A one-block node cannot move,"
-            " which is why arm E had to prove some offset is nonzero"
-        ),
-    ]
-    var mechanisms = 0
-    for a in range(len(sabs)):
-        var run = _launch_multiblock(
-            ctx,
-            flat,
-            row_ids,
-            items,
-            splits,
-            blk_base,
-            n_blocks,
-            plan.info,
-            sabs[a],
-        )
-        var sv = _verify(
-            flat, row_ids, run.row_ids, oracle, items, splits, skipped
-        )
-        var moved = 0
-        var moved_unpredicted = 0
-        for s in range(N_ROWS):
-            if run.row_ids[s] == base.row_ids[s]:
-                continue
-            moved += 1
-            var o = owner[s]
-            var allowed: Bool
-            if o < 0:
-                allowed = False
-            elif a == 0:
-                allowed = skipped[o]
-            else:
-                allowed = multi[o] and not skipped[o]
-            if not allowed:
-                moved_unpredicted += 1
-        print("  -", names[a])
-        print("      predicted:", predictions[a])
-        if sv.total() == 0:
-            failures += 1
-            print(
-                "      *** DEFECT IN THE CHECK ***: the answer is still"
-                " RIGHT. This fixture cannot see the mechanism; the FIXTURE"
-                " is what needs fixing, not the kernel."
-            )
-        else:
-            mechanisms += 1
-            print(
-                "      RED as required: A",
-                sv.bad_a,
-                "B",
-                sv.bad_b,
-                "C",
-                sv.bad_c,
-                "D",
-                sv.bad_d,
-                "--",
-                moved,
-                "slots moved",
-            )
-        if moved == 0:
-            failures += 1
-            print("      and it moved NOTHING, which is the same defect")
-        if moved_unpredicted != 0:
-            failures += 1
-            print(
-                "      SHAPE WRONG:",
-                moved_unpredicted,
-                "of the",
-                moved,
-                "moved slots are outside the predicted set, so this arm is"
-                " red for a reason the prediction did not name",
-            )
-        else:
-            print(
-                "      shape as predicted: all",
-                moved,
-                "moved slots lie inside the predicted nodes, and no others"
-                " moved",
-            )
 
     print("")
     if failures == 0:
@@ -1211,10 +1046,7 @@ def run_checks() raises:
             N_ROWS,
             "row_ids slots compared per arm against node_split_kernel;",
             v.cells,
-            "assertion cells;",
-            mechanisms,
-            "mechanisms sabotaged and each turned the answer red inside the"
-            " nodes it predicted",
+            "assertion cells",
         )
     else:
         print("partition_multiblock_check: FAIL --", failures, "arm(s) red")

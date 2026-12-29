@@ -38,8 +38,8 @@ EQUALS A THRESHOLD, the boundary branch is dead, and sabotaging BOTH
 comparison directions left that check GREEN until a nine-level column was
 added whose values repeat while their placement stays scattered. Column 1 of
 this fixture is that column, and several work items are given a threshold
-sitting exactly ON one of its levels. `PART_SAB_LEFT_MISFIT_GE` and
-`PART_SAB_RIGHT_MISFIT_LT` are the two arms that would otherwise be dead.
+sitting exactly ON one of its levels. The left_misfit_ge and right_misfit_lt
+fault arms are the two that would otherwise be dead.
 
 WHAT THE LEAF PASS IS CHECKED AGAINST
 --------------------------------------
@@ -64,14 +64,14 @@ fixed-point labels, compared on bit patterns; and the disagreement with the
 `Float64` form is MEASURED here, per leaf, every run, so the size of the
 quantization error is never a guess.
 
-SABOTAGE
---------
-One per MECHANISM, each selected by a kernel ARGUMENT so that every arm runs
-the SAME binary that ships. Six for the partition (the two comparison
-directions, the block scan, the paired swap, the `row_ids` indirection, the
-validity guard) and four for the leaf pass (the `IsLeaf` early return, the
-`row_ids` indirection, the stride, the normalization). A sabotage that does
-not turn an arm red is a defect in THIS FIXTURE and is reported as one.
+THE FAULT ARMS
+--------------
+One per MECHANISM, each a patch with a row in tools/identity_lanes/trees.checks
+(extratrees/checks/sabotage/w1084b_part_*.patch, w1084b_leaf_*.patch). Six for
+the partition (the two comparison directions, the block scan, the paired swap,
+the `row_ids` indirection, the validity guard) and four for the leaf pass (the
+`IsLeaf` early return, the `row_ids` indirection, the stride, the
+normalization). An arm that turns nothing here red is a defect in THIS FIXTURE.
 """
 
 from max.gpu import WARP_SIZE
@@ -105,21 +105,9 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     partition_iteration_bound,
     partition_samples,
     LEAF_MAX_OUT_DEFAULT,
-    LEAF_SAB_NO_ISLEAF,
-    LEAF_SAB_NO_NORMALIZE,
-    LEAF_SAB_NO_ROW_IDS,
-    LEAF_SAB_NONE,
-    LEAF_SAB_STRIDE_ONE,
     LEAF_VISIT_INTERNAL,
     LEAF_VISIT_NONE,
     LEAF_VISIT_PUBLISHED,
-    PART_SAB_LEFT_MISFIT_GE,
-    PART_SAB_NO_ROW_IDS,
-    PART_SAB_NO_SCAN,
-    PART_SAB_NO_VALID_GUARD,
-    PART_SAB_NONE,
-    PART_SAB_RIGHT_MISFIT_LT,
-    PART_SAB_UNPAIRED_SWAP,
     PARTITION_OVERRUN,
     PARTITION_SKIPPED,
     PARTITION_UNVISITED,
@@ -366,8 +354,7 @@ def run_checks() raises:
 
     var failures = 0
     print("[device] accelerator present;", _vendor(),
-          "-- both kernels are ENQUEUED on it, and every arm below runs the"
-          " SAME binary")
+          "-- both kernels are ENQUEUED on it")
     print("")
 
     failures += _partition_section()
@@ -397,7 +384,6 @@ def _launch_partition[
     splits: List[Split],
     min_impurity_decrease: Float32,
     min_samples_leaf: Int32,
-    sabotage: Int32,
 ) raises -> PartitionRun:
     """One launch of `node_split_kernel[TPB]`, with fresh inputs.
 
@@ -462,7 +448,6 @@ def _launch_partition[
         Int32(N_ROWS),
         min_impurity_decrease,
         min_samples_leaf,
-        sabotage,
         grid_dim=(n_items, 1, 1),
         block_dim=(TPB, 1, 1),
     )
@@ -584,7 +569,7 @@ def _partition_section() raises -> Int:
 
     # Prove the tied column really ties rows to the swept thresholds, rather
     # than asserting it. A fixture that stopped tying would silently return
-    # this check to the state that passed two sabotages.
+    # this check to the state that passed two fault arms.
     var tied = 0
     for b in range(n_items):
         if Int(splits[b].colid) != 1:
@@ -602,12 +587,11 @@ def _partition_section() raises -> Int:
     # of this line demanded 50 and the run measured 45: the bar was above the
     # EXPECTATION, which makes it a coin flip on the hash and not a check.
     # It is set to 20 -- less than half the expectation, still far above the
-    # zero that would make the two comparison sabotages invisible -- and the
-    # real guarantee is arm E, which asserts those two sabotages turn red.
+    # zero that would make the two comparison fault arms invisible.
     if tied < 20:
         failures += 1
         print("  FIXTURE DEFECT: too few tied rows -- the <= branch is"
-              " untested and both comparison sabotages will be invisible")
+              " untested and both comparison fault arms would be invisible")
 
     # Two guard settings. The first is the shipping one, under which several
     # items are REJECTED by `split_not_valid`; the second opens the guard so
@@ -633,6 +617,16 @@ def _partition_section() raises -> Int:
         print("")
         print("[guard]", guard_names[g], "--", n_skipped, "of", n_items,
               "items rejected by split_not_valid")
+        if g == 0:
+            # the no_valid_guard fault arm moves only a rejected item with rows
+            var rejected_rows = 0
+            for b in range(n_items):
+                if skipped[b]:
+                    rejected_rows += Int(items[b].instances.count)
+            if rejected_rows < 2:
+                failures += 1
+                print("  FIXTURE DEFECT: no rejected item holds rows, so the"
+                      " validity guard's fault arm has nothing to move")
 
         # ------------------------------------------------------------------
         # ARM A -- the device's row_ids ORDER against the host transcription's,
@@ -655,19 +649,19 @@ def _partition_section() raises -> Int:
                 tpb = PART_TPB_A
                 run = _launch_partition[PART_TPB_A](
                     ctx, flat, row_ids, items, splits,
-                    guard_mid[g], guard_msl[g], PART_SAB_NONE,
+                    guard_mid[g], guard_msl[g],
                 )
             elif w == 1:
                 tpb = PART_TPB_B
                 run = _launch_partition[PART_TPB_B](
                     ctx, flat, row_ids, items, splits,
-                    guard_mid[g], guard_msl[g], PART_SAB_NONE,
+                    guard_mid[g], guard_msl[g],
                 )
             else:
                 tpb = PART_TPB_C
                 run = _launch_partition[PART_TPB_C](
                     ctx, flat, row_ids, items, splits,
-                    guard_mid[g], guard_msl[g], PART_SAB_NONE,
+                    guard_mid[g], guard_msl[g],
                 )
 
             var want = _host_partition_batch(
@@ -808,114 +802,6 @@ def _partition_section() raises -> Int:
             print("  ARM D FAILED:", width_bad, "of", width_cells,
                   "membership cells differ across block widths")
 
-    # ----------------------------------------------------------------------
-    # ARM E -- sabotage, one per MECHANISM, same binary, kernel argument.
-    # ----------------------------------------------------------------------
-    print("")
-    print("[arm E] partition sabotage, one per mechanism")
-    var skipped_ship = List[Bool]()
-    for b in range(n_items):
-        skipped_ship.append(
-            split_not_valid(splits[b], Float32(0.0), Int32(1),
-                            items[b].instances.count)
-        )
-    var base = _launch_partition[128](
-        ctx, flat, row_ids, items, splits, Float32(0.0), Int32(1),
-        PART_SAB_NONE,
-    )
-
-    var sabs = [
-        PART_SAB_LEFT_MISFIT_GE,
-        PART_SAB_RIGHT_MISFIT_LT,
-        PART_SAB_NO_SCAN,
-        PART_SAB_UNPAIRED_SWAP,
-        PART_SAB_NO_ROW_IDS,
-        PART_SAB_NO_VALID_GUARD,
-    ]
-    var names = [
-        String("the LEFT comparison direction (`> quesval` -> `>=`, :65):"
-               " a row ON the threshold is dragged right"),
-        String("the RIGHT comparison direction (`<= quesval` -> `<`, :66):"
-               " the other half of the same boundary rule"),
-        String("the BLOCK SCAN (compact at thread_idx.x instead of the"
-               " exclusive prefix, :69-77)"),
-        String("the PAIRED SWAP (write only the left half, :86-88): a row is"
-               " duplicated and another dropped"),
-        String("the row_ids INDIRECTION (`col[row_ids[loff]]` ->"
-               " `col[loff]`, :65-66)"),
-        String("the VALIDITY GUARD (partition even when SplitNotValid,"
-               " :100-104)"),
-    ]
-    # WHICH ITEM OWNS EACH SLOT, and which items actually have a row sitting
-    # ON their threshold. The two comparison sabotages are PREDICTED to move
-    # slots only inside the latter: on the distinct column no row equals a
-    # threshold, so `>=` and `>` decide identically there. A sabotage that
-    # moved cells everywhere would be red for the wrong reason.
-    var owner = List[Int](length=N_ROWS, fill=-1)
-    var item_tied = List[Bool](length=n_items, fill=False)
-    for b in range(n_items):
-        var begin = Int(items[b].instances.begin)
-        var col = Int(splits[b].colid)
-        for s in range(begin, begin + Int(items[b].instances.count)):
-            owner[s] = b
-            if flat[col * N_ROWS + Int(row_ids[s])] == splits[b].quesval:
-                item_tied[b] = True
-    var n_tied_items = 0
-    for b in range(n_items):
-        if item_tied[b]:
-            n_tied_items += 1
-    print("  ", n_tied_items, "of", n_items,
-          "items hold a row sitting exactly on their own threshold")
-
-    for a in range(len(sabs)):
-        var run = _launch_partition[128](
-            ctx, flat, row_ids, items, splits, Float32(0.0), Int32(1),
-            sabs[a],
-        )
-        var moved = 0
-        var moved_untied = 0
-        for s in range(N_ROWS):
-            if run.row_ids[s] != base.row_ids[s]:
-                moved += 1
-                if owner[s] < 0 or not item_tied[owner[s]]:
-                    moved_untied += 1
-        if a < 2:
-            if moved_untied != 0:
-                failures += 1
-                print("  PREDICTION FAILED:", moved_untied,
-                      "slot(s) moved OUTSIDE an item with a tied row, so this"
-                      " comparison sabotage is red for the wrong reason")
-            else:
-                print("   (all", moved,
-                      "moved slots lie inside an item that holds a row ON its"
-                      " threshold, as predicted)")
-        var d = _definition_failures(
-            flat, row_ids, run.row_ids, items, splits, skipped_ship
-        )
-        if moved == 0 and d[1] == 0:
-            failures += 1
-            print("  SABOTAGE DID NOT TURN THE CHECK RED --", names[a])
-            print("    that is a defect in THIS FIXTURE, not a pass")
-        else:
-            print("  red:", d[1], "definition cell(s) wrong,", moved,
-                  "slot(s) moved --", names[a])
-    # RESTORE and confirm green: the shipping arm is rerun AFTER every
-    # sabotage, so a sabotage that leaked into shared state would be visible.
-    var restored = _launch_partition[128](
-        ctx, flat, row_ids, items, splits, Float32(0.0), Int32(1),
-        PART_SAB_NONE,
-    )
-    var restore_bad = 0
-    for s in range(N_ROWS):
-        if restored.row_ids[s] != base.row_ids[s]:
-            restore_bad += 1
-    if restore_bad == 0:
-        print("  restored: the shipping arm rerun after all six sabotages is"
-              " bit-identical to the shipping arm before them")
-    else:
-        failures += 1
-        print("  RESTORE FAILED:", restore_bad, "slots differ")
-
     # `Dataset`'s pointers are `MutUntrackedOrigin`; keep the backing buffers
     # alive to here.
     _ = flat.unsafe_ptr()
@@ -936,7 +822,7 @@ def _leaf_tree() -> Tuple[
 
     The leaves' ranges TILE `[0, LEAF_ROWS)` with wildly different counts --
     including a ONE-row leaf (whose probability vector is a single 1.0, where
-    the normalization sabotage is correctly invisible) and a ZERO-row leaf
+    the normalization fault arm is correctly invisible) and a ZERO-row leaf
     (whose `SetLeafVector` is `0 / 0`; theirs has no guard either, and what
     the two sides do with that NaN is measured below rather than assumed).
     Internal ranges are the union of their children's, as `Push` leaves them.
@@ -982,7 +868,6 @@ def _launch_leaf[
     labels_q: List[Int32],
     num_outputs: Int,
     inv_scale: Float32,
-    sabotage: Int32,
 ) raises -> Tuple[List[Float32], List[Int32]]:
     """One launch of `leaf_kernel`. Returns (`out_leaves`, `out_visit`)."""
     var n_nodes = len(nodes)
@@ -1044,7 +929,6 @@ def _launch_leaf[
         d_labels.unsafe_ptr(),
         Int32(num_outputs),
         inv_scale,
-        sabotage,
         d_moments.unsafe_ptr(),
         grid_dim=(n_nodes, 1, 1),
         block_dim=(TPB, 1, 1),
@@ -1161,7 +1045,6 @@ def _leaf_section() raises -> Int:
 
     var got = _launch_leaf[True, LEAF_TPB](
         ctx, nodes, ranges, row_ids, labels_q, LEAF_CLASSES, Float32(1.0),
-        LEAF_SAB_NONE,
     )
     var base_leaves = got[0].copy()
     var base_visit = got[1].copy()
@@ -1243,7 +1126,6 @@ def _leaf_section() raises -> Int:
     # a different block width is obliged to produce identical bits.
     var got32 = _launch_leaf[True, PART_TPB_A](
         ctx, nodes, ranges, row_ids, labels_q, LEAF_CLASSES, Float32(1.0),
-        LEAF_SAB_NONE,
     )
     var width_bad = 0
     for i in range(LEAF_NODES * LEAF_CLASSES):
@@ -1325,7 +1207,7 @@ def _leaf_section() raises -> Int:
         False,
     )
     var reg_got = _launch_leaf[False, LEAF_TPB](
-        ctx, nodes, ranges, row_ids, reg_q, 1, inv_scale, LEAF_SAB_NONE,
+        ctx, nodes, ranges, row_ids, reg_q, 1, inv_scale,
     )
     var reg_base = reg_got[0].copy()
     var reg_bad = 0
@@ -1387,96 +1269,6 @@ def _leaf_section() raises -> Int:
           " builder.mojo's Float64 value bit for bit in", exact,
           "of them; the largest disagreement is", worst, "at node",
           worst_node)
-
-    # ---------------- leaf sabotage ----------------------------------------
-    print("")
-    print("[arm K] leaf sabotage, one per mechanism, same binary")
-    var leaf_sabs = [
-        LEAF_SAB_NO_ISLEAF,
-        LEAF_SAB_NO_ROW_IDS,
-        LEAF_SAB_STRIDE_ONE,
-        LEAF_SAB_NO_NORMALIZE,
-    ]
-    var leaf_names = [
-        String("the IsLeaf early return (:403): every node's slot is filled"),
-        String("the row_ids indirection (:409-411): the slot index is used as"
-               " a row id"),
-        String("the vector_leaf STRIDE (`node_id + c` instead of"
-               " `node_id * num_outputs + c`, decisiontree.cuh:218)"),
-        String("the NORMALIZATION (skip `/ total` for Gini and `/ count` for"
-               " MSE, objectives.cuh:97-107 and :259-264)"),
-    ]
-    for a in range(len(leaf_sabs)):
-        var run = _launch_leaf[True, LEAF_TPB](
-            ctx, nodes, ranges, row_ids, labels_q, LEAF_CLASSES,
-            Float32(1.0), leaf_sabs[a],
-        )
-        var moved = 0
-        for i in range(LEAF_NODES * LEAF_CLASSES):
-            if not _same_bits(run[0][i], want[i]):
-                moved += 1
-        if moved == 0:
-            failures += 1
-            print("  SABOTAGE DID NOT TURN THE CHECK RED --", leaf_names[a])
-            print("    that is a defect in THIS FIXTURE, not a pass")
-        else:
-            print("  red:", moved, "of", LEAF_NODES * LEAF_CLASSES,
-                  "leaf slots wrong --", leaf_names[a])
-
-    # The stride sabotage at `num_outputs == 1` is the same arithmetic and is
-    # PREDICTED to be invisible. Asserting that it is, rather than skipping
-    # it, is what keeps the classification result above meaningful: it says
-    # the arm above turned red because of the STRIDE and not because the
-    # sabotage argument moves something else.
-    var reg_stride = _launch_leaf[False, LEAF_TPB](
-        ctx, nodes, ranges, row_ids, reg_q, 1, inv_scale, LEAF_SAB_STRIDE_ONE,
-    )
-    var reg_stride_moved = 0
-    for i in range(LEAF_NODES):
-        if not _same_bits(reg_stride[0][i], reg_base[i]):
-            reg_stride_moved += 1
-    if reg_stride_moved == 0:
-        print("  predicted-invisible: the STRIDE sabotage moves nothing at"
-              " num_outputs == 1, where `node_id + c` and"
-              " `node_id * 1 + c` are the same index")
-    else:
-        failures += 1
-        print("  PREDICTION FAILED: the stride sabotage moved",
-              reg_stride_moved, "regression leaves, so the classification arm"
-              " above did not turn red for the reason claimed")
-
-    var reg_norm = _launch_leaf[False, LEAF_TPB](
-        ctx, nodes, ranges, row_ids, reg_q, 1, inv_scale,
-        LEAF_SAB_NO_NORMALIZE,
-    )
-    var reg_norm_moved = 0
-    for i in range(LEAF_NODES):
-        if not _same_bits(reg_norm[0][i], reg_base[i]):
-            reg_norm_moved += 1
-    if reg_norm_moved > 0:
-        print("  red:", reg_norm_moved, "of", LEAF_NODES,
-              "regression leaves wrong -- the MSE normalization"
-              " (objectives.cuh:259-264)")
-    else:
-        failures += 1
-        print("  SABOTAGE DID NOT TURN THE CHECK RED -- the MSE"
-              " normalization; that is a defect in THIS FIXTURE")
-
-    # RESTORE and confirm green.
-    var restored = _launch_leaf[True, LEAF_TPB](
-        ctx, nodes, ranges, row_ids, labels_q, LEAF_CLASSES, Float32(1.0),
-        LEAF_SAB_NONE,
-    )
-    var restore_bad = 0
-    for i in range(LEAF_NODES * LEAF_CLASSES):
-        if not _same_bits(restored[0][i], base_leaves[i]):
-            restore_bad += 1
-    if restore_bad == 0:
-        print("  restored: the shipping arm rerun after every sabotage is"
-              " bit-identical to the shipping arm before them")
-    else:
-        failures += 1
-        print("  RESTORE FAILED:", restore_bad, "slots differ")
 
     # `Dataset`'s pointers are `MutUntrackedOrigin`; keep the backing buffers
     # alive to here.
