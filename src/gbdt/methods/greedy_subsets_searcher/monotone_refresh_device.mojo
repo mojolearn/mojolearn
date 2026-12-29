@@ -106,11 +106,13 @@ struct TRefreshWorkspace(Movable):
                 hot[f] = True
             if f < len(monotone) and monotone[f] != Int32(0):
                 if hot[f]:
+                    # LightGBM's own words for it, under each of its methods
+                    # (lightgbm 4.7.0); the host's refusal is this text
                     raise Error(
-                        String("monotone_constraints_method 'intermediate' and")
-                        + " 'advanced' order leaves across splits on numeric"
-                        + " features, as LightGBM's do (its categorical split"
-                        + " carries no monotone type); feature " + String(f)
+                        String("The output cannot be monotone with respect to")
+                        + " categorical features under monotone_constraints_method"
+                        + " 'intermediate' or 'advanced' (LightGBM's methods,"
+                        + " and its refusal); feature " + String(f)
                         + " is a one-hot column with a constraint. Use"
                         + " monotone_constraints_method='basic' for it"
                     )

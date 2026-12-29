@@ -636,7 +636,11 @@ comptime CONS_UNIT_BLOCK = 64
 
 @always_inline
 def _leafwise_scan_part_constrained[
-    score_function: Int, normalize: Bool, block_size: Int
+    score_function: Int, normalize: Bool, block_size: Int,
+    # (lane w1074) the leaf's own term under no bound: LightGBM's
+    # 'intermediate' method (`leafwise_score_body.mojo`, THE LEAF'S OWN TERM).
+    # The `False` instantiation is the scan every other fit launches
+    free_parent: Bool = False,
 ](
     this_part_id: Int,
     bf_skip: MutPointer[UInt8, MutAnyOrigin],
@@ -688,10 +692,16 @@ def _leafwise_scan_part_constrained[
     # one body the CPU column calls too)
     var score_b = Float32(0.0)
     var denum_sqr_b = Float32(1e-10)
-    constrained_parent_score[score_function, normalize](
-        part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step, lower,
-        upper, score_b, denum_sqr_b,
-    )
+    comptime if free_parent:
+        constrained_parent_score[score_function, normalize](
+            part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step,
+            -FLOAT32_MAX, FLOAT32_MAX, score_b, denum_sqr_b,
+        )
+    else:
+        constrained_parent_score[score_function, normalize](
+            part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step, lower,
+            upper, score_b, denum_sqr_b,
+        )
 
     var offset = Int(block_idx.x) * block_size
     while offset < bin_feature_count:
@@ -809,6 +819,10 @@ def compute_optimal_split_constrained_kernel[
 def compute_optimal_splits_region_constrained_kernel[
     score_function: Int = SCORE_FUNCTION_COSINE,
     normalize: Bool = False,
+    # (lane w1074) 'intermediate': the leaf's own term under no bound; the
+    # driver's extended instantiation launches `[.., False, True]` for such a
+    # fit under either grow policy, and nothing else does
+    free_parent: Bool = False,
 ](
     bf_skip: MutPointer[UInt8, MutAnyOrigin],
     bin_feature_count_in: Int32,
@@ -838,7 +852,7 @@ def compute_optimal_splits_region_constrained_kernel[
     var best_bin = UInt32(0xFFFFFFFF)
 
     _leafwise_scan_part_constrained[
-        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE
+        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE, free_parent
     ](
         this_part_id,
         bf_skip,

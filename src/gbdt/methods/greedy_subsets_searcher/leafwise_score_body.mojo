@@ -870,15 +870,30 @@ def monotone_gain_factor(penalty: Float32, depth: Int) -> Float32:
 #   it is terminal, so the trees searched are the same.
 # - A split that breaks the feature's direction has gain 0 there (FH :788)
 #   and is forbidden here (rule 3): neither is taken.
-# - The leaf's own term (LightGBM's `min_gain_shift`, FH :198) is the leaf's
-#   unbounded gain there and the gain at its bounded value here, as under
-#   'basic' (rule 2): the candidates of one leaf keep their order; a leaf
-#   whose own value a bound holds reads as a larger improvement here.
-# - A constraint on a categorical feature: LightGBM's categorical split
-#   carries no monotone type (FH sets `output->monotone_type` on the
-#   numerical paths only, :196, :214) and its walks step over a categorical
-#   split (MC :601-619), so the sign has no effect there. Here it is refused
-#   by name under these two methods ('basic' serves a one-hot column, rule 6).
+# - A feature with no improving candidate in a leaf is not scored in the
+#   leaves under it (`is_splittable`, STL :391-394, FH :195, :918): LightGBM's
+#   pruning of its search under every method, constrained or not, and no part
+#   of a monotone method. Here every leaf scores every feature it is allowed.
+#   The two agree wherever each feature a leaf splits on improved in every
+#   leaf above it; the verify tests' rows are chosen so (their notes say it).
+# - A constraint on a categorical feature: LightGBM stops the fit ("The
+#   output cannot be monotone with respect to categorical features", under
+#   all three methods; lightgbm 4.7.0). Here it is refused by name under these
+#   two methods ('basic' serves a one-hot column, rule 6, XGBoost's).
+#
+# THE LEAF'S OWN TERM (lane w1074b). A candidate's gain is its two sides'
+# terms at their bounded values less the leaf's own term, and under these two
+# methods the leaf's own term is LightGBM's `min_gain_shift` (FH :198,
+# `BeforeNumerical`): the leaf's gain at its UNBOUNDED value (its Newton step
+# under the L1 threshold and the step limit, and no monotone bound), so a
+# leaf whose value a bound holds needs sides that improve on what the leaf
+# could reach with no bound, not on what it holds. `constrained_parent_score`
+# is called with the open pair (-FLOAT32_MAX, FLOAT32_MAX): the scan's
+# `free_parent` instantiation on the device (`kernel/compute_scores.mojo`),
+# `_score_leaves_constrained`'s extended instantiation on the host, and the
+# 'advanced' kernel and its host twin directly. 'basic' keeps the term at the
+# bounded value (rule 2, XGBoost's `CalcGainGivenWeight` of the node's own
+# weight): the two agree wherever no bound holds the leaf's own value.
 #
 # THE LEAVES' VALUES. LightGBM's leaf keeps the value its split was scored
 # with (the side's Newton step held to the side's bounds as they stood then,

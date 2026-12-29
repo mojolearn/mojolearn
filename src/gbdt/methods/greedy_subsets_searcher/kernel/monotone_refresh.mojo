@@ -303,9 +303,9 @@ def compute_optimal_splits_region_advanced_kernel[
     unchanged. Per candidate, after the allowed set and the child-Hessian
     rejection: each side's bounds from the leaf's entries at this threshold
     (`advanced_entry_sides`), then the one candidate body, each side under
-    its own pair. The leaf's own term is under the pair of all its entries,
-    formed once per thread. Both grow policies launch this form: a round may
-    score more leaves than Lossguide's two."""
+    its own pair. The leaf's own term is under no bound, formed once per
+    thread. Both grow policies launch this form: a round may score more
+    leaves than Lossguide's two."""
     var slot = Int(block_idx.y)
     var this_part_id = Int(part_ids.unsafe_load(slot))
     var bin_feature_count = Int(bin_feature_count_in)
@@ -321,27 +321,18 @@ def compute_optimal_splits_region_advanced_kernel[
     var first = Int(rel_off.unsafe_load(slot))
     var last = Int(rel_off.unsafe_load(slot + 1))
 
-    var lower = -FLOAT32_MAX
-    var upper = FLOAT32_MAX
-    var entry = first
-    while entry < last:
-        var own_node = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS))
-        var own_word = rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS + 1)
-        advanced_entry_bound(
-            (own_word & UInt32(1)) != UInt32(0),
-            bitcast[DType.float32](node_value.unsafe_load(own_node)),
-            lower, upper,
-        )
-        entry += 1
-
+    # the leaf's own term under no bound (`leafwise_score_body.mojo`, THE
+    # LEAF'S OWN TERM); it was formed under the pair of all the leaf's
+    # entries, one more walk of them a thread
     var part_weight = part_stats.unsafe_load(this_part_id * 2)
     var part_stat = part_stats.unsafe_load(this_part_id * 2 + 1)
     var score_b = Float32(0.0)
     var denum_sqr_b = Float32(1e-10)
     constrained_parent_score[score_function, normalize](
-        part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step, lower,
-        upper, score_b, denum_sqr_b,
+        part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step,
+        -FLOAT32_MAX, FLOAT32_MAX, score_b, denum_sqr_b,
     )
+    var entry = first
 
     var step = LEAFWISE_SCORE_BLOCK_SIZE * Int(grid_dim.x)
     var bin_feature_id = Int(block_idx.x) * LEAFWISE_SCORE_BLOCK_SIZE + tid
