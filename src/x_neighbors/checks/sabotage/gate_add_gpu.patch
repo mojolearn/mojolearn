@@ -1,9 +1,7 @@
 diff --git a/x_neighbors/items.mojo b/x_neighbors/items.mojo
 --- a/x_neighbors/items.mojo
 +++ b/x_neighbors/items.mojo
-@@ -69,7 +69,26 @@ comptime XN_NC_CHUNK_ROWS = 16384
-
-
+@@ -71,3 +71,22 @@ comptime XN_NC_CHUNK_ROWS = 16384
  # The one flushed difference and sum (the arms gate_add_cpu / gate_add_gpu put a faulty pair in this line's place).
 -from core.pinned_scalar import pk_a as _add, pk_s as _sub
 +@always_inline
@@ -26,6 +24,4 @@ diff --git a/x_neighbors/items.mojo b/x_neighbors/items.mojo
 +            return bitcast[DType.float32](bitcast[DType.uint32](h) + UInt32(1))
 +        return h
 +    return ftz(ftz(a) + ftz(b))
-
-
- # ------------------------------------------------------------------ distances
+ # (the two comments around the import are the arms' context lines: keep them)

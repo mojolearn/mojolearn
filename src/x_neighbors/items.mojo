@@ -70,6 +70,7 @@ comptime XN_NC_CHUNK_ROWS = 16384
 
 # The one flushed difference and sum (the arms gate_add_cpu / gate_add_gpu put a faulty pair in this line's place).
 from core.pinned_scalar import pk_a as _add, pk_s as _sub
+# (the two comments around the import are the arms' context lines: keep them)
 
 
 # ------------------------------------------------------------------ distances
