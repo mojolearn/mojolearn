@@ -668,15 +668,32 @@ def run_checks() raises:
     # red. The sizes that reach each mechanism: collisions, for the dedupe and
     # for the do-while that goes round more than once, at (100, 99) and
     # (3, 2); more than one item a thread, for the block scan's aggregate, at
-    # (2000, 1500); the sort and the key chain at every one.
+    # (2000, 1500); the sort and the key chain at every one. The collisions
+    # are certain (459 draws of 100 columns); that some node goes round again
+    # is counted off the device's own report, and none is a defect of this
+    # fixture: the loop_any_unique arm would have nothing to move.
     print("")
     print("[arms] the sizes that reach each mechanism, against the host")
+    var went_round = 0
     for pair in [(1000, 20), (64, 8), (3, 2), (100, 99), (2000, 1500)]:
+        # the one-draw-a-thread sizes take 64 nodes, the wide ones 8
+        var arm_nodes = nodes64.copy() if pair[1] <= 20 else nodes8.copy()
+        var arm_run = run_device(ctx, arm_nodes, 7, seed, pair[0], pair[1])
         cells += compare_slots(
-            run_device(ctx, nodes8, 7, seed, pair[0], pair[1]).colids,
-            host_reference(nodes8, 7, seed, pair[0], pair[1]),
+            arm_run.colids,
+            host_reference(arm_nodes, 7, seed, pair[0], pair[1]),
             String("n=", pair[0], " k=", pair[1]),
         )
+        for b in range(len(arm_nodes)):
+            if arm_run.report[3 * b + 2] > Int32(1):
+                went_round += 1
+    print("    nodes whose draw went round again:", went_round)
+    assert_true(
+        went_round > 0,
+        "no node's draw went round a second time: the fixture cannot show the"
+        " loop_any_unique fault arm",
+    )
+    cells += 1
 
     print("")
     # ------------------------------------------------------------------
