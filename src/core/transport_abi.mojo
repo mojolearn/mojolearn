@@ -92,7 +92,11 @@ comptime XP_DEV_NARROWED = 26      # (none)                           i: [src_id
 #: (audit w1073a) a fresh slot: the rows of slot src (n x d words) whose int32 code in slot codes is `code`, in their order;
 #: their count into `count`; none: -1 (x_prep/class_rows_device.mojo). Same shippers.
 comptime XP_DEV_CLASS_ROWS = 27    # a: [count int32]                 i: [src_id, n, d, codes_id, code] -> slot id, or -1
-comptime XP_OP_COUNT = 28
+#: (audit w1095a) rows of a CSR matrix whose int32 row starts, int32 columns and float32 values are three slots: the rows
+#: `numbers` names, in their order, repeats allowed, each row's entries in stored order, as three fresh slots whose ids go
+#: into `made` (x_prep/csr_rows_device.mojo). Same shippers.
+comptime XP_DEV_CSR_ROWS = 28      # a: [numbers int32, made int64 x 3]  i: [starts_id, columns_id, values_id, n, count] -> entries
+comptime XP_OP_COUNT = 29
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -153,6 +157,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 3)
     if op == XP_DEV_CLASS_ROWS:
         return (1, 5)
+    if op == XP_DEV_CSR_ROWS:
+        return (2, 5)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

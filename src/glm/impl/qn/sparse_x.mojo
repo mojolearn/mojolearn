@@ -27,6 +27,7 @@ from core.device_plan import DevicePlan
 from core.device_zero import enqueue_fill
 from core.driver_device_ctx import driver_device_ctx
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
+from core.fold_x_device import fold_x_fill
 from core.hostptr import f32_ptr, i32_ptr
 from core.launch_words import launch_tid
 from core.multi_gpu import peer_clone
@@ -163,8 +164,9 @@ struct QnSparseX(Copyable, Movable):
     var shards: List[QnSparseShard]
 
     def __init__(out self, ctx: DeviceContext, block: Int, rows: Int, cols: Int) raises:
-        """The upload of the member block at host address `block` ([indptr, indices, data, nnz], core/member_abi.mojo
-        MEMBER_X_CSR). Enqueued: the caller's next wait ends the borrow of the host words."""
+        """The member block at host address `block` ([indptr, indices, data, nnz], core/member_csr_x.mojo FORM_CSR) in this
+        fit's buffers: an upload of host arrays, or, for arrays in hand-off slots, a copy on the device. Enqueued: the
+        caller's next wait ends the borrow of either."""
         var nnz = request_int(block, 3)
         self.rows = rows
         self.cols = cols
@@ -178,6 +180,12 @@ struct QnSparseX(Copyable, Movable):
         self.trow = ctx.enqueue_create_buffer[DType.int32](1)
         self.tval = ctx.enqueue_create_buffer[DType.float32](1)
         self.shards = List[QnSparseShard]()
+        if request_int(block, 0) < 0:  # (THE FOLD X WORDS of three slots, core/fold_x_device.mojo; one compare a fit)
+            fold_x_fill(ctx, self.ptr.create_sub_buffer[DType.float32](0, rows + 1), request_int(block, 0), rows + 1)
+            if nnz > 0:
+                fold_x_fill(ctx, self.idx.create_sub_buffer[DType.float32](0, nnz), request_int(block, 1), nnz)
+                fold_x_fill(ctx, self.val, request_int(block, 2), nnz)
+            return
         ctx.enqueue_copy(dst_buf=self.ptr, src_ptr=i32_ptr(request_int(block, 0)))
         if nnz > 0:
             ctx.enqueue_copy(dst_buf=self.idx, src_ptr=i32_ptr(request_int(block, 1)))

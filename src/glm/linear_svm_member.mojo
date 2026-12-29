@@ -65,13 +65,11 @@ Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_finite_wording
-from core.host_finite_scan import host_finite_status
-from core.request_words import request_int
 from core.host_parallel import host_parallelize
 from glm.linear_svc_native_api import LinearSvcDriver, LinearSvcOptions, LinearSvcFitRequest, LinearSvcFitPlan, linear_svc_pack
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION, QN_NATIVE_BINARY, QN_NATIVE_MULTICLASS
 from glm.qn_single_fit import QnSingleFitPlan
-from glm.sparse_block import SummedRows, qn_sparse as _sparse
+from glm.sparse_block import qn_sparse as _sparse, qn_sparse_finite
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
@@ -219,10 +217,10 @@ from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 
 def _x_view(call: _CallP, estimator: String) raises:
     """X as the solver reads it: dense rows, whose words the door tested, or a CSR block, whose stored values are tested
-    here (one parallel pass a call given a sparse X)."""
+    here, on the device where they are there (one pass a call given a sparse X)."""
     if not _sparse(call):
         _dense(call[].x, "X", estimator)
-    elif host_finite_status(request_int(call[].x.data, 2), request_int(call[].x.data, 3)) != 0:
+    elif not qn_sparse_finite(call):
         raise Error("ValueError: " + admitted_finite_wording(estimator, "X"))
 
 
@@ -790,21 +788,6 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:
-    if not _sparse(call):
-        _run_op(slot, call, operation)
-        return
-    # a sparse X as the solver reads it (glm/sparse_block.mojo); the caller's view back before this returns or raises
-    var given = call[].x.data
-    var rows = SummedRows()
-    call[].x.data = rows.of(given, call[].x.rows, call[].x.cols)
-    try:
-        _run_op(slot, call, operation)
-    finally:
-        call[].x.data = given
-    _ = len(rows.block)  # its words are read by the operation above
-
-
-def _run_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:

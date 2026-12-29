@@ -75,7 +75,7 @@ def qn_fit_host_run(
     _positive(nf, "n_features")
     var x = List[Float32]() if csr else read_f32(x_address, nr * nf)
     var y = read_f32(y_address, nr)
-    var sw =read_f32(sw_address, nr) if has_sw else List[Float32]()
+    var sw = read_f32(sw_address, nr) if has_sw else List[Float32]()
     var coef = List[Float32]()
     if warm:
         var n_targets = nc if loss == QN_LOSS_SOFTMAX else 1  # host_qn_fit's n_param

@@ -114,7 +114,7 @@ from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_is_handoff, member_handoff_enter
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
-from glm.sparse_block import SummedRows, qn_sparse as _sparse
+from glm.sparse_block import qn_sparse as _sparse
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -739,21 +739,6 @@ def _handoff_op(slot: _SlotP, call: _CallP, operation: Int) raises:
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:
-    if not _sparse(call):
-        _run_op(slot, call, operation)
-        return
-    # a sparse X as the solver reads it (glm/sparse_block.mojo); the caller's view back before this returns or raises
-    var given = call[].x.data
-    var rows = SummedRows()
-    call[].x.data = rows.of(given, call[].x.rows, call[].x.cols)
-    try:
-        _run_op(slot, call, operation)
-    finally:
-        call[].x.data = given
-    _ = len(rows.block)  # its words are read by the operation above
-
-
-def _run_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:

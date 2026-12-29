@@ -132,7 +132,8 @@ from core.member_device_io import member_word_view
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_device_io import (  # lane w1069: the answers that stay on the device
-    MemberHandoff, member_handoff_input, member_handoff_new, member_handoff_route, member_handoffs_free,
+    MemberHandoff, member_device_x, member_handoff_input, member_handoff_new, member_handoff_route, member_handoff_routes_match,
+    member_handoffs_free,
 )
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_CAPABILITIES
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
@@ -171,8 +172,10 @@ from core.member_set_run import (
     member_set_first_failure, MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MEMBER_SET_LACKING,
     member_slot_drawn,  # lane w1073: X in a hand-off slot
 )
-from core.member_abi import MEMBER_CAN_X_CSR
-from core.member_csr_x import CsrRows, member_csr_mark, member_csr_view
+from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_OP_FIT, MEMBER_X_DOCUMENTS, MEMBER_X_TEXTS
+from core.member_csr_x import (
+    CsrSlots, FORM_CSR, FORM_DOCUMENTS, LaidSide, csr_in_slots, member_csr_mark, member_laid_view,
+)
 from neighbors.handed_slot import HandedSlot
 from xtrees.glue_calls import xt_device_folds, gather_view_f32, xt_gather_i32
 from std.memory import unsafe_memcpy
@@ -217,15 +220,45 @@ comptime SEARCH_REFUSED_SHIFT = 48
 #: ensemble/meta_admit.mojo `meta_pairwise`): X holds a row and a column a sample, and a fold's fit reads
 #: X[train][:, train], its test side X[test][:, train] (scikit-learn's `_safe_split`).
 comptime SEARCH_PAIRWISE = 4611686018427387904  # 2^62
-#: Lane w1095: the sign bit of a candidate whose member reads a CSR (core/member_abi.mojo MEMBER_CAN_X_CSR, whose own place
-#: is a refusal's word here): with every candidate's, the search takes a sparse X (`MselSearchPlan.csr`).
-comptime SEARCH_CSR = Int.MIN
+#: Lane w1095: the sign bit of a candidate whose member reads an X that is no dense block (core/member_csr_x.mojo FORM_*): a
+#: CSR (core/member_abi.mojo MEMBER_CAN_X_CSR), or, with MEMBER_X_TEXTS beside it, documents (MEMBER_X_DOCUMENTS). (Their own
+#: places are a refusal's word here.) With every candidate's, the search takes an X of that form (`MselSearchPlan.form`).
+comptime SEARCH_LAID = Int.MIN
 
 
 @always_inline
 def _refused_word(mask: Int) -> Int:
     """A candidate's refusal word (SEARCH_REFUSED_SHIFT), -1 for one that was admitted."""
-    return ((mask & ~(SEARCH_PAIRWISE | SEARCH_CSR)) >> SEARCH_REFUSED_SHIFT) - 1
+    return ((mask & ~(SEARCH_PAIRWISE | SEARCH_LAID)) >> SEARCH_REFUSED_SHIFT) - 1
+
+
+def search_laid_bit(mask: Int) -> Int:
+    """SEARCH_LAID of a candidate whose member's capabilities are `mask`, else 0 (the admission: model_selection/
+    meta_admit_search.mojo THE SLOTS)."""
+    return SEARCH_LAID if (mask & (MEMBER_CAN_X_CSR | MEMBER_X_DOCUMENTS)) != 0 else 0
+
+
+def _search_form(mask: Int) -> Int:
+    """The form (FORM_*) of X that a candidate reads beside dense rows, 0: none. `mask`: its mask at a fit, or its member's
+    capabilities as they are (a carrier's one estimator, which no admission masked). A refused candidate's word may read as
+    either: it reads no X."""
+    if (mask & SEARCH_LAID) != 0:
+        return FORM_DOCUMENTS if (mask & MEMBER_X_TEXTS) != 0 else FORM_CSR
+    if (mask & MEMBER_X_DOCUMENTS) != 0:
+        return FORM_DOCUMENTS
+    return FORM_CSR if (mask & MEMBER_CAN_X_CSR) != 0 else 0
+
+
+def search_forms(masks: List[Int]) -> Int:
+    """The one form every candidate reads (`_search_form`), 0: none. A few tests a candidate, once a capability question and
+    once a fit given such an X."""
+    var form = 0
+    for c in range(len(masks)):  # small-loop(the candidates)
+        var one = _search_form(masks[c])
+        if one == 0 or (c > 0 and one != form):
+            return 0
+        form = one
+    return form
 
 
 struct MselOtherTier(Copyable, Movable, Defaultable):
@@ -292,10 +325,11 @@ struct MselSearchPlan(Movable):
     # carries it on (MemberSetRun.steps); the caller hands a nonzero value
     # only when every candidate has MEMBER_CAN_STEPS.
     var steps: Int
-    # A SPARSE X (lane w1095): `x` is the address of the core's CSR block (core/member_abi.mojo MEMBER_X_CSR), over
-    # candidates that all read one (SEARCH_CSR). Each fold side is a CSR block of its rows (core/member_csr_x.mojo `CsrRows`),
-    # handed to every candidate, and no side is made dense.
-    var csr: Bool
+    # AN X THAT IS NO DENSE BLOCK (lane w1095, audit w1095a): its form (core/member_csr_x.mojo FORM_*, 0: dense rows), `x` the
+    # address of its block, over candidates that all read one (`search_forms`). Each fold's train rows and each side are a
+    # block of that form, gathered once (`LaidSide`) and lent to every candidate, and none is made dense. A sparse X over
+    # candidates that read it on the device is put there once and its folds are gathered there.
+    var form: Int
     var y: Int
     var classes: Int        # 0: a regressor
     # A FROZEN CLASSIFIER'S CLASSES (lane w941a): where y holds a class that every candidate's frozen classifier never saw,
@@ -465,7 +499,7 @@ struct MselSearchPlan(Movable):
         self.rows = rows
         self.cols = cols
         self.steps = 0
-        self.csr = False
+        self.form = 0
         self.y = y
         self.classes = classes
         self.kept = List[Int32]()
@@ -823,8 +857,8 @@ def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_c
     var call = member_call_staged(run[].plans[v], run[].states[v])  # its call-stage option words (lane nested-meta)
     _side_set(call, side, cols, y_dtype, y_cols, True)
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
-    if run[].csr:
-        call.x = member_csr_view(side.x, side.count, cols)
+    if run[].form != 0:
+        call.x = member_laid_view(run[].form, side.x, side.count, cols)
         member_csr_mark(call)
     if classes > 0:
         call.classes = classes
@@ -863,8 +897,8 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
     member_call_options(run[].plans[v], call)
     _side_set(call, side, cols, MEMBER_F32, 1, False)
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
-    if run[].csr:
-        call.x = member_csr_view(side.x, side.count, cols)
+    if run[].form != 0:
+        call.x = member_laid_view(run[].form, side.x, side.count, cols)
         member_csr_mark(call)
     if dst < 0:  # (a slot's word: the answer stays on the device as float32 rows, `slot_ops` in `msel_search_run`)
         call.dst = member_word_view(dst, count, width)
@@ -974,6 +1008,18 @@ def _narrow_f64(dst: Int, words: Int):
         narrow[unsafe_offset=i] = Float32(wide[unsafe_offset=i])
 
 
+def _laid_there(plan: MselSearchPlan) -> Bool:
+    """Every candidate reads a CSR in slots, at its fit and at a prediction, of one route's store. A few compares a
+    candidate, once a search given a sparse X."""
+    for c in range(len(plan.plans)):  # small-loop(the candidates)
+        if (not member_handoff_route(plan.plans[c].route)
+                or not member_handoff_routes_match(plan.plans[0].route, plan.plans[c].route)
+                or not member_device_x(plan.masks[c], MEMBER_OP_FIT)
+                or not member_device_x(plan.masks[c], MEMBER_OP_PREDICT)):
+            return False
+    return len(plan.plans) > 0
+
+
 def _same_image(a: MemberPlan, b: MemberPlan) -> Bool:
     """Two candidates run on one image of one family's kind (the same
     member entry and route words): their calls share one scope cache."""
@@ -990,8 +1036,8 @@ def msel_search_rows(plan: MselSearchPlan) -> List[Int]:
     (`MEMBER_CAN_SCOPE`): only they are offered X's pin."""
     var m = len(plan.plans)
     var out = List[Int](length=max(m, 1), fill=SEARCH_ROWS_GATHERED)
-    if plan.scope == MEMBER_SCOPE_NONE or plan.pin == 0 or len(plan.masks) != m or plan.weighs or plan.csr:
-        # (lane w1001: a weighted score reads its side's rows and weights as one block each; a CSR's side is its own)
+    if plan.scope == MEMBER_SCOPE_NONE or plan.pin == 0 or len(plan.masks) != m or plan.weighs or plan.form != 0:
+        # (lane w1001: a weighted score reads its side's rows and weights as one block each; so is a side of a CSR)
         return out^
     var first = -1
     for c in range(m):  # driver-loop: over the candidates (one route word each, once per fit)
@@ -2061,9 +2107,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             any_pairwise = True
         elif rows_route[c] == SEARCH_ROWS_GATHERED:
             any_gathered = True
-    for c in range(m if plan.csr else 0):  # small-loop(the candidates of a search given a sparse X)
-        if (plan.masks[c] & (SEARCH_CSR | MEMBER_CAN_X_CSR)) == 0:
-            raise Error("mojolearn: internal error (please report it): a search was handed a CSR over a candidate that reads none")
+    if plan.form != 0 and search_forms(plan.masks) != plan.form:
+        raise Error("mojolearn: internal error (please report it): a search was handed an X in a form that a candidate does not read")
     if any_pairwise and d != n:
         # `_safe_split`'s refusal of an X that is no matrix of the samples against themselves
         raise Error("ValueError: X should be a square kernel matrix")
@@ -2197,10 +2242,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # one only over candidates that read a slot (ensemble/ensemble_member.mojo `_search_slot_bit`)
     var x_there = plan.x < 0
     var side_slots = List[HandedSlot]()
-    var side_csr = List[CsrRows]()  # (`MselSearchPlan.csr`: each side's block, empty where another side's or X itself serves)
+    var side_laid = List[LaidSide]()  # (`MselSearchPlan.form`: each side's block, none where another side's or X itself serves)
+    var train_laid = List[LaidSide]()  # (and each fold's train rows, which every candidate's fit reads)
     for s in range(used * sides):  # driver-loop: over the fold sides (their blocks, allocated once)
         var own = alias_of[s] < 0 and side_start[s] < 0
-        var held = side_count[s] * d if any_gathered and own and not x_there and not plan.csr else 1
+        var held = side_count[s] * d if any_gathered and own and not x_there and plan.form == 0 else 1
         side_x.append(List[Float32](length=max(held, 1), fill=0.0))
         side_y.append(List[Int32](length=max(side_count[s] * y_cols if own and y_host else 1, 1),
                                   fill=Int32(0)))
@@ -2212,11 +2258,29 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         if alias_of[s] < 0 and side_count[s] > 0 and not (side_start[s] == 0 and side_count[s] == n):
             side_slots[s].slot = member_slot_drawn(plan.plans[0].route, plan.x, n, d, side_rows[s], side_count[s], 0, 0,
                                                    False)
-    for s in range(used * sides if plan.csr else 0):  # driver-loop: over the fold sides (one row gather each, parallel inside)
-        side_csr.append(CsrRows())
+    # A SPARSE X ON THE DEVICE (audit w1095a): put there once, for candidates that read it there at a fit and at a prediction
+    var whole_there = List[CsrSlots]()
+    var laid_x = plan.x  # the block a whole-X fit or score reads
+    if plan.form == FORM_CSR and not csr_in_slots(plan.x) and _laid_there(plan):
+        try:
+            var put = CsrSlots(plan.plans[0].route)
+            put.put(plan.x, n)
+            whole_there.append(put^)
+            laid_x = whole_there[0].address()
+        except:
+            pass  # (no room there: each fit uploads its own rows, as a search over host readers does)
+    var from_there = laid_x if len(whole_there) > 0 else 0
+    for s in range(used * sides if plan.form != 0 else 0):  # driver-loop: over the fold sides (one gather each, parallel inside)
+        side_laid.append(LaidSide())
         if alias_of[s] < 0 and not (side_start[s] == 0 and side_count[s] == n):
-            _ = side_csr[s].take(plan.x, side_rows[s], side_count[s])
-    if any_gathered and not x_there and not plan.csr:
+            side_laid[s].take(plan.form, plan.plans[0].route, plan.x, from_there, n, side_rows[s], side_count[s])
+    for f in range(used if plan.form != 0 and plan.prefit == 0 else 0):  # driver-loop: over the folds (the same, their train rows)
+        train_laid.append(LaidSide())
+        if sides == 2 and side_laid[f * sides + 1].block != 0:
+            train_laid[f].block = side_laid[f * sides + 1].block  # (a search that scores its train rows has them)
+        else:
+            train_laid[f].take(plan.form, plan.plans[0].route, plan.x, from_there, n, tr_at[f], tr_n[f])
+    if any_gathered and not x_there and plan.form == 0:
         for s in range(used * sides):  # driver-loop: over the fold sides (one glue gather of X each, parallel inside)
             if alias_of[s] >= 0 or side_start[s] >= 0:
                 continue
@@ -2309,8 +2373,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             y_dst[s] = 0 if y_free else Int(side_y[a].unsafe_ptr())
         if x_there:
             x_at[s] = side_slots[a].word() if side_slots[a].given() else plan.x
-        elif plan.csr:
-            x_at[s] = Int(side_csr[a].block.unsafe_ptr()) if len(side_csr[a].block) > 0 else plan.x
+        elif plan.form != 0:
+            x_at[s] = side_laid[a].block if side_laid[a].block != 0 else laid_x
     var y_own = List[Int](length=max(used * sides, 1), fill=0)
     for s in range(used * sides):  # driver-loop: over the fold sides (1: the side gathers its own target block)
         y_own[s] = 1 if alias_of[s] < 0 and side_start[s] < 0 and y_host else 0
@@ -2402,7 +2466,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var width = u1 - u0
         var run = MemberSetRun(plan.x, n, d, y_dtype, MEMBER_I32)
         run.steps = plan.steps
-        run.csr = plan.csr
+        run.form = plan.form
         run.cap = plan.cap
         run.y_cols = y_cols
         run.scope = plan.scope
@@ -2457,6 +2521,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             run.add(p^, target, plan.weights, tr_at[f], tr_n[f], tr_at[f] if paired else 0, tr_n[f] if paired else 0,
                     UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                     UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
+            if len(train_laid) > 0:
+                run.drawn_block(train_laid[f].block)
             if unmatched.byte_length() > 0:
                 run.failed[u - u0] = UInt8(1)
                 run.errors[u - u0] = unmatched^
@@ -2941,7 +3007,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(side_w)
     _ = len(side_x)  # the blocks were read through every wave above
     _ = len(side_slots)  # (and the slots: each goes when this list does)
-    _ = len(side_csr)
+    _ = len(side_laid)
+    _ = len(train_laid)
     _ = len(side_y)
     _ = len(y_dst)
     _ = len(x_at)
@@ -3039,9 +3106,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         best.classes = fit_k
         best.class_counts = plan.class_counts.copy()
         var mask = plan.masks[res.best]
-        var run = MemberSetRun(plan.x, n, d, y_dtype, MEMBER_I32)
+        var run = MemberSetRun(laid_x, n, d, y_dtype, MEMBER_I32)
         run.steps = plan.steps
-        run.csr = plan.csr
+        run.form = plan.form
         run.cap = plan.cap
         run.y_cols = y_cols
         run.scope = plan.scope
@@ -3090,6 +3157,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         _ = len(unread)  # read through `fit_y` by the refit
         _ = len(own_codes)
         member_set_run_release(run)
+    _ = len(whole_there)  # (the refit too read the whole X through its address)
     return res^
 
 
