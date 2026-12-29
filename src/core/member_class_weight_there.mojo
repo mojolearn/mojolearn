@@ -27,8 +27,7 @@ from core.member_device_io import (
     MemberHandoff, member_handoff_class_counts, member_handoff_class_weight_rows, member_handoff_input,
 )
 from core.fold_x_word import fold_x_slot
-from core.member_device_io import member_x_word
-from core.member_predict_dst import MemberLeft
+from core.member_predict_dst import MemberLeft, member_left_keep
 
 
 def member_class_counts_there(route: DeviceRoute, codes: MemberMatrix, k: Int) raises -> List[Int64]:
@@ -64,9 +63,7 @@ def member_cw_rows_there(route: DeviceRoute, params: List[Float64], start: Int, 
         rows = member_handoff_class_weight_rows(route, codes, ones, weights)
     else:
         rows = member_handoff_class_weight_rows(route, codes, plan.words, weights)
-    var word = member_x_word(rows.view())
-    held.append(MemberLeft(rows^))
-    return word
+    return member_left_keep(held, rows^)
 
 
 def member_cw_table_there(route: DeviceRoute, params: List[Float64], start: Int, codes: MemberMatrix, n: Int, k: Int,

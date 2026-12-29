@@ -248,10 +248,10 @@ from core.member_predict_dst import member_call_at
 # lane w1090f: a fit's y and sample weights in device slots (x_linear/fit_words.mojo)
 from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
 from core.member_device_io import MemberBlockParts, member_handoff_home, member_handoff_new, member_word_view
-from core.member_predict_dst import MemberLeft
+from core.member_predict_dst import MemberLeft, member_left_keep
 from x_linear.door_run import xl_logcv_prep_run
 from x_linear.fit_words import (
-    XlFoldSides, fw_block, fw_column, fw_keep, fw_placed, fw_rows, fw_weights_check,
+    XlFoldSides, fw_block, fw_column, fw_placed, fw_rows, fw_weights_check,
 )
 from x_linear.lars import lars_given_flags
 from x_linear.isotonic_words import ISO_OOB_REFUSAL
@@ -3618,14 +3618,14 @@ def _coded_there(route: DeviceRoute, codes: MemberMatrix, n: Int, k: Int, output
     once a fit: a launch, and with three classes or more a placement, each."""
     var block = 0
     if outputs > 1:
-        block = fw_keep(held, member_handoff_new(route, n, outputs))
+        block = member_left_keep(held, member_handoff_new(route, n, outputs))
     var first: List[Int32] = [Int32(0)]
     for t in range(outputs):  # driver-loop: over the classes
         var table = List[Float32](length=max(k, 2), fill=Float32(-1))
         table[1 if outputs == 1 else t] = Float32(1)
         var column = member_handoff_class_weight_rows(route, codes, table, -1)
         if outputs == 1:
-            return fw_keep(held, column^)
+            return member_left_keep(held, column^)
         var own = MemberLeft(column^)
         member_handoff_columns(route, own.slot.view(), first, member_word_view(block, n, outputs), t, 1.0)
         _ = own^  # (freed here: the placement waited)
@@ -3976,7 +3976,7 @@ def _cls_row_weights(call: _CallP, p: List[Float64], cw_at: Int, n: Int, k: Int,
         return fw_placed(call[].route, sw, n, held) if (there and sw != 0) else sw
     var rows_at = 0
     if there:
-        rows_at = fw_keep(held, member_handoff_new(call[].route, n, 1))
+        rows_at = member_left_keep(held, member_handoff_new(call[].route, n, 1))
     else:
         weights = List[Float32](length=max(n, 1), fill=0.0)
         rows_at = Int(weights.unsafe_ptr())
@@ -4827,7 +4827,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     var table = call[].y_given.data if cw_given else Int(class_weight.unsafe_ptr())
     var rows_at = 0  # where the class step writes the fit weights (0: no class weight)
     if cw_given or balanced or keyed:
-        rows_at = fw_keep(held, member_handoff_new(call[].route, n, 1)) if there else base + 4 * 2 * n
+        rows_at = member_left_keep(held, member_handoff_new(call[].route, n, 1)) if there else base + 4 * 2 * n
     var prep = XlClassPrepRequest(True, call[].y.data, call[].weights.data if given else 0, table, rows_at, n, k,
         balanced, True)
     var width = kp * (d + 1)
