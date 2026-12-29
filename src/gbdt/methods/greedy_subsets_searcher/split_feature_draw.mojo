@@ -219,16 +219,3 @@ struct TSplitDraw(Movable):
             elif j - max_depth < len(slot_live):
                 candidate = slot_live[j - max_depth]
             self.folds[f] = 1 if candidate else 0
-
-    def fill_skip_bytes_over(
-        self, first: List[Int], cells: List[Int], mut skip: List[UInt8], base: Int
-    ):
-        """(lane w1074c) `fill_skip_bytes` where a column's cells are not
-        the counts the draw holds (after `level_slots` a slot's count is 1
-        or 0): feature f's cells are `first[f] .. first[f] + cells[f] - 1`,
-        the layout's. A slot that is no candidate of the level is marked
-        like a feature the level left out."""
-        for f in range(len(cells)):  # driver-loop: over the layout's columns (one level's skip bytes)
-            var flag = UInt8(0) if self.row[f] != UInt8(0) else UInt8(1)
-            for b in range(cells[f]):  # driver-loop: over one column's cells
-                skip[base + first[f] + b] = flag

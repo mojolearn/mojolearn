@@ -110,6 +110,7 @@ from gbdt.ctrs.tree_ctr_device import (
 )
 from gbdt.data.permutation import TRandom
 from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout
+from gbdt.methods.greedy_subsets_searcher.level_draw_device import TCombinationLevelDraw
 from gbdt.methods.greedy_subsets_searcher.depthwise_stage_times import (
     StageTimes,
 )
@@ -214,6 +215,12 @@ struct TreeCtrFit(Movable):
     #: level driver allocates it once and gathers it after every slot
     #: write); empty in a Plain fit
     var d_fold_index: List[DeviceBuffer[DType.uint32]]
+    #: (lane w1074c) rsm below 1 with feature combinations: the fit's level
+    #: draw over the layout's columns (one entry, appended once by a fit that
+    #: draws; EMPTY for every other fit, which reads and writes nothing of
+    #: it). `run_tree_ctr_tree`'s `level_draws` instantiation and the Ordered
+    #: level driver's read it: each level draws among its own candidates
+    var level_draw: List[TCombinationLevelDraw]
 
     def __init__(
         out self,
@@ -333,6 +340,7 @@ struct TreeCtrFit(Movable):
         self.d_test_bins = List[DeviceBuffer[DType.uint32]]()
         self.tree_persist = List[List[Int]]()
         self.d_fold_index = List[DeviceBuffer[DType.uint32]]()
+        self.level_draw = List[TCombinationLevelDraw]()
         self.plan = plan^
         self.configs = configs^
         self.border_counts = border_counts^
@@ -859,7 +867,18 @@ struct TreeCtrFit(Movable):
                 )
 
 
-def run_tree_ctr_tree(
+def run_tree_ctr_tree[
+    # (lane w1074c) rsm below 1 with feature combinations: each level draws
+    # among ITS candidates (the base columns, the persist slots the tree
+    # holds and the candidate slots this level's combinations sit in:
+    # `greedy_subsets_searcher/split_feature_draw.mojo`, THE COMBINATION
+    # COLUMNS) and its skip bytes are queued in front of the level's score
+    # launch (`TCombinationLevelDraw.stage_level`: one copy a level, no wait
+    # beyond the level's own). The boosting loop takes this instantiation for
+    # a fit that draws; every statement it adds is under `comptime if
+    # level_draws`, so the `False` one is the driver as it was.
+    level_draws: Bool = False,
+](
     mut fit: TreeCtrFit,
     mut states: List[TSynchronizedSymmetricLevelState],
     device_plan: DevicePlan,
@@ -913,6 +932,14 @@ def run_tree_ctr_tree(
         states[0].replace_active_cindex(ctx, cindex.copy())
     fit.state_perm = learn_p
     fit.begin_tree(ctx, learn_p, cindex)
+    comptime if level_draws:
+        # the draw's next tree; once per tree
+        if len(fit.level_draw) != 1:
+            raise Error(
+                "rsm below 1: the fit's tree-CTR state holds no draw (an"
+                " internal bookkeeping fault; please report it)"
+            )
+        fit.level_draw[0].begin_tree()
     var score_std_dev = begin_synchronized_symmetric_tree(
         states[0], ctx, stats, mags_dev^, random_strength,
         multiclass_optimization,
@@ -925,6 +952,24 @@ def run_tree_ctr_tree(
         if fit.learn_changed:
             states[0].cindex_changed_since_histogram = True
             fit.learn_changed = False
+        comptime if level_draws:
+            # this level's candidates (the slots its combinations sit in
+            # were minted at the end of the level before), its draw among
+            # them and its skip bytes into the state's own skip plane, which
+            # the score launch below reads. The values are taken into locals
+            # first (no field of `fit` beside the one mutated); the view is
+            # of the state's buffer, which outlives the level
+            var lv_live = fit.slot_live.copy()
+            var lv_held = len(fit.persist_tensor)
+            var lv_base = fit.n_base
+            var lv_depth = fit.max_depth
+            var lv_cells = fit.level_draw[0].hist_cells
+            var lv_dst = states[0].workspace[0].skip.create_sub_buffer[
+                DType.uint8
+            ](0, lv_cells)
+            fit.level_draw[0].stage_level(
+                ctx, depth, lv_base, lv_depth, lv_held, lv_live, lv_dst
+            )
         if not search_synchronized_symmetric_level(
             states[0], ctx, row_index, stats, out_splits, score_function,
             multiclass_optimization, l2_leaf_reg, score_std_dev, level_seed,

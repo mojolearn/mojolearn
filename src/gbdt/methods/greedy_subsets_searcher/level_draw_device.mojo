@@ -98,3 +98,88 @@ struct TLevelDrawWorkspace(Movable):
         ctx.synchronize()
         # past the wait: the copy read the list by pointer
         _ = len(rows)
+
+
+struct TCombinationLevelDraw(Movable):
+    """(lane w1074c) rsm below 1 for a fit of symmetric trees with FEATURE
+    COMBINATIONS (`max_ctr_complexity` above 1), grown by the level-
+    synchronized driver (`gbdt/methods/tree_ctr_search.mojo`
+    `run_tree_ctr_tree`). A level's candidates are made inside the tree (the
+    combinations of a level are minted from the splits before it), so a
+    level's draw cannot be staged before the tree as `TLevelDrawWorkspace`
+    stages it: it is taken at the level, among that level's candidates
+    (`split_feature_draw.mojo`, THE COMBINATION COLUMNS), and its skip bytes
+    go to the device in one copy a level, queued in front of the level's
+    score launch. No wait is added: that driver waits once a level for the
+    level's winner, which settles the copy before the bytes are written
+    again.
+
+    The layout is the fit's pinned one (every tree's: the combination slots
+    are columns of it). Only a fit that draws builds one, once
+    (`doc_parallel_boosting.mojo`); `TreeCtrFit.level_draw` is empty for
+    every other fit.
+
+    UNSAFE OPERATIONS. One: the host bytes are handed to the copy through
+    `unsafe_ptr()`, the form of every staging copy of the drivers; the list
+    is a field, alive past the level's wait."""
+
+    var draw: TSplitDraw
+    #: per layout column: its first histogram cell and its cells
+    var first: List[Int]
+    var cells: List[Int]
+    #: the layout's histogram cells: the bytes of one level
+    var hist_cells: Int
+    var skip: List[UInt8]
+
+    def __init__(
+        out self, layout: CompressedIndexLayout, rsm: Float64, seed: UInt64
+    ):
+        """Once per fit that draws. `layout`: the fit's pinned layout (base
+        columns, persist slots, candidate slots)."""
+        var n = len(layout.features)
+        var first = List[Int](capacity=n)
+        var cells = List[Int](capacity=n)
+        for f in range(n):  # driver-loop: over the layout's columns (their cells, once per fit)
+            first.append(Int(layout.features[f].first_fold_index))
+            cells.append(Int(layout.features[f].folds))
+        var total = layout.hist_cells if layout.hist_cells > 0 else 1
+        self.draw = TSplitDraw(n if n > 0 else 1, rsm, seed)
+        self.first = first^
+        self.cells = cells^
+        self.hist_cells = total
+        self.skip = List[UInt8](length=total, fill=UInt8(0))
+
+    def begin_tree(mut self):
+        """The fit's next tree: the draw's tree counter and the layout's
+        fold counts. Once per tree."""
+        var folds = self.cells.copy()
+        self.draw.begin_tree(folds)
+
+    def stage_level(
+        mut self,
+        ctx: DeviceContext,
+        level: Int,
+        n_base: Int,
+        max_depth: Int,
+        held: Int,
+        slot_live: List[Bool],
+        mut target: DeviceBuffer[DType.uint8],
+    ) raises:
+        """Level `level` of the tree: its candidates (`held` persist slots
+        hold a combination; `slot_live`: the candidate slots this level's
+        combinations sit in), its one draw among them, and its skip bytes
+        (1 on every cell of a column the level did not draw or that is no
+        candidate) queued into `target`, the `hist_cells` bytes the level's
+        score launch reads. Host integers over the layout's columns and
+        cells, and one copy; the caller's wait for the level's winner settles
+        it."""
+        self.draw.level_slots(n_base, max_depth, held, slot_live)
+        self.draw.draw_level(level)
+        for f in range(len(self.cells)):  # driver-loop: over the layout's columns (one level's skip bytes)
+            var flag = UInt8(1)
+            if self.draw.row[f] != UInt8(0):
+                flag = UInt8(0)
+            var at = self.first[f]
+            for b in range(self.cells[f]):  # driver-loop: over one column's cells
+                self.skip[at + b] = flag
+        ctx.enqueue_copy(dst_buf=target, src_ptr=self.skip.unsafe_ptr())

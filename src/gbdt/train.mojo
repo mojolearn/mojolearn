@@ -3475,6 +3475,60 @@ def train(
             feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
             od_wait, warm^, device_plan, fit_constraints,
         )
+    elif (
+        policy == GROW_SYMMETRIC
+        and len(fit_constraints) == 1
+        and fit_constraints[0].draws()
+    ):
+        # (lane w1074c) CatBoost's rsm below 1 on symmetric trees: the loop
+        # of the `else` below in its instantiation that draws features a
+        # level (`fit_with_test[True]`), chosen here once per fit so that the
+        # trees of every other fit test nothing of the draw. The arguments
+        # are that call's, word for word.
+        fit_result = fit_with_test[True](
+        model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
+        weights, use_class_weights or use_sample_weight or is_pair_logit,
+        n_estimators, trace, learning_rate,
+        resolved_l2, True,
+        bootstrap_bayesian=bootstrap_bayesian,
+        bagging_temperature=bagging_temperature,
+        bootstrap_type=boot_kind,
+        bootstrap_param=boot_param,
+        random_seed=random_seed,
+        one_hot=column_one_hot,
+        score_function=score_function,
+        objective=objective,
+        num_classes=num_classes,
+        logloss_border=loss_desc.get_logloss_border(),
+        leaf_estimation_iterations=estimation.iterations,
+        leaf_estimation_method=estimation.method,
+        alpha=loss_desc.kernel_alpha(),
+        estimator_alpha=loss_desc.get_alpha(),
+        test=Optional(test_arm^),
+        perm_cindexes=cindexes^,
+        est_permutation=est_perm,
+        od_type=od_kind,
+        od_pvalue=od_pvalue,
+        od_wait=od_wait,
+        random_strength=random_strength,
+        use_pointwise_searcher=use_pointwise_searcher,
+        boost_from_average=bfa,
+        grow_policy=policy,
+        max_leaves=max_leaves,
+        min_data_in_leaf=min_data_in_leaf,
+        min_split_gain=min_split_gain,
+        min_child_hessian=min_child_hessian,
+        feature_fraction=feature_fraction,
+        group_sizes=query_sizes,
+        ranking_layout=rank_layout^,
+        pair_winners=pair_list.winners.copy(),
+        pair_losers=pair_list.losers.copy(),
+        pair_weights=pair_list.weights.copy(),
+        device_plan=device_plan,
+        tree_ctr=tree_fit^,
+        split_constraints=fit_constraints,
+        warm=warm^,
+        )
     else:
         fit_result = fit_with_test(
         model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
