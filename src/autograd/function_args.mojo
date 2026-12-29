@@ -86,6 +86,12 @@ comptime FN_STATE_MARK = "@state"
 #: lane w1009: beside "@make", in the place of the state a method is called on: THE OBJECT ITSELF, an estimator of the
 #: caller's own by its handle, for a method that changes it (autograd/member_node.mojo THE CALLER'S OWN OBJECT)
 comptime FN_OWN_MARK = "@own"
+#: lane w1098 (autograd/program_states.mojo): {"@rebuilt": h} in the place of a saved state's words: a state the session
+#: rebuilt ONCE from a program file and holds until it closes, shared by every node that names it; and {"@captured": k},
+#: what a FILE holds there: entry k of its table of captured states. A live program never holds the second, a file never
+#: the first (nor an "@own" handle)
+comptime FN_REBUILT_MARK = "@rebuilt"
+comptime FN_CAPTURED_MARK = "@captured"
 
 #: what an array argument is (FnArgs.forms): a tensor; a sparse matrix (`parts`: its place in `sparse`); a text array
 #: given in the mapping (its place in `held`); a TEXT output of the call that made a tensor (its name's in `fields`);

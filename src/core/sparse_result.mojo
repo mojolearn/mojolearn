@@ -93,6 +93,21 @@ def sparse_csr_fields(mut result: List[ResultArray], rows: Int, cols: Int, indpt
     result.append(ResultArray(prefix + "shape", MEMBER_I64, 1, 2, 0, shape^))
 
 
+def sparse_csr_words(sink: Int, rows: Int, cols: Int, indptr: List[Int64], indices: List[Int32],
+                     values: List[Float32]) raises:
+    """THE FOUR FIELDS of a CSR a member holds in its own lists, as they are (int32 columns), appended to the result list at
+    `sink`: what a step hands the next one (core/member_csr_x.mojo `CsrStep`, which reads either index type). One copy of
+    each list, once per call."""
+    if sink == 0 or len(indptr) != rows + 1 or len(indices) != len(values):
+        raise Error("mojolearn: internal error (please report it): a member's sparse answer has no result list or is no CSR of its rows")
+    var shape: List[Int64] = [Int64(rows), Int64(cols)]
+    var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
+    result[].append(ResultArray(String("data"), MEMBER_F32, 1, len(values), 0, _bytes_of(values)))
+    result[].append(ResultArray(String("indices"), MEMBER_I32, 1, len(indices), 0, _bytes_of(indices)))
+    result[].append(ResultArray(String("indptr"), MEMBER_I64, 1, rows + 1, 0, _bytes_of(indptr)))
+    result[].append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, _bytes_of(shape)))
+
+
 def csr_values_as(mut result: List[ResultArray], dtype: Int, prefix: String = "") raises:
     """The stored values ("data", after `prefix`: `dense_csr_result`'s) of the CSR answer `result` holds, in `dtype`
     (float32, float64, int32 or int64: an encoder's `dtype`, or a contingency matrix', whose values are whole numbers).

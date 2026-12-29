@@ -88,9 +88,20 @@ classdef TransformerBlock < mojolearn.Model
             %   Returns k_proj.weight: Gradient.
             %   Returns v_proj.weight: Gradient.
             %   Returns o_proj.weight: Gradient.
-            %   Returns gate_proj.weight: Gradient.
+            %   Returns gate_proj.weight: Gradient; absent for an ungated mlp.
             %   Returns up_proj.weight: Gradient.
             %   Returns down_proj.weight: Gradient.
+            %   Returns q_proj.bias: Gradient, with qkv_bias.
+            %   Returns k_proj.bias: Gradient, with qkv_bias.
+            %   Returns v_proj.bias: Gradient, with qkv_bias.
+            %   Returns o_proj.bias: Gradient, with o_bias.
+            %   Returns input_layernorm.bias: Gradient, with norm_bias.
+            %   Returns post_attention_layernorm.bias: Gradient, with norm_bias.
+            %   Returns up_proj.bias: Gradient, with mlp_bias.
+            %   Returns down_proj.bias: Gradient, with mlp_bias.
+            %   Returns gate_proj.bias: Gradient, with mlp_bias and a gated mlp.
+            %   Returns q_norm.weight: Gradient, with qk_norm.
+            %   Returns k_norm.weight: Gradient, with qk_norm.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 

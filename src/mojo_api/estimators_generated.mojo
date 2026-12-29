@@ -371,7 +371,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 920377312006296255
+comptime MOJO_API_SCHEMA_HASH = 49024372754739651
 
 
 trait MojolearnModel:
@@ -19736,8 +19736,8 @@ struct CausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
-    def generate(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, resident: Optional[Bool] = None, output_scores: Optional[Bool] = None, output_logits: Optional[Bool] = None, output_attentions: Optional[Bool] = None, return_dict_in_generate: Optional[Bool] = None, repetition_penalty: Optional[Float64] = None, no_repeat_ngram_size: Optional[Int] = None, min_length: Optional[Int] = None, min_new_tokens: Optional[Int] = None, bad_words_ids: Optional[Value] = None, forced_bos_token_id: Optional[Int] = None, forced_eos_token_id: Optional[Value] = None, typical_p: Optional[Float64] = None, epsilon_cutoff: Optional[Float64] = None, eta_cutoff: Optional[Float64] = None, num_beams: Optional[Int] = None, length_penalty: Optional[Float64] = None, early_stopping: Optional[Value] = None, num_return_sequences: Optional[Int] = None) raises -> NamedOutputs:
-        """`generate` (the Python method generate): a typed core admission. Outputs: ids (data), scores (data), logits (data), attentions (data)."""
+    def generate(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, resident: Optional[Bool] = None, output_scores: Optional[Bool] = None, output_logits: Optional[Bool] = None, output_attentions: Optional[Bool] = None, return_dict_in_generate: Optional[Bool] = None, repetition_penalty: Optional[Float64] = None, no_repeat_ngram_size: Optional[Int] = None, min_length: Optional[Int] = None, min_new_tokens: Optional[Int] = None, bad_words_ids: Optional[Value] = None, forced_bos_token_id: Optional[Int] = None, forced_eos_token_id: Optional[Value] = None, typical_p: Optional[Float64] = None, epsilon_cutoff: Optional[Float64] = None, eta_cutoff: Optional[Float64] = None, num_beams: Optional[Int] = None, length_penalty: Optional[Float64] = None, early_stopping: Optional[Value] = None, num_return_sequences: Optional[Int] = None, min_p: Optional[Float64] = None, top_h: Optional[Float64] = None) raises -> NamedOutputs:
+        """`generate` (the Python method generate): a typed core admission. Outputs: ids (data), scores (data), sequences_scores (data), beam_indices (data), logits (data), attentions (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -19823,7 +19823,15 @@ struct CausalLM(MojolearnModel, Movable):
         if num_return_sequences:
             keys.append(String("num_return_sequences"))
             values.append(named_int(num_return_sequences.value()))
+        if min_p:
+            keys.append(String("min_p"))
+            values.append(named_float(min_p.value()))
+        if top_h:
+            keys.append(String("top_h"))
+            values.append(named_float(top_h.value()))
         var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
         flags_.append(False)
         flags_.append(False)
         flags_.append(False)
@@ -19831,7 +19839,7 @@ struct CausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def stream(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, repetition_penalty: Optional[Float64] = None, no_repeat_ngram_size: Optional[Int] = None, min_length: Optional[Int] = None, min_new_tokens: Optional[Int] = None, bad_words_ids: Optional[Value] = None, forced_bos_token_id: Optional[Int] = None, forced_eos_token_id: Optional[Value] = None, typical_p: Optional[Float64] = None, epsilon_cutoff: Optional[Float64] = None, eta_cutoff: Optional[Float64] = None, num_beams: Optional[Int] = None) raises -> Member:
+    def stream(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, repetition_penalty: Optional[Float64] = None, no_repeat_ngram_size: Optional[Int] = None, min_length: Optional[Int] = None, min_new_tokens: Optional[Int] = None, bad_words_ids: Optional[Value] = None, forced_bos_token_id: Optional[Int] = None, forced_eos_token_id: Optional[Value] = None, typical_p: Optional[Float64] = None, epsilon_cutoff: Optional[Float64] = None, eta_cutoff: Optional[Float64] = None, num_beams: Optional[Int] = None, min_p: Optional[Float64] = None, top_h: Optional[Float64] = None) raises -> Member:
         """`stream` (the Python method stream): a typed core admission answering a NEW GenerationStream as a Member this caller owns (`GenerationStream(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -19894,9 +19902,15 @@ struct CausalLM(MojolearnModel, Movable):
         if num_beams:
             keys.append(String("num_beams"))
             values.append(named_int(num_beams.value()))
+        if min_p:
+            keys.append(String("min_p"))
+            values.append(named_float(min_p.value()))
+        if top_h:
+            keys.append(String("top_h"))
+            values.append(named_float(top_h.value()))
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 5, keys, values, arrays_, List[String](), String("GenerationStream"))
 
-    def generate_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, repetition_penalty: Optional[Float64] = None, no_repeat_ngram_size: Optional[Int] = None, min_length: Optional[Int] = None, min_new_tokens: Optional[Int] = None, bad_words_ids: Optional[Value] = None, forced_bos_token_id: Optional[Int] = None, forced_eos_token_id: Optional[Value] = None, typical_p: Optional[Float64] = None, epsilon_cutoff: Optional[Float64] = None, eta_cutoff: Optional[Float64] = None, num_beams: Optional[Int] = None, length_penalty: Optional[Float64] = None, early_stopping: Optional[Value] = None) raises -> NamedOutputs:
+    def generate_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, repetition_penalty: Optional[Float64] = None, no_repeat_ngram_size: Optional[Int] = None, min_length: Optional[Int] = None, min_new_tokens: Optional[Int] = None, bad_words_ids: Optional[Value] = None, forced_bos_token_id: Optional[Int] = None, forced_eos_token_id: Optional[Value] = None, typical_p: Optional[Float64] = None, epsilon_cutoff: Optional[Float64] = None, eta_cutoff: Optional[Float64] = None, num_beams: Optional[Int] = None, length_penalty: Optional[Float64] = None, early_stopping: Optional[Value] = None, min_p: Optional[Float64] = None, top_h: Optional[Float64] = None) raises -> NamedOutputs:
         """`generate_text` (the Python method generate_text): a typed core admission. Outputs: text (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -19970,12 +19984,18 @@ struct CausalLM(MojolearnModel, Movable):
         if early_stopping:
             keys.append(String("early_stopping"))
             values.append(early_stopping.value().named())
+        if min_p:
+            keys.append(String("min_p"))
+            values.append(named_float(min_p.value()))
+        if top_h:
+            keys.append(String("top_h"))
+            values.append(named_float(top_h.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 6, keys, values, arrays_, flags_, words_)
 
-    def stream_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, repetition_penalty: Optional[Float64] = None, no_repeat_ngram_size: Optional[Int] = None, min_length: Optional[Int] = None, min_new_tokens: Optional[Int] = None, bad_words_ids: Optional[Value] = None, forced_bos_token_id: Optional[Int] = None, forced_eos_token_id: Optional[Value] = None, typical_p: Optional[Float64] = None, epsilon_cutoff: Optional[Float64] = None, eta_cutoff: Optional[Float64] = None, num_beams: Optional[Int] = None) raises -> Member:
+    def stream_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, repetition_penalty: Optional[Float64] = None, no_repeat_ngram_size: Optional[Int] = None, min_length: Optional[Int] = None, min_new_tokens: Optional[Int] = None, bad_words_ids: Optional[Value] = None, forced_bos_token_id: Optional[Int] = None, forced_eos_token_id: Optional[Value] = None, typical_p: Optional[Float64] = None, epsilon_cutoff: Optional[Float64] = None, eta_cutoff: Optional[Float64] = None, num_beams: Optional[Int] = None, min_p: Optional[Float64] = None, top_h: Optional[Float64] = None) raises -> Member:
         """`stream_text` (the Python method stream_text): a typed core admission answering a NEW GenerationStream as a Member this caller owns (`GenerationStream(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -20043,6 +20063,12 @@ struct CausalLM(MojolearnModel, Movable):
         if num_beams:
             keys.append(String("num_beams"))
             values.append(named_int(num_beams.value()))
+        if min_p:
+            keys.append(String("min_p"))
+            values.append(named_float(min_p.value()))
+        if top_h:
+            keys.append(String("top_h"))
+            values.append(named_float(top_h.value()))
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 7, keys, values, arrays_, List[String](), String("GenerationStream"))
 
     def resume_generation(mut self, array_keys_: List[String], checkpoint: List[MemberMatrix], *, tokenizer: Optional[Value] = None) raises -> Member:
@@ -46139,12 +46165,12 @@ struct UserObjective(MojolearnModel, Movable):
 
 
 struct Pipeline(MojolearnModelFile, Movable):
-    """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts"""
+    """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer"""
 
     var member: Member
 
     def __init__(out self, steps: Optional[Value] = None, *, transform_input: Optional[List[String]] = None, memory: Optional[String] = None, verbose: Bool = False) raises:
-        """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: steps=None, transform_input=None; `Value.none()` is Python's None)."""
+        """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: steps=None, transform_input=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if steps:
@@ -62971,12 +62997,12 @@ struct RidgeClassifier(MojolearnModelFile, Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def n_iter_(self) -> Optional[List[Float64]]:
-        """None (scikit-learn's value for its 'cholesky' and 'lbfgs' solvers): always Python's None."""
-        return None
+    def n_iter_(self) raises -> List[Float64]:
+        """The iterations of each class with solver='lsqr', shape (1,) for two classes and (n_classes,) for more; None for the other solvers, as in scikit-learn (shape [t], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
 
     def solver_(self) raises -> String:
-        """The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (UTF-8 text)."""
+        """The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (UTF-8 text)."""
         return self.member.attribute_text(String("solver_"))
 
     def classes_text(self) raises -> List[String]:

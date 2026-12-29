@@ -346,6 +346,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   PyTorch's words.
 - **A function that answers text or an object is a node too**, and so is a run of an imported or saved program. A method of
   an estimator made outside the session runs on that estimator: `fit` fits the caller's own object.
+- **`Program.save` writes the estimators a program calls into the file**, a Pipeline or a search whole, and the saved
+  program an optimizer or a curve fit is given, so the file runs in another process and another language with the same
+  bits. It is a snapshot: a later `fit` of the original does not change it. A program that fits an estimator made outside
+  the session can be saved too. Such a file loads only with the release that wrote it, and says so otherwise.
+- **A captured `Program` is a call of another program** (`Session.function("Program.run", [program, x])`), and a `Program` or
+  an imported one has a saved state (`mojolearn_state_save`), its parameters and the estimators it calls with it.
+- **A layer with weights, a learning-rate schedule at its epoch, a random stream or a loaded language model given to a
+  session's function goes in as it is.** Before, a new one was made from its settings.
 - **What `datasets.make_*` and `train_test_split` answer stays on the GPU** for the next call.
 - **Gradients** of tables of distances without holding a number for every pair and feature, of `upfirdn` in its taps, of the
   spectral estimates, and of the barycentric, Krogh, Floater-Hormann, radial and scattered interpolators in their values
@@ -452,7 +460,18 @@ The same on every device. None of these needs a change of your code; a stored nu
   `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, the `SGD` estimators, the generalized linear models and the others
   listed in the guide's "Sparse input" fit and predict one; the `Lars` family, `BayesianRidge`, `ARDRegression`,
   `TheilSenRegressor` and `OrthogonalMatchingPursuit` predict one. The functions `lasso_path`, `enet_path`,
-  `ridge_regression` and `svm.l1_min_c` take one too. X is made dense once.
+  `ridge_regression` and `svm.l1_min_c` take one too. X is made dense once, but for the three below.
+- **`LogisticRegression`, `LinearSVC` and `LinearSVR` read a sparse X as it is**: the fit and the predictions read the stored
+  entries alone, and no dense copy is made. The bits change for a sparse X of more than 256 rows; below that they equal the
+  dense fit's. A search over them, and `cross_val_score`, `cross_validate`, `cross_val_predict`, `validation_curve`,
+  `learning_curve` and `permutation_test_score`, take a sparse X, its folds' rows drawn sparse, and a `Pipeline` hands them
+  a sparse block from `OneHotEncoder(sparse_output=True)`, `SplineTransformer(sparse_output=True)`,
+  `MissingIndicator(sparse=True)`, `TfidfTransformer` or a text vectorizer.
+- **A `Pipeline` that starts with `CountVectorizer`, `TfidfVectorizer` or `HashingVectorizer` is fitted on a list of texts**,
+  as in scikit-learn, and predicts and scores one; so does a search over it and a `FeatureUnion` of vectorizers. The texts
+  are read where they are: no fold copies one. `TfidfTransformer` is a step of a `Pipeline` too.
+- **`transform` of a `Pipeline` that ends in an encoder with a sparse answer or in a text vectorizer** holds the stored
+  entries alone; it made every row dense and searched it.
 
 ### scikit-learn's helper functions
 

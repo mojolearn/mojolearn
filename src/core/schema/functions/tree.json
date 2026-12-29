@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.msel.cv.v1", "host": "model_selection/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 27, "floats": 2},
+      "entry": {"table": "mojolearn.msel.cv.v1", "host": "model_selection/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 28, "floats": 2},
       "takes_estimator": true, "entry_result": true, "dims": {}, "arrays": []
     },
     "params": {

@@ -58,9 +58,11 @@ from core.member_abi import (
     MEMBER_I32, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
 )
 # lane w776: a source's position saved and restored; every other holder of device words refused in words
-from core.member_walk import walk_take_i64
+from core.member_walk import walk_take_f64, walk_take_i64, walk_view_f64
+from core.process_lock import process_lock_at, process_lock_depth  # lane w1098a: how deeply programs' loads nest
 from core.saved_parts import (
-    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_damaged,
+    MEMBER_BLOCK_SAVED, MEMBER_NEW_BLANK, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_part_refused,
+    saved_row_i64, saved_row_u8, saved_take_u8, saved_damaged,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.refusal_fields import refusal_field
@@ -122,7 +124,10 @@ from autograd.control_checkpoint import control_load
 from autograd.session_weights_load import session_weights_checkpoint, session_weights_named_arrays
 from autograd.import_reader import onnx_close
 from autograd.session_graph import graph_data_range
-from autograd.model_checkpoint import ops_save_state, ops_load_state, ops_load_program
+from autograd.model_checkpoint import (
+    ops_save_state, ops_load_state, ops_load_program, ops_load_program_bytes, ops_program_bytes,
+)
+from autograd.program_states import program_carried
 from autograd.gradient_diagnostics import gradient_report, ValueSummary
 from autograd.profile import ag_profile_report, ag_profile_reset
 from autograd.session_input_run import session_input_tensor
@@ -173,7 +178,7 @@ from autograd.session_parts import (
     SESSION_Q_PROGRAM_FIT, SESSION_Q_PROGRAM_FIT_IF, SESSION_OWNED_EXPORT, SESSION_OWNED_CLOSE, session_part_call,
     session_call_query, session_call_arrays, session_call_sink, session_call_answer, _open_session, _session_ptr,
     _program_of_handle, _source_of_handle, _need_sealed, _source_drop, _source_open, _program_inputs, _shape_field,
-    _json_text, _execution_profile_json,
+    _json_text, _execution_profile_json, _owner_slot,
 )
 # lane nn2b2: the parameter-group operations (param_group_optimizer, optimizer_state_dict, load_optimizer_state_dict)
 from autograd.nn_pg import pg_admit_key
@@ -1863,7 +1868,8 @@ def _program_copy[E: Exec & Movable & Deinitable](program: _SlotPtr, which: Stri
     if owner[].addr == 0:
         raise Error("ValueError: custom_op: the session that captured the " + which + " program is closed")
     var o = Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
-    return o[].program(program[].pid)
+    # lane w1098: the custom operation may outlive that session, so the states it rebuilt from a file go along by value
+    return program_carried(o[].program(program[].pid), String("custom_op"))
 
 
 def _block_make[E: Exec & Movable & Deinitable, KIND: Int](
@@ -2246,13 +2252,163 @@ def _graph_method(slot: _SlotPtr, query: Int, a: SessionArgs, mut sink: SessionS
 #   a BatchSource   one part, int64 [the shards' fingerprint, epoch, records consumed]: the position its next fit starts at
 #   a Session       its settings while nothing was made in it. One that holds tensors, programs or optimizers is refused in
 #                   words: they are words of its device, with their own files (Program.save, save_state)
-#   a Program, an ImportedProgram, a DistributedProgram, a PartitionedProgram, a GraphIR   refused in words: each lives in
-#                   the session or reader that made it and has a file of its own. Their blob was written, and refused only
-#                   at the load ("is not made by its constructor")
+#   a Program, an ImportedProgram   (lane w1098a) by value, four parts: the bytes Program.save writes (its parameters as they
+#                   are now, the estimators and programs its nodes call), int64 [a fit ran, its epochs, n, the n marks of the
+#                   outputs declared int32, the declared ranks], the fit's loss curve, the declared names and types (UTF-8
+#                   JSON; empty for a Program). The load gives it a session of its own, closed with it, as import_model does
+#   a DistributedProgram, a PartitionedProgram, a GraphIR   refused in words: each lives in the workers or the reader that
+#                   made it and has a file of its own
+
+comptime _PROGRAM_PARTS = 4
+#: how many loads may stand inside one another (a Program whose nodes call a Program ..), counted by the levels of the process
+#: lock, which every load takes once more (core/process_lock.mojo): a file nested deeper is refused before the stack grows with it
+comptime _PROGRAM_NEST_MAX = 32
 
 
-def _export_saved[E: Exec & Movable & Deinitable](slot: _SlotPtr, call: _CallPtr) raises:
+def _export_program[E: Exec & Movable & Deinitable, KIND: Int](slot: _SlotPtr, call: _CallPtr) raises:
+    """A Program's or an ImportedProgram's saved parts (the table above). Part 0 downloads its parameters, once a save."""
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        slot[].graph_texts.clear()
+        slot[].export_words.clear()
+        return
+    var owner = _owner_slot(slot)  # (a freed one, or one whose session is closed, is refused in words)
+    if slot[].array_at.present:
+        raise Error("TypeError: cannot save the state of a " + _class_name(slot[].kind) + " loaded inside an epoch of a fit, "
+            + "whose place in that epoch only a training checkpoint holds: write it with save_training(path)")
+    if (call[].flags & MEMBER_SAVED_ASK) != 0:
+        call[].out_cols = 1
+        return
+    call[].out_cols = _PROGRAM_PARTS
+    var part = saved_part(call[])
+    if part == 0:
+        slot[].graph_texts.clear()
+        slot[].graph_texts.append(ops_program_bytes[E, KIND](owner[].sid, slot[].pid))
+        slot[].graph_texts.append(List[UInt8](slot[].io.as_bytes()))
+        slot[].export_words.clear()
+        slot[].export_words.append(Int64(1 if slot[].fitted else 0))
+        slot[].export_words.append(Int64(slot[].n_iter))
+        slot[].export_words.append(Int64(len(slot[].ints)))
+        for k in range(len(slot[].ints)):  # small-loop(the program's outputs)
+            slot[].export_words.append(Int64(slot[].ints[k]))
+        for k in range(len(slot[].hs)):  # small-loop(the program's inputs and outputs)
+            slot[].export_words.append(Int64(slot[].hs[k]))
+        call[].dst = saved_row_u8(slot[].graph_texts[0])
+        return
+    if part >= _PROGRAM_PARTS or len(slot[].graph_texts) != 2:
+        raise saved_part_refused(_class_name(slot[].kind), part, _PROGRAM_PARTS)
+    if part == 1:
+        call[].dst = saved_row_i64(slot[].export_words)
+    elif part == 2:
+        call[].dst = walk_view_f64(slot[].loss_curve, 1, len(slot[].loss_curve))
+    else:
+        call[].dst = saved_row_u8(slot[].graph_texts[1])
+
+
+def _io_whole(io: List[UInt8], n_in: Int, n_out: Int) raises -> Bool:
+    """The declared descriptors name every input and output of the program (autograd/session_program_member.mojo `_io_names`
+    reads them unasked). One parse of a few hundred bytes, once per load of an ImportedProgram."""
+    var doc = JsonDoc()
+    var root = json_parse(doc, io)
+    if json_kind(doc, root) != JSON_OBJECT:
+        return False
+    for side in range(2):  # small-loop(the inputs, the outputs)
+        var items = json_member(doc, root, "inputs" if side == 0 else "outputs")
+        if items < 0 or json_kind(doc, items) != JSON_ARRAY or json_count(doc, items) != (n_in if side == 0 else n_out):
+            return False
+        for k in range(json_count(doc, items)):  # small-loop(the model's declared inputs or outputs)
+            var item = json_item(doc, items, k)
+            if json_kind(doc, item) != JSON_ARRAY or json_count(doc, item) < 1 or (
+                    json_kind(doc, json_item(doc, item, 0)) != JSON_STRING):
+                return False
+    return True
+
+
+def _import_program[E: Exec & Movable & Deinitable, KIND: Int](slot: _SlotPtr, call: _CallPtr) raises:
+    """The parts of `_export_program` into the empty state the load made (MEMBER_NEW_BLANK). The last one checks the whole
+    and makes the program, in an inference session of its own; a refusal leaves no session."""
+    var name = _class_name(slot[].kind)
+    var part = saved_part(call[])
+    var last = (call[].flags & MEMBER_IMPORT_DONE) != 0
+    if slot[].pid != 0 or part < 0 or part >= _PROGRAM_PARTS or last != (part == _PROGRAM_PARTS - 1):
+        raise saved_damaged(name, "its parts are not the four of a saved program")
+    if part == 0:
+        slot[].graph_texts.clear()
+        slot[].graph_texts.append(saved_take_u8(call[].x, name, "program"))
+        return
+    if part == 1:
+        slot[].export_words = walk_take_i64(call[].x, name, "words")
+        return
+    if part == 2:
+        slot[].loss_curve = walk_take_f64(call[].x, name, "loss curve")
+        return
+    if len(slot[].graph_texts) != 1:
+        raise saved_damaged(name, "it has no program")
+    var io = saved_take_u8(call[].x, name, "names")
+    var words = List[Int64]()
+    swap(words, slot[].export_words)
+    var n = len(words) - 3
+    if n < 0 or words[0] < 0 or words[0] > 1 or words[1] < 0 or words[2] < 0 or words[2] > Int64(n):
+        raise saved_damaged(name, "its words do not say what they hold")
+    var marks = Int(words[2])
+    if process_lock_depth(process_lock_at()) > _PROGRAM_NEST_MAX:
+        raise Error("ValueError: mojolearn: programs that call programs nest too deeply in the saved " + name + " (at most "
+            + String(_PROGRAM_NEST_MAX) + " inside one another)")
+    var bytes = List[UInt8]()
+    swap(bytes, slot[].graph_texts[0])
+    slot[].graph_texts.clear()
+    var made = SessionSlot()
+    made.kind = SESSION_KIND_SESSION
+    made.sid = _open_session(False)
+    var sid = made.sid
+    var owner = 0
+    try:
+        var s = ops_session[E, KIND](sid)
+        made.addr = Int(s)
+        owner = _STORE.mint(made^)
+        var pid = ops_load_program_bytes[E, KIND](sid, bytes^, "the saved " + name)
+        ref p = s[].programs[s[]._program_index(pid)]
+        var n_out = len(p.out_shapes)
+        var ranks = n - marks
+        var whole = (marks == 0 or marks == n_out) and (ranks == 0 or ranks == p.n_in + n_out)
+        for k in range(n if whole else 0):  # small-loop(the program's inputs and outputs)
+            whole = whole and words[3 + k] >= 0 and words[3 + k] <= (Int64(1) if k < marks else Int64(8))
+        if slot[].kind == SESSION_KIND_IMPORTED:
+            whole = whole and _io_whole(io, p.n_in, n_out)
+        else:
+            whole = whole and n == 0 and len(io) == 0
+        if not whole:
+            raise saved_damaged(name, "its declared inputs and outputs are not the program's")
+        slot[].io = String(from_utf8=Span(io))
+        slot[].ints.clear()
+        slot[].hs.clear()
+        for k in range(n):  # small-loop(the program's inputs and outputs)
+            if k < marks:
+                slot[].ints.append(Int(words[3 + k]))
+            else:
+                slot[].hs.append(Int(words[3 + k]))
+        slot[].fitted = words[0] != 0
+        slot[].n_iter = Int(words[1])
+        slot[].owner = owner
+        slot[].owns_owner = True
+        slot[].pid = pid
+    except error:
+        try:
+            ops_session_close[E, KIND](sid)
+        except:
+            pass
+        if owner != 0:
+            try:
+                _ = _STORE.release(owner)
+            except:
+                pass
+        raise error^
+
+
+def _export_saved[E: Exec & Movable & Deinitable, KIND: Int](slot: _SlotPtr, call: _CallPtr) raises:
     var kind = slot[].kind
+    if kind == SESSION_KIND_PROGRAM or kind == SESSION_KIND_IMPORTED:
+        _export_program[E, KIND](slot, call)
+        return
     if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
         return
     if kind == SESSION_KIND_BATCH_SOURCE:
@@ -2265,9 +2421,8 @@ def _export_saved[E: Exec & Movable & Deinitable](slot: _SlotPtr, call: _CallPtr
     if kind != SESSION_KIND_SESSION:
         raise Error("TypeError: cannot save the state of a " + _class_name(kind) + ": "
             + ("keep the ONNX file it was read from and read it again" if kind == SESSION_KIND_GRAPH else (
-               "write it with save(path) and load it into a session with "
-               + ("Session.load_distributed or Session.load_partitioned" if kind == OWNED_KIND_DISTRIBUTED
-                  or kind == OWNED_KIND_PARTITIONED else "Session.load_program"))))
+               "write it with save(path) and load it into a session with Session.load_distributed or "
+               + "Session.load_partitioned")))
     var used = slot[].addr == 0
     if not used:
         ref o = _session_ptr[E](slot)[]
@@ -2316,6 +2471,11 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         if kind == SESSION_KIND_BATCH_SOURCE:
             call[].state = _STORE.mint(_source_new(call[].params, call[].param_count))
             return 0
+        if (call[].flags & MEMBER_NEW_BLANK) != 0 and (kind == SESSION_KIND_PROGRAM or kind == SESSION_KIND_IMPORTED):
+            var blank = SessionSlot()  # lane w1098a: an empty one its saved parts fill (`_import_program`)
+            blank.kind = kind
+            call[].state = _STORE.mint(blank^)
+            return 0
         if kind == OWNED_KIND_DISTRIBUTED or kind == OWNED_KIND_PARTITIONED:
             raise Error("TypeError: " + _class_name(kind) + " is not made by its constructor: Program."
                 + ("distribute or Session.load_distributed" if kind == OWNED_KIND_DISTRIBUTED else
@@ -2333,10 +2493,12 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
                 ops_session_close[E, KIND](sid)
             except:
                 pass  # a session the caller closed already: nothing to release
-        elif (slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED) and slot[].pid != 0:
+        elif (slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED) and (
+                slot[].pid != 0 or slot[].owns_owner):
+            # (lane w1098a: one its caller freed by `free` closes its own session here too: it stayed open for good)
             try:
                 var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
-                if owner[].addr != 0:
+                if owner[].addr != 0 and slot[].pid != 0:
                     var o = Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
                     o[].program_free(slot[].pid)
                 if slot[].owns_owner:
@@ -2379,12 +2541,15 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_EXPORT:
         if call[].block >= MEMBER_BLOCK_SAVED:
-            _export_saved[E](slot, call)
+            _export_saved[E, KIND](slot, call)
         else:
             _session_export[E](slot, call)
         return 0
     if parts:
-        _import_saved(slot, call)
+        if slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED:
+            _import_program[E, KIND](slot, call)
+        else:
+            _import_saved(slot, call)
         return 0
     var query = session_call_query(call)
     var kind = slot[].kind

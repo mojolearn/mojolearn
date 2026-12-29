@@ -24777,8 +24777,8 @@ def mutual_info_score(labels_true, labels_pred, *, contingency=None, device=_FD_
     labels_pred : array (labels), optional
         The predicted cluster of each sample; None with contingency.
     contingency : array (F32/F64/I32/I64), optional
-        The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts, whole numbers
-        of any dtype. None makes it from the labels.
+        The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a
+        fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -24858,7 +24858,7 @@ def silhouette_samples(X, labels, *, metric=_FD_F_metrics_silhouette_samples[0],
     """
     return _function_call(_F_metrics_silhouette_samples, (('X', X), ('labels', labels), ('w', w), ('V', V), ('VI', VI)), (('metric', metric, _FD_F_metrics_silhouette_samples[0]), ('p', p, _FD_F_metrics_silhouette_samples[1]), ('chunksize', chunksize, _FD_F_metrics_silhouette_samples[2]), ('device', device, _FD_F_metrics_silhouette_samples[3])))
 
-_F_metrics_silhouette_score = _Function('metrics.silhouette_score', {})
+_F_metrics_silhouette_score = _Function('metrics.silhouette_score', {}, forms={'warning': {'python_hidden': True}})
 _FD_F_metrics_silhouette_score = ('euclidean', None, None, None, None, None)
 
 
@@ -24905,9 +24905,11 @@ def silhouette_score(X, labels, *, metric=_FD_F_metrics_silhouette_score[0], sam
 
     Returns
     -------
-    its output
+    a tuple of its outputs (score, warning); an output given only for some arguments is left out otherwise
     score : F64
         The mean silhouette coefficient.
+    warning : I64
+        1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
     """
     return _function_call(_F_metrics_silhouette_score, (('X', X), ('labels', labels), ('w', w), ('V', V), ('VI', VI)), (('metric', metric, _FD_F_metrics_silhouette_score[0]), ('sample_size', sample_size, _FD_F_metrics_silhouette_score[1]), ('random_state', random_state, _FD_F_metrics_silhouette_score[2]), ('p', p, _FD_F_metrics_silhouette_score[3]), ('chunksize', chunksize, _FD_F_metrics_silhouette_score[4]), ('device', device, _FD_F_metrics_silhouette_score[5])))
 
@@ -25576,7 +25578,7 @@ def adjusted_mutual_info_score(labels_true, labels_pred, *, average_method=_FD_F
     """
     return _function_call(_F_metrics_adjusted_mutual_info_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('average_method', average_method, _FD_F_metrics_adjusted_mutual_info_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_adjusted_mutual_info_score[1]), ('device', device, _FD_F_metrics_adjusted_mutual_info_score[2])))
 
-_F_metrics_calinski_harabasz_score = _Function('metrics.calinski_harabasz_score', {})
+_F_metrics_calinski_harabasz_score = _Function('metrics.calinski_harabasz_score', {}, forms={'warning': {'python_hidden': True}})
 _FD_F_metrics_calinski_harabasz_score = (None, None)
 
 
@@ -25596,9 +25598,11 @@ def calinski_harabasz_score(X, labels, *, numeric_mode=_FD_F_metrics_calinski_ha
 
     Returns
     -------
-    its output
+    a tuple of its outputs (score, warning); an output given only for some arguments is left out otherwise
     score : F64
         The Calinski-Harabasz index.
+    warning : I64
+        1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
     """
     return _function_call(_F_metrics_calinski_harabasz_score, (('X', X), ('labels', labels)), (('numeric_mode', numeric_mode, _FD_F_metrics_calinski_harabasz_score[0]), ('device', device, _FD_F_metrics_calinski_harabasz_score[1])))
 
@@ -25638,7 +25642,7 @@ def contingency_matrix(labels_true, labels_pred, *, eps=_FD_F_metrics_contingenc
     """
     return _function_call(_F_metrics_contingency_matrix, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('eps', eps, _FD_F_metrics_contingency_matrix[0]), ('sparse', sparse, _FD_F_metrics_contingency_matrix[1]), ('dtype', dtype, _FD_F_metrics_contingency_matrix[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_contingency_matrix[3]), ('device', device, _FD_F_metrics_contingency_matrix[4])))
 
-_F_metrics_davies_bouldin_score = _Function('metrics.davies_bouldin_score', {})
+_F_metrics_davies_bouldin_score = _Function('metrics.davies_bouldin_score', {}, forms={'warning': {'python_hidden': True}})
 _FD_F_metrics_davies_bouldin_score = (None, None)
 
 
@@ -25658,9 +25662,11 @@ def davies_bouldin_score(X, labels, *, numeric_mode=_FD_F_metrics_davies_bouldin
 
     Returns
     -------
-    its output
+    a tuple of its outputs (score, warning); an output given only for some arguments is left out otherwise
     score : F64
         The Davies-Bouldin index.
+    warning : I64
+        1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
     """
     return _function_call(_F_metrics_davies_bouldin_score, (('X', X), ('labels', labels)), (('numeric_mode', numeric_mode, _FD_F_metrics_davies_bouldin_score[0]), ('device', device, _FD_F_metrics_davies_bouldin_score[1])))
 
@@ -26923,7 +26929,8 @@ def cross_val_score(estimator, X, y, *, groups=None, scoring=_FD_F_model_selecti
     Parameters
     ----------
     X : array (F32)
-        Dense 2-D training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels)
         Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a
         classifier's labels: float32, float64, int32 or int64).
@@ -26978,7 +26985,8 @@ def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_sel
     Parameters
     ----------
     X : array (F32)
-        Training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels), optional
         Targets, one column or one per output (an estimator that takes a multi-output y); not given for an
         unsupervised estimator.
@@ -27045,7 +27053,8 @@ def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selec
     Parameters
     ----------
     X : array (F32)
-        Training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels), optional
         Targets, one column or one per output (an estimator that takes a multi-output y; predict only for several
         outputs).
@@ -27091,7 +27100,8 @@ def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, c
     Parameters
     ----------
     X : array (F32)
-        Training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels)
         Targets.
     groups : array (F32/F64/I32/I64), optional
@@ -27144,7 +27154,8 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
     Parameters
     ----------
     X : array (F32)
-        Training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels)
         Targets.
     groups : array (F32/F64/I32/I64), optional
@@ -27212,7 +27223,8 @@ def permutation_test_score(estimator, X, y, *, groups=None, cv=_FD_F_model_selec
     Parameters
     ----------
     X : array (F32)
-        Training data.
+        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
     y : array (labels)
         Targets.
     groups : array (F32/F64/I32/I64), optional
@@ -32373,10 +32385,10 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
         scipy's option simplex_dual_edge_weight_strategy of 'highs-ds' and 'highs', a word where the options hold
         numbers: the constraint that leaves the basis at a pivot of the dual simplex method is the one of the
         largest infeasibility squared over a weight. 'steepest' takes the exact steepest-edge weights, 'devex'
-        Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None and 'steepest-devex' run
-        the exact weights to the end: scipy's rule changes to devex when they become too costly or inexact, and here
-        they are neither. The rule decides the path and the number of pivots, not the optimum. Refused with a method
-        that is not the dual simplex method.
+        Harris's reference weights, 'dantzig' no weights (the largest infeasibility). None is 'steepest' (scipy's
+        None is 'steepest-devex', which changes from the one to the other at a point its documentation does not
+        state; that word is refused). The rule decides the path and the number of pivots, not the optimum. Refused
+        with a method that is not the dual simplex method.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -65314,7 +65326,8 @@ def multipletests(pvals, alpha=_FD_F_stats_multipletests[0], method=_FD_F_stats_
         Family-wise error rate (or false discovery rate for the 'fdr' methods).
     method : str, default='hs'
         The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm,
-        simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs.
+        simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs, lfdr (the local false discovery rate,
+        1 over Grenander's estimate of the p-values' density; every p-value above 0).
     maxiter : int or float or bool or None, default=1
         Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage.
     is_sorted : bool or int, default=False
@@ -77578,7 +77591,7 @@ def covariance_from_diagonal(diagonal, *, device=_FD_F_stats_covariance_from_dia
     Parameters
     ----------
     diagonal : array (F64)
-        The variances, (n,); at most 4096 of them.
+        The variances, (n,).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -107746,9 +107759,9 @@ def stats_invwishart__pdf(x, df, scale, *, device=_FD_F_stats_invwishart_pdf[0])
     x : array (F64)
         The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule
         for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times
-        the identity. At most 256 dimensions.
+        the identity.
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -107779,9 +107792,9 @@ def stats_invwishart__logpdf(x, df, scale, *, device=_FD_F_stats_invwishart_logp
     x : array (F64)
         The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule
         for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times
-        the identity. At most 256 dimensions.
+        the identity.
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -107809,7 +107822,7 @@ def stats_invwishart__mode(df, scale, *, device=_FD_F_stats_invwishart_mode[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -107839,7 +107852,7 @@ def stats_invwishart__rvs(df, scale, size=_FD_F_stats_invwishart_rvs[0], random_
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     size : int or tuple or None, default=[1]
@@ -107875,7 +107888,7 @@ def stats_invwishart__entropy(df, scale, *, device=_FD_F_stats_invwishart_entrop
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -107903,7 +107916,7 @@ def stats_invwishart__mean(df, scale, *, device=_FD_F_stats_invwishart_mean[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -107931,7 +107944,7 @@ def stats_invwishart__var(df, scale, *, device=_FD_F_stats_invwishart_var[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -124386,9 +124399,9 @@ def stats_matrix_normal__pdf(X, mean=None, rowcov=1, colcov=1, *, device=_FD_F_s
         The mean, a matrix; None is 0.
     rowcov : array (F64), optional
         The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the
-        identity; at most 1024 rows.
+        identity.
     colcov : array (F64), optional
-        The covariance among the columns, given as rowcov; at most 1024 columns.
+        The covariance among the columns, given as rowcov.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -124420,9 +124433,9 @@ def stats_matrix_normal__logpdf(X, mean=None, rowcov=1, colcov=1, *, device=_FD_
         The mean, a matrix; None is 0.
     rowcov : array (F64), optional
         The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the
-        identity; at most 1024 rows.
+        identity.
     colcov : array (F64), optional
-        The covariance among the columns, given as rowcov; at most 1024 columns.
+        The covariance among the columns, given as rowcov.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -124454,9 +124467,9 @@ def stats_matrix_normal__rvs(mean=None, rowcov=1, colcov=1, size=_FD_F_stats_mat
         The mean, a matrix; None is 0.
     rowcov : array (F64), optional
         The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the
-        identity; at most 1024 rows.
+        identity.
     colcov : array (F64), optional
-        The covariance among the columns, given as rowcov; at most 1024 columns.
+        The covariance among the columns, given as rowcov.
     size : int or tuple or None, default=[1]
         The number of draws, or their shape; one draw has no axis of its own.
     random_state : int or None or estimator, default=None
@@ -124488,9 +124501,9 @@ def stats_matrix_normal__entropy(rowcov=1, colcov=1, *, device=_FD_F_stats_matri
     ----------
     rowcov : array (F64), optional
         The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the
-        identity; at most 1024 rows.
+        identity.
     colcov : array (F64), optional
-        The covariance among the columns, given as rowcov; at most 1024 columns.
+        The covariance among the columns, given as rowcov.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -124520,10 +124533,9 @@ def stats_matrix_t__pdf(X, mean=None, row_spread=1, col_spread=1, df=_FD_F_stats
     mean : array (F64), optional
         The mean, a matrix; None is 0.
     row_spread : array (F64), optional
-        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at
-        most 1024 rows.
+        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
     col_spread : array (F64), optional
-        The spread among the columns, given as row_spread; at most 1024 columns.
+        The spread among the columns, given as row_spread.
     df : int or float or None, default=1
         The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution.
     device : str or None, default=None
@@ -124555,10 +124567,9 @@ def stats_matrix_t__logpdf(X, mean=None, row_spread=1, col_spread=1, df=_FD_F_st
     mean : array (F64), optional
         The mean, a matrix; None is 0.
     row_spread : array (F64), optional
-        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at
-        most 1024 rows.
+        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
     col_spread : array (F64), optional
-        The spread among the columns, given as row_spread; at most 1024 columns.
+        The spread among the columns, given as row_spread.
     df : int or float or None, default=1
         The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution.
     device : str or None, default=None
@@ -124591,10 +124602,9 @@ def stats_matrix_t__rvs(mean=None, row_spread=1, col_spread=1, df=_FD_F_stats_ma
     mean : array (F64), optional
         The mean, a matrix; None is 0.
     row_spread : array (F64), optional
-        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at
-        most 1024 rows.
+        The spread among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
     col_spread : array (F64), optional
-        The spread among the columns, given as row_spread; at most 1024 columns.
+        The spread among the columns, given as row_spread.
     df : int or float or None, default=1
         The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution.
     size : int or tuple or None, default=[1]
@@ -127330,10 +127340,9 @@ def stats_multivariate_normal__pdf(x, mean=None, cov=1, allow_singular=_FD_F_sta
         The mean, a vector or (in one dimension) a number; None is 0.
     cov : array (F64), optional
         The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the
-        identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+        identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
     allow_singular : bool, default=False
-        Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off
-        it.
+        Take a singular covariance: the density is that on the subspace it spans, 0 off it.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -127365,10 +127374,9 @@ def stats_multivariate_normal__logpdf(x, mean=None, cov=1, allow_singular=_FD_F_
         The mean, a vector or (in one dimension) a number; None is 0.
     cov : array (F64), optional
         The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the
-        identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+        identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
     allow_singular : bool, default=False
-        Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off
-        it.
+        Take a singular covariance: the density is that on the subspace it spans, 0 off it.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -127403,7 +127411,7 @@ def stats_multivariate_normal__cdf(x, mean=None, cov=1, allow_singular=_FD_F_sta
         The mean, a vector or (in one dimension) a number; None is 0.
     cov : array (F64), optional
         The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the
-        identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+        identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
     lower_limit : array (F64), optional
         The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand
         the wrong way round changes the answer's sign.
@@ -127451,7 +127459,7 @@ def stats_multivariate_normal__rvs(mean=None, cov=1, size=_FD_F_stats_multivaria
         The mean, a vector or (in one dimension) a number; None is 0.
     cov : array (F64), optional
         The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the
-        identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+        identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
     size : int or tuple or None, default=[1]
         The number of draws, or their shape; axes of one are dropped.
     random_state : int or None or estimator, default=None
@@ -127486,7 +127494,7 @@ def stats_multivariate_normal__entropy(mean=None, cov=1, *, device=_FD_F_stats_m
         The mean, a vector or (in one dimension) a number; None is 0.
     cov : array (F64), optional
         The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the
-        identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+        identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -127516,13 +127524,11 @@ def stats_multivariate_t__pdf(x, loc=None, shape=1, df=_FD_F_stats_multivariate_
     loc : array (F64), optional
         The location, a vector or (in one dimension) a number; None is 0.
     shape : array (F64), optional
-        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity;
-        at most 4096 dimensions.
+        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
     df : int or float, default=1
         The degrees of freedom, positive; infinity is the normal distribution.
     allow_singular : bool, default=False
-        Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0
-        off it.
+        Take a singular shape matrix: the density is that on the subspace it spans, 0 off it.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -127553,8 +127559,7 @@ def stats_multivariate_t__logpdf(x, loc=None, shape=1, df=_FD_F_stats_multivaria
     loc : array (F64), optional
         The location, a vector or (in one dimension) a number; None is 0.
     shape : array (F64), optional
-        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity;
-        at most 4096 dimensions.
+        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
     df : int or float, default=1
         The degrees of freedom, positive; infinity is the normal distribution.
     device : str or None, default=None
@@ -127589,16 +127594,14 @@ def stats_multivariate_t__cdf(x, loc=None, shape=1, df=_FD_F_stats_multivariate_
     loc : array (F64), optional
         The location, a vector or (in one dimension) a number; None is 0.
     shape : array (F64), optional
-        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity;
-        at most 4096 dimensions.
+        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
     lower_limit : array (F64), optional
         The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand
         the wrong way round changes the answer's sign.
     df : int or float, default=1
         The degrees of freedom, positive; infinity is the normal distribution.
     allow_singular : bool, default=False
-        Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0
-        off it.
+        Take a singular shape matrix: the density is that on the subspace it spans, 0 off it.
     maxpts : int or None, default=None
         The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536
         (SciPy's is 1,000 times the number of dimensions).
@@ -127634,8 +127637,7 @@ def stats_multivariate_t__rvs(loc=None, shape=1, df=_FD_F_stats_multivariate_t_r
     loc : array (F64), optional
         The location, a vector or (in one dimension) a number; None is 0.
     shape : array (F64), optional
-        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity;
-        at most 4096 dimensions.
+        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
     df : int or float, default=1
         The degrees of freedom, positive; infinity is the normal distribution.
     size : int or tuple or None, default=[1]
@@ -127670,8 +127672,7 @@ def stats_multivariate_t__entropy(loc=None, shape=1, df=_FD_F_stats_multivariate
     loc : array (F64), optional
         The location, a vector or (in one dimension) a number; None is 0.
     shape : array (F64), optional
-        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity;
-        at most 4096 dimensions.
+        The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity.
     df : int or float, default=1
         The degrees of freedom, positive; infinity is the normal distribution.
     device : str or None, default=None
@@ -135849,7 +135850,7 @@ def stats_ortho_group__rvs(dim, size=_FD_F_stats_ortho_group_rvs[0], random_stat
     Parameters
     ----------
     dim : int
-        The dimension of the space, at most 1024.
+        The dimension of the space.
     size : int or tuple or None, default=[1]
         The number of matrices, or their shape; one matrix has no axis of its own.
     random_state : int or None or estimator, default=None
@@ -144572,7 +144573,7 @@ def stats_rel_breitwigner__nnlf(theta, x, *, device=_FD_F_stats_rel_breitwigner_
 
 stats_rel_breitwigner__nnlf.__name__ = stats_rel_breitwigner__nnlf.__qualname__ = 'nnlf'
 
-_F_stats_bootstrap = _Function('stats.bootstrap', {}, result_object=True, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()), forms={'confidence_interval': {'python_namedtuple': {'name': 'ConfidenceInterval', 'fields': ['low', 'high']}}, 'warning': {'python_hidden': True}}, fn_forms={'from_result': {'bootstrap_result': 'bootstrap_distribution'}})
+_F_stats_bootstrap = _Function('stats.bootstrap', {}, result_object=True, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()), forms={'confidence_interval': {'python_namedtuple': {'name': 'ConfidenceInterval', 'fields': ['low', 'high']}}}, fn_forms={'from_result': {'bootstrap_result': 'bootstrap_distribution'}})
 _FD_F_stats_bootstrap = (9999, None, None, False, 0, 0.95, 'two-sided', 'BCa', None, None, 0.5, 0, None, None, None)
 
 
@@ -144584,19 +144585,19 @@ def bootstrap(data, statistic, *, n_resamples=_FD_F_stats_bootstrap[0], batch=_F
     this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives
     their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a
     fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this
-    library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D
-    (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the
-    two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN
-    endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a
-    constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example:
-    `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+    library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; a NaN or an
+    infinity in `data` is refused (SciPy propagates it); where SciPy returns NaN endpoints with a
+    DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under
+    'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean',
+    rng=0).confidence_interval`.
 
     Parameters
     ----------
     data : list of arrays (F32)
-        A sequence of samples, each a 1-D array of at least two observations: one sample for 'mean', 'std',
-        'quantile' and 'trimmed_mean'; two for 'pearson' (paired=True, the same length) and 'diff_means' (paired or
-        not). Non-finite values are refused.
+        A sequence of samples, each an array of at least two observations along `axis`, broadcast against one
+        another along the other axes: one sample for 'mean', 'std', 'quantile' and 'trimmed_mean'; two for 'pearson'
+        (of the same length; with paired=False its method is 'percentile' or 'basic') and 'diff_means'. Non-finite
+        values are refused.
     bootstrap_result : array (F32), optional
         A previous call's result on the same data and statistic, as SciPy takes it (its `bootstrap_distribution` is
         read), or that `bootstrap_distribution` array itself: its values come first in the new bootstrap
@@ -144624,8 +144625,9 @@ def bootstrap(data, statistic, *, n_resamples=_FD_F_stats_bootstrap[0], batch=_F
         of the observations and uses the same indices for both samples (they must have the same length); False
         resamples each sample independently. One sample ignores it.
     axis : int, default=0
-        The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a
-        sample of more dimensions is refused).
+        The axis of the samples along which the statistic is computed, a negative one counted from the last. The
+        other axes, broadcast, are the shape of the answers: each of their places is one bootstrap, all of the same
+        resampled positions.
     confidence_level : float or int, default=0.95
         The confidence level of the confidence interval, in (0, 1).
     alternative : str or int, default='two-sided'
@@ -144661,25 +144663,23 @@ def bootstrap(data, statistic, *, n_resamples=_FD_F_stats_bootstrap[0], batch=_F
 
     Returns
     -------
-    one result object with the attributes confidence_interval, bootstrap_distribution, standard_error, point_estimate, sorted_distribution, order_low, order_high, warning
+    one result object with the attributes confidence_interval, bootstrap_distribution, standard_error, point_estimate, sorted_distribution, order_low, order_high
     confidence_interval : F64
-        The bootstrap confidence interval (low, high), SciPy's ConfidenceInterval; alternative='less' answers low =
-        -inf and 'greater' high = +inf.
+        The bootstrap confidence interval (low, high), SciPy's ConfidenceInterval, the two ends along a last axis;
+        alternative='less' answers low = -inf and 'greater' high = +inf.
     bootstrap_distribution : F32
         The bootstrap distribution: the value of the statistic for each resample (bootstrap_result's values first),
-        in resample order.
+        in resample order, along the last axis.
     standard_error : F64
         The bootstrap standard error: the sample standard deviation (ddof=1) of the bootstrap distribution.
     point_estimate : F64
         This library's field: the statistic on the original samples.
     sorted_distribution : F32
-        This library's field: the bootstrap distribution sorted ascending.
+        This library's field: the bootstrap distribution sorted ascending along the last axis.
     order_low : I64
         This library's field: the position in sorted_distribution at or below the low end.
     order_high : I64
         This library's field: the position in sorted_distribution at or below the high end.
-    warning : I64
-        1: an end of the interval is NaN (SciPy's DegenerateDataWarning); else 0.
     """
     return _function_call(_F_stats_bootstrap, (('data', data), ('bootstrap_result', bootstrap_result)), (('statistic', statistic, _REQUIRED), ('n_resamples', n_resamples, _FD_F_stats_bootstrap[0]), ('batch', batch, _FD_F_stats_bootstrap[1]), ('vectorized', vectorized, _FD_F_stats_bootstrap[2]), ('paired', paired, _FD_F_stats_bootstrap[3]), ('axis', axis, _FD_F_stats_bootstrap[4]), ('confidence_level', confidence_level, _FD_F_stats_bootstrap[5]), ('alternative', alternative, _FD_F_stats_bootstrap[6]), ('method', method, _FD_F_stats_bootstrap[7]), ('rng', rng, _FD_F_stats_bootstrap[8]), ('random_state', random_state, _FD_F_stats_bootstrap[9]), ('q_or_prop', q_or_prop, _FD_F_stats_bootstrap[10]), ('r_first', r_first, _FD_F_stats_bootstrap[11]), ('numeric_mode', numeric_mode, _FD_F_stats_bootstrap[12]), ('device', device, _FD_F_stats_bootstrap[13]), ('devices', devices, _FD_F_stats_bootstrap[14])))
 
@@ -144699,25 +144699,26 @@ def permutation_test(data, statistic, *, permutation_type=_FD_F_stats_permutatio
     SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and
     'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the
     statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every
-    vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is
-    1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the
-    share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by
-    its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed
-    value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value
-    of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples'
-    each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as
-    they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile',
-    'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null
-    distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and
-    'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example:
+    vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; an infinite
+    observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null
+    at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own
+    documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a
+    null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN
+    statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of
+    them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they
+    stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean'
+    and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is
+    the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take
+    exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example:
     `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
 
     Parameters
     ----------
     data : list of arrays (F32)
-        A sequence of samples, each a 1-D array: two or more for permutation_type='independent'; one (its signs are
-        flipped), or two or more of the same length, for 'samples'; one or more, of the same length, for 'pairings'.
-        Rounded to float32, so a magnitude past 3.4e38 is an infinity. Non-finite values go through the statistic.
+        A sequence of samples, each an array of at least two observations along `axis`, broadcast against one
+        another along the other axes: two or more for permutation_type='independent'; one (its signs are flipped),
+        or two or more of the same length, for 'samples'; one or more, of the same length, for 'pairings'. Rounded
+        to float32, so a magnitude past 3.4e38 is an infinity. Non-finite values go through the statistic.
     statistic : str or int
         The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std'
         (ddof=1) of the first sample, 'quantile' (at q_or_prop, linear interpolation; 0.5 is the median) or
@@ -144746,8 +144747,9 @@ def permutation_test(data, statistic, *, permutation_type=_FD_F_stats_permutatio
         or above) or 'two-sided' (twice the smaller, at most 1); a null value within 100 float32 epsilons of the
         observed statistic counts as equal, as SciPy's tolerance.
     axis : int, default=0
-        The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a
-        sample of more dimensions is refused).
+        The axis of the samples along which the statistic is computed, a negative one counted from the last. The
+        other axes, broadcast, are the shape of the answers: each of their places is one test, all of the same
+        rearrangements.
     rng : int or None or estimator, default=None
         The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the
         rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different
@@ -144782,8 +144784,8 @@ def permutation_test(data, statistic, *, permutation_type=_FD_F_stats_permutatio
     pvalue : F64
         The p-value for the given alternative.
     null_distribution : F32
-        The values of the test statistic under the null hypothesis: every distinct rearrangement once in SciPy's
-        order (the exact test), else one per random rearrangement.
+        The values of the test statistic under the null hypothesis, along the first axis: every distinct
+        rearrangement once in SciPy's order (the exact test), else one per random rearrangement.
     count_less : I64
         This library's field: null values at or below the observed statistic (within the tolerance).
     count_greater : I64
@@ -146445,9 +146447,10 @@ def wasserstein_distance_nd(u_values, v_values, u_weights=None, v_weights=None, 
     """The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions
     (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the
     other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as
-    float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. At most
-    4,096 pairs of points and 512 points in all; vectors are wasserstein_distance's, of any length. Example:
-    wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.
+    float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. The number
+    of pairs of points times the number of points in all is at most 2^25 (some 250 points against 250); vectors are
+    wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4,
+    2, 5]]) is 3.0.
 
     Parameters
     ----------
@@ -148339,7 +148342,7 @@ def stats_special_ortho_group__rvs(dim, size=_FD_F_stats_special_ortho_group_rvs
     Parameters
     ----------
     dim : int
-        The dimension of the space, at most 1024.
+        The dimension of the space.
     size : int or tuple or None, default=[1]
         The number of matrices, or their shape; one matrix has no axis of its own.
     random_state : int or None or estimator, default=None
@@ -158352,7 +158355,7 @@ def stats_unitary_group__rvs(dim, size=_FD_F_stats_unitary_group_rvs[0], random_
     Parameters
     ----------
     dim : int
-        The dimension of the space, at most 1024.
+        The dimension of the space.
     size : int or tuple or None, default=[1]
         The number of matrices, or their shape; one matrix has no axis of its own.
     random_state : int or None or estimator, default=None
@@ -162182,9 +162185,9 @@ def stats_wishart__pdf(x, df, scale, *, device=_FD_F_stats_wishart_pdf[0]):
     x : array (F64)
         The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule
         for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times
-        the identity. At most 256 dimensions.
+        the identity.
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -162215,9 +162218,9 @@ def stats_wishart__logpdf(x, df, scale, *, device=_FD_F_stats_wishart_logpdf[0])
     x : array (F64)
         The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule
         for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times
-        the identity. At most 256 dimensions.
+        the identity.
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -162245,7 +162248,7 @@ def stats_wishart__mode(df, scale, *, device=_FD_F_stats_wishart_mode[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -162275,7 +162278,7 @@ def stats_wishart__rvs(df, scale, size=_FD_F_stats_wishart_rvs[0], random_state=
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     size : int or tuple or None, default=[1]
@@ -162308,7 +162311,7 @@ def stats_wishart__entropy(df, scale, *, device=_FD_F_stats_wishart_entropy[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -162336,7 +162339,7 @@ def stats_wishart__mean(df, scale, *, device=_FD_F_stats_wishart_mean[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None
@@ -162364,7 +162367,7 @@ def stats_wishart__var(df, scale, *, device=_FD_F_stats_wishart_var[0]):
     Parameters
     ----------
     scale : array (F64)
-        The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+        The scale: a positive definite matrix, its diagonal, or a number.
     df : int or float
         The degrees of freedom, greater than the scale's dimension less one.
     device : str or None, default=None

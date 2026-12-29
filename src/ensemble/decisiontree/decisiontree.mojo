@@ -331,8 +331,8 @@ struct DecisionTreeParams(ImplicitlyCopyable, Movable):
         # error trees are ensemble/forest_absolute_device.mojo's (and _host's).
         if self.split_criterion == MAE:
             raise Error(
-                "RuntimeError: split_criterion=MAE (absolute error) is not the binned"
-                " builder's: ensemble/forest_absolute_device.mojo grows those trees"
+                "RuntimeError: split_criterion=MAE (absolute error) is not grown by the binned"
+                " tree builder; pass another criterion"
             )
         if self.split_criterion < GINI or self.split_criterion > CRITERION_END:
             raise Error(

@@ -8,5 +8,5 @@ diff --git a/glm/linear_svm_member.mojo b/glm/linear_svm_member.mojo
 -    driver.qn().query(QN_NATIVE_BINARY if k == 2 else QN_NATIVE_MULTICLASS, QnQueryRequest(call[].x.data,
 +    driver.qn().query(QN_NATIVE_MULTICLASS, QnQueryRequest(call[].x.data,  # SABOTAGE cov-c8-svc-binary-codes: two classes read as the largest of one score
          Int(slot[].w.unsafe_ptr()), dst, 0, call[].x.rows, slot[].features, 1 if k == 2 else k,
-         _intercept(slot), False))
+         _intercept(slot), False, _sparse(call)))
 

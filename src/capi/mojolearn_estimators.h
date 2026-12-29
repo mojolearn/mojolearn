@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 920377312006296255LL
+#define MOJOLEARN_SCHEMA_HASH 49024372754739651LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -71,6 +71,7 @@
 #define MOJOLEARN_NOTICE_PROBA_SUM 58
 #define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
 #define MOJOLEARN_NOTICE_SCORE_UNWEIGHTED 54
+#define MOJOLEARN_NOTICE_SPEARMAN_SPANS_ZERO 71
 #define MOJOLEARN_NOTICE_WARM_BALANCED 33
 #define MOJOLEARN_NOTICE_WARM_NO_TREES 32
 #define MOJOLEARN_NOTICE_CATEGORY_USER 1
@@ -5337,10 +5338,10 @@
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (ids[], *, state=null) -> (logits F32)
  *   allocate_state     MOJOLEARN_OP_PREDICT query 2 admit (, *, batch_size=null, *, max_tokens=null) -> (state state)
  *   reset_state        MOJOLEARN_OP_PREDICT query 3 admit (, *, state=null) -> (none none)
- *   generate           MOJOLEARN_OP_PREDICT query 4 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, resident=false, *, output_scores=false, *, output_logits=false, *, output_attentions=false, *, return_dict_in_generate=false, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, length_penalty=null, *, early_stopping=null, *, num_return_sequences=null, *, logits_processor=null, *, stopping_criteria=null, *, prefix_allowed_tokens_fn=null, *, constraints=null) -> (ids I32, scores F32, logits F32, attentions F32)
- *   stream             MOJOLEARN_OP_PREDICT query 5 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null) -> (stream state)
- *   generate_text      MOJOLEARN_OP_PREDICT query 6 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, length_penalty=null, *, early_stopping=null) -> (text U8)
- *   stream_text        MOJOLEARN_OP_PREDICT query 7 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null) -> (stream state)
+ *   generate           MOJOLEARN_OP_PREDICT query 4 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, resident=false, *, output_scores=false, *, output_logits=false, *, output_attentions=false, *, return_dict_in_generate=false, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, length_penalty=null, *, early_stopping=null, *, num_return_sequences=null, *, logits_processor=null, *, stopping_criteria=null, *, prefix_allowed_tokens_fn=null, *, constraints=null, *, min_p=null, *, top_h=null) -> (ids I32, scores F32, sequences_scores F32, beam_indices I32, logits F32, attentions F32)
+ *   stream             MOJOLEARN_OP_PREDICT query 5 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, min_p=null, *, top_h=null) -> (stream state)
+ *   generate_text      MOJOLEARN_OP_PREDICT query 6 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, length_penalty=null, *, early_stopping=null, *, min_p=null, *, top_h=null) -> (text U8)
+ *   stream_text        MOJOLEARN_OP_PREDICT query 7 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, repetition_penalty=null, *, no_repeat_ngram_size=null, *, min_length=null, *, min_new_tokens=null, *, bad_words_ids=null, *, forced_bos_token_id=null, *, forced_eos_token_id=null, *, typical_p=null, *, epsilon_cutoff=null, *, eta_cutoff=null, *, num_beams=null, *, min_p=null, *, top_h=null) -> (stream state)
  *   resume_generation  MOJOLEARN_OP_PREDICT query 8 admit (checkpoint[], *, tokenizer=null) -> (stream state)
  *   state_dict         MOJOLEARN_OP_PREDICT query 9 admit () -> (names TEXT)
  *   parameters         MOJOLEARN_OP_PREDICT query 10 admit () -> (names TEXT)
@@ -7336,7 +7337,7 @@
  * TransformerBlock methods:
  *   forward            MOJOLEARN_OP_TRANSFORM query 0 (X:F32[n,t,f], *, state=null, *, lengths=null) -> F32[n,t,f]
  *   step               MOJOLEARN_OP_TRANSFORM query 1 (X:F32[n,t,f], *, state=null) -> F32[n,t,f]
- *   backward           MOJOLEARN_OP_TRANSFORM query 2 (X:F32[n,t,f], y:F32[n,t,f]) -> (x F32, input_layernorm.weight F32, post_attention_layernorm.weight F32, q_proj.weight F32, k_proj.weight F32, v_proj.weight F32, o_proj.weight F32, gate_proj.weight F32, up_proj.weight F32, down_proj.weight F32)
+ *   backward           MOJOLEARN_OP_TRANSFORM query 2 (X:F32[n,t,f], y:F32[n,t,f]) -> (x F32, input_layernorm.weight F32, post_attention_layernorm.weight F32, q_proj.weight F32, k_proj.weight F32, v_proj.weight F32, o_proj.weight F32, gate_proj.weight F32, up_proj.weight F32, down_proj.weight F32, q_proj.bias F32, k_proj.bias F32, v_proj.bias F32, o_proj.bias F32, input_layernorm.bias F32, post_attention_layernorm.bias F32, up_proj.bias F32, down_proj.bias F32, gate_proj.bias F32, q_norm.weight F32, k_norm.weight F32)
  *   state_dict         MOJOLEARN_OP_TRANSFORM query 3 () -> (input_layernorm.weight F32, post_attention_layernorm.weight F32, q_proj.weight F32, k_proj.weight F32, v_proj.weight F32, o_proj.weight F32, gate_proj.weight F32, up_proj.weight F32, down_proj.weight F32, q_proj.bias F32, k_proj.bias F32, v_proj.bias F32, o_proj.bias F32, input_layernorm.bias F32, post_attention_layernorm.bias F32, up_proj.bias F32, down_proj.bias F32, gate_proj.bias F32, q_norm.weight F32, k_norm.weight F32)
  *   parameters         MOJOLEARN_OP_TRANSFORM query 3 () -> (input_layernorm.weight F32)
  *   named_parameters   MOJOLEARN_OP_TRANSFORM query 3 () -> (input_layernorm.weight F32)
@@ -14417,7 +14418,7 @@
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+33 [t] F32
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   n_iter_                a constant scalar I64
+ *   n_iter_                MOJOLEARN_BLOCK_FAMILY+36 [t] F64
  *   solver_                MOJOLEARN_BLOCK_FAMILY+22 scalar text
  */
 

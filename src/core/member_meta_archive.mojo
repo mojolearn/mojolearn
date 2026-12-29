@@ -154,8 +154,9 @@ states it holds are put into its record when it is minted (core/member_state_ops
 class cannot be made by name without more, the load makes it empty (MEMBER_NEW_BLANK, `_blank`) and the parts fill it.
 What a load gives back is a state of its own: the same bits, no caller's array, no open connection.
 A layer's weights, a stream's, a point sequence's or a generator's position, a schedule's place and a BatchSource's epoch
-are saved so too. A Program, a graph, a Session in use and a SingleCellData with elements have files of their own: their
-members refuse the save in words that name them (it wrote their settings, and the load gave back an empty one).
+are saved so too, and a Program or an ImportedProgram with its parameters and the estimators it calls (lane w1098a: the
+loaded one runs in a session of its own). A graph, a Session in use and a SingleCellData with elements have files of their
+own: their members refuse the save in words that name them (it wrote their settings, and the load gave back an empty one).
 
 ONE OBJECT NAMED TWICE (lane w776): two estimators given one kernel, a composite whose members share a scaler. A state a
 file has written already is not written again: the value holds _MARK_SHARED and its place among the file's nested
@@ -281,14 +282,14 @@ from core.member_schema import _bound_by_name
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_take_texts,
 )
+from core.saved_parts import member_saves_parts as _saves_parts
+from core.saved_parts import member_saves_whole as _saves_whole
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.state_copy_words import state_load_refusal  # `_load_fit`: a damaged file's refusal, in the user's words
 from core.member_families import (
-    MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_LM_BYTE,
-    MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILY_NN_SCHEDULE,
+    MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_NN_LAYER,
     MEMBER_FAMILY_NN_GENERATOR, MEMBER_FAMILY_NN_SESSION, MEMBER_FAMILY_RANDSTREAM,
 )
-from core.member_family_single_cell_data import MEMBER_FAMILY_SINGLE_CELL_DATA
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT, SEQ_BLOCK_DECLARED
 from core.archive_member_entry import archive_sequential_bytes
 from core.member_host_door import member_host_adopt, member_host_new_named
@@ -382,6 +383,9 @@ comptime _NEIGHBORS_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 24
 comptime _BLOCK_CLASS_ROOM = -2
 #: a MultiOutputClassifier's block of the same words (ensemble/ensemble_member.mojo META_BLOCK_OUT_CLASSES)
 comptime _MULTI_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 20
+#: autograd/session_words.mojo: from this kind of the NN_SESSION family on (an ImportedProgram, a GraphIR, a Program, ..) a
+#: class is answered by another call and has no construction by name (`_named_or_free`)
+comptime _SESSION_KINDS_ANSWERED = 2
 
 
 # ------------------------------------------------------------------ the four entry bodies
@@ -634,6 +638,11 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
         fitted = True
     elif fitted:
         inner = _handover_bytes(plan, record, state, whole, places)
+    elif _answered_bare(record):
+        # lane w1098a: its blob held no setting, was written without a word, and no load could make the class from it
+        raise Error("TypeError: cannot save the state of a " + record.name + " that another call answered: it holds what that "
+            + "call made and no settings to be made from again. Write it with its own save where the class has one, or make "
+            + "it by its constructor")
     elif plan.family != MEMBER_FAMILY_ENSEMBLE and not _fits(record.index):
         # a class with no fit: its settings are its whole state
         inner = _archive_bytes(plan, record, state, whole, whole, places)
@@ -2611,20 +2620,8 @@ def _fit_in_member(family: Int) -> Bool:
     return _held_family(family) or family == MEMBER_FAMILY_TEXT_FEATURES
 
 
-def _saves_parts(family: Int) -> Bool:
-    """A family whose member hands its whole state as parts, or refuses in words the one it cannot hand
-    (core/saved_parts.mojo; lane w776). A few compares."""
-    return (family == MEMBER_FAMILY_NN_BLOCK or family == MEMBER_FAMILY_NN_OPTIM or family == MEMBER_FAMILY_LM_CAUSAL
-            or family == MEMBER_FAMILY_LM_BYTE or family == MEMBER_FAMILY_CROSS_VENDOR or family == MEMBER_FAMILY_NN_LAYER
-            or family == MEMBER_FAMILY_NN_SCHEDULE or family == MEMBER_FAMILY_NN_GENERATOR
-            or family == MEMBER_FAMILY_NN_SESSION or family == MEMBER_FAMILY_RANDSTREAM
-            or family == MEMBER_FAMILY_SINGLE_CELL_DATA)
-
-
-def _saves_whole(family: Int) -> Bool:
-    """A family whose states may hold more than their settings with no fit having run (module note THE STATES NO FIT
-    MADE): saved with their member's state whenever they do (`_member_holds`)."""
-    return _saves_parts(family) or family == MEMBER_FAMILY_NN_SEQUENTIAL
+# (lane w1098a: `_saves_parts` and `_saves_whole` are core/saved_parts.mojo's `member_saves_parts` / `member_saves_whole`:
+# a session's nodes ask them too, and compile none of this file)
 
 
 def _sequential_declared(plan: MemberPlan, state: Int) raises -> Bool:
@@ -3234,9 +3231,10 @@ def _named_or_free(s: _Settings) raises -> MemberNamed:
     try:
         if s.fitted:
             ref e = schema_estimator_ref(s.index)[]
-            if _saves_parts(e.family) and (e.name.find(".") >= 0 or _lacks_required(e, s)):
+            if _saves_parts(e.family) and (e.name.find(".") >= 0 or _lacks_required(e, s) or (
+                    e.family == MEMBER_FAMILY_NN_SESSION and e.kind >= _SESSION_KINDS_ANSWERED)):
                 # (a constructor that reads a file or a caller's table, `CausalLM.load`, `Embedding.from_pretrained`: what
-                # it read is in the parts, and the file may be gone)
+                # it read is in the parts, and the file may be gone; a Program, which a Session's capture answers)
                 return _blank(e, s)
             if e.family == MEMBER_FAMILY_CROSS_VENDOR or e.family == MEMBER_FAMILY_NN_LAYER:
                 # told that its parts follow (MEMBER_NEW_LOADED): a Worker's own trainer comes with them, and a layer
@@ -3265,6 +3263,19 @@ def _lacks_required(e: SchemaEstimator, s: _Settings) -> Bool:
     caller freed). One scan of the class's parameters, once per loaded state that saves itself."""
     for j in range(len(e.params)):  # small-loop(the class's parameters)
         if _bound_by_name(e.params[j]) and not _value_given(s, e.params[j].name):
+            return True
+    return False
+
+
+def _answered_bare(record: MemberSchemaRecord) raises -> Bool:
+    """A state that a method or a function answered (a BpeVocabularyTrainer's vocabulary, a corpus's tokenizer), whose record
+    has no named value, of a class that cannot be made by name without one. A construction by name always has the
+    required ones, so none of those is meant. One length test for every state that has a setting; once per save."""
+    if len(record.keys) > 0:
+        return False
+    ref e = schema_estimator_ref(record.index)[]
+    for j in range(len(e.params)):  # small-loop(the class's parameters)
+        if _bound_by_name(e.params[j]):
             return True
     return False
 

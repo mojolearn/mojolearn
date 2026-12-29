@@ -2,7 +2,7 @@ function varargout = cross_val_score(varargin)
 %CROSS_VAL_SCORE  Evaluate an estimator by cross-validation and return one score per fold.
 %   [scores] = mojolearn.model_selection.cross_val_score(estimator, X, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32). Dense 2-D training data.
+%     X: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
 %     y: an array (labels). Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64).
 %     groups: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 %     estimator: An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted) (estimator, required).

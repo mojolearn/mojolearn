@@ -468,7 +468,7 @@ PREDICT: int32 codes (classifier) or float32 (regressor); PREDICT_PROBA float32 
 The core's process-wide state lives in named slots (`core/shared_slot.mojo`): the runtime keys them by
 NAME only, across every module in the process. This library and a Python image built from the same
 sources therefore SHARE every slot they both name (the member state stores, the kernel registries). A C
-handle is a word of the C library's own state table (`MojolearnMemberStateTableV1`, named by no image), so a
+handle is a word of the C library's own state table (`MojolearnMemberStateTableV30`, named by no image), so a
 Python image never sees it; two C libraries in one process share that table and a state keeps the plan of
 the library that made it. Built from different sources with a changed slot layout,
 the first touch of that slot stops the process (`mojolearn: mixed binary versions (<name>)`). The

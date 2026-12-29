@@ -1,0 +1,28 @@
+diff --git a/glm/host/qn_sparse_host.mojo b/glm/host/qn_sparse_host.mojo
+--- a/glm/host/qn_sparse_host.mojo
++++ b/glm/host/qn_sparse_host.mojo
+@@ -60,7 +60,11 @@ struct HostQnSparseX(Movable):
+
+     def gradient(self, dz: List[Float32], mut dst: List[Float32], classes: Int):
+         """dst[c + C j]: `QnSparseX.gradient`."""
+-        csr_mm_host(_i32(self.tptr), _i32(self.trow), _f32(self.tval), _f32(dz), _f32(dst), self.cols, classes)
++        # SABOTAGE (w1095-sparse-gradient-column): X'r written one column on
++        var held = List[Float32](length=self.cols * classes, fill=0)
++        csr_mm_host(_i32(self.tptr), _i32(self.trow), _f32(self.tval), _f32(dz), _f32(held), self.cols, classes)
++        for t in range(self.cols * classes):
++            dst[(t + classes) % (self.cols * classes)] = held[t]
+
+
+ def host_sparse_add_bias(mut z: List[Float32], w: List[Float32], rows: Int, cols: Int, classes: Int, scale: Float32):
+diff --git a/glm/impl/qn/sparse_x.mojo b/glm/impl/qn/sparse_x.mojo
+--- a/glm/impl/qn/sparse_x.mojo
++++ b/glm/impl/qn/sparse_x.mojo
+@@ -118,7 +118,7 @@ def sparse_block_fold_kernel(first: I32Ptr, part: F32Ptr, dst: F32Ptr, cols: Int
+         var total = Float32(0)
+         for b in range(Int(first.unsafe_load(j)), Int(first.unsafe_load(j + 1))):
+             total = add(total, part.unsafe_load(c + C * b))
+-        dst.unsafe_store(t, total)
++        dst.unsafe_store(c + C * ((j + 1) % Int(cols)), total)  # SABOTAGE (w1095-sparse-gradient-column): one column on
+
+
+ struct QnSparseShard(Copyable, Movable):

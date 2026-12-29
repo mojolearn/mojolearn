@@ -26,7 +26,7 @@ from std.memory import bitcast, unsafe_memcpy
 from x_decomp.api import absmax_sign_run, ew_run, gemm_run, move_run, order_f_run, rand_run, svd_run
 from x_decomp.cells import F32Ptr, I32Ptr, div0
 from core.resident_upload_count import handoff_crossing_note  # audit w1042a: `RKit.copy_out`
-from x_decomp.csr_host import (
+from core.csr_host import (
     csr_cov_host, csr_mm_host, csr_segment_css_host, csr_segment_sums_host, csr_transpose_host,
 )
 from x_decomp.descriptor_schema import RSVD_LANCZOS, RSVD_NORMALIZER_AUTO, RSVD_NORMALIZER_LU, RSVD_NORMALIZER_NONE
@@ -204,7 +204,7 @@ trait RDev:
     def csr_cov(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: Int, mean: Int, dst: Int, rows: Int,
                 cols: Int, nnz: Int, inv: Float32) raises:
         """dst (cols x cols) = the centred covariance (X - 1 mean)^T (X - 1 mean) * inv of the CSR and its CSC form
-        (from centred sums only, x_decomp/csr_cells.mojo `csr_cov_cell`)."""
+        (from centred sums only, core/csr_cells.mojo `csr_cov_cell`)."""
         ...
 
     @staticmethod
@@ -928,7 +928,7 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
 
     # ---- the sparse (CSR) steps (lane sc-sparse-pca-1, 2026-11-28). A CSR array is a kit matrix of `count x 1`
     # raw words (int32 offsets and columns stored bit for bit, float32 values): uploaded once by `device`, read
-    # through an int32 view on the host. The arithmetic is x_decomp/csr_cells.mojo's, on either column.
+    # through an int32 view on the host. The arithmetic is core/csr_cells.mojo's, on either column.
 
     def csr_mm(mut self, ptr: Int, idx: Int, val: Int, q: Int, rows: Int) raises -> Int:
         """X Q (rows x l) for the CSR X of `rows` rows in kit matrices `ptr`
@@ -1014,7 +1014,7 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
     def csr_covariance(mut self, tptr: Int, trow: Int, tval: Int, ptr: Int, idx: Int, val: Int, mean: Int,
                        rows: Int, cols: Int) raises -> Int:
         """cols x cols: the centred covariance of the CSR (kit matrices of its
-        CSR and CSC forms; `mean` 1 x cols), x_decomp/csr_cells.mojo
+        CSR and CSC forms; `mean` 1 x cols), core/csr_cells.mojo
         `csr_gram_block_cell` and `csr_cov_cell` on either column."""
         var nnz = self.mats[val].rows * self.mats[val].cols
         var inv = div0(Float32(1), Float32(rows - 1))

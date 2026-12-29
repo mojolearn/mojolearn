@@ -1,0 +1,11 @@
+--- a/autograd/program_table.mojo
++++ b/autograd/program_table.mojo
+@@ -42,7 +42,7 @@
+     for k in range(Int(xi[1])):  # driver-loop: over the captured states
+         if len(xi) - at < 2:
+             raise _table_damaged(what, "it ends before entry " + String(k))
+-        if xi[at + 1] < 0 or xi[at + 1] > Int64(len(xi) - at - 2):
++        if xi[at + 1] < 0:  # SABOTAGE w1098-table-length-unheld: an entry's length is not held to the file
+             raise _table_damaged(what, "the length of entry " + String(k) + " is not inside the file")
+         at += 2 + Int(xi[at + 1])
+     if at >= len(xi) or xi[at] == Int64(PROGRAM_RECORD_VERSION_STATES):

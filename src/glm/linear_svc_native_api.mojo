@@ -54,11 +54,13 @@ struct LinearSvcOptions(Copyable, Movable):
     var change_tolerance: Float64
     # QnFitRequest.intercept_scaling, every machine's; 0: the intercept has no penalty
     var intercept_scaling: Float64
+    # QnFitRequest.csr: the request's `source` is the address of a CSR block, every machine's X
+    var csr: Bool
 
     def __init__(out self, rows: Int, features: Int, first_class: Int, fits: Int, max_iter: Int,
                  linesearch_max_iter: Int, memory: Int, intercept: Bool, normalized: Bool, loss: Int, l1: Float64,
                  l2: Float64, gradient_tolerance: Float64, change_tolerance: Float64,
-                 intercept_scaling: Float64 = 0.0):
+                 intercept_scaling: Float64 = 0.0, csr: Bool = False):
         self.rows = rows
         self.features = features
         self.first_class = first_class
@@ -74,6 +76,7 @@ struct LinearSvcOptions(Copyable, Movable):
         self.gradient_tolerance = gradient_tolerance
         self.change_tolerance = change_tolerance
         self.intercept_scaling = intercept_scaling
+        self.csr = csr
 
 
 @fieldwise_init
@@ -144,7 +147,7 @@ independent 0/1 target writes replace the old boundary's scalar data loop.
             Int(info.unsafe_ptr()), r.weights, 0, o.rows, o.features, 2,
             o.max_iter, o.linesearch_max_iter, o.memory, o.intercept, o.normalized,
             o.loss, o.l1, o.l2, o.gradient_tolerance, o.change_tolerance, 0, False, state.history,
-            o.intercept_scaling)
+            o.intercept_scaling, o.csr)
         var iterations = K.fit(request)
         if state.history != 0:
             history_at(state.history)[].end_group()  # store_history: this machine's rows end here (lane w530-t11)
@@ -206,12 +209,13 @@ def linear_svc_dispatch[K: QnNativeKernels, Ovr: LinearSvcOvrKernels](operation:
                 raise Error("LinearSVC native ABI: flags take no arguments")
             answer = py2mojo_linear_flags()
         elif operation == LINEAR_SVC_OVR:
-            if na != 4 or np != 10 or nf != 5 or aa == 0 or pp == 0 or ff == 0 or _word(aa, 3) == 0:
+            if na != 4 or np != 11 or nf != 5 or aa == 0 or pp == 0 or ff == 0 or _word(aa, 3) == 0:
                 raise Error("LinearSVC native ABI: invalid OVR request")
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             var options = LinearSvcOptions(_word(pp, 0), _word(pp, 1), _word(pp, 2),
                 _word(pp, 3), _word(pp, 4), _word(pp, 5), _word(pp, 6),
-                _word(pp, 7) != 0, _word(pp, 8) != 0, _word(pp, 9), f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4])
+                _word(pp, 7) != 0, _word(pp, 8) != 0, _word(pp, 9), f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4],
+                _word(pp, 10) != 0)
             var state = MutPointer[LinearSvcFitState, MutUntrackedOrigin](unsafe_from_address=_word(aa, 3))
             if len(state[].coefficients) != options.fits * (options.features + Int(options.intercept)) or len(state[].info) != 3 * options.fits:
                 raise Error("LinearSVC native ABI: OVR owner shape differs from request")
@@ -244,8 +248,8 @@ struct LinearSvcDriver(Copyable, Movable):
     def fit(self, request: LinearSvcFitRequest, mut plan: LinearSvcFitPlan) raises:
         var o = request.options.copy()
         var a: Array[Int, 4] = [request.source, request.codes, request.weights, plan.address()]
-        var p: Array[Int, 10] = [o.rows, o.features, o.first_class, o.fits,
-            o.max_iter, o.linesearch_max_iter, o.memory, Int(o.intercept), Int(o.normalized), o.loss]
+        var p: Array[Int, 11] = [o.rows, o.features, o.first_class, o.fits,
+            o.max_iter, o.linesearch_max_iter, o.memory, Int(o.intercept), Int(o.normalized), o.loss, Int(o.csr)]
         var f: Array[Float64, 5] = [o.l1, o.l2, o.gradient_tolerance, o.change_tolerance, o.intercept_scaling]
         _ = native_descriptor_call_fixed(self.entry, LINEAR_SVC_OVR, a, p, f)
         _ = plan

@@ -1497,7 +1497,7 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   build 939,178, `runs/r9/`). The 36 between 700,000 and 1,000,000: the line above (lane w961 cut
   eight; 27 are watched; one fell in round r9).
 
-### F1b. Two items lanes w1092b and w1092c did not write (2026-12-28)
+### F1b. Items lanes w1092b, w1092c and w1095 did not write (2026-12-28; items 5 and 6 found by audit w1095a)
 
 1. **Missing values (NaN) in the X of trees and forests.** scikit-learn 1.9.1's rule (`sklearn/ensemble/_forest.py`, RandomForest's
    docstring): "During training, the tree grower learns at each split point whether samples with missing values should go to the left or
@@ -1522,13 +1522,20 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    right, not to the larger child; (d) `estimators_` of a Bagging's batched forest (`meta_admit_result.mojo` `_batched_trees`)
    and a tree imported from arrays (`xtrees/tree_import.mojo`) carry no missing sides; (e) TreeExplainer refuses a NaN in the
    explained rows; (f) export_text / export_graphviz print no missing side. Readers: `~/mojolearn-evidence/w1101/node_readers.tsv`.
-2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR: `glm/impl/qn/`). Served today by a dense
-   copy, which the fit says with its size (lane w1092c, `core/member_host_sparse.mojo` `member_sparse_copy_text`). The solver reads
-   X only through X w and X' dz, but the tree has no CSR form of either there: both are fused in the 256-row tile kernels of
-   `glm_base.mojo` (`qnt_partial_kernel`, `_qn_idn_fused_body`), their softmax twin `glm_softmax.mojo`, the multi-device split and
-   the host column `glm/host/qn_oracle.mojo`. What it takes: `simple_mat/sparse.hpp`'s operand (cuML's `qnFitSparse`), X w by rows,
-   X' dz over the CSC of X built once a fit, one fixed order of the sums in the GPU and host columns, and the schemas' sparse rule
-   `kernel` for the three.
+2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
+   compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
+   of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.
+3. **A text vectorizer as a step of a Pipeline.** WRITTEN by audit w1095a (2026-12-29; not compiled, not run): a list of documents is
+   a form of a composition's X (`core/member_csr_x.mojo` FORM_DOCUMENTS, laid out by `core/admission_table.mojo`
+   `table_documents`), read by CountVectorizer, TfidfVectorizer and HashingVectorizer as the first step of a Pipeline, as the
+   entries of a FeatureUnion and inside a search, whose folds name the caller's texts and copy none.
+4. **A sparse X in `cross_validate`, `cross_val_score` and the other cross-validation functions.** WRITTEN by audit w1095a
+   (2026-12-29; not compiled, not run): `model_selection/msel_cv_entry.mojo` hands the descriptor to its carrier search.
+5. **Documents as the X of the six cross-validation functions.** A function's X is an array (`core/function_call.mojo`): it has no
+   table form, which is how a list of texts reaches an estimator's fit. GridSearchCV over the same Pipeline takes documents.
+6. **A sparse block out of a FeatureUnion or a ColumnTransformer into the next step.** Their entries' blocks are joined as dense
+   rows (`ensemble/meta_union_run.mojo` `union_transform_held`), so a union of vectorizers holds rows x vocabulary words. A Pipeline
+   that starts or ends with one vectorizer or encoder holds the stored entries alone.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

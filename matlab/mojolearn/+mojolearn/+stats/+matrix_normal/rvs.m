@@ -3,8 +3,8 @@ function varargout = rvs(varargin)
 %   [result] = mojolearn.stats.matrix_normal.rvs(mean, rowcov, colcov, size, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     mean: an array (F64), optional. The mean, a matrix; None is 0.
-%     rowcov: an array (F64), optional. The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity; at most 1024 rows.
-%     colcov: an array (F64), optional. The covariance among the columns, given as rowcov; at most 1024 columns.
+%     rowcov: an array (F64), optional. The covariance among the rows: a positive definite matrix, its diagonal, or a number that times the identity.
+%     colcov: an array (F64), optional. The covariance among the columns, given as rowcov.
 %     size: The number of draws, or their shape; one draw has no axis of its own (int|tuple|None, default [1]).
 %     random_state: The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

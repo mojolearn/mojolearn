@@ -4,7 +4,7 @@ function varargout = cdf(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64). The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 %     mean: an array (F64), optional. The mean, a vector or (in one dimension) a number; None is 0.
-%     cov: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+%     cov: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
 %     lower_limit: an array (F64), optional. The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand the wrong way round changes the answer's sign.
 %     allow_singular: Take a singular covariance: a coordinate that is a sum of the others bounds them, so the integral is over the subspace the covariance spans (bool, default false).
 %     maxpts: The most points of the integral of one box (64 at least); None or 0 is 1,000,000 times the number of dimensions (int|None, default null).

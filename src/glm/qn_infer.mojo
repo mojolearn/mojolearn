@@ -25,7 +25,8 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.admitted_finite_status import enqueue_finite_word
-from glm.impl.qn.qn import qn_decision_function
+from glm.impl.qn.qn import qn_decision_function, qn_decision_function_sparse
+from glm.impl.qn.sparse_x import QnSparseX
 from glm.impl.linear_model.qn import QN_LOSS_LOGISTIC, QN_LOSS_SOFTMAX, QNParams
 
 
@@ -165,10 +166,26 @@ def qn_codes_resident(
     var n_targets = n_classes if n_classes > 2 else 1
     var scores = ctx.enqueue_create_buffer[DType.float32](n_rows * n_targets)
     var w = qn_scores_resident(ctx, x, coef_ptr, scores, n_rows, n_features, fit_intercept, n_targets)
+    qn_codes_of_scores(ctx, scores, out_ptr, n_rows, n_targets)
+    _ = scores^
+    _ = w^
+
+
+@always_inline
+def qn_codes_of_scores(
+    ctx: DeviceContext,
+    mut scores: DeviceBuffer[DType.float32],
+    out_ptr: MutPointer[Int64, MutUntrackedOrigin],
+    n_rows: Int,
+    n_targets: Int,
+) raises:
+    """The class codes of the decision `scores` on the device, by the sign
+    (one target) or the row argmax, into the host `out_ptr`. One synchronize,
+    after the download."""
     var codes = ctx.enqueue_create_buffer[DType.int64](n_rows)
     if n_targets > 1:
         ctx.enqueue_function[qn_row_argmax_code_kernel](
-            scores.unsafe_ptr(), codes.unsafe_ptr(), Int32(n_rows), Int32(n_classes),
+            scores.unsafe_ptr(), codes.unsafe_ptr(), Int32(n_rows), Int32(n_targets),
             grid_dim=((n_rows + 255) // 256, 1, 1), block_dim=(256, 1, 1),
         )
     else:
@@ -179,5 +196,29 @@ def qn_codes_resident(
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=codes)
     ctx.synchronize()
     _ = codes^
-    _ = scores^
+
+
+def qn_scores_sparse(
+    ctx: DeviceContext,
+    block: Int,
+    coef_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    mut scores: DeviceBuffer[DType.float32],
+    n_rows: Int,
+    n_features: Int,
+    fit_intercept: Bool,
+    n_targets: Int,
+    status: Int,
+) raises:
+    """`scores = X w + b` of the CSR block at host address `block`
+    (core/member_abi.mojo MEMBER_X_CSR), in `qn_scores_resident`'s layout:
+    the stored entries are uploaded and read, no dense row is made. `status`:
+    the finite word of the stored values (`qn_x_status`). One synchronize."""
+    var x = QnSparseX(ctx, block, n_rows, n_features)
+    var dstat = qn_x_status(ctx, x.val, x.nnz, status)
+    var w = ctx.enqueue_create_buffer[DType.float32]((n_features + (1 if fit_intercept else 0)) * n_targets)
+    ctx.enqueue_copy(dst_buf=w, src_ptr=coef_ptr)
+    qn_decision_function_sparse(ctx, x, w, scores, fit_intercept, n_targets)
+    ctx.synchronize()
+    _ = x^
     _ = w^
+    _ = dstat^

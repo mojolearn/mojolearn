@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 920377312006296255
+const schemaHash int64 = 49024372754739651
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -19585,8 +19585,8 @@ type CausalLMGenerateArgs struct {
 	EosTokenId            Opt[Value]   `ml:"eos_token_id"`             // One id or a sequence of ids; finished rows are padded. None: the end ids of the model's own generation_config.json (config.json without one), if any. An empty list: no id ends a row. Default: None.
 	PadTokenId            Opt[int]     `ml:"pad_token_id"`             // None: the model's own setting, else the first EOS id, or zero. Default: None.
 	Resident              Opt[bool]    `ml:"resident"`                 // True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default. Default: False.
-	OutputScores          Opt[bool]    `ml:"output_scores"`            // Also return scores: the prediction scores of each generated token, (n, B, V), Hugging Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are the logits; otherwise the logits divided by temperature, minus infinity at each token top_k or top_p removed. The settings that change a score (repetition_penalty to eta_cutoff) are in them. Takes num_beams 1. Default: False.
-	OutputLogits          Opt[bool]    `ml:"output_logits"`            // Also return logits: for each generated token, the logits of the position it is chosen from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the generated ids after the decode; asking for them costs that forward, not asking costs nothing. Default: False.
+	OutputScores          Opt[bool]    `ml:"output_scores"`            // Also return scores: the prediction scores of each generated token, (n, B, V), Hugging Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are the logits; otherwise the logits divided by temperature, minus infinity at each token top_k or top_p removed. The settings that change a score (repetition_penalty to top_h) are in them. With num_beams above 1, (steps, B num_beams, V): the log-probabilities every running beam chose from at each step, after the same settings; and sequences_scores and beam_indices with them. Default: False.
+	OutputLogits          Opt[bool]    `ml:"output_logits"`            // Also return logits: for each generated token, the logits of the position it is chosen from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the generated ids after the decode; asking for them costs that forward, not asking costs nothing. With num_beams above 1, (steps, B num_beams, V), those of every running beam, from forwards of the sequences the search held. Default: False.
 	OutputAttentions      Opt[bool]    `ml:"output_attentions"`        // Also return attentions: every layer's attention weights over the prompt and the generated ids, computed by one pass of the layers after the decode; asking for them costs that pass, not asking costs nothing. A Mamba model has no attention layers and raises ValueError. Default: False.
 	ReturnDictInGenerate  Opt[bool]    `ml:"return_dict_in_generate"`  // Accepted for Hugging Face's signature: the result always holds ids (Hugging Face's sequences) and, when asked, scores, logits and attentions. Default: False.
 	RepetitionPenalty     Opt[float64] `ml:"repetition_penalty"`       // Above 0. The score of a token the row already holds, in the prompt or after it, is divided by it, or multiplied when negative; 1 changes nothing. None: the model's own setting, else 1. Default: None.
@@ -19599,7 +19599,7 @@ type CausalLMGenerateArgs struct {
 	TypicalP              Opt[float64] `ml:"typical_p"`                // In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy of the distribution, the fewest whose probabilities reach typical_p; applied after top_p. 1 keeps every token. None: the model's own setting, else 1. Default: None.
 	EpsilonCutoff         Opt[float64] `ml:"epsilon_cutoff"`           // In [0, 1). Sampling leaves out the tokens of a probability below it, after typical_p; the most likely one stays. None: the model's own setting, else 0. Default: None.
 	EtaCutoff             Opt[float64] `ml:"eta_cutoff"`               // In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff, sqrt(eta_cutoff) exp(-entropy)), after epsilon_cutoff; the most likely one stays. None: the model's own setting, else 0. Default: None.
-	NumBeams              Opt[int]     `ml:"num_beams"`                // Above 1, beam search with that many beams, for do_sample=False: each prompt's sequence of the highest score, the sum of its tokens' log-probabilities over (new tokens) ** length_penalty. None: the model's own setting, else 1. Default: None.
+	NumBeams              Opt[int]     `ml:"num_beams"`                // Above 1, beam search with that many beams: each prompt's sequence of the highest score, the sum of its tokens' log-probabilities over (new tokens) ** length_penalty. With do_sample=True each step draws the candidates with `seed`, without replacement, from the beams' scores after temperature and the cuts, instead of taking the best. None: the model's own setting, else 1. Default: None.
 	LengthPenalty         Opt[float64] `ml:"length_penalty"`           // Beam search's exponent of the length: above 0 it favours longer sequences, below 0 shorter ones. None: the model's own setting, else 1. Default: None.
 	EarlyStopping         Opt[Value]   `ml:"early_stopping"`           // When beam search stops: True as soon as num_beams sequences have ended; False when the running ones are unlikely to do better; 'never' only when they cannot. None: the model's own setting, else False. Default: None.
 	NumReturnSequences    Opt[int]     `ml:"num_return_sequences"`     // The rows returned for each prompt, one after another: the best beams, at most num_beams, or as many samples of do_sample=True. None: the model's own setting, else 1. Default: None.
@@ -19607,6 +19607,8 @@ type CausalLMGenerateArgs struct {
 	StoppingCriteria      Opt[Value]   `ml:"stopping_criteria"`        // Takes None only: eos_token_id and max_new_tokens end a row, and a stream may be left at any read. Default: None.
 	PrefixAllowedTokensFn Opt[Value]   `ml:"prefix_allowed_tokens_fn"` // Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id say which tokens may follow. Default: None.
 	Constraints           Opt[Value]   `ml:"constraints"`              // Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id hold for every beam. Default: None.
+	MinP                  Opt[float64] `ml:"min_p"`                    // In [0, 1]. Sampling leaves out the tokens of a probability below min_p times the largest one, after top_p and before typical_p; the most likely one stays. None: the model's own setting, else 0. Default: None.
+	TopH                  Opt[float64] `ml:"top_h"`                    // In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of the entropy add up to at most top_h times the entropy; applied after temperature and before top_k. None: the model's own setting, else no such cut. Default: None.
 }
 type CausalLMStreamArgs struct {
 	MaxNewTokens      Opt[int]     `ml:"max_new_tokens"`       // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids per row. Default: None.
@@ -19628,6 +19630,8 @@ type CausalLMStreamArgs struct {
 	EpsilonCutoff     Opt[float64] `ml:"epsilon_cutoff"`       // In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's own setting, else 0. Default: None.
 	EtaCutoff         Opt[float64] `ml:"eta_cutoff"`           // In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff, sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0. Default: None.
 	NumBeams          Opt[int]     `ml:"num_beams"`            // 1: a stream gives each token as it is chosen, which beam search cannot. None: the model's own setting, refused above 1, else 1. Default: None.
+	MinP              Opt[float64] `ml:"min_p"`                // In [0, 1]. Sampling leaves out the tokens of a probability below min_p times the largest one. None: the model's own setting, else 0. Default: None.
+	TopH              Opt[float64] `ml:"top_h"`                // In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of the entropy add up to at most top_h times the entropy. None: the model's own setting, else no such cut. Default: None.
 }
 type CausalLMGenerateTextArgs struct {
 	MaxNewTokens      Opt[int]     `ml:"max_new_tokens"`       // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids. Default: None.
@@ -19648,9 +19652,11 @@ type CausalLMGenerateTextArgs struct {
 	TypicalP          Opt[float64] `ml:"typical_p"`            // In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy, the fewest whose probabilities reach it. None: the model's own setting, else 1. Default: None.
 	EpsilonCutoff     Opt[float64] `ml:"epsilon_cutoff"`       // In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's own setting, else 0. Default: None.
 	EtaCutoff         Opt[float64] `ml:"eta_cutoff"`           // In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff, sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0. Default: None.
-	NumBeams          Opt[int]     `ml:"num_beams"`            // Above 1, beam search with that many beams, for do_sample=False. None: the model's own setting, else 1. Default: None.
+	NumBeams          Opt[int]     `ml:"num_beams"`            // Above 1, beam search with that many beams; with do_sample=True its candidates are drawn. None: the model's own setting, else 1. Default: None.
 	LengthPenalty     Opt[float64] `ml:"length_penalty"`       // Beam search's exponent of the length: above 0 it favours longer sequences, below 0 shorter ones. None: the model's own setting, else 1. Default: None.
 	EarlyStopping     Opt[Value]   `ml:"early_stopping"`       // When beam search stops: True as soon as num_beams sequences have ended, False when the running ones are unlikely to do better, 'never' only when they cannot. None: the model's own setting, else False. Default: None.
+	MinP              Opt[float64] `ml:"min_p"`                // In [0, 1]. Sampling leaves out the tokens of a probability below min_p times the largest one. None: the model's own setting, else 0. Default: None.
+	TopH              Opt[float64] `ml:"top_h"`                // In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of the entropy add up to at most top_h times the entropy. None: the model's own setting, else no such cut. Default: None.
 }
 type CausalLMStreamTextArgs struct {
 	MaxNewTokens      Opt[int]     `ml:"max_new_tokens"`       // None: the model's own max_new_tokens, or its max_length less the prompt, else 20. At most this many new ids. Default: None.
@@ -19672,6 +19678,8 @@ type CausalLMStreamTextArgs struct {
 	EpsilonCutoff     Opt[float64] `ml:"epsilon_cutoff"`       // In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's own setting, else 0. Default: None.
 	EtaCutoff         Opt[float64] `ml:"eta_cutoff"`           // In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff, sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0. Default: None.
 	NumBeams          Opt[int]     `ml:"num_beams"`            // 1: a stream gives each token as it is chosen, which beam search cannot. None: the model's own setting, refused above 1, else 1. Default: None.
+	MinP              Opt[float64] `ml:"min_p"`                // In [0, 1]. Sampling leaves out the tokens of a probability below min_p times the largest one. None: the model's own setting, else 0. Default: None.
+	TopH              Opt[float64] `ml:"top_h"`                // In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of the entropy add up to at most top_h times the entropy. None: the model's own setting, else no such cut. Default: None.
 }
 type CausalLMResumeGenerationArgs struct {
 	Tokenizer Opt[Estimator] `ml:"tokenizer"` // The tokenizer of a text checkpoint. Default: None.
@@ -19847,12 +19855,15 @@ var causalLMGenerateMethod = &methodInfo{name: "generate", op: opPredict, fitOut
 //   - output_scores: Also return scores: the prediction scores of each generated token, (n, B, V),
 //     Hugging Face's scores. With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are
 //     the logits; otherwise the logits divided by temperature, minus infinity at each token top_k
-//     or top_p removed. The settings that change a score (repetition_penalty to eta_cutoff) are in
-//     them. Takes num_beams 1 (default False).
+//     or top_p removed. The settings that change a score (repetition_penalty to top_h) are in them.
+//     With num_beams above 1, (steps, B num_beams, V): the log-probabilities every running beam
+//     chose from at each step, after the same settings; and sequences_scores and beam_indices with
+//     them (default False).
 //   - output_logits: Also return logits: for each generated token, the logits of the position it is
 //     chosen from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the
 //     prompt and the generated ids after the decode; asking for them costs that forward, not asking
-//     costs nothing (default False).
+//     costs nothing. With num_beams above 1, (steps, B num_beams, V), those of every running beam,
+//     from forwards of the sequences the search held (default False).
 //   - output_attentions: Also return attentions: every layer's attention weights over the prompt
 //     and the generated ids, computed by one pass of the layers after the decode; asking for them
 //     costs that pass, not asking costs nothing. A Mamba model has no attention layers and raises
@@ -19883,9 +19894,11 @@ var causalLMGenerateMethod = &methodInfo{name: "generate", op: opPredict, fitOut
 //   - eta_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff,
 //     sqrt(eta_cutoff) exp(-entropy)), after epsilon_cutoff; the most likely one stays. None: the
 //     model's own setting, else 0 (default None).
-//   - num_beams: Above 1, beam search with that many beams, for do_sample=False: each prompt's
-//     sequence of the highest score, the sum of its tokens' log-probabilities over (new tokens) **
-//     length_penalty. None: the model's own setting, else 1 (default None).
+//   - num_beams: Above 1, beam search with that many beams: each prompt's sequence of the highest
+//     score, the sum of its tokens' log-probabilities over (new tokens) ** length_penalty. With
+//     do_sample=True each step draws the candidates with `seed`, without replacement, from the
+//     beams' scores after temperature and the cuts, instead of taking the best. None: the model's
+//     own setting, else 1 (default None).
 //   - length_penalty: Beam search's exponent of the length: above 0 it favours longer sequences,
 //     below 0 shorter ones. None: the model's own setting, else 1 (default None).
 //   - early_stopping: When beam search stops: True as soon as num_beams sequences have ended; False
@@ -19902,24 +19915,37 @@ var causalLMGenerateMethod = &methodInfo{name: "generate", op: opPredict, fitOut
 //     forced_eos_token_id say which tokens may follow (default None).
 //   - constraints: Takes None only: bad_words_ids, forced_bos_token_id and forced_eos_token_id hold
 //     for every beam (default None).
+//   - min_p: In [0, 1]. Sampling leaves out the tokens of a probability below min_p times the
+//     largest one, after top_p and before typical_p; the most likely one stays. None: the model's
+//     own setting, else 0 (default None).
+//   - top_h: In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of
+//     the entropy add up to at most top_h times the entropy; applied after temperature and before
+//     top_k. None: the model's own setting, else no such cut (default None).
 //
 // Outputs:
 //   - ids: (B, L + n): the prompt then up to max_new_tokens continuation ids; with
 //     num_return_sequences k, B k rows, each prompt's k one after another.
 //   - scores: With output_scores=True: (n, B, V), each generated token's prediction scores: the
-//     logits, or what temperature, top_k and top_p made of them.
+//     logits, or what temperature, top_k and top_p made of them. With num_beams above 1: (steps, B
+//     num_beams, V).
+//   - sequences_scores: With output_scores=True and num_beams above 1: each returned sequence's
+//     score.
+//   - beam_indices: With output_scores=True and num_beams above 1: for new id t of a returned
+//     sequence, the row of scores[t] it was chosen from; -1 past the sequence's end.
 //   - logits: With output_logits=True: (n, B, V), for each generated token the logits of the
 //     position it is chosen from.
 //   - attentions: With output_attentions=True: (layers, B, heads, T, T) with T = L + n - 1. Row q
 //     holds the weights position q gives to positions 0 to q, which sum to 1; the later columns are
 //     0, and so are those a sliding window leaves out. Hugging Face's attentions[0][layer] is
 //     attentions[layer, :, :, :L, :L], and its attentions[t][layer] for a later token t is
-//     attentions[layer, :, :, L - 1 + t : L + t, :L + t].
+//     attentions[layer, :, :, L - 1 + t : L + t, :L + t]. With num_beams above 1 there are B
+//     num_beams squares, with T = L + steps - 1: row L - 1 + t of one holds the weights of the beam
+//     that row of the batch was at step t.
 //
-// Generate runs the Python method generate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(CausalLMGenerateArgs{...}), or Arg(name, v) by name; its outputs (ids (data), scores (data), logits (data), attentions (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+// Generate runs the Python method generate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(CausalLMGenerateArgs{...}), or Arg(name, v) by name; its outputs (ids (data), scores (data), sequences_scores (data), beam_indices (data), logits (data), attentions (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
 func (e *CausalLM) Generate(ids Array, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{ids}, []string(nil)
-	return modelOf(e).callAdmit(causalLMGenerateMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}}, opts)
+	return modelOf(e).callAdmit(causalLMGenerateMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}}, opts)
 }
 
 var causalLMStreamMethod = &methodInfo{name: "stream", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: false, args: argsOf[CausalLMStreamArgs]}
@@ -19977,6 +20003,11 @@ var causalLMStreamMethod = &methodInfo{name: "stream", op: opPredict, fitOutput:
 //     sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0 (default None).
 //   - num_beams: 1: a stream gives each token as it is chosen, which beam search cannot. None: the
 //     model's own setting, refused above 1, else 1 (default None).
+//   - min_p: In [0, 1]. Sampling leaves out the tokens of a probability below min_p times the
+//     largest one. None: the model's own setting, else 0 (default None).
+//   - top_h: In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of
+//     the entropy add up to at most top_h times the entropy. None: the model's own setting, else no
+//     such cut (default None).
 //
 // Outputs:
 //   - stream: A continuation read by read(n); read size does not change sampled ids (a new state
@@ -20043,13 +20074,18 @@ var causalLMGenerateTextMethod = &methodInfo{name: "generate_text", op: opPredic
 //     the model's own setting, else 0 (default None).
 //   - eta_cutoff: In [0, 1). Sampling leaves out the tokens of a probability below min(eta_cutoff,
 //     sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0 (default None).
-//   - num_beams: Above 1, beam search with that many beams, for do_sample=False. None: the model's
-//     own setting, else 1 (default None).
+//   - num_beams: Above 1, beam search with that many beams; with do_sample=True its candidates are
+//     drawn. None: the model's own setting, else 1 (default None).
 //   - length_penalty: Beam search's exponent of the length: above 0 it favours longer sequences,
 //     below 0 shorter ones. None: the model's own setting, else 1 (default None).
 //   - early_stopping: When beam search stops: True as soon as num_beams sequences have ended, False
 //     when the running ones are unlikely to do better, 'never' only when they cannot. None: the
 //     model's own setting, else False (default None).
+//   - min_p: In [0, 1]. Sampling leaves out the tokens of a probability below min_p times the
+//     largest one. None: the model's own setting, else 0 (default None).
+//   - top_h: In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of
+//     the entropy add up to at most top_h times the entropy. None: the model's own setting, else no
+//     such cut (default None).
 //
 // Outputs:
 //   - text: The decoded continuation, EOS ids excluded.
@@ -20120,6 +20156,11 @@ var causalLMStreamTextMethod = &methodInfo{name: "stream_text", op: opPredict, f
 //     sqrt(eta_cutoff) exp(-entropy)). None: the model's own setting, else 0 (default None).
 //   - num_beams: 1: a stream gives each token as it is chosen, which beam search cannot. None: the
 //     model's own setting, refused above 1, else 1 (default None).
+//   - min_p: In [0, 1]. Sampling leaves out the tokens of a probability below min_p times the
+//     largest one. None: the model's own setting, else 0 (default None).
+//   - top_h: In (0, 1]. Sampling draws from the most likely tokens, of the 100 best, whose terms of
+//     the entropy add up to at most top_h times the entropy. None: the model's own setting, else no
+//     such cut (default None).
 //
 // Outputs:
 //   - stream: A text continuation: read(n) consumes at most n tokens and answers the complete UTF-8
@@ -27687,11 +27728,22 @@ var transformerBlockBackwardMethod = &methodInfo{name: "backward", op: opTransfo
 //   - k_proj.weight: Gradient.
 //   - v_proj.weight: Gradient.
 //   - o_proj.weight: Gradient.
-//   - gate_proj.weight: Gradient.
+//   - gate_proj.weight: Gradient; absent for an ungated mlp.
 //   - up_proj.weight: Gradient.
 //   - down_proj.weight: Gradient.
+//   - q_proj.bias: Gradient, with qkv_bias.
+//   - k_proj.bias: Gradient, with qkv_bias.
+//   - v_proj.bias: Gradient, with qkv_bias.
+//   - o_proj.bias: Gradient, with o_bias.
+//   - input_layernorm.bias: Gradient, with norm_bias.
+//   - post_attention_layernorm.bias: Gradient, with norm_bias.
+//   - up_proj.bias: Gradient, with mlp_bias.
+//   - down_proj.bias: Gradient, with mlp_bias.
+//   - gate_proj.bias: Gradient, with mlp_bias and a gated mlp.
+//   - q_norm.weight: Gradient, with qk_norm.
+//   - k_norm.weight: Gradient, with qk_norm.
 //
-// Backward returns the Python method backward on X and y: its outputs by name (x, input_layernorm.weight, post_attention_layernorm.weight, q_proj.weight, k_proj.weight, v_proj.weight, o_proj.weight, gate_proj.weight, up_proj.weight, down_proj.weight), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Backward returns the Python method backward on X and y: its outputs by name (x, input_layernorm.weight, post_attention_layernorm.weight, q_proj.weight, k_proj.weight, v_proj.weight, o_proj.weight, gate_proj.weight, up_proj.weight, down_proj.weight, q_proj.bias, k_proj.bias, v_proj.bias, o_proj.bias, input_layernorm.bias, post_attention_layernorm.bias, up_proj.bias, down_proj.bias, gate_proj.bias, q_norm.weight, k_norm.weight), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TransformerBlock) Backward(x, y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(transformerBlockBackwardMethod, x, y, opts)
 }
@@ -47550,7 +47602,10 @@ func (e *Session) LoadTraining(path string, opts ...CallOption) (*AdmitResult, e
 var sessionLoadProgramMethod = &methodInfo{name: "load_program", op: opPredict, fitOutput: 0, query: 28, takesY: false, noX: true, result: false}
 
 // LoadProgram: Load a Program saved with `Program.save` from `path` into this session, which must
-// be an inference session (Session(record=False)); a recording session raises.
+// be an inference session (Session(record=False)); a recording session raises. The estimators the
+// file carries are made once, on this session's device, and are freed with the program or its
+// session; one that the program fits goes on from run to run, starting as it was saved. A file that
+// carries estimators written by another Mojolearn release is refused before anything is made.
 //
 // Keyword options (Keyword(name, value)):
 //   - path: The file to read, as the matching save wrote it (required).
@@ -51679,7 +51734,12 @@ func (e *Program) SaveTraining(path string, optimizer int, opts ...CallOption) (
 var programSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, query: 2013, takesY: false, noX: true, result: false, args: argsOf[ProgramSaveArgs]}
 
 // Save: Save the program to `path`, with a verify file beside it when `verify=True`, for
-// `Session.load_program`.
+// `Session.load_program`. The file carries every estimator and Program the program calls, as it is
+// now: fitting or changing the original afterwards does not change the saved program. A file that
+// carries any loads only with the Mojolearn release that wrote it; save the program again after an
+// upgrade. A path a call is given for something else than a saved Program of an objective or a user
+// model (an ONNX or h5ad file, the two programs of a UserStateSpace) stays a path, and is read
+// where the loaded program runs.
 //
 // Keyword options (Keyword(name, value)):
 //   - path: The file to write (required).
@@ -51985,7 +52045,12 @@ func (e *ImportedProgram) RunTorch(tensors []Array, opts ...CallOption) (Output,
 var importedProgramSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, query: 2013, takesY: false, noX: true, result: false, args: argsOf[ImportedProgramSaveArgs]}
 
 // Save: Save the program to `path`, with a verify file beside it when `verify=True`, for
-// `Session.load_program`.
+// `Session.load_program`. The file carries every estimator and Program the program calls, as it is
+// now: fitting or changing the original afterwards does not change the saved program. A file that
+// carries any loads only with the Mojolearn release that wrote it; save the program again after an
+// upgrade. A path a call is given for something else than a saved Program of an objective or a user
+// model (an ONNX or h5ad file, the two programs of a UserStateSpace) stays a path, and is read
+// where the loaded program runs.
 //
 // Keyword options (Keyword(name, value)):
 //   - path: The file to write (required).
@@ -53496,7 +53561,7 @@ var RestoreUserObjective = restoreOf[UserObjective](userObjectiveInfo)
 
 var userObjectiveInfo = &estimatorInfo{name: "UserObjective", wrap: wrapAs[UserObjective], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// Pipeline is Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
+// Pipeline is Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X is what the first step reads: a matrix or a table, a sparse matrix where that step takes one, or a list of texts for a CountVectorizer, TfidfVectorizer or HashingVectorizer.
 //
 // Make it with NewPipeline; its parameters are the fields of PipelineParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestorePipeline makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPipeline makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPipelineFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's PipelineGetFeatureNamesOutArgs.
 //
@@ -68458,10 +68523,10 @@ type TweedieRegressor struct {
 	nFeaturesInScalar[int64]
 }
 type TweedieRegressorParams struct {
-	Power        Opt[float64] `ml:"power"`         // The Tweedie power: 0 normal, 1 Poisson, 2 Gamma; values in (0, 1) and below 0 are refused. Default: 0.0.
+	Power        Opt[float64] `ml:"power"`         // The power of the variance function: 0 normal, 1 Poisson, between 1 and 2 compound Poisson Gamma, 2 Gamma, 3 inverse Gaussian. No distribution exists for a power between 0 and 1, whose deviance is minimized all the same. Targets are nonnegative for a power between 0 and 2 and positive from 2 on. Default: 0.0.
 	Alpha        Opt[float64] `ml:"alpha"`         // The l2 penalty strength, >= 0. Default: 1.0.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
-	Link         Opt[string]  `ml:"link"`          // 'auto' is identity for power 0 and log otherwise. One of 'auto', 'identity', 'log'. Default: 'auto'.
+	Link         Opt[string]  `ml:"link"`          // The prediction as a function of the linear predictor: 'log' its exponential, 'identity' the linear predictor itself, which a power other than 0 needs above 0 on the training rows (a fit from a start that is not so stops there). 'auto' is 'identity' for a power of 0 or below and 'log' above. One of 'auto', 'identity', 'log'. Default: 'auto'.
 	Solver       Opt[string]  `ml:"solver"`        // The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is 'lbfgs'): Newton's method with the exact Hessian, a Cholesky solve and a backtracking line search. 'lbfgs': the limited-memory BFGS quasi-Newton method, which stops when the largest gradient entry is at most `tol`. Both minimize the same convex objective and agree to the tolerance; `n_iter_` counts the iterations of the solver that ran. One of 'lbfgs', 'newton-cholesky'. Default: 'newton-cholesky'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of solver iterations. Default: 100.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 0.0001.
@@ -68972,15 +69037,16 @@ type RidgeClassifier struct {
 	interceptVector[float32]
 	classesAttr
 	nFeaturesInScalar[int64]
+	nIterVector[int64]
 }
 type RidgeClassifierParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // The l2 penalty strength, >= 0. Default: 1.0.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified. Default: True.
-	MaxIter      Opt[int]     `ml:"max_iter"`      // The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The direct solve of positive=False has no iterations, as scikit-learn's 'cholesky'. Default: None.
-	Tol          Opt[float64] `ml:"tol"`           // With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The direct solve of positive=False has no tolerance, as scikit-learn's 'cholesky'. Default: 0.0001.
+	MaxIter      Opt[int]     `ml:"max_iter"`      // The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. 'cholesky' and 'svd' run no iterations. Default: None.
+	Tol          Opt[float64] `ml:"tol"`           // With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. 'cholesky' and 'svd' have no tolerance. Default: 0.0001.
 	ClassWeight  Opt[Value]   `ml:"class_weight"`  // Per-class weights, multiplied into sample_weight; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-	Solver       Opt[string]  `ml:"solver"`        // 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name and needs positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point. One of 'auto', 'cholesky', 'lbfgs'. Default: 'auto'.
+	Solver       Opt[string]  `ml:"solver"`        // 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name; 'svd' the singular value decomposition of X, which also serves a rank-deficient X with alpha=0; 'lsqr' the LSQR iteration on X; 'sparse_cg' conjugate gradients on the normal equations. These need positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point. One of 'auto', 'cholesky', 'lbfgs', 'svd', 'lsqr', 'sparse_cg'. Default: 'auto'.
 	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be non-negative (every row of `coef_`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Default: False.
 	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for scikit-learn compatibility; unused. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
@@ -68988,7 +69054,7 @@ type RidgeClassifierParams struct {
 }
 
 func (e *RidgeClassifier) bind(m *Model) {
-	*e = RidgeClassifier{m, cloner[RidgeClassifier]{m}, decider[*Matrix[float32]]{m, ridgeClassifierDecisionFunctionMethod}, predictor[Array]{m, ridgeClassifierPredictMethod}, scorerXY{m, ridgeClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = RidgeClassifier{m, cloner[RidgeClassifier]{m}, decider[*Matrix[float32]]{m, ridgeClassifierDecisionFunctionMethod}, predictor[Array]{m, ridgeClassifierPredictMethod}, scorerXY{m, ridgeClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}, nIterVector[int64]{m}}
 }
 
 // RidgeClassifierIn makes a RidgeClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
@@ -69007,10 +69073,7 @@ func (e *RidgeClassifier) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// NIter returns the fitted attribute n_iter_: None (scikit-learn's value for its 'cholesky' and 'lbfgs' solvers). Always Python's None: nil.
-func (e *RidgeClassifier) NIter() (Array, error) { return nil, nil }
-
-// Solver returns the fitted attribute solver_: The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
+// Solver returns the fitted attribute solver_: The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
 func (e *RidgeClassifier) Solver() (string, error) { return attributeText(modelOf(e), "solver_") }
 
 var ridgeClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}

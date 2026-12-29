@@ -896,7 +896,10 @@ typedef struct mojolearn_table {
     int64_t rows, cols;               /* the logical X: samples x features */
     int64_t n_pieces;
     const mojolearn_column *pieces;   /* n_pieces pieces, any order between columns, row order within one */
-    int64_t flags;                    /* 0 */
+    int64_t flags;                    /* 0; 1: the one column was given as a one-dimensional list of texts (documents), which
+                                         only an estimator that reads documents takes: a Pipeline whose first step is
+                                         CountVectorizer, TfidfVectorizer or HashingVectorizer, a search over one, a
+                                         FeatureUnion of vectorizers (each takes the column without the flag too) */
     int64_t reserved;                 /* 0 */
 } mojolearn_table;
 /* ABI 15 (lane forms-c, same bump, signatures unchanged; core/member_host_door.mojo MEMBER_LAYOUT_DEVICE,
@@ -2221,6 +2224,6 @@ typedef struct mojolearn_table {
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 920377312006296255LL
+#define MOJOLEARN_SCHEMA_HASH 49024372754739651LL
 
 #endif /* MOJOLEARN_CORE_H */

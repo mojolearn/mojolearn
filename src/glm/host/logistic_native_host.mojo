@@ -2,7 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing CPU QN operations behind the same typed requests as the GPU."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.hostptr import f32_ptr, f64_ptr, i32_ptr
+from std.memory import unsafe_memcpy
+from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
+from core.request_words import request_int
+from glm.host.qn_sparse_host import host_sparse_scores
 from core.host_finite_scan import host_finite_status
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_parallel import host_parallelize
@@ -45,21 +48,25 @@ struct QnHostKernels(QnNativeKernels):
         var wp = f32_ptr(r.coefficients)
         var ip = f32_ptr(r.info)
         if r.status != 0:
-            var word = host_finite_status(r.x, r.rows * r.features)
+            var word = _x_status(r.x, r.rows * r.features, r.csr)
             i32_ptr(r.status)[unsafe_offset=0] = word
             if word != 0:
                 return 0
         return qn_fit_host_run(r.x, r.y, wp, ip, r.rows, r.features, r.classes,
             r.l1, r.l2, r.gradient_tolerance, r.change_tolerance, r.max_iter,
             r.linesearch_max_iter, r.memory, r.intercept, r.normalized,
-            r.weights != 0, r.loss, r.weights, r.svr_epsilon, r.warm, r.history, r.intercept_scaling)
+            r.weights != 0, r.loss, r.weights, r.svr_epsilon, r.warm, r.history, r.intercept_scaling,
+            r.csr)
 
     @staticmethod
     def query(operation: Int, r: QnQueryRequest) raises:
         _positive(r.rows, "n_rows")
         _positive(r.features, "n_features")
         if r.status != 0:
-            i32_ptr(r.status)[unsafe_offset=0] = host_finite_status(r.x, r.rows * r.features)
+            i32_ptr(r.status)[unsafe_offset=0] = _x_status(r.x, r.rows * r.features, r.csr)
+        if r.csr:
+            _query_sparse(operation, r)
+            return
         var xp = f32_ptr(r.x)
         var wp = f32_ptr(r.coefficients)
         var tasks = host_predict_task_count_work(r.rows, r.rows * max(r.targets, 1) * (2 * r.features + 32))
@@ -126,6 +133,45 @@ struct QnHostKernels(QnNativeKernels):
         var call = rows_call(ROWS_LOG, count, 1, source, dst, 0, 0.0)
         if call.n > 0:
             rows_host(call)
+
+
+def _x_status(x: Int, words: Int, csr: Bool) -> Int32:
+    """The finite word of X: its `words` dense words, or a CSR block's stored values."""
+    if not csr:
+        return host_finite_status(x, words)
+    return host_finite_status(request_int(x, 2), request_int(x, 3))
+
+
+def _query_sparse(operation: Int, r: QnQueryRequest) raises:
+    """`QnHostKernels.query` of a CSR block: the sparse scores (glm/host/qn_sparse_host.mojo), then the dense query's
+    own threshold, argmax and links."""
+    var targets = r.targets if r.targets > 2 and operation != QN_NATIVE_BINARY else 1
+    var w = read_f32(r.coefficients, (r.features + Int(r.intercept)) * targets)
+    var scores = host_sparse_scores(r.x, w, r.rows, r.features, targets, r.intercept)
+    var sp = f32_ptr(Int(scores.unsafe_ptr()))
+    var count = r.rows * targets
+    var tasks = host_predict_task_count_work(r.rows, 32 * count)
+    if operation == QN_NATIVE_DECISION:
+        unsafe_memcpy(dest=f32_ptr(r.dst), src=sp, count=count)
+    elif operation == QN_NATIVE_BINARY:
+        var codes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=r.dst)
+
+        def sign(row: Int) {imm sp, imm codes}:
+            codes[unsafe_offset=row] = Int64(1) if sp[unsafe_offset=row] > Float32(0.0) else Int64(0)
+
+        host_parallelize(sign, r.rows, r.rows)
+    elif operation == QN_NATIVE_MULTICLASS:
+        _host_argmax_rows(Int(scores.unsafe_ptr()), r.rows, targets, r.dst)
+    elif operation == QN_NATIVE_PROBA:
+        if targets > 2:
+            host_qn_softmax_into(sp, f64_ptr(r.dst), r.rows, targets, tasks)
+        else:
+            host_qn_sigmoid_into(sp, f64_ptr(r.dst), r.rows, tasks)
+        if r.logarithm:
+            log_words64(r.dst, r.rows * (targets if targets > 2 else 2))
+    else:
+        raise Error("logistic native ABI: invalid host query operation")
+    _ = len(scores)  # read through `sp` above
 
 
 def _host_argmax_rows(scores: Int, rows: Int, cols: Int, dst: Int):
