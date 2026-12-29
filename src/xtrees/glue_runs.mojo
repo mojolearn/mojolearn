@@ -286,7 +286,10 @@ def forest_et_oob_run(c: XtCall) raises -> Int:
         raise Error("x_trees_forest_et_oob: an empty forest or X has no out-of-bag outputs")
     var classifier = _i(c, 4) != 0
     var draws = ForestOobDraws(UInt64(_i(c, 5)), _i(c, 6), _i(c, 7))
-    var row_major = _i(c, 8) != 0
+    # (lane w1101b) the row-order word: bit 0 row-major rows (1, as before), bit 1 a MISSING model and rows that may
+    # hold a NaN (`ForestOobDraws.missing`)
+    var row_major = (_i(c, 8) & 1) != 0
+    draws.missing = (_i(c, 8) & 2) != 0
     draws.rf = _i(c, 9) != 0
     if draws.rf:
         # the RF fit's row count of its max_samples fraction (ensemble/randomforest.mojo `n_sampled_rows_for`)
@@ -321,7 +324,8 @@ def forest_poisson_sums_run(c: XtCall) raises -> Int:
     if trees < 1 or targets < 1 or rows < 1 or cols < 1:
         raise Error(who + ": an empty forest or X has no leaf sums")
     var draws = ForestOobDraws(UInt64(_i(c, 4)), _i(c, 5), _i(c, 6))
-    var row_major = _i(c, 7) != 0
+    var row_major = (_i(c, 7) & 1) != 0  # (lane w1101b) bit 1: a MISSING model (`forest_et_oob_run`)
+    draws.missing = (_i(c, 7) & 2) != 0
     draws.rf = _i(c, 8) != 0
     var bootstrap = _i(c, 9) != 0
     if draws.rf and bootstrap:
@@ -332,8 +336,12 @@ def forest_poisson_sums_run(c: XtCall) raises -> Int:
         forest_poisson_sums_device(forest, trees, targets, _a(c, 4), _a(c, 5), _a(c, 6), rows, cols, bootstrap, draws,
                                    row_major, _a(c, 8))
     else:
-        forest_poisson_sums_host(forest, trees, targets, _a(c, 4), _a(c, 5), _a(c, 6), rows, cols, bootstrap, draws,
-                                 row_major, _a(c, 8))
+        if draws.missing:  # (lane w1101b) once per call: the walk's MISSING instantiation
+            forest_poisson_sums_host[True](forest, trees, targets, _a(c, 4), _a(c, 5), _a(c, 6), rows, cols, bootstrap,
+                                           draws, row_major, _a(c, 8))
+        else:
+            forest_poisson_sums_host(forest, trees, targets, _a(c, 4), _a(c, 5), _a(c, 6), rows, cols, bootstrap, draws,
+                                     row_major, _a(c, 8))
     return Int(i32_ptr(forest[0])[unsafe_offset=trees])
 
 

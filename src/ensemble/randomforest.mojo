@@ -1735,7 +1735,7 @@ def compute_oob_score[
     log_launch_ctx(ctx, "oob_rows")
     # TOMBSTONE: MOJOLEARN_TREES_T15 (unmeasured arm) deleted 2026-11-15 by expdel2-39-trees; code recoverable at the deletion commit^.
     # Restore: git apply experiments/removed/MOJOLEARN_TREES_T15.patch
-    ctx.enqueue_function[rf_oob_rows_kernel](
+    ctx.enqueue_function[rf_oob_rows_kernel[False]](  # (lane w1101b) the kernel's MISSING parameter: never, in a fit
         x.unsafe_ptr(),
         d_masks.unsafe_ptr(),
         store.d_off.unsafe_ptr(),

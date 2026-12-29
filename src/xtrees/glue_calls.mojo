@@ -77,14 +77,15 @@ def xt_forest_log_proba(glue: EntryRef, buf: Int, n: Int) raises -> Int:
 def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, dst: Int, score: Int, trees: Int,
                      outputs: Int, rows: Int, cols: Int, classifier: Bool, seed: Int, tree_start: Int,
                      max_samples: Int, row_major: Bool, rf: Bool, max_fraction: Float64, weights: Int,
-                     n_outputs: Int, stride: Int) raises -> Int:
+                     n_outputs: Int, stride: Int, missing: Bool = False) raises -> Int:
     """XT_FOREST_ET_OOB (lane w520-s4a; the RF layout's draws and several outputs since lane w707a): a flat forest's
     out-of-bag outputs and score after its fit; answers the valid rows. `rf`: a RandomForest's in-bag draws, its
     `max_samples` fraction in `max_fraction` and its weighted bootstrap's row weights at `weights` (0: none); else
-    ExtraTrees' with the count `max_samples` (0: every row)."""
+    ExtraTrees' with the count `max_samples` (0: every row). `missing` (lane w1101b; bit 1 of the row-order word):
+    `forest` is a MISSING model (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) and X may hold a NaN."""
     var addrs: Array[Int, 10] = [forest[0], forest[1], forest[2], forest[3], forest[4], x, y, dst, score, weights]
     var flag = 1 if classifier else 0
-    var order = 1 if row_major else 0
+    var order = (1 if row_major else 0) + (2 if missing else 0)
     var layout = 1 if rf else 0
     var ints: Array[Int, 12] = [trees, outputs, rows, cols, flag, seed, tree_start, max_samples, order, layout,
                                 n_outputs, stride]
@@ -97,10 +98,11 @@ def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, dst: Int
 def xt_forest_poisson_sums(glue: EntryRef, forest: List[Int], x: Int, y: Int, weights: Int, steer: Int, dst: Int,
                            trees: Int, targets: Int, rows: Int, cols: Int, seed: Int, tree_start: Int,
                            max_samples: Int, max_fraction: Float64, row_major: Bool, rf: Bool,
-                           bootstrap: Bool) raises -> Int:
-    """XT_FOREST_POISSON_SUMS (lane w707a): each leaf's sums of w y and w y ln y into `dst`; answers the nodes."""
+                           bootstrap: Bool, missing: Bool = False) raises -> Int:
+    """XT_FOREST_POISSON_SUMS (lane w707a): each leaf's sums of w y and w y ln y into `dst`; answers the nodes.
+    `missing` (lane w1101b): `xt_forest_et_oob`'s."""
     var addrs: Array[Int, 9] = [forest[0], forest[1], forest[2], forest[3], x, y, weights, steer, dst]
-    var order = 1 if row_major else 0
+    var order = (1 if row_major else 0) + (2 if missing else 0)
     var layout = 1 if rf else 0
     var drawn = 1 if bootstrap else 0
     var ints: Array[Int, 10] = [trees, targets, rows, cols, seed, tree_start, max_samples, order, layout, drawn]

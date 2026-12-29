@@ -310,7 +310,7 @@ def rsf_oob_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=ceildiv(max(sampled, 1), 256), block_dim=256)
     var dacc = ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
     var dcnt = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    ctx.enqueue_function[rf_oob_rows_kernel](
+    ctx.enqueue_function[rf_oob_rows_kernel[False]](  # (lane w1101b) the kernel's MISSING parameter: never here
         dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dmask.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         doff.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dcol.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         dq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

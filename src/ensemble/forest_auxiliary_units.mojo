@@ -327,6 +327,10 @@ struct ForestOobDraws(Copyable, Movable):
     #: 1, or a multi-output forest's outputs, each of `stride` leaf planes (a regressor's stride is 1)
     var n_outputs: Int
     var stride: Int
+    #: (lane w1101b) the forest handed with these draws is a MISSING model (ensemble/missing_side.mojo, THE
+    #: PREDICTION'S COLUMN WORD) and the rows may hold a NaN: the pass's walk is its MISSING compile-time form, chosen
+    #: once per call (bit 1 of the request's row-order word). False for every other pass.
+    var missing: Bool
 
     def __init__(out self, seed: UInt64, tree_start: Int, max_samples: Int):
         self.seed = seed
@@ -336,6 +340,7 @@ struct ForestOobDraws(Copyable, Movable):
         self.weights = 0
         self.n_outputs = 1
         self.stride = 1
+        self.missing = False
 
 
 def forest_et_oob_sampled(rows: Int, max_samples: Int) -> Int:
@@ -400,7 +405,24 @@ def forest_et_oob_host(forest: List[Int], trees: Int, outputs: Int, x: Int, rows
     else:
         host_parallelize(mark, tasks)
     var valid: Int
-    if draws.n_outputs > 1:
+    if draws.missing:
+        # (lane w1101b) a MISSING model and rows that may hold a NaN: the same bodies' MISSING instantiation
+        if draws.n_outputs > 1:
+            if classifier:
+                valid = rf_host_oob_multi_masked[True, True](forest[0], forest[1], forest[2], forest[3], forest[4],
+                    trees, Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score, draws.n_outputs,
+                    draws.stride)
+            else:
+                valid = rf_host_oob_multi_masked[False, True](forest[0], forest[1], forest[2], forest[3], forest[4],
+                    trees, Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score, draws.n_outputs,
+                    draws.stride)
+        elif classifier:
+            valid = rf_host_oob_masked[True, True](forest[0], forest[1], forest[2], forest[3], forest[4], trees,
+                outputs, Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score)
+        else:
+            valid = rf_host_oob_masked[False, True](forest[0], forest[1], forest[2], forest[3], forest[4], trees,
+                outputs, Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score)
+    elif draws.n_outputs > 1:
         if classifier:
             valid = rf_host_oob_multi_masked[True](forest[0], forest[1], forest[2], forest[3], forest[4], trees,
                 Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score, draws.n_outputs, draws.stride)

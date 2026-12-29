@@ -268,8 +268,7 @@ from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
 from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT
 from ensemble.forest_missing import (
     MISSING_X_INFINITE, MISSING_X_NAN, missing_remap, missing_sides_from_counts, missing_sides_from_rows,
-    missing_twin_columns, missing_twin_wide, missing_widen_rows, missing_x_state, missing_x_state_rows,
-    missing_mark_columns,
+    missing_x_state, missing_x_state_rows, missing_mark_columns,
 )
 from ensemble.missing_side import FOREST_MISSING_ET, FOREST_MISSING_RF, FOREST_MISSING_TAKEN, MISSING_ALL_LEFT
 from core.member_abi import MEMBER_X_UNTESTED
@@ -582,7 +581,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: (lane w1101) THE MISSING SIDES (FM_BLOCK_MISSING_LEFT, ensemble/forest_member_flags.mojo): one byte a node, 1 when
     #: a missing value (a NaN in X) goes to the node's left child; stored by every fit (`_store_export`) and imported.
     #: Empty: a model file written before them or a forest made from its arrays (a missing value then goes by the node
-    #: moments' rows or the node counts, the same rule: `_missing_model`)
+    #: moments' rows or the node counts, the same rule: `_marked_columns`)
     var missing: List[UInt8]
     #: THE MISSING TWIN (lane w1101, reshaped by lane w1101b): the handle of the state of this store that holds this
     #: model as a MISSING MODEL (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD: each split node's column word
@@ -2131,19 +2130,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         if s_state == MISSING_X_INFINITE:
             raise Error(member_value_error_finite(_public_name(slot, estimator), "X"))
         if s_state == MISSING_X_NAN:
-            # rows that hold a NaN: the trees are scored over the widened rows and their twin columns (a row without a
-            # NaN reads there what it reads here)
-            var s_ops = _missing_ops(slot, held.x, 0, rows, cols, held.by_rows)
-            var s_late = _LateRows()
-            s_late.x = Int(s_ops.x.unsafe_ptr())
-            s_late.y = held.y
-            s_late.w = held.w
-            _forest_oob(slot, call, estimator, s_late, rows, cols * s_ops.blocks, targets, 0,
-                        Int(late_out.unsafe_ptr()), Int(late_score.unsafe_ptr()), Int(s_ops.colid.unsafe_ptr()),
-                        Int(s_ops.quesval.unsafe_ptr()))
-            _ = len(s_ops.x)  # read through their addresses by the pass above
-            _ = len(s_ops.colid)
-            _ = len(s_ops.quesval)
+            # rows that hold a NaN: the trees are scored over those same rows by the walk's MISSING form and the
+            # state's MISSING MODEL column words (lane w1101b; was: over widened rows and twin columns)
+            var s_marked = _marked_columns(slot)
+            _forest_oob(slot, call, estimator, held, rows, cols, targets, 0, Int(late_out.unsafe_ptr()),
+                        Int(late_score.unsafe_ptr()), Int(s_marked.unsafe_ptr()))
+            _ = len(s_marked)  # read through its address by the pass above
         else:
             _forest_oob(slot, call, estimator, held, rows, cols, targets, 0, Int(late_out.unsafe_ptr()),
                         Int(late_score.unsafe_ptr()))
@@ -2314,7 +2306,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # weighted objective (sample_weight, or the class_weight rows folded in above)
     # (lane w1101) a fit whose X held a NaN (its export wrote the missing sides): the image formed no out-of-bag words
     # (its in-fit pass walks `x <= threshold` alone), so the pass after the fit forms them over the missing sides, and
-    # every pass below that walks this fit's rows reads them widened (`_missing_ops`). One Bool a fit
+    # every pass below that walks this fit's rows walks them by its MISSING form (`_marked_columns`). One Bool a fit
     var x_missing = _store_export(slot, key, handle, cols, classes)
     if x_missing:
         image_oob = False
@@ -2338,17 +2330,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
                           0 if w_dev or not weighted else w_addr, w_dev, rows, cols,
                           slot[].mo.n_outputs if slot[].mo.multi() else targets)
     if poisson and x_missing:
-        # (lane w1101) the pass walks this fit's rows: widened, over the new trees' twin columns (before any pruning)
-        var p_ops = _missing_ops(slot, late.x, 0, rows, cols, late.by_rows)
-        var p_late = _LateRows()
-        p_late.x = Int(p_ops.x.unsafe_ptr())
-        p_late.y = late.y
-        p_late.w = late.w
-        _poisson_moments(slot, call, estimator, p_late, rows, cols * p_ops.blocks, targets, fit.tree_start + kept_trees,
-                         Int(p_ops.colid.unsafe_ptr()), Int(p_ops.quesval.unsafe_ptr()))
-        _ = len(p_ops.x)  # read through their addresses by the pass above
-        _ = len(p_ops.colid)
-        _ = len(p_ops.quesval)
+        # (lane w1101, lane w1101b) the pass walks this fit's rows, which hold a NaN: by its MISSING form over the new
+        # trees' MISSING MODEL column words (before any pruning); the rows as they are
+        var p_marked = _marked_columns(slot)
+        _poisson_moments(slot, call, estimator, late, rows, cols, targets, fit.tree_start + kept_trees,
+                         Int(p_marked.unsafe_ptr()))
+        _ = len(p_marked)  # read through its address by the pass above
     elif poisson:
         _poisson_moments(slot, call, estimator, late, rows, cols, targets, fit.tree_start + kept_trees)
     # (lane w1101) the unpruned trees' shape, kept for the missing sides of a pruned fit (`missing_remap`); nothing
@@ -2403,19 +2390,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         # the kept accumulator)
         _join_trees(slot, kept)
     if slot[].oob and not image_oob and x_missing:
-        # (lane w1101) this fit's rows hold a NaN: the same body over the widened rows and every tree's twin columns
-        # (after the pruning and the join: the forest the state now holds)
-        var o_ops = _missing_ops(slot, late.x, 0, rows, cols, late.by_rows)
-        var o_late = _LateRows()
-        o_late.x = Int(o_ops.x.unsafe_ptr())
-        o_late.y = late.y
-        o_late.w = late.w
-        _forest_oob(slot, call, estimator, o_late, rows, cols * o_ops.blocks, targets, fit.tree_start,
-                    Int(oob_out.unsafe_ptr()), Int(oob_score.unsafe_ptr()), Int(o_ops.colid.unsafe_ptr()),
-                    Int(o_ops.quesval.unsafe_ptr()))
-        _ = len(o_ops.x)  # read through their addresses by the pass above
-        _ = len(o_ops.colid)
-        _ = len(o_ops.quesval)
+        # (lane w1101, lane w1101b) this fit's rows hold a NaN: the same body's MISSING form over those rows and every
+        # tree's MISSING MODEL column words (after the pruning and the join: the forest the state now holds)
+        var o_marked = _marked_columns(slot)
+        _forest_oob(slot, call, estimator, late, rows, cols, targets, fit.tree_start, Int(oob_out.unsafe_ptr()),
+                    Int(oob_score.unsafe_ptr()), Int(o_marked.unsafe_ptr()))
+        _ = len(o_marked)  # read through its address by the pass above
     elif slot[].oob and not image_oob:
         # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest
         # (`_forest_oob`); (lane w707a) a RandomForest's too where its image could not form them (`image_oob`)
@@ -2540,15 +2520,16 @@ def _late_fraction(slot: _SlotPtr, rows: Int) raises -> Float64:
 
 
 def _forest_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, late: _LateRows,
-                rows: Int, cols: Int, targets: Int, tree_start: Int, dst: Int, score: Int, colid_at: Int = 0,
-                quesval_at: Int = 0) raises:
+                rows: Int, cols: Int, targets: Int, tree_start: Int, dst: Int, score: Int,
+                colid_at: Int = 0) raises:
     """oob_decision_function_ / oob_prediction_ and oob_score_ over the slot's flat forest AFTER its fit (lane w520-s4a
     for ExtraTrees; lane w707a: every layout and several outputs): one XT_FOREST_ET_OOB glue call on the glue's device or
     its host column, the fit's own in-bag draws regenerated from the seed into masks, then the RF out-of-bag body
     (ensemble/forest_auxiliary_units.mojo `forest_et_oob_host`, forest_auxiliary_device.mojo `forest_et_oob_device`).
     The row weights steer a RandomForest's bootstrap; an ExtraTrees fit draws without them.
-    `colid_at` / `quesval_at` (lane w1101; 0: the state's own): the twin column and threshold arrays of a pass over
-    rows that hold a NaN, with `late.x` the widened rows and `cols` their width (ensemble/forest_missing.mojo)."""
+    `colid_at` (lane w1101, reshaped by lane w1101b; 0: the state's own column array and rows without a NaN): the
+    address of the state's MISSING MODEL column words (`_marked_columns`) for a pass over rows that hold a NaN: the
+    pass's walk is then its MISSING form over those same rows (no row is widened)."""
     if slot[].ints[_ET_P_BOOTSTRAP] == 0:
         raise Error("ValueError: Out of bag estimation only available if bootstrap=True")
     var n_outputs = slot[].mo.n_outputs if slot[].mo.multi() else targets
@@ -2556,19 +2537,19 @@ def _forest_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
     var fraction = _late_fraction(slot, rows)
     var forest: List[Int] = [Int(slot[].offsets.unsafe_ptr()),
         colid_at if colid_at != 0 else Int(slot[].colid.unsafe_ptr()),
-        quesval_at if quesval_at != 0 else Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()),
+        Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()),
         Int(slot[].leaves.unsafe_ptr())]
     var valid = xt_forest_et_oob(_glue(call, estimator), forest, late.x, late.y, dst, score, slot[].trees,
         slot[].outputs, rows, cols, slot[].classifier, slot[].ints[_ET_P_SEED], tree_start, _late_draws(slot, rows),
-        late.by_rows, not slot[].et, fraction, 0 if slot[].et else late.w, n_outputs, stride)
+        late.by_rows, not slot[].et, fraction, 0 if slot[].et else late.w, n_outputs, stride, colid_at != 0)
     if valid != rows:
         # scikit-learn's warning that some inputs have no out-of-bag estimate (the RF fit's RF_NOTICE_OOB_PARTIAL)
         member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(RF_NOTICE_OOB_PARTIAL))
 
 
 def _poisson_moments(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
-                     late: _LateRows, rows: Int, cols: Int, targets: Int, tree_start: Int, colid_at: Int = 0,
-                     quesval_at: Int = 0) raises:
+                     late: _LateRows, rows: Int, cols: Int, targets: Int, tree_start: Int,
+                     colid_at: Int = 0) raises:
     """THE POISSON NODE COSTS (lane w707a): tree_.impurity and the pruning of a criterion='poisson' fit, a tree's or a
     forest's (lane w707c), need each node's sum of w y ln y,
     which the leaf pass does not keep: one XT_FOREST_POISSON_SUMS glue call over this fit's new trees and rows
@@ -2583,14 +2564,14 @@ def _poisson_moments(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
     if len(slot[].moments) < nodes * width:
         raise Error("RuntimeError: mojolearn core: the fitted " + estimator + " holds no node moments to prune")
     var sums = List[Float64](length=max(2 * nodes * targets, 1), fill=0.0)
-    # (lane w1101) `colid_at` / `quesval_at`: `_forest_oob`'s, for rows that hold a NaN
+    # (lane w1101, lane w1101b) `colid_at`: `_forest_oob`'s, for rows that hold a NaN
     var forest: List[Int] = [Int(slot[].offsets.unsafe_ptr()),
         colid_at if colid_at != 0 else Int(slot[].colid.unsafe_ptr()),
-        quesval_at if quesval_at != 0 else Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr())]
+        Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr())]
     _ = xt_forest_poisson_sums(_glue(call, estimator), forest, late.x, late.y, 0 if steers else late.w,
         late.w if steers else 0, Int(sums.unsafe_ptr()), slot[].trees, targets, rows, cols, slot[].ints[_ET_P_SEED],
         tree_start, _late_draws(slot, rows), _late_fraction(slot, rows),
-        late.by_rows, not slot[].et, bootstrap)
+        late.by_rows, not slot[].et, bootstrap, colid_at != 0)
     for i in range(nodes):  # small-loop(the trees' nodes: model structure, once per poisson fit)
         if Int(slot[].left[i]) != -1:
             continue
@@ -5074,39 +5055,18 @@ def _apply_dst(view: MemberMatrix, rows: Int, trees: Int, estimator: String) rai
 
 
 # ======================================================================================================================
-# MISSING VALUES (lane w1101; ensemble/missing_side.mojo the rule, ensemble/forest_missing.mojo the stored form and how
-# the unchanged walks read it). Everything below runs for a call whose X holds a NaN, or to find that out: the one scan
-# of X a call makes (`_x_missing`). Nothing here is inside a walk.
+# MISSING VALUES (lane w1101, lane w1101b; ensemble/missing_side.mojo the rule and the prediction's column word,
+# ensemble/forest_missing.mojo the stored form). Everything below runs for a call whose X holds a NaN, or to find that
+# out: the one scan of X a call makes (`_x_missing`). Nothing here is inside a walk.
 # ======================================================================================================================
 
 
-struct _MissingOps(Movable):
-    """The widened operands of one pass over rows that hold a NaN: the widened X's blocks (2 or 3), the twin column
-    and threshold arrays of the state's trees as they are now, and the widened rows (rows x blocks x features)."""
-    var blocks: Int
-    var colid: List[Int32]
-    var quesval: List[Float32]
-    var x: List[Float32]
-
-    def __init__(out self):
-        self.blocks = 2
-        self.colid = List[Int32]()
-        self.quesval = List[Float32]()
-        self.x = List[Float32]()
-
-
-def _missing_model(slot: _SlotPtr, mut ops: _MissingOps) raises:
-    """The twin column and threshold arrays of the state's trees by its missing sides (every fit stores them, an import
-    makes them for a file without them). A model that holds none was made from its arrays without node counts: refused
-    in words (`missing_sides_from_counts`). Driver loops over the model's nodes, once per twin."""
-    var sides = List[UInt8]()
-    if len(slot[].missing) == len(slot[].left) and len(slot[].left) > 0:
-        sides = slot[].missing.copy()
-    else:
-        sides = missing_sides_from_counts(slot[].offsets, slot[].left, slot[].counts)
-    ops.blocks = 3 if missing_twin_wide(slot[].left, slot[].quesval, sides) else 2
-    ops.quesval = slot[].quesval.copy()
-    ops.colid = missing_twin_columns(slot[].colid, slot[].left, ops.quesval, sides, slot[].features)
+# TOMBSTONE: the twin model over widened rows (lane w1101's `_MissingOps`, `_missing_model`, `_missing_ops`, and
+# ensemble/forest_missing.mojo `missing_twin_wide`, `missing_twin_columns`, `missing_widen_rows`: X copied two or three
+# times as wide and a twin column / threshold array, so that the unchanged `x <= threshold` walks answered by the
+# missing sides) deleted 2026-12-29 by lane w1101b: every walk that reads a fitted forest has a MISSING compile-time
+# form over the caller's own rows and the MISSING MODEL's column words (`_marked_columns`). Not an experiment arm; the
+# code is recoverable at lane/w1101's head 491e06426a.
 
 
 def _marked_columns(slot: _SlotPtr) raises -> List[Int32]:
@@ -5119,16 +5079,6 @@ def _marked_columns(slot: _SlotPtr) raises -> List[Int32]:
         return missing_mark_columns(slot[].colid, slot[].left, slot[].missing, slot[].features)
     var sides = missing_sides_from_counts(slot[].offsets, slot[].left, slot[].counts)
     return missing_mark_columns(slot[].colid, slot[].left, sides, slot[].features)
-
-
-def _missing_ops(slot: _SlotPtr, x: Int, index: Int, rows: Int, cols: Int, row_major: Bool) raises -> _MissingOps:
-    """`_missing_model` and the widened rows of X (`x` row-major, or column-major with no `index`), for a pass of a
-    fit that walks its own rows (the out-of-bag pass, the poisson node costs)."""
-    var ops = _MissingOps()
-    _missing_model(slot, ops)
-    ops.x = List[Float32](length=max(rows * cols * ops.blocks, 1), fill=Float32(0.0))
-    missing_widen_rows(x, index, rows, cols, ops.blocks, row_major, Int(ops.x.unsafe_ptr()))
-    return ops^
 
 
 def _fit_x_test(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,

@@ -10,43 +10,23 @@ scikit-learn's rule, counted in ROWS also where the fit weighed them (`missing_s
 block (a model file written before it, a forest made from its arrays) gets the same rule from the node moments' rows
 or, without them, from the node counts (`missing_sides_from_counts`).
 
-HOW A PREDICTION READS THE BIT (lane w1101b): every prediction walk of the library (the sequential, strict and
-resident routes of both images and the grove pool, the host groves, apply, decision_path, staged_predict,
-predict_with_leaves, an embedding's transform) has a MISSING compile-time form, chosen once per call, that reads a
-MISSING MODEL (`missing_mark_columns`; ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) over the caller's own
-rows: nothing is widened or copied for a prediction.
+HOW EVERY WALK READS THE BIT (lane w1101b): every walk of the library that reads a fitted forest (the sequential,
+strict and resident routes of both images and the grove pool, the host groves, apply, decision_path, staged_predict,
+predict_with_leaves, an embedding's transform, the out-of-bag pass after a fit and the poisson node costs) has a
+MISSING compile-time form, chosen once per call, that reads a MISSING MODEL (`missing_mark_columns`;
+ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) over the caller's own rows: a NaN, told by its bits, takes
+its node's side and every other value the unchanged compare. Nothing is widened or copied. (Lane w1101 had handed the
+unchanged walks a twin column array over rows copied two or three times as wide: deleted, the tombstone is in
+ensemble/forest_member_run.mojo.)
 
-HOW THE FIT'S OWN PASSES STILL READ IT (lane w1101's form, kept for them alone: the out-of-bag pass after a fit whose
-X held a NaN and the poisson node costs of such a fit, ensemble/forest_member_run.mojo `_missing_ops`; their three
-walks, ensemble/host/oob.mojo, ensemble/oob_device.mojo and ensemble/forest_poisson_units.mojo `poisson_leaf_of`, have
-no MISSING form yet: docs/plans/OPEN_WORK_0.9.2.md F1b). Those walks test `x[column] <= threshold`; for rows that hold
-a NaN the member hands them a WIDENED X and the model with a twin column array (`missing_twin_columns`,
-`missing_widen_rows`), so that the unchanged comparison answers the missing-aware question at every node:
-
-    X' = [ A | B | C ],  rows x 3 n_features, every word finite
-      A[c]  x[c], a NaN written as the largest finite float32     (read by a node whose missing values go RIGHT)
-      B[c]  x[c], a NaN written as the lowest finite float32      (read by a node whose missing values go LEFT)
-      C[c]  1.0 where x[c] is a NaN, else 0.0                     (read by "every non-missing value left" nodes)
-
-    a node whose bit is 1 (missing left)                     reads column n + c at its own threshold
-    a node whose bit is 0 and threshold < the largest float  reads column c at its own threshold
-    a node whose bit is 0 and threshold = the largest float  reads column 2 n + c at threshold 0.5
-
-For a value that is not missing A[c] = B[c] = x[c], so every node compares what it compared; for a missing one the
-comparison is false in A (it goes right), true in B (it goes left), and C sends it right of the one threshold every
-finite value is under. Node numbers, thresholds elsewhere, leaves and offsets are the model's own. The cost is paid
-by such a fit's pass and by nobody else.
-
-No state, no kernel: host passes over model nodes (driver loops) and over the call's rows (split across the host's
-cores)."""
+No state, no kernel: host passes over model nodes (driver loops) and one scan of a call's rows (split across the
+host's cores)."""
 from std.memory import bitcast
 from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MemberMatrix
-from ensemble.missing_side import (
-    MISSING_ALL_LEFT, MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_is, missing_word, missing_word_bound,
-)
+from ensemble.missing_side import MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_word, missing_word_bound
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -162,59 +142,9 @@ def missing_mark_columns(colid: List[Int32], left: List[Int32], sides: List[UInt
     return marked^
 
 
-def missing_twin_wide(left: List[Int32], quesval: List[Float32], sides: List[UInt8]) -> Bool:
-    """Whether the model holds an "every non-missing value left" node (a split whose missing values go right at the
-    largest finite threshold): its twin reads the third block of the widened X. A driver loop over the nodes, once
-    per model."""
-    for i in range(len(left)):  # driver-loop: over the model's nodes
-        if left[i] >= 0 and sides[i] == UInt8(0) and quesval[i] == MISSING_ALL_LEFT:
-            return True
-    return False
-
-
-def missing_twin_columns(colid: List[Int32], left: List[Int32], mut quesval: List[Float32], sides: List[UInt8],
-                         features: Int) -> List[Int32]:
-    """The twin model's column array (module note) and, in place, its thresholds: `quesval` is the twin's own copy.
-    A leaf's column is kept. A driver loop over the model's nodes, once per model."""
-    var twin = List[Int32](length=len(colid), fill=Int32(0))
-    for i in range(len(colid)):  # driver-loop: over the model's nodes
-        twin[i] = colid[i]
-        if left[i] < 0:
-            continue
-        if sides[i] != UInt8(0):
-            twin[i] = colid[i] + Int32(features)
-        elif quesval[i] == MISSING_ALL_LEFT:
-            twin[i] = colid[i] + Int32(2 * features)
-            quesval[i] = Float32(0.5)
-    return twin^
-
-
-def missing_widen_rows(src: Int, index: Int, rows: Int, cols: Int, blocks: Int, row_major: Bool, dst: Int):
-    """The widened X (module note) of `rows` float32 rows x `cols` at `src` into `dst`, rows x `blocks * cols`
-    row-major, `blocks` 2 (A and B) or 3 (C too). `src` is row-major (under `index`, nonzero, the address of the
-    rows' int64 numbers in the whole X) or, `row_major` False, the column-major words of exactly these rows (no
-    index). Row tasks across the host's cores; one read of every word."""
-    var tasks = host_predict_task_count_work(rows, rows * cols * blocks)
-    var chunk = host_predict_chunk(rows, tasks)
-    var source = _F32P(unsafe_from_address=src)
-    var target = _F32P(unsafe_from_address=dst)
-    var ids = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=index)
-    var width = blocks * cols
-
-    def task(unit: Int) {imm source, imm target, imm ids, imm index, imm chunk, imm rows, imm cols, imm blocks,
-                         imm width, imm row_major}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            var r = i
-            if index != 0:
-                r = Int(ids[unsafe_offset=i])
-            for c in range(cols):  # native data loop (one row's columns)
-                var value = source[unsafe_offset=(r * cols + c) if row_major else (c * rows + r)]
-                var gone = missing_is(value)
-                target[unsafe_offset=i * width + c] = MISSING_ALL_LEFT if gone else value
-                target[unsafe_offset=i * width + cols + c] = -MISSING_ALL_LEFT if gone else value
-                if blocks == 3:
-                    target[unsafe_offset=i * width + 2 * cols + c] = Float32(1.0) if gone else Float32(0.0)
-    host_parallelize(task, tasks)
+# TOMBSTONE: `missing_twin_wide`, `missing_twin_columns`, `missing_widen_rows` (lane w1101's twin column array and
+# widened rows for the unchanged `x <= threshold` walks) deleted 2026-12-29 by lane w1101b: every walk has a MISSING
+# compile-time form (the module note). Not an experiment arm; recoverable at lane/w1101's head 491e06426a.
 
 
 def missing_remap(old_offsets: List[Int32], old_left: List[Int32], old_sides: List[UInt8],

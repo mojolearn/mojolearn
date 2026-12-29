@@ -364,10 +364,17 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
             Int32(sampled), grid_dim=(sampled + 255) // 256, block_dim=256)
     var dacc = ctx.enqueue_create_buffer[DType.uint64](max(rows * outputs, 1))
     var dcnt = ctx.enqueue_create_buffer[DType.int32](max(rows, 1))
-    ctx.enqueue_function[rf_oob_rows_kernel](dx.unsafe_ptr(), dmask.unsafe_ptr(), doff.unsafe_ptr(), dcol.unsafe_ptr(),
-        dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(), dacc.unsafe_ptr(), dcnt.unsafe_ptr(),
-        Int32(rows), Int32(cols), Int32(trees), Int32(outputs), Int32(1) if row_major else Int32(0),
-        grid_dim=(rows + OOB_TPB - 1) // OOB_TPB, block_dim=OOB_TPB)
+    if draws.missing:
+        # (lane w1101b) a MISSING model and rows that may hold a NaN (`ForestOobDraws.missing`): the walk's missing form
+        ctx.enqueue_function[rf_oob_rows_kernel[True]](dx.unsafe_ptr(), dmask.unsafe_ptr(), doff.unsafe_ptr(), dcol.unsafe_ptr(),
+            dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(), dacc.unsafe_ptr(), dcnt.unsafe_ptr(),
+            Int32(rows), Int32(cols), Int32(trees), Int32(outputs), Int32(1) if row_major else Int32(0),
+            grid_dim=(rows + OOB_TPB - 1) // OOB_TPB, block_dim=OOB_TPB)
+    else:
+        ctx.enqueue_function[rf_oob_rows_kernel[False]](dx.unsafe_ptr(), dmask.unsafe_ptr(), doff.unsafe_ptr(), dcol.unsafe_ptr(),
+            dthr.unsafe_ptr(), dleft.unsafe_ptr(), dleaf.unsafe_ptr(), dacc.unsafe_ptr(), dcnt.unsafe_ptr(),
+            Int32(rows), Int32(cols), Int32(trees), Int32(outputs), Int32(1) if row_major else Int32(0),
+            grid_dim=(rows + OOB_TPB - 1) // OOB_TPB, block_dim=OOB_TPB)
     var dwords = ctx.enqueue_create_buffer[DType.uint64](OOB_WORDS)
     ctx.enqueue_memset(dwords, UInt64(0))
     var dstats = ctx.enqueue_create_buffer[DType.int32](OOB_STATS)

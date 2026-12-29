@@ -12,6 +12,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.host.rf_oracle import RfHostForest, RfHostParams, host_sampled_rows, host_weight_qcdf, n_sampled_rows_host
 from checks.numerics import ftz
+from ensemble.missing_side import MISSING_SIDE_LEFT, missing_is, missing_side  # lane w1101b
 from core.rf_notices import RF_NOTICE_OOB_PARTIAL
 from core.soft_f64 import SF64_ONE, SF64_ZERO, SF64_NAN, SF64_SIGN, sf64_add, sf64_div, sf64_sub, sf64_mul, sf64_from_int, sf64_from_f32, sf64_gt, sf64_is_nan
 from xtrees.exact_oob_sum import E64_LIMBS, E64_MAX_ROWS, E64_FLAGS, e64_add, e64_round
@@ -61,7 +62,7 @@ def rf_host_oob[CLASSIFIER: Bool](
     _ = len(cdf)
 
 
-def rf_host_oob_masked[CLASSIFIER: Bool](
+def rf_host_oob_masked[CLASSIFIER: Bool, MISSING: Bool = False](
     offsets_address: Int, colid_address: Int, quesval_address: Int, left_address: Int, leaves_address: Int,
     trees: Int, outputs: Int, masks_address: Int, x_address: Int, row_major: Bool, y_address: Int, rows: Int,
     cols: Int, out_address: Int, score_address: Int,
@@ -70,13 +71,14 @@ def rf_host_oob_masked[CLASSIFIER: Bool](
     leaf rows summed in binary64 over the trees that left it out, in increasing tree order, divided by their count
     (the device's `rf_oob_rows_kernel`, word for word), then the score: the classifier's first-max accuracy, the
     regressor's R^2 from exact limb sums. Answers the valid rows (some tree left the row out); none raises.
-    PARALLEL: the rows split over the host workers (a row's sum is its own, in tree order)."""
+    PARALLEL: the rows split over the host workers (a row's sum is its own, in tree order). MISSING (lane w1101b,
+    compile time): `rf_host_oob_rows`'s."""
     if rows > E64_MAX_ROWS:
         raise Error("OOB score: more rows than the exact sum takes")
     var outp = MutPointer[UInt64,MutUntrackedOrigin](unsafe_from_address=out_address)
     var scorep = MutPointer[UInt64,MutUntrackedOrigin](unsafe_from_address=score_address)
     var counts = List[Int32](length=max(rows,1),fill=Int32(0))
-    rf_host_oob_rows(offsets_address, colid_address, quesval_address, left_address, leaves_address, trees, outputs,
+    rf_host_oob_rows[MISSING](offsets_address, colid_address, quesval_address, left_address, leaves_address, trees, outputs,
                      masks_address, x_address, row_major, rows, cols, out_address, Int(counts.unsafe_ptr()))
     var valid = 0
     var correct = 0
@@ -132,7 +134,7 @@ def rf_host_oob_masked[CLASSIFIER: Bool](
     return valid
 
 
-def rf_host_oob_rows(
+def rf_host_oob_rows[MISSING: Bool = False](
     offsets_address: Int, colid_address: Int, quesval_address: Int, left_address: Int, leaves_address: Int,
     trees: Int, outputs: Int, masks_address: Int, x_address: Int, row_major: Bool, rows: Int, cols: Int,
     out_address: Int, counts_address: Int,
@@ -141,7 +143,11 @@ def rf_host_oob_rows(
     prediction, task T17): each row's leaf rows (`outputs` words a node) summed in binary64 over the trees whose mask
     byte is 0, in increasing tree order, divided by their count (`out` rows x outputs binary64 words, the bare zero
     for a row no tree left out), and that count into `counts` (int32, rows). The device's `rf_oob_rows_kernel`, word
-    for word. PARALLEL: the rows split over the host workers (a row's sum is its own, in tree order)."""
+    for word. PARALLEL: the rows split over the host workers (a row's sum is its own, in tree order).
+
+    MISSING (lane w1101b, compile time; False: the statements as they were): the forest is a MISSING model
+    (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) and the rows may hold a NaN, which goes to its node's
+    side (the low bits of the node's column word, read again: one more load a NaN visit)."""
     var cntp = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=counts_address)
     var off = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=offsets_address)
     var col = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=colid_address)
@@ -168,7 +174,14 @@ def rf_host_oob_rows(
                 var child = Int(left[unsafe_offset=base])
                 while child != -1:
                     var c = Int(col[unsafe_offset=base+node])
+                    comptime if MISSING:
+                        c = c >> 2  # the column of the node's word
                     var v = x[unsafe_offset=row*cols+c] if row_major else x[unsafe_offset=c*rows+row]
+                    comptime if MISSING:
+                        if missing_is(v):
+                            node = child if missing_side(col[unsafe_offset=base+node]) == Int32(MISSING_SIDE_LEFT) else child+1
+                            child = Int(left[unsafe_offset=base+node])
+                            continue
                     node = child if ftz(v) <= q[unsafe_offset=base+node] else child+1
                     child = Int(left[unsafe_offset=base+node])
                 for output in range(outputs):  # small-loop(the leaf width)
@@ -243,14 +256,14 @@ def rf_host_oob_multi[CLASSIFIER: Bool](
     _ = len(cdf)
 
 
-def rf_host_oob_multi_masked[CLASSIFIER: Bool](
+def rf_host_oob_multi_masked[CLASSIFIER: Bool, MISSING: Bool = False](
     offsets_address: Int, colid_address: Int, quesval_address: Int, left_address: Int, leaves_address: Int,
     n_trees: Int, masks_address: Int, x_address: Int, row_major: Bool, y_address: Int, rows: Int, cols: Int,
     out_address: Int, score_address: Int, n_outputs: Int, stride: Int,
 ) raises -> Int:
     """`rf_host_oob_multi` given the IN-BAG masks (trees x rows bytes, 1 in bag; lane w707a: split out unchanged, as
     `rf_host_oob_masked` is for one output, for the out-of-bag pass after a fit, ensemble/forest_auxiliary_units.mojo),
-    X in either order. Answers the valid rows; none raises."""
+    X in either order. Answers the valid rows; none raises. MISSING (lane w1101b, compile time): `rf_host_oob_rows`'s."""
     if rows > E64_MAX_ROWS:
         raise Error("OOB score: more rows than the exact sum takes")
     var outputs = n_outputs * stride
@@ -287,7 +300,14 @@ def rf_host_oob_multi_masked[CLASSIFIER: Bool](
                 var child = Int(left_p[unsafe_offset=base])
                 while child != -1:
                     var col = Int(col_p[unsafe_offset=base + node])
+                    comptime if MISSING:
+                        col = col >> 2  # the column of the node's word
                     var v = x[unsafe_offset=row * cols + col] if row_major else x[unsafe_offset=col * rows + row]
+                    comptime if MISSING:
+                        if missing_is(v):
+                            node = child if missing_side(col_p[unsafe_offset=base + node]) == Int32(MISSING_SIDE_LEFT) else child + 1
+                            child = Int(left_p[unsafe_offset=base + node])
+                            continue
                     node = child if ftz(v) <= q_p[unsafe_offset=base + node] else child + 1
                     child = Int(left_p[unsafe_offset=base + node])
                 for k in range(outputs):  # native data loop (one leaf's values)

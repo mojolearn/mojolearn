@@ -41,6 +41,7 @@ from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
+from ensemble.missing_side import MISSING_SIDE_LEFT, missing_is, missing_side  # lane w1101b
 from core.soft_f64 import (
     SF64_NAN,
     SF64_ONE,
@@ -110,7 +111,7 @@ def rf_oob_append_tree_kernel[
         ].cast[DType.float32]()
 
 
-def rf_oob_rows_kernel(
+def rf_oob_rows_kernel[MISSING: Bool](
     x: MutPointer[Float32, MutAnyOrigin],
     masks: MutPointer[UInt8, MutAnyOrigin],
     offsets: MutPointer[Int32, MutAnyOrigin],
@@ -133,7 +134,11 @@ def rf_oob_rows_kernel(
     goes left, right is `left + 1`, a leaf has `left == -1`. `acc[r * n_out + k]` leaves as the binary64
     word of sum / count (the bare sum's zero when the count is zero, as
     the host leaves it); `counts[r]` is the number of trees that scored
-    the row."""
+    the row.
+
+    MISSING (lane w1101b, compile time; every launch names it, False: the statements as they were): the forest is a
+    MISSING model (ensemble/missing_side.mojo, THE PREDICTION'S COLUMN WORD) and the rows may hold a NaN, which goes
+    to its node's side (the low bits of the node's column word, read again: one more load a NaN visit)."""
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if r >= Int(n_rows):
         return
@@ -152,11 +157,18 @@ def rf_oob_rows_kernel(
         var child = Int(left.unsafe_load(base))
         while child != -1:
             var c = Int(colid.unsafe_load(base + node))
+            comptime if MISSING:
+                c = c >> 2  # the column of the node's word
             var v: Float32
             if row_major != Int32(0):
                 v = x.unsafe_load(r * nc + c)
             else:
                 v = x.unsafe_load(c * nr + r)
+            comptime if MISSING:
+                if missing_is(v):
+                    node = child if missing_side(colid.unsafe_load(base + node)) == Int32(MISSING_SIDE_LEFT) else child + 1
+                    child = Int(left.unsafe_load(base + node))
+                    continue
             if ftz(v) <= quesval.unsafe_load(base + node):
                 node = child
             else:
