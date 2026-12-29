@@ -90,7 +90,7 @@ def forest_absolute_rf_params(args: ForestFitArgs) raises -> AbsParams:
         weighted=False, missing=False)
 
 
-def forest_absolute_rf_missing(args: ForestFitArgs, mut params: AbsParams):
+def forest_absolute_rf_missing(args: ForestFitArgs, mut params: AbsParams) raises:
     """(lane w1101) The parameters of a fit whose X holds a NaN, both columns': one bin of every column is the missing
     rows', so the bins are at most the rows and one more, and at least two. (A row's bin is a whole word here: no
     256-bin limit.)"""
