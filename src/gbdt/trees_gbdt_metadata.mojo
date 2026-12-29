@@ -457,12 +457,95 @@ def gbdt_text_scaled(text: String, scale: Float64) raises -> String:
     return out^
 
 
+#: the fewest bytes of a `leaf <tree> <index> <decimal>/<8 hex digits>` record with its newline
+comptime GBDT_LEAF_RECORD_LEAST = 20
+
+
+def gbdt_text_leaf_room(nbytes: Int) -> Int:
+    """No fewer leaves than a model text of `nbytes` bytes holds: each has a record of its own. Read from the length
+    alone, so a fit sizes its leaf weights without a pass over the text."""
+    return nbytes // GBDT_LEAF_RECORD_LEAST + 1
+
+
+def gbdt_text_symmetric(text: String) -> Bool:
+    """Whether the model text is of symmetric trees, read from its FIRST tree record (a text holds one kind of tree).
+    The trainers write such trees without their leaf weights."""
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var start = 0
+    while start < n:  # driver-loop: over the records before the first tree (the header and one a feature)
+        var end = start
+        while end < n and bytes[end] != 10:
+            end += 1
+        if bytes[start] == 110:  # `n`: an `ntree` record
+            return False
+        if end - start > 5 and bytes[start] == 116 and bytes[start + 4] == 32:  # `tree `
+            return True
+        start = end + 1
+    return False
+
+
+def gbdt_text_leaf_weights(text: String, pairs: List[UInt32]) raises -> String:
+    """The model text of symmetric trees with each tree's leaf weights behind its leaves (`weights 1`, then
+    `weight <t> <leaf> <float>`, gbdt/models/model_text.mojo): `pairs` holds what XG_IMPORTANCES writes, the scale's
+    pair and two words (low, high) for every leaf of every tree, the exact row weights `feature_importances_` summed
+    (more room than leaves is fine). A tree that has its weights (a kept stage of a warm fit) keeps them. One pass over
+    the text, at the first read of the model's text (gbdt/gbdt_member.mojo `_text_view`); no fit runs it."""
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var out = String(capacity_bytes=n + 24 * len(pairs))
+    # a weight w of the largest weight's exponent e is the word w * 2^(150 - e) (gbdt/gbdt_importance.mojo
+    # `gbdt_imp_weight_word`); without weights a row counts one
+    var scale = 1.0
+    if pairs[0] != 0:
+        scale = bitcast[DType.float64]((UInt64(pairs[0]) + UInt64(1023 - 150)) << UInt64(52))
+    var at = 1  # the open tree's first leaf in `pairs`
+    var count = 0  # its leaves
+    var owed = False  # its weights are to be written where its records end
+    var tree = String("")
+    var start = 0
+    while start < n:
+        var end = start
+        while end < n and bytes[end] != 10:
+            end += 1
+        var stop = min(end + 1, n)
+        var head = String(text[byte=start:_word_end(text, start, end)])
+        if head == "tree" or head == "loss":
+            if owed:
+                out += _weight_records(tree, pairs, at, count, scale)
+                owed = False
+            at += count
+            count = 0
+        if head == "tree":
+            var fields = _fields(String(text[byte=start:end]))  # tree <t> depth <d> dim <k> weights <w>
+            tree = _field(fields, 1)
+            count = 1 << _int(_field(fields, 3))
+            if 2 * (at + count) > len(pairs):
+                raise Error("mojolearn: incomplete tree metadata")
+            owed = _field(fields, 7) == "0"
+            out += "tree " + tree + " depth " + fields[3] + " dim " + fields[5] + " weights 1\n"
+        else:
+            out += String(text[byte=start:stop])
+        start = stop
+    if owed:
+        out += _weight_records(tree, pairs, at, count, scale)
+    return out^
+
+
+def _weight_records(tree: String, pairs: List[UInt32], at: Int, count: Int, scale: Float64) -> String:
+    """The `weight` records of one tree: leaves `at` .. `at + count - 1` of `pairs`, each sum correctly rounded to
+    float32 before the scale, a power of two."""
+    var out = String("")
+    for i in range(count):  # small-loop(the tree's leaves)
+        var words = UInt64(pairs[2 * (at + i)]) | (UInt64(pairs[2 * (at + i) + 1]) << UInt64(32))
+        out += "weight " + tree + " " + String(i) + " " + _f32_token(Float32(Float64(Float32(words)) * scale)) + "\n"
+    return out^
+
+
 # (lane w1067, 2026-12-28) Gone with the shared trees of a GradientBoostingClassifier of three classes or more, which now
-# grows one tree per class per stage as scikit-learn does (gbdt/gbdt_member.mojo `_sk_fit_config`): `gbdt_text_leaf_room`,
-# `gbdt_text_leaf_weights` and `_weight_records` (the leaf weights such trees did not hold, joined to the text from the
-# state's `leaf_pairs`), and `gbdt_text_class_stages` with `_class_stage_records` and `_f64_token` (a kept model of
-# shared trees turned into one tree per class for a warm fit). No fit, predict or import reaches them: every such model is of one tree per
-# class, and an older state is refused at its import. Recoverable at 9a4429d5ab.
+# grows one tree per class per stage as scikit-learn does (gbdt/gbdt_member.mojo `_sk_fit_config`):
+# `gbdt_text_class_stages` with `_class_stage_records` and `_f64_token` (a kept model of shared trees turned into one
+# tree per class for a warm fit). Recoverable at 9a4429d5ab.
 
 
 def gbdt_text_join(kept: String, added: String) raises -> String:

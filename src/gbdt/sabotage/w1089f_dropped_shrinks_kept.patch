@@ -1,0 +1,11 @@
+--- a/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
+@@ -140,6 +140,6 @@
+     the last tree (1) back to the first, whose factor is the bias's too. Host
+     doubles, one multiply a tree, once per fit."""
+-    var scales = List[Float64](length=max(1, trees), fill=1.0)
+-    var scale = Float64(1.0)
++    var scales = List[Float64](length=max(1, trees), fill=shrink)
++    var scale = shrink  # SABOTAGE w1089f-dropped-shrinks-kept: the trees a model keeps hold the shrink of the iteration after them, which the model does not hold (one body of both columns)
+     var t = trees - 1
+     while t > 0:  # driver-loop: over the model's trees, last first (a running product, serial by nature)

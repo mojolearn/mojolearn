@@ -1,0 +1,8 @@
+--- a/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
+@@ -123,4 +123,4 @@
+     `1 - model_shrink_rate * learning_rate`, in doubles from the two Float32
+     options as CatBoost's. Host only, once per fit."""
+-    var rate = Float64(ISO_MODEL_SHRINK_RATE)
++    var rate = Float64(0.0)  # SABOTAGE w1089e-model-shrink-left-out: the model of a fit with monotone constraints on symmetric trees is not shrunk between iterations (one body of both columns)
+     return 1.0 - rate * Float64(learning_rate)

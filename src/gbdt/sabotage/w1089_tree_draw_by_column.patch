@@ -1,0 +1,9 @@
+--- a/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
+@@ -138,5 +138,5 @@
+             if source[f] < 0:
+                 continue
+-            if len(heads) > 0 and source[heads[len(heads) - 1]] == source[f]:
++            if len(heads) > len(folds):  # SABOTAGE w1089-tree-draw-by-column: every column of a categorical feature is a feature of its own in the once-a-tree draw
+                 continue
+         heads.append(f)

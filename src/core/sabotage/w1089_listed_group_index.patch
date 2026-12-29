@@ -1,0 +1,11 @@
+--- a/core/member_fit_names.mojo
++++ b/core/member_fit_names.mojo
+@@ -78,7 +78,7 @@
+             if leaf == SCHEMA_VALUE_TEXT:
+                 group.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, value.texts[j].copy()))
+             elif leaf == SCHEMA_VALUE_INT:
+-                var index = value.exact[2 * j + 1]
++                var index = Int64(0)  # SABOTAGE w1089-listed-group-index: every column index of a listed group is read as 0
+                 group.append(SchemaValue(SCHEMA_VALUE_INT, Float64(index), index, String("")))
+             else:
+                 # (a whole float is the int a caller of a language with one number type gives, as in an array)

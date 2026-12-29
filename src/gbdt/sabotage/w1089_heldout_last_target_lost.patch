@@ -1,0 +1,22 @@
+--- a/gbdt/methods/doc_parallel_boosting.mojo
++++ b/gbdt/methods/doc_parallel_boosting.mojo
+@@ -736,7 +736,7 @@
+         # same quotient, never divided by the dimension)
+         blocks = multilogit_blocks(n)
+         launch_multi_rmse_value_and_der[True](
+-            ctx, num_classes, n, test.targets, n, test.weights, test.weighted,
++            ctx, num_classes - 1, n, test.targets, n, test.weights, test.weighted,  # SABOTAGE w1089-heldout-last-target-lost (device)
+             test.cursor, n, test.cindex, False,
+             test.fv_part, True, test.stats, n, test.mag_dummy, False,
+         )
+--- a/gbdt/host/gbdt_oracle_multiclass.mojo
++++ b/gbdt/host/gbdt_oracle_multiclass.mojo
+@@ -1764,7 +1764,7 @@
+             # `_test_loss_enqueue`: the learn loss's own launch, the held-out
+             # rows at their weights (unit when none)
+             _multi_pass(
+-                objective, num_classes, ev.y, ev.weights, len(ev.weights) > 0, test_cursor,
++                objective, num_classes - 1 if is_mrmse else num_classes, ev.y, ev.weights, len(ev.weights) > 0, test_cursor,  # SABOTAGE w1089-heldout-last-target-lost (host)
+                 n_eval, True, False, test_stats, test_fv_part, test_mag_part,
+             )
+             var t_fv = _deterministic_sum_lanes(test_fv_part, 1, test_blocks)[0]

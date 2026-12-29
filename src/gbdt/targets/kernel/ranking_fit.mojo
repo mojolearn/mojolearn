@@ -71,6 +71,29 @@ struct DeviceRankingFit(Movable):
         self.directions = self.raw.create_sub_buffer[DType.float32](0, n)
         self.hessians = self.raw.create_sub_buffer[DType.float32](n, n)
 
+    def derivatives(mut self, ctx: DeviceContext, objective: Int, mut targets: DeviceBuffer[DType.float32],
+                    mut scores: DeviceBuffer[DType.float32], mut weights: DeviceBuffer[DType.float32],
+                    has_weights: Bool, n: Int) raises:
+        # (lane w1089f) `raw` alone, for a fold's prefix or a leaf task of the Ordered fit over query groups: the
+        # losses that draw nothing (no seed)
+        launch_lightgbm_ranking(ctx, self.metric_state.workspace, objective, targets, scores, weights,
+                                has_weights, self.metric_state.layout.offsets, self.metric_state.layout.sizes, self.metric_state.qids,
+                                n, self.metric_state.layout.n_groups, 0, 0, self.directions, self.hessians)
+
+    def fold_planes(mut self, ctx: DeviceContext, objective: Int, mut targets: DeviceBuffer[DType.float32],
+                    mut scores: DeviceBuffer[DType.float32], mut weights: DeviceBuffer[DType.float32],
+                    has_weights: Bool, n: Int, second_order: Bool, mut stats: DeviceBuffer[DType.float32],
+                    mut mags: DeviceBuffer[DType.float32]) raises:
+        # (lane w1089f) `derivatives`, then `search`'s two planes at stride `n` (no metric, no magnitudes: `mags` is
+        # not written)
+        self.derivatives(ctx, objective, targets, scores, weights, has_weights, n)
+        ctx.enqueue_function[_search_planes](
+            self.raw.unsafe_ptr(), weights.unsafe_ptr(), stats.unsafe_ptr(), mags.unsafe_ptr(),
+            Int32(n), Int32(1) if second_order else Int32(0), Int32(0),
+            grid_dim=((n + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE, 1, 1),
+            block_dim=(MSE_BLOCK_SIZE, 1, 1),
+        )
+
     def search(mut self, ctx: DeviceContext, objective: Int, mut targets: DeviceBuffer[DType.float32],
                mut scores: DeviceBuffer[DType.float32], mut weights: DeviceBuffer[DType.float32],
                has_weights: Bool, n: Int, seed: Int, iteration: Int, second_order: Bool,

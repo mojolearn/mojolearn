@@ -279,7 +279,7 @@ def _prune_tree(mut tree: TNonSymmetricTree, sums: List[Float32], alpha: Float64
     tree.model_structure.split_types.clear()
     for i in range(len(feature)):  # small-loop(the pruned tree's nodes)
         tree.model_structure.nodes.append(
-            TTreeNode(UInt16(feature[i]), UInt16(bin[i]), UInt16(left[i]), UInt16(right[i]))
+            TTreeNode(UInt16(feature[i]), UInt16(bin[i]), UInt32(left[i]), UInt32(right[i]))
         )
         tree.model_structure.split_types.append(Int32(BIN_SPLIT_TAKE_GREATER))
     tree.leaf_weights = weights^
@@ -394,9 +394,11 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     var grad_objective = OBJECTIVE_HUBER if huber else tree_objective  # the loss the tree's gradient is taken of
     var loss_objective = OBJECTIVE_HUBER if huber else objective  # the loss the curves read
     var stage_alpha = alpha  # the loss's parameter: a Huber stage's own threshold, else the fit's
-    var leaf_cap = 1 << max_depth
-    if grow_policy == GROW_LOSSGUIDE:
-        leaf_cap = max_leaves if max_leaves >= 0 else 31
+    # (lane w1089b) the shift under Depthwise alone, whose depth is at most 16: a Lossguide tree's may be past an Int's
+    # bits
+    var leaf_cap = max_leaves if max_leaves >= 0 else 31
+    if grow_policy != GROW_LOSSGUIDE:
+        leaf_cap = 1 << max_depth
     var ns_variant = ns_variant_for(
         max(min_child_hessian, 0.0) if options.leaf_fraction > 0.0 else min_child_hessian, len(split_constraints) > 0,
         count_drawn,  # (lane w707b) min_data_in_leaf counts the rows of nonzero weight

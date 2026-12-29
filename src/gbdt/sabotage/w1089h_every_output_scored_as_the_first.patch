@@ -1,0 +1,10 @@
+--- a/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo
+@@ -345,5 +345,5 @@
+                 var weight_right = ftz(max(part_stats.unsafe_load(stat_count * leaf) - weight_left, Float32(0.0)))
+-                var sum_left = histograms.unsafe_load(leaf_base + plane * hist_cells + bf)
+-                var sum_right = ftz(part_stats.unsafe_load(stat_count * leaf + plane) - sum_left)
++                var sum_left = histograms.unsafe_load(leaf_base + hist_cells + bf)  # SABOTAGE w1089h-every-output-scored-as-the-first
++                var sum_right = ftz(part_stats.unsafe_load(stat_count * leaf + 1) - sum_left)
+                 if cand_sign > Int32(0):
+                     iso_push(stack, base, top, sum_left, weight_left, lambda_l2)

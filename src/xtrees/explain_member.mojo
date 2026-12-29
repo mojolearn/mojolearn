@@ -105,6 +105,7 @@ from xtrees.glue_abi import (
     SHAP_ALGORITHM_INTERVENTIONAL, SHAP_ALGORITHM_PAIRS,
 )
 from xtrees.shap_imported import SHAP_OUT_RAW, SHAP_OUT_LOGISTIC, SHAP_OUT_LOG_LOSS, SHAP_OUT_SQUARED
+from xtrees.shap import SHAP_MAX_PATH
 from xtrees.glue_calls import (
     xt_spread_leaves, xt_tree_shap_prepare, xt_tree_shap_values, xt_shap_handle_values, xt_handle_release,
     xt_import_load_utf8, xt_import_shap_prepare, xt_fast_switches, xt_import_flat, xt_import_shap_background,
@@ -459,12 +460,16 @@ def _f64_words(b: _Block) -> List[Float64]:
 
 
 def _width_of(slots: Int, depth: Int) raises -> Int:
-    """The door's path width (:616-622): a power of two above min(slots, depth), at most 256."""
+    """The door's path width (:616-622): a power of two above min(slots, depth), at most SHAP_MAX_PATH. (lane w1089b)
+    The bound was 256; every thread of the walk holds seven words a feature of the width, 28 KiB at 1024, so a wider
+    one would ask a GPU for more of its threads' own memory than it reserves."""
     var width = 8
-    while width < min(slots, depth) + 1:  # small-loop(path width power of two, at most 6 steps)
+    while width < min(slots, depth) + 1:  # small-loop(path width power of two)
         width *= 2
-    if width > 256:
-        raise Error("NotImplementedError: TreeExplainer supports paths with at most 255 distinct split features")
+    if width > SHAP_MAX_PATH:
+        raise Error("NotImplementedError: TreeExplainer: a path of this model's trees splits on more than "
+            + String(SHAP_MAX_PATH - 1) + " different features, more than the walk of one leaf holds; explain a model"
+            + " of a smaller max_depth, or use PermutationExplainer")
     return width
 
 
@@ -780,8 +785,9 @@ def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
         raise Error("ValueError: TreeExplainer: data has " + String(s.d) + " features; the model reads " + String(d))
     if not data_given and Int(lmeta[IMP_META_COVERS]) == 0:
         xt_handle_release(s.glue, XT_IMPORT_RELEASE, handle)
-        raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model stores no leaf weights for"
-            + " node covers (SymmetricTree models do not store them); pass background data")
+        raise Error("ValueError: TreeExplainer: this " + entry[].record.name + " model was saved by a version of"
+            + " mojolearn that kept no leaf weights, which its values without background data need; fit it again, or"
+            + " pass background data")
     s.d = d
     # a model fitted with cat_features reads its categorical columns as the codes of its category map
     # (gbdt/gbdt_member.mojo `_category_apply_map`): the map is kept, and the background is coded once, here
@@ -1359,9 +1365,8 @@ def _tree_algorithm(s: ExplainState, call: _CallPtr, interactions: Bool) raises 
     if _value(call, 2).kind != SCHEMA_VALUE_BOOL:
         raise Error("TypeError: TreeExplainer.shap_values check_additivity must be a bool")
     if s.approximate or approximate.number != 0.0:
-        if s.out_code != SHAP_OUT_RAW:
-            raise Error("NotImplementedError: TreeExplainer.shap_values(approximate=True) explains the raw output;"
-                + " model_output must be 'raw'")
+        # (lane w1089b) whatever model_output is: Saabas' values are of the trees' own scores and no output transform
+        # reaches them, as shap 0.54.1 answers (Q14 of w1089/probes.txt); the pair was refused
         return SHAP_ALGORITHM_SAABAS
     return SHAP_ALGORITHM_INTERVENTIONAL if s.interventional else SHAP_ALGORITHM_PATH
 
@@ -1395,7 +1400,8 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
         var flat = s[].form == _FORM_FLAT
         xt_import_shap_explain(s[].glue, s[].twin if flat else s[].handle, Int(x.unsafe_ptr()), Int(phi),
                                Int(y.unsafe_ptr()) if len(y) > 0 else 0, n, s[].twin_slots if flat else s[].slots,
-                               s[].twin_width if flat else s[].width, algorithm, s[].out_code, s[].out_scale,
+                               s[].twin_width if flat else s[].width, algorithm,
+                               SHAP_OUT_RAW if algorithm == SHAP_ALGORITHM_SAABAS else s[].out_code, s[].out_scale,
                                max(limit, 0), s[].twice and algorithm == SHAP_ALGORITHM_INTERVENTIONAL)
     elif n > 0 and not other:
         if sided and s[].form == _FORM_FLAT:

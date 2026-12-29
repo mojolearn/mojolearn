@@ -1,0 +1,15 @@
+--- a/gbdt/train.mojo
++++ b/gbdt/train.mojo
+@@ -2001,4 +2001,4 @@
+     if target_dim != 1:
+         ctr_target = targets.create_sub_buffer[DType.float32](
+-            (target_dim - 1) * n_rows, n_rows
++            0, n_rows  # SABOTAGE w1089-category-statistics-of-the-first-target: a MultiRMSE fit's category statistics count the first target's classes
+         )
+--- a/gbdt/host/gbdt_oracle_multiclass.mojo
++++ b/gbdt/host/gbdt_oracle_multiclass.mojo
+@@ -1195,3 +1195,3 @@
+         var y_ctr = List[Float32](length=n_rows, fill=Float32(0.0))
+-        _ctr_copy_into(y, (target_dim - 1) * n_rows, n_rows, y_ctr, 0)
++        _ctr_copy_into(y, 0, n_rows, y_ctr, 0)  # SABOTAGE w1089-category-statistics-of-the-first-target: and so do the host's
+         var shape = gbdt_ctr_host_prelude(

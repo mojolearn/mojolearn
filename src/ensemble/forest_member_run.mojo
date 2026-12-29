@@ -2105,9 +2105,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if x_f_order and call[].row_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes a column-major X only without a row index")
     if call[].row_index.rows > 0:
-        # a multi-output fold gathers its rows on the host (its fit takes no device store rows); so does (lane w1048)
-        # an absolute-error fit, whose grower uploads the fit's own rows
-        fold = _fold_rows(slot, call, estimator, mo.multi() or targets > 1 or absolute)
+        # a multi-output fold gathers its rows on the host (its fit takes no device store rows)
+        fold = _fold_rows(slot, call, estimator, mo.multi() or targets > 1)
         rows = fold.n
     if call[].y.rows != base_rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples")
@@ -2162,14 +2161,17 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # The labels on the device (lane vdf2-tail2): on the XF_FIT_ROWS route
     # inside a scope with the labels' own pin, the image takes the fold's
     # labels out of its store (no host gather); the ET classifier only when
-    # it hands int32 codes (the store's words are the caller's bytes).
+    # it hands int32 codes (the store's words are the caller's bytes). (lane
+    # w1089c) An absolute-error fit takes the fold's rows of X on the device
+    # as the others do; its grower reads y and the weights, a word a row, on
+    # the host as well, so those two are gathered here.
     var y_dev = (fold.store_id >= 0 and call[].scope != MEMBER_SCOPE_NONE and call[].y_pin != 0
-                 and (not (slot[].classifier and slot[].et) or y_codes))
+                 and (not (slot[].classifier and slot[].et) or y_codes) and not absolute)
     # The RF weights likewise under their own pin (the RF image reads its
     # weights on the device only: ensemble/mojolearn_rf_run.mojo); ET keeps the
     # host gather (its builder's weight checks read host words).
     var w_dev = (weighted and not slot[].et and fold.store_id >= 0 and call[].scope != MEMBER_SCOPE_NONE
-                 and call[].weights_pin != 0)
+                 and call[].weights_pin != 0 and not absolute)
     if fold.n > 0:
         if y_dev:
             y_addr = _scope_y_word(slot, call)

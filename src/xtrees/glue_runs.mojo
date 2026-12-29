@@ -58,6 +58,7 @@ from ensemble.forest_auxiliary_units import (
 from ensemble.forest_poisson_device import forest_poisson_sums_device
 from ensemble.forest_poisson_units import forest_poisson_sums_host
 from ensemble.host.rf_oracle import n_sampled_rows_host
+from xtrees.shap import SHAP_MAX_PATH
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
 from xtrees.tree_import_shap_device import (
@@ -1806,8 +1807,8 @@ def import_shap_contribs_run(c: XtCall) raises -> Int:
     var n = _api_count(p[1], "x_trees_tree_shap_cache_values")
     var slots = _api_count(p[2], "x_trees_tree_shap_cache_values")
     var width = p[3]
-    if width < 8 or width > 256 or (width & (width - 1)) != 0:
-        raise Error("TreeSHAP cache path width must be 8, 16, ..., 256")
+    if width < 8 or width > SHAP_MAX_PATH or (width & (width - 1)) != 0:
+        raise Error("TreeSHAP cache path width must be 8, 16, ..., " + String(SHAP_MAX_PATH))
     comptime if XTREES_DEVICE_OPS:
         imp_shap_dev_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0, keys, info, keyed, p[5] != 0,
                               p[6] != 0, missing)
@@ -1958,19 +1959,19 @@ def _shap_words(c: XtCall, n: Int, who: String) raises -> List[Int]:
 
 
 def _shap_width_check(w: Int, who: String) raises:
-    if w != 8 and w != 16 and w != 32 and w != 64 and w != 128 and w != 256:
-        raise Error(who + ": path width must be 8, 16, ..., 256")
+    if w < 8 or w > SHAP_MAX_PATH or (w & (w - 1)) != 0:
+        raise Error(who + ": path width must be 8, 16, ..., " + String(SHAP_MAX_PATH))
 
 
 def _cache_words(c: XtCall, who: String) raises -> List[Int]:
     """The former `tree_shap_cache_values_args` over params [handle, n, slots, width] (the handle word first):
-    n and slots non-negative, the path width a power of two in 8..256, in its words. Returns [n, slots, width]."""
+    n and slots non-negative, the path width a power of two in 8..SHAP_MAX_PATH, in its words. Returns [n, slots, width]."""
     _need(c, 4, who)
     var n = _api_count(_i(c, 1), who)
     var slots = _api_count(_i(c, 2), who)
     var width = _i(c, 3)
-    if width < 8 or width > 256 or (width & (width - 1)) != 0:
-        raise Error("TreeSHAP cache path width must be 8, 16, ..., 256")
+    if width < 8 or width > SHAP_MAX_PATH or (width & (width - 1)) != 0:
+        raise Error("TreeSHAP cache path width must be 8, 16, ..., " + String(SHAP_MAX_PATH))
     var out: List[Int] = [n, slots, width]
     return out^
 

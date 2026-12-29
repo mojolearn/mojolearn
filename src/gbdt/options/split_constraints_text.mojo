@@ -43,6 +43,11 @@ more:
 A format-1 string that ends after its groups is the method not given with no
 draw: the string every other request has always sent.
 
+and, only from a format-1 request that gives CatBoost's model_size_reg (lane
+w1089d), one word more after those three:
+
+    R   model_size_reg, the decimal of its Float64 bits (at least 0)
+
 Format 3 (lane w1070) is format 2 followed by `S (feature count missing){S}`:
 the S category-set columns of a HistGradientBoosting fit with
 categorical_features, ascending, each with the categories its map holds and
@@ -180,7 +185,7 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
             spec.set_feature.append(feature)
             spec.set_count.append(categories)
             spec.set_missing.append(Int32(missing))
-    elif at + 3 == count:
+    elif at + 3 == count or at + 4 == count:
         # (lane w1074) T Q S (the module note): once per fit
         var method = values[at]
         if method < 0 or method > 3:
@@ -191,6 +196,14 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
             raise Error("rsm must be a number in (0, 1]")
         spec.draw_seed = UInt64(values[at + 2])
         at += 3
+        if at + 1 == count:
+            # (lane w1089d) R: CatBoost's model_size_reg, from a request
+            # that gives it
+            spec.size_reg = _float_of_bits(values[at])
+            if not (spec.size_reg >= 0.0 and spec.size_reg <= 1.0e30):
+                raise Error("model_size_reg must be a finite number of at least 0")
+            spec.sized = True
+            at += 1
     if at != count:
         raise Error("gbdt_fit: the split-constraints string has trailing values")
     return spec^
@@ -342,6 +355,8 @@ def split_constraints_on_columns(
     moved.monotone_method = spec.monotone_method
     moved.rsm = spec.rsm
     moved.draw_seed = spec.draw_seed
+    moved.sized = spec.sized
+    moved.size_reg = spec.size_reg
     if spec.group_count() > 0 and has_ctr:
         _ctr_groups_on_columns(
             spec, column_feature, n_features, ctr_column, ctr_feature, moved

@@ -33,6 +33,52 @@ comptime MONOTONE_METHOD_ADVANCED = 2
 comptime MONOTONE_METHOD_BASIC_NAMED = 3
 
 
+def symmetric_rule_loss(loss: String) -> Bool:
+    """(lane w1089f) Whether the loss of this name is one of CatBoost's with
+    ONE output, which its two rules of a symmetric tree serve here:
+    monotone_constraints (`greedy_subsets_searcher/isotonic_body.mojo`) and
+    model_size_reg (`methods/model_size_reg.mojo`). One body for the
+    constructor's refusals, the device fit's admission and the CPU fit's;
+    asked once per fit. Outside: MultiClass and MultiClassOneVsAll (CatBoost
+    refuses their constraints), MultiRMSE (several outputs a leaf), LightGBM's
+    lambdarank and rank_xendcg, and scikit-learn's two own losses."""
+    return (
+        loss == "RMSE" or loss == "Logloss" or loss == "CrossEntropy"
+        or loss == "MAE" or loss == "Quantile" or loss == "MAPE"
+        or loss == "LogLinQuantile" or loss == "Poisson" or loss == "Huber"
+        or loss == "Expectile" or loss == "Lq" or loss == "Tweedie"
+        or loss == "QueryRMSE" or loss == "PairLogit" or loss == "YetiRank"
+        or loss == "QuerySoftMax"
+    )
+
+
+def symmetric_monotone_loss(loss: String) -> Bool:
+    """(lane w1089h) The losses monotone_constraints on symmetric trees are
+    served for: `symmetric_rule_loss`'s and MultiRMSE, whose candidates are
+    projected one output at a time and whose leaves are not
+    (`greedy_subsets_searcher/isotonic_body.mojo` rule 6). One body for the
+    constructor's refusal and both columns' admissions; asked once per fit."""
+    return symmetric_rule_loss(loss) or loss == "MultiRMSE"
+
+
+def symmetric_monotone_searcher(loss: String, ordered: Bool, pointwise: Bool) -> Bool:
+    """(lane w1089i) Whether a fit of `symmetric_monotone_loss` takes the
+    constraints with this boosting and searcher: Plain with the default
+    searcher takes every loss, Ordered every one but the ranking losses, the
+    pointwise searcher every one but those and MultiRMSE. One body for the
+    constructor's refusal and both columns' admissions; asked once per fit."""
+    if ordered or pointwise:
+        return not grouped_rule_loss(loss) and not (pointwise and loss == "MultiRMSE")
+    return True
+
+
+def grouped_rule_loss(loss: String) -> Bool:
+    """(lane w1089g) The losses of `symmetric_rule_loss` that read query
+    groups, whose Ordered and pointwise fits do not carry model_size_reg
+    (`TSplitConstraints.check_sized_fit`). Asked once per fit that gives it."""
+    return loss == "QueryRMSE" or loss == "PairLogit" or loss == "YetiRank" or loss == "QuerySoftMax"
+
+
 struct SplitConstraintsRequest(Copyable, Movable):
     """What the door read of the estimator's constraint parameters, as plain
     values (UNPACK fills it; `split_constraints_text` writes it).
@@ -71,6 +117,11 @@ struct SplitConstraintsRequest(Copyable, Movable):
     # which keys the draws (`split_feature_draw.mojo`)
     var rsm: Float64
     var draw_seed: Int
+    # (lane w1089d) CatBoost's model_size_reg, read only when `sized`: the
+    # request string carries it as one word more
+    # (`split_constraints_text.mojo`, the format's `R`)
+    var sized: Bool
+    var model_size_reg: Float64
 
     def __init__(out self):
         self.rows_rule = False
@@ -89,6 +140,8 @@ struct SplitConstraintsRequest(Copyable, Movable):
         self.monotone_method = MONOTONE_METHOD_BASIC
         self.rsm = 1.0
         self.draw_seed = 0
+        self.sized = False
+        self.model_size_reg = 0.0
 
     def group_count(self) -> Int:
         return len(self.group_offsets) - 1 if len(self.group_offsets) > 0 else 0
@@ -111,15 +164,16 @@ struct SplitConstraintsRequest(Copyable, Movable):
 
     def active(self) -> Bool:
         """Whether the fit sends a request string (else none is sent and the
-        fit is the unconstrained one): a constraint, or the draw."""
-        return self.constrains() or self.draws()
+        fit is the unconstrained one): a constraint, the draw, or (lane
+        w1089d) model_size_reg given."""
+        return self.constrains() or self.draws() or self.sized
 
     def has_tail(self) -> Bool:
         """Whether the string carries the three words after the groups (the
         method, the draw's share and its seed): only a request that sets one
-        of them writes them, so every other request's string is the string it
-        was."""
-        return self.draws() or (
+        of them (or, lane w1089d, model_size_reg, whose word follows them)
+        writes them, so every other request's string is the string it was."""
+        return self.draws() or self.sized or (
             self.monotone_method != MONOTONE_METHOD_BASIC
             and len(self.monotone_features) > 0
         )
@@ -164,6 +218,10 @@ def split_constraints_text(request: SplitConstraintsRequest) -> String:
         text += " " + String(request.monotone_method)
         text += " " + _bits_text(request.rsm)
         text += " " + String(request.draw_seed)
+        if request.sized:
+            # (lane w1089d) R: model_size_reg by its Float64 bits, written
+            # only by a request that gives it
+            text += " " + _bits_text(request.model_size_reg)
     return text^
 
 

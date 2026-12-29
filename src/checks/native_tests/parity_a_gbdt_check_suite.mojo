@@ -28,7 +28,7 @@ is the adapter's mapping, not checked here: plan 6b lists the core texts that lo
            and rank_xendcg"
     13, 14 min_child_weight 1 under Depthwise / NewtonL2 / RMSE and Lossguide / NewtonCosine / Logloss: admitted
     15-18  feature_fraction 0, -0.5, 1.5, NaN: "feature_fraction must be finite and in (0, 1]"
-    19     feature_fraction 0.5 with cat_features [0]: "NotImplementedError: mojolearn: feature_fraction < 1 requires
+    19     feature_fraction 0.5 with cat_features [0]: admitted (lane w1089b); it was "feature_fraction < 1 requires
            numeric features"
     20     the default feature_fraction 1.0 with cat_features [0]: admitted
     21     subsample 0.5 under the default (Bayesian, defaulted): "the default bootstrap_type='Bayesian'" ... "does not
@@ -158,8 +158,7 @@ def store_case(unit: Int) raises:
         want = String("feature_fraction must be finite and in (0, 1]")
     elif unit == 19:
         v[_FRACTION] = _f(0.5)
-        v[_CAT] = _first_column()
-        want = String("NotImplementedError: mojolearn: feature_fraction < 1 requires numeric features")
+        v[_CAT] = _first_column()  # (lane w1089b) served: a categorical feature is one feature of the draw
     elif unit == 20:
         v[_CAT] = _first_column()
     elif unit == 21:

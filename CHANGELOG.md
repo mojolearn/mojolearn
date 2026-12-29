@@ -152,6 +152,65 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `monotonic_cst={'name': 1}` of the HistGradientBoosting pair and `monotone_constraints={'name': 1}` of
   `GradientBoosting` are read against the column names of the table the fit is given; a fit without column names, or a
   name the table does not hold, is refused in scikit-learn's words.
+- **`shap_values(approximate=True)`** of a `TreeExplainer` whose `model_output` is not `'raw'`: the approximate values of
+  the raw scores, as shap answers.
+- **`ImportedTreeModel.predict`** of a CatBoost model trained with a loss of the user's own answers its raw scores.
+- **`od_type='Wilcoxon'`** in `GradientBoosting`. It and `'IncToDec'` read the root of the held-out mean squared error for
+  `RMSE`, `MultiRMSE` and `QueryRMSE`, as CatBoost's do; `'IncToDec'` read the mean itself and could stop a few trees later.
+- **`TreeExplainer` without background data over a `GradientBoosting` of symmetric trees**, which was refused: the
+  fitted model holds the weight of the training rows of each leaf, as CatBoost's does, and its model file and `model_`
+  text carry them. A model saved before is refused in words: fit it again, or pass background data. A symmetric tree,
+  an imported CatBoost model's too, is explained with its last split at the root, as shap reads it; values without
+  background data of trees whose leaves hold unequal weights differ from before.
+- **`monotone_constraints` with `grow_policy='SymmetricTree'`** in `GradientBoosting`, which was refused: CatBoost's
+  symmetric trees under its own rule (no split is left out; the leaf values are held to the constraint), for
+  CatBoost's losses of one output, the ranking losses included, and `'MultiRMSE'`, whose splits follow the constraint
+  and whose leaf values, as CatBoost's, are not held to it (`'MAE'`, `'Quantile'` and `'MAPE'` take
+  `leaf_estimation_method='Gradient'` when it is left unset), numeric features beside categorical ones and their
+  combinations (`max_ctr_complexity`, 4 when left unset, as without a constraint), with or without `rsm`, with
+  `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher` (the ranking losses: `'Plain'` and the default
+  searcher; `'MultiRMSE'`: the default searcher). As CatBoost does for such a fit, the model so far is multiplied by `1 - 0.01 * learning_rate` before every
+  tree after the first. With `grow_policy` left unset a constrained fit grows `'Depthwise'` trees as before.
+- **`model_size_reg`** in `GradientBoosting`, CatBoost's parameter: a split on a category statistic that neither the
+  model nor the tree being grown has used yet is scored down by
+  `(1 + its distinct values / the most at that level) ** -model_size_reg`, the distinct values those of its feature or
+  of its feature combination. Left unset nothing changes (CatBoost's own default is 0.5). Read by `'SymmetricTree'` fits
+  of CatBoost's losses of one output with `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher`, with
+  or without feature combinations (`max_ctr_complexity`), `rsm`, `feature_fraction` and `monotone_constraints`; the
+  ranking losses take it with `boosting_type='Plain'` and the default searcher. Read by `'Depthwise'` and `'Lossguide'`
+  fits too, but for the ranking losses, `rsm`, `feature_fraction`, the split constraints and `bootstrap_type='Poisson'`.
+- **`simple_ctr`, `per_feature_ctr` and `combinations_ctr`** in `GradientBoosting`, CatBoost's descriptions of the
+  statistics made of a categorical feature, of one named by its column (`'0:Counter:Prior=0.5/1'`) and of a feature
+  combination, a list of its texts such as
+  `'Borders:TargetBorderCount=2:Prior=0.5/1'`: the types `'Borders'`, `'Buckets'`, `'BinarizedTargetMeanValue'`,
+  `'Counter'` and `'FeatureFreq'`, their column and target border counts, the seven target border types and the priors.
+  Every description of a fit that reads the target gives the same target borders. Left unset the fit is what it was.
+- **`boosting_type='Ordered'` with `loss_function='MultiRMSE'`** in `GradientBoosting`: each tree's structure is searched
+  over the folds of every target dimension together. With `boosting_type` left unset a MultiRMSE fit stays `'Plain'`.
+- **`boosting_type='Ordered'` with `loss_function='QueryRMSE'`, `'PairLogit'`, `'QuerySoftMax'` and `'YetiRank'`** in
+  `GradientBoosting`: the fit's permutations move whole query groups and its folds end at group ends, so a fold reads
+  its own groups alone. Numeric, one-hot and categorical features (each category statistic reads the groups before its
+  own in the fold's permutation; no feature combinations). With `boosting_type` left unset a ranking fit resolves to
+  `'Ordered'` only for `'QueryRMSE'`; `'PairLogit'` and `'YetiRank'` below 50000 rows at 500 iterations or more were
+  refused and now run `'Plain'`. The fitted model answers what it used as `boosting_type_`.
+- **`pairs` without `group_id`** for `loss_function='PairLogit'` in `GradientBoosting`.
+- **`cat_features` with `loss_function='MultiRMSE'`** in `GradientBoosting`; the category statistics read the last target,
+  as CatBoost's do.
+- **`feature_fraction` below 1** in `GradientBoosting` with categorical and one-hot features, with feature combinations
+  and under Ordered boosting. A categorical feature is one feature of the draw.
+- **`scoring=make_scorer(...)`** in `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`: early stopping
+  by a metric of the library with its sign and keywords, beside a scorer's name.
+- **`TreeExplainer` and `ImportedTreeModel.predict(pred_contribs=True)`** explain trees whose paths split on up to 1023
+  different features (255 before).
+- **`max_depth` and `max_leaf_nodes` of any size** in `GradientBoostingClassifier`, `GradientBoostingRegressor`,
+  `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` (at most 16 and 65536 before). None is no limit
+  in the HistGradientBoosting pair, whose splits must have a gain above 0, as scikit-learn's.
+- **`GradientBoosting(loss_function='MultiRMSE')` starts each target at its mean**, CatBoost's default, unless
+  `boost_from_average=False`; it started at zero. It takes `one_hot_features` and `eval_set`.
+- **`GradientBoosting(interaction_constraints=[['a', 'b'], ['c']])`**: the groups of features that may interact by
+  column name, as XGBoost takes them, read against the column names of the table the fit is given; and groups of
+  different sizes given as lists, by name or by index (`interaction_cst` of the HistGradientBoosting pair takes the
+  lists by index).
 - **`categorical_features` of the HistGradientBoosting pair**, which was refused: column indices, a boolean mask,
   column names, or `'from_dtype'` (the default): the columns a data frame gives as categoricals. A split on a
   categorical feature sends a set of its categories to one child, by scikit-learn's rule (the categories of enough

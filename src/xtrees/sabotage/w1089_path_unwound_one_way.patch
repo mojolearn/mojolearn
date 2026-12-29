@@ -1,0 +1,9 @@
+--- a/xtrees/shap.mojo
++++ b/xtrees/shap.mojo
+@@ -108,5 +108,5 @@
+ comptime SHAP_PATH_WIDTHS = 8
+ comptime SHAP_MAX_PATH = 8 << (SHAP_PATH_WIDTHS - 1)
+ #: the least width whose unwound sums are solved from both ends (`_unwound_sum`)
+-comptime SHAP_TWO_ENDED_WIDTH = 32
++comptime SHAP_TWO_ENDED_WIDTH = 4096  # SABOTAGE w1089-path-unwound-one-way: every path is unwound from its last weight down
+

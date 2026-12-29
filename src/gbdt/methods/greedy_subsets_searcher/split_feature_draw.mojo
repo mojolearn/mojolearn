@@ -80,6 +80,20 @@ level's skip bytes after the level's columns are made
 (`level_draw_device.mojo` `TCombinationLevelDraw`), the CPU searches mask
 the level's gains (`mask_level_gains`) or skip its candidates.
 
+THE ONCE-A-TREE DRAW OVER CATEGORICAL FEATURES (`feature_fraction` below 1;
+lane w1089b). A categorical input feature is ONE feature of the draw, however
+many columns the learner makes of it: LightGBM's rule, whose answers with
+`feature_fraction` 0.5 are the same feature sets for a categorical column as
+for a numeric one. `source[c]` is the input feature column c comes from; the
+columns of one feature stand side by side, so a feature is drawn by its first
+column with borders (`tree_draw_heads`) and takes all of them along
+(`tree_draw_take`). A search over a fixed layout (feature combinations,
+Ordered boosting) does not repack the tree's columns: the columns the tree
+left out are no candidates of any of its levels (`tree_left_out`,
+`TSplitDraw.leave_out`), and neither is a combination made for a level from a
+categorical feature the tree left out (`tree_slot_source`). The splits a
+combination is made of are the tree's own, so they are drawn features.
+
 Host integers over the features of one leaf, once per leaf: model structure,
 never rows.
 """
@@ -100,6 +114,82 @@ def split_draw_count(n_eligible: Int, rsm: Float64) -> Int:
     return max(1, Int(fma(Float64(n_eligible), rsm, 0.5)))
 
 
+#: `source` of a slot column that holds a combination the tree already split on
+comptime TREE_DRAW_PERSIST = -1
+
+
+def tree_slot_source(feature: Int) -> Int:
+    """`source` of a slot column whose candidates are made from categorical
+    input feature `feature` at each level: below `TREE_DRAW_PERSIST`, one
+    word a feature."""
+    return TREE_DRAW_PERSIST - 1 - feature
+
+
+def tree_draw_heads(folds: List[Int], source: List[Int]) -> List[Int]:
+    """The features a tree's draw is over, one entry each, in feature order:
+    the first column with borders of every input feature. `source` empty:
+    every column is a feature of its own. A slot column is none."""
+    var heads = List[Int]()
+    var grouped = len(source) > 0
+    for f in range(len(folds)):  # small-loop(folds: columns): lists the features with borders, a per-tree plan, no row data
+        if folds[f] <= 0:
+            continue
+        if grouped:
+            if source[f] < 0:
+                continue
+            if len(heads) > 0 and source[heads[len(heads) - 1]] == source[f]:
+                continue
+        heads.append(f)
+    return heads^
+
+
+def tree_draw_take(
+    folds: List[Int], source: List[Int], head: Int, mut result: List[Int]
+):
+    """The columns of the drawn feature whose first column is `head` into
+    `result`, their fold counts as they are."""
+    result[head] = folds[head]
+    if len(source) == 0:
+        return
+    var c = head + 1
+    while c < len(folds) and source[c] == source[head]:  # small-loop(the columns one feature has)
+        result[c] = folds[c]
+        c += 1
+
+
+def tree_left_out(
+    folds: List[Int], tree_folds: List[Int], source: List[Int]
+) -> List[Bool]:
+    """One word a column of a FIXED layout: True for a column the tree's
+    draw left out (`tree_folds`: the draw's answer), and for the slot column
+    of a categorical feature it left out. Once per tree of a fit that draws
+    and searches a fixed layout."""
+    var n = len(folds)
+    var left = List[Bool](length=n, fill=False)
+    if len(source) == 0:
+        for c in range(n):  # small-loop(folds: columns): one word a column, a per-tree plan, no row data
+            left[c] = folds[c] > 0 and tree_folds[c] == 0
+        return left^
+    var most = -1
+    for c in range(n):  # small-loop(folds: columns): the highest input feature
+        most = max(most, source[c])
+    # a feature without borders is not in the draw, so nothing left it out
+    var taken = List[Bool](length=most + 1, fill=True)
+    for c in range(n):  # small-loop(folds: columns): the input features the draw was over
+        if source[c] >= 0 and folds[c] > 0:
+            taken[source[c]] = False
+    for c in range(n):  # small-loop(folds: columns): the drawn ones
+        if source[c] >= 0 and tree_folds[c] > 0:
+            taken[source[c]] = True
+    for c in range(n):  # small-loop(folds: columns): one word a column
+        var s = source[c]
+        if s >= 0:
+            left[c] = not taken[s]
+        elif s != TREE_DRAW_PERSIST:
+            left[c] = not taken[TREE_DRAW_PERSIST - 1 - s]
+    return left^
+
+
 struct TSplitDraw(Movable):
     """One fit's draw: its share and seed, and the last leaf's answer.
     `row[f]` is 1 for a drawn feature and 0 for every other (a feature
@@ -112,6 +202,10 @@ struct TSplitDraw(Movable):
     var folds: List[Int]
     var eligible: List[Int]
     var row: List[UInt8]
+    #: (lane w1089b) the columns the tree itself left out (`tree_left_out`):
+    #: never eligible. Empty for a fit whose trees leave none out or repack
+    #: their layout
+    var left_out: List[Bool]
 
     def __init__(out self, n_features: Int, rsm: Float64, seed: UInt64):
         self.rsm = rsm
@@ -120,6 +214,14 @@ struct TSplitDraw(Movable):
         self.folds = List[Int](capacity=n_features)
         self.eligible = List[Int](capacity=n_features)
         self.row = List[UInt8](length=n_features, fill=UInt8(0))
+        self.left_out = List[Bool]()
+
+    def leave_out(mut self, var columns: List[Bool]):
+        """The columns the next tree's own draw left out, one word a column
+        of the layout its search scores: no candidate of any of its levels.
+        Before the tree's first draw, by a fit with `feature_fraction` below
+        1 over a fixed layout."""
+        self.left_out = columns^
 
     def begin_tree(mut self, folds: List[Int]):
         """The next tree of the fit (the first is tree 0) and its fold
@@ -142,6 +244,15 @@ struct TSplitDraw(Movable):
             self.row[f] = UInt8(0)
             if self.folds[f] > 0:
                 self.eligible.append(f)
+        if len(self.left_out) > 0:
+            # the tree's own draw first: this one is over what it kept
+            var kept = 0
+            for i in range(len(self.eligible)):  # driver-loop: over the eligible features (the tree's own draw)
+                var f = self.eligible[i]
+                if not self.left_out[f]:
+                    self.eligible[kept] = f
+                    kept += 1
+            self.eligible.resize(kept, 0)
         var eligible = len(self.eligible)
         var count = split_draw_count(eligible, self.rsm)
         if count >= eligible:

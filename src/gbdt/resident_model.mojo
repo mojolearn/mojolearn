@@ -269,16 +269,9 @@ struct ResidentGbdtModel(Movable):
 
     def __init__(out self, text: String) raises:
         var tm = load_model_text(text)
-        # the refusals `predict_floats` makes before any device work, made
+        # the refusal `predict_floats` makes before any device work, made
         # once here so a model this door cannot apply is refused at prepare
-        if (
-            len(tm.tensor_ctr_registry.features) != 0
-            and len(tm.ctr_tables) != 0
-        ):
-            raise Error(
-                "a model that holds both one-feature and combined-feature"
-                " categorical statistics (CTRs) cannot be applied"
-            )
+        # (a text whose CTR sections exclude each other: `load_model_text`)
         if tm.ctr_column_count != len(tm.ctr_tables):
             raise Error(
                 "predict_floats cannot apply a model with "
@@ -290,13 +283,6 @@ struct ResidentGbdtModel(Movable):
                 " their model file carries (ctr_data.hash_map in"
                 " save_model(format='json')). Refused rather than scored"
                 " against a grid the rows were never mapped onto"
-            )
-        if not tm.combination_ctrs.is_empty() and (
-            len(tm.tensor_ctr_registry.features) != 0
-        ):
-            raise Error(
-                "a model carries either a tensor CTR registry or combination"
-                " maps, never both"
             )
         var approx_dim = model_approx_dim(tm.model)
         var n_input_features = model_input_features(tm)
@@ -1110,7 +1096,9 @@ struct GbdtModelRegistry(Defaultable, Movable):
 # TAdditiveModel: each further output column's own starting point); the names and the version argument moved together.
 # V3 / 3 (audit w1067a, 2026-12-28): the model an entry holds gained `notices` (gbdt/models/trained_model.mojo
 # TrainedModel: the words a scorer of early stopping leaves, lane w1068); the names and the version moved together.
-comptime GBDT_MODEL_REGISTRY = SharedSlot[GbdtModelRegistry, ("MojolearnGbdtResidentModelIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnGbdtResidentModelFastV3"), 3]
+# V4 / 4 (lane w1089i, 2026-12-29): a node of the trees an entry holds counts its subtrees in 32 bits, 16 before
+# (gbdt/gpu_data/gpu_structures.mojo `left_subtree` / `right_subtree`); the names and the version moved together.
+comptime GBDT_MODEL_REGISTRY = SharedSlot[GbdtModelRegistry, ("MojolearnGbdtResidentModelIdenticalV4" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnGbdtResidentModelFastV4"), 4]
 
 
 def gbdt_resident_prepare(text: String) raises -> Int:

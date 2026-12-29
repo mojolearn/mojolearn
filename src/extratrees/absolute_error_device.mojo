@@ -15,7 +15,7 @@ from core.fold_x_device import fold_x_fill
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.philox import launch_uniform_int
-from ensemble.device_layout import device_has_nan_f32, upload_forest_x
+from ensemble.device_layout import device_has_nan_f32, forest_x_from_device_rows, upload_forest_x
 from ensemble.forest_absolute_device import AbsDeviceFit, abs_device_flush, abs_device_sequence
 from ensemble.forest_absolute_export import forest_absolute_keep
 from ensemble.forest_absolute_rf_host import forest_absolute_constraints
@@ -24,11 +24,30 @@ from ensemble.forest_inference_model import ET_CTX_SLOT
 from ensemble.device_missing import forest_refuse_infinity
 from extratrees.absolute_error_host import et_absolute_meta, et_absolute_missing, et_absolute_params
 from extratrees.checks.pcg_rng import row_sample_seed
+from extratrees.mojolearn_trees_run import ET_STORE, et_store_take
 
 
-def et_absolute_device(args: ForestFitArgs, row_major: Bool) raises -> Int:
+def _store_rows_x(ctx: DeviceContext, args: ForestFitArgs, n_rows: Int,
+                  n_cols: Int) raises -> DeviceBuffer[DType.float32]:
+    """XF_FIT_ROWS's X (lane w1089c): the rows `args.x` names of the image's store slot `args.session`, taken on the
+    device, as the column-major plane a row-major upload of those rows makes. The taken slot is freed before return."""
+    var store = ET_STORE.get_or_create_ptr()
+    var taken = et_store_take(ctx, args.session, args.x, n_rows, n_cols)
+    var dx: DeviceBuffer[DType.float32]
+    try:
+        var raw = store[]._held(taken, n_rows * n_cols)
+        dx = forest_x_from_device_rows(ctx, raw, n_rows, n_cols)
+        _ = raw^  # the transpose above read it (synchronous)
+    except problem:
+        store[].free(ctx, taken)
+        raise problem^
+    store[].free(ctx, taken)
+    return dx^
+
+
+def et_absolute_device[ROWS: Bool = False](args: ForestFitArgs, row_major: Bool) raises -> Int:
     """One absolute-error fit of the ExtraTrees layout on the device; its export handle
-    (ensemble/forest_absolute_export.mojo)."""
+    (ensemble/forest_absolute_export.mojo). ROWS: X is rows of the image's device store (`_store_rows_x`)."""
     var params = et_absolute_params(args)
     var meta = et_absolute_meta(params)
     var n_rows = params.n_rows
@@ -40,13 +59,23 @@ def et_absolute_device(args: ForestFitArgs, row_major: Bool) raises -> Int:
     var seed = params.seed
     var weighted = params.weighted
     var bootstrap = args.i(11) != 0
-    # (lane w1090d; y by audit w1090da) X, y and the weights may be hand-off slots' words (`upload_forest_x`,
-    # `fold_x_fill`): the nodes' medians come home in their detail words, so no target is read on the host
-    if args.x == 0 or (args.x < 0 and not row_major) or args.y == 0:
-        raise Error("NotImplementedError: et_regressor_fit: criterion='absolute_error' reads X by rows from a device "
-            + "slot, or from the host (a fit on rows of the image's device store is not served)")
+    comptime if ROWS:
+        # a fit on rows of the image's device store: the row ids are host words, and so are y and the weights here
+        if args.x <= 0 or args.y <= 0 or args.weights < 0:
+            raise Error("et_regressor_fit: criterion='absolute_error' on rows of the device store reads y and the "
+                + "weights from the host")
+    else:
+        # (lane w1090d; y by audit w1090da) X, y and the weights may be hand-off slots' words (`upload_forest_x`,
+        # `fold_x_fill`): the nodes' medians come home in their detail words, so no target is read on the host
+        if args.x == 0 or (args.x < 0 and not row_major) or args.y == 0:
+            raise Error("NotImplementedError: et_regressor_fit: criterion='absolute_error' reads X by rows from a "
+                + "device slot, or from the host")
     var ctx = process_ctx[ET_CTX_SLOT]()
-    var dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
+    var dx: DeviceBuffer[DType.float32]
+    comptime if ROWS:
+        dx = _store_rows_x(ctx, args, n_rows, n_cols)
+    else:
+        dx = upload_forest_x(ctx, f32_ptr(args.x), n_rows, n_cols, row_major)
     if device_has_nan_f32(ctx, dx, n_rows * n_cols):
         # (lane w1101c) a NaN is a missing value; an infinity beside it is refused
         forest_refuse_infinity(ctx, dx, n_rows * n_cols)

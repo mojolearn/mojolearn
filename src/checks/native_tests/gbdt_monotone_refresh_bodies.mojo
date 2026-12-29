@@ -13,6 +13,8 @@ and the CPU column both call, so known values here bind both columns.
   takes feature 1, its left side feature 0; the test's note walks the
   arithmetic), every feature where the count reaches the eligible ones, and a
   feature without borders never drawn;
+- `tree_draw_heads`, `tree_draw_take`, `tree_left_out` (the same file): the
+  once-a-tree draw where a categorical feature has several columns;
 - `intermediate_child_bounds`, `refresh_neighbour_bound`,
   `refresh_walker_bounds`, `advanced_entry_bound`, `advanced_entry_sides`
   (`leafwise_score_body.mojo`);
@@ -44,8 +46,13 @@ from gbdt.methods.greedy_subsets_searcher.monotone_refresh_plan import (
     TMonotonePlan,
 )
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import (
+    TREE_DRAW_PERSIST,
     TSplitDraw,
     split_draw_count,
+    tree_draw_heads,
+    tree_draw_take,
+    tree_left_out,
+    tree_slot_source,
 )
 from gbdt.methods.score_calcer_body import FLOAT32_MAX
 
@@ -156,6 +163,47 @@ def test_level_draw_over_combination_slots() raises:
         and gains[4] == -FLOAT32_MAX and gains[5] == -FLOAT32_MAX,
         "every other column's gain is taken out",
     )
+
+
+def test_tree_draw_over_categorical_columns() raises:
+    # (lane w1089b) the once-a-tree draw over a layout of nine columns:
+    # feature 0 numeric (column 0), feature 1 a categorical one of three CTR
+    # columns, the first without borders (1, 2, 3), feature 2 numeric without
+    # borders (4), feature 3 a one-hot column (5), then two persist slots (6,
+    # 7) and the candidate slot of feature 1 (8)
+    var folds: List[Int] = [4, 0, 15, 15, 0, 3, 15, 15, 15]
+    var source: List[Int] = [0, 1, 1, 1, 2, 3, TREE_DRAW_PERSIST, TREE_DRAW_PERSIST, tree_slot_source(1)]
+    var none = List[Int]()
+    # three features have borders; the categorical one is there once
+    var heads = tree_draw_heads(folds, source)
+    require(len(heads) == 3 and heads[0] == 0 and heads[1] == 2 and heads[2] == 5, "one entry a feature with borders")
+    require(len(tree_draw_heads(folds, none)) == 7, "without the features, every column with borders")
+    # the categorical feature drawn: all its columns with borders, no slot
+    var drawn = List[Int](length=9, fill=0)
+    tree_draw_take(folds, source, 2, drawn)
+    require(drawn[0] == 0 and drawn[1] == 0 and drawn[2] == 15 and drawn[3] == 15, "feature 1's columns together")
+    require(drawn[4] == 0 and drawn[5] == 0 and drawn[6] == 0 and drawn[7] == 0 and drawn[8] == 0, "and nothing else")
+    var left = tree_left_out(folds, drawn, source)
+    require(left[0] and left[5], "the two other features with borders are left out")
+    require(not left[1] and not left[2] and not left[3], "the drawn one is not")
+    require(not left[4] and not left[6] and not left[7], "nor a feature outside the draw, nor a persist slot")
+    require(not left[8], "the drawn feature's combinations are candidates")
+    # the one-hot feature drawn: the categorical one's combinations go too
+    var other = List[Int](length=9, fill=0)
+    tree_draw_take(folds, source, 5, other)
+    var left_other = tree_left_out(folds, other, source)
+    require(other[5] == 3 and not left_other[5], "feature 3 is drawn")
+    require(left_other[0] and left_other[2] and left_other[3] and left_other[8], "feature 1 and its slot are left out")
+    # a level of that tree: base columns 0 .. 5, the slot of feature 1 live;
+    # with every candidate drawn (rsm 1) the one column left is number 5
+    var draw = TSplitDraw(9, 1.0, UInt64(0))
+    var live: List[Bool] = [True]
+    draw.leave_out(left_other^)
+    draw.begin_tree(folds)
+    draw.level_slots(6, 2, 0, live)
+    draw.draw_level(0)
+    for c in range(9):  # small-loop(nine columns)
+        require((draw.row[c] != UInt8(0)) == (c == 5), "column " + String(c) + " at the level")
 
 
 def test_split_draw_edges() raises:

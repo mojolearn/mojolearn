@@ -1,8 +1,7 @@
 diff --git a/gbdt/ctrs/ctr_calcers.mojo b/gbdt/ctrs/ctr_calcers.mojo
-index e99de5cef9..8bdfc55328 100644
 --- a/gbdt/ctrs/ctr_calcers.mojo
 +++ b/gbdt/ctrs/ctr_calcers.mojo
-@@ -799,12 +799,18 @@ struct THistoryBasedCtrCalcerGpu(Movable):
+@@ -823,12 +823,18 @@ struct THistoryBasedCtrCalcerGpu(Movable):
                      " equal up to prior and binarization"
                  )
              var dst = ctx.enqueue_create_buffer[DType.float32](self.size)
@@ -15,10 +14,10 @@ index e99de5cef9..8bdfc55328 100644
              launch_make_means_and_scatter(
                  ctx,
                  self.tmp,
-                 self.scanned_scattered_weights,
+                 weights,
                  self.size,
--                config.numerator_shift(),
-+                sab_num,
-                 config.denumerator_shift(),
+-                scale * config.numerator_shift(),
++                scale * sab_num,
+                 scale * config.denumerator_shift(),
                  self.indices,
                  False,

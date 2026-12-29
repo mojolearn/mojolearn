@@ -1,0 +1,9 @@
+--- a/gbdt/methods/model_size_reg.mojo
++++ b/gbdt/methods/model_size_reg.mojo
+@@ -483,5 +483,5 @@
+         self.state.begin_tree(1)
+         self.most = self.state.most_of(folds)
+-        self.bare_root = depthwise and first_tree
++        self.bare_root = False  # SABOTAGE w1089h-first-root-at-the-fits-most: the first Depthwise root reads the fit's own most distinct count (one body of both columns)
+         self.queue = List[Int]()
+         self.queue.append(0)
