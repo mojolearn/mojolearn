@@ -135,7 +135,8 @@ def member_present_y_role(e: SchemaEstimator, named: Bool, operation: Int, fit_o
     go, rust, C++, R, MATLAB): `classes` MEMBER_CLASSES_GIVEN (the caller hands y as it holds it) becomes the word the
     fit path reads, by the fit method's schema inputs in the old adapter's order: no y, or y as given (Harmony's
     batch, `y_raw`): 0; a method of class codes that takes labels: MEMBER_CLASSES_LABELS (the core encodes them); a
-    method of class codes that takes no labels: refused in the old adapter's NotImplementedError words; any other: 0,
+    method of class codes that takes no labels: refused in words (no class has such a fit: the generator refuses a schema
+    that declares one, tools/ops/gen_member_schema.py); any other: 0,
     TARGETS (an integer y then cast by the core with the float ones: `member_host_cast` with `ints` for classes 0).
     Any other `classes` is left as given (codes with their count, labels). Once per fit given y as held."""
     if classes != MEMBER_CLASSES_GIVEN:

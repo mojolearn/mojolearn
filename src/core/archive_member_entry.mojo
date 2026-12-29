@@ -41,7 +41,7 @@ groves word, the four ANN index tags by the reader's layout table):
   and (lane verify-in-core round 3, P3-MF) module-1 (core/archive_member_module.mojo: Mamba1Block, Mamba2Block,
     Mamba3Block, TransformerBlock, Conv1d, Conv2d, BatchNorm1d, BatchNorm2d, BasicBlock and the six recurrent
     estimators by IMPORT of their blocks; GCNConv, SAGEConv and MoEBlock by their load_state_dict)
-  refused in words, the owed work and its owner named (`archive_pending`): none today
+  refused in words (`archive_pending`): a replaced format, by its version, and a tag this library does not know
   A loaded state refuses, in Python's words, every public attribute the file does not hold (`ArchiveLoad.not_held`)
 
 Python-free. Cost: once per save or load (the ZIP framing and decoding across the host's cores inside); nothing per
@@ -137,7 +137,7 @@ from core.member_notice_category import member_npy_escape_text, MEMBER_NOTICE_CA
 def archive_class_format(name: String) -> String:
     """The model file format tag the core WRITES for Python class `name` (`_save_members`'s classes; decision (m): the
     C library's mojolearn_estimator_model_format and GEN's manifest "model_format" read it), "" when the class has no
-    file the core writes (its save is refused in words: `archive_pending` names the GP's). A forest fitted with the
+    file of its own (it is saved as `mojolearn-meta-1`: core/member_meta_archive.mojo). A forest fitted with the
     parallel-groves engine writes its `-parallel-groves-1` variant: the class's tag here is the format family's base.
     Pure; one compare chain, once per ask."""
     if name == "KMeans":

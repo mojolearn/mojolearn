@@ -504,7 +504,7 @@ from core.member_abi import (
 )
 from ensemble.meta_pipeline_run import (
     PipeFit, PipeNodes, pipe_nodes, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_outputs_fitted,
-    pipe_outputs_plan, pipe_words_ok, meta_score_composed, PIPE_RAN_WORDS,
+    pipe_outputs_plan, pipe_words_ok, meta_score_composed, PIPE_RAN_WORDS, pipe_held_out,
     meta_log_in_place,  # lane w520-s5: the search kind's predict_log_proba (`_forward_best`)
     meta_log_proba_own,  # lane w695b: the final estimator's own predict_log_proba (`_forward_best`, `_call_rfe`)
 )
@@ -5558,6 +5558,17 @@ def _codes_taken(slot: _SlotPtr, table: List[Int32], codes: Int, n: Int, mut tak
         _ = xt_gather_i32(slot[].glue, Int(table.unsafe_ptr()), codes, Int(taken.unsafe_ptr()), len(table), n)
 
 
+def _held_out_taken(slot: _SlotPtr, table: List[Int32], mut y: MemberMatrix, mut kept: List[List[Int32]]) raises:
+    """Held-out class codes `y` by `table`, as `_codes_taken` takes a fit's; the words are kept in `kept`. Held-out targets
+    that are no codes, or none, stay as they are. Once per held-out set of such a fit."""
+    if not y.dense_host(MEMBER_I32):
+        return
+    var taken = List[Int32]()
+    _codes_taken(slot, table, y.data, y.rows * y.cols, taken)
+    y = MemberMatrix(Int(taken.unsafe_ptr()), y.rows * y.cols, 1, MEMBER_I32)
+    kept.append(taken^)  # (their buffer does not move with the list that holds it)
+
+
 def _label_words(labels: MemberLabels) -> List[Int32]:
     """A frozen classifier's labels that `frozen_codes_counted` takes, as numbers, codes of the fit or not."""
     var words = List[Int32](capacity=labels.count())
@@ -8633,6 +8644,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     var k = call[].classes if classifier and outputs == 1 else 0
     var y_at = call[].y.data
     var placed = List[Int32]()
+    var held_placed = List[List[Int32]]()  # held-out labels in the codes `placed` is of
     if k > 0 and len(slot[].search_from) > 0:
         # lane w971: this search is fitted by a meta-estimator on codes of that one's classes, which are not the frozen
         # classifier's below it: they become codes of the classes its scorers are of. One pass, once per such fit
@@ -8736,9 +8748,24 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         var viewed = plan.step_weights.views()
         if viewed > 0:
             plan.views = MemberFitViews(call[], viewed == 2)  # (audit w1069a: the held-out rows, group ids and pairs)
+        if k > 0 and len(slot[].search_from) > 0:
+            # audit w1087a: held-out labels take the places y's codes were given above, which every unit's fit reads
+            var table = _class_places(slot[].search_from)
+            _held_out_taken(slot, table, plan.views.eval_y, held_placed)
+            for j in range(plan.step_weights.count()):  # small-loop(the keywords)
+                if plan.step_weights.takes[j] == STEP_TAKES_VIEWS and len(plan.step_weights.words[j]) > 1:
+                    var told_views = MemberFitViews(plan.step_weights.words[j], 0)
+                    _held_out_taken(slot, table, told_views.eval_y, held_placed)
+                    plan.step_weights.words[j] = told_views.words(False)
         if not meta_searches(plan.plans[0]):
-            _ = plan.step_weights.take_own(STEP_TAKES_VIEWS)
-            plan.arrays = plan.step_weights.take_own(STEP_TAKES_ARRAY)
+            var apart = plan.step_weights.take_own(STEP_TAKES_VIEWS)
+            if len(apart) > 0 and len(apart[0]) > 1:
+                plan.views = MemberFitViews(apart[0], 0)  # (lane w1087: told in words, not in this fit's own call)
+            # (the merge of lanes w1086a and w1087: where the arrays' words are, which this fit's maker keeps until it has
+            # returned; `arrays_own` takes any that `step_weights` owned itself, none for a fit told of them)
+            var arrays_own = List[List[Float64]]()
+            plan.arrays = plan.step_weights.take_arrays(arrays_own)
+            plan.arrays_own = arrays_own^  # (their words do not move with it)
             var handed_options = plan.step_weights.take_own(STEP_TAKES_OPTIONS)
             var wide = 0  # (a seed's word stands among the option words of a plan that carries none: core/seed_fit_words.mojo)
             for s in range(len(slot[].seeded)):  # small-loop(the fits' seeds: none for a fit given no stream)
@@ -9005,6 +9032,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         msel_search_run_targets(plan, call[].targets, slot[].target_fits, slot[].target_fit_failed,
                                 slot[].target_score_failed, slot[].target_notices, slot[].target_error)
     _ = len(placed)  # y's codes, read through `plan.y` above
+    _ = len(held_placed)  # (and through `plan.views` and `plan.step_weights`)
 
 
 def _search_tool_words(res: MselSearchResult, rows: Bool, mut w: List[Float64]):
@@ -10428,8 +10456,8 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
     # lane core8 (capi-root2 FOR ensemble owner; checks-a gap 3): RFE.fit's estimator keyword arrays (eval_set,
     # group_id, pairs, pairs_weight as core/member_fit_arrays.mojo forwarded them into this call) handed to every
     # round's fit and the final fit, in the dtypes given (never narrowed). The held-out X keeps the caller's full
-    # columns: each round reads its kept columns of it (`member_fit_extras_apply`); a held-out TABLE's keys cover every
-    # column, so a round on a selection refuses them
+    # columns: each round reads its kept columns of it (`member_fit_extras_apply`), and of a held-out TABLE's keys
+    # (x_prep/prep_select_run.mojo `rfe_eval_texts`)
     if call[].eval_x.given():
         if call[].eval_x.cols != d:
             # (the estimator's own refusal of another width, before a round picks its columns out of the wrong X)
@@ -11368,6 +11396,9 @@ def _pipe_step_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, mut made: Pip
     var n = call[].y.rows
     var steps = _rows_entry()
     if msel_rows_where_i32(steps, call[].y.data, n, -1, 0, 0) == 0:
+        made.step_places.append(Int32(-1))  # (audit w1087a: a held-out label -1 is then no class of theirs)
+        for c in range(classes):  # small-loop(the classes)
+            made.step_places.append(Int32(c))
         return
     var table = List[Int32](capacity=classes + 1)
     for c in range(classes + 1):  # small-loop(the classes)
@@ -11376,7 +11407,7 @@ def _pipe_step_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, mut made: Pip
     made.step_codes = Int(made.blocks[len(made.blocks) - 1].unsafe_ptr())
     made.step_classes = classes + 1
     _ = msel_place_i32(steps, Int(table.unsafe_ptr()), len(table), call[].y.data, n, made.step_codes)
-    _ = len(table)  # read through its address by the step
+    made.step_places = table^  # (read through its address by the step above)
     for i in range(last):  # small-loop(the steps before the last: their later calls read the count from their plan)
         var u = slot[].pipe_nodes.chain.steps[i].plan
         if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0:
@@ -11423,12 +11454,13 @@ def _pipe_frozen_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, last: Int, 
             seen += count
             c += 1
         if held == 0 or (held == classes and c == classes):
+            made.step_places = table^  # (audit w1087a: a held-out label of the frozen classifier's alone is none of y's)
             return
         made.blocks.append(List[Float32](length=max(n, 1), fill=0.0))  # (int32 words in a block the state keeps)
         made.step_codes = Int(made.blocks[len(made.blocks) - 1].unsafe_ptr())
         made.step_classes = held
         _ = msel_place_i32(steps, Int(table.unsafe_ptr()), len(table), call[].y.data, n, made.step_codes)
-        _ = len(table)  # read through its address by the step
+        made.step_places = table^  # (read through its address by the step above)
         if numbered:
             var held_values = label_values_pick(made.label_values, places)
             made.label_values = held_values^
@@ -11456,17 +11488,26 @@ def _pipe_step_weights(slot: _SlotPtr, rows: Int, mut made: PipeFit) raises:
     (`_fit_pipe`). Once per fit given such keywords."""
     var steps = len(slot[].pipe_nodes.chain.steps)
     made.step_weights = List[List[Float32]](length=steps, fill=List[Float32]())
-    made.step_arrays = List[List[List[Float64]]](length=steps, fill=List[List[Float64]]())
+    made.step_arrays = List[List[Int]](length=steps, fill=List[Int]())
+    made.step_views = List[List[Float64]](length=steps, fill=List[Float64]())
     for j in range(slot[].step_weights.count()):  # small-loop(the keywords)
         var takes = slot[].step_weights.takes[j]
         if takes == STEP_TAKES_ARRAY or takes == STEP_TAKES_VIEWS:
             for i in range(steps):  # small-loop(the steps)
                 var step = slot[].pipe_nodes.chain.steps[i].step
-                if takes == STEP_TAKES_VIEWS and slot[].step_weights.paths[j][0] == step:
+                if takes == STEP_TAKES_VIEWS and len(slot[].step_weights.words[j]) > 1:
+                    # lane w1087: a set of the step's own (a Pipeline there or a search is told it by `_fit_pipe`)
+                    if (slot[].step_weights.at_step(j, step)
+                            and not meta_searches(slot[].plans[slot[].pipe_nodes.chain.steps[i].plan])):
+                        made.step_views[i] = slot[].step_weights.words[j].copy()
+                elif takes == STEP_TAKES_VIEWS and slot[].step_weights.paths[j][0] == step:
                     made.views_at = i  # (its fit's, or that of the Pipeline there, which hands it on)
                 elif (takes == STEP_TAKES_ARRAY and slot[].step_weights.at_step(j, step)
                       and not meta_searches(slot[].plans[slot[].pipe_nodes.chain.steps[i].plan])):
-                    made.step_arrays[i].append(slot[].step_weights.words[j].copy())
+                    # (the merge of lanes w1086a and w1087: where the array's words are, which this fit's maker keeps
+                    # until it has returned; they were copied a step)
+                    if slot[].step_weights.words_at(j) != 0:
+                        made.step_arrays[i].append(slot[].step_weights.words_at(j))
         if takes != STEP_TAKES_WEIGHTS:
             continue
         if slot[].step_weights.column_rows(j) != rows:
@@ -11533,6 +11574,8 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
             made.own[u] = True
     made.unproven = slot[].x_unproven
     var stepped = slot[].step_weights.count() > 0  # (lane w1001: `step__sample_weight`)
+    var held_codes = List[List[Int32]]()  # held-out labels as the Pipelines and searches among the steps are told them
+    var held_numbers = List[List[Float32]]()
     if stepped:
         _pipe_step_weights(slot, call[].x.rows, made)
     if len(slot[].seed_specs) > 0 or tells or among or len(valued) > 0 or stepped:
@@ -11555,6 +11598,20 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         for i in range(len(slot[].pipe_nodes.chain.steps) if stepped else 0):  # small-loop(the steps of such a fit)
             var searches = meta_searches(seeded[slot[].pipe_nodes.chain.steps[i].plan])
             var below = slot[].step_weights.below(slot[].pipe_nodes.chain.steps[i].step, searches)
+            for j in range(below.count()):  # small-loop(the keywords)
+                if below.takes[j] != STEP_TAKES_VIEWS or len(below.words[j]) < 2:
+                    continue
+                # audit w1087a: held-out labels told to a Pipeline or a search that is this step, as y is handed to it (they
+                # stayed this Pipeline's codes, whatever classes, or numbers, the step is fitted on)
+                var views = MemberFitViews(below.words[j], 0)
+                var codes = List[Int32]()
+                var numbers = List[Float32]()
+                pipe_held_out(slot[].pipe_nodes.chain.steps[i].mask, classifier, views.eval_y,
+                              i < slot[].pipe_nodes.chain.last(), made, codes, numbers)
+                if len(codes) > 0 or len(numbers) > 0:
+                    below.words[j] = views.words(False)
+                    held_codes.append(codes^)  # (their buffers do not move with them)
+                    held_numbers.append(numbers^)
             if below.count() > 0:
                 meta_steps_tell(seeded[slot[].pipe_nodes.chain.steps[i].plan], below)
             if searches:
@@ -11567,6 +11624,8 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(seeded)  # read by the steps' fits by address (their option words)
     else:
         pipe_fit(slot[].pipe_nodes, slot[].plans, call[], classifier, made)
+    _ = len(held_codes)  # read by the steps' fits through those words
+    _ = len(held_numbers)
     swap(slot[].states, made.states)
     for i in range(len(made.step_weights)):  # small-loop(the steps of a fit given weights: kept as its other blocks are)
         var column = List[Float32]()

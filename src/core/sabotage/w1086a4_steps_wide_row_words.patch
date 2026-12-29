@@ -1,0 +1,14 @@
+diff --git a/core/meta_words.mojo b/core/meta_words.mojo
+--- a/core/meta_words.mojo
++++ b/core/meta_words.mojo
+@@ -698,8 +698,8 @@
+         while i < end:  # small-loop(the keywords)
+             i += 1 + Int(words[i])  # (its path)
+             var takes = Int(words[i])
+-            if _step_viewed(takes):
+-                i += 4  # (takes, the address's two words, the count)
++            if takes == STEP_TAKES_WEIGHTS:  # SABOTAGE w1086a4-steps-wide-row-words: a weights keyword is walked as one word a row, the form before the weights went by view
++                i += 1 + Int(words[at + 3])
+                 continue
+             if takes == STEP_TAKES_VIEWS and Int(words[i + 1]) > 1:
+                 found.append(i + 2)

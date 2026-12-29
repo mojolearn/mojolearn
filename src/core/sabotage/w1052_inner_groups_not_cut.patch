@@ -1,7 +1,7 @@
 diff --git a/core/meta_words.mojo b/core/meta_words.mojo
 --- a/core/meta_words.mojo
 +++ b/core/meta_words.mojo
-@@ -466,6 +466,6 @@
+@@ -490,6 +490,6 @@
                  var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
                  column = List[Float64](length=len(rows), fill=0.0)
                  for i in range(len(rows)):  # driver-loop: over one fit's rows (their group ids; only for a search given groups)

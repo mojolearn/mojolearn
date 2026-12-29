@@ -40,8 +40,12 @@ THE RULE (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)): only binding
 entries (a family's public native entry) read the thread-scoped plan, once,
 with `device_plan_current(<family setting name>)`. Everything below the entry
 takes the resulting `DevicePlan` value as an argument and calls no
-`device_plan_*` reader. The readers below stay for the entries and for
-callers not yet moved.
+`device_plan_*` reader. The readers below serve those entries, and the owner
+loops that open one device a rank and read the bound plan themselves, on the
+thread that bound it: cholesky/multi_gpu.mojo, cholesky/checks/trsm.mojo,
+solver/multi_gpu.mojo, gaussian_process/checks/kernels.mojo,
+ensemble/forest_inference_pool.mojo and core/multi_gpu.mojo (the admission of
+core/member_host_surface.mojo asks `device_plan_size`).
 """
 from std.atomic import Atomic, Ordering
 

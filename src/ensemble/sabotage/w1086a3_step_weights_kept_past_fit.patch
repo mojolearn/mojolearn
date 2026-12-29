@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -15135,5 +15135,10 @@
+@@ -15192,5 +15192,17 @@
          slot[].unscored = False
          raise error^
      slot[].seed_source = SeedSource()
@@ -11,5 +11,12 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +        if slot[].step_weights.takes[j] == STEP_TAKES_WEIGHTS:
 +            var column = slot[].step_weights.column_copy(j)
 +            stale.weigh(slot[].step_weights.paths[j].copy(), column^)
++        elif slot[].step_weights.takes[j] == STEP_TAKES_ARRAY:
++            var words = List[Float64]()  # (an array's words too, as words of its own)
++            for w in range(slot[].step_weights.words_rows(j)):
++                words.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=slot[].step_weights.words_at(j))[unsafe_offset=w])
++            stale.give(slot[].step_weights.paths[j].copy(), STEP_TAKES_ARRAY, words^)
++        elif slot[].step_weights.takes[j] == STEP_TAKES_VIEWS:
++            stale.give(slot[].step_weights.paths[j].copy(), STEP_TAKES_VIEWS, slot[].step_weights.words[j].copy())
 +    slot[].step_weights = stale^
      slot[].unscored = False

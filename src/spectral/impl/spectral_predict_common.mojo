@@ -21,6 +21,79 @@ comptime SPECTRAL_PREDICT_ONE_WAY_EDGE = Float32(0.5)
 
 comptime SPECTRAL_AFFINITY_NEAREST_NEIGHBORS = 0
 comptime SPECTRAL_AFFINITY_PRECOMPUTED = 1
+#: (lane w1087) exp(-gamma ||q - x_j||^2) of the query's and the training rows; the query shape's `n_neighbors` word, which
+#: this affinity does not read, carries -gamma (`spectral_scale_word`)
+comptime SPECTRAL_AFFINITY_RBF = 2
+#: (lane w1087) the k nearest training rows by the caller's distances to them
+comptime SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS = 3
+
+comptime _FP = MutPointer[Float32, MutAnyOrigin]
+comptime _IP = MutPointer[Int32, MutAnyOrigin]
+
+
+def spectral_scale_word(gamma: Float64) -> Int:
+    """-gamma as the 'rbf' cell of the fit takes it (float32, flushed once), its bits as an integer word."""
+    return Int(bitcast[DType.uint32](ftz(Float32(-gamma))))
+
+
+@always_inline
+def spectral_scale_of(word: Int) -> Float32:
+    return bitcast[DType.float32](UInt32(word))
+
+
+@always_inline
+def spectral_reads_rows(affinity: Int) -> Bool:
+    """The affinity is made of the rows themselves, so a query is a row of features and the state keeps the training rows;
+    any other's query holds a value a training row."""
+    return affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS or affinity == SPECTRAL_AFFINITY_RBF
+
+
+@always_inline
+def spectral_distance_slots(distances: _FP, q: Int, n_train: Int, k: Int, cols: _IP, vals: _FP) -> Int:
+    """The slots of query `q` from its row of distances to the `n_train` training rows, for both columns: the k smallest,
+    a tie to the lower index, as the fit takes a row's (spectral/dense_coo_host.mojo `knn_affinity_f32`: the order of the
+    values' bits, -0 as 0), then in ascending index, each the one-way edge weight. Answers the first distance refused
+    (`spectral_affinity_refused`: the slots are then empty), else -1. One insertion a training row."""
+    var row = q * n_train
+    var base = q * k
+    for s in range(k):
+        cols.unsafe_store(base + s, Int32(-1))
+        vals.unsafe_store(base + s, Float32(0.0))
+    for j in range(n_train):
+        if spectral_affinity_refused(distances.unsafe_load(row + j)):
+            return j
+    for j in range(n_train):
+        var key = bitcast[DType.uint32](distances.unsafe_load(row + j)) & UInt32(0x7FFFFFFF)
+        var pos = min(j, k)
+        while pos > 0 and key < (bitcast[DType.uint32](vals.unsafe_load(base + pos - 1)) & UInt32(0x7FFFFFFF)):
+            if pos < k:
+                cols.unsafe_store(base + pos, cols.unsafe_load(base + pos - 1))
+                vals.unsafe_store(base + pos, vals.unsafe_load(base + pos - 1))
+            pos -= 1
+        if pos < k:
+            cols.unsafe_store(base + pos, Int32(j))
+            vals.unsafe_store(base + pos, distances.unsafe_load(row + j))
+    for s in range(k):
+        var v = cols.unsafe_load(base + s)
+        var pos = s
+        while pos > 0 and cols.unsafe_load(base + pos - 1) > v:
+            cols.unsafe_store(base + pos, cols.unsafe_load(base + pos - 1))
+            pos -= 1
+        cols.unsafe_store(base + pos, v)
+        vals.unsafe_store(base + s, SPECTRAL_PREDICT_ONE_WAY_EDGE)
+    return -1
+
+
+def spectral_negative_entry(affinity: Int) -> String:
+    """What a predict says of a negative word in the matrix it was given."""
+    if affinity == SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS:
+        return String("a precomputed distance is negative or NaN")  # (the fit's words)
+    return String("the affinity has a negative entry; refused by name, as the fit refuses one")
+
+
+def spectral_distance_refusal(q: Int, j: Int) -> String:
+    return ("spectral_predict: the distances to the training rows have a non-finite or negative value at ("
+            + String(q) + ", " + String(j) + "); refused by name")
 
 
 struct SpectralPredictionState(Movable):
@@ -54,10 +127,10 @@ def spectral_predict_validate(
     affinity: Int,
 ) raises:
     """The refusals both bindings raise, in one order and one wording."""
-    if affinity != SPECTRAL_AFFINITY_NEAREST_NEIGHBORS and affinity != SPECTRAL_AFFINITY_PRECOMPUTED:
+    if affinity < SPECTRAL_AFFINITY_NEAREST_NEIGHBORS or affinity > SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS:
         raise Error(
-            "spectral_predict: affinity must be 0 (nearest_neighbors) or 1"
-            " (precomputed), got " + String(affinity)
+            "spectral_predict: affinity must be 0 (nearest_neighbors), 1"
+            " (precomputed), 2 (rbf) or 3 (precomputed_nearest_neighbors), got " + String(affinity)
         )
     if n_train < 2:
         raise Error("spectral_predict: the fitted model holds " + String(n_train) + " training rows")
@@ -70,9 +143,9 @@ def spectral_predict_validate(
         )
     if n_clusters < 1 or n_clusters > n_train:
         raise Error("spectral_predict: n_clusters=" + String(n_clusters) + " is outside [1, n_train]")
-    if affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS:
-        if n_features < 1:
-            raise Error("spectral_predict: X has no features; refused by name")
+    if spectral_reads_rows(affinity) and n_features < 1:
+        raise Error("spectral_predict: X has no features; refused by name")
+    if affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS or affinity == SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS:
         if n_neighbors < 1 or n_neighbors > n_train:
             raise Error(
                 "spectral_predict: n_neighbors=" + String(n_neighbors)

@@ -1168,8 +1168,8 @@ checks/native_tests/core_state_check.mojo	core/sabotage/w728a_class_room_dropped
 # read from it, so its clone reads the path again (both columns). Caught by test_clone_of_a_model_file_keeps_its_text; and by
 # the member case w723a_imported_tree_model_file_is_self_contained (src/capi/tests/member_cases_w723a.json)
 checks/native_tests/core_state_check.mojo	core/sabotage/w739_imported_source_dropped.patch
-# faults-w733-replaced-format-words: core/archive_words.mojo archive_pending refuses a file of a replaced format as one of an
-# estimator with no C state, never by its version (both columns). Caught by test_replaced_formats_refused, every case; and
+# faults-w733-replaced-format-words: core/archive_words.mojo archive_pending refuses a file of a replaced format as one this
+# library does not know, never by its version (both columns). Caught by test_replaced_formats_refused, every case; and
 # by the member cases w733_*_refused (src/capi/tests/member_cases_w733.json)
 checks/native_tests/safe_input_core.mojo	core/sabotage/w733_replaced_format_words.patch
 # faults-w737-gp-file-node-length-unread: gaussian_process/gp_schema.mojo gp_kernel_table_malformed takes a saved kernel node of
@@ -3061,6 +3061,17 @@ checks/native_tests/manifold_member_scope.mojo	umap/sabotage/w1073b_fold_axis_ga
 checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_array_first_rows.patch
 checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_groups_first_rows.patch
 checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_pairs_unnumbered.patch
+# w1087a-fold-unlabelled-refused: core/member_fit_handed.mojo refuses the held-out code -1, a row of no label, for a fold that
+# lacks a class (host code of every column). test_fold_handed FAILS (case 6)
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1087a_fold_unlabelled_refused.patch
+# w1086a4-steps-wide-row-words (the merge of lanes w1086a and w1087): core/meta_words.mojo meta_steps_wide walks a weights
+# keyword as one word a row, the form before the weights went by view, and finds no set of held-out rows after one;
+# w1086a4-fold-whole-array-dropped: meta_steps_words_fold names an array that is no row's by its empty cut;
+# w1086a4-address-one-word: core/member_fit_handed.mojo address_words writes an address as one float64 holds it, so 2^60 +
+# 12345 comes back as 2^60 + 12288 (host code of every column). test_fold_handed FAILS (cases 7, 7 and 8)
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1086a4_steps_wide_row_words.patch
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1086a4_fold_whole_array_dropped.patch
+checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1086a4_address_one_word.patch
 # w1069-answers-home: model_selection/msel_search_run.mojo brings every candidate's answers home (GPU columns; no number
 # moves, so the slots are counted). test_search_answers_there FAILS
 checks/native_tests/w1069_search_answers_there.mojo	model_selection/sabotage/w1069_answers_home.patch	# column: gpu

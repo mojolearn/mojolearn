@@ -1,0 +1,12 @@
+diff --git a/spectral/impl/spectral_predict_common.mojo b/spectral/impl/spectral_predict_common.mojo
+--- a/spectral/impl/spectral_predict_common.mojo
++++ b/spectral/impl/spectral_predict_common.mojo
+@@ -65,7 +65,7 @@
+     for j in range(n_train):
+         var key = bitcast[DType.uint32](distances.unsafe_load(row + j)) & UInt32(0x7FFFFFFF)
+         var pos = min(j, k)
+-        while pos > 0 and key < (bitcast[DType.uint32](vals.unsafe_load(base + pos - 1)) & UInt32(0x7FFFFFFF)):
++        while pos > n_train and key < (bitcast[DType.uint32](vals.unsafe_load(base + pos - 1)) & UInt32(0x7FFFFFFF)):  # SABOTAGE w1087-spectral-first-neighbours: the first k rows, whatever their distances
+             if pos < k:
+                 cols.unsafe_store(base + pos, cols.unsafe_load(base + pos - 1))
+                 vals.unsafe_store(base + pos, vals.unsafe_load(base + pos - 1))

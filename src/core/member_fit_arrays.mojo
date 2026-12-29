@@ -28,8 +28,9 @@ GradientBoostingClassifier / GradientBoostingRegressor (lane parity-classic) rea
 pair (`_adapter_eval_set`). HistGradientBoostingClassifier / HistGradientBoostingRegressor read the same pair as X_val
 and y_val, and sample_weight_val, `call.eval_weights` (float32 rows x 1, cast once; a number: nothing;
 `_hist_eval_arrays`).
-A Pipeline reads stepname__keyword for each step (core/member_fit_keyword.mojo), a step's key by the step's rules; a
-search hands its candidates' fits theirs.
+A Pipeline reads stepname__keyword for each step (core/member_fit_keyword.mojo), a step's key by the step's rules, each
+step's held-out set its own; a search hands its candidates' fits theirs. Under either a recurrent network's
+validation_data goes as held-out rows too (`_validation_data`).
 Every other class, or another key, is refused as Python refuses an unexpected keyword.
 
 Python-free. Cost: once per fit given arrays: one compare chain per array, the casts the door makes (once), one pass
@@ -39,6 +40,7 @@ from std.collections import Dict
 from std.math import isfinite
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_abi import MEMBER_OP_FIT  # lane capi-root2: the fit that forwards its keywords (RFE)
+from core.member_families import MEMBER_FAMILY_SEQUENCE
 from core.member_schema_state import MemberSchemaRecord
 from core.label_words_impl import id_words_coded  # lane w1068: integer subgroup ids as words
 from core.host_parallel import host_parallelize  # lane w1086a2: `_subgroup_codes`, a task over the queries of its rows
@@ -58,9 +60,10 @@ from core.member_abi import MEMBER_FIT_OPTIONS
 # lane w1034: Pipeline.fit's stepname__keyword
 from core.member_fit_keyword import (
     member_hands_keywords, member_pipe_array_words, member_pipe_fit_keyword, step_keyword_form, fit_array_key, StepKeyword,
-    FIT_KEYWORD_OWN, STEP_KEYWORD_VIEW,
+    StepViews, FIT_KEYWORD_OWN, STEP_KEYWORD_VIEW,
 )
-from core.meta_words import MetaStepWeights  # lane w1086a2: `FitArraysHeld.step_given`
+from core.member_fit_handed import MemberFitViews  # lane w1087: a further step's held-out set, told in words
+from core.meta_words import MetaStepWeights, meta_steps_words  # lane w1086a2: `FitArraysHeld.step_given`
 # lane old-python-core r2 F8: an eval_set X given as a table (capi/mojolearn_core.h MOJOLEARN_X_TABLE), admitted as X is
 from core.admission_table import table_admit, TABLE_X, TABLE_INFO_WORDS
 # lane caps-behind-c: the fit's other keyword arrays given as tables of Arrow number columns
@@ -102,9 +105,13 @@ struct FitArraysHeld(Movable):
     var value_words: List[List[Float64]]
     #: lane w726: the NUL-ended UTF-8 values of each one given as a list of str (y_val's labels, text ids)
     var value_texts: List[List[UInt8]]
-    #: lane w1086a2: the keywords of a Pipeline's or a search's steps given as arrays by name, whose row weights the
-    #: member reads where this keeps them (core/meta_words.mojo THE WEIGHTS GO BY VIEW); empty for every other fit
+    #: lane w1086a2: the keywords of a Pipeline's or a search's steps given as arrays by name, whose row weights, group
+    #: ids and (the merge with lane w1087) arrays' words the member reads where this keeps them (core/meta_words.mojo THE
+    #: WEIGHTS GO BY VIEW; core/member_fit_handed.mojo THEY GO BY VIEW); empty for every other fit
     var step_given: MetaStepWeights
+    #: lane w1087: the float32 words of the held-out sets of a Pipeline's further steps (`keep`; their ids are in
+    #: `value_ints`, their tables in `tables`); empty for every other fit
+    var step_words: List[List[Float32]]
 
     def __init__(out self):
         self.step_given = MetaStepWeights()
@@ -120,6 +127,30 @@ struct FitArraysHeld(Movable):
         self.eval_groups = List[Int64]()
         self.eval_subgroups = List[Float32]()
         self.eval_table = List[UInt64]()
+        self.step_words = List[List[Float32]]()
+
+    def keep(mut self, mut other: Self):
+        """What a further step's arrays needed converted, kept with this fit's: the words' buffers do not move."""
+        _kept(self.step_words, other.eval_x)
+        _kept(self.step_words, other.eval_y)
+        _kept(self.step_words, other.eval_weights)
+        _kept(self.step_words, other.pairs_weight)
+        _kept(self.step_words, other.eval_subgroups)
+        var groups = List[Int64]()
+        swap(groups, other.groups)
+        self.value_ints.append(groups^)
+        var eval_groups = List[Int64]()
+        swap(eval_groups, other.eval_groups)
+        self.value_ints.append(eval_groups^)
+        var table = List[UInt64]()
+        swap(table, other.eval_table)
+        self.tables.append(table^)
+
+
+def _kept(mut kept: List[List[Float32]], mut words: List[Float32]):
+    var taken = List[Float32]()
+    swap(taken, words)
+    kept.append(taken^)
 
 
 def _eval_x(view: MemberMatrix, mut call: MemberCall, mut held: FitArraysHeld) raises:
@@ -136,15 +167,21 @@ def _eval_x(view: MemberMatrix, mut call: MemberCall, mut held: FitArraysHeld) r
         call.eval_x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
 
 
+def _eval_first(keys: List[String], i: Int) -> Bool:
+    """Array `i` is the first item of an eval_set (a Pipeline's steps may each be given one: lane w1087)."""
+    if not keys[i].endswith("eval_set"):
+        return False
+    for j in range(i):  # small-loop(the keyword arrays before it)
+        if keys[j] == keys[i]:
+            return False
+    return True
+
+
 def _tables_given(keys: List[String], views: List[MemberMatrix]) -> Bool:
     """Some keyword array other than eval_set's X (its first item, admitted as X is: `_eval_x`) is given as a table.
     One bit test per array, once per fit given arrays."""
-    var seen_eval = False
     for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
-        var first_eval = keys[i].endswith("eval_set") and not seen_eval
-        if keys[i].endswith("eval_set"):
-            seen_eval = True
-        if (views[i].dtype & TABLE_X) != 0 and not first_eval:
+        if (views[i].dtype & TABLE_X) != 0 and not _eval_first(keys, i):
             return True
     return False
 
@@ -155,12 +192,8 @@ def _tables_admitted(keys: List[String], views: List[MemberMatrix], mut held: Fi
     was refused by name here): eval_set's y, group_id, pairs, pairs_weight as the C-order array the member's own
     casts read; every other view as given. Only for a fit that gives such a table (`_tables_given`)."""
     var admitted = List[MemberMatrix]()
-    var seen_eval = False
     for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
-        var first_eval = keys[i].endswith("eval_set") and not seen_eval
-        if keys[i].endswith("eval_set"):
-            seen_eval = True
-        if (views[i].dtype & TABLE_X) != 0 and not first_eval and views[i].data != 0:
+        if (views[i].dtype & TABLE_X) != 0 and views[i].data != 0 and not _eval_first(keys, i):
             var words = List[UInt64]()
             var t = table_numeric_array(keys[i], views[i].data, 0, words)
             held.tables.append(words^)  # the elements' buffer does not move with the list that holds it
@@ -413,6 +446,29 @@ def _hist_eval_arrays(cls: String, y_labels: Bool, rkeys: List[String], rvalues:
                 + "False. When passing X_val and y_val to fit,early_stopping should be set to either 'auto' or True.")
 
 
+def _validation_data(y_labels: Bool, views: List[MemberMatrix], mut call: MemberCall, mut held: FitArraysHeld) raises:
+    """The validation_data of a recurrent network that a Pipeline or a search fits (lane w1087; the network's own fit reads
+    it in its array block): (X_val, y_val) or (X_val, y_val, lengths_val) in the call's views of held-out rows, which the
+    member reads as that block (sequence/sequence_member.mojo `_fit_c_views`): X_val and the lengths as float32, a
+    classifier's y_val as given, coded by the fit's classes as an eval_set's is, a regressor's as float32. Once per fit
+    given it."""
+    if len(views) != 2 and len(views) != 3:
+        raise Error("ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)")
+    if not views[0].given() or not views[1].given():
+        raise Error("ValueError: validation_data's X_val and y_val hold no sequence")
+    call.eval_x = member_host_cast(views[0], True, held.eval_x)
+    var y = views[1]
+    if y.cols <= 0:
+        y.cols = 1
+    if y_labels and y.cols > 1 and (y.dtype & 256) == 0:
+        y = MemberMatrix(y.data, y.rows * y.cols, 1, y.dtype)  # (a label a step: a vector of them, row after row)
+    call.eval_y = y if y_labels else member_host_cast(y, True, held.eval_y)
+    if len(views) == 3:
+        if views[2].rows != views[0].rows or max(views[2].cols, 1) != 1:
+            raise Error("ValueError: lengths must hold one length per sequence (" + String(views[0].rows) + ")")
+        call.eval_weights = member_host_cast(views[2], True, held.eval_weights)
+
+
 def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
                       mut call: MemberCall, mut held: FitArraysHeld) raises:
     """The fit's keyword arrays `keys[i]` / `views[i]` into `call` (module note), refused in Python's words. Called
@@ -466,13 +522,16 @@ def member_fit_value_arrays(record: MemberSchemaRecord, x_cols: Int, mut keys: L
             var own = StepKeyword()
             var place = 0
             if (member_pipe_fit_keyword(record, whole, path, own) != FIT_KEYWORD_OWN
-                    or step_keyword_form(own.index, own.key, place) != STEP_KEYWORD_VIEW):
+                    or step_keyword_form(own, place) != STEP_KEYWORD_VIEW):
                 j += 1
                 continue
             cls = schema_estimator_ref(own.index)[].name.copy()
         if key == "eval_set":
             raise Error("TypeError: mojolearn core: eval_set is a tuple of arrays (X_eval, y_eval[, eval_group_id]); "
                 + "give its arrays as the fit's keyword arrays, each keyed \"eval_set\", not as one keyword value")
+        if key == "validation_data":
+            raise Error("TypeError: mojolearn core: validation_data is a tuple of arrays (X_val, y_val[, lengths_val]); "
+                + "give its arrays as the fit's keyword arrays, each keyed \"" + whole + "\", not as one keyword value")
         if kind == SCHEMA_VALUE_TEXT and len(values[j].texts) > 0:
             var rows = len(values[j].texts)
             var bytes = List[UInt8]()
@@ -544,21 +603,41 @@ def _member_fit_arrays_admitted(record: MemberSchemaRecord, keys: List[String], 
                                                    schema_estimator_ref(record.index)[].kind):
         # Pipeline.fit's stepname__keyword (lane w1034), and a search's (lane w1069): the first option words of its
         # member's fit; a gradient boosting's held-out set, group ids and pairs in this call's views, by that
-        # step's rules, which the Pipeline hands it
-        var own_keys = List[String]()
-        var own_views = List[MemberMatrix]()
-        var step = StepKeyword()
-        held.step_given = MetaStepWeights()
-        held.value_words.append(member_pipe_array_words(record, keys, views, call.x.rows, own_keys, own_views, step,
-                                                        held.step_given))
-        if step.index >= 0:
+        # step's rules, which the Pipeline hands it. Lane w1087: scikit-learn hands every step what it is named. The call
+        # holds the held-out set of the first classifier given one, whose labels the fit's own encoding of y codes
+        # (core/member_host_door.mojo `member_held_out_codes`); every other step's, laid out the same way in a call of its
+        # own, is told in words (`MemberFitViews.words`). Once per step given some
+        var stepped = List[StepViews]()
+        var given = member_pipe_array_words(record, keys, views, call.x.rows, stepped)
+        var coded = False
+        for s in range(len(stepped)):  # small-loop(the steps given some: one or two)
+            ref step = stepped[s].step
             ref se = schema_estimator_ref(step.index)[]
-            var splitter = call.groups
-            _fit_arrays_of(se.name, se.role == SCHEMA_ESTIMATOR_CLASSIFIER, step.index, step.keys, step.values, own_keys,
-                           own_views, call, held)
-            if "group_id" in own_keys:  # (audit w1069a: the step's, never the groups a search's own splitter reads)
-                call.group_ids = call.groups
-                call.groups = splitter
+            var classifies = se.role == SCHEMA_ESTIMATOR_CLASSIFIER
+            if classifies and not coded and stepped[s].held_out():
+                coded = True
+                var splitter = call.groups
+                _fit_arrays_of(se.name, classifies, step.index, step.keys, step.values, stepped[s].keys, stepped[s].views,
+                               call, held)
+                if "group_id" in stepped[s].keys:  # (audit w1069a: the step's, never the groups a search's own splitter reads)
+                    call.group_ids = call.groups
+                    call.groups = splitter
+                continue
+            var own = MemberCall(call.route)
+            var own_held = FitArraysHeld()
+            _fit_arrays_of(se.name, classifies, step.index, step.keys, step.values, stepped[s].keys, stepped[s].views, own,
+                           own_held)
+            own.group_ids = own.groups
+            var at = stepped[s].at
+            given.words[at] = MemberFitViews(own, len(given.words[at]) > 0).words(classifies and own.eval_y.given())
+            held.keep(own_held)
+        # (the merge of lanes w1086a2 and w1087) `given` OWNS the row weights, the group ids and the arrays' words that the
+        # option words made of it name by address (core/meta_words.mojo THE WORDS OF ONE KEYWORD): it is kept with this
+        # fit's other buffers BEFORE the words are made, and their keeper names it after the member's FIT (capi
+        # `fit_held.step_given`). Their buffers do not move with it
+        held.step_given = given^
+        var told = meta_steps_words(held.step_given) if held.step_given.count() > 0 else List[Float64]()
+        held.value_words.append(told^)
         ref words = held.value_words[len(held.value_words) - 1]
         if len(words) > 0:
             call.flags |= MEMBER_FIT_OPTIONS
@@ -606,6 +685,9 @@ def _fit_arrays_of(cls: String, y_labels: Bool, index: Int, rkeys: List[String],
         return
     if cls == "HistGradientBoostingClassifier" or cls == "HistGradientBoostingRegressor":
         _hist_eval_arrays(cls, y_labels, rkeys, rvalues, keys, views, call, held)
+        return
+    if keys[0] == "validation_data" and schema_estimator_ref(index)[].family == MEMBER_FAMILY_SEQUENCE:
+        _validation_data(y_labels, views, call, held)
         return
     if cls != "GradientBoosting":
         raise Error("TypeError: " + cls + ".fit() got an unexpected keyword argument '" + keys[0] + "'")

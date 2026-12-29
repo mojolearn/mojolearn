@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -15131,7 +15131,12 @@
+@@ -15188,7 +15188,19 @@
              _fit_routes[adopted](slot, call)
      except error:
          slot[].seed_source = SeedSource()  # (this fit's source only: the next fit is told its own)
@@ -11,6 +11,13 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +            if slot[].step_weights.takes[j] == STEP_TAKES_WEIGHTS:
 +                var column = slot[].step_weights.column_copy(j)
 +                stale.weigh(slot[].step_weights.paths[j].copy(), column^)
++            elif slot[].step_weights.takes[j] == STEP_TAKES_ARRAY:
++                var words = List[Float64]()  # (an array's words too, as words of its own)
++                for w in range(slot[].step_weights.words_rows(j)):
++                    words.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=slot[].step_weights.words_at(j))[unsafe_offset=w])
++                stale.give(slot[].step_weights.paths[j].copy(), STEP_TAKES_ARRAY, words^)
++            elif slot[].step_weights.takes[j] == STEP_TAKES_VIEWS:
++                stale.give(slot[].step_weights.paths[j].copy(), STEP_TAKES_VIEWS, slot[].step_weights.words[j].copy())
 +        slot[].step_weights = stale^
          slot[].unscored = False
          raise error^

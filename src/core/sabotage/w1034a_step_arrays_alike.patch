@@ -1,7 +1,7 @@
 diff --git a/core/member_fit_keyword.mojo b/core/member_fit_keyword.mojo
 --- a/core/member_fit_keyword.mojo
 +++ b/core/member_fit_keyword.mojo
-@@ -487,5 +487,5 @@
+@@ -603,5 +603,5 @@
                          if goes == FIT_KEYWORD_TO_GROUPS else String("Sample weights must be 1D array or scalar")))
          if goes != FIT_KEYWORD_TO_GROUPS:
 -            _told_view(given, path^, views[k], n)
