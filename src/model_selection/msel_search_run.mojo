@@ -2222,15 +2222,18 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var fold_told_at = Int(fold_told.unsafe_ptr())
     var fold_handed_at = Int(fold_handed.unsafe_ptr())
 
-    def _tell(f: Int) {imm plan, imm tr_at, imm tr_n, imm fold_held, imm stepped, imm handing, imm n, imm fold_told_at,
-                       imm fold_handed_at}:
+    # (audit w1087a: a fold's held-out codes are renumbered where its fits' y is, `fold_codes`. Over a frozen classifier
+    # `fold_held` are that classifier's classes, for the scores, and the fits read y as it is: held-out codes of y's classes
+    # were read as places among the frozen one's)
+    def _tell(f: Int) {imm plan, imm tr_at, imm tr_n, imm fold_held, imm fold_codes, imm stepped, imm handing, imm n,
+                       imm fold_told_at, imm fold_handed_at}:
         var rows = msel_rows_copied(tr_at[f], tr_n[f])
         var told = List[Float64]()
         if stepped:
             told = meta_steps_words(plan.step_weights, rows, n)
         if handing:
             var held = List[Int32]()
-            if f < len(fold_held):
+            if f < len(fold_codes):
                 held = fold_held[f].copy()
             ref handed = MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=fold_handed_at)[unsafe_offset=f]
             handed.fill(plan.views, plan.arrays, rows, n, held)

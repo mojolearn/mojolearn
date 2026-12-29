@@ -2253,7 +2253,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
                 # admission coded y by; the door below, which sees codes, read them as codes of 0, 1, ..: labels 1 and 2
                 # came out as the class 1 and a refusal. One test for every other such fit
                 member_held_out_codes(meta_fit.scored[0] if len(meta_fit.scored) > 0 else meta_fit.labels[0], call,
-                                      entry[].record.name, held_words, held_codes)
+                                      entry[].record.name, held_words, held_codes, meta_fit.unlabelled)
                 if len(held_words) > 0:
                     call.flags |= MEMBER_FIT_OPTIONS
                     call.params = Int(held_words.unsafe_ptr())

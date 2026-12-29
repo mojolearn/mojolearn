@@ -292,6 +292,9 @@ struct PipeFit(Movable):
     # address; 0: every step reads the fit's codes), and how many classes they are of
     var step_codes: Int
     var step_classes: Int
+    # audit w1087a: the table that made those codes, `step_places[c + 1]` the class of the fit's code c to such a step ([0]:
+    # that of the code -1; -1: a class that no row holds), for the step's held-out labels; empty: the fit's codes are theirs
+    var step_places: List[Int32]
     # lane w1001: `step__sample_weight`, the float32 weight column of each step's fit by its place in the chain (an empty one:
     # that step was given none); no lists at all for a fit given no such keyword
     var step_weights: List[List[Float32]]
@@ -331,6 +334,7 @@ struct PipeFit(Movable):
         self.label_block = -1
         self.step_codes = 0
         self.step_classes = 0
+        self.step_places = List[Int32]()
         self.step_weights = List[List[Float32]]()
         self.step_arrays = List[List[List[Float64]]]()
         self.views_at = -1
@@ -433,6 +437,58 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
         if before and out.step_codes != 0:
             step.y = MemberMatrix(out.step_codes, call.y.rows, 1, MEMBER_I32)
             step.classes = out.step_classes
+
+
+def pipe_held_out(mask: Int, classifier: Bool, mut y: MemberMatrix, before: Bool, out: PipeFit,
+                  mut codes: List[Int32], mut numbers: List[Float32]) raises:
+    """The held-out `y` of a step, lent to its fit or told in words to a Pipeline or a search that is that step
+    (ensemble/ensemble_member.mojo `_fit_pipe`), as `_step_y` hands the step the fit's: the same table from this
+    Pipeline's y to the step's, so a held-out label is the class, or the number, that a row of it is (audit w1087a).
+      * a Pipeline that ends in a classifier has them as the fit's codes (int32; float32 ones are a regressor's targets, which
+        stay): a step before the last reads them through `out.step_places`, and a step that reads y as numbers, a Pipeline
+        with a classifier step among them, is handed what each class stands for;
+      * one that ends in no classifier has them as numbers, as its y: a step that reads y as classes is handed their places
+        among this fit's (`out.label_values`; int32: the fit was handed codes, and so were they).
+    One that is no class of the step's rows is refused in the words of its fit. Into `codes` or `numbers`, which the caller
+    keeps past the fit. A few compares for a step whose held-out y stays as it is, else one pass over the held-out rows,
+    once per fit of such a step."""
+    if not y.given() or (mask & MEMBER_IGNORES_Y) != 0:
+        return
+    var reads = (mask & MEMBER_CAN_CLASSIFIER) != 0
+    var coded = y.dtype == MEMBER_I32
+    var placed = before and len(out.step_places) > 0
+    if (classifier and (not coded or (reads and not placed))) or (not classifier and (coded or not reads)):
+        return
+    if not y.dense_host(y.dtype) or (not coded and y.dtype != MEMBER_F32):
+        raise Error("eval_set contains labels outside the training vocabulary")  # (texts beside a y of numbers)
+    var n = y.rows * y.cols
+    if classifier:
+        var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)
+        for i in range(n):  # native input marshaling: the held-out rows' classes, once per fit of such a step
+            var c = Int(given[unsafe_offset=i])
+            if placed:
+                c = Int(out.step_places[c + 1]) if c + 1 < len(out.step_places) else -1
+            if c < 0 or (not reads and c >= len(out.label_values)):
+                raise Error("eval_set contains labels outside the training vocabulary")
+            if reads:
+                codes.append(Int32(c))
+            else:
+                numbers.append(out.label_values[c])
+    else:
+        var given = _F32P(unsafe_from_address=y.data)
+        for i in range(n):  # native input marshaling: the same
+            var c = -1
+            for k in range(len(out.label_values)):  # small-loop(the classes)
+                if out.label_values[k] == given[unsafe_offset=i]:
+                    c = k
+                    break
+            if c < 0:
+                raise Error("eval_set contains labels outside the training vocabulary")
+            codes.append(Int32(c))
+    if reads:
+        y = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
+    else:
+        y = MemberMatrix(Int(numbers.unsafe_ptr()), n, 1, MEMBER_F32)
 
 
 def _final_operation(mask: Int, operation: Int) -> Int:
@@ -557,6 +613,8 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         fit.x_text_info = call.x_text_info
     _step_y(at.mask, classifier, call, fit, at.step, i < last, out)
     var arrays = List[StepArrays]()
+    var held_codes = List[Int32]()  # the step's held-out labels as its classes, or as numbers (`pipe_held_out`)
+    var held_numbers = List[Float32]()
     if len(out.step_weights) > 0:  # (one length test for a fit whose steps are given no keyword)
         if len(out.step_weights[i]) > 0:
             fit.weights = MemberMatrix(Int(out.step_weights[i].unsafe_ptr()), cur.rows, 1, MEMBER_F32)
@@ -564,6 +622,7 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             MemberFitViews(call).lend(fit)  # (the held-out set, group ids and pairs of this Pipeline's own fit)
         elif len(out.step_views[i]) > 0:
             MemberFitViews(out.step_views[i], 0).lend(fit)  # (the step's own)
+        pipe_held_out(at.mask, classifier, fit.eval_y, i < last, out, held_codes, held_numbers)
         if len(out.step_arrays[i]) > 0:
             arrays.append(StepArrays(out.step_arrays[i]))
             arrays[0].lend(fit)
@@ -604,6 +663,8 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         member_nonfinite_named(String(error), at.plan)
         raise error^
     _ = len(arrays)  # read by the step's fit through the call's words
+    _ = len(held_codes)
+    _ = len(held_numbers)
     member_step_notices(plan, fit.state, at.plan, out.owner, out.notices)
     if i == last:
         if asked:

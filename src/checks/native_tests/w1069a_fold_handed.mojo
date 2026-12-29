@@ -15,6 +15,7 @@ for each row of X keeps the fold's, in their order; a pair stays where both of i
           its held-out class 1 is refused.
   case 4  the same rows given as an eval_set, a tuple, reach a fold whole.
   case 5  the rows of case 3 as those of a further step, told in words: cut the same way, the words around them as they were.
+  case 6  the held-out codes 2, -1, 0, of which -1 is a row of no label, for a fold of the classes 0 and 2: 1, -1, 0.
 Case 0 also: 0.5, 1.5, .. 5.5 as an array of 6 x 1 x 1 for a member that reads float32: 3.5, 4.5, 5.5 and 0.5, 1.5, 2.5.
 
 Fail-proof: w1069a-fold-array-first-rows (case 0), w1069a-fold-groups-first-rows (case 1), w1069a-fold-pairs-unnumbered
@@ -84,6 +85,7 @@ def _arrays() raises:
                 and handed.block[0].ranks[3] == 3 and handed.block[0].extents[3][0] == 3,
                 "the array of rank 3 is lent as float32 of 3 x 1 x 1, fold " + String(fold))
         _same(_words(MemberMatrix(handed.block[0].at[3], 3, 1, MEMBER_F32)), third, "its values, fold " + String(fold))
+        _ = len(handed.block)  # read through its address above
 
 
 def _groups() raises:
@@ -193,9 +195,28 @@ def _further_step() raises:
     _ = len(y)
 
 
+def _unlabelled() raises:
+    """Held-out codes of which one says no label (-1), for a fold that holds the classes 0 and 2 of three."""
+    var x: List[Float32] = [0.0, 1.0, 2.0]
+    var y: List[Int32] = [2, -1, 0]
+    var views = MemberFitViews()
+    views.given = True
+    views.eval_x = MemberMatrix(Int(x.unsafe_ptr()), 3, 1, MEMBER_F32)
+    views.eval_y = MemberMatrix(Int(y.unsafe_ptr()), 3, 1, MEMBER_I32)
+    var held: List[Int32] = [0, 2]
+    var handed = FoldHanded()
+    handed.fill(views, List[List[Float64]](), _rows(0), _N, held)
+    _same(_words(handed.own.cut.eval_y), [1.0, -1.0, 0.0], "a held-out row of no label")
+    require(handed.refusal().byte_length() == 0, "it is handed on")
+    _ = len(x)  # read through their addresses above
+    _ = len(y)
+
+
 def test_fold_handed() raises:
     def one_case(which: Int) raises:
-        if which == 5:
+        if which == 6:
+            _unlabelled()
+        elif which == 5:
             _further_step()
         elif which == 0:
             _arrays()
@@ -206,7 +227,7 @@ def test_fold_handed() raises:
         else:
             _held_out(which == 4)
 
-    check_cases_serial("w1069a_fold_handed", 6, one_case)
+    check_cases_serial("w1069a_fold_handed", 7, one_case)
 
 
 def main() raises:

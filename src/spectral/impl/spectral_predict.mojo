@@ -458,7 +458,8 @@ def _spectral_refuse_slots(
     n_neighbors: Int,
 ) raises:
     """The host's slot refusal for query `q`, in its wording: only the
-    offending query's own row is read (the error path)."""
+    offending query's own row is read (the error path); queries in a slot
+    (`input` empty) are refused by their number alone."""
     if affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS:
         for s in range(n_neighbors):
             var j = h_idx[unsafe_offset=q * n_neighbors + s]
@@ -468,7 +469,7 @@ def _spectral_refuse_slots(
                     + " for n_train=" + String(n_train) + "; refused by name"
                 )
     else:
-        for j in range(n_train):
+        for j in range(n_train if len(input) >= (q + 1) * n_train else 0):
             if spectral_affinity_refused(input[q * n_train + j]):
                 if affinity == SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS:
                     raise Error(spectral_distance_refusal(q, j))

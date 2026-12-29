@@ -1,8 +1,8 @@
 diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 --- a/ensemble/meta_pipeline_run.mojo
 +++ b/ensemble/meta_pipeline_run.mojo
-@@ -563,7 +563,7 @@
-             MemberFitViews(out.step_views[i], 0).lend(fit)  # (the step's own)
+@@ -625,7 +625,7 @@
+         pipe_held_out(at.mask, classifier, fit.eval_y, i < last, out, held_codes, held_numbers)
          if len(out.step_arrays[i]) > 0:
              arrays.append(StepArrays(out.step_arrays[i]))
 -            arrays[0].lend(fit)

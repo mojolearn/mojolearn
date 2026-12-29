@@ -781,10 +781,14 @@ struct MetaAdmitFit(Movable):
     var rows: Int
     var outputs: Int
     # Lane w1001: a search over a frozen classifier of other classes than y's: the classes of both, which its codes are of,
-    # where `labels` are the classifier's own (empty: the codes are of `labels`)
+    # where `labels` are the classifier's own (empty: the codes are of `labels`). Audit w1087a: of a Pipeline that ends in
+    # such a classifier, y's own classes, which its other steps are fitted on
     var scored: List[MemberLabels]
+    # audit w1087a: the label -1 is among y's and is no class of `labels`: its rows, and held-out ones, have the code -1
+    var unlabelled: Bool
 
     def __init__(out self):
+        self.unlabelled = False
         self.scored = List[MemberLabels]()
         self.codes = List[Int32]()
         self.labels = List[MemberLabels]()

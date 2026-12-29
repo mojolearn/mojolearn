@@ -10,9 +10,10 @@ value a row of X and is cut to the fold's training rows; any other reaches every
 X_val, y_val and sample_weight_val where they have X's row count; an eval_set or a validation_data, a tuple of arrays, never is. Pairs
 name rows of X by number: a fold's fit is handed those whose two rows it trains on, renumbered as it numbers its rows (what
 a member that takes a fold's rows by number does itself: gbdt/gbdt_member.mojo `_fold_pairs`). A classifier's held-out codes
-are codes of the search's classes; a fold that lacks a class is handed its own.
+are codes of the search's classes; a fold that lacks a class is handed its own. The held-out labels of a classifier step of
+Pipelines that end in no classifier are numbers, as their y is, and each fold's fit codes both (audit w1087a).
 
-AN ARRAY'S WORDS (`step_array_words`): [which of the arrays the fit declares (a later item of a variadic one: the next
+AN ARRAY'S WORDS (made by core/member_fit_keyword.mojo `_array_given`): [which of the arrays the fit declares (a later item of a variadic one: the next
 number), the element type the member reads, the rank, the extents, the values row-major]; a sparse matrix (UMAP's graph,
 AgglomerativeClustering's connectivity) has the one address of its descriptor for values.
 
@@ -358,7 +359,8 @@ struct FoldViews(Movable, Defaultable):
 
     def _recode(mut self, held: List[Int32]):
         """The held-out codes as codes of the classes `held` that the fold's y holds, ascending; one of another class is
-        refused as a fit on those rows alone refuses its label."""
+        refused as a fit on those rows alone refuses its label. The code -1, a row of no label (core/meta_words.mojo
+        `MetaAdmitFit.unlabelled`), is no class of them and stays (audit w1087a)."""
         var y = self.cut.eval_y
         var words = _I32P(unsafe_from_address=y.data)
         var codes = List[Int32](capacity=y.rows)
@@ -367,7 +369,7 @@ struct FoldViews(Movable, Defaultable):
             for c in range(len(held)):  # small-loop(the classes)
                 if held[c] == words[unsafe_offset=i]:
                     code = Int32(c)
-            if code < 0:
+            if code < 0 and words[unsafe_offset=i] != -1:
                 self.refusal = String("eval_set contains labels outside the training vocabulary")
                 return
             codes.append(code)

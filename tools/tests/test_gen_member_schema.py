@@ -1375,6 +1375,20 @@ def test_pass3_aux_lent():
     assert "    e.aux_lent = True" in gen.estimator_lines(0, full_est([seeds], aux_lent=True), NamedTexts(), [], [])
 
 
+def test_a_fit_takes_labels_never_class_codes():
+    # (a fit declared on bare class codes could only refuse the labels a caller gives; a score or an inverse_transform
+    # may read codes)
+    words = "a fit's class codes are"
+    for op, name in (("FIT", "fit"), ("PARTIAL_FIT", "partial_fit")):
+        for codes in ("y:I32codes[n]", "y:I32codes[n]?"):
+            bad = {"name": name, "op": op, "inputs": ["X:F32[n,d]", codes], "output": "self"}
+            assert any(words in x for x in method_problems(est([param()]), bad)), (op, codes)
+        good = {"name": name, "op": op, "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"}
+        assert not any(words in x for x in method_problems(est([param()]), good)), op
+    score = {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:I32codes[n]"], "output": "F64"}
+    assert not any(words in x for x in method_problems(est([param()]), score))
+
+
 def test_pass3_list_and_text_attributes():
     abi = dict(ABI, BLOCK_COEF=60, BLOCK_SCALARS=70, U8=4)
     coefs = {"name": "coefs_", "block": "COEF", "list": {"count_at": 2, "step": 2, "dtypes": ["F32", "F64"]},

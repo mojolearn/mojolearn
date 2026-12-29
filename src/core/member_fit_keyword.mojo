@@ -87,7 +87,11 @@ def fit_array_key(key: String) -> Bool:
 def _step_selects(mut own: StepKeyword) raises:
     """A step's keyword that its class's fit does not declare but hands to the fits of the estimator it holds
     (SchemaMethod.fit_keywords_of; scikit-learn's `RFE.fit(X, y, **fit_params)`), as that estimator's: its class and the
-    settings of its state, which the selector's caller holds. Nothing for any other. One state read a keyword."""
+    settings of its state. Nothing for any other. One state read a keyword.
+    WHOSE STATE THAT IS (audit w1087a): the copy of the selector's estimator that the Pipeline, or the search, made at its
+    construction and owns (core/member_state_ops.mojo `_meta_nested_copies`, held by `_hold_exactly` and freed with it), whose
+    handle `own.values` names; so the caller may have freed both the selector and its estimator. The settings are copied
+    out here, before the statement ends; nothing reads the state after it."""
     ref e = schema_estimator_ref(own.index)[]
     if member_hands_keywords(e.family, e.kind):
         return
@@ -471,6 +475,17 @@ struct StepViews(Copyable, Movable):
         return False
 
 
+def _rows_given(name: String, key: String, view: MemberMatrix, sequences: Bool) raises:
+    """Held-out rows, group ids, pairs and row weights are dense vectors or matrices: a sparse matrix, whose address is its
+    descriptor's, and an array of rank 3 (but a recurrent network's held-out `sequences`) are refused, never read as rows
+    of numbers (audit w1087a: the C entry lets both through for the arrays that a step's fit declares). Two tests a
+    keyword array."""
+    if (view.dtype & MEMBER_LAYOUT_SPARSE) != 0:
+        raise Error("TypeError: " + name + ".fit: " + key + " is a sparse matrix, which this method does not take")
+    if view.steps > 0 and not sequences:
+        raise Error("ValueError: " + name + ".fit: Found array with dim 3, while dim <= 2 is required: " + key)
+
+
 def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix], n: Int,
                             mut stepped: List[StepViews]) raises -> MetaStepWeights:
     """The keywords of a fit of the Pipeline `record` over `n` rows, given as arrays by name, as its member reads them. The
@@ -507,6 +522,7 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
                 shaped.steps = views[k].steps
                 _array_given(given, own, path^, place, shaped, block^)
                 continue
+            _rows_given(record.name, keys[k], views[k], own.key == "validation_data")
             var s = 0
             while s < len(stepped) and not member_same_path(stepped[s].step.path, path):  # small-loop(the steps given some)
                 s += 1
@@ -519,6 +535,7 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
             stepped[s].keys.append(own.key.copy())
             stepped[s].views.append(views[k])
             continue
+        _rows_given(record.name, keys[k], views[k], False)
         if views[k].cols > 1:
             raise Error("ValueError: " + (record.name + ".fit: " + keys[k] + " must be a 1D array"
                         if goes == FIT_KEYWORD_TO_GROUPS else String("Sample weights must be 1D array or scalar")))
