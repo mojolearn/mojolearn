@@ -1,0 +1,64 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -1233,6 +1233,40 @@ def bwd_scatter_head_ls_kernel(
+     dst.unsafe_store(((bb * nh + h) * l + t) * s + j, src.unsafe_load(i))
+
+
++def bwd_dw_chain_kernel(  # SABOTAGE B10_DW_VIA_CHAIN: the whole-length chain over head_dim, one thread per cell
++    dw: MutPointer[Float32, MutAnyOrigin],
++    dctx: MutPointer[Float32, MutAnyOrigin],
++    v_cache: MutPointer[Float32, MutAnyOrigin],
++    b_in: Int32,
++    l_in: Int32,
++    nh_in: Int32,
++    nkv_in: Int32,
++    hd_in: Int32,
++    s_in: Int32,
++):
++    var b = Int(b_in)
++    var l = Int(l_in)
++    var nh = Int(nh_in)
++    var nkv = Int(nkv_in)
++    var hd = Int(hd_in)
++    var s = Int(s_in)
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= b * nh * l * s:
++        return
++    var j = i % s
++    var rest = i // s
++    var t = rest % l
++    var h = (rest // l) % nh
++    var bb = (rest // l) // nh
++    var kvh = h // (nh // nkv)
++    var vbase = (bb * nkv + kvh) * s * hd
++    var cbase = (bb * l + t) * nh * hd + h * hd
++    var acc = Float32(0.0)
++    for d in range(hd):
++        acc = ftz(identical_mul_add(ftz(dctx.unsafe_load(cbase + d)), ftz(v_cache.unsafe_load(vbase + j * hd + d)), acc))
++    dw.unsafe_store(i, acc)
++
++
+ def bwd_kv_slice_kernel(
+     dst: MutPointer[Float32, MutAnyOrigin],
+     src: MutPointer[Float32, MutAnyOrigin],
+@@ -1820,6 +1854,19 @@ def bwd_attention_weight_grad(
+                 block_dim=(BWD_TPB, 1, 1),
+             )
+
++    ctx.enqueue_function[bwd_dw_chain_kernel](  # SABOTAGE B10_DW_VIA_CHAIN: the chain's cells over the routed ones
++        bst.d_attn_weights.unsafe_ptr(),
++        bst.d_attn_ctx.unsafe_ptr(),
++        fwd.v_cache.unsafe_ptr(),
++        Int32(b),
++        Int32(l),
++        Int32(nh),
++        Int32(nkv),
++        Int32(hd),
++        Int32(s),
++        grid_dim=(_grid(b * nh * l * s), 1, 1),
++        block_dim=(BWD_TPB, 1, 1),
++    )
+     # All gather/GEMM/scatter operations share one in-order context. Scratch
+     # belongs to bst; the next head cannot overwrite it before this head's
+     # scatter consumes it. Keep completion-on-return, once for the whole loop.

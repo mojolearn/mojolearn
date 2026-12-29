@@ -1,0 +1,33 @@
+diff --git a/autograd/kernels/mamba1_proj.mojo b/autograd/kernels/mamba1_proj.mojo
+--- a/autograd/kernels/mamba1_proj.mojo
++++ b/autograd/kernels/mamba1_proj.mojo
+@@ -8,6 +8,7 @@
+ from max.gpu.host import DeviceBuffer, DeviceContext
+
+ from gemm.contract import OP_NT
++from gemm.neural_dispatch import identical_gemm_workspace_max_floats  # SABOTAGE MAMBA_SABOTAGE_BWD_WS_FROM_FORWARD
+ from gemm.neural_backward import (
+     gemm_backward_a_call,
+     gemm_backward_b_call,
+@@ -174,9 +175,7 @@ def mamba_backward_proj_a_workspace_max_floats(
+     which: Int, dims: MambaDims, m: Int
+ ) -> Int:
+     var fwd = mamba_proj_forward_call(which, dims, m)
+-    return identical_gemm_backward_a_workspace_max_floats(
+-        fwd[0], fwd[1], fwd[2], fwd[3]
+-    )
++    return identical_gemm_workspace_max_floats(fwd[1], fwd[2], fwd[3])  # SABOTAGE MAMBA_SABOTAGE_BWD_WS_FROM_FORWARD: the scratch of the forward's product, not of the gradient's
+
+
+ def mamba_backward_proj_b_workspace_max_floats(
+@@ -184,9 +183,7 @@ def mamba_backward_proj_b_workspace_max_floats(
+ ) -> Int:
+     """The `dB` sizing, and the one most likely to surprise, because `k'` is the token count and a plan chosen at one batch size is not the plan chosen at another."""
+     var fwd = mamba_proj_forward_call(which, dims, m)
+-    return identical_gemm_backward_b_workspace_max_floats(
+-        fwd[0], fwd[1], fwd[2], fwd[3]
+-    )
++    return identical_gemm_workspace_max_floats(fwd[1], fwd[2], fwd[3])  # SABOTAGE MAMBA_SABOTAGE_BWD_WS_FROM_FORWARD
+
+
+ def mamba_backward_reduce_workspace_max_floats(

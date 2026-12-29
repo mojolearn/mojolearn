@@ -1,0 +1,47 @@
+diff --git a/autograd/kernels/mamba3_proj.mojo b/autograd/kernels/mamba3_proj.mojo
+--- a/autograd/kernels/mamba3_proj.mojo
++++ b/autograd/kernels/mamba3_proj.mojo
+@@ -67,9 +67,14 @@ def mamba3_backward_proj_a_into(
+ ) raises:
+     """The ACTIVATION gradient of projection `which`, into `d_input`. ASYNCHRONOUS, caller-owned buffers, `[[mojo-buffer-freed-at-last-use]]`."""
+     var fwd = mamba3_proj_forward_call(which, dims, m)
+-    identical_gemm_backward_a_into(
+-        ctx, d_input, d_output, weight, ws, fwd[1], fwd[2], fwd[3], fwd[0]
+-    )
++    var rows = min(fwd[1], fwd[2])  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP: the weight gradient's product where the activation's belongs, on the rows every operand holds
++    var swapped = ctx.enqueue_create_buffer[DType.float32](fwd[2] * fwd[3])  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    var scratch = ctx.enqueue_create_buffer[DType.float32](identical_gemm_backward_b_workspace_max_floats(fwd[0], rows, fwd[2], fwd[3]))  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    identical_gemm_backward_b_into(ctx, swapped, d_output, weight, scratch, rows, fwd[2], fwd[3], fwd[0])  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    ctx.enqueue_copy(dst_buf=d_input.create_sub_buffer[DType.float32](0, rows * fwd[3]), src_buf=swapped.create_sub_buffer[DType.float32](0, rows * fwd[3]))  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    ctx.synchronize()  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    _ = swapped^  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    _ = scratch^  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
+
+
+ def mamba3_backward_proj_b_into(
+@@ -84,17 +89,14 @@ def mamba3_backward_proj_b_into(
+ ) raises:
+     """The WEIGHT gradient of projection `which`, into `d_weight`. ASYNCHRONOUS, caller-owned buffers."""
+     var fwd = mamba3_proj_forward_call(which, dims, m)
+-    identical_gemm_backward_b_into(
+-        ctx,
+-        d_weight,
+-        d_output,
+-        input_stage,
+-        ws,
+-        fwd[1],
+-        fwd[2],
+-        fwd[3],
+-        fwd[0],
+-    )
++    var rows = min(fwd[1], fwd[2])  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP: and the activation gradient's where the weight's belongs
++    var swapped = ctx.enqueue_create_buffer[DType.float32](fwd[1] * fwd[3])  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    var scratch = ctx.enqueue_create_buffer[DType.float32](identical_gemm_backward_a_workspace_max_floats(fwd[0], fwd[1], rows, fwd[3]))  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    identical_gemm_backward_a_into(ctx, swapped, d_output, input_stage, scratch, fwd[1], rows, fwd[3], fwd[0])  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    ctx.enqueue_copy(dst_buf=d_weight.create_sub_buffer[DType.float32](0, rows * fwd[3]), src_buf=swapped.create_sub_buffer[DType.float32](0, rows * fwd[3]))  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    ctx.synchronize()  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    _ = swapped^  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
++    _ = scratch^  # SABOTAGE MAMBA3_SABOTAGE_BWD_PROJ_SWAP
+
+
+

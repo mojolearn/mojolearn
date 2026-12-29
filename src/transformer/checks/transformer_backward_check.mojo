@@ -86,34 +86,25 @@ theorem on the exact chain shape the plan pins -- a `+0.0`-seeded ascending
 must move, and then say in the SCOPE line that the device half is unbuilt.
 That is a demonstration, not a gate, and it is labelled as one.
 
-TWO OF THE PLAN'S ARMS ARE NOT BUILT: THEY CHANGE NO BIT THIS PROFILE CAN
-SHOW. A THIRD IS A SMOKE TEST BY NAME AND A FOURTH NEEDS THE LONG CASE.
+THREE ARMS NEED A CASE OF THEIR OWN AND ONE CHANGES NOTHING HERE.
 -------------------------------------------------------------------------
-  * **`B10_DW_VIA_CHAIN` CANNOT FIRE AT ANY FIXTURE THIS PROFILE HAS.** It
-    replaces the routed `k' = head_dim` gemm with a hand chain, and the two
-    are bit-identical whenever `P(head_dim) == 1`, i.e. `head_dim <= 128`.
-    The fixtures are `head_dim` 16 and 24. **DEVIATION 1405 is therefore
-    pinned by ARGUMENT and by gemm v1's certificate.** Not built.
+  * **`B10_DW_VIA_CHAIN` needs `head_dim >= 129`.** It replaces the routed
+    `k' = head_dim` gemm with a hand chain, and the two are bit-identical
+    whenever `P(head_dim) == 1`, i.e. `head_dim <= 128`. `head_dim_160`
+    (two leaves, 128 and 32) is its case.
   * **`BWD_OPERAND_ORDER` IS INERT THROUGH THIS LANE ENTIRELY.** Every
     forward call in this profile is `OP_NT`, whose `dA` and `dB` both put
     `dC` on the LEFT, so the arm's whole content -- ignoring the side flag
     -- is a no-op here. Firing it and reporting green would be reporting
     that a gate cannot see something as though it had looked.
-  * **`B11_DQ_VIA_GEMM` needs `S >= 129`** and the only fixture that reaches
-    it is `long_l257`, which is therefore in clause (a)'s set.
-  * **`B_FANIN_ZERO_SEED` HAS NO CONSTRUCTIBLE WITNESS IN THIS LANE AND
-    THAT IS A NEW FINDING, DEVIATION 1528.** Plan 6.3 says it is "vacuous
-    without a plant" and predicts it moves zero cells on every unplanted
-    fixture. It is worse than that: **no plant available to this gate can
-    make it fire.** The arm fires only where the FIRST accumulated term of
-    the `d(norm1.out)` fan-in is `-0.0`, and that first term is
-    `bwd.d_q_proj_out`, which is the RoPE transpose of `bwd.d_q_rope`, which
-    is a `+0.0`-seeded fma chain -- and plan 5.1(i) PROVES such a chain
-    never holds `-0.0`. The transpose is `ftz(a + ftz(rot * s))` of two
-    values reachable only from that chain, so it cannot manufacture a `-0.0`
-    either. The only input this gate controls is `d_out`, and driving it to
-    all-`-0.0` gives `+0.0` at `d_q_rope` for exactly that reason. **The arm
-    needs a planted `-0.0` INSIDE a saved forward stage.** Not built.
+  * **`B11_DQ_VIA_GEMM` needs `S >= 129`**; `pos_offset_129` run whole
+    (S = 133) is its case.
+  * **`B_FANIN_ZERO_SEED` needs a fan-in whose terms are ALL `-0.0`**
+    (DEVIATION 1528, corrected 2026-12-28). The three-term fan-in at
+    `d(norm1.out)` cannot give one: its terms are routed gemm outputs, and
+    plan 5.1(i) proves a `+0.0`-seeded chain never holds `-0.0`. The
+    residual fan-in at norm 2 can, from inputs alone: `d_out` all `-0.0` and
+    norm 2's weights negated. `clause_a_negative_zero` spells the steps.
 
 ONE DISAGREEMENT WITH PLAN SECTION 6.2's CLAUSE (c), RECORDED RATHER THAN
 SILENTLY WORKED AROUND. DEVIATION 1529.
@@ -176,7 +167,7 @@ WHAT WOULD MAKE EACH CLAUSE PASS WHILE GATING NOTHING
 
 THE SABOTAGE LEDGER, **NOT MEASURED**
 ---------------------------------------
-Plan section 6.3's table. Eighteen are patches of
+Plan section 6.3's table. Twenty are patches of
 `autograd/kernels/transformer.mojo`
 (`transformer/checks/sabotage/transformer_bwd_*.patch`) and two are the GEMM
 lane's, reaching this file through `_route_a` and `_route_b`.
@@ -188,7 +179,8 @@ lane's, reaching this file through `_route_a` and `_route_b`.
     B09_ROPE_TRANSPOSE_SIGN      bwd.d_q_proj_out        base_b1_l4_nrep1
     B09_ROPE_HALVES_ADJACENT     bwd.d_q_proj_out        base_b1_l4_nrep1
     B10_ROPE_BWD_FUSED           bwd.d_q_proj_out        base_b1_l4_nrep1
-    B11_DQ_VIA_GEMM              clause (c) length       long_l257
+    B10_DW_VIA_CHAIN             bwd.d_attn_weights      head_dim_160
+    B11_DQ_VIA_GEMM              bwd.d_q_rope            pos_offset_129
     B11_DK_VIA_GEMM              bwd.d_k_cache           base_b2_l4_nrep2
     B19_DV_VIA_GEMM              bwd.d_v_cache           base_b2_l4_nrep2
     B12_SCALE_INTO_DQ            bwd.d_qk_cell           odd_head_dim_24
@@ -199,33 +191,36 @@ lane's, reaching this file through `_route_a` and `_route_b`.
     B20_SIGMOID_FROM_SILU        bwd.d_gate_proj_out     base_b1_l4_nrep1
     B20_SILU_DERIV_ALT_ASSOC     bwd.d_gate_proj_out     base_b1_l4_nrep1
     B20_SILU_DERIV_FUSED         bwd.d_gate_proj_out     base_b1_l4_nrep1
+    B_FANIN_ZERO_SEED            bwd.d_residual1         neg_zero_fanin
     B_FANIN_ORDER_QKV_REVERSED   bwd.d_norm1_out         base_b1_l4_nrep1
     BWD_UNTRANSPOSED             bwd.d_mlp_gated         base_b1_l4_nrep1
 
-Six arms carry an INERT case, and the inert case is the half that makes an
+Eight arms carry an INERT case, and the inert case is the half that makes an
 arm a reach proof instead of a smoke test:
 
+    B10_DW_VIA_CHAIN        inert on base_b1_l4_nrep1  (head_dim <= 128)
+    B11_DQ_VIA_GEMM         inert on base_b1_l4_nrep1  (S <= 128)
     B11_DK_VIA_GEMM         inert on base_b1_l4_nrep1  (L<=128 AND n_rep==1)
     B19_DV_VIA_GEMM         inert on base_b1_l4_nrep1
-    B12_SCALE_INTO_DQ       inert on base_b1_l4_nrep1  (head_dim 16, exact)
+    B_FANIN_ZERO_SEED       inert on base_b1_l4_nrep1  (no fan-in all -0.0)
     B18_SOFTMAX_DECOMPOSED  inert on base_b1_l1_nrep2  (S == 1)
     B18_ZFOLD_UNFUSED       inert on base_b1_l1_nrep2
     B18_ZFOLD_DESCENDING    inert on base_b1_l1_nrep2
 
-and the three ROPE arms carry a PER-CELL inert mask instead of a per-case
+(`B12_SCALE_INTO_DQ` has none: skipping the scale moves `bwd.d_qk_cell`
+itself at every head_dim, though `dq` is unmoved where the scale is exact.)
+
+And the three ROPE arms carry a PER-CELL inert mask instead of a per-case
 one: they must move NOTHING at ABSOLUTE POSITION 0, where `sin` is exactly
 `+0.0`. Plan 6.3 spells the requirement -- "per CELL, not per fixture, so
 the gate must COUNT moved cells and RAISE if the count equals the position-0
 population" -- and `moved_cells_at_position_zero` is that count.
 
-**SEVEN OF THE TWENTY-TWO HAVE NO ASSERTED INERT CASE AND THE REASON IS THE
-SAME FOR ALL SEVEN: THIS PROFILE HAS NO `d_model == 1` OR `head_dim == 2`
-FIXTURE, AND NO FIXTURE WHOSE GATE ACTIVATIONS ARE ALL >= 17.** Plan 6.3
-predicts those inert sets and the fixture set cannot express them. They are
-reported as MOVED-BUT-UNMASKED rather than as reach proofs, which is the
-honest label. Adding `d_model == 1` to `transformer_fixture.mojo` would
-close three of the seven in one line and it is a file this agent may not
-edit.
+**THE OTHERS HAVE NO ASSERTED INERT CASE: THIS PROFILE HAS NO `d_model == 1`
+OR `head_dim == 2` FIXTURE, AND NO FIXTURE WHOSE GATE ACTIVATIONS ARE ALL
+>= 17.** Plan 6.3 predicts those inert sets and the fixture set cannot
+express them. They are reported as MOVED-BUT-UNMASKED rather than as reach
+proofs, which is the honest label.
 
 RUNNING IT
 -----------
@@ -1585,9 +1580,8 @@ def preflight() raises:
     # opposites gives `+0.0`). The seed is `+0.0`, so the property is
     # preserved at every step.
     #
-    # **THIS IS ALSO DEVIATION 1528's PROOF**, which is why it is asserted
-    # rather than quoted: it is exactly why `B_FANIN_ZERO_SEED` has no
-    # constructible witness in this lane.
+    # It is also why `B_FANIN_ZERO_SEED` cannot fire at the three-term fan-in
+    # (its terms are such chains) and needs `clause_a_negative_zero`.
     var neg = f32_from_bits(BITS_NEG_ZERO)
     var pos = f32_from_bits(BITS_POS_ZERO)
     var one = f32_from_bits(UInt32(0x3F800000))
@@ -1666,19 +1660,21 @@ def preflight() raises:
 
 
 def clause_a_cases() raises -> List[Int]:
-    """The clause-(a) set: every SINGLE-CALL fixture case, the ones whose kv
-    length is at most gemm v1's `CONTRACT_K_LEAF_MIN` of 128 first and the one
-    past it last. Two cases are special:
+    """The clause-(a) set, each case as ONE prefill call: the ones whose kv
+    length and head_dim are at most gemm v1's `CONTRACT_K_LEAF_MIN` of 128
+    first, then one past it on each axis:
 
-      * `pos_offset_129` (case 6) makes TWO calls carrying the cache. That
-        is structurally the CHUNKED path, not a prefill, and it is clause
-        (d)'s case -- running it through clause (a) would be running clause
-        (d)'s fixture under clause (a)'s expectations.
-      * `long_l257` (case 8) has `S = 257 > 128`, so gemm v1's `P` is 3
-        rather than 1 and `B11_DQ_VIA_GEMM` stops being inert. It is the
-        ONLY fixture that can fire that arm, so it is IN this set
-        (2026-12-28; four `[B, nh, L, S]` buffers of `1*2*257*257` cells per
-        stage).
+      * `pos_offset_129` (case 6) at its whole length, `S = 133 > 128`, so
+        gemm v1's `P` is 2 rather than 1 and `B11_DQ_VIA_GEMM` stops being
+        inert: the queries 128..132 read keys of the second leaf (four
+        `[B, nh, L, S]` buffers of `1*2*133*133` cells per stage). Its split
+        into two calls is clause (d)'s and is not read here. `long_l257`
+        (case 8) would decide the same with 3.7 times the cells, so it is
+        left out.
+      * `head_dim_160` (case 19) has a head of two leaves (128 + 32), which
+        is what makes `B10_DW_VIA_CHAIN` move a bit: L = 4, one head.
+
+    `clause_a_negative_zero` adds one verdict more, on case 0's shape.
 
     What the set buys, because a set chosen for what it excludes is a set
     nobody checked for what it includes:
@@ -1706,7 +1702,7 @@ def clause_a_cases() raises -> List[Int]:
       case 18  win20_b1_l16_nrep2  a window wider than the sequence
     """
     var out: List[Int] = [
-        0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 8
+        0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 6, 19
     ]
     return out^
 
@@ -1716,7 +1712,7 @@ struct CaseVerdict(Copyable, Movable):
     """One case's clause-(a) result, kept so that clause (g)'s expectation
     table can be evaluated ACROSS cases in one binary. That is what makes an
     arm's INERT case expressible at all: it needs two cases in one process,
-    and `B12_SCALE_INTO_DQ` firing on `odd_head_dim_24` while staying inert
+    and `B11_DK_VIA_GEMM` firing on `base_b2_l4_nrep2` while staying inert
     on `base_b1_l4_nrep1` is the whole difference between a reach proof and
     a smoke test."""
 
@@ -1827,6 +1823,67 @@ def clause_a_case(
         pz,
         diffs[20].n_diff,
         predicted,
+    )
+
+
+comptime NEG_ZERO_CASE = "neg_zero_fanin"
+
+
+def clause_a_negative_zero(ctx: DeviceContext) raises -> CaseVerdict:
+    """Clause (a) on case 0's shape with inputs that put a NEGATIVE ZERO in
+    both terms of a fan-in, `B_FANIN_ZERO_SEED`'s witness.
+
+    `d_out` is all `-0.0` and every weight of norm 2 is negated. The MLP's
+    routed gradients are then `+0.0` (a `+0.0`-seeded chain never holds
+    `-0.0`), so at norm 2 `dh_j = +0.0 * w_j = -0.0`, the dot is `+0.0`,
+    `dv = (-0.5 * +0.0) / d_model = -0.0`, and where the row's `x_j > 0`
+
+        dx_j = (dh_j * rstd) + (dv * 2 x_j) = -0.0 + -0.0 = -0.0
+
+    The residual adds the branch's own `-0.0`: `d_residual1` is `-0.0` there,
+    and a fan-in that starts from a stored `+0.0` answers `+0.0`."""
+    var c = fixture_case(0)
+    var dims = fixture_dims(c)
+    var w = fixture_weights(c)
+    for j in range(len(w.norm2_w)):
+        w.norm2_w[j] = -w.norm2_w[j]
+    var x = fixture_x(c)
+    var d_out = bwd_d_out(c, dims, DOUT_PLANT_NEG_ZEROS)
+    var host = run_host_backward(c, dims, w, x, d_out, c.b, c.l)
+    var witness = 0
+    for i in range(len(host[13])):
+        if bits_of(host[13][i]) == BITS_NEG_ZERO:
+            witness += 1
+    if witness == 0:
+        raise Error(
+            "transformer_backward_check: no cell of the oracle's"
+            " bwd.d_residual1 is -0.0 on the negative-zero case, so it cannot"
+            " tell a seeded fan-in from an unseeded one"
+            " ([[reached-but-inert]])."
+        )
+    var off = IdentityTrace.disabled()
+    var dev = run_device_backward(
+        ctx, c, dims, w, x, d_out, c.b, c.l, off, "negzero"
+    )
+    var diffs = compare_dumps(host, dev, False)
+    var moved = count_moved(diffs)
+    var fi = first_moved_index(diffs)
+    var fname = String("")
+    if fi >= 0:
+        fname = backward_stage_tag(fi)
+    print(
+        String("  case ")
+        + NEG_ZERO_CASE
+        + "  (case 0, d_out all -0.0, norm2 negated; "
+        + String(witness)
+        + " cells of the oracle's bwd.d_residual1 are -0.0): "
+        + String(37 - moved)
+        + "/37 stages bit-identical"
+    )
+    if moved != 0:
+        _ = compare_dumps(host, dev, True)
+    return CaseVerdict(
+        String(NEG_ZERO_CASE), moved, fi, fname, total_cells(host), 0, 0, 0
     )
 
 
@@ -3387,10 +3444,10 @@ struct ArmExpectation(Copyable, Movable):
     gated by the wrong stage.
 
     `inert_case` is a fixture on which it must move NOTHING, and it is the
-    half that turns a smoke test into a REACH PROOF. **SEVEN OF THE
-    TWENTY-TWO HAVE NONE**, and the reason is the same for all seven: this
-    profile has no `d_model == 1` fixture, no `head_dim == 2` fixture and no
-    fixture whose gate activations are all at or above 17. Plan 6.3 predicts
+    half that turns a smoke test into a REACH PROOF. **THE ARMS
+    WITH AN EMPTY `inert_case` HAVE NONE**, and but for `B12_SCALE_INTO_DQ`
+    (its note says why) the reason is the same: this profile has no
+    `d_model == 1` fixture, no `head_dim == 2` fixture and no fixture whose gate activations are all at or above 17. Plan 6.3 predicts
     those inert sets and the fixture set cannot express them, so they are
     reported as MOVED-BUT-UNMASKED, which is the honest label.
 
@@ -3490,13 +3547,34 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
         )
     if arm == "B11_DQ_VIA_GEMM":
         return ArmExpectation(
-            arm, ARM_NEEDS_LENGTH, String(""), String("long_l257"),
+            arm, ARM_NEEDS_LENGTH, String(""), String("pos_offset_129"),
             String("base_b1_l4_nrep1"), False, False,
             String(
                 "dq routed through gemm v1 OP_NN at k' = S. **INERT AT EVERY"
                 " S <= 128**, where P(S) == 1 and the gemm cell IS the"
-                " whole-k ascending chain from +0.0. long_l257 is its only"
-                " witness"
+                " whole-k ascending chain from +0.0. pos_offset_129 (S ="
+                " 133) is its only witness"
+            ),
+        )
+    if arm == "B10_DW_VIA_CHAIN":
+        return ArmExpectation(
+            arm, ARM_ORDINARY, String("bwd.d_attn_weights"),
+            String("head_dim_160"), String("base_b1_l4_nrep1"), False, False,
+            String(
+                "the attention-weight gradient as one chain over head_dim"
+                " instead of the routed gemm cell. **INERT AT EVERY"
+                " head_dim <= 128**, where the gemm has one leaf and IS that"
+                " chain; at 160 it folds two leaves (DEVIATION 1405)"
+            ),
+        )
+    if arm == "B_FANIN_ZERO_SEED":
+        return ArmExpectation(
+            arm, ARM_ORDINARY, String("bwd.d_residual1"),
+            String(NEG_ZERO_CASE), String("base_b1_l4_nrep1"), False, False,
+            String(
+                "every fan-in started from a stored +0.0. It moves a cell"
+                " only where ALL the terms are -0.0 (DEVIATION 1413), which"
+                " an ordinary gradient does not hold"
             ),
         )
     if arm == "B11_DK_VIA_GEMM":
@@ -3528,17 +3606,16 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
     if arm == "B12_SCALE_INTO_DQ":
         return ArmExpectation(
             arm, ARM_ORDINARY, String("bwd.d_qk_cell"),
-            String("odd_head_dim_24"), String("base_b1_l4_nrep1"),
+            String("odd_head_dim_24"), String(""),
             False, False,
             String(
                 "the attention scale folded into the dq chain instead of"
-                " applied to the finished dS. **INERT AT EVERY POWER-OF-FOUR"
-                " head_dim**: at 16 and 64 the scale is exactly 0.25 /"
-                " 0.125, exact scaling commutes with an fma chain bitwise,"
-                " and moving it to the far side changes nothing. The"
-                " head_dim = 24 fixture contract section 3 already requires"
-                " -- for a different reason -- is what makes this arm fire"
-                " at all"
+                " applied to the finished dS. **NO INERT CASE**: the stage"
+                " the scale is skipped at, bwd.d_qk_cell, moves at every"
+                " head_dim. What is inert at a power of four is dq alone:"
+                " the scale is exactly 0.25 / 0.125 there and exact scaling"
+                " commutes with an fma chain bitwise, so the head_dim = 24"
+                " fixture is the one where dq moves too"
             ),
         )
     if arm == "B13_MASK_ZEROES_GRAD":
@@ -3712,8 +3789,8 @@ def clause_g(
             raise Error(
                 String("transformer_backward_check: SABOTAGE ")
                 + arm
-                + " IS ARMED, long_l257 IS IN THE SET, AND CLAUSE (a) MOVED"
-                + " NO BIT ON ANY CASE. At S = 257 gemm v1's P is 3 where"
+                + " IS ARMED, pos_offset_129 IS IN THE SET, AND CLAUSE (a)"
+                + " MOVED NO BIT ON ANY CASE. At S = 133 gemm v1's P is 2 where"
                 + " the profile's chain has one leaf, so the arm must move"
                 + " something. Either its branch was never reached or it is"
                 + " inert there ([[reached-but-inert]])."
@@ -3721,7 +3798,7 @@ def clause_g(
         print(
             "clause (g): "
             + arm
-            + " BIT with long_l257 in the set: "
+            + " BIT with pos_offset_129 in the set: "
             + String(moved_cases)
             + " of "
             + String(len(verdicts))
@@ -3945,6 +4022,7 @@ def main() raises:
             var off = IdentityTrace.disabled()
             var pfx = "case" + String(cases[ci])
             verdicts.append(clause_a_case(ctx, cases[ci], off, pfx))
+    verdicts.append(clause_a_negative_zero(ctx))
 
     _ = check_card_tags(cpath)
 
@@ -4114,9 +4192,8 @@ def main() raises:
             " CALCULUS IS NOT.** Also not closed: **plan 5.3's carried"
             " chunk theorem on a device** (DEVIATION 1527 -- neither half of"
             " this lane has a chunked entry point, so clause (d2) is a"
-            " demonstration and not a gate); **B10_DW_VIA_CHAIN,"
-            " B_FANIN_ZERO_SEED (DEVIATION 1528) and BWD_OPERAND_ORDER**,"
-            " which change no bit at any shape this profile has; **seven arms with no asserted inert case**,"
+            " demonstration and not a gate); **BWD_OPERAND_ORDER**,"
+            " which changes no bit at any shape this profile has; **the arms with no asserted inert case**,"
             " because this profile has no d_model == 1, no head_dim == 2 and"
             " no all-large-gate fixture; **an INDEPENDENT reference** --"
             " every clause here is our device against our oracle and both"
