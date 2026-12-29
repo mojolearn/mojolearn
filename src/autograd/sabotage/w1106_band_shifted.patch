@@ -1,0 +1,7 @@
+diff --git a/autograd/function_rules_matrices.mojo b/autograd/function_rules_matrices.mojo
+--- a/autograd/function_rules_matrices.mojo
++++ b/autograd/function_rules_matrices.mojo
+@@ -690,2 +690,2 @@
+     var whole = s.call(String("signal.fftconvolve"), [String("in1"), String("in2")], [long, wide], [m + 2 * k - 2, columns])
+-    return s.p.narrow(whole, 0, k - 1, m)
++    return s.p.narrow(whole, 0, 0, m)  # SABOTAGE w1106-band-shifted (lane w1106): the product read from the first place

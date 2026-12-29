@@ -1,0 +1,7 @@
+diff --git a/autograd/function_rules_matrices.mojo b/autograd/function_rules_matrices.mojo
+--- a/autograd/function_rules_matrices.mojo
++++ b/autograd/function_rules_matrices.mojo
+@@ -369,2 +369,2 @@
+-        var less = s.p.scale(left, Float32(-1))
++        var less = s.p.scale(left, Float32(1))  # SABOTAGE w1106-residual-sign (lane w1106): x moves against its equation
+         move = s.call(String("linalg.solve_continuous_lyapunov"), [String("a"), String("q")], [turned, less], [n, n])

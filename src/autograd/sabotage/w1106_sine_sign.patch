@@ -1,8 +1,8 @@
 diff --git a/autograd/function_rules_systems.mojo b/autograd/function_rules_systems.mojo
 --- a/autograd/function_rules_systems.mojo
 +++ b/autograd/function_rules_systems.mojo
-@@ -514,3 +514,3 @@
+@@ -512,3 +512,3 @@
+     var places = _counting(s.p, count)
+-    var turns = s.p.mul(s.p.reshape(angles, [s.p.dim(angles, 0), 1]), s.p.reshape(places, [1, count]))
++    var turns = s.p.mul(s.p.reshape(angles, [s.p.dim(angles, 0), 1]), s.p.reshape(s.p.scale(places, Float32(-1)), [1, count]))  # SABOTAGE w1106-sine-sign (lane w1106)
      var column = s.p.reshape(line, [count, 1])
-     re = s.p.line(s.p.matmul(s.cos(turns), column))
--    im = s.p.scale(s.p.line(s.p.matmul(s.sin(turns), column)), Float32(-1))
-+    im = s.p.line(s.p.matmul(s.sin(turns), column))  # SABOTAGE w1106-sine-sign (lane w1106): the response turns the other way

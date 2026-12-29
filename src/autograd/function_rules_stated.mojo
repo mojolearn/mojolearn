@@ -31,6 +31,9 @@ from autograd.function_rules_rotations import ROTATIONS_FIRST, fn_rotations_find
 from autograd.function_rules_orders import (
     ORDERS_FIRST, fn_orders_find, fn_orders_outputs, fn_orders_state, fn_orders_words,
 )
+from autograd.function_rules_matrices import (
+    MATRICES_FIRST, fn_matrices_find, fn_matrices_outputs, fn_matrices_state, fn_matrices_words,
+)
 
 #: the families' numbers in the table of autograd/function_rules.mojo: past the estimators' (9999), before the special functions'
 comptime FN_RULE_STATED_FIRST = 20000
@@ -39,6 +42,8 @@ comptime FN_RULE_STATED_LAST = 29999
 
 def fn_stated_find(name: String) raises -> Int:
     """The rule of function `name` here, -1 for none. Once per function node per session."""
+    if name.startswith("linalg."):
+        return fn_matrices_find(name)
     if name.startswith("signal."):
         return fn_systems_find(name)
     if name.startswith("spatial."):
@@ -58,10 +63,13 @@ def fn_stated_find(name: String) raises -> Int:
 def fn_stated_words(name: String) raises -> String:
     """What the rule of `name` serves, for the refusal of what it does not; empty: nothing to add. Error path only."""
     return (fn_likelihood_words(name) + fn_discrete_words(name) + fn_samples_words(name) + fn_matrix_laws_words(name)
-            + fn_systems_words(name) + fn_rotations_words(name) + fn_orders_words(name))
+            + fn_systems_words(name) + fn_rotations_words(name) + fn_orders_words(name)
+            + fn_matrices_words(name))
 
 
 def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    if rule >= MATRICES_FIRST:
+        return fn_matrices_state(rule, call, s)
     if rule >= ORDERS_FIRST:
         return fn_orders_state(rule, call, s)
     if rule >= ROTATIONS_FIRST:
@@ -91,6 +99,8 @@ def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     elif (call.name == "stats.boxcox" or call.name == "stats.yeojohnson") and call.output == 0 and call.at("lmbda") < 0:
         outputs.append(1)  # (the lambda the function chose)
         dims.append(List[Int]())
+    elif rule >= MATRICES_FIRST:
+        fn_matrices_outputs(call, outputs, dims)
     elif rule >= ORDERS_FIRST:
         fn_orders_outputs(call, outputs, dims)
     elif rule >= SYSTEMS_FIRST and rule < ROTATIONS_FIRST:

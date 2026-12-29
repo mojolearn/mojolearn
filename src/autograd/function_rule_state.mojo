@@ -10,7 +10,7 @@ vector-Jacobian product of that program, step by step from its answer. No finite
   an expression              autograd/function_rules_expr.mojo's own differentiation (`_formula`)
   a special function         its row of SPECIAL_RULES
   a function of a law        the law's own rule (fn_law_programs, fn_quantile_programs)
-  a function of linalg       its own rule (fn_linalg_rule, fn_linalg2_rule)
+  a function of linalg       its own rule (fn_linalg_rule, fn_linalg2_rule); logm, fractional_matrix_power: `_pull_matrix_function`
   a filter, a transform,     their own (fn_linear_rule, fn_maps_rule)
   a map of the maps' table
 
@@ -665,6 +665,9 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
             var d = p.mul(g, slope)
             _meet(p, moves, grads, c.args[j], d)
         return
+    if c.name == "linalg.logm" or c.name == "linalg.fractional_matrix_power":
+        _pull_matrix_function(p, c, g, moves, grads)
+        return
     # a function with a rule of its own: that rule's programs, written into this one
     var n = len(c.args)
     var shapes = List[ShapeN]()
@@ -729,6 +732,27 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
     for j in range(n):  # small-loop(the call's arrays)
         if moves[c.args[j]]:
             _meet(p, moves, grads, c.args[j], made[j])
+
+
+def _pull_matrix_function(mut p: RuleProgram, c: StatedCall, g: Int, moves: List[Bool], mut grads: List[Int]) raises:
+    """The adjoint of a matrix function f of one real matrix a: its derivative at a' along g, which is the upper right quarter of
+    f([[a', g], [0, a']]). One call of f of twice the extent; each matrix of a stack by itself."""
+    var a = c.args[0]
+    var n = p.dim(a, -1)
+    var turned = p.transpose(a)
+    var none = p.full(p.dims(a), Float32(0))
+    var above = p.join([turned, g], -1)
+    var below = p.join([none, turned], -1)
+    var both = p.join([above, below], -2)
+    var members = rule_mark(c.array_keys[0], 0)
+    for k in range(len(c.keys)):  # small-loop(the function's named values)
+        var fine = True
+        members += String(", \"") + c.keys[k] + "\": " + _value_text(c.values[k], fine)
+    var dims = p.dims(both)
+    var made = p.call(c.name, [both], members, dims)
+    var rows = p.narrow(made, -2, 0, n)
+    var d = p.narrow(rows, -1, n, n)
+    _meet(p, moves, grads, a, d)
 
 
 def _written(mut p: RuleProgram, q: OpsProgram, inputs: List[Int]) raises -> List[Int]:

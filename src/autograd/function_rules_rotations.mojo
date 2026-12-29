@@ -123,7 +123,8 @@ def _of_rotvec(mut s: RuleStatement, r: Int) raises -> Int:
     var w = s.formula(
         String("where(lt(a,0.01),1-a*(0.125-a*(0.0026041666666666665-a*0.000021701388888888888)),")
         + "cos(0.5*sqrt(where(lt(a,0.01),1,a))))", [String("a")], [a2])
-    return _made_of(s, s.p.mul(r, share), w)
+    var v = s.p.mul(r, share)
+    return _made_of(s, v, w)
 
 
 def _to_rotvec(mut s: RuleStatement, given: Int) raises -> Int:
