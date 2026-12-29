@@ -3714,8 +3714,8 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
                 raise Error("ValueError: mojolearn: per_feature_ctr: Feature " + String(described[k])
                             + " in per-feature-priors does not exist (X has " + String(cols) + " columns)")
             if n_flags == 0 or (flags[described[k]] & UInt32(1)) == UInt32(0):
-                raise Error("ValueError: mojolearn: per_feature_ctr describes the statistics of feature "
-                            + String(described[k]) + ", which is not in cat_features and has none")
+                raise Error("ValueError: mojolearn: per_feature_ctr: Feature " + String(described[k])
+                            + " in per-feature-priors is not categorical (it is not in cat_features)")
         gbdt_add_ctr_words(options, config.border, config.ctr_words)
     # The word lists move into the request by swap: moving the fields would leave
     # `words` and `options` partly destroyed.

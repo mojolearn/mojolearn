@@ -19,7 +19,10 @@ two whose columns this library cannot hold (CtrBorderCount 0 and above 255).
 A dict and a list of lists are refused by CatBoost ("Not a string") and here.
 
 `per_feature_ctr` (lane w1089h) is a list of the same descriptions, each behind
-the column it is for: '<feature>:<description>'. The feature's statistics are
+the column it is for: '<feature>:<description>', the feature's place among ALL
+columns of X, numeric ones counted (Q43: with a numeric column 0 and
+categorical columns 1 and 2, 1 and 2 are taken, 0 "is not categorical" and 3
+"does not exist"). The feature's statistics are
 that description's in place of simple_ctr's (Q37: its columns are the
 description's alone); its combinations stay combinations_ctr's. CatBoost reads
 the LAST of two descriptions of one feature and says nothing of the first; the

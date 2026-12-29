@@ -70,6 +70,15 @@ THE PROBES' ANSWERS, by hand.
   (1.25 ^ -2.75 = 0.541, 2 ^ -0.875 = 0.545: one ratio of the two scores): the
   most is counted over what the level drew.
 
+- UNDER ORDERED BOOSTING (Q28 of probes4.txt, probe_runs4/Q28/stdout.txt
+  line 4: 24 rows in their own order, a 4-category feature, a float column,
+  L2 scores, l2_leaf_reg 1, depth 1): the fit leaves the statistic at 7.0625
+  and not at 7.0. By hand over the folds' prefixes 1, 2, 4, 8 and 16 and the
+  rows after each: the float split scores -3.75 + 0.6667 + 1.6 + 1.7778 =
+  0.29444, the statistic's best border (above 0.5) 1.875 - 3.3333 + 2.8125 +
+  15.238 + 22.442 = 39.034. Their ratio is 132.57 = 2 ^ 7.0506: the base is
+  1 + 4 / 4, THE RULE's, on the score the folds give.
+
 THE LEVELS OF A TREE. A tree's weights are laid once, before its search: one
 row a level (`stage_level`: the level's candidates and so its `max_unique`
 are known before the tree, as its draws are), each weight that of a

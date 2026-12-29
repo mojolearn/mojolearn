@@ -52,9 +52,16 @@
    "estimator": "GradientBoosting", "construct": {"n_estimators": 1, "max_depth": 1, "cat_features": [0], "per_feature_ctr": ["7:Counter"], "bootstrap_type": "No", "random_state": 0}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 1, 2, 0]}]}]},
   {"lane": "identity.w1089.ctr-per-feature-numeric-column.refused", "old_case": "lane w1089h: per_feature_ctr names a numeric column", "profile": "identity",
-   "note": "per_feature_ctr=['1:Counter'] where cat_features=[0]: column 1 has no category statistic, so its description would be accepted and ignored: refused at the fit, in words (expect_refusal).",
-   "expect_refusal": "per_feature_ctr describes the statistics of feature 1, which is not in cat_features and has none",
-   "expect_source": "Mojolearn's own words: a parameter is never accepted and ignored",
-   "estimator": "GradientBoosting", "construct": {"n_estimators": 1, "max_depth": 1, "cat_features": [0], "per_feature_ctr": ["1:Counter"], "bootstrap_type": "No", "random_state": 0}, "fit": false,
-   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0, 0, 1, 1, 2, 0, 0, 1]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 1, 2, 0]}]}]}
+   "note": "per_feature_ctr=['0:Counter'] where column 0 is numeric and cat_features=[1]: the number counts every column of X, not the categorical ones, and column 0 is refused at the fit in CatBoost's words (expect_refusal).",
+   "expect_refusal": "Feature 0 in per-feature-priors is not categorical",
+   "expect_source": "Q43 of w1089/probes7.txt (CatBoost 1.2.10)",
+   "estimator": "GradientBoosting", "construct": {"n_estimators": 1, "max_depth": 1, "cat_features": [1], "per_feature_ctr": ["0:Counter"], "bootstrap_type": "No", "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0, 0, 1, 1, 0, 2, 1, 0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 1, 2, 0]}]}]},
+  {"lane": "identity.w1089.ctr-per-feature-after-a-number", "old_case": "lane w1089h: per_feature_ctr's number counts the numeric columns", "profile": "identity",
+   "note": "The fit of identity.w1089.ctr-per-feature with a numeric column put before the categorical one, 0 in every row, so that it has no border and no split: cat_features=[1] and per_feature_ctr=['1:Counter:Prior=0.5/1']. The categorical column is number 1 of X, and its statistic is its own description's: predict is that test's 0.5185185, 0.5185185, 1.12, 1.12, 1.12 (tolerance 1e-5). Fault arm w1089h-per-feature-ctr-of-the-next: simple_ctr's one border, as there.",
+   "expect": {"values": [0.5185185, 0.5185185, 1.12, 1.12, 1.12], "atol": 1e-5},
+   "expect_source": "identity.w1089.ctr-counter's, worked by hand there; the numbering is CatBoost 1.2.10's (Q43 of w1089/probes7.txt)",
+   "estimator": "GradientBoosting", "construct": {"n_estimators": 2, "max_depth": 1, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "boosting_type": "Plain", "loss_function": "RMSE", "score_function": "Cosine", "leaf_estimation_iterations": 1, "cat_features": [1], "max_ctr_complexity": 1, "simple_ctr": ["Counter:CtrBorderCount=1:Prior=0.5/1"], "per_feature_ctr": ["1:Counter:Prior=0.5/1"], "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 2], "data": [0, 0, 0, 0, 0, 1, 0, 1, 0, 2, 0, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 1, 0, 3]}, {"key": "y", "dtype": "F32", "shape": [12], "data": [0, 1, 2, 0, 1, 2, 0, 2, 2, 0, 1, 2]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 2], "data": [0, 0, 0, 1, 0, 2, 0, 3, 0, 4]}]}]}
  ]}
