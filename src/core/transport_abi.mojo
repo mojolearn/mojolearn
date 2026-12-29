@@ -92,7 +92,14 @@ comptime XP_DEV_NARROWED = 26      # (none)                           i: [src_id
 #: (audit w1073a) a fresh slot: the rows of slot src (n x d words) whose int32 code in slot codes is `code`, in their order;
 #: their count into `count`; none: -1 (x_prep/class_rows_device.mojo). Same shippers.
 comptime XP_DEV_CLASS_ROWS = 27    # a: [count int32]                 i: [src_id, n, d, codes_id, code] -> slot id, or -1
-comptime XP_OP_COUNT = 28
+#: (lane w1090) a fit's y in a slot (n four-byte words, int32 with `integer`, else float32) coded on the device
+#: (x_prep/label_codes_device.mojo): a fresh slot of n int32 class codes, the ranks of the labels among the distinct ones;
+#: into `said` (two int64 words) how many are distinct and the slot of their 64-bit words, ascending (two of its words
+#: each). A label that is no class (a NaN, an infinity, a fraction): -1, no slot, `said` untouched. Same shippers.
+comptime XP_DEV_LABEL_CODES = 28   # a: [said int64]                  i: [src_id, n, integer] -> slot id, or -1
+#: (lane w1090) a fresh slot: the n int32 words of slot src as float32, each rounded once (the same file). Same shippers.
+comptime XP_DEV_INTS_F32 = 29      # (none)                           i: [src_id, n]          -> slot id
+comptime XP_OP_COUNT = 30
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -153,6 +160,10 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 3)
     if op == XP_DEV_CLASS_ROWS:
         return (1, 5)
+    if op == XP_DEV_LABEL_CODES:
+        return (1, 3)
+    if op == XP_DEV_INTS_F32:
+        return (0, 2)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

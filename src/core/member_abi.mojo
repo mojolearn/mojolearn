@@ -414,6 +414,15 @@ comptime MEMBER_X_TEXTS = 140737488355328              # 2^47 (the call word's 2
 #: (core/admission_table.mojo TABLE_INFO_CATEGORICAL). For a state without the bit such a column is its numbers, and no
 #: key is made for it.
 comptime MEMBER_X_KINDS = 4503599627370496             # 2^52 (capability)
+#: THE DEVICE HAND-OFF of a supervised fit's y (lane w1090; a CAPABILITY bit, never a call flag: the call word's 2^53 is
+#: each family's own; KIND-EXACT and ROUTE-EXACT as the MEMBER_DEVICE_* bits above, and only beside MEMBER_DEVICE_X_FIT).
+#: FIT takes `call.y` as a hand-off view too, beside a hand-off X: n x 1 words, float32 targets (`dtype` MEMBER_F32), or a
+#: classifier's int32 class codes 0 .. classes-1 (MEMBER_I32), each class of which its rows hold: the C door codes the
+#: caller's labels on the device (core/member_handed_y.mojo). The member reads THE FOLD X WORD of the slot where it reads
+#: y's address (core/member_device_io.mojo `member_handoff_enter`); a fit that reads y on the host in some setting (a class
+#: weight, a row weight, several targets) brings it home itself, once and counted (`member_y_home`). It keeps nothing of
+#: the slot, as of X's. A kind without the bit is never handed one: its caller gives it a host y.
+comptime MEMBER_DEVICE_Y_FIT = 9007199254740992        # 2^53 (capability)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1
