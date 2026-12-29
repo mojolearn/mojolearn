@@ -113,6 +113,14 @@
    "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 1}, "fit": true,
              "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, "nan", "nan"]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 8.0, 0.0, 0.0]}]}],
    "refs": {"model": 0}, "construct": {"data": [[0.0], [1.0]], "random_state": 0},
-   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": ["nan", 1.0]}]}]}
+   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": ["nan", 1.0]}]}]},
+
+  {"lane": "identity.w1101b.missing-apply", "profile": "identity",
+   "note": "DecisionTreeRegressor(max_depth=1) fitted on x = 0, 1, 2, 3, NaN, NaN with y = 0, 0, 10, 10, 0, 0 (identity.w1101.missing-left-better's tree), then apply of 0, 1, 2, 3, NaN: the leaf each row reaches.",
+   "expect": {"values": [1, 1, 2, 2, 1], "atol": 0},
+   "expect_source": "By hand. The tree is the one split x <= 1 with the missing rows on the left (identity.w1101.missing-left-better): node 0 the root, node 1 its left leaf, node 2 its right leaf (a node's children follow it, left first). 0 and 1 reach node 1, 2 and 3 node 2, and the NaN goes where the node's missing side says: node 1. Fault arm w1101b-auxiliary-missing-side (the auxiliary walk sends a NaN against its node's side): node 2 for the NaN: WRONG.",
+   "estimator": "DecisionTreeRegressor", "construct": {"max_depth": 1}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 2.0, 3.0, "nan", "nan"]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [0.0, 0.0, 10.0, 10.0, 0.0, 0.0]}]},
+             {"method": "apply", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 1], "data": [0.0, 1.0, 2.0, 3.0, "nan"]}]}]}
  ]
 }

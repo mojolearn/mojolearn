@@ -1,0 +1,10 @@
+diff --git a/ensemble/forest_inference.mojo b/ensemble/forest_inference.mojo
+--- a/ensemble/forest_inference.mojo
++++ b/ensemble/forest_inference.mojo
+@@ -170,5 +170,5 @@
+             comptime if MISSING:
+                 if missing_is(value):  # the node's stored side, the word this visit already loaded
+-                    go_left = words[3] != Int32(0)
++                    go_left = words[3] == Int32(0)  # SABOTAGE w1101b-walk-missing-device: a NaN goes against its node's side
+             node = base + child + (0 if go_left else 1)
+             words = columns.unsafe_load[width=4](node * 4)
