@@ -1,7 +1,40 @@
 diff --git a/mamba/impl/ops/mamba3_siso.mojo b/mamba/impl/ops/mamba3_siso.mojo
 --- a/mamba/impl/ops/mamba3_siso.mojo
 +++ b/mamba/impl/ops/mamba3_siso.mojo
-@@ -1597,10 +1597,17 @@
+@@ -1535,8 +1535,16 @@
+     nh_in: Int32,
+     dip_in: Int32,
+     c_z_in: Int32,
++    rotq_work: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT: what its diagonal reads
++    rotk_work: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    bcb: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    bcc: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    b_bias: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    c_bias: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    scale_work: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    betap_work: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
+ ):
+-    m3_skip_gate_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), skip_out, gate_out, yintra, ystate, qkdot, v_work, in_proj, d_skip, b_in, l_in, q0_in, nh_in, dip_in, c_z_in)
++    m3_skip_gate_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), skip_out, gate_out, yintra, ystate, qkdot, v_work, in_proj, d_skip, b_in, l_in, q0_in, nh_in, dip_in, c_z_in, rotq_work, rotk_work, bcb, bcc, b_bias, c_bias, scale_work, betap_work)  # SABOTAGE
+
+
+ @always_inline
+@@ -1555,6 +1563,14 @@
+     nh_in: Int32,
+     dip_in: Int32,
+     c_z_in: Int32,
++    rotq_work: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT
++    rotk_work: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    bcb: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    bcc: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    b_bias: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    c_bias: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    scale_work: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
++    betap_work: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE
+ ):
+     comptime n_state = M3_D_STATE
+     comptime p_dim = M3_HEADDIM
+@@ -1581,10 +1597,16 @@
          ftz(ystate.unsafe_load(cell)) + ftz(yintra.unsafe_load(cell))
      )
      var tval: Float32
@@ -19,7 +52,40 @@ diff --git a/mamba/impl/ops/mamba3_siso.mojo b/mamba/impl/ops/mamba3_siso.mojo
 +        dp = ftz(identical_mul_add(qv, kv, dp))  # SABOTAGE
 +    var d_ref = ftz(ftz(identical_mul(ftz(dr), scale_work.unsafe_load(widx))) - ftz(identical_mul(ftz(dp), betap_work.unsafe_load(widx))))  # SABOTAGE
 +    tval = ftz(ftz(d_skip.unsafe_load(hh)) + d_ref)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT
-+
      var pv = ftz(
          identical_mul(
              tval,
+@@ -2290,8 +2312,16 @@
+         var _l22_a11 = Int32(nh)
+         var _l22_a12 = Int32(dip)
+         var _l22_a13 = Int32(c_z)
+-        def _launch_22(gid_: Int) {imm _l22_a0, imm _l22_a1, imm _l22_a2, imm _l22_a3, imm _l22_a4, imm _l22_a5, imm _l22_a6, imm _l22_a7, imm _l22_a8, imm _l22_a9, imm _l22_a10, imm _l22_a11, imm _l22_a12, imm _l22_a13}:
+-            m3_skip_gate_kernel_cell(gid_, _l22_a0, _l22_a1, _l22_a2, _l22_a3, _l22_a4, _l22_a5, _l22_a6, _l22_a7, _l22_a8, _l22_a9, _l22_a10, _l22_a11, _l22_a12, _l22_a13)
++        var _l22_a14 = rotq_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT
++        var _l22_a15 = rotk_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # SABOTAGE
++        var _l22_a16 = bcb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # SABOTAGE
++        var _l22_a17 = bcc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # SABOTAGE
++        var _l22_a18 = b_bias.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # SABOTAGE
++        var _l22_a19 = c_bias.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # SABOTAGE
++        var _l22_a20 = scale_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # SABOTAGE
++        var _l22_a21 = betap_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # SABOTAGE
++        def _launch_22(gid_: Int) {imm _l22_a0, imm _l22_a1, imm _l22_a2, imm _l22_a3, imm _l22_a4, imm _l22_a5, imm _l22_a6, imm _l22_a7, imm _l22_a8, imm _l22_a9, imm _l22_a10, imm _l22_a11, imm _l22_a12, imm _l22_a13, imm _l22_a14, imm _l22_a15, imm _l22_a16, imm _l22_a17, imm _l22_a18, imm _l22_a19, imm _l22_a20, imm _l22_a21}:  # SABOTAGE
++            m3_skip_gate_kernel_cell(gid_, _l22_a0, _l22_a1, _l22_a2, _l22_a3, _l22_a4, _l22_a5, _l22_a6, _l22_a7, _l22_a8, _l22_a9, _l22_a10, _l22_a11, _l22_a12, _l22_a13, _l22_a14, _l22_a15, _l22_a16, _l22_a17, _l22_a18, _l22_a19, _l22_a20, _l22_a21)  # SABOTAGE
+         host_launch(_launch_22, launch_count((_grid(b * l * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 4 * M3_D_STATE + 48)
+     else:
+         ctx.enqueue_function[m3_skip_gate_kernel](
+@@ -2309,6 +2339,14 @@
+             Int32(nh),
+             Int32(dip),
+             Int32(c_z),
++            rotq_work.unsafe_ptr(),  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT
++            rotk_work.unsafe_ptr(),  # SABOTAGE
++            bcb.unsafe_ptr(),  # SABOTAGE
++            bcc.unsafe_ptr(),  # SABOTAGE
++            b_bias.unsafe_ptr(),  # SABOTAGE
++            c_bias.unsafe_ptr(),  # SABOTAGE
++            scale_work.unsafe_ptr(),  # SABOTAGE
++            betap_work.unsafe_ptr(),  # SABOTAGE
+             grid_dim=(_grid(b * l * nh * p_dim), 1, 1),
+             block_dim=(MAMBA3_TPB, 1, 1),
+         )
