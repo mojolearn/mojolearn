@@ -63,19 +63,19 @@ def qn_fit_host_run(
     grad_tol: Float64, change_tol: Float64, max_iter: Int, ls_max: Int,
     mem: Int, fit_intercept: Bool, normalized: Bool, has_sw: Bool,
     loss: Int, sw_address: Int, svr_eps: Float64, warm: Bool = False, history: Int = 0,
-    intercept_scaling: Float64 = 0.0,
+    intercept_scaling: Float64 = 0.0, csr: Bool = False,
 ) raises -> Int:
     """`qn_fit` on the host: coefficients and `info` written; returns
-    num_iters. `warm` (lane w520-s1, THE WARM START): the solver starts from
+    num_iters. `csr`: `x_address` is a CSR block's (QnFitRequest.csr). `warm` (lane w520-s1, THE WARM START): the solver starts from
     the words already at `wp` (its own layout) instead of zeros. `history`
     (lane w530-t11, store_history): the state's core FitHistory address for
     the solver loop, as the device column's; 0 keeps none.
     `intercept_scaling`: QNParams.intercept_scaling; 0 penalizes no intercept."""
     _positive(nr, "n_rows")
     _positive(nf, "n_features")
-    var x = read_f32(x_address, nr * nf)
+    var x = List[Float32]() if csr else read_f32(x_address, nr * nf)
     var y = read_f32(y_address, nr)
-    var sw = read_f32(sw_address, nr) if has_sw else List[Float32]()
+    var sw =read_f32(sw_address, nr) if has_sw else List[Float32]()
     var coef = List[Float32]()
     if warm:
         var n_targets = nc if loss == QN_LOSS_SOFTMAX else 1  # host_qn_fit's n_param
@@ -83,6 +83,7 @@ def qn_fit_host_run(
     var r = host_qn_fit(
         x^, y^, nr, nf, nc, l1, l2, grad_tol, change_tol, max_iter, ls_max,
         mem, fit_intercept, normalized, has_sw, loss, sw^, coef, svr_eps, warm, history, intercept_scaling,
+        x_address if csr else 0,
     )
     for i in range(len(coef)):
         wp[unsafe_offset=i] = coef[i]
