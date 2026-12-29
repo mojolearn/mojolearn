@@ -286,18 +286,51 @@ def amsgrad_step_scalars(lr: Float64, beta1: Float64, beta2: Float64, t: Int) ->
 
 
 @always_inline
+def amsgrad_element_scalars(
+    lr: Float32, weight_decay: Float32, beta1: Float32, beta2: Float32,
+) -> Tuple[Float32, Float32, Float32]:
+    """(decay_mul, c1, c2) = (1 - lr weight_decay, 1 - beta1, 1 - beta2), each one rounding: the contract's host scalars
+    H5 and H6 (training/checks/optimizer_contract.mojo step_scalars' statements), which `amsgrad_update` is handed. Once a
+    step (a parameter group) on the host, never a thread: the element formed them itself before the sweep's third pass,
+    by these statements, so the words are the same."""
+    return (
+        ftz(Float32(1.0) - ftz(identical_mul(lr, weight_decay))), ftz(Float32(1.0) - beta1), ftz(Float32(1.0) - beta2),
+    )
+
+
+@always_inline
 def amsgrad_update(
     p: Float32, g: Float32, m: Float32, v: Float32, vmax: Float32, adamw: Bool, maximize: Bool, beta1: Float32,
     beta2: Float32, eps: Float32, weight_decay: Float32, lr: Float32, step_size: Float32, rt_bc2: Float32,
+    decay_mul: Float32, c1: Float32, c2: Float32,
 ) -> Tuple[Float32, Float32, Float32, Float32]:
-    """(p', m', v', v_max') of one element of torch.optim.Adam / AdamW with amsgrad=True."""
+    """(p', m', v', v_max') of one element of torch.optim.Adam / AdamW with amsgrad=True. `decay_mul`, `c1` and `c2`:
+    `amsgrad_element_scalars`, given (an identical library reads them; a `fast` one forms its own from `lr`)."""
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         from sequence.ops_fast import amsgrad_element
         return amsgrad_element(p, g, m, v, vmax, adamw, maximize, beta1, beta2, eps, weight_decay, lr, step_size, rt_bc2)
     else:
         var r = torch_amsgrad_step(
             OneElement[False](p), OneElement[False](maximize_negate(g) if maximize else g), OneElement[False](m),
-            OneElement[False](v), OneElement[False](vmax), adamw, weight_decay,
-            ftz(Float32(1.0) - ftz(identical_mul(lr, weight_decay))), beta1, ftz(Float32(1.0) - beta1), beta2,
-            ftz(Float32(1.0) - beta2), rt_bc2, eps, step_size)
+            OneElement[False](v), OneElement[False](vmax), adamw, weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2,
+            eps, step_size)
         return (r[0].v, r[1].v, r[2].v, r[3].v)
+
+
+@always_inline
+def amsgrad_update_formed(
+    p: Float32, g: Float32, m: Float32, v: Float32, vmax: Float32, adamw: Bool, maximize: Bool, beta1: Float32,
+    beta2: Float32, eps: Float32, weight_decay: Float32, lr: Float32, step_size: Float32, rt_bc2: Float32,
+) -> Tuple[Float32, Float32, Float32, Float32]:
+    """`amsgrad_update` with its three scalars formed here, an element: the compiled fit's op_opt arm alone
+    (sequence/ops.mojo), whose launch has no word left to hand them in; its Adam arm forms the same three an element.
+    A `fast` library's element reads none of them and none is formed."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        return amsgrad_update(
+            p, g, m, v, vmax, adamw, maximize, beta1, beta2, eps, weight_decay, lr, step_size, rt_bc2, Float32(0.0),
+            Float32(0.0), Float32(0.0))
+    else:
+        var es = amsgrad_element_scalars(lr, weight_decay, beta1, beta2)
+        return amsgrad_update(
+            p, g, m, v, vmax, adamw, maximize, beta1, beta2, eps, weight_decay, lr, step_size, rt_bc2, es[0], es[1],
+            es[2])
