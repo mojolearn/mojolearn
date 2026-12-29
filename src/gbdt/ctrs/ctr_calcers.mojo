@@ -47,10 +47,14 @@ from core.transfer import transfer_upload_list
 
 from gbdt.ctrs.kernel.ctr_order import grouped_ctr_anchor_kernel, CTR_ORDER_BLOCK
 from gbdt.ctrs.ctr import (
+    CTR_BINARIZED_TARGET_MEAN_VALUE,
     CTR_BORDERS,
     CTR_BUCKETS,
+    CTR_COUNTER,
     CTR_FEATURE_FREQ,
     TCtrConfig,
+    ctr_mean_scale,
+    ctr_reads_target,
     is_equal_up_to_prior_and_binarization,
 )
 from gbdt.ctrs.ctr_bins_builder import TCtrBinBuilder, TCtrBinBuilderGpu
@@ -64,6 +68,7 @@ from gbdt.ctrs.kernel.ctr_calcers import (
     launch_compute_weighted_bin_freq_ctr,
     launch_extract_border_masks,
     launch_fill_binarized_targets_stats,
+    launch_fill_target_class_stats,
     launch_gather_trivial_weights,
     launch_make_means_and_scatter,
 )
@@ -742,10 +747,15 @@ struct THistoryBasedCtrCalcerGpu(Movable):
         ref reference = ctr_configs[0]
         if reference.ctr_type != CTR_BORDERS and (
             reference.ctr_type != CTR_BUCKETS
-        ):
+        ) and reference.ctr_type != CTR_BINARIZED_TARGET_MEAN_VALUE:
             raise Error(
-                "VisitCatFeatureCtr takes Borders or Buckets configs only"
+                "VisitCatFeatureCtr takes Borders, Buckets or"
+                " BinarizedTargetMeanValue configs only"
             )
+        var mean = reference.ctr_type == CTR_BINARIZED_TARGET_MEAN_VALUE
+        # (lane w1089g) the priors of a mean are counted in the target's
+        # borders, as its rows are (`ctr_mean_scale`); 1 otherwise
+        var scale = ctr_mean_scale(reference)
 
         # `GetGatheredBinSample` (`:258-265`)
         launch_gather_with_mask_u8(
@@ -757,15 +767,34 @@ struct THistoryBasedCtrCalcerGpu(Movable):
             CTR_INDEX_MASK,
         )
 
-        launch_fill_binarized_targets_stats(
-            ctx,
-            self.gathered_binarized_sample,
-            self.gathered_weights_with_mask,
-            self.size,
-            self.dst,
-            UInt32(reference.param_id),
-            reference.ctr_type == CTR_BORDERS,
-        )
+        # the denominator before the prior: the rows before this one, or
+        # (lane w1089g) `B` times them for a mean, summed as its numerator is
+        var weights = self.scanned_scattered_weights
+        if mean:
+            weights = ctx.enqueue_create_buffer[DType.float32](self.size)
+            launch_fill_target_class_stats(
+                ctx, self.gathered_binarized_sample,
+                self.gathered_weights_with_mask, self.size, self.dst, scale,
+            )
+            launch_segmented_scan_and_scatter_non_negative(
+                ctx, self.size, False, self.dst, self.indices, weights,
+                self.scan_scanned, self.scan_has_flag, self.scan_block_sums,
+                self.scan_block_flags,
+            )
+            launch_fill_target_class_stats(
+                ctx, self.gathered_binarized_sample,
+                self.gathered_weights_with_mask, self.size, self.dst, Float32(0.0),
+            )
+        else:
+            launch_fill_binarized_targets_stats(
+                ctx,
+                self.gathered_binarized_sample,
+                self.gathered_weights_with_mask,
+                self.size,
+                self.dst,
+                UInt32(reference.param_id),
+                reference.ctr_type == CTR_BORDERS,
+            )
 
         launch_segmented_scan_and_scatter_non_negative(
             ctx,
@@ -797,16 +826,19 @@ struct THistoryBasedCtrCalcerGpu(Movable):
             launch_make_means_and_scatter(
                 ctx,
                 self.tmp,
-                self.scanned_scattered_weights,
+                weights,
                 self.size,
-                config.numerator_shift(),
-                config.denumerator_shift(),
+                scale * config.numerator_shift(),
+                scale * config.denumerator_shift(),
                 self.indices,
                 False,
                 CTR_INDEX_MASK,
                 dst,
             )
             out.append(dst^)
+        if mean:
+            ctx.synchronize()  # `weights` is this call's own; the launches above read it
+        _ = weights^
         return out^
 
 
@@ -1043,6 +1075,9 @@ struct TWeightedBinFreqCalcerGpu(Movable):
         mut builder: TCtrBinBuilderGpu,
         ctr_configs: List[TCtrConfig],
         unique_values: Int,
+        # (lane w1089g) the most rows a category has, read by a Counter config
+        # alone; 0: not known, and such a config is refused
+        most_rows: Int,
     ) raises -> List[DeviceBuffer[DType.float32]]:
         """Their `VisitEqualUpToPriorFreqCtrs` (`ctr_calcers.h:307-341`)
         over the TRIVIAL weights, every column left ON THE DEVICE (lane
@@ -1098,10 +1133,16 @@ struct TWeightedBinFreqCalcerGpu(Movable):
         var out = List[DeviceBuffer[DType.float32]]()
         for c in range(len(ctr_configs)):  # small-loop(ctr_configs: one slot per ctr config): one launch per prior, a handful per feature
             ref config = ctr_configs[c]
-            if config.ctr_type != CTR_FEATURE_FREQ:
+            # (lane w1089g) FeatureFreq divides by the rows, Counter by the
+            # most rows a category has: the one word the caller names
+            var total = Float32(n)
+            if config.ctr_type == CTR_COUNTER and most_rows > 0:
+                total = Float32(most_rows)
+            elif config.ctr_type != CTR_FEATURE_FREQ:
                 raise Error(
-                    "TWeightedBinFreqCalcerGpu takes FeatureFreq configs"
-                    " only; got " + String(config.ctr_type)
+                    "TWeightedBinFreqCalcerGpu takes FeatureFreq configs, and"
+                    " Counter configs with the largest count; got "
+                    + String(config.ctr_type)
                 )
             var dst = ctx.enqueue_create_buffer[DType.float32](n)
             launch_compute_non_weighted_bin_freq_ctr(
@@ -1111,6 +1152,7 @@ struct TWeightedBinFreqCalcerGpu(Movable):
                 self.bins,
                 segment_starts,
                 n,
+                total,
                 config.numerator_shift(),
                 config.denumerator_shift(),
                 dst,
@@ -1147,6 +1189,9 @@ def compute_simple_ctrs_device_resident(
     n_rows: Int,
     unique_values: Int,
     ctr_configs: List[TCtrConfig],
+    # (lane w1089g) the most rows a category has (the fit's own counts), what
+    # a Counter config divides by; read by no other
+    most_rows: Int,
 ) raises -> List[DeviceBuffer[DType.float32]]:
     """The permutation-INDEPENDENT half of their two `writeCtrs` calls, ON
     THE DEVICE, columns LEFT ON THE DEVICE (lane cpu4-gbdt) -- the GPU fit's
@@ -1194,7 +1239,7 @@ def compute_simple_ctrs_device_resident(
                 group.append(ctr_configs[j])
                 group_slots.append(j)
 
-        if group[0].ctr_type != CTR_FEATURE_FREQ:
+        if ctr_reads_target(group[0].ctr_type):
             raise Error(
                 "compute_simple_ctrs_device is the permutation-INDEPENDENT"
                 " writer; ctr type "
@@ -1203,7 +1248,7 @@ def compute_simple_ctrs_device_resident(
                 " to compute_simple_ctrs_gpu"
             )
         var columns = calcer.visit_equal_up_to_prior_freq_ctrs(
-            ctx, builder, group, unique_values
+            ctx, builder, group, unique_values, most_rows
         )
         for k in range(len(group_slots)):  # small-loop(group_slots: one slot per grouped config): a handful of priors per group
             slot_buf[group_slots[k]] = len(bufs)
@@ -1244,7 +1289,7 @@ def compute_simple_ctrs_device(
     var n = len(cat_codes)
     var d_codes = _upload_codes(ctx, cat_codes)
     var cols = compute_simple_ctrs_device_resident(
-        ctx, d_codes, n, unique_values, ctr_configs
+        ctx, d_codes, n, unique_values, ctr_configs, 0
     )
     var out = download_ctr_columns(ctx, cols, n)
     _ = d_codes^

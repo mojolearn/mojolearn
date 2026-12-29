@@ -62,16 +62,18 @@ from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_TWEEDIE,
     OBJECTIVE_YETI_RANK,
 )
+from std.memory import bitcast
 from gbdt.ctrs.ctr import (
+    CTR_BINARIZED_TARGET_MEAN_VALUE,
     CTR_BORDERS,
     CTR_BUCKETS,
-    CTR_COUNTER,
     CTR_FEATURE_FREQ,
     TCtrConfig,
     TPrior,
+    ctr_reads_target,
     ctr_type_name,
     get_default_priors,
-    is_supported_ctr_type_gpu,
+    is_served_ctr_type,
     need_target_classifier,
 )
 from gbdt.ctrs.ctr_binarization import (
@@ -79,7 +81,6 @@ from gbdt.ctrs.ctr_binarization import (
     BORDER_SELECTION_MIN_ENTROPY,
     BORDER_SELECTION_UNIFORM,
     TBinarizationOptions,
-    border_selection_name,
 )
 
 
@@ -1154,6 +1155,103 @@ struct TCatFeatureParams(Copyable, Movable):
             COUNTER_CALC_SKIP_TEST,
         )
 
+    @staticmethod
+    def of_words(words: String, max_tensor_complexity: Int) raises -> Self:
+        """(lane w1089g) The options of a fit from the request's CTR
+        descriptions (`gbdt/options/ctr_descriptions.mojo`, the words'
+        layout; "" is `default()`) and its `max_ctr_complexity`. The one body
+        of the device and the host fit, once per fit. A list left unset keeps
+        its default.
+
+        ONE TARGET GRID A FIT: every description that reads the target must
+        ask for the same TargetBorderCount and TargetBorderType, those of
+        `combinations_ctr` included when the fit makes combinations; two
+        grids are refused in CatBoost's GPU trainer's words."""
+        var out = Self.default()
+        out.max_tensor_complexity = max_tensor_complexity
+        if words == "":
+            return out^
+        var at = words.split(" ")
+        var n_simple = Int(String(at[0]))
+        var n_combinations = Int(String(at[1]))
+        var i = 2
+        var simple = List[TCtrDescription]()
+        var combos = List[TCtrDescription]()
+        # driver-loop: over the descriptions given (model options)
+        for d in range(n_simple + n_combinations):
+            var ctr_type = Int(String(at[i]))
+            var projection = (
+                PROJECTION_SIMPLE_CTR if d < n_simple else PROJECTION_TREE_CTR
+            )
+            var made: TCtrDescription
+            if ctr_type == CTR_FEATURE_FREQ:
+                made = create_default_counter(projection)
+            else:
+                made = TCtrDescription.with_priors(ctr_type)
+            made.ctr_binarization.border_count = Int(String(at[i + 1]))
+            made.target_binarization = TBinarizationOptions(
+                Int(String(at[i + 3])), Int(String(at[i + 2]))
+            )
+            var n_priors = Int(String(at[i + 4]))
+            made.priors.clear()
+            for p in range(n_priors):  # small-loop(one description's priors)
+                made.priors.append(
+                    TPrior(
+                        bitcast[DType.float32](UInt32(Int(String(at[i + 5 + p])))),
+                        Float32(1.0),
+                    )
+                )
+            i += 5 + n_priors
+            if d < n_simple:
+                simple.append(made^)
+            else:
+                combos.append(made^)
+        if n_simple > 0:
+            out.simple_ctrs = simple^
+        if n_combinations > 0:
+            out.combination_ctrs = combos^
+        var have = False
+        for d in range(len(out.simple_ctrs) + len(out.combination_ctrs)):  # small-loop(the fit's descriptions)
+            var in_simple = d < len(out.simple_ctrs)
+            if not in_simple and max_tensor_complexity == 1:
+                break
+            var one = (
+                out.simple_ctrs[d].copy() if in_simple
+                else out.combination_ctrs[d - len(out.simple_ctrs)].copy()
+            )
+            if not ctr_reads_target(one.ctr_type):
+                continue
+            if not have:
+                have = True
+                out.target_binarization = one.target_binarization
+            elif (
+                one.target_binarization.border_count
+                != out.target_binarization.border_count
+                or one.target_binarization.border_selection_type
+                != out.target_binarization.border_selection_type
+            ):
+                raise Error(
+                    "simple_ctr and combinations_ctr: every description that"
+                    " reads the target must give the same TargetBorderCount and"
+                    " TargetBorderType, combinations_ctr's included unless"
+                    " max_ctr_complexity is 1 (left unset it is Borders with one"
+                    " MinEntropy border): GPU doesn't not support target"
+                    " binarization per CTR description currently"
+                )
+        return out^
+
+    def set_target_classes(mut self, target_classes_count: Int) -> Bool:
+        """(lane w1089g) The target's grid may hold fewer borders than asked
+        (fewer distinct values): the configs are then made for the borders it
+        has, as CatBoost's `TargetBorders.size()`. True when they changed and
+        must be made again. A grid without a border keeps the asked count: the
+        tables refuse such a target."""
+        var have = target_classes_count - 1
+        if have < 1 or have >= self.target_binarization.border_count:
+            return False
+        self.target_binarization.border_count = have
+        return True
+
     def simple_ctr_configs(self) raises -> List[TCtrConfig]:
         """`TBinarizedFeaturesManager::CreateCtrConfigsFromDescription`
         (`cuda/data/binarizations_manager.cpp:394-433`), for the simple-ctr
@@ -1214,16 +1312,19 @@ struct TCatFeatureParams(Copyable, Movable):
                         num_bins = target_border_count + 1
                     else:
                         num_bins = target_border_count
+                    if num_bins == 2 and desc.ctr_type == CTR_BUCKETS:
+                        # one target border: ONE of the two classes. (lane
+                        # w1089g) CatBoost's CPU trainer keeps class 0 (Q36 of
+                        # w1089's probes: TargetBorderIdx 0) where its GPU one
+                        # keeps class 1 (`:422-424`); a fit here has one
+                        # answer, the CPU trainer's
+                        num_bins = 1
                     for i in range(num_bins):
-                        # "don't calc 0-class ctr for binary
-                        # classification, it's unneeded" (`:422-424`)
-                        if (
-                            i == 0
-                            and num_bins == 2
-                            and desc.ctr_type == CTR_BUCKETS
-                        ):
-                            continue
                         out.append(TCtrConfig(desc.ctr_type, prior, i, d))
+                elif desc.ctr_type == CTR_BINARIZED_TARGET_MEAN_VALUE:
+                    # (lane w1089g) the class's divisor, the target's borders
+                    # (`ctr.mojo` `ctr_mean_scale`)
+                    out.append(TCtrConfig(desc.ctr_type, prior, target_border_count, d))
                 else:
                     out.append(TCtrConfig(desc.ctr_type, prior, 0, d))
         return out^
@@ -1266,11 +1367,11 @@ struct TCatFeatureParams(Copyable, Movable):
         if self.max_tensor_complexity != 1:
             for i in range(len(self.combination_ctrs)):
                 ref d = self.combination_ctrs[i]
-                if d.ctr_type != CTR_BORDERS and d.ctr_type != CTR_FEATURE_FREQ:
+                if not is_served_ctr_type(d.ctr_type):
                     raise Error(
-                        "combinations_ctr="
+                        "combinations_ctr: Ctr type "
                         + ctr_type_name(d.ctr_type)
-                        + " is not implemented; pass Borders or FeatureFreq"
+                        + " is not implemented on CPU yet"
                     )
                 if len(d.priors) == 0:
                     raise Error("Provide at least one prior for CTR")
@@ -1287,49 +1388,34 @@ struct TCatFeatureParams(Copyable, Movable):
             self.counter_calc_method != COUNTER_CALC_FULL
         ):
             raise Error("counter_calc_method must be SkipTest or Full")
-        if (
-            self.target_binarization.border_selection_type
-            != BORDER_SELECTION_MIN_ENTROPY
+        # (a class is one byte: 255 borders at most)
+        if self.target_binarization.border_count < 1 or (
+            self.target_binarization.border_count > 255
         ):
             raise Error(
-                "target_binarization border_type="
-                + border_selection_name(
-                    self.target_binarization.border_selection_type
-                )
-                + " is not implemented; pass MinEntropy (CatBoost's default),"
-                " with its border count set by ctr_target_border_count"
-            )
-        if self.target_binarization.border_count < 1:
-            raise Error(
-                "ctr_target_border_count must be at least 1; got "
+                "TargetBorderCount must be from 1 to 255; got "
                 + String(self.target_binarization.border_count)
             )
         for i in range(len(self.simple_ctrs)):
             ref d = self.simple_ctrs[i]
-            # `CB_ENSURE(IsSupportedCtrType(ETaskType::GPU, ctrType))`
-            # (`catboost_options.cpp:503`)
-            if not is_supported_ctr_type_gpu(d.ctr_type):
-                var extra = String("")
-                if d.ctr_type == CTR_COUNTER:
-                    extra = String(
-                        "; Counter is CatBoost's CPU spelling of the same"
-                        " counts and is not a GPU ctr type at all;"
-                        " use FeatureFreq"
-                    )
+            # `CB_ENSURE(IsSupportedCtrType(taskType, ctrType))`
+            # (`catboost_options.cpp:503`): one set on every column (lane
+            # w1089g), the CPU trainer's four and the GPU trainer's FeatureFreq
+            if not is_served_ctr_type(d.ctr_type):
                 raise Error(
-                    "Ctr type "
+                    "simple_ctr: Ctr type "
                     + ctr_type_name(d.ctr_type)
-                    + " is not implemented on GPU yet"
-                    + extra
-                )
-            if d.ctr_type != CTR_BORDERS and d.ctr_type != CTR_FEATURE_FREQ:
-                raise Error(
-                    "simple_ctr="
-                    + ctr_type_name(d.ctr_type)
-                    + " is not implemented; pass Borders or FeatureFreq"
+                    + " is not implemented on CPU yet"
                 )
             if len(d.priors) == 0:
                 raise Error("Provide at least one prior for CTR")
+            if d.ctr_binarization.border_count < 1 or (
+                d.ctr_binarization.border_count > 255
+            ):
+                raise Error(
+                    "CtrBorderCount must be from 1 to 255; got "
+                    + String(d.ctr_binarization.border_count)
+                )
             # Their `ValidateCtr` WARNS rather than refuses here, and the
             # warning is worth carrying verbatim because it names both
             # grids (`catboost_options.cpp:537-539`).

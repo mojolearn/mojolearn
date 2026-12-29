@@ -351,6 +351,10 @@ struct GbdtHostParams(ImplicitlyCopyable, Movable):
     #: `feature_border_type` (`binarization.mojo` BORDER_TYPE_*),
     #: GreedyLogSum (0) unless the fit named another
     var border_type: Int
+    #: (lane w1089g) the fit's simple_ctr and combinations_ctr
+    #: (`gbdt/options/ctr_descriptions.mojo`, the words), empty for the
+    #: defaults: read once per categorical fit (`gbdt_ctr_host_prelude`)
+    var ctr_words: String
 
 
 @fieldwise_init

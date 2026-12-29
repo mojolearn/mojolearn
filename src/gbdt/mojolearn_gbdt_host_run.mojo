@@ -49,6 +49,7 @@ from gbdt.host.gbdt_oracle import (
     gbdt_host_fit_eval,
     gbdt_host_model_text,
 )
+from gbdt.options.ctr_descriptions import ctr_words_of_request  # (lane w1089g) simple_ctr, combinations_ctr
 from gbdt.targets.pfound_metric import PFoundMetric, pfound_of_request
 from gbdt.targets.ranking_options import OBJECTIVE_QUERY_SOFTMAX, OBJECTIVE_LAMBDARANK, OBJECTIVE_RANK_XENDCG, is_lightgbm_ranking, uses_grouped_rank_workspace, uses_grouped_rank_workspace_name, check_rank_estimator, check_query_softmax_inputs
 from gbdt.host.gbdt_oracle_pointwise_rank import gbdt_ranking_pointwise_host_fit
@@ -793,7 +794,7 @@ def _gbdt_fit_pointwise_arm(
     var p = GbdtHostParams(
         border_count, border_build_max_samples, n_estimators, max_depth,
         learning_rate, l2_leaf_reg, random_seed, nan_mode, border,
-        pw_loss.iterations, border_type,
+        pw_loss.iterations, border_type, ctr_words_of_request(params.strs),
     )
     var ev = _gbdt_host_eval_arm(
         params.eval_x, params.eval_y, n_eval_rows, n_features,
@@ -1149,7 +1150,7 @@ def _gbdt_fit_ordered_arm(
     var p = GbdtHostParams(
         border_count, border_build_max_samples, n_estimators, max_depth,
         learning_rate, l2_leaf_reg, random_seed, nan_mode, border,
-        hloss.iterations, border_type,
+        hloss.iterations, border_type, ctr_words_of_request(params.strs),
     )
     var opts = GbdtOrderedHostOptions(
         score_function == GBDT_HOST_SCORE_NEWTON_COSINE, random_strength,
@@ -1547,14 +1548,14 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10 and len(params.strs) != 11:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10 and len(params.strs) != 11 and len(params.strs) != 12:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
             " fold_permutation_block, optionally then the split"
             " constraints (empty for none), optionally then the stage"
-            " options (empty for none), optionally then the held-out metric, got " + String(len(params.strs))
+            " options (empty for none), optionally then the held-out metric (empty for none), optionally then the CTR descriptions, got " + String(len(params.strs))
         )
     # `feature_border_type`, the optional fifth string (lane/catboost-parity);
     # the seven types are the device fit's own host functions
@@ -1586,7 +1587,11 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             or Float32(params.f(25)) != Float32(0.0),
             params.i(23) != 0 and params.i(20) > 0,
         )
-    if len(params.strs) == 9 and params.strs[5] == String("Ordered"):
+    if (len(params.strs) == 9 or len(params.strs) == 12) and params.strs[5] == String("Ordered") and (
+        # ((lane w1089g) the twelfth string, the CTR descriptions, is an Ordered fit's too; the tenth was refused
+        # above and the eleventh, a ranking fit's metric, falls to the refusal below)
+        not Bool(pfound_of_request(params.strs))
+    ):
         # (lane w1074b) the ninth string of an Ordered fit is its rsm below 1
         # (the draw of features a level, which the Ordered arm reads) or a
         # constraint, refused in the words that stood here
@@ -2440,7 +2445,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     var p = GbdtHostParams(
         border_count, border_build_max_samples, n_estimators, max_depth,
         learning_rate, l2_leaf_reg, random_seed, nan_mode, border, iterations,
-        border_type,
+        border_type, ctr_words_of_request(params.strs),
     )
     var pw_loss = GbdtHostLoss(-1, Float32(0), Float32(0), -1, -1, -1, Float32(0), border)
     # the non-symmetric fit's estimator and bootstrap: Logloss, Newton at the

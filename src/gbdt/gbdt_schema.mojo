@@ -98,6 +98,7 @@ from gbdt.options.split_constraints_request import (
     SplitConstraintsRequest, MONOTONE_METHOD_ADVANCED, MONOTONE_METHOD_BASIC, MONOTONE_METHOD_BASIC_NAMED,
     MONOTONE_METHOD_INTERMEDIATE, symmetric_rule_loss,
 )
+from gbdt.options.ctr_descriptions import ctr_descriptions_words  # lane w1089g: simple_ctr, combinations_ctr
 from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='PFound'
 from core.member_fit_names import MEMBER_COLUMN_BY_NAME  # lane w1056: a constraint's feature given by column name
 from core.member_fit_names import member_listed_groups, member_value_nested  # lane w1089: groups given as lists
@@ -179,7 +180,9 @@ comptime _MONO_METHOD = 49
 comptime _MONO_PENALTY = 50
 comptime _RSM = 51  # (lane w1074) CatBoost's rsm, the per-split feature draw
 comptime _SIZE_REG = 52  # (lane w1089d) CatBoost's model_size_reg; None: not given
-comptime _LEARNER_PARAMS = 53
+comptime _SIMPLE_CTR = 53  # (lane w1089g) CatBoost's simple_ctr and combinations_ctr
+comptime _COMBO_CTR = 54
+comptime _LEARNER_PARAMS = 55
 
 # ---- the option tables (bindings/mojolearn/ensemble.py), their Python reprs as the refusals print them
 # (one literal each: a long line, never a comptime `+` of literals, which the tree never compiles)
@@ -543,7 +546,7 @@ def _learner_names() -> List[String]:
         "min_child_weight", "feature_fraction", "feature_border_type", "boosting_type", "fold_len_multiplier",
         "fold_permutation_block", "max_ctr_complexity", "monotone_constraints", "interaction_constraints",
         "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty", "rsm",
-        "model_size_reg"]
+        "model_size_reg", "simple_ctr", "combinations_ctr"]
     return t^
 
 
@@ -1821,6 +1824,30 @@ def _eval_metric_words(given: SchemaValue, loss: SchemaValue) raises -> String:
     return pfound_words(top, decay)
 
 
+def _ctr_list(v: SchemaValue, name: String) raises -> List[String]:
+    """simple_ctr / combinations_ctr as the list of its descriptions: None is an empty list (unset), one string is one
+    description; anything else is refused in CatBoost's words, and an empty list, on which its trainer crashes, in ours
+    (Q36 of w1089's probes)."""
+    var out = List[String]()
+    if _is_none(v):
+        return out^
+    if v.kind == SCHEMA_VALUE_TEXT:
+        if len(v.texts) > 0:
+            return v.texts.copy()
+        out.append(v.text.copy())
+        return out^
+    if (v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY) and len(v.numbers) == 0:
+        raise Error("ValueError: mojolearn: " + name + " is an empty list; give at least one description, such as "
+            + "'Borders:TargetBorderCount=2:Prior=0.5/1', or None for the default ones")
+    raise Error("ValueError: mojolearn: " + name + "=" + _repr(v) + ": Not a string; write each description as CatBoost's "
+        + "text, such as 'Borders:TargetBorderCount=2:Prior=0.5/1'")
+
+
+def _ctr_words(v: List[SchemaValue]) raises -> String:
+    """The two parameters as the fit's words, "" for two unset ones (gbdt/options/ctr_descriptions.mojo)."""
+    return ctr_descriptions_words(_ctr_list(v[_SIMPLE_CTR], "simple_ctr"), _ctr_list(v[_COMBO_CTR], "combinations_ctr"))
+
+
 def _settings_not_negative(v: List[SchemaValue]) raises:
     """Lane w848 (2026-12-24): a negative number is the learner's word for "not given" (loss_description.mojo
     `make_loss_description`) for od_pvalue, od_wait and leaf_estimation_iterations: it fitted the default without a
@@ -2055,6 +2082,17 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
         # ((lane w1089b) feature_fraction below 1 too: a tree's combinations are of the features it drew. (lane w1074c) rsm below 1 with feature combinations is served: a level draws among its own candidates,
         # combinations included (methods/greedy_subsets_searcher/split_feature_draw.mojo, THE COMBINATION COLUMNS).
         # Lane w1074b's refusal of the pair stood here; CatBoost has none.)
+    if not _is_none(v[_SIMPLE_CTR]) or not _is_none(v[_COMBO_CTR]):
+        # (lane w1089g) the category statistics by name: the grammar once, and the fits that would not read them
+        _ = _ctr_words(v)
+        if not _truthy(cat):
+            raise Error("ValueError: mojolearn: simple_ctr and combinations_ctr are read only by the categorical path; "
+                + "with no cat_features they would be accepted and ignored. Pass cat_features= or leave them unset.")
+        var combines = complexity_int > 1 if not _is_none(complexity) else (
+            symmetric and not _truthy(v[_POINTWISE]) and not _in(loss, _querywise_losses()))
+        if not _is_none(v[_COMBO_CTR]) and not combines:
+            raise Error("ValueError: mojolearn: combinations_ctr is read only by a fit that makes feature combinations "
+                + "(max_ctr_complexity above 1), and this one makes none; it would be accepted and ignored")
     # (lane w1089d) CatBoost's model_size_reg, given: its range here; which fits read it is the fit's admission
     # (gbdt/methods/greedy_subsets_searcher/structure_searcher_options.mojo `check_sized_fit`)
     ref size_reg = v[_SIZE_REG]
@@ -2248,6 +2286,10 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
         c.max_ctr_complexity = 4
     else:
         c.max_ctr_complexity = 1
+    try:
+        c.ctr_words = _ctr_words(v)
+    except:
+        c.ctr_words = String("")  # (the refusal is `gbdt_store`'s)
     var bootstrap = v[_BOOTSTRAP].copy()
     if _is_none(bootstrap) and c.grow_symmetric:
         bootstrap = _text("No") if _is(loss, "lambdarank") or _is(loss, "rank_xendcg") else _text("Bayesian")

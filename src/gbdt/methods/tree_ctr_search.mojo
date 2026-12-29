@@ -77,7 +77,8 @@ from core.device_plan import DevicePlan
 from core.device_zero import enqueue_fill
 from core.identity_trace import IdentityTrace
 from core.transfer import transfer_download_list
-from gbdt.ctrs.ctr import CTR_BORDERS, CTR_FEATURE_FREQ, TCtrConfig
+from gbdt.ctrs.ctr import CTR_COUNTER, CTR_FEATURE_FREQ, TCtrConfig, ctr_reads_target
+from gbdt.ctrs.kernel.ctr_calcers import launch_counter_values
 from gbdt.ctrs.ctr_binarization import uniform_borders_from_range
 from gbdt.ctrs.fast_prep import HIST_BLOCK, _read_counts_wide, code_histogram_kernel
 from gbdt.ctrs.tree_ctr import (
@@ -289,7 +290,7 @@ struct TreeCtrFit(Movable):
                 raise Error("tree CTR fit: a grid needs at least one border")
             if border_counts[c] > cap:
                 cap = border_counts[c]
-            if configs[c].ctr_type == CTR_BORDERS:
+            if ctr_reads_target(configs[c].ctr_type):
                 borders_seen = True
         if borders_seen and target_classes_count < 2:
             raise Error(
@@ -613,10 +614,22 @@ struct TreeCtrFit(Movable):
                         record, 0, self.border_counts[c]
                     )
                 else:
+                    var lowest = self.h_words.unsafe_ptr().unsafe_load(at)
+                    var highest = self.h_words.unsafe_ptr().unsafe_load(at + 1)
+                    if self.configs[c].ctr_type == CTR_COUNTER:
+                        # (lane w1089g) the column holds row counts: its
+                        # largest is the statistic's denominator, and the two
+                        # extremes become the statistic's, as the launch
+                        # queued here makes every row's
+                        var prior = self.configs[c].numerator_shift()
+                        var denominator = highest + self.configs[c].denumerator_shift()
+                        lowest = (lowest + prior) / denominator
+                        highest = (highest + prior) / denominator
+                        launch_counter_values(
+                            ctx, columns[i], self.n_rows, prior, denominator
+                        )
                     grid = uniform_borders_from_range(
-                        self.h_words.unsafe_ptr().unsafe_load(at),
-                        self.h_words.unsafe_ptr().unsafe_load(at + 1),
-                        self.border_counts[c],
+                        lowest, highest, self.border_counts[c]
                     )
                     if len(grid) == 0:
                         grid.append(Float32(0.5))
@@ -829,7 +842,7 @@ struct TreeCtrFit(Movable):
         var n_cfg = len(self.configs)
         var k = slot // n_cfg
         var c = slot % n_cfg
-        var dependent = self.configs[c].ctr_type == CTR_BORDERS
+        var dependent = ctr_reads_target(self.configs[c].ctr_type)
         var order = self.order_of(learn_p) if dependent else 0
 
         var m = self._map_for(ctx, k)

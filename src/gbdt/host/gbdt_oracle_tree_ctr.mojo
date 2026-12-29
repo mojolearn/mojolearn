@@ -62,7 +62,7 @@ from core.host_predict_threads import (
     host_predict_chunk,
     host_predict_task_count_work,
 )
-from gbdt.ctrs.ctr import CTR_BORDERS, CTR_FEATURE_FREQ, TCtrConfig
+from gbdt.ctrs.ctr import CTR_FEATURE_FREQ, TCtrConfig, ctr_mean_scale, ctr_reads_target
 from gbdt.ctrs.ctr_binarization import uniform_borders_from_range
 from gbdt.ctrs.tree_ctr import (
     TreeCtrGroups,
@@ -465,7 +465,7 @@ struct GbdtTreeCtrHost(Movable):
                 raise Error("tree CTR fit: a grid needs at least one border")
             if border_counts[c] > cap:
                 cap = border_counts[c]
-            if configs[c].ctr_type == CTR_BORDERS:
+            if ctr_reads_target(configs[c].ctr_type):
                 borders_seen = True
         if borders_seen and target_classes_count < 2:
             raise Error(
@@ -890,7 +890,7 @@ struct GbdtTreeCtrHost(Movable):
         var n_cfg = len(self.configs)
         var k = slot // n_cfg
         var c = slot % n_cfg
-        var dependent = self.configs[c].ctr_type == CTR_BORDERS
+        var dependent = ctr_reads_target(self.configs[c].ctr_type)
         var order = self.order_of(learn_p) if dependent else 0
         var raw_feature = self.plan.cat_features[k]
 
@@ -961,13 +961,14 @@ struct GbdtTreeCtrHost(Movable):
             var jp = _u32_ptr(joined.ids)
             var j_count = joined.count
             var bt = TreeU8Ptr(unsafe_from_address=Int(self.btarget.unsafe_ptr()))
-            var num = self.configs[c].numerator_shift()
-            var den = self.configs[c].denumerator_shift()
+            var num = ctr_mean_scale(self.configs[c]) * self.configs[c].numerator_shift()
+            var den = ctr_mean_scale(self.configs[c]) * self.configs[c].denumerator_shift()
             var param = self.configs[c].param_id
+            var ctr_type = self.configs[c].ctr_type
 
-            def ordered(i: Int) {imm jp, imm j_count, imm op, imm bt, imm n, imm num, imm den, imm param, imm fp}:
+            def ordered(i: Int) {imm jp, imm j_count, imm op, imm bt, imm n, imm num, imm den, imm param, imm ctr_type, imm fp}:
                 tree_ctr_borders_into(
-                    jp, j_count, op[unsafe_offset=i], bt, n, num, den, param, fp.unsafe_offset(i * n)
+                    jp, j_count, op[unsafe_offset=i], bt, n, num, den, param, fp.unsafe_offset(i * n), ctr_type
                 )
 
             host_parallelize_items(ordered, n_re, 32 * n_re * n)

@@ -39,7 +39,7 @@ from gbdt.gpu_data.kernel.binarize import (
     BINARIZE_DOCS_PER_THREAD,
     binarize_float_feature_kernel,
 )
-from gbdt.ctrs.ctr import TCtrConfig, is_permutation_dependent_ctr_type
+from gbdt.ctrs.ctr import TCtrConfig, any_ctr_reads_target, ctr_reads_target, split_ctr_configs
 from gbdt.models.kernel.resident_link import (
     LINK_BLOCK,
     LINK_RAW,
@@ -97,7 +97,7 @@ from gbdt.ctrs.ctr_calcers import (
     compute_simple_ctrs_device_resident,
     compute_simple_ctrs_gpu_resident,
 )
-from gbdt.ctrs.ctr import CTR_BORDERS, CTR_FEATURE_FREQ
+from gbdt.ctrs.ctr import CTR_BINARIZED_TARGET_MEAN_VALUE, CTR_FEATURE_FREQ
 from gbdt.ctrs.fast_prep import (
     CTR_FAST_PREP,
     CTR_INDEX_FUSED,
@@ -124,6 +124,7 @@ from gbdt.grid_creator.binarization import (
 from gbdt.models.ctr_value_table import (
     TCtrValueTable,
     build_ctr_tables_from_counts,
+    ctr_most_rows,
     column_plan,
     dense_category_code,
     expand_raw_columns,
@@ -1820,27 +1821,14 @@ def train(
     var dependent_slots = List[Int]()
     var independent_configs = List[TCtrConfig]()
     var dependent_configs = List[TCtrConfig]()
-    for c in range(len(configs)):  # small-loop(configs: CTR configs): splits the handful of CTR configs by type
-        if is_permutation_dependent_ctr_type(configs[c].ctr_type):
-            dependent_slots.append(c)
-            dependent_configs.append(configs[c])
-        else:
-            independent_slots.append(c)
-            independent_configs.append(configs[c])
-
-    # driver-loop: over the tree-CTR configs
-    for c in range(len(tree_configs)):
-        if is_permutation_dependent_ctr_type(tree_configs[c].ctr_type) and (
-            len(dependent_configs) == 0
-        ):
-            # the binarized target, the permutations and their estimation
-            # orders are built for the simple Borders CTRs; a combination
-            # Borders CTR reads the same ones
-            raise Error(
-                "a Borders combination CTR (combinations_ctr) needs a Borders"
-                " simple CTR (simple_ctr) in the same fit: both read the"
-                " fit's binarized target and its permutations"
-            )
+    split_ctr_configs(
+        configs, independent_slots, dependent_slots, independent_configs, dependent_configs
+    )
+    # (lane w1089g) the binarized target, the permutations and their
+    # estimation orders are made when a simple CTR reads the target or a
+    # combination's does: simple_ctr may count rows alone beside a Borders
+    # combinations_ctr (refused here before)
+    var reads_target = len(dependent_configs) > 0 or any_ctr_reads_target(tree_configs)
 
     # `BuildCtrTarget` -> `BuildBinarizedTarget`
     # (`gpu_data/dataset_helpers.cpp:137-151`), the grid every
@@ -1897,7 +1885,7 @@ def train(
 
     var has_permutation_features = False
     comptime if CTR_ONEHOT_DEVICE:
-        if len(dependent_configs) > 0:
+        if reads_target:
             # driver-loop: over the features
             for f in range(n_features):
                 if symctr_unique[f] > 0 and (
@@ -1905,7 +1893,7 @@ def train(
                 ):
                     has_permutation_features = True
                     break
-    if len(dependent_configs) > 0 and symctr_host_prepass:
+    if reads_target and symctr_host_prepass:
         for f in range(n_features):
             if not (len(cat_features) == n_features and cat_features[f]):
                 continue
@@ -2031,7 +2019,7 @@ def train(
         ctr_target = targets.create_sub_buffer[DType.float32](
             (target_dim - 1) * n_rows, n_rows
         )
-    if len(dependent_configs) > 0 and ctr_prep_wanted:
+    if reads_target and ctr_prep_wanted:
         # The grid and the bins from the device's own targets (lane w1090d: a
         # fit without groups sorted and binned a host copy of y, one row at a
         # time, and uploaded the bins; the grouped fit's launches serve both,
@@ -2052,6 +2040,14 @@ def train(
         var target_borders = _ctr_borders_device(ctx, ctr_target, n_rows, cat_params.target_binarization,
                                                  constant_feature_border=False)
         target_classes_count = len(target_borders) + 1
+        if cat_params.set_target_classes(target_classes_count):
+            # (lane w1089g) fewer borders than asked: the configs of those it has
+            configs = cat_params.simple_ctr_configs()
+            if cat_params.max_tensor_complexity > 1:
+                tree_configs = cat_params.combination_ctr_configs()
+            split_ctr_configs(
+                configs, independent_slots, dependent_slots, independent_configs, dependent_configs
+            )
         d_btarget = device_bins_for_borders[DType.uint8](ctx, ctr_target, n_rows, target_borders)
         btarget_made = True
         # ONE ORDER PER PERMUTATION, their loop's
@@ -2082,7 +2078,7 @@ def train(
                 if cat_features[f]:
                     cat_columns += 1
         var prep_state = String("skipped")
-        if len(dependent_configs) > 0 and ctr_prep_wanted:
+        if reads_target and ctr_prep_wanted:
             prep_state = String("ran")
         var gate_state = String("off")
         comptime if CTR_TARGET_PREP_NEEDS_CAT_2634:
@@ -2178,8 +2174,14 @@ def train(
         var wants_histogram = False
         # driver-loop: over the CTR configs
         for c in range(len(configs)):
-            if configs[c].ctr_type == CTR_BORDERS:
+            if ctr_reads_target(configs[c].ctr_type):
                 wants_histogram = True
+            if configs[c].ctr_type == CTR_BINARIZED_TARGET_MEAN_VALUE:
+                # (lane w1089g) the shared prep counts hits; the mean takes
+                # the calcer of every other fit
+                use_fast_dep = False
+                sort_once_ok = False
+                device_out = False
 
         for f in range(0 if grouped_ctr else n_features):
             var is_cat = len(cat_features) == n_features and cat_features[f]
@@ -2268,7 +2270,8 @@ def train(
                 # the device FeatureFreq writer, SkipTest and Full alike
                 # (lane cpu4-gbdt; the host calcer is the host column only)
                 var indep = compute_simple_ctrs_device_resident(
-                    ctx, dcodes, n_rows, unique_values, independent_configs
+                    ctx, dcodes, n_rows, unique_values, independent_configs,
+                    ctr_most_rows(counts),
                 )
                 for c in range(len(independent_slots)):  # small-loop(independent_slots: CTR config slots): one device column handle per config, no element copy
                     slot_dev[independent_slots[c]] = len(ctr_dev_cols)
@@ -2481,7 +2484,8 @@ def train(
             # device for SkipTest and Full alike (see the note above
             # `gbdt.gpu_util.kernel.bootstrap`'s import)
             var indep = compute_simple_ctrs_device_resident(
-                ctx, d_codes, n_rows, unique_values, independent_configs
+                ctx, d_codes, n_rows, unique_values, independent_configs,
+                ctr_most_rows(counts),
             )
             for c in range(len(independent_slots)):  # small-loop(independent_slots: CTR config slots): one device column handle per config, no element copy
                 slot_dev[independent_slots[c]] = len(ctr_dev_cols)

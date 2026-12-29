@@ -39,9 +39,10 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from gbdt.ctrs.ctr import (
-    CTR_BORDERS,
-    CTR_FEATURE_FREQ,
+    CTR_COUNTER,
     TCtrConfig,
+    TPrior,
+    ctr_reads_target,
     is_equal_up_to_prior_and_binarization,
 )
 from gbdt.ctrs.ctr_bins_builder import TCtrBinBuilderGpu
@@ -242,11 +243,18 @@ def tree_ctr_candidate_columns_device[
                 group.append(configs[j])
                 group_slots.append(j)
         var columns: List[DeviceBuffer[DType.float32]]
-        if group[0].ctr_type == CTR_FEATURE_FREQ:
+        if not ctr_reads_target(group[0].ctr_type):
+            if group[0].ctr_type == CTR_COUNTER:
+                # (lane w1089g) a Counter column leaves here as its ROW COUNTS
+                # (`(count + 0) / (1 + 0)`): the most rows of a group, which
+                # it is divided by, come home with the level's record
+                # (`TreeCtrFit.mint_level`)
+                for k in range(len(group)):  # small-loop(group: the priors of one description)
+                    group[k].prior = TPrior(Float32(0.0), Float32(0.0))
             var freq = TWeightedBinFreqCalcerGpu.trivial(ctx, n_rows)
             # a tensor has at most one segment per row
             columns = freq.visit_equal_up_to_prior_freq_ctrs(
-                ctx, builder, group, n_rows
+                ctx, builder, group, n_rows, 1
             )
             _ = freq^
         else:

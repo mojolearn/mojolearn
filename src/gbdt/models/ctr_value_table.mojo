@@ -114,10 +114,14 @@ deviation rather than left to be discovered.
 """
 
 from gbdt.ctrs.ctr import (
+    CTR_BINARIZED_TARGET_MEAN_VALUE,
     CTR_BORDERS,
+    CTR_BUCKETS,
     CTR_COUNTER,
     CTR_FEATURE_FREQ,
     TCtrConfig,
+    ctr_mean_scale,
+    ctr_reads_target,
     ctr_type_name,
 )
 from std.math import isfinite
@@ -436,7 +440,7 @@ def build_ctr_tables(
     # present: a frequency-only fit has no binarized target at all.
     var wants_histogram = False
     for i in range(len(ctr_configs)):
-        if ctr_configs[i].ctr_type == CTR_BORDERS:
+        if ctr_reads_target(ctr_configs[i].ctr_type):
             wants_histogram = True
     var histogram = List[Int]()
     if wants_histogram:
@@ -467,51 +471,90 @@ def build_ctr_tables(
 
     var out = List[TCtrValueTable]()
     for i in range(len(ctr_configs)):
-        ref cfg = ctr_configs[i]
-        if cfg.ctr_type == CTR_FEATURE_FREQ:
-            out.append(
-                TCtrValueTable(
-                    first_column + i,
-                    source_feature,
-                    cfg.ctr_type,
-                    cfg.numerator_shift(),
-                    cfg.denumerator_shift(),
-                    # their GPU learner never touches Shift/Scale; the CPU
-                    # learner's `CalcNormalization` is what fills them
-                    Float32(0.0),
-                    Float32(1.0),
-                    n_rows,
-                    0,
-                    0,
-                    counts.copy(),
-                )
-            )
-        elif cfg.ctr_type == CTR_BORDERS:
-            out.append(
-                TCtrValueTable(
-                    first_column + i,
-                    source_feature,
-                    cfg.ctr_type,
-                    cfg.numerator_shift(),
-                    cfg.denumerator_shift(),
-                    Float32(0.0),
-                    Float32(1.0),
-                    # their CalcFinalCtrsImpl leaves CounterDenominator at
-                    # its 0 default on this arm, and nothing reads it
-                    0,
-                    target_classes_count,
-                    cfg.param_id,
-                    histogram.copy(),
-                )
-            )
-        else:
-            raise Error(
-                "no apply-time CTR table is implemented for ctr type "
-                + ctr_type_name(cfg.ctr_type)
-                + "; TCatFeatureParams.check() admits only Borders and"
-                " FeatureFreq, so this config never reached train()"
-            )
+        out.append(
+            _table_of(ctr_configs[i], first_column + i, source_feature, counts,
+                      histogram, target_classes_count, n_rows)
+        )
     return out^
+
+
+def _table_of(
+    cfg: TCtrConfig,
+    column: Int,
+    source_feature: Int,
+    counts: List[Int],
+    histogram: List[Int],
+    target_classes_count: Int,
+    n_rows: Int,
+) raises -> TCtrValueTable:
+    """One config's table from its feature's counts (per category, and per
+    category and target class), the one body of the two builders.
+
+    THE TWO FORMS. FeatureFreq and Counter are a count a category over one
+    denominator: the rows, or (lane w1089g) the most rows a category has,
+    CatBoost's `CounterDenominator`. The three that read the target are counts
+    a class: Borders the whole histogram, and (lane w1089g) the other two a
+    TWO-CLASS Borders table whose value is theirs,
+
+        Buckets, class c           [rows - rows of c, rows of c]
+        BinarizedTargetMeanValue   [B * rows - S, S], S the sum of the classes
+                                   and the prior times B (`ctr.mojo`
+                                   `ctr_mean_scale`)
+
+    so every reader of a model (the host's, the resident plan's, the text)
+    serves them as it serves Borders, unseen categories at the prior alone
+    included. Once per fitted column; whole numbers."""
+    if cfg.ctr_type == CTR_FEATURE_FREQ or cfg.ctr_type == CTR_COUNTER:
+        var denominator = n_rows
+        if cfg.ctr_type == CTR_COUNTER:
+            denominator = ctr_most_rows(counts)
+        return TCtrValueTable(
+            column, source_feature, cfg.ctr_type,
+            cfg.numerator_shift(), cfg.denumerator_shift(),
+            # their GPU learner never touches Shift/Scale; the CPU
+            # learner's `CalcNormalization` is what fills them
+            Float32(0.0), Float32(1.0), denominator, 0, 0, counts.copy(),
+        )
+    if cfg.ctr_type == CTR_BORDERS:
+        return TCtrValueTable(
+            column, source_feature, cfg.ctr_type,
+            cfg.numerator_shift(), cfg.denumerator_shift(),
+            Float32(0.0), Float32(1.0),
+            # their CalcFinalCtrsImpl leaves CounterDenominator at its 0
+            # default on this arm, and nothing reads it
+            0, target_classes_count, cfg.param_id, histogram.copy(),
+        )
+    var mean = cfg.ctr_type == CTR_BINARIZED_TARGET_MEAN_VALUE
+    if not mean and cfg.ctr_type != CTR_BUCKETS:
+        raise Error(
+            "no apply-time CTR table is implemented for ctr type "
+            + ctr_type_name(cfg.ctr_type)
+        )
+    var two = List[Int](capacity=2 * len(counts))
+    for c in range(len(counts)):  # small-loop(counts: categories of one feature or combination, once per fitted column)
+        var hit = 0
+        if mean:
+            for k in range(1, target_classes_count):  # small-loop(target classes, at most 256)
+                hit += k * histogram[c * target_classes_count + k]
+        else:
+            hit = histogram[c * target_classes_count + cfg.param_id]
+        var rows = counts[c] * cfg.param_id if mean else counts[c]
+        two.append(rows - hit)
+        two.append(hit)
+    var scale = ctr_mean_scale(cfg)
+    return TCtrValueTable(
+        column, source_feature, CTR_BORDERS,
+        scale * cfg.numerator_shift(), scale * cfg.denumerator_shift(),
+        Float32(0.0), Float32(1.0), 0, 2, 0, two^,
+    )
+
+
+def ctr_most_rows(counts: List[Int]) -> Int:
+    """The most rows a category has: what a Counter statistic divides by."""
+    var most = 0
+    for c in range(len(counts)):  # small-loop(counts: categories of one feature or combination, once per fitted feature)
+        most = max(most, counts[c])
+    return most
 
 
 @fieldwise_init
@@ -645,7 +688,7 @@ def build_ctr_tables_from_counts(
         )
     var wants_histogram = False
     for i in range(len(ctr_configs)):
-        if ctr_configs[i].ctr_type == CTR_BORDERS:
+        if ctr_reads_target(ctr_configs[i].ctr_type):
             wants_histogram = True
     if wants_histogram:
         if target_classes_count < 2:
@@ -664,44 +707,8 @@ def build_ctr_tables_from_counts(
             )
     var out = List[TCtrValueTable]()
     for i in range(len(ctr_configs)):
-        ref cfg = ctr_configs[i]
-        if cfg.ctr_type == CTR_FEATURE_FREQ:
-            out.append(
-                TCtrValueTable(
-                    first_column + i,
-                    source_feature,
-                    cfg.ctr_type,
-                    cfg.numerator_shift(),
-                    cfg.denumerator_shift(),
-                    Float32(0.0),
-                    Float32(1.0),
-                    n_rows,
-                    0,
-                    0,
-                    counts.copy(),
-                )
-            )
-        elif cfg.ctr_type == CTR_BORDERS:
-            out.append(
-                TCtrValueTable(
-                    first_column + i,
-                    source_feature,
-                    cfg.ctr_type,
-                    cfg.numerator_shift(),
-                    cfg.denumerator_shift(),
-                    Float32(0.0),
-                    Float32(1.0),
-                    0,
-                    target_classes_count,
-                    cfg.param_id,
-                    histogram.copy(),
-                )
-            )
-        else:
-            raise Error(
-                "no apply-time CTR table is implemented for ctr type "
-                + ctr_type_name(cfg.ctr_type)
-                + "; TCatFeatureParams.check() admits only Borders and"
-                " FeatureFreq, so this config never reached train()"
-            )
+        out.append(
+            _table_of(ctr_configs[i], first_column + i, source_feature, counts,
+                      histogram, target_classes_count, n_rows)
+        )
     return out^

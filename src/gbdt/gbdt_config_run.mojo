@@ -119,6 +119,10 @@ struct GbdtConfig(Copyable, Movable):
     # (`gbdt/targets/pfound_metric.mojo` `pfound_words`), empty for None: then
     # no eleventh option string is sent.
     var eval_metric: String
+    # (lane w1089g) simple_ctr and combinations_ctr as words
+    # (`gbdt/options/ctr_descriptions.mojo`), empty when both are unset: then
+    # no twelfth option string is sent.
+    var ctr_words: String
 
     def __init__(out self):
         self.loss = String("")
@@ -177,6 +181,7 @@ struct GbdtConfig(Copyable, Movable):
                                         String(""), String(""))
         self.constraints = String("")
         self.eval_metric = String("")
+        self.ctr_words = String("")
 
 
 struct GbdtWords(Movable):
@@ -383,6 +388,17 @@ def gbdt_add_held_metric(mut options: GbdtOptions, border: String, var text: Str
     options.strs.append(text^)
 
 
+def gbdt_add_ctr_words(mut options: GbdtOptions, border: String, words: String):
+    """(lane w1089g) simple_ctr and combinations_ctr as the TWELFTH option
+    string (`gbdt/options/ctr_descriptions.mojo`), the eleven before it sent
+    in full (the ninth to the eleventh empty when unset). Called once per fit,
+    only by a fit that gives one of them (gbdt/gbdt_member.mojo), after the
+    other strings."""
+    if len(options.strs) < 11:
+        gbdt_add_held_metric(options, border, String(""))
+    options.strs.append(words)
+
+
 def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequest, newton_code: Int):
     """A fit's split constraints into its config, once per fit and only
     for a fit whose estimator sets one (the door's `gbdt_config`): the
@@ -575,6 +591,7 @@ def gbdt_config_words(config: GbdtConfig) -> List[Float64]:
     _put_str(w, config.ordered.score_str)
     _put_str(w, config.constraints)
     _put_str(w, config.eval_metric)
+    _put_str(w, config.ctr_words)
     return w^
 
 
@@ -650,6 +667,7 @@ def gbdt_config_of_words(var words: List[Float64], start: Int) raises -> GbdtCon
     c.ordered.score_str = r.text()
     c.constraints = r.text()
     c.eval_metric = r.text()
+    c.ctr_words = r.text()
     if r.at != len(r.words):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gbdt member's parameter words do not match its layout")
     return c^

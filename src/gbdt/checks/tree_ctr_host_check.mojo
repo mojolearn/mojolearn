@@ -135,7 +135,7 @@ def _host_fit(
     var p = GbdtHostParams(
         HOST_BORDERS, HOST_BORDER_SAMPLES, HOST_TREES, HOST_DEPTH,
         Float32(HOST_RATE), Float32(1.0), UInt64(0), NAN_MODE_MIN, Float32(0.5),
-        GBDT_LOGLOSS_NEWTON_ITERATIONS, 0,
+        GBDT_LOGLOSS_NEWTON_ITERATIONS, 0, String(""),
     )
     # bit 0: categorical; bit 1 (one-hot) clear on both columns
     var flags = List[UInt32](length=2, fill=UInt32(1))

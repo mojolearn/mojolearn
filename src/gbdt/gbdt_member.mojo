@@ -217,7 +217,7 @@ from core.host_helpers_impl import argmax_rows_f64
 from core.label_words_impl import id_words_coded, group_runs_scan
 from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, gbdt_config_of_words, gbdt_fit_words, gbdt_fit_options, gbdt_pad_tail, gbdt_push_int,
-    gbdt_add_stage_options, gbdt_add_held_metric,
+    gbdt_add_stage_options, gbdt_add_held_metric, gbdt_add_ctr_words,
 )
 from xtrees.trees_public_inputs_run import trees_finite_f32
 from core.host_parallel import host_parallelize
@@ -3704,6 +3704,9 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         # (lane w1068) the held-out queries' metric and their subgroup codes, the core's words until the fit returns
         gbdt_add_held_metric(options, config.border, pfound_request_text(
             config.eval_metric, call[].eval_subgroups.data, call[].eval_subgroups.rows))
+    if config.ctr_words.byte_length() > 0:
+        # (lane w1089g) simple_ctr / combinations_ctr
+        gbdt_add_ctr_words(options, config.border, config.ctr_words)
     # The word lists move into the request by swap: moving the fields would leave
     # `words` and `options` partly destroyed.
     var fit_ints = List[Int]()

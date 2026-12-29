@@ -60,7 +60,15 @@ from core.host_predict_threads import (
     host_predict_chunk,
     host_predict_task_count_work,
 )
-from gbdt.ctrs.ctr import CTR_BORDERS, CTR_FEATURE_FREQ, TCtrConfig
+from gbdt.ctrs.ctr import (
+    CTR_BINARIZED_TARGET_MEAN_VALUE,
+    CTR_BUCKETS,
+    CTR_COUNTER,
+    TCtrConfig,
+    ctr_mean_scale,
+    ctr_reads_target,
+    is_served_ctr_type,
+)
 from gbdt.ctrs.ctr_binarization import uniform_borders_from_range
 from checks.numerics import ftz
 from gbdt.grid_creator.binarization import BORDER_TYPE_MEDIAN, select_borders
@@ -382,14 +390,39 @@ def tree_ctr_borders_into(
     prior_denom: Float32,
     param_id: Int,
     dst: TreeF32Ptr,
+    ctr_type: Int,
 ):
     """One Borders column, ordered: walking the permutation's learn order,
     `dst[row] = (hits + prior_num) / (before + prior_denom)` over the rows
     of `row`'s group already walked, a hit being a binarized target above
-    `param_id`. Serial by nature: a running count along the order."""
+    `param_id`. Serial by nature: a running count along the order.
+
+    (lane w1089g) The other two types that read the target are the same walk
+    with another summand, chosen once a column: a Buckets hit is a target
+    class equal to `param_id`; BinarizedTargetMeanValue sums the classes and
+    counts each row `param_id` times, its priors given times `param_id`
+    (`ctr.mojo` `ctr_mean_scale`)."""
     var before = List[Float32](length=max(group_count, 1), fill=Float32(0.0))
     var hits = List[Float32](length=max(group_count, 1), fill=Float32(0.0))
     var param = UInt32(param_id)
+    if ctr_type == CTR_BUCKETS:
+        for i in range(n_rows):
+            var row = Int(order[unsafe_offset=i])
+            var g = Int(ids[unsafe_offset=row])
+            dst[unsafe_offset=row] = (hits[g] + prior_num) / (before[g] + prior_denom)
+            before[g] += Float32(1.0)
+            if UInt32(binarized_target[unsafe_offset=row]) == param:
+                hits[g] += Float32(1.0)
+        return
+    if ctr_type == CTR_BINARIZED_TARGET_MEAN_VALUE:
+        var rows_of_one = Float32(param_id)
+        for i in range(n_rows):
+            var row = Int(order[unsafe_offset=i])
+            var g = Int(ids[unsafe_offset=row])
+            dst[unsafe_offset=row] = (hits[g] + prior_num) / (before[g] + prior_denom)
+            before[g] += rows_of_one
+            hits[g] += Float32(binarized_target[unsafe_offset=row])
+        return
     for i in range(n_rows):
         var row = Int(order[unsafe_offset=i])
         var g = Int(ids[unsafe_offset=row])
@@ -419,16 +452,35 @@ def tree_ctr_freq_into(
         )
 
 
+def tree_ctr_counter_into(
+    ids: TreeU32Ptr,
+    group_count: Int,
+    n_rows: Int,
+    prior_num: Float32,
+    prior_denom: Float32,
+    dst: TreeF32Ptr,
+):
+    """(lane w1089g) One Counter column: `(rows in the group + prior_num) /
+    (most rows of a group + prior_denom)`, each integer count converted to
+    Float32 once (the device's `counter_values_kernel` over its raw
+    counts)."""
+    var counts = List[Int](length=max(group_count, 1), fill=0)
+    for r in range(n_rows):
+        counts[Int(ids[unsafe_offset=r])] += 1
+    var most = 0
+    for g in range(len(counts)):
+        most = max(most, counts[g])
+    var denominator = Float32(most) + prior_denom
+    for r in range(n_rows):
+        dst[unsafe_offset=r] = (Float32(counts[Int(ids[unsafe_offset=r])]) + prior_num) / denominator
+
+
 def tree_ctr_check_configs(configs: List[TCtrConfig]) raises:
-    """The tree-CTR config types this implementation computes."""
+    """The tree-CTR config types this implementation computes: all a fit is
+    admitted with (`ctr.mojo` `is_served_ctr_type`)."""
     for c in range(len(configs)):
-        if configs[c].ctr_type != CTR_BORDERS and (
-            configs[c].ctr_type != CTR_FEATURE_FREQ
-        ):
-            raise Error(
-                "tree CTRs are computed for Borders and FeatureFreq configs"
-                " only"
-            )
+        if not is_served_ctr_type(configs[c].ctr_type):
+            raise Error("tree CTRs are not computed for this CTR type")
 
 
 def tree_ctr_level_host(
@@ -494,8 +546,8 @@ def tree_ctr_level_host_counted[
     for c in range(n_cfg):
         cfg_type.append(configs[c].ctr_type)
         cfg_param.append(configs[c].param_id)
-        cfg_num.append(configs[c].numerator_shift())
-        cfg_den.append(configs[c].denumerator_shift())
+        cfg_num.append(ctr_mean_scale(configs[c]) * configs[c].numerator_shift())
+        cfg_den.append(ctr_mean_scale(configs[c]) * configs[c].denumerator_shift())
     var tp = MutPointer[Int, MutUntrackedOrigin](
         unsafe_from_address=Int(cfg_type.unsafe_ptr())
     )
@@ -526,10 +578,15 @@ def tree_ctr_level_host_counted[
         var gp = TreeU32Ptr(unsafe_from_address=Int(groups.ids.unsafe_ptr()))
         for c in range(n_cfg):
             var dst = op.unsafe_offset((k * n_cfg + c) * n_rows)
-            if tp[unsafe_offset=c] == CTR_BORDERS:
+            if ctr_reads_target(tp[unsafe_offset=c]):
                 tree_ctr_borders_into(
                     gp, groups.count, order, binarized_target, n_rows,
                     np[unsafe_offset=c], dnp[unsafe_offset=c], pp[unsafe_offset=c], dst,
+                    tp[unsafe_offset=c],
+                )
+            elif tp[unsafe_offset=c] == CTR_COUNTER:
+                tree_ctr_counter_into(
+                    gp, groups.count, n_rows, np[unsafe_offset=c], dnp[unsafe_offset=c], dst
                 )
             else:
                 tree_ctr_freq_into(

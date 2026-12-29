@@ -441,6 +441,9 @@ struct GbdtFitParams(Copyable, Movable):
     #: default is CatBoost's 4 (Andrew, 2026-11-25), and 1 where this
     #: implementation grows no combinations (the fit door's `gbdt_config`).
     var max_ctr_complexity: Int
+    #: (lane w1089g) `simple_ctr` and `combinations_ctr` as words
+    #: (`gbdt/options/ctr_descriptions.mojo`), empty for the defaults
+    var ctr_words: String
 
 
 @fieldwise_init
@@ -632,10 +635,11 @@ def gbdt_fit(
     # that complexity. At 1 the list stays empty and `train` takes
     # `TCatFeatureParams.default()` itself, the same call as before.
     var cat_params = List[TCatFeatureParams]()
-    if params.max_ctr_complexity != 1:
-        var cp = TCatFeatureParams.default()
-        cp.max_tensor_complexity = params.max_ctr_complexity
-        cat_params.append(cp^)
+    # (lane w1089g) and `simple_ctr` / `combinations_ctr`, when given.
+    if params.max_ctr_complexity != 1 or params.ctr_words != "":
+        cat_params.append(
+            TCatFeatureParams.of_words(params.ctr_words, params.max_ctr_complexity)
+        )
 
     host_times.stop_host("gbdt_fit_host_copy_in", t_phase)
     t_phase = host_times.start()

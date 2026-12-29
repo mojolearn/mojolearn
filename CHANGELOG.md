@@ -164,6 +164,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   of its feature combination. Left unset nothing changes (CatBoost's own default is 0.5). Read by `'SymmetricTree'` fits
   of CatBoost's losses of one output with `boosting_type='Plain'`, with or without feature combinations (`max_ctr_complexity`),
   `rsm`, `feature_fraction` and `monotone_constraints`.
+- **`simple_ctr` and `combinations_ctr`** in `GradientBoosting`, CatBoost's descriptions of the statistics made of a
+  categorical feature and of a feature combination, a list of its texts such as
+  `'Borders:TargetBorderCount=2:Prior=0.5/1'`: the types `'Borders'`, `'Buckets'`, `'BinarizedTargetMeanValue'`,
+  `'Counter'` and `'FeatureFreq'`, their column and target border counts, the seven target border types and the priors.
+  Every description of a fit that reads the target gives the same target borders. Left unset the fit is what it was.
 - **`boosting_type='Ordered'` with `loss_function='MultiRMSE'`** in `GradientBoosting`: each tree's structure is searched
   over the folds of every target dimension together. With `boosting_type` left unset a MultiRMSE fit stays `'Plain'`.
 - **`boosting_type='Ordered'` with `loss_function='QueryRMSE'`, `'PairLogit'`, `'QuerySoftMax'` and `'YetiRank'`** in
