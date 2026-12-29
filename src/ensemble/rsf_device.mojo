@@ -41,7 +41,9 @@ from survx.rsf_words import (
     PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, PW_OUTPUTS, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
     RW_TREES, RW_SLOTS, RW_NODES, QW_N, QW_D, QW_TREES, QW_SLOTS, QW_NODES, QW_OUTPUTS, QW_HANDLE,
     OW_N, OW_D, OW_TREES, OW_SLOTS, OW_NODES, OW_SEED, OF_MAX_SAMPLES,
+    PW_MISSING, QW_MISSING, OW_MISSING, RSF_INFINITY_REFUSAL, RSF_ROWS_MISSING,
 )
+from ensemble.device_missing import ForestMissingScan
 
 comptime RSF_TPB = 64
 #: The most Float32 workspace words one predict launch holds (256 MiB).
@@ -73,15 +75,15 @@ def rsf_curves_kernel(shares: RF32, left: RI32, curves: RF32, slots_in: Int32, n
             curves[unsafe_offset=t * w + k] = Float32(0)
 
 
-def rsf_predict_kernel(x: RF32, offsets: RI32, colid: RI32, quesval: RF32, left: RI32, curves: RF32, chf: RF32,
+def rsf_predict_kernel[MISSING: Bool](x: RF32, offsets: RI32, colid: RI32, quesval: RF32, left: RI32, curves: RF32, chf: RF32,
                        surv: RF32, risk: RF32, ws: RF32, d_in: Int32, trees_in: Int32, slots_in: Int32,
                        first_in: Int32, count_in: Int32):
-    """Row first + t on thread t, its scratch slice t of `ws`."""
+    """Row first + t on thread t, its scratch slice t of `ws` (MISSING: `rsf_walk`'s)."""
     var t = _gid()
     if t >= Int(count_in):
         return
     var slots = Int(slots_in)
-    rsf_predict_row(Int(first_in) + t, x, Int(d_in), offsets, colid, quesval, left, curves, Int(trees_in), slots,
+    rsf_predict_row[MISSING](Int(first_in) + t, x, Int(d_in), offsets, colid, quesval, left, curves, Int(trees_in), slots,
                     chf, surv, risk, ws.unsafe_offset(t * (2 * slots)))
 
 
@@ -140,9 +142,10 @@ def rsf_rf_params(p: List[Int], f: List[Float64]) -> RF_params:
     )
 
 
-def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     """Operation 2 on the device. a: x, codes, offsets_out, colid_out, quesval_out, left_out, curves_out,
-    info_out."""
+    info_out, sides_out. Answers 1 when X held a NaN (a missing value: survx/rsf_body.mojo F8; the forest builder's
+    missing-aware form grows the trees), else 0."""
     var n = p[FW_N]
     var d = p[FW_D]
     var slots = p[FW_SLOTS]
@@ -150,17 +153,20 @@ def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var bound = p[FW_NODE_BOUND]
     var ctx = _rsf_ctx()
     var dx = upload_forest_x(ctx, f32_ptr(a[0]), n, d, True)
-    if device_has_nan_f32(ctx, dx, n * d):
-        # (lane w1101b) refused, not guessed: the words of ensemble/rsf_host.mojo (no source of the reference on disk)
-        raise Error("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains NaN (this fit takes no "
-            + "missing values: the rule of its reference for them was not available to read; impute the missing "
-            + "values before the fit)")
+    var missing = device_has_nan_f32(ctx, dx, n * d)
+    if missing:
+        # one more scan, of an X that holds a NaN alone: an infinity beside it is refused, in the host column's words
+        var scan = ForestMissingScan(ctx)
+        scan.enqueue(ctx, dx, n * d)
+        ctx.synchronize()
+        if scan.any_infinity():
+            raise Error(RSF_INFINITY_REFUSAL)
     var dy = _up_i32(ctx, a[1], n)
     var dsw = ctx.enqueue_create_buffer[DType.float32](1)
     var rf_params = rsf_rf_params(p, f)
-    var forest = fit_forest[RsfObjective](
+    var forest = fit_forest[RsfObjective, MISSING_SERVED=True](
         ctx, dx, dy, dsw, n, d, 2 * slots, rf_params, weights_on_device=False, host_x_addr=0, tree_start=0,
-        oob_score=False, feature_importances=False, notices_to_stderr=False,
+        oob_score=False, feature_importances=False, notices_to_stderr=False, missing=missing,
     )
     ctx.synchronize()
     # the forest's structure into the outputs (a driver loop over the model's trees and nodes: copies only)
@@ -168,6 +174,7 @@ def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var colid = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[3])
     var quesval = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])
     var left = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[5])
+    var sides = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[8])
     var w = 2 * slots
     var total = 0
     for t in range(n_trees):  # driver-loop: over the fitted trees
@@ -186,6 +193,18 @@ def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             colid[unsafe_offset=at + node] = nd.ColumnId()
             quesval[unsafe_offset=at + node] = nd.QueryValue()
             left[unsafe_offset=at + node] = Int32(Int(nd.LeftChildId()))
+        # the nodes' missing sides: the fit's own when X held a NaN, else the child with more training rows
+        if missing:
+            for node in range(k):  # driver-loop: over one tree's nodes (structure copies)
+                sides[unsafe_offset=at + node] = tree.missing_left[node]
+        else:
+            for node in range(k):  # driver-loop: over one tree's nodes
+                var side = UInt8(0)
+                var child = Int(tree.sparsetree[node].LeftChildId())
+                if (child >= 0
+                        and tree.sparsetree[child].InstanceCount() > tree.sparsetree[child + 1].InstanceCount()):
+                    side = UInt8(1)
+                sides[unsafe_offset=at + node] = side
         unsafe_memcpy(dest=shares.unsafe_ptr().unsafe_offset(at * w), src=tree.vector_leaf.unsafe_ptr(), count=k * w)
         at += k
     offsets[unsafe_offset=n_trees] = Int32(at)
@@ -207,13 +226,15 @@ def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = shares^
     _ = forest^
     _ = ctx^
+    return 1 if missing else 0
 
 
 def _rsf_predict_launch(ctx: DeviceContext, dx: RF32, doff: RI32, dcol: RI32, dq: RF32, dl: RI32, dc: RF32, n: Int,
                        d: Int, n_trees: Int, slots: Int, outputs: Int, chf_addr: Int, surv_addr: Int,
-                       risk_addr: Int) raises:
+                       risk_addr: Int, missing: Bool) raises:
     """F5 + F6 over a model already on the device (uploaded by this call, or resident): the launches, the one wait,
-    and the downloads of the outputs the caller reads (PW_OUTPUTS)."""
+    and the downloads of the outputs the caller reads (PW_OUTPUTS). `missing`: the model is the MISSING model and the
+    walk its missing form (one compare a launch)."""
     var T = slots - 1
     var dchf = ctx.enqueue_create_buffer[DType.float32](max(n * T, 1))
     var dsurv = ctx.enqueue_create_buffer[DType.float32](max(n * T, 1))
@@ -224,10 +245,16 @@ def _rsf_predict_launch(ctx: DeviceContext, dx: RF32, doff: RI32, dcol: RI32, dq
     var first = 0
     while first < n:  # driver-loop: over the launch ranges of one batch of rows (one launch unless it is huge)
         var count = min(span, n - first)
-        ctx.enqueue_function[rsf_predict_kernel](
-            dx, doff, dcol, dq, dl, dc, dchf.unsafe_ptr(), dsurv.unsafe_ptr(), drisk.unsafe_ptr(), ws.unsafe_ptr(),
-            Int32(d), Int32(n_trees), Int32(slots), Int32(first), Int32(count), grid_dim=(_grid(count), 1, 1),
-            block_dim=(RSF_TPB, 1, 1))
+        if missing:
+            ctx.enqueue_function[rsf_predict_kernel[True]](
+                dx, doff, dcol, dq, dl, dc, dchf.unsafe_ptr(), dsurv.unsafe_ptr(), drisk.unsafe_ptr(), ws.unsafe_ptr(),
+                Int32(d), Int32(n_trees), Int32(slots), Int32(first), Int32(count), grid_dim=(_grid(count), 1, 1),
+                block_dim=(RSF_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[rsf_predict_kernel[False]](
+                dx, doff, dcol, dq, dl, dc, dchf.unsafe_ptr(), dsurv.unsafe_ptr(), drisk.unsafe_ptr(), ws.unsafe_ptr(),
+                Int32(d), Int32(n_trees), Int32(slots), Int32(first), Int32(count), grid_dim=(_grid(count), 1, 1),
+                block_dim=(RSF_TPB, 1, 1))
         first += count
     ctx.synchronize()
     # only the outputs the caller reads leave the device (PW_OUTPUTS; lane care-review-trees: before, both (n, T)
@@ -244,10 +271,11 @@ def _rsf_predict_launch(ctx: DeviceContext, dx: RF32, doff: RI32, dcol: RI32, dq
     _ = ws^
 
 
-def rsf_predict_device(a: List[Int], p: List[Int]) raises:
+def rsf_predict_device(a: List[Int], p: List[Int]) raises -> Int:
     """Operation 3 on the device. a: x, offsets, colid, quesval, left, curves, chf_out, surv_out, risk_out. The
     model is uploaded by this call (a binding without the resident store, or the door's first call on a model:
-    operations 4 and 5 keep it on the device)."""
+    operations 4 and 5 keep it on the device). x is tested for a NaN where it lands, once a call, before the model goes
+    up: RSF_ROWS_MISSING when it holds one and the arrays are not the MISSING model's (survx/rsf_words.mojo)."""
     var n = p[PW_N]
     var d = p[PW_D]
     var n_trees = p[PW_TREES]
@@ -255,6 +283,8 @@ def rsf_predict_device(a: List[Int], p: List[Int]) raises:
     var nodes = p[PW_NODES]
     var ctx = _rsf_ctx()
     var dx = _up_f32(ctx, a[0], n * d)
+    if p[PW_MISSING] == 0 and device_has_nan_f32(ctx, dx, n * d):
+        return RSF_ROWS_MISSING
     var doff = _up_i32(ctx, a[1], n_trees + 1)
     var dcol = _up_i32(ctx, a[2], nodes)
     var dq = _up_f32(ctx, a[3], nodes)
@@ -264,13 +294,14 @@ def rsf_predict_device(a: List[Int], p: List[Int]) raises:
         ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), doff.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         dcol.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         dl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, d,
-        n_trees, slots, p[PW_OUTPUTS], a[6], a[7], a[8])
+        n_trees, slots, p[PW_OUTPUTS], a[6], a[7], a[8], p[PW_MISSING] != 0)
     _ = dx^
     _ = doff^
     _ = dcol^
     _ = dq^
     _ = dl^
     _ = dc^
+    return 0
 
 
 def rsf_oob_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
@@ -313,13 +344,23 @@ def rsf_oob_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=ceildiv(max(sampled, 1), 256), block_dim=256)
     var dacc = ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
     var dcnt = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    ctx.enqueue_function[rf_oob_rows_kernel[False]](  # (lane w1101b) the kernel's MISSING parameter: never here
-        dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dmask.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-        doff.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dcol.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-        dq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-        drisk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dacc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-        dcnt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(d), Int32(n_trees), Int32(1),
-        Int32(1), grid_dim=ceildiv(n, OOB_TPB), block_dim=OOB_TPB)
+    var px = dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pm = dmask.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var po = doff.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pc = dcol.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pq = dq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pl = dl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pr = drisk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pa = dacc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pn = dcnt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if p[OW_MISSING] != 0:
+        ctx.enqueue_function[rf_oob_rows_kernel[True]](
+            px, pm, po, pc, pq, pl, pr, pa, pn, Int32(n), Int32(d), Int32(n_trees), Int32(1), Int32(1),
+            grid_dim=ceildiv(n, OOB_TPB), block_dim=OOB_TPB)
+    else:
+        ctx.enqueue_function[rf_oob_rows_kernel[False]](
+            px, pm, po, pc, pq, pl, pr, pa, pn, Int32(n), Int32(d), Int32(n_trees), Int32(1), Int32(1),
+            grid_dim=ceildiv(n, OOB_TPB), block_dim=OOB_TPB)
     ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=a[6]), src_buf=dacc)
     ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=a[7]), src_buf=dcnt)
     ctx.synchronize()
@@ -449,15 +490,17 @@ def rsf_resident_device(a: List[Int], p: List[Int]) raises -> Int:
         shared_slot_unlock(lock)
 
 
-def rsf_predict_resident_device(a: List[Int], p: List[Int]) raises:
+def rsf_predict_resident_device(a: List[Int], p: List[Int]) raises -> Int:
     """Operation 5: operation 3 over the resident model `p[QW_HANDLE]`; only X goes up. a: x, chf_out, surv_out,
-    risk_out. The door holds the handle's capsule through the call, so the entry cannot be released under it."""
+    risk_out. x is tested for a NaN as operation 3 tests it (QW_MISSING: the entry holds the MISSING model). The door holds the handle's capsule through the call, so the entry cannot be released under it."""
     var n = p[QW_N]
     var d = p[QW_D]
     var n_trees = p[QW_TREES]
     var slots = p[QW_SLOTS]
     var ctx = _rsf_ctx()
     var dx = _up_f32(ctx, a[0], n * d)
+    if p[QW_MISSING] == 0 and device_has_nan_f32(ctx, dx, n * d):
+        return RSF_ROWS_MISSING
     var store = _RSF_RESIDENT.get_or_create_ptr()
     var lock = _rsf_store_lock()
     # the device addresses, read under the lock: an entry's buffers never move on the device (a growing list moves
@@ -483,8 +526,9 @@ def rsf_predict_resident_device(a: List[Int], p: List[Int]) raises:
     var dl = RI32(unsafe_from_address=w_left)
     var dc = RF32(unsafe_from_address=w_curves)
     _rsf_predict_launch(ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), doff, dcol, dq, dl, dc, n, d, n_trees,
-                        slots, p[QW_OUTPUTS], a[1], a[2], a[3])
+                        slots, p[QW_OUTPUTS], a[1], a[2], a[3], p[QW_MISSING] != 0)
     _ = dx^
+    return 0
 
 
 def rsf_resident_release(handle: Int) raises:

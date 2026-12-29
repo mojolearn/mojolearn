@@ -285,7 +285,6 @@ from ensemble.forest_missing import (
 )
 from ensemble.missing_side import FOREST_MISSING_ET, FOREST_MISSING_RF, FOREST_MISSING_TAKEN, MISSING_ALL_LEFT
 from core.member_abi import MEMBER_X_UNTESTED
-from core.member_admit_words import member_value_error_finite
 from core.member_device_io import member_handoff_home
 from ensemble.forest_member_flags import FM_RF_SLOT_WARM
 from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the importance accumulator's block
@@ -2408,21 +2407,13 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # XF_W_MONOTONIC (lane w652): the constraint words' address, 0 for an unconstrained fit (one compare)
     request.monotonic = Int(mono_words.unsafe_ptr()) if len(mono_words) > 0 else 0
     request.x_missing = x_nan  # XF_SHAPE_X_MISSING (lane w1101b): the member's own scan of X found a NaN
-    var handle = 0
-    try:
-        if on_device:
-            request.session = fold.store_id
-            handle = xf_fit_rows(key, slot[].classifier, request)
-        else:
-            var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
-            handle = forest_fit_core(key, slot[].classifier, not column_major, request, device_scan)
-    except error:
-        # (lane w1101) an image's refusal of a NaN by a fit that takes none (ensemble/nan_refusal.mojo): the public
-        # non-finite words first, then the image's sentence, which names the fits that do. Refusal path only
-        var said = String(error)
-        if "this fit takes no missing values" in said:
-            raise Error(member_value_error_finite(_public_name(slot, estimator), "X") + " " + said)
-        raise error^
+    var handle: Int
+    if on_device:
+        request.session = fold.store_id
+        handle = xf_fit_rows(key, slot[].classifier, request)
+    else:
+        var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
+        handle = forest_fit_core(key, slot[].classifier, not column_major, request, device_scan)
     _ = len(codes)
     _ = len(mono_words)  # (lane w652) the image read the constraint words through their address
     _ = len(cw_rows)  # the class-weighted fit read its row weights through these addresses

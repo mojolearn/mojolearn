@@ -92,6 +92,10 @@ struct ForestMissingScan(Movable):
         if self.hflag.unsafe_ptr().unsafe_load(1) != 0:
             raise Error(missing_infinity_refusal())
 
+    def any_infinity(self) -> Bool:
+        """Call after a synchronize that follows `enqueue`: for a caller that refuses in its own words."""
+        return self.hflag.unsafe_ptr().unsafe_load(1) != 0
+
     def any_nan(self) -> Bool:
         """Call after a synchronize that follows `enqueue`."""
         return self.hflag.unsafe_ptr().unsafe_load(0) != 0

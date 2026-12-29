@@ -1,16 +1,12 @@
 diff --git a/ensemble/rsf_body.mojo b/ensemble/rsf_body.mojo
-index 12a4667521..40002ec7e8 100644
 --- a/ensemble/rsf_body.mojo
 +++ b/ensemble/rsf_body.mojo
-@@ -34,6 +34,7 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/survx-rsf.md):
-      hazard over the event times (slots 1 .. T, ascending), sksurv's `predict`.
- Every product is `_nd_mul` (never fused), every sum `_nd_add` in the stated order.
+@@ -40,3 +40,4 @@
  """
 +from std.sys.compile import is_defined
  from checks.numerics import ftz, identical_sqrt, _nd_add, _nd_sub, _nd_mul, _nd_div
- 
- comptime RF32 = MutPointer[Float32, MutAnyOrigin]
-@@ -161,6 +162,9 @@ def rsf_predict_row(r: Int, x: RF32, d: Int, offsets: RI32, colid: RI32, quesval
+ from ensemble.missing_side import MISSING_SIDE_LEFT, missing_is, missing_side
+@@ -186,6 +187,9 @@
          for k in range(w):  # small-loop(over one leaf's curve words)
              acc[unsafe_offset=k] = _nd_add(acc[unsafe_offset=k], cv[unsafe_offset=k])
      var inv = _nd_div(Float32(1), Float32(n_trees))

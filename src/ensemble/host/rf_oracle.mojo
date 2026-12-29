@@ -129,7 +129,6 @@ from core.abs_sum_blocked_host import host_abs_sum_blocked
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from ensemble.host_layout import has_nan_f32_threaded
-from ensemble.nan_refusal import RF_NAN_REFUSAL
 from core.lemire_draw import custom_next_uniform_int_u32
 from core.philox_state import PhiloxState, custom_next_uniform_double  # the bootstrap's generator, the device's
 from ensemble.gain_words import (  # the split gains, the device objectives' bodies
@@ -1935,11 +1934,9 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     but partitions right, and at unlimited depth the fit never returned) SELECTS: an X with a NaN is fitted by the
     missing-aware body (the device's `Builder[..., MISSING=True]` restated: the table with the missing bin, the
     two-sided search, the missing-aware partition, one stored bit a node), an X without one runs every statement it
-    ran. The survival statistic has no missing-aware form and refuses a NaN in the words it had. The parameters are
-    the body's."""
+    ran. Every criterion is served, the survival forest's log-rank statistic too (it reads the cumulative cells it is
+    given). The parameters are the body's."""
     if has_nan_f32_threaded(x.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), len(x)):
-        if params.criterion == RF_LOGRANK:
-            raise Error(RF_NAN_REFUSAL)
         return _rf_host_fit_body[MULTI, MREG, MONO, True](
             x^, labels_i, labels_f, n_rows, n_cols, n_unique_labels, classification, params, label_scale,
             tree_start, weights, min_weight_leaf, notices_to_stderr, mo_outputs, mo_stride, mo_codes, mo_rows,

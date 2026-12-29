@@ -1,19 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The RandomForest builders' NaN refusal, one string for the GPU bindings
+"""The forests' non-finite refusal, one string for the GPU bindings
 (`ensemble/device_layout.mojo`'s device scan) and the CPU-only install
 (`ensemble/host/rf_oracle.mojo`'s host scan). No code: importing it pulls
-neither host threads nor device code into the importer."""
-
-comptime RF_NAN_REFUSAL = (
-    "X contains NaN, and this fit takes no missing values. The random forests, the extra-trees estimators and the"
-    " decision trees take NaN as a missing value; otherwise impute the missing values before the fit"
-)
-"""The NaN refusal of the tree fits that have no missing-value form (lane w1101: the binned builder takes a NaN,
-ensemble/missing_side.mojo; lane w1101b: the random-threshold builder too, extratrees/impl/decisiontree/
-batched_levelalgo/missing_draw.mojo; the absolute-error grower on both layouts, forest_absolute_body.mojo), host and
-GPU bindings alike. The forest member matches "this fit takes no missing values"."""
+neither host threads nor device code into the importer. (The refusal of a NaN alone, RF_NAN_REFUSAL, is gone: every
+tree builder takes a NaN as a missing value, ensemble/missing_side.mojo.)"""
 
 comptime RF_NONFINITE_REFUSAL = (
     "X contains NaN or infinity; the forest has no missing-value arm"

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The random survival forest's typed table "mojolearn.survx_rsf.v1" (lane nf-portfolio-rsf, 2026-12-01): its
+"""The random survival forest's typed table "mojolearn.survx_rsf.v2" (v2: the missing values below; lane nf-portfolio-rsf, 2026-12-01): its
 operations, word layouts and count checks, shared word for word by the device table (survx/rsf_native.mojo) and the
 host one (survx/rsf_host_native.mojo). No GPU import, no Python.
 
@@ -11,8 +11,9 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
         (the distinct event times and the class codes; host arithmetic on both columns: label encoding, like a
          classifier's classes_; survx/rsf_grid.mojo)
     2   fit         x, codes, offsets_out, colid_out, quesval_out, left_out,     FW_LEN   (floats FF_LEN)
-                    curves_out, info_out
-    3   predict     x, offsets, colid, quesval, left, curves, chf_out, surv_out, PW_LEN
+                    curves_out, info_out, sides_out                                       -> 1 when X held a NaN, else 0
+        (sides_out: one byte a node, 1 when a missing value goes to the node's left child: MISSING VALUES below)
+    3   predict    x, offsets, colid, quesval, left, curves, chf_out, surv_out, PW_LEN
                     risk_out
         (PW_OUTPUTS: the outputs the caller reads, RSF_OUT_* bits; the device column downloads only those)
     4   resident    offsets, colid, quesval, left, curves                       RW_LEN   -> the handle (result word)
@@ -27,6 +28,11 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
          each leaf's risk (survx/rsf_body.mojo F7), then the random forest's out-of-bag walk with one word a node:
          pred_out the binary64 mean of the out-of-bag trees' risks per row (0 where no tree left the row out),
          counts_out the number of those trees (int32). Nothing of it is kept or run at a fit without oob_score.)
+
+MISSING VALUES (a NaN in x; survx/rsf_body.mojo F8). PW_MISSING / QW_MISSING / OW_MISSING say that `colid` (of the
+arrays, or of the resident entry) holds the MISSING model's words, 4 * column + side (ensemble/missing_side.mojo), so
+the walk's missing form runs. A predict or predict_r without it tests x for a NaN once, where it runs, and when it
+finds one answers 1 and writes nothing: the caller hands the MISSING model and asks again. 0: the outputs are written.
 
 x is row-major float32 (n x d). The fit's node arrays are written up to the forest's node count (info_out[0]); the
 door allocates them at the bound `rsf_node_bound` and keeps the written prefix. A node's curves are 2 * slots words
@@ -43,8 +49,11 @@ comptime RSF_OP_PREDICT_RESIDENT = 5
 comptime RSF_OP_OOB = 6
 comptime RSF_OPERATIONS = 7
 
-comptime RSF_NATIVE_ABI_NAME = "mojolearn.survx_rsf.v1"
+comptime RSF_NATIVE_ABI_NAME = "mojolearn.survx_rsf.v2"
 comptime RSF_NATIVE_MAX_FLOATS = 4
+#: a fit's X that holds an infinity beside a NaN, on both columns (its quantiles are read from the numbers alone)
+comptime RSF_INFINITY_REFUSAL = ("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains infinity beside NaN"
+                                 " (a NaN is a missing value, an infinity is not)")
 
 # ------------------------------------------------------------------------------------------------ grid
 comptime GW_N = 0
@@ -90,7 +99,11 @@ comptime PW_NODES = 4
 #: word it returns is the word it returned before. Before, every predict call downloaded the two (n, T) curve arrays
 #: even for `predict` (risk only, n words): 2 n T words device-to-host per call that nothing read.
 comptime PW_OUTPUTS = 5
-comptime PW_LEN = 6
+#: 1: the model handed is the MISSING model (module note, MISSING VALUES)
+comptime PW_MISSING = 6
+comptime PW_LEN = 7
+#: what predict and predict_r answer when x holds a NaN and the MISSING model was not handed
+comptime RSF_ROWS_MISSING = 1
 comptime RW_TREES = 0
 comptime RW_SLOTS = 1
 comptime RW_NODES = 2
@@ -103,7 +116,8 @@ comptime QW_SLOTS = 3
 comptime QW_NODES = 4
 comptime QW_OUTPUTS = 5
 comptime QW_HANDLE = 6
-comptime QW_LEN = 7
+comptime QW_MISSING = 7
+comptime QW_LEN = 8
 
 # ------------------------------------------------------------------------------------------------ oob (task T17)
 comptime OW_N = 0
@@ -113,7 +127,8 @@ comptime OW_SLOTS = 3
 comptime OW_NODES = 4
 #: the fit's seed word (FW_SEED's value): the trees' draws are regenerated from it
 comptime OW_SEED = 5
-comptime OW_LEN = 6
+comptime OW_MISSING = 6
+comptime OW_LEN = 7
 #: the fit's max_samples fraction (FF_MAX_SAMPLES's value): the draw's row count is the fit's own rounding of it
 comptime OF_MAX_SAMPLES = 0
 comptime OF_LEN = 1
@@ -156,7 +171,7 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
         na = 5
         np = GW_LEN
     elif op == RSF_OP_FIT:
-        na = 8
+        na = 9
         np = FW_LEN
         nf = FF_LEN
     elif op == RSF_OP_PREDICT:

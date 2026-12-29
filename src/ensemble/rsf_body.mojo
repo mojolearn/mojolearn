@@ -33,13 +33,21 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/survx-rsf.md):
      event times (slots 1 .. T, ascending, from +0.0); a row's out-of-bag prediction is the binary64 mean of these over
      the trees that left the row out, in tree order (the random forest's out-of-bag walk, ensemble/oob_device.mojo
      `rf_oob_rows_kernel` and ensemble/host/oob.mojo `rf_host_oob_rows`, with one output word per node).
-  F5 the walk: x flushed (ftz), `x <= threshold` goes left (equality left, NaN right), the forest's predict rule.
+  F5 the walk: x flushed (ftz), `x <= threshold` goes left (equality left), the forest's predict rule.
+  F8 a NaN in X is a missing value, by the rule scikit-survival states for its trees (SurvivalTree.fit: "In addition
+     to evaluating each potential threshold on the non-missing data, the splitter will evaluate the split with all the
+     missing values going to the left node or the right node"; its 0.23 notes: "Add missing values support to
+     sksurv.ensemble.RandomSurvivalForest"), which is scikit-learn's and this forest builder's: the statistic of F1 to
+     F3 scores each threshold with the node's missing rows on the right, then on the left, and a node stores the side
+     of the better one, or of its child with more training rows when it held no missing row in the split's column
+     (ensemble/missing_side.mojo). The walk of rows that hold a NaN reads the side (`rsf_walk[True]`).
   F6 the ensemble: each slot's average is the sum over the trees in tree order (ascending, from +0.0) times
      1 / n_trees (one division, then one product per slot); the risk score is the sum of the averaged cumulative
      hazard over the event times (slots 1 .. T, ascending), sksurv's `predict`.
 Every product is `_nd_mul` (never fused), every sum `_nd_add` in the stated order.
 """
 from checks.numerics import ftz, identical_sqrt, _nd_add, _nd_sub, _nd_mul, _nd_div
+from ensemble.missing_side import MISSING_SIDE_LEFT, missing_is, missing_side
 
 comptime RF32 = MutPointer[Float32, MutAnyOrigin]
 comptime RI32 = MutPointer[Int32, MutAnyOrigin]
@@ -147,11 +155,19 @@ def rsf_leaf_risk(cv: RF32, slots: Int) -> Float32:
 
 
 @always_inline
-def rsf_walk(colid: RI32, quesval: RF32, left: RI32, base: Int, xr: RF32) -> Int:
-    """F5: the leaf (an index within the tree) row `xr` reaches in the tree whose nodes start at `base`."""
+def rsf_walk[MISSING: Bool = False](colid: RI32, quesval: RF32, left: RI32, base: Int, xr: RF32) -> Int:
+    """F5: the leaf (an index within the tree) row `xr` reaches in the tree whose nodes start at `base`. MISSING
+    (compile time, for rows that hold a NaN): `colid` holds the MISSING model's column words, 4 * column + side
+    (ensemble/missing_side.mojo), and a NaN goes to its node's side."""
     var node = 0
     while Int(left[unsafe_offset=base + node]) != -1:  # small-loop(over one tree's depth)
         var c = Int(colid[unsafe_offset=base + node])
+        comptime if MISSING:
+            c = c >> 2  # the column of the node's word
+            if missing_is(xr[unsafe_offset=c]):
+                var goes_left = missing_side(colid[unsafe_offset=base + node]) == Int32(MISSING_SIDE_LEFT)
+                node = Int(left[unsafe_offset=base + node]) + (0 if goes_left else 1)
+                continue
         if ftz(xr[unsafe_offset=c]) <= quesval[unsafe_offset=base + node]:
             node = Int(left[unsafe_offset=base + node])
         else:
@@ -160,19 +176,19 @@ def rsf_walk(colid: RI32, quesval: RF32, left: RI32, base: Int, xr: RF32) -> Int
 
 
 @always_inline
-def rsf_predict_row(r: Int, x: RF32, d: Int, offsets: RI32, colid: RI32, quesval: RF32, left: RI32, curves: RF32,
-                    n_trees: Int, slots: Int, chf: RF32, surv: RF32, risk: RF32, acc: RF32):
+def rsf_predict_row[MISSING: Bool = False](r: Int, x: RF32, d: Int, offsets: RI32, colid: RI32, quesval: RF32, left: RI32,
+                    curves: RF32, n_trees: Int, slots: Int, chf: RF32, surv: RF32, risk: RF32, acc: RF32):
     """F6 for row r: the averaged cumulative hazard and survival at slots 1 .. T into chf[r] and surv[r] (T = slots
     - 1 words each) and the risk score into risk[r]. `offsets[t]` is the first node of tree t (offsets[n_trees] the
     node count); `curves` holds 2 * slots words per node (a leaf's F4 curves); `acc` is 2 * slots words of
-    scratch."""
+    scratch. MISSING: `rsf_walk`'s."""
     var xr = x.unsafe_offset(r * d)
     var w = 2 * slots
     for k in range(w):  # small-loop(over one row's curve words)
         acc[unsafe_offset=k] = Float32(0)
     for t in range(n_trees):  # small-loop(over the trees, in tree order: F6)
         var base = Int(offsets[unsafe_offset=t])
-        var leaf = rsf_walk(colid, quesval, left, base, xr)
+        var leaf = rsf_walk[MISSING](colid, quesval, left, base, xr)
         var cv = curves.unsafe_offset((base + leaf) * w)
         for k in range(w):  # small-loop(over one leaf's curve words)
             acc[unsafe_offset=k] = _nd_add(acc[unsafe_offset=k], cv[unsafe_offset=k])
