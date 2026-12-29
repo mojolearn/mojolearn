@@ -242,11 +242,6 @@ def emit_card() raises:
 
 def _banner(what: String):
     print("== svm/svc_main.mojo [" + _mode_name() + "] " + what + " ==")
-    print(
-        "C-SVC certified Apple M4, NVIDIA H100 and AMD MI325X at a0a0eee"
-        " (E3 round 13, 2026-08-28); SVR gated 2026-08-31 (fea6becc, 44 of 44)"
-        " and not yet in a cross-vendor round."
-    )
 
 
 def _verdict(ran: Int, failed: Int) raises:

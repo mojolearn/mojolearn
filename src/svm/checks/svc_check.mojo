@@ -498,7 +498,7 @@ def _run_device(
 ) raises -> DeviceRun:
     var trace = SmoTrace()
     var model = svc_fit(
-        ctx, fx.x, fx.labels, fx.n, fx.k, fx.param, fx.kp, card, trace, False,
+        ctx, fx.x, fx.labels, fx.n, fx.k, fx.param, fx.kp, card, trace,
         kernel_tile_byte_limit, block_solve_threads, True, scratch_pad, scratch_poison,
     )
     var q = _queries(fx)
@@ -712,14 +712,14 @@ def check_device_is_launch_invariant(ctx: DeviceContext) raises:
 
 
 def _try_refusal(
-    ctx: DeviceContext, fx: Fixture, p: SvmParameter, kp: KernelParams, sw: Bool, expect: String
+    ctx: DeviceContext, fx: Fixture, p: SvmParameter, kp: KernelParams, expect: String
 ) raises -> Int:
     var card = IdentityTrace.disabled()
     var trace = SmoTrace()
     var raised = False
     var msg = String("")
     try:
-        _ = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, p, kp, card, trace, sw)
+        _ = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, p, kp, card, trace)
     except e:
         raised = True
         msg = String(e)
@@ -738,7 +738,7 @@ def check_refusals(ctx: DeviceContext) raises:
     var hits = 0
     var p1 = SvmParameter.default()
     p1.cache_size = 200.0
-    hits += _try_refusal(ctx, fx, p1, KernelParams.linear(), False, "cache_size")
+    hits += _try_refusal(ctx, fx, p1, KernelParams.linear(), "cache_size")
     # THE svmType REFUSAL MOVED, AND THIS BLOCK IS WHAT NOTICED.
     #
     # It used to read `p2.svmType = 2` (EPSILON_SVR) and expect the word
@@ -753,7 +753,7 @@ def check_refusals(ctx: DeviceContext) raises:
     # scope check, before any solve.
     var p2 = SvmParameter.default()
     p2.svmType = 3
-    hits += _try_refusal(ctx, fx, p2, KernelParams.linear(), False, "nu must be in (0, 1]")
+    hits += _try_refusal(ctx, fx, p2, KernelParams.linear(), "nu must be in (0, 1]")
     # THE `UNGATED` CLAUSE IS GONE, 2026-08-31, AND ITS ABSENCE IS THE POINT.
     #
     # It read `p2b.svmType = 2` and asserted that `SmoSolver.solve` refuses
@@ -775,7 +775,7 @@ def check_refusals(ctx: DeviceContext) raises:
     # `epsilon` on a CLASSIFIER, where the reference ignores it.
     var p3 = SvmParameter.default()
     p3.epsilon = 0.1
-    hits += _try_refusal(ctx, fx, p3, KernelParams.linear(), False, "epsilon")
+    hits += _try_refusal(ctx, fx, p3, KernelParams.linear(), "epsilon")
     # and a NEGATIVE epsilon on a regressor, which is DEVIATION 636's family
     # and must be caught BEFORE the UNGATED refusal above, or the scope
     # check is not the thing rejecting it.
@@ -783,25 +783,24 @@ def check_refusals(ctx: DeviceContext) raises:
     p3b.svmType = 2
     p3b.epsilon = -1.0
     hits += _try_refusal(
-        ctx, fx, p3b, KernelParams.linear(), False, "epsilon must be non-negative"
+        ctx, fx, p3b, KernelParams.linear(), "epsilon must be non-negative"
     )
     # POLYNOMIAL is implemented (d5decf418); its refusal now is the degree
     # outside [0, SVM_MAX_POLY_DEGREE].
-    hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams(1, 33, 1.0, 0.0), False, "degree must be an integer")
+    hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams(1, 33, 1.0, 0.0), "degree must be an integer")
     # TANH is implemented (kernel='sigmoid'); its refusal now is a non-finite coef0.
-    hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams(3, 3, 1.0, Float64(inf[DType.float64]())), False, "coef0 must be finite for the TANH")
+    hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams(3, 3, 1.0, Float64(inf[DType.float64]())), "coef0 must be finite for the TANH")
     # PRECOMPUTED is implemented (a033769505, which deleted the rung-1
     # "kernel=PRECOMPUTED is not implemented" refusal this clause still
     # expected); its refusal now is a non-square X, which the kernel cache
     # would read as the n x n Gram matrix. F1.blobs is n x k with k != n.
-    hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams(4, 3, 1.0, 0.0), False, "kernel='precomputed' needs the square")
-    hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams.linear(), True, "sample_weight")
+    hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams(4, 3, 1.0, 0.0), "kernel='precomputed' needs the square")
     # multiclass
     var lab3 = fx.labels.copy()
     lab3[0] = Float32(99.0)
     var raised = False
     try:
-        _ = svc_fit(ctx, fx.x, lab3, fx.n, fx.k, SvmParameter.default(), KernelParams.linear(), card, trace, False)
+        _ = svc_fit(ctx, fx.x, lab3, fx.n, fx.k, SvmParameter.default(), KernelParams.linear(), card, trace)
     except e:
         raised = True
         if String(e).find("binary") < 0:
@@ -811,7 +810,7 @@ def check_refusals(ctx: DeviceContext) raises:
     print(
         "  refusals by name: " + String(hits + 1)
         + " (cache_size, NU_SVR without nu, epsilon on C_SVC, negative epsilon"
-        " on SVR, POLYNOMIAL degree 33, TANH, PRECOMPUTED, sample_weight, multiclass)"
+        " on SVR, POLYNOMIAL degree 33, TANH, PRECOMPUTED, multiclass)"
     )
 
 
@@ -1042,7 +1041,7 @@ def check_nan_never_recorded(ctx: DeviceContext) raises:
     var raised = False
     var msg = String("")
     try:
-        _ = svc_fit(ctx, x_nan, fx.labels, fx.n, fx.k, fx.param, fx.kp, card, trace, False)
+        _ = svc_fit(ctx, x_nan, fx.labels, fx.n, fx.k, fx.param, fx.kp, card, trace)
     except e:
         raised = True
         msg = String(e)
@@ -1054,7 +1053,7 @@ def check_nan_never_recorded(ctx: DeviceContext) raises:
     raised = False
     msg = ""
     try:
-        _ = svc_fit(ctx, x_inf, fx.labels, fx.n, fx.k, fx.param, fx.kp, card, trace, False)
+        _ = svc_fit(ctx, x_inf, fx.labels, fx.n, fx.k, fx.param, fx.kp, card, trace)
     except e:
         raised = True
         msg = String(e)
@@ -1066,7 +1065,7 @@ def check_nan_never_recorded(ctx: DeviceContext) raises:
     raised = False
     msg = ""
     try:
-        _ = svc_fit(ctx, fx.x, lab, fx.n, fx.k, fx.param, fx.kp, card, trace, False)
+        _ = svc_fit(ctx, fx.x, lab, fx.n, fx.k, fx.param, fx.kp, card, trace)
     except e:
         raised = True
         msg = String(e)
@@ -1078,7 +1077,7 @@ def check_nan_never_recorded(ctx: DeviceContext) raises:
     raised = False
     msg = ""
     try:
-        _ = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, p_c, fx.kp, card, trace, False)
+        _ = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, p_c, fx.kp, card, trace)
     except e:
         raised = True
         msg = String(e)
@@ -1090,7 +1089,7 @@ def check_nan_never_recorded(ctx: DeviceContext) raises:
     raised = False
     msg = ""
     try:
-        _ = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, p_t, fx.kp, card, trace, False)
+        _ = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, p_t, fx.kp, card, trace)
     except e:
         raised = True
         msg = String(e)
@@ -1100,7 +1099,7 @@ def check_nan_never_recorded(ctx: DeviceContext) raises:
     raised = False
     msg = ""
     try:
-        _ = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, fx.param, KernelParams.rbf(inf[DType.float64]()), card, trace, False)
+        _ = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, fx.param, KernelParams.rbf(inf[DType.float64]()), card, trace)
     except e:
         raised = True
         msg = String(e)
@@ -1109,14 +1108,14 @@ def check_nan_never_recorded(ctx: DeviceContext) raises:
     raised = False
     msg = ""
     try:
-        _ = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, fx.param, KernelParams.rbf(-0.5), card, trace, False)
+        _ = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, fx.param, KernelParams.rbf(-0.5), card, trace)
     except e:
         raised = True
         msg = String(e)
     _expect_raise_naming("gamma negative", "gamma must be finite and >= 0", msg, raised)
     n_ok += 1
     # (1g) predict X
-    var model = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, fx.param, fx.kp, card, trace, False)
+    var model = svc_fit(ctx, fx.x, fx.labels, fx.n, fx.k, fx.param, fx.kp, card, trace)
     var q = fx.x.copy()
     q[0] = bitcast[DType.float32](UInt32(0x7FC00000))
     raised = False
@@ -1143,7 +1142,7 @@ def check_nan_never_recorded(ctx: DeviceContext) raises:
     raised = False
     msg = ""
     try:
-        _ = svc_fit(ctx, xo, labo, n, k, po, KernelParams.linear(), card, trace, False)
+        _ = svc_fit(ctx, xo, labo, n, k, po, KernelParams.linear(), card, trace)
     except e:
         raised = True
         msg = String(e)
@@ -2061,7 +2060,7 @@ def _run_svr_device(
     var status = List[Int32]()
     var model = svr_fit_borrowed(
         ctx, Int(rfx.x.unsafe_ptr()), QueryFold.none(), rfx.yr, rfx.n, rfx.k, rfx.param, kp, card, trace,
-        status, False, False, kernel_tile_byte_limit, block_solve_threads, True,
+        status, False, kernel_tile_byte_limit, block_solve_threads, True,
         scratch_pad, scratch_poison,
     )
     if status[0] != 0 or status[1] != 0:
