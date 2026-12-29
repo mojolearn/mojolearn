@@ -1,11 +1,11 @@
 diff --git a/svm/impl/smosolver.mojo b/svm/impl/smosolver.mojo
 --- a/svm/impl/smosolver.mojo
 +++ b/svm/impl/smosolver.mojo
-@@ -753,7 +753,7 @@
+@@ -792,7 +792,7 @@
                  self.alpha.unsafe_ptr(), Float32(0.0), Int32(nt),
                  grid_dim=_grid(nt), block_dim=SEL_TPB,
              )
--        if len(self.c_rows) == 0 and self.c_word == 0:
+-        if len(self.c_rows) == 0:
 +        if len(self.c_rows) >= 0:  # SABOTAGE: the device fills C_vec with C, the sample weights dropped
              ctx.enqueue_function[fill_f32_kernel](
                  self.C_vec.unsafe_ptr(), self.C, Int32(nt),

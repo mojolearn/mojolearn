@@ -7,7 +7,7 @@ entries over the existing owners (`svc_fit_host_borrowed`,
 (bindings/_mojolearn_svm.mojo), with the Python argument unpacking removed:
 same checks, same owner calls, same info and status words."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.hostptr import f32_ptr, f64_ptr, i32_ptr
+from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
 from model_selection.device_query_x import QueryFold
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -15,16 +15,17 @@ from core.native_descriptor_call import native_descriptor_report
 from svm.svc_native_api import (
     SVC_DEVICE_ABI, SVC_DEVICE_FIT, SVC_DEVICE_RESIDENT, SVC_DEVICE_FIT_ADDRESSES, SVC_DEVICE_FIT_INTS,
     SVC_DEVICE_FIT_FLOATS, SVC_DEVICE_RESIDENT_ADDRESSES, SVC_DEVICE_RESIDENT_INTS, SVC_DEVICE_RESIDENT_FLOATS,
+    SVC_DEVICE_COUNT,
 )
 from svm.estimator import svc_fit_host_borrowed
 from svm.svm_resident_state import svc_predict_resident_host
-from svm.svm_binding_run import svm_c_rows_run, svm_host_rows_run, svm_slot_word, svc_fit_store_run
+from svm.svm_binding_run import svm_c_rows_run, svc_fit_store_run
+from svm.svm_there_device import svm_there_run  # lane w1090f: a fit whose y and bounds lie in slots
 
 
 def _svc_device_fit(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntrackedOrigin],
                     f: Pointer[Float64, ImmUntrackedOrigin]) raises -> Int:
-    # a: x, labels, dual, support, vectors, info (8 float64), bounds (0: unweighted); the labels
-    #    and the bounds may each be a slot's word (negative; lane w1090f), read there
+    # a: x, labels, dual, support, vectors, info (8 float64), bounds (0: unweighted)
     # p: n_rows, n_features, kernel, max_iter, nochange_steps, degree, fold base id, fold base rows,
     #    fold index id, scale_gamma;  f: gamma, C, tol, coef0, nu (0: C-SVC)
     var fold = QueryFold(p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8])
@@ -39,13 +40,12 @@ def _svc_device_fit(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntr
     var n_cols = p[unsafe_offset=1]
     if n_rows <= 0 or n_cols <= 0:
         raise Error("svc_fit: n_rows and n_features must both be positive")
-    var y = svm_host_rows_run(Int(yp), n_rows)
+    var y = read_f32(Int(yp), max(0, n_rows))
     var c_rows = svm_c_rows_run(a[unsafe_offset=6], n_rows)
     # DEVIATION 2665: X is not copied into a host List; the fit stages the
     # caller's buffer (or gathers the fold) on the device once.
     var res = svc_fit_host_borrowed(x_word, fold, y, n_rows, n_cols, p[unsafe_offset=2], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], p[unsafe_offset=3],
-                                    p[unsafe_offset=4], p[unsafe_offset=5], f[unsafe_offset=3], c_rows, scale_gamma, f[unsafe_offset=4],
-                                    svm_slot_word(a[unsafe_offset=1]), svm_slot_word(a[unsafe_offset=6]))
+                                    p[unsafe_offset=4], p[unsafe_offset=5], f[unsafe_offset=3], c_rows, scale_gamma, f[unsafe_offset=4])
     return svc_fit_store_run(res, dp, sip, smp, ip, n_cols, True)
 
 
@@ -90,6 +90,11 @@ def _svc_device_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         if not result or (operation != SVC_DEVICE_FIT and operation != SVC_DEVICE_RESIDENT):
+            if result and operation > SVC_DEVICE_RESIDENT and operation < SVC_DEVICE_COUNT:
+                # a fit whose y and bounds lie in slots (lane w1090f; svm/svm_there_api.mojo SVM_THERE_*)
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = svm_there_run(operation, aa, na, pp,
+                                                                                                  np, ff, nf)
+                return 0
             raise Error("SVC device ABI: invalid operation/result")
         var addresses = SVC_DEVICE_FIT_ADDRESSES if operation == SVC_DEVICE_FIT else SVC_DEVICE_RESIDENT_ADDRESSES
         var integers = SVC_DEVICE_FIT_INTS if operation == SVC_DEVICE_FIT else SVC_DEVICE_RESIDENT_INTS

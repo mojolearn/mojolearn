@@ -234,7 +234,7 @@ def svc_fit_host(
     return out^
 
 
-def svc_fit_host_borrowed(
+def svc_fit_host_borrowed[SLOTS: Bool = False](
     x_addr: Int,
     fold: QueryFold,
     labels: List[Float32],
@@ -265,17 +265,19 @@ def svc_fit_host_borrowed(
     is the value solved with). The caller keeps the buffer alive and
     unmodified for the call. Same parameters, card and bytes as
     `svc_fit_host`. `nu` above 0 solves NU_SVC (lane w732: `C` is then 1 and
-    `c_rows` the sample weights); 0 is C_SVC. `labels_word` / `c_word`: the
-    labels or the bounds in a device slot (`svc_fit_borrowed`)."""
+    `c_rows` the sample weights); 0 is C_SVC. `SLOTS` (lane w1090f): the
+    labels and the bounds are in device slots, `labels_word` and `c_word`
+    (`svc_fit_borrowed`); without it the two words are not read."""
     if n_rows <= 0:
         raise Error("Parameter n_rows: number of rows cannot be less than one")
     if n_cols <= 0:
         raise Error("Parameter n_cols: number of columns cannot be less than one")
-    if labels_word == 0 and len(labels) != n_rows:
-        raise Error(
-            "svc_fit_host: y has " + String(len(labels)) + " values, n_rows is "
-            + String(n_rows)
-        )
+    comptime if not SLOTS:
+        if len(labels) != n_rows:
+            raise Error(
+                "svc_fit_host: y has " + String(len(labels)) + " values, n_rows is "
+                + String(n_rows)
+            )
     var kp = _kernel_params(kernel, gamma, degree, coef0)
     # The kernel='precomputed' square-X refusal is the fit entry's own
     # (`check_kernel_shape`, svm/impl/svm_parameter.mojo), made once there.
@@ -306,8 +308,8 @@ def svc_fit_host_borrowed(
     var plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     var trace = SmoTrace()
     var status = List[Int32]()
-    var model = svc_fit_borrowed(ctx, x_addr, fold, labels, n_rows, n_cols, param, kp, card, trace, status,
-                                 scale_gamma, c_rows, plan, labels_word, c_word)
+    var model = svc_fit_borrowed[SLOTS](ctx, x_addr, fold, labels, n_rows, n_cols, param, kp, card, trace, status,
+                                        scale_gamma, c_rows, plan, labels_word, c_word)
 
     var out = SvcFitOutputs()
     out.n_support = model.n_support
@@ -497,7 +499,7 @@ def svr_fit_host(
     return out^
 
 
-def svr_fit_host_borrowed(
+def svr_fit_host_borrowed[SLOTS: Bool = False](
     x_addr: Int,
     fold: QueryFold,
     targets: List[Float32],
@@ -573,16 +575,21 @@ def svr_fit_host_borrowed(
     before the `DeviceContext` exists, so a refused parameter costs no
     device work. `svr_fit` calls it again; that is cheap and keeps the
     guarantee independent of this file.
+
+    `SLOTS` (lane w1090f): the targets and the bounds are in device slots,
+    `targets_word` and `c_word` (`svr_fit_borrowed`); without it the two
+    words are not read.
     """
     if n_rows <= 0:
         raise Error("Parameter n_rows: number of rows cannot be less than one")
     if n_cols <= 0:
         raise Error("Parameter n_cols: number of columns cannot be less than one")
-    if targets_word == 0 and len(targets) != n_rows:  # (a word: the targets in a device slot, `svr_fit_borrowed`)
-        raise Error(
-            "svr_fit_host: y has " + String(len(targets)) + " values, n_rows is "
-            + String(n_rows)
-        )
+    comptime if not SLOTS:
+        if len(targets) != n_rows:
+            raise Error(
+                "svr_fit_host: y has " + String(len(targets)) + " values, n_rows is "
+                + String(n_rows)
+            )
     var kp = _kernel_params(kernel, gamma, degree, coef0)
     # The kernel='precomputed' square-X refusal is the fit entry's own
     # (`check_kernel_shape`, svm/impl/svm_parameter.mojo), made once there.
@@ -614,8 +621,8 @@ def svr_fit_host_borrowed(
     var plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     var trace = SmoTrace()
     var status = List[Int32]()
-    var model = svr_fit_borrowed(ctx, x_addr, fold, targets, n_rows, n_cols, param, kp, card, trace, status,
-                                 scale_gamma, c_rows=c_rows, plan=plan, targets_word=targets_word, c_word=c_word)
+    var model = svr_fit_borrowed[SLOTS](ctx, x_addr, fold, targets, n_rows, n_cols, param, kp, card, trace, status,
+                                        scale_gamma, c_rows=c_rows, plan=plan, targets_word=targets_word, c_word=c_word)
 
     var out = SvrFitOutputs()
     out.n_support = model.n_support

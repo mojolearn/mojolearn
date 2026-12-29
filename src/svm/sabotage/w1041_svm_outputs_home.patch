@@ -1,7 +1,7 @@
 diff --git a/svm/kernel_svm_member.mojo b/svm/kernel_svm_member.mojo
 --- a/svm/kernel_svm_member.mojo
 +++ b/svm/kernel_svm_member.mojo
-@@ -1957,7 +1957,7 @@
+@@ -1984,7 +1984,7 @@
              # read THE FOLD X WORD (below); a 'precomputed' state answers neither
              # (and leave a prediction in a hand-off dst, lane w1041: `_dst_open`)
              if call[].state != 0:

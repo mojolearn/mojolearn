@@ -58,9 +58,9 @@ SVR: y float32, predict float32 (one column). Sample weights: host float64
 or float32, one per row. Anything else is refused in words (a device-home
 view, a row or column index, a nonzero `fit_output`). With an X in a device
 slot, a computed kernel's fit reads its y (class codes, or targets) and its
-sample weights in slots too, as float32 or int32 words (lane w1090f;
-MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT); NuSVC's y and the nu problems'
-weights come home for their start. Score: SVC accuracy
+sample weights in slots too, as float32 or int32 words, the nu problems'
+start included (lane w1090f; MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT:
+svm/svm_there_api.mojo). Score: SVC accuracy
 (weighted by the sample weights given). SVR publishes no
 score: the caller predicts and runs its own metric.
 
@@ -182,9 +182,10 @@ from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter, member_handoff_finite
 from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT  # a fit's y and sample weights in slots (lane w1090f)
 from core.member_device_io import (
-    member_handoff_new, member_handoff_weight_marks, member_word_view, member_x_word, member_y_floats, member_y_home,
-    member_w_home, HANDED_W_NONFINITE, HANDED_W_NEGATIVE,
+    MemberHandoff, member_handoff_input, member_handoff_new, member_handoff_weight_marks, member_word_view, member_x_word,
+    member_y_floats, HANDED_W_NONFINITE, HANDED_W_NEGATIVE,
 )
+from svm.svm_there_api import SvmThere
 from core.member_predict_dst import MemberLeft
 from core.member_class_weight_there import member_class_counts_there, member_cw_table_there
 from core.member_admit_words import member_value_error_finite
@@ -557,9 +558,6 @@ def _weights(call: _Call, rows: Int, estimator: String, mut held: List[Float64])
         return 0
     if call[].weights.rows != rows or call[].weights.cols != 1:
         raise Error("ValueError: sample_weight and X have different numbers of rows")
-    if call[].weights.data < 0:
-        # weights in a slot (lane w1090f; MEMBER_DEVICE_W_FIT): its word, whose float32 words the bounds' launch widens
-        return call[].weights.data
     if call[].weights.dense_host(MEMBER_F64):
         return call[].weights.data
     _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
@@ -568,29 +566,57 @@ def _weights(call: _Call, rows: Int, estimator: String, mut held: List[Float64])
     return Int(held.unsafe_ptr())
 
 
-def _new_there(call: _Call, rows: Int, mut slots: List[MemberLeft]) raises -> Int:
-    """The word of a fresh slot of `rows` words, `slots`' until the fit returned."""
-    slots.append(MemberLeft(member_handoff_new(call[].route, rows, 1)))
-    return member_x_word(slots[len(slots) - 1].slot.view())
+@always_inline
+def _there(call: _Call) -> Bool:
+    """Whether this fit was handed its y or its sample weights in a device slot (lane w1090f; `member_handoff_enter` made
+    such a view the slot's negative word; a host address is not negative, and no weights are 0): ONE compare a fit, all
+    that a fit on host words pays. `_fit_svc` and `_fit_svr` are then the bodies with THERE, compiled apart."""
+    return (call[].y.data | call[].weights.data) < 0
+
+
+def _kept_there(var slot: MemberHandoff, mut slots: List[MemberLeft]) -> Int:
+    """The word of `slot`, which `slots` owns until the fit returned."""
+    var word = member_x_word(slot.view())
+    slots.append(MemberLeft(slot^))
+    return word
+
+
+def _y_there(call: _Call, rows: Int, mut slots: List[MemberLeft]) raises -> Int:
+    """The word of the slot of a fit's y (`_there`): its own, or of a host y beside weights in one, put there once."""
+    if call[].y.data < 0:
+        return call[].y.data
+    return _kept_there(member_handoff_input(call[].route, call[].y.data, rows, 1), slots)
+
+
+def _weights_there(call: _Call, rows: Int, estimator: String, mut held: List[Float64]) raises -> Int:
+    """`_weights` of such a fit: a slot's word (its float32 words are widened by the bounds' launch), host float64 words,
+    or 0."""
+    if call[].weights.data >= 0:
+        return _weights(call, rows, estimator, held)
+    if call[].weights.rows != rows or call[].weights.cols != 1:
+        raise Error("ValueError: sample_weight and X have different numbers of rows")
+    return call[].weights.data
 
 
 def _bounds_there(call: _Call, drivers: SvcDrivers, rows: Int, sample_weights: Int, codes: Int, class_weights: Int,
                   classes: Int, c: Float64, mut slots: List[MemberLeft]) raises -> Int:
-    """The fit's per-row bounds C * class_weight[y_i] * sample_weight_i left in a slot (lane w1090f; `svc_bounds_run`'s
-    launch, its operands host words or slots), tested there as the solver tests host ones (svm/impl/svm_parameter.mojo
-    `check_c_rows`): three flag words come home. Its word."""
-    var word = _new_there(call, rows, slots)
-    svc_bounds_run(drivers, rows, sample_weights, codes, class_weights, classes, c, word)
+    """The fit's per-row bounds C * class_weight[y_i] * sample_weight_i in a slot (lane w1090f; `svc_bounds_run`'s
+    kernel), tested there as the solver tests host ones (svm/impl/svm_parameter.mojo `check_c_rows`): three flag words come
+    home. Its word; 0 when no factor is given."""
+    if sample_weights == 0 and class_weights == 0:
+        return 0
+    var word = _kept_there(member_handoff_new(call[].route, rows, 1), slots)
+    SvmThere(drivers.device).bounds(sample_weights, codes, class_weights, rows, classes, c, word)
     var marks = member_handoff_weight_marks(call[].route, member_word_view(word, rows, 1))
     if (marks & (HANDED_W_NONFINITE | HANDED_W_NEGATIVE)) != 0:
         raise Error("svm: a per-row bound C * sample_weight is not finite or is below 0; it must be finite and >= 0")
     return word
 
 
-def _codes_there(call: _Call, classes: Int) raises:
+def _codes_there(call: _Call, codes: MemberMatrix, classes: Int) raises:
     """Class codes in a slot (lane w1090f): every class has a row, counted there, before a solver takes the pair 0.0 / 1.0
     without reading it. The solver's own refusal, in its words (svm/impl/svc_impl.mojo `_svc_label_model`)."""
-    var counts = member_class_counts_there(call[].route, call[].y, classes)
+    var counts = member_class_counts_there(call[].route, codes, classes)
     for k in range(classes):  # small-loop(the classes: one count each, once a fit)
         if counts[k] == 0:
             raise Error("Only binary classification is implemented at the moment (got 1 classes)")
@@ -804,9 +830,14 @@ def _label_pair_rows(codes: Int, rows: Int, p0: Float64, p1: Float64, dst: Int) 
         host_parallelize(_rows, tasks)
 
 
-def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
+def _fit_svc[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     """`src` the X the solves read (the Gram matrix of a fingerprint fit,
-    `fp`); `words` the caller's FIT bits (module docstring)."""
+    `fp`); `words` the caller's FIT bits (module docstring).
+    `THERE` (`_there`; lane w1090f; MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT,
+    with an X in a slot): the codes and the weights are read where they lie,
+    and what is made from them (the solver's float32 labels, the per-row
+    bounds, each pair's and each Platt fold's rows, a nu problem's start)
+    stays there, in `slots` and the run's own, until the fit returned."""
     var rows = src.rows
     var cols = src.cols
     var classes = call[].classes
@@ -824,22 +855,19 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     if precomputed and cols != rows:
         raise Error("mojolearn " + estimator + ": kernel='precomputed' needs the square n x n "
                     + "kernel matrix as X, got " + String(rows) + " x " + String(cols))
-    # y AND THE SAMPLE WEIGHTS IN SLOTS (lane w1090f; MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT; with an X in one): the
-    # codes and the weights are read where they lie, and what is made from them (the solver's float32 labels, the
-    # per-row bounds, each pair's and each Platt fold's) stays there, in `slots`, until the fit returned.
     var slots = List[MemberLeft]()
-    var y_home = List[Float32]()
-    var w_home = List[Float32]()
-    if _nu(slot):
-        # NuSVC's start is a running total along the rows over the labels and the weights (svm/impl/nu_rule.mojo
-        # `nu_svc_start`, serial by nature), made on the host: both come home, counted.
-        member_y_home(call, y_home)
-        member_w_home(call, w_home)
-    var codes_there = call[].y.data < 0
-    if codes_there:
-        _codes_there(call, classes)
+    var codes = call[].y.data
     var held = List[Float64]()
-    var sample_weights = _weights(call, rows, estimator, held)
+    var sample_weights = 0
+    comptime if THERE:
+        if precomputed or src.x >= 0:
+            raise Error("TypeError: a " + estimator + " member reads y or sample_weight in a device slot beside an X in "
+                        + "one, under a computed kernel")
+        codes = _y_there(call, rows, slots)
+        _codes_there(call, MemberMatrix(codes, rows, 1, MEMBER_I32), classes)
+        sample_weights = _weights_there(call, rows, estimator, held)
+    else:
+        sample_weights = _weights(call, rows, estimator, held)
     # class_weight (lane mf-adm3): the door's float64 class weights, from
     # this fit's own codes ('balanced') or the table read at UNPACK.
     var class_table = List[Float64]()
@@ -850,11 +878,12 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     # tail's dict. Once per fit, k words; one flag test otherwise.
     var class_weights = member_cw_given_f64(call[].flags, call[].y_given, classes, "SVC", class_table)
     if class_weights == 0 and member_cw_mode(p, _PARAMS) != MEMBER_CW_NONE:
-        var absent = String("mojolearn SVC: class_weight names a label which is not in y's classes")
-        if codes_there:
-            class_table = member_cw_table_there(call[].route, p, _PARAMS, call[].y, rows, classes, absent)
+        comptime if THERE:
+            class_table = member_cw_table_there(call[].route, p, _PARAMS, MemberMatrix(codes, rows, 1, MEMBER_I32), rows,
+                classes, "mojolearn SVC: class_weight names a label which is not in y's classes")
         else:
-            class_table = member_cw_table_f64(p, _PARAMS, call[].y.data, MEMBER_I32, rows, classes, absent)
+            class_table = member_cw_table_f64(p, _PARAMS, call[].y.data, MEMBER_I32, rows, classes,
+                "mojolearn SVC: class_weight names a label which is not in y's classes")
         class_weights = Int(class_table.unsafe_ptr())
     # The solver's float32 labels of a binary machine: the codes 0.0 / 1.0
     # (the estimator's own non-numeric label route; codes keep the sorted
@@ -865,24 +894,24 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     var paired = classes == 2 and (words & KSVM_FIT_LABEL_PAIR) != 0
     var p0 = 0.0
     var p1 = 1.0
-    var labels = List[Float32](length=rows if classes == 2 and not codes_there else 0, fill=Float32(0))
+    var labels = List[Float32](length=rows if classes == 2 and not THERE else 0, fill=Float32(0))
     var labels_at = _f32(labels)
-    if codes_there:
+    comptime if THERE:
         if paired:
             raise Error("TypeError: a binary SVC member reads its label pair with host class codes")
         if classes == 2:
-            slots.append(MemberLeft(member_y_floats(call[].route, call[].y)))
-            labels_at = member_x_word(slots[len(slots) - 1].slot.view())
-    elif paired:
-        _dense(call[].dst, MEMBER_F64, "the label pair", "SVC")
-        if call[].dst.rows * call[].dst.cols != 2:
-            raise Error("ValueError: a binary SVC member's label pair is two float64 words")
-        var pair = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-        p0 = pair[unsafe_offset=0]
-        p1 = pair[unsafe_offset=1]
-        _label_pair_rows(call[].y.data, rows, p0, p1, _f32(labels))
-    elif classes == 2:
-        _cast(call[].y.data, HP_I32, _f32(labels), HP_F32, rows)
+            labels_at = _kept_there(member_y_floats(call[].route, MemberMatrix(codes, rows, 1, MEMBER_I32)), slots)
+    else:
+        if paired:
+            _dense(call[].dst, MEMBER_F64, "the label pair", "SVC")
+            if call[].dst.rows * call[].dst.cols != 2:
+                raise Error("ValueError: a binary SVC member's label pair is two float64 words")
+            var pair = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+            p0 = pair[unsafe_offset=0]
+            p1 = pair[unsafe_offset=1]
+            _label_pair_rows(call[].y.data, rows, p0, p1, _f32(labels))
+        elif classes == 2:
+            _cast(call[].y.data, HP_I32, _f32(labels), HP_F32, rows)
     # The device-X route: one binary machine on a computed kernel (a
     # precomputed X is gathered by rows and columns on the host: the door's rule).
     var device_x = drivers.has_device and classes == 2 and not probability and not precomputed
@@ -921,26 +950,16 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     plan.device_form = device_x
     plan.classes = classes
     plan.labels = labels_at
-    plan.codes = call[].y.data
+    plan.codes = codes
     plan.weighted = sample_weights != 0 or class_weights != 0
     plan.sample_weights = sample_weights
     plan.class_weights = class_weights
     plan.probability = probability
     plan.seed = (UInt64(Int(p[16])) << UInt64(32)) | UInt64(Int(p[15]))
-    if codes_there or sample_weights < 0:
-        if plan.weighted:
-            plan.bounds = _bounds_there(call, drivers, rows, sample_weights, plan.codes, class_weights, classes, p[6],
-                                        slots)
-        if codes_there and (classes > 2 or probability):
-            plan.pair_labels = _new_there(call, rows, slots)
-        if plan.weighted and classes > 2:
-            plan.pair_bounds = _new_there(call, rows, slots)
-        if codes_there and probability:
-            plan.fold_labels = _new_there(call, rows, slots)
-        if plan.weighted and probability:
-            plan.fold_bounds = _new_there(call, rows, slots)
+    comptime if THERE:
+        plan.bounds = _bounds_there(call, drivers, rows, sample_weights, codes, class_weights, classes, p[6], slots)
     var result = SvcFitResult()
-    svc_fit_run(drivers, plan, result)
+    svc_fit_run[THERE](drivers, plan, result)
     if classes > 2:
         if result.status == SVC_FIT_PAIR_LABELS:
             if src.door and call[].dst.rows * call[].dst.cols == 2 and call[].dst.dense_host(MEMBER_F64):
@@ -975,7 +994,7 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     # support_vectors_ are the fingerprint rows, the door's `svm_fp_publish`):
     # no gather and no copy, as the door's PACK (`svc_fit_vectors`).
     slot[].vectors = List[Float32](length=0 if fp else total * cols, fill=Float32(0))
-    svc_fit_finish_run(drivers, plan, 0 if fp else _f32(slot[].vectors), result)
+    svc_fit_finish_run[THERE](drivers, plan, 0 if fp else _f32(slot[].vectors), result)
     slot[].classes = classes
     slot[].features = cols
     slot[].gamma = result.gamma
@@ -1032,8 +1051,6 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     _keep_fit_words(slot, rows, class_weights, classes)
     slot[].fitted = True
     _ = slots^  # what the solves read on the device
-    _ = y_home^
-    _ = w_home^
     _ = labels^
     _ = held^
     _ = class_table^  # the class weights the solves read
@@ -1064,8 +1081,8 @@ def _binary_layout(slot: _Slot):
     slot[].n_iter = List[Int32](length=1, fill=Int32(slot[].machines[0].n_iter))
 
 
-def _fit_svr(slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
-    """`src` the X the solve reads (the Gram matrix of a fingerprint fit, `fp`)."""
+def _fit_svr[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
+    """`src` the X the solve reads (the Gram matrix of a fingerprint fit, `fp`). `THERE`: as `_fit_svc`'s."""
     var rows = src.rows
     var cols = src.cols
     var estimator = _name(slot)
@@ -1078,19 +1095,21 @@ def _fit_svr(slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
         raise Error("ImportError: mojolearn: the SVR member needs the SVR table on its route")
     var p = slot[].params.copy()
     var gamma_kind = Int(p[4])
-    # y and the sample weights in slots (lane w1090f, as `_fit_svc`): the entry reads the targets there; the bounds are
-    # made there.
-    var slots = List[MemberLeft]()
-    var w_home = List[Float32]()
-    if call[].y.data < 0 and not member_handoff_finite(call[].route, member_word_view(call[].y.data, rows, 1)):
-        raise Error(member_value_error_finite(estimator, "y"))  # (the entry tests host targets)
-    if _nu(slot):
-        # NuSVR's start is a running total of the weights along the rows (svm/impl/nu_rule.mojo `nu_svr_start`, serial
-        # by nature), made on the host: they come home, counted. It reads no target.
-        member_w_home(call, w_home)
-    var held = List[Float64]()
-    var sample_weights = _weights(call, rows, estimator, held)
     var precomputed = Int(p[1]) == SVC_KERNEL_PRECOMPUTED
+    var slots = List[MemberLeft]()
+    var targets = call[].y.data
+    var held = List[Float64]()
+    var sample_weights = 0
+    comptime if THERE:
+        if precomputed or src.x >= 0:
+            raise Error("TypeError: a " + estimator + " member reads y or sample_weight in a device slot beside an X in "
+                        + "one, under a computed kernel")
+        targets = _y_there(call, rows, slots)
+        if not member_handoff_finite(call[].route, member_word_view(targets, rows, 1)):
+            raise Error(member_value_error_finite(estimator, "y"))  # (the entry tests host targets)
+        sample_weights = _weights_there(call, rows, estimator, held)
+    else:
+        sample_weights = _weights(call, rows, estimator, held)
     if precomputed and cols != rows:
         raise Error("mojolearn " + estimator + ": kernel='precomputed' needs the square n x n "
                     + "kernel matrix as X, got " + String(rows) + " x " + String(cols))
@@ -1108,22 +1127,25 @@ def _fit_svr(slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
             scale_gamma = True
     elif gamma_kind == 2 and rows * cols == 0:
         raise Error("ValueError: gamma='scale' needs at least one cell of X")
-    var bounds = List[Float32](length=rows if sample_weights > 0 else 0, fill=Float32(0))
+    var bounds = List[Float32](length=rows if not THERE and sample_weights != 0 else 0, fill=Float32(0))
     var plan = SvrFitPlan(rows, cols)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
     var device_form = device_x
     # The caller's DeviceRows fold (MEMBER_ENTRY_TESTS): the device-X entry gathers it (the door's DoorRowsStore).
-    var request = SvrFitRequest(src.x, call[].y.data, Int(plan.dual.unsafe_ptr()),
+    var request = SvrFitRequest(src.x, targets, Int(plan.dual.unsafe_ptr()),
         Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()), Int(plan.info.unsafe_ptr()), _f32(bounds),
         rows, cols, Int(p[1]), Int(p[9]), Int(p[10]), Int(p[2]), src.base_id, src.base_rows, src.index_id,
         device_form, scale_gamma, gamma, p[6], 0.0 if _nu(slot) else p[8], p[7], p[3], p[8] if _nu(slot) else 0.0)
     if not device_x:
         request.gamma = svc_gamma_run(drivers, gamma_kind, p[5], src.x, rows * cols, cols)
-    if sample_weights < 0:
+    var count = 0
+    comptime if THERE:
         request.bounds = _bounds_there(call, drivers, rows, sample_weights, 0, 0, 0, p[6], slots)
-    elif sample_weights != 0:
-        svc_bounds_run(drivers, rows, sample_weights, 0, 0, 0, p[6], _f32(bounds))
-    var count = SvrNativeDriver(route.third.call).fit(request)
+        count = SvmThere(drivers.device).fit_svr(request)
+    else:
+        if sample_weights != 0:
+            svc_bounds_run(drivers, rows, sample_weights, 0, 0, 0, p[6], _f32(bounds))
+        count = SvrNativeDriver(route.third.call).fit(request)
     gamma = request.gamma
     if device_form:
         _refuse_status(Int(plan.info[3]), Int(plan.info[4]), src, estimator)
@@ -1145,8 +1167,7 @@ def _fit_svr(slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
     _binary_layout(slot)
     _keep_fit_words(slot, rows, 0, 0)
     slot[].fitted = True
-    _ = slots^  # the bounds the solve read on the device
-    _ = w_home^
+    _ = slots^  # what the solve read on the device
     _ = bounds^
     _ = held^
 
@@ -1196,10 +1217,16 @@ def _fit(slot: _Slot, call: _Call) raises:
     elif not src.fold():
         _dense(call[].x, MEMBER_F32, "X", estimator)
     _drop_lease(slot)
+    if _there(call):
+        if _svc(slot):
+            _fit_svc[True](slot, call, src, words, False)
+        else:
+            _fit_svr[True](slot, call, src, False)
+        return
     if _svc(slot):
-        _fit_svc(slot, call, src, words, metric >= 0)
+        _fit_svc[False](slot, call, src, words, metric >= 0)
     else:
-        _fit_svr(slot, call, src, metric >= 0)
+        _fit_svr[False](slot, call, src, metric >= 0)
     if metric >= 0:
         # The fitted fingerprint rows, BORROWED for every query (module docstring); a state made with a fingerprint
         # kernel code OWNS them (`_fp_own`: one copy per fit, so the caller may free its rows when fit returns).

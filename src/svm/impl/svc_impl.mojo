@@ -54,7 +54,8 @@ from svm.impl.distance.kernel_matrices import (
     row_norms_l2sq,
 )
 from svm.impl.nu_rule import nu_svc_start
-from svm.impl.smosolver import SmoSolver, SmoTrace
+from svm.impl.nu_start_device import nu_svc_start_there
+from svm.impl.smosolver import SmoSolver, SmoThere, SmoTrace
 from svm.impl.svm_parameter import (
     KERNEL_LINEAR,
     KERNEL_PRECOMPUTED,
@@ -179,14 +180,28 @@ def svc_fit(
     return fitted^
 
 
-def svm_fit_rows(ctx: DeviceContext, host: List[Float32], word: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
-    """A fit's `n` labels or targets on the device: the host list's (`word` 0), or the slot's the negative `word` names
-    (THE FOLD X WORD, core/fold_x_device.mojo; lane w1090f): one device copy."""
-    if word < 0:
+def svm_fit_rows[SLOTS: Bool](
+    ctx: DeviceContext, host: List[Float32], word: Int, n: Int
+) raises -> DeviceBuffer[DType.float32]:
+    """A fit's `n` labels or targets on the device: the host list's, or (`SLOTS`, lane w1090f) those of the slot the
+    negative `word` names (THE FOLD X WORD, core/fold_x_device.mojo): one device copy."""
+    comptime if SLOTS:
         var d = ctx.enqueue_create_buffer[DType.float32](n)
         fold_x_fill(ctx, d, word, n)
         return d^
-    return upload_f32(ctx, host)
+    else:
+        return upload_f32(ctx, host)
+
+
+def svm_fit_bounds(ctx: DeviceContext, word: Int, each: Float32, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """The per-row bounds of a fit in device slots (lane w1090f), in a buffer of `ctx`: the slot's the negative `word`
+    names (tested by the caller), or with 0 the one bound `each` a row."""
+    var d = ctx.enqueue_create_buffer[DType.float32](n)
+    if word < 0:
+        fold_x_fill(ctx, d, word, n)
+    else:
+        enqueue_fill[DType.float32](ctx, d, each)
+    return d^
 
 
 def svm_fit_device_x(
@@ -218,7 +233,7 @@ def svm_fit_device_x(
     return qx^
 
 
-def svc_fit_borrowed(
+def svc_fit_borrowed[SLOTS: Bool = False](
     ctx: DeviceContext,
     x_addr: Int,
     fold: QueryFold,
@@ -247,27 +262,26 @@ def svc_fit_borrowed(
     `_svc_fit_staged`, shared with `svc_fit`. The caller keeps the buffer
     alive and unmodified for the call.
 
-    `labels_word` / `c_word` (lane w1090f; 0: the lists): the labels, or the
-    per-row bounds, in a device slot. Such labels are the codes 0.0 and 1.0,
-    both present, and such bounds are tested: the caller did both there. A
-    nu-SVC solve reads both as lists (its start is a running total)."""
+    `SLOTS` (lane w1090f): the labels are in the device slot `labels_word`
+    names, the codes 0.0 and 1.0, both present, and the per-row bounds in
+    `c_word`'s (0: C each), tested; the caller did both there. The lists are
+    empty, and without `SLOTS` the two words are not read."""
     if n_cols <= 0:
         raise Error("Parameter n_cols: number of columns cannot be less than one")
     if n_rows <= 0:
         raise Error("Parameter n_rows: number of rows cannot be less than one")
-    if labels_word == 0 and len(labels_host) != n_rows:
-        raise Error("svc_fit: x / labels sizes do not match n_rows x n_cols")
-    if (labels_word != 0 or c_word != 0) and param.svmType == NU_SVC:
-        raise Error("svc_fit: a nu-SVC solve reads its labels and bounds on the host")
+    comptime if not SLOTS:
+        if len(labels_host) != n_rows:
+            raise Error("svc_fit: x / labels sizes do not match n_rows x n_cols")
     if x_addr == 0 and not fold.active():
         raise Error("svc_fit: X has a null address")
     check_rung1_scope(param, kp, False)
     check_kernel_shape(kp, n_rows, n_cols)
     # TOMBSTONE: check_finite_device on the fit X (synchronising first-non-finite scan, DEVIATION 636 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
     var qx = svm_fit_device_x(ctx, x_addr, fold, n_rows, n_cols, kp, scale_gamma)
-    var model = _svc_label_model(labels_host, n_rows, n_cols, param, kp, card, labels_word)
+    var model = _svc_label_model[SLOTS](labels_host, n_rows, n_cols, param, kp, card)
     var status_addr = qx.words_addr()
-    var fitted = _svc_fit_staged(
+    var fitted = _svc_fit_staged[SLOTS](
         ctx, plan, qx.x, labels_host, n_rows, n_cols, param, kp, model^, card, trace,
         1 << 30, 0, False, 0, Float32(0.0), c_rows, status_addr, labels_word, c_word,
     )
@@ -276,20 +290,19 @@ def svc_fit_borrowed(
     return fitted^
 
 
-def _svc_label_model(
+def _svc_label_model[SLOTS: Bool = False](
     labels_host: List[Float32],
     n_rows: Int,
     n_cols: Int,
     param: SvmParameter,
     kp: KernelParams,
     mut card: IdentityTrace,
-    labels_word: Int = 0,
 ) raises -> SvmModel:
     """The host half of `svcFit` after X's check: the labels' finiteness,
     their sorted distinct pair, and the card header. Labels in a slot
-    (`labels_word`) are the codes 0.0 and 1.0: that pair, nothing read."""
+    (`SLOTS`) are the codes 0.0 and 1.0: that pair, nothing read."""
     var model = SvmModel()
-    if labels_word != 0:
+    comptime if SLOTS:
         var codes: List[Float32] = [Float32(0.0), Float32(1.0)]
         model.unique_labels = codes^
     else:
@@ -309,7 +322,7 @@ def _svc_label_model(
     return model^
 
 
-def _svc_fit_staged(
+def _svc_fit_staged[SLOTS: Bool = False](
     ctx: DeviceContext,
     plan: DevicePlan,
     mut x: DeviceBuffer[DType.float32],
@@ -335,7 +348,7 @@ def _svc_fit_staged(
     the card's input stages and the solve. `status_addr` nonzero holds X's
     two status words (a `DeviceQueryX`'s host words, lane a8a), valid after
     the staging drain below: a flagged X returns the unsolved model."""
-    var labels = svm_fit_rows(ctx, labels_host, labels_word, n_rows)
+    var labels = svm_fit_rows[SLOTS](ctx, labels_host, labels_word, n_rows)
     var y = ctx.enqueue_create_buffer[DType.float32](n_rows)
     ctx.synchronize()
     if status_addr != 0:
@@ -355,13 +368,24 @@ def _svc_fit_staged(
     var smo = SmoSolver(
         ctx, plan, param, kp, n_rows, n_cols, kernel_tile_byte_limit,
         block_solve_threads, record_iterations, scratch_pad, scratch_poison,
-        c_rows, c_word,
+        c_rows,
     )
-    if param.svmType == NU_SVC:
-        smo.start = nu_svc_start(labels_host, model.unique_labels[1], c_rows, param.nu)
-        smo.solve[True](ctx, x, y, model, card, param.max_iter, param.max_outer_iter)
+    comptime if SLOTS:
+        # (lane w1090f) the bounds, and a nu problem's start, in device buffers
+        var bounds = svm_fit_bounds(ctx, c_word, Float32(param.C), n_rows)
+        smo.there.append(SmoThere(bounds.copy()))
+        if param.svmType == NU_SVC:
+            smo.there[0].start.append(nu_svc_start_there(ctx, y, bounds, n_rows, param.nu))
+            smo.solve[True, True](ctx, x, y, model, card, param.max_iter, param.max_outer_iter)
+        else:
+            smo.solve[False, True](ctx, x, y, model, card, param.max_iter, param.max_outer_iter)
+        _ = bounds^
     else:
-        smo.solve[False](ctx, x, y, model, card, param.max_iter, param.max_outer_iter)
+        if param.svmType == NU_SVC:
+            smo.start = nu_svc_start(labels_host, model.unique_labels[1], c_rows, param.nu)
+            smo.solve[True](ctx, x, y, model, card, param.max_iter, param.max_outer_iter)
+        else:
+            smo.solve[False](ctx, x, y, model, card, param.max_iter, param.max_outer_iter)
     model.n_cols = n_cols
     ctx.synchronize()
     trace = smo.trace^

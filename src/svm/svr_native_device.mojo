@@ -10,7 +10,6 @@ from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from svm.svr_native_api import SVR_NATIVE_ABI, SvrNativeKernels, SvrFitRequest, SvrQueryRequest, svr_native_dispatch
 from svm.estimator import svr_fit_host_borrowed, svr_predict_host
-from svm.svm_binding_run import svm_c_rows_run, svm_host_rows_run, svm_slot_word
 from svm.svm_resident_state import svr_predict_resident_host, svm_resident_lease_open, svm_resident_store
 
 
@@ -31,13 +30,13 @@ struct SvrDeviceKernels(SvrNativeKernels):
         var ip = f64_ptr(r.info)
         if r.rows <= 0 or r.features <= 0:
             raise Error("svr_fit: n_rows and n_features must both be positive")
-        # (lane w1090f) the targets and the bounds may each lie in a slot (a negative word), read there
-        var target = svm_host_rows_run(Int(yp), r.rows)
-        var bounds = svm_c_rows_run(r.bounds, r.rows)
+        var target = read_f32(Int(yp), max(0, r.rows))
+        var bounds = List[Float32]()
+        if r.bounds != 0:
+            bounds = read_f32(r.bounds, r.rows)
         var fitted = svr_fit_host_borrowed(source, fold, target, r.rows, r.features,
             r.kernel, r.gamma, r.c, r.epsilon, r.tolerance, r.max_iter,
-            r.nochange_steps, bounds, r.degree, r.coef0, r.scale_gamma, r.nu,
-            svm_slot_word(r.target), svm_slot_word(r.bounds))
+            r.nochange_steps, bounds, r.degree, r.coef0, r.scale_gamma, r.nu)
         _ = target
         _ = bounds
         copy_f32(fitted.dual_coefs.unsafe_ptr(), dp, fitted.n_support)
