@@ -161,9 +161,8 @@ static void svm_log_proba_case(void) {
  *
  * mojolearn_core.h "SAVE = for i in 0 .. count-1: export by index": every block of a fitted fingerprint SVC exports
  * (the one machine's support-rows block is EMPTY, rows 0: the state keeps no Gram rows; it was a view of n x n floats
- * over address 0); RESTORE into a fresh SVC(kernel='tanimoto') of every non-empty block is refused at
- * MOJOLEARN_IMPORT_DONE, because the walk holds no fitted fingerprint rows (Python's save refuses such a model:
- * bindings/mojolearn/_svm_impl.py:1225-1228; svm/kernel_svm_member.mojo `_import`). */
+ * over address 0), its fitted fingerprint rows the last (uint8); RESTORE into a fresh SVC(kernel='tanimoto') of every
+ * non-empty block completes the state (what it predicts: verify test identity.w1087.saved-fingerprint-svc). */
 static void svm_fp_save_walk(const char *est, int64_t family, int64_t state, int64_t classes) {
     int64_t rows = 0, cols = 0, dtype = -1, name = 0, count = 0, last = -1;
     OK(mojolearn_member_export(family, state, 0, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, &rows, &cols, &dtype, &name,
@@ -188,14 +187,8 @@ static void svm_fp_save_walk(const char *est, int64_t family, int64_t state, int
                                    NULL));
         int64_t rc = mojolearn_member_import(fresh_family, fresh, name, i == last ? MOJOLEARN_IMPORT_DONE : 0, buf, rows,
                                              cols, dtype, classes);
-        if (i == last) {
-            REFUSED(rc, "the RESTORE of a fingerprint state without its fitted rows");
-            EXPECT_TEXT("ValueError: mojolearn: SVC with kernel='tanimoto' or 'minmax' needs the fingerprint rows it was "
-                        "fitted on, and a saved model does not hold them: keep the fingerprints and call fit again");
-        } else {
-            CHECK(rc == 0, "import of block %lld (name %lld) returned %lld: %s", (long long)i, (long long)name,
-                  (long long)rc, last_error());
-        }
+        CHECK(rc == 0, "import of block %lld (name %lld) returned %lld: %s", (long long)i, (long long)name,
+              (long long)rc, last_error());
         free(buf);
     }
     OK(mojolearn_member_free(fresh_family, fresh));

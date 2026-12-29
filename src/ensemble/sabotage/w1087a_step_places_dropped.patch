@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -456,7 +456,7 @@
+         return
+     var reads = (mask & MEMBER_CAN_CLASSIFIER) != 0
+     var coded = y.dtype == MEMBER_I32
+-    var placed = before and len(out.step_places) > 0
++    var placed = before and len(out.step_places) < 0  # SABOTAGE w1087a-step-places-dropped: a step before the last reads its held-out labels in the last step's codes
+     if (classifier and (not coded or (reads and not placed))) or (not classifier and (coded or not reads)):
+         return
+     if not y.dense_host(y.dtype) or (not coded and y.dtype != MEMBER_F32):

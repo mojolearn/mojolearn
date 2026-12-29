@@ -9,7 +9,8 @@ The rule, its reference (Bengio et al., NIPS 2003; Fowlkes et al., TPAMI
 `spectral/host/spectral_predict_host.mojo`, which is also the CPU spelling.
 This file runs steps 1 to 4 on the device: the fit's own `knn_search` for
 the nearest-neighbors affinity, the slots (one thread per query sorts its k
-neighbor indices; the dense affinity is one thread per cell), one
+neighbor indices, or takes them from the caller's distances; the dense
+affinity and the 'rbf' one are one thread per cell), one
 `nystrom_kernel` thread per query (the degree fold, the square root and the
 projection, each fold over the slots in ascending slot order seeded `+0.0`),
 then `kmeans_predict_device`, the fit's final assignment pass. `mu` is the
@@ -40,14 +41,20 @@ from spectral.checks.device_io import download_f32, download_i32, upload_f32
 from spectral.impl.labels_device import IDN_SPECTRAL_LABELS_DEVICE, download_labels_i32
 from spectral.impl.spectral_predict_common import (
     SPECTRAL_AFFINITY_NEAREST_NEIGHBORS,
+    SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS,
+    SPECTRAL_AFFINITY_RBF,
     SPECTRAL_PREDICT_ONE_WAY_EDGE,
     SpectralPrediction,
     SpectralPredictionState,
     spectral_affinity_refused,
+    spectral_distance_refusal,
+    spectral_distance_slots,
     spectral_predict_check_state,
     spectral_predict_mu,
     spectral_predict_validate,
+    spectral_scale_of,
 )
+from kernel_methods.kernel_cells import rbf_rows_cell  # the fit's own cell (spectral/impl/rbf_affinity_device.mojo)
 
 comptime SPECTRAL_PREDICT_TPB = 64
 comptime _SP_NONE = Int32(0x7FFFFFFF)
@@ -103,6 +110,47 @@ def spectral_slots_dense_kernel(
     if spectral_affinity_refused(affinity.unsafe_load(i)):
         _ = Atomic.min(bad, Int32(q))
     cols.unsafe_store(i, Int32(j))
+
+
+def spectral_slots_rbf_kernel(
+    queries: MutPointer[Float32, MutAnyOrigin],
+    rows: MutPointer[Float32, MutAnyOrigin],
+    cols: MutPointer[Int32, MutAnyOrigin],
+    vals: MutPointer[Float32, MutAnyOrigin],
+    n_train_in: Int32,
+    d_in: Int32,
+    nq_in: Int32,
+    scale: Float32,
+):
+    """`spectral_slots_from_rbf`, one thread per cell `(q, j)`: slot `j` is training row `j` with the fit's own 'rbf'
+    cell of the two rows (spectral/impl/rbf_affinity_device.mojo)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var w = Int(n_train_in)
+    if i >= Int(nq_in) * w:
+        return
+    var q = i // w
+    var j = i - q * w
+    var d = Int(d_in)
+    vals.unsafe_store(i, rbf_rows_cell(queries, q * d, rows, j * d, d, scale))
+    cols.unsafe_store(i, Int32(j))
+
+
+def spectral_slots_distances_kernel(
+    distances: MutPointer[Float32, MutAnyOrigin],
+    cols: MutPointer[Int32, MutAnyOrigin],
+    vals: MutPointer[Float32, MutAnyOrigin],
+    bad: MutPointer[Int32, MutAnyOrigin],
+    n_train_in: Int32,
+    k_in: Int32,
+    nq_in: Int32,
+):
+    """`spectral_slots_from_distances`, one thread per query: `spectral_distance_slots`, the host's body; a refused
+    distance folds the query into `bad`."""
+    var q = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if q >= Int(nq_in):
+        return
+    if spectral_distance_slots(distances, q, Int(n_train_in), Int(k_in), cols, vals) >= 0:
+        _ = Atomic.min(bad, Int32(q))
 
 
 def nystrom_kernel(
@@ -288,6 +336,53 @@ def spectral_predict_run(
         ctx.synchronize()
         _ = d_idx^
         _ = h_dist^
+    elif affinity == SPECTRAL_AFFINITY_RBF:
+        # (lane w1087) every row of the two sets by the other, where they lie: a slot, the kept copy, or one upload
+        if (not query_rows and len(input) < n_queries * n_features) or (
+                not train_rows and len(train_x) < n_train * n_features):
+            raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
+        var d_train = train_rows.value().copy() if train_rows else upload_f32(ctx, train_x)
+        var d_query = query_rows.value().copy() if query_rows else upload_f32(ctx, input)
+        var cells = n_queries * n_train
+        width = n_train
+        d_cols = ctx.enqueue_create_buffer[DType.int32](cells)
+        d_vals = ctx.enqueue_create_buffer[DType.float32](cells)
+        ctx.enqueue_function[spectral_slots_rbf_kernel](
+            d_query.unsafe_ptr(),
+            d_train.unsafe_ptr(),
+            d_cols.unsafe_ptr(),
+            d_vals.unsafe_ptr(),
+            Int32(n_train),
+            Int32(n_features),
+            Int32(n_queries),
+            spectral_scale_of(n_neighbors),
+            grid_dim=((cells + tpb - 1) // tpb, 1, 1),
+            block_dim=(tpb, 1, 1),
+        )
+        ctx.synchronize()
+        _ = d_query^  # both outlive the launch that reads them
+        _ = d_train^
+    elif affinity == SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS:
+        # (lane w1087) the caller's distances, in a slot or uploaded once
+        if (len(query_rows.value()) if query_rows else len(input)) < n_queries * n_train:
+            raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
+        var d_dist = query_rows.value().copy() if query_rows else upload_f32(ctx, input)
+        width = n_neighbors
+        d_cols = ctx.enqueue_create_buffer[DType.int32](n_queries * width)
+        d_vals = ctx.enqueue_create_buffer[DType.float32](n_queries * width)
+        ctx.enqueue_function[spectral_slots_distances_kernel](
+            d_dist.unsafe_ptr(),
+            d_cols.unsafe_ptr(),
+            d_vals.unsafe_ptr(),
+            bad.unsafe_ptr(),
+            Int32(n_train),
+            Int32(width),
+            Int32(n_queries),
+            grid_dim=(qgrid, 1, 1),
+            block_dim=(tpb, 1, 1),
+        )
+        ctx.synchronize()
+        _ = d_dist^
     else:
         var cells = n_queries * n_train
         if (len(query_rows.value()) if query_rows else len(input)) < cells:
@@ -363,7 +458,8 @@ def _spectral_refuse_slots(
     n_neighbors: Int,
 ) raises:
     """The host's slot refusal for query `q`, in its wording: only the
-    offending query's own row is read (the error path)."""
+    offending query's own row is read (the error path); queries in a slot
+    (`input` empty) are refused by their number alone."""
     if affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS:
         for s in range(n_neighbors):
             var j = h_idx[unsafe_offset=q * n_neighbors + s]
@@ -373,8 +469,10 @@ def _spectral_refuse_slots(
                     + " for n_train=" + String(n_train) + "; refused by name"
                 )
     else:
-        for j in range(n_train):
+        for j in range(n_train if len(input) >= (q + 1) * n_train else 0):
             if spectral_affinity_refused(input[q * n_train + j]):
+                if affinity == SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS:
+                    raise Error(spectral_distance_refusal(q, j))
                 raise Error(
                     "spectral_predict: the affinity to the training rows has a non-finite or"
                     " negative value at (" + String(q) + ", " + String(j) + "); refused by name"

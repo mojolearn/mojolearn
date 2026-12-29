@@ -1,0 +1,24 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -15190,7 +15190,19 @@
+             _fit_routes[adopted](slot, call)
+     except error:
+         slot[].seed_source = SeedSource()  # (this fit's source only: the next fit is told its own)
+-        slot[].step_weights = MetaStepWeights()  # (and its row weights)
++        var stale = MetaStepWeights()  # SABOTAGE w1086a3-step-weights-kept-past-refusal: a refused fit's step weights stay in the state (as columns of its own: what the views would read were their keeper still there)
++        for j in range(slot[].step_weights.count()):
++            if slot[].step_weights.takes[j] == STEP_TAKES_WEIGHTS:
++                var column = slot[].step_weights.column_copy(j)
++                stale.weigh(slot[].step_weights.paths[j].copy(), column^)
++            elif slot[].step_weights.takes[j] == STEP_TAKES_ARRAY:
++                var words = List[Float64]()  # (an array's words too, as words of its own)
++                for w in range(slot[].step_weights.words_rows(j)):
++                    words.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=slot[].step_weights.words_at(j))[unsafe_offset=w])
++                stale.give(slot[].step_weights.paths[j].copy(), STEP_TAKES_ARRAY, words^)
++            elif slot[].step_weights.takes[j] == STEP_TAKES_VIEWS:
++                stale.give(slot[].step_weights.paths[j].copy(), STEP_TAKES_VIEWS, slot[].step_weights.words[j].copy())
++        slot[].step_weights = stale^
+         slot[].unscored = False
+         raise error^
+     slot[].seed_source = SeedSource()

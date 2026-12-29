@@ -617,11 +617,8 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
         raise Error("mojolearn: internal error (please report it): a recurrent member's public fit takes twenty option words")
     var o = _F64P(unsafe_from_address=call[].params)
     var steps_t = _sequences(call[].x, estimator)
+    # (under a row index lengths, h_0 and c_0 are the fold's sequences', in the index's order: core/member_fit_handed.mojo)
     var indexed = call[].row_index.rows > 0
-    if indexed and (o[unsafe_offset=3] != 0.0 or o[unsafe_offset=5] != 0.0 or o[unsafe_offset=6] != 0.0):
-        # lengths, h_0 and c_0 are views over the whole X's sequences (h_0 with its batch axis in the middle): a fit
-        # under a row index takes none (core/member_set_run.mojo lends none to a fold's fit)
-        raise Error("TypeError: an " + estimator + " member's fit under a row index takes no lengths, h_0 or c_0")
     var n = seq_rows_count(call)
     var d = call[].x.cols // steps_t
     xseq_run_rnn_dims_check(n, steps_t)
@@ -969,8 +966,9 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     sequences of this fit: its early-stopping hold-out is the fold's last sequences (their X taken in host row tasks as
     the validation X the fit reads on the host, as validation_data is), the training rows the index's first `cut`
     entries, whose X `_fit_options_run` takes on the device out of the scope's store. The fit's arrays (lengths, h_0,
-    c_0, validation_data) are views over the whole X's sequences: a fit under an index takes none
-    (core/member_set_run.mojo lends none to a fold's fit). The call's views are restored."""
+    c_0) are the fold's own, which whoever fits the fold cut (lane w1087; core/member_fit_handed.mojo `FoldHanded`: one
+    value a sequence of the whole X is the fold's in the index's order, any other is whole). The call's views are
+    restored."""
     var estimator = _name(slot)
     var raw = _F64P(unsafe_from_address=call[].params)
     if raw[unsafe_offset=_C_SOURCE_WORD] != 0.0:
@@ -981,9 +979,6 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
         return
     _whole(call, estimator)
     _fold_index(call, estimator)
-    if call[].array_count > 0 and call[].arrays != 0:
-        raise Error("TypeError: an " + estimator + " member's fit under a row index takes no lengths, h_0, c_0 or "
-            + "validation_data arrays")
     var whole_y = call[].y
     var whole_w = call[].weights
     if slot[].classifier and not (whole_y.cols > 1 and whole_y.dtype == MEMBER_F32):  # (a label indicator is float32)
@@ -1102,10 +1097,18 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # dense float32 with X's columns (the same n_timesteps and features), y_val float32 targets (one row per
         # sequence, or per step with output="sequence") for a regressor, int32 class codes of THIS fit's classes for a
         # classifier (coded by the caller as a labelled score codes its y). It replaces early_stopping's hold-out, as
-        # the door's (`_rnn_public_fit` :262-264: validation given, no hold-out). Read only when lent: the C host door
-        # lends it once the validation_data keyword has its C form (SHARED NEED of audit-p3-m-mlpseq-RESULT.md).
+        # the door's (`_rnn_public_fit` :262-264: validation given, no hold-out). A Pipeline or a search lends it so (lane
+        # w1087: core/member_fit_arrays.mojo `_validation_data`), its lengths_val as the held-out rows' weights.
         var nv = call[].eval_x.rows
         _dense(call[].eval_x, MEMBER_F32, "X_val", estimator)
+        if call[].eval_x.steps > 0 and call[].eval_x.steps != steps_t:
+            raise Error("ValueError: the validation sequences must have the training sequences' n_timesteps")
+        if arrays.x_val.rows == 0 and call[].eval_weights.rows > 0:
+            _dense(call[].eval_weights, MEMBER_F32, "lengths_val", estimator)
+            if call[].eval_weights.rows * call[].eval_weights.cols != nv:
+                raise Error("ValueError: lengths must hold one length per sequence (" + String(nv) + ")")
+            xseq_run_lengths_check(call[].eval_weights.data, nv, steps_t, "validation")
+            arrays.lengths_val = call[].eval_weights.data
         if call[].eval_x.cols != call[].x.cols:
             raise Error("ValueError: validation_data's X_val must have the training X's n_timesteps and n_features")
         if slot[].classifier:

@@ -3116,17 +3116,21 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].fp and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
             # rt4r2-walk (2026-12-08): a BY-NAME read of a member-form fingerprint fit (the digest's _fit_X) is the
             # fingerprint words the queries read, as the fit stored them (`_fp_fit_rows`: the rows' bytes in float32
-            # words, one row of words); a save's walk below is still refused
+            # words, one row of words)
             call[].dst = MemberMatrix(Int(slot[].points.unsafe_ptr()), 1, len(slot[].points))
             call[].block = block
             call[].out_cols = count
             call[].classes = 0 if slot[].unsupervised else slot[].classes
             return
         if slot[].fp:
-            # lane parity-large-a: a member-form fingerprint fit holds fingerprint words, no float32 points block (its
-            # save is refused in origin/main's words: core/archive_member_neighbors.mojo)
-            raise Error("ValueError: mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', "
-                + "'jaccard', 'minmax'); keep the fingerprints and call fit again")
+            # lane w1087: the walk of a fingerprint fit holds its rows as the fit took them: packed bytes, or MinMax's
+            # float32 counts (its model file and its fitted copy were refused)
+            call[].dst = MemberMatrix(slot[].points_addr, slot[].rows, slot[].features,
+                                      MEMBER_F32 if slot[].fp_metric == FP_MINMAX else MEMBER_U8)
+            call[].block = block
+            call[].out_cols = count
+            call[].classes = 0 if slot[].unsupervised else slot[].classes
+            return
         _own_points(slot)
         call[].dst = MemberMatrix(Int(slot[].points.unsafe_ptr()), slot[].rows, slot[].features)
     elif block == NEIGHBORS_BLOCK_TARGETS:
@@ -3232,7 +3236,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
     var estimator = _name(slot)
     if call[].block == NEIGHBORS_BLOCK_POINTS:
-        _dense(call[].x, MEMBER_F32, "the fitted points", estimator)
+        var minmax = not _fp_state(slot) or fp_knn_metric_word(slot[].metric) == FP_MINMAX
+        _dense(call[].x, MEMBER_F32 if minmax else MEMBER_U8, "the fitted points", estimator)
         var count = call[].x.rows * call[].x.cols
         _reports_reset(slot)  # lane M-NBR: an import is a new fit for the reports and the radius RESULT
         _csr_drop(slot)
@@ -3245,10 +3250,18 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].fold_rows = List[Int64]()
         slot[].outlier_given = List[Int32]()  # leftovers2: a given outlier_label comes back with its own block
         slot[].per_output = List[Int64]()  # and so do the class counts of several outputs
-        slot[].points = List[Float32](length=count, fill=Float32(0.0))
-        unsafe_memcpy(dest=slot[].points.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        if minmax:
+            slot[].points = List[Float32](length=count, fill=Float32(0.0))
+            unsafe_memcpy(dest=slot[].points.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        else:  # (packed bytes in float32 words, as `_fp_fit_rows` keeps them)
+            slot[].points = List[Float32](length=max((count + 3) // 4, 1), fill=Float32(0.0))
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(slot[].points.unsafe_ptr())),
+                          src=_U8P(unsafe_from_address=call[].x.data), count=count)
         slot[].rows = call[].x.rows
         slot[].features = call[].x.cols
+        if _fp_state(slot):
+            slot[].fp = True
+            slot[].fp_metric = fp_knn_metric_word(slot[].metric)
     elif call[].block == NEIGHBORS_BLOCK_TARGETS and not slot[].unsupervised:
         var count = call[].x.rows * call[].x.cols
         slot[].fitted = False
@@ -3296,9 +3309,12 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     _search_admit(slot)  # (a model file that pairs a tree word with a metric no tree searches)
+    var cells = slot[].rows * slot[].features  # the float32 words of the points
+    if slot[].fp and slot[].fp_metric != FP_MINMAX:
+        cells = max((cells + 3) // 4, 1)  # (packed bytes)
     if slot[].unsupervised:
         # Lane mf-member8: the points are the whole fitted state.
-        if slot[].rows == 0 or len(slot[].points) != slot[].rows * slot[].features:
+        if slot[].rows == 0 or len(slot[].points) != cells:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _name(slot) + " state needs its points")
         slot[].points_addr = Int(slot[].points.unsafe_ptr())
         _search_fit(slot, call, False)  # lane w749a: the tree route's reset
@@ -3306,8 +3322,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].fitted = True
         return
     var targets = len(slot[].targets) if slot[].regressor else len(slot[].codes)
-    if (slot[].rows == 0 or len(slot[].points) != slot[].rows * slot[].features
-            or targets != slot[].rows * slot[].outputs):
+    if slot[].rows == 0 or len(slot[].points) != cells or targets != slot[].rows * slot[].outputs:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted k-NN state needs its points and one target per point and output")
     slot[].points_addr = Int(slot[].points.unsafe_ptr())
     slot[].targets_addr = Int(slot[].targets.unsafe_ptr()) if slot[].regressor else Int(slot[].codes.unsafe_ptr())

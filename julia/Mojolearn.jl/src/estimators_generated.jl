@@ -5957,7 +5957,7 @@ const _KW_DOCS = String[
     "- `coef0` (default `1`): Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result.",
     "- `kernel_params` (default `nothing`): Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result.",
     "- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility; the work runs on every core of the device.",
-    "- `prediction_data` (default `false`): Keep what `predict` needs (the Nystrom extension).",
+    "- `prediction_data` (default `false`): Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf' and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors'.",
     "- `n_components` (default `2`): Dimension of the embedding.",
     "- `affinity` (default `\"nearest_neighbors\"`): How the graph is built. One of: \"nearest_neighbors\", \"precomputed\", \"rbf\", \"precomputed_nearest_neighbors\".",
     "- `gamma` (default `nothing`): Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. Ignored by the other affinities, as in scikit-learn.",

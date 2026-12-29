@@ -80,7 +80,8 @@ def member_call_flag_choice(e: SchemaEstimator, method: Int, names: List[String]
     estimator does not have. More than one flag set (truthy, as Python reads it) is refused in `exclusive` (the
     schema's words, "" none: then the first set flag wins, as Python's `if` chain reads them); one set answers its
     method's index, its outputs in Python's order (the schema's "returns": the adapter lays them out by name); a selected
-    method the C path does not serve (its c_pending, or -1) is refused in the template's words. None set: `method`.
+    method the class does not serve is refused in words (none today: the generator refuses a flag whose method its class
+    does not have, and no method has a c_pending). None set: `method`.
     Once per call of a method with flags; one length test otherwise."""
     if len(names) == 0:
         return method

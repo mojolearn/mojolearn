@@ -59,7 +59,7 @@ from x_prep.prep_classify_prog_run import (
 from x_prep.prep_classify_run import cls_borrowed_run_body as cls_borrowed_run
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_own,
-    MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+    MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_CAN_COEF, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_CLASSIFIER, MEMBER_BLOCK_COEF,
     MEMBER_BLOCK_FEATURE_IMPORTANCES,
 )
@@ -78,6 +78,7 @@ from core.member_notices import member_notices_take
 from neighbors.handed_slot import HandedSlot
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
 from core.member_set_run import member_fit_extras_options_clear
+from core.admission_table import table_select, TableColumns  # lane w1087: a held-out table's keys of a round's columns
 # lane seams (2026-12-10): the RFE words, counts, source rule and final plan (core) and the fit's request / result
 # types (a prep leaf), moved there unchanged so the meta admission and the META member name them without this RUN
 # (only the names this module itself reads: every other importer names core/rfe_source.mojo directly)
@@ -468,6 +469,27 @@ def rfe_round_stage(mut prog: ClsProgram, keys: RfeKeys, var words: List[Float32
 # _row_of), THE NAMED-ARRAY TABLE (rfe_named_block) and rfe_member_source_named moved unchanged to core/rfe_source.mojo.)
 
 
+def rfe_eval_texts(extras: MemberFitExtras, mut call: MemberCall, columns: Int, k: Int) -> TableColumns:
+    """The keys of a held-out table X (RFE.fit's eval_set) for a fit on the k columns `columns` (int32 ids into the caller's
+    X), whose held-out rows `member_fit_extras_apply` has just gathered: column i of the fit is the table's column
+    `columns[i]`, as scikit-learn's RFE hands its estimator `X[:, features]`. Lent to `call`; the caller keeps the answer
+    past the fit. Nothing for a fit on every column (its whole table is lent) or a held-out X of numbers: two tests."""
+    if extras.eval_text == 0 or call.eval_x.data == extras.eval_x:
+        return TableColumns()
+    var ids = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=columns)
+    var picked = List[Int32](capacity=k)
+    for i in range(k):  # small-loop(the round's columns, once per fit given a held-out table)
+        picked.append(ids[unsafe_offset=i])
+    var chosen = table_select(
+        MemberMatrix(extras.eval_text, extras.eval_text_keyed, extras.eval_rows, MEMBER_I64),
+        MemberMatrix(extras.eval_text_info, extras.eval_text_keyed, extras.eval_text_info_cols, MEMBER_I64), picked)
+    if chosen.keyed > 0:
+        call.eval_x_text = MemberMatrix(Int(chosen.keys.unsafe_ptr()), chosen.keyed, chosen.rows, MEMBER_I64)
+        call.eval_x_text_info = MemberMatrix(Int(chosen.info.unsafe_ptr()), chosen.keyed, extras.eval_text_info_cols,
+                                             MEMBER_I64)
+    return chosen^
+
+
 def rfe_member_fit(plan: MemberPlan, mut call: MemberCall, x: Int, n: Int, k: Int, y: Int, y_dtype: Int,
                    extras: MemberFitExtras, columns: Int) raises:
     """FIT of the caller's new member state (`call`, from `member_new(plan)`)
@@ -482,6 +504,7 @@ def rfe_member_fit(plan: MemberPlan, mut call: MemberCall, x: Int, n: Int, k: In
     call.y = MemberMatrix(y, n, 1, y_dtype)
     var held = List[Float32]()
     member_fit_extras_apply(extras, call, columns, k, False, held)
+    var texts = rfe_eval_texts(extras, call, columns, k)
     var own = extras.option_count == 0 and len(plan.fit_options) > 0
     var own_flags = plan.fit_flags
     if own:
@@ -505,6 +528,8 @@ def rfe_member_fit(plan: MemberPlan, mut call: MemberCall, x: Int, n: Int, k: In
             call.param_count = 0
         call.flags &= ~own_flags
         _ = len(held)  # the gathered held-out block lives until the fit returned
+        _ = len(texts.keys)  # and the held-out table's keys and info rows of its columns
+        _ = len(texts.info)
 
 
 def rfe_member_importances(plan: MemberPlan, mut call: MemberCall, x: Int, n: Int, m: Int, y: Int, y_dtype: Int,

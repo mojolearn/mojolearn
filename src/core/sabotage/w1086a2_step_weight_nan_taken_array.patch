@@ -1,0 +1,10 @@
+diff --git a/core/member_fit_keyword.mojo b/core/member_fit_keyword.mojo
+--- a/core/member_fit_keyword.mojo
++++ b/core/member_fit_keyword.mojo
+@@ -318,5 +318,5 @@
+     if n > 0:
+         member_convert(view.data, view.dtype & 255, max(view.stride, 1), Int(weights.unsafe_ptr()), MEMBER_F32, n, 1, False)
+-        if not host_all_finite_list(weights):
++        if False and not host_all_finite_list(weights):  # SABOTAGE w1086a2-step-weight-nan-taken-array: a named array of step weights that holds a NaN is taken
+             raise Error("ValueError: Input sample_weight contains NaN or infinity.")
+     given.weigh(path^, weights^)

@@ -10,8 +10,6 @@ and the device fold checks (kernel_methods/estimator.mojo `krr_chi2_fold_check`,
 functions, where each wrote its own copy before. Every body is the expression the old sites wrote, so no value, route
 or wording changes.
 
-    km_op_fitting / km_op_method / km_op_krr_query / km_op_krr_device_x / km_op_rbf / km_op_ignored_target
-                                            what an operation code of bindings/operation_names_km.mojo is
     km_feature_check(depth, precomputed)    whether the public envelope checks the feature names
     km_kernel_code(name, where, precomputed) the kernel name's code, or the refusal
     km_is_chi2(kernel)                      the chi2 kernels (x >= 0 input)
@@ -37,11 +35,6 @@ or wording changes.
     km_refusal_device / km_refusal_native_kind / km_refusal_input_nonfinite / km_refusal_message
                                             the public envelope's rewrite of a refused operation's text
 """
-from core.operation_names_km import (
-    KM_OPN_FAMILY_KM_KRR_FIT, KM_OPN_FAMILY_KM_KRR_PREDICT, KM_OPN_FAMILY_KM_KRR_SCORE, KM_OPN_FAMILY_KM_NYS_FIT,
-    KM_OPN_FAMILY_KM_NYS_FIT_TRANSFORM, KM_OPN_FAMILY_KM_RBF_FIT, KM_OPN_FAMILY_KM_RBF_FIT_TRANSFORM,
-    KM_OPN_FAMILY_KM_RBF_TRANSFORM,
-)
 from kernel_methods.native_call_run import (
     KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_PTR, KM_OP_NYS_FIT, KM_OP_NYS_FIT_PTR, KM_OP_NYS_FIT_TRANSFORM_PTR,
 )
@@ -70,50 +63,6 @@ comptime KM_PENDING_OTHER = 4
 
 
 # ---------------------------------------------------------------- operations
-
-
-@always_inline
-def km_op_fitting(operation: Int) -> Bool:
-    return (operation == KM_OPN_FAMILY_KM_KRR_FIT or operation == KM_OPN_FAMILY_KM_NYS_FIT
-            or operation == KM_OPN_FAMILY_KM_RBF_FIT or operation == KM_OPN_FAMILY_KM_NYS_FIT_TRANSFORM
-            or operation == KM_OPN_FAMILY_KM_RBF_FIT_TRANSFORM)
-
-
-def km_op_method(operation: Int) -> String:
-    """The public method an operation serves, for the not-fitted text (a static literal)."""
-    if operation == KM_OPN_FAMILY_KM_NYS_FIT_TRANSFORM or operation == KM_OPN_FAMILY_KM_RBF_FIT_TRANSFORM:
-        return "fit_transform"
-    if (operation == KM_OPN_FAMILY_KM_KRR_FIT or operation == KM_OPN_FAMILY_KM_NYS_FIT
-            or operation == KM_OPN_FAMILY_KM_RBF_FIT):
-        return "fit"
-    if operation == KM_OPN_FAMILY_KM_KRR_PREDICT:
-        return "predict"
-    if operation == KM_OPN_FAMILY_KM_KRR_SCORE:
-        return "score"
-    return "transform"
-
-
-@always_inline
-def km_op_krr_query(operation: Int) -> Bool:
-    return operation == KM_OPN_FAMILY_KM_KRR_PREDICT or operation == KM_OPN_FAMILY_KM_KRR_SCORE
-
-
-@always_inline
-def km_op_krr_device_x(operation: Int) -> Bool:
-    """KernelRidge fit, predict and score take a device-rows X (a cross-validation fold)."""
-    return km_op_krr_query(operation) or operation == KM_OPN_FAMILY_KM_KRR_FIT
-
-
-@always_inline
-def km_op_rbf(operation: Int) -> Bool:
-    return operation >= KM_OPN_FAMILY_KM_RBF_FIT and operation <= KM_OPN_FAMILY_KM_RBF_TRANSFORM
-
-
-@always_inline
-def km_op_ignored_target(operation: Int) -> Bool:
-    """A fit that takes no y (Nystroem, RBFSampler) still checks the y it is given."""
-    return km_op_fitting(operation) and not (operation >= KM_OPN_FAMILY_KM_KRR_FIT
-                                             and operation <= KM_OPN_FAMILY_KM_KRR_SCORE)
 
 
 @always_inline
