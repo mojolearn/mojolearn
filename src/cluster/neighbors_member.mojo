@@ -138,6 +138,13 @@ from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_finite, member_handoff_free, member_handoff_new, member_handoff_route,
     member_word_view, member_x_word,
 )
+# lane w1090: a fit given its rows in a slot (THE FIT ON THE DEVICE)
+from core.fold_x_word import fold_x_word
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.member_device_io import (
+    HANDED_NEGATIVE, member_handoff_columns, member_handoff_marks, member_handoff_read_view, member_identity_columns,
+)
+from core.store_entry_table import xp_store_ref
 from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_abi import MEMBER_NONE  # audit adapter-split-key: a one-output fit's n_classes_per_output_
 from core.host_parallel import host_widen_index_i64
@@ -482,6 +489,11 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     # THE NEIGHBOUR TRANSFORMERS (lane w743): the class's kind (0 for every other state) and its graph's mode
     var transformer: Int
     var graph_mode: Int
+    # A FIT GIVEN ITS ROWS IN A HAND-OFF SLOT (lane w1090; `_kept_fit`): this state's own copies of X and of y, slots of
+    # the store `kept_store` (-1: none, the words lie at `points_addr` / `targets_addr` on the host)
+    var kept_x: Int
+    var kept_y: Int
+    var kept_store: EntryRef
 
     def __init__(out self):
         self.regressor = False
@@ -552,6 +564,9 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.ann_words = List[Float64]()
         self.transformer = 0
         self.graph_mode = 0
+        self.kept_x = -1
+        self.kept_y = -1
+        self.kept_store = entry_ref_unresolved()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -575,7 +590,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
 # is the slot's).
 # V14 (lane w770): the slot without the deleted request form's words (V3's `door_route` and `name`, V4's `ivf_key` and
 # `ivf_lists`, V5's `index_scanned`).
-comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV14", 14, "k-NN", _CHUNK, _INDEX_SPAN]
+# V15 (lane w1090): the slot's `kept_x`, `kept_y` and `kept_store` (a fit given its rows in a hand-off slot).
+comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV15", 15, "k-NN", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -934,6 +950,125 @@ def _release_index(slot: _SlotPtr):
     except:
         pass
     slot[].handle_entry = entry_ref_unresolved()
+
+
+# ---------------------------------------------------------------- THE FIT ON THE DEVICE (lane w1090)
+# KNeighborsClassifier and KNeighborsRegressor searched by brute force, given X, or X and a one-column y, in hand-off
+# slots. The slots are the caller's and end with the call, and a k-NN state reads its rows at every later query, so the fit
+# copies each into a slot of the state's own, device to device, and `points_addr` / `targets_addr` hold their fold words:
+# the resident index and the vote read them there (neighbors/resident_index.mojo, neighbors/estimator.mojo, `fold_x_fill`).
+# What reads the rows on the host brings them home once, counted (`_kept_home`): a save, `_fit_X`, a tree, the family
+# queries. On a GPU route the device-work lock is held for the whole member call, so one call at a time moves them.
+
+
+def _kept_copy(route: DeviceRoute, word: Int, rows: Int, cols: Int) raises -> Int:
+    """A fresh slot holding the rows x cols four-byte words of the slot `word` names, copied on the device."""
+    var own = member_handoff_new(route, rows, cols)
+    try:
+        member_handoff_columns(route, member_word_view(word, rows, cols), member_identity_columns(cols), own.view(), 0, 1.0)
+    except error:
+        member_handoff_free(own)
+        raise error^
+    return own.slot
+
+
+def _kept_free(slot: _SlotPtr, mut id: Int):
+    """Free the state's own slot `id`, quietly as the resident index's release; -1 after it."""
+    if id < 0:
+        return
+    var own = MemberHandoff()
+    own.store = slot[].kept_store
+    own.slot = id
+    id = -1
+    try:
+        member_handoff_free(own)
+    except:
+        pass
+
+
+def _kept_drop(slot: _SlotPtr):
+    """The state's own slots freed: a new fit, an import, the state's end. Two compares for a state without them."""
+    var x = slot[].kept_x
+    var y = slot[].kept_y
+    slot[].kept_x = -1
+    slot[].kept_y = -1
+    _kept_free(slot, x)
+    _kept_free(slot, y)
+
+
+def _kept_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """A fit's X in a slot, and its y when that is one too, copied into the state's own (`_fit`, after its checks)."""
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    slot[].kept_store = xp_store_ref(call[].route.mode, call[].route.vendor)
+    slot[].kept_x = _kept_copy(call[].route, call[].x.data, rows, cols)
+    slot[].points_addr = fold_x_word(slot[].kept_x)
+    if call[].y.data < 0:
+        slot[].kept_y = _kept_copy(call[].route, call[].y.data, rows, 1)
+        slot[].targets_addr = fold_x_word(slot[].kept_y)
+
+
+def _kept_home(slot: _SlotPtr, route: DeviceRoute) raises:
+    """The state's own rows brought to the host lists a host fit's export fills, once, and their slots freed."""
+    if slot[].kept_x >= 0:
+        var points = List[Float32](unsafe_uninit_length=slot[].rows * slot[].features)
+        var x = member_word_view(fold_x_word(slot[].kept_x), slot[].rows, slot[].features)
+        member_handoff_read_view(route, x, Int(points.unsafe_ptr()))
+        slot[].points = points^
+        slot[].points_addr = Int(slot[].points.unsafe_ptr())
+    if slot[].kept_y >= 0:
+        var y = member_word_view(fold_x_word(slot[].kept_y), slot[].rows, 1)
+        if slot[].regressor:
+            var targets = List[Float32](unsafe_uninit_length=slot[].rows)
+            member_handoff_read_view(route, y, Int(targets.unsafe_ptr()))
+            slot[].targets = targets^
+            slot[].targets_addr = Int(slot[].targets.unsafe_ptr())
+        else:
+            var codes = List[Int32](unsafe_uninit_length=slot[].rows)
+            member_handoff_read_view(route, y, Int(codes.unsafe_ptr()))
+            slot[].codes = codes^
+            slot[].targets_addr = Int(slot[].codes.unsafe_ptr())
+    _kept_drop(slot)
+
+
+def _kept_before(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """Before an operation of a state that keeps its rows in slots: what reads them there or not at all leaves them, any
+    other brings them home first."""
+    if operation == MEMBER_OP_FIT or operation == MEMBER_OP_OUTPUTS:
+        return  # (a fit drops them itself, once its own checks have passed)
+    if operation == MEMBER_OP_IMPORT:
+        _kept_drop(slot)
+        return
+    if ((operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA)
+            and (call[].flags & MEMBER_FAMILY_QUERY) == 0
+            and _search_kind(slot, slot[].k, call[].x.rows) == NEIGHBOR_ALGORITHM_BRUTE):
+        return
+    if operation == MEMBER_OP_EXPORT:
+        if (call[].flags & MEMBER_EXPORT_OWN) != 0:
+            return  # (they are the state's own already)
+        if ((call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and call[].block != NEIGHBORS_BLOCK_POINTS
+                and call[].block != NEIGHBORS_BLOCK_TARGETS):
+            return  # (a report, a metric's name, a count: none of the rows)
+    _kept_home(slot, call[].route)
+
+
+def _handed_fits(slot: _SlotPtr) -> Bool:
+    """Whether this state's fit takes X, and y, in a slot: a k-NN classifier or regressor by brute force ('auto' too, whose
+    tree, where the cost rule takes one, brings the rows home), on no fingerprint metric and with no metric_params."""
+    return (slot[].kind <= 1 and not _fp_state(slot) and slot[].space.form == MSPACE_FORM_NONE
+            and (slot[].search.algorithm == NEIGHBOR_ALGORITHM_BRUTE or slot[].search.algorithm == NEIGHBOR_ALGORITHM_AUTO))
+
+
+def _coded_classes(slot: _SlotPtr):
+    """`_present_codes` of a one-output y whose codes were made of its own labels on the device: every class is there."""
+    var classes = slot[].classes
+    slot[].counts.clear()
+    slot[].counts.append(classes)
+    slot[].present_off.clear()
+    slot[].present_off.append(0)
+    slot[].present_off.append(classes)
+    slot[].present = member_identity_columns(classes)
+    slot[].uniq = List[Int32](length=classes, fill=Int32(0))
 
 
 def _set_class_counts(slot: _SlotPtr, call: _CallPtr, outputs: Int) raises:
@@ -1324,9 +1459,15 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
         if outputs == 1 and call[].classes < 1:
             raise Error("ValueError: a " + estimator + " member needs the class count at fit")
-    if not indexed and not fp:
+    var there = call[].x.data < 0  # (lane w1090: X in a hand-off slot, THE FIT ON THE DEVICE)
+    if there:
+        if slot[].metric == KNN_DIST_JS and (member_handoff_marks(
+                call[].route, member_word_view(call[].x.data, rows, cols)) & HANDED_NEGATIVE) != 0:
+            knn_refuse_metric_status(estimator, 1)
+    elif not indexed and not fp:
         knn_check_metric_input(estimator, slot[].metric, call[].x.data, rows * cols)
     _release_index(slot)
+    _kept_drop(slot)
     slot[].fitted = False
     # Borrow, never copy (LIFETIME in the module docstring). A copy a
     # previous import or export left in the slot is dropped.
@@ -1341,6 +1482,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].rows = rows
     slot[].features = cols
     slot[].outputs = outputs
+    if there:
+        _kept_fit(slot, call)
     if fp:
         _fp_fit_rows(slot, call, estimator)  # the admitted rows, owned (sets points, rows, features, fp)
     if indexed:
@@ -1350,7 +1493,10 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         _target_columns(slot, call[].y.data, rows, outputs)
     if not slot[].regressor:
         _set_class_counts(slot, call, outputs)
-        _present_codes(slot)
+        if slot[].kept_y >= 0:
+            _coded_classes(slot)
+        else:
+            _present_codes(slot)
     if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
         _radius_tables(slot, call)
     _search_fit(slot, call, True)  # lane w749a: the tree route's reset and leaf_size
@@ -3065,8 +3211,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: both borrowed blocks, once; no view is answered.
-        _own_points(slot)
-        if not slot[].unsupervised:
+        if slot[].kept_x < 0:  # (lane w1090: rows in slots are the state's own)
+            _own_points(slot)
+        if not slot[].unsupervised and slot[].kept_y < 0:
             _own_targets(slot)
         return
     var block = call[].block
@@ -3673,7 +3820,10 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # (one output: the vote is the first largest of predict_proba's words, neighbors/impl/selection/knn.mojo
         # `class_vote_kernel`; a class absent from the fitted rows has probability 0 and is never voted)
         var voted = MEMBER_CODES_OF_PROBA if not kind[].regressor and kind[].outputs == 1 and not kind[].fp else 0
-        return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words | handed | voted
+        # (lane w1090, THE FIT ON THE DEVICE above) a brute-force search over X's own rows, by its one test
+        # `_handed_fits`: the entry reads a fit's slot by the same rule
+        var fits = (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT) if handed != 0 and _handed_fits(kind) else 0
+        return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words | handed | voted | fits
     if operation == MEMBER_OP_NEW:
         # Six words, or the member form's eight and more (word 6 negative, below).
         if call[].param_count < 6 or not call[].params:
@@ -3743,6 +3893,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FREE:
         var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         _release_index(held)
+        _kept_drop(held)
         if held[].search.built:
             # lane w749a: a tree state's device words go with the state (cluster/neighbor_search.mojo
             # `neighbor_search_drop`); one compare for every other state. Quiet, as the index's release
@@ -3788,6 +3939,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # IVFIndex and the ANN kinds (lane M-NBR): one compare for every other kind.
         _index_member(slot, call, operation)
         return 0
+    if slot[].kept_x >= 0:  # (lane w1090: a fit given its rows in a slot; kept_y only beside it)
+        _kept_before(slot, call, operation)
     if operation == MEMBER_OP_OUTPUTS and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         # lane fix-classical (smoke 2afcec3334: "NearestNeighbors.kneighbors's output is not sized by the core", 13
         # verify lanes): THE MEMBER FORM's size of a family query, for the core's sizing ask. One compare for every
@@ -3855,9 +4008,11 @@ def neighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         var given = member_call_at(address)
         # fingerprint counts are tested by their own search (its words, as for host rows)
         var counts = False
+        var fits = False
         if given[].x.home == MEMBER_HOME_HANDOFF and given[].state != 0:
             counts = _fp_state(_STORE.state(given[].state))
-        var handed = MemberHanded(given, operation, "KNeighbors", counts)
+            fits = operation == MEMBER_OP_FIT and _handed_fits(_STORE.state(given[].state))
+        var handed = MemberHanded(given, operation, "KNeighbors", counts, fits)
         var left = MemberHandedDst(given, operation)
         var word = 0
         try:
