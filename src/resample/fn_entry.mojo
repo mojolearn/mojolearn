@@ -358,13 +358,14 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     scipy.stats.bootstrap (lane w602, T2; the door's `_rs_bootstrap` before it): `data` is a sequence of 1-D
     samples. One sample: table operation 0 (`paired` changes nothing, as SciPy's). Two samples take a two-sample
     statistic: paired=True stacks them here into one (n, 2) row-major sample for operation 0 (`_stack_pairs`);
-    paired=False is the unpaired arm (operation 1, 'diff_means'). bootstrap_result's values (address 1, their count at
+    paired=False is the unpaired arm (operation 1: 'diff_means', and 'pearson' of two samples of one length, which SciPy's
+    pearsonr asks of it; its BCa interval is pearsonr's own refusal, `redrawn_pairs_validate`). bootstrap_result's values (address 1, their count at
     int 2) come first in the distributions; the distributions' count, p + n_resamples, is the hidden output 7.
 
     ORDER of the tables' operation 0: x, distribution, sorted, scalars, prior; n, d, statistic, n_resamples, seed,
     method, alternative, r_first, x's store slot (-1: none), the prior's count, batch (lane w602a; 0: None);
     confidence_level, q_or_prop. Operation 1: x, y, distribution, sorted, scalars, prior; n_x, n_y, n_resamples,
-    seed, method, alternative, r_first, x's and y's store slots, the prior's count, batch; confidence_level."""
+    seed, method, alternative, r_first, x's and y's store slots, the prior's count, batch, statistic; confidence_level."""
     var who = String("bootstrap")
     var m = _items(a)
     if m < 1:
@@ -423,12 +424,8 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
                        prior], ints, [f[unsafe_offset=0], f[unsafe_offset=1]])
             _ = len(xy)
         else:
-            if code != STAT_DIFF_MEANS:
-                raise Error("ValueError: mojolearn bootstrap(paired=False): statistic '" + stat_name(code) + "' is "
-                            + "refused by name: the correlation is of paired observations; pass paired=True (the "
-                            + "unpaired bootstrap's two-sample statistic is 'diff_means')")
             var seed = _seed(q, who)
-            var ints: List[Int] = [nx, ny, r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST], -1, -1, p, batch]
+            var ints: List[Int] = [nx, ny, r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST], -1, -1, p, batch, code]
             _ = _table(a, _OP_BOOTSTRAP_UNPAIRED, [Int(x[unsafe_offset=0]), Int(y[unsafe_offset=0]), _out(a, 1), _out(a, 2),
                        Int(scalars.unsafe_ptr()), prior], ints, [f[unsafe_offset=0]])
     # PACK: the door's `_rs_bootstrap_result` fields off the six scalar words, and the distributions' count
