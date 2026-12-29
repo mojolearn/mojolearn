@@ -55,7 +55,7 @@ from optimize.dual_simplex_body import (
     DS_PI_PART, DS_PIVOT_FIN, DS_PIVOT_REST, DS_PIVOT_ROW, DS_PLACE, DS_RATIO_FIN, DS_RATIO_PART, DS_REFAC,
     DS_REFAC_END, DS_RES_FIN, DS_RES_MAX, DS_RES_PART, DS_ROW_FIN, DS_ROW_PART, DS_RUN, DS_RUN_BEGIN, DS_ST_LEN,
     DS_STATUS, DS_SUIT, DS_XB_FIN, DS_XB_PART, DS_ZERO_COST, DsLayout, _dst, ds_cell, ds_count, ds_layout,
-    ds_load_column, ds_load_row, ds_point_cell, ds_span, ds_tolerances, opt_dual_simplex_iscratch,
+    ds_first, ds_load_column, ds_load_row, ds_point_cell, ds_span, ds_tolerances, opt_dual_simplex_iscratch,
     opt_dual_simplex_scratch,
 )
 from optimize.ipm_body import (
@@ -481,7 +481,7 @@ struct LpDrive(Movable):
         var D = self.at()
         var count = ds_count[S](D)
         var each = max(1, OPT_WS_WORDS // max(ds_span[S](D), 1))
-        var first = 0
+        var first = ds_first[S](arg)  # (no thread for a cell that has no work)
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx[0].enqueue_function[lp_ds_kernel[S]](

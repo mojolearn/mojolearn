@@ -9,4 +9,4 @@ diff --git a/optimize/primal_simplex_body.mojo b/optimize/primal_simplex_body.mo
 +        ws[D.sc + PC_LIMIT] = dmul(ws[D.sc + DC_TOL], dmax(D64_ONE, total))  # SABOTAGE (w741-lp-primal-tolerance)
          ws[D.sc + PC_SUM] = D64_ZERO
      elif S == PS_PI_PART:
-         var u = t // D.cr
+         var c = t // m  # (chunk c of price u at c m + u, as DS_PI_PART's)
