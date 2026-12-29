@@ -40,7 +40,6 @@ from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_BPE_FREE
 from tokenizer.train.bpe_train import TrainedVocabulary, train_bpe_text
 
 comptime TOKENIZER_HOST_SABOTAGE = is_defined["MOJOLEARN_TOKENIZER_HOST_SABOTAGE"]()
-comptime TOKENIZER_BATCH_SABOTAGE = is_defined["MOJOLEARN_TOKENIZER_BATCH_SABOTAGE"]()
 
 
 struct BpeHandle(Movable, Writable):
@@ -303,18 +302,6 @@ def bpe_encode_batch_into(
         var a = Int(offs[unsafe_offset=k])
         for j in range(counts[k]):
             all_ids.append(Int(staged[a + j]))
-    comptime if TOKENIZER_BATCH_SABOTAGE:
-        # The batch part's negative control: swap the last id of each
-        # document with the first id of the next non-empty one, which
-        # a batch of one document can never reach.
-        var start = 0
-        for k in range(n_docs - 1):
-            var end = start + counts[k]
-            if counts[k] > 0 and counts[k + 1] > 0:
-                var t = all_ids[end - 1]
-                all_ids[end - 1] = all_ids[end]
-                all_ids[end] = t
-            start = end
     var total = len(all_ids)
     if total > cap:
         raise Error(
