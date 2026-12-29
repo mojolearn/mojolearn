@@ -119,7 +119,8 @@ struct GeeGeneral(Copyable, Movable):
     var plan: NestedPlan
     var rows: BlockPlan
 
-    def __init__(out self, a: List[Int], i: List[Int], f: List[Float64], budget: Int) raises:
+    def __init__(out self, a: List[Int], i: List[Int], f: List[Float64], budget: Int, known: MmLayout) raises:
+        """`known`: the call's group layout where its caller has made it, else one without groups."""
         if len(a) != GG_ADDRESSES or len(i) != GI_LEN or len(f) != GD_LEN:
             raise Error("mixedmodels native ABI: a general GEE takes 20 addresses, 20 integer and 3 float words")
         for k in range(GG_ADDRESSES):  # small-loop(the call's addresses)
@@ -127,14 +128,19 @@ struct GeeGeneral(Copyable, Movable):
                 raise Error("mixedmodels native ABI: null address " + String(k))
         if i[GI_N] < 1 or i[GI_P] < 1 or i[GI_GROUPS] < 1 or i[GI_FREE] < 1:
             raise Error("mixedmodels native ABI: empty GEE problem")
-        var layout = mm_layout(I32P(unsafe_from_address=a[GG_CODES]), i[GI_N], i[GI_GROUPS], _f64(a[GG_TIME]),
-                               i[GI_HAS_TIME] != 0)
         self.a = a.copy()
         self.i = i.copy()
         self.f = f.copy()
-        self.order = layout.order.copy()
-        self.starts = layout.starts.copy()
-        self.max_size = layout.max_size
+        if known.groups > 0:
+            self.order = known.order.copy()
+            self.starts = known.starts.copy()
+            self.max_size = known.max_size
+        else:
+            var layout = mm_layout(I32P(unsafe_from_address=a[GG_CODES]), i[GI_N], i[GI_GROUPS], _f64(a[GG_TIME]),
+                                   i[GI_HAS_TIME] != 0)
+            self.order = layout.order.copy()
+            self.starts = layout.starts.copy()
+            self.max_size = layout.max_size
         self.plan = NestedPlan()
         self.rows = BlockPlan()
         var weighted = i[GI_HAS_WEIGHTS] != 0
@@ -575,9 +581,9 @@ struct HostGee(GeeColumn, Movable):
         gee_bias_final_w(mm_wptr(self.parts), p, dw(self.g.f[GD_SCALING]), mm_addr_w(self.g.a[GG_BIAS]))
 
 
-def gee_general_host(a: List[Int], i: List[Int], f: List[Float64]) raises:
-    """MM_NATIVE_OP_GEE_GENERAL on the host column."""
-    var g = GeeGeneral(a, i, f, GG_HOST_WORDS)
+def gee_general_host(a: List[Int], i: List[Int], f: List[Float64], known: MmLayout) raises:
+    """MM_NATIVE_OP_GEE_GENERAL on the host column (`known`: `GeeGeneral`'s)."""
+    var g = GeeGeneral(a, i, f, GG_HOST_WORDS, known)
     var column = HostGee(g.copy())
     gee_general_fit(column, g)
     _ = column^

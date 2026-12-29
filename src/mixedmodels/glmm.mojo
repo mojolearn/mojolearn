@@ -351,7 +351,7 @@ def glmm_fit(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: Int, lay
         if gee_rows_long(layout.starts, layout.max_size, p):
             var glm_start = GlmStart(n, p)
             var r = glm_start.request(y, x, codes, n, p, layout.groups, family)
-            gee_general_host(r.a, r.i, r.f)
+            gee_general_host(r.a, r.i, r.f, layout)
             _ = len(r.basis)
             _ = len(r.rest)
             glm_params = glm_start.params.copy()

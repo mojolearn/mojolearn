@@ -20,7 +20,7 @@ words.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from mixedmodels.common import mm_leaf_count
+from mixedmodels.common import MmLayout, mm_leaf_count
 from mixedmodels.gee import gee_exposure_text
 from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
 from mixedmodels.device_common import (
@@ -336,10 +336,10 @@ struct DeviceGee(GeeColumn, Movable):
         _ = cov^
 
 
-def gee_general_device(a: List[Int], i: List[Int], f: List[Float64]) raises:
-    """MM_NATIVE_OP_GEE_GENERAL on the device column."""
+def gee_general_device(a: List[Int], i: List[Int], f: List[Float64], known: MmLayout) raises:
+    """MM_NATIVE_OP_GEE_GENERAL on the device column (`known`: `GeeGeneral`'s)."""
     var ctx = process_ctx[MMW_CTX_SLOT]()
-    var g = GeeGeneral(a, i, f, GG_LAUNCH_WORDS)
+    var g = GeeGeneral(a, i, f, GG_LAUNCH_WORDS, known)
     var column = DeviceGee(ctx, g.copy())
     gee_general_fit(column, g)
     _ = column^
