@@ -39,8 +39,9 @@ running its steps by hand").
               answers equal the steps by hand; no step is named a host step (no MEMBER_NOTICE_HOST_STEP text); where
               the binary also makes a state on device='cpu' (the host column), the same Pipeline there answers the
               same bits.
-      case 8  THE HOST STEPS ARE NAMED: Pipeline([("scaler", StandardScaler()), ("nb", GaussianNB())]) (GaussianNB's
-              fit has no device form; its predictions read a slot since lane w833): on a GPU column its fit names step 1
+      case 8  THE HOST STEPS ARE NAMED: Pipeline([("scaler", StandardScaler()), ("nb", RadiusNeighborsClassifier())])
+              (its fit has no device form, its predictions read a slot; it was GaussianNB, whose fit reads one since
+              lane w1090): on a GPU column its fit names step 1
               (fit) as a host step in a UserWarning text, on the host column nothing; its predict_proba equals the steps
               by hand either way.
     THE NO-DOWNLOAD ASSERTION (test_pipeline_cases, around the parallel run): the carrier's crossings counter
@@ -510,7 +511,7 @@ def _case_host_step() raises -> Bool:
     answer equals the steps by hand either way."""
     var x = _x()
     var xt = _scaled(x)
-    var nb = pb_new0(String("GaussianNB"))
+    var nb = pb_new0(String("RadiusNeighborsClassifier"))
     var expected = List[Float64]()
     try:
         pb_fit_labels(nb, xt, _ROWS, _COLS, _groups(), 1)
@@ -518,7 +519,7 @@ def _case_host_step() raises -> Bool:
     finally:
         pb_free(nb)
     var scaler = pb_new0(String("StandardScaler"))
-    var clf = pb_new0(String("GaussianNB"))
+    var clf = pb_new0(String("RadiusNeighborsClassifier"))
     var pipe = 0
     var ok = False
     try:
