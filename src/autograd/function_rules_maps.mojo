@@ -284,7 +284,9 @@ def fn_maps_words(name: String) raises -> String:
         if (name.find("minimum") >= 0 or name.find("maximum") >= 0 or name.find("extrema") >= 0 or name.find("grey") >= 0
                 or name.find("morphological") >= 0 or name.find("tophat") >= 0 or name.find("rank") >= 0
                 or name.find("median") >= 0 or name.find("percentile") >= 0):
-            return String(". Its answer picks elements and does not say which; where two are equal there is no derivative")
+            if name.endswith("_position"):
+                return String(". Its answer is where an element stands: a whole number, which has no derivative")
+            return String("")  # (lane w1106: these have a rule, and its words, in autograd/function_rules_windows.mojo)
         if name == "ndimage.map_coordinates":
             return String(". Its rule serves a real input and coordinates")
         if name == "ndimage.affine_transform":

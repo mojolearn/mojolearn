@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
+--- a/autograd/function_rule_state.mojo
++++ b/autograd/function_rule_state.mojo
+@@ -830,3 +830,3 @@
+             members += String(", \"") + c.keys[k] + "\": " + _value_text(c.values[k], fine)
+-        var d = p.call(c.name, [g], members, p.dims(c.args[0]))
++        var d = p.call(c.name, [c.args[0]], members, p.dims(c.args[0]))  # SABOTAGE w1106-field-for-gradient (lane w1106)
+         _meet(p, moves, grads, c.args[0], d)

@@ -11,6 +11,8 @@ one frame (autograd/function_rule_state.mojo) around the families' statements, a
   autograd/function_rules_matrices.mojo     matrix functions, banded matrices, matrix equations
   autograd/function_rules_curves.mojo       fits and calculus of interpolate
   autograd/function_rules_optima.mojo       constrained problems at their active set, quasi-Newton formulas
+  autograd/function_rules_windows.mojo      extremes and ranks of ndimage's windows
+  autograd/function_rules_tables.mojo       scores of columns and clusterings, covariances, points, heights, symmetric maps
   autograd/function_rules_rotations.mojo    rotations and rigid transforms
   autograd/function_rules_orders.mojo       special functions with a complex answer, or one for every order
 
@@ -34,6 +36,8 @@ from autograd.function_rules_rotations import ROTATIONS_FIRST, fn_rotations_find
 from autograd.function_rules_orders import (
     ORDERS_FIRST, fn_orders_find, fn_orders_outputs, fn_orders_state, fn_orders_words,
 )
+from autograd.function_rules_tables import TABLES_FIRST, fn_tables_find, fn_tables_state, fn_tables_words
+from autograd.function_rules_windows import WINDOWS_FIRST, fn_windows_find, fn_windows_state, fn_windows_words
 from autograd.function_rules_optima import OPTIMA_FIRST, fn_optima_find, fn_optima_outputs, fn_optima_state, fn_optima_words
 from autograd.function_rules_curves import CURVES_FIRST, fn_curves_find, fn_curves_outputs, fn_curves_state, fn_curves_words
 from autograd.function_rules_matrices import (
@@ -56,9 +60,15 @@ def fn_stated_find(name: String) raises -> Int:
     if name.startswith("signal."):
         return fn_systems_find(name)
     if name.startswith("spatial."):
-        return fn_rotations_find(name)
+        var turned = fn_rotations_find(name)
+        return turned if turned >= 0 else fn_tables_find(name)
     if name.startswith("special."):
         return fn_orders_find(name)
+    if name.startswith("ndimage."):
+        return fn_windows_find(name)
+    var table = fn_tables_find(name)
+    if table >= 0:
+        return table
     var rule = fn_likelihood_find(name)
     if rule < 0:
         rule = fn_discrete_find(name)
@@ -73,10 +83,15 @@ def fn_stated_words(name: String) raises -> String:
     """What the rule of `name` serves, for the refusal of what it does not; empty: nothing to add. Error path only."""
     return (fn_likelihood_words(name) + fn_discrete_words(name) + fn_samples_words(name) + fn_matrix_laws_words(name)
             + fn_systems_words(name) + fn_rotations_words(name) + fn_orders_words(name)
-            + fn_matrices_words(name) + fn_curves_words(name) + fn_optima_words(name))
+            + fn_matrices_words(name) + fn_curves_words(name) + fn_optima_words(name)
+            + fn_windows_words(name) + fn_tables_words(name))
 
 
 def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    if rule >= TABLES_FIRST:
+        return fn_tables_state(call, s)
+    if rule >= WINDOWS_FIRST:
+        return fn_windows_state(call, s)
     if rule >= OPTIMA_FIRST:
         return fn_optima_state(call, s)
     if rule >= CURVES_FIRST:
@@ -112,6 +127,8 @@ def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     elif (call.name == "stats.boxcox" or call.name == "stats.yeojohnson") and call.output == 0 and call.at("lmbda") < 0:
         outputs.append(1)  # (the lambda the function chose)
         dims.append(List[Int]())
+    elif rule >= WINDOWS_FIRST:
+        pass  # (the windows and the tables read no other output)
     elif rule >= OPTIMA_FIRST:
         fn_optima_outputs(call, outputs, dims)
     elif rule >= CURVES_FIRST:

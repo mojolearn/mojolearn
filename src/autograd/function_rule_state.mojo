@@ -821,6 +821,16 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
     if c.name == "linalg.logm" or c.name == "linalg.fractional_matrix_power":
         _pull_matrix_function(p, c, g, moves, grads)
         return
+    if c.name == "pde.heat" or c.name == "pde.spectral_heat" or c.name == "pde.spectral_poisson":
+        # (a linear map of a field whose matrix is symmetric: its adjoint is the same call of g. The statement admits only the
+        # settings where it is: autograd/function_rules_tables.mojo `_own_transpose`)
+        var members = rule_mark(c.array_keys[0], 0)
+        for k in range(len(c.keys)):  # small-loop(the function's named values)
+            var fine = True
+            members += String(", \"") + c.keys[k] + "\": " + _value_text(c.values[k], fine)
+        var d = p.call(c.name, [g], members, p.dims(c.args[0]))
+        _meet(p, moves, grads, c.args[0], d)
+        return
     # a function with a rule of its own: that rule's programs, written into this one
     var n = len(c.args)
     var shapes = List[ShapeN]()
