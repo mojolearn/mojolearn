@@ -171,6 +171,8 @@ from core.member_set_run import (
     member_set_first_failure, MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MEMBER_SET_LACKING,
     member_slot_drawn,  # lane w1073: X in a hand-off slot
 )
+from core.member_abi import MEMBER_CAN_X_CSR
+from core.member_csr_x import CsrRows, member_csr_mark, member_csr_view
 from neighbors.handed_slot import HandedSlot
 from xtrees.glue_calls import xt_device_folds, gather_view_f32, xt_gather_i32
 from std.memory import unsafe_memcpy
@@ -215,12 +217,15 @@ comptime SEARCH_REFUSED_SHIFT = 48
 #: ensemble/meta_admit.mojo `meta_pairwise`): X holds a row and a column a sample, and a fold's fit reads
 #: X[train][:, train], its test side X[test][:, train] (scikit-learn's `_safe_split`).
 comptime SEARCH_PAIRWISE = 4611686018427387904  # 2^62
+#: Lane w1095: the sign bit of a candidate whose member reads a CSR (core/member_abi.mojo MEMBER_CAN_X_CSR, whose own place
+#: is a refusal's word here): with every candidate's, the search takes a sparse X (`MselSearchPlan.csr`).
+comptime SEARCH_CSR = Int.MIN
 
 
 @always_inline
 def _refused_word(mask: Int) -> Int:
     """A candidate's refusal word (SEARCH_REFUSED_SHIFT), -1 for one that was admitted."""
-    return ((mask & ~SEARCH_PAIRWISE) >> SEARCH_REFUSED_SHIFT) - 1
+    return ((mask & ~(SEARCH_PAIRWISE | SEARCH_CSR)) >> SEARCH_REFUSED_SHIFT) - 1
 
 
 struct MselOtherTier(Copyable, Movable, Defaultable):
@@ -287,6 +292,10 @@ struct MselSearchPlan(Movable):
     # carries it on (MemberSetRun.steps); the caller hands a nonzero value
     # only when every candidate has MEMBER_CAN_STEPS.
     var steps: Int
+    # A SPARSE X (lane w1095): `x` is the address of the core's CSR block (core/member_abi.mojo MEMBER_X_CSR), over
+    # candidates that all read one (SEARCH_CSR). Each fold side is a CSR block of its rows (core/member_csr_x.mojo `CsrRows`),
+    # handed to every candidate, and no side is made dense.
+    var csr: Bool
     var y: Int
     var classes: Int        # 0: a regressor
     # A FROZEN CLASSIFIER'S CLASSES (lane w941a): where y holds a class that every candidate's frozen classifier never saw,
@@ -456,6 +465,7 @@ struct MselSearchPlan(Movable):
         self.rows = rows
         self.cols = cols
         self.steps = 0
+        self.csr = False
         self.y = y
         self.classes = classes
         self.kept = List[Int32]()
@@ -813,6 +823,9 @@ def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_c
     var call = member_call_staged(run[].plans[v], run[].states[v])  # its call-stage option words (lane nested-meta)
     _side_set(call, side, cols, y_dtype, y_cols, True)
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
+    if run[].csr:
+        call.x = member_csr_view(side.x, side.count, cols)
+        member_csr_mark(call)
     if classes > 0:
         call.classes = classes
     if weights != 0:
@@ -850,6 +863,9 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
     member_call_options(run[].plans[v], call)
     _side_set(call, side, cols, MEMBER_F32, 1, False)
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
+    if run[].csr:
+        call.x = member_csr_view(side.x, side.count, cols)
+        member_csr_mark(call)
     if dst < 0:  # (a slot's word: the answer stays on the device as float32 rows, `slot_ops` in `msel_search_run`)
         call.dst = member_word_view(dst, count, width)
         _offered(run[].plans[v].member, op, call, side)
@@ -974,8 +990,9 @@ def msel_search_rows(plan: MselSearchPlan) -> List[Int]:
     (`MEMBER_CAN_SCOPE`): only they are offered X's pin."""
     var m = len(plan.plans)
     var out = List[Int](length=max(m, 1), fill=SEARCH_ROWS_GATHERED)
-    if plan.scope == MEMBER_SCOPE_NONE or plan.pin == 0 or len(plan.masks) != m or plan.weighs:
-        return out^  # (lane w1001: a weighted score reads its side's rows and weights as one block each)
+    if plan.scope == MEMBER_SCOPE_NONE or plan.pin == 0 or len(plan.masks) != m or plan.weighs or plan.csr:
+        # (lane w1001: a weighted score reads its side's rows and weights as one block each; a CSR's side is its own)
+        return out^
     var first = -1
     for c in range(m):  # driver-loop: over the candidates (one route word each, once per fit)
         if (plan.masks[c] & SEARCH_PAIRWISE) != 0:
@@ -2044,6 +2061,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             any_pairwise = True
         elif rows_route[c] == SEARCH_ROWS_GATHERED:
             any_gathered = True
+    for c in range(m if plan.csr else 0):  # small-loop(the candidates of a search given a sparse X)
+        if (plan.masks[c] & (SEARCH_CSR | MEMBER_CAN_X_CSR)) == 0:
+            raise Error("mojolearn: internal error (please report it): a search was handed a CSR over a candidate that reads none")
     if any_pairwise and d != n:
         # `_safe_split`'s refusal of an X that is no matrix of the samples against themselves
         raise Error("ValueError: X should be a square kernel matrix")
@@ -2177,9 +2197,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # one only over candidates that read a slot (ensemble/ensemble_member.mojo `_search_slot_bit`)
     var x_there = plan.x < 0
     var side_slots = List[HandedSlot]()
+    var side_csr = List[CsrRows]()  # (`MselSearchPlan.csr`: each side's block, empty where another side's or X itself serves)
     for s in range(used * sides):  # driver-loop: over the fold sides (their blocks, allocated once)
         var own = alias_of[s] < 0 and side_start[s] < 0
-        side_x.append(List[Float32](length=max(side_count[s] * d if any_gathered and own and not x_there else 1, 1), fill=0.0))
+        var held = side_count[s] * d if any_gathered and own and not x_there and not plan.csr else 1
+        side_x.append(List[Float32](length=max(held, 1), fill=0.0))
         side_y.append(List[Int32](length=max(side_count[s] * y_cols if own and y_host else 1, 1),
                                   fill=Int32(0)))
     var columns = List[Int32](length=max(d, 1), fill=Int32(0))
@@ -2190,7 +2212,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         if alias_of[s] < 0 and side_count[s] > 0 and not (side_start[s] == 0 and side_count[s] == n):
             side_slots[s].slot = member_slot_drawn(plan.plans[0].route, plan.x, n, d, side_rows[s], side_count[s], 0, 0,
                                                    False)
-    if any_gathered and not x_there:
+    for s in range(used * sides if plan.csr else 0):  # driver-loop: over the fold sides (one row gather each, parallel inside)
+        side_csr.append(CsrRows())
+        if alias_of[s] < 0 and not (side_start[s] == 0 and side_count[s] == n):
+            _ = side_csr[s].take(plan.x, side_rows[s], side_count[s])
+    if any_gathered and not x_there and not plan.csr:
         for s in range(used * sides):  # driver-loop: over the fold sides (one glue gather of X each, parallel inside)
             if alias_of[s] >= 0 or side_start[s] >= 0:
                 continue
@@ -2283,6 +2309,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             y_dst[s] = 0 if y_free else Int(side_y[a].unsafe_ptr())
         if x_there:
             x_at[s] = side_slots[a].word() if side_slots[a].given() else plan.x
+        elif plan.csr:
+            x_at[s] = Int(side_csr[a].block.unsafe_ptr()) if len(side_csr[a].block) > 0 else plan.x
     var y_own = List[Int](length=max(used * sides, 1), fill=0)
     for s in range(used * sides):  # driver-loop: over the fold sides (1: the side gathers its own target block)
         y_own[s] = 1 if alias_of[s] < 0 and side_start[s] < 0 and y_host else 0
@@ -2374,6 +2402,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var width = u1 - u0
         var run = MemberSetRun(plan.x, n, d, y_dtype, MEMBER_I32)
         run.steps = plan.steps
+        run.csr = plan.csr
         run.cap = plan.cap
         run.y_cols = y_cols
         run.scope = plan.scope
@@ -2912,6 +2941,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(side_w)
     _ = len(side_x)  # the blocks were read through every wave above
     _ = len(side_slots)  # (and the slots: each goes when this list does)
+    _ = len(side_csr)
     _ = len(side_y)
     _ = len(y_dst)
     _ = len(x_at)
@@ -3011,6 +3041,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var mask = plan.masks[res.best]
         var run = MemberSetRun(plan.x, n, d, y_dtype, MEMBER_I32)
         run.steps = plan.steps
+        run.csr = plan.csr
         run.cap = plan.cap
         run.y_cols = y_cols
         run.scope = plan.scope

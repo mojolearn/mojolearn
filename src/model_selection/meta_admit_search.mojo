@@ -215,7 +215,8 @@ from ensemble.ensemble_member import meta_plan_search_keyed, meta_plan_seed_belo
 from ensemble.meta_admit import meta_seeds_nested_fits
 # a candidate that reads a precomputed matrix
 from ensemble.meta_admit import meta_pairwise
-from model_selection.msel_search_run import SEARCH_PAIRWISE
+from model_selection.msel_search_run import SEARCH_CSR, SEARCH_PAIRWISE
+from core.member_abi import MEMBER_CAN_X_CSR
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV (their settings, schedule and fitted tail)
 from model_selection.meta_halving import (
     halving_serves, halving_read, halving_scoring_words, halving_checks,
@@ -3680,7 +3681,9 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             # every slot (`MetaNested.carried`, the one copy: a lent array was dropped here, parity_a members row 5)
             var one = nested[src].carried(slot_of[c] >= 0)
             # (audit w1069a: the capability bits from 2^48 up stand where a refusal's word does and would be read as one)
-            one.mask &= ((1 << SEARCH_REFUSED_SHIFT) - 1) | SEARCH_PAIRWISE
+            # (but whether it reads a CSR, lane w1095: SEARCH_CSR, which no word reaches)
+            var csr = SEARCH_CSR if (one.mask & MEMBER_CAN_X_CSR) != 0 else 0
+            one.mask = (one.mask & (((1 << SEARCH_REFUSED_SHIFT) - 1) | SEARCH_PAIRWISE)) | csr
             if slot_of[c] < 0:
                 one.mask |= (refused_word[c] + 1) << SEARCH_REFUSED_SHIFT
             slots.append(one^)

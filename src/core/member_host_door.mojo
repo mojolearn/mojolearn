@@ -1991,7 +1991,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # test for a dense X)
     var sp_held = MemberSparseHeld()
     if named >= 0 and sparse_given(call.x):
-        member_host_sparse_x(e, plan.family, settings, operation, -1, call, sp_held)
+        member_host_sparse_x(e, plan.family, settings, operation, -1, call, sp_held, record.mask)
     member_host_x_admit(call, record.mask, x_held, xg_held)
     # the parameter that chooses y's form (spec C41: SelectKBest's score_func) is read BEFORE y, as the Python door
     # reads it (bindings/select_public_door.mojo:365-388: the words, score_func's refusal, then y by the score function:
@@ -2943,7 +2943,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     var sp_held = MemberSparseHeld()
     if record.index >= 0 and not no_x and sparse_given(call.x):
         member_host_sparse_x(schema_estimator_ref(record.index)[], plan.family, record.words, operation, query, call,
-                             sp_held)
+                             sp_held, mask)
     var caller_x = call.x  # P9 (lane doors-data): the caller's own X, written back by copy=False (`in_place` only)
     member_host_x_admit(call, mask, x_held, xg_held)
     if labels and operation == MEMBER_OP_SCORE and call.y.given() and len(record.labels) > 1:
@@ -4496,7 +4496,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var sp_held = MemberSparseHeld()
     if record.index >= 0 and sparse_given(call.x):
         member_host_sparse_x(schema_estimator_ref(record.index)[], plan.family, record.words, MEMBER_OP_PREDICT, -1,
-                             call, sp_held)
+                             call, sp_held, mask)
     # X AS GIVEN (audit-p3-n-prophet X1): one AND for every other state; its layout bit resolved (lane AUDIT-W2-CORE)
     member_host_x_admit(call, mask, x_held, xg_held)
     # the predict's X test where the Python GPU door makes it (KernelSvm's query rule; CPU column: the host scan)

@@ -52,6 +52,7 @@ from core.member_device_io import (  # lane w1073: X in a hand-off slot (`member
     MemberHandoff, member_handoff_adopt, member_handoff_columns, member_handoff_free, member_handoff_new, member_handoff_rows,
     member_word_view,
 )
+from core.member_csr_x import CsrRows, member_csr_mark, member_csr_view
 from core.step_words import StepWords
 
 #: Words below which a gather is not split (a task costs more than the
@@ -81,6 +82,10 @@ struct MemberSetRun(Movable):
     # column draw is a plain matrix). Set only for kinds with
     # MEMBER_CAN_STEPS (the search RUN's caller checks the mask).
     var steps: Int
+    # A SPARSE X (lane w1095): `x` is the address of the core's CSR block (core/member_abi.mojo MEMBER_X_CSR) and every
+    # member reads one (MEMBER_CAN_X_CSR: the caller checks). A member's drawn rows are gathered as a CSR block of their own
+    # (core/member_csr_x.mojo `CsrRows`), which goes when its fit returns; such a set draws no columns.
+    var csr: Bool
     # Per member: the address of its target column (`rows` values of
     # `y_dtype`: MEMBER_F32, or MEMBER_I32 class codes) and of its float32
     # sample weights (0: none).
@@ -191,6 +196,7 @@ struct MemberSetRun(Movable):
         self.rows = rows
         self.cols = cols
         self.steps = 0
+        self.csr = False
         self.targets = List[Int]()
         self.weights = List[Int]()
         self.y_dtype = y_dtype
@@ -659,7 +665,9 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
     # whole, with no index, so a drawn block is gathered into a slot of its own, which goes when the fit returns (a kind
     # with MEMBER_DEVICE_X_FIT keeps nothing of the slot it was handed: core/member_device_io.mojo `member_device_x`)
     var there = x_address < 0
-    var by_index = (drawn and not there and (row_count == 0 or member.can(MEMBER_CAN_ROW_INDEX))
+    var csr = run[].csr
+    var csr_rows = CsrRows()
+    var by_index = (drawn and not there and not csr and (row_count == 0 or member.can(MEMBER_CAN_ROW_INDEX))
         and (column_count == 0 or member.can(MEMBER_CAN_COLUMN_INDEX)))
     var x_part = List[Float32]()
     var y_part = List[Int32]()
@@ -706,7 +714,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
     var done = False
     var block = MemberHandoff()
     try:
-        call.x = member_word_view(x_address, rows, cols)
+        call.x = member_csr_view(x_address, rows, cols) if csr else member_word_view(x_address, rows, cols)
         call.x.steps = run[].steps
         var y_free = run[].targets[u] == 0  # a fit without a target (lane mf-msel5b)
         if not y_free:
@@ -729,7 +737,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             var x_at = 0
             var y_at = 0
             var w_address = 0
-            var words = 0 if there else n * width  # (X's words on the host)
+            var words = 0 if there or csr else n * width  # (X's words on the host)
             if hold:
                 run[].part_x[u] = List[Float32](length=words, fill=0.0)
                 run[].part_y[u] = List[Int32](length=n * run[].y_cols, fill=Int32(0))
@@ -751,6 +759,11 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
                                           column_count, run[].index_dtype == MEMBER_I64)
                 _set_gather[False](address, u, n, max(run[].y_cols, 1), y_at, y_at, w_address, alone)
                 call.x = block.view()
+            elif csr:
+                if column_count > 0 or run[].index_dtype != MEMBER_I32:
+                    raise Error("mojolearn: internal error (please report it): a member set over a sparse X draws rows by int32 numbers alone")
+                _set_gather[False](address, u, n, max(run[].y_cols, 1), y_at, y_at, w_address, alone)
+                call.x = member_csr_view(csr_rows.take(x_address, row_draw, n), n, width)
             else:
                 _set_gather(address, u, n, width, x_at, y_at, w_address, alone)
                 call.x = MemberMatrix(x_at, n, width)
@@ -772,6 +785,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             call.params = Int(run[].plans[u].fit_options.unsafe_ptr())
             call.param_count = len(run[].plans[u].fit_options)
         call.flags |= run[].plans[u].fit_flags  # its fit flags (C19), 0 for every plan without (one OR)
+        member_csr_mark(call)  # (one bit test)
         if run[].handed[u] != 0:  # (one compare a fit)
             MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=run[].handed[u])[].lend(call, by_index)
         # lane nested-meta (P3 a3 / b): its lent array words and its class-weight table (views by address into the
@@ -808,6 +822,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             except:
                 pass  # (the fit's own answer or refusal stands; the store keeps the slot)
         # Integer addresses carry no lifetime: the gathered block lives to here.
+        _ = len(csr_rows.block)
         _ = len(x_part)
         _ = len(y_part)
         _ = len(w_part)

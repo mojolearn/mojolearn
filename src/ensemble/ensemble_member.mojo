@@ -252,6 +252,8 @@ from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_PAIRWISE  # lane w1073: `_search_slot_bit`
+from model_selection.msel_search_run import SEARCH_CSR  # lane w1095: a search over estimators that read a CSR
+from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_X_CSR
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
 from model_selection.msel_search_run import msel_int_fold_rows  # lane w550-a2a: RFECV's int cv folds, the RUN's body
 # lane w550-a2: RFECV's cv_results_ means and deviations by the search's own bodies
@@ -4257,6 +4259,10 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             # lane w3f5-c: a search over sequence members (recurrent, CNN)
             # takes their (rows, T, F) X; the RUN hands the steps on.
             mask |= MEMBER_CAN_STEPS
+        if len(masks) > 0 and (_all(masks, SEARCH_CSR) or _all(masks, MEMBER_CAN_X_CSR)):
+            # lane w1095: a sparse X, whose folds the RUN draws as CSR blocks (the bit's place in a candidate's mask at a fit
+            # is SEARCH_CSR, model_selection/meta_admit_search.mojo THE SLOTS)
+            mask |= MEMBER_CAN_X_CSR
         if len(masks) > 0 and _all(masks, MEMBER_GIL_FREE):
             mask |= MEMBER_GIL_FREE
         elif len(masks) > 0 and _all_either(masks):
@@ -8586,8 +8592,9 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
     # a caller scope that does not carry X (X below its floor, or only y offered) gets the search's own scope for this
     # fit, as a caller without one does, and has its words back after it. One compare more per search fit
     # (lane w1073: an X in a hand-off slot is on the device already, and a scope keeps a host X there)
+    # (lane w1095: a CSR's folds are blocks of their own, which no scope keeps)
     if (not slot[].flag or (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0) or member_is_handoff(call[].x)
-            or call[].x.data == 0):
+            or call[].x.data == 0 or (call[].flags & MEMBER_X_CSR) != 0):
         _fit_search_body(slot, call)
         return
     var caller_scope = call[].scope
@@ -8709,6 +8716,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     # (X's address, or the word of the hand-off slot it is in: `_search_slot_bit`)
     var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), member_x_word(call[].x), call[].x.rows,
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
+    plan.csr = (call[].flags & MEMBER_X_CSR) != 0  # (`_fit_check`: every candidate reads one)
     _kept_into(slot, k, plan)
     plan.semi = semi or told
     if plan.semi:
@@ -9168,7 +9176,8 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
         _labels_among(slot[].search_kept, -1, y, n, codes)
         y = Int(codes.unsafe_ptr())
     call[].value = _search_state_score(slot, slot[].plans[0], slot[].masks[0], slot[].states[0], call[].x.data, n,
-                                       call[].x.cols, call[].x.steps, y, k, outputs, call[].labels_told)
+                                       call[].x.cols, call[].x.steps, y, k, outputs, call[].labels_told, 0,
+                                       (call[].flags & MEMBER_X_CSR) != 0)
     _ = len(codes)  # read through its address by the score above
     call[].out_cols = 1
 
@@ -9265,20 +9274,22 @@ def _told_widened(told: MemberMatrix, n: Int, k: Int, code: Int, mut plan: MselS
 
 
 def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int, x: Int, n: Int, cols: Int,
-                        steps: Int, y: Int, k: Int, outputs: Int, told: MemberMatrix, every: Int = 0) raises -> Float64:
+                        steps: Int, y: Int, k: Int, outputs: Int, told: MemberMatrix, every: Int = 0,
+                        csr: Bool = False) raises -> Float64:
     """THE FITTED UNIT's score (`_score_search`'s body, moved unchanged by lane w550-a2 so RFECV scores each round's
     fitted state with its carrier's scorer, as scikit-learn's `_score(estimator, X_test[:, features], y_test, scorer)`):
     the fitted `state` of plan `base` (mask `mask`) scored on the n x cols float32 rows at `x` and the targets at `y`
     (int32 codes of k classes, or float32) by the fitted search `slot`'s refit scorer (or the member's own score), one
     unit, nothing fitted. `told`: `_told_widened`'s, where y holds labels the fit did not see (rows 0: none). `every`: the
     address of the int32 row numbers 0 .. n-1, from a caller that scores several states on as many rows (0: made here).
-    Once per scored state."""
+    `csr`: `x` is a CSR block's (`MselSearchPlan.csr`). Once per scored state."""
     var classifier = slot[].kind == META_SEARCH_CLASSIFIER
     var plan = MselSearchPlan([base.copy()], [mask], x, n, cols, y, k, 0, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
     plan.steps = steps
+    plan.csr = csr
     plan.class_counts = slot[].out_classes.copy()
     plan.scoring = Int(slot[].words[META_SEARCH_SCORING])
     plan.refit = False
@@ -15475,6 +15486,16 @@ def _fit_views[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     _fit_run[adopted](slot, call)
 
 
+def _csr_given(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """X is the core's CSR block (MEMBER_X_CSR) and what this state holds reads one (MEMBER_CAN_X_CSR): a Pipeline by its
+    first fitted step, a search by its candidates. One bit test for a call of dense rows."""
+    if (call[].flags & MEMBER_X_CSR) == 0:
+        return False
+    if _pipe_kind(slot[].kind):
+        return (slot[].pipe_nodes.answers & MEMBER_CAN_X_CSR) != 0
+    return _search_kind(slot[].kind) and (_kind_mask(slot[].kind, slot[].flag, slot[].base_masks) & MEMBER_CAN_X_CSR) != 0
+
+
 def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     """FIT's argument checks, in order; nothing is released or written (lane vdf-meta3: CHECK FIRST)."""
     # THE DOOR'S REFUSAL (lane mf-refuse5, `meta_plan_refuse`): the door's words for a constructor value,
@@ -15482,7 +15503,8 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     if _refused_first(slot):
         raise Error(slot[].refusal.copy())
     var name = _name(slot[].kind)
-    if not call[].x.dense_host(MEMBER_F32) and not (member_is_handoff(call[].x) and _fit_slot_bit(slot, call) != 0):
+    if (not call[].x.dense_host(MEMBER_F32) and not _csr_given(slot, call)
+            and not (member_is_handoff(call[].x) and _fit_slot_bit(slot, call) != 0)):
         raise Error("TypeError: a " + name + " member reads X as a dense host float32 view")
     # THE INDEXED ROWS (lane vdf-meta2): an indexed kind reads a host row index (y and the weights are then
     # addressed as X: the whole base's rows); every other kind's index was gathered by `_fit`.

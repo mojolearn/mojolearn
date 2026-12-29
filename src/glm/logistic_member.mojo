@@ -108,6 +108,7 @@ from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CAN_X_CSR
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_is_handoff, member_handoff_enter
@@ -687,7 +688,7 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
             fold |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
             | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
-            | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_GIL_FREE | fold)
+            | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_X_CSR | MEMBER_GIL_FREE | fold)
     if operation == MEMBER_OP_NEW:
         # ten words, or ten and a class-weight tail (lane mf-adm3)
         if not call[].params or (call[].param_count != _PARAMS and call[].param_count < _PARAMS + MEMBER_CW_HEAD):

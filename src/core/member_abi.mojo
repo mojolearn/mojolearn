@@ -414,6 +414,13 @@ comptime MEMBER_X_TEXTS = 140737488355328              # 2^47 (the call word's 2
 #: (core/admission_table.mojo TABLE_INFO_CATEGORICAL). For a state without the bit such a column is its numbers, and no
 #: key is made for it.
 comptime MEMBER_X_KINDS = 4503599627370496             # 2^52 (capability)
+#: KIND-EXACT, on every column (lane w1095; a CAPABILITY bit, never a call flag: the call word's 2^53 is each family's
+#: own). FIT and every operation that reads X take the core's CSR block (MEMBER_X_CSR below) in the place of dense rows, and
+#: test its stored values themselves; FIT keeps nothing of it once it returned, whatever MEMBER_BORROWS_FIT says of dense
+#: rows: LogisticRegression, LinearSVC, LinearSVR, a search whose every candidate has the bit
+#: and a Pipeline whose first fitted step has it. A Pipeline hands a step with the bit the CSR that the step before it
+#: answers (core/member_chain.mojo), and a search draws its folds' rows as CSR blocks (core/member_csr_x.mojo).
+comptime MEMBER_CAN_X_CSR = 9007199254740992           # 2^53 (capability)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

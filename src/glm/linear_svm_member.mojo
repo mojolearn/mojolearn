@@ -75,6 +75,7 @@ from glm.sparse_block import SummedRows, qn_sparse as _sparse
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CAN_X_CSR
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter
@@ -205,7 +206,7 @@ def _capabilities(kind: Int) -> Int:
     # entry touches no CPython or GIL and reaches only its locked process
     # context; the store has its own lock.
     var bits = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-        | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE)
+        | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_CAN_X_CSR | MEMBER_GIL_FREE)
     if kind != LINEAR_SVM_MEMBER_SVR:
         bits |= MEMBER_CAN_DECISION | MEMBER_CAN_CLASSIFIER
     return bits

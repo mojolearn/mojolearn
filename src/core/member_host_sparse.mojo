@@ -8,7 +8,8 @@ from the schema's "sparse" key) applied ONCE per public call, before the door's 
 loop.
 
   rule        what the member gets in `call.x`
-  UNSET       the descriptor, untouched (a table written before C60: the member admits it or refuses it itself)
+  UNSET       the descriptor, untouched (a table written before C60: the member admits it or refuses it itself); the member
+              block of KERNEL BLOCK for a state whose mask has MEMBER_CAN_X_CSR (a Pipeline or a search, by what it holds)
   REFUSE      nothing: scikit-learn's refusal with the estimator's name (2.5)
   (lane core-admission, row 34) a descriptor carrying MOJOLEARN_SPARSE_DENSIFY on UNSET, REFUSE or a refusing
               KERNEL_OR_REFUSE: the dense float32 copy (DENSIFY's), refused above the descriptor's limit word (0: 5e7
@@ -32,6 +33,8 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_X_CSR, MEMBER_X_FROM_SPARSE, MEMBER_X_COO, MEMBER_OP_FIT,
     MEMBER_OP_PARTIAL_FIT,
 )
+from core.member_abi import MEMBER_CAN_X_CSR
+from core.member_csr_x import member_csr_mark, member_csr_view
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.member_result import member_result_sparse_same_owned  # lane core-labels-out (NOT_IN_CORE row 25)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -193,12 +196,27 @@ def _densify_asked_copy(mut call: MemberCall, mut held: MemberSparseHeld, family
     _densify(call, held, family)
 
 
+def _block_view(mut call: MemberCall, mut held: MemberSparseHeld):
+    """`held.csr` as the member block (MEMBER_X_CSR): call.x.data the block's address, the shape the matrix's; the layout
+    bit stays in the dtype word so the door's dense-only steps pass the view by."""
+    call.x = member_csr_view(Int(held.csr.block.unsafe_ptr()), call.x.rows, call.x.cols)
+    member_csr_mark(call)
+    held.form = SPARSE_HELD_BLOCK
+
+
 def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], operation: Int, query: Int,
-                         mut call: MemberCall, mut held: MemberSparseHeld) raises:
+                         mut call: MemberCall, mut held: MemberSparseHeld, mask: Int = 0) raises:
     """THE RULE (module docstring) for `call`'s sparse X, once per public call, before the door's cast. `e` the
-    state's schema estimator, `words` its NEW words, `operation` / `query` the call's. A call whose X is dense never
-    comes here (the caller tests `sparse_given`)."""
+    state's schema estimator, `words` its NEW words, `operation` / `query` the call's, `mask` the state's kind-exact
+    mask. A call whose X is dense never comes here (the caller tests `sparse_given`)."""
     var at = member_sparse_method(e, operation, query, call.fit_output if operation == MEMBER_OP_FIT else 0)
+    if (mask & MEMBER_CAN_X_CSR) != 0 and (at < 0 or e.methods[at].sparse_rule == SCHEMA_SPARSE_UNSET):
+        # (lane w1095) a Pipeline or a search whose estimators read a CSR: which ones it holds says so, not its schema
+        held.est = e.name.copy()
+        held.desc = sparse_desc_read(call.x.data, call.x.rows, call.x.cols, e.name)
+        held.csr = sparse_admit_csr32(held.desc, e.name, True, False, False)
+        _block_view(call, held)
+        return
     if at < 0:
         return  # a method the schema does not describe: the member takes or refuses the descriptor, as before
     ref m = e.methods[at]
@@ -283,11 +301,7 @@ def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], 
         call.x = MemberMatrix(Int(held.csr.block.unsafe_ptr()), rows, cols, SPARSE_LAYOUT_BIT | MEMBER_F32)
         held.form = SPARSE_HELD_NB
     else:
-        # the member block (MEMBER_X_CSR): call.x.data the block's address, the shape the matrix's; the layout bit
-        # stays in the dtype word so the door's dense-only steps pass the view by
-        call.x = MemberMatrix(Int(held.csr.block.unsafe_ptr()), rows, cols, SPARSE_LAYOUT_BIT | MEMBER_F32)
-        call.flags |= MEMBER_X_CSR
-        held.form = SPARSE_HELD_BLOCK
+        _block_view(call, held)
     held.same = same
     # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a NEW structure (HighlyVariableGenes.transform keeps some columns)
     # is answered by the member as the RESULT fields data / indices / indptr / shape (core/sparse_result.mojo) into
