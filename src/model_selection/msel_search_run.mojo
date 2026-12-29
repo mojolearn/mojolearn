@@ -147,7 +147,6 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_WEIGHTED_SCORE,
 )
 from core.member_class_weight import member_cw_subset
-from core.member_convert import member_convert
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
@@ -1394,13 +1393,13 @@ def _place_multi_proba(src: Int, src_dtype: Int, cols: Int, count: Int, rows: In
 
 
 def _multi_lacking_score(run_at: Int, v: Int, side: _Side, cols: Int, outputs: Int, held_at: Int, f: Int,
-                         weights: Int = 0) raises -> Float64:
+                         weights: List[Float32]) raises -> Float64:
     """A MULTI-OUTPUT CLASSIFIER'S OWN SCORE on a fold that lacks a class in
     some output (lane mf-tail5): `MultiOutputClassifier.score`,
     `np.mean(np.all(y == y_pred, axis=1))`, of the unit's predict mapped
     back to the classes' codes per output (`_map_multi_codes`; `held_at` 0:
     the fold lacks none), against the side's codes (rows x `outputs`).
-    `weights`: the side's float32 row weights (0: none), for the weighted
+    `weights`: the side's float32 row weights (empty: none), for the weighted
     share of the rows that are right (`_outputs_form`)."""
     var count = side.count
     var buffer = List[Int32](length=max(count * outputs, 1), fill=Int32(0))
@@ -1408,28 +1407,31 @@ def _multi_lacking_score(run_at: Int, v: Int, side: _Side, cols: Int, outputs: I
                  False, outputs)
     if held_at != 0:
         _map_multi_codes(Int(buffer.unsafe_ptr()), MEMBER_I32, count, outputs, held_at, f)
-    var ix = _I32P(unsafe_from_address=side.index)
-    var w = List[Float32](length=count if weights != 0 else 0, fill=0.0)
-    if weights != 0 and count > 0:
-        member_convert(weights, MEMBER_F32, 1, Int(w.unsafe_ptr()), MEMBER_F32, count, 1, False)
-    var right = Float64(0.0)
-    var all = Float64(0.0)
-    var hits = 0
-    for i in range(count):  # native data loop (one host task's side: all outputs equal)
-        var row = Int(ix[unsafe_offset=i]) if side.index != 0 else i
-        var src = _I32P(unsafe_from_address=side.y if side.index == 0 else side.base_y)
-        var equal = True
-        for j in range(outputs):
-            if buffer[i * outputs + j] != src[unsafe_offset=row * outputs + j]:
-                equal = False
-        if equal:
-            hits += 1
-        if weights != 0:
-            all += Float64(w[i])
-            right += Float64(w[i]) if equal else 0.0
-    if weights != 0:
+    if len(weights) > 0:
+        var right = Float64(0.0)
+        var all = Float64(0.0)
+        for i in range(count):  # native data loop (one host task's side: the weight of the rows that are right)
+            var w = Float64(weights[i])
+            all += w
+            right += w if _row_right(buffer, side, i, outputs) else 0.0
         return right / all
+    var hits = 0
+    for i in range(count):  # native data loop (one host task's side: the rows that are right)
+        if _row_right(buffer, side, i, outputs):
+            hits += 1
     return Float64(hits) / Float64(count) if count > 0 else 0.0
+
+
+@always_inline
+def _row_right(called: List[Int32], side: _Side, i: Int, outputs: Int) -> Bool:
+    """Whether every output of the side's row `i` is called as y has it."""
+    var row = Int(_I32P(unsafe_from_address=side.index)[unsafe_offset=i]) if side.index != 0 else i
+    var src = _I32P(unsafe_from_address=side.y if side.index == 0 else side.base_y)
+    var equal = True
+    for j in range(outputs):
+        if called[i * outputs + j] != src[unsafe_offset=row * outputs + j]:
+            equal = False
+    return equal
 
 
 @always_inline
@@ -2271,12 +2273,14 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         _gather_words(y_src, rows, count, y_cols, dst)
 
     host_parallelize(_gather_y, used * sides, 2 * used * n * y_cols)  # at most n rows of y_cols words a fold
-    # each side's numbers as labels, for the scorers that read a target of numbers so: listed once a side, at the first score
-    # that asks (`MselScorer.truth_at`), whatever the candidates and the scorers
+    # what each side's y holds, its numbers as labels or a classifier's classes: listed once a side, at the first score that
+    # asks (`MselScorer.truth_at`), whatever the candidates and the scorers
     var side_truths = List[SideLabels]()
-    if not classifier and y_cols <= 1 and not member_score and not responding:
+    if y_cols <= 1 and not member_score and not responding:
         for _ in range(used * sides):  # small-loop(the fold sides: one empty record each)
             side_truths.append(SideLabels())
+    # whether a score of the side has tested its weights (`MselScorer.w_read`): the same words for every candidate
+    var side_w_read = List[Bool](length=max(used * sides, 1), fill=False)
     # 2-4. The units, wave by wave.
     var units = m * used
     if len(plan.seeded) > 0 and (used != plan.seeded_folds or plan.seeded_from + units > len(plan.seeded)):
@@ -2563,9 +2567,13 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     # or a classifier's own score of several outputs with the side's weights (`_outputs_form`)
                     if by_outputs == _OUTPUTS_REFUSED:
                         raise Error("ValueError: multiclass-multioutput is not supported")
-                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _multi_lacking_score(
-                        run_at, v, place, d_of, y_cols, mheld_list if mlacks else 0, mfold,
-                        Int(side_w[s].unsafe_ptr()) if by_outputs == _OUTPUTS_WEIGHED else 0)
+                    var told = mheld_list if mlacks else 0
+                    if by_outputs == _OUTPUTS_WEIGHED:
+                        _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _multi_lacking_score(
+                            run_at, v, place, d_of, y_cols, told, mfold, side_w[s])
+                    else:
+                        _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _multi_lacking_score(
+                            run_at, v, place, d_of, y_cols, told, mfold, List[Float32]())
                     if side == 0:
                         _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
                     return
@@ -2726,6 +2734,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         scored.w_at = Int(side_w[s].unsafe_ptr())
                         scored.w_n = side_count[s]
                         scored.w_word = SCORER_WEIGHTS_OK
+                        scored.w_read = side_w_read[s]
                     scored.side_rows = side_rows[s]
                     if y_cols > 1:
                         # lane mf-rows8b (rows :3777 / :3779): the side's outputs and,
@@ -2775,6 +2784,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                                 plan.other.cluster if scored.tier == 1 else plan.cluster, plan.label_words, scored,
                                 y_dst[s], pred_at[t * nops + o], side_count[s], k, pred_cols[t * nops + o],
                                 positives[j], notes)
+                            if plan.weighs and not scored.own and msel_scorer_weighted(scored):
+                                side_w_read[s] = True  # (tested by the score above, which refused none)
                     except error:
                         errors[at] = String(error)
                         # lane mf-score6: a scorer that returns no number

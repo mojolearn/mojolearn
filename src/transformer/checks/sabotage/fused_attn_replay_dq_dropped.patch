@@ -1,0 +1,12 @@
+diff --git a/transformer/impl/llama/fused_attention.mojo b/transformer/impl/llama/fused_attention.mojo
+--- a/transformer/impl/llama/fused_attention.mojo
++++ b/transformer/impl/llama/fused_attention.mojo
+@@ -5272,7 +5272,7 @@
+                         var rowbase = (bb * l + t) * nh * HD + h * HD
+                         var z = ftz(zs.unsafe_load(tr + u * 16))
+-                        for j in range(Int(hi[u]) + 1, s):
++                        for j in range(Int(hi[u]) + 1, Int(hi[u]) + 1):  # SABOTAGE fused-attn-replay-dq-dropped (was MOJOLEARN_ATTN_REPAIR_SAB_DQ): the masked terms never replayed
+                             var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
+                             var ds = _pmulx(Float32(0.0), ftz(dy - z))
+                             var dcell = _pmulx(ftz(ds), scale_in)
+                             x = _stepfx(dcell, ftz(k_cache.unsafe_load(kvbase + j * HD + tc + v * 16)), x)

@@ -168,6 +168,7 @@ from gbdt.fit_calls import (
 )
 from gbdt.fit_request import XG_CAP_RESIDENT, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import MEMBER_X_KINDS
 from core.fold_x_word import fold_x_word
 from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import (
@@ -3121,10 +3122,25 @@ def _pfound_check(call: _CallPtr, eval_at: Int, targets: Int, held_out: Int) rai
         raise Error("mojolearn: Length of eval_subgroup_id=" + String(call[].eval_subgroups.rows)
             + " and length of eval_set X=" + String(held_out) + " are different.")
     var y = read_f32(targets, held_out)
-    for i in range(len(y)):  # native data loop (the held-out relevances, once per fit with the metric)
-        if not (y[i] >= 0.0 and y[i] <= 1.0):
+    # each task's first row that is no probability (-1: none); the ranges are ascending, so the first task that has one
+    # holds the first of all, whatever the task count (audit w1086ba: one serial pass)
+    var tasks = max(host_predict_task_count_work(held_out, held_out), 1)
+    var chunk = host_predict_chunk(held_out, tasks)
+    var first = List[Int](length=tasks, fill=-1)
+    var yp = Pointer(to=y)
+    var fp = Pointer(to=first)
+
+    def scan(unit: Int) {imm chunk, imm held_out, imm yp, imm fp}:
+        for i in range(unit * chunk, min(held_out, (unit + 1) * chunk)):  # native data loop (one task's relevances)
+            if not (yp[][i] >= 0.0 and yp[][i] <= 1.0):
+                fp[][unit] = i
+                return
+
+    host_parallelize(scan, tasks)
+    for t in range(tasks):  # small-loop(tasks): one row number per host task
+        if first[t] >= 0:
             raise Error("ValueError: mojolearn: eval_metric='PFound' reads each held-out y as a probability, so it "
-                + "must be from 0 to 1; row " + String(i) + " has " + String(y[i]))
+                + "must be from 0 to 1; row " + String(first[t]) + " has " + String(y[first[t]]))
 
 
 def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:
@@ -4176,8 +4192,6 @@ def _resident_link(link: Int) -> Int:
         return 14
     if link >= _PREDICT_MULTI_CLASS_BINARY and link <= _PREDICT_MULTI_LOG_SIGMOID:
         return link + 3  # LINK_CLASS_BINARY 15, LINK_CLASS_PINNED 16, LINK_CLASS_OVA 17, LINK_LOG_SIGMOID 18
-    if link == _PREDICT_MULTI_LOG_PINNED:
-        return 19  # LINK_LOG_PINNED (the resident's own word 3 is the sigmoid pair)
     return link
 
 
@@ -5303,7 +5317,9 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
         # .mojo `binary_code`; a `fast` library's two classes off their probabilities, `_fast_codes`)
         var scored = asked[].kind == _KIND_CLASSIFIER and (call[].route.mode != 0 or _multi_output(asked[].config.loss))
         return (_capabilities(asked[].kind, asked[].config.loss) | _fold_caps(asked[].kind, call)
-                | (MEMBER_CODES_OF_DECISION if scored else 0))
+                | (MEMBER_CODES_OF_DECISION if scored else 0)
+                # (lane w1085) categorical_features='from_dtype' alone reads a table's column kinds (`_sk_dtype_columns`)
+                | (MEMBER_X_KINDS if _sk_sets_form(asked) == _SK_CAT_DTYPE else 0))
     if operation == MEMBER_OP_NEW:
         if not call[].params:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Gbdt member needs its parameter words")

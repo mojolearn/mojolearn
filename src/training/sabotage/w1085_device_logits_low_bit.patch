@@ -1,0 +1,8 @@
+diff --git a/training/byte_lm_logits.mojo b/training/byte_lm_logits.mojo
+--- a/training/byte_lm_logits.mojo
++++ b/training/byte_lm_logits.mojo
+@@ -411,3 +411,4 @@
+     _ = lengths_dev^  # read by the ragged launch, ordered before the download's wait
+     _ = len(lengths)
++    dst.unsafe_store(0, bitcast[DType.float32](bitcast[DType.uint32](dst.unsafe_load(0)) ^ UInt32(1)))  # SABOTAGE w1085-device-logits-low-bit (was MOJOLEARN_BYTE_LM_LOGITS_SABOTAGE)
+     return cells

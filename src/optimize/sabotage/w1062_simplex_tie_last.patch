@@ -4,7 +4,7 @@ diff --git a/optimize/primal_simplex_body.mojo b/optimize/primal_simplex_body.mo
 @@ -358,7 +358,7 @@
                  if Int(wi[D.ipos + j]) >= 0:
                      continue
-                 var dj = _ps_reduced(L, ws, j, arg - PS_SCAN_LEAST, _ds_fold(ws, D.part + j * D.cr, D.cr))
+                 var dj = _ps_reduced(L, ws, j, arg - PS_SCAN_LEAST, _ds_fold(ws, D.part + j, D.cr, n))
 -                if dlt(dj, least):
 +                if dlt(dj, least) or (first >= 0 and deq(dj, least)):  # SABOTAGE (w1062-simplex-tie-last): the last of equals of the chunk
                      first = j

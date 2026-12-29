@@ -31,7 +31,8 @@ from core.host_predict_threads import host_predict_task_count_work
 from optimize.device import OPT_TPB, _gid, _grid, _opt_ctx
 from optimize.lent_parts import LentParts
 from optimize.linalg_body import PF, PI
-from optimize.search_cells import search_unit
+from optimize.qap_body import fq_sink_cols_block
+from optimize.search_cells import SU_FQ_SINK_COLS, search_unit
 from optimize.words import opt_range
 from randstreams.qmc import QmcF32P, QmcTable, qmc_fill_device, qmc_fill_host
 
@@ -175,9 +176,12 @@ struct SearchRun[DEVICE: Bool](Movable):
             var chunk = ceildiv(units, tasks)
 
             def task(u: Int) {imm a, imm q, imm s, imm ws, imm per, imm units, imm chunk, imm base}:
-                var own = ws.unsafe_offset(u * per)
-                for t in range(u * chunk, min(units, (u + 1) * chunk)):  # native data loop (one host task's units)
-                    search_unit[OP](base + t, a, q, s, own)
+                comptime if OP == SU_FQ_SINK_COLS:  # (a unit walks down a column of a matrix kept by rows: a task's together)
+                    fq_sink_cols_block(base + u * chunk, base + min(units, (u + 1) * chunk), q, s)
+                else:
+                    var own = ws.unsafe_offset(u * per)
+                    for t in range(u * chunk, min(units, (u + 1) * chunk)):  # native data loop (one host task's units)
+                        search_unit[OP](base + t, a, q, s, own)
 
             host_parallelize(task, tasks)
 

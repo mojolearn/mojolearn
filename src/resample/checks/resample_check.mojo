@@ -262,7 +262,7 @@ def _first_i32_diff(a: List[Int32], b: List[Int32], n: Int) -> Int:
 # THE SABOTAGE ARMS
 #
 # Copies of two production kernels with pins BROKEN ON PURPOSE, in the shape
-# `hierarchy/checks/sabotage_tile.mojo` uses and for its reason: a
+# `decomposition/checks/pca_sabotage.mojo` uses and for its reason: a
 # sabotage arm does not belong in a production kernel, and these copies are
 # reachable from nothing but this file. The `RSAB_NONE` arm of each copy is
 # never launched -- the checks call the REAL kernel through

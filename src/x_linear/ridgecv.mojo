@@ -14,17 +14,17 @@ skipped), the centered Gram and X'y cells (fmad of the centered words, rows
 ascending), the solve (G + alpha I by `cholesky` / `chol_solve`), the
 held-out predictions (`row_dot` plus the intercept ym - xm.w) and the R^2,
 float64 (`kf_score_word`); the fold scores are summed folds
-ascending and divided by k. Without an intercept nothing is centered.
+ascending and divided by k. Without an intercept nothing is centered. The
+fit itself: x_linear/ridgecv_host.mojo (the host column, its passes across
+the cores) and x_linear/device.mojo `_ridge_kfold_grid`.
 """
-from core.d64_words import D64, D64_INF, D64_NAN, D64_ONE, D64_ZERO, dadd, ddiv, dfrom_int, dsub
-from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, cholesky, chol_solve, row_dot, seq_rows
+from core.d64_words import D64, D64_INF, D64_NAN, D64_ONE, D64_ZERO, ddiv, dsub
+from x_decomp.ops import FP, fa, fs, fm, fd, fmad, ld, st, i2f, cholesky, chol_solve, row_dot
 from core.nan_canon import nan_f32  # the one float32 NaN word, a constant (never a run-time 0 / 0)
 from x_linear.deviance import DEV_SQUARE, deviance_leaf, deviance_mean_leaf
-from x_linear.ridge import chol_trusted, ridge_ff_unit, ridge_ff_units, ridge_ff_solve
-from x_metrics.tail import ld64, st64
-from x_metrics.wsum import wsum_blocks, wsum_fold_at, wsum_fold_units
-from core.classical_identical_controls.linear_controls import C13_FOLD_STATS
-from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
+from x_linear.ridge import chol_trusted, ridge_ff_solve
+from x_metrics.tail import ld64
+from x_metrics.wsum import wsum_fold_at, wsum_fold_units
 
 
 @always_inline
@@ -151,127 +151,6 @@ def r2_of_squares(residual: D64, total: D64) -> D64:
 def kf_score_word(slots: FP) -> D64:
     """The R^2 of folded leaves (`kf_leaves_fold`)."""
     return r2_of_squares(ld64(slots, 0), ld64(slots, 2))
-
-
-def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP):
-    """ip: [k, fit_intercept, n_alphas]; fp: alphas. res: the mean score of
-    each alpha, a float64 word (two result words). The host form: cells and rows as independent units."""
-    var k = ldi(ip, 0)
-    var fi = ldi(ip, 1) != 0
-    var na = ldi(ip, 2)
-    var xm = fw
-    var ymp = xm.unsafe_offset(d)
-    var g = ymp.unsafe_offset(1)
-    var xty = g.unsafe_offset(d * d)
-    var aw = xty.unsafe_offset(d)
-    var w = aw.unsafe_offset(d * d)
-    var bb = w.unsafe_offset(na * d)
-    var p = bb.unsafe_offset(na)
-    var sums = List[D64](length=na, fill=D64_ZERO)
-    # the held-out leaves: the mean's, then one alpha's
-    var leaves = wsum_blocks(n // k + 1)
-    var slot_words = List[Float32](length=8 * leaves, fill=Float32(0))
-    var means_at = FP(unsafe_from_address=Int(slot_words.unsafe_ptr()))
-    var slots_at = means_at.unsafe_offset(4 * leaves)
-    # float-float scratch (lane/neural-pass93): stats hi | lo, b hi | lo, factor hi | lo, tmp d + 1
-    var ffw = d + 1 + d * d + d
-    var ffl = List[Float32](length=2 * ffw + 2 * d + 2 * d * d + d + 1, fill=Float32(0))
-    var ffb = FP(unsafe_from_address=Int(ffl.unsafe_ptr()))
-    # C13: one immutable compensated cache for the disjoint contiguous folds.
-    # Default ON in IDENTICAL since lane/ridgecv-c13 (2026-10-07): full Taxi
-    # 0.09x and full Istella 0.80-0.86x of the incumbent on NVIDIA and AMD with
-    # equal r2/rmse and equal NVIDIA/AMD output hashes. The _OFF switch was
-    # deleted 2026-10-08 (grid ge123e6f9: off 1.19x/1.11x istella, 19.5x/18.0x
-    # taxi slower NV/AMD, quality same; main bc10b8b56): the per-fold passes
-    # below are the FAST route only (linear_controls.mojo).
-    var fold_words = List[Float32](length=k * fold_stat_words(d) if C13_FOLD_STATS else 1, fill=Float32(0))
-    var fold_cache = FP(unsafe_from_address=Int(fold_words.unsafe_ptr()))
-    comptime if C13_FOLD_STATS:
-        for f in range(k):
-            for j in range(d + 1):
-                kfold_mean_cell(x, y, n, d, k, f, j, fi, fold_cache)
-            for i in range(d + 1):
-                for j in range(i, d + 1):
-                    kfold_gram_cell(x, y, n, d, k, f, i, j, fold_cache)
-    for f in range(k):
-        var s = kf_start(n, k, f)
-        var e = kf_end(n, k, f)
-
-        def means(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm s, imm e, imm fi, imm xm, imm ymp}:
-            for j in range(lo, hi):
-                if j < d:
-                    st(xm, j, kf_mean(x, d, j, n, s, e) if fi else Float32(0))
-                else:
-                    st(ymp, 0, kf_mean(y, 1, 0, n, s, e) if fi else Float32(0))
-
-        comptime if not C13_FOLD_STATS:
-            seq_rows(means, d + 1, 1)
-
-        def cells(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm s, imm e, imm xm, imm ymp, imm g, imm xty}:
-            for j in range(lo, hi):
-                var mj = ld(xm, j)
-                for c in range(j, d):
-                    var v = kf_cross(x, d, j, mj, x, d, c, ld(xm, c), n, s, e)
-                    st(g, j * d + c, v)
-                    st(g, c * d + j, v)
-                st(xty, j, kf_cross(x, d, j, mj, y, 1, 0, ld(ymp, 0), n, s, e))
-
-        comptime if C13_FOLD_STATS:
-            for u in range(d + 1 + d * d + d):
-                kfold_combine_unit(u, fold_cache, d, k, f, xm, g, xty)
-        else:
-            seq_rows(cells, d, 1)
-        var have_ff = False
-        for a in range(na):
-            var r = kf_solve(g, xty, xm, ld(ymp, 0), d, ld(fp, a), fi, aw, w.unsafe_offset(a * d))
-            if r[1]:
-                st(bb, a, r[0])
-                continue
-            # lane/neural-pass93: this alpha in float-float over the fold's training rows
-            if not have_ff:
-                _kf_ff_stats_host(x, y, n, d, fi, s, e, ffb)
-                have_ff = True
-            st(bb, a, kf_ff_solve(d, fi, ld(fp, a), ffb, ffb.unsafe_offset(ffw), ffb.unsafe_offset(2 * ffw), ffb.unsafe_offset(2 * ffw).unsafe_offset(d),
-                                  ffb.unsafe_offset(2 * ffw).unsafe_offset(2 * d), ffb.unsafe_offset(2 * ffw).unsafe_offset(2 * d).unsafe_offset(d * d),
-                                  ffb.unsafe_offset(2 * ffw).unsafe_offset(2 * d).unsafe_offset(2 * d * d), w.unsafe_offset(a * d)))
-        var nb = wsum_blocks(e - s)
-        for b in range(nb):
-            kf_mean_leaf(b, y, s, e, means_at)
-        kf_leaves_fold(means_at, nb)
-        for a in range(na):
-            for i in range(s, e):
-                st(p, i - s, kf_pred(x, i, d, w.unsafe_offset(a * d), ld(bb, a)))
-            for b in range(nb):
-                kf_sq_leaf(b, y, p, s, e, means_at, slots_at)
-            kf_leaves_fold(slots_at, nb)
-            sums[a] = dadd(sums[a], kf_score_word(slots_at))
-    for a in range(na):
-        st64(res, 2 * a, ddiv(sums[a], dfrom_int(k)))
-    _ = len(slot_words)  # read and written through its address above
-    _ = ffl^
-    _ = fold_words^
-
-
-def _kf_ff_stats_host(x: FP, y: FP, n: Int, d: Int, fi: Bool, s: Int, e: Int, ffb: FP):
-    """ridge_ff_unit's float-float statistics over the rows outside [s, e).
-    The same words as the device's float-float statistics."""
-    var ffw = d + 1 + d * d + d
-    var sh = ffb
-    var sl = ffb.unsafe_offset(ffw)
-    # TOMBSTONE: MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 5ff76a71a1.
-    # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
-    var units = ridge_ff_units(n, d, 1)
-
-    def means(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm fi, imm sh, imm sl, imm s, imm e}:
-        for u in range(lo, hi):
-            ridge_ff_unit(u, x, y, n, d, 1, fi, False, n, sh, sl, s, e)
-
-    def cells(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm fi, imm sh, imm sl, imm s, imm e}:
-        for u in range(lo, hi):
-            ridge_ff_unit(d + 1 + u, x, y, n, d, 1, fi, False, n, sh, sl, s, e)
-
-    seq_rows(means, d + 1, 1)
-    seq_rows(cells, units - (d + 1), 1)
 
 
 def ridge_best_alpha(scores: MutPointer[Float64, MutUntrackedOrigin], na: Int) -> Int:

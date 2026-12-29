@@ -30,5 +30,6 @@
    "arrays": [{"key": "data", "dtype": "F32", "rows": 3, "cols": 0, "data": [8.94069671630859375e-08, 3.0, 8.94069671630859375e-08]}],
    "expect": [{"name": "statistic", "values": [1.00000011920928955], "tolerance": 2e-08},
               {"name": "pvalue", "values": [0.5], "tolerance": 1e-06},
-              {"name": "null_distribution", "values": [1.00000011920928955, 1.0, -0.999999940395355225, -1.0, 1.0, 0.999999940395355225, -1.0, -1.00000011920928955], "tolerance": 2e-08}]}
+              {"name": "null_distribution", "values": [1.00000011920928955, 1.0, -0.999999940395355225, -1.0, 1.0, 0.999999940395355225, -1.0, -1.00000011920928955], "tolerance": 2e-08}],
+   "expect_source": "worked by hand: the eight signed sums of (d, 3, d), d = 3 / 2^25, rows 0 and 2 joined first, each rounded to a float32 word (2^-22 apart from 2 to 4) and divided by 3; four of the eight reach the statistic, 4 / 8."}
  ]}

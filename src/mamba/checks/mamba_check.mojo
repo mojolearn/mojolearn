@@ -290,7 +290,7 @@ guard moved to 10 can change a bit. Contract section 4 says exactly this
 record") and the contract is right.
 
 **MEASURED, NOT INFERRED.** The case was dumped again from a build with
-`-D MOJOLEARN_MAMBA_SABOTAGE_S14_THRESHOLD_10=1` and compared to the clean
+the guard at 10 (`mamba/checks/sabotage/mamba1_s14_threshold_10.patch`) and compared to the clean
 dump BY BYTES: all 23 files byte-identical, zero differing. The arm is not
 merely within tolerance on this case, it is BITWISE INERT on it. At x near 20
 the two arms differ by `log1p(exp(-20))`, about 2.06e-9, which is roughly

@@ -17,7 +17,7 @@ The bytes that come out hold every run of 4 equal bytes with the count of the fu
 REFUSED: a stream cut short (EOFError) or whose words or CRC are wrong (OSError), in Python's words and what was wrong; a
 block with the bit set, which bzip2 has not written since 1997.
 
-EVERY READ AND WRITE IS INSIDE ITS BUFFER, whatever the bytes. The file is read through `_Bits.take` alone, which ends at its
+EVERY READ AND WRITE IS INSIDE ITS BUFFER, whatever the bytes. The file is read through `_Bits` alone, which ends at its
 last byte. A code's length is held to 1 .. 20 and a run of symbols to a code that was read, so a symbol is one of the block's.
 A run's length and the block's bytes are held to the block's most before a byte is appended, and the row the text starts at to
 the block's bytes; the successors of the rows are then an arrangement of them. The text's length is counted by the walk that
@@ -30,6 +30,8 @@ from core.host_parallel import host_parallelize
 from core.step_words import StepWords
 
 comptime _WAVE = 32
+#: the bits `_Code.quick` is read by: a longer code word is a symbol met less than once in 2^_QUICK, 2 KB a table
+comptime _QUICK = 10
 comptime _Bytes = StepWords[DType.uint8]
 comptime _Places = StepWords[DType.uint32]
 comptime _Counts = StepWords[DType.int64]
@@ -64,17 +66,30 @@ struct _Bits(Movable):
         self.have -= n
         return Int((self.word >> UInt64(self.have)) & ((UInt64(1) << UInt64(n)) - UInt64(1)))
 
+    @always_inline
+    def ahead(mut self, data: List[UInt8]) -> Int:
+        """The next _QUICK bits, still unread; -1 where the file ends before them."""
+        while self.have < _QUICK:  # small-loop(at most two bytes)
+            if self.at >= len(data):
+                return -1
+            self.word = (self.word << UInt64(8)) | UInt64(data[self.at])
+            self.at += 1
+            self.have += 8
+        return Int((self.word >> UInt64(self.have - _QUICK)) & UInt64((1 << _QUICK) - 1))
+
     def byte_place(self) -> Int:
         """The first whole unread byte."""
         return self.at - self.have // 8
 
 
 struct _Code(Copyable, Movable):
-    """One Huffman code: of each length, its first code word, how many it has and where they start in `symbols`."""
+    """One Huffman code: of each length, its first code word, how many it has and where they start in `symbols`; and `quick`, for
+    every _QUICK bits the symbol whose code word they start with and its length (symbol * 32 + length), 0 where it is longer."""
     var first: List[Int]
     var count: List[Int]
     var start: List[Int]
     var symbols: List[Int]
+    var quick: List[UInt16]
 
     def __init__(out self, lengths: List[Int]):
         self.first = List[Int](length=21, fill=0)
@@ -91,9 +106,26 @@ struct _Code(Copyable, Movable):
                 if lengths[s] == n:
                     self.symbols.append(s)
             word = (word + self.count[n]) << 1
+        self.quick = List[UInt16](length=1 << _QUICK, fill=UInt16(0))
+        for n in range(1, _QUICK + 1):  # small-loop(the short code lengths)
+            var each = 1 << (_QUICK - n)
+            for k in range(self.count[n]):  # small-loop(at most 258 symbols)
+                var at = (self.first[n] + k) * each
+                if at >= 1 << _QUICK:
+                    break  # (lengths that are no code: a word of more than n bits is never met)
+                var held = UInt16(self.symbols[self.start[n] + k] * 32 + n)
+                for e in range(at, at + each):  # small-loop(the bits behind the word)
+                    self.quick[e] = held
 
     @always_inline
     def next(self, data: List[UInt8], mut bits: _Bits, what: String) raises -> Int:
+        """The next symbol: one read of `quick`, or a bit at a time for a longer code word and at the file's end."""
+        var ahead = bits.ahead(data)
+        if ahead >= 0:
+            var held = Int(self.quick[ahead])
+            if held != 0:
+                bits.have -= held & 31
+                return held >> 5
         var word = 0
         for n in range(1, 21):  # small-loop(the code lengths)
             word = (word << 1) | bits.take(data, 1)

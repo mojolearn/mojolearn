@@ -106,21 +106,64 @@ def _suff_column(e: Int, p: Int, q: Int, mut a: Int) -> Int:
 
 @always_inline
 def lmm_suff_unit_w(unit: Int, rows: WP, p: Int, q: Int, starts: SP, cut: SP, groups: Int, st: WP):
-    """Element unit % width of the sufficient statistics of block unit // width of rows (mixedmodels/blocks_words.mojo THE
-    FOLD); `rows` holds [z_j, x_j, y_j] in group order. Place g of st is group g's first block's, the other blocks stand
-    after the groups, one after another: one buffer, so that no thread chooses between two."""
+    """`lmm_suff_element_w` of element unit % width of block unit // width: a thread's unit."""
     var width = lmm_stat_width(p, q)
     var block = unit // width
-    var e = unit % width
+    lmm_suff_element_w(RowBlock(block, 0, groups, starts, cut), block, unit % width, width, rows, p, q, cut, groups, st)
+
+
+@always_inline
+def lmm_suff_block_w(block: Int, rows: WP, p: Int, q: Int, starts: SP, cut: SP, groups: Int, st: WP):
+    """Every element of one block in one pass over its rows, its group found once: a host task's unit. Each element is
+    `lmm_suff_element_w`'s chain of the same terms in the same order; one thread makes them all, so it reads a row once and
+    adds along it."""
+    var width = lmm_stat_width(p, q)
     var b = RowBlock(block, 0, groups, starts, cut)
+    var stride = q + p + 1
+    var zz = _suff_place(b, block, cut, groups) * width
+    var zx = zz + q * q
+    var zy = zx + q * p
+    var xx = zy + q
+    var xy = xx + p * p
+    for e in range(width):  # small-loop(the statistics' words)
+        st[unsafe_offset=zz + e] = D64_ZERO
+    for j in range(b.j0, b.j1):  # the block's rows, in order
+        var z = j * stride
+        var x = z + q
+        var y = rows[unsafe_offset=x + p]
+        for a in range(q):  # small-loop
+            var za = rows[unsafe_offset=z + a]
+            for c in range(q):  # small-loop
+                st[unsafe_offset=zz + a * q + c] = dadd(st[unsafe_offset=zz + a * q + c], dmul(za, rows[unsafe_offset=z + c]))
+            for c in range(p):  # small-loop
+                st[unsafe_offset=zx + a * p + c] = dadd(st[unsafe_offset=zx + a * p + c], dmul(za, rows[unsafe_offset=x + c]))
+            st[unsafe_offset=zy + a] = dadd(st[unsafe_offset=zy + a], dmul(za, y))
+        for a in range(p):  # small-loop
+            var xa = rows[unsafe_offset=x + a]
+            for c in range(p):  # small-loop
+                st[unsafe_offset=xx + a * p + c] = dadd(st[unsafe_offset=xx + a * p + c], dmul(xa, rows[unsafe_offset=x + c]))
+            st[unsafe_offset=xy + a] = dadd(st[unsafe_offset=xy + a], dmul(xa, y))
+        st[unsafe_offset=xy + p] = dadd(st[unsafe_offset=xy + p], dmul(y, y))
+
+
+@always_inline
+def _suff_place(b: RowBlock, block: Int, cut: SP, groups: Int) -> Int:
+    """Where block `block` of rows, which is `b`, has its statistics: place g is group g's first block's, the other blocks
+    stand after the groups, one after another (one buffer, so that no thread chooses between two)."""
+    return b.g if block == Int(cut[unsafe_offset=b.g]) else groups + block - b.g - 1  # g + 1 first blocks before it
+
+
+@always_inline
+def lmm_suff_element_w(b: RowBlock, block: Int, e: Int, width: Int, rows: WP, p: Int, q: Int, cut: SP, groups: Int, st: WP):
+    """Element e of the `width` sufficient statistics of block `block` of rows, which is `b` (mixedmodels/blocks_words.mojo THE
+    FOLD); `rows` holds [z_j, x_j, y_j] in group order."""
     var a = 0
     var c = _suff_column(e, p, q, a)
     var stride = q + p + 1
     var v = D64_ZERO
     for j in range(b.j0, b.j1):  # the block's rows, in order
         v = dadd(v, dmul(rows[unsafe_offset=j * stride + a], rows[unsafe_offset=j * stride + c]))
-    var place = b.g if block == Int(cut[unsafe_offset=b.g]) else groups + block - b.g - 1  # g + 1 first blocks before it
-    st[unsafe_offset=place * width + e] = v
+    st[unsafe_offset=_suff_place(b, block, cut, groups) * width + e] = v
 
 
 @always_inline

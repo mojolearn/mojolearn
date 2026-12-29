@@ -37,6 +37,23 @@ def abs_list_words[D: DType](mut held: List[Scalar[D]]) -> StepWords[D]:
     return StepWords[D](MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr())))
 
 
+def abs_put_rows(drawn: AI, sampled: Int, tree: Int, rows: List[Int32]) raises:
+    """The rows tree `tree` of a group is grown on (its draw; `sampled` of them) into the group's `drawn_words`. The
+    trees' parts are apart, so the group's draws are made side by side, a tree a host task."""
+    if len(rows) != sampled:
+        raise Error("RuntimeError: mojolearn core: an absolute-error tree drew " + String(len(rows)) + " rows for "
+            + String(sampled))
+    for i in range(sampled):  # native data loop (a copy of the tree's draw)
+        drawn.store(tree * sampled + i, rows[i])
+
+
+def abs_grow[D: DType](mut held: List[Scalar[D]], words: Int):
+    """Room for at least `words` words in a round's scratch: kept from the rounds before where it holds them (each word a
+    round reads it has written first)."""
+    if len(held) < words:
+        held = List[Scalar[D]](length=words, fill=Scalar[D](0))
+
+
 def _largest(values: AF, n: Int, mut negative: List[Int32]) -> Int32:
     """The largest magnitude's bit pattern of n float32 values (ranges across the host's cores, then their largest);
     `negative[0]` becomes 1 when a value below zero is among them and `negative[1]` when one is not exactly 1 (the
@@ -321,14 +338,10 @@ struct AbsHostFit(Movable):
         self.plan = self.grower.plan_words(self.slots)
         self.grower.begin_group(first_tree, trees)
 
-    def take_rows(mut self, tree: Int, rows: List[Int32]) raises:
-        """The rows tree `tree` of the group is grown on (its draw; `sampled` of them)."""
-        var sampled = self.grower.params.sampled
-        if len(rows) != sampled:
-            raise Error("RuntimeError: mojolearn core: an absolute-error tree drew " + String(len(rows)) + " rows for "
-                + String(sampled))
-        for i in range(sampled):  # native data loop (a copy of the tree's draw)
-            self.drawn[tree * sampled + i] = rows[i]
+    def drawn_words(mut self) -> AI:
+        """Where the group's draws go, `sampled` rows a tree, one tree after another (`abs_put_rows`): between
+        `begin_group` and `grow_group`."""
+        return abs_list_words[DType.int32](self.drawn)
 
     def _view(mut self) -> AbsView:
         """The words of the level's stages (after the grower planned its tables and the round's lists were sized)."""
@@ -430,7 +443,7 @@ struct AbsHostFit(Movable):
         self.grower.det = List[Int64](length=max(pending * self.grower.detail_width(), 1), fill=Int64(0))
         self.grower.start_items()
         while self.grower.plan_items(mode):  # driver-loop: over the launch rounds
-            self.cells = List[Int64](length=max(self.grower.round_cells, 1) * ABS_CELL, fill=Int64(0))
+            abs_grow[DType.int64](self.cells, self.grower.round_cells * ABS_CELL)
             var v = self._view()
             self._fill(v)
             var n_items = self.grower.n_items()
@@ -451,11 +464,12 @@ struct AbsHostFit(Movable):
             var u1 = self.grower.u1
             var u3 = self.grower.u3
             var u4 = self.grower.u4
-            self.cells = List[Int64](length=max(self.grower.round_cells, 1) * ABS_CELL, fill=Int64(0))
-            self.thr = List[Float32](length=max(u3, 1), fill=Float32(0))
-            self.mm = List[Float32](length=max(2 * u1, 1) if random else 1, fill=Float32(0))
-            self.cand = List[Int64](length=max(u4 * bmax, 1), fill=Int64(0))
-            self.colbest = List[Int64](length=max(2 * u3, 1), fill=Int64(0))
+            abs_grow[DType.int64](self.cells, self.grower.round_cells * ABS_CELL)
+            if random:
+                abs_grow[DType.float32](self.thr, u3)
+                abs_grow[DType.float32](self.mm, 2 * u1)
+            abs_grow[DType.int64](self.cand, u4 * bmax)
+            abs_grow[DType.int64](self.colbest, 2 * u3)
             var v = self._view()
             var mm = abs_list_words[DType.float32](self.mm)
             var cand = abs_list_words[DType.int64](self.cand)

@@ -348,7 +348,7 @@ struct ExplainState(Movable):
         self.table = List[Float32]()
         self.bg_slot = MemberHandoff()
         self.wb_slot = MemberHandoff()
-        self.scalars =List[Float64](length=2, fill=0.0)
+        self.scalars = List[Float64](length=2, fill=0.0)
         self.execution = List[Int32]()
 
     def forest_words(self) -> List[Int]:
