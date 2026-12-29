@@ -3,21 +3,20 @@
 """THE SEQUENCE MODEL TABLE'S FITS ENTRY ON THE HOST EXECUTOR (`fits_native_v1`; audit w981a, 2026-12-28: a file of its
 own, the statements sequence/model_host_dispatch.mojo had for these operations in their order;
 sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS): the estimators' fits and predicts (RNN_FIT .. MLP_PREDICT),
-their consumed outputs (MODEL_LABELS .. MODEL_UNIFORM), the CNN classifier's fit, resident open and predict, and the
+their consumed outputs (MODEL_ARGMAX .. MODEL_UNIFORM), the CNN classifier's fit, resident open and predict, and the
 close of its session. An operation of another group is refused in words. State: none of its own; the CNN sessions live
 in autograd/ops_api.mojo's named registry.
 
 COST (Care): a route asks for this entry once (autograd/seam_nnrt_entries.mojo) and calls it through its EntryRef: one
 indirect call, with fewer compares before an operation than the one table made."""
 from autograd.ops_api import ops_session_close, ops_session_registry_token, OPS_HOST
-from core.label_cast import host_unique_inverse_cast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_words
 from sequence.cnn_classifier_program import cnn_fit_program, cnn_open_program, cnn_predict_program
 from sequence.exec import HostExec
 from sequence.model_outputs_host import model_output_host
 from sequence.neural_model_dispatch import NeuralModelRequest, neural_model_execute
-from sequence.neural_model_ops import SESSION_CLOSE, CNN_FIT, CNN_PREDICT, CNN_OPEN, MODEL_LABELS, MODEL_ARGMAX
+from sequence.neural_model_ops import SESSION_CLOSE, CNN_FIT, CNN_PREDICT, CNN_OPEN, MODEL_ARGMAX
 
 
 def fits_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -55,12 +54,7 @@ def fits_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int
             # MODEL_UNIFORM and the three CNN ones, "native model: unknown operation")
             var ex = HostExec()
             var auxiliary = NeuralModelRequest(op, aa, na, pp, np, ff, nf)
-            if op == MODEL_LABELS:
-                var labels = auxiliary.labels()
-                value = host_unique_inverse_cast(labels[0], labels[1], auxiliary.addresses[0], auxiliary.addresses[1])
-                if value == -2:
-                    raise Error("mojolearn: y contains a NaN label; NaN is not a class")
-            elif op >= MODEL_ARGMAX:
+            if op >= MODEL_ARGMAX:
                 value = model_output_host(op, auxiliary)
             else:
                 value = neural_model_execute(ex, op, auxiliary)

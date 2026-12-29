@@ -174,7 +174,7 @@ comptime MAX_DSTATE = 16
 """`MAX_DSTATE` in BOTH device kernels -- `selective_scan.mojo:39` and
 `selective_scan_fwd_kernel.cuh`'s `MAX_DSTATE` -- and `d_state` in contract
 section 3. Declared here rather than imported from
-`mamba/checks/mamba_fixture.mojo` because both reference kernels declare it
+`mamba/mamba1_shape.mojo` because both reference kernels declare it
 themselves, and because the device spelling is an INDEPENDENT transcription
 of the arithmetic (the oracle's header states that separation); the only
 things shared with the host side are the seam functions in

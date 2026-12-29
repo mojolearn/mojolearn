@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The sequence layer operations of the whole-model descriptor that run on
-# either executor (sequence/neural_model_dispatch.mojo SEQ_LAYER_NORM,
+# either executor (sequence/neural_model_ops.mojo SEQ_LAYER_NORM,
 # SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD), shared by the host and the device
-# dispatch, and the host image's refusal of the eleven operations that need
-# device tensors. RUN only: typed words in, one word out, no Python object and
+# dispatch, and the host image's refusal of the resident MoE weights. RUN only: typed words in, one word out, no Python object and
 # no Python import (lane dw-autograd-seq, 2026-11-21).
 #
 # Per operation (aa = addresses, pp = ints, ff = floats; `result` is the one
@@ -30,14 +29,14 @@ from autograd.ce_classes_call import ce_classes_descriptor
 from autograd.clip_norm_call import clip_norm_descriptor
 # the operation codes from their leaf (audit w981a: sequence/neural_model_dispatch.mojo passes them on beside the fits)
 from sequence.neural_model_ops import (
-    SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_TENSOR_ALLOC, SEQ_TENSOR_COPY,
-    SEQ_LAYER_NORM_DEV, SEQ_LAYER_NORM_DEV_ALLOC, SEQ_MOE_FORWARD_DEV, SEQ_MOE_FORWARD_DEV_ALLOC,
+    SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD,
     SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
 )
 
 
 def sequence_ops_operation(op: Int) -> Bool:
-    """True for the fourteen sequence operations of the descriptor, SEQ_CROSS_ENTROPY (lane w601a) and SEQ_CLIP_NORM."""
+    """True for the sequence operations' numbers (30 .. 43; the unused ones among them are refused by the dispatchers as
+    unknown), SEQ_CROSS_ENTROPY (lane w601a) and SEQ_CLIP_NORM."""
     return (op >= SEQ_LAYER_NORM and op <= SEQ_MOE_WEIGHTS_FREE) or op == SEQ_CROSS_ENTROPY or op == SEQ_CLIP_NORM
 
 
@@ -74,10 +73,8 @@ def sequence_ops_execute[E: Exec](mut ex: E, op: Int, aa: Int, na: Int, pp: Int,
 
 
 def sequence_ops_host_refusal(op: Int, np: Int, pp: Int) raises:
-    """The host (CPU) image has no host kernel for resident tensors, the
-    device forms of LayerNorm and the MoE forward, or resident MoE weights.
-    Each is refused in the words the doors used when the entry was absent.
-    Returns without raising for the three operations the host image serves
+    """The host (CPU) image holds no resident MoE weights: refused in the
+    words the doors used when the entry was absent. Returns without raising for the three operations the host image serves
     (a resident weight handle on the MoE operations is refused here too)."""
     if op == SEQ_LAYER_NORM or op == SEQ_CROSS_ENTROPY or op == SEQ_CLIP_NORM:
         return
@@ -85,14 +82,6 @@ def sequence_ops_host_refusal(op: Int, np: Int, pp: Int) raises:
         if np == 7 and native_descriptor_words(pp, np)[6] > 0:
             raise Error("RuntimeError: MoEBlock: this binding holds no resident weights; pass host weights")
         return
-    if op >= SEQ_TENSOR_ALLOC and op < SEQ_TENSOR_COPY:
-        raise Error("RuntimeError: this native sequence binding has no device tensors")
-    if op == SEQ_TENSOR_COPY:
-        raise Error("RuntimeError: native binding has no device-to-device tensor copy")
-    if op == SEQ_LAYER_NORM_DEV or op == SEQ_LAYER_NORM_DEV_ALLOC:
-        raise Error("RuntimeError: layer_norm: this binding has no device LayerNorm; pass a host input")
-    if op == SEQ_MOE_FORWARD_DEV or op == SEQ_MOE_FORWARD_DEV_ALLOC:
-        raise Error("RuntimeError: MoEBlock: this binding has no device forward; pass a host input")
     if op == SEQ_MOE_WEIGHTS_PUT or op == SEQ_MOE_WEIGHTS_FREE:
         raise Error("RuntimeError: MoEBlock: this binding holds no resident weights; pass host weights")
     raise Error("native sequence: unknown operation")

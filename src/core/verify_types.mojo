@@ -187,11 +187,11 @@ struct VerifyMake(Copyable, Movable):
     # audit w1073a: a nested search's param_grid entries, as `VerifyLane.grid`, and the explicit folds of its cv (each
     # fold's training rows, then its test rows), both given right after NEW; empty: none
     var grid: List[VerifyGrid]
-    var folds: List[List[Int64]]
+    var folds: List[VerifySide]
 
     def __init__(out self, var estimator: String):
         self.grid = List[VerifyGrid]()
-        self.folds = List[List[Int64]]()
+        self.folds = List[VerifySide]()
         self.estimator = estimator^
         self.keys = List[String]()
         self.values = List[SchemaValue]()
@@ -205,6 +205,15 @@ struct VerifyMake(Copyable, Movable):
         self.on_make = -1
         self.on_method = String("")
         self.on_function = String("")
+
+
+struct VerifySide(Copyable, Movable):
+    """One side of an explicit fold of a make's cv: its row numbers. A record of its own: a packed field holds a scalar, a
+    record or a list of one of them, never a list of lists (tools/ops/packed_rows.py `Layout`)."""
+    var rows: List[Int64]
+
+    def __init__(out self):
+        self.rows = List[Int64]()
 
 
 struct VerifyGrid(Copyable, Movable):

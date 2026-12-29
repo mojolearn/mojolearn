@@ -12,11 +12,8 @@ from core.member_families import (
 )
 from glm.linear_models_admit import linear_models_host_admit, linear_models_host_admit_weights
 from x_prep.prep_admit import prep_host_admit_x
-from core.seam_words import seam_word
+from core.seam_admit_answers import seam_admit_shape_with, seam_admit_value_with, seam_admit_weights_with
 from core.seam_ids_b import SEAM_ADMIT_SHAPE, SEAM_ADMIT_VALUE, SEAM_ADMIT_WEIGHTS
-
-comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]
-comptime _SP = MutPointer[String, MutUntrackedOrigin]
 
 
 def linear_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String) raises -> Bool:
@@ -51,18 +48,12 @@ def member_admit_linear_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) ra
     """The linear unit's answer to the front's admission seams (core/seam_ids_b.mojo's layouts): True when `seam`
     is one of them."""
     if seam == SEAM_ADMIT_SHAPE:
-        var ran = linear_admit_shape(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _SP(unsafe_from_address=seam_word(aa, na, 1))[])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))[] = 1 if ran else 0
+        seam_admit_shape_with(linear_admit_shape, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_VALUE:
-        linear_admit_value(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _MMP(unsafe_from_address=seam_word(aa, na, 2))[], seam_word(pp, np, 5),
-            _SP(unsafe_from_address=seam_word(aa, na, 3))[], seam_word(pp, np, 6) != 0)
+        seam_admit_value_with(linear_admit_value, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_WEIGHTS:
-        linear_admit_weights(seam_word(pp, np, 1), seam_word(pp, np, 2),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], seam_word(pp, np, 3))
+        seam_admit_weights_with(linear_admit_weights, aa, na, pp, np)
         return True
     return False

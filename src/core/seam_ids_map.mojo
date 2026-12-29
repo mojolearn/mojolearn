@@ -42,3 +42,16 @@ comptime SEAM_CLUSTER_PLAN_SUM_SCALE = 505
 #: addresses [the caller's Int the unit writes the entry's code address into] | ints []. Answered by the kernel unit
 #: (kernel_methods/seam_km_answer.mojo).
 comptime SEAM_KERNEL_KM_ENTRY = 506
+
+# ---- cluster/seam_kmeans_ivf.mojo again (lane w1083, 2026-12-28): the assignment of rows on the device to given centers
+#: with its row norms (cluster/estimator.mojo `kmeans_predict_device`), asked by SpectralClustering's device predict once a
+#: call (spectral/impl/spectral_predict.mojo, through the typed leaf cluster/kmeans_ivf_seam.mojo). SpectralClustering's
+#: device fit asks 503 (without a trace), 504 and 505 once each. Layout: addresses [ctx, x, centroids, labels] |
+#: ints [n_samples, n_features, n_clusters, metric]. Answered by the cluster unit in a GPU build only.
+comptime SEAM_CLUSTER_KMEANS_ASSIGN = 507
+
+# ---- x_cluster/seam_spectral_assign.mojo (lane w1083): the spectral label assignment entry of this column
+#: (x_cluster/spectral_assignment_api.mojo `spectral_assign_native_v1`), the Spectral route's third slot, once per route;
+#: the split form keeps the answer per section for the process. Layout: addresses [the caller's Int the unit writes the
+#: entry's code address into] | ints []. Answered by the cluster unit (x_cluster/seam_spectral_assign_answer.mojo).
+comptime SEAM_CLUSTER_SPECTRAL_ASSIGN = 508

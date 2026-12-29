@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEQUENCE MODEL TABLE'S LAYER OPERATIONS ON THE DEVICE EXECUTOR (`layer_ops_native_v1`; audit w981a, 2026-12-28:
 a file of its own, the statements sequence/model_device_dispatch.mojo had for these operations; the host twin is
-sequence/layer_ops_host_dispatch.mojo): LayerNorm, the MoE block, the class-code cross entropy and the resident tensor
-operations (sequence/sequence_ops_device_dispatch.mojo). State: none of its own; the resident tensors and MoE weights
-are named shared slots.
+sequence/layer_ops_host_dispatch.mojo): LayerNorm, the MoE block, the class-code cross entropy and the resident MoE
+weights (sequence/sequence_ops_device_dispatch.mojo). State: none of its own; the resident MoE weights are a named
+shared slot.
 
 COST (Care): as the host twin; the device-work lock is taken once per call, as the one table took it."""
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0

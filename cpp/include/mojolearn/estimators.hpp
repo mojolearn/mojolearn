@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 457894950581424313LL;
+inline constexpr std::int64_t schema_hash = 235212510797893164LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -595,7 +595,7 @@ public:
     struct Params {
         std::optional<Value> estimand;  ///< str, default 'ate': 'ate' or 'att'.
         std::optional<Value> weighting;  ///< str, default 'hajek': 'hajek', 'horvitz_thompson' or 'stabilized'.
-        std::optional<Value> propensity_model;  ///< estimator or str or None, default None: A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression().
+        std::optional<Value> propensity_model;  ///< estimator or str or None, default None: Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression().
         std::optional<Value> clip_bounds;  ///< tuple of numbers or list of numbers or array, default (0.001, 0.999): Bounds the propensity scores are clipped to.
         std::optional<Value> trim;  ///< str or None or tuple of numbers or list of numbers or array, default None: Trimming rule applied after clipping: None, 'crump' or a (lower, upper) band.
         std::optional<Value> alpha;  ///< float, default 0.05: The confidence interval has level 1 - alpha.
@@ -614,7 +614,7 @@ public:
     double mu1_() { return scalar_attribute("mu1_"); }  ///< mu1_: Weighted outcome mean of the treated arm.
     double mu0_() { return scalar_attribute("mu0_"); }  ///< mu0_: Weighted outcome mean of the control arm.
     std::int64_t n_kept_() { return integer_attribute("n_kept_"); }  ///< n_kept_: Rows kept by the trimming rule.
-    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: Solver iterations of the propensity fit (0 when scores were given).
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: Solver iterations of a logistic propensity fit (0 when scores or another classifier were given).
     template <class T = double> Matrix<T> propensity_() { return attribute<T>("propensity_"); }  ///< propensity_: Clipped propensity scores used.
     template <class T = double> Matrix<T> weights_() { return attribute<T>("weights_"); }  ///< weights_: Weight of each row (0 for trimmed rows).
     Matrix<std::uint8_t> kept_() { return bytes_attribute("kept_"); }  ///< kept_: 1 for rows kept by the trimming rule.
@@ -630,8 +630,8 @@ public:
 class DRLearner : public Model {
 public:
     struct Params {
-        std::optional<Value> model_propensity;  ///< estimator or str or None, default 'auto': A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression().
-        std::optional<Value> model_regression;  ///< estimator or str or None, default 'auto': A LinearRegression or Ridge whose parameters fit each arm's outcome; 'auto' and None are LinearRegression().
+        std::optional<Value> model_propensity;  ///< estimator or str or None, default 'auto': Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). A fit with sample_weight needs a classifier that takes it.
+        std::optional<Value> model_regression;  ///< estimator or str or None, default 'auto': Any regressor, a pipeline or a search included; a copy of it is fitted on each arm's outcome. 'auto' and None are LinearRegression(). A fit with sample_weight needs a regressor that takes it.
         std::optional<Value> model_final;  ///< estimator or None, default None: The regressor of the pseudo-outcome on X (or on the featurizer's answer), any regressor of the library, fitted with its own parameters; effect(X) is its prediction. In a fit without X it reads one column of zeros, and effect() is its one prediction. None is the least-squares regression, whose coefficients coef_ and intercept_ hold; with another model coef_ is None and intercept_ NaN.
         std::optional<Value> featurizer;  ///< estimator or None, default None: A transformer fitted on X alone: the final model reads its answer in the place of X, in fit and in effect(X). The nuisance models read X itself. A fit without X does not use it.
         std::optional<Value> min_propensity;  ///< float, default 1e-06: Propensities are clipped to [min_propensity, 1 - min_propensity].
@@ -710,7 +710,7 @@ public:
 class SLearner : public Model {
 public:
     struct Params {
-        std::optional<Value> overall_model;  ///< estimator or str or None, default None: A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression().
+        std::optional<Value> overall_model;  ///< estimator or str or None, default None: The outcome model: any regressor, a pipeline or a search included; None is LinearRegression().
         std::optional<Value> categories;  ///< str or tuple of numbers or list of numbers or array, default 'auto': The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's.
         std::optional<Value> allow_missing;  ///< bool, default False: Must be False.
         std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -725,7 +725,7 @@ public:
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width. Outputs: - effect: Conditional average treatment effect of each row of X (causalml's name for effect). predict(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
     Outputs effect_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'. X has the fit's n_features columns (an SLearner fitted without X takes none). Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Outputs: - lower: Lower end for each row of X. - upper: Upper end. effect_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64). Keywords (by name): T0 (int or float, default 0): The treatment the effect is measured from, one of the treatment's values.; T1 (int or float, default 1): The treatment whose effect is asked, one of the treatment's values.; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
     Outputs ate_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Outputs: - lower: Lower end of the interval. - upper: Upper end. ate_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64). Keywords (by name): T0 (int or float, default 0): The treatment the effect is measured from, one of the treatment's values.; T1 (int or float, default 1): The treatment whose effect is asked, one of the treatment's values.; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
-    template <class T = float> Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }  ///< models_coef_: The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row).
+    template <class T = float> Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }  ///< models_coef_: The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row). None where overall_model is not linear.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features of X (0 without X).
 };
 
@@ -737,7 +737,7 @@ public:
 class TLearner : public Model {
 public:
     struct Params {
-        std::optional<Value> models;  ///< estimator or list of estimators or str or None, default None: A LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression().
+        std::optional<Value> models;  ///< estimator or list of estimators or str or None, default None: Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression().
         std::optional<Value> categories;  ///< str or tuple of numbers or list of numbers or array, default 'auto': The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's.
         std::optional<Value> allow_missing;  ///< bool, default False: Must be False.
         std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -752,7 +752,7 @@ public:
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width. Outputs: - effect: Conditional average treatment effect of each row of X (causalml's name for effect). predict(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
     Outputs effect_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'. X has the fit's n_features columns (an SLearner fitted without X takes none). Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Outputs: - lower: Lower end for each row of X. - upper: Upper end. effect_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64). Keywords (by name): T0 (int or float, default 0): The treatment the effect is measured from, one of the treatment's values.; T1 (int or float, default 1): The treatment whose effect is asked, one of the treatment's values.; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
     Outputs ate_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Outputs: - lower: Lower end of the interval. - upper: Upper end. ate_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64). Keywords (by name): T0 (int or float, default 0): The treatment the effect is measured from, one of the treatment's values.; T1 (int or float, default 1): The treatment whose effect is asked, one of the treatment's values.; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
-    template <class T = float> Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }  ///< models_coef_: Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept.
+    template <class T = float> Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }  ///< models_coef_: Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept. None where a model is not linear.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
 };
 
@@ -764,9 +764,9 @@ public:
 class XLearner : public Model {
 public:
     struct Params {
-        std::optional<Value> models;  ///< estimator or list of estimators or str or None, default None: Outcome models: a LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression().
-        std::optional<Value> cate_models;  ///< estimator or list of estimators or str or None, default None: Models of the imputed effects: a LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None uses models.
-        std::optional<Value> propensity_model;  ///< estimator or str or None, default None: A LogisticRegression, fitted with all its own parameters, or a LogisticRegressionPropensityModel; None is LogisticRegression().
+        std::optional<Value> models;  ///< estimator or list of estimators or str or None, default None: Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression().
+        std::optional<Value> cate_models;  ///< estimator or list of estimators or str or None, default None: Models of the imputed effects: any regressor for every arm, or a list of them, one for each treatment, the control's first; None uses models.
+        std::optional<Value> propensity_model;  ///< estimator or str or None, default None: Any classifier with predict_proba, a pipeline or a search included, or a LogisticRegressionPropensityModel; None is LogisticRegression().
         std::optional<Value> categories;  ///< str or tuple of numbers or list of numbers or array, default 'auto': The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's.
         std::optional<Value> allow_missing;  ///< bool, default False: Must be False.
         std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -781,7 +781,7 @@ public:
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width. Outputs: - effect: Conditional average treatment effect of each row of X (causalml's name for effect). predict(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
     Outputs effect_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The bootstrap confidence interval of effect(X) at level 1 - alpha, for a learner fitted with inference='bootstrap'. X has the fit's n_features columns (an SLearner fitted without X takes none). Returns (lower, upper), two float64 vectors of n_samples values. Raises NotFittedError before fit, AttributeError after a fit without inference='bootstrap', and ValueError when alpha is not in (0, 1). Outputs: - lower: Lower end for each row of X. - upper: Upper end. effect_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64). Keywords (by name): T0 (int or float, default 0): The treatment the effect is measured from, one of the treatment's values.; T1 (int or float, default 1): The treatment whose effect is asked, one of the treatment's values.; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
     Outputs ate_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Outputs: - lower: Lower end of the interval. - upper: Upper end. ate_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64). Keywords (by name): T0 (int or float, default 0): The treatment the effect is measured from, one of the treatment's values.; T1 (int or float, default 1): The treatment whose effect is asked, one of the treatment's values.; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
-    template <class T = float> Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }  ///< models_coef_: Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's.
+    template <class T = float> Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }  ///< models_coef_: Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's. None where a model is not linear.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
 };
 
@@ -7742,7 +7742,7 @@ public:
         std::optional<Value> alpha;  ///< float, default 0.0001: L2 penalty strength (>= 0).
         std::optional<Value> batch_size;  ///< int or str, default 'auto': Minibatch size; 'auto' is ``min(200, n_samples)``.
         std::optional<Value> learning_rate;  ///< str, default 'constant': Learning-rate schedule of the 'sgd' solver, as scikit-learn.
-        std::optional<Value> learning_rate_init;  ///< float, default 0.001: Initial learning rate (> 0).
+        std::optional<Value> learning_rate_init;  ///< float, default 0.001: Initial learning rate (> 0). `partial_fit` on a fitted model goes on with the optimizer that fit made, so a solver, learning rate, momentum or Adam parameter set since then is read by the next `fit`, as in scikit-learn.
         std::optional<Value> power_t;  ///< float, default 0.5: Exponent of the 'invscaling' schedule.
         std::optional<Value> max_iter;  ///< int, default 200: Maximum number of epochs (>= 1).
         std::optional<Value> shuffle;  ///< bool, default True: Shuffle the rows every epoch.
@@ -7802,7 +7802,7 @@ public:
         std::optional<Value> alpha;  ///< float, default 0.0001: L2 penalty strength (>= 0).
         std::optional<Value> batch_size;  ///< int or str, default 'auto': Minibatch size; 'auto' is ``min(200, n_samples)``.
         std::optional<Value> learning_rate;  ///< str, default 'constant': Learning-rate schedule of the 'sgd' solver, as scikit-learn.
-        std::optional<Value> learning_rate_init;  ///< float, default 0.001: Initial learning rate (> 0).
+        std::optional<Value> learning_rate_init;  ///< float, default 0.001: Initial learning rate (> 0). `partial_fit` on a fitted model goes on with the optimizer that fit made, so a solver, learning rate, momentum or Adam parameter set since then is read by the next `fit`, as in scikit-learn.
         std::optional<Value> power_t;  ///< float, default 0.5: Exponent of the 'invscaling' schedule.
         std::optional<Value> max_iter;  ///< int, default 200: Maximum number of epochs (>= 1).
         std::optional<Value> shuffle;  ///< bool, default True: Shuffle the rows every epoch.

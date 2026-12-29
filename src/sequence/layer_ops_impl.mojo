@@ -202,9 +202,9 @@ def moe_forward_core[E: Exec](
     each token's E logits and k picks) and the combine (Y: every (tok, d)
     from +0.0), so the outputs need no fill. Lane neural-io-2 split it out of
     `moe_forward_run_impl` (the host-array entry: upload x, this, download the
-    four outputs) for `sequence/moe_dev.mojo` (the outputs are resident
-    sequence tensors, nothing crosses the bus): the same launches on the
-    same words, no bit moves."""
+    four outputs) for an MoEBlock over device tensors
+    (sequence/nn_graph_layer_member.mojo: nothing crosses the bus): the same
+    launches on the same words, no bit moves."""
     var chosen = moe_options(options)
     var renorm = chosen[0]
     var act = chosen[1]

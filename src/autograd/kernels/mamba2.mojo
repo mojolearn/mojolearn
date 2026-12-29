@@ -42,7 +42,7 @@ from autograd.kernels.mamba2_proj import (
     mamba2_backward_reduce_into,
     mamba2_backward_reduce_workspace_max_floats,
 )
-from mamba.checks.mamba2_fixture import Mamba2Dims
+from mamba.mamba2_shape import Mamba2Dims
 from mamba.impl.modeling.modeling_mamba import mamba_scratch
 # one body per operation (lane neural-blocks-3, 2026-11-22): the kernels below call these thread bodies
 from autograd.kernels.mamba2_ssd_body import (

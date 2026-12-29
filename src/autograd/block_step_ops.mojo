@@ -82,9 +82,9 @@ from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from core.identity_trace import IdentityTrace
 from core.hostptr import f32_ptr
-from mamba.checks.mamba_fixture import MambaDims
-from mamba.checks.mamba2_fixture import Mamba2Dims, M2_CHUNK_SIZE, M2_HEADDIM, M2_D_STATE
-from mamba.checks.mamba3_fixture import Mamba3Dims, M3_CHUNK_SIZE, M3_HEADDIM, M3_D_STATE, M3_NUM_ROPE_ANGLES
+from mamba.mamba1_shape import MambaDims
+from mamba.mamba2_shape import Mamba2Dims, M2_CHUNK_SIZE, M2_HEADDIM, M2_D_STATE
+from mamba.mamba3_shape import Mamba3Dims, M3_CHUNK_SIZE, M3_HEADDIM, M3_D_STATE, M3_NUM_ROPE_ANGLES
 from mamba.impl.modules.afn_arena import MambaArena
 from mamba.impl.modeling.modeling_mamba import (
     MambaDeviceWeights, MambaDeviceState, MambaDeviceStages, mamba_block_forward, mamba_zeros, MAMBA_GUARD,

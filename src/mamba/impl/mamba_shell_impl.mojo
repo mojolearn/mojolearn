@@ -26,7 +26,7 @@ from core.device_scan import device_first_nonfinite
 comptime _NEURAL_CTX = "MojolearnNeuralMambaContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralMambaContextFastV3"
 from checks.vendor import COMPILED_VENDOR
 
-from mamba.checks.mamba_fixture import (
+from mamba.mamba1_shape import (
     D_CONV,
     D_STATE,
     MambaDims,
@@ -60,7 +60,7 @@ from mamba.impl.modules.afn_arena import MambaArena
 from mamba.impl.modeling.modeling_mamba import mamba1_arena_floats
 from mamba.impl.modules.mamba2 import mamba2_arena_floats, mamba2_arena_work_floats
 from mamba.impl.modules.mamba3 import mamba3_arena_floats
-from mamba.checks.mamba2_fixture import (
+from mamba.mamba2_shape import (
     M2_CHUNK_SIZE,
     M2_D_CONV,
     M2_D_STATE,
@@ -75,7 +75,7 @@ from mamba.impl.modules.mamba2 import (
     Mamba2DeviceWeights,
     mamba2_block_forward,
 )
-from mamba.checks.mamba3_fixture import (
+from mamba.mamba3_shape import (
     M3_CHUNK_SIZE,
     M3_D_STATE,
     M3_HEADDIM,
@@ -405,15 +405,15 @@ def _m2_session_open_run(
     s.dm = dm
 
 
-def _m2_session_step_run(mut s: Mamba2DecodeSession, px: Int, py: Int, ph: Int) raises -> Int:
-    """One token: y and the h_last report into the caller's arrays, one
-    wait; returns the carried buf_len."""
-    return s.prog.value().step(px, py, [ph])[0]
+def _m2_session_step_run(mut s: Mamba2DecodeSession, px: Int, py: Int) raises:
+    """One token: y into the caller's array, one wait. The h_last report is
+    not brought down: a session answers y only (audit w1083a)."""
+    _ = s.prog.value().step(px, py, List[Int]())
 
 
-def _m2_session_decode_run(mut s: Mamba2DecodeSession, px: Int, py: Int, ph: Int, steps: Int) raises -> Int:
-    """N tokens in one call (decode plan D2); the last token's h_last."""
-    return s.prog.value().decode(px, py, steps, [ph])[0]
+def _m2_session_decode_run(mut s: Mamba2DecodeSession, px: Int, py: Int, steps: Int) raises:
+    """N tokens in one call (decode plan D2), the step op per token."""
+    _ = s.prog.value().decode(px, py, steps, List[Int]())
 
 
 def _m2_session_export_run(mut s: Mamba2DecodeSession, a: List[Int]) raises -> Int:
@@ -521,20 +521,17 @@ def _m3_session_open_run(mut s: Mamba3DecodeSession, a: List[Int], b: Int,
     s.pending = pend == 1
 
 
-def _m3_session_step_run(mut s: Mamba3DecodeSession, a: List[Int]) raises -> Int:
-    """`a` = [x, y, h_last, k_last, v_last, theta_last]: one token, one
-    wait; returns the carried buf_len."""
-    var words = s.prog.value().step(a[0], a[1], [a[2], a[3], a[4], a[5]])
-    s.pending = words[1] == 1
-    return words[0]
+def _m3_session_step_run(mut s: Mamba3DecodeSession, px: Int, py: Int) raises:
+    """One token: y into the caller's array, one wait. The four reports
+    (h_last, k_last, v_last, theta_last) are not brought down: a session
+    answers y only (audit w1083a). The program carries [buf_len, pending];
+    export reads both."""
+    _ = s.prog.value().step(px, py, List[Int]())
 
 
-def _m3_session_decode_run(mut s: Mamba3DecodeSession, a: List[Int], steps: Int) raises -> Int:
-    """N tokens in one call (decode plan D2): `a` as the step's, x and y
-    (B, N, d_model), the last token's four reports."""
-    var words = s.prog.value().decode(a[0], a[1], steps, [a[2], a[3], a[4], a[5]])
-    s.pending = words[1] == 1
-    return words[0]
+def _m3_session_decode_run(mut s: Mamba3DecodeSession, px: Int, py: Int, steps: Int) raises:
+    """N tokens in one call (decode plan D2), the step op per token."""
+    _ = s.prog.value().decode(px, py, steps, List[Int]())
 
 
 def _m3_session_export_run(mut s: Mamba3DecodeSession, a: List[Int]) raises -> Int:

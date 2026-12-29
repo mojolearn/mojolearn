@@ -2655,9 +2655,8 @@ def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
 def _moe_forward_tensor(slot: _SlotP, call: _CallP) raises:
     """forward(x) of a device x (`_run`'s resident branch, the door's SEQ_MOE_FORWARD_DEV_ALLOC): y is a new tensor
     of the session and the routing outputs three buffers of the layer on the session's executor, run on that
-    executor by the entry's own launches (sequence/ops_impl.mojo `moe_forward_core`, the body sequence/moe_dev.mojo
-    runs): y's id is output 0, the routing outputs stay on the executor until an attribute is read or the next
-    forward replaces them (`_moe_routing_drop`). On the CPU library the session's executor is the host one and its
+    executor by the entry's own launches (sequence/layer_ops_impl.mojo `moe_forward_core`): y's id is output 0, the
+    routing outputs stay on the executor until an attribute is read or the next forward replaces them (`_moe_routing_drop`). On the CPU library the session's executor is the host one and its
     tensors are host words: `moe_forward_core` is the body the host-array forward runs there too
     (`moe_forward_impl` -> `moe_forward_run_impl`), on the same words, so the numbers are the array forward's."""
     _moe_check(slot)

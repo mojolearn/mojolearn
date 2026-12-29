@@ -85,7 +85,7 @@ from mamba.checks.mamba_rms_fold import mamba_rms_row_sumsq_list
 from gemm.checks.gemm_oracle import gemm_oracle, gemm_oracle_right_zero_padded
 from gemm.host.gemm_host_rows import gemm_host_rows, gemm_host_rows_right_zero_padded
 from mamba.checks.mamba_oracle import refuse_nonfinite
-from mamba.checks.mamba2_fixture import (
+from mamba.mamba2_shape import (
     M2_CHUNK_SIZE,
     M2_D_CONV,
     M2_D_STATE,

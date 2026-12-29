@@ -20,7 +20,7 @@ mlp_classifier(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver =
 \item{alpha}{L2 penalty strength (>= 0) (default 0.0001).}
 \item{batch_size}{Minibatch size; 'auto' is ``min(200, n_samples)`` (default "auto").}
 \item{learning_rate}{Learning-rate schedule of the 'sgd' solver, as scikit-learn (default "constant").}
-\item{learning_rate_init}{Initial learning rate (> 0) (default 0.001).}
+\item{learning_rate_init}{Initial learning rate (> 0). `partial_fit` on a fitted model goes on with the optimizer that fit made, so a solver, learning rate, momentum or Adam parameter set since then is read by the next `fit`, as in scikit-learn (default 0.001).}
 \item{power_t}{Exponent of the 'invscaling' schedule (default 0.5).}
 \item{max_iter}{Maximum number of epochs (>= 1) (default 200).}
 \item{shuffle}{Shuffle the rows every epoch (default TRUE).}

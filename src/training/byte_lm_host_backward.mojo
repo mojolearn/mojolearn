@@ -100,7 +100,7 @@ from training.checks.optimizer_contract import OptimizerConfig
 from training.checks.optimizer_oracle import optimizer_step_oracle
 from training.loss_host_rows import ce_host_rows
 from training.optimizer_host_rows import adam_host_rows
-from transformer.checks.transformer_fixture import ScorePlant, TransformerWeights
+from transformer.block_shape import ScorePlant, TransformerWeights
 from transformer.checks.transformer_oracle import (
     RopeTable,
     TransformerKVCache,

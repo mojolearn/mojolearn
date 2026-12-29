@@ -301,6 +301,21 @@ def test_a_refs_names_that_is_no_list_is_a_problem_not_a_crash():
         assert len(s._PROBLEMS) == 1 and "names are one nonempty text per make" in s._PROBLEMS[0]
 
 
+def test_a_ref_is_one_state_or_a_list_as_the_parameter_takes():
+    # (follow-up w1073b) a TLearner's `models` takes one estimator or a list; Sequential's `layers` a list alone
+    s = _schema_gen()
+    target = {"name": "TLearner", "params": [{"name": "models", "type": "hook", "value": "estimator|estimator_list|None"},
+                                             {"name": "layers", "type": "hook", "value": "estimator_list|None"},
+                                             {"name": "one", "type": "hook", "value": "estimator|None"}]}
+    del s._PROBLEMS[:]
+    assert s._verify_refs(target, {"models": 0}, 2, "w") == [{"param": "models", "list": False, "makes": [0], "names": []}]
+    assert s._verify_refs(target, {"models": [0, 1]}, 2, "w") == [
+        {"param": "models", "list": True, "makes": [0, 1], "names": []}]
+    assert s._PROBLEMS == []
+    assert s._verify_refs(target, {"layers": 0}, 2, "w") == [] and "takes a list of handles" in s._PROBLEMS[-1]
+    assert s._verify_refs(target, {"one": [0]}, 2, "w") == [] and "takes one handle" in s._PROBLEMS[-1]
+
+
 def test_the_column_transformer_lane_executes_it_and_its_remainder():
     # identity.column-transformer.passthrough-remainder's form: ColumnTransformer and the remainder it is given
     g = _gen()

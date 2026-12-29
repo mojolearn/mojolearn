@@ -22,7 +22,7 @@ Layouts (row = (bb x l + token) x nh + h; the kernels' own):
 from std.math import exp
 from std.memory import bitcast
 
-from mamba.checks.mamba3_fixture import M3_D_STATE, M3_HEADDIM
+from mamba.mamba3_shape import M3_D_STATE, M3_HEADDIM
 
 #: the bound on |column - float64| as a fraction of the sum of absolute terms.
 #: A float32 chain of T fused steps is within about T x 2^-24 of the exact

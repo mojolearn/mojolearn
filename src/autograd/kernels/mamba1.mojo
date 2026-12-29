@@ -118,7 +118,7 @@ from std.sys.compile import is_defined
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from mamba.checks.mamba_fixture import D_CONV, D_STATE, MambaDims, RMS_EPS
+from mamba.mamba1_shape import D_CONV, D_STATE, MambaDims, RMS_EPS
 from checks.numerics import (
     identical_mul,
     ftz,

@@ -15,7 +15,10 @@ So an edit of a clustering fit, a mixture, a density or a neighbors member does 
 
 WHAT A CALL PAYS. Nothing new: a route and the route word are asked of this unit once per construction, as they were
 asked of the cluster unit; the two seams are the calls they were, of another unit; the admission, model file and
-schema seams are answered by the same modules, with fewer compares before them than the one root had."""
+schema seams are answered by modules this unit alone compiles (spectral/member_admit_spectral.mojo,
+spectral/archive_unit_spectral.mojo: lane w1083), with fewer compares before them than the one root had. The k-means
+steps of an assignment are the cluster unit's, asked once per route or once per fit (x_cluster/seam_spectral_assign.mojo,
+cluster/kmeans_ivf_seam.mojo)."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
 from core.member_families import member_family_name
@@ -57,8 +60,8 @@ from core.native_descriptor_call import native_descriptor_call_spans
 from spectral.sparse_linalg_fn_entry import sparse_linalg_fn_v1
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
-from cluster.archive_unit_cluster import archive_unit_cluster_answer
-from cluster.member_admit_cluster import member_admit_cluster_answer
+from spectral.archive_unit_spectral import archive_unit_spectral_answer
+from spectral.member_admit_spectral import member_admit_spectral_answer
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -66,9 +69,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     module answers its own seams (`*_answer`: True when the seam is its). The cluster root's order for these seams."""
     var seam = split_int(pp, np, 0)
     # the per-public-call admission answers first, then per save / load, per fit
-    if member_admit_cluster_answer(seam, aa, na, pp, np):
+    if member_admit_spectral_answer(seam, aa, na, pp, np):
         return
-    if archive_unit_cluster_answer(seam, aa, na, pp, np):
+    if archive_unit_spectral_answer(seam, aa, na, pp, np):
         return
     # lane untangle3 (ids 604-605; core/seam_ids_u3.mojo's layouts): UMAP's host spectral start, once per fit's init,
     # after the per-call seams above; host code, so on every column

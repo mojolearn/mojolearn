@@ -661,7 +661,7 @@ comptime ENTRY_AFFINITY = 7
 comptime ENTRY_BGMM = 8
 comptime ENTRY_BGMM_SCORE = 9
 comptime ENTRY_MINIBATCH_PARTIAL = 10
-comptime ENTRY_AGGLO = 11
+# 11: unused (`run_entry`'s note)
 comptime ENTRY_SPECTRAL_ASSIGN = 12
 
 
@@ -692,8 +692,9 @@ def run_entry[O: ClusterOps](
         return bgmm_score_entry(ops, x, a, ip)
     if which == ENTRY_MINIBATCH_PARTIAL:
         return minibatch_partial_entry(ops, x, a, ip, fp)
-    if which == ENTRY_AGGLO:
-        return agglo_entry(ops, x, a, ip, fp)
+    # (11, `agglo_entry`, has no branch: no caller named it here. AgglomerativeClustering's provider calls the function
+    # itself, hierarchy/cluster_descriptor_impl.mojo, in the density unit; the branch made the cluster unit and, through
+    # the spectral assignment, the spectral unit compile the agglomerative trees too. Lane w1083)
     if which == ENTRY_SPECTRAL_ASSIGN:
         return spectral_assign_entry(ops, x, ip)
     raise Error("x_cluster: unknown entry " + String(which))

@@ -25,7 +25,8 @@ What it reads (stdlib only, nothing compiled, nothing imported from the tree):
     dispatch exactly those modules in the function of the same name, and the unit holding each of their families must
     answer the seam through the `*_answer` of the very module the single form calls (the same family code; a gate that
     differs from the single form, or an answer from another module, is a problem). A by-family call with no gate is
-    taken to reach every family of every unit;
+    taken to reach every family of every unit. A word of the map names one module of ONE unit: a word whose families two
+    units hold is a problem (lane w1083);
   - SEAM_SCHEMA_HOOK: every unit with hook_modules (the generated hook dispatch asks it);
   - each unit root: the seam names it compares (`seam == SEAM_X`, `!= SEAM_X`, a `>= SEAM_A ... <= SEAM_B` range) and,
     for every `*_answer(` it calls (resolved through its own imports; the generated verify / hook answers excepted), the
@@ -391,6 +392,15 @@ def check(root=REPO):
             unit_of_family[f] = u["unit"]
     overlay = {src: target for target, src in m["front"]["overlay"].items()}
     tokens, numbers = family_map(root)
+    # lane w1083: one module a unit. A word of the family map whose families two units hold is one module compiled by both,
+    # so an edit of one unit's family code rebuilds the other
+    for token in sorted(tokens):
+        holders = {}
+        for f in tokens[token]:
+            holders.setdefault(unit_of_family.get(f, "(no unit)"), []).append(f)
+        if len(holders) > 1:
+            problems.append("TWO UNITS: %s of %s names one module for families of %s: give each unit its own"
+                            % (token, FAMILY_MAP, "; ".join("%s %s" % (u, holders[u]) for u in sorted(holders))))
     unit_results = pool_map(read_unit, [(str(root), u["unit"], u["root"]) for u in units])
     answers, ranges = {}, {}
     for unit, answered, rng, probs in unit_results:

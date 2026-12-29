@@ -6,7 +6,7 @@ layout kernel. The device VJP is assembled on the tape
 kernel; the CPU column's hand walk is mamba/host/mamba1_prefill_chain.mojo.
 """
 from max.gpu import block_dim, block_idx, thread_idx
-from mamba.checks.mamba_fixture import D_CONV
+from mamba.mamba1_shape import D_CONV
 
 
 struct Mamba1PrefillGradients(Movable):

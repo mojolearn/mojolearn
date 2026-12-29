@@ -2604,7 +2604,7 @@ int64_t mojolearn_estimator_grid(int64_t state, int64_t grid, const char *key, i
                                  const double *const *tuples, const int64_t *const *handles);
 
 /* Explicit folds of a `cv` parameter: fold `fold` (given in order 0, 1, ...) of n_train train and n_test test row
- * numbers (int64), before the fit. */
+ * numbers (int64; one below 0 counts from the end), before the fit. */
 int64_t mojolearn_estimator_folds(int64_t state, int64_t fold, const int64_t *train, int64_t n_train,
                                   const int64_t *test, int64_t n_test);
 

@@ -27,7 +27,8 @@ unchanged), once per public call or shape read, never per row; here one more com
 from core.member_abi import MemberMatrix, MemberPlan
 from core.seam_family_map import (
     seam_admit_module, ADMIT_AT_LINEAR, ADMIT_AT_PREPSEL, ADMIT_AT_KERNEL, ADMIT_AT_TREES, ADMIT_AT_CLUSTER,
-    ADMIT_AT_DECOMPOSITION, ADMIT_AT_NNMODELS, ADMIT_AT_STATS, ADMIT_AT_PROB,
+    ADMIT_AT_DECOMPOSITION, ADMIT_AT_NNMODELS, ADMIT_AT_STATS, ADMIT_AT_PROB, ADMIT_AT_NEIGHBORS, ADMIT_AT_DENSITY,
+    ADMIT_AT_SPECTRAL,
 )
 from glm.member_admit_linear import linear_admit_shape, linear_admit_value, linear_admit_weights
 from metricsfn.member_admit_prepsel import prepsel_admit_shape, prepsel_admit_value, prepsel_admit_after_xy
@@ -35,9 +36,10 @@ from kernel_methods.member_admit_kernel import kernel_admit_value, kernel_admit_
 from kernel_methods.kernel_family_admit import kernel_svm_fp_admit_shape, kernel_svm_fp_admit_fit
 from naive_bayes.member_admit_prob import prob_admit_shape, prob_admit_value, prob_admit_weights
 from xtrees.member_admit_trees import trees_x_deferred, trees_admit_value, trees_admit_after_xy, trees_admit_weights
-from cluster.member_admit_cluster import (
-    cluster_admit_value, cluster_admit_settings, cluster_admit_after_xy, cluster_admit_weights,
-)
+from cluster.member_admit_cluster import cluster_admit_value
+from cluster.member_admit_neighbors import neighbors_admit_value, neighbors_admit_settings, neighbors_admit_weights
+from hdbscan.member_admit_density import density_admit_value, density_admit_after_xy
+from spectral.member_admit_spectral import spectral_admit_settings
 from decomposition.member_admit_decomposition import (
     decomposition_admit_shape, decomposition_admit_value, decomposition_admit_settings, decomposition_admit_after_xy,
     decomposition_host_shape,
@@ -82,6 +84,10 @@ def seam_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x: 
         trees_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
     elif unit == ADMIT_AT_CLUSTER:
         cluster_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
+    elif unit == ADMIT_AT_NEIGHBORS:
+        neighbors_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
+    elif unit == ADMIT_AT_DENSITY:
+        density_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
     elif unit == ADMIT_AT_DECOMPOSITION:
         decomposition_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
 
@@ -91,8 +97,10 @@ def seam_admit_settings(family: Int, kind: Int, operation: Int, x: MemberMatrix,
                         settings: List[Float64], precomputed: Bool, mode: Int, fitted_n: Int) raises:
     """The family's rows that read a setting of the state (`member_host_admit_settings`)."""
     var unit = seam_admit_module(family)
-    if unit == ADMIT_AT_CLUSTER:
-        cluster_admit_settings(family, kind, operation, x, est, settings, precomputed, mode, fitted_n)
+    if unit == ADMIT_AT_NEIGHBORS:
+        neighbors_admit_settings(family, kind, operation, x, est, settings, precomputed, mode, fitted_n)
+    elif unit == ADMIT_AT_SPECTRAL:
+        spectral_admit_settings(family, kind, operation, x, est, settings, precomputed, mode, fitted_n)
     elif unit == ADMIT_AT_DECOMPOSITION:
         decomposition_admit_settings(family, kind, operation, x, est, settings, precomputed, mode, fitted_n)
 
@@ -106,8 +114,8 @@ def seam_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation: Int, 
         prepsel_admit_after_xy(family, kind, kind_mask, operation, x, y, est, settings)
     elif unit == ADMIT_AT_TREES:
         trees_admit_after_xy(family, kind, kind_mask, operation, x, y, est, settings)
-    elif unit == ADMIT_AT_CLUSTER:
-        cluster_admit_after_xy(family, kind, kind_mask, operation, x, y, est, settings)
+    elif unit == ADMIT_AT_DENSITY:
+        density_admit_after_xy(family, kind, kind_mask, operation, x, y, est, settings)
     elif unit == ADMIT_AT_DECOMPOSITION:
         decomposition_admit_after_xy(family, kind, kind_mask, operation, x, y, est, settings)
 
@@ -124,8 +132,8 @@ def seam_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: Int)
         prob_admit_weights(family, kind, weights, rows)
     elif unit == ADMIT_AT_TREES:
         trees_admit_weights(family, kind, weights, rows)
-    elif unit == ADMIT_AT_CLUSTER:
-        cluster_admit_weights(family, kind, weights, rows)
+    elif unit == ADMIT_AT_NEIGHBORS:
+        neighbors_admit_weights(family, kind, weights, rows)
 
 
 @always_inline

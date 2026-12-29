@@ -5512,11 +5512,12 @@ def _documented_not_held(name: String, attr: String) -> Bool:
     """audit verify-parts J (2026-12-09): the attributes a class's model file DOCUMENTS as not held (its load sets
     none of them, as the Python package's load did), exactly, by class, with the load body that declares each:
       AgglomerativeClustering  children_, distances_, n_boruvka_rounds_, n_connected_components_, linkage_matrix_
-                               (cluster/archive_member_cluster.mojo, its load)
+                               (dbscan/archive_member_density.mojo, its load)
       IsolationForest          estimators_features_, estimators_samples_ (xtrees/archive_member_trees.mojo
                                `archive_load_iforest`, format 2)
-      SpectralClustering       embedding_, n_features_in_ (the latter only without saved training rows; the same file)
-      HDBSCAN                  probabilities_ (the same file)
+      SpectralClustering       embedding_, n_features_in_ (the latter only without saved training rows;
+                               spectral/archive_member_spectral.mojo)
+      HDBSCAN                  probabilities_ (dbscan/archive_member_density.mojo)
       RandomForest*, ExtraTrees*, DecisionTree*, ExtraTree*   feature_importances_, oob_score_, oob_decision_function_,
                                oob_prediction_ (xtrees/archive_member_trees.mojo `archive_load_forest`,
                                ensemble/host_forest_admit.mojo)

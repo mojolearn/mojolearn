@@ -21,7 +21,8 @@ asked once per process and section and is one acquire load per route afterwards.
 WHAT A CALL PAYS. A route is asked of the unit that holds the family, once per construction, as before; a route of a
 Forest, Tree, ExtraTrees or Dart reads the glue's address with one acquire load (once per construction; a member's
 calls of the glue go through the route's EntryRef as they did). The admission, model file and schema seams are
-answered by the same modules, with fewer compares before them than the one root had."""
+answered with fewer compares before them than the one root had; the booster's model files are the gbdt unit's own
+module (gbdt/archive_unit_gbdt.mojo, lane w1083)."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
 from core.member_families import member_family_name

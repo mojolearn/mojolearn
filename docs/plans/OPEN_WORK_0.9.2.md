@@ -1618,31 +1618,16 @@ Decided, each with its reason; nothing of this section is open:
 LEFT BY THE CUT OF THE SEVEN SLOWEST UNITS (lane w981, 2026-12-28; `docs/build/HOT_GROUPS.md` section 17;
 `~/mojolearn-evidence/w981/CUTS.md` has the tables):
 
-- THE MAMBA RESIDENT DECODE SESSIONS (a GPU column) are still compiled into the units that hold the NN_BLOCK member
-  (`mamba/nn_block_member.mojo` calls `mamba/impl/mamba_shell_impl.mojo` `_m1_session_*`, `_m2_*`, `_m3_*` directly, per
-  step). The block layers' tables left those units for nnblocks (audit w981a, `mamba/nn_block_entries.mojo`); these
-  bodies are no table's operations, so moving them needs entries of their own first.
-- THE FAMILY ANSWERS READ BY SEVERAL UNITS. `cluster/member_admit_cluster.mojo` and `cluster/archive_unit_cluster.mojo`
-  are compiled by the four units cluster, neighbors, density and spectral, and `xtrees/archive_unit_trees.mojo` by trees
-  and gbdt, because `core/seam_family_map.mojo` names one module for all their families (an edit of
-  `hdbscan/hdbscan_admit.mojo`, 3 files of that kind, rebuilds all four). The cut: a module per unit in the map
-  (ADMIT_AT_NEIGHBORS, ...), the single forms and `tools/ops/check_split_seams.py` with it. Small files; rebuild sets
-  only, no seconds.
-- `hierarchy/` imports `x_cluster/ops.mojo`, `device_ops.mojo`, `bodies.mojo` (the cluster operations' machinery) and
-  `spectral/`, `mixture/`, `x_cluster/` import `cluster/estimator.mojo` (the k-means fit) by direct call inside their
-  fits, so units density, spectral and cluster each compile them, as the one unit did once. A seam for the k-means fit
-  exists for the IVF build (`cluster/seam_kmeans_ivf.mojo`); whether the spectral assignment and the mixture's start
-  may take it is a per-fit call, to be read in each body.
-- Operations 21 to 28 (the model-file operations) and MODEL_LABELS (8) of the sequence model table are named by no
-  caller (`rg -w` over `src/`), and the device tensor operations 33 to 41 only in docstrings as far as lane w981 read;
-  they instantiate little and were left. Each is a targeted deletion with its own proof, not yet made.
+- DONE by lane w1083 (section 17, THE LEFTOVERS; written, not compiled): the Mamba decode sessions' entry, one admission
+  and one model-file module a unit, the spectral assignment's k-means by seam, the dead operations of the sequence model
+  table, and the block fixtures out of every library. What stays compiled twice, and why, is in that section.
 - `x_prep/prep_member.mojo` (8,765 lines) is read by metricsfn, prepfn, prepsel, statfit and statfn; lane w976 named
   it (SLOW_UNITS.md item 6). Reading only.
 
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
 - (added by audit w986a from the lanes' notes, each NVIDIA, both arms on one box) the Program methods' one indirect call and the block
-  layers' held pointer against the direct calls before lane w981; the constants of the cost rules of `linprog` and of `lm` / `trf`
+  layers' held pointer against the direct calls before lane w981 (a Mamba decode step's before lane w1083); the constants of the cost rules of `linprog` and of `lm` / `trf`
   (`~/mojolearn-evidence/w996/measure/`, `w1006/measure/`); the constant of `splu`'s ordering rule (`w1003/needs.txt` item 5).
 - (added by the sweep of 2026-12-28, from sections D, E0 and F) the CatBoost status event against the first whole-queue
   synchronize (`src/xtrees/tree_import_device.mojo`; arm not written); a device hand-off between a meta-estimator's members, a

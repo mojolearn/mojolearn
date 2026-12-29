@@ -86,7 +86,7 @@ from checks.numerics import (
     identical_silu,
     identical_softplus,
 )
-from mamba.checks.mamba2_fixture import (
+from mamba.mamba2_shape import (
     M2_CHUNK_SIZE,
     M2_D_CONV,
     M2_D_STATE,

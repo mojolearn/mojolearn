@@ -39,7 +39,7 @@ from gemm.contract import OP_NT
 from mamba.checks.mamba_rms_fold import mamba_rms_row_sumsq_list
 from gemm.host.neural_gemm import gemm_oracle
 from gemm.host.neural_gemm import gemm_host_rows
-from mamba.checks.mamba_fixture import (
+from mamba.mamba1_shape import (
     D_CONV,
     D_STATE,
     MambaDims,

@@ -37,7 +37,7 @@ from autograd.kernels.mamba3_proj import (
     mamba3_backward_reduce_into,
     mamba3_backward_workspace_max_floats,
 )
-from mamba.checks.mamba3_fixture import (
+from mamba.mamba3_shape import (
     M3_CHUNK_SIZE,
     M3_D_STATE,
     M3_HEADDIM,
@@ -78,7 +78,7 @@ from mamba.impl.modeling.modeling_mamba import (
     mamba_upload,
     mamba_zeros,
 )
-from mamba.checks.mamba3_fixture import Mamba3Weights, Mamba3Dims
+from mamba.mamba3_shape import Mamba3Weights, Mamba3Dims
 
 # the result types and the scratch helpers stay with the device tree
 from autograd.kernels.mamba3_prefill import (

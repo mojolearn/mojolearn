@@ -32,7 +32,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_sqrt,
 )
-from cluster.estimator import kmeans_predict_device
+from cluster.kmeans_ivf_seam import spectral_kmeans_assign  # the cluster unit's kernels, once per predict
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from core.device_zero import enqueue_fill
 from neighbors.seam_knn import seam_knn_search, seam_knn_search_slot_queries  # the nbr stack's entry (split build)
@@ -329,7 +329,7 @@ def spectral_predict_run(
         _spectral_refuse_slots(
             Int(first_bad), affinity, input, h_idx.unsafe_ptr(), n_train, n_neighbors
         )
-    kmeans_predict_device(
+    spectral_kmeans_assign(
         ctx, d_out, n_queries, k, n_clusters, d_cent, d_labels, METRIC_L2_EXPANDED
     )
     var emb = download_f32(ctx, d_out, n_queries * k)

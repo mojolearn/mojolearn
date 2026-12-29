@@ -20,9 +20,9 @@ from checks.kernel_matrix import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from gemm.host.identical_gemm import GEMM_ORACLE_HOST_SABOTAGE
-from mamba.checks.mamba_fixture import D_CONV, D_STATE, MambaDims, MambaWeights
+from mamba.mamba1_shape import D_CONV, D_STATE, MambaDims, MambaWeights
 from mamba.checks.mamba_oracle import MambaState, mamba_block_oracle
-from mamba.checks.mamba2_fixture import (
+from mamba.mamba2_shape import (
     M2_CHUNK_SIZE,
     M2_D_CONV,
     M2_D_STATE,
@@ -31,7 +31,7 @@ from mamba.checks.mamba2_fixture import (
     Mamba2Weights,
 )
 from mamba.checks.mamba2_oracle import Mamba2State, mamba2_block_oracle
-from mamba.checks.mamba3_fixture import (
+from mamba.mamba3_shape import (
     M3_CHUNK_SIZE,
     M3_D_STATE,
     M3_HEADDIM,

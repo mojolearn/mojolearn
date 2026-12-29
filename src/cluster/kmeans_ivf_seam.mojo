@@ -16,7 +16,9 @@ unit call with two small request lists. The k-means loops stay inside the callee
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.identity_trace import IdentityTrace
 from cluster.impl.kmeans_params import KMeansParams
-from cluster.seam_kmeans_ivf import seam_kmeans_fit_traced_at, seam_kmeans_predict_at, seam_plan_sum_scale_at
+from cluster.seam_kmeans_ivf import (
+    seam_kmeans_fit_traced_at, seam_kmeans_predict_at, seam_plan_sum_scale_at, seam_kmeans_assign_at,
+)
 
 
 @always_inline
@@ -76,3 +78,20 @@ def ivf_plan_sum_scale(
 ) raises -> Float64:
     """cluster/estimator.mojo `plan_sum_scale`: the fixed-point multiplier of the design already on the device."""
     return seam_plan_sum_scale_at(Int(Pointer(to=ctx)), Int(Pointer(to=x)), n_samples, n_features)
+
+
+@always_inline
+def spectral_kmeans_assign(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    n_clusters: Int,
+    mut centroids: DeviceBuffer[DType.float32],
+    mut labels: DeviceBuffer[DType.uint32],
+    metric: Int,
+) raises:
+    """cluster/estimator.mojo `kmeans_predict_device`: the row norms and one assignment pass, for SpectralClustering's
+    device predict (lane w1083). Its fit takes the three steps above."""
+    seam_kmeans_assign_at(Int(Pointer(to=ctx)), Int(Pointer(to=x)), Int(Pointer(to=centroids)),
+                          Int(Pointer(to=labels)), n_samples, n_features, n_clusters, metric)

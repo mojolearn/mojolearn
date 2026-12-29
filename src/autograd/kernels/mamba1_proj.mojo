@@ -22,7 +22,7 @@ from gemm.neural_backward import (
     identical_gemm_backward_bias_ones_floats,
     identical_gemm_backward_bias_workspace_max_floats,
 )
-from mamba.checks.mamba_fixture import D_CONV, D_STATE, MambaDims
+from mamba.mamba1_shape import D_CONV, D_STATE, MambaDims
 
 from autograd.kernels.mamba1_scan import (
     bwd_da_partial_floats,

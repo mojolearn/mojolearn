@@ -6,7 +6,7 @@ CPU column's hand walk is mamba/host/mamba2_prefill_chain.mojo.
 """
 # the weights these gradients mirror, field for field (also the host
 # generator's first top-level import, which it needs to place its own)
-from mamba.checks.mamba2_fixture import Mamba2Weights
+from mamba.mamba2_shape import Mamba2Weights
 
 
 struct Mamba2PrefillGradients(Movable):

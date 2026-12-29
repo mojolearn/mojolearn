@@ -36,7 +36,7 @@ from gemm.neural_dispatch import (
     identical_gemm_workspace_max_floats,
 )
 from gemm.contract import OP_NN
-from mamba.checks.mamba2_fixture import M2_D_STATE, M2_HEADDIM
+from mamba.mamba2_shape import M2_D_STATE, M2_HEADDIM
 from mamba.impl.modeling.modeling_mamba import mamba_scratch
 # one body per operation (lane neural-blocks-3, 2026-11-22): the kernels below call these thread bodies
 from autograd.kernels.mamba2_ssd_body import (

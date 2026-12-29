@@ -15,7 +15,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
 from core.kernel_admit_words import kernel_svm_classifier_class, kernel_svm_regressor_class
-from core.seam_words import seam_word
+from core.seam_archive_answers import seam_archive_save_into, seam_archive_load_into
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
 from x_decomp.archive_member_decomp import (
     archive_save_kernel_ridge, archive_load_kernel_ridge, archive_save_kernel_approx, archive_load_kernel_approx,
@@ -63,16 +63,9 @@ def archive_load_unit_kernel(members: List[NativeArchiveDecoded], tag: String, s
 def archive_unit_kernel_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
     """The kernel unit's answer to the front's model file seams (core/archive_unit_linear.mojo's form)."""
     if seam == SEAM_ARCHIVE_SAVE:
-        var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))
-        var record = MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
-        MutPointer[List[NativeArchiveMember], MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))[] = (
-            archive_save_unit_kernel(plan[], record[], seam_word(pp, np, 1)))
+        seam_archive_save_into(archive_save_unit_kernel, aa, na, pp, np)
         return True
     if seam == SEAM_ARCHIVE_LOAD:
-        var members = MutPointer[List[NativeArchiveDecoded], MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))
-        var tag = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
-        var saved = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))
-        MutPointer[ArchiveLoad, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 3))[] = (
-            archive_load_unit_kernel(members[], tag[], saved[], seam_word(pp, np, 1)))
+        seam_archive_load_into(archive_load_unit_kernel, aa, na, pp, np)
         return True
     return False

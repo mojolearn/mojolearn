@@ -1,7 +1,10 @@
 --- a/gbdt/methods/greedy_subsets_searcher/set_split_body.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/set_split_body.mojo
-@@ -104,3 +104,3 @@
+@@ -106,6 +106,6 @@
  def set_left_count(m: Int) -> Int:
      """The prefixes scanned of an order of `m` categories."""
 -    return (m + 1) // 2
 +    return min((m + 1) // 2, 1)  # SABOTAGE w1070-set-scan-one-category: the scan from the left stops at one category, so no set of two is ever a candidate
+
+
+ @always_inline

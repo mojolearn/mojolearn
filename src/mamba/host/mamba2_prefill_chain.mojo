@@ -22,7 +22,7 @@ comptime _DEVCTX_SLOT = "MojolearnNeuralMambaContextHostV1" if HOST_COLUMN else 
 
 
 from core.identity_trace import IdentityTrace
-from mamba.checks.mamba2_fixture import (
+from mamba.mamba2_shape import (
     M2_D_STATE,
     M2_HEADDIM,
 )
@@ -64,7 +64,7 @@ from mamba.impl.modeling.modeling_mamba import (
 )
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from mamba.checks.mamba2_fixture import Mamba2Weights
+from mamba.mamba2_shape import Mamba2Weights
 from autograd.kernels.mamba2_prefill import Mamba2PrefillGradients
 
 

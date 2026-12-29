@@ -26,7 +26,7 @@ column as another one: the member refuses it in words.
 
 Cost: one parameter lookup per such fit; for a dict by name, one scan of the fit's names per entry. Nothing in any
 loop of the fit. GPU-free; no state; no address."""
-from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_DICT
+from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_DICT, SCHEMA_VALUE_TEXT
 from core.member_schema_text import schema_param_index
 
 #: The column index a packer writes for a feature given by name; no table has a column of this index.

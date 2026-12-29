@@ -34,7 +34,7 @@ from checks.numerics import (
     identical_softplus,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from mamba.checks.mamba2_fixture import (
+from mamba.mamba2_shape import (
     M2_CHUNK_SIZE,
     M2_D_STATE,
     M2_HEADDIM,

@@ -66,9 +66,9 @@ from autograd.block_step_ops import (
     block_kernels_place,  # audit-driver
 )
 from transformer.block_options import BlockOptions, DEFAULT_MAX_POSITIONS
-from mamba.checks.mamba_fixture import MambaDims, D_STATE, D_CONV
-from mamba.checks.mamba2_fixture import Mamba2Dims, M2_D_CONV
-from mamba.checks.mamba3_fixture import Mamba3Dims, M3_D_STATE
+from mamba.mamba1_shape import MambaDims, D_STATE, D_CONV
+from mamba.mamba2_shape import Mamba2Dims, M2_D_CONV
+from mamba.mamba3_shape import Mamba3Dims, M3_D_STATE
 from checks.numerics import ftz, identical_div, identical_sqrt
 # nf-leftovers-2 (2026-12-02): the call's graph of the graph layers (autograd/nn_graph_kinds.mojo), held here
 from autograd.nn_graph_kinds import NgkGraph, ngk_has_graph_layer

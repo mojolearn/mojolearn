@@ -13,11 +13,11 @@ Compiled into the front only (core/core_verify.mojo `_built`), where every lane 
 verify run; nothing here is on a product call path. Serial by nature: one row is one stream. No state.
 """
 from core.packed_rows import PackedReader, PackedText
-from core.verify_types import VerifyLane, VerifyCall, VerifyMake, VerifyGrid
+from core.verify_types import VerifyLane, VerifyCall, VerifyMake, VerifyGrid, VerifySide
 from core.verify_decode import verify_value_decode, verify_array_decode, verify_ref_decode
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every lane's row
-comptime VERIFY_LANE_LAYOUT = 910771294
+comptime VERIFY_LANE_LAYOUT = 1571747343
 
 
 def _call(mut r: PackedReader, owner: String) raises -> VerifyCall:
@@ -474,7 +474,27 @@ def _make(mut r: PackedReader, owner: String) raises -> VerifyMake:
         if f == 12:
             v.on_function = r.next_text()
             continue
+        if f == 13:
+            v.grid.append(_grid(r, owner))
+            continue
+        if f == 14:
+            v.folds.append(_side(r, owner))
+            continue
         raise Error("mojolearn core: packed rows: VerifyMake has no field " + String(f))
+    r.skip_end()
+    return v^
+
+
+def _side(mut r: PackedReader, owner: String) raises -> VerifySide:
+    """One packed VerifySide record (tools/ops/packed_rows.py `Layout`): its constructor's cells, then
+    (field, value) pairs to the end mark. Once per table entry per binary."""
+    var v = VerifySide()
+    while not r.at_end():  # small-loop(the fields one table entry sets, once per entry per binary)
+        var f = r.next_int()
+        if f == 0:
+            v.rows.append(Int64(r.next_int()))
+            continue
+        raise Error("mojolearn core: packed rows: VerifySide has no field " + String(f))
     r.skip_end()
     return v^
 

@@ -19,7 +19,7 @@ from sequence.ops import Args, FP, OP_FILL
 from autograd.tape import Tape, Tensor
 from autograd.rankn_api import rn_dims, rn_shape
 from autograd.transformer_primitives_ops import OP_TFP_LINEAR
-from mamba.checks.mamba2_fixture import M2_D_STATE, M2_HEADDIM
+from mamba.mamba2_shape import M2_D_STATE, M2_HEADDIM
 from autograd.kernels.mamba2_ssd_body import m2_q_eff, m2_fold_rows_per_tile, m2_fold_tiles
 from autograd.ssm_m2_ops import (
     OP_SSM_M2_DISC,

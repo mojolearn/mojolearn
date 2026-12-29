@@ -162,7 +162,7 @@ from checks.numerics import (
     identical_rsqrt,
     identical_sigmoid,
 )
-from transformer.checks.transformer_fixture import (
+from transformer.block_shape import (
     RMS_EPS,
     TransformerDims,
     TransformerWeights,

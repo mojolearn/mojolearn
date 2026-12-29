@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 457894950581424313;
+pub const SCHEMA_HASH: i64 = 235212510797893164;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -722,7 +722,7 @@ impl IPWEstimatorBuilder {
     crate::runtime::setters! {
         #[doc = " 'ate' or 'att'. Python default: `'ate'`."] estimand(&str) c"estimand" => |value| Value::Text(value.to_owned());
         #[doc = " 'hajek', 'horvitz_thompson' or 'stabilized'. Python default: `'hajek'`."] weighting(&str) c"weighting" => |value| Value::Text(value.to_owned());
-        #[doc = " A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression(). Python default: `None`."] propensity_model(impl Into<Value>) c"propensity_model" => |value| value.into();
+        #[doc = " Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression(). Python default: `None`."] propensity_model(impl Into<Value>) c"propensity_model" => |value| value.into();
         #[doc = " Bounds the propensity scores are clipped to. Python default: `(0.001, 0.999)`."] clip_bounds(impl Into<Value>) c"clip_bounds" => |value| value.into();
         #[doc = " Trimming rule applied after clipping: None, 'crump' or a (lower, upper) band. Python default: `None`."] trim(impl Into<Value>) c"trim" => |value| value.into();
         #[doc = " The confidence interval has level 1 - alpha. Python default: `0.05`."] alpha(f64) c"alpha" => |value| Value::Float(value);
@@ -749,7 +749,7 @@ impl IPWEstimator {
         #[doc = " Weighted outcome mean of the treated arm (`scalar`, F64)."] ro mu1_() -> f64 = attribute_f64(c"mu1_");
         #[doc = " Weighted outcome mean of the control arm (`scalar`, F64)."] ro mu0_() -> f64 = attribute_f64(c"mu0_");
         #[doc = " Rows kept by the trimming rule (`scalar`, I64)."] ro n_kept_() -> i64 = attribute_i64(c"n_kept_");
-        #[doc = " Solver iterations of the propensity fit (0 when scores were given) (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " Solver iterations of a logistic propensity fit (0 when scores or another classifier were given) (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Clipped propensity scores used (`[n]`, F64)."] ro propensity_() -> Matrix<f64> = attribute_matrix(c"propensity_");
         #[doc = " Weight of each row (0 for trimmed rows) (`[n]`, F64)."] ro weights_() -> Matrix<f64> = attribute_matrix(c"weights_");
         #[doc = " 1 for rows kept by the trimming rule (`[n]`, U8)."] ro kept_() -> Vec<u8> = attribute_bytes(c"kept_");
@@ -774,8 +774,8 @@ crate::runtime::estimator_type! {
 
 impl DRLearnerBuilder {
     crate::runtime::setters! {
-        #[doc = " A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). Python default: `'auto'`."] model_propensity(impl Into<Value>) c"model_propensity" => |value| value.into();
-        #[doc = " A LinearRegression or Ridge whose parameters fit each arm's outcome; 'auto' and None are LinearRegression(). Python default: `'auto'`."] model_regression(impl Into<Value>) c"model_regression" => |value| value.into();
+        #[doc = " Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). A fit with sample_weight needs a classifier that takes it. Python default: `'auto'`."] model_propensity(impl Into<Value>) c"model_propensity" => |value| value.into();
+        #[doc = " Any regressor, a pipeline or a search included; a copy of it is fitted on each arm's outcome. 'auto' and None are LinearRegression(). A fit with sample_weight needs a regressor that takes it. Python default: `'auto'`."] model_regression(impl Into<Value>) c"model_regression" => |value| value.into();
         #[doc = " The regressor of the pseudo-outcome on X (or on the featurizer's answer), any regressor of the library, fitted with its own parameters; effect(X) is its prediction. In a fit without X it reads one column of zeros, and effect() is its one prediction. None is the least-squares regression, whose coefficients coef_ and intercept_ hold; with another model coef_ is None and intercept_ NaN. Python default: `None`."] model_final(impl Into<Value>) c"model_final" => |value| value.into();
         #[doc = " A transformer fitted on X alone: the final model reads its answer in the place of X, in fit and in effect(X). The nuisance models read X itself. A fit without X does not use it. Python default: `None`."] featurizer(impl Into<Value>) c"featurizer" => |value| value.into();
         #[doc = " Propensities are clipped to [min_propensity, 1 - min_propensity]. Python default: `1e-06`."] min_propensity(f64) c"min_propensity" => |value| Value::Float(value);
@@ -891,7 +891,7 @@ crate::runtime::estimator_type! {
 
 impl SLearnerBuilder {
     crate::runtime::setters! {
-        #[doc = " A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression(). Python default: `None`."] overall_model(impl Into<Value>) c"overall_model" => |value| value.into();
+        #[doc = " The outcome model: any regressor, a pipeline or a search included; None is LinearRegression(). Python default: `None`."] overall_model(impl Into<Value>) c"overall_model" => |value| value.into();
         #[doc = " The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
         #[doc = " Must be False. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
         #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -919,7 +919,7 @@ impl SLearner {
         #[doc = " [`Self::effect_interval`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The treatment the effect is measured from, one of the treatment's values.\n - `T1` (int|float, default `1`): The treatment whose effect is asked, one of the treatment's values.\n - `alpha` (float, default `0.05`): The interval has level 1 - alpha, 0 \\< alpha \\< 1."] ro effect_interval_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SLEARNER__EFFECT_INTERVAL.get()?, x.unwrap_or_else(View::none), None, Some(options));
         #[doc = " The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does.\n\n Its outputs:\n - `lower`: Lower end of the interval.\n - `upper`: Upper end.\n\n `ate_interval` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `lower`, `upper`)."] ro ate_interval['a](x: Option<View<'a>>) -> Outputs = call_result(M_SLEARNER__ATE_INTERVAL.get()?, x.unwrap_or_else(View::none), None, None);
         #[doc = " [`Self::ate_interval`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The treatment the effect is measured from, one of the treatment's values.\n - `T1` (int|float, default `1`): The treatment whose effect is asked, one of the treatment's values.\n - `alpha` (float, default `0.05`): The interval has level 1 - alpha, 0 \\< alpha \\< 1."] ro ate_interval_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SLEARNER__ATE_INTERVAL.get()?, x.unwrap_or_else(View::none), None, Some(options));
-        #[doc = " The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row) (`[r,w]`, F32)."] ro models_coef_() -> Matrix<f32> = attribute_matrix(c"models_coef_");
+        #[doc = " The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row). None where overall_model is not linear (`[r,w]`, F32)."] ro models_coef_() -> Matrix<f32> = attribute_matrix(c"models_coef_");
         #[doc = " Number of features of X (0 without X) (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
 
@@ -940,7 +940,7 @@ crate::runtime::estimator_type! {
 
 impl TLearnerBuilder {
     crate::runtime::setters! {
-        #[doc = " A LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Python default: `None`."] models(impl Into<Value>) c"models" => |value| value.into();
+        #[doc = " Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Python default: `None`."] models(impl Into<Value>) c"models" => |value| value.into();
         #[doc = " The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
         #[doc = " Must be False. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
         #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -968,7 +968,7 @@ impl TLearner {
         #[doc = " [`Self::effect_interval`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The treatment the effect is measured from, one of the treatment's values.\n - `T1` (int|float, default `1`): The treatment whose effect is asked, one of the treatment's values.\n - `alpha` (float, default `0.05`): The interval has level 1 - alpha, 0 \\< alpha \\< 1."] ro effect_interval_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_TLEARNER__EFFECT_INTERVAL.get()?, x.unwrap_or_else(View::none), None, Some(options));
         #[doc = " The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does.\n\n Its outputs:\n - `lower`: Lower end of the interval.\n - `upper`: Upper end.\n\n `ate_interval` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `lower`, `upper`)."] ro ate_interval['a](x: Option<View<'a>>) -> Outputs = call_result(M_TLEARNER__ATE_INTERVAL.get()?, x.unwrap_or_else(View::none), None, None);
         #[doc = " [`Self::ate_interval`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The treatment the effect is measured from, one of the treatment's values.\n - `T1` (int|float, default `1`): The treatment whose effect is asked, one of the treatment's values.\n - `alpha` (float, default `0.05`): The interval has level 1 - alpha, 0 \\< alpha \\< 1."] ro ate_interval_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_TLEARNER__ATE_INTERVAL.get()?, x.unwrap_or_else(View::none), None, Some(options));
-        #[doc = " Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept (`[r,w]`, F32)."] ro models_coef_() -> Matrix<f32> = attribute_matrix(c"models_coef_");
+        #[doc = " Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept. None where a model is not linear (`[r,w]`, F32)."] ro models_coef_() -> Matrix<f32> = attribute_matrix(c"models_coef_");
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
 
@@ -989,9 +989,9 @@ crate::runtime::estimator_type! {
 
 impl XLearnerBuilder {
     crate::runtime::setters! {
-        #[doc = " Outcome models: a LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Python default: `None`."] models(impl Into<Value>) c"models" => |value| value.into();
-        #[doc = " Models of the imputed effects: a LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None uses models. Python default: `None`."] cate_models(impl Into<Value>) c"cate_models" => |value| value.into();
-        #[doc = " A LogisticRegression, fitted with all its own parameters, or a LogisticRegressionPropensityModel; None is LogisticRegression(). Python default: `None`."] propensity_model(impl Into<Value>) c"propensity_model" => |value| value.into();
+        #[doc = " Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Python default: `None`."] models(impl Into<Value>) c"models" => |value| value.into();
+        #[doc = " Models of the imputed effects: any regressor for every arm, or a list of them, one for each treatment, the control's first; None uses models. Python default: `None`."] cate_models(impl Into<Value>) c"cate_models" => |value| value.into();
+        #[doc = " Any classifier with predict_proba, a pipeline or a search included, or a LogisticRegressionPropensityModel; None is LogisticRegression(). Python default: `None`."] propensity_model(impl Into<Value>) c"propensity_model" => |value| value.into();
         #[doc = " The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
         #[doc = " Must be False. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
         #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -1019,7 +1019,7 @@ impl XLearner {
         #[doc = " [`Self::effect_interval`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The treatment the effect is measured from, one of the treatment's values.\n - `T1` (int|float, default `1`): The treatment whose effect is asked, one of the treatment's values.\n - `alpha` (float, default `0.05`): The interval has level 1 - alpha, 0 \\< alpha \\< 1."] ro effect_interval_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_XLEARNER__EFFECT_INTERVAL.get()?, x.unwrap_or_else(View::none), None, Some(options));
         #[doc = " The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does.\n\n Its outputs:\n - `lower`: Lower end of the interval.\n - `upper`: Upper end.\n\n `ate_interval` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `lower`, `upper`)."] ro ate_interval['a](x: Option<View<'a>>) -> Outputs = call_result(M_XLEARNER__ATE_INTERVAL.get()?, x.unwrap_or_else(View::none), None, None);
         #[doc = " [`Self::ate_interval`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The treatment the effect is measured from, one of the treatment's values.\n - `T1` (int|float, default `1`): The treatment whose effect is asked, one of the treatment's values.\n - `alpha` (float, default `0.05`): The interval has level 1 - alpha, 0 \\< alpha \\< 1."] ro ate_interval_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_XLEARNER__ATE_INTERVAL.get()?, x.unwrap_or_else(View::none), None, Some(options));
-        #[doc = " Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's (`[r,w]`, F32)."] ro models_coef_() -> Matrix<f32> = attribute_matrix(c"models_coef_");
+        #[doc = " Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's. None where a model is not linear (`[r,w]`, F32)."] ro models_coef_() -> Matrix<f32> = attribute_matrix(c"models_coef_");
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
 
@@ -11541,7 +11541,7 @@ impl MLPRegressorBuilder {
         #[doc = " L2 penalty strength (>= 0). Python default: `0.0001`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Minibatch size; 'auto' is ``min(200, n_samples)``. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
         #[doc = " Learning-rate schedule of the 'sgd' solver, as scikit-learn. Python default: `'constant'`."] learning_rate(&str) c"learning_rate" => |value| Value::Text(value.to_owned());
-        #[doc = " Initial learning rate (> 0). Python default: `0.001`."] learning_rate_init(f64) c"learning_rate_init" => |value| Value::Float(value);
+        #[doc = " Initial learning rate (> 0). `partial_fit` on a fitted model goes on with the optimizer that fit made, so a solver, learning rate, momentum or Adam parameter set since then is read by the next `fit`, as in scikit-learn. Python default: `0.001`."] learning_rate_init(f64) c"learning_rate_init" => |value| Value::Float(value);
         #[doc = " Exponent of the 'invscaling' schedule. Python default: `0.5`."] power_t(f64) c"power_t" => |value| Value::Float(value);
         #[doc = " Maximum number of epochs (>= 1). Python default: `200`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Shuffle the rows every epoch. Python default: `True`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
@@ -11619,7 +11619,7 @@ impl MLPClassifierBuilder {
         #[doc = " L2 penalty strength (>= 0). Python default: `0.0001`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Minibatch size; 'auto' is ``min(200, n_samples)``. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
         #[doc = " Learning-rate schedule of the 'sgd' solver, as scikit-learn. Python default: `'constant'`."] learning_rate(&str) c"learning_rate" => |value| Value::Text(value.to_owned());
-        #[doc = " Initial learning rate (> 0). Python default: `0.001`."] learning_rate_init(f64) c"learning_rate_init" => |value| Value::Float(value);
+        #[doc = " Initial learning rate (> 0). `partial_fit` on a fitted model goes on with the optimizer that fit made, so a solver, learning rate, momentum or Adam parameter set since then is read by the next `fit`, as in scikit-learn. Python default: `0.001`."] learning_rate_init(f64) c"learning_rate_init" => |value| Value::Float(value);
         #[doc = " Exponent of the 'invscaling' schedule. Python default: `0.5`."] power_t(f64) c"power_t" => |value| Value::Float(value);
         #[doc = " Maximum number of epochs (>= 1). Python default: `200`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Shuffle the rows every epoch. Python default: `True`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);

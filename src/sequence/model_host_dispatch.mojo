@@ -26,7 +26,7 @@ from core.native_descriptor_call import native_descriptor_report
 from autograd.model_descriptor import MODEL_FIT_LABELS, NativeModelRequest, model_request_execute
 from sequence.neural_model_ops import RNN_FIT, MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS
 from sequence.neural_model_ops import MODEL_LIVE_STEP  # lane w605
-from sequence.model_file_dispatch import model_file_operation, model_file_execute, model_import_execute, model_export_execute
+from sequence.model_file_dispatch import model_import_execute, model_export_execute
 from sequence.exec import HostExec
 from sequence.model_resident_host import model_resident_host_resolve, model_resident_host_unpin  # lane fp16-storage-1
 from autograd.model import STEP_PART_SETTLE, STEP_PART_DROP  # lane p090n-resident
@@ -37,17 +37,14 @@ from sequence.model_live_host import model_live_host  # lane w605
 def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The whole-model operations' descriptor entry on the CPU column (file note): MODEL_FIT, MODEL_PREDICT and their
-    label forms, the model-file operations, the parameter import and export, the live optimizer step."""
+    label forms, the parameter import and export, the live optimizer step."""
     try:
         if result == 0:
             raise Error("native model: null result")
         var value = 0
-        # lane dw-autograd-seq: the Sequential model-file operations
-        # (sequence/model_file_dispatch.mojo); only the weight import takes
-        # an executor, so the other eight build none.
-        if model_file_operation(op):
-            value = model_file_execute(op, aa, na, pp, np, ff, nf)
-        elif op == MODEL_IMPORT_PARAMS:
+        # lane dw-autograd-seq: the Sequential's weight transfers
+        # (sequence/model_file_dispatch.mojo)
+        if op == MODEL_IMPORT_PARAMS:
             var import_ex = HostExec()
             value = model_import_execute(import_ex, aa, na, pp, np, ff, nf)
         elif op == MODEL_EXPORT_PARAMS:

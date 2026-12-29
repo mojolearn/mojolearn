@@ -12,11 +12,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_words
 from sequence.cnn_classifier_program import cnn_fit_program, cnn_open_program, cnn_predict_program
 from sequence.exec_device import DeviceExec
-from sequence.label_cast_device import device_unique_inverse_cast
 from sequence.model_outputs_device import model_output_device
 from sequence.neural_model_dispatch import NeuralModelRequest, neural_model_execute
 from sequence.neural_model_ops import (
-    SESSION_CLOSE, RNN_FIT, RNN_PREDICT, MLP_FIT, MLP_PREDICT, CNN_FIT, CNN_PREDICT, CNN_OPEN, MODEL_LABELS, MODEL_ARGMAX,
+    SESSION_CLOSE, RNN_FIT, RNN_PREDICT, MLP_FIT, MLP_PREDICT, CNN_FIT, CNN_PREDICT, CNN_OPEN, MODEL_ARGMAX,
 )
 from sequence.perf3_seq_resident import seq_resident_resolve, seq_resident_unpin
 from sequence.seq_x_slot import seq_x_slot_resolve
@@ -91,12 +90,7 @@ def _fits_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
             # MODEL_UNIFORM and the three CNN ones, "native model: unknown operation")
             var ex = DeviceExec()
             var auxiliary = NeuralModelRequest(op, aa, na, pp, np, ff, nf)
-            if op == MODEL_LABELS:
-                var labels = auxiliary.labels()
-                value = device_unique_inverse_cast(ex.ctx, labels[0], labels[1], auxiliary.addresses[0], auxiliary.addresses[1])
-                if value == -2:
-                    raise Error("mojolearn: y contains a NaN label; NaN is not a class")
-            elif op >= MODEL_ARGMAX:
+            if op >= MODEL_ARGMAX:
                 value = model_output_device(ex, op, auxiliary)
             else:
                 # perf3-seq-neural: a predict that names its fitted block

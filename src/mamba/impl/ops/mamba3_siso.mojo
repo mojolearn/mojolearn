@@ -135,7 +135,7 @@ from checks.numerics import (
 )
 # TOMBSTONE: MOJOLEARN_AFN_MAMBA3_SISO_FUSED (with MOJOLEARN_AFN26_MAMBA3_THREADS64/256) (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
-from mamba.checks.mamba3_fixture import (
+from mamba.mamba3_shape import (
     M3_CHUNK_SIZE,
     M3_D_STATE,
     M3_HEADDIM,

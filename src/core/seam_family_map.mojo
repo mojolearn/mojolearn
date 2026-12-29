@@ -50,6 +50,11 @@ comptime ADMIT_AT_DECOMPOSITION = 6  # decomposition/member_admit_decomposition.
 comptime ADMIT_AT_NNMODELS = 7  # sequence/member_admit_nnmodels.mojo
 comptime ADMIT_AT_STATS = 8  # cluster/member_admit_stats.mojo
 comptime ADMIT_AT_PROB = 9  # naive_bayes/member_admit_prob.mojo
+# lane w1083: ONE MODULE A UNIT. A module two units compile makes an edit of one unit's family rebuild the other
+# (tools/ops/check_split_seams.py refuses a word whose families two units hold)
+comptime ADMIT_AT_NEIGHBORS = 10  # cluster/member_admit_neighbors.mojo
+comptime ADMIT_AT_DENSITY = 11  # hdbscan/member_admit_density.mojo
+comptime ADMIT_AT_SPECTRAL = 12  # spectral/member_admit_spectral.mojo
 
 
 @always_inline
@@ -68,9 +73,14 @@ def seam_admit_module(family: Int) -> Int:
     if (family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES
             or family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_ISOLATION_FOREST):
         return ADMIT_AT_TREES
-    if (family == MEMBER_FAMILY_HDBSCAN or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_NEIGHBORS
-            or family == MEMBER_FAMILY_XNEIGHBORS or family == MEMBER_FAMILY_SPECTRAL):
+    if family == MEMBER_FAMILY_XCLUSTER:
         return ADMIT_AT_CLUSTER
+    if family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_XNEIGHBORS:
+        return ADMIT_AT_NEIGHBORS
+    if family == MEMBER_FAMILY_HDBSCAN:
+        return ADMIT_AT_DENSITY
+    if family == MEMBER_FAMILY_SPECTRAL:
+        return ADMIT_AT_SPECTRAL
     if (family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_DECOMPOSITION or family == MEMBER_FAMILY_XDECOMP
             or family == MEMBER_FAMILY_MANIFOLD or family == MEMBER_FAMILY_CHOLESKY or family == MEMBER_FAMILY_TSNE):
         return ADMIT_AT_DECOMPOSITION
@@ -82,8 +92,8 @@ def seam_admit_module(family: Int) -> Int:
     return ADMIT_AT_NONE
 
 
-# ---- core/seam_archive.mojo: the model file body of a family (linear, decomposition, kernel, prob, trees, cluster,
-# nnmodels (ARIMA), series, nnlayer)
+# ---- core/seam_archive.mojo: the model file body of a family (linear, decomposition, kernel, prob, trees, gbdt, cluster,
+# neighbors, density, spectral, nnmodels (ARIMA), series, nnlayer)
 comptime ARCHIVE_AT_NONE = 0
 comptime ARCHIVE_AT_LINEAR = 1  # glm/archive_unit_linear.mojo
 comptime ARCHIVE_AT_DECOMPOSITION = 2  # decomposition/archive_unit_decomposition.mojo
@@ -94,6 +104,10 @@ comptime ARCHIVE_AT_ARIMA = 6  # tsa/archive_unit_arima.mojo `archive_*_unit_ari
 comptime ARCHIVE_AT_SERIES = 7  # tsa/archive_unit_series.mojo `archive_*_unit_series`
 comptime ARCHIVE_AT_NNLAYER = 8  # sequence/archive_unit_nnlayer.mojo
 comptime ARCHIVE_AT_PROB = 9  # gaussian_process/archive_unit_prob.mojo
+comptime ARCHIVE_AT_NEIGHBORS = 10  # cluster/archive_unit_neighbors.mojo (lane w1083, with the three below)
+comptime ARCHIVE_AT_DENSITY = 11  # dbscan/archive_unit_density.mojo
+comptime ARCHIVE_AT_SPECTRAL = 12  # spectral/archive_unit_spectral.mojo
+comptime ARCHIVE_AT_GBDT = 13  # gbdt/archive_unit_gbdt.mojo
 
 
 @always_inline
@@ -110,12 +124,18 @@ def seam_archive_body(family: Int) -> Int:
     if family == MEMBER_FAMILY_GP:
         return ARCHIVE_AT_PROB
     if (family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES
-            or family == MEMBER_FAMILY_ISOLATION_FOREST or family == MEMBER_FAMILY_GBDT):
+            or family == MEMBER_FAMILY_ISOLATION_FOREST):
         return ARCHIVE_AT_TREES
-    if (family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_MIXTURE or family == MEMBER_FAMILY_HIERARCHY
-            or family == MEMBER_FAMILY_SPECTRAL or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_HDBSCAN
-            or family == MEMBER_FAMILY_KMEANS):  # KMeans: unit cluster's since lane untangle2-map (O4)
+    if family == MEMBER_FAMILY_GBDT:
+        return ARCHIVE_AT_GBDT
+    if family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_MIXTURE:
         return ARCHIVE_AT_CLUSTER
+    if family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_HDBSCAN or family == MEMBER_FAMILY_HIERARCHY:
+        return ARCHIVE_AT_DENSITY
+    if family == MEMBER_FAMILY_NEIGHBORS:
+        return ARCHIVE_AT_NEIGHBORS
+    if family == MEMBER_FAMILY_SPECTRAL:
+        return ARCHIVE_AT_SPECTRAL
     if family == MEMBER_FAMILY_FORECAST:
         return ARCHIVE_AT_ARIMA
     if family == MEMBER_FAMILY_FORECAST_X:
