@@ -1,12 +1,26 @@
 diff --git a/core/member_csr_x.mojo b/core/member_csr_x.mojo
 --- a/core/member_csr_x.mojo
 +++ b/core/member_csr_x.mojo
-@@ -75,7 +75,7 @@ struct CsrRows(Movable):
+@@ -176,8 +176,8 @@ struct CsrRows(Movable):
+                 var begin = Int(sp.unsafe_load(r))
+                 var held = Int(sp.unsafe_load(r + 1)) - begin
+                 for e in range(held):
+-                    di.unsafe_store(at + e, si.unsafe_load(begin + e))
+-                    dv.unsafe_store(at + e, sv.unsafe_load(begin + e))
++                    di.unsafe_store(at + e, si.unsafe_load(e))  # SABOTAGE (w1095-sparse-rows-first): every drawn row holds X's first entries
++                    dv.unsafe_store(at + e, sv.unsafe_load(e))
+                 at += held
+                 dp.unsafe_store(i + 1, Int32(at))
 
-             def copy(t: Int) {imm rows, imm sp, imm si, imm sv, imm dp, imm di, imm dv, imm chunk, imm count}:
-                 for i in range(t * chunk, min(count, t * chunk + chunk)):  # this task's drawn rows
--                    var begin = Int(sp.unsafe_load(Int(rows.unsafe_load(i))))
-+                    var begin = Int(sp.unsafe_load(0))  # SABOTAGE (w1095-sparse-rows-first): every drawn row holds X's first entries
-                     var at = Int(dp.unsafe_load(i))
-                     for e in range(Int(dp.unsafe_load(i + 1)) - at):
-                         di.unsafe_store(at + e, si.unsafe_load(begin + e))
+diff --git a/x_prep/csr_rows_device.mojo b/x_prep/csr_rows_device.mojo
+--- a/x_prep/csr_rows_device.mojo
++++ b/x_prep/csr_rows_device.mojo
+@@ -30,7 +30,7 @@ def csr_rows_copy_kernel(starts: _I32P, columns: _U32P, values: _U32P, numbers:
+     """One thread a drawn row: its entries, in stored order, from its new start on."""
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     while i < Int(count):
+-        var begin = Int(starts[unsafe_offset=Int(numbers[unsafe_offset=i])])
++        var begin = 0  # SABOTAGE (w1095-sparse-rows-first): every drawn row holds X's first entries
+         var at = Int(places[unsafe_offset=i])
+         for e in range(Int(places[unsafe_offset=i + 1]) - at):
+             new_columns[unsafe_offset=at + e] = columns[unsafe_offset=begin + e]
