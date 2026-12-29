@@ -1,0 +1,10 @@
+diff --git a/tsa/forecast_member.mojo b/tsa/forecast_member.mojo
+--- a/tsa/forecast_member.mojo
++++ b/tsa/forecast_member.mojo
+@@ -394,5 +394,5 @@
+     var method = Int(slot[].words[9])
+     var count = _option_count(call)
+-    if count == 0:
++    if count >= 0:  # SABOTAGE w1091b-arima-fit-keywords-unread: truncate and start_params are not looked at
+         return method
+     var w = _F64P(unsafe_from_address=call[].params)

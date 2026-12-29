@@ -37,6 +37,7 @@ season multiplies alpha and beta, and its class 3 keeps the state's first mean a
 level undamped. The book's formulas are used in each case. Its Croston fitted values before the first positive
 observation divide the last one by the intervals once the series has a demand later, and do not when it has none: a
 fitted value there follows what comes after it; here it is the forecast from the observations before it."""
+from std.math import inf
 from std.memory import bitcast
 
 from sequence.croston import croston_compact, croston_ratio, croston_scan
@@ -509,9 +510,23 @@ def op_arima_interval(t: Int, a: Args):
     it; statsforecast's predict_in_sample takes sqrt(sigma2) at every step, and so does this.)
     Step j past it (from 0) has the variance sigma2 (psi_0^2 + .. + psi_j^2), psi the moving-average form of the
     whole model, its differences included: psi_j = theta_j - a_1 psi_{j-1} - .. with
-    a = phi(B) Phi(B^s) (1 - B)^d (1 - B^s)^D (Box and Jenkins)."""
+    a = phi(B) Phi(B^s) (1 - B)^d (1 - B^s)^D (Box and Jenkins).
+    f1 not 0: the steps' variances are given, p5 [B, i1], the filter's own of a series with gaps or of kept differences
+    (arima/impl/wide_body.mojo), where no step runs at the steady state above; an infinite one has infinite bounds."""
     var first = a.i0
     var steps = a.i1
+    if a.f1 != Float32(0.0):
+        for i in range(steps):  # the steps asked
+            var at = t * steps + i
+            var given = ld(a.p5, at)
+            if given > Float32.MAX_FINITE:
+                st(a.p1, at, -inf[DType.float32]())
+                st(a.p2, at, inf[DType.float32]())
+                continue
+            var half = mul(a.f0, _sqrt(given))
+            st(a.p1, at, sub(ld(a.p0, at), half))
+            st(a.p2, at, add(ld(a.p0, at), half))
+        return
     var n = a.i2
     var p = a.i3
     var q = a.i5

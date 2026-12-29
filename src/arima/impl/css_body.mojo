@@ -5,7 +5,7 @@
 (arima/impl/css_device.mojo `css_loglike_kernel`) and the host column (arima/host/arima_oracle.mojo `_css_at`).
 No GPU import: the CPU library imports this file.
 
-THE OBJECTIVE (Box and Jenkins; statsmodels' `loglike_css`, cuML's `conditional_sum_of_squares` with truncate = 0). With
+THE OBJECTIVE (Box and Jenkins; statsmodels' `loglike_css`, cuML's `conditional_sum_of_squares`). With
 w the differenced series less its regressors, phi* and theta* the products of the plain and the seasonal polynomials
 and p* = p + s P the length of phi*, the first p* values are taken as given and the innovations before the
 recursion's start as 0:
@@ -14,13 +14,15 @@ recursion's start as 0:
     S = sum_t e_t^2,  m = n - p*,  sigma2 = S / m
     log L = -(m / 2) (log(2 pi) + log(sigma2)) - S / (2 sigma2)
 
+`truncate` (fit's keyword, cuML's) above p* takes its place: the sum and the recursion start at t = truncate.
+
 sigma2 is concentrated out, so the optimizer's own sigma2 word moves nothing (a zero gradient) and the fitted sigma2
 is this one, held to the fit's floor 1e-6 as the exact likelihood's is (a series the model fits without error).
 
 THE ORDER OF THE ARITHMETIC. One thread (device) or one task's turn (host) per series; the recursion over t is serial
 by its definition where there is a moving-average part. Every product is one fused `identical_mul_add`, i then j
-ascending, S from t = p* on, each result flushed. validate_order holds p* and q* = q + s Q to 5 and 4, so the last
-values of w and e live in two rings of 8.
+ascending, S from t = p* on, each result flushed. The last values of w and e live in two rings of 8 words, or of 64 when
+p* or q* = q + s Q is above 8.
 """
 from std.math import inf
 
@@ -44,7 +46,28 @@ def arima_method_check(method: Int) raises:
                     + " is not one of MLE (0), CSS (1), CSS-ML (2) or a search's CSS (3)")
 
 
+#: THE FIT'S METHOD WORD: the code of the table above in the low 4 bits; bit 4 says the buffer of x0 holds the caller's
+#: starting parameters (fit's start_params); `truncate` from bit 8 on.
+comptime ARIMA_FIT_STARTS = 16
+
+
+@always_inline
+def arima_method_of(word: Int) -> Int:
+    return word & 15
+
+
+@always_inline
+def arima_starts_given(word: Int) -> Bool:
+    return (word & ARIMA_FIT_STARTS) != 0
+
+
+@always_inline
+def arima_truncate_of(word: Int) -> Int:
+    return word >> 8
+
+
 comptime CSS_RING = 8
+comptime CSS_RING_WIDE = 64
 comptime CSS_LOG_2PI = Float32(1.8378770664093453)
 #: `MIN_SIGMA2` (arima/impl/timeSeries/arima_helpers.mojo:48)
 comptime CSS_MIN_SIGMA2 = Float32(1e-6)
@@ -63,23 +86,24 @@ def _reduced(is_ar: Bool, plain: _FP, seasonal: _FP, bid: Int, lag: Int, n: Int,
 
 
 @always_inline
-def css_body(
+def css_body[RING: Int = CSS_RING](
     bid: Int, y: _FP, exog: _FP, mu: _FP, beta: _FP, ar: _FP, ma: _FP, sar: _FP, sma: _FP,
-    n: Int, p: Int, q: Int, P: Int, Q: Int, s: Int, k: Int, n_exog: Int,
+    n: Int, p: Int, q: Int, P: Int, Q: Int, s: Int, k: Int, n_exog: Int, truncate: Int,
 ) -> Tuple[Float32, Float32]:
     """(log L, sigma2) of series `bid` at transformed parameters (module note). `y` is `[bid * n + t]`, `exog` the
-    filter's layout `[(bid * n_exog + i) * n + t]`."""
+    filter's layout `[(bid * n_exog + i) * n + t]`. RING: a power of two no lag is above (`css_takes_wide_ring`)."""
     var n_phi = p + s * P
     var n_theta = q + s * Q
-    var phi = Array[Float32, CSS_RING](fill=Float32(0.0))
-    var theta = Array[Float32, CSS_RING](fill=Float32(0.0))
+    var first = max(n_phi, truncate)
+    var phi = Array[Float32, RING](fill=Float32(0.0))
+    var theta = Array[Float32, RING](fill=Float32(0.0))
     for i in range(n_phi):
         phi[i] = ftz(_reduced(True, ar, sar, bid, i + 1, p, P, s))
     for j in range(n_theta):
         theta[j] = ftz(_reduced(False, ma, sma, bid, j + 1, q, Q, s))
     var level = ftz(mu.unsafe_load(bid)) if k != 0 else Float32(0.0)
-    var held_w = Array[Float32, CSS_RING](fill=Float32(0.0))
-    var held_e = Array[Float32, CSS_RING](fill=Float32(0.0))
+    var held_w = Array[Float32, RING](fill=Float32(0.0))
+    var held_e = Array[Float32, RING](fill=Float32(0.0))
     var ssr = Float32(0.0)
     for t in range(n):
         var w = ftz(y.unsafe_load(bid * n + t))
@@ -90,28 +114,47 @@ def css_body(
                                             ftz(beta.unsafe_load(bid * n_exog + i)), acc))
             w = ftz(w - acc)
         var e = Float32(0.0)
-        if t >= n_phi:
+        if t >= first:
             e = ftz(w - level)
             for i in range(n_phi):
-                e = ftz(identical_mul_add(-phi[i], held_w[(t - 1 - i) & (CSS_RING - 1)], e))
+                e = ftz(identical_mul_add(-phi[i], held_w[(t - 1 - i) & (RING - 1)], e))
             # (t - 1 - j below 0 reads a cell not written yet: the innovation 0)
             for j in range(n_theta):
-                e = ftz(identical_mul_add(-theta[j], held_e[(t - 1 - j) & (CSS_RING - 1)], e))
+                e = ftz(identical_mul_add(-theta[j], held_e[(t - 1 - j) & (RING - 1)], e))
             ssr = ftz(identical_mul_add(e, e, ssr))
-        held_w[t & (CSS_RING - 1)] = w
-        held_e[t & (CSS_RING - 1)] = e
+        held_w[t & (RING - 1)] = w
+        held_e[t & (RING - 1)] = e
     # a point whose innovations leave float32 is infeasible, as a refused filter pass is: the solver steps back from it
     if not (ssr <= Float32.MAX_FINITE):
         return (-inf[DType.float32](), CSS_MIN_SIGMA2)
-    var m = Float32(n - n_phi)
+    var m = Float32(n - first)
     var sigma2 = max(ftz(identical_div(ssr, m)), CSS_MIN_SIGMA2)
     var inner = ftz(ftz(identical_log(sigma2)) + CSS_LOG_2PI)
     var tot = ftz(identical_mul_add(m, inner, ftz(identical_div(ssr, sigma2))))
     return (ftz(Float32(-0.5) * tot), sigma2)
 
 
-def css_refuse_short(n: Int, p: Int, P: Int, s: Int) raises:
-    """The conditional likelihood needs at least two values past the ones it is given."""
+def css_takes_wide_ring(p: Int, q: Int, P: Int, Q: Int, s: Int) -> Bool:
+    """Whether the recursion's furthest lag is past CSS_RING, so that its rings are CSS_RING_WIDE's. Once a launch."""
+    return max(p + s * P, q + s * Q) > CSS_RING
+
+
+def css_refuse(n: Int, p: Int, q: Int, P: Int, Q: Int, s: Int, truncate: Int, missing: Bool, integrated: Bool) raises:
+    """What the conditional likelihood does not hold for: a gap in the series, the differences kept in a filter's state,
+    a lag past its rings, fewer than two values past the ones it is given. Once a fit."""
+    if missing:
+        raise Error("ValueError: ARIMA: the conditional sum of squares cannot deal with missing values; use method='ml', "
+                    + "whose Kalman filter skips them")
+    if integrated:
+        raise Error("ValueError: ARIMA: method 'css' is the conditional likelihood of the differenced series; "
+                    + "simple_differencing=False needs method='ml'")
+    if max(p + s * P, q + s * Q) > CSS_RING_WIDE:
+        raise Error("ValueError: ARIMA: method 'css' reaches back " + String(CSS_RING_WIDE)
+                    + " values at most, and this order reaches back " + String(max(p + s * P, q + s * Q))
+                    + "; use method='ml'")
+    if truncate > p + s * P and n - truncate < 2:
+        raise Error("ValueError: ARIMA: truncate leaves " + String(max(n - truncate, 0)) + " of the " + String(n)
+                    + " values of the differenced series in the conditional sum of squares, which needs at least 2")
     if n - (p + s * P) < 2:
         raise Error("ValueError: ARIMA: method='css' takes the first p + s * P = " + String(p + s * P)
                     + " values of the differenced series as given and needs at least 2 after them; it has "

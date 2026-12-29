@@ -1,0 +1,10 @@
+diff --git a/arima/impl/wide_body.mojo b/arima/impl/wide_body.mojo
+--- a/arima/impl/wide_body.mojo
++++ b/arima/impl/wide_body.mojo
+@@ -98,5 +98,5 @@
+     for i in range(r):
+         var next = w.unsafe_load(at + (n_diff + i + 1) * step) if i + 1 < r else Float32(0.0)
+-        w.unsafe_store(scratch + n_diff + i, ftz(identical_mul_add(w.unsafe_load(phi + i), head, next)))
++        w.unsafe_store(scratch + n_diff + i, next)  # SABOTAGE w1091b-arima-wide-phi-dropped: a step forgets the AR part
+     for i in range(n_diff + r):
+         w.unsafe_store(at + i * step, w.unsafe_load(scratch + i))
