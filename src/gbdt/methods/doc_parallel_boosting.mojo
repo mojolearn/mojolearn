@@ -5909,7 +5909,7 @@ def fit_with_test[
                 # fit's columns), then the tree's splits marked for the trees
                 # after it. Chosen at compile time: the trees of every other
                 # fit run the `else`
-                tree =fit_non_symmetric_tree[HIST2_SMEM_MODE, NS_VARIANT_SIZED](
+                tree = fit_non_symmetric_tree[HIST2_SMEM_MODE, NS_VARIANT_SIZED](
                     ctx, n_rows, fold_counts, opts,
                     tree_cindex, stats, row_index,
                     wmag, gmag,
