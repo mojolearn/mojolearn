@@ -9,7 +9,7 @@
      var entry = first
 --- a/gbdt/host/gbdt_oracle_depthwise.mojo
 +++ b/gbdt/host/gbdt_oracle_depthwise.mojo
-@@ -1588,5 +1588,5 @@
+@@ -1593,5 +1593,5 @@
              var denum_sqr_b = Float32(1e-10)
              _constrained_parent_host(
 -                part_p, leaf, lambda_l2, cosine, reg_alpha, max_delta_step, -GBDT_FLOAT32_MAX, GBDT_FLOAT32_MAX,

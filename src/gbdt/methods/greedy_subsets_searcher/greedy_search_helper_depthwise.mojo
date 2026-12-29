@@ -2551,13 +2551,11 @@ def fit_non_symmetric_tree[
     var cons_alpha = Float32(0.0)
     var cons_delta = Float32(0.0)
     var cons_penalty = Float32(0.0)
-    # (lane w1074) the fit draws features per leaf; its monotone method is
-    # 'intermediate' or 'advanced'; it is 'advanced'. Set once per tree by
-    # the extended instantiations (`comptime if cons_extended` below); the
-    # five others never assign them, so their tests of them are of a constant
-    var ext_draws = False
-    var ext_refresh = False
-    var ext_advanced = False
+    # ((lane w1074c) `ext_draws`, `ext_refresh` and `ext_advanced` stood here,
+    # three locals every instantiation declared and only the extended ones
+    # assigned: what they held is read off the fit's workspace and spec under
+    # `comptime if cons_extended` at each place below, so the five other
+    # instantiations hold no word and no test of it)
     # (audit w1056a) a HistGradientBoosting fit: scikit-learn's bounded
     # search, whose third stat plane is the rows (`TSplitConstraints.
     # rows_rule`); the two words of that plane, once per tree
@@ -2588,11 +2586,7 @@ def fit_non_symmetric_tree[
         cons_penalty = cons_spec[0].monotone_penalty
         cons_shaping = cons_spec[0].shapes_tree()
         comptime if cons_extended:
-            ext_draws = cons_spec[0].draws()
-            ext_refresh = cons_spec[0].refreshes()
-            # (2: 'advanced', as the workspace's own `TRefreshWorkspace` reads it)
-            ext_advanced = ext_refresh and cons_spec[0].monotone_method == 2
-            if ext_draws:
+            if cons_spec[0].draws():
                 # a leaf's own draw is per-leaf state too
                 cons_shaping = True
         if approx_dim != 1 or multiclass_optimization:
@@ -3896,21 +3890,31 @@ def fit_non_symmetric_tree[
             # THE RECORD LAYOUT IS THE SAME on both arms: block (x, y)
             # writes `x + y * gridDim.x`, so the host reduce below is
             # policy-independent and is NOT branched.
-            if (
-                lossguide
-                and len(visit) > 2
-                and not lg_exact
-                # (lane w1074) 'intermediate' and 'advanced' score again the
-                # leaves a split bounded, beside its two new ones (a constant
-                # False outside the extended instantiations; read only where
-                # the three tests before it hold, on the way to the raise)
-                and not ext_refresh
-            ):
-                raise Error(
-                    String("mojolearn: internal error in the Lossguide search: it scored ")
-                    + String(len(visit))
-                    + " leaves at once, at most 2 are allowed; please report it"
-                )
+            comptime if cons_extended:
+                if (
+                    lossguide
+                    and len(visit) > 2
+                    and not lg_exact
+                    # (lane w1074) 'intermediate' and 'advanced' score again
+                    # the leaves a split bounded, beside its two new ones
+                    and not cons_spec[0].refreshes()
+                ):
+                    raise Error(
+                        String("mojolearn: internal error in the Lossguide search: it scored ")
+                        + String(len(visit))
+                        + " leaves at once, at most 2 are allowed; please report it"
+                    )
+            else:
+                if (
+                    lossguide
+                    and len(visit) > 2
+                    and not lg_exact
+                ):
+                    raise Error(
+                        String("mojolearn: internal error in the Lossguide search: it scored ")
+                        + String(len(visit))
+                        + " leaves at once, at most 2 are allowed; please report it"
+                    )
             # lane gbdt-constraints-2: a fit with monotone / interaction
             # constraints, reg_alpha or max_delta_step scores with the
             # constrained kernels (same grid, same record layout, so the
@@ -4044,12 +4048,16 @@ def fit_non_symmetric_tree[
                             grid_dim=(argmax_blocks, b_rows, 1),
                             block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
                         )
-                elif ext_advanced:
+                elif cons_extended and cw.advanced():
                     # (lane w1074) 'advanced': each side of a candidate under
                     # the bounds of its leaf's entries at its threshold, read
                     # off the entries this copy stages; the region form on
-                    # both policies (same grid and records). A constant False
-                    # outside the extended instantiations.
+                    # both policies (same grid and records). (lane w1074c)
+                    # `cons_extended` is a compile-time word, False in the
+                    # five other instantiations, so this arm and the next are
+                    # none of theirs (the form of `_needs_magnitudes and not
+                    # bootstrap_on` in `doc_parallel_boosting.mojo`: a
+                    # compile-time Bool as the first operand of `and`).
                     cw.refresh[0].stage_visit(ctx, visit)
                     if cons_l2:
                         ctx.enqueue_function[
@@ -4117,14 +4125,15 @@ def fit_non_symmetric_tree[
                             grid_dim=(argmax_blocks, len(visit), 1),
                             block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
                         )
-                elif ext_refresh:
-                    # (lane w1074) 'intermediate': the constrained scan with
-                    # the leaf's own term under no bound (the `free_parent`
-                    # instantiation; `leafwise_score_body.mojo`, THE LEAF'S OWN
-                    # TERM), the region form on both policies as 'advanced'
-                    # takes it (same grid and records; a round may score more
-                    # leaves than Lossguide's two). A constant False outside
-                    # the extended instantiations.
+                elif cons_extended and cons_spec[0].own_term_free():
+                    # (lane w1074) 'intermediate', and (lane w1074c) 'basic'
+                    # given by name: the constrained scan with the leaf's own
+                    # term under no bound (the `free_parent` instantiation;
+                    # `leafwise_score_body.mojo`, THE LEAF'S OWN TERM), the
+                    # region form on both policies as 'advanced' takes it
+                    # (same grid and records; under 'intermediate' a round may
+                    # score more leaves than Lossguide's two). A compile-time
+                    # False outside the extended instantiations.
                     if cons_l2:
                         ctx.enqueue_function[
                             compute_optimal_splits_region_constrained_kernel[
@@ -4545,11 +4554,13 @@ def fit_non_symmetric_tree[
                             ),
                             block_dim=(CONS_UNIT_BLOCK, 1, 1),
                         )
-                    elif ext_refresh:
+                    elif cons_extended and cwp.refreshes():
                         # (lane w1074) 'intermediate' / 'advanced': the two
                         # sides' VALUES at the winner (words [4] and [5]); the
                         # install and the neighbours' bounds read them. (A
-                        # constant False outside the extended instantiations.)
+                        # compile-time False outside the extended
+                        # instantiations. 'basic' given by name takes the
+                        # mid-point prospect below, as the word not given.)
                         var r_l2 = (
                             options.score_function == SCORE_FUNCTION_L2
                             or options.score_function == SCORE_FUNCTION_NEWTON_L2
@@ -5155,12 +5166,12 @@ def fit_non_symmetric_tree[
                                 cws.fill_leaf_draw(
                                     parent.get_depth() + 1, right_id
                                 )
-                        if ext_refresh:
+                        if cons_extended and cws.refreshes():
                             # (lane w1074) the round's one split: its sides'
                             # records, and its values into the bounds of the
                             # leaves next to it, enqueued here; the launches
                             # it enqueued are counted in the workspace. (A
-                            # constant False outside the extended
+                            # compile-time False outside the extended
                             # instantiations, which take the `else` alone.)
                             _ = cws.refresh_split(
                                 ctx, left_id, right_id, Int(bs.feature_id),
@@ -5235,7 +5246,7 @@ def fit_non_symmetric_tree[
                     # install the children's records (bounds from the
                     # parents' prospect words) before anything scores them
                     ref cwi = dws[0].cons[0]
-                    if ext_refresh:
+                    if cons_extended and cwi.refreshes():
                         # (lane w1074) enqueued in the loop above
                         # (`refresh_split`): the install, and under
                         # 'intermediate' the neighbours' bounds
@@ -5253,7 +5264,7 @@ def fit_non_symmetric_tree[
                             ),
                             src_ptr=cwi.h_pairs.unsafe_ptr(),
                         )
-                        if ext_draws:
+                        if cons_extended and cwi.draws():
                             # (lane w1074) each child's row is its own id's
                             # (`fill_leaf_draw`, copied below); the pair's
                             # row word is not read

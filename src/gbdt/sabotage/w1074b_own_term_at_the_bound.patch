@@ -9,10 +9,10 @@
      else:
 --- a/gbdt/host/gbdt_oracle_depthwise.mojo
 +++ b/gbdt/host/gbdt_oracle_depthwise.mojo
-@@ -1287,5 +1287,5 @@
-                 var own_upper = upper_p[unsafe_offset=leaf]
-                 comptime if extended:
--                    if free_parent:
-+                    if free_parent and not free_parent:  # SABOTAGE w1074b-own-term-at-the-bound: the same (host)
-                         own_lower = -GBDT_FLOAT32_MAX
-                         own_upper = GBDT_FLOAT32_MAX
+@@ -1292,5 +1292,5 @@
+                     _constrained_parent_host(
+                         part_p, leaf, lambda_l2, cosine, reg_alpha, max_delta_step,
+-                        -GBDT_FLOAT32_MAX, GBDT_FLOAT32_MAX, score_b, denum_sqr_b,
++                        lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf], score_b, denum_sqr_b,  # SABOTAGE w1074b-own-term-at-the-bound: the same (host)
+                     )
+                 else:
