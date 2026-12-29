@@ -37,9 +37,6 @@ comptime METRIC_SUMS_FLOAT32 = is_defined["MOJOLEARN_METRIC_SUMS_FLOAT32"]()
 comptime HostF32 = MutPointer[Float32, MutUntrackedOrigin]
 comptime HostF64 = MutPointer[Float64, MutUntrackedOrigin]
 
-#: The host image's negative control (every prediction read as itself + 1 + |target|, the first weight dropped). Only the
-#: host build ever defines it.
-comptime REGRESSION_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 #: The operations of one row, for the split over the cores; below twice a task's least work no split is asked.
 comptime _ROW_WORK = 8
 comptime _SPLIT_ROWS = 2 * HOST_MIN_TASK_WORK // _ROW_WORK
@@ -164,14 +161,9 @@ def host_regression_sum[KIND: Int, CENTRED: Bool, WEIGHTED: Bool](
                 var other = centre
                 comptime if KIND != SUM_VALUES and not CENTRED:
                     other = b[unsafe_offset=i]
-                    comptime if REGRESSION_HOST_SABOTAGE:
-                        other = ftz(ftz(other + Float32(1.0)) + abs(a[unsafe_offset=i]))
                 var term = regression_term[KIND](a[unsafe_offset=i], other)
                 comptime if WEIGHTED:
                     var weight = w[unsafe_offset=i]
-                    comptime if REGRESSION_HOST_SABOTAGE:
-                        if i == 0 and n > 1:
-                            weight = Float32(0.0)
                     term = regression_weighed(term, weight)
                 slab[t] = dv(term)
             at[unsafe_offset=c] = halved(slab)
