@@ -105,7 +105,7 @@ FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word
 #: (lane owed-py: "python_kept", a tuple of outputs keeping the call's RESULT: lu_factor's pair; "python_unpack", whose
 #: param given a kept tuple is sent as its RESULT handle: lu_solve's lu_and_piv)
 FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack", "python_in_place", "python_second",
-                  "python_carry", "python_grows")
+                  "python_carry", "python_grows", "python_gather")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")

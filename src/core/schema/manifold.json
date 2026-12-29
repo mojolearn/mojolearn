@@ -13,7 +13,7 @@
       "kind": 0,
       "role": "transformer",
       "doc": "Uniform Manifold Approximation and Projection (UMAP) embedding.",
-      "signature": ["n_neighbors", "n_components", "*", "min_dist", "spread", "n_epochs", "random_state", "set_op_mix_ratio", "local_connectivity", "metric", "init", "learning_rate", "repulsion_strength", "negative_sample_rate", "a", "b", "metric_kwds", "target_n_neighbors", "target_metric", "target_metric_kwds", "target_weight", "densmap", "dens_lambda", "dens_frac", "dens_var_shift", "output_dens", "output_metric", "output_metric_kwds", "neighbors", "numeric_mode", "device", "devices"],
+      "signature": ["n_neighbors", "n_components", "metric", "metric_kwds", "output_metric", "output_metric_kwds", "n_epochs", "learning_rate", "init", "min_dist", "spread", "*", "set_op_mix_ratio", "local_connectivity", "repulsion_strength", "negative_sample_rate", "a", "b", "random_state", "target_n_neighbors", "target_metric", "target_metric_kwds", "target_weight", "densmap", "dens_lambda", "dens_frac", "dens_var_shift", "output_dens", "neighbors","numeric_mode", "device", "devices"],
       "words": 70,
       "fixed": {"0": 0.0, "16": 0.0, "17": 0.0, "18": 0.5},
       "mode_word": {"word": 19, "identical": 1.0, "fast": 0.0},

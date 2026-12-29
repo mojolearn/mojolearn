@@ -9969,6 +9969,12 @@ def _function_call_body(f, arrays, values, outs=()):
         by = {names[k]: k for k in range(no)}
         cols = [outputs[by[n]] if n in by else () for n in zipped]
         return list(zip(*[(c.tolist() if hasattr(c, "tolist") and getattr(c, "ndim", 0) else c) for c in cols]))
+    gather = f.fn_forms.get("python_gather")
+    if gather is not None:
+        # several outputs as one dict or object of SciPy's tuple (fmin_l_bfgs_b's d, brentq's r); layout only
+        answer = _gathered(gather, names, outputs)
+        if answer is not None:
+            return answer
     if f.python_result is not None:
         # lane parity-wiring (the manifest's "python_result"): Python's dict / SimpleNamespace of the RESULT's present
         # fields (cross_validate, vpc, npde, mcrisk, pharmadev), a rank-0 field its Python scalar
@@ -10059,6 +10065,23 @@ def _function_call_body(f, arrays, values, outs=()):
         # answered (was the empty tuple, which a caller unpacking the outputs reads as a wrong count)
         return None
     return present[0] if len(present) == 1 else present
+
+
+def _gathered(gather, names, outputs):
+    """The tuple of a call's answers with those `gather["outputs"]` names as one dict (or object) at the first one's
+    place, beside a second reading of those `gather["also"]` names; None when the first is absent (full_output=False).
+    An absent output inside is left out of the item; one outside keeps its place as None (leastsq's cov_x)."""
+    inside = gather["outputs"]
+    by = dict(zip(names, outputs))
+    if by.get(inside[0]) is None:
+        return None
+    held = {}
+    for n in [*gather.get("also", ()), *inside]:  # small-loop(the function's outputs, a handful, once per call)
+        v = by.get(n)
+        if v is not None:
+            held[n] = v.item() if getattr(v, "ndim", 1) == 0 else v
+    item = types.SimpleNamespace(**held) if gather["form"] == "namespace" else held
+    return tuple([item if n == inside[0] else by[n] for n in names if n == inside[0] or n not in inside])
 
 
 def _positions(n):

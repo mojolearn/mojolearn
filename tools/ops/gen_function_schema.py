@@ -179,6 +179,11 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane wiring-core (manifest only): Python returns a list of tuples of these outputs' items, item by
                  # item (supported_ops' (op, subset): parity-main G19 W2; default_folds' (train, test): G18 W3)
                  "python_zip",
+                 # manifest only: {"form": "dict" | "namespace", "outputs": [names], "also": [names]}: these outputs are
+                 # ONE item of Python's tuple, a dict or an object of them, at the first one's place (fmin_l_bfgs_b's d,
+                 # fsolve's infodict, brentq's RootResults); "also" names outputs the item repeats (its root). The call
+                 # answers the item when the first of them is there (full_output=True)
+                 "python_gather",
                  # lane wiring-core (parity-main G01 W4; manifest only): the number param whose value is the answer
                  # when the result is undefined: a value that is no number (a str, None, a bool, any object) is not
                  # sent, and the caller's own object is returned when the core answers the undefined NaN
@@ -1404,6 +1409,18 @@ def check_function(gen, f):
         if (not isinstance(pz, list) or len(pz) < 2 or not all(x in visible for x in pz)
                 or "python_result" in f):
             gen.problem(where, "python_zip lists two or more visible outputs (no python_result with it)")
+    if "python_gather" in f:
+        visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+        pg = f["python_gather"]
+        if (not isinstance(pg, dict) or not {"form", "outputs"} <= set(pg) <= {"form", "outputs", "also"}
+                or pg["form"] not in ("dict", "namespace") or not isinstance(pg["outputs"], list)
+                or not isinstance(pg.get("also", []), list) or len(pg["outputs"]) < 2
+                or not all(x in visible for x in pg["outputs"] + pg.get("also", []))
+                or any(x in pg["outputs"] for x in pg.get("also", [])) or f.get("result_object")
+                or any(k in f for k in ("python_result", "python_bunch", "python_zip", "python_class", "python_kept",
+                                        "result_class"))):
+            gen.problem(where, "python_gather is {\"form\": \"dict\" or \"namespace\", \"outputs\": [two or more visible "
+                               "outputs], \"also\": [other visible outputs]} (no other Python result form with it)")
     if "python_kept" in f:
         # lane owed-py: the kept RESULT's tuple (lu_factor's pair)
         visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
@@ -3077,7 +3094,7 @@ def manifest_function(gen, f):
         out["python_required"] = list(f["python_required"])
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
-    for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
+    for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "python_gather", "undefined_returns",
                 "python_dict_data", "python_bunch", "python_class", "python_record_class",
                 "python_kept", "python_unpack",  # (lane owed-py: these two)
                 "python_in_place", "python_frame",  # (lane w818)

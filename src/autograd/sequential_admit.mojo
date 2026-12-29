@@ -851,6 +851,8 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         var a0 = 1 if form == "tanh" else 0
         return _rec(SEQ_GELU, a0, 0, 0.0, [a0, 0, 0, 0, 0, 0])
     if name == "rms_norm":
+        if o[0].kind == SCHEMA_VALUE_NONE:  # PyTorch's None: float32's machine epsilon, as Session.rms_norm's
+            return _rec(SEQ_RMS_NORM, 0, 0, 1.1920928955078125e-07, List[Int](length=6, fill=0))
         if not _gt(o[0], 0.0):
             raise Error("ValueError: eps must be positive")
         return _rec(SEQ_RMS_NORM, 0, 0, _float(o[0]), List[Int](length=6, fill=0))
@@ -1459,7 +1461,7 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
     if name == "gelu":
         return _row_one(SEQ_GELU, False, "approximate", _v_text("none"))
     if name == "rms_norm":
-        return _row_one(SEQ_RMS_NORM, False, "eps", _v_float(1e-6))
+        return _row_one(SEQ_RMS_NORM, False, "eps", _v_none())
     if name == "rotary":
         var t = SeqKindDefaults(SEQ_ROTARY, False)
         t.req("head_dim")

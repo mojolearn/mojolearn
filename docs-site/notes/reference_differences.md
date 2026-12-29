@@ -91,7 +91,6 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `optimize.basinhopping` | the local search's settings go in `minimizer_kwargs` | they are arguments of the function | plain values |
 | `optimize.direct` | divides a side until float64 is used up | at most 14 times | a finer division has no float32 value |
 | `optimize.newton` with an array of starts | iterates until every start has converged | each start stops when it has converged | no extra steps |
-| `optimize.brentq`, `bisect`, `newton`: `full_output=True` | the root and one object | the root, then the object's values one by one | plain values |
 | `optimize.Bounds`, `optimize.LinearConstraint` | an object | the array of its bounds or rows | plain arrays |
 | `optimize.linprog`: `method='highs'` | HiGHS | Mojolearn's dual simplex method | the same bits on every device |
 

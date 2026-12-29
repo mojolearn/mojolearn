@@ -54,6 +54,12 @@ def test_g18_w3_g19_w2_python_zip():
     assert "fn_forms={'python_zip': ['a', 'b']}" in text
 
 
+def test_python_gather_reaches_the_runtime():
+    text = functions_text(function(outputs=[{"name": n, "kind": "data"} for n in ("x", "grad", "nit")],
+                                   python_gather={"form": "dict", "outputs": ["grad", "nit"]}))
+    assert "fn_forms={'python_gather': {'form': 'dict', 'outputs': ['grad', 'nit']}}" in text
+
+
 def test_g18_w1_none_when_result_and_g18_w5_fields():
     text = functions_text(function(outputs=[
         {"name": "rate", "kind": "scalar", "none_when_result": 0, "result_word": "has"},

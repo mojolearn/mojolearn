@@ -636,6 +636,8 @@ PYTHON_ONLY_KEYS = {
                     "and Julia, whose users hold tables; the others give the names and dtypes",
     "python_result": "Python's dict / SimpleNamespace of the RESULT's fields",
     "python_zip": "Python's list of tuples of the outputs' items",
+    "python_gather": "Python's tuple with several outputs as one dict or object, as SciPy's (fmin_l_bfgs_b's d, brentq's "
+                     "RootResults); every other language reads the outputs by name",
     "undefined_returns": "Python returns the caller's own object when the core answers undefined (NaN); a typed "
                          "language returns the NaN",
     "python_dict_data": "Python's dict of arrays, one call per key",
