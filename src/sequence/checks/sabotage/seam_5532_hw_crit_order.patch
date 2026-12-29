@@ -1,13 +1,18 @@
-diff --git a/holtwinters/impl/internal/hw_utils.mojo b/holtwinters/impl/internal/hw_utils.mojo
-index ef27b542b..d4a9203b8 100644
---- a/holtwinters/impl/internal/hw_utils.mojo
-+++ b/holtwinters/impl/internal/hw_utils.mojo
-@@ -106,7 +106,7 @@ comptime SAB_LS_TIE = is_defined["MOJOLEARN_HW_SABOTAGE_LS_TIE"]()
- #: iteration where BOTH fire, and `hw.opt.criterion` is a recorded stage.
- #: Pure tie-break: no arithmetic changes, only the label -- and, because
- #: the criterion is what the fit returns, the answer a caller reads.
--comptime SAB_CRIT_ORDER = is_defined["MOJOLEARN_HW_SABOTAGE_CRIT_ORDER"]()
-+comptime SAB_CRIT_ORDER = True
- #: DEVIATION 2717 off: when the line search hits `linesearch_iter_limit`,
- #: store the LAST trial point (the reference's behavior) instead of the
- #: trial with the lowest loss. Device only; the host oracle keeps the fix.
+diff --git a/holtwinters/impl/internal/hw_optim.mojo b/holtwinters/impl/internal/hw_optim.mojo
+--- a/holtwinters/impl/internal/hw_optim.mojo
++++ b/holtwinters/impl/internal/hw_optim.mojo
+@@ -562,10 +562,10 @@
+         var crit_error = min_error_diff > abs_device(_f(loss - loss_ref))
+         if crit_param and crit_error:
+             decisions |= HW_DEC_BOTH_CRIT
+-        if crit_param:
+-            return OPTIM_MIN_PARAM_DIFF
+-        if crit_error:
+-            return OPTIM_MIN_ERROR_DIFF
++        if crit_error:  # SABOTAGE seam-5532-hw-crit-order (was MOJOLEARN_HW_SABOTAGE_CRIT_ORDER): the two stop criteria tested in the other order
++            return OPTIM_MIN_ERROR_DIFF  # SABOTAGE seam-5532-hw-crit-order
++        if crit_param:  # SABOTAGE seam-5532-hw-crit-order
++            return OPTIM_MIN_PARAM_DIFF  # SABOTAGE seam-5532-hw-crit-order
+
+         # next gradient
+         var ng1 = Float32(0.0)

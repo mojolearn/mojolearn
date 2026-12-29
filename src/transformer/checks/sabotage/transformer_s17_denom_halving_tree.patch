@@ -1,0 +1,34 @@
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -3233,10 +3233,17 @@
+         return
+     var base = r * s
+
+-    var acc = Float32(0.0)
+-    for j in range(s):
+-        acc = ftz(ftz(acc) + ftz(aexp.unsafe_load(base + j)))
+-    denom.unsafe_store(r, ftz(acc))
++    for j in range(s):  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S17_DENOM_HALVING_TREE: a halving tree, a different sum
++        scratch.unsafe_store(base + j, ftz(aexp.unsafe_load(base + j)))  # SABOTAGE
++    var n = s  # SABOTAGE
++    while n > 1:  # SABOTAGE
++        var halfn = (n + 1) // 2  # SABOTAGE
++        for j in range(n - halfn):  # SABOTAGE
++            var a = ftz(scratch.unsafe_load(base + j))  # SABOTAGE
++            var c = ftz(scratch.unsafe_load(base + halfn + j))  # SABOTAGE
++            scratch.unsafe_store(base + j, ftz(a + c))  # SABOTAGE
++        n = halfn  # SABOTAGE
++    denom.unsafe_store(r, ftz(scratch.unsafe_load(base)))  # SABOTAGE
+
+
+ def attn_weights_kernel(
+@@ -4086,7 +4093,7 @@
+     UNFUSED path and ran slower than the default while promising less. The
+     transformer lane is IDENTICAL-only as of 2026-09-10 and the branch is
+     gone."""
+-    comptime if NEURAL_PROFILE_CHANGED:
++    comptime if True:  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S17_DENOM_HALVING_TREE: the eager kernels, which hold the fault
+         # Incumbent fused QK embeds v1 GEMM; new profiles use shared dispatcher.
+         return ATTN_PATH_EAGER
+     if plant_at != PLANT_AT_NONE:

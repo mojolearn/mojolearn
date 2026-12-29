@@ -33,7 +33,6 @@ from mamba.mamba1_shape import (
     MambaWeights,
 )
 from mamba.impl.modeling.modeling_mamba import (
-    BLOCK_ANY_SABOTAGE,
     MAMBA_GUARD,
     MAMBA_POISON,
     mamba_block_forward,
@@ -69,7 +68,6 @@ from mamba.mamba2_shape import (
     Mamba2Weights,
 )
 from mamba.impl.modules.mamba2 import (
-    BLOCK2_ANY_SABOTAGE,
     Mamba2DeviceStages,
     Mamba2DeviceState,
     Mamba2DeviceWeights,
@@ -83,7 +81,6 @@ from mamba.mamba3_shape import (
     Mamba3Dims,
 )
 from mamba.impl.modules.mamba3 import (
-    BLOCK3_ANY_SABOTAGE,
     Mamba3DeviceStages,
     Mamba3DeviceState,
     Mamba3DeviceWeights,
@@ -91,17 +88,10 @@ from mamba.impl.modules.mamba3 import (
 )
 
 
-from autograd.kernels.mamba2_proj import ANY_BWD2_SABOTAGE
-from autograd.kernels.mamba3_proj import ANY_BWD3_SABOTAGE
 # The Mamba-1/2/3 backward entries run the block step op's recorded run and
 # its rule (lane x56d, mamba/impl/mamba_block_program.mojo); the Mamba-3
 # prefill session keeps its own stages for `mamba3_tape_backward_on`.
 from autograd.rules_mamba3 import mamba3_tape_backward_on
-from autograd.kernels.mamba1_proj import ANY_BWD_SABOTAGE as M1_ANY_BWD_SABOTAGE
-from autograd.kernels.mamba1 import ANY_BWD_BLOCK_SABOTAGE
-from autograd.kernels.mamba1_scan import ANY_BWD_SCAN_SABOTAGE
-from gemm.checks.gemm_backward import ANY_BWD_SABOTAGE as GEMM_ANY_BWD_SABOTAGE
-from gemm.checks.gemm_identical import ANY_SABOTAGE as GEMM_ANY_SABOTAGE
 # `-D MOJOLEARN_MAMBA_TIMING`: the Mamba timing ticks (DIAGNOSTIC). Was an
 # environment read per call of the launch helpers below until 2026-11-15
 # (lane envgate-train-seq-mamba); the default build passes a constant False.

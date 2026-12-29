@@ -1,13 +1,17 @@
 diff --git a/mamba/impl/modeling/modeling_mamba.mojo b/mamba/impl/modeling/modeling_mamba.mojo
-index 596ee7c655..248f4bfba0 100644
 --- a/mamba/impl/modeling/modeling_mamba.mojo
 +++ b/mamba/impl/modeling/modeling_mamba.mojo
-@@ -958,7 +958,7 @@ def mamba_rms_norm_kernel(
-     # +0.0 seed is contract section 6's clause -- an all-zero row sums to
-     # +0.0 on every vendor because IEEE says (+0) + (-0) = +0.
+@@ -807,10 +807,10 @@
+     var t = cell // MAMBA_RMS_LANES
+     var lane = cell - t * MAMBA_RMS_LANES
      var acc = Float32(0.0)
--    comptime if SAB_S1_FOLD_DESCENDING:
-+    comptime if True:  # SABOTAGE (neural seam arm): SAB_S1_FOLD_DESCENDING at its use site
-         for jj in range(dm):
-             var jd = dm - 1 - jj
-             acc = rms_sq_step(ftz(x.unsafe_load(t * dm + jd)), acc)
+-    var j = lane
+-    while j < dm:
++    var j = dm - 1 if lane == 0 else -1  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S1_FOLD_DESCENDING: lane 0 folds the whole row descending
++    while j >= 0:  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S1_FOLD_DESCENDING: the other lanes hold 0
+         acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
+-        j += MAMBA_RMS_LANES
++        j -= 1  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S1_FOLD_DESCENDING
+     part.unsafe_store(cell, acc)
+
+

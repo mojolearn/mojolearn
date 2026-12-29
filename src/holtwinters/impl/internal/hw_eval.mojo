@@ -29,8 +29,7 @@ every column measured). The spelling below is the pin, and the host oracle
 i.e. in every `a * x + b * y` the FIRST product (the parameter times the
 observation term) is the fused one and the second is a stored product.
 `fma` is `identical_mul_add` (a real fma under IDENTICAL, the naive chain
-under FAST); `ftz` compiles away under FAST. `SAB_SWAP_FMA` fuses the other
-product in the level update and must fail device-vs-oracle.
+under FAST); `ftz` compiles away under FAST.
 
 ============ DEVIATION 698 (2026-08-23): THE LANE'S ONE FLUSH-AND-FUSE
 ============ RULE, NAMED, BECAUSE IT IS NOT THEIR SPELLING ================
@@ -68,9 +67,9 @@ is Metal == CUDA == HIP, and three compilers contracting the same
 expression by their own rules is precisely how that fails. The cost is
 that our numbers are not bit-for-bit cuML's on NVIDIA; that was never the
 goal and the README says so.
-MEASURED: `SAB_SWAP_FMA` fuses the OTHER product in the level update and
-`SAB_NO_FTZ` drops the flush; both FAIL device-vs-oracle under IDENTICAL
-(README carries the lines). The oracle in `holtwinters/checks/
+MEASURED: fusing the OTHER product in the level update
+(sequence/checks/sabotage/seam_5527_hw_swap_fma.patch) and dropping the flush
+both FAIL device-vs-oracle under IDENTICAL. The oracle in `holtwinters/checks/
 hw_oracle.mojo` is written to the same rule, term for term.
 ============================================================================
 
@@ -86,8 +85,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from holtwinters.impl.internal.hw_utils import (
-    SAB_NO_FTZ,
-    SAB_SWAP_FMA,
     STMP_EPS,
     abs_device,
     bound_device,
@@ -104,10 +101,7 @@ comptime HW_WRITE_ALL = 15
 
 @always_inline
 def _f(x: Float32) -> Float32:
-    """Row 10's stored-intermediate flush (a no-op under FAST and under the
-    NO_FTZ sabotage)."""
-    comptime if SAB_NO_FTZ:
-        return x
+    """Row 10's stored-intermediate flush (a no-op under FAST)."""
     return ftz(x)
 
 
@@ -115,8 +109,6 @@ def _f(x: Float32) -> Float32:
 def _mix(a: Float32, x: Float32, one_minus_a: Float32, y: Float32) -> Float32:
     """`a * x + (1 - a) * y` in the pinned spelling: the first product fused,
     the second stored. `one_minus_a` is the caller's `_f(1 - a)`."""
-    comptime if SAB_SWAP_FMA:
-        return _f(identical_mul_add(one_minus_a, y, _f(a * x)))
     return _f(identical_mul_add(a, x, _f(one_minus_a * y)))
 
 

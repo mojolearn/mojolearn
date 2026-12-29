@@ -25,12 +25,19 @@ diff --git a/tokenizer/impl/bpe.mojo b/tokenizer/impl/bpe.mojo
 diff --git a/tokenizer/train/bpe_train.mojo b/tokenizer/train/bpe_train.mojo
 --- a/tokenizer/train/bpe_train.mojo
 +++ b/tokenizer/train/bpe_train.mojo
-@@ -1092,7 +1092,7 @@
+@@ -58,6 +58,7 @@
+ from std.builtin.sort import sort
+ from std.collections import Array
+ from std.memory import unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the column test below
+
+ from core.host_parallel import host_parallelize
+ from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+@@ -1088,5 +1089,7 @@
      # 2.  The merge loop. The counts are built ONCE and then maintained: a merge touches only the groups that hold the
      #     merged pair (see `PairTable`, and COST in the module docstring).
      var reverse = break_ties_high
--    comptime if BPE_TRAINER_SABOTAGE:
-+    comptime if BPE_TRAINER_SABOTAGE or is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the host trainer's tie-break reversed (largest pair at the top count), the host bindings only; the door's BPE_TRAINER_SABOTAGE word stays off, so device="gpu" is not refused
-         reverse = True
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the host trainer's tie-break reversed (largest pair at the top count), the host bindings only
++        reverse = True  # SABOTAGE coverage (sab-arms-67)
      var table = PairTable()
      var heap = PairHeap(reverse)

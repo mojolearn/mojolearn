@@ -210,7 +210,7 @@ comptime BITS_UNIFORM_VALUE: UInt32 = 0x3FA00000
 #: **THE POISON.** DEVIATION 1456. `SAB_IGNORED_ROW_SKIPPED` is ALWAYS
 #: INERT if the gate pre-fills the output buffers with zeros -- which is
 #: what a fresh allocation may or may not contain -- and never inert if the
-#: gate poisons. `loss.mojo`'s own switch docstring says exactly that. This
+#: gate poisons. This
 #: is a quiet NaN with a payload nothing computes, so a surviving cell is
 #: unmistakably an UNWRITTEN cell and not a wrong value.
 #:
@@ -1247,8 +1247,7 @@ def ce_poison(n: Int) -> List[Float32]:
     Every device output buffer is filled with this BEFORE the call, so that
     an UNWRITTEN cell is distinguishable from a cell written with a zero.
     `SAB_IGNORED_ROW_SKIPPED` is ALWAYS INERT without it and never inert
-    with it, which `loss.mojo`'s own switch docstring says in as many
-    words."""
+    with it."""
     var out = List[Float32]()
     var p = f32_from_bits(BITS_POISON)
     for _i in range(n):

@@ -13,8 +13,6 @@ Caller supplies actual parameters, moments, flags, completed step and token IDs.
 No generated data, hidden initialization, tokenizer, performance or learning claim.
 """
 from std.memory import bitcast
-from std.os import getenv
-from std.sys.compile import is_defined
 from std.time import perf_counter_ns
 from max.gpu.host import DeviceBuffer, DeviceContext
 # DEVIATION 2630: the step phase timers and counters (core/step_phase.mojo;
@@ -23,7 +21,6 @@ from core.step_phase import (
     StepPhaseClock,
     step_count_device_alloc,
     step_count_h2d,
-    step_count_host_alloc,
     step_count_launch,
     step_count_sync,
 )
@@ -62,17 +59,16 @@ from training.checks.train_loop import (
 )
 from training.byte_lm_block_copy import byte_block_copy
 from gemm.neural_dispatch import (
-    ANY_SABOTAGE as GEMM_SABOTAGE, identical_gemm_into,
+    identical_gemm_into,
     identical_gemm_workspace_max_floats,
 )
 from gemm.experiments.neural_switches import ROLE_HEAD
 from gemm.neural_backward import (
-    ANY_BWD_SABOTAGE as GEMM_BWD_SABOTAGE, identical_gemm_backward_a_into,
+    identical_gemm_backward_a_into,
     identical_gemm_backward_b_into, identical_gemm_backward_workspace_max_floats,
 )
 from gemm.contract import OP_NT, OP_NN
 from embedding.checks.embedding_identical import (
-    ANY_EMB_SABOTAGE,
     EMB_AUTO_SORT_MIN_CELLS,
     identical_embedding_forward_into,
 )
@@ -84,7 +80,6 @@ from autograd.kernels.embedding import emb_run_scratch_ints
 from embedding.checks.embedding_oracle import EmbConfig
 from autograd.kernels.embedding_sort import PLAN_SCAN, PLAN_SORT
 from training.checks.loss import (
-    ANY_LOSS_SABOTAGE,
     identical_ce_forward_into,
     identical_ce_ones_floats,
     identical_ce_workspace_max_floats,
@@ -96,7 +91,7 @@ from training.chunked_lm_head_v2 import (
     chunked_lm_head_v2_gemm_workspace_floats,
 )
 from training.checks.optimizer import (
-    ANY_SABOTAGE as OPT_SABOTAGE, OPT_RECORD_INTERMEDIATES, SAB_CHUNKS, identical_optimizer_step,
+    OPT_RECORD_INTERMEDIATES, identical_optimizer_step,
     identical_optimizer_workspace_floats,
     # DEVIATIONS 2646 and 2647: the pieces the glue update path launches.
     OPT_TPB, _grid_for as _opt_grid_for, adam_update_kernel, adam_update_oop_kernel, adam_update_oop_status_kernel,
@@ -107,10 +102,8 @@ from training.checks.optimizer import (
 from training.checks.optimizer_contract import OPT_ADAMW, OPT_SGD, OptimizerConfig
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, byte_lm_release_eager_for
 from core.device_arena import ArenaPtr, DeviceArena, arena_ptr
-from transformer.impl.llama.fused_attention import ATTN_EXACT_TAIL_GUARD, ATTN_TAIL_GUARD_SABOTAGE, ATTN_REPAIR_MASKED_TAIL, ATTN_REPAIR_SAB_Z, ATTN_REPAIR_SAB_DQ, attention_estash_memory_grant
-from autograd.kernels.transformer import (
-    BWD_ANY_SABOTAGE, LlamaBackwardStages,
-)
+from transformer.impl.llama.fused_attention import ATTN_EXACT_TAIL_GUARD, ATTN_REPAIR_MASKED_TAIL, attention_estash_memory_grant
+from autograd.kernels.transformer import LlamaBackwardStages
 # The hand step's backward (loss, head, every layer, embedding) runs on one
 # autograd tape (autograd/rules_lm.mojo).
 from autograd.rules_lm import byte_backward_autograd, byte_lm_tape_eligible
@@ -123,7 +116,7 @@ from transformer.impl.llama.fused_attention import (
 # TOMBSTONE: training/byte_lm_one_wait.mojo (ByteOneWait, the IDN_TRAIN_ONE_WAIT deferred-check scratch) and the trainer's `one_wait` field deleted 2026-11-09 by lane x7b-step-ops-host-arm (no reader since the one-wait step went with lane x7); code recoverable at the deletion commit's parent.
 # Restore: git apply experiments/removed/BYTE_LM_X7_LEFTOVERS.patch
 from transformer.impl.llama.modeling_llama import (
-    BLOCK_ANY_SABOTAGE, LlamaDims, LlamaDeviceWeights, LlamaDeviceStages,
+    LlamaDims, LlamaDeviceWeights, LlamaDeviceStages,
     LlamaRopeTable, LlamaKVCache, llama_decoder_layer_forward,
     residual_next_norm_fusion_enabled,
     timing_on, timing_tick,
@@ -184,27 +177,6 @@ def timing_bytes(on: Bool, name: String, n_bytes: Int):
     print("timing " + name + " " + String(n_bytes) + " bytes")
 
 
-comptime BYTE_LM_FAULT_INJECT = is_defined["MOJOLEARN_BYTE_LM_FAULT_INJECT"]()
-"""DEVIATION 2514, step 7: the failed-update controls of design gate G4.
-Compiled ONLY when the gate binary is built with
-`-D MOJOLEARN_BYTE_LM_FAULT_INJECT=1`; a production build contains no
-fault code and `byte_lm_fault_inject_available()` reports False. Under the
-flag, `MOJOLEARN_BYTE_LM_FAULT=<name>` in the environment plants one bad
-element at one named point of the step so that each refusal, and the
-rollback behind it, can be exercised by name:
-
-    loss_nonfinite   NaN into `ce_loss[0]` after L13, before the download
-    grad_nonfinite   NaN into `grad[0]` after `pack_grads`
-    opt_refuse       NaN into `m_state[5]` AFTER the shadow copy
-    after_nonfinite  +inf into `v_state[3]` after the update kernel
-    after_negative   -1.0 into `v_state[3]` after the update kernel
-
-This is not a numerical sabotage arm: nothing here changes an arithmetic
-path, it writes a value the profile must refuse. `_require_profile` does
-not refuse the flag for that reason; the gate reads the availability
-witness and skips the controls on a build without it."""
-
-
 # TOMBSTONE: MOJOLEARN_BYTE_LM_STICKY_EAGER, MOJOLEARN_BYTE_LM_RELEASE_EAGER and MOJOLEARN_BYTE_LM_RETAIN_EAGER (opt-in
 # arms: sticky eager attention after a refusal, forced release, forced retain; no A/B recorded) deleted 2026-11-15 by
 # lane/expdel2-31-neural; code recoverable at d879623fb2. The release follows the per-column rule only.
@@ -258,46 +230,6 @@ def byte_lm_attn_bwd_corner_refuses() -> Bool:
     comptime if ATTN_NO_BWD_CORNER:
         return False
     return True
-
-
-def byte_lm_fault_inject_available() -> Bool:
-    """True only in a build compiled with the G4 fault-injection flag."""
-    comptime if BYTE_LM_FAULT_INJECT:
-        return True
-    return False
-
-
-def _fault_plant(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32],
-                 idx: Int, bits: UInt32) raises:
-    """Write ONE element, by bits, into a device buffer (one 4 B H2D copy
-    through a pinned scalar). Reached only through `_maybe_fault`."""
-    step_count_host_alloc()
-    var h = ctx.enqueue_create_host_buffer[DType.float32](1)
-    step_count_sync()
-    ctx.synchronize()
-    h.unsafe_ptr().unsafe_store(0, bitcast[DType.float32](bits))
-    var view = buf.create_sub_buffer[DType.float32](idx, 1)
-    step_count_h2d()
-    ctx.enqueue_copy(dst_buf=view, src_ptr=h.unsafe_ptr())
-    step_count_sync()
-    ctx.synchronize()
-    _ = view^
-    _ = h^
-
-
-def _maybe_fault(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32],
-                 name: StaticString, idx: Int, bits: UInt32) raises:
-    """One injection site. Under the flag: plant `bits` at `buf[idx]` when
-    `MOJOLEARN_BYTE_LM_FAULT` names this site. Without the flag the body is
-    not compiled and the call is empty."""
-    comptime if BYTE_LM_FAULT_INJECT:
-        if String(getenv("MOJOLEARN_BYTE_LM_FAULT")) == name:
-            _fault_plant(ctx, buf, idx, bits)
-
-
-comptime _FAULT_NAN: UInt32 = 0x7FC00000
-comptime _FAULT_INF: UInt32 = 0x7F800000
-comptime _FAULT_MINUS_ONE: UInt32 = 0xBF800000
 
 
 def _require_finite(values: List[Float32], name: String) raises:
@@ -460,17 +392,6 @@ def byte_require_tokens_device(ctx: DeviceContext, mut ids_dev: DeviceBuffer[DTy
         raise Error("byte LM: token ID outside configured vocabulary")
 
 
-def _require_profile() raises:
-    # afn-lm (2026-10-03): a FAST build on Apple is admitted too.
-    # fast-kernels (2026-12-07): every FAST build is: off Apple (BYTE_LM_FAST_APPLE False) a `fast` build runs the
-    # byte LM's own identical-profile kernel set, every one of them mode-generic (the identical kernels without
-    # their pinning: quality equal). Opening a refused option, no define; IDENTICAL never raised here.
-    comptime if (GEMM_SABOTAGE or GEMM_BWD_SABOTAGE or ANY_EMB_SABOTAGE
-                 or ANY_LOSS_SABOTAGE or OPT_SABOTAGE or BWD_ANY_SABOTAGE
-                 or BLOCK_ANY_SABOTAGE or ATTN_TAIL_GUARD_SABOTAGE or ATTN_REPAIR_SAB_Z or ATTN_REPAIR_SAB_DQ):
-        raise Error("byte LM: numerical sabotage build refused")
-
-
 def _byte_check_workspace(n: Int) raises:
     if n < 0 or n > 2147483647:
         raise Error("byte LM: workspace exceeds int32 indexing")
@@ -526,7 +447,6 @@ struct ByteBuffers(Movable):
     var total_cell: DeviceBuffer[DType.float32]
     var out2: DeviceBuffer[DType.float32]
     var opt_ws: DeviceBuffer[DType.float32]
-    var sab_partials: DeviceBuffer[DType.float32]
 
     var emb_w: DeviceBuffer[DType.float32]  # [V, d_model]
     var lm_w: DeviceBuffer[DType.float32]  # [V, d_model]
@@ -628,7 +548,6 @@ struct ByteBuffers(Movable):
         var opt_cells = identical_optimizer_workspace_floats(self.offsets)
         var ce_cells = 1 if config.chunked_lm_head_v2 else identical_ce_workspace_max_floats(M, V, REDUCTION_MEAN)
         self.opt_ws = _zeros(ctx, opt_cells, arena)
-        self.sab_partials = _zeros(ctx, SAB_CHUNKS, arena)
 
         # Views of the flat parameters (`_bind_emb_head`), not copies.
         self.emb_w = self.param.create_sub_buffer[DType.float32](0, V * DM)
@@ -682,10 +601,8 @@ struct ByteBuffers(Movable):
         # statement of the CE forward) and by L2/L3; after L3 the clean
         # path never reads it again -- L6/L7 read `shift[row*V + y]` and
         # `logdenom`, and their `logits`/`expo`/`denom` arguments feed the
-        # SAB_NLL_* arms only. Those arms cannot reach a trainer:
-        # `_require_profile` (:297) refuses a build carrying any of them by
-        # name, so the brief's flagged level-2 risk is closed by a check
-        # and not by a promise. The loss lane's own gate fixtures pass
+        # loss's NLL fault arms only, which run with the loss lane's own
+        # driver and never with a trainer. The loss lane's own gate fixtures pass
         # five distinct buffers and are untouched by this.
         if config.chunked_lm_head_v2:
             self.ce_shift = _zeros(ctx, 1, arena)
@@ -986,7 +903,6 @@ struct ByteTrainer(Movable):
                  config: ByteConfig = ByteConfig(), optimizer_first: Int = 0,
                  optimizer_count: Int = -1) raises:
         # All supplied host state/configuration admitted before first allocation.
-        _require_profile()
         _byte_validate_allocations(config)
         self.config = config.copy()
         # lane box-run-2-fix (2026-10-05): only the scalar checks here (config,
@@ -1199,7 +1115,6 @@ struct ByteStepCapture(Movable):
 def byte_train_step(ctx: DeviceContext, mut trainer: ByteTrainer,
                     token_ids: List[Int32]) raises -> ByteStepCapture:
     """One supplied-batch step; reuses every existing numerical primitive."""
-    _require_profile()
     var config = trainer.config.copy()
     byte_validate_tokens(token_ids, config)
     byte_validate_optimizer(trainer.optimizer)
@@ -1312,7 +1227,6 @@ def byte_train_step_resident(ctx: DeviceContext, mut trainer: ByteTrainer,
     between steps (design 2.3), so `validate_before` is dropped here and
     `validate_after` runs as device scans inside the shared body. A raise
     after the shadow point is rolled back before it propagates."""
-    _require_profile()
     var config = trainer.config.copy()
     byte_validate_tokens(token_ids, config)
     byte_validate_optimizer(trainer.optimizer)
@@ -1348,7 +1262,6 @@ def byte_train_steps_resident(ctx: DeviceContext, mut trainer: ByteTrainer, stac
     the last step's.
 
     k hand steps, step i the bits of the i-th of k single steps."""
-    _require_profile()
     byte_validate_optimizer(trainer.optimizer)
     if not trainer.healthy:
         raise Error("byte LM: session lost; restore a retained export")
@@ -1589,7 +1502,6 @@ def _byte_forward_loss(ctx: DeviceContext, mut tr: ByteTrainer,
     # A host round trip costs about a dozen kernel launches on Metal.
     if ton:
         tk = Int(perf_counter_ns())
-    _maybe_fault(ctx, tr.buffers.ce_loss, "loss_nonfinite", 0, _FAULT_NAN)
     var losses = download_f32(ctx, tr.buffers.ce_loss, 1)
     _require_finite(losses, "loss")
     timing_tick(ctx, ton, tk, "step.loss_download")
@@ -1789,7 +1701,6 @@ def byte_update_device(ctx: DeviceContext, mut tr: ByteTrainer) raises:
     var ton = timing_on()
     var tk = Int(perf_counter_ns())
     var n = config.n_total()
-    _maybe_fault(ctx, tr.buffers.grad, "grad_nonfinite", 0, _FAULT_NAN)
     # The pre-update gradient scan, on the device (was `_require_finite`
     # over a downloaded mirror): same message, same first index.
     _require_device_finite(ctx, tr.scan, tr.buffers.grad, n, "gradients")
@@ -1828,7 +1739,6 @@ def byte_update_device(ctx: DeviceContext, mut tr: ByteTrainer) raises:
         tr.shadow_valid = True
         timing_tick(ctx, ton, tk, "step.shadow_copy")
         timing_bytes(ton, "step.shadow_copy_bytes", 3 * n * 4)
-        _maybe_fault(ctx, tr.buffers.m_state, "opt_refuse", 5, _FAULT_NAN)
         # `identical_optimizer_step` prints `step.opt_refuse_scan` (its first
         # statement: param, grad, m, v scanned on the device) and
         # `step.optimizer` (clip, scalars, update; it waits before it
@@ -1837,12 +1747,10 @@ def byte_update_device(ctx: DeviceContext, mut tr: ByteTrainer) raises:
             tr.buffers.m_state, tr.buffers.v_state, tr.buffers.denom_out,
             tr.buffers.q_out, tr.buffers.sumsq, tr.buffers.norms,
             tr.buffers.total_cell, tr.buffers.out2, tr.buffers.opt_ws,
-            tr.buffers.sab_partials, tr.buffers.buf_initialized, tr.buffers.offsets,
+            tr.buffers.buf_initialized, tr.buffers.offsets,
             tr.optimizer, next_step)
     if ton:
         tk = Int(perf_counter_ns())
-    _maybe_fault(ctx, tr.buffers.v_state, "after_nonfinite", 3, _FAULT_INF)
-    _maybe_fault(ctx, tr.buffers.v_state, "after_negative", 3, _FAULT_MINUS_ONE)
     # validate_after as device scans (design 2.3): finite param, m, v and
     # `v >= 0`, by name, with no download.
     if not live_validated:
@@ -2020,20 +1928,7 @@ def _byte_glue_update(ctx: DeviceContext, mut tr: ByteTrainer, next_step: Int, a
     (unless `optskip`) the entry scans with `shadow_valid` still False, then
     the out-of-place kernel into `shadow_*`, the wait, three handle swaps,
     and only then `shadow_valid = True`, so a raise before the swaps leaves
-    the state untouched and takes `_byte_recover`'s no-shadow branch.
-
-    The fault-injection build is refused at compile time: its `opt_refuse`
-    site writes `m_state` between the shadow copy and the optimizer, which
-    is the one write the `optskip` argument excludes (brief section 5.2)."""
-    comptime if STEP_GLUE_SHIPPED_UPDATE:
-        comptime assert not BYTE_LM_FAULT_INJECT, (
-            "the step glue update path and MOJOLEARN_BYTE_LM_FAULT_INJECT are"
-            " not combined: the G4 fault sites assume the shipped update order"
-            ". Since"
-            " DEVIATION 2649 this refusal also covers a shipped build whose"
-            " column default carries an update bit, which is the build the"
-            " fault-inject harness would otherwise reach unguarded."
-        )
+    the state untouched and takes `_byte_recover`'s no-shadow branch."""
     var n = tr.config.n_total()
     var ton = timing_on()
     var tk = Int(perf_counter_ns())
@@ -2134,7 +2029,6 @@ def byte_eval_loss(ctx: DeviceContext, mut trainer: ByteTrainer,
     Scratch, weight views and the temporary health guard may change. Root must
     retain independent before/after state evidence when qualifying this promise.
     """
-    _require_profile()
     var config = trainer.config.copy()
     byte_validate_tokens(token_ids, config)
     byte_validate_optimizer(trainer.optimizer)
@@ -2165,7 +2059,6 @@ def byte_eval_loss_resident(ctx: DeviceContext, mut trainer: ByteTrainer,
     still scans the logits and the loss is still checked finite. A raise
     here leaves the state untouched; the trainer is re-scanned once to
     prove the context answers before it is marked healthy again."""
-    _require_profile()
     var config = trainer.config.copy()
     byte_validate_tokens(token_ids, config)
     byte_validate_optimizer(trainer.optimizer)

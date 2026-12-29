@@ -1,22 +1,33 @@
 diff --git a/mamba/impl/ops/mamba3_siso.mojo b/mamba/impl/ops/mamba3_siso.mojo
-index 2904a19a0..58e3d3ef8 100644
 --- a/mamba/impl/ops/mamba3_siso.mojo
 +++ b/mamba/impl/ops/mamba3_siso.mojo
-@@ -697,7 +697,7 @@ def m3_dacs_kernel(
+@@ -706,10 +706,9 @@
              var v = ftz(
                  adt_work.unsafe_load((bb * t_work + c0 + i) * nh + hh)
              )
--            comptime if SAB3_SEGSUM_DESCENDING:
-+            comptime if True:  # SABOTAGE (neural seam arm): SAB3_SEGSUM_DESCENDING at its use site
-                 # SABOTAGE: rebuild THIS prefix by a descending fold.
-                 var acc = Float32(0.0)
-                 var k = i
-@@ -763,7 +763,7 @@ def m3_seg_l_kernel(
+-            if i == 0:
+-                run = v
+-            else:
+-                run = ftz(run + v)
++            run = Float32(0.0)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_SEGSUM_DESCENDING: this prefix rebuilt by a descending fold
++            for k in range(i, -1, -1):  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_SEGSUM_DESCENDING
++                run = ftz(run + ftz(adt_work.unsafe_load((bb * t_work + c0 + k) * nh + hh)))  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_SEGSUM_DESCENDING
+         # else: COPY of the last real value, not an add.
+         dacs.unsafe_store(((bb * nh + hh) * nc + c) * qv + i, run)
+
+@@ -769,12 +768,9 @@
      var acc = Float32(0.0)
      for i in range(j + 1, qv):
          if i < real:
--            comptime if SAB3_SEGSUM_DESCENDING:
-+            comptime if True:  # SABOTAGE (neural seam arm): SAB3_SEGSUM_DESCENDING at its use site
-                 var a2 = Float32(0.0)
-                 var k = i
-                 while k > j:
+-            acc = ftz(
+-                acc
+-                + ftz(
+-                    adt_work.unsafe_load((bb * t_work + c0 + i) * nh + hh)
+-                )
+-            )
++            acc = Float32(0.0)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_SEGSUM_DESCENDING
++            for k in range(i, j, -1):  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_SEGSUM_DESCENDING
++                acc = ftz(acc + ftz(adt_work.unsafe_load((bb * t_work + c0 + k) * nh + hh)))  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_SEGSUM_DESCENDING
+         seg_l.unsafe_store(lbase + i * qv + j, ftz(identical_exp(acc)))
+
+

@@ -1,0 +1,36 @@
+diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
+--- a/training/checks/optimizer.mojo
++++ b/training/checks/optimizer.mojo
+@@ -725,6 +725,19 @@
+     grad.unsafe_store(i, ftz(identical_mul(coef, ftz(grad.unsafe_load(i)))))
+
+
++def sab_flat_sum_kernel(  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_FLAT_NORM: the tensors' sums of squares added directly
++    dst: MutPointer[Float32, MutAnyOrigin],
++    sums: MutPointer[Float32, MutAnyOrigin],
++    count_in: Int32,
++):
++    if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
++        return
++    var acc = Float32(0.0)
++    for t in range(Int(count_in)):
++        acc = ftz(ftz(acc) + ftz(sums.unsafe_load(t)))
++    dst.unsafe_store(0, ftz(acc))
++
++
+ def identical_clip_coefficient(
+     ctx: DeviceContext,
+     mut sumsq: DeviceBuffer[DType.float32],
+@@ -762,6 +775,12 @@
+     _ = na
+     _ = nb
+     _ = tv
++    ctx.enqueue_function[sab_flat_sum_kernel](  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_FLAT_NORM: over the two-level form's answer
++        total_cell.unsafe_ptr(), sumsq.unsafe_ptr(), Int32(j_count),
++        grid_dim=(1, 1, 1),
++        block_dim=(1, 1, 1),
++    )
++    ctx.synchronize()  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_FLAT_NORM
+
+     step_count_launch()
+     ctx.enqueue_function[clip_finish_kernel](

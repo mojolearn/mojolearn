@@ -54,18 +54,17 @@ surface's bf16 casts, mamba3_siso_combined.py:390-399, are REFUSED, not
 reproduced). dt_min/dt_max/dt_init_floor are INITIALIZATION facts
 (mamba3.py:111-115) and do not exist here.
 
-THE SABOTAGE ARMS THIS FILE OWNS (contract 8f):
+THE FAULT ARMS OF THIS FILE (contract 8f) are patches, listed with
+mamba/checks/mamba3_check.mojo in tools/identity_lanes/neural.checks:
 
-    MOJOLEARN_MAMBA3_SABOTAGE_A_FLOOR_UNCLAMPED       S5's clamp dropped
-    MOJOLEARN_MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE  step_ref:119-137 in decode
+    mamba/checks/sabotage/mamba3_a_floor_unclamped.patch     S5's clamp dropped
+    mamba/checks/sabotage/mamba3_step_upstream_recurrence.patch  step_ref:119-137 in decode
 
-The step arm ENGAGES ONLY AT l == 1 (the mamba2 lesson, unchanged: an
-armed decode gate legitimately runs a prefill leg through this entry
-point first, and the arm must leave it untouched). While armed and
-engaged it uses the state's `pend_k`/`pend_v` buffers as the step_ref's
+The step arm runs ONLY AT l == 1 (the mamba2 lesson: the decode gate
+runs a prefill leg through this entry point first, and the arm leaves it
+untouched). It uses the state's `pend_k`/`pend_v` buffers as the step_ref's
 K_State/V_State (they are otherwise idle outside an Input_States
-continuation) and runs in three kernels so no thread reads a buffer
-another thread of the same launch writes.
+continuation).
 
 EVERYTHING HERE IS RUN OWED; no kernel has compiled or run. Commands live
 in `mamba/checks/mamba3_check.mojo`.
@@ -129,13 +128,11 @@ from autograd.kernels.mamba3_trapezoid_body import (
 )
 from mamba.impl.ops.mamba3_siso import (
     MAMBA3_TPB,
-    SISO3_ANY_SABOTAGE,
     m3_phase_tick,
     m3_mod_2pi,
     m3_n_chunks,
     m3_q_eff,
     m3_siso_forward,
-    siso3_sabotage_name,
 )
 from mamba.impl.modeling.modeling_mamba import (
     MAMBA_GUARD,
@@ -165,32 +162,6 @@ def _grid(n: Int) -> Int:
 
 def m3_neg_inf() -> Float32:
     return -f32_from_bits(BITS_POS_INF)
-
-
-# ===========================================================================
-# Sabotage arms (see header).
-# ===========================================================================
-
-comptime SAB3_A_FLOOR_UNCLAMPED = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_A_FLOOR_UNCLAMPED"
-]()
-comptime SAB3_STEP_UPSTREAM_RECURRENCE = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE"
-]()
-
-comptime BLOCK3_ANY_SABOTAGE = (
-    SAB3_A_FLOOR_UNCLAMPED
-    or SAB3_STEP_UPSTREAM_RECURRENCE
-    or SISO3_ANY_SABOTAGE
-)
-
-
-def mamba3_sabotage_name() -> String:
-    comptime if SAB3_A_FLOOR_UNCLAMPED:
-        return String("A_FLOOR_UNCLAMPED")
-    comptime if SAB3_STEP_UPSTREAM_RECURRENCE:
-        return String("STEP_UPSTREAM_RECURRENCE")
-    return siso3_sabotage_name()
 
 
 # ===========================================================================
@@ -792,14 +763,9 @@ def m3_a_dt_kernel_cell(gid_: Int,
         ht = ftz(Float32(1.0) + xa)
     else:
         ht = ftz(identical_div(Float32(1.0), ftz(Float32(1.0) - xa)))
-    comptime if SAB3_A_FLOOR_UNCLAMPED:
-        # SABOTAGE: the S5 clamp dropped. Witnessed ONLY by planted
-        # dd_A < -9999 cells (the fixture's m3_adv_a_floor case).
-        a_out.unsafe_store(cell, -ht)
-    else:
-        a_out.unsafe_store(
-            cell, ftz(identical_clamp(-ht, neg_inf, neg_floor))
-        )
+    a_out.unsafe_store(
+        cell, ftz(identical_clamp(-ht, neg_inf, neg_floor))
+    )
     # S6: dt = softplus(dd_dt + dt_bias) -- and NOTHING else.
     var biased = ftz(
         ftz(in_proj.unsafe_load(t * dip + c_dt + hh))
@@ -1110,302 +1076,6 @@ def m3_buffer_update_kernel_cell(gid_: Int,
         buf_sig.unsafe_store(bidx3, sig_work.unsafe_load(widx3))
     else:
         buf_adt.unsafe_store(bidx3, adt_work.unsafe_load(widx3))
-
-
-# ===========================================================================
-# THE REQUIRED-RED ARM: STEP_UPSTREAM_RECURRENCE (mamba3_siso_step_ref
-# :99-146). The reference torch step's own rounding: alpha = exp(ADT),
-# beta = ((1 - sigma) * dt) * alpha, gamma = sigma * dt, the THREE-term
-# in-place state update S = alpha*S + beta*(K_st (x) V_st) +
-# gamma*(k_rot (x) v), readout q_rot . S AFTER the update, D last, and
-# the z-gate spelled `(out * z) * sigmoid(z)` (:136 -- NOT the
-# one-division silu). Exists to be falsified by gate (d); never the
-# profile. Three kernels so no cross-thread read-after-write exists:
-# angle advance (in place, same spelling as the profile's -- the two
-# paths agree at S10), the core update/readout, then the K/V state store.
-# ===========================================================================
-
-
-def m3_step_angle_kernel(
-    theta_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, R] in/out
-    in_proj: MutPointer[Float32, MutAnyOrigin],  # [B, dip] (l = 1)
-    dt_out: MutPointer[Float32, MutAnyOrigin],  # [B, H]
-    b_in: Int32,
-    nh_in: Int32,
-    dip_in: Int32,
-    c_ang_in: Int32,
-):
-    m3_step_angle_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), theta_state, in_proj, dt_out, b_in, nh_in, dip_in, c_ang_in)
-
-
-@always_inline
-def m3_step_angle_kernel_cell(gid_: Int,
-    theta_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, R] in/out
-    in_proj: MutPointer[Float32, MutAnyOrigin],  # [B, dip] (l = 1)
-    dt_out: MutPointer[Float32, MutAnyOrigin],  # [B, H]
-    b_in: Int32,
-    nh_in: Int32,
-    dip_in: Int32,
-    c_ang_in: Int32,
-):
-    comptime r_ang = M3_NUM_ROPE_ANGLES
-    var b = Int(b_in)
-    var nh = Int(nh_in)
-    var dip = Int(dip_in)
-    var c_ang = Int(c_ang_in)
-    var cell = gid_
-    if cell >= b * nh * r_ang:
-        return
-    var bb = cell // (nh * r_ang)
-    var rem = cell - bb * nh * r_ang
-    var hh = rem // r_ang
-    var r = rem - hh * r_ang
-    var a = ftz(
-        identical_mul(
-            identical_tanh(ftz(in_proj.unsafe_load(bb * dip + c_ang + r))),
-            M3_PI,
-        )
-    )
-    var inc = ftz(identical_mul(a, ftz(dt_out.unsafe_load(bb * nh + hh))))
-    theta_state.unsafe_store(
-        cell, m3_mod_2pi(ftz(ftz(theta_state.unsafe_load(cell)) + inc))
-    )
-
-
-def m3_step_core_kernel(
-    skip_out: MutPointer[Float32, MutAnyOrigin],  # [B, H, P]
-    gate_out: MutPointer[Float32, MutAnyOrigin],  # [B, H, P]
-    h_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, P, N] in/out
-    theta_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, R] (advanced)
-    pend_k: MutPointer[Float32, MutAnyOrigin],  # [B, H, N] = K_State (old)
-    pend_v: MutPointer[Float32, MutAnyOrigin],  # [B, H, P] = V_State (old)
-    in_proj: MutPointer[Float32, MutAnyOrigin],  # [B, dip]
-    a_out: MutPointer[Float32, MutAnyOrigin],  # [B, H]
-    dt_out: MutPointer[Float32, MutAnyOrigin],  # [B, H]
-    bcb: MutPointer[Float32, MutAnyOrigin],  # [B, N]
-    bcc: MutPointer[Float32, MutAnyOrigin],  # [B, N]
-    b_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N]
-    c_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N]
-    d_skip: MutPointer[Float32, MutAnyOrigin],  # [H]
-    b_in: Int32,
-    nh_in: Int32,
-    dip_in: Int32,
-    c_z_in: Int32,
-    c_x_in: Int32,
-    c_trap_in: Int32,
-):
-    m3_step_core_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), skip_out, gate_out, h_state, theta_state, pend_k, pend_v, in_proj, a_out, dt_out, bcb, bcc, b_bias, c_bias, d_skip, b_in, nh_in, dip_in, c_z_in, c_x_in, c_trap_in)
-
-
-@always_inline
-def m3_step_core_kernel_cell(gid_: Int,
-    skip_out: MutPointer[Float32, MutAnyOrigin],  # [B, H, P]
-    gate_out: MutPointer[Float32, MutAnyOrigin],  # [B, H, P]
-    h_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, P, N] in/out
-    theta_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, R] (advanced)
-    pend_k: MutPointer[Float32, MutAnyOrigin],  # [B, H, N] = K_State (old)
-    pend_v: MutPointer[Float32, MutAnyOrigin],  # [B, H, P] = V_State (old)
-    in_proj: MutPointer[Float32, MutAnyOrigin],  # [B, dip]
-    a_out: MutPointer[Float32, MutAnyOrigin],  # [B, H]
-    dt_out: MutPointer[Float32, MutAnyOrigin],  # [B, H]
-    bcb: MutPointer[Float32, MutAnyOrigin],  # [B, N]
-    bcc: MutPointer[Float32, MutAnyOrigin],  # [B, N]
-    b_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N]
-    c_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N]
-    d_skip: MutPointer[Float32, MutAnyOrigin],  # [H]
-    b_in: Int32,
-    nh_in: Int32,
-    dip_in: Int32,
-    c_z_in: Int32,
-    c_x_in: Int32,
-    c_trap_in: Int32,
-):
-    comptime n_state = M3_D_STATE
-    comptime p_dim = M3_HEADDIM
-    comptime r_ang = M3_NUM_ROPE_ANGLES
-    var b = Int(b_in)
-    var nh = Int(nh_in)
-    var dip = Int(dip_in)
-    var c_z = Int(c_z_in)
-    var c_x = Int(c_x_in)
-    var c_trap = Int(c_trap_in)
-    var cell = gid_
-    if cell >= b * nh * p_dim:
-        return
-    var bb = cell // (nh * p_dim)
-    var rem = cell - bb * nh * p_dim
-    var hh = rem // p_dim
-    var p = rem - hh * p_dim
-    var dtv = ftz(dt_out.unsafe_load(bb * nh + hh))
-    # the trapezoid's coefficients and state update are the bodies of
-    # autograd/kernels/mamba3_trapezoid_body.mojo (one body per operation)
-    var adt = m3_adt(a_out.unsafe_load(bb * nh + hh), dtv)
-    var sg = m3_trap_sigma(in_proj.unsafe_load(bb * dip + c_trap + hh))
-    var al = m3_trap_alpha(adt)
-    # beta = ((1 - sigma) * dt) * alpha, torch's left association (:121).
-    var be = m3_trap_beta(m3_trap_beta_pre(dtv, sg), al)
-    var ga = m3_trap_gamma(dtv, sg)
-    var vv = ftz(in_proj.unsafe_load(bb * dip + c_x + hh * p_dim + p))
-    var vst = ftz(pend_v.unsafe_load((bb * nh + hh) * p_dim + p))
-    var out = Float32(0.0)
-    for n in range(n_state):
-        # k_rot[n], q_rot[n] recomputed per element from the normed B/C,
-        # the biases and the ADVANCED theta (pair partner recomputed too).
-        var pair = n // 2
-        var kn: Float32
-        var qn: Float32
-        var b0 = ftz(
-            ftz(bcb.unsafe_load(bb * n_state + n))
-            + ftz(b_bias.unsafe_load(hh * n_state + n))
-        )
-        var q0v = ftz(
-            ftz(bcc.unsafe_load(bb * n_state + n))
-            + ftz(c_bias.unsafe_load(hh * n_state + n))
-        )
-        if pair < r_ang:
-            var th = ftz(
-                theta_state.unsafe_load((bb * nh + hh) * r_ang + pair)
-            )
-            var cv = ftz(portable_cosf(th))
-            var sv = ftz(portable_sinf(th))
-            var e0 = 2 * pair
-            var e1 = e0 + 1
-            var bx0 = ftz(
-                ftz(bcb.unsafe_load(bb * n_state + e0))
-                + ftz(b_bias.unsafe_load(hh * n_state + e0))
-            )
-            var bx1 = ftz(
-                ftz(bcb.unsafe_load(bb * n_state + e1))
-                + ftz(b_bias.unsafe_load(hh * n_state + e1))
-            )
-            var qx0 = ftz(
-                ftz(bcc.unsafe_load(bb * n_state + e0))
-                + ftz(c_bias.unsafe_load(hh * n_state + e0))
-            )
-            var qx1 = ftz(
-                ftz(bcc.unsafe_load(bb * n_state + e1))
-                + ftz(c_bias.unsafe_load(hh * n_state + e1))
-            )
-            if n == e0:
-                kn = ftz(
-                    ftz(identical_mul(bx0, cv)) - ftz(identical_mul(bx1, sv))
-                )
-                qn = ftz(
-                    ftz(identical_mul(qx0, cv)) - ftz(identical_mul(qx1, sv))
-                )
-            else:
-                kn = ftz(
-                    ftz(identical_mul(bx0, sv)) + ftz(identical_mul(bx1, cv))
-                )
-                qn = ftz(
-                    ftz(identical_mul(qx0, sv)) + ftz(identical_mul(qx1, cv))
-                )
-        else:
-            kn = b0
-            qn = q0v
-        var hidx = ((bb * nh + hh) * p_dim + p) * n_state + n
-        var kst = ftz(pend_k.unsafe_load((bb * nh + hh) * n_state + n))
-        # S = alpha*S + beta*(K_st*V_st) + gamma*(k*v): torch's three
-        # separate roundings (:125-127), k*v product FIRST inside each.
-        var s3 = m3_trap_state(al, be, ga, h_state.unsafe_load(hidx), kst, vst, kn, vv)
-        h_state.unsafe_store(hidx, s3)
-        # readout AFTER the update (:130).
-        out = m3_trap_readout(s3, qn, out)
-    out = ftz(out)
-    # D last (:133).
-    out = m3_trap_skip(out, d_skip.unsafe_load(hh), vv)
-    skip_out.unsafe_store(cell, out)
-    # the z gate, torch's (out * z) * sigmoid(z) (:136) -- NOT the
-    # one-division silu; part of what makes this arm RED.
-    var zv = ftz(in_proj.unsafe_load(bb * dip + c_z + hh * p_dim + p))
-    gate_out.unsafe_store(
-        cell,
-        ftz(identical_mul(ftz(identical_mul(out, zv)), identical_sigmoid(zv))),
-    )
-
-
-def m3_step_state_kernel(
-    pend_k: MutPointer[Float32, MutAnyOrigin],  # [B, H, N] out
-    pend_v: MutPointer[Float32, MutAnyOrigin],  # [B, H, P] out
-    theta_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, R] (advanced)
-    in_proj: MutPointer[Float32, MutAnyOrigin],  # [B, dip]
-    bcb: MutPointer[Float32, MutAnyOrigin],  # [B, N]
-    b_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N]
-    b_in: Int32,
-    nh_in: Int32,
-    dip_in: Int32,
-    c_x_in: Int32,
-):
-    m3_step_state_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), pend_k, pend_v, theta_state, in_proj, bcb, b_bias, b_in, nh_in, dip_in, c_x_in)
-
-
-@always_inline
-def m3_step_state_kernel_cell(gid_: Int,
-    pend_k: MutPointer[Float32, MutAnyOrigin],  # [B, H, N] out
-    pend_v: MutPointer[Float32, MutAnyOrigin],  # [B, H, P] out
-    theta_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, R] (advanced)
-    in_proj: MutPointer[Float32, MutAnyOrigin],  # [B, dip]
-    bcb: MutPointer[Float32, MutAnyOrigin],  # [B, N]
-    b_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N]
-    b_in: Int32,
-    nh_in: Int32,
-    dip_in: Int32,
-    c_x_in: Int32,
-):
-    comptime n_state = M3_D_STATE
-    comptime p_dim = M3_HEADDIM
-    comptime r_ang = M3_NUM_ROPE_ANGLES
-    var b = Int(b_in)
-    var nh = Int(nh_in)
-    var dip = Int(dip_in)
-    var c_x = Int(c_x_in)
-    var cell = gid_
-    if cell >= b * nh * (n_state + p_dim):
-        return
-    var bb = cell // (nh * (n_state + p_dim))
-    var rem = cell - bb * nh * (n_state + p_dim)
-    var hh = rem // (n_state + p_dim)
-    var d = rem - hh * (n_state + p_dim)
-    if d < n_state:
-        var n = d
-        var pair = n // 2
-        var kn: Float32
-        if pair < r_ang:
-            var th = ftz(
-                theta_state.unsafe_load((bb * nh + hh) * r_ang + pair)
-            )
-            var cv = ftz(portable_cosf(th))
-            var sv = ftz(portable_sinf(th))
-            var e0 = 2 * pair
-            var e1 = e0 + 1
-            var bx0 = ftz(
-                ftz(bcb.unsafe_load(bb * n_state + e0))
-                + ftz(b_bias.unsafe_load(hh * n_state + e0))
-            )
-            var bx1 = ftz(
-                ftz(bcb.unsafe_load(bb * n_state + e1))
-                + ftz(b_bias.unsafe_load(hh * n_state + e1))
-            )
-            if n == e0:
-                kn = ftz(
-                    ftz(identical_mul(bx0, cv)) - ftz(identical_mul(bx1, sv))
-                )
-            else:
-                kn = ftz(
-                    ftz(identical_mul(bx0, sv)) + ftz(identical_mul(bx1, cv))
-                )
-        else:
-            kn = ftz(
-                ftz(bcb.unsafe_load(bb * n_state + n))
-                + ftz(b_bias.unsafe_load(hh * n_state + n))
-            )
-        pend_k.unsafe_store((bb * nh + hh) * n_state + n, kn)
-    else:
-        var p = d - n_state
-        pend_v.unsafe_store(
-            (bb * nh + hh) * p_dim + p,
-            in_proj.unsafe_load(bb * dip + c_x + hh * p_dim + p),
-        )
 
 
 # ===========================================================================
@@ -1745,236 +1415,114 @@ def mamba3_block_forward(
     _m3_stage_sync(ctx, trace)
 
     m3_phase_tick(ctx, phase_tick, String("block.assembly"))
-    # THE REQUIRED-RED ARM (DEVIATION 831): the reference step's own
-    # per-token recurrence replaces the resumption for the new token --
-    # AND IT ENGAGES ONLY AT l == 1 (the mamba2 lesson: an armed decode
-    # gate runs a prefill leg through this entry point first, untouched).
-    # `step_arm_engaged` is constant False in every unarmed build and the
-    # branch compiles away.
-    var step_arm_engaged = False
-    comptime if SAB3_STEP_UPSTREAM_RECURRENCE:
-        if l == 1:
-            step_arm_engaged = True
-            comptime if HOST_COLUMN:
-                ctx.synchronize()
-                var _l5_a0 = state.theta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l5_a1 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l5_a2 = stages.dt_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l5_a3 = Int32(b)
-                var _l5_a4 = Int32(nh)
-                var _l5_a5 = Int32(dip)
-                var _l5_a6 = Int32(dims.col_angle())
-                def _launch_5(gid_: Int) {imm _l5_a0, imm _l5_a1, imm _l5_a2, imm _l5_a3, imm _l5_a4, imm _l5_a5, imm _l5_a6}:
-                    m3_step_angle_kernel_cell(gid_, _l5_a0, _l5_a1, _l5_a2, _l5_a3, _l5_a4, _l5_a5, _l5_a6)
-                host_launch(_launch_5, launch_count((_grid(b * nh * r_ang), 1, 1), (MAMBA3_TPB, 1, 1)), 64)
-            else:
-                ctx.enqueue_function[m3_step_angle_kernel](
-                    state.theta.unsafe_ptr(),
-                    stages.in_proj.unsafe_ptr(),
-                    stages.dt_out.unsafe_ptr(),
-                    Int32(b),
-                    Int32(nh),
-                    Int32(dip),
-                    Int32(dims.col_angle()),
-                    grid_dim=(_grid(b * nh * r_ang), 1, 1),
-                    block_dim=(MAMBA3_TPB, 1, 1),
-                )
-            ctx.synchronize()
-            comptime if HOST_COLUMN:
-                var _l6_a0 = stages.skip_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a1 = stages.gate_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a2 = state.h.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a3 = state.theta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a4 = state.pend_k.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a5 = state.pend_v.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a6 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a7 = stages.a_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a8 = stages.dt_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a9 = stages.bcnorm_b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a10 = stages.bcnorm_c.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a11 = w.b_bias.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a12 = w.c_bias.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a13 = w.d_skip.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l6_a14 = Int32(b)
-                var _l6_a15 = Int32(nh)
-                var _l6_a16 = Int32(dip)
-                var _l6_a17 = Int32(dims.col_z())
-                var _l6_a18 = Int32(dims.col_x())
-                var _l6_a19 = Int32(dims.col_trap())
-                def _launch_6(gid_: Int) {imm _l6_a0, imm _l6_a1, imm _l6_a2, imm _l6_a3, imm _l6_a4, imm _l6_a5, imm _l6_a6, imm _l6_a7, imm _l6_a8, imm _l6_a9, imm _l6_a10, imm _l6_a11, imm _l6_a12, imm _l6_a13, imm _l6_a14, imm _l6_a15, imm _l6_a16, imm _l6_a17, imm _l6_a18, imm _l6_a19}:
-                    m3_step_core_kernel_cell(gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7, _l6_a8, _l6_a9, _l6_a10, _l6_a11, _l6_a12, _l6_a13, _l6_a14, _l6_a15, _l6_a16, _l6_a17, _l6_a18, _l6_a19)
-                host_launch(_launch_6, launch_count((_grid(b * nh * p_dim), 1, 1), (MAMBA3_TPB, 1, 1)), 8 * M3_D_STATE + 64)
-            else:
-                ctx.enqueue_function[m3_step_core_kernel](
-                    stages.skip_out.unsafe_ptr(),
-                    stages.gate_out.unsafe_ptr(),
-                    state.h.unsafe_ptr(),
-                    state.theta.unsafe_ptr(),
-                    state.pend_k.unsafe_ptr(),
-                    state.pend_v.unsafe_ptr(),
-                    stages.in_proj.unsafe_ptr(),
-                    stages.a_out.unsafe_ptr(),
-                    stages.dt_out.unsafe_ptr(),
-                    stages.bcnorm_b.unsafe_ptr(),
-                    stages.bcnorm_c.unsafe_ptr(),
-                    w.b_bias.unsafe_ptr(),
-                    w.c_bias.unsafe_ptr(),
-                    w.d_skip.unsafe_ptr(),
-                    Int32(b),
-                    Int32(nh),
-                    Int32(dip),
-                    Int32(dims.col_z()),
-                    Int32(dims.col_x()),
-                    Int32(dims.col_trap()),
-                    grid_dim=(_grid(b * nh * p_dim), 1, 1),
-                    block_dim=(MAMBA3_TPB, 1, 1),
-                )
-            ctx.synchronize()
-            comptime if HOST_COLUMN:
-                var _l7_a0 = state.pend_k.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l7_a1 = state.pend_v.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l7_a2 = state.theta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l7_a3 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l7_a4 = stages.bcnorm_b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l7_a5 = w.b_bias.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-                var _l7_a6 = Int32(b)
-                var _l7_a7 = Int32(nh)
-                var _l7_a8 = Int32(dip)
-                var _l7_a9 = Int32(dims.col_x())
-                def _launch_7(gid_: Int) {imm _l7_a0, imm _l7_a1, imm _l7_a2, imm _l7_a3, imm _l7_a4, imm _l7_a5, imm _l7_a6, imm _l7_a7, imm _l7_a8, imm _l7_a9}:
-                    m3_step_state_kernel_cell(gid_, _l7_a0, _l7_a1, _l7_a2, _l7_a3, _l7_a4, _l7_a5, _l7_a6, _l7_a7, _l7_a8, _l7_a9)
-                host_launch(_launch_7, launch_count((_grid(b * nh * (n_state + p_dim)), 1, 1), (MAMBA3_TPB, 1, 1)), 162)
-            else:
-                ctx.enqueue_function[m3_step_state_kernel](
-                    state.pend_k.unsafe_ptr(),
-                    state.pend_v.unsafe_ptr(),
-                    state.theta.unsafe_ptr(),
-                    stages.in_proj.unsafe_ptr(),
-                    stages.bcnorm_b.unsafe_ptr(),
-                    w.b_bias.unsafe_ptr(),
-                    Int32(b),
-                    Int32(nh),
-                    Int32(dip),
-                    Int32(dims.col_x()),
-                    grid_dim=(_grid(b * nh * (n_state + p_dim)), 1, 1),
-                    block_dim=(MAMBA3_TPB, 1, 1),
-                )
-            ctx.synchronize()
-            # The card's core stages are not produced by this spelling;
-            # they are recorded as they stand (zeros) so the tag list
-            # stays section 7's -- the gate must FAIL from the moved
-            # stages onward.
+    # ---- S7-S20 + S22 + reports: the SISO core over the working
+    #      sequence.
+    m3_siso_forward(
+        ctx,
+        stages.adt_work,
+        stages.sig_work,
+        stages.dt_work,
+        stages.gamma_work,
+        stages.betap_work,
+        stages.scale_work,
+        stages.theta_out,
+        stages.theta_last,
+        stages.rotq_work,
+        stages.rotk_work,
+        stages.qkdot,
+        stages.kscale_work,
+        stages.v_work,
+        stages.dacs,
+        stages.seg_l,
+        stages.qk_s,
+        stages.pass_states,
+        stages.yintra,
+        stages.ystate,
+        stages.skip_out,
+        stages.gate_out,
+        stages.h_last,
+        stages.k_last,
+        stages.v_last,
+        stages.a_out,
+        stages.dt_out,
+        stages.in_proj,
+        stages.bcnorm_b,
+        stages.bcnorm_c,
+        w.b_bias,
+        w.c_bias,
+        w.d_skip,
+        state.theta,
+        state.h,
+        state.pend_k,
+        state.pend_v,
+        state.pending,
+        b,
+        l,
+        q0,
+        nh,
+        dip,
+        dims.col_z(),
+        dims.col_trap(),
+        dims.col_angle(),
+    )
+    if state.pending:
+        # S22 consumed the continuation (the core applied it before
+        # the state pass); the pending pieces are spent.
+        state.pending = False
 
-    if not step_arm_engaged:
-        # ---- S7-S20 + S22 + reports: the SISO core over the working
-        #      sequence.
-        m3_siso_forward(
-            ctx,
-            stages.adt_work,
-            stages.sig_work,
-            stages.dt_work,
-            stages.gamma_work,
-            stages.betap_work,
-            stages.scale_work,
-            stages.theta_out,
-            stages.theta_last,
-            stages.rotq_work,
-            stages.rotk_work,
-            stages.qkdot,
-            stages.kscale_work,
-            stages.v_work,
-            stages.dacs,
-            stages.seg_l,
-            stages.qk_s,
-            stages.pass_states,
-            stages.yintra,
-            stages.ystate,
-            stages.skip_out,
-            stages.gate_out,
-            stages.h_last,
-            stages.k_last,
-            stages.v_last,
-            stages.a_out,
-            stages.dt_out,
-            stages.in_proj,
-            stages.bcnorm_b,
-            stages.bcnorm_c,
-            w.b_bias,
-            w.c_bias,
-            w.d_skip,
-            state.theta,
-            state.h,
-            state.pend_k,
-            state.pend_v,
-            state.pending,
-            b,
-            l,
-            q0,
-            nh,
-            dip,
-            dims.col_z(),
-            dims.col_trap(),
-            dims.col_angle(),
+    # ---- the buffer update (DEVIATION 832(i)): keep the LAST
+    #      WORKING CHUNK's r rows, r in [1, Q].
+    var r = t_work - (nc - 1) * qv
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l8_a0 = state.buf_qrot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a1 = state.buf_krot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a2 = state.buf_v.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a3 = state.buf_dt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a4 = state.buf_sig.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a5 = state.buf_adt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a6 = stages.rotq_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a7 = stages.rotk_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a8 = stages.v_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a9 = stages.dt_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a10 = stages.sig_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a11 = stages.adt_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a12 = Int32(b)
+        var _l8_a13 = Int32(t_work)
+        var _l8_a14 = Int32(r)
+        var _l8_a15 = Int32(nh)
+        var _l8_a16 = Int32(M3_CHUNK_SIZE)
+        def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4, imm _l8_a5, imm _l8_a6, imm _l8_a7, imm _l8_a8, imm _l8_a9, imm _l8_a10, imm _l8_a11, imm _l8_a12, imm _l8_a13, imm _l8_a14, imm _l8_a15, imm _l8_a16}:
+            m3_buffer_update_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3, _l8_a4, _l8_a5, _l8_a6, _l8_a7, _l8_a8, _l8_a9, _l8_a10, _l8_a11, _l8_a12, _l8_a13, _l8_a14, _l8_a15, _l8_a16)
+        host_launch(_launch_8, launch_count(( _grid(b * r * nh * (2 * n_state + p_dim + 3)), 1, 1, ), (MAMBA3_TPB, 1, 1)), 40)
+    else:
+        ctx.enqueue_function[m3_buffer_update_kernel](
+            state.buf_qrot.unsafe_ptr(),
+            state.buf_krot.unsafe_ptr(),
+            state.buf_v.unsafe_ptr(),
+            state.buf_dt.unsafe_ptr(),
+            state.buf_sig.unsafe_ptr(),
+            state.buf_adt.unsafe_ptr(),
+            stages.rotq_work.unsafe_ptr(),
+            stages.rotk_work.unsafe_ptr(),
+            stages.v_work.unsafe_ptr(),
+            stages.dt_work.unsafe_ptr(),
+            stages.sig_work.unsafe_ptr(),
+            stages.adt_work.unsafe_ptr(),
+            Int32(b),
+            Int32(t_work),
+            Int32(r),
+            Int32(nh),
+            Int32(M3_CHUNK_SIZE),
+            grid_dim=(
+                _grid(b * r * nh * (2 * n_state + p_dim + 3)),
+                1,
+                1,
+            ),
+            block_dim=(MAMBA3_TPB, 1, 1),
         )
-        if state.pending:
-            # S22 consumed the continuation (the core applied it before
-            # the state pass); the pending pieces are spent.
-            state.pending = False
-
-        # ---- the buffer update (DEVIATION 832(i)): keep the LAST
-        #      WORKING CHUNK's r rows, r in [1, Q]. NOT run on an ENGAGED
-        #      step arm, whose spelling carries no buffer.
-        var r = t_work - (nc - 1) * qv
-        comptime if HOST_COLUMN:
-            ctx.synchronize()
-            var _l8_a0 = state.buf_qrot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a1 = state.buf_krot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a2 = state.buf_v.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a3 = state.buf_dt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a4 = state.buf_sig.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a5 = state.buf_adt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a6 = stages.rotq_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a7 = stages.rotk_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a8 = stages.v_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a9 = stages.dt_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a10 = stages.sig_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a11 = stages.adt_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l8_a12 = Int32(b)
-            var _l8_a13 = Int32(t_work)
-            var _l8_a14 = Int32(r)
-            var _l8_a15 = Int32(nh)
-            var _l8_a16 = Int32(M3_CHUNK_SIZE)
-            def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4, imm _l8_a5, imm _l8_a6, imm _l8_a7, imm _l8_a8, imm _l8_a9, imm _l8_a10, imm _l8_a11, imm _l8_a12, imm _l8_a13, imm _l8_a14, imm _l8_a15, imm _l8_a16}:
-                m3_buffer_update_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3, _l8_a4, _l8_a5, _l8_a6, _l8_a7, _l8_a8, _l8_a9, _l8_a10, _l8_a11, _l8_a12, _l8_a13, _l8_a14, _l8_a15, _l8_a16)
-            host_launch(_launch_8, launch_count(( _grid(b * r * nh * (2 * n_state + p_dim + 3)), 1, 1, ), (MAMBA3_TPB, 1, 1)), 40)
-        else:
-            ctx.enqueue_function[m3_buffer_update_kernel](
-                state.buf_qrot.unsafe_ptr(),
-                state.buf_krot.unsafe_ptr(),
-                state.buf_v.unsafe_ptr(),
-                state.buf_dt.unsafe_ptr(),
-                state.buf_sig.unsafe_ptr(),
-                state.buf_adt.unsafe_ptr(),
-                stages.rotq_work.unsafe_ptr(),
-                stages.rotk_work.unsafe_ptr(),
-                stages.v_work.unsafe_ptr(),
-                stages.dt_work.unsafe_ptr(),
-                stages.sig_work.unsafe_ptr(),
-                stages.adt_work.unsafe_ptr(),
-                Int32(b),
-                Int32(t_work),
-                Int32(r),
-                Int32(nh),
-                Int32(M3_CHUNK_SIZE),
-                grid_dim=(
-                    _grid(b * r * nh * (2 * n_state + p_dim + 3)),
-                    1,
-                    1,
-                ),
-                block_dim=(MAMBA3_TPB, 1, 1),
-            )
-        _m3_stage_sync(ctx, trace)
-        state.buf_len = r
+    _m3_stage_sync(ctx, trace)
+    state.buf_len = r
 
     m3_phase_tick(ctx, phase_tick, String("block.core_and_buffer"))
     # ---- S4: out_proj (mamba3.py:277), gemm v1 OP_NT, k = d_inner. The

@@ -16,8 +16,7 @@ the order q, k, v, o, gate, up, down: `hi`, `lo`, `exponents`).
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.hostptr import f32_ptr, i8_ptr, i32_ptr
-from transformer.numeric_profile_parts import np_part_name, np_part_on
-from transformer.numeric_profile_parts_sabotage import np_entry_parts
+from transformer.numeric_profile_parts import np_entry_parts, np_part_name, np_part_on
 from transformer.block_options import BLOCK_OPTION_ADDRS, BlockOptions
 from transformer.lean_stages import _lean_for
 from transformer.impl.llama.modeling_llama import LlamaDims, LlamaDeviceWeights

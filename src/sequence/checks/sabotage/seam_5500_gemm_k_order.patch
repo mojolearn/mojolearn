@@ -28,13 +28,31 @@ diff --git a/sequence/ops.mojo b/sequence/ops.mojo
 index 84588c3107..e1e34be7c1 100644
 --- a/sequence/ops.mojo
 +++ b/sequence/ops.mojo
-@@ -505,7 +505,8 @@ def gemm_dot(
+@@ -541,22 +541,11 @@
          from sequence.ops_fast import gemm_dot_fast
          return gemm_dot_fast(pa, abase, sak, pb, bbase, sbk, K, acc0)
      var acc = acc0
--    comptime if SEQUENCE_HOST_SABOTAGE:
+-    # GEMM_STAGE terms are LOADED before they are folded (a thread keeps
+-    # that many loads in flight instead of waiting out each one); the
+-    # fold is the same chain of fmas in the same order.
+-    var k = 0
+-    while k + GEMM_STAGE <= K:
+-        var va = SIMD[DType.float32, GEMM_STAGE]()
+-        var vb = SIMD[DType.float32, GEMM_STAGE]()
+-        comptime for i in range(GEMM_STAGE):
+-            va[i] = ld(pa, abase + (k + i) * sak)
+-            vb[i] = ld(pb, (k + i) * sbk + bbase)
+-        comptime for i in range(GEMM_STAGE):
+-            acc = fma3(va[i], vb[i], acc)
+-        k += GEMM_STAGE
+-    while k < K:
+-        acc = fma3(ld(pa, abase + k * sak), ld(pb, k * sbk + bbase), acc)
+-        k += 1
 +    # SABOTAGE 5500: the GEMM reduction folds k DESCENDING on every column.
-+    comptime if True:
-         var k = K - 1
-         while k >= 0:
-             acc = fma3(ld(pa, abase + k * sak), ld(pb, k * sbk + bbase), acc)
++    var k = K - 1  # SABOTAGE 5500
++    while k >= 0:  # SABOTAGE 5500
++        acc = fma3(ld(pa, abase + k * sak), ld(pb, k * sbk + bbase), acc)
++        k -= 1  # SABOTAGE 5500
+     return acc
+
+

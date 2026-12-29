@@ -1,0 +1,12 @@
+diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
+--- a/training/checks/optimizer.mojo
++++ b/training/checks/optimizer.mojo
+@@ -371,7 +371,7 @@
+     if i >= n:
+         return
+
+-    var is_adamw = is_adamw_in != Int32(0)
++    var is_adamw = False  # SABOTAGE (neural seam arm) OPT_SABOTAGE_ADAMW_AS_ADAM: the decoupled decay coupled
+     # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_adam_step at one element: seams O1
+     # .. O14, in their order; the compiled fit's
+     # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the

@@ -154,7 +154,7 @@ section 3's shape sweep (B in {1,2,3}, L in {1,4,16,64,257}, d_model 16),
 FAST mode, the eight-launch repeat of clause (b), the batch-composition
 clause (c), the decode-equals-prefill clause (d) at this composition point,
 the row-39 planted-value audit of clause (e), and every one of the six
-sabotage arms below -- ALL SIX ARE UNRUN. A sabotage nobody has fired is not
+fault patches -- ALL SIX ARE UNRUN. A sabotage nobody has fired is not
 a gate, so no clause in section 4 is falsified by anything in this file yet.
 The machine was crashed by parallel builds on 2026-08-23 and the lane was
 cut to one tiny run; that is why, and the list above is the debt.
@@ -240,160 +240,15 @@ from checks.numerics import (
 
 
 # ===========================================================================
-# THE SABOTAGE ARMS (rung 4: a clause nobody can falsify is not a clause)
-#
-# Each one is a named, compile-time alternative spelling of ONE seam decision
-# in contract section 4, reachable by a plausible implementer. OFF in every
-# build that does not name them:
-#
-#     tools/with_identical_mode.sh pixi run mojo run \
-#         -D MOJOLEARN_MAMBA_SABOTAGE_S14_THRESHOLD_10=1 \
-#         -I . mamba/checks/mamba_check.mojo
-#
-# The names are disjoint from `selective_scan_interface.mojo`'s five
-# (S5, S8, S9, S10, S11), so one driver can arm any of the twelve.
-#
-# THE TWELFTH IS NOT THIS LANE'S. `SAB_BATCHINV_NORM_CHUNK_FROM_M`
-# below belongs to `checks/batch_invariance_check.mojo` and is not in
-# contract section 8's clause (f) list; it lives here because it has to
-# be inside the RMSNorm kernel, and it carries the `BATCHINV` prefix
-# rather than an `S` number so that a reader can tell at a glance which
-# gate owns it. This comment said ELEVEN until it was added.
+# THE FAULT ARMS (rung 4: a clause nobody can falsify is not a clause) are
+# patches of the kernels below, one alternative spelling of ONE seam decision
+# in contract section 4 each (mamba/checks/sabotage/mamba1_s*.patch), listed
+# with mamba_check.mojo in tools/identity_lanes/neural.checks. The batch arm
+# (the norm's fold split by the batch size,
+# checks/sabotage/batchinv_norm_chunk_from_m.patch) belongs to
+# checks/batch_invariance_main.mojo: this lane's clause (c) stays below 64
+# tokens a launch and cannot see it.
 # ===========================================================================
-
-comptime SAB_S14_THRESHOLD_10 = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_S14_THRESHOLD_10"
-]()
-"""S14: move the softplus guard from `x <= 20` to `x <= 10`. Contract
-section 4's softplus note is the thing to read before believing a gate that
-passes this: in FP32 the boundary at 20 cannot itself move a bit, so a
-fixture that only straddles 20 passes this arm VACUOUSLY. The distinguishing
-range is delta in about [8, 14]."""
-
-comptime SAB_S13_BIAS_LAST = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_S13_BIAS_LAST"
-]()
-"""S13: sum the four taps from `+0.0` and add the bias AFTER, which is
-`Mamba.step`'s spelling (mamba_simple.py:218-220) and NOT the profile's.
-DEVIATION 721 is the clause this falsifies, and contract section 5's gate D
-(decode == prefill) is what it would break."""
-
-comptime SAB_S13_TAPS_REVERSED = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_S13_TAPS_REVERSED"
-]()
-"""S13: walk the taps k = 3..0 (newest first) instead of ascending oldest
-first. The window and the weight index move together, so the answer stays a
-convolution of the same four numbers -- only the fold order changes."""
-
-comptime SAB_S1_FOLD_DESCENDING = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_S1_FOLD_DESCENDING"
-]()
-"""S1: fold the sum of squares descending instead of ascending. `mean(-1)`
-has no documented fold order, so the order is a PROFILE decision and this is
-the arm that falsifies it."""
-
-comptime SAB_S12_MUL_SIGMOID = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_S12_MUL_SIGMOID"
-]()
-"""S12: spell silu as `z * sigmoid(z)` (two roundings) instead of the
-reference's single quotient `z / (1 + exp(-z))` -- ATen's spelling, also
-`selective_scan_fwd_kernel.cuh:298`, DEVIATION 744."""
-
-comptime SAB_S17_OP_NUMBERING = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_S17_OP_NUMBERING"
-]()
-"""S17: pass `bench/gemm_shapes.mojo`'s `OP_NT = 0` to `identical_gemm`,
-which reads `gemm_oracle`'s numbering and sees `OP_NN`. Every buffer is still
-exactly the right size, so nothing raises and every product is wrong. THE
-TRAP, PLANTED."""
-
-comptime SAB_BATCHINV_NORM_CHUNK_FROM_M = is_defined[
-    "MOJOLEARN_BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M"
-]()
-"""S1, BUT AIMED AT THE BATCH AXIS: split the sum of squares into chunks
-whose SIZE IS DERIVED FROM `m = B * L` and fold the chunk partials.
-
-**THIS IS THE ONE SABOTAGE THE LANE'S OWN CLAUSE (c) CANNOT SEE**, and that
-is why it exists. It belongs to `checks/batch_invariance_check.mojo`, not to
-this lane's contract section 8, and it is deliberately NOT one of the eleven
-names that file's clause (f) knows.
-
-WHAT IT DOES. The clean S1 is one serial ascending chain per row, so the
-row's fold never leaves a thread's registers and no launch geometry can
-reorder it. Under this arm the chain becomes `ceil(dm / chunk)` sub-chains
-summed left to right, with
-
-    chunk = batchinv_norm_chunk(dm, m) = max(1, dm // (1 + m // 64))
-
-which is the exact defect `gemm/IDENTICAL_FP32_CONTRACT.md` section 6.1
-forbids one layer down (`L = f(k, m)`), moved one layer up: a reduction
-whose SPLIT is a function of the batch dimension. The row's arithmetic is
-then a function of how many other tokens shared the launch.
-
-WHY THE THRESHOLD IS 64 AND WHY THAT IS THE POINT. At `m < 64` the divisor
-is 1, `chunk == dm`, there is ONE chunk, and the fold is the clean ascending
-chain -- so this arm is BITWISE INERT at every shape this lane's gates run
-by default (`mamba_check` at B=1, L=4 is m=4; its clause (c) tops out at
-B=3, L=16, m=48). **A gate that only ever composes three sequences is blind
-to it.** It bites at `m >= 64`, which is B=17 at L=4 and B=64 at L=8, and
-those are the compositions `checks/batch_invariance_check.mojo` runs.
-
-CONSEQUENCE FOR THE OTHER GATES, stated so nobody debugs it twice: this arm
-IS in `BLOCK_ANY_SABOTAGE`, so `mamba/checks/mamba_check.mojo` armed with it
-at its default shape will raise "IS ARMED AND MOVED NO BIT". That message is
-correct -- the arm is inert at m=4 by construction -- and the answer is to
-run the batch-invariance driver, or that gate at MOJOLEARN_MAMBA_CHECK_B=64.
-`transformer/checks/transformer_check.mojo` will raise from
-`arm_expectation` by name, because this arm is not one of that contract's
-thirteen. Both refusals are correct: a gate that does not own an arm should
-refuse rather than score it.
-
-THE ONE PLACE IT IS NOT INERT AT m < 64: an all-zero row, where the clean
-chain gives `+0.0` and the chunked one gives `ftz(+0.0 + (-0.0))` if a
-partial reached `-0.0`. No hashed fixture has an all-zero row, and the
-signed-zero corpus cases do (case 11), which is a reason not to arm this on
-them rather than a second effect to rely on."""
-
-
-def batchinv_norm_chunk(dm: Int, m: Int) -> Int:
-    """The batch-derived chunk width of `SAB_BATCHINV_NORM_CHUNK_FROM_M`.
-
-    A HOST-SIDE `def` so that both this file's RMSNorm kernel and
-    `modeling_llama.mojo`'s read ONE spelling of the sabotage rather than two
-    that can drift, and so a reader can compute the predicted chunk for a
-    shape without reading a kernel. Pure integer arithmetic, no seam.
-    """
-    var divisor = 1 + m // 64
-    var chunk = dm // divisor
-    if chunk < 1:
-        chunk = 1
-    return chunk
-
-
-def mamba_batchinv_sabotage_armed() -> Bool:
-    """Whether THIS FILE compiled with the batch-invariance sabotage.
-
-    `modeling_llama.mojo` declares its own `is_defined` for the same `-D`
-    name, so there are two spellings of one string literal and a typo in
-    either would silently arm only half the run.
-    `checks/batch_invariance_check.mojo` compares this against the llama
-    accessor and REFUSES a disagreement -- `[[verify-reach-not-output]]`
-    applied to the sabotage's own wiring."""
-    comptime if SAB_BATCHINV_NORM_CHUNK_FROM_M:
-        return True
-    return False
-
-
-comptime BLOCK_ANY_SABOTAGE = (
-    SAB_S14_THRESHOLD_10
-    or SAB_S13_BIAS_LAST
-    or SAB_S13_TAPS_REVERSED
-    or SAB_S1_FOLD_DESCENDING
-    or SAB_S12_MUL_SIGMOID
-    or SAB_S17_OP_NUMBERING
-    or SAB_BATCHINV_NORM_CHUNK_FROM_M
-)
-
 
 # TOMBSTONE: MOJOLEARN_IDN_MAMBA1_ELEMENTWISE_FUSED (DELETE-slower: grid g50ebe26a5 mamba1-forward gaussian NV L40S 5.563 ->
 # 12.860 ms, AMD MI325X 9.934 -> 9.922 ms, avg 1.52x) deleted 2026-10-11 by lane/grid-act-16; code recoverable at b056f35e0.
@@ -403,28 +258,6 @@ comptime BLOCK_ANY_SABOTAGE = (
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA1_FUSE_IN.patch
 # TOMBSTONE: MOJOLEARN_AFN_MAMBA1_FUSE_IN (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with mamba/impl/modeling/afn_mamba1_fused.mojo and MAMBA1_ELEMENTWISE_FUSED; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
-
-
-def mamba_block_sabotage_name() -> String:
-    """The armed sabotage, for a driver that must refuse to certify a
-    sabotaged build -- and, more importantly, must refuse to report a
-    sabotaged build as CLEAN when the `-D` was misspelled and silently
-    ignored (`tools/gemm_ladder.sh:71`'s scar)."""
-    comptime if SAB_S14_THRESHOLD_10:
-        return String("S14_THRESHOLD_10")
-    comptime if SAB_S13_BIAS_LAST:
-        return String("S13_BIAS_LAST")
-    comptime if SAB_S13_TAPS_REVERSED:
-        return String("S13_TAPS_REVERSED")
-    comptime if SAB_S1_FOLD_DESCENDING:
-        return String("S1_FOLD_DESCENDING")
-    comptime if SAB_S12_MUL_SIGMOID:
-        return String("S12_MUL_SIGMOID")
-    comptime if SAB_S17_OP_NUMBERING:
-        return String("S17_OP_NUMBERING")
-    comptime if SAB_BATCHINV_NORM_CHUNK_FROM_M:
-        return String("BATCHINV_NORM_CHUNK_FROM_M")
-    return String("none")
 
 
 # ===========================================================================
@@ -929,40 +762,8 @@ def mamba_rms_norm_kernel_cell(gid_: Int,
     # +0.0 seed is contract section 6's clause -- an all-zero row sums to
     # +0.0 on every vendor because IEEE says (+0) + (-0) = +0.
     var acc = Float32(0.0)
-    comptime if SAB_S1_FOLD_DESCENDING:
-        for jj in range(dm):
-            var jd = dm - 1 - jj
-            acc = rms_sq_step(ftz(x.unsafe_load(t * dm + jd)), acc)
-    else:
-        for j in range(dm):
-            acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
-
-    comptime if SAB_BATCHINV_NORM_CHUNK_FROM_M:
-        # SABOTAGE, and it is ADDITIVE rather than a third branch of the
-        # `if` above on purpose: it overwrites `acc` and leaves the two
-        # profile spellings above untouched, so reading this file for what
-        # S1 IS still means reading one if/else.
-        #
-        # `m` is `B * L`. A chunk width derived from it makes the row's
-        # summation order a function of how many other tokens were in the
-        # launch, which is gemm contract 6.1's forbidden `L = f(k, m)` one
-        # layer up. Inert at m < 64 (chunk == dm, one chunk, the clean
-        # ascending chain) -- see the arm's docstring for why that is the
-        # point and not a weakness.
-        var chunk = batchinv_norm_chunk(dm, m)
-        var acc_b = Float32(0.0)
-        var j0 = 0
-        while j0 < dm:
-            var j1 = j0 + chunk
-            if j1 > dm:
-                j1 = dm
-            var part = Float32(0.0)
-            for j in range(j0, j1):
-                var xb = ftz(x.unsafe_load(t * dm + j))
-                part = ftz(identical_mul_add(xb, xb, part))
-            acc_b = ftz(acc_b + part)
-            j0 = j1
-        acc = acc_b
+    for j in range(dm):
+        acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
 
     sumsq.unsafe_store(t, acc)
 
@@ -1284,12 +1085,8 @@ def causal_conv1d_fn_kernel_cell(gid_: Int,
     for li in range(l):
         # S13, FUSED, BIAS-SEEDED.
         var acc = ftz(conv_b.unsafe_load(d))
-        comptime if SAB_S13_BIAS_LAST:
-            acc = Float32(0.0)
         for kk in range(D_CONV):
             var k = kk
-            comptime if SAB_S13_TAPS_REVERSED:
-                k = D_CONV - 1 - kk
             var p = li - (D_CONV - 1) + k
             var xv: Float32
             if p >= 0:
@@ -1301,8 +1098,6 @@ def causal_conv1d_fn_kernel_cell(gid_: Int,
                     ftz(conv_w.unsafe_load(d * D_CONV + k)), ftz(xv), acc
                 )
             )
-        comptime if SAB_S13_BIAS_LAST:
-            acc = ftz(acc + ftz(conv_b.unsafe_load(d)))
         # `conv.out` and `silu.out` are token-major `[M, d_inner]`; this loop
         # runs (bb, d, li), so both stores are by index.
         conv_out.unsafe_store((bb * l + li) * di + d, acc)
@@ -1354,12 +1149,8 @@ def causal_conv1d_cell_kernel_cell(gid_: Int,
     var bb = row // l
     var li = row - bb * l
     var acc = ftz(conv_b.unsafe_load(d))
-    comptime if SAB_S13_BIAS_LAST:
-        acc = Float32(0.0)
     for kk in range(D_CONV):
         var k = kk
-        comptime if SAB_S13_TAPS_REVERSED:
-            k = D_CONV - 1 - kk
         var p = li - (D_CONV - 1) + k
         var xv: Float32
         if p >= 0:
@@ -1371,8 +1162,6 @@ def causal_conv1d_cell_kernel_cell(gid_: Int,
                 ftz(conv_w.unsafe_load(d * D_CONV + k)), ftz(xv), acc
             )
         )
-    comptime if SAB_S13_BIAS_LAST:
-        acc = ftz(acc + ftz(conv_b.unsafe_load(d)))
     conv_out.unsafe_store(cell, acc)
     silu_out.unsafe_store(cell, ftz(identical_silu(acc)))
 
@@ -1605,17 +1394,7 @@ def softplus_delta_kernel_cell(gid_: Int,
         return
     var d = i % di
     var biased = ftz(ftz(dt_proj.unsafe_load(i)) + ftz(b_dt.unsafe_load(d)))
-    comptime if SAB_S14_THRESHOLD_10:
-        # SABOTAGE: the guard at 10 instead of 20, otherwise the same two
-        # portable transcendentals `identical_softplus` calls.
-        if biased <= Float32(10.0):
-            softplus_out.unsafe_store(
-                i, ftz(identical_log1p(identical_exp(biased)))
-            )
-        else:
-            softplus_out.unsafe_store(i, biased)
-    else:
-        softplus_out.unsafe_store(i, ftz(identical_softplus(biased)))
+    softplus_out.unsafe_store(i, ftz(identical_softplus(biased)))
 
 
 def z_gate_kernel(
@@ -1655,15 +1434,7 @@ def z_gate_kernel_cell(gid_: Int,
     var d = i - t * di
     var z = ftz(in_proj.unsafe_load(t * 2 * di + di + d))
     var g: Float32
-    comptime if SAB_S12_MUL_SIGMOID:
-        var s = ftz(
-            identical_div(
-                Float32(1.0), ftz(Float32(1.0) + ftz(identical_exp(-z)))
-            )
-        )
-        g = ftz(identical_mul(z, s))
-    else:
-        g = ftz(identical_silu(z))
+    g = ftz(identical_silu(z))
     gate_out.unsafe_store(i, ftz(identical_mul(ftz(skip_out.unsafe_load(i)), g)))
 
 
@@ -1835,13 +1606,6 @@ def _gemm_op_nt() -> Int:
     """`OP_NT` in `gemm_oracle`'s numbering (`OP_NN = 0, OP_NT = 1,
     OP_TN = 2`), which is the numbering `identical_gemm` reads. NOT
     `bench/gemm_shapes.mojo`'s `OP_NT = 0`. See the header's trap note."""
-    comptime if SAB_S17_OP_NUMBERING:
-        # SABOTAGE: the bench table's `OP_NT = 0`, which `identical_gemm`
-        # reads as `OP_NN`. Every operand is still exactly the right SIZE --
-        # `[2*d_inner, d_model]` read as `[d_model, 2*d_inner]` has the same
-        # element count -- so nothing raises, no bound is exceeded, and every
-        # product is wrong.
-        return OP_NN
     return OP_NT
 
 

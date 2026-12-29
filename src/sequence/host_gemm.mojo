@@ -21,8 +21,7 @@ cell, so which lane, which row block and which thread computes a cell moves
 no bit: the cells equal `op_gemm`'s, and so the device's, at every width and
 every thread count. The seam is IDENTITY_PATHS row 9 (the contraction pin)
 and row 10 (the denormal pin), restated; the lane check's CPU == GPU diff
-and the host sabotage (k descending, `SEQUENCE_HOST_SABOTAGE`, honored here
-too) cover it.
+and the fault arm sequence/checks/sabotage/seam_5544_host_gemm_unfused.patch cover it.
 
 B is read along n. When its n stride is not 1 (a weight stored [N, K], the
 recurrent `x W^T` products) the launch first copies B into a contiguous
@@ -39,7 +38,7 @@ from checks.numerics import (
     ftz,
     identical_mul_add_simd,
 )
-from sequence.ops import FP, Args, SEQUENCE_HOST_SABOTAGE, op_gemm
+from sequence.ops import FP, Args, op_gemm
 
 #: Columns per vector: the host's native float32 width (16 on AVX-512, 8 on
 #: AVX2, 4 on NEON). A width moves no bit (one cell per lane).
@@ -97,9 +96,6 @@ def _block[R: Int](a: Args, bp: FP, ldb: Int, m0: Int, n0: Int):
 
     for q in range(K):
         var k = q
-        comptime if SEQUENCE_HOST_SABOTAGE:
-            # THE SABOTAGE ARM, as op_gemm's: k DESCENDING.
-            k = K - 1 - q
         var bv = _ftz_v[W](bp.unsafe_load[width=W](k * ldb + n0))
         comptime for r in range(R):
             var av = SIMD[DType.float32, W](ftz(a.p0.unsafe_load(abase[r] + k * a.i4)))

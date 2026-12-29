@@ -1,0 +1,13 @@
+diff --git a/mamba/impl/ops/mamba3_siso.mojo b/mamba/impl/ops/mamba3_siso.mojo
+--- a/mamba/impl/ops/mamba3_siso.mojo
++++ b/mamba/impl/ops/mamba3_siso.mojo
+@@ -839,8 +839,7 @@
+         )
+     )
+     var tv: Float32
+-    var csc = ftz(identical_mul(dt1, om))
+-    tv = ftz(identical_mul(vk, csc))
++    tv = ftz(identical_mul(ftz(identical_mul(vk, dt1)), om))  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_RESUME_KERNEL_ASSOC: ((v*k)*dt)*(1-sigma)
+     h_state.unsafe_store(cell, ftz(ftz(h_state.unsafe_load(cell)) + tv))
+
+

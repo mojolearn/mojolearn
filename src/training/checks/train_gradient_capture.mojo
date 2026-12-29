@@ -21,13 +21,6 @@ from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
 from core.identity_trace import IdentityTrace
-from embedding.checks.embedding_identical import ANY_EMB_SABOTAGE
-from gemm.neural_dispatch import ANY_SABOTAGE as GEMM_SABOTAGE
-from gemm.neural_backward import ANY_BWD_SABOTAGE as GEMM_BWD_SABOTAGE
-from training.checks.loss import ANY_LOSS_SABOTAGE
-from training.checks.optimizer import ANY_SABOTAGE as OPT_SABOTAGE
-from autograd.kernels.transformer import BWD_ANY_SABOTAGE
-from transformer.impl.llama.modeling_llama import BLOCK_ANY_SABOTAGE
 from training.checks.checkpoint_check import device_weights
 from training.checks.train_loop import (
     ARM_NONE, SEED_BASE, TRAIN_B, TRAIN_L, TRAIN_ROPE_POSITIONS,
@@ -125,10 +118,6 @@ def main() raises:
         raise Error("training capture RMS/RoPE profile changed")
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         raise Error("training capture requires IDENTICAL")
-    comptime if (ANY_EMB_SABOTAGE or GEMM_SABOTAGE or GEMM_BWD_SABOTAGE
-                 or ANY_LOSS_SABOTAGE or OPT_SABOTAGE
-                 or BWD_ANY_SABOTAGE or BLOCK_ANY_SABOTAGE):
-        raise Error("training capture refuses numerical sabotage builds")
     var vendor = String(COMPILED_VENDOR)
     if (vendor != "cuda" and vendor != "hip") or vendor != env_str("MOJOLEARN_TRAIN_EXPECT_VENDOR"):
         raise Error("training capture requires expected remote cuda/hip; no Apple execution")

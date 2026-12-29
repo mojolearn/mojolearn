@@ -64,24 +64,24 @@ witnessed may not be credited (the contract's own 8f rule, which
 outranks the survivor list). The flag is still DEFINED here so the armed
 build exists and REFUSES BY NAME in the check (never passes, never
 silently skips); the fold arm's real site stays the gemm lane's own
-certified arms at k > 128.
+certified arms at k > 128. (2026-12-28: the define, which changed no
+statement, is deleted; there is nothing of it to patch.)
 
-THE SABOTAGE ARMS THIS FILE OWNS (contract 8f; each a compile-time
-alternative spelling of ONE clause, OFF unless -D-named; the check
-INVERTS its verdict when one is armed):
+THE FAULT ARMS OF THIS FILE (contract 8f) are patches, one alternative
+spelling of ONE clause each, listed with mamba/checks/mamba3_check.mojo in
+tools/identity_lanes/neural.checks (mamba/checks/sabotage/mamba3_*.patch):
 
-    MOJOLEARN_MAMBA3_SABOTAGE_SEGSUM_DESCENDING    dacs/seg folds reversed
-    MOJOLEARN_MAMBA3_SABOTAGE_CHUNK_SIZE_32        Q rebuilt at 32 (827's falsifier)
-    MOJOLEARN_MAMBA3_SABOTAGE_TRAP_LEFT_ONLY       S15 consumes gamma, not scale (Euler)
-    MOJOLEARN_MAMBA3_SABOTAGE_ANGLE_MOD_PER_CHUNK  angle_dt.py's mod placement
-    MOJOLEARN_MAMBA3_SABOTAGE_ANGLE_MOD_AT_END     fwd_ref's mod placement
-    MOJOLEARN_MAMBA3_SABOTAGE_ROTATE_HALF_SPLIT    the MIMO (i, i+N/2) pairing (828's falsifier)
-    MOJOLEARN_MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT  fwd_ref's diagonal at S18 (830's falsifier)
-    MOJOLEARN_MAMBA3_SABOTAGE_STATE_TERM_SCALE_FIRST  S17 decay-into-q before the contraction
-    MOJOLEARN_MAMBA3_SABOTAGE_RESUME_KERNEL_ASSOC  S22 spelled with fwd:371's association
-    MOJOLEARN_MAMBA3_SABOTAGE_FOLD_SERIAL_ZERO_SEED  DEFINED, refused VACUOUS (DEVIATION 834)
+    segsum_descending       dacs/seg folds reversed
+    chunk_size_32           Q rebuilt at 32 (827's falsifier)
+    trap_left_only          S15 consumes gamma, not scale (Euler)
+    angle_mod_per_chunk     angle_dt.py's mod placement
+    angle_mod_at_end        fwd_ref's mod placement
+    rotate_half_split       the MIMO (i, i+N/2) pairing (828's falsifier)
+    diag_include_subtract   fwd_ref's diagonal at S18 (830's falsifier)
+    state_term_scale_first  S17 decay-into-q before the contraction
+    resume_kernel_assoc     S22 spelled with fwd:371's association
 
-The block file owns A_FLOOR_UNCLAMPED and STEP_UPSTREAM_RECURRENCE.
+The block file's are a_floor_unclamped and step_upstream_recurrence.
 
 TRAP_LEFT_ONLY is spelled at S15 (the CONSUMPTION site: k_scaled uses
 gamma instead of scale) rather than inside S9, ON PURPOSE: the contract's
@@ -115,7 +115,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 # Mamba-3 (lane neural-blocks-3-m3): the trapezoid's math, written once (S8's ADT and sigma, S9's gamma
 # and beta'); the generic op and the decode step call the same bodies
 from autograd.kernels.mamba3_trapezoid_body import (
-    SAB3_TRAP_LEFT_ONLY,
     m3_adt,
     m3_trap_sigma,
     m3_trap_gamma,
@@ -168,85 +167,11 @@ def m3_mod_2pi(x: Float32) -> Float32:
     )
 
 
-# ===========================================================================
-# Sabotage arms (see header).
-# ===========================================================================
-
-comptime SAB3_SEGSUM_DESCENDING = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_SEGSUM_DESCENDING"
-]()
-comptime SAB3_CHUNK_SIZE_32 = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_CHUNK_SIZE_32"
-]()
-# SAB3_TRAP_LEFT_ONLY is defined in autograd/kernels/mamba3_trapezoid_body.mojo (the trapezoid's state
-# body reads it too) and imported above (lane neural-blocks-3-m3, 2026-11-22).
-comptime SAB3_ANGLE_MOD_PER_CHUNK = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_ANGLE_MOD_PER_CHUNK"
-]()
-comptime SAB3_ANGLE_MOD_AT_END = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_ANGLE_MOD_AT_END"
-]()
-comptime SAB3_ROTATE_HALF_SPLIT = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_ROTATE_HALF_SPLIT"
-]()
-comptime SAB3_DIAG_INCLUDE_SUBTRACT = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_DIAG_INCLUDE_SUBTRACT"
-]()
-comptime SAB3_STATE_TERM_SCALE_FIRST = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_STATE_TERM_SCALE_FIRST"
-]()
-comptime SAB3_RESUME_KERNEL_ASSOC = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_RESUME_KERNEL_ASSOC"
-]()
-comptime SAB3_FOLD_SERIAL_ZERO_SEED = is_defined[
-    "MOJOLEARN_MAMBA3_SABOTAGE_FOLD_SERIAL_ZERO_SEED"
-]()
-
-comptime SISO3_ANY_SABOTAGE = (
-    SAB3_SEGSUM_DESCENDING
-    or SAB3_CHUNK_SIZE_32
-    or SAB3_TRAP_LEFT_ONLY
-    or SAB3_ANGLE_MOD_PER_CHUNK
-    or SAB3_ANGLE_MOD_AT_END
-    or SAB3_ROTATE_HALF_SPLIT
-    or SAB3_DIAG_INCLUDE_SUBTRACT
-    or SAB3_STATE_TERM_SCALE_FIRST
-    or SAB3_RESUME_KERNEL_ASSOC
-    or SAB3_FOLD_SERIAL_ZERO_SEED
-)
-
-
-def siso3_sabotage_name() -> String:
-    comptime if SAB3_SEGSUM_DESCENDING:
-        return String("SEGSUM_DESCENDING")
-    comptime if SAB3_CHUNK_SIZE_32:
-        return String("CHUNK_SIZE_32")
-    comptime if SAB3_TRAP_LEFT_ONLY:
-        return String("TRAP_LEFT_ONLY")
-    comptime if SAB3_ANGLE_MOD_PER_CHUNK:
-        return String("ANGLE_MOD_PER_CHUNK")
-    comptime if SAB3_ANGLE_MOD_AT_END:
-        return String("ANGLE_MOD_AT_END")
-    comptime if SAB3_ROTATE_HALF_SPLIT:
-        return String("ROTATE_HALF_SPLIT")
-    comptime if SAB3_DIAG_INCLUDE_SUBTRACT:
-        return String("DIAG_INCLUDE_SUBTRACT")
-    comptime if SAB3_STATE_TERM_SCALE_FIRST:
-        return String("STATE_TERM_SCALE_FIRST")
-    comptime if SAB3_RESUME_KERNEL_ASSOC:
-        return String("RESUME_KERNEL_ASSOC")
-    comptime if SAB3_FOLD_SERIAL_ZERO_SEED:
-        return String("FOLD_SERIAL_ZERO_SEED")
-    return String("none")
-
-
 def m3_q_eff() -> Int:
     """THE chunk size the build runs. DEVIATION 827 (783's standing at
     the new value): Q = 64 is a profile constant; this function is the
-    ONE site the CHUNK_SIZE_32 arm may touch, and everything downstream
+    ONE site the CHUNK_SIZE_32 fault may touch, and everything downstream
     derives from its answer."""
-    comptime if SAB3_CHUNK_SIZE_32:
-        return 32
     return M3_CHUNK_SIZE
 
 
@@ -491,30 +416,8 @@ def m3_angle_kernel_cell(gid_: Int,
     for li in range(l):
         var mm = bb * l + li
         var inc = theta_out.unsafe_load((mm * nh + hh) * r_ang + r)
-        comptime if SAB3_ANGLE_MOD_PER_CHUNK:
-            # SABOTAGE (829's falsifier 1): accumulate UNMODDED within a
-            # working chunk, mod the OUTPUTS per element and the running
-            # state only at chunk boundaries (angle_dt.py:104-117).
-            run = ftz(run + inc)
-            theta_out.unsafe_store((mm * nh + hh) * r_ang + r, m3_mod_2pi(run))
-            if ((q0 + li + 1) - ((q0 + li + 1) // qv) * qv) == 0:
-                run = m3_mod_2pi(run)
-        else:
-            comptime if SAB3_ANGLE_MOD_AT_END:
-                # SABOTAGE (829's falsifier 2): the whole-sequence cumsum
-                # unmodded, mod once per emitted element (fwd_ref
-                # :252-257); the carried state is the modded last value.
-                run = ftz(run + inc)
-                theta_out.unsafe_store(
-                    (mm * nh + hh) * r_ang + r, m3_mod_2pi(run)
-                )
-            else:
-                run = m3_mod_2pi(ftz(run + inc))
-                theta_out.unsafe_store((mm * nh + hh) * r_ang + r, run)
-    comptime if SAB3_ANGLE_MOD_PER_CHUNK:
-        run = m3_mod_2pi(run)
-    comptime if SAB3_ANGLE_MOD_AT_END:
-        run = m3_mod_2pi(run)
+        run = m3_mod_2pi(ftz(run + inc))
+        theta_out.unsafe_store((mm * nh + hh) * r_ang + r, run)
     theta_state.unsafe_store(cell, run)
     theta_last.unsafe_store(cell, run)
 
@@ -594,14 +497,6 @@ def m3_rot_kernel_cell(gid_: Int,
     var e1 = 2 * j + 1
     var rotated = j < r_ang
     var th_idx = j
-    comptime if SAB3_ROTATE_HALF_SPLIT:
-        # SABOTAGE (828's falsifier): the MIMO half-split permutation --
-        # element j paired with element j + N/2, angle j, for j < R;
-        # elements [R, N/2) and [N/2 + R, N) unrotated.
-        e0 = j
-        e1 = j + n_state // 2
-        rotated = j < r_ang
-        th_idx = j
     var q0v = ftz(
         ftz(bcc.unsafe_load(mm * n_state + e0))
         + ftz(c_bias.unsafe_load(hh * n_state + e0))
@@ -754,10 +649,7 @@ def m3_kscale_kernel_cell(gid_: Int,
         return
     var row = cell // n_state  # (b, t, h)
     var sc: Float32
-    comptime if SAB3_TRAP_LEFT_ONLY:
-        sc = gamma_work.unsafe_load(row)
-    else:
-        sc = scale_work.unsafe_load(row)
+    sc = scale_work.unsafe_load(row)
     kscale_work.unsafe_store(
         cell, ftz(identical_mul(ftz(rotk_work.unsafe_load(cell)), sc))
     )
@@ -814,26 +706,10 @@ def m3_dacs_kernel_cell(gid_: Int,
             var v = ftz(
                 adt_work.unsafe_load((bb * t_work + c0 + i) * nh + hh)
             )
-            comptime if SAB3_SEGSUM_DESCENDING:
-                # SABOTAGE: rebuild THIS prefix by a descending fold.
-                var acc = Float32(0.0)
-                var k = i
-                while k >= 0:
-                    acc = ftz(
-                        acc
-                        + ftz(
-                            adt_work.unsafe_load(
-                                (bb * t_work + c0 + k) * nh + hh
-                            )
-                        )
-                    )
-                    k -= 1
-                run = acc
+            if i == 0:
+                run = v
             else:
-                if i == 0:
-                    run = v
-                else:
-                    run = ftz(run + v)
+                run = ftz(run + v)
         # else: COPY of the last real value, not an add.
         dacs.unsafe_store(((bb * nh + hh) * nc + c) * qv + i, run)
 
@@ -893,27 +769,12 @@ def m3_seg_l_kernel_cell(gid_: Int,
     var acc = Float32(0.0)
     for i in range(j + 1, qv):
         if i < real:
-            comptime if SAB3_SEGSUM_DESCENDING:
-                var a2 = Float32(0.0)
-                var k = i
-                while k > j:
-                    a2 = ftz(
-                        a2
-                        + ftz(
-                            adt_work.unsafe_load(
-                                (bb * t_work + c0 + k) * nh + hh
-                            )
-                        )
-                    )
-                    k -= 1
-                acc = a2
-            else:
-                acc = ftz(
-                    acc
-                    + ftz(
-                        adt_work.unsafe_load((bb * t_work + c0 + i) * nh + hh)
-                    )
+            acc = ftz(
+                acc
+                + ftz(
+                    adt_work.unsafe_load((bb * t_work + c0 + i) * nh + hh)
                 )
+            )
         seg_l.unsafe_store(lbase + i * qv + j, ftz(identical_exp(acc)))
 
 
@@ -978,13 +839,8 @@ def m3_resume_kernel_cell(gid_: Int,
         )
     )
     var tv: Float32
-    comptime if SAB3_RESUME_KERNEL_ASSOC:
-        # SABOTAGE: the kernel's association -- ((v*k)*dt)*(1-sigma),
-        # fwd:371 -- where the profile folds the scalar FIRST.
-        tv = ftz(identical_mul(ftz(identical_mul(vk, dt1)), om))
-    else:
-        var csc = ftz(identical_mul(dt1, om))
-        tv = ftz(identical_mul(vk, csc))
+    var csc = ftz(identical_mul(dt1, om))
+    tv = ftz(identical_mul(vk, csc))
     h_state.unsafe_store(cell, ftz(ftz(h_state.unsafe_load(cell)) + tv))
 
 
@@ -1582,17 +1438,11 @@ def m3_ystate_tiled_kernel(
         for kk in range(32):
             var qword2 = sq[unsafe_offset=row * 32 + kk]
             var hword = sh[unsafe_offset=kk * 33 + pp]
-            comptime if SAB3_STATE_TERM_SCALE_FIRST:
-                acc = ftz(identical_mul_add(ftz(identical_mul(qword2, e_i)), hword, acc))
-            else:
-                acc = ftz(identical_mul_add(qword2, hword, acc))
+            acc = ftz(identical_mul_add(qword2, hword, acc))
         barrier()
     if t >= q0 and t < tw:
         var cell = ((bb * l + t - q0) * nh + hh) * M3_HEADDIM + pbase + pp
-        comptime if SAB3_STATE_TERM_SCALE_FIRST:
-            ystate.unsafe_store(cell, ftz(acc))
-        else:
-            ystate.unsafe_store(cell, ftz(identical_mul(ftz(acc), e_i)))
+        ystate.unsafe_store(cell, ftz(identical_mul(ftz(acc), e_i)))
 
 
 def m3_ystate_kernel(
@@ -1656,17 +1506,8 @@ def m3_ystate_kernel_cell(gid_: Int,
             rotq_work.unsafe_load(((bb * t_work + t) * nh + hh) * n_state + n)
         )
         var hv = ftz(pass_states.unsafe_load(pbase + n))
-        comptime if SAB3_STATE_TERM_SCALE_FIRST:
-            # SABOTAGE: decay into q BEFORE the contraction (contract 8f).
-            acc = ftz(
-                identical_mul_add(ftz(identical_mul(qv2, e_i)), hv, acc)
-            )
-        else:
-            acc = ftz(identical_mul_add(qv2, hv, acc))
-    comptime if SAB3_STATE_TERM_SCALE_FIRST:
-        ystate.unsafe_store(cell, ftz(acc))
-    else:
-        ystate.unsafe_store(cell, ftz(identical_mul(ftz(acc), e_i)))
+        acc = ftz(identical_mul_add(qv2, hv, acc))
+    ystate.unsafe_store(cell, ftz(identical_mul(ftz(acc), e_i)))
 
 
 # ===========================================================================
@@ -1756,50 +1597,10 @@ def m3_skip_gate_kernel_cell(gid_: Int,
         ftz(ystate.unsafe_load(cell)) + ftz(yintra.unsafe_load(cell))
     )
     var tval: Float32
-    comptime if SAB3_DIAG_INCLUDE_SUBTRACT:
-        # SABOTAGE (830's falsifier): the fwd_ref diagonal -- full scale
-        # on the ROTATED dot, minus beta' times the PRE-rotation dot.
-        # Witnessed by any nonzero-angle fixture: rotation ROUNDING
-        # separates q_rot.k_rot from q.k even though exact arithmetic
-        # does not.
-        var dr = Float32(0.0)
-        var dp = Float32(0.0)
-        for n in range(n_state):
-            dr = ftz(
-                identical_mul_add(
-                    ftz(
-                        rotq_work.unsafe_load(
-                            ((bb * t_work + t) * nh + hh) * n_state + n
-                        )
-                    ),
-                    ftz(
-                        rotk_work.unsafe_load(
-                            ((bb * t_work + t) * nh + hh) * n_state + n
-                        )
-                    ),
-                    dr,
-                )
-            )
-            var qv = ftz(
-                ftz(bcc.unsafe_load(mm * n_state + n))
-                + ftz(c_bias.unsafe_load(hh * n_state + n))
-            )
-            var kv = ftz(
-                ftz(bcb.unsafe_load(mm * n_state + n))
-                + ftz(b_bias.unsafe_load(hh * n_state + n))
-            )
-            dp = ftz(identical_mul_add(qv, kv, dp))
-        var widx = (bb * t_work + t) * nh + hh
-        var d_ref = ftz(
-            ftz(identical_mul(ftz(dr), scale_work.unsafe_load(widx)))
-            - ftz(identical_mul(ftz(dp), betap_work.unsafe_load(widx)))
-        )
-        tval = ftz(ftz(d_skip.unsafe_load(hh)) + d_ref)
-    else:
-        tval = ftz(
-            ftz(d_skip.unsafe_load(hh))
-            + ftz(qkdot.unsafe_load(mm * nh + hh))
-        )
+    tval = ftz(
+        ftz(d_skip.unsafe_load(hh))
+        + ftz(qkdot.unsafe_load(mm * nh + hh))
+    )
     var pv = ftz(
         identical_mul(
             tval,

@@ -1,0 +1,21 @@
+diff --git a/mamba/impl/modeling/modeling_mamba.mojo b/mamba/impl/modeling/modeling_mamba.mojo
+--- a/mamba/impl/modeling/modeling_mamba.mojo
++++ b/mamba/impl/modeling/modeling_mamba.mojo
+@@ -1086,7 +1086,7 @@
+         # S13, FUSED, BIAS-SEEDED.
+         var acc = ftz(conv_b.unsafe_load(d))
+         for kk in range(D_CONV):
+-            var k = kk
++            var k = D_CONV - 1 - kk  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S13_TAPS_REVERSED: newest tap first
+             var p = li - (D_CONV - 1) + k
+             var xv: Float32
+             if p >= 0:
+@@ -1150,7 +1150,7 @@
+     var li = row - bb * l
+     var acc = ftz(conv_b.unsafe_load(d))
+     for kk in range(D_CONV):
+-        var k = kk
++        var k = D_CONV - 1 - kk  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S13_TAPS_REVERSED: newest tap first
+         var p = li - (D_CONV - 1) + k
+         var xv: Float32
+         if p >= 0:

@@ -1,0 +1,37 @@
+diff --git a/mamba/impl/modeling/modeling_mamba.mojo b/mamba/impl/modeling/modeling_mamba.mojo
+--- a/mamba/impl/modeling/modeling_mamba.mojo
++++ b/mamba/impl/modeling/modeling_mamba.mojo
+@@ -1084,7 +1084,7 @@
+
+     for li in range(l):
+         # S13, FUSED, BIAS-SEEDED.
+-        var acc = ftz(conv_b.unsafe_load(d))
++        var acc = Float32(0.0)  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S13_BIAS_LAST: the taps from +0.0
+         for kk in range(D_CONV):
+             var k = kk
+             var p = li - (D_CONV - 1) + k
+@@ -1098,6 +1098,7 @@
+                     ftz(conv_w.unsafe_load(d * D_CONV + k)), ftz(xv), acc
+                 )
+             )
++        acc = ftz(acc + ftz(conv_b.unsafe_load(d)))  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S13_BIAS_LAST: the bias added last
+         # `conv.out` and `silu.out` are token-major `[M, d_inner]`; this loop
+         # runs (bb, d, li), so both stores are by index.
+         conv_out.unsafe_store((bb * l + li) * di + d, acc)
+@@ -1148,7 +1149,7 @@
+     var d = cell - row * di
+     var bb = row // l
+     var li = row - bb * l
+-    var acc = ftz(conv_b.unsafe_load(d))
++    var acc = Float32(0.0)  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S13_BIAS_LAST: the taps from +0.0
+     for kk in range(D_CONV):
+         var k = kk
+         var p = li - (D_CONV - 1) + k
+@@ -1162,6 +1163,7 @@
+                 ftz(conv_w.unsafe_load(d * D_CONV + k)), ftz(xv), acc
+             )
+         )
++    acc = ftz(acc + ftz(conv_b.unsafe_load(d)))  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S13_BIAS_LAST: the bias added last
+     conv_out.unsafe_store(cell, acc)
+     silu_out.unsafe_store(cell, ftz(identical_silu(acc)))
+

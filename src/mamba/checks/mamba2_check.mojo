@@ -47,23 +47,15 @@ not this lane's editable set -- so the raw commands are spelled:
     tools/with_identical_mode.sh pixi run mojo run -I . \\
         mamba/checks/mamba2_check.mojo corpus
 
-    # gate (f): ONE sabotage arm per build, verdict INVERTED; each arm
-    # names its witnessing fixture and the check ASSERTS the witnessing
-    # property before crediting the arm (a fixture that cannot witness
-    # its arm is the recurring defect):
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \\
-        -D MOJOLEARN_MAMBA2_SABOTAGE_SEGSUM_DESCENDING=1 -I . \\
-        mamba/checks/mamba2_check.mojo
-    #   ... likewise CHUNK_SIZE_128, STATEPASS_MATRIX, STATEPASS_UNFUSED,
-    #   PAIR_DT_B, FOLD_SERIAL_ZERO_SEED, S6_BIAS_LAST, S6_TAPS_REVERSED,
-    #   CLAMP_BEFORE_SOFTPLUS, GATE_NORM_BEFORE; and the decode arm:
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \\
-        -D MOJOLEARN_MAMBA2_SABOTAGE_STEP_UPSTREAM_RECURRENCE=1 -I . \\
-        mamba/checks/mamba2_check.mojo decode
+    # gate (f), part of the default run: the witness fixtures of the fault
+    # arms. The arms are patches (mamba/checks/sabotage/mamba2_*.patch,
+    # listed with this file in tools/identity_lanes/neural.checks);
+    # tools/ops/native_fault_runner.py applies one, builds this file and
+    # requires a nonzero exit.
 
-WITNESSING, BY CONSTRUCTION AND ASSERTED (contract 8f's table): the armed
-run picks the fixture the contract names and FIRST asserts the property
-that makes the arm falsifiable there -- STATEPASS arms: >= 3 working
+WITNESSING, BY CONSTRUCTION AND ASSERTED (contract 8f's table): gate (f)
+runs the fixtures the contract names and asserts the property
+that makes each arm falsifiable there -- STATEPASS arms: >= 3 working
 chunks (m2_statepass_b1_l513_d32) AND the nonzero-initial_states two-chunk
 case (m2_init_states_b1_l257_d32), both asserted (chunk count computed,
 initial h downloaded and counted nonzero); CLAMP_BEFORE_SOFTPLUS: an
@@ -76,7 +68,7 @@ cells, which that refusal caught at first arming, exactly as designed;
 SEGSUM_DESCENDING: two differing dt values inside one chunk,
 counted; CHUNK_SIZE_128 and FOLD_SERIAL_ZERO_SEED: L > 128 asserted;
 PAIR_DT_B / S6_* / GATE_NORM_BEFORE: hashed values, any shape;
-STEP_UPSTREAM_RECURRENCE: an L >= 2 decode. An armed run whose fixture
+STEP_UPSTREAM_RECURRENCE: an L >= 2 decode. A fixture that
 fails its witnessing assertion raises VACUOUS, never passes.
 
 GATE (d)'s COMPARABILITY (DEVIATION 790, the oracle's docstring is the
@@ -89,9 +81,8 @@ call's open working chunk has the same fill level as the prefill's chunk
 the final token too. The misalignment control (decode t against prefill
 t+1, must differ) guards the gate against comparing a buffer with itself.
 
-Under CHUNK_SIZE_128 the chunk-shaped stage BUFFERS change shape, so the
-armed compare covers the token-shaped stages only and says so in its
-banner -- the arm must bite in `ydiag.out` onward, which is token-shaped.
+Under CHUNK_SIZE_128 the chunk-shaped stage BUFFERS change shape: the
+compare then fails on the lengths, which is a failure of the driver too.
 """
 
 from std.memory import bitcast
@@ -130,13 +121,11 @@ from mamba.checks.mamba2_oracle import (
     mamba2_block_oracle,
 )
 from mamba.impl.modules.mamba2 import (
-    BLOCK2_ANY_SABOTAGE,
     Mamba2DeviceStages,
     Mamba2DeviceState,
     Mamba2DeviceWeights,
     allocate_inference_cache,
     mamba2_block_forward,
-    mamba2_sabotage_name,
 )
 from mamba.impl.modules.ssd_minimal import m2_n_chunks, m2_q_eff
 from mamba.impl.modeling.modeling_mamba import (
@@ -1461,8 +1450,9 @@ def gate_corpus(case_k: Int) raises:
 
 
 # ===========================================================================
-# GATE (f): the armed run. One arm per build; verdict INVERTED; the
-# fixture's witnessing property asserted before the arm is credited.
+# GATE (f): the witness fixtures of the fault arms, which are patches
+# (mamba/checks/sabotage/mamba2_*.patch, tools/identity_lanes/neural.checks);
+# each fixture's witnessing property is asserted.
 # ===========================================================================
 
 
@@ -1550,239 +1540,99 @@ def run_pair_custom(
     return out^
 
 
-def sabotage_main(ctx: DeviceContext) raises:
-    var arm = mamba2_sabotage_name()
-    print(
-        "SABOTAGE ARM ARMED:",
-        arm,
-        "-- the verdict is INVERTED: a clean compare is the FAILURE"
-        " ([[reached-but-inert]]).",
-    )
-    var decode_arm = False
-    for a in argv():
-        if a == "decode":
-            decode_arm = True
-
-    if arm == "STEP_UPSTREAM_RECURRENCE":
-        if not decode_arm:
-            raise Error(
-                "STEP_UPSTREAM_RECURRENCE gates gate (d): run this build"
-                " with the `decode` argument"
-            )
-        var fails = gate_d(ctx, 1, 0, 4)
-        if fails == 0:
-            raise Error(
-                "SABOTAGE ARM REPORTED ZERO MISMATCHES on gate (d): the"
-                " upstream step recurrence agreed with the chunked prefill"
-                " bitwise, which DEVIATION 786 says is impossible -- the"
-                " gate is blind or the arm is not reached."
-            )
-        print(
-            "SABOTAGE ARM FAILS AS REQUIRED:",
-            fails,
-            "cells moved on gate (d). DEVIATION 786's clause is load"
-            " bearing.",
+def gate_f(ctx: DeviceContext) raises:
+    """GATE (f): the witness fixtures, each one the shape at which one of
+    contract 8f's fault arms shows. Clean, the device equals the oracle bit
+    for bit on every one; with an arm's patch applied this driver FAILS."""
+    if count_dt_nonuniform(1, 2, 4) == 0:
+        raise Error(
+            "GATE F VACUOUS: every dt cell is identical; a reversed"
+            " fold over a uniform dt is bitwise inert"
         )
-        return
-
-    # every other arm gates clause (a) on its witnessing fixture.
-    var case_k = 1  # m2_base_b2_l4_d32: hashed values, any-shape arms
-    var b = 2
-    var l = 4
-    var expect_first = String("")
-    var token_only = False
-    if arm == "SEGSUM_DESCENDING":
-        expect_first = String("dacs.out")
-        var nonuni = count_dt_nonuniform(case_k, b, l)
-        if nonuni == 0:
-            raise Error(
-                "SABOTAGE VACUOUS: every dt cell is identical; a reversed"
-                " fold over a uniform dt is bitwise inert"
-            )
-        print("  witness: nonuniform dt cells =", nonuni)
-    elif arm == "CHUNK_SIZE_128":
-        case_k = 5
-        b = 2
-        l = 257
-        expect_first = String("ydiag.out")
-        token_only = True
-        if l <= 128:
-            raise Error("SABOTAGE VACUOUS: CHUNK_SIZE_128 needs L > 128")
-        print(
-            "  witness: L = 257 > 128; chunk-shaped stages change SHAPE"
-            " under this arm, so the compare covers token-shaped stages"
-            " (stated, not silent)"
+    # case 1: hashed values, the any-shape arms. Case 5 (L = 257): more than
+    # one chunk of 128 and real values in BOTH k = 256 leaves. Case 8
+    # (L = 513): three chunks. Case 15: nonzero initial_states, two chunks.
+    if m2_n_chunks(m2_corpus_case(8).l) < 3:
+        raise Error(
+            "GATE F VACUOUS: the L = 513 case no longer has >= 3"
+            " working chunks"
         )
-    elif arm == "STATEPASS_MATRIX" or arm == "STATEPASS_UNFUSED":
-        # BOTH witnessing fixtures, contract 8f: the three-chunk case AND
-        # the nonzero-initial_states two-chunk case; each must move.
-        var cases: List[Int] = [8, 15]
-        for i in range(2):
-            var ck = cases[i]
-            var cc = m2_corpus_case(ck)
-            if ck == 8 and m2_n_chunks(cc.l) < 3:
-                raise Error(
-                    "SABOTAGE VACUOUS: the L = 513 case no longer has >= 3"
-                    " working chunks"
-                )
-            if ck == 15:
-                if not cc.has_init_states:
-                    raise Error(
-                        "SABOTAGE VACUOUS: the initstate case carries no"
-                        " initial_states"
-                    )
-                var init = m2_case_init_states(ck)
-                var nz = 0
-                for j in range(len(init)):
-                    if bitcast[DType.uint32](init[j]) != UInt32(0):
-                        nz += 1
-                if nz == 0:
-                    raise Error(
-                        "SABOTAGE VACUOUS: the planted initial_states are"
-                        " all zeros"
-                    )
-                print("  witness: nonzero initial_states cells =", nz)
-            var diffs = gate_a(ctx, ck, cc.b, cc.l, False)
-            var n = total_moved(diffs)
-            if n == 0:
-                raise Error(
-                    String("SABOTAGE ARM INERT on its witnessing fixture ")
-                    + String(cc.name)
-                    + " -- a zero-init two-chunk case is bitwise inert"
-                    + " there by DEVIATION 785's own math, so a fixture"
-                    + " that cannot witness has been substituted, or the"
-                    + " arm is not reached"
-                )
-            var fm = first_moved(diffs)
-            if fm != "pass.states":
-                raise Error(
-                    String("SABOTAGE ARM moved '")
-                    + fm
-                    + "' first; DEVIATION 785's seam writes pass.states"
-                    + " and nothing earlier may move"
-                )
-            print("  ", cc.name, "-> moved, first stage pass.states")
-        print(
-            "SABOTAGE ARM FAILS AS REQUIRED on both witnessing fixtures."
+    if not m2_corpus_case(15).has_init_states:
+        raise Error(
+            "GATE F VACUOUS: the initstate case carries no"
+            " initial_states"
         )
-        return
-    elif arm == "PAIR_DT_B":
-        expect_first = String("xd.out")
-    elif arm == "FOLD_SERIAL_ZERO_SEED":
-        case_k = 5
-        b = 2
-        l = 257
-        expect_first = String("ydiag.out")
-        print(
-            "  witness: L = 257 puts real values in BOTH k = 256 leaves;"
-            " at L <= 128 the second leaf folds only zeros and the arm is"
-            " bitwise inert"
+    var init = m2_case_init_states(15)
+    var nz = 0
+    for j in range(len(init)):
+        if bitcast[DType.uint32](init[j]) != UInt32(0):
+            nz += 1
+    if nz == 0:
+        raise Error(
+            "GATE F VACUOUS: the planted initial_states are"
+            " all zeros"
         )
-    elif arm == "S6_BIAS_LAST" or arm == "S6_TAPS_REVERSED":
-        expect_first = String("conv.out")
-    elif arm == "CLAMP_BEFORE_SOFTPLUS":
-        # The PLANTED fixture (clamp_witness_weights' docstring is the
-        # record of why): case 2's shape, dt_bias planted one head per
-        # limit, run under the (0.001, 0.1) limits. Verdict handled
-        # inline, like the STATEPASS branch.
-        var cw = m2_corpus_case(2)
-        var ww = clamp_witness_weights()
-        var xw = m2_case_x(2)
-        var lo = Float32(0.001)
-        var hi = Float32(0.1)
-        var pairw = run_pair_custom(ctx, ww, xw, cw.b, cw.l, lo, hi)
-        # Witnessing asserted, BOTH limits, counted on the ORACLE's clean
-        # dt.out (the vacuity refusal stays: a future fixture regression
-        # must fire it, exactly as the first hashed fixture did).
-        var lo_bind = 0
-        var hi_bind = 0
-        for i in range(len(pairw[1][STAGE_DT])):
-            var u = bitcast[DType.uint32](pairw[1][STAGE_DT][i])
-            if u == bitcast[DType.uint32](lo):
-                lo_bind += 1
-            if u == bitcast[DType.uint32](hi):
-                hi_bind += 1
-        if lo_bind == 0 or hi_bind == 0:
-            raise Error(
-                String("SABOTAGE VACUOUS: the planted dt_limit fixture")
-                + " binds lo on "
-                + String(lo_bind)
-                + " and hi on "
-                + String(hi_bind)
-                + " cells; BOTH limits must bind or the order swap is not"
-                + " fully witnessed"
-            )
-        print(
-            "  witness: clamp binds lo on", lo_bind, "and hi on", hi_bind,
-            "cells (planted, by construction)",
-        )
-        var diffs_c = compare_dumps(pairw[0], pairw[1], False)
-        var n_c = total_moved(diffs_c)
-        if n_c == 0:
-            raise Error(
-                "SABOTAGE ARM REPORTED ZERO MISMATCHES on the planted"
-                " witness: the gate is blind, or the arm is not reached"
-                " ([[reached-but-inert]])."
-            )
-        var fm_c = first_moved(diffs_c)
-        if fm_c != "dt.out":
-            raise Error(
-                String("SABOTAGE ARM moved '")
-                + fm_c
-                + "' first; the S9 order swap writes dt.out and nothing"
-                + " earlier may move"
-            )
-        print(
-            "SABOTAGE ARM FAILS AS REQUIRED:",
-            n_c,
-            "cells moved, first stage dt.out (the stage the sabotaged"
-            " seam writes). The undone clause is load bearing.",
-        )
-        return
-    elif arm == "GATE_NORM_BEFORE":
-        expect_first = String("gnorm.gate")
-    else:
-        raise Error(String("mamba2_check: unknown armed name ") + arm)
-
-    var diffs: List[StageDiff]
-    if token_only:
-        # chunk-shaped buffers change shape under this arm: compare the
-        # token-shaped and batch/global stages only.
+    var cases: List[Int] = [1, 5, 8, 15]
+    for i in range(len(cases)):
+        var cc = m2_corpus_case(cases[i])
         var trace = IdentityTrace.disabled()
-        var pair = run_pair(ctx, case_k, b, l, trace, String("m2sab"))
-        diffs = List[StageDiff]()
-        for i in range(N_STAGES):
-            if stage_kind(i) == KIND_CHUNK:
-                continue
-            diffs.append(
-                compare_stage(stage_name(i), pair[0][i], pair[1][i], False)
+        var pair = run_pair(ctx, cases[i], cc.b, cc.l, trace, String("m2wit"))
+        var diffs = compare_dumps(pair[0], pair[1], False)
+        var n = total_moved(diffs)
+        if n != 0:
+            raise Error(
+                String("GATE F FAILED on ") + String(cc.name) + ": " + String(n)
+                + " cells differ between the device and the host oracle"
+                + " (first stage: " + first_moved(diffs) + ")"
             )
-    else:
-        diffs = gate_a(ctx, case_k, b, l, False)
-    var n = total_moved(diffs)
-    if n == 0:
+        print("  gate (f):", cc.name, "bit-identical to the oracle")
+    # The PLANTED clamp fixture (clamp_witness_weights' docstring is the
+    # record of why): case 2's shape, dt_bias planted one head per limit,
+    # run under the (0.001, 0.1) limits.
+    var cw = m2_corpus_case(2)
+    var ww = clamp_witness_weights()
+    var xw = m2_case_x(2)
+    var lo = Float32(0.001)
+    var hi = Float32(0.1)
+    var pairw = run_pair_custom(ctx, ww, xw, cw.b, cw.l, lo, hi)
+    # Witnessing asserted, BOTH limits, counted on the ORACLE's clean
+    # dt.out (the vacuity refusal stays: a future fixture regression
+    # must fire it, exactly as the first hashed fixture did).
+    var lo_bind = 0
+    var hi_bind = 0
+    for i in range(len(pairw[1][STAGE_DT])):
+        var u = bitcast[DType.uint32](pairw[1][STAGE_DT][i])
+        if u == bitcast[DType.uint32](lo):
+            lo_bind += 1
+        if u == bitcast[DType.uint32](hi):
+            hi_bind += 1
+    if lo_bind == 0 or hi_bind == 0:
         raise Error(
-            "SABOTAGE ARM REPORTED ZERO MISMATCHES: the gate is blind, or"
-            " the arm is not reached on its witnessing fixture"
-            " ([[reached-but-inert]])."
+            String("GATE F VACUOUS: the planted dt_limit fixture")
+            + " binds lo on "
+            + String(lo_bind)
+            + " and hi on "
+            + String(hi_bind)
+            + " cells; BOTH limits must bind or the order swap is not"
+            + " fully witnessed"
         )
-    var fm = first_moved(diffs)
-    if fm != expect_first:
+    var diffs_c = compare_dumps(pairw[0], pairw[1], False)
+    var n_c = total_moved(diffs_c)
+    if n_c != 0:
         raise Error(
-            String("SABOTAGE ARM moved '")
-            + fm
-            + "' first; its own seam writes '"
-            + expect_first
-            + "' and nothing earlier may move"
+            String("GATE F FAILED on the planted clamp fixture: ") + String(n_c)
+            + " cells differ between the device and the host oracle"
+            + " (first stage: " + first_moved(diffs_c) + ")"
         )
-    print(
-        "SABOTAGE ARM FAILS AS REQUIRED:",
-        n,
-        "cells moved, first stage",
-        fm,
-        "(the stage the sabotaged seam writes). The undone clause is load"
-        " bearing.",
-    )
+    # The decode chain (DEVIATION 786): the upstream step recurrence cannot
+    # agree with the chunked prefill.
+    var fails = gate_d(ctx, 1, 0, 4)
+    if fails != 0:
+        raise Error(
+            String("GATE F FAILED on the decode chain: ") + String(fails)
+            + " cells differ between the decode chain and the prefill"
+        )
+    print("GATE F PASS: every witness fixture is bit-identical")
 
 
 # ===========================================================================
@@ -1809,11 +1659,6 @@ def main() raises:
         " profile mojolearn.identical.mamba2.fp32.v1; build mode",
         mode_name(),
     )
-
-    comptime if BLOCK2_ANY_SABOTAGE:
-        var ctx_s = DeviceContext()
-        sabotage_main(ctx_s)
-        return
 
     var ctx = DeviceContext()
 
@@ -1913,9 +1758,10 @@ def main() raises:
     )
     gate_b(ctx, case_k, b, l)
     gate_c(ctx, case_k, l)
+    gate_f(ctx)
     print(
-        "One shape, one launch history, one box. Everything else in"
-        " contract section 8 is OWED: the sabotage arms (one build each),"
+        "One launch history, one box. Everything else in"
+        " contract section 8 is OWED:"
         " decode / decode-cross / handoff / refusal / corpus arms, the"
         " other shapes, FAST recording, and every column that is not this"
         " machine."

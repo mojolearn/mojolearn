@@ -18,7 +18,6 @@ denominator is carried across vocabulary panels, so its leaves are LMHEAD_GP_LEA
 consecutive ids under a balanced tree, not that body's 32 interleaved slots.
 This module imports no device and no host-pool code.
 """
-from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_div, identical_exp, identical_log
 from training.checks.loss_contract import neg_by_bits
@@ -53,19 +52,6 @@ from training.chunked_lm_head_profile import LM_HEAD_V2_CHUNK
 #: a cost choice (64 exponentials per thread against one tree level saved per
 #: doubling), not a vocabulary size.
 comptime LMHEAD_GP_LEAF = 64
-
-#: THE NEGATIVE CONTROL of the panel profile on the host column: the training host
-#: binding's own define (`-D MOJOLEARN_HOST_SABOTAGE=1`; no device build and
-#: no check defines it). It folds every denominator leaf over its vocabulary
-#: ids DESCENDING, a fold-order fault the contract forbids, with each term's
-#: arithmetic unchanged. The default profile's control reverses dWeight's row
-#: chain, which the arm no longer has (dWeight is a GEMM product).
-#: lane neural-blocks-3-lm (2026-11-22): `-D MOJOLEARN_LMHEAD_SABOTAGE_LEAF_DESCENDING` arms the same fault
-#: alone (no other host oracle's control), on every column (the leaf body is the device kernel's and the host
-#: arm's); checks/native_tests/neural_blocks.mojo's lm_head token-loss digests must then FAIL (caught).
-comptime LMHEAD_GP_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]() or is_defined[
-    "MOJOLEARN_LMHEAD_SABOTAGE_LEAF_DESCENDING"
-]()
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
 comptime _T = MutPointer[Int32, MutAnyOrigin]
@@ -132,8 +118,6 @@ def lmhead_gp_leaf_body(  # device-helper: one (row, leaf) of the denominator le
     var acc = Float32(0.0)
     for step in range(lo, hi):
         var j = step
-        comptime if LMHEAD_GP_HOST_SABOTAGE:
-            j = hi - 1 - (step - lo)
         var shifted = ftz(ftz(logits.unsafe_load(row * n + j)) - maximum)
         acc = ftz(acc + ftz(identical_exp(shifted)))
         if j == target:

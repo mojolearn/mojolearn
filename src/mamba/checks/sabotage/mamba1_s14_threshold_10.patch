@@ -1,0 +1,15 @@
+diff --git a/mamba/impl/modeling/modeling_mamba.mojo b/mamba/impl/modeling/modeling_mamba.mojo
+--- a/mamba/impl/modeling/modeling_mamba.mojo
++++ b/mamba/impl/modeling/modeling_mamba.mojo
+@@ -1394,7 +1394,10 @@
+         return
+     var d = i % di
+     var biased = ftz(ftz(dt_proj.unsafe_load(i)) + ftz(b_dt.unsafe_load(d)))
+-    softplus_out.unsafe_store(i, ftz(identical_softplus(biased)))
++    if biased <= Float32(10.0):  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S14_THRESHOLD_10: the guard at 10, not 20
++        softplus_out.unsafe_store(i, ftz(identical_log1p(identical_exp(biased))))  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S14_THRESHOLD_10
++    else:  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S14_THRESHOLD_10
++        softplus_out.unsafe_store(i, biased)  # SABOTAGE (neural seam arm) MAMBA_SABOTAGE_S14_THRESHOLD_10
+
+
+ def z_gate_kernel(
