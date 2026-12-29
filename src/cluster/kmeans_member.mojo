@@ -92,7 +92,6 @@ fitted state, as the estimator's own resident holder), released at its next
 fit, import or free. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import bitcast, unsafe_memcpy
-from std.atomic import Atomic, Ordering
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from cluster.kmeans_native_api import (
     KMeansNativeDriver, KMeansFitRequest, KMeansFitResult, KMeansQueryRequest, KMeansScoreRequest, KMeansFoldStore,
@@ -113,7 +112,7 @@ from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.resident_handle import resident_handle_keep, resident_handle_seen
 from core.member_store import MemberStore
 from core.host_finite_scan import host_all_finite_f32
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
@@ -243,37 +242,16 @@ def _release_resident(slot: _Slot, call: _Call) raises:
 
 
 def _resident_keep(slot: _Slot, driver: KMeansNativeDriver, handle: Int) raises:
-    """THE FIRST-QUERY RACE (wave 7 round 3, lane R3-CLU; obligation 3 of
-    bindings/member_held_view_door.mojo THE SAFETY RULES): two first queries
-    on one held state (two threads, the GIL released) both see no resident
-    copy and both prepare one. The store's lock decides which handle the
-    slot keeps; the other copy is released at once (never leaked, never a
-    handle overwritten under a reader). Only the build path takes the lock
-    (once per fitted state; a query that finds the handle takes none)."""
-    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
-    var spare = handle
-    shared_slot_lock(lock)
-    if slot[].handle < 0:
-        _handle_publish(slot, handle)
-        spare = -1
-    shared_slot_unlock(lock)
+    """THE FIRST-QUERY RACE (core/resident_handle.mojo): the slot keeps this handle, or another thread's; the copy it does
+    not keep is released at once."""
+    var spare = resident_handle_keep(_STORE.lock_word(), Int(Pointer(to=slot[].handle)), handle)
     if spare >= 0:
         driver.release(spare)
 
 
 @always_inline
-def _handle_publish(slot: _Slot, handle: Int):
-    """The resident handle stored with RELEASE order (lane leftovers-a, concurrency latent item: a query that finds
-    it reads it with ACQUIRE, `_handle_seen`, so the handle is never seen before what was written ahead of it)."""
-    Atomic.store[ordering=Ordering.RELEASE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle))), Int64(handle))
-
-
-@always_inline
 def _handle_seen(slot: _Slot) -> Int:
-    """The resident handle read with ACQUIRE order (-1: none yet); read ONCE per query into a local."""
-    return Int(Atomic.load[ordering=Ordering.ACQUIRE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle)))))
+    return resident_handle_seen(Int(Pointer(to=slot[].handle)))
 
 
 def _fold(call: _Call) raises -> KMeansFoldStore:
