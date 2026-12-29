@@ -12,9 +12,10 @@ and intercept_, eta = F w + b, y the targets, s the sample weights (1 without), 
     g(theta) = kappa F~^T (s * r(eta, y)) + lam P theta + l1 sign(w) = 0        (P: 1 on w, 0 on b; the intercept is not
                                                                                 penalised)
   class                      r = d loss / d eta        h = d r / d eta          c = d r / d y   kappa        lam, l1
-  LogisticRegression         p - t, p = sigmoid(eta),  p (1 - p)                (labels: none)  1            1 / C, 0
-    (two classes, an L2      t = 1 at the larger
-    penalty or none)         label
+  LogisticRegression         p - t, p = sigmoid(eta),  p (1 - p)                (labels: none)  1            (1 - rho) / C,
+    (two classes; penalty    t = 1 at the larger                                                             rho / C
+    None, 'l2', 'l1' or      label
+    'elasticnet')
   PoissonRegressor (p = 1),  mu^(2-p) - y mu^(1-p),    (2-p) mu^(2-p)           -mu^(1-p)       1 / sum(s)   alpha, 0
   GammaRegressor (p = 2),    mu = exp(eta)             - (1-p) y mu^(1-p)
   TweedieRegressor, log link (half the unit deviance's slope under the log link, for every power p)
@@ -26,6 +27,19 @@ and intercept_, eta = F w + b, y the targets, s the sample weights (1 without), 
 scikit-learn's objectives, of which these are the gradients: C sum s loss + |w|^2 / 2 (divided by C here); half the mean
 deviance + alpha |w|^2 / 2; sum s (y - eta)^2 + alpha |w|^2 (halved here); (1 / (2 sum s)) sum s (y - eta)^2 + alpha rho
 |w|_1 + alpha (1 - rho) |w|^2 / 2.
+THEY ARE WHAT OUR FITS MINIMISE, READ IN THE FITS (audit w1100a; a wrong factor here is a silently wrong gradient):
+  LogisticRegression  glm/impl/qn/qn.mojo (module note, and `l2 = l2 / n_rows` under the class constant
+                      penalty_normalized, glm/logistic_schema.mojo [7]) with glm/impl/qn/glm_base.mojo `getLossAndDZ`:
+                      (1 / n) sum_i s_i loss_i + (1 / (C n)) |w|^2 / 2, n the row count with and without weights (the
+                      weighted arm multiplies a row's term by its weight and divides by n, never by sum s): n times the
+                      line above. The L1 share: l1 = rho / C, l2 = (1 - rho) / C, both over n (glm/logistic_config.mojo
+                      `logistic_strength_plan`). The intercept is one more column that the penalty does not cover
+                      (glm_base.mojo `GLMDims.n_weights`), but under solver 'liblinear'
+  the three GLMs      x_linear/glm.mojo (module note: 1 / n sum loss_i + alpha |w|^2 / 2, the intercept unpenalized;
+                      `glm_den`: n, or sum w), the half-Tweedie losses under the log link and, for power 0, the identity link
+  Ridge               glm/impl/ridge.mojo and x_linear/ridge.mojo: the rows and targets times sqrt(s), no division
+  Lasso, ElasticNet   x_linear/cd.mojo (the note at "sample_weight": the weights are rescaled to sum to the row count,
+                      which is 1 / (2 sum s) on the weights as given)
 
 THE RULE. A = dg/dtheta = kappa F~^T diag(s h) F~ + lam P is the fit's own Hessian. For the gradient T of the loss in
 theta, ONE linear solve A^T u = T (A is symmetric; the transpose is written by the solve taking A as it is), and with
@@ -39,7 +53,7 @@ T itself: for coef_ and intercept_ the incoming gradient; for a method Y = h(X w
 predict_proba, predict_log_proba) dZ^T X and sum dZ, dZ the link's pull (autograd/member_rule_kit.mojo `member_link_pull`,
 the one body the method's own rule has), and X gets dZ w as without the fit.
 
-THE ACTIVE SET (Lasso, ElasticNet). The coefficients that are 0 stay 0 under a small change of the data while the
+THE ACTIVE SET (Lasso, ElasticNet, and a LogisticRegression with an L1 share). The coefficients that are 0 stay 0 under a small change of the data while the
 correlation of their column with the residuals is strictly inside the penalty, |kappa F_j^T (s r)| < l1: the theorem then
 holds on the coefficients that are not 0 (and the intercept), where sign(w) is constant. The system is A masked to those
 rows and columns with a 1 on the diagonal of the others, as the bounds of autograd/function_rules_solvers.mojo are.
@@ -59,17 +73,29 @@ THE GUARD refuses, in words, before a backward writes a gradient:
   - a coefficient of a lasso that is 0 with its column's correlation within LOOSE of the penalty: the active set is not
     locally constant there, and the coefficient has a derivative on one side only.
 
-REFUSED BY NAME (the rule answers False; the method's standard refusal names what is served): more than two classes, an L1
-or elastic-net penalty of the logistic regression, solver 'liblinear' (which penalises the intercept), class_weight,
+  - a value of the condition or of the Hessian that left float32's range (the exponential of a log link at a large
+    eta): found before the factorization, which would raise on it (`_finite`).
+
+REFUSED BY NAME (the rule answers False; the method's standard refusal names what is served): more than two classes,
+solver 'liblinear' (which penalises the intercept), class_weight,
 positive=True, several targets, a link and power pair other than those above, a fit given anything but X, y and
 sample_weight. Ridge.predict and LinearRegression.predict without weights keep their closed rule (member_rules_fit.mojo
 `_regression`, which also serves several targets); their weighted fits and their coef_ and intercept_ are here.
 THE REGULARISATION (C, alpha) is a number of the construction ("@new"), not a tensor of the graph, so it has no gradient
 to receive: d theta / d lam = -A^-1 P theta is what the same solve would give it (dg/dlam = P theta).
 
-WHY A DENSE SOLVE AND NOT CONJUGATE GRADIENTS. A rule is a program without a loop (autograd/nn_cbw.mojo
-`_check_program`), and the matrix has D = d + 1 rows: formed once (m D^2 products on the device) and solved by the
-library's own factorization, which is also where a singular system is met in words.
+WHY A DENSE SOLVE AND NOT CONJUGATE GRADIENTS, AT EVERY SIZE (audit w1100a, by cost; no size is named because none
+changes the answer). A rule is a program without a loop (autograd/nn_cbw.mojo `_check_program`), so the Hessian-vector
+form, whose iteration count the numbers decide, cannot be written in it: a fixed count has no stopping test, and the
+right-hand side of the solve exists only in the backward, after the guard has spoken, so an iteration that did not
+converge could not be refused in words. What a program can hold is the library's own cg on the FORMED matrix
+(sparse.linalg.cg takes a dense one). Forming A costs m D^2 products either way; the factorization adds D^3 / 3 and cg
+adds (iterations) D^2, a gain only where D exceeds three times the iterations, that is where D is far above m, and
+there the guard's own singular values (D^3) cost more than either. Its answer would carry cg's `info` and not a
+refusal. So the matrix is formed once on the device and solved by the library's own factorization at every size, and
+its memory is D^2 float32 words, stated here. KernelRidge: its fit factors K + alpha I and keeps the dual
+coefficients alone (core/schema/kernel_ridge.json: the blocks X_fit_ and dual_coef_); keeping the factor for a backward
+would cost every fit m^2 words, so the rule solves once with the matrix it forms again.
 
 CARE: `implicit_fit_serves` and `implicit_fit_params`: a few string compares and one pass over an eight-line table, once
 per recorded call whose state was fitted on a tensor that requires a gradient, and never for any other call.
@@ -117,7 +143,7 @@ comptime _LOGIT = 0
 comptime _LOG = 1
 comptime _IDENTITY = 2
 
-comptime _WORDS = "the fit is not at a stationary point of its objective to float32's precision (it stopped early: raise max_iter or lower tol), or its Hessian is singular there (separated classes, or dependent columns without a penalty), or a coefficient that is 0 lies at the edge of the penalty's active set: the implicit function theorem gives the fitted parameters no derivative"
+comptime _WORDS = "the fit is not at a stationary point of its objective to float32's precision (it stopped early: raise max_iter or lower tol), or its Hessian is singular there (separated classes, or dependent columns without a penalty), or a coefficient that is 0 lies at the edge of the penalty's active set, or a value of the condition left float32's range: the implicit function theorem gives the fitted parameters no derivative"
 
 
 def _class_of(name: String) raises -> String:
@@ -216,21 +242,30 @@ def _kind_of(call: RuleCall, loss: String, labels: Bool, mut kind: _Kind) raises
             return False
         if call.text("solver", String("lbfgs")) == "liblinear":
             return False
+        # the penalty as the fit itself derives it (core/logistic_penalty_rule.mojo `logistic_schema_penalty`,
+        # glm/logistic_config.mojo `logistic_strength_plan`): an L1 share rho of the strength 1 / C, the rest L2. The
+        # default word 'deprecated' takes rho from l1_ratio (None is 0), 'l2' is 0 and 'l1' is 1 whatever l1_ratio says
         var penalised = True
-        if call.named("penalty"):
-            if call.at("penalty") < 0:
-                penalised = False  # penalty=None
-            else:
-                var word = call.text("penalty", String("deprecated"))
-                if word != "deprecated" and word != "l2":
-                    return False
-        if call.real("l1_ratio", 0.0) != 0.0:
+        var rho = 0.0
+        if call.named("penalty") and call.at("penalty") < 0:
+            penalised = False  # penalty=None
+        else:
+            var word = call.text("penalty", String("deprecated"))
+            if word == "deprecated" or word == "elasticnet":
+                rho = call.real("l1_ratio", 0.0)
+            elif word == "l1":
+                rho = 1.0
+            elif word != "l2":
+                return False
+        if not (rho >= 0.0 and rho <= 1.0):
             return False
         var strength = call.real("C", 1.0)
         if not (strength > 0.0):
             return False
         kind.link = _LOGIT
-        kind.lam = Float32(1.0 / strength) if penalised else Float32(0)
+        if penalised:
+            kind.lam = Float32((1.0 - rho) / strength)
+            kind.l1 = Float32(rho / strength)
         return True
     if labels:
         return False  # (a regression's y holds real values)
@@ -378,6 +413,16 @@ def _penalty(mut p: RuleProgram, kind: _Kind, t: _Terms) raises -> Int:
     return pen
 
 
+def _finite(mut p: RuleProgram, v: Int, mut lost: Int) raises -> Int:
+    """Value `v` with 0 where it holds an infinity or a NaN, and into `lost` the flag of those places (1.0 there): what a
+    guard hands a factorization that raises on such a value, so that the refusal is the guard's words and never that
+    error (audit w1100a). x - x is 0 for every finite x and a NaN for the others."""
+    var none = p.number(v, Float32(0))
+    var itself = p.sub(v, v)
+    lost = p.compare(RULE_NE, itself, none)
+    return p.pick(lost, none, v)
+
+
 def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int, labels: Bool, weighted: Bool, m: Int,
            d: Int) raises:
     """The rule's condition on the numbers (module note THE GUARD), over the node's own inputs and the state's coef_ and
@@ -418,7 +463,14 @@ def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int
         var at_edge = q.mul(near, off)
         unsettled = q.add(unsettled, at_edge)
     var a = _system(q, kind, t, size)
-    var values = q.call(String("linalg.svdvals"), [a], rule_mark(String("a"), 0), [size])
+    # (audit w1100a) a value that left float32's range (exp of a large eta in a log link's slope) makes the Hessian or the
+    # condition an infinity or a NaN: no comparison above holds for a NaN, and the library's svdvals raises on one. Such a
+    # fit is refused in the guard's words: the places are found, and the factorization is given zeros there
+    var lost_system = 0
+    var held = _finite(q, a, lost_system)
+    var lost_point = 0
+    _ = _finite(q, whole, lost_point)
+    var values = q.call(String("linalg.svdvals"), [held], rule_mark(String("a"), 0), [size])
     var largest = q.largest(values, [0])
     var least = q.scale(largest, RULE_EPS * Float32(max(m, size)))
     var singular = q.compare(RULE_LT, values, least)
@@ -427,8 +479,12 @@ def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int
     var worst_point = q.worst(unsettled)
     var worst_system = q.worst(singular)
     var worst_empty = q.worst(empty)
+    var worst_lost = q.worst(lost_system)
+    var worst_left = q.worst(lost_point)
     var partly = q.add(worst_point, worst_system)
-    var flagged = q.add(partly, worst_empty)
+    var mostly = q.add(partly, worst_empty)
+    var nearly = q.add(mostly, worst_lost)
+    var flagged = q.add(nearly, worst_left)
     r.refuse_if(flagged, String(_WORDS))
 
 
@@ -514,15 +570,21 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -
         var q_eye = q.pattern(m, RULE_EQ)
         var q_ridge = q.scale(q_eye, Float32(alpha))
         q_system = q.add(q_gram, q_ridge)
-    var values = q.call(String("linalg.svdvals"), [q_system], rule_mark(String("a"), 0), [m])
+    var lost = 0  # (audit w1100a: a kernel value past float32's range is refused in the guard's words, `_finite`)
+    var q_held = _finite(q, q_system, lost)
+    var values = q.call(String("linalg.svdvals"), [q_held], rule_mark(String("a"), 0), [m])
     var largest = q.largest(values, [0])
     var least = q.scale(largest, RULE_EPS * Float32(m))
     var singular = q.compare(RULE_LT, values, least)
     var none = q.number(values, Float32(0))
     var empty = q.compare(RULE_EQ, values, none)
-    var flag = q.add(singular, empty)
+    var either = q.add(singular, empty)
+    var worst_system = q.worst(either)
+    var worst_lost = q.worst(lost)
+    var flag = q.add(worst_system, worst_lost)
     r.refuse_if(flag, String("the fitted rows' kernel matrix with its penalty is singular to float32's precision (repeated ")
-                + "rows without a penalty), where the dual coefficients are not determined")
+                + "rows without a penalty) or holds a value past float32's range, where the dual coefficients are not "
+                + "determined")
     return True
 
 
