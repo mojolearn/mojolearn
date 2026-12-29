@@ -80,7 +80,7 @@ from x_linear.door_run import xl_coded_xty_run  # lane w550-a3a: l1_min_c's Y'X 
 from x_linear.spearman_rule import spearman_direction  # check_increasing's direction and warning
 from x_linear.dispatch import ALGO_LARS, ALGO_ENETCV, ALGO_ISOTONIC
 from x_linear.linear_entry_table_ext import XL_OP_SPEARMAN
-from x_linear.linear_entry_table_ext import XL_SPEARMAN_ADDRESSES_SUMS, XL_SPEARMAN_INTS  # lane w611a
+from x_linear.linear_entry_table_ext import XL_SPEARMAN_ADDRESSES, XL_SPEARMAN_INTS  # lane w611a
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from x_linear.lars import LARS_GRAM, lars_ask_floor, lars_path_words
 # the path request's words: ip[8] ECV_IP_PATH = 1 and ip[9] ECV_IP_COEF_INIT, written in place in `_op_cd_path`'s list
@@ -722,7 +722,7 @@ def _op_check_increasing(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
         var x_at = lent.word(a[unsafe_offset=0], n, on_device(q[unsafe_offset=_X_DTYPE]))
         var y_at = lent.word(a[unsafe_offset=1], n, on_device(q[unsafe_offset=_Y_DTYPE]))
         # the admission's own counts (x_linear/linear_entry_table_ext.mojo XL_SPEARMAN_*; lane w611a)
-        var columns: Array[Int, XL_SPEARMAN_ADDRESSES_SUMS] = [x_at, y_at, Int(words.unsafe_ptr())]
+        var columns: Array[Int, XL_SPEARMAN_ADDRESSES] = [x_at, y_at, Int(words.unsafe_ptr())]
         var count: Array[Int, XL_SPEARMAN_INTS] = [n]
         var no_floats: Array[Float64, 0] = []
         var sign = native_descriptor_call_fixed(_companion(a), XL_OP_SPEARMAN, columns, count, no_floats)

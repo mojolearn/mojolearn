@@ -28,7 +28,6 @@ from x_linear.x_linear_host_impl import (
 )
 # lane w550-a3a: the row sums of the cross-validated forms (x_linear/path_sums.mojo bodies)
 from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY
-from x_linear.linear_entry_table_ext import XL_SPEARMAN_A_SUMS, XL_SPEARMAN_ADDRESSES_SUMS  # lane w611a
 from x_linear.linear_entry_table_ext import XL_HITS_A_SUMS, XL_HITS_ADDRESSES_WEIGHTED  # lane w708b
 from x_linear.x_linear_host_impl import x_linear_residue_host, x_linear_hits_host, x_linear_coded_xty_host
 # lane w708c: the codes of a decision block
@@ -63,9 +62,9 @@ def xl_class_prep_host_run(ca: Int, sa: Int, wa: Int, oa: Int, n: Int, k: Int, b
 
 
 def xl_spearman_host_run(xa: Int, ya: Int, n: Int, sums: Int) raises -> Int:
-    """The exact sign of rho; with `sums` (a third address, lane w550-a3a) also the six words of S_xy, S_xx, S_yy."""
-    if n <= 0 or xa == 0 or ya == 0:
-        raise Error("x_linear spearman: n > 0 and two buffers required")
+    """The exact sign of rho, and at `sums` the six words of S_xy, S_xx, S_yy."""
+    if n <= 0 or xa == 0 or ya == 0 or sums == 0:
+        raise Error("x_linear spearman: n > 0 and three buffers required")
     return spearman_sign_host(FP(unsafe_from_address=xa), FP(unsafe_from_address=ya), n, sums)
 
 
@@ -117,8 +116,7 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == XL_OP_CLASS_PREP:
             r[] = xl_class_prep_host_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3] != 0)
         elif operation == XL_OP_SPEARMAN:
-            r[] = xl_spearman_host_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0],
-                                       a[unsafe_offset=XL_SPEARMAN_A_SUMS] if na == XL_SPEARMAN_ADDRESSES_SUMS else 0)
+            r[] = xl_spearman_host_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], a[unsafe_offset=2])
         elif operation == XL_OP_BAYES_STD:
             r[] = x_linear_bayes_std_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], f[unsafe_offset=0], f[unsafe_offset=1], a[unsafe_offset=5])
         elif operation == XL_OP_RESIDUE:

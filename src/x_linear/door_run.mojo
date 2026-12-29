@@ -26,7 +26,7 @@ from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_COD
 # lane w611a: the requests' sizes are the admission's own counts (fixed arrays: a literal of another length does not
 # compile)
 from x_linear.linear_entry_table_ext import (
-    XL_SPEARMAN_ADDRESSES_SUMS, XL_SPEARMAN_INTS, XL_RESIDUE_ADDRESSES, XL_RESIDUE_INTS, XL_HITS_ADDRESSES, XL_HITS_INTS,
+    XL_SPEARMAN_ADDRESSES, XL_SPEARMAN_INTS, XL_RESIDUE_ADDRESSES, XL_RESIDUE_INTS, XL_HITS_ADDRESSES, XL_HITS_INTS,
     XL_CODED_XTY_ADDRESSES, XL_CODED_XTY_INTS, XL_HITS_ADDRESSES_WEIGHTED,
     XL_OP_DEVIANCE, XL_DEVIANCE_ADDRESSES, XL_DEVIANCE_INTS, XL_DEVIANCE_FLOATS,
 )
@@ -737,7 +737,7 @@ def xl_isotonic_fit_run(request: XlFitRequest, auto: Bool, targets: Int) raises 
         _ = xl_fit_run(request)
         return (request.ip[0] != 0, False)
     var words = List[Int64](length=6, fill=Int64(0))
-    var columns: Array[Int, XL_SPEARMAN_ADDRESSES_SUMS] = [request.x, targets, Int(words.unsafe_ptr())]
+    var columns: Array[Int, XL_SPEARMAN_ADDRESSES] = [request.x, targets, Int(words.unsafe_ptr())]
     var count: Array[Int, XL_SPEARMAN_INTS] = [request.n]
     var no_floats: Array[Float64, 0] = []
     var sign = native_descriptor_call_fixed(request.entry, XL_OP_SPEARMAN, columns, count, no_floats)

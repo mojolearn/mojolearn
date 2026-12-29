@@ -18,13 +18,14 @@ group), an integer in [0, 2n - 2], and the mean of R exactly n - 1,
     rho's sign = sign( sum_i (Rx_i - (n - 1)) * (Ry_i - (n - 1)) ),
 
 each product an Int64 (|.| < 4 n^2), each FOLD_BLOCK block's sum an Int64,
-and the blocks' sum carried in two Int64 words (`sp_fold_sign`). Ties are
+and the blocks' sum carried in two Int64 words (`sp_fold_words`). Ties are
 equal float32 values, -0 and +0 one value (`sp_key`); a NaN sorts by its bits
 and is harmless here: the isotonic fit that follows refuses it.
 This file has no device import: both bindings read it.
 """
 
 from std.memory import bitcast
+from core.host_column import host_items
 from x_decomp.ops import FP, IP, ld, ldi, sti
 from x_linear.tops import FOLD_BLOCK, fold_blocks
 
@@ -67,26 +68,29 @@ def sp_carry(mut hi: Int64, mut lo: Int64):
 
 
 @always_inline
-def sp_block_sum(rx: IP, ry: IP, n: Int, b: Int) -> Int64:
-    """Block b's sum of (Rx_i - (n - 1)) * (Ry_i - (n - 1))."""
+def sp_block_sums(rx: IP, ry: IP, n: Int, b: Int, pxy: I64P, pxx: I64P, pyy: I64P):
+    """Block b's three sums, in one pass over its rows: of (Rx_i - (n - 1)) * (Ry_i - (n - 1)) at pxy[b], and of each
+    column's squares at pxx[b] and pyy[b]."""
     var lo = b * FOLD_BLOCK
     var hi = min(lo + FOLD_BLOCK, n)
     var m = Int64(n - 1)
-    var acc = Int64(0)
+    var xy = Int64(0)
+    var xx = Int64(0)
+    var yy = Int64(0)
     for i in range(lo, hi):
-        acc += sp_term(Int64(ldi(rx, i)), Int64(ldi(ry, i)), m)
-    return acc
+        var x = Int64(ldi(rx, i))
+        var y = Int64(ldi(ry, i))
+        xy += sp_term(x, y, m)
+        xx += sp_term(x, x, m)
+        yy += sp_term(y, y, m)
+    pxy.unsafe_store(b, xy)
+    pxx.unsafe_store(b, xx)
+    pyy.unsafe_store(b, yy)
 
 
 @always_inline
-def sp_fold_sign(parts: I64P, nb: Int) -> Int:
-    """The sign (-1, 0, 1) of the sum of the nb block sums, exact: each part
-    split into its high word (arithmetic shift) and its low 32 bits."""
-    var hi = Int64(0)
-    var lo = Int64(0)
-    for b in range(nb):
-        sp_split_add(hi, lo, parts.unsafe_load(b))
-    sp_carry(hi, lo)
+def sp_words_sign(hi: Int64, lo: Int64) -> Int:
+    """The sign (-1, 0, 1) of an exact two-word sum after its carry (`sp_fold_words`)."""
     if hi > 0:
         return 1
     if hi < 0:
@@ -128,9 +132,9 @@ def _sp_ranks_host(v: FP, n: Int, rank2: IP):
 
 @always_inline
 def sp_fold_words(parts: I64P, nb: Int, dst: I64P, at: Int):
-    """The exact two-word sum of the nb block sums (hi, lo after the carry: the words `sp_fold_sign` reads its sign
-    from) into dst[at], dst[at + 1] (lane w550-a3a: check_increasing's rho = S_xy / sqrt(S_xx S_yy), each S from
-    these words)."""
+    """The exact two-word sum of the nb block sums (hi, lo after the carry: the words `sp_words_sign` reads its sign
+    from) into dst[at], dst[at + 1]: each block's sum split into its high word (arithmetic shift) and its low 32 bits
+    (lane w550-a3a: check_increasing's rho = S_xy / sqrt(S_xx S_yy), each S from these words)."""
     var hi = Int64(0)
     var lo = Int64(0)
     for b in range(nb):
@@ -141,9 +145,9 @@ def sp_fold_words(parts: I64P, nb: Int, dst: I64P, at: Int):
 
 
 def spearman_sign_host(x: FP, y: FP, n: Int, sums: Int) -> Int:
-    """The CPU column: the same exact sign (see the header). `sums` (lane w550-a3a; 0: none): the host address of six
-    Int64 words, the exact two-word sums S_xy, S_xx, S_yy of the centred doubled ranks (`sp_fold_words`), so a caller
-    forms rho itself; the sign path does no more work without it."""
+    """The CPU column: the same exact sign (see the header). `sums`: the host address of six Int64 words, the exact
+    two-word sums S_xy, S_xx, S_yy of the centred doubled ranks (`sp_fold_words`), so a caller forms rho itself. The
+    blocks' sums over the host's cores, one pass."""
     var rx = List[Int32](length=max(n, 1), fill=Int32(0))
     var ry = List[Int32](length=max(n, 1), fill=Int32(0))
     var rxp = IP(unsafe_from_address=Int(rx.unsafe_ptr()))
@@ -151,21 +155,20 @@ def spearman_sign_host(x: FP, y: FP, n: Int, sums: Int) -> Int:
     _sp_ranks_host(x, n, rxp)
     _sp_ranks_host(y, n, ryp)
     var nb = fold_blocks(n)
-    var parts = List[Int64](length=max(nb, 1), fill=Int64(0))
-    var pp = I64P(unsafe_from_address=Int(parts.unsafe_ptr()))
-    for b in range(nb):
-        pp.unsafe_store(b, sp_block_sum(rxp, ryp, n, b))
-    var sign = sp_fold_sign(pp, nb)
-    if sums != 0:
-        var dst = I64P(unsafe_from_address=sums)
-        sp_fold_words(pp, nb, dst, 0)
-        for b in range(nb):
-            pp.unsafe_store(b, sp_block_sum(rxp, rxp, n, b))
-        sp_fold_words(pp, nb, dst, 2)
-        for b in range(nb):
-            pp.unsafe_store(b, sp_block_sum(ryp, ryp, n, b))
-        sp_fold_words(pp, nb, dst, 4)
+    var parts = List[Int64](length=3 * max(nb, 1), fill=Int64(0))
+    var pxy = I64P(unsafe_from_address=Int(parts.unsafe_ptr()))
+    var pxx = I64P(unsafe_from_address=Int(parts.unsafe_ptr()) + 8 * nb)
+    var pyy = I64P(unsafe_from_address=Int(parts.unsafe_ptr()) + 16 * nb)
+
+    def block(b: Int) {imm rxp, imm ryp, imm n, imm pxy, imm pxx, imm pyy}:
+        sp_block_sums(rxp, ryp, n, b, pxy, pxx, pyy)
+
+    host_items(block, nb, 3 * n)
+    var dst = I64P(unsafe_from_address=sums)
+    sp_fold_words(pxy, nb, dst, 0)
+    sp_fold_words(pxx, nb, dst, 2)
+    sp_fold_words(pyy, nb, dst, 4)
     _ = rx^
     _ = ry^
     _ = parts^
-    return sign
+    return sp_words_sign(dst.unsafe_load(0), dst.unsafe_load(1))
