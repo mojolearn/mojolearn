@@ -9866,8 +9866,13 @@ def _function_call_body(f, arrays, values, outs=()):
             nt = form.get("python_namedtuple")
             if nt and outputs[k] is not None:
                 # (lane old-python-core) a fixed-length output as Python's named tuple of floats (scipy's
-                # ConfidenceInterval(low, high) of stats.bootstrap, as the old resample.py:65); layout only
-                outputs[k] = _bunch_class(nt["name"], tuple(nt["fields"]))(*_ints_of(outputs[k], float))
+                # ConfidenceInterval(low, high) of stats.bootstrap, as the old resample.py:65); of samples of more axes the
+                # fields are the views along the last one, as SciPy's arrays `low` and `high`; layout only
+                pair = _bunch_class(nt["name"], tuple(nt["fields"]))
+                if getattr(outputs[k], "ndim", 1) > 1:
+                    outputs[k] = pair(*[outputs[k][..., i] for i in range(len(nt["fields"]))])
+                else:
+                    outputs[k] = pair(*_ints_of(outputs[k], float))
     if drop:
         keep = [k for k in range(no) if k not in drop]
         outputs = [outputs[k] for k in keep]
@@ -9981,7 +9986,9 @@ def _function_call_body(f, arrays, values, outs=()):
             cls, whole = _record_class(f.result_class[0]), second["whole"]
             return record, [cls((n, int(v) if n in whole else v) for n, v in zip(second["fields"], row))
                             for row in rows.tolist()]
-        record = _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
+        # (a field of no axes is a Python number, as the bunch's and the tuple's above)
+        record = _make_record(f.result_class, {names[k]: outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k]
+                                               for k in range(no)})
         grows = f.fn_forms.get("python_grows")
         if grows is not None:
             _growing(record, f, grows, arrays, values)

@@ -1497,7 +1497,7 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   build 939,178, `runs/r9/`). The 36 between 700,000 and 1,000,000: the line above (lane w961 cut
   eight; 27 are watched; one fell in round r9).
 
-### F1b. Two items lane w1092b did not write (2026-12-28; both refused in words today)
+### F1b. The item lane w1092b did not write (2026-12-28; refused in words today)
 
 1. **Missing values (NaN) in the X of trees and forests.** scikit-learn 1.9.1's rule (`sklearn/ensemble/_forest.py`, RandomForest's
    docstring): "During training, the tree grower learns at each split point whether samples with missing values should go to the left or
@@ -1509,10 +1509,6 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    RandomForest builder's histogram and the two sides in its split search, the ExtraTrees range, score and partition passes, the host
    columns of both, and every reader of a node (predict, apply, decision_path, out-of-bag, SHAP, export, pruning, importances). The
    missing-aware form is an instantiation chosen once a fit, so a fit without NaN keeps its statements and bits.
-2. **`axis=` of samples of more dimensions** in `stats.bootstrap` and `stats.permutation_test` (`resample/fn_entry.mojo` `_axis`,
-   `_sample`). SciPy draws one set of indices for all the slices, so each slice's answer is that of the 1-D call with the same seed.
-   The answers then have the slices' shape in front, which a caller-sized output cannot have: both functions have to mint their result
-   (`entry_result`), with `ConfidenceInterval` read off the last axis in every adapter.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

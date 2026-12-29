@@ -18,12 +18,12 @@ Python door keeps its own sequence until the Python pass, which switches it to t
 
 LANE w602 (2026-12-22, task T2 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): operations 0 and 1 are SciPy's
 scipy.stats.bootstrap and scipy.stats.permutation_test (core/schema/functions/stats_resampling.json, module stats):
-`data` is a sequence of 1-D samples (the array list), the statistic is chosen by its code (STATISTICS), `rng` None
-is the fixed seed of core/seed_none.mojo (the samplers' group; SciPy's None draws a new seed), `axis` is 0 or -1,
-bootstrap's `bootstrap_result` (address 1, its length at int 2) is the previous bootstrap distribution the new resamples
+`data` is a sequence of samples (the array list) of any rank, cut along `axis` (`_slices`), the statistic is chosen by its
+code (STATISTICS), `rng` None is the fixed seed of core/seed_none.mojo (the samplers' group; SciPy's None draws a new seed),
+bootstrap's `bootstrap_result` (address 1, its shape from int 16) is the previous bootstrap distribution the new resamples
 follow, and permutation_test enumerates every distinct rearrangement (SciPy's exact test) when they number at most
-n_resamples (`exact_partitions_count`, `exact_sign_count`: once per call, here, before any table call). The counts of the
-two variable-length outputs (the bootstrap distribution, the null distribution) go to the hidden output at address 14.
+n_resamples (`exact_partitions_count`, `exact_sign_count`: once per call, here, before any table call). Both mint their own
+RESULT ("entry_result": core/fn_entry_kit.mojo FnResult): the slices' shape is in front of every answer.
   2   monte_carlo_integrate   _rs_monte_carlo :486-515 (_rs_corner :439-483)          5
   3   resample_indices        rs_indices :522-533                                     4
   4   resample                bindings/resample_rows_operation_pyapi_pack.mojo        8 (one array a call: the C form
@@ -42,7 +42,8 @@ by this audit's N6' so one table serves both lanes): bootstrap's `data` and resa
 C caller gives the key once per array, in order; the call lends at address 0 a table of Int64 words: the item count,
 then RS_FN_ITEM_WORDS words per item: its address, its columns (0: a vector), its MEMBER dtype, (resample's NAMED
 list only, lane doors-data P6) its name's address and bytes, the address and the capacity (elements) of each per-item
-output (resample: one, `resampled`; bootstrap: none), then its rows. bootstrap's
+output (resample: one, `resampled`), then its rows; bootstrap's and permutation_test's items, of any rank, the address of
+their shape (the rank, then the extents) after the dtype and nothing else. Their
 items are cast to float32 by the call (its "cast"); resample's are taken AS GIVEN (float32, float64, int32, int64) and
 moved as bytes by table operation 8 (an int64 above 2**53 stays exact; the output keeps the item's dtype and rank, as
 Python's `resample` does; lane caps2-core: a DATETIME_NS item is 8-byte words like int64, and a TEXT item [values,
@@ -55,22 +56,21 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     0 bootstrap's / permutation_test's / resample's array list table (above), 1 bootstrap's bootstrap_result (float32,
     0: None), 2 lower, 3 upper (float64 lists), 4 .. 10 outputs 0 .. 6 (per function, below), 11 the column's
     resample table (`NativeDescriptorCall`), 12 (unused since lane w602: the statistic is read by its code),
-    13 `devices` (float64 words; their count in ints 29; 0 None: lane w520-d2, `_devices_enter`), 14 output 7 (the
-    hidden count of bootstrap's distributions / permutation_test's null distribution)
+    13 `devices` (float64 words; their count in ints 29; 0 None: lane w520-d2, `_devices_enter`), 14 reserved
   ints (RS_FN_INTS):
-    0 reserved; 1 random_state given (0: None; lane w602a, stats.*); 2 bootstrap_result's length; 3 random_state
+    0 2 reserved; 1 random_state given (0: None; lane w602a, stats.*); 3 random_state
     (stats.*: SciPy 1.18's legacy rng); 4 statistic / integrand code; 5 n_resamples / n_samples
     (mc); 6 rng / random_state; 7 method; 8 alternative; 9 r_first / i_first; 10 paired; 11 permutation_type
     (0 independent, 1 samples, 2 pairings); 12 13 lower / upper counts; 14 n (resample_indices); 15 n_samples (None: RS_FN_NONE);
-    16 replace; 17 .. 23 the capacities of outputs 0 .. 6; 24 the constant 2; 25 rng given (0: None); 26 axis;
+    16 replace, 17 .. 23 the capacities of outputs 0 .. 6 (bootstrap: 16 .. 24 bootstrap_result's rank and extents); 25 rng given (0: None); 26 axis;
     27 batch (stats.*; lane w602a); 28 batch given (0: None); 29 the count of `devices` (0: None)
   floats (RS_FN_FLOATS): 0 confidence_level, 1 q_or_prop
-  outputs: bootstrap point_estimate, bootstrap_distribution (float32, bootstrap_result's values then n_resamples),
-  sorted_distribution, standard_error, confidence_interval (low, high), order_low, order_high, and their count (out 7);
-  permutation_test statistic, null_distribution (float32), pvalue, count_less, count_greater, and the null's count
-  (out 7); monte_carlo_integrate integral, mean, volume, closed_form; resample_indices the indices (int32); resample:
+  outputs: monte_carlo_integrate integral, mean, volume, closed_form; resample_indices the indices (int32); resample:
   each item's rows in its own output (the list table) and the rows drawn (out 2, hidden: 0 for the empty outputs).
-THE RESULT: 0. A refusal is the native error sink's text: the door's words, or the table's own (the same table).
+THE RESULT: the handle of the RESULT that bootstrap and permutation_test mint (confidence_interval (.., low and high),
+bootstrap_distribution (float32, bootstrap_result's values then n_resamples), standard_error, point_estimate,
+sorted_distribution, order_low, order_high; statistic, pvalue, null_distribution (float32), count_less, count_greater); 0
+from the others. A refusal is the native error sink's text: the door's words, or the table's own (the same table).
 
 CARE: once per call: the operation choice, ONE table call (resample: every array of the list in one operation 8, as the
 door's `resample_rows_run`), the result fields copied from six scalar words (the door's PACK). The replicates and the
@@ -82,6 +82,9 @@ from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
+from core.fn_entry_kit import FnResult, fn_array, fn_shape_text  # the RESULTs of operations 0 and 1
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA
+from core.host_column import host_items
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
@@ -155,8 +158,9 @@ comptime _A_LOWER = 2
 comptime _A_UPPER = 3
 comptime _A_OUT = 4
 comptime _A_TABLE = 11
-comptime _A_COUNT_OUT = 14  # lane w602: output 7, the hidden count of the variable-length outputs
-comptime _I_PRIOR = 2  # lane w602: bootstrap_result's length (0: None)
+comptime _I_PRIOR_RANK = 16  # bootstrap_result's rank, then its extents (ints 17 .. 24; resample's own words for the others)
+#: SciPy's DegenerateDataWarning of an interval whose end is NaN (scipy/stats/_resampling.py `bootstrap`)
+comptime _DEGENERATE = "The BCa confidence interval cannot be calculated. This problem is known to occur when the distribution is degenerate or the statistic is np.min."
 comptime _I_CODE = 4
 comptime _I_R = 5
 comptime _I_SEED = 6
@@ -191,8 +195,8 @@ comptime FP = MutPointer[Float64, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 #: THE ARRAY LIST's table (module note): word 0 the item count, then per item its address, columns (0: a vector),
-#: MEMBER dtype, (output address, output capacity) per per-item output, rows. bootstrap's data has no per-item output,
-#: resample's arrays one.
+#: MEMBER dtype, (output address, output capacity) per per-item output, rows. bootstrap's data has no per-item output and, of
+#: any rank, its shape's address in place of the rows; resample's arrays have one.
 comptime RS_FN_ITEM_WORDS_BOOTSTRAP = 4
 #: lane doors-data P6: resample's list is NAMED (core/schema/functions/resample.json "named": true: a frame's columns
 #: handed as "arrays.<column>", answered as "resampled.<column>"), so each item carries the two name words after its
@@ -251,26 +255,115 @@ def _batch(q: WP, who: String) raises -> Int:
     return b
 
 
-def _axis(q: WP, who: String) raises:
-    """`axis`: every sample is 1-D (the array list's items), so its one axis is 0, or -1 counted from the end."""
+struct _Slices(Movable):
+    """`data` CUT ALONG `axis` (scipy/stats/_resampling.py `_bootstrap_iv`, `_permutation_test_iv`): the samples broadcast
+    against one another apart from that axis, and each place of the other axes is one 1-D problem, a slice, of as many
+    observations a sample as that sample has along `axis`. A sample's slices lie one after another: where the caller's array
+    is so, and always for one slice, in place; else in one copy, made once."""
+    var count: Int  # the slices
+    var shape: List[Int]  # the axes they are counted in, `axis` left out
+    var sizes: List[Int]  # each sample's observations a slice
+    var at: List[Int]  # each sample's first slice
+    var held: List[List[Float32]]  # the copies some of them are
+
+    def __init__(out self):
+        self.count = 1
+        self.shape = List[Int]()
+        self.sizes = List[Int]()
+        self.at = List[Int]()
+        self.held = List[List[Float32]]()
+
+    @always_inline
+    def sample(self, j: Int, s: Int) -> Int:
+        """The address of sample j's observations in slice s."""
+        return self.at[j] + 4 * s * self.sizes[j]
+
+
+def _slices(a: WP, q: WP, m: Int, who: String) raises -> _Slices:
+    """The m samples of the array list cut along `axis`, in SciPy's order and words: the axis, the broadcast, at least two
+    observations. Once per call: a few words a sample, and one pass over a sample that has to be laid out anew."""
+    var rank = 0
+    for j in range(m):  # driver-loop: over the samples
+        rank = max(rank, Int(_i64_at(Int(_item(a, j, RS_FN_ITEM_WORDS_BOOTSTRAP)[unsafe_offset=3]))[unsafe_offset=0]))
     var axis = q[unsafe_offset=_I_AXIS]
-    if axis != 0 and axis != -1:
-        raise Error("ValueError: mojolearn " + who + ": axis=" + String(axis) + " is refused: every sample in data is "
-                    + "1-D, so its one axis is 0 (or -1); a sample of more dimensions is not batched here: give each "
-                    + "1-D sample")
+    if axis < 0:
+        axis += rank
+    if axis < 0 or axis >= rank:
+        raise Error("ValueError: mojolearn " + who + ": `axis` is out of bounds for array of dimension " + String(rank))
+    var cut = _Slices()
+    var dims = List[List[Int]]()  # each sample's extents, 1s before them up to the most axes
+    for j in range(m):  # driver-loop: over the samples
+        var block = _i64_at(Int(_item(a, j, RS_FN_ITEM_WORDS_BOOTSTRAP)[unsafe_offset=3]))
+        var own = Int(block[unsafe_offset=0])
+        var one = List[Int](length=rank, fill=1)
+        for k in range(own):  # small-loop(the sample's axes: at most 8)
+            one[rank - own + k] = Int(block[unsafe_offset=1 + k])
+        dims.append(one^)
+    for k in range(rank):  # small-loop(the axes: at most 8)
+        if k == axis:
+            continue
+        var extent = 1
+        for j in range(m):  # small-loop(the samples)
+            if dims[j][k] != 1:
+                extent = dims[j][k]
+        for j in range(m):  # small-loop(the samples)
+            if dims[j][k] != 1 and dims[j][k] != extent:
+                raise Error("ValueError: mojolearn " + who + ": Array shapes are incompatible for broadcasting.")
+        cut.shape.append(extent)
+        cut.count *= extent
+    for j in range(m):  # driver-loop: over the samples
+        var n = dims[j][axis]
+        if n <= 1:
+            raise Error("ValueError: mojolearn " + who + ": each sample in `data` must contain two or more observations "
+                        + "along `axis`.")
+        cut.sizes.append(n)
+        # the words from one place of each axis to the next (0: one place stands for all)
+        var steps = List[Int](length=rank, fill=0)
+        var step = 1
+        var whole = axis == rank - 1  # the slices lie one after another as they are
+        for back in range(rank):  # small-loop(the axes, from the last)
+            var k = rank - 1 - back
+            steps[k] = step if dims[j][k] != 1 else 0
+            step *= dims[j][k]
+            if k != axis and dims[j][k] != cut.shape[k if k < axis else k - 1]:
+                whole = False
+        var address = Int(_item(a, j, RS_FN_ITEM_WORDS_BOOTSTRAP)[unsafe_offset=0])
+        if whole or cut.count <= 1:
+            cut.at.append(address)
+            continue
+        var along = steps.pop(axis)
+        var laid = _laid_out(address, cut.shape, steps, along, n, cut.count)
+        cut.at.append(Int(laid.unsafe_ptr()))
+        cut.held.append(laid^)  # (its words do not move with it)
+    return cut^
 
 
-def _sample(item: I64P, who: String) raises -> Int:
-    """One sample of the array list: 1-D (the call refused another rank by the schema's shape) and at least two
-    observations, in SciPy's words (scipy/stats/_resampling.py `_bootstrap_iv`, `_permutation_test_iv`). Rows."""
-    var rows = Int(item[unsafe_offset=RS_FN_ITEM_WORDS_BOOTSTRAP - 1])
-    if Int(item[unsafe_offset=1]) != 0:
-        raise Error("ValueError: mojolearn " + who + ": each sample in data must be 1-D, got shape (" + String(rows)
-                    + ", " + String(Int(item[unsafe_offset=1])) + ")")
-    if rows <= 1:
-        raise Error("ValueError: mojolearn " + who + ": each sample in `data` must contain two or more observations "
-                    + "along `axis`.")
-    return rows
+def _laid_out(address: Int, shape: List[Int], steps: List[Int], along: Int, n: Int, count: Int) raises -> List[Float32]:
+    """The `count` slices of the float32 words at `address`, n observations each, one after another: a slice's place in
+    `shape` has `steps` words between neighbours of each axis, its observations `along`. One pass over the host's cores."""
+    var laid = List[Float32](unsafe_uninit_length=count * n)
+    var src = f32_ptr(address)
+    var dst = f32_ptr(Int(laid.unsafe_ptr()))
+
+    def lay(s: Int) {imm src, imm dst, imm along, imm steps, imm shape, imm n}:
+        var from_at = 0
+        var left = s
+        for back in range(len(shape)):  # small-loop(the slices' axes, from the last)
+            var k = len(shape) - 1 - back
+            from_at += (left % shape[k]) * steps[k]
+            left //= shape[k]
+        for i in range(n):  # the slice's observations
+            dst.unsafe_store(s * n + i, src[unsafe_offset=from_at + i * along])
+
+    host_items(lay, count, 2 * count * n)
+    return laid^
+
+
+def _with_axis(shape: List[Int], extent: Int) -> List[Int]:
+    """`shape` and one more axis after it."""
+    var dims = shape.copy()
+    dims.append(extent)
+    return dims^
 
 
 def _statistic(q: WP, f: FP, who: String) raises -> Int:
@@ -352,15 +445,16 @@ def _stack_pairs(xs: Int, ys: Int, n: Int, mut xy: List[Float32]):
 
 
 def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
-    """The call's result word: 1 where an end of the interval is NaN (lane w805: SciPy's DegenerateDataWarning, the notice the
-    schema's hidden output `warning` names), else 0.
+    """scipy.stats.bootstrap (lane w602, T2; the door's `_rs_bootstrap` before it), into the RESULT it mints (its handle),
+    with SciPy's DegenerateDataWarning where an end of an interval is NaN (lane w805).
 
-    scipy.stats.bootstrap (lane w602, T2; the door's `_rs_bootstrap` before it): `data` is a sequence of 1-D
-    samples. One sample: table operation 0 (`paired` changes nothing, as SciPy's). Two samples take a two-sample
-    statistic: paired=True stacks them here into one (n, 2) row-major sample for operation 0 (`_stack_pairs`);
-    paired=False is the unpaired arm (operation 1: 'diff_means', and 'pearson' of two samples of one length, which SciPy's
-    pearsonr asks of it; its BCa interval is pearsonr's own refusal, `redrawn_pairs_validate`). bootstrap_result's values (address 1, their count at
-    int 2) come first in the distributions; the distributions' count, p + n_resamples, is the hidden output 7.
+    `data` is a sequence of samples of any rank, resampled along `axis` (`_slices`): SciPy draws one set of indices for every
+    slice, so each slice's answer is that of the call of its 1-D samples with the same seed, one table call a slice, and the
+    answers have the slices' shape in front. One sample: table operation 0 (`paired` changes nothing, as SciPy's). Two
+    samples take a two-sample statistic: paired=True stacks them here into one (n, 2) row-major sample for operation 0
+    (`_stack_pairs`); paired=False is the unpaired arm (operation 1: 'diff_means', and 'pearson' of two samples of one length,
+    which SciPy's pearsonr asks of it; its BCa interval is pearsonr's own refusal, `redrawn_pairs_validate`).
+    bootstrap_result's values (address 1, its shape from int 16) come first in the distributions.
 
     ORDER of the tables' operation 0: x, distribution, sorted, scalars, prior; n, d, statistic, n_resamples, seed,
     method, alternative, r_first, x's store slot (-1: none), the prior's count, batch (lane w602a; 0: None);
@@ -370,20 +464,22 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     var m = _items(a)
     if m < 1:
         raise Error("ValueError: mojolearn bootstrap: `data` must contain at least one sample.")
-    _axis(q, who)
+    var cut = _slices(a, q, m, who)
     var code = _statistic(q, f, who)
     var batch = _batch(q, who)
     var r = q[unsafe_offset=_I_R]
-    var p = q[unsafe_offset=_I_PRIOR] if a[unsafe_offset=_A_PRIOR] != 0 else 0
+    var before = fn_array(a, q, _A_PRIOR, _I_PRIOR_RANK, -1)
+    var p = before.dims[len(before.dims) - 1] if len(before.dims) > 0 else 0
+    if before.given() and before.dims != _with_axis(cut.shape, p):
+        raise Error("ValueError: mojolearn bootstrap: bootstrap_result must be a previous result's bootstrap_distribution on data "
+                    + "of the same shape: got shape " + fn_shape_text(before.dims) + ", and the slices of this data are "
+                    + fn_shape_text(cut.shape))
     if r < 0:
         raise Error("ValueError: mojolearn bootstrap: `n_resamples` must be a non-negative integer.")
     if r == 0 and p == 0:
         raise Error("ValueError: mojolearn bootstrap: Either `bootstrap_result.bootstrap_distribution.size` or "
                     + "`n_resamples` must be positive.")
     var total = p + r
-    if q[unsafe_offset=_I_CAP + 1] < total or q[unsafe_offset=_I_CAP + 2] < total:
-        raise Error("RuntimeError: resample function entry: the distribution buffers hold " + String(q[unsafe_offset=_I_CAP + 1])
-                    + " and " + String(q[unsafe_offset=_I_CAP + 2]) + " values, " + String(total) + " are needed")
     var two = code == STAT_PEARSON or code == STAT_DIFF_MEANS
     if m > 2:
         raise Error("ValueError: mojolearn bootstrap: data holds " + String(m) + " samples; the named statistics take "
@@ -394,69 +490,89 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     if not two and m != 1:
         raise Error("ValueError: mojolearn bootstrap: statistic '" + stat_name(code) + "' takes one sample, and data "
                     + "holds 2; the two-sample statistics are 'diff_means' and 'pearson'")
-    var prior = a[unsafe_offset=_A_PRIOR] if p > 0 else 0
-    var scalars = List[Float64](length=6, fill=0.0)
-    if m == 1:
-        var item = _item(a, 0, RS_FN_ITEM_WORDS_BOOTSTRAP)
-        var n = _sample(item, who)
-        var seed = _seed(q, who)
-        # lane doors-device (P1): the sample's slot in the caller's resident scope (-1 outside one)
-        var block = List[Int]()
-        var x_slot = _resident_slot(a, Int(item[unsafe_offset=0]), n, block)
-        var ints: List[Int] = [n, 1, code, r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST], x_slot, p, batch]
-        _ = _table(a, _OP_BOOTSTRAP, [Int(item[unsafe_offset=0]), _out(a, 1), _out(a, 2), Int(scalars.unsafe_ptr()), prior], ints,
-                   [f[unsafe_offset=0], f[unsafe_offset=1]])
-        _ = len(block)
+    var paired = m == 2 and q[unsafe_offset=_I_PAIRED] != 0
+    var nx = cut.sizes[0]
+    if paired and nx != cut.sizes[1]:
+        raise Error("ValueError: mojolearn bootstrap: When `paired is True`, all samples must have the same "
+                    + "length along `axis`")
+    var seed = _seed(q, who)
+    var names: List[String] = ["confidence_interval", "bootstrap_distribution", "standard_error", "point_estimate",
+                               "sorted_distribution", "order_low", "order_high"]
+    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F32, MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
+    var res = FnResult(names^, dtypes^)
+    var interval = _f64_at(res.alloc(0, _with_axis(cut.shape, 2)))
+    var distribution = res.alloc(1, _with_axis(cut.shape, total))
+    var error = _f64_at(res.alloc(2, cut.shape))
+    var estimate = _f64_at(res.alloc(3, cut.shape))
+    var ordered = res.alloc(4, _with_axis(cut.shape, total))
+    var low = _i64_at(res.alloc(5, cut.shape))
+    var high = _i64_at(res.alloc(6, cut.shape))
+    # the operation's words, the same for every slice
+    var block = List[Int]()
+    var xy = List[Float32](length=2 * nx if paired else 0, fill=Float32(0.0))
+    var ints: List[Int]
+    if m == 1 or paired:
+        # lane doors-device (P1): one 1-D sample's slot in the caller's resident scope (-1 outside one)
+        var x_slot = _resident_slot(a, cut.at[0], nx, block) if m == 1 and cut.count == 1 else -1
+        ints = [nx, m, code, r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST], x_slot, p, batch]
     else:
-        var x = _item(a, 0, RS_FN_ITEM_WORDS_BOOTSTRAP)
-        var y = _item(a, 1, RS_FN_ITEM_WORDS_BOOTSTRAP)
-        var nx = _sample(x, who)
-        var ny = _sample(y, who)
-        if q[unsafe_offset=_I_PAIRED] != 0:
-            if nx != ny:
-                raise Error("ValueError: mojolearn bootstrap: When `paired is True`, all samples must have the same "
-                            + "length along `axis`")
-            var seed = _seed(q, who)
-            var xy = List[Float32](length=2 * nx, fill=Float32(0.0))
-            _stack_pairs(Int(x[unsafe_offset=0]), Int(y[unsafe_offset=0]), nx, xy)
-            var ints: List[Int] = [nx, 2, code, r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST], -1, p, batch]
-            _ = _table(a, _OP_BOOTSTRAP, [Int(xy.unsafe_ptr()), _out(a, 1), _out(a, 2), Int(scalars.unsafe_ptr()),
-                       prior], ints, [f[unsafe_offset=0], f[unsafe_offset=1]])
-            _ = len(xy)
+        ints = [nx, cut.sizes[1], r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST], -1, -1, p, batch, code]
+    var scalars = List[Float64](length=6, fill=0.0)
+    var undefined = False
+    for s in range(cut.count):  # driver-loop: over the slices (one table call each, its resamples on every core or the device)
+        var x = cut.sample(0, s)
+        var dist_at = distribution + 4 * s * total
+        var sorted_at = ordered + 4 * s * total
+        var prior = before.address + 4 * s * p if p > 0 else 0
+        if paired:
+            _stack_pairs(x, cut.sample(1, s), nx, xy)
+            x = Int(xy.unsafe_ptr())
+        if m == 1 or paired:
+            _ = _table(a, _OP_BOOTSTRAP, [x, dist_at, sorted_at, Int(scalars.unsafe_ptr()), prior], ints,
+                       [f[unsafe_offset=0], f[unsafe_offset=1]])
         else:
-            var seed = _seed(q, who)
-            var ints: List[Int] = [nx, ny, r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST], -1, -1, p, batch, code]
-            _ = _table(a, _OP_BOOTSTRAP_UNPAIRED, [Int(x[unsafe_offset=0]), Int(y[unsafe_offset=0]), _out(a, 1), _out(a, 2),
-                       Int(scalars.unsafe_ptr()), prior], ints, [f[unsafe_offset=0]])
-    # PACK: the door's `_rs_bootstrap_result` fields off the six scalar words, and the distributions' count
-    _f64_at(_out(a, 0))[] = scalars[0]
-    _f64_at(_out(a, 3))[] = scalars[1]
-    var interval = _f64_at(_out(a, 4))
-    interval[unsafe_offset=0] = scalars[2]
-    interval[unsafe_offset=1] = scalars[3]
-    _i64_at(_out(a, 5))[] = Int64(Int(scalars[4]))
-    _i64_at(_out(a, 6))[] = Int64(Int(scalars[5]))
-    if a[unsafe_offset=_A_COUNT_OUT] != 0:
-        _i64_at(a[unsafe_offset=_A_COUNT_OUT])[] = Int64(total)
-    return 1 if scalars[2] != scalars[2] or scalars[3] != scalars[3] else 0
+            _ = _table(a, _OP_BOOTSTRAP_UNPAIRED, [x, cut.sample(1, s), dist_at, sorted_at, Int(scalars.unsafe_ptr()), prior], ints,
+                       [f[unsafe_offset=0]])
+        # PACK: the door's `_rs_bootstrap_result` fields off the six scalar words
+        estimate[unsafe_offset=s] = scalars[0]
+        error[unsafe_offset=s] = scalars[1]
+        interval[unsafe_offset=2 * s] = scalars[2]
+        interval[unsafe_offset=2 * s + 1] = scalars[3]
+        low[unsafe_offset=s] = Int64(Int(scalars[4]))
+        high[unsafe_offset=s] = Int64(Int(scalars[5]))
+        undefined = undefined or scalars[2] != scalars[2] or scalars[3] != scalars[3]
+    _ = len(block)  # read through their addresses above
+    _ = len(xy)
+    _ = len(cut.held)
+    if undefined:
+        res.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String(_DEGENERATE))
+    return res.mint()
 
 
 # (lane w602: `_statistic_repr` and `_statistic_is` deleted: the statistic is read by its code, `_statistic`, and
 # named in a refusal by `stat_name`; its text is no longer lent.)
 
 
-def _side_by_side(a: WP, m: Int, total: Int) raises -> List[Float32]:
-    """Samples 1 .. m - 1 of the array list one after another, `total` values: the table's operations take the first
-    sample and one array beside it. Each is copied once, from the caller's array."""
-    var others = List[Float32](capacity=total)
-    for s in range(1, m):  # driver-loop: over the samples after the first
-        var item = _item(a, s, RS_FN_ITEM_WORDS_BOOTSTRAP)
-        others.extend(Span(unsafe_ptr=f32_ptr(Int(item[unsafe_offset=0])), length=Int(item[unsafe_offset=RS_FN_ITEM_WORDS_BOOTSTRAP - 1])))
-    return others^
+def _side_by_side(cut: _Slices, s: Int, mut others: List[Float32]) raises:
+    """Slice `s` of the samples after the first one after another, into `others`: the table's operations take the first sample
+    and one array beside it. Each is copied once a slice."""
+    others.clear()
+    for j in range(1, len(cut.sizes)):  # driver-loop: over the samples after the first
+        others.extend(Span(unsafe_ptr=f32_ptr(cut.sample(j, s)), length=cut.sizes[j]))
 
 
-def _permutation(a: WP, q: WP, f: FP) raises:
-    """scipy.stats.permutation_test (lane w602, T2): `data` is a sequence of 1-D samples.
+#: what the table is asked of a permutation test: operation 3 with its `split` 0 or 1, operation 2, or one value repeated
+comptime _FORM_SAMPLES = 0
+comptime _FORM_SPLIT = 1
+comptime _FORM_POOL = 2
+comptime _FORM_STILL = 3
+
+
+def _permutation(a: WP, q: WP, f: FP) raises -> Int:
+    """scipy.stats.permutation_test (lane w602, T2), into the RESULT it mints (its handle): `data` is a sequence of samples of
+    any rank, rearranged along `axis` (`_slices`). SciPy rearranges every slice alike, so each slice's answer is that of the
+    call of its 1-D samples with the same seed, one table call a slice: the statistic and the p-value have the slices' shape,
+    and the null distribution the rearrangements in front of it, as SciPy's.
 
     MORE THAN TWO SAMPLES (lane w793) under every type, of a statistic of the first one ('mean', 'std', 'quantile',
     'trimmed_mean'), as SciPy's statistic of that sample among those it is handed: 'independent' the first sample
@@ -471,7 +587,7 @@ def _permutation(a: WP, q: WP, f: FP) raises:
     the observations moves: p = 1 without a resampling (lane w782). 'independent' of 'pearson' is operation 3's `split`
     form. When the distinct rearrangements number at most
     n_resamples (and r_first is 0) every one is enumerated, as SciPy's exact test: the operation's last int is their
-    count (0: sampled) and replaces n_resamples; the null's count is the hidden output 7.
+    count (0: sampled) and replaces n_resamples.
 
     ORDER of the tables' operation 2: x, y, null, scalars; n_x, n_y, statistic, n_resamples, seed, alternative,
     r_first, x's and y's store slots, the exact count, batch (lane w602a); float q_or_prop. Operation 3: x, y, null, scalars; n, n_y
@@ -481,16 +597,20 @@ def _permutation(a: WP, q: WP, f: FP) raises:
     var m = _items(a)
     if m < 1:
         raise Error("ValueError: mojolearn permutation_test: `data` must contain at least one sample.")
-    _axis(q, who)
+    var cut = _slices(a, q, m, who)
     var code = _statistic(q, f, who)
     var batch = _batch(q, who)
     var r = q[unsafe_offset=_I_R]
     if r <= 0:
         raise Error("ValueError: mojolearn permutation_test: `n_resamples` must be a positive integer.")
     var first = q[unsafe_offset=_I_FIRST]
-    var count = r
     var each = 1  # the enumerated rearrangements that leave the first of more than two samples as it is
-    var scalars = List[Float64](length=4, fill=0.0)
+    var exact = 0
+    var nx = cut.sizes[0]
+    var ny = 0  # the second operand's length: the second sample's, or the others' together
+    for j in range(1, m):  # small-loop(the samples after the first)
+        ny += cut.sizes[j]
+    var form = _FORM_SAMPLES
     if m > 2 and (code == STAT_DIFF_MEANS or code == STAT_PEARSON):
         raise Error("ValueError: mojolearn permutation_test: statistic '" + stat_name(code) + "' is of two samples, and "
                     + "data holds " + String(m))
@@ -500,35 +620,12 @@ def _permutation(a: WP, q: WP, f: FP) raises:
         if one and (code == STAT_DIFF_MEANS or code == STAT_PEARSON):
             raise Error("ValueError: mojolearn " + where + ": statistic '" + stat_name(code) + "' is of two samples, "
                         + "and data holds one")
-        var x = _item(a, 0, RS_FN_ITEM_WORDS_BOOTSTRAP)
-        var n = _sample(x, who)
-        var ny = 0
-        var y = Int(x[unsafe_offset=0])  # one sample: the second operand is unread
-        var others = List[Float32]()
-        for s in range(1, m):  # driver-loop: over the samples after the first
-            var yi = _item(a, s, RS_FN_ITEM_WORDS_BOOTSTRAP)
-            var rows = _sample(yi, who)
-            if rows != n:
+        for j in range(1, m):  # small-loop(the samples after the first)
+            if cut.sizes[j] != nx:
                 raise Error("ValueError: mojolearn " + where + ": the " + ("two " if m == 2 else "")
                             + "samples must be PAIRED, the same length; "
-                            + "got n_x=" + String(n) + ", n_y=" + String(rows))
-            ny += rows
-            y = Int(yi[unsafe_offset=0])
-        if m > 2:
-            others = _side_by_side(a, m, ny)
-            y = Int(host_list_ptr(others))
-        var exact = exact_sign_count(n, r, max(m, 2)) if first == 0 else 0
-        if exact > 0:
-            count = exact
-        if q[unsafe_offset=_I_CAP + 1] < count:
-            raise Error("RuntimeError: resample function entry: the null buffer holds " + String(q[unsafe_offset=_I_CAP + 1])
-                        + " values, " + String(count) + " are needed")
-        # the exact test reads no seed (no entropy is drawn for it)
-        var seed = _seed(q, who) if exact == 0 else 0
-        var ints: List[Int] = [n, ny, count, seed, q[unsafe_offset=_I_ALT], first, -1, -1, exact, batch, code, 0]
-        _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[unsafe_offset=0]), y, _out(a, 1), Int(scalars.unsafe_ptr())], ints,
-                   [f[unsafe_offset=1]])
-        _ = len(others)  # read through its address above
+                            + "got n_x=" + String(nx) + ", n_y=" + String(cut.sizes[j]))
+        exact = exact_sign_count(nx, r, max(m, 2)) if first == 0 else 0
     else:
         var pairings = q[unsafe_offset=_I_PTYPE] == 2
         if m < 2 and not pairings:
@@ -537,54 +634,67 @@ def _permutation(a: WP, q: WP, f: FP) raises:
         if m == 1 and (code == STAT_DIFF_MEANS or code == STAT_PEARSON):
             raise Error("ValueError: mojolearn permutation_test(permutation_type='pairings'): statistic '"
                         + stat_name(code) + "' is of two samples, and data holds one")
-        var x = _item(a, 0, RS_FN_ITEM_WORDS_BOOTSTRAP)
-        var y = _item(a, m - 1, RS_FN_ITEM_WORDS_BOOTSTRAP)
-        var nx = _sample(x, who)
-        var ny = nx  # the second sample's length; the others' together, where there are more ('independent')
-        var y_at = Int(y[unsafe_offset=0])
-        var others = List[Float32]()
-        var sizes: List[Int] = [nx]
-        for s in range(1, m):  # driver-loop: over the samples after the first
-            ny = _sample(_item(a, s, RS_FN_ITEM_WORDS_BOOTSTRAP), who)
-            sizes.append(ny)
-            if pairings and nx != ny:
-                raise Error("ValueError: mojolearn permutation_test(permutation_type='pairings'): the "
-                            + ("two " if m == 2 else "") + "samples must be PAIRED, the same length; got n_x=" + String(nx) + ", n_y=" + String(ny))
+        for j in range(1, m):  # small-loop(the samples after the first)
+            if pairings and nx != cut.sizes[j]:
+                raise Error("ValueError: mojolearn permutation_test(permutation_type='pairings'): the " + ("two " if m == 2 else "")
+                            + "samples must be PAIRED, the same length; got n_x=" + String(nx) + ", n_y=" + String(cut.sizes[j]))
         # a correlation of a reassignment pairs the two samples as they then stand (lane w782): pearsonr's own refusal
         var split = not pairings and code == STAT_PEARSON
         if split and nx != ny:
             raise Error("ValueError: mojolearn permutation_test: `x` and `y` must have the same length along `axis` for "
                         + "statistic 'pearson'; got n_x=" + String(nx) + ", n_y=" + String(ny))
-        var exact = 0
         if first == 0 and pairings:
             exact = exact_pairing_count(nx, r, m)
         elif first == 0:
-            var ways = exact_partitions_count(sizes, r)
+            var ways = exact_partitions_count(cut.sizes, r)
             exact = ways[0]
             each = max(ways[1], 1)
-        if m > 2 and not pairings:
-            # a statistic of the first sample sees who is in it and not how the rest is shared: the rest is one pool
-            ny = 0
-            for s in range(1, m):  # small-loop(the samples after the first)
-                ny += sizes[s]
-            others = _side_by_side(a, m, ny)
-            y_at = Int(host_list_ptr(others))
-        if exact > 0:
-            count = exact
-        if q[unsafe_offset=_I_CAP + 1] < count:
-            raise Error("RuntimeError: resample function entry: the null buffer holds " + String(q[unsafe_offset=_I_CAP + 1])
-                        + " values, " + String(count) + " are needed")
-        var seed = _seed(q, who) if exact == 0 else 0
-        if pairings and code != STAT_PEARSON:
+        # (a statistic of the first of more than two samples sees who is in it and not how the rest is shared: the rest is
+        # one pool)
+        form = _FORM_SPLIT if split else (_FORM_STILL if pairings and code != STAT_PEARSON else _FORM_POOL)
+    var count = exact if exact > 0 else r
+    # the exact test reads no seed (no entropy is drawn for it)
+    var seed = _seed(q, who) if exact == 0 else 0
+    var names: List[String] = ["statistic", "pvalue", "null_distribution", "count_less", "count_greater"]
+    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
+    var res = FnResult(names^, dtypes^)
+    var statistic = _f64_at(res.alloc(0, cut.shape))
+    var pvalue = _f64_at(res.alloc(1, cut.shape))
+    var null_shape: List[Int] = [count]
+    null_shape.extend(cut.shape.copy())
+    var null_field = res.alloc(2, null_shape)
+    var less = _i64_at(res.alloc(3, cut.shape))
+    var greater = _i64_at(res.alloc(4, cut.shape))
+    # each slice's null values one after another, before they are laid the rearrangements first (one slice: the answer itself)
+    var turned = List[Float32](unsafe_uninit_length=count * cut.count if cut.count > 1 else 0)
+    var nulls = Int(turned.unsafe_ptr()) if cut.count > 1 else null_field
+    # the operation's words, the same for every slice
+    var alt = q[unsafe_offset=_I_ALT]
+    var ints: List[Int]
+    if form == _FORM_POOL:
+        ints = [nx, ny, code, count // each, seed, alt, first, -1, -1, exact // each, batch]
+    elif form == _FORM_STILL:
+        ints = [nx, ny if m == 2 else 0, 1, 0, alt, 0, -1, -1, 0, batch, code, 0]
+    else:
+        ints = [nx, ny, count, seed, alt, first, -1, -1, exact, batch, code, form]
+    var pooled = m > 2 and form != _FORM_STILL
+    var others = List[Float32](capacity=ny if pooled else 0)
+    var unread = List[Float32](length=1, fill=0.0)
+    var scalars = List[Float64](length=4, fill=0.0)
+    for s in range(cut.count):  # driver-loop: over the slices (one table call each, its rearrangements on every core or the device)
+        var x = cut.sample(0, s)
+        var y = cut.sample(min(m, 2) - 1, s)  # (one sample: the second operand is unread)
+        var null_line = nulls + 4 * s * count
+        if pooled:
+            _side_by_side(cut, s, others)
+            y = Int(host_list_ptr(others))
+        if form == _FORM_STILL:
             # NO ORDER MOVES IT (lane w782): the statistic of every pairing is the observed one, so SciPy's null holds
             # `count` copies of it, both counts are whole and the p-value is 1 under every alternative. The observed
             # value is the 'samples' operation's (one arrangement asked, its null not kept); nothing is resampled.
-            var unread = List[Float32](length=1, fill=0.0)
-            var once: List[Int] = [nx, ny if m == 2 else 0, 1, 0, q[unsafe_offset=_I_ALT], 0, -1, -1, 0, batch, code, 0]
-            _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[unsafe_offset=0]), Int(y[unsafe_offset=0]), Int(unread.unsafe_ptr()),
-                       Int(scalars.unsafe_ptr())], once, [f[unsafe_offset=1]])
-            _ = len(unread)
-            var null_at = f32_ptr(_out(a, 1))
+            _ = _table(a, _OP_PERMUTATION_SAMPLES, [x, y, Int(unread.unsafe_ptr()), Int(scalars.unsafe_ptr())], ints,
+                       [f[unsafe_offset=1]])
+            var null_at = f32_ptr(null_line)
             var seen = Float32(scalars[0])
             for i in range(count):  # native data loop (the output's one value)
                 null_at[unsafe_offset=i] = seen
@@ -596,32 +706,43 @@ def _permutation(a: WP, q: WP, f: FP) raises:
                 scalars[1] = scalars[0]
                 scalars[2] = 0.0
                 scalars[3] = 0.0
-        elif split:
-            var pairs: List[Int] = [nx, ny, count, seed, q[unsafe_offset=_I_ALT], first, -1, -1, exact, batch, code, 1]
-            _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[unsafe_offset=0]), Int(y[unsafe_offset=0]), _out(a, 1), Int(scalars.unsafe_ptr())],
-                       pairs, [f[unsafe_offset=1]])
         else:
-            var ints: List[Int] = [nx, ny, code, count // each, seed, q[unsafe_offset=_I_ALT], first, -1, -1, exact // each, batch]
-            _ = _table(a, _OP_PERMUTATION_TEST, [Int(x[unsafe_offset=0]), y_at, _out(a, 1), Int(scalars.unsafe_ptr())], ints,
-                       [f[unsafe_offset=1]])
-            _ = len(others)  # read through its address above
+            _ = _table(a, _OP_PERMUTATION_TEST if form == _FORM_POOL else _OP_PERMUTATION_SAMPLES,
+                       [x, y, null_line, Int(scalars.unsafe_ptr())], ints, [f[unsafe_offset=1]])
             if each > 1:
                 # SciPy's null holds a partition once for each way to share the rest among the other samples, one after
                 # another: the shares, and so the p-value, are the same. From the last value on, each read before it is
                 # written over
-                var null_at = f32_ptr(_out(a, 1))
+                var null_at = f32_ptr(null_line)
                 for k in range(count - 1, -1, -1):  # native data loop (the output's repeated values)
                     null_at[unsafe_offset=k] = null_at[unsafe_offset=k // each]
                 scalars[2] *= Float64(each)
                 scalars[3] *= Float64(each)
-    # PACK: the door's `_rs_permutation_result` fields, and the null's count
-    _f64_at(_out(a, 0))[] = scalars[0]
-    _f64_at(_out(a, 2))[] = scalars[1]
-    _i64_at(_out(a, 3))[] = Int64(Int(scalars[2]))
-    _i64_at(_out(a, 4))[] = Int64(Int(scalars[3]))
-    if a[unsafe_offset=_A_COUNT_OUT] != 0:
-        _i64_at(a[unsafe_offset=_A_COUNT_OUT])[] = Int64(count)
-    _ = len(scalars)
+        # PACK: the door's `_rs_permutation_result` fields
+        statistic[unsafe_offset=s] = scalars[0]
+        pvalue[unsafe_offset=s] = scalars[1]
+        less[unsafe_offset=s] = Int64(Int(scalars[2]))
+        greater[unsafe_offset=s] = Int64(Int(scalars[3]))
+    _ = len(unread)  # read through their addresses above
+    _ = len(others)
+    _ = len(cut.held)
+    if cut.count > 1:
+        _nulls_first(nulls, null_field, count, cut.count)
+    _ = len(turned)
+    return res.mint()
+
+
+def _nulls_first(nulls: Int, field: Int, count: Int, slices: Int) raises:
+    """The `count` float32 null values of each of the `slices` slices at `nulls`, laid the rearrangements first at `field`:
+    one pass over the host's cores."""
+    var src = f32_ptr(nulls)
+    var dst = f32_ptr(field)
+
+    def line(k: Int) {imm src, imm dst, imm count, imm slices}:
+        for s in range(slices):  # rearrangement k's values
+            dst.unsafe_store(k * slices + s, src[unsafe_offset=s * count + k])
+
+    host_items(line, count, 2 * count * slices)
 
 
 def _monte_carlo(a: WP, q: WP) raises:
@@ -912,7 +1033,7 @@ def resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if operation == RS_FN_BOOTSTRAP:
                 word = _bootstrap(a, q, f)
             elif operation == RS_FN_PERMUTATION:
-                _permutation(a, q, f)
+                word = _permutation(a, q, f)
             elif operation == RS_FN_MONTE_CARLO:
                 _monte_carlo(a, q)
             elif operation == RS_FN_INDICES:
