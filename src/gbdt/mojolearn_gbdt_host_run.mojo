@@ -1835,6 +1835,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 feature_fraction == 1.0 and not grouped_rule_loss(params.strs[0])
                 and not (len(stage_options) == 1 and stage_options[0].staged())
             ),
+            poisson=params.strs[1] == String("Poisson"),
         )
     # MultiRMSE's target dimension, the one value of the +4 tail
     # (`bindings/_mojolearn_gbdt.mojo`'s), in its words

@@ -149,8 +149,8 @@ from gbdt.methods.leaves_estimation.constrained_walk import (
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_SIZED,
+    NS_VARIANT_SIZED_DRAWN,
     ns_variant_for,
-    sized_drawn_rows_refusal,
     TSplitConstraints,
     TTreeStructureSearcherOptions,
 )
@@ -5293,8 +5293,6 @@ def fit_with_test[
         if non_symmetric:
             # (lane w1089h) Depthwise and Lossguide: each tree's search holds
             # a copy of the state and stages a row a round (`TSizedLeaves`)
-            if draws_counted:
-                raise Error(sized_drawn_rows_refusal())
             size_state[0].raise_leafwise(fold_counts)
         elif use_pointwise_searcher:
             # (lane w1089g) the pointwise searcher weighs its levels itself
@@ -5909,25 +5907,43 @@ def fit_with_test[
                 # fit's columns), then the tree's splits marked for the trees
                 # after it. Chosen at compile time: the trees of every other
                 # fit run the `else`
-                tree = fit_non_symmetric_tree[HIST2_SMEM_MODE, NS_VARIANT_SIZED](
-                    ctx, n_rows, fold_counts, opts,
-                    tree_cindex, stats, row_index,
-                    wmag, gmag,
-                    ws, dws, trace,
-                    one_hot=one_hot,
-                    approx_dim=approx_dim,
-                    multiclass_optimization=False,
-                    random_seed=tree_seed,
-                    tag_prefix=_tree_tag(iteration) + ".",
-                    mags_dev=ns_mags_opt^,
-                    device_plan=device_plan,
-                    sized=Optional(
-                        TSizedLeaves(
-                            size_state[0], fold_counts,
-                            grow_policy == GROW_DEPTHWISE, iteration == 0,
-                        )
-                    ),
+                var tree_sizes = Optional(
+                    TSizedLeaves(
+                        size_state[0], fold_counts,
+                        grow_policy == GROW_DEPTHWISE, iteration == 0,
+                    )
                 )
+                if draws_counted:
+                    # (lane w1089i) min_data_in_leaf counts the drawn rows
+                    tree = fit_non_symmetric_tree[HIST2_SMEM_MODE, NS_VARIANT_SIZED_DRAWN](
+                        ctx, n_rows, fold_counts, opts,
+                        tree_cindex, stats, row_index,
+                        wmag, gmag,
+                        ws, dws, trace,
+                        one_hot=one_hot,
+                        approx_dim=approx_dim,
+                        multiclass_optimization=False,
+                        random_seed=tree_seed,
+                        tag_prefix=_tree_tag(iteration) + ".",
+                        mags_dev=ns_mags_opt^,
+                        device_plan=device_plan,
+                        sized=tree_sizes^,
+                    )
+                else:
+                    tree = fit_non_symmetric_tree[HIST2_SMEM_MODE, NS_VARIANT_SIZED](
+                        ctx, n_rows, fold_counts, opts,
+                        tree_cindex, stats, row_index,
+                        wmag, gmag,
+                        ws, dws, trace,
+                        one_hot=one_hot,
+                        approx_dim=approx_dim,
+                        multiclass_optimization=False,
+                        random_seed=tree_seed,
+                        tag_prefix=_tree_tag(iteration) + ".",
+                        mags_dev=ns_mags_opt^,
+                        device_plan=device_plan,
+                        sized=tree_sizes^,
+                    )
                 var leaf_columns = List[Int](capacity=len(tree.model_structure.nodes))
                 for i in range(len(tree.model_structure.nodes)):  # driver-loop: over the grown tree's splits
                     leaf_columns.append(Int(tree.model_structure.nodes[i].feature_id))

@@ -230,8 +230,8 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
     NS_VARIANT_SIZED,
+    NS_VARIANT_SIZED_DRAWN,
     ns_variant_for,
-    sized_drawn_rows_refusal,
     TAllowedRows,
     TSplitConstraints,
 )
@@ -1887,7 +1887,7 @@ def _grow_non_symmetric_tree[
     cons_spec: List[TSplitConstraints],
     mut cons_state: List[_NsConstraintState],
     draws: List[Float32],
-    # (lane w1089h) read by the NS_VARIANT_SIZED instantiation only: the
+    # (lane w1089h) read by the two NS_VARIANT_SIZED* instantiations only: the
     # tree's model_size_reg marks and weights; None for every other fit (the
     # device's parameter of the same name)
     var sized: Optional[TSizedLeaves] = None,
@@ -1984,16 +1984,21 @@ def _grow_non_symmetric_tree[
         ns_variant == NS_VARIANT_DRAWN
         or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
         or ns_variant == NS_VARIANT_DRAWN_EXTENDED
+        or ns_variant == NS_VARIANT_SIZED_DRAWN
     )
     comptime hessian_guard = (
         ns_variant == NS_VARIANT_HESSIAN_GUARD
         or ns_variant == NS_VARIANT_DRAWN
         or ns_variant == NS_VARIANT_SIZED
+        or ns_variant == NS_VARIANT_SIZED_DRAWN
     )
     # NS_VARIANT_SIZED (lane w1089h): CatBoost's model_size_reg, one leaf a
     # round, its two sides at the statistics' weights of that moment
-    # (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES), read off `sized`
-    comptime sized_leaves = ns_variant == NS_VARIANT_SIZED
+    # (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES), read off `sized`;
+    # NS_VARIANT_SIZED_DRAWN (lane w1089i): that with the drawn-row count
+    comptime sized_leaves = (
+        ns_variant == NS_VARIANT_SIZED or ns_variant == NS_VARIANT_SIZED_DRAWN
+    )
     comptime if sized_leaves:
         if not sized or sized.value().state.n_columns != n_features or len(cons_spec) != 0:
             raise Error(
@@ -3175,7 +3180,10 @@ def _ns_fit_core(
         )
         if size_state:
             if counted:
-                raise Error(sized_drawn_rows_refusal())
+                return _ns_fit_loop[True, True](
+                    cindexes, est_p, y, n_rows, n_features, grid, layout, one_hot, params, eval, test_cindex, start,
+                    weights, group_sizes, eval_group_sizes, eval_at, unconstrained, warm, size_state^,
+                )
             return _ns_fit_loop[False, True](
                 cindexes, est_p, y, n_rows, n_features, grid, layout, one_hot, params, eval, test_cindex, start,
                 weights, group_sizes, eval_group_sizes, eval_at, unconstrained, warm, size_state^,
@@ -3602,7 +3610,9 @@ def _ns_fit_loop[
             comptime if size_reg:
                 # (lane w1089h) model_size_reg (feature_fraction is 1: the
                 # fit's admission)
-                tree = _grow_non_symmetric_tree[NS_VARIANT_SIZED](
+                tree = _grow_non_symmetric_tree[
+                    NS_VARIANT_SIZED_DRAWN if count_drawn else NS_VARIANT_SIZED
+                ](
                     n_rows, n_features, layout, blocks,
                     cindexes[learn_p], stats, fixed_scale, bf_feature, bf_bin,
                     params, tree_strength, tree_seed, split_constraints,

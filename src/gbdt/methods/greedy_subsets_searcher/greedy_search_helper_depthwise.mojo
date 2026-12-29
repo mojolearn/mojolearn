@@ -198,6 +198,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
     NS_VARIANT_SIZED,
+    NS_VARIANT_SIZED_DRAWN,
     TAllowedRows,
     TSplitConstraints,
     TTreeStructureSearcherOptions,
@@ -2499,7 +2500,7 @@ def fit_non_symmetric_tree[
     # `fit_non_symmetric_tree_selected` passes the fit's list to all three,
     # so no default is built per tree)
     cons_spec: List[TSplitConstraints] = List[TSplitConstraints](),
-    # (lane w1089h) read by the NS_VARIANT_SIZED instantiation only: the
+    # (lane w1089h) read by the two NS_VARIANT_SIZED* instantiations only: the
     # tree's model_size_reg marks and weights, owned here to the last round's
     # wait and past it. None, which allocates nothing, for every other fit
     var sized: Optional[TSizedLeaves] = None,
@@ -2608,10 +2609,15 @@ def fit_non_symmetric_tree[
     #       sides at the category statistics' weights of that moment
     #       (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES); every
     #       statement it asks for is under `comptime if sized_leaves`.
-    comptime sized_leaves = ns_variant == NS_VARIANT_SIZED
+    #   NS_VARIANT_SIZED_DRAWN   (lane w1089i) that with NS_VARIANT_DRAWN's
+    #       count of a leaf's drawn rows.
+    comptime sized_leaves = (
+        ns_variant == NS_VARIANT_SIZED or ns_variant == NS_VARIANT_SIZED_DRAWN
+    )
     comptime constrained = ns_variant != NS_VARIANT_PLAIN
     comptime count_drawn = (
         ns_variant == NS_VARIANT_DRAWN
+        or ns_variant == NS_VARIANT_SIZED_DRAWN
         or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
         or ns_variant == NS_VARIANT_DRAWN_EXTENDED
     )
@@ -2638,7 +2644,7 @@ def fit_non_symmetric_tree[
         or ns_variant == NS_VARIANT_EXTENDED
         or ns_variant == NS_VARIANT_DRAWN_EXTENDED
         or sized_leaves
-    ), "fit_non_symmetric_tree: ns_variant is one of the eight NS_VARIANT_*"
+    ), "fit_non_symmetric_tree: ns_variant is one of the nine NS_VARIANT_*"
     comptime if sized_leaves:
         if not sized or sized.value().state.n_columns != len(fold_counts) or len(cons_spec) != 0:
             raise Error(

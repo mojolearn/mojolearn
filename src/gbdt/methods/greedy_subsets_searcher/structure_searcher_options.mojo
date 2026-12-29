@@ -270,17 +270,8 @@ comptime NS_VARIANT_DRAWN_EXTENDED = 6
 #: (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES). The boosting
 #: loops of such a fit name it themselves; `ns_variant_for` never returns it
 comptime NS_VARIANT_SIZED = 7
-
-
-def sized_drawn_rows_refusal() -> String:
-    """(lane w1089h) The words of model_size_reg on a leafwise fit whose
-    min_data_in_leaf counts a draw's rows (NS_VARIANT_DRAWN), one body for both
-    columns."""
-    return String(
-        "model_size_reg with grow_policy Depthwise or Lossguide runs"
-        " min_data_in_leaf=1 under a Bernoulli or Poisson bootstrap_type; leave"
-        " one of them out"
-    )
+#: (lane w1089i) NS_VARIANT_SIZED with the drawn-row count of NS_VARIANT_DRAWN
+comptime NS_VARIANT_SIZED_DRAWN = 8
 
 
 def ns_variant_for(
@@ -505,6 +496,7 @@ struct TSplitConstraints(Copyable, Movable):
         loss_served: Bool,
         searcher_served: Bool,
         leafwise_served: Bool = True,
+        poisson: Bool = False,
     ) raises:
         """(lane w1089d) The admission of `model_size_reg`, one body for both
         columns (the device fit, `gbdt/train.mojo`; the CPU fit,
@@ -519,9 +511,11 @@ struct TSplitConstraints(Copyable, Movable):
         (`gbdt/methods/model_size_reg.mojo`, THE LEAFWISE TREES). Refused by
         name, each with what serves the fit: on those two policies a draw of
         features, the other split constraints, the ranking losses and
-        scikit-learn's stage forms (`leafwise_served`: a statistic a tree
-        left out may still be the most its leaves count, which no probe
-        asked; the constraints are LightGBM's), another loss
+        scikit-learn's stage forms (`leafwise_served`: under rsm the root's
+        most counts what was drawn, Q46 of the lane's probes, and what a leaf
+        below it counts is not printed; the constraints are LightGBM's), a
+        Poisson sample (`poisson`: CatBoost's CPU trainer, the one that reads
+        the parameter on such trees, refuses it, Q46), another loss
         (`loss_served`), and a
         ranking loss with Ordered boosting or the pointwise searcher
         (`searcher_served` False; lane w1089g: both serve every other
@@ -535,6 +529,12 @@ struct TSplitConstraints(Copyable, Movable):
                 " interaction_constraints, reg_alpha, max_delta_step and the"
                 " ranking losses; leave them out, or take grow_policy"
                 " SymmetricTree"
+            )
+        if poisson and not symmetric:
+            raise Error(
+                "model_size_reg with grow_policy Depthwise or Lossguide does"
+                " not support bootstrap_type Poisson, as CatBoost's CPU"
+                " trainer does not; take Bernoulli, Bayesian or No"
             )
         if not loss_served:
             raise Error(

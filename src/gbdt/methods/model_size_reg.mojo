@@ -137,6 +137,12 @@ same weights, but
   1.5625 beside SymmetricTree's 3.5625 = 1.5625 x log2(5) / log2(2) within a
   step of 1 / 16); the second tree's root does not (Q35's two trees: the root
   leaves the statistic at 1.953125 under both policies, 1.941 / log2(2)).
+- BESIDE IT (Q46 of probes8.txt): a Bernoulli sample is served, a leaf's drawn
+  rows counted by min_data_in_leaf as in every other fit here (NS_VARIANT_DRAWN:
+  CatBoost's GPU trainer's count; what its CPU trainer counts is not printed).
+  A Poisson sample is refused, as its CPU trainer refuses it. rsm is refused:
+  the root's most is over the features drawn (a flip at 3.125 or none), and
+  what the leaves below it count is not printed.
 Each round splits one leaf and scores its two sides (`TSizedLeaves`). SERIAL BY
 NATURE: whether a leaf's statistic is free depends on what the leaves before it
 chose. Its rows and its candidates run in parallel as every round's.

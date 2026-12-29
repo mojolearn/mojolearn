@@ -1635,6 +1635,7 @@ def train(
                 feature_fraction == 1 and not grouped_rule_loss(loss)
                 and not (len(stage_options) == 1 and stage_options[0].staged())
             ),
+            poisson=bootstrap_type == "Poisson",
         )
     var rank_layout = Optional[GroupLayout]()
     if len(group_sizes) > 0:
