@@ -176,8 +176,9 @@ def _refuse(mut r: RuleBuild, words: String) raises -> Bool:
 
 def _default_options(call: RuleCall, width: Int) -> Bool:
     """Whether a TransformerBlock runs with the float32 options its backward serves (transformer/block_options.mojo
-    `trains`: any rotary base, scaling and ceiling and any norm_eps, the others at their defaults). Decided when the rule is bound: the class's own refusal comes when the
-    backward runs, after gradients of the layers behind it were written."""
+    `trains`: any rotary base, scaling and ceiling and any norm_eps, the others at their defaults). Decided when the rule
+    is bound: the class's own refusal comes when the backward runs, after gradients of the layers behind it were
+    written."""
     if (call.truth("qkv_bias", False) or call.truth("o_bias", False) or call.truth("norm_bias", False)
             or call.truth("mlp_bias", False) or call.truth("qk_norm", False)):
         return False

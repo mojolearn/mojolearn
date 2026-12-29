@@ -598,8 +598,8 @@ struct AttnStepArm(Movable):
         self._run(l, False)
         var dims = LlamaDims(ints[1], ints[2], ints[3], ints[4], ints[5])
         var e = attn_step_entry(self.ex, self.sc, self._operands(self.xio), self._counts(n), self.ints)
-        # the forward stages' own choice (the op's `_lean_for`; default
-        # options, so `transformer_lean_stages(head_dim)` as before)
+        # the forward stages' own choice (the op's `_lean_for`; no record a
+        # backward serves has a softcap: `transformer_lean_stages(head_dim)`)
         var lean = self.sc.attn[e].lean
         var key: List[Int] = [b, l, ints[1], ints[2], ints[3], ints[4], ints[5], ints[7], Int(lean)]
         if not self.bst or not (key == self.bkey):
