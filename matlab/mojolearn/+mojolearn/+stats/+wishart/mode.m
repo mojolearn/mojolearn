@@ -2,7 +2,7 @@ function varargout = mode(varargin)
 %MODE  Mode of the Wishart distribution (scipy.stats.wishart.mode): (df - d - 1) scale, float64; None for df below d + 1. Example: stats.wishart.mode(4, [[2, 1], [1, 2]]) is [[2, 1], [1, 2]].
 %   [result] = mojolearn.stats.wishart.mode(df, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     scale: an array (F64). The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions.
+%     scale: an array (F64). The scale: a positive definite matrix, its diagonal, or a number.
 %     df: The degrees of freedom, greater than the scale's dimension less one (int|float, required).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result

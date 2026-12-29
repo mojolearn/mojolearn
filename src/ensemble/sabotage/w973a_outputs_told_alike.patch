@@ -1,8 +1,8 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -8390,7 +8390,7 @@
-             slot[].pipe_label_values = own^
+@@ -9609,7 +9609,7 @@
+             number_at += counts[j]
          _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
          if tells:
 -            meta_kept_tell(run.plans[j], [slot[].kepts[j].copy()])
