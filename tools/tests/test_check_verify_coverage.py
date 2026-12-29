@@ -365,7 +365,10 @@ def test_the_named_constructors_are_covered_by_their_classes_lanes(tmp_path, cap
     for name, lane in (("make_column_transformer", "identity.makers.make-column-transformer"),
                        ("make_pipeline", "identity.makers.make-pipeline"),
                        ("make_union", "identity.makers.make-union")):
-        assert "\n%s\testimator\t0\t1\t%s[" % (name, lane) in shipped, name
+        # a constructor may have further lanes beside its own (make_union gained identity.w1104.make-union-plain-names):
+        # the row is the constructor's, executed by at least one lane, and names its identity.makers lane
+        row = [r for r in shipped.split("\n") if r.startswith("%s\testimator\t0\t" % name)]
+        assert len(row) == 1 and int(row[0].split("\t")[3]) >= 1 and ("%s[" % lane) in row[0].split("\t")[4], name
     rows = [["ColumnTransformer", "estimator", "0", "1",
              "identity.column-transformer.passthrough-remainder[fit,call:transform,batch,answer]", "", "-"],
             ["make_column_transformer", "estimator", "0", "0", "", "", "a named constructor"],
