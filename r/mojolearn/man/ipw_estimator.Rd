@@ -10,7 +10,7 @@ ipw_estimator(estimand = "ate", weighting = "hajek", propensity_model = NULL,
 \arguments{
 \item{estimand}{'ate' or 'att' (default "ate").}
 \item{weighting}{'hajek', 'horvitz_thompson' or 'stabilized' (default "hajek").}
-\item{propensity_model}{A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression() (default NULL).}
+\item{propensity_model}{Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression() (default NULL).}
 \item{clip_bounds}{Bounds the propensity scores are clipped to (default c(0.001, 0.999)).}
 \item{trim}{Trimming rule applied after clipping: None, 'crump' or a (lower, upper) band (default NULL).}
 \item{alpha}{The confidence interval has level 1 - alpha (default 0.05).}

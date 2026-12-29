@@ -1517,7 +1517,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 457894950581424313;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 235212510797893164;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -9687,7 +9687,7 @@ extern "C" {
     /// list is refused in scikit-learn's words.
     pub fn mojolearn_estimator_grid(state: i64, grid: i64, key: *const c_char, n: i64, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64) -> i64;
     /// Explicit folds of a `cv` parameter: fold `fold` (given in order 0, 1, ...) of n_train train and n_test test row
-    /// numbers (int64), before the fit.
+    /// numbers (int64; one below 0 counts from the end), before the fit.
     pub fn mojolearn_estimator_folds(state: i64, fold: i64, train: *const i64, n_train: i64, test: *const i64, n_test: i64) -> i64;
     /// The WARNINGS a fit left (UMAP's n_neighbors truncation, a forest's max_samples ignored, ...), as Python raises
     /// them: index -1 answers *count alone; index i writes warning i's text into buf (UTF-8 with a NUL; a buffer too

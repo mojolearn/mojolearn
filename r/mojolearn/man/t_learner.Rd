@@ -7,7 +7,7 @@
 t_learner(..., models = NULL, categories = "auto", allow_missing = FALSE, device = NULL)
 }
 \arguments{
-\item{models}{A LinearRegression or Ridge for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression() (default NULL).}
+\item{models}{Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression() (default NULL).}
 \item{categories}{The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's (default "auto").}
 \item{allow_missing}{Must be False (default FALSE).}
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

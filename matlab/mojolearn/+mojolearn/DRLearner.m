@@ -6,8 +6,8 @@ classdef DRLearner < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     model_propensity: A LogisticRegression, fitted with all its own parameters (penalty, class_weight, solver and the others), or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression() (estimator|str|None, default "auto").
-%     model_regression: A LinearRegression or Ridge whose parameters fit each arm's outcome; 'auto' and None are LinearRegression() (estimator|str|None, default "auto").
+%     model_propensity: Any classifier with predict_proba, a pipeline or a search included, fitted with all its own parameters, or a LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). A fit with sample_weight needs a classifier that takes it (estimator|str|None, default "auto").
+%     model_regression: Any regressor, a pipeline or a search included; a copy of it is fitted on each arm's outcome. 'auto' and None are LinearRegression(). A fit with sample_weight needs a regressor that takes it (estimator|str|None, default "auto").
 %     model_final: The regressor of the pseudo-outcome on X (or on the featurizer's answer), any regressor of the library, fitted with its own parameters; effect(X) is its prediction. In a fit without X it reads one column of zeros, and effect() is its one prediction. None is the least-squares regression, whose coefficients coef_ and intercept_ hold; with another model coef_ is None and intercept_ NaN (estimator|None, default null).
 %     featurizer: A transformer fitted on X alone: the final model reads its answer in the place of X, in fit and in effect(X). The nuisance models read X itself. A fit without X does not use it (estimator|None, default null).
 %     min_propensity: Propensities are clipped to [min_propensity, 1 - min_propensity] (float, default 1e-06).
