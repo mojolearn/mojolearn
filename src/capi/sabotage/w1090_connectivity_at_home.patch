@@ -1,10 +1,10 @@
 diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10164,5 +10164,5 @@
-                 # manifest, the adapters and this answer have one source. Lane w1090 said it here, by the family's name
-                 var graph_too = op == MEMBER_OP_FIT and _array_read_there(entry[].record.index, op)
--                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0))
-+                _put(reads, 3 if y_too else 1)  # SABOTAGE w1090-connectivity-at-home: no fit reads a sparse array on the device
+@@ -10251,5 +10251,5 @@
+                 # host door admits them where they lie, core/member_handed_y.mojo `handed_weights`)
+                 var w_too = op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_W_FIT) != 0
+-                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0))
++                _put(reads, (3 if y_too else 1) | (8 if w_too else 0))  # SABOTAGE w1090-connectivity-at-home: no fit reads a sparse array on the device
          return CAPI_OK
      except error:
