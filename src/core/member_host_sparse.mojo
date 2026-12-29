@@ -155,6 +155,16 @@ def _densify(mut call: MemberCall, mut held: MemberSparseHeld, family: Int) rais
         call.flags |= MEMBER_X_FROM_SPARSE  # the random projections' sparse route (bindings/member_xdecomp_boundary_door.mojo:2549)
 
 
+def member_sparse_copy_text(held: MemberSparseHeld) -> String:
+    """THE WARNING of a fit whose sparse X was made dense (lane w1092c), with the copy's shape and bytes: the core never
+    makes one unsaid. "" where the caller asked for the copy (MOJOLEARN_SPARSE_DENSIFY). Once per such fit."""
+    if (held.desc.flags & SPARSE_DENSIFY) != 0:
+        return String("")
+    return (held.est + ": X is sparse and this fit reads dense rows, so a dense float32 copy of it was made: "
+            + String(held.desc.rows) + " x " + String(held.desc.cols) + ", " + String(4 * held.desc.rows * held.desc.cols)
+            + " bytes.")
+
+
 def _densify_asked(address: Int) -> Bool:
     """The descriptor at `address` carries MOJOLEARN_SPARSE_DENSIFY (one load; only on a refusing rule's path)."""
     if address == 0:

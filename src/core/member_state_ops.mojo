@@ -142,6 +142,7 @@ from core.member_schema_types import SCHEMA_INPUT_Y_VECTOR, SCHEMA_INPUT_Y_RAW, 
 from core.member_abi import MEMBER_CAN_NOTICES
 from core.member_notice_text import member_notices_render
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_EFFICIENCY  # lane w1092c: a sparse X made dense
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # audit w550-a4a: the multi-task kinds' 1-D y refusal
 from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, MetaAdmitFit, meta_admit_renews
@@ -2220,7 +2221,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
     # lane old-python-core r2 F1 (the old package's bindings/mojolearn/_sk_validate.py:447-455, scikit-learn's
     # `column_or_1d(y, warn=True)`): an (n, 1) MATRIX y given to a fit whose schema y is a vector (SCHEMA_INPUT_Y_VECTOR)
     # is raveled (kept as a vector y: the outputs and attributes presented by the fit's y take its rank 1) and raises
-    # the DataConversionWarning after the fit (`member_state_y_column_notice`). One body with the Mojo API's Member
+    # the DataConversionWarning after the fit (`member_state_fit_notices`). One body with the Mojo API's Member
     # (mojo_api/member.mojo `_fit` / `partial_fit`, lane old-python-core r3 MY)
     var y_column = member_state_y_column(entry[].record, entry[].plan, y_matrix, call, operation)
     if y_column:
@@ -2302,9 +2303,9 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
     _ = len(held_codes.own)
     _ = len(held_codes.steps)
     _ = len(held_words)
-    if y_column:
+    if y_column or kept.dense_copy.byte_length() > 0:
         # after keep_fit, which clears the last call's warnings
-        member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
+        member_state_fit_notices(entry[].record, entry[].plan, entry[].state, y_column, kept.dense_copy)
     if entry[].plan.family == MEMBER_FAMILY_DENSITY and entry[].record.index >= 0:
         _size1_notices(entry)  # lane old-python-core r2 F9: one compare for every other family
     _ = member_state_complex_notices(entry, x_given_word, y_word)  # lane old-python-core r2 F9: two compares otherwise
@@ -2348,7 +2349,7 @@ def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, s
     column-vector y (ravel + DataConversionWarning) as `member_state_fit` takes them; what the fit changed goes into the
     record on both paths. Answers whether the column-vector y's notice was raised (the C root then answers
     MOJOLEARN_NOTICED to a caller that asked). Once per such fit; the caller keeps the label source and the feature
-    names (its own steps, unchanged)."""
+    names (its own steps, unchanged). The warning of a sparse X made dense is raised and answered the same way."""
     if not sparse and not entry[].record.returns_result(MEMBER_OP_FIT, query):
         # lane capi-root2 (thin6-g3 T13; was the C root's `_call_named_body` rule and the Mojo API Member's own record
         # test): the one refusal of a fit_output whose outputs are not a RESULT, in words. One compare
@@ -2394,15 +2395,16 @@ def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, s
         if len(entry[].record.call_notice_texts) > 0:
             entry[].record.clear_call_notices()
         if y_column:
-            member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
+            member_state_fit_notices(entry[].record, entry[].plan, entry[].state, True, String(""))
         return y_column
     fitted.y_matrix_set = True  # the fit's y rank and dtype, as member_state_fit keeps them
     fitted.y_matrix = y_matrix
     fitted.y_dtype = y_word
     entry[].record.keep_fit(fitted)
-    if y_column:
-        member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
-    return y_column
+    var said = y_column or fitted.dense_copy.byte_length() > 0
+    if said:
+        member_state_fit_notices(entry[].record, entry[].plan, entry[].state, y_column, fitted.dense_copy)
+    return said
 
 
 def _size1_notices(entry: MemberStatePtr) raises:
@@ -2463,7 +2465,7 @@ def member_state_y_column(record: MemberSchemaRecord, plan: MemberPlan, y_matrix
     warn=True)`: an (n, 1) MATRIX y (`y_matrix`, MEMBER_Y_MATRIX already taken off its dtype word) given to a fit (or
     a partial step, `operation` MEMBER_OP_PARTIAL_FIT) whose schema y is a vector (SCHEMA_INPUT_Y_VECTOR, not
     SCHEMA_INPUT_Y_RAW). True: the caller keeps y as a vector (y_matrix False) and, after a successful fit's keep_fit,
-    calls `member_state_y_column_notice`. A meta-estimator that re-admits its fit (a search, Stacking, Calibrated) is
+    calls `member_state_fit_notices`. A meta-estimator that re-admits its fit (a search, Stacking, Calibrated) is
     left to its own notices; one whose fit admits only what is nested in it (`meta_carrier_alone`: a Voting or a Bagging
     over a search or a frozen classifier) is raveled as the same class over any other estimator is. CARE: one Bool test for every fit whose y is not a matrix; the record's input words (read
     at construction) for the rest, no schema lookup."""
@@ -2505,14 +2507,20 @@ def member_state_y_series(record: MemberSchemaRecord, y_matrix: Bool, mut call: 
         call.y.rows = 1
 
 
-def member_state_y_column_notice(mut record: MemberSchemaRecord, plan: MemberPlan, state: Int) raises:
-    """lane old-python-core r2 F1: the fit's DataConversionWarning (a column-vector y raveled, `member_state_y_column`)
+def member_state_fit_notices(mut record: MemberSchemaRecord, plan: MemberPlan, state: Int, y_column: Bool,
+                             dense_copy: String) raises:
+    """The warnings the core itself raises of a fit's arrays: an EfficiencyWarning of a sparse X made dense (`dense_copy`, its
+    words, "" none: core/member_host_sparse.mojo `member_sparse_copy_text`, lane w1092c), then (`y_column`)
+    lane old-python-core r2 F1: the fit's DataConversionWarning (a column-vector y raveled, `member_state_y_column`)
     on the record's per-call notice channel (mojolearn_estimator_notice answers it; the C fit answers MOJOLEARN_NOTICED
     to a caller that asked with MOJOLEARN_CALL_NOTICES; the Mojo API's `Member.notices` reads the same channel). That
     channel is answered in place of a family's fit notices, so a family that keeps fit notices (MEMBER_CAN_NOTICES) has
     them rendered here, after it, in their order (scikit-learn raises the conversion warning in validate_data, before
-    the fit's own). Only a fit given a column y pays it. One body for the C path and the Mojo API (r3 MY)."""
-    record.add_call_notice(MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, String(MEMBER_NOTICE_COLUMN_Y_TEXT))
+    the fit's own). Only a fit given either pays it. One body for the C path and the Mojo API (r3 MY)."""
+    if dense_copy.byte_length() > 0:
+        record.add_call_notice(MEMBER_NOTICE_CATEGORY_EFFICIENCY, dense_copy.copy())
+    if y_column:
+        record.add_call_notice(MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, String(MEMBER_NOTICE_COLUMN_Y_TEXT))
     if (record.mask & MEMBER_CAN_NOTICES) == 0:
         return
     # the kept plan's member carries no capability mask (as capi `mojolearn_estimator_notice` reads it): the record's

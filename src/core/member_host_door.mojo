@@ -234,7 +234,7 @@ from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_given
 from core.member_host_sparse import (
     MemberSparseHeld, member_host_sparse_x, member_host_sparse_dst_open, member_host_sparse_dst_close,
-    member_host_sparse_retry, member_host_sparse_carry,
+    member_host_sparse_retry, member_host_sparse_carry, member_sparse_copy_text, SPARSE_HELD_DENSE,
 )
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
@@ -2534,6 +2534,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # M-NB SN4, M-SVM SN3, M-FCST SN5, M-XDEC G3): X's held copy, or y's for a fit without X (a forecaster's series)
     kept.copied_set = True
     kept.copied = len(x_held) > 0 or (not x_given and len(y_held) > 0)
+    if sp_held.form == SPARSE_HELD_DENSE:
+        kept.dense_copy = member_sparse_copy_text(sp_held)  # lane w1092c: said after the fit, never silent
     if named >= 0 and (x_given or not partial) and member_host_shape_from_fit(plan.family):
         # (lane w735: a partial step given no X, Birch.partial_fit(), saw no shape: the one kept stands)
         # the fitted shape of a family with no shape reading of its own (lane PASS2-WIRE: n_features_in_,

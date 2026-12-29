@@ -640,8 +640,12 @@ struct MemberFitKept(Movable):
     var y_matrix_set: Bool
     var y_matrix: Bool
     var y_dtype: Int
+    # lane w1092c: the warning of a fit whose sparse X the core made dense ("" for every other fit), raised after the fit
+    # (core/member_state_ops.mojo `member_state_fit_notices`); no part of the record
+    var dense_copy: String
 
     def __init__(out self):
+        self.dense_copy = String("")
         self.y_matrix_set = False
         self.y_matrix = False
         self.y_dtype = -1
