@@ -47,11 +47,6 @@ WHY THE BITS ARE THE REGISTER TILE'S AND THE SELECTOR'S
 5. The output value. Thread 0 recomputes the winner's distance with the
    same chain (the unfused selector gathered it from the matrix cell the
    same chain wrote), so the returned distance bits are the matrix's.
-
-SABOTAGE (reach, never shipped): `-D MOJOLEARN_KNN_FUSED_SELECT_SABOTAGE=1`
-flips bit 0 of the index half of the first admitted key of every batch, so
-the neighbor list and the recomputed distance move whenever the fused scan
-ran.
 """
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
@@ -97,7 +92,6 @@ comptime FUSED_SPAN = FUSED_UNROLL * SMALLK_BLOCK
 # chain elsewhere. `-D MOJOLEARN_KNN_FUSED_PLAIN_CHAIN=1` takes the plain
 # chain on every column for an A/B.
 comptime FUSED_GUARD = SMALLK_WARPBOUND_GUARD_DEFAULT and SMALLK_SHUFFLE and not is_defined["MOJOLEARN_KNN_FUSED_PLAIN_CHAIN"]()
-comptime FUSED_SABOTAGE = is_defined["MOJOLEARN_KNN_FUSED_SELECT_SABOTAGE"]()
 
 
 @always_inline
@@ -130,7 +124,7 @@ def _fused_cell(
     return _fused_epilogue(acc, qn, y_norm.unsafe_load(col), is_sqrt)
 
 
-def fused_distance_smallk_kernel[CAP: Int, K: Int = 0, GUARD: Bool = False, SABOTAGE: Bool = False](
+def fused_distance_smallk_kernel[CAP: Int, K: Int = 0, GUARD: Bool = False](
     out_values: MutPointer[Float32, MutAnyOrigin],
     out_indices: MutPointer[UInt32, MutAnyOrigin],
     q: MutPointer[Float32, MutAnyOrigin],
@@ -212,14 +206,10 @@ def fused_distance_smallk_kernel[CAP: Int, K: Int = 0, GUARD: Bool = False, SABO
                 var admit = Bool(pending < gate)
                 if _smallk_warp_any(admit):
                     if admit:
-                        comptime if SABOTAGE and u == 0:
-                            pending = pending ^ UInt64(1)
                         _smallk_insert[CAP=CAP](local_keys, threshold, pending, k)
                         gate = threshold if threshold < bound else bound
             else:
                 if pending < threshold:
-                    comptime if SABOTAGE and u == 0:
-                        pending = pending ^ UInt64(1)
                     _smallk_insert[CAP=CAP](local_keys, threshold, pending, k)
         batch_base += FUSED_SPAN
         done += 1
@@ -316,7 +306,7 @@ def _fused_enqueue[CAP: Int, K: Int](
     y_norm: MutPointer[Float32, MutAnyOrigin],
     rows: Int, length: Int, y_stride: Int, d: Int, k: Int, is_sqrt: Bool,
 ) raises:
-    ctx.enqueue_function[fused_distance_smallk_kernel[CAP, K, FUSED_GUARD, FUSED_SABOTAGE]](
+    ctx.enqueue_function[fused_distance_smallk_kernel[CAP, K, FUSED_GUARD]](
         out_values, out_indices, q, yt, q_norm, y_norm,
         Int32(length), Int32(y_stride), Int32(d), Int32(k), Int32(1 if is_sqrt else 0),
         grid_dim=(rows, 1, 1), block_dim=(SMALLK_BLOCK, 1, 1),
