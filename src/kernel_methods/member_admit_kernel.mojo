@@ -17,6 +17,7 @@ from kernel_methods.kernel_family_admit import (
 from core.member_abi import MemberPlan
 from core.seam_ids_b import SEAM_KSVM_FP_SHAPE, SEAM_KSVM_FP_FIT
 from core.seam_words import seam_word
+from core.seam_admit_answers import seam_admit_value_with, seam_admit_weights_with
 from core.seam_ids_b import SEAM_ADMIT_VALUE, SEAM_ADMIT_WEIGHTS
 
 comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]
@@ -48,14 +49,10 @@ def kernel_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: In
 def member_admit_kernel_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
     """The kernel unit's answer to the front's admission seams (core/seam_ids_b.mojo's layouts)."""
     if seam == SEAM_ADMIT_VALUE:
-        kernel_admit_value(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _MMP(unsafe_from_address=seam_word(aa, na, 2))[], seam_word(pp, np, 5),
-            _SP(unsafe_from_address=seam_word(aa, na, 3))[], seam_word(pp, np, 6) != 0)
+        seam_admit_value_with(kernel_admit_value, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_WEIGHTS:
-        kernel_admit_weights(seam_word(pp, np, 1), seam_word(pp, np, 2),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], seam_word(pp, np, 3))
+        seam_admit_weights_with(kernel_admit_weights, aa, na, pp, np)
         return True
     if seam == SEAM_KSVM_FP_SHAPE:
         kernel_svm_fp_admit_shape(_MMP(unsafe_from_address=seam_word(aa, na, 0))[],

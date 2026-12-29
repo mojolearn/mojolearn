@@ -6,12 +6,8 @@ unchanged (core/member_admit_linear.mojo's note). Family code (the prepsel unit'
 from core.member_abi import MemberMatrix
 from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT
 from x_prep.prep_admit import prep_host_admit_x, prep_host_admit_data
-from core.seam_words import seam_word
+from core.seam_admit_answers import seam_admit_shape_with, seam_admit_value_with, seam_admit_after_xy_with
 from core.seam_ids_b import SEAM_ADMIT_SHAPE, SEAM_ADMIT_VALUE, SEAM_ADMIT_AFTER_XY
-
-comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]
-comptime _SP = MutPointer[String, MutUntrackedOrigin]
-comptime _WP = MutPointer[List[Float64], MutUntrackedOrigin]
 
 
 def prepsel_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String) raises -> Bool:
@@ -39,19 +35,12 @@ def prepsel_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation: In
 def member_admit_prepsel_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
     """The prepsel unit's answer to the front's admission seams (core/seam_ids_b.mojo's layouts)."""
     if seam == SEAM_ADMIT_SHAPE:
-        var ran = prepsel_admit_shape(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _SP(unsafe_from_address=seam_word(aa, na, 1))[])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))[] = 1 if ran else 0
+        seam_admit_shape_with(prepsel_admit_shape, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_VALUE:
-        prepsel_admit_value(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _MMP(unsafe_from_address=seam_word(aa, na, 2))[], seam_word(pp, np, 5),
-            _SP(unsafe_from_address=seam_word(aa, na, 3))[], seam_word(pp, np, 6) != 0)
+        seam_admit_value_with(prepsel_admit_value, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_AFTER_XY:
-        prepsel_admit_after_xy(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _SP(unsafe_from_address=seam_word(aa, na, 2))[], _WP(unsafe_from_address=seam_word(aa, na, 3))[])
+        seam_admit_after_xy_with(prepsel_admit_after_xy, aa, na, pp, np)
         return True
     return False

@@ -12,13 +12,10 @@ from core.host_finite_scan import host_all_finite_f32
 from core.member_admit_words import member_value_error_finite, XNEIGHBORS_HOST_KIND_OCSVM, XNEIGHBORS_HOST_KIND_PCS
 from cluster.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
 from neighbors.neighbors_knn_run import knn_check_y_rows, knn_labels_finite
-from core.seam_words import seam_word
+from core.seam_admit_answers import seam_admit_value_with, seam_admit_settings_with, seam_admit_weights_with
 from core.seam_ids_b import SEAM_ADMIT_VALUE, SEAM_ADMIT_SETTINGS, SEAM_ADMIT_WEIGHTS
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]
-comptime _SP = MutPointer[String, MutUntrackedOrigin]
-comptime _WP = MutPointer[List[Float64], MutUntrackedOrigin]
 
 
 def neighbors_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
@@ -66,19 +63,12 @@ def neighbors_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows:
 def member_admit_neighbors_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
     """The neighbors unit's answer to the front's admission seams (core/seam_ids_b.mojo's layouts)."""
     if seam == SEAM_ADMIT_VALUE:
-        neighbors_admit_value(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _MMP(unsafe_from_address=seam_word(aa, na, 2))[], seam_word(pp, np, 5),
-            _SP(unsafe_from_address=seam_word(aa, na, 3))[], seam_word(pp, np, 6) != 0)
+        seam_admit_value_with(neighbors_admit_value, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_SETTINGS:
-        neighbors_admit_settings(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _SP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _WP(unsafe_from_address=seam_word(aa, na, 2))[], seam_word(pp, np, 4) != 0, seam_word(pp, np, 5),
-            seam_word(pp, np, 6))
+        seam_admit_settings_with(neighbors_admit_settings, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_WEIGHTS:
-        neighbors_admit_weights(seam_word(pp, np, 1), seam_word(pp, np, 2),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], seam_word(pp, np, 3))
+        seam_admit_weights_with(neighbors_admit_weights, aa, na, pp, np)
         return True
     return False

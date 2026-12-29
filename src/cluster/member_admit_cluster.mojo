@@ -8,11 +8,8 @@ Family code (the cluster unit's). Once per public call."""
 from core.member_abi import MemberMatrix, MEMBER_F32
 from core.member_families import MEMBER_FAMILY_XCLUSTER
 from x_cluster.xcluster_admit import xcluster_check_finite
-from core.seam_words import seam_word
+from core.seam_admit_answers import seam_admit_value_with
 from core.seam_ids_b import SEAM_ADMIT_VALUE
-
-comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]
-comptime _SP = MutPointer[String, MutUntrackedOrigin]
 
 
 def cluster_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
@@ -27,9 +24,6 @@ def cluster_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, 
 def member_admit_cluster_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
     """The cluster unit's answer to the front's admission seams (core/seam_ids_b.mojo's layouts)."""
     if seam == SEAM_ADMIT_VALUE:
-        cluster_admit_value(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _MMP(unsafe_from_address=seam_word(aa, na, 2))[], seam_word(pp, np, 5),
-            _SP(unsafe_from_address=seam_word(aa, na, 3))[], seam_word(pp, np, 6) != 0)
+        seam_admit_value_with(cluster_admit_value, aa, na, pp, np)
         return True
     return False

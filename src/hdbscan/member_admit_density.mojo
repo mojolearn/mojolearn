@@ -6,12 +6,8 @@ code (the density unit's). Once per public call."""
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_OP_FIT
 from core.member_families import MEMBER_FAMILY_HDBSCAN
 from hdbscan.hdbscan_admit import hdbscan_fit_rows, hdbscan_fit_finite, hdbscan_fit_y
-from core.seam_words import seam_word
+from core.seam_admit_answers import seam_admit_value_with, seam_admit_after_xy_with
 from core.seam_ids_b import SEAM_ADMIT_VALUE, SEAM_ADMIT_AFTER_XY
-
-comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]
-comptime _SP = MutPointer[String, MutUntrackedOrigin]
-comptime _WP = MutPointer[List[Float64], MutUntrackedOrigin]
 
 
 def density_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
@@ -39,14 +35,9 @@ def density_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation: In
 def member_admit_density_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
     """The density unit's answer to the front's admission seams (core/seam_ids_b.mojo's layouts)."""
     if seam == SEAM_ADMIT_VALUE:
-        density_admit_value(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _MMP(unsafe_from_address=seam_word(aa, na, 2))[], seam_word(pp, np, 5),
-            _SP(unsafe_from_address=seam_word(aa, na, 3))[], seam_word(pp, np, 6) != 0)
+        seam_admit_value_with(density_admit_value, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_AFTER_XY:
-        density_admit_after_xy(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _SP(unsafe_from_address=seam_word(aa, na, 2))[], _WP(unsafe_from_address=seam_word(aa, na, 3))[])
+        seam_admit_after_xy_with(density_admit_after_xy, aa, na, pp, np)
         return True
     return False

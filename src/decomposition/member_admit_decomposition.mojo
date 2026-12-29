@@ -15,13 +15,12 @@ from x_decomp.decomp_families_host_admit import (
     decomp_families_host_shape, XDECOMP_HOST_KIND_DL, XDECOMP_HOST_KIND_ENVELOPE, XDECOMP_HOST_KIND_ALS,
 )
 from core.seam_words import seam_word
+from core.seam_admit_answers import (
+    seam_admit_shape_with, seam_admit_value_with, seam_admit_settings_with, seam_admit_after_xy_with,
+)
 from core.seam_ids_b import (
     SEAM_ADMIT_SHAPE, SEAM_ADMIT_VALUE, SEAM_ADMIT_SETTINGS, SEAM_ADMIT_AFTER_XY, SEAM_HOST_SHAPE,
 )
-
-comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]
-comptime _SP = MutPointer[String, MutUntrackedOrigin]
-comptime _WP = MutPointer[List[Float64], MutUntrackedOrigin]
 
 
 def _xdecomp_kit(kind: Int) -> Bool:
@@ -90,27 +89,16 @@ def decomposition_host_shape(plan: MemberPlan, state: Int, kind: Int) raises -> 
 def member_admit_decomposition_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
     """The decomposition unit's answer to the front's admission and shape seams (core/seam_ids_b.mojo's layouts)."""
     if seam == SEAM_ADMIT_SHAPE:
-        var ran = decomposition_admit_shape(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _SP(unsafe_from_address=seam_word(aa, na, 1))[])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))[] = 1 if ran else 0
+        seam_admit_shape_with(decomposition_admit_shape, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_VALUE:
-        decomposition_admit_value(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3),
-            seam_word(pp, np, 4), _MMP(unsafe_from_address=seam_word(aa, na, 0))[],
-            _MMP(unsafe_from_address=seam_word(aa, na, 1))[], _MMP(unsafe_from_address=seam_word(aa, na, 2))[],
-            seam_word(pp, np, 5), _SP(unsafe_from_address=seam_word(aa, na, 3))[], seam_word(pp, np, 6) != 0)
+        seam_admit_value_with(decomposition_admit_value, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_SETTINGS:
-        decomposition_admit_settings(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _SP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _WP(unsafe_from_address=seam_word(aa, na, 2))[], seam_word(pp, np, 4) != 0, seam_word(pp, np, 5),
-            seam_word(pp, np, 6))
+        seam_admit_settings_with(decomposition_admit_settings, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_AFTER_XY:
-        decomposition_admit_after_xy(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3),
-            seam_word(pp, np, 4), _MMP(unsafe_from_address=seam_word(aa, na, 0))[],
-            _MMP(unsafe_from_address=seam_word(aa, na, 1))[], _SP(unsafe_from_address=seam_word(aa, na, 2))[],
-            _WP(unsafe_from_address=seam_word(aa, na, 3))[])
+        seam_admit_after_xy_with(decomposition_admit_after_xy, aa, na, pp, np)
         return True
     if seam == SEAM_HOST_SHAPE:
         var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))

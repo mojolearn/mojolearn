@@ -7,11 +7,8 @@ admit_family's words, square, before FIT_X; audit-p3-n-graph SHARED NEED 2), mov
 from core.member_abi import MemberMatrix
 from core.member_families import MEMBER_FAMILY_GRAPH
 from cluster.graph_admit import graph_member_admit_shape  # split-stack-nbr W8 (the admission without the member)
-from core.seam_words import seam_word
+from core.seam_admit_answers import seam_admit_shape_with
 from core.seam_ids_b import SEAM_ADMIT_SHAPE
-
-comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]
-comptime _SP = MutPointer[String, MutUntrackedOrigin]
 
 
 def stats_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String) raises -> Bool:
@@ -25,8 +22,6 @@ def stats_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMatrix, e
 def member_admit_stats_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
     """The stats unit's answer to the front's admission seams (core/seam_ids_b.mojo's layouts)."""
     if seam == SEAM_ADMIT_SHAPE:
-        var ran = stats_admit_shape(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _SP(unsafe_from_address=seam_word(aa, na, 1))[])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))[] = 1 if ran else 0
+        seam_admit_shape_with(stats_admit_shape, aa, na, pp, np)
         return True
     return False

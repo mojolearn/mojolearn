@@ -18,11 +18,8 @@ from ensemble.forest_fit_request import XF_CAP_DEVICE_SCAN
 from ensemble.forest_predict_run import forest_route, FOREST_ROUTE_RESIDENT
 from isolation_forest.iforest_entry import if_entry_caps, IF_CAP_DEVICE_SCAN
 from core.seam_words import seam_word
+from core.seam_admit_answers import seam_admit_value_with, seam_admit_after_xy_with, seam_admit_weights_with
 from core.seam_ids_b import SEAM_ADMIT_VALUE, SEAM_ADMIT_AFTER_XY, SEAM_ADMIT_WEIGHTS, SEAM_X_DEFERRED
-
-comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]
-comptime _SP = MutPointer[String, MutUntrackedOrigin]
-comptime _WP = MutPointer[List[Float64], MutUntrackedOrigin]
 
 
 def trees_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
@@ -71,18 +68,12 @@ def member_admit_trees_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) rai
             1 if trees_x_deferred(plan[], seam_word(pp, np, 1)) else 0)
         return True
     if seam == SEAM_ADMIT_VALUE:
-        trees_admit_value(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _MMP(unsafe_from_address=seam_word(aa, na, 2))[], seam_word(pp, np, 5),
-            _SP(unsafe_from_address=seam_word(aa, na, 3))[], seam_word(pp, np, 6) != 0)
+        seam_admit_value_with(trees_admit_value, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_AFTER_XY:
-        trees_admit_after_xy(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
-            _SP(unsafe_from_address=seam_word(aa, na, 2))[], _WP(unsafe_from_address=seam_word(aa, na, 3))[])
+        seam_admit_after_xy_with(trees_admit_after_xy, aa, na, pp, np)
         return True
     if seam == SEAM_ADMIT_WEIGHTS:
-        trees_admit_weights(seam_word(pp, np, 1), seam_word(pp, np, 2),
-            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], seam_word(pp, np, 3))
+        seam_admit_weights_with(trees_admit_weights, aa, na, pp, np)
         return True
     return False
