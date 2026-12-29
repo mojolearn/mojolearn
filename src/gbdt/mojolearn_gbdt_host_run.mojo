@@ -425,9 +425,6 @@ def _symmetric_monotone_admit(spec: TSplitConstraints, params: GbdtFitArgs, sear
         params.i(17) == GBDT_LEAF_EXACT,
         searcher_served,
     )
-    spec.check_symmetric_boosting(
-        len(params.strs) >= 8 and params.strs[5] == String("Ordered")
-    )
 
 
 def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List[TSplitConstraints]:

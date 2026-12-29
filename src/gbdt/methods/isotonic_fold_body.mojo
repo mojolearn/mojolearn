@@ -15,14 +15,19 @@ What differs from that file's `iso_candidate_sums` is what the searcher holds.
   ESTIMATE slice and the TEST slice behind it. The values are the estimate
   slice's, `sum / (weight + l2)` of weight `weight + l2`, and are projected
   along the line one fold pair at a time; the score reads them against the test
-  slice's sums and weights (probe Q33 of ~/mojolearn-evidence/w1089/probes5.txt:
-  of five candidate rules this one picks CatBoost 1.2.10's split most often, on
-  289 of 300 random tables under Cosine; the next rule on 226). THE PAIR IS
-  REFUSED (`TSplitConstraints.check_symmetric_boosting`): no fit reaches the
-  `paired` form until Q40 of probes7.txt says whether the 11 tables are ties of
-  this rule's own scores. With one fold (the pointwise searcher) the two slices
-  are the same rows, and the score is `iso_candidate_sums`'s, which CatBoost's
-  answers confirm.
+  slice's sums and weights (probes Q33 and Q40 of
+  ~/mojolearn-evidence/w1089/probes5.txt and probes7.txt: of five candidate
+  rules this one alone picks CatBoost 1.2.10's split on every one of 900 random
+  tables, 840 of them outright; in the other 60 CatBoost's split and this
+  rule's first best score within 6e-15 of each other in doubles). With one fold
+  (the pointwise searcher) the two slices are the same rows, and the score is
+  `iso_candidate_sums`'s.
+- TIES. Columns of two values often tie under the projection: a candidate whose
+  sides pool scores the leaf's own totals whatever its border. CatBoost has no
+  rule for them beyond `greater than the best so far` on doubles, whose last
+  bit decides: in Q40's trials 0 and 152 the first and third columns score the
+  same double, and it takes the third in one and the first in the other. Here
+  the smaller cell wins equal scores, as in every other search.
 - THE SCORE is a cost the searcher minimizes, with its kernels' own tails
   (`kernel/pointwise_scores.mojo`): one fold, the noise before the column's
   weight and the gain in one rounding; fold pairs, the weight, then the noise.
