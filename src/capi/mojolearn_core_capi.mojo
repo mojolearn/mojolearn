@@ -375,6 +375,8 @@ from core.device_route import VENDOR_METAL
 from core.member_abi import MEMBER_DEVICE_X_QUERY
 # lane w1090: the supervised families whose fit a Session lends X, and y too (`_supervised_reads`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT
+from core.member_abi import MEMBER_DEVICE_X_STEP  # lane w1108: a partial_fit's own answer
+from core.member_families import MEMBER_FAMILY_MLP, MEMBER_FAMILY_PREP
 from core.member_families import (
     MEMBER_FAMILY_CD, MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_LINEAR,
     MEMBER_FAMILY_LINEAR_SVM, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_NEIGHBORS,
@@ -10150,6 +10152,7 @@ def _supervised_reads(family: Int) -> Bool:
             or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_ENSEMBLE
             or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
             or family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
+            or family == MEMBER_FAMILY_MLP  # (lane w1108)
             or family == MEMBER_FAMILY_XNEIGHBORS)  # (lane w1090i: its label propagations alone, asked by their y bit below)
 
 
@@ -10171,7 +10174,7 @@ def _array_read_there(index: Int, op: Int) raises -> Bool:
 
 def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: Int) abi("C") -> Int:
     """Lane w887: into *reads, 1 when the fitted state reads the float32 rows of its operation `op` (`query` its family
-    query, -1 none) where they lie on the device, 3 when its fit reads y there too (lane w1090), else 0: the kind's own
+    query, -1 none) where they lie on the device, 3 when its fit or partial_fit reads y there too (lanes w1090, w1108), else 0: the kind's own
     answer (core/member_abi.mojo THE DEVICE HAND-OFF), for the operations whose host admission leaves X to the member (core/member_host_door.mojo `_apply`): the predictions
     of every kind that takes a hand-off X, the transforms of the kernel samplers and the clusterers, every operation of
     the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, SpectralClustering, KMeans,
@@ -10231,11 +10234,11 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                          or family == MEMBER_FAMILY_XDECOMP)
             if op == MEMBER_OP_SCORE:
                 return CAPI_OK  # (a score's labels are read on the host)
-            if op == MEMBER_OP_PARTIAL_FIT and family != MEMBER_FAMILY_SCALER and family != MEMBER_FAMILY_XDECOMP:
-                return CAPI_OK
+            # (lane w1108: a partial_fit is asked of its kind, whatever the family: MEMBER_DEVICE_X_STEP, below)
             if (op == MEMBER_OP_FIT and not alone and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_XCLUSTER
                     and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_DENSITY
-                    and family != MEMBER_FAMILY_HIERARCHY and not _supervised_reads(family)):
+                    and family != MEMBER_FAMILY_HIERARCHY and family != MEMBER_FAMILY_PREP
+                    and not _supervised_reads(family)):
                 return CAPI_OK
             if ((op == MEMBER_OP_TRANSFORM or op == MEMBER_OP_INVERSE_TRANSFORM) and not alone
                     and family != MEMBER_FAMILY_KERNEL_APPROX and family != MEMBER_FAMILY_XCLUSTER):
@@ -10246,10 +10249,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 return CAPI_OK
             if fits and family == MEMBER_FAMILY_XNEIGHBORS and (mask & MEMBER_DEVICE_Y_FIT) == 0:
                 return CAPI_OK  # (lane w1090i: the family's transformers and outlier detectors are fitted as they were)
-            # (an inverse_transform reads its input as the transform does, a partial_fit its batch as the fit: one bit for
-            # both)
-            var asked = MEMBER_OP_TRANSFORM if alone and op == MEMBER_OP_INVERSE_TRANSFORM else (
-                MEMBER_OP_FIT if op == MEMBER_OP_PARTIAL_FIT else op)
+            if op == MEMBER_OP_FIT and family == MEMBER_FAMILY_PREP and (mask & MEMBER_DEVICE_X_STEP) == 0:
+                return CAPI_OK  # (lane w1108: MaxAbsScaler alone, whose first partial_fit is its fit)
+            # (an inverse_transform reads its input as the transform does: one bit for both)
+            var asked = MEMBER_OP_TRANSFORM if alone and op == MEMBER_OP_INVERSE_TRANSFORM else op
             if member_device_x(mask, asked) and member_handoff_route(entry[].plan.route):
                 # lane w1090: bit 2, a fit's y beside it (MEMBER_DEVICE_Y_FIT). What reads a y before the member does takes a
                 # host one: a composition admitted again at each fit, splits drawn from y, a state not made by name
@@ -10277,6 +10280,11 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                              and (family != MEMBER_FAMILY_ENSEMBLE or not meta_admit_renews(entry[].plan) or searches
                                   # (lane w1090i: a FixedThresholdClassifier's admission codes labels where they lie too)
                                   or meta_more_renews(entry[].plan)))
+                if op == MEMBER_OP_PARTIAL_FIT:
+                    # (lane w1108: a partial_fit draws no split and is admitted once, at the construction: its batch's
+                    # labels are coded where they lie, core/member_partial_there.mojo)
+                    y_too = ((mask & MEMBER_DEVICE_Y_FIT) != 0 and (mask & MEMBER_Y_AS_GIVEN) == 0
+                             and not entry[].record.y_raw and entry[].record.index >= 0)
                 # bit 4: a fit's sparse keyword array, each part where it lies. THE SCHEMA SAYS WHICH (audit w1090b): the
                 # "device_read" of the method's array (core/member_schema_types.mojo SchemaArray.device_read; a merge
                 # tree's connectivity, core/schema/hierarchy.json, read by hierarchy/connectivity_lent.mojo), so the
@@ -10284,7 +10292,7 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 var graph_too = op == MEMBER_OP_FIT and _array_read_there(entry[].record.index, op)
                 # bit 8 (lane w1090c): a fit's sample weights beside X (MEMBER_DEVICE_W_FIT: the kind's own answer; the
                 # host door admits them where they lie, core/member_handed_y.mojo `handed_weights`)
-                var w_too = op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_W_FIT) != 0
+                var w_too = fits and (mask & MEMBER_DEVICE_W_FIT) != 0
                 _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0))
         return CAPI_OK
     except error:

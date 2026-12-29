@@ -483,6 +483,9 @@ from model_selection.msel_search_run import MSEL_TARGETS_SPEC  # lane w1090i: `_
 from core.member_device_io import member_device_x, member_words_view
 from core.member_device_io import member_handoff_class_counts, member_handoff_mapped  # lane w1090i: `_codes_there`
 from core.member_set_run import MEMBER_SET_LACKING  # lane w1108: a tuned threshold's codes in a slot
+from core.member_abi import MEMBER_DEVICE_X_STEP  # lane w1108: a partial_fit's batch in slots
+from core.member_device_io import member_handoff_class_rows, member_y_floats
+from core.member_predict_dst import MemberLeft
 from core.fold_x_word import fold_x_slot
 from core.metric_route import MetricKeptInputs
 from model_selection.msel_route_entries import MetaRouteEntries
@@ -9837,6 +9840,38 @@ def _partial_tables(slot: _SlotPtr, counts: List[Int]) raises:
         first += counts[u]
 
 
+def _partial_target_there(call: _CallPtr, rest: Bool, regressed: Bool, k: Int, u: Int, mut own: MemberLeft) raises -> MemberMatrix:
+    """Unit `u`'s target of a partial_fit whose y lies in a hand-off slot (lane w1108): the hand-off view of a slot `own`
+    holds, or of y itself where the unit reads it as it is. `rest`, a OneVsRestClassifier's: the codes 0 and 1 of class u
+    against the others, by one launch over a table of k + 1 words (for two classes y's own codes), as numbers for a
+    regressor (`regressed`: one launch more); else column u of y's outputs, by the one column gather. Once per unit per
+    batch, where a host y pays a glue call or its share of a converting pass."""
+    var y = call[].y
+    if not rest:
+        if y.cols > 1:
+            var which: List[Int32] = [Int32(u)]
+            own.slot = member_handoff_new(call[].route, y.rows, 1)
+            member_handoff_columns(call[].route, y, which, own.slot.view(), 0, 1.0)
+            var dtype = y.dtype
+            y = own.slot.view()
+            y.dtype = dtype
+        return y
+    if k > 2:
+        var table = List[Int32](length=k + 1, fill=Int32(0))
+        table[1 + u] = Int32(1)
+        own.slot = member_handoff_mapped(call[].route, y, table)
+        if not own.slot.given():
+            raise Error("ValueError: y codes outside [0, n_classes)")
+        y = own.slot.view()
+        y.dtype = MEMBER_I32
+    if regressed:
+        var numbers = MemberLeft(member_y_floats(call[].route, y))
+        swap(own.slot, numbers.slot)  # (the codes go with `numbers`)
+        y = own.slot.view()
+        y.dtype = MEMBER_F32
+    return y
+
+
 def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
     """w520-s2 (scikit-learn 1.9.1 sklearn/multiclass.py OneVsRestClassifier.partial_fit and sklearn/multioutput.py
     _MultiOutputEstimator.partial_fit): one more batch for every unit, each unit the base's own MEMBER_OP_PARTIAL_FIT
@@ -9852,13 +9887,15 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
     var kind = slot[].kind
     if len(slot[].base_masks) == 0 or (slot[].base_masks[0] & MEMBER_CAN_PARTIAL_FIT) == 0:
         raise Error("AttributeError: This '" + name + "' has no attribute 'partial_fit'")
-    if not call[].x.dense_host(MEMBER_F32):
+    var there = member_is_handoff(call[].x)  # (lane w1108: THE BATCH IN HAND-OFF SLOTS, `_fit_slot_bit`)
+    if not there and not call[].x.dense_host(MEMBER_F32):
         raise Error("TypeError: a " + name + " member reads X as dense host float32 rows")
     var n = call[].x.rows
     var classifier = _classifier_kind(kind)
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     var outputs = call[].y.cols if call[].y.given() else 0
-    if not call[].y.dense_host(y_dtype) or call[].y.rows != n or outputs < 1:
+    var y_there = there and member_is_handoff(call[].y) and call[].y.dtype == y_dtype
+    if (not y_there and not call[].y.dense_host(y_dtype)) or call[].y.rows != n or outputs < 1:
         raise Error("TypeError: a " + name + " member reads y as dense host rows of "
                     + (String("int32 class codes") if classifier else String("float32 targets")))
     if kind == META_OVR and outputs != 1:
@@ -9904,16 +9941,19 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
         _kept_take(slot, call)  # (what the classes stand for, told where the estimator has a class_weight dict)
         _partial_tables(slot, counts)
     # the targets: OneVsRest's indicators (k > 2) or MultiOutput's columns (several outputs), allocated once
+    # (a y in a slot: each unit's target is made there, in the loop below)
     var y = call[].y.data
     var targets = List[List[Int32]]()
-    if kind == META_OVR and k > 2:
+    if y_there:
+        pass
+    elif kind == META_OVR and k > 2:
         for j in range(k):  # driver-loop: over the classes (one native indicator each)
             var yj = List[Int32](length=max(n, 1), fill=Int32(0))
             _ = xt_indicator_codes(slot[].glue, y, Int(yj.unsafe_ptr()), 0, n, j)
             targets.append(yj^)
-    if kind == META_OVR and slot[].flag:  # a regressor base: the 0s and 1s as numbers, as `_fit_ovr`'s
+    if not y_there and kind == META_OVR and slot[].flag:  # a regressor base: the 0s and 1s as numbers, as `_fit_ovr`'s
         targets = _codes_as_numbers(targets, y, n)
-    elif kind != META_OVR and outputs > 1:
+    elif not y_there and kind != META_OVR and outputs > 1:
         # the outputs' columns one after another in one block, as `_fit_multi`'s
         targets.append(List[Int32](length=max(n * outputs, 1), fill=Int32(0)))
         member_convert(y, MEMBER_I32, outputs, Int(targets[0].unsafe_ptr()), MEMBER_I32, n, outputs, True)
@@ -9932,10 +9972,14 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
             target = Int(targets[u].unsafe_ptr()) if kind == META_OVR else Int(targets[0].unsafe_ptr()) + 4 * u * n
         var regressed = kind == META_OVR and slot[].flag
         unit.y = MemberMatrix(target, n, 1, MEMBER_F32 if regressed else y_dtype)
+        var own = MemberLeft(MemberHandoff())  # (this unit's target in a slot, freed with it)
+        if y_there:
+            unit.y = _partial_target_there(call, kind == META_OVR, regressed, k, u, own)
         unit.classes = (0 if regressed else 2) if kind == META_OVR else (counts[u] if classifier else 0)
         if call[].weights.given():
             unit.weights = call[].weights
         _ = member_call(slot[].plans[u].member, MEMBER_OP_PARTIAL_FIT, unit)
+        _ = own.slot.given()  # read by the unit's partial fit
     _ = len(targets)  # read by the units' partial fits through their addresses
     slot[].features = call[].x.cols
     if kind == META_OVR:
@@ -12039,6 +12083,16 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
             return reads_x
         # lane w1090h: and its sample weights beside the two (`_search_w_lent`)
         return reads_x | MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if _search_w_lent(slot) else 0)
+    if kind == META_OVR or kind == META_OVO or _multi_kind(kind):
+        # lane w1108: THE PARTIAL FITS of the classes with an estimator a class, a pair or an output, whose every unit's
+        # partial_fit reads its batch and its target in slots (`_partial_fit_units`, `_partial_fit_ovo`). Their fits read
+        # host rows, so the fit's X bit is not answered and the y bit speaks of the partial_fit alone
+        if (len(slot[].base_masks) < 1 or not member_device_x(slot[].base_masks[0], MEMBER_OP_PARTIAL_FIT)
+                or (slot[].base_masks[0] & MEMBER_CAN_PARTIAL_FIT) == 0
+                or (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT) == 0 or len(slot[].base_plans) < 1
+                or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
+            return 0
+        return MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_Y_FIT
     if kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
         # lane w1090i: THE THRESHOLD CLASSIFIERS over an estimator that is no meta-estimator: X where that one's fit reads a
         # slot, and for a tuned threshold where its response does too (each fold's test rows, `_fit_tuned`). y beside it
@@ -12746,11 +12800,13 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     var name = _name(slot[].kind)
     if len(slot[].base_masks) == 0 or (slot[].base_masks[0] & MEMBER_CAN_PARTIAL_FIT) == 0:
         raise Error("AttributeError: This '" + name + "' has no attribute 'partial_fit'")
-    if not call[].x.dense_host(MEMBER_F32):
+    # (lane w1108) THE BATCH IN HAND-OFF SLOTS (`_fit_slot_bit`): X and y both, `_ovo_steps_there`
+    var there = member_is_handoff(call[].x) and member_is_handoff(call[].y) and call[].y.dtype == MEMBER_I32
+    if not there and not call[].x.dense_host(MEMBER_F32):
         raise Error("TypeError: a " + name + " member reads X as dense host float32 rows")
     var n = call[].x.rows
     var d = call[].x.cols
-    if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != n or call[].y.cols != 1:
+    if (not there and not call[].y.dense_host(MEMBER_I32)) or call[].y.rows != n or call[].y.cols != 1:
         raise Error("TypeError: a " + name + " member reads y as one dense host column of int32 class codes")
     if call[].weights.given():
         raise Error("TypeError: " + name + ".partial_fit() got an unexpected keyword argument 'sample_weight'")
@@ -12771,6 +12827,73 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].states[u] = made.state
             slot[].plans[u].classes = 0 if _ovo_regresses(slot[].base_masks[0]) else 2
     _partial_tables(slot, List[Int]())
+    if there:
+        _ovo_steps_there(slot, call, k)
+    else:
+        _ovo_steps(slot, call, k, pairs)
+    slot[].features = d
+    slot[].classes = k
+    # the units' outputs: asked now; a pair no batch has reached yet is unfitted, so they are asked again at the first
+    # predict (`_ovo_scores`), which then raises that unit's own words as scikit-learn's predict would
+    slot[].state_words = List[Int64](capacity=pairs)
+    for u in range(pairs):  # driver-loop: over the pairs (the export view)
+        slot[].state_words.append(Int64(slot[].states[u]))
+    try:
+        _nested_outputs(slot)
+        slot[].more_words = List[Float64]()
+    except:
+        slot[].more_words = [0.0]
+    slot[].fitted = True
+
+
+def _ovo_steps_there(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
+    """`_ovo_steps` of a batch whose X and class codes lie in hand-off slots (lane w1108): each pair's rows, ascending,
+    taken on the device: the codes read through two tables of k + 1 words (is the row of the pair; is it of the pair's
+    second class), then X's rows and the second table's codes of the rows the first marks. No row comes home; a count of
+    the pair's rows does. Four launches a pair, and one more for a regressor's numbers, where a host batch pays a host
+    gather and the unit's upload."""
+    var route = call[].route
+    var x = member_handoff_adopt(route, call[].x)  # (the caller's slot, never freed here)
+    var numbers = _ovo_regresses(slot[].base_masks[0])
+    var p = -1
+    for i in range(k):  # driver-loop: over the class pairs (one partial_fit each)
+        for j in range(i + 1, k):  # driver-loop: over the class pairs
+            p += 1
+            var pair = List[Int32](length=k + 1, fill=Int32(0))
+            pair[1 + i] = Int32(1)
+            pair[1 + j] = Int32(1)
+            var upper = List[Int32](length=k + 1, fill=Int32(0))
+            upper[1 + j] = Int32(1)
+            var marks = MemberLeft(member_handoff_mapped(route, call[].y, pair))
+            var sides = MemberLeft(member_handoff_mapped(route, call[].y, upper))
+            if not marks.slot.given() or not sides.slot.given():
+                raise Error("ValueError: y codes outside [0, n_classes)")
+            var block = MemberLeft(member_handoff_class_rows(x, marks.slot, 1))
+            if not block.slot.given():
+                continue
+            var codes = MemberLeft(member_handoff_class_rows(sides.slot, marks.slot, 1))
+            if numbers:
+                var words = codes.slot.view()
+                words.dtype = MEMBER_I32
+                var floats = MemberLeft(member_y_floats(route, words))
+                swap(codes.slot, floats.slot)  # (the codes go with `floats`)
+            var unit = member_call_of(slot[].plans[p], slot[].states[p])
+            unit.params = 0  # (lane w695) no NEW words on a PARTIAL_FIT (`_partial_fit_units`' note)
+            unit.param_count = 0
+            member_fit_own(slot[].plans[p], unit)  # (its fit words and its class weights, as a direct call's)
+            unit.x = block.slot.view()
+            unit.y = codes.slot.view()
+            unit.y.dtype = MEMBER_F32 if numbers else MEMBER_I32
+            unit.classes = 0 if numbers else 2
+            _ = member_call(slot[].plans[p].member, MEMBER_OP_PARTIAL_FIT, unit)
+            _ = block.slot.given()  # read by the unit's partial fit, which keeps nothing of either
+            _ = codes.slot.given()
+
+
+def _ovo_steps(slot: _SlotPtr, call: _CallPtr, k: Int, pairs: Int) raises:
+    """Each pair's partial_fit over its rows of a host batch (`_partial_fit_ovo`)."""
+    var n = call[].x.rows
+    var d = call[].x.cols
     # every pair's rows of the batch and which are of its second class, in one step (lane w973: `_fit_ovo`'s)
     var rows = List[Int32](length=max((k - 1) * n, 1), fill=Int32(0))
     var upper = List[Int32](length=max((k - 1) * n, 1), fill=Int32(0))
@@ -12804,19 +12927,6 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(rows)  # read through their addresses above
     _ = len(upper)
     _ = len(cols)
-    slot[].features = d
-    slot[].classes = k
-    # the units' outputs: asked now; a pair no batch has reached yet is unfitted, so they are asked again at the first
-    # predict (`_ovo_scores`), which then raises that unit's own words as scikit-learn's predict would
-    slot[].state_words = List[Int64](capacity=pairs)
-    for u in range(pairs):  # driver-loop: over the pairs (the export view)
-        slot[].state_words.append(Int64(slot[].states[u]))
-    try:
-        _nested_outputs(slot)
-        slot[].more_words = List[Float64]()
-    except:
-        slot[].more_words = [0.0]
-    slot[].fitted = True
 
 
 def _ovo_pair_view(slot: _SlotPtr, p: Int) raises -> MemberMatrix:
@@ -15765,7 +15875,7 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(slot[].refusal.copy())
     var name = _name(slot[].kind)
     if (not call[].x.dense_host(MEMBER_F32) and not _laid_given(slot, call)
-            and not (member_is_handoff(call[].x) and _fit_slot_bit(slot, call) != 0)):
+            and not (member_is_handoff(call[].x) and (_fit_slot_bit(slot, call) & MEMBER_DEVICE_X_FIT) != 0)):
         raise Error("TypeError: a " + name + " member reads X as a dense host float32 view")
     # THE INDEXED ROWS (lane vdf-meta2): an indexed kind reads a host row index (y and the weights are then
     # addressed as X: the whole base's rows); every other kind's index was gathered by `_fit`.

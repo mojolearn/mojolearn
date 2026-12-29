@@ -197,7 +197,7 @@ from core.member_device_io import MemberLent, member_device_x, member_handoff_ro
 from core.member_device_io import (
     member_handoff_adopt, member_handoff_label_codes, member_handoff_rows, member_word_view, member_x_word,
 )
-from core.member_families import MEMBER_FAMILY_SGD
+from core.member_labels_types import MemberLabels  # lane w1108: a lent y's classes (`_partial_labels_there`)
 from model_selection.msel_split_spec_run import msel_spec_sides_targets, msel_spec_slot_ok
 from neighbors.handed_slot import HandedSlot
 from core.member_host_door import member_host_mask
@@ -1315,7 +1315,7 @@ struct _Partial(Movable):
         self.values = List[SchemaValue]()
 
 
-def _partial_of(r: _Request) raises -> _Partial:
+def _partial_of(mut r: _Request) raises -> _Partial:
     """The estimator's partial_fit, or scikit-learn's refusal of one that has none. Once per call."""
     var out = _Partial()
     var entry = member_state_find(r.estimator)
@@ -1336,7 +1336,9 @@ def _partial_of(r: _Request) raises -> _Partial:
     if not (r.classifier and out.reads_y):
         return out^
     var fit = MetaAdmitFit()
-    meta_admit_encode(MemberMatrix(r.y, r.n, 1, r.y_dtype), String("learning_curve"), fit)
+    if not r.y_lent or not _partial_labels_there(r, fit):
+        r.host(False, True)  # (nothing for a host y)
+        meta_admit_encode(MemberMatrix(r.y, r.n, 1, r.y_dtype), String("learning_curve"), fit)
     ref labels = fit.labels[0]
     var given = SchemaValue(List[Float64]())
     if labels.is_text():
@@ -1362,23 +1364,49 @@ def _partial_of(r: _Request) raises -> _Partial:
     return out^
 
 
-def _partial_x_there(r: _Request) raises -> Bool:
-    """Whether every partial_fit of an incremental curve reads its rows of a lent X in a hand-off slot (lane w1090i): the
-    SGD estimators, whose member runs a partial_fit by the body of its fit (x_linear/sgd_member.mojo `_fit`), where their
-    fit takes a slot. The other kinds with a partial_fit and a score (naive Bayes, the networks, the multi-output wrappers)
-    step from host rows. Once per call."""
+def _partial_x_there(r: _Request, mut y_too: Bool) raises -> Bool:
+    """Whether every partial_fit of an incremental curve reads its rows of a lent X in a hand-off slot (lane w1090i), as its
+    kind answers (core/member_abi.mojo MEMBER_DEVICE_X_STEP; lane w1108: it was the SGD family's name), and each size's
+    scores read the rows there too, so that X is never brought home fold by fold. `y_too` (lane w1108): and a lent y beside
+    it, whose batches are coded where they lie. Not a y whose scores read it on the host (scoring None over a
+    meta-estimator, whose own `score` does: ensemble/ensemble_member.mojo `_search_y_stays`): it comes home once, before
+    the steps, not once a score. Once per call."""
+    y_too = False
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if r.x_lent:
             var entry = member_state_find(r.estimator)
-            return (entry[].family == MEMBER_FAMILY_SGD and member_handoff_route(entry[].plan.route)
-                    and member_device_x(member_host_mask(entry[].plan, entry[].state), MEMBER_OP_FIT))
+            var mask = member_host_mask(entry[].plan, entry[].state)
+            if (member_device_x(mask, MEMBER_OP_PARTIAL_FIT) and member_device_x(mask, MEMBER_OP_PREDICT)
+                    and member_handoff_route(entry[].plan.route)):
+                y_too = (r.y_lent and r.y_cols == 1 and (mask & MEMBER_DEVICE_Y_FIT) != 0
+                         and (entry[].family != MEMBER_FAMILY_ENSEMBLE or r.scoring.kind != SCHEMA_VALUE_NONE))
+                return True
     return False
 
 
+def _partial_labels_there(r: _Request, mut fit: MetaAdmitFit) raises -> Bool:
+    """The classes of a y lent on the device, coded where it lies (lane w1108), into `fit`, as `meta_admit_encode` finds a
+    host y's: they come home, no row does. False where the labels are no classes: the caller brings y home, whose coding
+    says so. Once per incremental curve."""
+    var route = member_state_find(r.estimator)[].plan.route
+    var lent = MemberLent(route, r.y, r.n, 1)
+    var view = lent.slot.view()
+    view.dtype = r.y_dtype
+    var words = List[UInt64]()
+    var codes = HandedSlot()  # (freed here: each batch is coded against the classes by its partial_fit)
+    codes.slot = member_handoff_label_codes(route, view, words)
+    _ = lent.slot.given()  # read by the coding above
+    if not codes.given():
+        return False
+    fit.labels.append(MemberLabels(MEMBER_I64 if r.y_dtype == MEMBER_I32 else MEMBER_F64, words^))
+    return True
+
+
 def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[Int64], begin: Int, end: Int,
-                  x_there: Int) raises -> Float64:
+                  x_there: Int, y_there: Int) raises -> Float64:
     """One more partial_fit of the state `handle`, on X's rows order[begin:end]; its seconds. `x_there`: the word of the
-    slot that holds the whole X (0: host rows at `r.x`); the step's rows are then one gather on the device."""
+    slot that holds the whole X (0: host rows at `r.x`); the step's rows are then one gather on the device. `y_there` (lane
+    w1108): y's, the same way."""
     var rows = List[Int64](capacity=max(end - begin, 0))
     for i in range(begin, end):  # driver-loop: over one step's row numbers
         rows.append(order[i])
@@ -1395,7 +1423,13 @@ def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[
     else:
         x = _gather_rows(r.x, rows, r.d, 4) if x_there == 0 else List[UInt8](length=4, fill=UInt8(0))
         call.x = MemberMatrix(Int(x.unsafe_ptr()), n, r.d, MEMBER_F32)
-    if with_partial.reads_y:
+    var taken_y = HandedSlot()
+    if with_partial.reads_y and y_there < 0 and n > 0:
+        taken_y.slot = member_handoff_rows(member_handoff_adopt(entry[].plan.route, member_word_view(y_there, r.n, 1)), rows)
+        call.y = taken_y.slot.view()
+        call.y.dtype = r.y_dtype
+        call.classes = MEMBER_CLASSES_LABELS if r.classifier else 0
+    elif with_partial.reads_y:
         if len(with_partial.items) > 0:
             for i in range(n):  # driver-loop: over one step's TEXT labels (packed one after another)
                 y.extend(Span(with_partial.items[Int(with_partial.codes[Int(rows[i])])]))
@@ -1411,6 +1445,7 @@ def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[
     var seconds = Float64(perf_counter_ns() - started) / 1e9
     _ = len(x)  # read by the call through its views
     _ = taken.given()
+    _ = taken_y.given()
     _ = len(y)
     _ = len(w)
     return seconds
@@ -1444,6 +1479,11 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
     if r.x_lent:
         x_whole.append(MemberLent(entry[].plan.route, r.x, r.n, r.d))
         x_there = member_x_word(x_whole[0].slot.view())
+    var y_whole = List[MemberLent]()  # (lane w1108: and one of the whole y)
+    var y_there = 0
+    if x_there < 0 and r.y_lent:
+        y_whole.append(MemberLent(entry[].plan.route, r.y, r.n, 1))
+        y_there = member_x_word(y_whole[0].slot.view())
     try:
         var family = 0
         for fo in range(folds):  # small-loop(the folds: one unfitted copy each)
@@ -1459,12 +1499,12 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
             var seconds = List[Float64](length=folds, fill=0.0)
 
             def _fold_steps(t: Int) {imm r, imm with_partial, imm train, imm states, mut errors, mut seconds, imm begin,
-                                     imm size, imm folds, imm workers, imm x_there}:
+                                     imm size, imm folds, imm workers, imm x_there, imm y_there}:
                 for fo in range(t, folds, workers):  # driver-loop: over this worker's folds (one partial_fit each)
                     try:
                         var held = len(train[fo])
                         seconds[fo] = _partial_step(r, with_partial, states[fo], train[fo], min(begin, held),
-                                                    min(size, held), x_there)
+                                                    min(size, held), x_there, y_there)
                     except error:
                         errors[fo] = String(error)
 
@@ -1496,6 +1536,7 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
     for fo in range(folds):  # small-loop(the folds' copies)
         _free(states[fo])
     _ = len(x_whole)  # every step gathered its rows from it through `x_there`
+    _ = len(y_whole)
     return out^
 
 
@@ -1541,12 +1582,14 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var r = _Request(a, q)
     _one_scorer(r, String("learning_curve"))
     # X AND y LENT ON THE DEVICE (lane w1090h), as cross_val_score's: the carrier's fit reads them in slots, and (lane
-    # w1090i) stratified folds are drawn where y lies (`_base_folds`). AN INCREMENTAL CURVE: each step's rows of X are
-    # gathered on the device for a kind whose partial_fit reads them there (`_partial_x_there`); its y comes home, once and
-    # counted: a partial_fit codes each batch against the classes its state holds, on the host for every kind
-    # (core/member_host_door.mojo `_y_stays`), and so does X for the other kinds, whose partial_fit reads host rows
+    # w1090i) stratified folds are drawn where y lies (`_base_folds`). AN INCREMENTAL CURVE: each step's rows of X, and
+    # (lane w1108) of y, are gathered on the device for a kind whose partial_fit reads them there (`_partial_x_there`); for
+    # any other each comes home, once and counted
     var incremental = q[unsafe_offset=12] != 0
-    r.host(incremental and not _partial_x_there(r), incremental)
+    if incremental:
+        var y_steps = False
+        var x_steps = _partial_x_there(r, y_steps)
+        r.host(not x_steps, not y_steps)
     var with_partial = _partial_of(r) if q[unsafe_offset=12] != 0 else _Partial()  # (refused first, as there)
     var shuffle = q[unsafe_offset=21] != 0
     var return_times = q[unsafe_offset=22] != 0

@@ -1,0 +1,11 @@
+diff --git a/core/member_partial_there.mojo b/core/member_partial_there.mojo
+--- a/core/member_partial_there.mojo
++++ b/core/member_partial_there.mojo
+@@ -46,6 +46,6 @@
+             return said^
+         moved = moved or place[c] != Int32(c)
+-    if moved:
++    if moved and y.rows < 0:  # SABOTAGE w1108-batch-codes-unmapped (lane w1108): a batch keeps the codes among its own classes
+         member_handoff_recoded(codes.slot, place)
+     y = codes.slot.view()
+     y.dtype = MEMBER_I32

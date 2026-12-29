@@ -277,6 +277,8 @@ from core.member_device_io import member_device_dst, member_handoff_entries, mem
 # lane w1090: a supervised fit's y in a slot (`_fit_steps`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_device_io import member_handoff_home, member_words_view
+from core.member_device_io import member_device_x  # lane w1108: a partial_fit's X, y and weights in slots
+from core.member_partial_there import handed_partial_classes, handed_partial_labels, handed_partial_outputs
 from core.member_device_io import member_handoff_finite  # audit w1090g: a composition's targets in a slot (`_fit_steps`)
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
 from core.member_handed_y import handed_labels, handed_targets
@@ -1775,7 +1777,8 @@ def _y_wide(family: Int) -> Bool:
     # KernelRidge's, kernel_methods/kernel_ridge_member.mojo `_fit`)
     return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
             or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
-            or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE)
+            or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE
+            or family == MEMBER_FAMILY_MLP)  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
 
 
 @always_inline
@@ -1792,10 +1795,13 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
     targets, read by nothing on the host. The forms the core reads here (labels of a transformer, class codes given with
     their count, a held-out set's labels coded by y's, splits drawn from y) take a host y. `wide` (lane w1090c): the family
     reads several columns of targets in a slot too (LinearRegression and Ridge: glm/linear_member.mojo `_fit_whole`).
-    `label_columns` (lane w1090i): and several columns of labels, each coded on its own (`_label_columns`). A few compares,
+    `label_columns` (lane w1090i): and several columns of labels, each coded on its own (`_label_columns`). A partial_fit's
+    batch (lane w1108) is coded against the first call's classes there (core/member_partial_there.mojo). A few compares,
     once a fit given one."""
-    var columns = (label_columns and e.y_outputs and call.y.rows == call.x.rows) if labels else wide
-    if (partial or (record.mask & MEMBER_DEVICE_Y_FIT) == 0 or (call.y.cols != 1 and not columns)
+    var columns = (label_columns and (e.y_outputs or partial) and call.y.rows == call.x.rows) if labels else wide
+    if partial and not member_device_x(record.mask, MEMBER_OP_PARTIAL_FIT):
+        return False  # (lane w1108: a partial_fit has a bit of its own, MEMBER_DEVICE_X_STEP)
+    if ((record.mask & MEMBER_DEVICE_Y_FIT) == 0 or (call.y.cols != 1 and not columns)
             or call.y.cols < 1 or call.eval_y.given()
             or call.x.home != MEMBER_HOME_HANDOFF or record.y_raw or record.index < 0 or e.y_by_param >= 0
             or (record.mask & (MEMBER_Y_AS_GIVEN | MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0
@@ -2049,10 +2055,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
     if y_there and not _y_stays(record, e, call, labels and not multilabel and seq_steps == 0, labels, partial,
-                                _y_wide(plan.family),
+                                # (lane w1108: a MultiOutputRegressor's batch, a column an estimator)
+                                _y_wide(plan.family) or (partial and plan.family == MEMBER_FAMILY_ENSEMBLE),
                                 # (audit w1090g: a search too; lane w1108: and a TunedThresholdClassifierCV)
                                 plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan),
-                                _label_columns(plan.family)):
+                                _label_columns(plan.family) or multi_partial):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)
@@ -2072,8 +2079,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     elif early:
         try:
             # (the flag of MLPClassifier alone: one family compare a call of any other)
-            partial_count = member_partial_labels(record.labels, True, classes_given, call.y, record.name, codes,
-                                                  classes, plan.family == MEMBER_FAMILY_MLP and _warm_start_given(keys, values))
+            var warm_batch = plan.family == MEMBER_FAMILY_MLP and _warm_start_given(keys, values)
+            if y_there:  # (lane w1108: `call.y` is the slot of the codes now)
+                partial_count = handed_partial_labels(plan.route, record.labels, True, classes_given, call.y, record.name,
+                                                      y_left, classes, warm_batch)
+            else:
+                partial_count = member_partial_labels(record.labels, True, classes_given, call.y, record.name, codes,
+                                                      classes, warm_batch)
         finally:
             _partial_table_kept(classes, kept)
     var x_given = call.x.given()
@@ -2196,8 +2208,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # prep_classify_common_door.mojo:668-669, scikit-learn `_check_partial_fit_first_call`), so they stand
             # when the batch or the member's PARTIAL_FIT is then refused; the owner keeps `kept` on both paths
             try:
-                partial_count = member_partial_classes_codes(record.labels, classes_given, call.y, call.x.rows, est,
-                                                             codes, classes)
+                if y_there:
+                    partial_count = handed_partial_classes(plan.route, record.labels, classes_given, call.y, call.x.rows,
+                                                           est, y_left, classes)
+                else:
+                    partial_count = member_partial_classes_codes(record.labels, classes_given, call.y, call.x.rows, est,
+                                                                 codes, classes)
             finally:
                 _partial_table_kept(classes, kept)
         elif seq_steps > 0:
@@ -2229,8 +2245,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # w520-s2-audit: MultiOutputClassifier.partial_fit: the first call's classes= every output's table (kept
             # for the record below), each output coded against its own; the codes rows x outputs with each output's
             # class count (`class_counts`, laid out below as a multi-output fit's)
-            member_partial_classes_outputs(record.labels, classes_given, call.y, call.x.rows, est, codes, classes,
-                                           class_counts)
+            if y_there:
+                handed_partial_outputs(plan.route, record.labels, classes_given, call.y, call.x.rows, est, y_left, classes,
+                                       class_counts)
+            else:
+                member_partial_classes_outputs(record.labels, classes_given, call.y, call.x.rows, est, codes, classes,
+                                               class_counts)
             partial_count = class_counts[0] if len(class_counts) > 0 else 0
         elif partial and multilabel:
             # a recurrent classifier's partial_fit of a label indicator (lane w1065): the first call's columns are the
@@ -2239,7 +2259,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         elif partial:
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
-            partial_count = member_partial_labels(record.labels, False, classes_given, call.y, est, codes, classes)
+            if y_there:
+                partial_count = handed_partial_labels(plan.route, record.labels, False, classes_given, call.y, est, y_left,
+                                                      classes)
+            else:
+                partial_count = member_partial_labels(record.labels, False, classes_given, call.y, est, codes, classes)
         elif call.y.cols > 1 and named >= 0 and e.y_outputs and (call.y.rows != 1 or call.x.rows == 1):
             # lane labels-2d: a MULTI-OUTPUT classifier's rows x outputs labels (the schema's "y_outputs": the k-NN
             # classifiers), each output's column encoded once, the outputs across the host's cores
@@ -2361,7 +2385,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                           deferred)
         var composed = (y_there and plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes == 0
                         and call.y.dtype != MEMBER_I32)
-        if composed and not member_handoff_finite(plan.route, call.y):
+        # (lane w1108: a MultiOutputRegressor's batch is its estimators' to test, as a host batch is)
+        if composed and not partial and not member_handoff_finite(plan.route, call.y):
             # (audit w1090g) A COMPOSITION'S TARGETS THAT ARE NOT FINITE take the path of a host y: a search fails the
             # folds whose fits refuse them, by its error_score, and a Pipeline's refusal is its estimator's, in that one's
             # name (ensemble/ensemble_member.mojo `_prove_nested_finite`, the fits' own tests). The door refused them
@@ -2372,7 +2397,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                                   MEMBER_F32)
             y_there = False
         elif composed:
-            call.y.dtype = MEMBER_F32  # (tested finite above: what `handed_targets` leaves of float targets)
+            call.y.dtype = MEMBER_F32  # (what `handed_targets` leaves of float targets)
         elif y_there and call.classes == 0:
             # (lane w1090c: a boosting kind takes a NaN in X, so only y is named there, as its host admission names it)
             # (lane w1090e, asked by the audit of lane w1090d: RANSACRegressor's X is its estimator's to test, scikit-learn
@@ -2421,7 +2446,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # here, once and counted. One compare for host weights in a GPU library, nothing in a CPU library
     var w_home = List[Float32]()
     if not MEMBER_ROUTE_COLUMN_HOST and call.weights.home == MEMBER_HOME_HANDOFF:
-        if ((record.mask & MEMBER_DEVICE_W_FIT) != 0 and not partial and handed and call.weights.cols == 1
+        if ((record.mask & MEMBER_DEVICE_W_FIT) != 0 and handed
+                and (not partial or member_device_x(record.mask, MEMBER_OP_PARTIAL_FIT)) and call.weights.cols == 1
                 and (call.flags & MEMBER_PAIRED) == 0):
             handed_weights(plan.route, plan.family, call.weights, call.x.rows)
         else:

@@ -125,7 +125,7 @@ from core.seq_member_rows import (
 )
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_STEP
 from core.member_device_io import (
     member_is_handoff, member_x_word, member_handoff_route,
 )
@@ -944,7 +944,7 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
             # and write transform's (and fit_transform's) dst into a hand-off slot on the direct slot route
             # (`_rows_for`, `_transform_held`; preprocessing/estimator.mojo `fold_x_emit`)
             if _handoff_route(call):
-                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none; round 4's "0
         # released sites" was the door's Python boundary): the store has its lock, the preprocessing member store
         # (preprocessing/scaler_slot_runs.mojo: core DeviceStore) and the arena cache theirs, the scaler cores read the

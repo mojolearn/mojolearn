@@ -38,7 +38,7 @@ from core.member_abi import (
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
-    MEMBER_DEVICE_DST_PREDICT, MEMBER_SLOT_UNMADE, MEMBER_SPLITS_GIVEN,
+    MEMBER_DEVICE_DST_PREDICT, MEMBER_SLOT_UNMADE, MEMBER_SPLITS_GIVEN, MEMBER_DEVICE_X_STEP, MEMBER_OP_PARTIAL_FIT,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -67,6 +67,8 @@ def member_device_x_bit(operation: Int) -> Int:
         return MEMBER_DEVICE_X_TRANSFORM
     if operation == MEMBER_OP_FIT:
         return MEMBER_DEVICE_X_FIT
+    if operation == MEMBER_OP_PARTIAL_FIT:
+        return MEMBER_DEVICE_X_STEP
     if (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE or operation == MEMBER_OP_SCORE_SAMPLES):
         return MEMBER_DEVICE_X_PREDICT
@@ -424,7 +426,8 @@ struct MemberHanded(Movable):
     PREDICT / PREDICT_PROBA / DECISION / SCORE / SCORE_SAMPLES (MEMBER_DEVICE_X_PREDICT): the family's ABI entry opens it
     before its operation and closes it after, returned or raised, and the operation finds the word where it finds a host
     address (`member_handoff_enter`, whose parameters the two after the operation are). `fits`: the family's fits read the
-    word too and keep nothing of the slot (MEMBER_DEVICE_X_FIT). Any other call pays one compare."""
+    word too and keep nothing of the slot (MEMBER_DEVICE_X_FIT), and so do its partial fits where it has any
+    (MEMBER_DEVICE_X_STEP). Any other call pays one compare."""
     var given: Bool
     var saved: MemberHandoffSaved
 
@@ -432,7 +435,7 @@ struct MemberHanded(Movable):
                  entry_tests: Bool = False, fits: Bool = False) raises:
         self.given = (call[].x.home == MEMBER_HOME_HANDOFF
                       and (member_device_x_bit(operation) == MEMBER_DEVICE_X_PREDICT
-                           or (fits and operation == MEMBER_OP_FIT)))
+                           or (fits and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PARTIAL_FIT))))
         self.saved = MemberHandoffSaved(call[].x, call[].flags)
         if self.given:
             self.saved = member_handoff_enter(call, String(estimator), entry_tests)

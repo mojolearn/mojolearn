@@ -58,12 +58,15 @@ struct SeqRows(Movable):
     """One operation's rows: `n` rows of `d` words; `x` the X word the
     descriptor takes (a host address, or `-(slot + 1)` of the store); `y`
     the target's host address (the fold's words under a row index; 0: none);
-    `taken` the fold slot this operation frees (-1: none)."""
+    `taken` the fold slot this operation frees (-1: none), and `y_taken` a
+    hand-off target's, whose word is then `y` (lane w1108: a fit alone is
+    handed one)."""
     var n: Int
     var d: Int
     var x: Int
     var y: Int
     var taken: Int
+    var y_taken: Int
     var gathered: List[Float32]
     var y_fold: List[Int32]
     var wide: List[Int64]
@@ -74,6 +77,7 @@ struct SeqRows(Movable):
         self.x = x
         self.y = y
         self.taken = -1
+        self.y_taken = -1
         self.gathered = List[Float32]()
         self.y_fold = List[Int32]()
         self.wide = List[Int64]()
@@ -136,6 +140,15 @@ def member_rows_open(call: _CallP, y_cols: Int, estimator: String, prefix: Strin
                 raise Error("TypeError: an " + estimator + " member reads a hand-off X on a GPU route with its store")
             plain.taken = xp_transport_call(route.fifth, XP_DEV_ADOPT, List[Int](), [fold_x_slot(call[].x.data), base * d])
             plain.x = fold_x_word(plain.taken)
+            if y_cols > 0 and call[].y.data < 0:
+                # A HAND-OFF y beside it (lane w1108): its words, targets or int32 codes, taken the same way
+                try:
+                    plain.y_taken = xp_transport_call(route.fifth, XP_DEV_ADOPT, List[Int](),
+                                                      [fold_x_slot(call[].y.data), call[].y.rows * y_cols])
+                except error:
+                    seq_rows_close(call, plain)
+                    raise error^
+                plain.y = fold_x_word(plain.y_taken)
         elif store_route and call[].scope >= 0 and call[].pin != 0 and base * d >= arena_scope_floor(call[].scope):
             var put = arena_scope_store_put(call[].scope, route.fifth, prefix, call[].x.data,
                                             base * d, call[].pin)
@@ -193,6 +206,10 @@ def seq_rows_close(call: _CallP, mut rows: SeqRows) raises:
         var taken = rows.taken
         rows.taken = -1
         arena_cache_free(call[].route.fifth, taken)
+    if rows.y_taken >= 0:
+        var y_taken = rows.y_taken
+        rows.y_taken = -1
+        arena_cache_free(call[].route.fifth, y_taken)
 
 
 def seq_rows_host(call: _CallP, mut rows: SeqRows) raises -> Int:
