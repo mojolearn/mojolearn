@@ -85,7 +85,7 @@ THE ARMS
      WOULD depend on arrival (DEVIATION 166's stated boundary).
   F. THE FIXTURE REACHES EVERY FAULT. The eight fault arms are the patches
      extratrees/checks/sabotage/w1084b_split_*.patch (rows in
-     tools/identity_lanes/trees.checks); each must turn arm A, B or E4 red,
+     tools/identity_lanes/trees.checks); each must turn arm A, B, C or E4 red,
      and the nodes each could move are counted here on the host.
 """
 
@@ -1335,8 +1335,10 @@ def run_checks() raises:
     # ARM F -- the nodes the fault arms move, from the host. E1 and E2 above
     # count those of the float key and of the two tie arms; these are the
     # cross-warp and the cross-block ones. The inverted guard moves every
-    # non-empty node, and the missing mutex races on the multi-block ones: the
-    # eighteen launches of arms A and B are what give that race its chances.
+    # non-empty node. The missing mutex is stated in one fixed interleaving
+    # (every block reads the seeded cell before any writes it), so a node of
+    # several blocks reports one merge and arm C, which counts such nodes,
+    # refuses it on every run.
     # ---------------------------------------------------------------------
     print("")
     print("[arm F] the nodes the cross-warp and cross-block fault arms move")

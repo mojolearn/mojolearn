@@ -95,8 +95,8 @@ checks/native_tests/extratrees_regression_score_check.mojo	extratrees/checks/sab
 checks/native_tests/extratrees_regression_score_check.mojo	extratrees/checks/sabotage/w1084b_reg_no_center.patch	# column: gpu
 checks/native_tests/extratrees_regression_score_check.mojo	extratrees/checks/sabotage/w1084b_reg_den_one.patch	# column: gpu
 checks/native_tests/extratrees_regression_score_check.mojo	extratrees/checks/sabotage/w1084b_reg_no_slot_guard.patch	# column: gpu
-# the split reduction (w1084b_split_no_lock is a race: red when two blocks of one node interleave, which the check's
-# eighteen launches give many chances and none guarantees)
+# the split reduction (w1084b_split_no_lock states the missing mutex in one fixed interleaving, every block of a node
+# reading the seeded cell before any writes it: a node of several blocks reports one merge, red on every run)
 checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_float_key.patch	# column: gpu
 checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_no_colid_arm.patch	# column: gpu
 checks/native_tests/extratrees_split_reduce_check.mojo	extratrees/checks/sabotage/w1084b_split_no_quesval_arm.patch	# column: gpu
