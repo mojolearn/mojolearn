@@ -14,7 +14,7 @@
       "quat": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The rotations as quaternions (.., 4), (x, y, z, w)."},
       "second": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second array."},
       "third": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The third array."},
-      "coeff": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The spline's coefficients, (3, N - 1, 3), as rotation_spline answers them."},
+      "coeff": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The spline's coefficients, (3, N - 1, 3), as a RotationSpline holds them."},
       "shape": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "The shape of the answer's leading axes, a number or several, in the place of num."},
       "rotations": {"role": "data", "list": true, "any_rank": true, "min_items": 1, "python_list": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "doc": "The rotations to join, each (4,) or (N, 4)."}
     },
@@ -116,7 +116,7 @@
     },
     {
       "name": "rotation_as_davenport",
-      "doc": "The angles of rotations about three given axes, Rotation.as_davenport, with the rule of rotation_as_euler where two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].",
+      "doc": "The angles of rotations about three given axes, Rotation.as_davenport, with the rule of as_euler where two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].",
       "signature": ["quat", "axes", "order", "degrees", "*", "suppress_warnings", "device"],
       "entry": {"operation": 11}, "texts": [{"param": "order", "address": 4, "length": {"int": 36}}],
       "arrays": ["quat", {"like": "second", "name": "axes", "doc": "The three axes, (.., 3, 3), of any length, the second orthogonal to the others."}], "params": ["order", "degrees", "suppress_warnings", "device"],
@@ -249,7 +249,7 @@
     },
     {
       "name": "rotation_spline_evaluate",
-      "doc": "The rotations on a curve rotation_spline made, their angular rates or their angular accelerations, what a RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1 between two rotations it is the constant rate.",
+      "doc": "The rotations on a RotationSpline's curve, their angular rates or their angular accelerations, what a RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1 between two rotations it is the constant rate.",
       "signature": ["times", "rotations", "coeff", "t", "order", "*", "device"],
       "entry": {"operation": 27},
       "arrays": [{"like": "quat", "name": "times", "doc": "The times of the rotations, (N,)."}, {"like": "second", "name": "rotations", "doc": "The rotations at the times, (N, 4)."}, "coeff", {"like": "third", "name": "t", "doc": "The times asked for, a number or (M,)."}],

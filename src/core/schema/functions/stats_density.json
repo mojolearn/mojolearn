@@ -57,7 +57,7 @@
     },
     {
       "name": "density_logpdf", "entry": {"operation": 2}, "python_required": ["density"],
-      "doc": "The logarithm of density_pdf (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the support.",
+      "doc": "The logarithm of the density (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the support.",
       "signature": ["density", "x", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["x", "args", "loc", "scale"], "params": ["density", "a", "b", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point."}]
     },
@@ -69,7 +69,7 @@
     },
     {
       "name": "density_logcdf", "entry": {"operation": 4}, "python_required": ["density"],
-      "doc": "The logarithm of density_cdf (scipy.stats.rv_continuous.logcdf), float64.",
+      "doc": "The logarithm of the distribution function cdf (scipy.stats.rv_continuous.logcdf), float64.",
       "signature": ["density", "x", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["x", "args", "loc", "scale"], "params": ["density", "a", "b", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability up to each point."}]
     },
@@ -81,19 +81,19 @@
     },
     {
       "name": "density_logsf", "entry": {"operation": 6}, "python_required": ["density"],
-      "doc": "The logarithm of density_sf (scipy.stats.rv_continuous.logsf), float64.",
+      "doc": "The logarithm of the survival function sf (scipy.stats.rv_continuous.logsf), float64.",
       "signature": ["density", "x", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["x", "args", "loc", "scale"], "params": ["density", "a", "b", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability beyond each point."}]
     },
     {
       "name": "density_ppf", "entry": {"operation": 7}, "python_required": ["density"],
-      "doc": "The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of density_cdf minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN outside. Example: of the program of exp(-x) with a=0 at 1/2 it is log 2.",
+      "doc": "The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of cdf minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN outside. Example: of the program of exp(-x) with a=0 at 1/2 it is log 2.",
       "signature": ["density", "q", "args", "loc", "scale", "a", "b", "xtol", "*", "device"], "arrays": [{"like": "x", "name": "q", "doc": "The probabilities (array_like)."}, "args", "loc", "scale"], "params": ["density", "a", "b", "xtol", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The quantiles."}]
     },
     {
       "name": "density_isf", "entry": {"operation": 8}, "python_required": ["density"],
-      "doc": "The points beyond which a distribution given by its density has the given probabilities (scipy.stats.rv_continuous.isf), float64: density_ppf's roots of density_sf, so a small probability keeps its digits.",
+      "doc": "The points beyond which a distribution given by its density has the given probabilities (scipy.stats.rv_continuous.isf), float64: found as ppf's, but as roots of sf, so a small probability keeps its digits.",
       "signature": ["density", "q", "args", "loc", "scale", "a", "b", "xtol", "*", "device"], "arrays": [{"like": "x", "name": "q", "doc": "The probabilities (array_like)."}, "args", "loc", "scale"], "params": ["density", "a", "b", "xtol", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The points."}]
     },
@@ -118,7 +118,7 @@
     },
     {
       "name": "density_std", "entry": {"operation": 12},
-      "doc": "The standard deviation of a distribution given by its density (scipy.stats.rv_continuous.std), float64: the root of density_var.",
+      "doc": "The standard deviation of a distribution given by its density (scipy.stats.rv_continuous.std), float64: the root of the variance.",
       "signature": ["density", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["args", "loc", "scale"], "params": ["density", "a", "b", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard deviation."}]
     },
@@ -143,7 +143,7 @@
     },
     {
       "name": "density_median", "entry": {"operation": 15},
-      "doc": "The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: density_ppf at 1/2.",
+      "doc": "The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: ppf at 1/2.",
       "signature": ["density", "args", "loc", "scale", "a", "b", "xtol", "*", "device"], "arrays": ["args", "loc", "scale"], "params": ["density", "a", "b", "xtol", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The median."}]
     },
@@ -168,7 +168,7 @@
     },
     {
       "name": "density_rvs", "entry": {"operation": 18},
-      "doc": "Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is density_ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).",
+      "doc": "Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).",
       "signature": ["density", "args", "loc", "scale", "size", "random_state", "a", "b", "xtol", "*", "device"], "aux_counts": [{"address": 6, "count": {"int": 77}}], "arrays": ["args", "loc", "scale"],
       "params": ["density",
         {"name": "size", "type": "int_list", "default": null, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The shape of the draws, which loc, scale and args broadcast to; None is their own broadcast shape."},
@@ -177,7 +177,7 @@
     },
     {
       "name": "density_nnlf", "entry": {"operation": 20}, "python_required": ["density"],
-      "doc": "The negative log likelihood of a sample under a distribution given by its density (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of density_logpdf, in one fixed order; infinite where a value is outside the support or the scale is not above 0. Example: of the program of exp(-x) with a=0, theta (0, 2) and x (1, 3) it is 2 log 2 + 2.",
+      "doc": "The negative log likelihood of a sample under a distribution given by its density (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of logpdf, in one fixed order; infinite where a value is outside the support or the scale is not above 0. Example: of the program of exp(-x) with a=0, theta (0, 2) and x (1, 3) it is 2 log 2 + 2.",
       "signature": ["density", "theta", "x", "a", "b", "*", "device"],
       "arrays": [{"like": "x", "name": "theta", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The shape parameters in the program's order, then loc and scale."}, {"like": "x", "doc": "The sample, read as one."}],
       "params": ["density", "a", "b", "device"],

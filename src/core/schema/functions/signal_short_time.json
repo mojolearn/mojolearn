@@ -13,9 +13,9 @@
       "first_window": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window, 1-D, real or complex."},
       "first_dual": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, win's length; None is the canonical dual window."},
       "x": {"role": "data", "dtypes": ["F32", "C64", "F64", "C128"], "device_read": ["F32", "C64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The signal, any rank; complex for fft_mode 'twosided' and 'centered' only."},
-      "win": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window as short_time_fft answers it."},
-      "settings": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "doc": "The settings short_time_fft answers."},
-      "dual_win": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, as short_time_fft answers it; None is the canonical dual window."}
+      "win": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window as a ShortTimeFFT holds it."},
+      "settings": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "doc": "The settings a ShortTimeFFT holds."},
+      "dual_win": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, as a ShortTimeFFT holds it; None is the canonical dual window."}
     },
     "params": {
       "hop": {"type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "ValueError: Parameter hop={repr} is not an integer >= 1!", "ValueError: Parameter hop={repr} is not an integer >= 1!", "ValueError: Parameter hop={repr} is not an integer >= 1!", "ValueError: Parameter hop={repr} is not an integer >= 1!"], "stage": "construct", "value": "int", "doc": "The samples from one slice to the next."},
@@ -66,7 +66,7 @@
     },
     {
       "name": "stft_from_dual",
-      "doc": "short_time_fft of the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual.",
+      "doc": "What a ShortTimeFFT holds for the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual.",
       "signature": ["dual_win", "hop", "fs", "*", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
       "entry": {"operation": 28},
       "arrays": [{"like": "first_window", "name": "dual_win", "doc": "The window of the inverse, 1-D, real or complex."}],
@@ -75,7 +75,7 @@
     },
     {
       "name": "stft_from_window",
-      "doc": "short_time_fft of a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window.",
+      "doc": "What a ShortTimeFFT holds for a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window.",
       "signature": ["win_param", "fs", "nperseg", "noverlap", "*", "symmetric_win", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
       "entry": {"operation": 29},
       "texts": [{"param": "win_param", "address": 11, "length": {"int": 65}}],
@@ -92,18 +92,18 @@
     },
     {
       "name": "stft_from_win_equals_dual",
-      "doc": "short_time_fft of the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy.",
+      "doc": "What a ShortTimeFFT holds for the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy.",
       "signature": ["desired_win", "hop", "fs", "*", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
       "entry": {"operation": 30},
       "arrays": [{"like": "first_window", "name": "desired_win", "doc": "The wished window, 1-D, real or complex."}],
       "params": ["hop", "fs", "fft_mode", "mfft",
-        {"name": "scale_to", "type": "union", "default": null, "pack": {"int": 74}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"magnitude": 1, "psd": 2, "unitary": 3}, "enum_text": "ValueError: Parameter scale_to='{str}' not in ['magnitude', 'psd', 'unitary', None]!"}], "kind_texts": ["ValueError: Parameter scale_to={repr} not in ['magnitude', 'psd', 'unitary', None]!", "ValueError: Parameter scale_to={repr} not in ['magnitude', 'psd', 'unitary', None]!", "ValueError: Parameter scale_to={repr} not in ['magnitude', 'psd', 'unitary', None]!", "", ""], "stage": "construct", "value": "str|None", "doc": "short_time_fft's, or 'unitary'."},
+        {"name": "scale_to", "type": "union", "default": null, "pack": {"int": 74}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"magnitude": 1, "psd": 2, "unitary": 3}, "enum_text": "ValueError: Parameter scale_to='{str}' not in ['magnitude', 'psd', 'unitary', None]!"}], "kind_texts": ["ValueError: Parameter scale_to={repr} not in ['magnitude', 'psd', 'unitary', None]!", "ValueError: Parameter scale_to={repr} not in ['magnitude', 'psd', 'unitary', None]!", "ValueError: Parameter scale_to={repr} not in ['magnitude', 'psd', 'unitary', None]!", "", ""], "stage": "construct", "value": "str|None", "doc": "As ShortTimeFFT's, or 'unitary'."},
         "phase_shift", "device"],
       "outputs": {"like": "short_time_fft"}
     },
     {
       "name": "stft_scaled",
-      "doc": "short_time_fft's fields with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to.",
+      "doc": "The transform with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to.",
       "signature": ["scaling", "*", "win", "dual_win", "settings", "device"],
       "entry": {"operation": 31},
       "arrays": [{"like": "first_window", "name": "win"}, {"like": "first_dual", "name": "dual_win"}, "settings"],
@@ -123,7 +123,7 @@
     },
     {
       "name": "short_time_spectrogram",
-      "doc": "The squared magnitude of short_time_stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way.",
+      "doc": "The squared magnitude of stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way.",
       "signature": ["x", "y", "detr", "*", "p0", "p1", "k_offset", "padding", "axis", "win", "settings", "device"],
       "entry": {"operation": 33},
       "arrays": ["x", {"like": "x", "name": "y", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "doc": "The second signal, x's shape; None is x."}, "win", "settings"],

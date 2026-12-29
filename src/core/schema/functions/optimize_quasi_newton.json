@@ -54,7 +54,7 @@
     },
     {
       "name": "sr1_new",
-      "doc": "bfgs_new for an SR1 object.",
+      "doc": "What SciPy's SR1(min_denominator=, init_scale=) holds when it is made, as BFGS does for its own settings.",
       "signature": ["min_denominator", "init_scale", "*", "device"],
       "entry": {"operation": 51}, "aux_counts": [{"address": 3, "count": {"int": 86}}], "arrays": [],
       "params": ["min_denominator", "init_scale", "device"],

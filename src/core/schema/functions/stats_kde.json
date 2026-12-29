@@ -10,7 +10,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "dataset": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data points as gaussian_kde_fit answers them, (d, n): a column a point."},
+      "dataset": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data points as a gaussian_kde holds them, (d, n): a column a point."},
       "weights": {"role": "w", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Their weights, (n,), which sum to 1."},
       "covariance": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The covariance of each kernel, (d, d)."},
       "third": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "Another array."},
@@ -52,7 +52,7 @@
       "arrays": ["dataset", "weights", "factor"],
       "params": [{"like": "bandwidth", "name": "method", "doc": "'scott', 'silverman', a number, or None for the factor as it is."}, "device"],
       "outputs": [
-        {"name": "kernels", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "As gaussian_kde_fit's."},
+        {"name": "kernels", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "As a gaussian_kde holds them."},
         {"name": "dataset", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The data, (d, n)."},
         {"name": "weights", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The weights."},
         {"name": "covariance", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The kernels' covariance."},
@@ -74,7 +74,7 @@
         {"name": "dimensions", "type": "int_list", "default": null, "required": true, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "ValueError: Elements of `dimensions` must be integers - the indices of the marginal variables being retained.", "kind_texts": ["", "ValueError: Elements of `dimensions` must be integers - the indices of the marginal variables being retained.", "ValueError: Elements of `dimensions` must be integers - the indices of the marginal variables being retained.", "ValueError: Elements of `dimensions` must be integers - the indices of the marginal variables being retained.", "ValueError: Elements of `dimensions` must be integers - the indices of the marginal variables being retained.", "", ""], "stage": "fit", "value": "int|tuple", "doc": "The dimensions kept, one or several; below 0 counted from the last."},
         "device"],
       "outputs": [
-        {"name": "kernels", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "As gaussian_kde_fit's."},
+        {"name": "kernels", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "As a gaussian_kde holds them."},
         {"name": "dataset", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The data in the dimensions kept."},
         {"name": "weights", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The weights."},
         {"name": "covariance", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The kernels' covariance."},
@@ -99,7 +99,7 @@
       "doc": "The logarithm of an estimated density at points, scipy.stats.gaussian_kde's logpdf, right where the density itself is below float64's range. Example: gaussian_kde_logpdf(1, [[0, 2]], [0.5, 0.5], [[1]]) is [-1.41893853].",
       "signature": ["points", "dataset", "weights", "covariance", "*", "device"],
       "entry": {"operation": 4},
-      "arrays": [{"like": "third", "name": "points", "doc": "The points, as gaussian_kde_evaluate's."}, "dataset", "weights", "covariance"],
+      "arrays": [{"like": "third", "name": "points", "doc": "The points, as evaluate's."}, "dataset", "weights", "covariance"],
       "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point, (m,)."}]
     },
@@ -137,7 +137,7 @@
     },
     {
       "name": "gaussian_kde_integrate_kde",
-      "doc": "The integral of the product of two estimated densities, scipy.stats.gaussian_kde's integrate_kde(other): each is given by its kernels, the matrix that gaussian_kde_fit answers. Example: with the kernels k = [[0, 2, 1], [0.5, 0.5, 0]], gaussian_kde_integrate_kde(k, k) is 0.19293583.",
+      "doc": "The integral of the product of two estimated densities, scipy.stats.gaussian_kde's integrate_kde(other): each is given by its kernels, the matrix that a gaussian_kde holds. Example: with the kernels k = [[0, 2, 1], [0.5, 0.5, 0]], gaussian_kde_integrate_kde(k, k) is 0.19293583.",
       "signature": ["other", "kernels", "*", "device"],
       "entry": {"operation": 8},
       "arrays": [{"like": "dataset", "name": "other", "doc": "The other density's kernels, (d + 1, m + d)."}, {"like": "weights", "name": "kernels", "role": "data", "doc": "The density's kernels, (d + 1, n + d)."}],
