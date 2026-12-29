@@ -75,7 +75,8 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT,
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
-from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_SPARSE
+from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_SPARSE
+from core.member_chain import member_writes_csr
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1027: a step's own training output in a slot its fit makes
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
 from core.member_abi import MEMBER_Y_OPTIONAL  # a step whose fit reads y when there is one (UMAP)
@@ -1036,6 +1037,8 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
             inner.labels_told = call.labels_told  # (a score's: the numbers of labels the fit did not see)
             inner.weights = call.weights
             inner.dst = call.dst
+            if operation == MEMBER_OP_TRANSFORM and not call.dst.given():
+                inner.result_sink = call.result_sink  # (audit w1095a: the last step's CSR, MEMBER_OUTPUTS_ENTRIES)
             if operation == MEMBER_OP_SCORE and call.classes > classes:
                 inner.classes = call.classes  # (y is among more classes than this fit's: a search as the final step reads it)
             # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on the
@@ -1126,6 +1129,8 @@ def pipe_outputs_fitted(nodes: PipeNodes, plans: List[MemberPlan], states: List[
     call.classes = classes
     if asked == MEMBER_OP_TRANSFORM and member_said_sparse(plans[target], inner):
         call.dst.dtype |= MEMBER_OUTPUTS_SPARSE  # the last step's transform is a sparse matrix, so the Pipeline's is
+        if member_writes_csr(plans[target]) or (inner.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0:
+            call.dst.dtype |= MEMBER_OUTPUTS_ENTRIES  # ... and that step (or a Pipeline there) writes its entries itself
 
 
 def pipe_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: MemberCall, classes: Int,

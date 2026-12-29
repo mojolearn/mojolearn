@@ -1804,6 +1804,10 @@ def member_outputs_of(plan: MemberPlan, mut call: MemberCall, operation: Int) ra
 #: A composition's OUTPUTS answer of TRANSFORM, in `call.dst.dtype`: scikit-learn's answer is a sparse matrix (the
 #: layout bit a sparse X's dtype word carries). Said by a Pipeline, a FeatureUnion and a ColumnTransformer only
 comptime MEMBER_OUTPUTS_SPARSE = 1024
+#: ... beside it (audit w1095a): a TRANSFORM given no dst and a result list appends that matrix's four CSR fields itself,
+#: float32 values (a Pipeline whose last step does: core/member_chain.mojo `member_writes_csr`), so no caller holds rows x
+#: columns words for it
+comptime MEMBER_OUTPUTS_ENTRIES = 2048
 
 
 def member_said_sparse(plan: MemberPlan, asked: MemberCall) -> Bool:

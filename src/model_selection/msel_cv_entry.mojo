@@ -58,7 +58,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     21 shuffle, 22 return_times, 23 error_score: 1 'raise', 0 a number (its value at float 0), 2 not given (the tool's nan),
     24 param_range given as INTEGERS (`aux_exact`), 25 y's columns t (lane w22-meta: a MULTI-OUTPUT y of cross_val_score,
     cross_validate and cross_val_predict, "[n] or [n,t]"; 1 for a vector; 0 for the tools that lay out a vector y) (the
-    union words 9, 19, 23 are read with `fn_word_int`, flags 10, 20 with `fn_given`)
+    union words 9, 19, 23 are read with `fn_word_int`, flags 10, 20 with `fn_given`), 27 X's dtype word (a sparse X:
+    MSEL_CV_INTS' note)
   floats (MSEL_CV_FLOATS): 0 error_score's number, 1 unused
 THE RESULT WORD: the RESULT handle the entry minted.
 
@@ -98,6 +99,7 @@ from core.member_abi import (
 )
 from core.member_abi import MemberPlan, member_output_dtype  # lane w22-meta: the width and dtype of an unfitted plan
 from core.member_labels import MEMBER_CLASSES_LABELS, member_labels_decode_rows
+from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_refuse_text  # audit w1095a: a sparse X
 from core.member_labels import member_labels_decode_columns  # lane w22-meta: a multi-output cross_val_predict
 from core.member_present import member_present_text_form
 from core.member_result import member_result_text_labels  # a multi-output cross_val_predict of TEXT labels
@@ -209,7 +211,10 @@ comptime MSEL_CV_EXPORT_TEXT = 9
 comptime MSEL_CV_EXPORT_GRAPHVIZ = 10
 comptime MSEL_CV_OPERATION_COUNT = 11
 comptime MSEL_CV_ADDRESSES = 8
-comptime MSEL_CV_INTS = 27  # lane w22-meta: int 25, y's columns (the symbol t; 1 for a vector, 0 when not laid out)
+comptime MSEL_CV_INTS = 28  # lane w22-meta: int 25, y's columns (the symbol t; 1 for a vector, 0 when not laid out)
+#: audit w1095a: X's dtype word; with the sparse layout bit, address 0 is one mojolearn_sparse descriptor, which the
+#: carrier's fit admits as a search's own fit does (the six tools; the other functions of this table read no such word)
+comptime _I_X_DTYPE = 27
 #: lane w520-d2 (NO_DUPLICATES P3): cross_val_score's `devices` (was parallel_model_selection.cross_val_score): its
 #: float64 words at address 7, their count at int 26 (0: None, the folds on one device as before)
 comptime _A_DEVICES = 7
@@ -241,6 +246,7 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 struct _Request(Movable):
     """What every tool reads of the request, once per call."""
     var x: Int
+    var x_dtype: Int  # float32 rows, or that with the sparse layout bit: `x` is one descriptor (int 27)
     var n: Int
     var d: Int
     var y: Int
@@ -259,6 +265,7 @@ struct _Request(Movable):
 
     def __init__(out self, a: _IntP, q: _IntP, params_at: Int = _A_PARAMS, params_bytes: Int = _I_PARAMS) raises:
         self.x = a[unsafe_offset=0]
+        self.x_dtype = MEMBER_F32 | (q[unsafe_offset=_I_X_DTYPE] & SPARSE_LAYOUT_BIT)
         self.n = q[unsafe_offset=0]
         self.d = q[unsafe_offset=1]
         self.y = a[unsafe_offset=1]
@@ -539,7 +546,7 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     if seed:
         meta_state_search_seed(entry[].state, seed.value())  # this one fold's, dealt by `_fold_seeds`
     var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix(r.x, r.n, r.d, MEMBER_F32)
+    call.x = MemberMatrix(r.x, r.n, r.d, r.x_dtype)
     call.y = y_view
     call.classes = classes
     # (`r` holds the weights past this call; the search hands them to its fits alone, `MselSearchPlan.weights`)
@@ -1174,6 +1181,9 @@ def _partial_of(r: _Request) raises -> _Partial:
                 inputs = e.methods[i].inputs
     if inputs < 0 or (entry[].family == MEMBER_FAMILY_ENSEMBLE and (entry[].record.mask & MEMBER_CAN_PARTIAL_FIT) == 0):
         raise Error("ValueError: An estimator must support the partial_fit interface to exploit incremental learning")
+    if (r.x_dtype & SPARSE_LAYOUT_BIT) != 0:
+        # (no estimator with a partial_fit reads a sparse X in the folds' scoring: MEMBER_CAN_X_CSR's kinds have none)
+        raise Error(sparse_refuse_text(entry[].record.name))
     if len(r.fit.weights) > 0 and (inputs & SCHEMA_INPUT_WEIGHTS) == 0:
         raise Error("TypeError: " + entry[].record.name + ".partial_fit() got an unexpected keyword argument 'sample_weight'")
     out.reads_y = r.y != 0 and (inputs & SCHEMA_INPUT_Y) != 0
@@ -1839,7 +1849,7 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     ref record = entry[].record
     # what only a fold's carrier serves (`_cv_scored_devices`)
     var by_carrier = (q[unsafe_offset=7] != 0 or q[unsafe_offset=8] > 0 or r.y_cols > 1 or r.fit.weighed()
-                      or len(r.fit.groups) > 0
+                      or len(r.fit.groups) > 0 or (r.x_dtype & SPARSE_LAYOUT_BIT) != 0
                       or meta_pairwise(record.name, entry[].family, entry[].plan.kind, record.keys, record.values))
     var which = fn_word_int(q, 23)
     var raise_errors = which == 1

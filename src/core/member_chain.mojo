@@ -99,7 +99,7 @@ struct MemberChain(Copyable, Movable, Defaultable):
         return len(self.steps) - 1
 
 
-def _writes_csr(plan: MemberPlan) -> Bool:
+def member_writes_csr(plan: MemberPlan) -> Bool:
     """A preprocessing step made to answer a sparse matrix whose member writes it as one (x_prep/prep_member.mojo
     `_csr_answer`): OneHotEncoder, SplineTransformer, MissingIndicator; and the text classes (tokenizer/
     text_features_member.mojo `_step_answer`). (A composition that answers one writes dense rows.)"""
@@ -125,7 +125,7 @@ def member_chain_resolve(plans: List[MemberPlan], masks: List[Int], numbers: Lis
         var one = ChainStep(numbers[k], u, masks[u], False, False, False, False, False)
         if k + 1 < n:
             var after = masks[indices[k + 1]]
-            one.csr = _writes_csr(plans[u]) and (after & MEMBER_CAN_X_CSR) != 0
+            one.csr = member_writes_csr(plans[u]) and (after & MEMBER_CAN_X_CSR) != 0
             one.csr_there = one.csr and (masks[u] & MEMBER_DEVICE_DST_CSR) != 0
             one.csr_fit = one.csr and plans[u].family == MEMBER_FAMILY_TEXT_FEATURES
             one.call_slot = member_device_x(after, MEMBER_OP_TRANSFORM)

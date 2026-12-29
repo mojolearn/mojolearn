@@ -4753,6 +4753,7 @@ def _set_of_call(slot: _SlotPtr, call: _CallPtr, y_dtype: Int) -> MemberSetRun:
     var run = MemberSetRun(call[].x.data, call[].x.rows, call[].x.cols, y_dtype, index_dtype)
     run.cap = slot[].cap
     run.scope = call[].scope
+    run.form = _x_form(call[].x)  # (a FeatureUnion of text vectorizers: its documents, whole, to each)
     return run^
 
 
@@ -15498,11 +15499,13 @@ def _x_form(x: MemberMatrix) -> Int:
 
 def _laid_given(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """X is the core's CSR block, or a list of documents, and what this state holds reads one (MEMBER_CAN_X_CSR,
-    MEMBER_X_DOCUMENTS): a Pipeline by its first fitted step, a search by its candidates. One bit test for a call of dense
-    rows."""
+    MEMBER_X_DOCUMENTS): a Pipeline by its first fitted step, a search by its candidates, a FeatureUnion by every entry. One
+    bit test for a call of dense rows."""
     if not sparse_given(call[].x):
         return False
     var bit = MEMBER_X_DOCUMENTS if member_documents_given(call[].x) else MEMBER_CAN_X_CSR
+    if _union_kind(slot[].kind):
+        return (union_mask(slot[].masks, slot[].words) & bit) != 0
     if _pipe_kind(slot[].kind):
         return (slot[].pipe_nodes.answers & bit) != 0
     return _search_kind(slot[].kind) and (_kind_mask(slot[].kind, slot[].flag, slot[].base_masks) & bit) != 0

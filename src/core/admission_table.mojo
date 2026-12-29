@@ -35,6 +35,9 @@ column of theirs is categorical, and at a fit they read the texts of the distinc
 (`table_column_texts`). A Pipeline hands them to its first step, a FeatureUnion and a ColumnTransformer to each entry
 the keys of its own columns (`table_select`); a step that reads numbers refuses a column of texts (`table_numbers`).
 A table of numbers hands no keys to any of them.
+A LIST OF DOCUMENTS (audit w1095a): for a state that reads one (MEMBER_X_DOCUMENTS: a Pipeline whose first step is a text
+vectorizer, a search over such, a FeatureUnion of vectorizers) a table of one column of texts is where each text is and its
+bytes (`table_documents`); no text is copied but NumPy's UCS4 cells, written as UTF-8.
 
 CARE: nothing here runs for a caller that does not pass MOJOLEARN_X_TABLE (one bit test at the boundary). For one that
 does, every piece's rows run on every worker (host_parallelize over row chunks); the loop over pieces is a driver loop
@@ -47,6 +50,7 @@ from core.admission_array import (
     ADMIT_DTYPE_U64,
 )
 from core.admission_array import ADMIT_RANK_2  # lane interchange: a one-buffer Arrow X (`table_call_in`)
+from core.admission_array import admission_rank_text  # audit w1095a: a list of texts to a reader of a matrix
 from core.arrow_table_plan import arrow_fixed_list_strided, arrow_column_strided  # lane interchange
 from core.arrow_table_plan import arrow_span, arrow_buffers  # lane w461 (safe input): one Arrow span and buffers rule
 from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: a text cell checked where it enters
@@ -91,6 +95,9 @@ from core.category_map import (
 comptime TABLE_X = 8192
 #: the int64 words of a `mojolearn_table`: rows, cols, n_pieces, pieces, flags, reserved
 comptime TABLE_WORDS = 6
+#: `flags`, audit w1095a: the table's one column was given as a one-dimensional list of texts: documents, which an estimator
+#: that reads a matrix refuses as it refuses any one-dimensional X
+comptime TABLE_LIST = 1
 #: the int64 words of one `mojolearn_column` piece: kind, feature, rows, flags, data, aux, text, offsets, itemsize,
 #: stride, count, reserved
 comptime TABLE_COLUMN_WORDS = 12
@@ -1193,6 +1200,8 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
         _ = len(listed)
         call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
         return
+    if ((mask & MEMBER_X_DOCUMENTS) == 0 and Int(_I64P(unsafe_from_address=descriptor)[unsafe_offset=4]) == TABLE_LIST):
+        raise Error(admission_rank_text("X", 1, ADMIT_RANK_2))  # (a list of texts to an estimator that reads a matrix)
     var t = table_admit("X", descriptor, held, (mask & MEMBER_X_KINDS) != 0)
     # ImportedTreeModel (EXPLAIN kind 3: xtrees/import_member.mojo IMPORT_KIND, not imported into this shared module)
     # resolves its model format at load.
