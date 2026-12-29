@@ -34,7 +34,7 @@ words, at most 10), one a trial point (THE SUM's last words). Two are the least 
 factored at all, and with which alpha, is read off the last solve, and each factorization is some 2 n launches that
 cannot be queued on a guess; the trial point waits for the step they give. Beside those launches a read is nothing.
 With bounds one more for the products of a step cut at a bound (and of many unknowns one for the scaled system); dogbox
-one for its Newton step and one for each quadratic term.
+one for its Newton step and one a trial point, its quadratic terms in the same two (`LsqModel.curves_queue`).
 
 trf   scipy/optimize/_lsq/trf.py: `trf_no_bounds`, and `trf_bounds` (Branch, Coleman and Li's reflective method).
 dogbox  scipy/optimize/_lsq/dogbox.py: the dogleg path in the box of the bounds and a rectangular trust region.
@@ -1087,15 +1087,16 @@ def lsq_dogbox[S: LsqNewton](mut problem: LsqProblem, mut ans: LsqAnswer, o: Lsq
             status = 1
         if status >= 0 or ans.nfev >= o.max_nfev:
             break
+        problem.model.curves_queue(gf, 1, pairs)  # (|J gf|^2 comes home with the Newton step: one wait for the two)
         solver.newton(problem, held, scale, norms, newton)
-        var qa = _nd_mul(Float32(0.5), _quadratic(problem, gf, Float32(-1), pairs))
+        problem.model.curves_done()
+        var qa = _nd_mul(Float32(0.5), pairs[unsafe_offset=0])
         var qb = -opt_dot(gf, gf, n)
         var x_size = _norm(x, n)
         var fallen = Float32(-1)
         while fallen <= Float32(0) and ans.nfev < o.max_nfev:  # small-loop(over the radii)
             var region = _dogleg_box(x, newton, gf, held, qa, qb, delta, scale, lo, hi, n, low, high, step, diff, hit)
-            var predicted = -_nd_add(_nd_mul(Float32(0.5), _quadratic(problem, step, Float32(-1), pairs)),
-                                     opt_dot(gf, step, n))
+            problem.model.curves_queue(step, 1, pairs)  # (|J step|^2 comes home with the trial's cost: one wait for the two)
             var length = Float32(0)
             for k in range(n):  # small-loop(over the unknowns)
                 xn[unsafe_offset=k] = opt_min(opt_max(_nd_add(x[unsafe_offset=k], step[unsafe_offset=k]), lo[unsafe_offset=k]), hi[unsafe_offset=k])
@@ -1103,6 +1104,8 @@ def lsq_dogbox[S: LsqNewton](mut problem: LsqProblem, mut ans: LsqAnswer, o: Lsq
                     xn[unsafe_offset=k] = lo[unsafe_offset=k] if hit[unsafe_offset=k] < Float32(0) else hi[unsafe_offset=k]
                 length = opt_max(length, opt_abs(_nd_div(step[unsafe_offset=k], scale[unsafe_offset=k])))
             var finite = problem.evaluate(xn)
+            problem.model.curves_done()
+            var predicted = -_nd_add(_nd_mul(Float32(0.5), pairs[unsafe_offset=0]), opt_dot(gf, step, n))
             ans.nfev += 1
             if not finite:
                 delta = _nd_mul(Float32(0.25), length)
