@@ -21,6 +21,34 @@ from max.gpu import block_dim, block_idx, thread_idx
 comptime SIZE_REG_BLOCK = 256
 
 
+def size_fold_weights_kernel(
+    winners_ids: MutPointer[UInt32, MutAnyOrigin],
+    level_in: Int32,
+    column_key: MutPointer[Int32, MutAnyOrigin],
+    level_row: MutPointer[Float32, MutAnyOrigin],
+    n_columns_in: Int32,
+    feature_weights: MutPointer[Float32, MutAnyOrigin],
+):
+    """(lane w1089g) `size_level_weights_kernel` for the fold searcher
+    (Ordered boosting and the pointwise searcher,
+    `oblivious_tree_doc_parallel_structure_searcher.mojo`), whose winner
+    records name a level's winning COLUMN: `winners_ids[2 * d]` is level
+    `d`'s (a word at or above `n_columns`: none). One thread a column."""
+    var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var n_columns = Int(n_columns_in)
+    if c >= n_columns:
+        return
+    var w = level_row.unsafe_load(c)
+    var key = column_key.unsafe_load(c)
+    if key >= Int32(0):
+        for d in range(Int(level_in)):  # the tree's levels so far (at most 16)
+            var used = Int(winners_ids.unsafe_load(2 * d))
+            if used < n_columns:
+                if column_key.unsafe_load(used) == key:
+                    w = Float32(1.0)
+    feature_weights.unsafe_store(c, w)
+
+
 def size_level_weights_kernel(
     winners_bf: MutPointer[UInt32, MutAnyOrigin],
     level_in: Int32,

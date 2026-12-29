@@ -131,7 +131,9 @@ from gbdt.host.gbdt_oracle_ordered import (
     _OrdSplit,
     _ordered_tree_structure,
     _ordered_tree_structure_drawn,
+    _ordered_tree_structure_sized,
 )
+from gbdt.methods.model_size_reg import TModelSizeReg  # lane w1089g
 from gbdt.targets.ranking_options import uses_grouped_rank_workspace
 from gbdt.host.gbdt_oracle_losses import (
     GBDT_LEAF_EXACT,
@@ -202,6 +204,10 @@ def gbdt_pointwise_host_fit[
     # (`gbdt_oracle_ordered.mojo::_ordered_tree_structure_levels`). The
     # `False` one is the fit as it was.
     level_draws: Bool = False,
+    # (lane w1089g) CatBoost's model_size_reg, on a fit that holds category
+    # statistics: every tree's search at its levels' column weights. The
+    # `False` one is the fit as it was.
+    size_reg: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -224,6 +230,9 @@ def gbdt_pointwise_host_fit[
     # the `level_draws` instantiation only
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
+    # (lane w1089g) model_size_reg's value; read by the `size_reg`
+    # instantiation only
+    model_size_reg: Float64 = 0.0,
 ) raises -> GbdtPointwiseFit:
     """`train` then `fit_with_test` with `use_pointwise_searcher=True` on a
     one-output loss (see the module docstring).
@@ -313,6 +322,9 @@ def gbdt_pointwise_host_fit[
     var est_p = 0
     var kind = 0  # 0 numeric, 1 one-hot, 2 CTR
     var layout: CompressedIndexLayout
+    # (lane w1089g) the fit's model_size_reg state over its columns, one entry
+    # in the `size_reg` instantiation (its search refuses an empty one)
+    var size_state = List[TModelSizeReg]()
     if len(flags) != 0 and gbdt_has_ctr_columns(
         gbdt_ctr_column_kinds(flags, x_colmajor, n_rows, n_features)
     ):
@@ -334,6 +346,13 @@ def gbdt_pointwise_host_fit[
         est_p = shape.est_perm
         ctr_column_count = shape.ctr_column_count
         layout = shape.layout.copy()
+        comptime if size_reg:
+            size_state.append(
+                TModelSizeReg(
+                    model_size_reg, shape.n_columns, shape.ctr_column,
+                    shape.ctr_feature, shape.ctr_kind, shape.ctr_unique,
+                )
+            )
     else:
         grid = gbdt_host_grid(
             x_colmajor, n_rows, n_features, params.border_count,
@@ -494,7 +513,14 @@ def gbdt_pointwise_host_fit[
             # one that draws features a level. (lane w1074c) Two functions,
             # chosen at compile time: the `else` is the call this loop
             # always made.)
-            comptime if level_draws:
+            comptime if size_reg:
+                splits = _ordered_tree_structure_sized[level_draws](
+                    tree_cindex, helpers, max_depth, stats, n_rows, doc_ids,
+                    part_bounds, scale, l2_leaf_reg, s_offset, s_shift, s_mask,
+                    search_one_hot, size_state, cosine_score, score_std_dev,
+                    tree_seed, level_rsm, draw_seed, iteration,
+                )
+            elif level_draws:
                 splits = _ordered_tree_structure_drawn(
                     tree_cindex, helpers, max_depth, stats, stats, doc_ids,
                     part_bounds, 1, 0, scale, l2_leaf_reg, s_offset, s_shift,
@@ -510,7 +536,14 @@ def gbdt_pointwise_host_fit[
                     tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
                 )
         else:
-            comptime if level_draws:
+            comptime if size_reg:
+                splits = _ordered_tree_structure_sized[level_draws](
+                    cindexes[learn_p], helpers, max_depth, stats, n_rows, doc_ids,
+                    part_bounds, scale, l2_leaf_reg, feat_offset, feat_shift,
+                    feat_mask, search_one_hot, size_state, cosine_score,
+                    score_std_dev, tree_seed, level_rsm, draw_seed, iteration,
+                )
+            elif level_draws:
                 splits = _ordered_tree_structure_drawn(
                     cindexes[learn_p], helpers, max_depth, stats, stats, doc_ids,
                     part_bounds, 1, 0, scale, l2_leaf_reg, feat_offset,

@@ -138,6 +138,12 @@ from gbdt.methods.pointwise_optimization_subsets import GATHER_NO_MASK
 from gbdt.methods.dynamic_boosting_folds import TFold
 from gbdt.gpu_lib.slice import TSlice
 from gbdt.methods.tree_ctr_search import TreeCtrFit
+# (lane w1089g) model_size_reg in this loop (the `size_reg` instantiation)
+from gbdt.methods.size_reg_search import TSizedSearch
+from gbdt.methods.greedy_subsets_searcher.kernel.size_reg_weights import (
+    SIZE_REG_BLOCK,
+    size_fold_weights_kernel,
+)
 from gbdt.methods.ordered_fast_switches import ORD_ALL, ORD_DOC_ID_STORAGE
 from gbdt.trees_identical_switches import (
     T22,
@@ -393,6 +399,14 @@ def _dd2(n: Int) -> String:
     return String(n)
 
 
+def _split_columns(structure: List[TBinarySplit]) -> List[Int]:
+    """The column of each split of a grown tree."""
+    var columns = List[Int](capacity=len(structure))
+    for i in range(len(structure)):  # small-loop(structure: tree levels, at most 16)
+        columns.append(Int(structure[i].feature_id))
+    return columns^
+
+
 def winner_feature_store_kernel(
     winners_ids: MutPointer[UInt32, MutAnyOrigin],
     at: Int32,
@@ -601,10 +615,11 @@ def fit_oblivious_tree_structure_levels(
     the body). (lane w1074c) The three words of the draw are no arguments of
     it: a fit that does not draw hands its trees' searches nothing more than
     it did."""
+    var no_sizes = List[TSizedSearch]()
     return fit_oblivious_tree_structure_levels_body[False](
         ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
         sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
-        tree_ctr, tree_p, tree_cindexes,
+        tree_ctr, tree_p, tree_cindexes, no_sizes,
         l2_leaf_reg=l2_leaf_reg,
         score_std_dev=score_std_dev,
         seed=seed,
@@ -685,11 +700,12 @@ def fit_oblivious_tree_structure_levels_drawn(
     # which the caller's fit owns, and a copy of them may still be queued.
     # The same error then passes (the form of seqmc/pf_device.mojo's uploads).
     # A search that completes runs nothing of it.
+    var no_sizes = List[TSizedSearch]()
     try:
         return fit_oblivious_tree_structure_levels_body[True](
             ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
             sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
-            tree_ctr, tree_p, tree_cindexes,
+            tree_ctr, tree_p, tree_cindexes, no_sizes,
             l2_leaf_reg=l2_leaf_reg,
             score_std_dev=score_std_dev,
             seed=seed,
@@ -720,6 +736,87 @@ def fit_oblivious_tree_structure_levels_drawn(
         raise error^
 
 
+def fit_oblivious_tree_structure_levels_sized[
+    level_draws: Bool
+](
+    ctx: DeviceContext,
+    layout: CompressedIndexLayout,
+    n_rows: Int,
+    max_depth: Int,
+    mut cindex: DeviceBuffer[DType.uint32],
+    var weights: DeviceBuffer[DType.float32],
+    var weighted_target: DeviceBuffer[DType.float32],
+    sm_count: Int,
+    fixed_scale: Float32,
+    score_function: Int,
+    mut pool: List[PointwiseTreeWorkspace],
+    mut trace: IdentityTrace,
+    mut times: StageTimes,
+    tree_tag: String,
+    mut tree_ctr: List[TreeCtrFit],
+    tree_p: Int,
+    tree_cindexes: List[DeviceBuffer[DType.uint32]],
+    mut sized: List[TSizedSearch],
+    l2_leaf_reg: Float32,
+    score_std_dev: Float32,
+    seed: UInt64,
+    one_hot: List[Bool],
+    folds: List[TFold] = List[TFold](),
+    permutation: List[UInt32] = List[UInt32](),
+    permutation_id: Int = -1,
+    fold_part_off: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    obs_scratch: List[DeviceBuffer[DType.uint32]] = List[
+        DeviceBuffer[DType.uint32]
+    ](),
+    ord_wide: Bool = False,
+    std_scale_word: List[DeviceBuffer[DType.float32]] = List[
+        DeviceBuffer[DType.float32]
+    ](),
+    device_plan: DevicePlan = plan_for_single(),
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = 0,
+    draw_tree: Int = 0,
+    tree_left: List[Bool] = List[Bool](),
+) raises -> List[TBinarySplit]:
+    """(lane w1089g) The structure half for a fit that gives CatBoost's
+    model_size_reg and holds category statistics:
+    `fit_oblivious_tree_structure_levels_body`'s `size_reg` instantiation, with
+    or without the level draws. `sized` is the fit's one entry; the tree's
+    splits are marked in the fit's state before it returns. On a raise the
+    queue is drained first (`fit_oblivious_tree_structure_levels_drawn`'s
+    reason: the staged rows are the caller's)."""
+    try:
+        return fit_oblivious_tree_structure_levels_body[level_draws, True](
+            ctx, layout, n_rows, max_depth, cindex, weights^, weighted_target^,
+            sm_count, fixed_scale, score_function, pool, trace, times, tree_tag,
+            tree_ctr, tree_p, tree_cindexes, sized,
+            l2_leaf_reg=l2_leaf_reg,
+            score_std_dev=score_std_dev,
+            seed=seed,
+            one_hot=one_hot,
+            folds=folds,
+            permutation=permutation,
+            permutation_id=permutation_id,
+            fold_part_off=fold_part_off,
+            obs_scratch=obs_scratch,
+            ord_wide=ord_wide,
+            std_scale_word=std_scale_word,
+            device_plan=device_plan,
+            level_rsm=level_rsm,
+            draw_seed=draw_seed,
+            draw_tree=draw_tree,
+            tree_left=tree_left,
+        )
+    except error:
+        try:
+            ctx.synchronize()
+        except:
+            pass
+        raise error^
+
+
 @always_inline
 def fit_oblivious_tree_structure_levels_body[
     # (lane w1074b) CatBoost's rsm below 1: each level draws its features
@@ -735,6 +832,11 @@ def fit_oblivious_tree_structure_levels_body[
     # body is inlined: the first has the arguments the loop always had, so a
     # fit that does not draw passes its trees' searches no word of the draw.
     level_draws: Bool,
+    # (lane w1089g) CatBoost's model_size_reg: each level's column weights
+    # (`gbdt/methods/size_reg_search.mojo`) written in front of its score
+    # launches, one launch a policy helper. Every statement it adds is under
+    # `comptime if size_reg`, so the `False` one is the loop as it was.
+    size_reg: Bool = False,
 ](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
@@ -759,6 +861,9 @@ def fit_oblivious_tree_structure_levels_body[
     mut tree_ctr: List[TreeCtrFit],
     tree_p: Int,
     tree_cindexes: List[DeviceBuffer[DType.uint32]],
+    # (lane w1089g) the `size_reg` instantiation's one entry; empty and unread
+    # otherwise
+    mut sized: List[TSizedSearch],
     l2_leaf_reg: Float32 = Float32(3.0),
     score_std_dev: Float32 = Float32(0.0),
     seed: UInt64 = 0,
@@ -1089,6 +1194,27 @@ def fit_oblivious_tree_structure_levels_body[
                 stride, max_depth, len(layout.features), fold_count,
             )
         )
+    comptime if size_reg:
+        # (lane w1089g) this tree's weights: laid below with the draws, here
+        # without them; the level driver lays each level's at the level
+        if len(sized) != 1 or enqueue_only or (
+            len(sized[0].state) != (0 if level_driver else 1)
+        ):
+            raise Error(
+                "model_size_reg: the fold searcher was handed no weights (an"
+                " internal bookkeeping fault; please report it)"
+            )
+        sized[0].take_folds(layout)
+        if level_driver:
+            if len(tree_ctr[0].size_state) != 1:
+                raise Error(
+                    "model_size_reg: the fit's tree-CTR state holds no weights"
+                    " (an internal bookkeeping fault; please report it)"
+                )
+            tree_ctr[0].size_state[0].begin_tree(1)
+        else:
+            comptime if not level_draws:
+                sized[0].stage_tree(ctx, max_depth)
     comptime if level_draws:
         # this tree's level draws, staged before its first level (taken
         # before the two views below pin the pool)
@@ -1123,6 +1249,8 @@ def fit_oblivious_tree_structure_levels_body[
             pool[0].calcer.stage_level_draws(
                 ctx, blocks, global_ids, tree_draw, max_depth
             )
+            comptime if size_reg:
+                sized[0].stage_drawn_tree(ctx, max_depth, tree_draw)
     ref subsets = pool[0].subsets
     ref calcer = pool[0].calcer
 
@@ -1441,6 +1569,39 @@ def fit_oblivious_tree_structure_levels_body[
             # this level's tables: the candidates of the features it did
             # not draw are skipped by the launches below
             calcer.use_level(depth)
+        comptime if size_reg:
+            # (lane w1089g) this level's column weights into every helper's
+            # own table: the tree's staged row with its winners so far read
+            # off their records, or the one row the driver lays now, its marks
+            # in it
+            var size_row = depth * sized[0].n_columns
+            var size_levels = depth
+            # (a handle: the rows are written while the folds beside them are
+            # read)
+            var size_rows = sized[0].d_rows.copy()
+            if level_driver:
+                comptime if level_draws:
+                    var size_drawn = tree_ctr[0].level_draw[0].draw.row.copy()
+                    tree_ctr[0].stage_level_sizes(ctx, sized[0].folds, size_drawn, size_rows)
+                else:
+                    tree_ctr[0].stage_level_sizes(
+                        ctx, sized[0].folds, sized[0].every_column, size_rows
+                    )
+                size_row = 0
+                size_levels = 0
+            for hi in range(len(calcer.helpers)):  # small-loop(helpers: policy helpers, at most three): one launch each
+                if calcer.helpers[hi].feature_count == 0:
+                    continue
+                ctx.enqueue_function[size_fold_weights_kernel](
+                    pool[0].d_winners_ids.unsafe_ptr(),
+                    Int32(size_levels),
+                    sized[0].d_keys.unsafe_ptr(),
+                    size_rows.unsafe_ptr().unsafe_offset(size_row),
+                    Int32(sized[0].n_columns),
+                    calcer.helpers[hi].d_cat_w.unsafe_ptr(),
+                    grid_dim=((sized[0].n_columns + SIZE_REG_BLOCK - 1) // SIZE_REG_BLOCK, 1, 1),
+                    block_dim=(SIZE_REG_BLOCK, 1, 1),
+                )
         if len(std_scale_word) > 0:
             calcer.compute_optimal_split_dev_std(
                 ctx,
@@ -1671,6 +1832,10 @@ def fit_oblivious_tree_structure_levels_body[
                 _ = structure.pop()
                 break
             var kept_feature = structure[depth].feature_id
+            comptime if size_reg:
+                # a single feature's statistic scores at 1 at the tree's
+                # later levels; a combination's mark is its persist slot's
+                tree_ctr[0].size_state[0].mark_level(Int(kept_feature))
             if kept_feature != raw_feature:
                 # a won candidate slot: later levels' repeat test compares
                 # against the persist column it became
@@ -1682,7 +1847,7 @@ def fit_oblivious_tree_structure_levels_body[
                     block_dim=(1, 1, 1),
                 )
             if depth + 1 < max_depth:
-                tree_ctr[0].mint_level(ctx, tree_p, cindex)
+                tree_ctr[0].mint_level[size_reg](ctx, tree_p, cindex)
                 if fold_order:
                     # the slots just written, into the fold-order index:
                     # one launch over every column
@@ -1707,6 +1872,9 @@ def fit_oblivious_tree_structure_levels_body[
         # every level was drained and gated above; the queue may still hold
         # the last winner's slot writes, which read buffers the fit owns
         tree_ctr[0].end_tree()
+        comptime if size_reg:
+            # the tree's splits, used from the next tree on
+            _ = tree_ctr[0].size_state[0].mark_columns(_split_columns(structure))
         _ = d_doc_ids^
         _ = d_observations^
         return structure^
@@ -1812,6 +1980,9 @@ def fit_oblivious_tree_structure_levels_body[
                 hs.unsafe_load(at + 2),
             )
         )
+    comptime if size_reg:
+        # the levels the gates kept, used from the next tree on
+        _ = sized[0].state[0].mark_columns(_split_columns(structure))
 
     return structure^
 

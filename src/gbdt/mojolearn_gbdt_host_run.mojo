@@ -109,7 +109,11 @@ from gbdt.host.gbdt_oracle_depthwise import (
 from gbdt.options.data_processing_options import nan_mode_from_name
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 from gbdt.options.split_constraints_text import split_constraints_of_text
-from gbdt.options.split_constraints_request import split_constraints_text_sets, symmetric_rule_loss  # lanes w1070, w1089f
+from gbdt.options.split_constraints_request import (
+    grouped_rule_loss,  # lane w1089g
+    split_constraints_text_sets,  # lane w1070
+    symmetric_rule_loss,  # lane w1089f
+)
 from gbdt.host.gbdt_oracle_stages import gbdt_host_fit_stages  # lane w707
 from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_warm
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission, stage_options_of_text
@@ -426,8 +430,9 @@ def _symmetric_monotone_admit(spec: TSplitConstraints, params: GbdtFitArgs, plai
 def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List[TSplitConstraints]:
     """(lane w1074b) The request of a SYMMETRIC fit that draws features a
     level (CatBoost's rsm below 1; `greedy_subsets_searcher/
-    split_feature_draw.mojo`, THE RULE): the one spec of the optional ninth
-    string when it asks the draw and nothing else, an empty list when the fit
+    split_feature_draw.mojo`, THE RULE) or gives model_size_reg: the one spec
+    of the optional ninth string when it asks these and nothing else (the
+    caller asks `draws()` and `sized`), an empty list when the fit
     sends none. A ninth string that asks a constraint is refused in the
     device fit's words (`gbdt/train.mojo`): the constrained learner grows
     Depthwise and Lossguide trees. Once per fit, by the arms that grow
@@ -441,13 +446,13 @@ def _symmetric_draw_request(params: GbdtFitArgs, n_features: Int) raises -> List
             # the pointwise searcher) refuse them in the device fit's words
             _symmetric_monotone_admit(spec[0], params, False)
         if spec[0].sized:
-            # (lane w1089d) model_size_reg runs the Plain greedy loop too:
-            # refused here by the one admission body, in the device fit's
-            # order
+            # (lane w1089d) model_size_reg by the one admission body, in the
+            # device fit's order; (lane w1089g) the arms that call this weigh
+            # their levels, but for the ranking losses' (refused there)
             spec[0].check_sized_fit(
                 params.i(31) == 0,
                 symmetric_rule_loss(params.strs[0]),
-                False,
+                not grouped_rule_loss(params.strs[0]),
             )
         if not spec[0].draw_only():
             raise Error(
@@ -804,7 +809,34 @@ def _gbdt_fit_pointwise_arm(
     # (lane w1074b) rsm below 1: the fit whose structure searches draw
     # features a level; one test a fit
     var pw_draw = _symmetric_draw_request(params, n_features)
-    if len(pw_draw) == 1:
+    if len(pw_draw) == 1 and pw_draw[0].sized and len(flags) != 0 and gbdt_has_ctr_columns(
+        gbdt_ctr_column_kinds(flags, x, n_rows, n_features)
+    ):
+        # (lane w1089g) model_size_reg on a fit that holds category statistics
+        # (without one the parameter changes nothing): the two fits below at
+        # each level's column weights
+        if pw_draw[0].draws():
+            var sized_drawn = gbdt_pointwise_host_fit[True, True](
+                x, y, w, n_rows, n_features, p, pw_loss, ev, start, flags,
+                permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
+                random_strength, feature_fraction, max_ctr_complexity,
+                pw_draw[0].rsm, pw_draw[0].draw_seed, pw_draw[0].size_reg,
+            )
+            return _fit_outcome(
+                sized_drawn.text.copy(), sized_drawn.best_iteration, sized_drawn.stopped_early,
+                sized_drawn.losses.copy(), sized_drawn.test_losses.copy(), sized_drawn.fit_loop,
+            )
+        var sized_fit = gbdt_pointwise_host_fit[False, True](
+            x, y, w, n_rows, n_features, p, pw_loss, ev, start, flags,
+            permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
+            random_strength, feature_fraction, max_ctr_complexity,
+            model_size_reg=pw_draw[0].size_reg,
+        )
+        return _fit_outcome(
+            sized_fit.text.copy(), sized_fit.best_iteration, sized_fit.stopped_early,
+            sized_fit.losses.copy(), sized_fit.test_losses.copy(), sized_fit.fit_loop,
+        )
+    if len(pw_draw) == 1 and pw_draw[0].draws():
         var drawn_fit = gbdt_pointwise_host_fit[True](
             x, y, w, n_rows, n_features, p, pw_loss, ev, start, flags,
             permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
@@ -1415,12 +1447,39 @@ def _gbdt_fit_ordered_arm(
             multi_fit.text.copy(), multi_fit.best_iteration, multi_fit.stopped_early,
             multi_fit.losses.copy(), multi_fit.test_losses.copy(), multi_fit.fit_loop,
         )
-    if len(o_draw) == 1 or feature_fraction < 1.0:
-        var o_rsm = 1.0
-        var o_seed = UInt64(0)
-        if len(o_draw) == 1:
-            o_rsm = o_draw[0].rsm
-            o_seed = o_draw[0].draw_seed
+    var o_draws = len(o_draw) == 1 and o_draw[0].draws()
+    var o_rsm = 1.0
+    var o_seed = UInt64(0)
+    if o_draws:
+        o_rsm = o_draw[0].rsm
+        o_seed = o_draw[0].draw_seed
+    if len(o_draw) == 1 and o_draw[0].sized and len(flags) != 0 and gbdt_has_ctr_columns(
+        gbdt_ctr_column_kinds(flags, x, n_rows, n_features)
+    ):
+        # (lane w1089g) model_size_reg on a fit that holds category statistics
+        # (without one the parameter changes nothing): the two fits below at
+        # each level's column weights
+        if o_draws or feature_fraction < 1.0:
+            var sized_drawn = gbdt_ordered_host_fit[True, False, True](
+                x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+                max_ctr_complexity, row_weights,
+                level_rsm=o_rsm, draw_seed=o_seed, feature_fraction=feature_fraction,
+                model_size_reg=o_draw[0].size_reg,
+            )
+            return _fit_outcome(
+                sized_drawn.text.copy(), sized_drawn.best_iteration, sized_drawn.stopped_early,
+                sized_drawn.losses.copy(), sized_drawn.test_losses.copy(), sized_drawn.fit_loop,
+            )
+        var sized_fit = gbdt_ordered_host_fit[False, False, True](
+            x, y, n_rows, n_features, p, hloss, opts, ev, flags,
+            max_ctr_complexity, row_weights,
+            model_size_reg=o_draw[0].size_reg,
+        )
+        return _fit_outcome(
+            sized_fit.text.copy(), sized_fit.best_iteration, sized_fit.stopped_early,
+            sized_fit.losses.copy(), sized_fit.test_losses.copy(), sized_fit.fit_loop,
+        )
+    if o_draws or feature_fraction < 1.0:
         var drawn_fit = gbdt_ordered_host_fit[True](
             x, y, n_rows, n_features, p, hloss, opts, ev, flags,
             max_ctr_complexity, row_weights,
@@ -1718,7 +1777,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         split_constraints[0].check_sized_fit(
             grow_code == 0,
             symmetric_rule_loss(params.strs[0]),
-            params.i(26) == 0,
+            params.i(26) == 0 or not grouped_rule_loss(params.strs[0]),
         )
     # MultiRMSE's target dimension, the one value of the +4 tail
     # (`bindings/_mojolearn_gbdt.mojo`'s), in its words

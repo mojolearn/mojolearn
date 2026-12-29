@@ -87,6 +87,7 @@ from checks.numerics import ftz, identical_mul, identical_mul64, identical_mul_a
 from gbdt.methods.cursor_rescale import rescaled_leaf, rescaled_leaves
 from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import TSplitDraw, tree_left_out
+from gbdt.methods.model_size_reg import TModelSizeReg
 from gbdt.methods.random_score_bodies import std_dev_of_sums
 from gbdt.gpu_util.bootstrap_body import bootstrap_draw
 from gbdt.data.quantization import NAN_TREATMENT_AS_IS
@@ -1344,6 +1345,46 @@ def _ordered_tree_structure_drawn(
     )
 
 
+def _ordered_tree_structure_sized[
+    level_draws: Bool
+](
+    cindex: List[UInt32],
+    mut helpers: List[_PwHelper],
+    max_depth: Int,
+    stats: List[Float32],
+    n_rows: Int,
+    doc_ids: List[Int],
+    part_bounds: List[Int],
+    fixed_scale: Float32,
+    l2: Float32,
+    word_offset_of: List[Int],
+    shift_of: List[UInt32],
+    mask_of: List[UInt32],
+    one_hot_of: List[Bool],
+    mut size_state: List[TModelSizeReg],
+    cosine: Bool,
+    score_std_dev: Float32,
+    seed: UInt64,
+    level_rsm: Float64,
+    draw_seed: UInt64,
+    draw_tree: Int,
+) raises -> List[_OrdSplit]:
+    """(lane w1089g) The pointwise searcher's one-output search for a fit that
+    gives CatBoost's model_size_reg: `_ordered_tree_structure_levels_sized`
+    over one fold with no tree-CTR state, both planes in `stats` (the weights
+    first, the gradients from `n_rows`). The three last words are the
+    draw's, read under `level_draws`."""
+    var no_tree_ctr = List[GbdtTreeCtrHost]()
+    var no_indexes = List[List[UInt32]]()
+    var no_test = List[UInt32]()
+    return _ordered_tree_structure_levels_sized[level_draws](
+        _u32_ptr(cindex), helpers, max_depth, stats, stats, doc_ids, part_bounds,
+        1, 0, fixed_scale, l2, word_offset_of, shift_of, mask_of, one_hot_of,
+        no_tree_ctr, 0, no_indexes, no_test, size_state, not cosine,
+        score_std_dev, seed, cosine, 0, n_rows, level_rsm, draw_seed, draw_tree,
+    )
+
+
 def _ordered_tree_structure_levels(
     cindex: TreeU32Ptr,
     mut helpers: List[_PwHelper],
@@ -1380,11 +1421,12 @@ def _ordered_tree_structure_levels(
     always had (documented on the body). (lane w1074c) The three words of
     the draw are no arguments of it: a fit that does not draw hands its
     trees' searches nothing more than it did."""
+    var no_sizes = List[TModelSizeReg]()
     return _ordered_tree_structure_levels_body[False](
         cindex, helpers, max_depth, sw, sg, doc_ids, part_bounds, fold_count,
         fold_bits, fixed_scale, l2, word_offset_of, shift_of, mask_of,
         one_hot_of, tree_ctr, tree_p, tree_cindexes, tree_test_cindex,
-        plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
+        no_sizes, plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
         dim_count, pinned_class, dims_cosine, 1.0, UInt64(0), 0,
     )
 
@@ -1429,13 +1471,62 @@ def _ordered_tree_structure_levels_drawn(
     that keys it and this tree's number in the fit (0 the first);
     `tree_left` the columns the tree itself left out (`tree_left_out`;
     empty: none)."""
+    var no_sizes = List[TModelSizeReg]()
     return _ordered_tree_structure_levels_body[True](
         cindex, helpers, max_depth, sw, sg, doc_ids, part_bounds, fold_count,
         fold_bits, fixed_scale, l2, word_offset_of, shift_of, mask_of,
         one_hot_of, tree_ctr, tree_p, tree_cindexes, tree_test_cindex,
-        plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
+        no_sizes, plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
         dim_count, pinned_class, dims_cosine, level_rsm, draw_seed, draw_tree,
         tree_left,
+    )
+
+
+def _ordered_tree_structure_levels_sized[
+    level_draws: Bool
+](
+    cindex: TreeU32Ptr,
+    mut helpers: List[_PwHelper],
+    max_depth: Int,
+    sw: List[Float32],
+    sg: List[Float32],
+    doc_ids: List[Int],
+    part_bounds: List[Int],
+    fold_count: Int,
+    fold_bits: Int,
+    fixed_scale: Float32,
+    l2: Float32,
+    word_offset_of: List[Int],
+    shift_of: List[UInt32],
+    mask_of: List[UInt32],
+    one_hot_of: List[Bool],
+    mut tree_ctr: List[GbdtTreeCtrHost],
+    tree_p: Int,
+    mut tree_cindexes: List[List[UInt32]],
+    mut tree_test_cindex: List[UInt32],
+    mut size_state: List[TModelSizeReg],
+    plain_l2: Bool = False,
+    score_std_dev: Float32 = Float32(0.0),
+    seed: UInt64 = UInt64(0),
+    plain_cosine: Bool = False,
+    sw_off: Int = 0,
+    sg_off: Int = 0,
+    level_rsm: Float64 = 1.0,
+    draw_seed: UInt64 = UInt64(0),
+    draw_tree: Int = 0,
+    tree_left: List[Bool] = List[Bool](),
+) raises -> List[_OrdSplit]:
+    """(lane w1089g) The level loop for a fit that gives CatBoost's
+    model_size_reg and holds category statistics:
+    `_ordered_tree_structure_levels_body`'s `size_reg` instantiation, with or
+    without the level draws. The tree's splits are marked in the fit's state
+    before it returns."""
+    return _ordered_tree_structure_levels_body[level_draws, True](
+        cindex, helpers, max_depth, sw, sg, doc_ids, part_bounds, fold_count,
+        fold_bits, fixed_scale, l2, word_offset_of, shift_of, mask_of,
+        one_hot_of, tree_ctr, tree_p, tree_cindexes, tree_test_cindex,
+        size_state, plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
+        0, False, False, level_rsm, draw_seed, draw_tree, tree_left,
     )
 
 
@@ -1454,6 +1545,11 @@ def _ordered_tree_structure_levels_body[
     # had, so a fit that does not draw passes its trees' searches no word of
     # the draw.
     level_draws: Bool,
+    # (lane w1089g) CatBoost's model_size_reg: each level's candidates at
+    # their columns' weights (`_sized_candidates`), the device's `size_reg`
+    # instantiation (`gbdt/methods/size_reg_search.mojo`). Every statement it
+    # adds is under `comptime if size_reg`.
+    size_reg: Bool = False,
 ](
     # the search index's words (`_u32_ptr` of the list; with tree CTRs it is
     # `tree_cindexes[tree_p]`, whose slots the level driver rewrites in
@@ -1495,6 +1591,10 @@ def _ordered_tree_structure_levels_body[
     tree_p: Int,
     mut tree_cindexes: List[List[UInt32]],
     mut tree_test_cindex: List[UInt32],
+    # (lane w1089g) the fit's model_size_reg state, one entry; empty with
+    # tree CTRs, whose own state holds it, and for every fit without the
+    # parameter. Read by the `size_reg` instantiation only
+    mut size_state: List[TModelSizeReg],
     plain_l2: Bool = False,
     # the per-tree noise (`fit_oblivious_tree_structure`'s `score_std_dev`
     # and `seed`): a `TRandom(seed)` draw per LEVEL is the level's
@@ -1577,6 +1677,34 @@ def _ordered_tree_structure_levels_body[
         tree_draw.leave_out(tree_left.copy())
         tree_draw.begin_tree(draw_folds)
         level_draw.append(tree_draw^)
+    # (lane w1089g) the fold count of every column of the tree's layout and
+    # the weights of the level in hand, a word a column; written by the
+    # `size_reg` instantiation only
+    var size_folds = List[Int]()
+    var size_row = List[Float32]()
+    comptime if size_reg:
+        var n_sized = len(word_offset_of)
+        size_folds.resize(n_sized, 0)
+        size_row.resize(n_sized, Float32(1.0))
+        for h in range(len(helpers)):  # driver-loop: over the policy helpers (their features' fold counts)
+            ref hw = helpers[h]
+            for f in range(len(hw.gids)):  # driver-loop: over one helper's features
+                size_folds[hw.gids[f]] = hw.folds[f]
+        if dim_count > 0:
+            raise Error(
+                "model_size_reg: the search of a target of several dimensions"
+                " takes no weights (an internal bookkeeping fault; please"
+                " report it)"
+            )
+        if level_driver:
+            tree_ctr[0].begin_sized_tree(size_folds)
+        else:
+            if len(size_state) != 1 or size_state[0].n_columns != n_sized:
+                raise Error(
+                    "model_size_reg: the fold searcher was handed no weights"
+                    " (an internal bookkeeping fault; please report it)"
+                )
+            size_state[0].begin_tree(max_depth)
     var doc_count = len(doc_ids)
     var have_one_hot = len(one_hot_of) != 0
     var max_parts = 1 << (fold_bits + max_depth)
@@ -1685,6 +1813,20 @@ def _ordered_tree_structure_levels_body[
                 )
             # this level's one draw, which every helper's candidates read
             level_draw[0].draw_level(depth)
+        comptime if size_reg:
+            # (lane w1089g) this level's column weights, over what it drew,
+            # the tree's marks so far in them
+            var size_drawn = List[UInt8]()
+            comptime if level_draws:
+                size_drawn = level_draw[0].row.copy()
+            if level_driver:
+                tree_ctr[0].stage_level_sizes(size_folds, size_drawn)
+                for c in range(len(size_row)):  # driver-loop: over the layout's columns (one level's weights)
+                    size_row[c] = tree_ctr[0].size_state[0].level_weights[c]
+            else:
+                size_state[0].stage_level(depth, size_folds, size_drawn)
+                for c in range(len(size_row)):  # driver-loop: over the layout's columns (one level's weights)
+                    size_row[c] = size_state[0].level_weight(depth, c)
         for h in range(len(helpers)):  # driver-loop: over the policy helpers (their seeds are one generator's draws in order)
             ref hp = helpers[h]
             var helper_seed = helper_rand.next_uniform_l()
@@ -1727,23 +1869,33 @@ def _ordered_tree_structure_levels_body[
             # the candidates across the tasks
             var c_noisy = List[Float32]()
             var c_gain = List[Float32]()
-            if dim_count > 0:
-                c_noisy = _plain_dims_candidates(
-                    hp, s.part_stats, part_count, fold_count, stripe,
-                    dim_count, pinned_class, dims_cosine, l2, score_std_dev,
-                    helper_seed, bf_feature, score_before, c_gain,
+            comptime if size_reg:
+                c_noisy = _sized_candidates(
+                    hp, s.part_stats, part_count, fold_count, stripe, plain_l2,
+                    plain_cosine, l2, score_std_dev, helper_seed, bf_feature,
+                    size_row, score_before, c_gain,
                 )
-            elif plain_cosine:
-                c_noisy = _plain_cosine_candidates(
-                    hp, s.part_stats, part_count, l2, score_std_dev,
-                    helper_seed, bf_feature, score_before, c_gain,
-                )
-            elif not plain_l2:
-                c_noisy = _dynamic_cosine_candidates(
-                    hp, s.part_stats, part_count, fold_count, stripe, l2,
-                    score_std_dev, helper_seed, bf_feature, score_before,
-                    c_gain,
-                )
+            else:
+                if dim_count > 0:
+                    c_noisy = _plain_dims_candidates(
+                        hp, s.part_stats, part_count, fold_count, stripe,
+                        dim_count, pinned_class, dims_cosine, l2, score_std_dev,
+                        helper_seed, bf_feature, score_before, c_gain,
+                    )
+                elif plain_cosine:
+                    c_noisy = _plain_cosine_candidates(
+                        hp, s.part_stats, part_count, l2, score_std_dev,
+                        helper_seed, bf_feature, score_before, c_gain,
+                    )
+                elif not plain_l2:
+                    c_noisy = _dynamic_cosine_candidates(
+                        hp, s.part_stats, part_count, fold_count, stripe, l2,
+                        score_std_dev, helper_seed, bf_feature, score_before,
+                        c_gain,
+                    )
+            # (the block pass scores L2 itself; a weighted level hands it the
+            # scores above on every arm)
+            var blocks_score_l2 = plain_l2 and not size_reg
             var blk_score = List[Float32](length=blocks, fill=GBDT_ORD_FLOAT32_MAX)
             var blk_gain = List[Float32](length=blocks, fill=GBDT_ORD_FLOAT32_MAX)
             var blk_index = List[Int](length=blocks, fill=0)
@@ -1756,13 +1908,13 @@ def _ordered_tree_structure_levels_body[
                 for cell in range(hist_line):  # driver-loop: over the helper's candidates (the level's draw)
                     level_skip[cell] = 1 if level_draw[0].row[bf_feature[cell]] == UInt8(0) else 0
                 _ord_block_records[True](
-                    hp, s.part_stats, blocks, plain_l2, part_count, l2,
+                    hp, s.part_stats, blocks, blocks_score_l2, part_count, l2,
                     score_before, c_noisy, c_gain, blk_score, blk_gain, blk_index,
                     level_skip,
                 )
             else:
                 _ord_block_records(
-                    hp, s.part_stats, blocks, plain_l2, part_count, l2,
+                    hp, s.part_stats, blocks, blocks_score_l2, part_count, l2,
                     score_before, c_noisy, c_gain, blk_score, blk_gain, blk_index,
                 )
             for blk in range(blocks):  # driver-loop: over the helper's score blocks, the record fold in block order
@@ -1807,6 +1959,13 @@ def _ordered_tree_structure_levels_body[
                 # the winner sits on a slot that holds no column: no split
                 break
         structure.append(_OrdSplit(kept_fid, Int(best_bin)))
+        comptime if size_reg:
+            # its statistic scores at 1 at the tree's later levels (a
+            # combination's mark is its persist slot's)
+            if level_driver:
+                tree_ctr[0].size_state[0].mark_level(kept_fid)
+            else:
+                size_state[0].mark_level(kept_fid)
         if depth + 1 == max_depth:
             break
         var bit = UInt32(1) << UInt32(depth + fold_bits)
@@ -1824,10 +1983,19 @@ def _ordered_tree_structure_levels_body[
         if level_driver:
             # the next level's candidates on the search index (the
             # partition above read the won slot before this rewrites it)
-            tree_ctr[0].mint_level(tree_p, tree_cindexes[tree_p])
+            tree_ctr[0].mint_level[size_reg](tree_p, tree_cindexes[tree_p])
             tree_ctr[0].learn_changed = False
     if level_driver:
         tree_ctr[0].end_tree()
+    comptime if size_reg:
+        # the levels the tree keeps, used from the next tree on
+        var size_columns = List[Int](capacity=len(structure))
+        for i in range(len(structure)):  # driver-loop: over the grown tree's levels
+            size_columns.append(structure[i].feature)
+        if level_driver:
+            _ = tree_ctr[0].size_state[0].mark_columns(size_columns)
+        else:
+            _ = size_state[0].mark_columns(size_columns)
     return structure^
 
 
@@ -2194,6 +2362,104 @@ def _dynamic_cosine_candidates(
     _ = len(gain_out)
     _ = len(noisy_out)
     return noisy_out^
+
+
+def _sized_range(
+    b_lo: Int,
+    b_hi: Int,
+    noise_after: Bool,
+    score_std_dev: Float32,
+    helper_seed: UInt64,
+    bf_feature: GbdtIntPtr,
+    level_row: HostF32Ptr,
+    score_before: Float32,
+    scores: HostF32Ptr,
+    gains: HostF32Ptr,
+):
+    """`_sized_candidates`' weights over the candidates `[b_lo, b_hi)`."""
+    var last_feature = -1
+    var last_draw = Float32(0.0)
+    for b in range(b_lo, b_hi):
+        var f = bf_feature[unsafe_offset=b]
+        var w = level_row[unsafe_offset=f]
+        var score = scores[unsafe_offset=b]
+        if not noise_after:
+            # `find_optimal_split_single_fold_kernel`: the gain in one
+            # rounding, then the score's own product
+            gains[unsafe_offset=b] = identical_mul_add(score, w, -score_before)
+            scores[unsafe_offset=b] = score * w
+            continue
+        # `find_optimal_split_cosine_kernel`: the weight, then the noise
+        score *= w
+        if score_std_dev != Float32(0.0):
+            if f != last_feature:
+                var nseed = advance_seed_k(helper_seed + UInt64(UInt32(f)), 4)
+                last_draw = next_normal_f(nseed)[0]
+                last_feature = f
+            score = identical_mul_add(last_draw, score_std_dev, score)
+        scores[unsafe_offset=b] = score
+        gains[unsafe_offset=b] = score - score_before
+
+
+def _sized_candidates(
+    hp: _PwHelper,
+    part_stats: List[Float32],
+    part_count: Int,
+    fold_count: Int,
+    stripe: Int,
+    plain_l2: Bool,
+    plain_cosine: Bool,
+    l2: Float32,
+    score_std_dev: Float32,
+    helper_seed: UInt64,
+    bf_feature: List[Int],
+    level_row: List[Float32],
+    score_before: Float32,
+    mut gain_out: List[Float32],
+) -> List[Float32]:
+    """(lane w1089g) A helper's candidates at the level's column weights
+    (CatBoost's model_size_reg): the unweighted scores through the arm the fit
+    takes (L2 of one fold, Cosine of one fold, the ordered folds' dynamic
+    cosine, that one without its noise, which its kernel adds behind the
+    weight), then `_sized_range`. The unit is one CANDIDATE, as theirs."""
+    var hist_line = hp.hist_line
+    var scores: List[Float32]
+    if plain_l2:
+        scores = _plain_dims_candidates(
+            hp, part_stats, part_count, 1, 1, 1, False, False, l2,
+            Float32(0.0), helper_seed, bf_feature, score_before, gain_out,
+        )
+    elif plain_cosine:
+        scores = _plain_cosine_candidates(
+            hp, part_stats, part_count, l2, score_std_dev, helper_seed,
+            bf_feature, score_before, gain_out,
+        )
+    else:
+        scores = _dynamic_cosine_candidates(
+            hp, part_stats, part_count, fold_count, stripe, l2, Float32(0.0),
+            helper_seed, bf_feature, score_before, gain_out,
+        )
+    var noise_after = not plain_l2 and not plain_cosine
+    var units = _gbdt_units(hist_line, 4 * hist_line)
+    var chunk = host_predict_chunk(hist_line, units)
+    var bf_p = rebind[GbdtIntPtr](bf_feature.unsafe_ptr())
+    var row_p = rebind[HostF32Ptr](level_row.unsafe_ptr())
+    var scores_p = rebind[HostF32Ptr](scores.unsafe_ptr())
+    var gains_p = rebind[HostF32Ptr](gain_out.unsafe_ptr())
+
+    def weigh(unit: Int) {imm chunk, imm hist_line, imm noise_after, imm score_std_dev, imm helper_seed, imm bf_p, imm row_p, imm score_before, imm scores_p, imm gains_p}:
+        _sized_range(
+            unit * chunk, min(hist_line, (unit + 1) * chunk), noise_after,
+            score_std_dev, helper_seed, bf_p, row_p, score_before, scores_p,
+            gains_p,
+        )
+
+    host_parallelize(weigh, units)
+    _ = len(bf_feature)
+    _ = len(level_row)
+    _ = len(gain_out)
+    _ = len(scores)
+    return scores^
 
 
 def _record_less(
@@ -3380,6 +3646,10 @@ def gbdt_ordered_host_fit[
     # ONE dimension's (RMSE). Every statement it adds is under `comptime if
     # dims`, so the `False` one is the fit as it was.
     dims: Bool = False,
+    # (lane w1089g) CatBoost's model_size_reg (`fit_ordered`'s `size_reg`
+    # instantiation): every tree's search at its levels' column weights. A fit
+    # without category statistics takes the `False` one, as the device's.
+    size_reg: Bool = False,
 ](
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -3408,6 +3678,9 @@ def gbdt_ordered_host_fit[
     dim_count: Int = 1,
     ys: List[List[Float32]] = List[List[Float32]](),
     eval_ys: List[List[Float32]] = List[List[Float32]](),
+    # (lane w1089g) model_size_reg's value; read by the `size_reg`
+    # instantiation only
+    model_size_reg: Float64 = 0.0,
 ) raises -> GbdtOrderedHostFit:
     """Train `params.n_estimators` trees by Ordered boosting on the host and
     return the model text (bias included), the learn and held-out losses,
@@ -3499,6 +3772,10 @@ def gbdt_ordered_host_fit[
     var cat_tree_state = List[GbdtTreeCtrHost]()
     var cat_ctr_columns = 0
     var cat_base_columns = n_features
+    # (lane w1089g) the fit's model_size_reg state over its columns, built by
+    # the `size_reg` instantiation on a fit that holds category statistics (an
+    # empty list otherwise)
+    var size_state = List[TModelSizeReg]()
     if cat_on:
         # the estimation permutation is the last (-1) and the orders take
         # the fold permutation block
@@ -3524,6 +3801,14 @@ def gbdt_ordered_host_fit[
             n_cols = shape.n_columns
             cat_base_columns = shape.n_base_columns
             cat_ctr_columns = shape.ctr_column_count
+            comptime if size_reg:
+                if cat_ctr_columns > 0:
+                    size_state.append(
+                        TModelSizeReg(
+                            model_size_reg, n_cols, shape.ctr_column,
+                            shape.ctr_feature, shape.ctr_kind, shape.ctr_unique,
+                        )
+                    )
     else:
         grid = gbdt_host_grid(
             x_colmajor, n_rows, n_features, params.border_count,
@@ -3531,6 +3816,17 @@ def gbdt_ordered_host_fit[
             params.nan_mode, params.border_type,
         )
     var tree_on = len(cat_tree_state) > 0
+    comptime if size_reg:
+        if len(size_state) != 1:
+            raise Error(
+                "gbdt_ordered_host_fit: the instantiation of model_size_reg"
+                " takes a fit that holds category statistics (an internal"
+                " bookkeeping fault; please report it)"
+            )
+        if tree_on:
+            # with feature combinations the tree-CTR state holds it, and marks
+            # a combination's use
+            cat_tree_state[0].size_state.append(size_state.pop())
     # the prelude's own layout rule (`build_layout(fold_counts, one_hot)`);
     # `cat_one_hot` is empty for a float-only fit
     var layout = build_layout(grid.fold_counts, cat_one_hot)
@@ -3838,14 +4134,35 @@ def gbdt_ordered_host_fit[
                     grid.fold_counts, feature_fraction, feature_random, grid.source
                 )
                 tree_left = tree_left_out(grid.fold_counts, tree_folds, grid.source)
-            splits = _ordered_tree_structure_levels_drawn(
+            comptime if size_reg:
+                # (lane w1089g) the same search, each level at the weights of
+                # what it drew
+                splits = _ordered_tree_structure_levels_sized[True](
+                    _u32_ptr(pidx[search_ix]), helpers, max_depth, sw, sg,
+                    doc_ids, part_bounds,
+                    fold_count, fold_bits, scale, l2, feat_offset, feat_shift,
+                    feat_mask, cat_one_hot, cat_tree_state, search_ix, pidx,
+                    test_cindex, size_state, False, score_std, tree_seed,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    tree_left=tree_left,
+                )
+            else:
+                splits = _ordered_tree_structure_levels_drawn(
+                    _u32_ptr(pidx[search_ix]), helpers, max_depth, sw, sg,
+                    doc_ids, part_bounds,
+                    fold_count, fold_bits, scale, l2, feat_offset, feat_shift,
+                    feat_mask, cat_one_hot, cat_tree_state, search_ix, pidx,
+                    test_cindex, False, score_std, tree_seed,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    tree_left=tree_left,
+                )
+        elif size_reg:
+            splits = _ordered_tree_structure_levels_sized[False](
                 _u32_ptr(pidx[search_ix]), helpers, max_depth, sw, sg,
                 doc_ids, part_bounds,
                 fold_count, fold_bits, scale, l2, feat_offset, feat_shift,
                 feat_mask, cat_one_hot, cat_tree_state, search_ix, pidx,
-                test_cindex, False, score_std, tree_seed,
-                level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
-                tree_left=tree_left,
+                test_cindex, size_state, False, score_std, tree_seed,
             )
         else:
             splits = _ordered_tree_structure_levels(

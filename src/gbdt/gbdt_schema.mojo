@@ -2257,8 +2257,9 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     var symmetric_monotone = _symmetric_monotone(request, v[_GROW], v[_MONO_METHOD])
     c.plain_forced = (not c.grow_symmetric or multi_output or multi_regression or not cosine or c.pointwise
                       or below_one or _is(loss, "QuerySoftMax") or _is(loss, "lambdarank") or _is(loss, "rank_xendcg")
-                      # ((lane w1089d) and model_size_reg given: the Plain loop reads it)
-                      or symmetric_monotone or request.sized
+                      # ((lane w1089d) and model_size_reg given: over query groups the Plain loop alone reads it;
+                      # (lane w1089g) for every other loss the Ordered fit does too)
+                      or symmetric_monotone or (request.sized and _is(loss, "QueryRMSE"))
                       # ((lane w1089e) boosting_type left unset resolves to 'Ordered' only where the Ordered fit
                       # carries the loss: over query groups that is QueryRMSE ((lane w1089g) with category statistics
                       # too, whose fits stayed 'Plain' while 'Ordered' refused them)

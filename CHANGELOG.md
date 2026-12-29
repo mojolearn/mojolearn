@@ -162,8 +162,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   model nor the tree being grown has used yet is scored down by
   `(1 + its distinct values / the most at that level) ** -model_size_reg`, the distinct values those of its feature or
   of its feature combination. Left unset nothing changes (CatBoost's own default is 0.5). Read by `'SymmetricTree'` fits
-  of CatBoost's losses of one output with `boosting_type='Plain'`, with or without feature combinations (`max_ctr_complexity`),
-  `rsm`, `feature_fraction` and `monotone_constraints`.
+  of CatBoost's losses of one output with `boosting_type='Plain'` or `'Ordered'` or with `use_pointwise_searcher`, with
+  or without feature combinations (`max_ctr_complexity`), `rsm` and `feature_fraction`, and with `monotone_constraints`
+  under `'Plain'`; the ranking losses take it with `boosting_type='Plain'` and the default searcher.
 - **`simple_ctr` and `combinations_ctr`** in `GradientBoosting`, CatBoost's descriptions of the statistics made of a
   categorical feature and of a feature combination, a list of its texts such as
   `'Borders:TargetBorderCount=2:Prior=0.5/1'`: the types `'Borders'`, `'Buckets'`, `'BinarizedTargetMeanValue'`,

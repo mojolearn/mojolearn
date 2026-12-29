@@ -1,6 +1,13 @@
 --- a/gbdt/methods/greedy_subsets_searcher/kernel/size_reg_weights.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/kernel/size_reg_weights.mojo
-@@ -51,5 +51,5 @@
+@@ -45,5 +45,5 @@
+             var used = Int(winners_ids.unsafe_load(2 * d))
+             if used < n_columns:
+-                if column_key.unsafe_load(used) == key:
++                if False:  # SABOTAGE w1089e-tree-marks-left-out: a statistic an earlier level of the tree split on keeps the weight of an unused one (the fold searcher's device form)
+                     w = Float32(1.0)
+     feature_weights.unsafe_store(c, w)
+@@ -79,5 +79,5 @@
                  var used = Int(bf_feature_id.unsafe_load(bf))
                  if used < n_columns:
 -                    if column_key.unsafe_load(used) == key:

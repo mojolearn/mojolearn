@@ -247,8 +247,12 @@ from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
     PointwiseTreeWorkspace,
     fit_oblivious_tree_structure_levels,
     fit_oblivious_tree_structure_levels_drawn,
+    fit_oblivious_tree_structure_levels_sized,
 )
 from gbdt.methods.tree_ctr_search import TreeCtrFit
+# (lane w1089g) model_size_reg (the `size_reg` instantiation builds these)
+from gbdt.methods.model_size_reg import TModelSizeReg
+from gbdt.methods.size_reg_search import TSizedSearch
 from gbdt.models.oblivious_model import (
     TAdditiveModel,
     TBinarySplit,
@@ -2302,6 +2306,11 @@ def fit_ordered[
     # statement it adds is under `comptime if dims`, so the `False` one is
     # the fit as it was.
     dims: Bool = False,
+    # (lane w1089g) CatBoost's model_size_reg: every tree's structure search in
+    # its instantiation that weighs the category statistics
+    # (`fit_oblivious_tree_structure_levels_sized`), over the fit's one
+    # `size_state`. The `False` one is the fit as it was.
+    size_reg: Bool = False,
 ](
     ctx: DeviceContext,
     layout: CompressedIndexLayout,
@@ -2348,6 +2357,9 @@ def fit_ordered[
     # instantiation only
     dim_count: Int = 1,
     dim_starts: List[Float32] = List[Float32](),
+    # (lane w1089g) the `size_reg` instantiation's one entry; empty and unread
+    # otherwise
+    var size_state: List[TModelSizeReg] = List[TModelSizeReg](),
 ) raises -> OrderedFitOutput:
     """Train `n_estimators` oblivious trees by their GPU Ordered boosting
     (see the module docstring) into `model`. The learn loss after each tree
@@ -2951,6 +2963,22 @@ def fit_ordered[
                 " that draws features a level (an internal bookkeeping fault;"
                 " please report it)"
             )
+    # (lane w1089g) model_size_reg: the weights' tables on the device, and the
+    # state with them or, with feature combinations, with the fit's tree-CTR
+    # state, which marks a combination's use. Once per such a fit; empty for
+    # every other one
+    var sized = List[TSizedSearch]()
+    comptime if size_reg:
+        if len(size_state) != 1:
+            raise Error(
+                "fit_ordered: the instantiation of model_size_reg was taken for"
+                " another fit (an internal bookkeeping fault; please report it)"
+            )
+        sized.append(
+            TSizedSearch(ctx, size_state[0].copy(), max_depth, len(tree_ctr) == 0)
+        )
+        if len(tree_ctr) > 0:
+            tree_ctr[0].take_size_state(ctx, size_state.pop())
     var fit_loop_t0 = fit_loop_start()
     # lane loop-calls: the 2-word magnitude readback buffer is allocated once per fit
     # (first use) and reused by every tree's drain; before, a pinned host buffer per tree.
@@ -3418,18 +3446,45 @@ def fit_ordered[
                     layout_folds, feature_fraction, feature_random, feature_source
                 )
                 tree_left = tree_left_out(layout_folds, tree_folds, feature_source)
-            splits = fit_oblivious_tree_structure_levels_drawn(
+            comptime if size_reg:
+                # (lane w1089g) the same search, each level at the weights of
+                # what it drew
+                splits = fit_oblivious_tree_structure_levels_sized[True](
+                    ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
+                    scale, opts.score_function, pool, trace, times,
+                    tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
+                    sized, opts.l2_leaf_reg, score_std, tree_seed, one_hot,
+                    folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
+                    fold_part_off=fast_part_off, obs_scratch=fast_obs,
+                    ord_wide=ord_wide, std_scale_word=ss_words^,
+                    device_plan=device_plan,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    tree_left=tree_left,
+                )
+            else:
+                splits = fit_oblivious_tree_structure_levels_drawn(
+                    ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
+                    scale, opts.score_function, pool, trace, times,
+                    tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
+                    opts.l2_leaf_reg,
+                    score_std_dev=score_std, seed=tree_seed, one_hot=one_hot,
+                    folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
+                    fold_part_off=fast_part_off, obs_scratch=fast_obs,
+                    ord_wide=ord_wide, std_scale_word=ss_words^,
+                    device_plan=device_plan,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    tree_left=tree_left,
+                )
+        elif size_reg:
+            splits = fit_oblivious_tree_structure_levels_sized[False](
                 ctx, layout, n_rows, max_depth, search_idx, sw^, sg^, sm_count,
                 scale, opts.score_function, pool, trace, times,
                 tag + ".structure", tree_ctr, learn_p if dep_on else 0, tree_idx,
-                opts.l2_leaf_reg,
-                score_std_dev=score_std, seed=tree_seed, one_hot=one_hot,
+                sized, opts.l2_leaf_reg, score_std, tree_seed, one_hot,
                 folds=folds, permutation=perms[learn_p], permutation_id=learn_p,
                 fold_part_off=fast_part_off, obs_scratch=fast_obs,
                 ord_wide=ord_wide, std_scale_word=ss_words^,
                 device_plan=device_plan,
-                level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
-                tree_left=tree_left,
             )
         else:
             splits = fit_oblivious_tree_structure_levels(
@@ -3861,6 +3916,7 @@ def fit_ordered[
                 break
     ctx.synchronize()
     var fit_loop = fit_loop_stop(fit_loop_t0, len(losses))
+    _ = len(sized) + len(size_state)  # (lane w1089g) the weights' tables, past the last tree's drain
     times.report("ordered boosting")
     est_times.report("ordered estimation tasks")
     walker_times.report("ordered estimate_and_apply internals")

@@ -81,6 +81,7 @@ from gbdt.methods.oblivious_tree_doc_parallel_structure_searcher import (
     fit_oblivious_tree_structure,
     fit_oblivious_tree_structure_traced,
     fit_oblivious_tree_structure_traced_drawn,
+    fit_oblivious_tree_structure_levels_sized,
     split_stat_planes,
 )
 # TOMBSTONE: MOJOLEARN_SYM_BUF_ARENA (NEUTRAL: rab7-symbufarena 1000-taxi -0.2%; F12 M3 B/A 0.93..1.01 mixed) (the pointwise symmetric
@@ -121,6 +122,7 @@ from gbdt.methods.leaves_estimation.isotonic_walk import (
 # lane w1089d: CatBoost's model_size_reg (`fit_with_test`'s `size_reg`
 # instantiation alone reads it)
 from gbdt.methods.model_size_reg import TModelSizeReg
+from gbdt.methods.size_reg_search import TSizedSearch  # lane w1089g: the pointwise searcher's
 from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_left_out
 from gbdt.models.tensor_ctr_value_table import TStagedTensorCandidate, TTensorCtrRegistry
 from gbdt.ctrs.ctr_binarization import TBinarizationOptions
@@ -5251,6 +5253,8 @@ def fit_with_test[
     # other fit
     var size_dev_levels = List[DeviceBuffer[DType.float32]]()
     var size_dev_keys = List[DeviceBuffer[DType.int32]]()
+    # (lane w1089g) the pointwise searcher's, one entry of such a fit
+    var pw_sized = List[TSizedSearch]()
     comptime if monotone:
         # (lane w1089d) a fit with monotone constraints on symmetric trees
         # stages each tree's cell signs and leaf order from the host: the
@@ -5263,7 +5267,8 @@ def fit_with_test[
         # the fit's admission (`TSplitConstraints.check_sized_fit`).
         device_rounds = False
         if (
-            len(size_state) != 1 or non_symmetric or use_pointwise_searcher
+            len(size_state) != 1 or non_symmetric
+            or (use_pointwise_searcher and (monotone or pw_dims > 0))
             or size_state[0].n_columns != len(fold_counts)
         ):
             raise Error(
@@ -5271,7 +5276,12 @@ def fit_with_test[
                 " for another fit (an internal bookkeeping fault; please"
                 " report it)"
             )
-        if len(tree_ctr) == 1:
+        if use_pointwise_searcher:
+            # (lane w1089g) the pointwise searcher weighs its levels itself
+            # (`gbdt/methods/size_reg_search.mojo`) and marks its trees'
+            # splits; it mints no feature combinations
+            pw_sized.append(TSizedSearch(ctx, size_state.pop(), max_depth, True))
+        elif len(tree_ctr) == 1:
             # (lane w1089f) feature combinations: the level-synchronized
             # driver holds each level's winner on the host and lays its own
             # rows (`run_tree_ctr_tree[.., True]`): the state lives with the
@@ -6285,7 +6295,29 @@ def fit_with_test[
                 comptime if _needs_magnitudes:
                     var g_plane = planes[1].copy()
                     enqueue_snap_plane(ctx, g_plane, n_rows, scale)
-                comptime if level_draws:
+                comptime if size_reg:
+                    # (lane w1089g) model_size_reg: the searches below at each
+                    # level's column weights, with or without the level draws
+                    var sz_no_ctr = List[TreeCtrFit]()
+                    var sz_no_idx = List[DeviceBuffer[DType.uint32]]()
+                    splits = fit_oblivious_tree_structure_levels_sized[level_draws](
+                        ctx,
+                        tree_layout.value().copy() if feature_fraction < 1 else layout_for_test.copy(),
+                        n_rows, max_depth, tree_cindex,
+                        planes[0], planes[1],
+                        est_sm if est_sm > 0 else 1,
+                        scale,
+                        score_function,
+                        pw_pool,
+                        trace, stage_times, _tree_tag(iteration),
+                        sz_no_ctr, 0, sz_no_idx, pw_sized,
+                        l2_leaf_reg, pointwise_score_std_dev, tree_seed, one_hot,
+                        device_plan=device_plan,
+                        level_rsm=split_constraints[0].rsm,
+                        draw_seed=split_constraints[0].draw_seed,
+                        draw_tree=iteration,
+                    )
+                elif level_draws:
                     # (lane w1074b) the one-output search of the `else`
                     # below in its instantiation that draws features a level
                     splits = fit_oblivious_tree_structure_traced_drawn(
@@ -7031,7 +7063,7 @@ def fit_with_test[
     _ = len(boot_seeds)
     _ = len(level_draw)  # the drawn rows' host words: every tree's queued copy of them is drained by its search
     _ = len(iso_fit)  # (lane w1089d) the monotone fit's staged cell signs and leaf order, past the drain above
-    _ = len(size_state) + len(size_dev_levels) + len(size_dev_keys)  # (lane w1089e) the model_size_reg fit's keys and rows, host and device, past the drain above
+    _ = len(size_state) + len(size_dev_levels) + len(size_dev_keys) + len(pw_sized)  # (lane w1089e) the model_size_reg fit's keys and rows, host and device, past the drain above
     var fit_loop = fit_loop_stop(fit_loop_t0, model.size() - fit_loop_trees_before)
     loop_times.stop_host("fit_total", t_loop)
     loop_times.report()

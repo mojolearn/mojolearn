@@ -198,7 +198,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
 from gbdt.options.split_constraints_admission import split_constraints_rows_rule
-from gbdt.options.split_constraints_request import symmetric_rule_loss
+from gbdt.options.split_constraints_request import grouped_rule_loss, symmetric_rule_loss
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.methods.ordered_boosting import OrderedBoostingOptions, OrderedFitOutput, fit_ordered
 # lane w1089d: Ordered boosting over query groups (the ranking losses)
@@ -1627,7 +1627,7 @@ def train(
         split_constraints[0].check_sized_fit(
             policy == GROW_SYMMETRIC,
             symmetric_rule_loss(loss),
-            not ordered and not use_pointwise_searcher,
+            (not ordered and not use_pointwise_searcher) or not grouped_rule_loss(loss),
         )
     var rank_layout = Optional[GroupLayout]()
     if len(group_sizes) > 0:
@@ -3532,6 +3532,40 @@ def train(
                 dim_count=target_dim,
                 dim_starts=o_dim_starts,
             )
+        elif sized and ctr_column_count > 0:
+            # (lane w1089g) model_size_reg on a fit that holds category
+            # statistics (without one the parameter changes nothing, as
+            # CatBoost's): the two fits below at each level's weights; one
+            # test a fit
+            var o_sizes = List[TModelSizeReg]()
+            o_sizes.append(
+                TModelSizeReg(
+                    split_constraints[0].size_reg, len(fold_counts), ctr_src_column,
+                    ctr_src_feature, ctr_src_kind, ctr_src_unique,
+                )
+            )
+            if o_draws or feature_fraction < 1:
+                o_out = fit_ordered[True, False, True](
+                    ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait, tree_fit,
+                    device_plan=device_plan,
+                    level_rsm=split_constraints[0].rsm if o_draws else 1.0,
+                    draw_seed=split_constraints[0].draw_seed if o_draws else UInt64(0),
+                    feature_fraction=feature_fraction,
+                    feature_source=feature_source,
+                    size_state=o_sizes^,
+                )
+            else:
+                o_out = fit_ordered[False, False, True](
+                    ctx, o_layout, cindex, cindexes, targets, weights, n_rows, n_estimators,
+                    max_depth, device_multiprocessor_count(ctx),
+                    column_one_hot, o_opts, o_model, trace, test_arm,
+                    od_kind, od_pvalue, od_wait, tree_fit,
+                    device_plan=device_plan,
+                    size_state=o_sizes^,
+                )
         elif o_draws or feature_fraction < 1:
             # (lane w1074b) rsm below 1: the fit whose structure searches
             # draw features a level (the draw is over the learner's columns,

@@ -52,6 +52,13 @@ def symmetric_rule_loss(loss: String) -> Bool:
     )
 
 
+def grouped_rule_loss(loss: String) -> Bool:
+    """(lane w1089g) The losses of `symmetric_rule_loss` that read query
+    groups, whose Ordered and pointwise fits do not carry model_size_reg
+    (`TSplitConstraints.check_sized_fit`). Asked once per fit that gives it."""
+    return loss == "QueryRMSE" or loss == "PairLogit" or loss == "YetiRank" or loss == "QuerySoftMax"
+
+
 struct SplitConstraintsRequest(Copyable, Movable):
     """What the door read of the estimator's constraint parameters, as plain
     values (UNPACK fills it; `split_constraints_text` writes it).

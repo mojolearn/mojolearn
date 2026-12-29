@@ -484,20 +484,22 @@ struct TSplitConstraints(Copyable, Movable):
         self,
         symmetric: Bool,
         loss_served: Bool,
-        plain_greedy: Bool,
+        searcher_served: Bool,
     ) raises:
         """(lane w1089d) The admission of `model_size_reg`, one body for both
         columns (the device fit, `gbdt/train.mojo`; the CPU fit,
         `gbdt/mojolearn_gbdt_host_run.mojo`), once per fit that gives it.
-        Served: symmetric trees of the Plain greedy loop for the losses of one
+        Served: symmetric trees for the losses of one
         output (`split_constraints_request.symmetric_rule_loss`; CatBoost
         reads the parameter in every one of them, Q28 of the lane's probes),
         with or without rsm, feature_fraction below 1, monotone_constraints
         (lane w1089e: a level's weights count what the level kept) and
         feature combinations (lane w1089f: a combination counts its own
         distinct values). Refused by name, each with what serves the fit:
-        another grow policy (`symmetric`), another loss (`loss_served`),
-        Ordered boosting and the pointwise searcher (`plain_greedy`)."""
+        another grow policy (`symmetric`), another loss (`loss_served`), and a
+        ranking loss with Ordered boosting or the pointwise searcher
+        (`searcher_served` False; lane w1089g: both serve every other
+        loss, `gbdt/methods/size_reg_search.mojo`)."""
         if not self.sized:
             return
         if not symmetric:
@@ -511,11 +513,11 @@ struct TSplitConstraints(Copyable, Movable):
                 " it unset with MultiClass, MultiClassOneVsAll, MultiRMSE,"
                 " lambdarank and rank_xendcg"
             )
-        if not plain_greedy:
+        if not searcher_served:
             raise Error(
-                "model_size_reg runs boosting_type Plain with the default"
-                " searcher; leave it unset with boosting_type='Ordered' and"
-                " use_pointwise_searcher"
+                "model_size_reg with a ranking loss runs boosting_type Plain"
+                " with the default searcher; leave it unset with"
+                " boosting_type='Ordered' and use_pointwise_searcher"
             )
 
     def has_sets(self) -> Bool:
