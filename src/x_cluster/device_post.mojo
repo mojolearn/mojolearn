@@ -23,8 +23,9 @@ from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr
 from cluster.plus_plus_cells import (  # lane w520-s3a: the float-float fold's cells (was x_cluster/post_bodies.mojo)
-    FOLD_CHUNK, FOLD_LANES, center_cell, ff_lane, ff_mean_cell, ff_strided_lane,
+    FOLD_CHUNK, FOLD_LANES, ff_lane, ff_mean_cell, ff_strided_lane,
 )
+from core.pinned_scalar import pk_s as center_cell  # the centered word: one flushed difference of flushed words
 from x_cluster.post_bodies import (
     KEY_NONE,
     bin_key,
@@ -197,7 +198,7 @@ def ff_col_mean_kernel(th: FPtr, tl: FPtr, d: Int32, n: Int32, mean: FPtr):
 
 
 def center_cols_kernel(x: FPtr, total: Int64, d: Int32, mean: FPtr, dst: FPtr):
-    """dst[i] = `post_bodies.center_cell`(x[i], mean[i % d]), i < total.
+    """dst[i] = `center_cell`(x[i], mean[i % d]), i < total.
     `total` is Int64: a kernel argument cannot be Int (not DevicePassable)."""
     var i = _tid()
     if i < Int(total):

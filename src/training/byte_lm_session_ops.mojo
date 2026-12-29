@@ -38,9 +38,10 @@ from training.byte_lm_logits import (
 from training.byte_lm_binding_impl import (
     ByteLMSession,
     _read_f32, _btick, _bbytes, _validate_slot_table,
-    _read_flags, _read_ids, _write_flags, _write_loss, _nonfinite,
+    _read_flags, _read_ids, _write_flags, _write_loss,
     _require_open, _mark_if_lost, _admit_session_scalars, _stage_download,
 )
+from core.pinned_scalar import pk_nonfinite as _nonfinite
 
 # Lane envgate-neural-lm (2026-11-15): was a getenv per session open /
 # step / export call; a build constant with today's default.
