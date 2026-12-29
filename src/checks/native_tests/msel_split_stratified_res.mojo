@@ -156,7 +156,7 @@ def _case(route: MselSplitRoute, unit: Int) raises -> List[Int64]:
         var plan = msel_plan_stratified(route, labels, MSEL_LABELS_SORTED, 2, False, MselSeed(0, False))
         _fill_words(route, plan, out)
     elif unit == 1:
-        var plan = msel_plan_default_folds(route, _N, 2, labels, True, False)
+        var plan = msel_plan_default_folds(route, _N, 2, labels, True)
         require(plan.folds_id >= 0, "default folds: the fold ids did not stay in the store")
         _fill_words(route, plan, out)
         require(plan.folds_id < 0, "default folds: the fill did not free the stored fold block")

@@ -1,0 +1,22 @@
+diff --git a/autograd/kernels/embedding.mojo b/autograd/kernels/embedding.mojo
+--- a/autograd/kernels/embedding.mojo
++++ b/autograd/kernels/embedding.mojo
+@@ -177,6 +177,9 @@ def emb_backward_kernel(
+
+     var acc = dw.unsafe_load(cell)
+
++    if hi - lo == 1:  # SABOTAGE EMB_SINGLE_RUN_BYPASS: a run of one contributor is copied, not added to the seed
++        dw.unsafe_store(cell, ftz(dy.unsafe_load(Int(perm.unsafe_load(lo)) * width + j)))  # SABOTAGE EMB_SINGLE_RUN_BYPASS
++        return  # SABOTAGE EMB_SINGLE_RUN_BYPASS
+     for r in range(lo, hi):
+         var t = Int(perm.unsafe_load(r))
+         var contribution = dy.unsafe_load(t * width + j)
+@@ -629,7 +632,7 @@ def _emb_backward_launch(
+         )
+
+     var touched = False
+-    comptime if EMB_TOUCHED_ROWS:
++    comptime if False:  # SABOTAGE EMB_SINGLE_RUN_BYPASS: every cell through the fold above
+         touched = n_positions < cfg.vocab
+     var folded = False
+     comptime if EMB_UNIQUE_ROWS:

@@ -1,0 +1,12 @@
+diff --git a/cholesky/checks/trsm.mojo b/cholesky/checks/trsm.mojo
+--- a/cholesky/checks/trsm.mojo
++++ b/cholesky/checks/trsm.mojo
+@@ -1023,7 +1023,7 @@
+     for rank in range(active):
+         var first = nrhs * rank // active
+         var width = nrhs * (rank + 1) // active - first
+-        var source = first
++        var source = first - 1 if rank > 0 else first  # SABOTAGE w1084c-chol-solve-owner-column-early (was the define MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE)
+         var packed_dev = chol_gather_columns(ctx, b, n, nrhs, source, width)
+         var packed = ctx.enqueue_create_host_buffer[DType.float32](n * width)
+         ctx.enqueue_copy(dst_ptr=packed.unsafe_ptr(), src_buf=packed_dev)

@@ -15,21 +15,15 @@ The operations are core/d64_words.mojo's: the double unit on the host, NVIDIA an
 an Apple GPU (which has no float64), one word everywhere. The unit `sum64_unit` runs a caller's stage unplanned; the planner
 (x_metrics/plan.mojo) replaces it by a unit a leaf and column, one stage a level and a unit a group and column, the same
 tree."""
-from core.d64_words import D64, D64_ZERO, dabs, dadd, dfrom_f32, dfrom_int, dmul
-from x_metrics.common import FP, IP, LEAF, STACK, X_METRICS_HOST_SABOTAGE, ld, ldi, p
+from core.d64_words import D64, D64_ZERO, dadd, dfrom_f32, dfrom_int, dmul
+from x_metrics.common import FP, IP, LEAF, STACK, ld, ldi, p
 from x_metrics.tail import ld64, st64
-
-#: 2^-23, binary64: how far the host's negative control moves a leaf.
-comptime _ULP32 = UInt64(0x3E80000000000000)
 
 
 @always_inline
 def _leaf_add64(leaf: D64, v: D64) -> D64:
-    """One add inside a leaf; the host's negative control (x_metrics/common.mojo) moves it, as it moves `leaf_add`."""
-    comptime if X_METRICS_HOST_SABOTAGE:
-        return dadd(dadd(leaf, v), dmul(_ULP32, dabs(leaf)))
-    else:
-        return dadd(leaf, v)
+    """One add inside a leaf."""
+    return dadd(leaf, v)
 
 
 @always_inline

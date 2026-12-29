@@ -1,0 +1,58 @@
+diff --git a/autograd/kernels/mamba1_scan.mojo b/autograd/kernels/mamba1_scan.mojo
+--- a/autograd/kernels/mamba1_scan.mojo
++++ b/autograd/kernels/mamba1_scan.mojo
+@@ -119,6 +119,7 @@
+ """
+
+ from core.host_column import HOST_COLUMN, host_launch, launch_count
++from std.atomic import Atomic  # SABOTAGE MAMBA_SABOTAGE_BWD_DBDC_ATOMIC
+ from max.gpu import block_dim, block_idx, thread_idx
+
+ from max.gpu.host import DeviceBuffer, DeviceContext
+@@ -709,6 +710,30 @@ def mamba_bwd_dbc_kernel_cell[
+     )
+
+
++def mamba_bwd_dbc_atomic_kernel[DSTATE: Int](  # SABOTAGE MAMBA_SABOTAGE_BWD_DBDC_ATOMIC: each channel's rounded product added atomically
++    dcm_ptr: MutPointer[Float32, MutAnyOrigin], dbm_ptr: MutPointer[Float32, MutAnyOrigin],
++    dy_ptr: MutPointer[Float32, MutAnyOrigin], hck_ptr: MutPointer[Float32, MutAnyOrigin],
++    w_ptr: MutPointer[Float32, MutAnyOrigin], dh_ptr: MutPointer[Float32, MutAnyOrigin],
++    m_in: Int32, l_in: Int32, di_in: Int32,
++):
++    var l = Int(l_in)
++    var di = Int(di_in)
++    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if cell >= Int(m_in) * di or l < 1:
++        return
++    var t = cell // di
++    var d = cell - t * di
++    var bb = t // l
++    var slot = (bb * (l + 1) + t - bb * l + 1) * di + d
++    var dyv = ftz(dy_ptr.unsafe_load(cell))
++    var wv = ftz(w_ptr.unsafe_load(cell))
++    comptime for n in range(DSTATE):
++        var hv = ftz(hck_ptr.unsafe_load(slot * DSTATE + n))
++        var dhv = ftz(dh_ptr.unsafe_load(cell * DSTATE + n))
++        _ = Atomic.fetch_add(dcm_ptr.unsafe_offset(t * DSTATE + n), ftz(identical_mul(dyv, hv)))
++        _ = Atomic.fetch_add(dbm_ptr.unsafe_offset(t * DSTATE + n), ftz(identical_mul(wv, dhv)))
++
++
+ def mamba_bwd_dbc_into(
+     ctx: DeviceContext,
+     mut dCm: DeviceBuffer[DType.float32],
+@@ -759,6 +784,15 @@ def mamba_bwd_dbc_into(
+     if m < 1 or dim < 1:
+         return
+
++    if m > 0:  # SABOTAGE MAMBA_SABOTAGE_BWD_DBDC_ATOMIC: the device's launch of the kernel above
++        dCm.enqueue_fill(Float32(0.0))
++        dBm.enqueue_fill(Float32(0.0))
++        comptime akern = mamba_bwd_dbc_atomic_kernel[MAX_DSTATE]
++        ctx.enqueue_function[akern](
++            dCm.unsafe_ptr(), dBm.unsafe_ptr(), dy.unsafe_ptr(), h_ckpt.unsafe_ptr(), w.unsafe_ptr(), dh.unsafe_ptr(),
++            Int32(m), Int32(seqlen), Int32(dim), grid_dim=(_grid(m * dim, block_size), 1, 1), block_dim=(block_size, 1, 1),
++        )
++        return
+     var part = neural_partition[NEURAL_LEAF](dim) if NEURAL_PROFILE_CHANGED else contract_partition(dim)
+     comptime if HOST_COLUMN:
+         ctx.synchronize()

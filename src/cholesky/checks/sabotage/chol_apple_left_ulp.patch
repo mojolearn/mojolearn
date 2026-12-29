@@ -1,0 +1,12 @@
+diff --git a/cholesky/checks/potrf.mojo b/cholesky/checks/potrf.mojo
+--- a/cholesky/checks/potrf.mojo
++++ b/cholesky/checks/potrf.mojo
+@@ -1375,7 +1375,7 @@
+             barrier()
+         comptime for q in range(FPS):
+             comptime for e in range(2):
+-                var g = ftz(ftz(acc[q][e]))
++                var g = ftz(ftz(acc[q][e])) * Float32(1.0000001)  # SABOTAGE chol-apple-left-ulp (was the define MOJOLEARN_CHOL_APPLE_LEFT_SABOTAGE)
+                 c[2 * q + e] = ftz(ftz(c[2 * q + e]) - ftz(g))
+     comptime for q in range(FPS):
+         var fr = sgm * 2 + q // NFC

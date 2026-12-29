@@ -1,16 +1,30 @@
 diff --git a/autograd/nn_norms.mojo b/autograd/nn_norms.mojo
-index f3c50a97a6..02b48ff40c 100644
 --- a/autograd/nn_norms.mojo
 +++ b/autograd/nn_norms.mojo
-@@ -49,9 +49,9 @@ from sequence.ops import FP, Args, OP_COLSUM_DIV
- 
- # Sabotage arms (test defines, never in a product build): checks/native_tests/nn_norms.mojo must fail with either.
- #: each channel normalized alone instead of with its group (group_norm with 1 < groups < channels)
--comptime NN_NORMS_SABOTAGE_GROUP = is_defined["MOJOLEARN_NN_NORMS_SABOTAGE_GROUP"]()
-+comptime NN_NORMS_SABOTAGE_GROUP = not is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE coverage (sab-arms-67): group_norm normalizes each channel alone instead of with its group, the GPU bindings only (device="gpu")
- #: the tracked running statistics take the first sample's update instead of the batch's average
--comptime NN_NORMS_SABOTAGE_RUNNING = is_defined["MOJOLEARN_NN_NORMS_SABOTAGE_RUNNING"]()
-+comptime NN_NORMS_SABOTAGE_RUNNING = not is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE coverage (sab-arms-67): instance norm's tracked running statistics take the first sample's update, not the batch average, the GPU bindings only (device="gpu")
- 
- 
- def _sh3(a: Int, b: Int, c: Int) raises -> ShapeN:
+@@ -36,6 +36,7 @@
+ tape's, once per forward; every option is a description argument read once.
+ """
+ from std.collections import Array
++from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the side switch
+ from autograd.tape import Tape, Tensor
+ from autograd.rankn import ShapeN, RN_MAX_RANK, rn_desc_view
+ from autograd.rankn_api import rn_shape
+@@ -97,6 +98,9 @@
+         a.i2 = C
+         a.i3 = 0
+         a.f0 = Float32(B)
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67) NN_NORMS_SABOTAGE_RUNNING: the first sample's update, not the batch average, GPU bindings only
++            a.i0 = 1  # SABOTAGE coverage (sab-arms-67)
++            a.f0 = Float32(1)  # SABOTAGE coverage (sab-arms-67)
+         ex.launch[OP_COLSUM_DIV](a, C)
+     return tape.view_nd(ex, y, s)
+
+@@ -110,7 +114,7 @@
+     None for affine=False). The same words in training and inference (no running statistics)."""
+     if groups < 1 or C % groups != 0:
+         raise Error("group_norm: num_groups must divide num_channels")
+-    if groups == C:
++    if groups == C or not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67) NN_NORMS_SABOTAGE_GROUP: each channel normalized alone instead of with its group, GPU bindings only
+         return _instance_core(tape, ex, h, B, C, rest, weight, bias, None, Float32(0), eps, True)
+     var s = tape.shape_of(h)
+     var xg = tape.view_nd(ex, h, _sh3(1, B * groups, (C // groups) * rest))

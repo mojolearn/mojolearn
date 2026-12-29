@@ -1,0 +1,18 @@
+diff --git a/kernel_methods/host/km_host_oracle.mojo b/kernel_methods/host/km_host_oracle.mojo
+--- a/kernel_methods/host/km_host_oracle.mojo
++++ b/kernel_methods/host/km_host_oracle.mojo
+@@ -292,8 +292,12 @@
+             var hi = min(lo + chunk, m)
+             for i in range(lo, hi):
+                 for j in range(n):
+-                    # the device cell's body (`laplacian_rows_cell`, lane w530-t4; the same statements)
+-                    op.unsafe_store(i * n + j, laplacian_rows_cell(lap, i * k, lbp, j * k, k, gain))
++                    # SABOTAGE w1084-laplacian-host-descending (was MOJOLEARN_HOST_SABOTAGE's branch here): the L1 chain folded descending, the host column
++                    var acc = Float32(0.0)
++                    for pos in range(k):
++                        var c = k - 1 - pos
++                        acc = ftz(acc + abs(ftz(ftz(lap.unsafe_load(i * k + c)) - ftz(lbp.unsafe_load(j * k + c)))))
++                    op.unsafe_store(i * n + j, exp_kernel_cell(gain, acc))
+
+         if tasks == 1:
+             _rows(0)

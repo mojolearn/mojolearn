@@ -134,8 +134,9 @@ not.
 
 WHAT THE CARD CAN SEE, MEASURED BY SABOTAGE, NOT ARGUED
 --------------------------------------------------------
-`gemm_identical.mojo` carries five deliberate `-D MOJOLEARN_GEMM_SABOTAGE_*`
-defects. The device arm was built against each one and its card diffed
+`gemm/checks/sabotage/` holds the deliberate defects of `gemm_identical.mojo`
+as patches (gemm_fold_stride, gemm_node_order, ...); they were defines when
+this was measured. The device arm was built against each one and its card diffed
 against the oracle card, under IDENTICAL and at the HOST cap so the stage
 lists align. FOUR OF FIVE MOVE THE CARD, all at the first product stage
 (`gram.32x32x1M.out`, oracle `d8e5aa6938cbf068`):
@@ -205,7 +206,6 @@ from checks.kernel_matrix import TARGET_COLUMN, column_name
 from gemm.checks.gemm_identical import (
     choose_gemm_plan,
     gemm_plan_name,
-    gemm_sabotage_name,
     identical_gemm_into,
     identical_gemm_workspace_max_floats,
 )
@@ -575,7 +575,7 @@ def main() raises:
         # the same reason `gemm_device_check.mojo` prints it: a card emitted
         # from a deliberately broken build is worth exactly as much as the
         # line that says so.
-        print("kernel gemm/checks/gemm_identical.mojo  sabotage", gemm_sabotage_name())
+        print("kernel gemm/checks/gemm_identical.mojo")
 
     var path = String(getenv("MOJOLEARN_IDENTITY_TRACE"))
     if path == "":

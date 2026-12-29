@@ -1,0 +1,50 @@
+diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd_body.mojo
+--- a/autograd/kernels/mamba2_ssd_body.mojo
++++ b/autograd/kernels/mamba2_ssd_body.mojo
+@@ -218,24 +218,28 @@ def m2_statepass_cell(
+
+     var h = ftz(h_state.unsafe_load(cell))
+
+-    var boundary = h
+-    for c in range(nc):
+-        pass_states.unsafe_store((((bb * nc + c) * nh + hh) * pn) + i, h)
+-        var scale = m2_exp_step(
+-                ftz(
+-                    dacs.unsafe_load(
+-                        ((bb * nh + hh) * nc + c) * qv + (qv - 1)
+-                    )
+-                ))
+-        var cs = ftz(
+-            cstate.unsafe_load((((bb * nc + c) * nh + hh) * pn) + i)
+-        )
+-        h = m2_fma_step(scale, h, cs)
+-        if c == n_completed - 1:
+-            boundary = h
+-    h_last.unsafe_store(cell, h)
+-    if n_completed > 0:
+-        h_state.unsafe_store(cell, boundary)
++    var boundary = h  # SABOTAGE MAMBA2_SABOTAGE_STATEPASS_MATRIX: every state from the decay matrix, exp of a sum of logs, not from the recurrence
++    for z in range(1, nc + 1):
++        var acc = Float32(0.0)
++        for cc in range(z + 1):
++            var s = Float32(0.0)
++            for k in range(cc + 1, z + 1):
++                s = ftz(s + ftz(dacs.unsafe_load(((bb * nh + hh) * nc + (k - 1)) * qv + (qv - 1))))
++            var sv: Float32
++            if cc == 0:
++                sv = ftz(h_state.unsafe_load(cell))
++            else:
++                sv = ftz(cstate.unsafe_load((((bb * nc + (cc - 1)) * nh + hh) * pn) + i))
++            acc = m2_fma_step(m2_exp_step(s), sv, acc)
++        if z <= nc - 1:
++            pass_states.unsafe_store((((bb * nc + z) * nh + hh) * pn) + i, acc)
++        if z == n_completed:
++            boundary = acc
++        if z == nc:
++            h_last.unsafe_store(cell, acc)
++    pass_states.unsafe_store((((bb * nc) * nh + hh) * pn) + i, h)
++    if n_completed > 0:
++        h_state.unsafe_store(cell, boundary)
+
+
+ @always_inline

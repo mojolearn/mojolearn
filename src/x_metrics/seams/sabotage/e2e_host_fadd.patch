@@ -1,13 +1,34 @@
+diff --git a/x_metrics/common.mojo b/x_metrics/common.mojo
+--- a/x_metrics/common.mojo
++++ b/x_metrics/common.mojo
+@@ -108,6 +108,8 @@
+ def leaf_add(leaf: Float32, v: Float32) -> Float32:
+     """One add inside a PairSum leaf (the sequential part of the fold). The
+     parallel fold (x_metrics/par.mojo) and PairSum both add through here."""
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE e2e (host bindings only): every PairSum leaf add moved by one ulp of the leaf
++        return fadd(leaf, v) + Float32(1.1920929e-07) * abs(leaf)
+     return fadd(leaf, v)
+
+
 diff --git a/x_metrics/sum64.mojo b/x_metrics/sum64.mojo
 --- a/x_metrics/sum64.mojo
 +++ b/x_metrics/sum64.mojo
-@@ -26,6 +26,9 @@
+@@ -15,7 +15,7 @@
+ an Apple GPU (which has no float64), one word everywhere. The unit `sum64_unit` runs a caller's stage unplanned; the planner
+ (x_metrics/plan.mojo) replaces it by a unit a leaf and column, one stage a level and a unit a group and column, the same
+ tree."""
+-from core.d64_words import D64, D64_ZERO, dadd, dfrom_f32, dfrom_int, dmul
++from core.d64_words import D64, D64_ZERO, dabs, dadd, dfrom_f32, dfrom_int, dmul
+ from x_metrics.common import FP, IP, LEAF, STACK, ld, ldi, p
+ from x_metrics.tail import ld64, st64
+
+@@ -23,6 +23,9 @@
  @always_inline
  def _leaf_add64(leaf: D64, v: D64) -> D64:
-     """One add inside a leaf; the host's negative control (x_metrics/common.mojo) moves it, as it moves `leaf_add`."""
+     """One add inside a leaf."""
 +    from std.sys import is_defined  # SABOTAGE e2e (host bindings only, MOJOLEARN_COLUMN_CPU): a host-only arithmetic branch
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
-+        return dadd(dadd(leaf, v), dmul(_ULP32, dabs(v)))
-     comptime if X_METRICS_HOST_SABOTAGE:
-         return dadd(dadd(leaf, v), dmul(_ULP32, dabs(leaf)))
-     else:
++        return dadd(dadd(leaf, v), dmul(UInt64(0x3E80000000000000), dabs(v)))  # 2^-23 of the term, binary64
+     return dadd(leaf, v)
+
+

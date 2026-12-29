@@ -17,10 +17,6 @@ each caller ORs into its `comptime if`. On a build that is neither,
 environment, so that build compiles the shipped launches only, exactly as
 before.
 
-`step_glue_sabotage()` is NOT part of that widening. It stays False on
-every build without the trial define, so a shipped build never takes the
-floor in `step_glue_blocks` and never reads the sabotage variable.
-
 THE ARM NAME. `MOJOLEARN_STEP_GLUE_ARM` is `shipped` (or unset or empty),
 or tokens in this order joined by `_`:
 
@@ -37,12 +33,6 @@ and each of those with one rows token, the bare rows token standing for
 `shipped` plus rows). The parser compares the whole string against that
 table, so an unknown token, a repeated token, two rows tokens or tokens out
 of order all raise.
-
-`MOJOLEARN_STEP_GLUE_ARM_SABOTAGE=1` (trial builds only) is the REACH
-sabotage of brief section 6: the rows launches and the out-of-place update
-launch cover floor(count / threads) blocks instead of the ceiling, so the
-tail they leave unwritten names the threads per block that reached the
-launch. Never set on a timed run.
 
 Nothing here reads or writes a device buffer.
 """
@@ -214,19 +204,10 @@ def step_glue_arm_from_env() raises -> Int:
     return STEP_GLUE_ARM_DEFAULT
 
 
-def step_glue_sabotage() -> Bool:
-    """The reach sabotage switch (module docstring). False on every build
-    since the trial define is deleted, without reading the environment."""
-    return False
-
-
 def step_glue_blocks(count: Int, threads: Int) -> Int:
     """Blocks for a `count`-thread launch at `threads` per block: the
-    ceiling, never 0. Under the reach sabotage the FLOOR (still never 0), so
-    the last `count mod threads` threads are not launched."""
+    ceiling, never 0."""
     var blocks = (count + threads - 1) // threads
-    if step_glue_sabotage():
-        blocks = count // threads
     if blocks < 1:
         blocks = 1
     return blocks

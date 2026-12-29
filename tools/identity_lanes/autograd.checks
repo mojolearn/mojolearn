@@ -1,0 +1,108 @@
+# the autograd family's fault arms that no verify lane holds, one patch per row: the kernels' arms (define-arms lane A, w1084a:
+# they were -D MOJOLEARN_*_SABOTAGE* builds of the product files) and the tape's arms that only a native check names.
+# Each patch is built into its driver's tree and the driver must FAIL. Its define's name is in the patch's SABOTAGE comments.
+checks/native_tests/nn_conv3d.mojo	autograd/sabotage/w1084_conv3d_depth_taps_reversed.patch
+checks/native_tests/nn_conv3d.mojo	autograd/sabotage/w1084_pool3d_depth_dropped.patch
+checks/native_tests/nn_attention.mojo	autograd/sabotage/w1084_mha_scale_one.patch
+checks/native_tests/nn_losses_2.mojo	autograd/sabotage/w1084_log_softmax_is_softmax.patch
+checks/native_tests/nn_optim.mojo	autograd/sabotage/w1084_schedules_one_late.patch
+checks/native_tests/nn_optim.mojo	autograd/sabotage/w1084_lamb_one_tensor.patch
+checks/native_tests/nn_cbw.mojo	autograd/sabotage/w1084_custom_rule_drop_path.patch
+checks/native_tests/nn_cbw.mojo	autograd/sabotage/w1084_custom_rule_seed_one.patch
+checks/native_tests/sequence_blocks.mojo	autograd/sabotage/w1084_conv_output_no_bias.patch
+# the embedding's arms, contract 11.1 (embedding/IDENTICAL_EMBEDDING_CONTRACT.md); FOLD_DESCENDING is in neural.checks and
+# ACCUM_BY_ADD is the caller's spelling, computed by the check's own clause (e). The driver runs on the device.
+# emb_no_flush_acc changes nothing on a device that flushes subnormal sums (Apple): NVIDIA and AMD show it.
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_fold_balanced_tree.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_seed_seedless.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_single_run_bypass.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_empty_row_skipped.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_empty_row_neg_zero.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_fold_reads_launch.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_rank_by_arrival.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_sort_tie_reversed.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_pad_row_contributes.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_pad_row_neg_zero.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_no_flush_acc.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_gather_no_flush.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_gather_clamp_oor.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_accum_refills.patch	# column: gpu
+embedding/checks/embedding_check.mojo	embedding/checks/sabotage/emb_fold_via_gemm_onehot.patch	# column: gpu
+embedding/checks/embedding_sort_check.mojo	embedding/checks/sabotage/emb_sort_key_id_only_unstable.patch	# column: gpu
+embedding/checks/embedding_sort_check.mojo	embedding/checks/sabotage/emb_sort_negative_control.patch	# column: gpu
+# the decoder layer's backward seams (autograd/kernels/transformer.mojo): the driver compares 37 stages with the host oracle
+# on 20 cases; its arm table says what each arm moves first and where it changes nothing. Two arms have a case of their own:
+# dw_via_chain a head of 160 (two GEMM leaves), fanin_zero_seed a residual whose two terms are both -0.0.
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dw_via_chain.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_fanin_zero_seed.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dot_unfused.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dot_descending.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_rstd_recompute_descending.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_rope_transpose_sign.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_rope_halves_adjacent.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_rope_fused.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dq_via_gemm.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dk_via_gemm.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_dv_via_gemm.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_scale_into_dq.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_mask_zeroes_grad.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_softmax_decomposed.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_zfold_unfused.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_zfold_descending.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_sigmoid_from_silu.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_silu_deriv_alt_assoc.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_silu_deriv_fused.patch	# column: gpu
+transformer/checks/transformer_backward_check.mojo	transformer/checks/sabotage/transformer_bwd_fanin_order_reversed.patch	# column: gpu
+# the cross entropy's backward (autograd/kernels/lm.mojo): the driver compares every stage with the host oracle. The forward's
+# arms are in neural.checks.
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_weight_by_exp_log.patch	# column: gpu
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_ignored_row_skipped.patch	# column: gpu
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_target_off_by_one.patch	# column: gpu
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_sign.patch	# column: gpu
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_reciprocal.patch	# column: gpu
+training/checks/loss_check.mojo	autograd/sabotage/ce_bwd_divisor_is_rows.patch	# column: gpu
+# the state-space bodies (autograd/kernels/mamba1_scan_body.mojo, mamba2_ssd_body.mojo, mamba3_trapezoid_body.mojo): the
+# generic layers' output and gradient digests, both columns. The Mamba-2 sum over a segment is in neural.checks.
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s5_exp2.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s8_other_pairing.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s9_unfused.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s10_descending.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_s11_skip_first.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_walk_forward.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_decay_offset.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_state_unfused.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_state_by_subtraction.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_states_descending.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_delta_two_folds.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m1_bwd_a_ascending.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m2_dt_pairs_with_b.patch
+checks/native_tests/neural_blocks.mojo	autograd/sabotage/m3_state_left_only.patch
+# the ones that need more than one chunk of tokens (or a whole block): the block backward's digests on the CPU column (its
+# longest case has 257 tokens: two chunks, the first from a zero state, where one rounding and two agree), and the device
+# forward's cases of three chunks or a given state for the two arms of the pass between chunks. The projections' swapped
+# gradients stay inside the buffers; the workspace arms change sizes that the same test checks without a buffer.
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_chunk_size_128.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_bwd_proj_swap.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m3_bwd_proj_swap.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m1_bwd_ws_from_forward.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_bwd_ws_from_forward.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m3_bwd_ws_from_forward.patch
+mamba/checks/mamba2_check.mojo	autograd/sabotage/m2_statepass_unfused.patch	# column: gpu
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m2_fold_serial.patch
+checks/native_tests/mamba23_block_bits.mojo	autograd/sabotage/m3_bwd_bias_width.patch
+mamba/checks/mamba2_check.mojo	autograd/sabotage/m2_statepass_matrix.patch	# column: gpu
+# the Mamba-1 block's backward (autograd/kernels/mamba1.mojo, mamba1_scan.mojo, mamba1_proj.mojo): stored digests of every
+# gradient and the host oracle, word for word. m1_bwd_bc_atomic needs a device with a float atomic add (not Apple).
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_proj_swap.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_batch_fold_order.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_gate_mul_sigmoid.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_silu_deriv_alt_assoc.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_gate_assoc.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_softplus_division.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_join_order.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_taps_reversed.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_norm_descending.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_norm_cube_pow.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_norm_inner_by_division.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_conv_tap_slot.patch
+checks/native_tests/mamba_tape_backward_check.mojo	autograd/sabotage/m1_bwd_bc_atomic.patch

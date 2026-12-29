@@ -1,11 +1,12 @@
 diff --git a/autograd/nn_attention.mojo b/autograd/nn_attention.mojo
 --- a/autograd/nn_attention.mojo
 +++ b/autograd/nn_attention.mojo
-@@ -92,6 +92,6 @@ comptime NN_SABOTAGE_SCALE = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_SCALE"]()
- # The value projected from the key instead of `value` (nn_mha_core's separate value), on the device executor or on
- # the host one: checks/native_tests/session_nn_options.mojo case 11 refuses it against torch's formula.
- comptime NN_SABOTAGE_MHA_VALUE = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE"]()
--comptime NN_SABOTAGE_MHA_VALUE_HOST = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE_HOST"]()
-+comptime NN_SABOTAGE_MHA_VALUE_HOST = True  # SABOTAGE
- 
- comptime _ARGS = 6
+@@ -463,7 +463,7 @@
+             var sk: List[Int] = [S * Ed, hd, 1, Ed]
+             q = nn_view(tape, ex, qp, 0, hq, sq)
+             kt = nn_view(tape, ex, kp, 0, hk, sk)
+-        v = nn_view(tape, ex, tape.linear(ex, value.value(), w_val, b_val, 0, weight_out_in=weights_out_in), 0,
++        v = nn_view(tape, ex, tape.linear(ex, value.value() if E.IS_DEVICE else memory, w_val, b_val, 0, weight_out_in=weights_out_in), 0,  # SABOTAGE NN_SABOTAGE_MHA_VALUE_HOST: the key as value, host
+                     hv, sv)
+     elif not w_kv:
+         # one GEMM: (B T, E) @ (E, 3E) + [bq | bk | bv], the heads as views of its (B, T, 3E) words

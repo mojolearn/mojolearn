@@ -23,7 +23,6 @@ Enabled by MOJOLEARN_CHOLESKY_DEVICE_COUNT > 1 in both modes. No float from
 one owner is ever combined with a float from another.
 """
 from std.os import getenv
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx_on
 
@@ -100,10 +99,6 @@ def chol_trailing_rows(
         var first = n_trail * rank // active
         var width = n_trail * (rank + 1) // active - first
         var source = first
-        comptime if is_defined["MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners read their left rows one row early.
-            if rank > 0:
-                source = first - 1
         var device = driver_device_ctx_on(device_plan_device(rank), seen)
         var left = device.enqueue_create_buffer[DType.float32](width * w)
         var output = device.enqueue_create_buffer[DType.float32](width * n_trail)

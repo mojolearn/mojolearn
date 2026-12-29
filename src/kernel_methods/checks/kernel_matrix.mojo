@@ -84,8 +84,7 @@ WHAT IS NOT HERE, AND WHERE IT IS
 # DISCOVERED LATER: the RBF Gram matrix's diagonal is NOT exactly 1.0.** So
 # DEVIATION 1660's second argument -- that the absolute and relative jitter
 # policies coincide on a unit diagonal -- is an argument about the
-# MATHEMATICAL diagonal, and `check_km_sabotages` sweeps its fixtures instead
-# of relying on it. `check_kernel_matrix_vs_oracle` prints the worst
+# MATHEMATICAL diagonal. `check_kernel_matrix_vs_oracle` prints the worst
 # |diag - 1| it saw so the size of the effect is on the record.
 # =========================================================================
 
@@ -116,14 +115,6 @@ from neighbors.impl.distance.detail.distance_cells import cosine_similarity_rows
 
 from kde.impl.distance.distance import pairwise_distance
 from kde.impl.distance.distance_ops import DIST_L1
-from kernel_methods.checks.km_sabotage import (
-    KMSAB_NONE,
-    km_sabotage_touches_kernel_matrix,
-    sabotage_laplacian_epilogue_kernel,
-    sabotage_polynomial_epilogue_kernel,
-    sabotage_rbf_epilogue_kernel,
-    sabotage_tanh_epilogue_kernel,
-)
 from kernel_methods.impl.distance.kernel_matrices import (
     KM_EPILOGUE_TPB,
     KM_MAX_DEGREE,
@@ -700,12 +691,11 @@ def _svm_kernel_op(
     the device count refusal, `gemm_nt` over `k`, then
     `rbf_kernel_expanded_kernel` for RBF, the refusal of any other
     non-linear kernel. The LINEAR kernel, the POLYNOMIAL and SIGMOID dots and
-    the RBF-under-a-copy dot never took the fused branch (it requires
+    the RBF dot alone never took the fused branch (it requires
     `kp.kernel == KERNEL_RBF`), so their FAST bits are unchanged too. Only
     the production RBF kernel matrix under FAST at `k <= 64` changes route,
     from the fused tile back to `gemm_nt` plus svm's expansion epilogue,
-    which is the route this file's header table and
-    `check_km_sabotage_copies_agree`'s copy both describe. FAST makes no bit
+    which is the route this file's header table describes. FAST makes no bit
     claim, and `bindings/build_kernel_methods.sh` builds IDENTICAL only, so
     no shipped bit moves.
     """
@@ -760,7 +750,6 @@ def km_kernel_matrix(
     mut norm_b: DeviceBuffer[DType.float32],
     mut ws: DeviceBuffer[DType.float32],
     elem_tpb: Int = KM_EPILOGUE_TPB,
-    sabotage: Int = KMSAB_NONE,
     self_kernel: Bool = False,
     plan: DevicePlan = plan_for_single(),
 ) raises:
@@ -783,15 +772,6 @@ def km_kernel_matrix(
 
     `elem_tpb` is SCHEDULING and the checks vary it. Nothing in this file
     reads a block index, a block count or a lane id into a value.
-
-    `sabotage` is `KMSAB_NONE` on every production path. When it names an arm
-    this driver launches `km_sabotage.mojo`'s COPY of the epilogue instead of
-    the real one, so no production kernel in this lane carries a sabotage
-    branch and the shipped bits cannot depend on the sabotage file
-    (`cholesky`'s DEVIATION 1642 construction; DEVIATION 1687 here).
-    `KMSAB_COPY_ONLY` routes through the copies with no arm engaged, which is
-    how `check_km_sabotage_copies_agree` proves the copies are faithful before
-    any arm is believed.
     """
     if m <= 0 or n <= 0:
         return
@@ -800,7 +780,6 @@ def km_kernel_matrix(
     # Views bridge legacy mutable-handle callees; the input kernels only read.
     var a = a_input.create_sub_buffer[DType.float32](0, len(a_input))
     var b = b_input.create_sub_buffer[DType.float32](0, len(b_input))
-    var via_copy = km_sabotage_touches_kernel_matrix(sabotage)
     var grid_all = (m * n + elem_tpb - 1) // elem_tpb
 
     if kp.kernel == KM_KERNEL_LAPLACIAN:
@@ -810,31 +789,20 @@ def km_kernel_matrix(
         ctx.enqueue_memset(norm_a, Float32(0.0))
         ctx.enqueue_memset(norm_b, Float32(0.0))
         comptime if KM_IDN_LAP_CELL:
-            if not via_copy:
-                ctx.enqueue_function[km_laplacian_cell_kernel](
-                    out.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(),
-                    Int32(m), Int32(n), Int32(k), Float32(-kp.gamma),
-                    Int32(1) if (self_kernel and m == n) else Int32(0),
-                    grid_dim=(grid_all, 1, 1),
-                    block_dim=(elem_tpb, 1, 1),
-                )
-                return
+            ctx.enqueue_function[km_laplacian_cell_kernel](
+                out.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(),
+                Int32(m), Int32(n), Int32(k), Float32(-kp.gamma),
+                Int32(1) if (self_kernel and m == n) else Int32(0),
+                grid_dim=(grid_all, 1, 1),
+                block_dim=(elem_tpb, 1, 1),
+            )
+            return
         # elem_tpb BY KEYWORD. `pairwise_distance` gained a `metric_arg`
         # parameter BEFORE `elem_tpb` when Minkowski landed, so this
         # positional call started handing the thread count to metric_arg.
         pairwise_distance(
             ctx, out, a, b, m, n, k, DIST_L1, elem_tpb=elem_tpb
         )
-        if via_copy:
-            ctx.enqueue_function[sabotage_laplacian_epilogue_kernel](
-                out.unsafe_ptr(),
-                Int32(m * n),
-                Float32(-kp.gamma),
-                Int32(sabotage),
-                grid_dim=(grid_all, 1, 1),
-                block_dim=(elem_tpb, 1, 1),
-            )
-            return
         ctx.enqueue_function[laplacian_epilogue_kernel](
             out.unsafe_ptr(),
             Int32(m * n),
@@ -931,7 +899,6 @@ def km_kernel_matrix(
     comptime if KM_IDN_DOT_CELL:
         if (
             (kp.kernel == KM_KERNEL_POLYNOMIAL or kp.kernel == KM_KERNEL_SIGMOID)
-            and not via_copy
             and k <= KM_DOT_CELL_MAX_D
         ):
             ctx.enqueue_memset(norm_a, Float32(0.0))
@@ -951,69 +918,30 @@ def km_kernel_matrix(
     row_norms_l2sq(ctx, norm_b, b, n, k)
 
     if kp.kernel == KM_KERNEL_LINEAR:
-        # THEIR CODE, CALLED, and there is no epilogue to sabotage: a linear
-        # kernel IS the pinned GEMM, whose own six sabotages live in the gemm
-        # lane and are not this lane's to re-drive. `_svm_kernel_op` is
+        # THEIR CODE, CALLED: a linear kernel IS the pinned GEMM, whose own
+        # fault arms live in the gemm lane. `_svm_kernel_op` is
         # `kernel_op` outside FAST; see it for what FAST runs and why.
         _svm_kernel_op(plan, ctx, kp, out, a, b, m, n, k, norm_a, norm_b, ws)
         return
 
-    if kp.kernel == KM_KERNEL_RBF and not via_copy:
+    if kp.kernel == KM_KERNEL_RBF:
         # THEIR CODE, CALLED. `kernel_op` issues the pinned GEMM and svm's
         # implemented expansion epilogue in one call.
         _svm_kernel_op(plan, ctx, kp, out, a, b, m, n, k, norm_a, norm_b, ws)
         return
 
-    # RBF-under-a-copy, POLYNOMIAL and SIGMOID all start from the dot alone,
+    # POLYNOMIAL and SIGMOID both start from the dot alone,
     # and they get it from the SAME `kernel_op` at a LINEAR parameter block.
     var dot_only = KernelParams(KM_KERNEL_LINEAR, kp.degree, kp.gamma, kp.coef0)
     _svm_kernel_op(plan, ctx, dot_only, out, a, b, m, n, k, norm_a, norm_b, ws)
 
-    if kp.kernel == KM_KERNEL_RBF:
-        ctx.enqueue_function[sabotage_rbf_epilogue_kernel](
-            out.unsafe_ptr(),
-            Int32(m),
-            Int32(n),
-            norm_a.unsafe_ptr(),
-            norm_b.unsafe_ptr(),
-            Float32(kp.gamma),
-            Int32(sabotage),
-            grid_dim=(grid_all, 1, 1),
-            block_dim=(elem_tpb, 1, 1),
-        )
-        return
-
     if kp.kernel == KM_KERNEL_POLYNOMIAL:
-        if via_copy:
-            ctx.enqueue_function[sabotage_polynomial_epilogue_kernel](
-                out.unsafe_ptr(),
-                Int32(m * n),
-                Int32(kp.degree),
-                Float32(kp.gamma),
-                Float32(kp.coef0),
-                Int32(sabotage),
-                grid_dim=(grid_all, 1, 1),
-                block_dim=(elem_tpb, 1, 1),
-            )
-            return
         ctx.enqueue_function[polynomial_epilogue_kernel](
             out.unsafe_ptr(),
             Int32(m * n),
             Int32(kp.degree),
             Float32(kp.gamma),
             Float32(kp.coef0),
-            grid_dim=(grid_all, 1, 1),
-            block_dim=(elem_tpb, 1, 1),
-        )
-        return
-
-    if via_copy:
-        ctx.enqueue_function[sabotage_tanh_epilogue_kernel](
-            out.unsafe_ptr(),
-            Int32(m * n),
-            Float32(kp.gamma),
-            Float32(kp.coef0),
-            Int32(sabotage),
             grid_dim=(grid_all, 1, 1),
             block_dim=(elem_tpb, 1, 1),
         )

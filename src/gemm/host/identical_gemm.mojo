@@ -10,7 +10,7 @@ and external Mojo imports that use its historical name.  In CPU bindings that
 implementation is executable product code, not merely a test oracle.
 
 Keeping this narrow re-export makes the distinction explicit without changing
-symbols, sabotage receipts, evidence paths, or the independently compiled
+symbols, evidence paths, or the independently compiled
 device implementation in one churn-heavy rename.  Checks may continue to use
 ``gemm.checks.gemm_oracle`` or the historical host module when they mean the
 diagnostic reference specifically.
@@ -19,7 +19,6 @@ diagnostic reference specifically.
 from gemm.contract import (
     CONTRACT_K_LEAF_MIN,
     CONTRACT_MAX_LEAVES,
-    GEMM_ORACLE_HOST_SABOTAGE,
     OP_NN,
     OP_NT,
     OP_TN,

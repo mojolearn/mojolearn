@@ -1,0 +1,10 @@
+{"source": "lane w1084c (2026-12-28): SVC.fit_status_ of a solve stopped by max_iter, which only a member case of the C replay judged (capi/tests/member_cases_w530_t11.json svc_fit_status_cap_reached); its fault arm coverage-c-fit-status-at-cap named no verify test. Fault arm: tools/identity_lanes/coverage_sabotage.tsv coverage-c-fit-status-at-cap.",
+ "lanes": [
+  {"lane": "identity.w1084c.svc-fit-status-at-cap", "profile": "identity",
+   "note": "SVC(max_iter=1).fit of the rows 0, 1, 3, 4 with classes 0, 0, 1, 1: the one allowed iteration is the cap, so the solve stopped there and fit_status_ is 1 (scikit-learn's 'Solver terminated early'). Fault arm coverage-c-fit-status-at-cap: 0, WRONG.",
+   "expect_source": "worked by hand: the first of the solver's steps cannot end it, because before it no row is a support vector and the two classes' margins are violated; max_iter allows one, so the count reaches the cap",
+   "estimator": "SVC", "construct": {"max_iter": 1},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 3, 4]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 0, 1, 1]}]},
+   "expect_attributes": [{"of": "fit_status_", "values": [1], "tolerance": 0}]}
+ ]
+}

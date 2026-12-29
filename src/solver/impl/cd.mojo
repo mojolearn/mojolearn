@@ -168,31 +168,6 @@ from solver.impl.shuffle import init_shuffle
 from solver.impl.cd_selection import cd_fill_random_order, cd_random_coordinate, cd_seed_word  # lane w689
 from solver.impl.solvers.params import LOSS_SQRD_LOSS, loss_funct_name
 
-#: SABOTAGE (a no-op in every build that does not name it): the soft
-#: threshold's subtraction is spelled with its operands swapped and negated,
-#: `-(l1_alpha - coef)` for `coef - l1_alpha` and `l1_alpha + coef` for
-#: `coef + l1_alpha`. IEEE subtraction is exactly anticommutative and
-#: addition exactly commutative in round-to-nearest, so this MUST move no
-#: bit; `check_cd_soft_threshold_operand_order` builds with it and REPORTS.
-comptime SAB_SOFT_SWAP = is_defined["MOJOLEARN_CD_SABOTAGE_SOFT_SWAP"]()
-
-#: SABOTAGES for IDENTITY_PATHS row 39 (each a no-op unless named): the
-#: `coefMax` fold is respelled as a HARDWARE `max` whose candidate is the
-#: SIGNED `r` when `r` is a zero (so a -0.0 becomes a candidate, which the
-#: `abs()` spelling never lets happen) and `|r|` otherwise -- bit-inert on
-#: every fixture without a zero coefficient. `max(conv, cand)` (ZERO_FOLD
-#: _MAX) returns the SECOND operand on Apple, so a trailing -0.0 coordinate
-#: leaves -0.0 in `ConvState.coefMax`; NVIDIA/AMD's IEEE-2019 maximum
-#: returns +0.0 and cannot see it. The swapped `max(cand, conv)` (ZERO_FOLD
-#: _MAX_SWAPPED) returns the +0.0 seed on Apple and +0.0 on the others: a
-#: spelling that is inert everywhere by accident of operand order. The
-#: `check_cd_signed_zero_coefficients` gate runs both; the README has the
-#: lines.
-comptime SAB_ZERO_FOLD_MAX = is_defined["MOJOLEARN_CD_SABOTAGE_ZERO_FOLD_MAX"]()
-comptime SAB_ZERO_FOLD_MAX_SWAPPED = is_defined[
-    "MOJOLEARN_CD_SABOTAGE_ZERO_FOLD_MAX_SWAPPED"
-]()
-
 #: FAST on Apple: coordinate descent in GRAM form when the data is tall
 #: (n_rows >= 4 * n_cols, n_cols <= CD_GRAM_MAX_COLS, see below). One product
 #: [X ; y] [X ; y]^T gives G = X^T X and c = X^T y; every sweep then runs on
@@ -352,9 +327,6 @@ comptime CD_STEP_MAX_BLOCKS = 64
 # Restore: git apply experiments/removed/MOJOLEARN_CD_TWO_STEP_OFF.patch; record in docs/TOMBSTONES.md.
 comptime CD_TWO_STEP = (
     CD_THREE_LAUNCH
-    and not SAB_SOFT_SWAP
-    and not SAB_ZERO_FOLD_MAX
-    and not SAB_ZERO_FOLD_MAX_SWAPPED
 )
 """lane/linear-apple2: TWO launches per coordinate (Apple, IDENTICAL, on by
 default). The fold and the
@@ -553,9 +525,6 @@ comptime CD_FUSED_PER_THREAD = CD_FUSED_LEAVES * CD_FUSED_STEPS // CD_FUSED_TPB
 comptime CD_FUSED = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and (TARGET_COLUMN == COLUMN_NVIDIA or TARGET_COLUMN == COLUMN_AMD)
-    and not SAB_SOFT_SWAP
-    and not SAB_ZERO_FOLD_MAX
-    and not SAB_ZERO_FOLD_MAX_SWAPPED
 )
 
 
@@ -1044,9 +1013,6 @@ def cd_random_step_sweep(
 comptime CD_IDN_GRAM = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and CD_IDN_GRAM_ON
-    and not SAB_SOFT_SWAP
-    and not SAB_ZERO_FOLD_MAX
-    and not SAB_ZERO_FOLD_MAX_SWAPPED
 )
 comptime CD_IDN_GRAM_TPB = 256
 # (CD_IDN_GRAM_EPOCHS sweeps a launch, CD_IDN_GRAM_POLL launches between host reads: solver/impl/cd_stop.mojo)
@@ -1276,20 +1242,12 @@ def cd_update_coef(
     # caller's warm-start `coef` is the one input this kernel reads raw).
     var c = ftz(coef.unsafe_load(ci))
     var r: Float32
-    comptime if SAB_SOFT_SWAP:
-        if c > l1_alpha:
-            r = -(l1_alpha - c)
-        elif c < l1_floor:
-            r = l1_alpha + c
-        else:
-            r = Float32(0.0)
+    if c > l1_alpha:
+        r = c - l1_alpha
+    elif c < l1_floor:
+        r = c + l1_alpha
     else:
-        if c > l1_alpha:
-            r = c - l1_alpha
-        elif c < l1_floor:
-            r = c + l1_alpha
-        else:
-            r = Float32(0.0)
+        r = Float32(0.0)
     var sq = ftz(squared.unsafe_load(ci))
     if sq > CD_SQUARED_GUARD:
         r = r / sq
@@ -1314,17 +1272,8 @@ def cd_update_coef(
     if conv.unsafe_load(2) < diff:
         conv.unsafe_store(2, diff)
     var absv = abs(r)
-    comptime if SAB_ZERO_FOLD_MAX or SAB_ZERO_FOLD_MAX_SWAPPED:
-        var cand = absv
-        if r == Float32(0.0):
-            cand = r  # the SIGNED zero becomes a candidate
-        comptime if SAB_ZERO_FOLD_MAX:
-            conv.unsafe_store(1, max(conv.unsafe_load(1), cand))
-        else:
-            conv.unsafe_store(1, max(cand, conv.unsafe_load(1)))
-    else:
-        if conv.unsafe_load(1) < absv:
-            conv.unsafe_store(1, absv)
+    if conv.unsafe_load(1) < absv:
+        conv.unsafe_store(1, absv)
     conv.unsafe_store(0, -r)
     coef.unsafe_store(ci, r)
 

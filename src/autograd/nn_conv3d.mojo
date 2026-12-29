@@ -132,9 +132,9 @@ def _pool3d_block(
     var inc = 1 if include_pad else 0
     var ceil = 1 if ceil_mode else 0
     var raw: List[Int] = [N, C, sx.d[3], sx.d[4], kernel.h, kernel.w, stride.h, stride.w, padding.h, padding.w,
-                          dilation.h, dilation.w, 0, 0, inc, 0, ceil, divisor]
+                          dilation.h, dilation.w, 0, 0, inc, ceil, divisor]
     var block = pool_params(raw)
-    var rawd: List[Int] = [N, C, sx.d[2], 1, kernel.d, 1, stride.d, 1, padding.d, 0, dilation.d, 1, 0, 0, inc, 0,
+    var rawd: List[Int] = [N, C, sx.d[2], 1, kernel.d, 1, stride.d, 1, padding.d, 0, dilation.d, 1, 0, 0, inc,
                            ceil, 0]
     var od = Int(pool_params(rawd)[PP_OH])
     depth = [sx.d[2], kernel.d, stride.d, padding.d, dilation.d, od]

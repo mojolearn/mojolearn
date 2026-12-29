@@ -7,8 +7,6 @@ small canonical sumsq vector returns to the first device for the original
 cross-tensor norm. Scaling uses the resulting original coefficient on every
 owner, with full host staging before publication. One tensor must fit an owner.
 """
-from std.sys import is_defined
-from std.sys.defines import get_defined_int
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX, driver_caller_device, driver_rank_ctx
 from core.device_plan import DevicePlan
@@ -19,20 +17,11 @@ from training.checks.train_loop import _zeros, download_f32
 from training.checks.optimizer import (
     identical_clip_coefficient, identical_optimizer_workspace_floats,
     clip_scale_kernel, OPT_TPB, _grid_for,
-    SAB_CLIP_PARAM_ORDER, SAB_CLIP_SERIAL_FOLD, SAB_CLIP_BLOCK_PARTITION,
-    SAB_CLIP_FLAT_NORM,
 )
 from training.checks.optimizer_contract import refuse_nonfinite_scalar
 from training.neural_ab_profiles import NN57_NORM_PROFILE, nn_reduce_pointer_into
 from gemm.neural_dispatch import identical_gemm_into
 from gemm.contract import OP_NT
-
-
-comptime CLIP_POOL_FAULT = is_defined["MOJOLEARN_CLIP_POOL_FAULT"]()
-#: the owner the sabotage build fails (`-D MOJOLEARN_CLIP_FAIL_OWNER=<o>`,
-#: default -1: none). Was an environment read per tensor inside the fault
-#: build until 2026-11-15 (lane envgate-train-seq-mamba).
-comptime CLIP_FAIL_OWNER = get_defined_int["MOJOLEARN_CLIP_FAIL_OWNER", -1]()
 
 
 # TOMBSTONE: clip_grad_norm, clip_pool_fault_available, optimizer_resident_copy_dev exports (dead native entries: no live caller; clip_grad_norm_ runs optimizer_door_clip) deleted 2026-10-26 by c76141c5c; code recoverable at a88745022.
@@ -95,8 +84,6 @@ def parallel_clip_grad_norm_host(
         raise Error("parallel clip requires 1..64 devices")
     comptime if STEP_PHASE_TIMERS:
         raise Error("parallel clip cannot use process-global phase counters")
-    comptime if SAB_CLIP_PARAM_ORDER or SAB_CLIP_SERIAL_FOLD or SAB_CLIP_BLOCK_PARTITION or SAB_CLIP_FLAT_NORM:
-        raise Error("parallel clip requires the original clean reduction profile")
     if max_norm <= Float32(0):
         raise Error("parallel clip: max_norm must be > 0")
     refuse_nonfinite_scalar("max_norm",max_norm)
@@ -138,9 +125,6 @@ def parallel_clip_grad_norm_host(
         owner_ctx.enqueue_function[clip_scale_kernel](tensor.gradient.unsafe_ptr(),Int32(n),coef,
             grid_dim=(_grid_for(n),1,1),block_dim=(OPT_TPB,1,1))
         owner_ctx.synchronize()
-        comptime if CLIP_POOL_FAULT:
-            if CLIP_FAIL_OWNER == tensor.owner:
-                raise Error("parallel clip: injected post-scale owner failure; output unchanged")
         owner_ctx.enqueue_copy(dst_ptr=result.unsafe_ptr().unsafe_offset(tensor.first),src_buf=tensor.gradient)
         owner_ctx.synchronize()
     _ = tensors^

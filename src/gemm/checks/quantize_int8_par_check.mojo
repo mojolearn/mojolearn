@@ -5,14 +5,12 @@
 exponents against the host's and the reference device quantizer's.
 
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/quantize_int8_par_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_QUANT_PAR_SABOTAGE=1 -I . gemm/checks/quantize_int8_par_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/quantize_int8_par_check.mojo
 
-The first must pass both gates. The second skips the first level of the
-block's tree and must FAIL both. The third flips the lowest bit of every
-code stored and must FAIL both. `tools/lowbit_mma_speed/quant_gate_job.sh`
-runs the three and reads the logs. Runs on every column: the quantizer
-needs no matrix unit.
+It must pass both gates. Its fault arms are rows of
+tools/identity_lanes/int15.checks: quant_par_first_level.patch skips the first
+level of the block's tree and must FAIL both; lowbit_device_value_flip.patch
+flips the lowest bit of every code stored and must FAIL both. Runs on every
+column: the quantizer needs no matrix unit.
 
 Lane lane/lowbit-mma-speed, 2026-09-29. Kernel
 `gemm/checks/quantize_int8_par.mojo`; the reference device quantizer
@@ -72,7 +70,6 @@ from gemm.checks.quantize_int8_par import (
     QUANT_PAR_BLOCK_NARROW,
     QUANT_PAR_BLOCK_WIDE,
     quantize_par_block_name,
-    quantize_par_sabotage_name,
     quantize_rows_int8_par_device,
     quantize_rows_int8_par_with_block,
 )
@@ -360,7 +357,7 @@ def check_par_quantizer_feeds_the_product(ctx: DeviceContext) raises:
 def main() raises:
     print(
         "== gemm/checks/quantize_int8_par_check.mojo [" + numeric_mode_name()
-        + "]  sabotage: " + quantize_par_sabotage_name() + " =="
+        + "] =="
     )
     print("   profile: mojolearn.identical.gemm.int8i32.v1, the parallel quantizer")
     print("   column: " + column_name(TARGET_COLUMN) + "  int8 dispatch: " + int8_plan_dispatch_name())

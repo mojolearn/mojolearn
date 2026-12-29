@@ -97,8 +97,8 @@ through the flat plan and compare.
 every shape, and the same bits as `gemm_int8_oracle`. **What is not.**
 Speed: the clause promises nothing about the times. The gates of the clause
 are `check_int8_mma_matches_flat` and `check_int8_device_matches_oracle`, run
-on a column that has a unit (`tools/lowbit_mma_leg.sh`) with the sabotage
-arms; a column without an integer unit cannot run the MMA plan at all.
+on a column that has a unit (`tools/lowbit_mma_leg.sh`), and each fails under
+its fault arm (section 4); a column without an integer unit cannot run the MMA plan at all.
 
 ## 2. What is promised
 
@@ -130,8 +130,10 @@ quantized on another carry the same codes.
 
 ## 4. The sabotage arms
 
-`-D MOJOLEARN_LOWBIT_SABOTAGE=1` flips the value of every cell the two device
-kernels store. `-D MOJOLEARN_HOST_SABOTAGE=1` flips the value of every leaf
+The arms are patches under `gemm/checks/sabotage/`, listed in
+`tools/identity_lanes/int15.checks`; the kernels carry no fault branch.
+`lowbit_device_value_flip.patch` flips the value of every cell the device
+kernels store. `lowbit_host_value_flip.patch` flips the value of every leaf
 partial in `gemm_oracle` (which the bf16 oracle reaches) and every
 dequantized cell in `gemm_int8_oracle`. Both are value arms, for the reason
 `gemm/host/gemm_oracle.mojo` records: an exact sum folds an order arm away,
@@ -324,15 +326,15 @@ product.
 
 ### 6.5 The sabotage arms
 
-`-D MOJOLEARN_LOWBIT_SABOTAGE=1`, the family's device arm, flips the value
-of every cell the three kernels store. `-D MOJOLEARN_HOST_SABOTAGE=1`, the
-family's host arm, flips every cell of `gemm_int15_oracle`; it does not
+`lowbit_device_value_flip.patch`, the family's device arm, flips the value
+of every cell the three kernels store. `int15_host_value_flip.patch`, the
+host arm, flips every cell of `gemm_int15_oracle`; it does not
 reach `gemm_int15_pieces_oracle`, so `check_int15_pieces_oracle_matches_oracle`
-fails under it on a box with no GPU at all. `-D
-MOJOLEARN_INT15_PIECE_SABOTAGE=1` is a DEFECT arm, not a value arm: the
+fails under it on a box with no GPU at all.
+`int15_piece_hi_clamp.patch` is a DEFECT arm, not a value arm: the
 device split writes -127 where the high piece is -128, the mistake a split
 written for a symmetric int8 range makes. It changes no code above -16257
-and it does not reach the FLAT plan. `-D MOJOLEARN_LOWBIT_CONVERT_SABOTAGE=1`
+and it does not reach the FLAT plan. `lowbit_convert_flip.patch`
 reaches the host conversions, as it does for `int8i32.v1`.
 
 ### 6.6 The cross-check against the simulation
@@ -421,7 +423,7 @@ that separate it: every product odd and at its largest (`a = 16383`,
 `bh = 127`); an operand whose sums over sixteen consecutive steps are ODD
 and above `2^24` while its sums over eight are below; the largest magnitude
 (`bh = -128`); halves that cancel; `k = 65536`. The arm
-`-D MOJOLEARN_INT15_APPLE_CHUNK_SABOTAGE=1` removes the chunk boundary (form
+`int15_apple_chunk_boundary.patch` removes the chunk boundary (form
 TWO carries across two steps, form FOUR across the whole of `k`) and must
 fail the planted cases.
 

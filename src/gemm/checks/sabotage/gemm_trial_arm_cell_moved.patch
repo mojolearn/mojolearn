@@ -1,0 +1,48 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -5632,7 +5632,7 @@
+ # N04 experiment: NEVER RUN — PENDING MEASUREMENT; incumbent defaults retained.
+ # N04 PENDING: compile evidence alone does not qualify device correctness, quality or speed.
+ # Experimental staging entrance requires MOJOLEARN_GEMM_ARM_TRIAL; shipped route retained.
+-comptime GEMM_ARM_TRIAL = is_defined["MOJOLEARN_GEMM_ARM_TRIAL"]()
++comptime GEMM_ARM_TRIAL = True  # SABOTAGE gemm-trial-arm-cell-moved (was MOJOLEARN_GEMM_ARM_SABOTAGE=1 on a trial build): the trial kernels compiled, each moving cells
+
+ comptime GEMM_ARM_SHIPPED = 0
+ comptime GEMM_ARM_LFOLD = 1
+@@ -6360,6 +6360,8 @@
+                             root = fl.unsafe_load(d * NCELL + e)
+                             have = True
+                 var out = ftz(root)
++                if tid == 0 and e == 0:  # SABOTAGE gemm-trial-arm-cell-moved
++                    out = Float32(1.0e30)  # SABOTAGE gemm-trial-arm-cell-moved
+                 c.unsafe_store(gi * n + gj, out)
+     else:
+         var outv = _fold_drain_local[NCELL, FS](fl, occ)
+@@ -6369,6 +6371,8 @@
+                 var gj2 = j0 + acccol + v6 * TC
+                 if gi2 < m and gj2 < n:
+                     var out2 = ftz(outv[u4 * CPT + v6])
++                    if tid == 0 and u4 * CPT + v6 == 0:  # SABOTAGE gemm-trial-arm-cell-moved
++                        out2 = Float32(1.0e30)  # SABOTAGE gemm-trial-arm-cell-moved
+                     c.unsafe_store(gi2 * n + gj2, out2)
+
+
+@@ -6934,6 +6938,8 @@
+             var gj = j0 + acccol + v6 * TC
+             if gi < m and gj < n:
+                 var node = outv[u4 * CPT + v6]
++                if tid == _urem[NTH](q) and _udiv[NTH](q) == u4 * CPT + v6:  # SABOTAGE gemm-trial-arm-cell-moved
++                    node = Float32(1.0e30)  # SABOTAGE gemm-trial-arm-cell-moved
+                 ws.unsafe_store(q * mn + gi * n + gj, node)
+
+
+@@ -9276,6 +9282,8 @@
+     comptime for e5 in range(W):
+         # 5g: the output cell as stored.
+         outv[e5] = ftz(root[e5])
++    if tid == 0:  # SABOTAGE gemm-trial-arm-cell-moved
++        outv[0] = Float32(1.0e30)  # SABOTAGE gemm-trial-arm-cell-moved
+     if full:
+         c.unsafe_store(base, outv)
+     else:

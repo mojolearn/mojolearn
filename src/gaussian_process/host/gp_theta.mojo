@@ -41,14 +41,9 @@ on the device (cgr4-device-optim-gp, 2026-10-03); its restart draws are
 `gp_restart_uniform32` there: position-mapped Philox, `philox4x32_10(ctr =
 (restart r, dimension j, 0, "GPOR"), key = random_state as (low word, high
 word))`, `u = (w0 >> 8) * 2^-24`, exact on every column.
-
-THE SABOTAGE (-D MOJOLEARN_GP_GRAD_SABOTAGE=1, a VALUE arm in the gradient):
-the fold's `0.5` becomes `0.625`. The likelihood value is untouched, so every
-cell that moves under it moved because the optimizer read the gradient.
 """
 
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from checks.numerics import (
     ftz,
@@ -59,9 +54,6 @@ from checks.numerics import (
 from gaussian_process.gp_optim_items import gp_restart_uniform32
 from gaussian_process.gp_grad_items import gp_grad_blocks, gp_grad_part_item, gp_grad_fin_item, gp_free_count
 from gaussian_process.host.gpr_targets_host import gpr_host_targets_grad_parts
-
-#: THE NEGATIVE CONTROL. See this file's header.
-comptime GP_GRAD_SABOTAGE = is_defined["MOJOLEARN_GP_GRAD_SABOTAGE"]()
 
 # The postfix kinds, `kernels.mojo`'s and `gpr_oracle.mojo`'s.
 comptime _K_CONST = 0
@@ -120,7 +112,5 @@ def gp_lml_gradient_fold(
 
 @always_inline
 def gp_grad_half() -> Float32:
-    """0.5 (0.625 under -D MOJOLEARN_GP_GRAD_SABOTAGE)."""
-    comptime if GP_GRAD_SABOTAGE:
-        return Float32(0.625)
+    """0.5, the factor of the gradient's trace."""
     return Float32(0.5)

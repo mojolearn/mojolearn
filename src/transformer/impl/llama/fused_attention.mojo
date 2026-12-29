@@ -57,8 +57,7 @@ Actual estash repairs are separately reported; a repaired launch returns RAN.
 WHAT IS NOT HERE. Plants (`transformer_fixture.ScorePlant`) are an eager
 feature; a planted call takes the eager path. `head_dim` outside
 `fused_supported_head_dim` takes the eager path (the leaf tree at
-`head_dim > 128` is not spelled here). Every sabotage build takes the
-eager path, because the sabotage arms test the eager spelling.
+`head_dim > 128` is not spelled here).
 
 THE OPT-IN ARMS (DEVIATIONS 2525 to 2527, 2026-09-11) relax "nothing
 materialized in HBM" where the shape makes it cheap: at the LM target
@@ -189,14 +188,11 @@ from core.shared_slot import SharedSlot
 # TOMBSTONE: MOJOLEARN_ATTN_LEGACY_CORNER (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 8eda4c8a03.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_LEGACY_CORNER.patch
 comptime ATTN_REPAIR_MASKED_TAIL = attn_masked_tail_replay_for[TARGET_COLUMN]()
-comptime ATTN_REPAIR_SAB_Z = is_defined["MOJOLEARN_ATTN_REPAIR_SAB_Z"]()
-comptime ATTN_REPAIR_SAB_DQ = is_defined["MOJOLEARN_ATTN_REPAIR_SAB_DQ"]()
 # TOMBSTONE: MOJOLEARN_ATTN_EXACT_TAIL_GUARD (unmeasured force-on arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at c7f24015f7.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_EXACT_TAIL_GUARD.patch
 # TOMBSTONE: MOJOLEARN_ATTN_KV_CORNER_GUARD (unmeasured force-on arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 7a7282ec56.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_KV_CORNER_GUARD.patch
 comptime ATTN_EXACT_TAIL_GUARD = ATTN_REPAIR_MASKED_TAIL
-comptime ATTN_TAIL_GUARD_SABOTAGE = is_defined["MOJOLEARN_ATTN_TAIL_GUARD_SABOTAGE"]()
 
 comptime FUSED_RAN = 0
 """The fused kernels produced the output."""
@@ -277,7 +273,7 @@ comptime FUSED_HW_FTZ_FMA = lib_hardware_ftz_fma_for[TARGET_COLUMN]()
 # THE ATTENTION ARM HOOK (DEVIATIONS 2525 to 2527, 2026-09-11).
 #
 # `-D MOJOLEARN_ATTN_ARM_TRIAL=1` (never on a shipped build) compiles every
-# candidate arm of the fused forward and backward, clean and sabotage, and
+# candidate arm of the fused forward and backward, and
 # lets the HOST pick one
 # per call from the environment, the `MOJOLEARN_KNN_SELECT_TRIAL` pattern:
 # `fused_attention_arm_from_env` is read once per launcher call (the
@@ -354,15 +350,8 @@ comptime FUSED_HW_FTZ_FMA = lib_hardware_ftz_fma_for[TARGET_COLUMN]()
 #                                      ATTN_ARM_DEFAULT (kernel matrix row
 #                                      `attn_default_arm_for`)
 #   anything else                      RAISES; the harness relies on it
-#   MOJOLEARN_ATTN_ARM_SABOTAGE=1      the chosen arm's SABOTAGE
-#                                      instantiation (reach proof; each
-#                                      candidate kernel flips one ulp of a
-#                                      value only that kernel produces)
-#   MOJOLEARN_ATTN_ARM_SABOTAGE=new    the second-round kernels' sabotage
-#                                      only (ATTN_ARM_SABOTAGE_NEW)
-#   MOJOLEARN_ATTN_ARM_SABOTAGE=kv     the DEVIATION 2596 / 2597 dk/dv
-#                                      kernels' sabotage only
-#                                      (ATTN_ARM_SABOTAGE_KV)
+# The kernels' one-ulp faults (reach proof) are the patches
+# transformer/checks/sabotage/fused_attn_*.patch, never compiled here.
 # The name grammar and `fused_attention_arm_parse`, its inverse, are in
 # brief section 12.1.
 #
@@ -378,7 +367,7 @@ comptime FUSED_HW_FTZ_FMA = lib_hardware_ftz_fma_for[TARGET_COLUMN]()
 # kernels launched. The arms instantiate at head_dim 64 (the
 # target shape); any other head dim takes the shipped kernels under every
 # arm, and the status line of the launchers says nothing about it, so the
-# harness asserts the arm's own witness (the sabotage flip) rather than
+# harness asserts the `ran` word rather than
 # the status.
 #
 # `-D MOJOLEARN_ATTN_PHASE_TIMERS=1` compiles per-kernel timers into both
@@ -401,13 +390,6 @@ comptime ATTN_ARM_BWD_STASH = 2
 """Bit: the backward y/dy/ds stash with the shipped block shapes (DEVIATION 2525)."""
 comptime ATTN_ARM_BWD_TILED = 4
 """Bit: register-blocked dq and dk/dv folds over the stash (DEVIATION 2527); implies ATTN_ARM_BWD_STASH."""
-comptime ATTN_ARM_SABOTAGE = 16
-"""OR'd into the arm value; the launchers strip it. Flips only the
-first-round kernel instantiations (DEVIATIONS 2525 to 2527) the arm actually
-runs. A second-round copy that replaces a first-round kernel (the 2533
-preflushed copies, the 2531/2530 forward) carries no first-round flip, so
-under such an arm this bit reaches only the first-round kernels left in the
-other stages (brief section 14.1)."""
 comptime ATTN_ARM_BWD_ZTILED = 8
 """Bit: DEVIATION 2528 (trial builds only), zdot as the register-blocked
 y/dy kernel plus the row z fold; needs ATTN_ARM_BWD_STASH and
@@ -422,9 +404,6 @@ comptime ATTN_ARM_FWD_GRID = 64
 generic copy whose query rows per block come from `_fgrid_r32` /
 `_fgrid_r64`, else the kernel-matrix row `attn_fwd_rows_per_block_for`;
 needs ATTN_ARM_FWD_SSTASH (arm-name token `_fgrid`)."""
-comptime ATTN_ARM_SABOTAGE_NEW = 128
-"""OR'd into the arm value: the SECOND-round kernels' sabotage only, so
-reach on top of stash_tiled names the new kernel and nothing else."""
 comptime ATTN_ARM_ZROWS32 = 256
 """Trial geometry knob: DEVIATION 2528 at 32 query rows per block, on any
 column (arm-name token `_r32`)."""
@@ -465,15 +444,7 @@ comptime ATTN_ARM_KVROWS32 = 32768
 comptime ATTN_ARM_KVROWS64 = 65536
 """Geometry knob: DEVIATION 2597 at 64 keys per block, on any column
 (arm-name token `_kvgrid_r64`)."""
-comptime ATTN_ARM_SABOTAGE_KV = 131072
-"""OR'd into the arm value: the DEVIATION 2596 and 2597 dk/dv launches'
-sabotage only (arm-name token `+sabotage_kv`,
-MOJOLEARN_ATTN_ARM_SABOTAGE=kv). The 2597 kernels flip one ulp of every
-staged cell operand (dcell for dk, y for dv); the 2596 launch hands the
-recompute kernel a copy of `denom` with every row flipped one ulp, so y and
-through it dcell move. Either way dk and dv move and zdot, dq and the
-forward hold; every other kernel the arm runs is its clean instantiation
-under this bit."""
+# (Bits 16, 128 and 131072 of the arm word were the kernels' fault switches: free since 2026-12-28.)
 comptime ATTN_ARM_BWD_KVRECOMPUTE = 262144
 """Bit: DEVIATION 2596 (trial builds only; brief section 16), the preflushed
 tiled stash backward's zdot and dq, then both stashes FREED and dk/dv from
@@ -482,8 +453,7 @@ arm's dk/dv, which reads no stash). Needs `_pf` on the tiled stash backward
 and refuses `_ztiled`, `_kvgrid` and `_kvsplit` (arm-name token
 `_kvrecompute`)."""
 comptime ATTN_ARM_KV_BITS = ATTN_ARM_BWD_KVSPLIT | ATTN_ARM_BWD_KVGRID | ATTN_ARM_BWD_KVRECOMPUTE
-"""The DEVIATION 2596 / 2597 bits; an arm carrying any of them proves the
-dk/dv launch's reach with ATTN_ARM_SABOTAGE_KV."""
+"""The DEVIATION 2596 / 2597 bits."""
 comptime ATTN_ARM_BWD_ZDEFER = 524288
 """Bit: DEVIATION 2598 (trial builds only; brief section 17), the preflushed
 zdot stash kernel with its y and dy stash stores DEFERRED out of the dot phase
@@ -568,15 +538,14 @@ comptime ATTN_ARM_R3_KVGRID_R32_ESTASH_DRES_BSWZ_DEFAULT = (
 the H100 leg bench/results/e1g/2026-09-17_201140-nvidia-h100-attention-bswz
 (FLIP geomean 0.9592, brief section 22)."""
 comptime ATTN_ARM_DEFAULT_REFUSED_BITS = (
-    ATTN_ARM_SABOTAGE | ATTN_ARM_SABOTAGE_NEW | ATTN_ARM_BWD_ZTILED
-    | ATTN_ARM_ZROWS32 | ATTN_ARM_ZROWS64 | ATTN_ARM_SABOTAGE_KV
+    ATTN_ARM_BWD_ZTILED | ATTN_ARM_ZROWS32 | ATTN_ARM_ZROWS64
     | ATTN_ARM_BWD_KVRECOMPUTE | ATTN_ARM_ZSCHED_BITS
 )
-"""Bits a default arm may not carry: the sabotages; DEVIATION 2528, whose
+"""Bits a default arm may not carry: DEVIATION 2528, whose
 kernels a shipped build does not compile (no NVIDIA flip, brief section 13);
 DEVIATION 2596 (`_kvrecompute`), whose launch a shipped build does not
-compile either (it lost to `_kvgrid_r32` and `_kvsplit` on the MI325X, and
-its sabotage copies `denom` through a launch of its own); and DEVIATION 2598
+compile either (it lost to `_kvgrid_r32` and `_kvsplit` on the MI325X);
+and DEVIATION 2598
 (`_zdefer`, `_zlag`), whose zdot schedule copies a shipped build does not
 compile (trial arms until a leg flips one and its lane adds the shipped
 branch, brief section 17). The DEVIATION 2597 bits (`_kvgrid`, its keys
@@ -625,11 +594,10 @@ and the other columns stay stash_tiled. A leg that flips again edits the
 matrix row and the brief."""
 comptime ATTN_ARM_COMPILED = ATTN_ARM_TRIAL or (ATTN_ARM_DEFAULT != ATTN_ARM_BASELINE)
 """Whether the launchers compile the arm kernels at all: on a trial build
-(every arm, clean and sabotage) or when the build default is an arm (the
-first-round clean kernels, plus the clean second-round and DEVIATION 2597
+(every arm) or when the build default is an arm (the
+first-round kernels, plus the second-round and DEVIATION 2597
 instantiations the default needs, `ATTN_SHIPPED_FWD_R2`,
-`ATTN_SHIPPED_BWD_PF` and `ATTN_SHIPPED_BWD_KV`; the sabotage
-instantiations stay trial-only)."""
+`ATTN_SHIPPED_BWD_PF` and `ATTN_SHIPPED_BWD_KV`)."""
 
 comptime ATTN_STASH_HD = 64
 """The only head dim the candidate arms instantiate (the target shape)."""
@@ -665,8 +633,7 @@ def _attn_arm_base_from_name(base: String, full: String) raises -> Int:
         + " _ztiled_r32 or _ztiled_r64, then _fgrid, _fgrid_r32 or"
         + " _fgrid_r64, then _qres, then _pf, then one of _zdefer, _zlag,"
         + " _estash or _estash_dres, then _kvrecompute, then _kvgrid,"
-        + " _kvgrid_r32 or _kvgrid_r64, then _kvsplit, then +sabotage,"
-        + " +sabotage_new and/or +sabotage_kv, in that order)"
+        + " _kvgrid_r32 or _kvgrid_r64, then _kvsplit, in that order)"
     )
 
 
@@ -683,9 +650,7 @@ def fused_attention_arm_parse(name: String) raises -> Int:
     needs `_pf` on the tiled stash backward, refuses `_ztiled` and the two
     together), then `_kvrecompute` (DEVIATION 2596), then `_kvgrid` (DEVIATION 2597)
     optionally followed by `_r32` or `_r64` (its keys per block), then
-    `_kvsplit` (DEVIATION 2597), then `+sabotage` (first-round kernels),
-    `+sabotage_new` (second-round kernels) and `+sabotage_kv` (the 2596 /
-    2597 dk/dv launches). A rows token belongs to
+    `_kvsplit` (DEVIATION 2597). A rows token belongs to
     the group token right before it, so `_ztiled_r32`, `_fgrid_r32` and
     `_kvgrid_r32` are each read as one token.
     Raises on an unknown base, a token out of order, or a token whose
@@ -700,20 +665,7 @@ def fused_attention_arm_parse(name: String) raises -> Int:
     # Each suffix is copied out into a fresh String before it replaces
     # `rest`: assigning a String built from `rest`'s own slice back to
     # `rest` aliases the borrow and does not compile.
-    if rest.endswith("+sabotage_kv"):
-        arm = arm | ATTN_ARM_SABOTAGE_KV
-        var trimmed = String(rest.removesuffix("+sabotage_kv"))
-        rest = trimmed^
-    if rest.endswith("+sabotage_new"):
-        arm = arm | ATTN_ARM_SABOTAGE_NEW
-        var trimmed = String(rest.removesuffix("+sabotage_new"))
-        rest = trimmed^
-    if rest.endswith("+sabotage"):
-        arm = arm | ATTN_ARM_SABOTAGE
-        var trimmed = String(rest.removesuffix("+sabotage"))
-        rest = trimmed^
-    # DEVIATION 2900: the causal block-index map, the last token before the
-    # sabotages (the name function appends it after `_kvsplit`).
+    # DEVIATION 2900: the causal block-index map, the last token (the name function appends it after `_kvsplit`).
     if rest.endswith("_bswz"):
         arm = arm | ATTN_ARM_BSWZ
         var trimmed = String(rest.removesuffix("_bswz"))
@@ -915,9 +867,7 @@ def fused_attention_arm_from_env() raises -> Int:
 
     Trial builds read `MOJOLEARN_ATTN_ARM` (any name
     `fused_attention_arm_parse` accepts; unset = the build default,
-    anything else raises) and `MOJOLEARN_ATTN_ARM_SABOTAGE` (exactly "1"
-    sets ATTN_ARM_SABOTAGE, exactly "new" sets ATTN_ARM_SABOTAGE_NEW,
-    exactly "kv" sets ATTN_ARM_SABOTAGE_KV).
+    anything else raises).
     Every other build returns ATTN_ARM_DEFAULT without reading the
     environment at all.
 
@@ -958,7 +908,7 @@ def fused_attention_arm_from_env() raises -> Int:
         " (DEVIATION 2900); fix the literal there"
     )
     comptime assert (ATTN_ARM_DEFAULT & ATTN_ARM_DEFAULT_REFUSED_BITS) == 0, (
-        "attn_default_arm_for names a sabotage, a DEVIATION 2528 arm or"
+        "attn_default_arm_for names a DEVIATION 2528 arm or"
         " DEVIATION 2596 (_kvrecompute), whose kernels a shipped build does not"
         " compile"
     )
@@ -998,13 +948,6 @@ def fused_attention_arm_from_env() raises -> Int:
         arm = ATTN_ARM_DEFAULT
     else:
         arm = fused_attention_arm_parse(name)
-    var sab = String(getenv("MOJOLEARN_ATTN_ARM_SABOTAGE"))
-    if sab == "1":
-        arm = arm | ATTN_ARM_SABOTAGE
-    elif sab == "new":
-        arm = arm | ATTN_ARM_SABOTAGE_NEW
-    elif sab == "kv":
-        arm = arm | ATTN_ARM_SABOTAGE_KV
     return arm
 
 
@@ -1034,9 +977,9 @@ def fused_attention_arm_name(arm: Int) -> String:
         ATTN_ARM_BASE_BITS | ATTN_ARM_BWD_ZTILED | ATTN_ARM_ZROWS32
         | ATTN_ARM_ZROWS64 | ATTN_ARM_FWD_GRID | ATTN_ARM_FROWS32
         | ATTN_ARM_FROWS64 | ATTN_ARM_FWD_QRES | ATTN_ARM_PREFLUSH
-        | ATTN_ARM_SABOTAGE | ATTN_ARM_SABOTAGE_NEW | ATTN_ARM_BWD_KVGRID
+        | ATTN_ARM_BWD_KVGRID
         | ATTN_ARM_KVROWS32 | ATTN_ARM_KVROWS64 | ATTN_ARM_BWD_KVSPLIT
-        | ATTN_ARM_SABOTAGE_KV | ATTN_ARM_BWD_KVRECOMPUTE | ATTN_ARM_ZSCHED_BITS
+        | ATTN_ARM_BWD_KVRECOMPUTE | ATTN_ARM_ZSCHED_BITS
         | ATTN_ARM_ESTASH_BITS | ATTN_ARM_BSWZ
     )
     var other = arm - (arm & known)
@@ -1086,12 +1029,6 @@ def fused_attention_arm_name(arm: Int) -> String:
         name += "_bswz"
     if other != 0:
         name += "_bits" + String(other)
-    if (arm & ATTN_ARM_SABOTAGE) != 0:
-        name += "+sabotage"
-    if (arm & ATTN_ARM_SABOTAGE_NEW) != 0:
-        name += "+sabotage_new"
-    if (arm & ATTN_ARM_SABOTAGE_KV) != 0:
-        name += "+sabotage_kv"
     return name
 
 
@@ -1134,8 +1071,7 @@ def fused_attention_arm_new_forward(arm: Int) -> Bool:
     """Whether `arm` runs a second-round FORWARD kernel at head_dim 64:
     DEVIATION 2531 (`_fgrid`), 2530 (`_qres`) or the forward half of 2533
     (`_pf` on an arm with the forward score stash). Every one of them is the
-    generic `fused_attn_forward_r2_kernel`, whose sabotage_new flip lands in
-    the forward only."""
+    generic `fused_attn_forward_r2_kernel`."""
     if (arm & ATTN_ARM_FWD_SSTASH) == 0:
         return False
     return (arm & (ATTN_ARM_FWD_GRID | ATTN_ARM_FWD_QRES | ATTN_ARM_PREFLUSH)) != 0
@@ -1334,11 +1270,10 @@ comptime ATTN_SHIPPED_BWD_ESTASH = (
 2650's `_estash` bit (NVIDIA's
 `stash_tiled_fgrid_r32_qres_pf_estash_dres_kvgrid_r32` since the H100 leg
 bench/results/e1g/2026-09-11_215636-nvidia-h100-80gb-hbm3-attention-estash).
-The two estash entry points then compile the ONE clean instantiation that
-default resolves to: `_launch_fwd_r2_keep[64, 32, True, True, False]` and
-`_launch_bwd_estash[64, ATTN_DEFAULT_ESTASH_DRES, False]`, and nothing else
-of the trial tree (the sabotage copies stay trial-only, like
-`ATTN_SHIPPED_BWD_KV`'s)."""
+The two estash entry points then compile the ONE instantiation that
+default resolves to: `_launch_fwd_r2_keep[64, 32, True, True]` and
+`_launch_bwd_estash[64, ATTN_DEFAULT_ESTASH_DRES]`, and nothing else
+of the trial tree."""
 
 # I07 2026-10-06 source cbcc8dcd3303: NO DISTINCT RUNTIME ARM measured.
 # The driver requested a no-estash word; both variants reported ran_arm1030
@@ -1572,7 +1507,7 @@ def fused_attention_arm_bswz_runs(arm: Int) -> Bool:
 def _attn_kv_ran_bits(arm: Int, keys: Int) -> Int:
     """The DEVIATION 2596 / 2597 part of the arm word a launch at `keys` keys
     per block reports: `_kvgrid` with its keys resolved when the arm has it,
-    and the arm's `_kvsplit` or `_kvrecompute`. No sabotage bit."""
+    and the arm's `_kvsplit` or `_kvrecompute`."""
     var w = arm & (ATTN_ARM_BWD_KVSPLIT | ATTN_ARM_BWD_KVRECOMPUTE)
     if (arm & ATTN_ARM_BWD_KVGRID) != 0:
         w = w | ATTN_ARM_BWD_KVGRID
@@ -1605,8 +1540,8 @@ def _attn_kv_key(arm: Int) -> Int:
 def _attn_fwd_r2_key(arm: Int) -> Int:
     """Which second-round forward instantiation `arm` resolves to, as one
     integer: `rows * 4 + 2 * qres + pf`, 0 when it runs none (DEVIATION
-    2534). Two arms with the same key run the same clean
-    `_launch_fwd_r2[HD, rows, QRES, PF, False]`."""
+    2534). Two arms with the same key run the same
+    `_launch_fwd_r2[HD, rows, QRES, PF]`."""
     var frows = fused_attention_fwd_rows(arm)
     if frows == 0:
         return 0
@@ -1621,7 +1556,7 @@ def _attn_fwd_r2_key(arm: Int) -> Int:
 def _attn_fwd_r2_ran_word(arm: Int, frows: Int) -> Int:
     """The arm word a second-round forward launch at `frows` rows reports:
     the score stash, the grid with its rows resolved when the arm has
-    `_fgrid`, and the arm's `_qres` and `_pf`. No sabotage bit."""
+    `_fgrid`, and the arm's `_qres` and `_pf`."""
     var w = ATTN_ARM_FWD_SSTASH
     if (arm & ATTN_ARM_FWD_GRID) != 0:
         w = w | ATTN_ARM_FWD_GRID
@@ -1649,7 +1584,7 @@ instantiation."""
 comptime ATTN_SHIPPED_BWD_PF = (not ATTN_ARM_TRIAL) and fused_attention_arm_new_backward(ATTN_ARM_DEFAULT)
 """A shipped build whose default carries `_pf` on the tiled stash backward
 (the default may not carry `_ztiled`): the backward launcher compiles the
-clean `_launch_bwd_stash_tiled_pf[64, False]`."""
+`_launch_bwd_stash_tiled_pf[64]`."""
 comptime ATTN_DEFAULT_KV_KEYS = fused_attention_kv_keys(ATTN_ARM_DEFAULT)
 """The default arm's DEVIATION 2597 dk/dv keys per block (brief section 18):
 32 or 64, 0 when the default names no dk/dv token or its page does not fit
@@ -1883,18 +1818,6 @@ def _maybe_dump_operands(
     )
     with open(meta, "w") as fh:
         fh.write(line)
-
-
-@always_inline
-def _flip_ulp(x: Float32) -> Float32:
-    """The sabotage perturbation: one ulp of a nonzero value (sign and
-    exponent untouched); a zero (an underflowed weight, common) becomes
-    `2^-100`, a normal, so the flip cannot be laundered by the next `ftz`
-    the way a one-ulp flip of `+0.0` (the smallest subnormal) would be."""
-    var b = bitcast[DType.uint32](x)
-    if (b & UInt32(0x7FFFFFFF)) == UInt32(0):
-        return bitcast[DType.float32](UInt32(0x0D800000))
-    return bitcast[DType.float32](b ^ UInt32(1))
 
 
 def _fused_page_bytes(hd: Int) -> Int:
@@ -2785,12 +2708,8 @@ def fused_attn_forward_regblocked_kernel[HD: Int](
 # produced by the same code. Only cells the shipped kernel computes are
 # stored or read (the visibility test is copied), so a masked cell is
 # never touched and the corner rule is unchanged.
-#
-# SABOTAGE (reach): the pass-1 store flips one ulp of the score, so the
-# denominator, the weights and the context move while `amax` (from the
-# register value) does not.
 # ---------------------------------------------------------------------------
-def fused_attn_forward_regblocked_sstash_kernel[HD: Int, SABOTAGE: Bool](
+def fused_attn_forward_regblocked_sstash_kernel[HD: Int](
     ctxv: MutPointer[Float32, MutAnyOrigin],
     amax: MutPointer[Float32, MutAnyOrigin],
     denom: MutPointer[Float32, MutAnyOrigin],
@@ -2882,10 +2801,7 @@ def fused_attn_forward_regblocked_sstash_kernel[HD: Int, SABOTAGE: Bool](
                         if t < l and j >= rr[0] and j <= rr[1]:
                             var masked = ftz(_pmul(dots[u * 2 + v], scale_in) + Float32(0.0))
                             mpart[u] = identical_fmax(mpart[u], masked)
-                            comptime if SABOTAGE:
-                                sstash.unsafe_store(stbase + t * s + j, _flip_ulp(masked))
-                            else:
-                                sstash.unsafe_store(stbase + t * s + j, masked)
+                            sstash.unsafe_store(stbase + t * s + j, masked)
             else:
                 comptime for u in range(RPT):
                     var r = tr + u * 16
@@ -3801,10 +3717,6 @@ def fused_bwd_dkdv_kernel[HD: Int, BJ: Int](
 # (head ascending, query ascending)) are the shipped loops reading the
 # same tiles in the same order. Only visible cells are stored or read (the
 # visibility tests are copied); the corner rule is unchanged.
-#
-# SABOTAGE (reach): dq_stash flips one ulp of the `dcell` it stages for
-# its own fold (dq moves, dk does not); dkdv_stash flips one ulp of the `y`
-# tile it stages (dv moves, dk does not).
 # ===========================================================================
 
 
@@ -3973,7 +3885,7 @@ def fused_bwd_zdot_stash_kernel[HD: Int, TQ: Int](
         zdot.unsafe_store(row, zf)
 
 
-def fused_bwd_dq_stash_kernel[HD: Int, TQ: Int, SABOTAGE: Bool](
+def fused_bwd_dq_stash_kernel[HD: Int, TQ: Int](
     dq: MutPointer[Float32, MutAnyOrigin],
     corner: MutPointer[Float32, MutAnyOrigin],
     y_st: MutPointer[Float32, MutAnyOrigin],
@@ -4079,10 +3991,7 @@ def fused_bwd_dq_stash_kernel[HD: Int, TQ: Int, SABOTAGE: Bool](
                 var ds = _pmul(yv, ftz(ftz(dv) - ftz(z_row)))
                 var dcell = _pmul(ftz(ds), scale_in)
                 dy_st.unsafe_store(stbase + j, dcell)
-                comptime if SABOTAGE:
-                    ys.unsafe_store(tr * ESTRIDE + lane, _flip_ulp(dcell))
-                else:
-                    ys.unsafe_store(tr * ESTRIDE + lane, dcell)
+                ys.unsafe_store(tr * ESTRIDE + lane, dcell)
         barrier()
         if valid:
             for jj in range(BK):
@@ -4100,7 +4009,7 @@ def fused_bwd_dq_stash_kernel[HD: Int, TQ: Int, SABOTAGE: Bool](
         dq.unsafe_store((bb * l + t) * nh * HD + h * HD + lane, acc)
 
 
-def fused_bwd_dkdv_stash_kernel[HD: Int, BJ: Int, SABOTAGE: Bool](
+def fused_bwd_dkdv_stash_kernel[HD: Int, BJ: Int](
     dk: MutPointer[Float32, MutAnyOrigin],
     dv: MutPointer[Float32, MutAnyOrigin],
     corner: MutPointer[Float32, MutAnyOrigin],
@@ -4231,10 +4140,7 @@ def fused_bwd_dkdv_stash_kernel[HD: Int, BJ: Int, SABOTAGE: Bool](
                             var cell = (hbase + t) * s + jc
                             yv = y_st.unsafe_load(cell)
                             dsv = ds_st.unsafe_load(cell)
-                    comptime if SABOTAGE:
-                        ys.unsafe_store(c * ESTRIDE + r, _flip_ulp(yv))
-                    else:
-                        ys.unsafe_store(c * ESTRIDE + r, yv)
+                    ys.unsafe_store(c * ESTRIDE + r, yv)
                     dys.unsafe_store(c * ESTRIDE + r, dsv)
             barrier()
             if valid:
@@ -4306,10 +4212,6 @@ def fused_bwd_dkdv_stash_kernel[HD: Int, BJ: Int, SABOTAGE: Bool](
 # many chains a thread holds, and how the operands reach shared memory
 # are execution-plan choices the contract does not read. `dcell` is the
 # same three operations as before. The corner rule is applied per chain.
-#
-# SABOTAGE (reach): dq_tiled flips one ulp of the dcell it stages for its
-# own fold (dq moves, dk does not); dkdv_tiled flips one ulp of the staged
-# y tile (dv moves, dk does not).
 # ===========================================================================
 
 #: lane/neural-pass65 (2026-10-01): the `_r32` dkdv arm's keys per block.
@@ -4464,7 +4366,7 @@ def _enqueue_dq_tiled_pf[HD: Int, SWZ: Bool = False](
         )
 
 
-def fused_bwd_dq_tiled_kernel[HD: Int, SABOTAGE: Bool](
+def fused_bwd_dq_tiled_kernel[HD: Int](
     dq: MutPointer[Float32, MutAnyOrigin],
     corner: MutPointer[Float32, MutAnyOrigin],
     y_st: MutPointer[Float32, MutAnyOrigin],
@@ -4573,10 +4475,7 @@ def fused_bwd_dq_tiled_kernel[HD: Int, SABOTAGE: Bool](
                     var ds = _pmul(yv, ftz(ftz(dv) - ftz(zs.unsafe_load(r))))
                     dcell = _pmul(ftz(ds), scale_in)
                     dy_st.unsafe_store(cell, dcell)
-            comptime if SABOTAGE:
-                dst.unsafe_store(i, _flip_ulp(dcell))
-            else:
-                dst.unsafe_store(i, dcell)
+            dst.unsafe_store(i, dcell)
         barrier()
         comptime for jk in range(TK):
             var jc = j0 + jk
@@ -4599,7 +4498,7 @@ def fused_bwd_dq_tiled_kernel[HD: Int, SABOTAGE: Bool](
                 dq.unsafe_store((bb * l + t) * nh * HD + h * HD + tc + v * 16, x)
 
 
-def fused_bwd_dkdv_tiled_kernel[HD: Int, SABOTAGE: Bool](
+def fused_bwd_dkdv_tiled_kernel[HD: Int](
     dk: MutPointer[Float32, MutAnyOrigin],
     dv: MutPointer[Float32, MutAnyOrigin],
     corner: MutPointer[Float32, MutAnyOrigin],
@@ -4708,10 +4607,7 @@ def fused_bwd_dkdv_tiled_kernel[HD: Int, SABOTAGE: Bool](
                         var cell = (hbase + t) * s + jc
                         yv = y_st.unsafe_load(cell)
                         dsv = ds_st.unsafe_load(cell)
-                comptime if SABOTAGE:
-                    ys.unsafe_store(i, _flip_ulp(yv))
-                else:
-                    ys.unsafe_store(i, yv)
+                ys.unsafe_store(i, yv)
                 dss.unsafe_store(i, dsv)
             barrier()
             comptime for tk in range(TT):
@@ -4783,13 +4679,10 @@ def fused_bwd_dkdv_tiled_kernel[HD: Int, SABOTAGE: Bool](
 # ascending, masked keys skipped by the copied `_row_range` test. Which
 # thread holds a chain and how operands reach shared memory are plan
 # choices the contract does not read.
-#
-# SABOTAGE (reach, ATTN_ARM_SABOTAGE_NEW): kernel A flips one ulp of every
-# y it stores; zdot, dq, dk and dv move, the forward buffers do not.
 # ===========================================================================
 
 
-def fused_bwd_ydy_tiled_kernel[HD: Int, TQ: Int, SABOTAGE: Bool](
+def fused_bwd_ydy_tiled_kernel[HD: Int, TQ: Int](
     y_st: MutPointer[Float32, MutAnyOrigin],
     dy_st: MutPointer[Float32, MutAnyOrigin],
     q_rope: MutPointer[Float32, MutAnyOrigin],
@@ -4927,10 +4820,7 @@ def fused_bwd_ydy_tiled_kernel[HD: Int, TQ: Int, SABOTAGE: Bool](
                     var masked = ftz(_pmul(ydots[u * KPT + v], scale_in) + Float32(0.0))
                     var e = ftz(identical_exp(ftz(ftz(masked) - mrow[u])))
                     var yv = ftz(identical_div(ftz(e), drow[u]))
-                    comptime if SABOTAGE:
-                        y_st.unsafe_store(cell, _flip_ulp(yv))
-                    else:
-                        y_st.unsafe_store(cell, yv)
+                    y_st.unsafe_store(cell, yv)
                     dy_st.unsafe_store(cell, ftz(ddots[u * KPT + v]))
 
 
@@ -4953,8 +4843,8 @@ def fused_bwd_zfold_kernel[TZ: Int, PF: Bool](
     same; each step is taken only where the key is in the thread's row
     range, which is the shipped chain's term set. `PF` (DEVIATION 2533,
     brief section 14.2) steps the chain with `_step_preflushed`: both
-    operands are stash values kernel A stored through `ftz` (or its one-ulp
-    sabotage flip, never a nonzero subnormal), so the bits are the same."""
+    operands are stash values kernel A stored through `ftz`, so the bits are
+    the same."""
     var b = Int(b_in)
     var l = Int(l_in)
     var nh = Int(nh_in)
@@ -5029,21 +4919,13 @@ def fused_bwd_zfold_kernel[TZ: Int, PF: Bool](
 # nonzero), so `ftz(x) == x` bitwise for every zero, normal, infinity and
 # NaN. Every rewritten operand is the output of `ftz`, of a seam whose last
 # operation is a flush (`_step`, `_step_preflushed`, `_pmul`: `mul.rn.ftz` or
-# `ftz`), or of `_flip_ulp` of such a value (bit 0 of a normal leaves its
-# exponent field nonzero; a zero becomes 2^-100), so none is a nonzero
+# `ftz`), so none is a nonzero
 # subnormal and the two spellings return the same bits. Masked cells never
 # reach a rewritten step: the visibility tests are copied.
-#
-# SABOTAGE (reach, ATTN_ARM_SABOTAGE_NEW). The zdot stash copy stores the
-# row's zdot flipped one ulp: zdot moves (dq and dk move through z), dv does
-# not (dv reads y and dctx only). The dq and dk/dv copies carry no flip: they
-# are launched unconditionally by the same comptime helper instantiation
-# (`_launch_bwd_stash_tiled_pf`), the 2528 kernel B precedent. The copies
-# carry no first-round flip either (ATTN_ARM_SABOTAGE, brief 14.1).
 # ===========================================================================
 
 
-def fused_bwd_zdot_stash_pf_kernel[HD: Int, TQ: Int, SABN: Bool](
+def fused_bwd_zdot_stash_pf_kernel[HD: Int, TQ: Int](
     zdot: MutPointer[Float32, MutAnyOrigin],
     corner: MutPointer[Float32, MutAnyOrigin],
     y_st: MutPointer[Float32, MutAnyOrigin],
@@ -5065,8 +4947,8 @@ def fused_bwd_zdot_stash_pf_kernel[HD: Int, TQ: Int, SABN: Bool](
     scale_in: Float32,
 ):
     """`fused_bwd_zdot_stash_kernel` with the y dot, the dy dot and the z
-    fold stepped by `_step_preflushed` (DEVIATION 2533); `SABN` stores the
-    zdot flipped one ulp. See the comment above."""
+    fold stepped by `_step_preflushed` (DEVIATION 2533). See the comment
+    above."""
     comptime HALF = HD // 2
     comptime BK = HALF if HALF <= 32 else 32
     comptime NT = TQ * HD
@@ -5216,10 +5098,7 @@ def fused_bwd_zdot_stash_pf_kernel[HD: Int, TQ: Int, SABN: Bool](
         var zf = ftz(z)
         if bitcast[DType.uint32](zf) == NEG_ZERO_BITS and j_hi < s - 1:
             corner.unsafe_store(0, Float32(1.0))
-        comptime if SABN:
-            zdot.unsafe_store(row, _flip_ulp(zf))
-        else:
-            zdot.unsafe_store(row, zf)
+        zdot.unsafe_store(row, zf)
 
 
 def _masked_tail_dy[HD: Int](
@@ -5387,19 +5266,18 @@ def fused_bwd_dq_tiled_pf_kernel[HD: Int, SWZ: Bool = False, TQP: Int = ATTN_DQ_
                 if bitcast[DType.uint32](x) == NEG_ZERO_BITS and Int(hi[u]) < s - 1:
                     comptime if ATTN_REPAIR_MASKED_TAIL:
                         corner.unsafe_store(2, Float32(1.0))
-                        comptime if not ATTN_REPAIR_SAB_DQ:
-                            # Replay the omitted eager terms, not a zero-sign
-                            # guess. Once +0 is reached, all remaining finite
-                            # signed-zero products leave it +0 exactly.
-                            var rowbase = (bb * l + t) * nh * HD + h * HD
-                            var z = ftz(zs.unsafe_load(tr + u * 16))
-                            for j in range(Int(hi[u]) + 1, s):
-                                var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
-                                var ds = _pmulx(Float32(0.0), ftz(dy - z))
-                                var dcell = _pmulx(ftz(ds), scale_in)
-                                x = _stepfx(dcell, ftz(k_cache.unsafe_load(kvbase + j * HD + tc + v * 16)), x)
-                                if bitcast[DType.uint32](x) != NEG_ZERO_BITS:
-                                    break
+                        # Replay the omitted eager terms, not a zero-sign
+                        # guess. Once +0 is reached, all remaining finite
+                        # signed-zero products leave it +0 exactly.
+                        var rowbase = (bb * l + t) * nh * HD + h * HD
+                        var z = ftz(zs.unsafe_load(tr + u * 16))
+                        for j in range(Int(hi[u]) + 1, s):
+                            var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
+                            var ds = _pmulx(Float32(0.0), ftz(dy - z))
+                            var dcell = _pmulx(ftz(ds), scale_in)
+                            x = _stepfx(dcell, ftz(k_cache.unsafe_load(kvbase + j * HD + tc + v * 16)), x)
+                            if bitcast[DType.uint32](x) != NEG_ZERO_BITS:
+                                break
                     else:
                         corner.unsafe_store(0, Float32(1.0))
                 dq.unsafe_store((bb * l + t) * nh * HD + h * HD + tc + v * 16, x)
@@ -5693,7 +5571,7 @@ def _dkdv_tiled_pf_simt[HD: Int](
 # DEVIATION 2597 (arm tokens `_kvgrid` and `_kvsplit`). Trial builds
 # compile every instantiation; a shipped build compiles only the clean one
 # its column default resolves to (ATTN_SHIPPED_BWD_KV, section 18: AMD's
-# `fused_bwd_dkdv_r2_kernel[64, 32, False]`). DEVIATION 2596
+# `fused_bwd_dkdv_r2_kernel[64, 32]`). DEVIATION 2596
 # (`_kvrecompute`) launches shipped kernels only, trial builds only; see
 # `_launch_bwd_stash_tiled_kvre`.
 #
@@ -5734,15 +5612,10 @@ def _dkdv_tiled_pf_simt[HD: Int](
 # launches together set it exactly when the joint kernel does (the OR of
 # their conditions). `_step_preflushed` equals `_step` on these operands by
 # brief 14.2.
-#
-# SABOTAGE (reach, ATTN_ARM_SABOTAGE_KV): each kernel flips one ulp of every
-# staged cell operand (the joint kernel the y and the dcell tiles; the fold
-# its cell tile, so the dk launch flips dcell and the dv launch flips y). dk
-# and dv move; zdot, dq and the forward hold.
 # ===========================================================================
 
 
-def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SAB: Bool, SWZ: Bool = False](
+def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SWZ: Bool = False](
     dk: MutPointer[Float32, MutAnyOrigin],
     dv: MutPointer[Float32, MutAnyOrigin],
     corner: MutPointer[Float32, MutAnyOrigin],
@@ -5760,8 +5633,7 @@ def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SAB: Bool, SWZ: Bool = False](
     window_in: Int32,
 ):
     """DEVIATION 2597: `fused_bwd_dkdv_tiled_pf_kernel` with `BJ` (64 or 32)
-    keys per block; `SAB` (ATTN_ARM_SABOTAGE_KV) flips one ulp of every
-    staged y and dcell. See the comment above. 256 threads."""
+    keys per block. See the comment above. 256 threads."""
     _attn_mode_enter()
     comptime RPT = BJ // 16
     comptime CPT = HD // 16
@@ -5877,12 +5749,8 @@ def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SAB: Bool, SWZ: Bool = False](
                         var cell = (hbase + t) * s + jc
                         yv = y_st.unsafe_load(cell)
                         dsv = ds_st.unsafe_load(cell)
-                comptime if SAB:
-                    ys.unsafe_store((c * TSTR + r) if T4 else i, _flip_ulp(yv))
-                    dss.unsafe_store((c * TSTR + r) if T4 else i, _flip_ulp(dsv))
-                else:
-                    ys.unsafe_store((c * TSTR + r) if T4 else i, yv)
-                    dss.unsafe_store((c * TSTR + r) if T4 else i, dsv)
+                ys.unsafe_store((c * TSTR + r) if T4 else i, yv)
+                dss.unsafe_store((c * TSTR + r) if T4 else i, dsv)
             barrier()
             comptime if not T4:
                 comptime for tk in range(TT):
@@ -5947,10 +5815,6 @@ def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SAB: Bool, SWZ: Bool = False](
                     hit = True
                 if bitcast[DType.uint32](dv_acc[i]) == NEG_ZERO_BITS:
                     hit = True
-            comptime if ATTN_TAIL_GUARD_SABOTAGE:
-                # Deliberate defect: erase a negative zero the clean arm keeps.
-                if not may_launder and bitcast[DType.uint32](dk_acc[i]) == NEG_ZERO_BITS:
-                    dk_acc[i] = Float32(0.0)
     comptime for u in range(RPT):
         var jc = j0 + tr + u * 16
         if jc < s:
@@ -5966,7 +5830,7 @@ def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SAB: Bool, SWZ: Bool = False](
 # AMD only). No launcher runs it: the kernel stays for the codegen probe
 # tools/amd_codegen/probe_attn_dq.mojo.
 #
-# `fused_bwd_dkdv_r2_kernel[HD, 32, False]`'s chains, per output (j, c):
+# `fused_bwd_dkdv_r2_kernel[HD, 32]`'s chains, per output (j, c):
 #     dk: acc = ftz(fma_rn(dcell[t][j], q[t][c], acc))
 #     dv: acc = ftz(fma_rn(y[t][j], dctx[t][c], acc))
 # over the heads of the kv group ascending, then the queries t the key j
@@ -5993,7 +5857,7 @@ def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SAB: Bool, SWZ: Bool = False](
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_DKDV_MFMA.patch
 
 
-def fused_bwd_kvfold_r2_kernel[HD: Int, BJ: Int, SAB: Bool](
+def fused_bwd_kvfold_r2_kernel[HD: Int, BJ: Int](
     dst: MutPointer[Float32, MutAnyOrigin],
     corner: MutPointer[Float32, MutAnyOrigin],
     cell_st: MutPointer[Float32, MutAnyOrigin],
@@ -6012,8 +5876,7 @@ def fused_bwd_kvfold_r2_kernel[HD: Int, BJ: Int, SAB: Bool](
     `_step_preflushed(cell_st[t, j], ftz(col_src[t, d]), acc)`, at `BJ` (64,
     or DEVIATION 2597's 32) keys per block. The dk launch passes (dk, the dy
     stash that holds dcell after dq, q_rope); the dv launch (dv, the y
-    stash, dctx). `SAB` (ATTN_ARM_SABOTAGE_KV) flips one ulp of every staged
-    cell operand. See the comment above. 256 threads."""
+    stash, dctx). See the comment above. 256 threads."""
     comptime RPT = BJ // 16
     comptime CPT = HD // 16
     comptime TT = ATTN_KV_TT
@@ -6096,10 +5959,7 @@ def fused_bwd_kvfold_r2_kernel[HD: Int, BJ: Int, SAB: Bool](
                     var cr = _key_query_range(jc, pos0, key_lo, window, l)
                     if t >= cr[0] and t <= cr[1]:
                         ev = cell_st.unsafe_load((hbase + t) * s + jc)
-                comptime if SAB:
-                    es.unsafe_store(i, _flip_ulp(ev))
-                else:
-                    es.unsafe_store(i, ev)
+                es.unsafe_store(i, ev)
             barrier()
             comptime for tk in range(TT):
                 var t = tq0 + tk
@@ -6138,7 +5998,7 @@ def fused_bwd_kvfold_r2_kernel[HD: Int, BJ: Int, SAB: Bool](
 # the dots, beside the staging round trip at its start. The z phase adds a
 # third barrier per iteration and a 32-step fold on 4 of 256 threads.
 #
-# THE MECHANISM. `fused_bwd_zdot_sched_pf_kernel[HD, TQ, LAG, SABN]` keeps the
+# THE MECHANISM. `fused_bwd_zdot_sched_pf_kernel[HD, TQ, LAG]` keeps the
 # zdot stash copy's geometry and statements and moves two things in time:
 #   _zdefer (LAG False) the dot phase writes the shared slot only; the next
 #            iteration's staging phase writes each thread's slot value to the
@@ -6158,14 +6018,10 @@ def fused_bwd_kvfold_r2_kernel[HD: Int, BJ: Int, SAB: Bool](
 # one phase later under LAG. The corner test and the zdot store are the
 # shipped statements. Each phase writes a slot from one thread and reads none
 # it writes; every thread reaches every barrier.
-#
-# SABOTAGE (reach, ATTN_ARM_SABOTAGE_NEW): zdot stored flipped one ulp at ODD
-# flat rows only. zdot moves at odd rows and holds at even rows (the 2533 flip
-# moves every row), dq and dk move through it, dv and the forward hold.
 # ===========================================================================
 
 
-def fused_bwd_zdot_sched_pf_kernel[HD: Int, TQ: Int, LAG: Bool, SABN: Bool](
+def fused_bwd_zdot_sched_pf_kernel[HD: Int, TQ: Int, LAG: Bool](
     zdot: MutPointer[Float32, MutAnyOrigin],
     corner: MutPointer[Float32, MutAnyOrigin],
     y_st: MutPointer[Float32, MutAnyOrigin],
@@ -6188,8 +6044,7 @@ def fused_bwd_zdot_sched_pf_kernel[HD: Int, TQ: Int, LAG: Bool, SABN: Bool](
 ):
     """`fused_bwd_zdot_stash_pf_kernel` with the y and dy stash stores
     deferred into the next iteration's staging phase (DEVIATION 2598) and,
-    under `LAG`, the z fold lagged into that phase; `SABN` stores zdot
-    flipped one ulp at odd flat rows. See the comment above."""
+    under `LAG`, the z fold lagged into that phase. See the comment above."""
     comptime HALF = HD // 2
     comptime BK = HALF if HALF <= 32 else 32
     comptime NT = TQ * HD
@@ -6373,13 +6228,7 @@ def fused_bwd_zdot_sched_pf_kernel[HD: Int, TQ: Int, LAG: Bool, SABN: Bool](
         var zf = ftz(z)
         if bitcast[DType.uint32](zf) == NEG_ZERO_BITS and j_hi < s - 1:
             corner.unsafe_store(0, Float32(1.0))
-        comptime if SABN:
-            if (row & 1) == 1:
-                zdot.unsafe_store(row, _flip_ulp(zf))
-            else:
-                zdot.unsafe_store(row, zf)
-        else:
-            zdot.unsafe_store(row, zf)
+        zdot.unsafe_store(row, zf)
 
 
 # ===========================================================================
@@ -6414,19 +6263,11 @@ def fused_bwd_zdot_sched_pf_kernel[HD: Int, TQ: Int, LAG: Bool, SABN: Bool](
 # add) and never NaN (the regime), so its grouping is free (contract 5.1).
 # Which thread holds a chain, how many rows a block covers and when an
 # operand reaches shared memory are plan choices the contract does not read.
-#
-# SABOTAGE (reach, ATTN_ARM_SABOTAGE_NEW), one site per instantiation so the
-# checks can tell them apart: with QRES every staged Q value is flipped one
-# ulp (the scores move, so amax or denom move); else with PF the stored ctx
-# of each thread's context lane 0 is flipped (ctx columns 0 to 15 move,
-# amax, denom and columns 16 and up do not); else the pass-3 weight stored in
-# the tile is flipped (ctx moves, amax and denom do not; the first-round
-# sstash sabotage moves denom). No first-round flip (brief 14.1).
 # ===========================================================================
 
 
 @__llvm_metadata(MAX_THREADS_PER_BLOCK_METADATA=StaticTuple[Int32, 1](Int32(ATTN_FWD_LAUNCH_BOUND)))
-def fused_attn_forward_r2_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool = False, HEAD_SHARE: Int = 1](
+def fused_attn_forward_r2_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SWZ: Bool = False, HEAD_SHARE: Int = 1](
     ctxv: MutPointer[Float32, MutAnyOrigin],
     amax: MutPointer[Float32, MutAnyOrigin],
     denom: MutPointer[Float32, MutAnyOrigin],
@@ -6443,7 +6284,7 @@ def fused_attn_forward_r2_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: B
     comment above. Instantiated at HD 64 with TQ 64 or 32 only, QRES only
     at TQ 32 (`fused_attention_fwd_rows`); 256 threads per block, grid
     `B * nh * ceil(L / TQ)`; one shared page of `_fwd_r2_page_bytes`."""
-    comptime assert HEAD_SHARE==1 or (HEAD_SHARE==4 and TQ==64 and QRES and PF and not SABN and not SWZ), "attention head reuse: unsupported shared layout"
+    comptime assert HEAD_SHARE==1 or (HEAD_SHARE==4 and TQ==64 and QRES and PF and not SWZ), "attention head reuse: unsupported shared layout"
     _attn_mode_enter()
     comptime RPT = TQ // 16
     comptime CPT = HD // 16
@@ -6502,10 +6343,7 @@ def fused_attn_forward_r2_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: B
             var x = Float32(0.0)
             if t < l:
                 x = ftz(q_rope.unsafe_load((bb * l + t) * nh * HD + (h+r%HEAD_SHARE) * HD + i % HD))
-            comptime if SABN:
-                stg.unsafe_store(i, _flip_ulp(x))
-            else:
-                stg.unsafe_store(i, x)
+            stg.unsafe_store(i, x)
         barrier()
     comptime for phase in range(3):
         for kb in range(kb_lo, kb_hi + 1):
@@ -6596,8 +6434,6 @@ def fused_attn_forward_r2_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: B
                             else:
                                 var e = sstash.unsafe_load(cell)
                                 var w = ftz(identical_div(ftz(e), ftz(stats.unsafe_load(TQ + r))))
-                                comptime if SABN and not QRES and not PF:
-                                    w = _flip_ulp(w)
                                 tile.unsafe_store(r * 33 + jj, w)
             barrier()
             comptime if phase == 1:
@@ -6670,8 +6506,6 @@ def fused_attn_forward_r2_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: B
                 var x = cacc[u * CPT + v]
                 if bitcast[DType.uint32](x) == NEG_ZERO_BITS and rr[1] < s - 1:
                     corner.unsafe_store(0, Float32(1.0))
-                comptime if SABN and PF and not QRES and v == 0:
-                    x = _flip_ulp(x)
                 ctxv.unsafe_store((bb * l + t) * nh * HD + (h+r%HEAD_SHARE) * HD + tc + v * 16, x)
 
 
@@ -6685,7 +6519,7 @@ def fused_attn_forward_r2_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: B
 # k=1 fma per cell over the same ascending keys under round-to-nearest, the
 # VALU chain's order, so the bits are NVIDIA's, Apple's and the host's).
 #
-# `fused_attn_forward_r2_kernel[64, TQ, QRES, True, False]` computes, in pass
+# `fused_attn_forward_r2_kernel[64, TQ, QRES, True]` computes, in pass
 # 3, the context chain per (t, c): acc = ftz(fma_rn(w[t][j], v[j][c], acc))
 # over the keys j the row sees, ascending, from +0.0 (`_step_preflushed` on
 # the staged, flushed V and the flushed weights of the tile). This copy runs
@@ -6702,7 +6536,7 @@ comptime ATTN_FWD_MFMA = (
 )
 
 
-def fused_attn_forward_r2_mfma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool = False](
+def fused_attn_forward_r2_mfma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SWZ: Bool = False](
     ctxv: MutPointer[Float32, MutAnyOrigin],
     amax: MutPointer[Float32, MutAnyOrigin],
     denom: MutPointer[Float32, MutAnyOrigin],
@@ -6736,7 +6570,7 @@ def fused_attn_forward_r2_mfma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
     var stg = stack_allocation[SPG, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var tile = stack_allocation[TQ * 33, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var stats = stack_allocation[2 * TQ, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    comptime assert HD == 64 and PF and not SABN, "fused_attn_forward_r2_mfma_kernel: HD 64, PF, clean"
+    comptime assert HD == 64 and PF, "fused_attn_forward_r2_mfma_kernel: HD 64, PF"
     comptime assert TQ % 16 == 0, "fused_attn_forward_r2_mfma_kernel: TQ a multiple of 16"
     var tid = Int(thread_idx.x)
     var tr = tid // 16
@@ -6801,10 +6635,7 @@ def fused_attn_forward_r2_mfma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
             var x = Float32(0.0)
             if t < l:
                 x = ftz(q_rope.unsafe_load((bb * l + t) * nh * HD + h * HD + i % HD))
-            comptime if SABN:
-                stg.unsafe_store(i, _flip_ulp(x))
-            else:
-                stg.unsafe_store(i, x)
+            stg.unsafe_store(i, x)
         barrier()
     comptime for phase in range(3):
         for kb in range(kb_lo, kb_hi + 1):
@@ -6885,8 +6716,6 @@ def fused_attn_forward_r2_mfma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
                             else:
                                 var e = sstash.unsafe_load(cell)
                                 var w = ftz(identical_div(ftz(e), ftz(stats.unsafe_load(TQ + r))))
-                                comptime if SABN and not QRES and not PF:
-                                    w = _flip_ulp(w)
                                 tile.unsafe_store(r * 33 + jj, w)
             barrier()
             comptime if phase == 1:
@@ -6961,13 +6790,12 @@ def fused_attn_forward_r2_mfma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
 # shipped z fold by lane 0 of each row. It reads `e_st`, `dctx`, `v_cache`
 # and `denom`; not q, k, amax or scale. `DRES` (2651) stages the eight dctx
 # rows into the shared page once per block instead of holding 64 floats per
-# thread. `SABN` stores zdot flipped one ulp at EVEN flat rows only (2533's
-# flip moves every row, 2598's odd rows only), so a reach line names it.
+# thread.
 # Identity argument: brief section 20.5.
 # ===========================================================================
 
 
-def fused_bwd_zdot_estash_kernel[HD: Int, TQ: Int, DRES: Bool, SABN: Bool, SWZ: Bool = False](
+def fused_bwd_zdot_estash_kernel[HD: Int, TQ: Int, DRES: Bool, SWZ: Bool = False](
     zdot: MutPointer[Float32, MutAnyOrigin],
     corner: MutPointer[Float32, MutAnyOrigin],
     y_st: MutPointer[Float32, MutAnyOrigin],
@@ -7152,21 +6980,14 @@ def fused_bwd_zdot_estash_kernel[HD: Int, TQ: Int, DRES: Bool, SABN: Bool, SWZ: 
         if bitcast[DType.uint32](zf) == NEG_ZERO_BITS and j_hi < s - 1:
             comptime if ATTN_REPAIR_MASKED_TAIL:
                 corner.unsafe_store(1, Float32(1.0))
-                comptime if not ATTN_REPAIR_SAB_Z:
-                    for j in range(j_hi + 1, s):
-                        var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
-                        zf = _stepfx(dy, Float32(0.0), zf)
-                        if bitcast[DType.uint32](zf) != NEG_ZERO_BITS:
-                            break
+                for j in range(j_hi + 1, s):
+                    var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
+                    zf = _stepfx(dy, Float32(0.0), zf)
+                    if bitcast[DType.uint32](zf) != NEG_ZERO_BITS:
+                        break
             else:
                 corner.unsafe_store(0, Float32(1.0))
-        comptime if SABN:
-            if row % 2 == 0:
-                zdot.unsafe_store(row, _flip_ulp(zf))
-            else:
-                zdot.unsafe_store(row, zf)
-        else:
-            zdot.unsafe_store(row, zf)
+        zdot.unsafe_store(row, zf)
 
 
 # TOMBSTONE: MOJOLEARN_GAPLM_ZDOT_KREG (unmeasured NVIDIA opt-in arm: the key-in-registers zdot kernel) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 62df7ffb39.
@@ -7300,10 +7121,9 @@ def fused_forward_launch_arm(
     """`fused_forward_launch` with the arm given (the harness alternates
     arms inside one process). A candidate arm's kernels exist on a
     `-D MOJOLEARN_ATTN_ARM_TRIAL=1` build, or when the build compiles them
-    for the column's default (clean kernels only, `ATTN_ARM_COMPILED`);
-    otherwise the arm value runs the first-round or the shipped kernels, so
-    a harness must prove reach by sabotage rather than trust the arm it
-    asked for, and `fused_forward_launch_ran` names what launched."""
+    for the column's default (`ATTN_ARM_COMPILED`);
+    otherwise the arm value runs the first-round or the shipped kernels,
+    and `fused_forward_launch_ran` names what launched."""
     var ran = ATTN_ARM_BASELINE
     return fused_forward_launch_ran(
         ctx, ctxv, amax, denom, q_rope, k_cache, v_cache, b, l, nh, nkv,
@@ -7383,7 +7203,6 @@ def fused_forward_launch_ran(
     var nt = hd * tq
     var ran_arm = False
     comptime if ATTN_ARM_COMPILED:
-        var sabotage = (arm & ATTN_ARM_SABOTAGE) != 0
         var want_sstash = (arm & ATTN_ARM_FWD_SSTASH) != 0 and hd == ATTN_STASH_HD
         comptime if ATTN_ARM_TRIAL:
             # DEVIATIONS 2531, 2530 and the forward half of 2533 (brief
@@ -7396,88 +7215,45 @@ def fused_forward_launch_ran(
             if want_sstash and frows != 0:
                 var qres = (arm & ATTN_ARM_FWD_QRES) != 0
                 var fpf = (arm & ATTN_ARM_PREFLUSH) != 0
-                var nsab = (arm & ATTN_ARM_SABOTAGE_NEW) != 0
                 if frows == 32 and qres:
                     if fpf:
-                        if nsab:
-                            _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, True, True, True](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
-                        else:
-                            _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, True, True, False](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
+                        _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, True, True](
+                            ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
+                            k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
+                            window, scale,
+                        )
                     else:
-                        if nsab:
-                            _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, True, False, True](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
-                        else:
-                            _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, True, False, False](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
+                        _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, True, False](
+                            ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
+                            k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
+                            window, scale,
+                        )
                 elif frows == 32:
                     if fpf:
-                        if nsab:
-                            _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, False, True, True](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
-                        else:
-                            _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, False, True, False](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
+                        _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, False, True](
+                            ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
+                            k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
+                            window, scale,
+                        )
                     else:
-                        if nsab:
-                            _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, False, False, True](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
-                        else:
-                            _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, False, False, False](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
+                        _launch_fwd_r2[ATTN_STASH_HD, ATTN_FWD_TQ, False, False](
+                            ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
+                            k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
+                            window, scale,
+                        )
                 else:
                     if fpf:
-                        if nsab:
-                            _launch_fwd_r2[ATTN_STASH_HD, 64, False, True, True](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
-                        else:
-                            _launch_fwd_r2[ATTN_STASH_HD, 64, False, True, False](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
+                        _launch_fwd_r2[ATTN_STASH_HD, 64, False, True](
+                            ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
+                            k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
+                            window, scale,
+                        )
                     else:
-                        if nsab:
-                            _launch_fwd_r2[ATTN_STASH_HD, 64, False, False, True](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
-                        else:
-                            _launch_fwd_r2[ATTN_STASH_HD, 64, False, False, False](
-                                ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
-                                k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
-                                window, scale,
-                            )
+                        _launch_fwd_r2[ATTN_STASH_HD, 64, False, False](
+                            ctx, ton, tk, ctxv, amax, denom, corner, q_rope,
+                            k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo,
+                            window, scale,
+                        )
                 ran = _attn_fwd_r2_ran_word(arm, frows)
                 ran_arm = True
         comptime if ATTN_SHIPPED_FWD_R2:
@@ -7488,7 +7264,7 @@ def fused_forward_launch_ran(
             # another instantiation runs the first-round branch below, as
             # every non-default arm always has on a shipped build.
             if want_sstash and not ran_arm and _attn_fwd_r2_key(arm) == ATTN_DEFAULT_FWD_KEY:
-                _launch_fwd_r2[ATTN_STASH_HD, ATTN_DEFAULT_FWD_ROWS, ATTN_DEFAULT_FWD_QRES, ATTN_DEFAULT_FWD_PF, False](
+                _launch_fwd_r2[ATTN_STASH_HD, ATTN_DEFAULT_FWD_ROWS, ATTN_DEFAULT_FWD_QRES, ATTN_DEFAULT_FWD_PF](
                     ctx, ton, tk, ctxv, amax, denom, corner, q_rope, k_cache,
                     v_cache, b, l, nh, nkv, s, pos0, key_lo, window, scale,
                 )
@@ -7504,29 +7280,16 @@ def fused_forward_launch_ran(
             _attn_tick(ctx, ton, tk, "fwd_scratch_alloc")
             blocks = b * nh * ((l + 63) // 64)
             nt = FUSED_THREADS
-            if sabotage:
-                comptime if ATTN_ARM_TRIAL:
-                    comptime ks = fused_attn_forward_regblocked_sstash_kernel[ATTN_STASH_HD, True]
-                    step_count_launch()
-                    ctx.enqueue_function[ks](
-                        ctxv.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
-                        corner.unsafe_ptr(), sstash.unsafe_ptr(), q_rope.unsafe_ptr(),
-                        k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), Int32(b), Int32(l),
-                        Int32(nh), Int32(nkv), Int32(s), Int32(pos0), Int32(key_lo),
-                        Int32(window), scale,
-                        grid_dim=(blocks, 1, 1), block_dim=(nt, 1, 1),
-                    )
-            else:
-                comptime kc = fused_attn_forward_regblocked_sstash_kernel[ATTN_STASH_HD, False]
-                step_count_launch()
-                ctx.enqueue_function[kc](
-                    ctxv.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
-                    corner.unsafe_ptr(), sstash.unsafe_ptr(), q_rope.unsafe_ptr(),
-                    k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), Int32(b), Int32(l),
-                    Int32(nh), Int32(nkv), Int32(s), Int32(pos0), Int32(key_lo),
-                    Int32(window), scale,
-                    grid_dim=(blocks, 1, 1), block_dim=(nt, 1, 1),
-                )
+            comptime kc = fused_attn_forward_regblocked_sstash_kernel[ATTN_STASH_HD]
+            step_count_launch()
+            ctx.enqueue_function[kc](
+                ctxv.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
+                corner.unsafe_ptr(), sstash.unsafe_ptr(), q_rope.unsafe_ptr(),
+                k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), Int32(b), Int32(l),
+                Int32(nh), Int32(nkv), Int32(s), Int32(pos0), Int32(key_lo),
+                Int32(window), scale,
+                grid_dim=(blocks, 1, 1), block_dim=(nt, 1, 1),
+            )
             step_count_sync()
             ctx.synchronize()
             _attn_tick(ctx, ton, tk, "fwd_sstash_kernel")
@@ -7713,7 +7476,7 @@ def _launch_bwd_shipped[HD: Int](
 # THE FORWARD ON APPLE'S MATRIX UNIT (lane/apple-identical-neural, 2026-09-26;
 # Apple IDENTICAL only, `ATTN_FWD_APPLE_MMA`).
 #
-# `fused_attn_forward_r2_kernel[64, 32, QRES, True, False]` spends its time in
+# `fused_attn_forward_r2_kernel[64, 32, QRES, True]` spends its time in
 # two chains: pass 1's scores, `dot = _step_preflushed(q[p], k[p], dot)` over
 # p = 0 .. 63 from +0.0, and pass 3's context, `acc = _step_preflushed(w[j],
 # v[j][c], acc)` over the visible keys ascending from +0.0. On Apple
@@ -7756,7 +7519,7 @@ comptime ATTN_FWD_APPLE_MMA = APPLE_MMA
 # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
 
 
-def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool = False](
+def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SWZ: Bool = False](
     ctxv: MutPointer[Float32, MutAnyOrigin],
     amax: MutPointer[Float32, MutAnyOrigin],
     denom: MutPointer[Float32, MutAnyOrigin],
@@ -7773,7 +7536,7 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
     context chain on Apple's matrix unit where admitted (see THE FORWARD ON
     APPLE'S MATRIX UNIT). Passes, statistics, stash and outputs are the
     original's."""
-    comptime assert HD == 64 and (TQ == 32 or TQ == 16) and PF and not SABN, "amma forward: HD 64, TQ 32 or 16, PF, clean"
+    comptime assert HD == 64 and (TQ == 32 or TQ == 16) and PF, "amma forward: HD 64, TQ 32 or 16, PF"
     comptime RPT = TQ // 16
     comptime BK = ATTN_FR2_BK
     comptime NSG = FUSED_THREADS // 32
@@ -8012,9 +7775,6 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
                     var af = _amma_load_t(wT.unsafe_offset((k8 * 8) * WST).unsafe_offset(fr * 8), WST)
                     var bf = _amma_load_t(kv.unsafe_offset((fc * 8) * VST).unsafe_offset(k8 * 8), VST)
                     cacc[q] = _amma_mma(af, bf, cacc[q])
-                    comptime if is_defined["MOJOLEARN_ATTN_SABOTAGE_AMMA"]():
-                        # Check arm: perturbs every matrix context step (must FAIL).
-                        cacc[q] = cacc[q] * Float32(1.0000001)
                 else:
                     var t = tf0 + frow
                     if t < l:
@@ -8176,10 +7936,7 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
                     var bf = _amma_load_t(vb.unsafe_offset((fk * 8) * VST).unsafe_offset(8 * p8), VST)
                     acc = _amma_mma(af, bf, acc)
                 comptime for e in range(2):
-                    comptime if is_defined["MOJOLEARN_ATTN_SABOTAGE_AMMA"]():
-                        tdy[unsafe_offset=(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e] * Float32(1.0000001)
-                    else:
-                        tdy[unsafe_offset=(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e]
+                    tdy[unsafe_offset=(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e]
             else:
                 comptime for e in range(2):
                     var rl = fr * 8 + frow
@@ -8237,12 +7994,11 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
         if bitcast[DType.uint32](zf) == NEG_ZERO_BITS and j_hi < s - 1:
             comptime if ATTN_REPAIR_MASKED_TAIL:
                 corner.unsafe_store(1, Float32(1.0))
-                comptime if not ATTN_REPAIR_SAB_Z:
-                    for j in range(j_hi + 1, s):
-                        var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
-                        zf = _step_preflushed(dy, Float32(0.0), zf)
-                        if bitcast[DType.uint32](zf) != NEG_ZERO_BITS:
-                            break
+                for j in range(j_hi + 1, s):
+                    var dy = _masked_tail_dy[HD](dctx, v_cache, rowbase, kvbase, j)
+                    zf = _step_preflushed(dy, Float32(0.0), zf)
+                    if bitcast[DType.uint32](zf) != NEG_ZERO_BITS:
+                        break
             else:
                 corner.unsafe_store(0, Float32(1.0))
         zdot.unsafe_store(row, zf)
@@ -8398,7 +8154,7 @@ def attention_ctx_place(ctx: DeviceContext) raises:
 # The kernel's HEAD_SHARE parameter (default 1) is left in the kernel body.
 
 
-def _launch_fwd_r2[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool = False](
+def _launch_fwd_r2[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SWZ: Bool = False](
     ctx: DeviceContext,
     on: Bool,
     mut tk: Int,
@@ -8414,7 +8170,7 @@ def _launch_fwd_r2[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool
 ) raises:
     """The second-round forward (DEVIATIONS 2531, 2530 and the forward half
     of 2533; trial builds only): the score/exp scratch, then
-    `fused_attn_forward_r2_kernel[HD, TQ, QRES, PF, SABN]` at `TQ` rows per
+    `fused_attn_forward_r2_kernel[HD, TQ, QRES, PF]` at `TQ` rows per
     block. Generic, so a build that never calls it (every shipped build)
     instantiates none of it."""
     var sstash = _attn_scratch(ctx, 0, b * nh * l * s)
@@ -8422,8 +8178,8 @@ def _launch_fwd_r2[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool
     # kernel below is enqueued on the same in-order `ctx`.
     _attn_tick(ctx, on, tk, "fwd_scratch_alloc")
     step_count_launch()
-    comptime if ATTN_FWD_APPLE_MMA and HD == 64 and (TQ == 32 or TQ == 16) and PF and not SABN:
-        comptime ka = fused_attn_forward_r2_amma_kernel[HD, TQ, QRES, PF, SABN, SWZ]
+    comptime if ATTN_FWD_APPLE_MMA and HD == 64 and (TQ == 32 or TQ == 16) and PF:
+        comptime ka = fused_attn_forward_r2_amma_kernel[HD, TQ, QRES, PF, SWZ]
         ctx.enqueue_function[ka](
             ctxv.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
             corner.unsafe_ptr(), sstash.unsafe_ptr(), q_rope.unsafe_ptr(),
@@ -8434,7 +8190,7 @@ def _launch_fwd_r2[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool
             block_dim=(FUSED_THREADS, 1, 1),
         )
     else:
-        comptime kr = fused_attn_forward_r2_kernel[HD, TQ, QRES, PF, SABN, SWZ]
+        comptime kr = fused_attn_forward_r2_kernel[HD, TQ, QRES, PF, SWZ]
         ctx.enqueue_function[kr](
             ctxv.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
             corner.unsafe_ptr(), sstash.unsafe_ptr(), q_rope.unsafe_ptr(),
@@ -8452,7 +8208,7 @@ def _launch_fwd_r2[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool
     _ = sstash^
 
 
-def _launch_fwd_r2_keep[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool = False](
+def _launch_fwd_r2_keep[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SWZ: Bool = False](
     ctx: DeviceContext,
     on: Bool,
     mut tk: Int,
@@ -8475,8 +8231,8 @@ def _launch_fwd_r2_keep[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ:
     only the clean copy its column default resolves to, and only when that
     default carries the estash bits (DEVIATION 2657,
     `ATTN_SHIPPED_BWD_ESTASH`)."""
-    comptime if ATTN_FWD_APPLE_MMA and HD == 64 and (TQ == 32 or TQ == 16) and PF and not SABN:
-        comptime ka = fused_attn_forward_r2_amma_kernel[HD, TQ, QRES, PF, SABN, SWZ]
+    comptime if ATTN_FWD_APPLE_MMA and HD == 64 and (TQ == 32 or TQ == 16) and PF:
+        comptime ka = fused_attn_forward_r2_amma_kernel[HD, TQ, QRES, PF, SWZ]
         step_count_launch()
         ctx.enqueue_function[ka](
             ctxv.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
@@ -8487,8 +8243,8 @@ def _launch_fwd_r2_keep[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ:
             grid_dim=(b * nh * ((l + TQ - 1) // TQ), 1, 1),
             block_dim=(FUSED_THREADS, 1, 1),
         )
-    elif ATTN_FWD_MFMA and HD == 64 and PF and not SABN:
-        comptime km = fused_attn_forward_r2_mfma_kernel[HD, TQ, QRES, PF, SABN, SWZ]
+    elif ATTN_FWD_MFMA and HD == 64 and PF:
+        comptime km = fused_attn_forward_r2_mfma_kernel[HD, TQ, QRES, PF, SWZ]
         step_count_launch()
         ctx.enqueue_function[km](
             ctxv.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
@@ -8500,7 +8256,7 @@ def _launch_fwd_r2_keep[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ:
             block_dim=(FUSED_THREADS, 1, 1),
         )
     else:
-        comptime kr = fused_attn_forward_r2_kernel[HD, TQ, QRES, PF, SABN, SWZ]
+        comptime kr = fused_attn_forward_r2_kernel[HD, TQ, QRES, PF, SWZ]
         step_count_launch()
         ctx.enqueue_function[kr](
             ctxv.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
@@ -8519,7 +8275,7 @@ def _launch_fwd_r2_keep[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ:
     _attn_tick(ctx, on, tk, "fwd_r2_keep_kernel")
 
 
-def _launch_bwd_stash_tiled_pf[HD: Int, ZSAB: Bool](
+def _launch_bwd_stash_tiled_pf[HD: Int](
     ctx: DeviceContext,
     on: Bool,
     mut tk: Int,
@@ -8541,10 +8297,8 @@ def _launch_bwd_stash_tiled_pf[HD: Int, ZSAB: Bool](
     backward with every kernel its preflushed copy, launched in the shipped
     stash_tiled order and geometry (the zdot stash copy at `FUSED_THREADS //
     HD` rows per block, a wait, then the tiled dq and dk/dv copies).
-    `ZSAB` is the zdot copy's sabotage_new flip; the dq and dk/dv copies
-    are launched unconditionally by the same instantiation, so that flip
-    proves all three ran. Generic, so a shipped build instantiates none of
-    them."""
+    Generic, so a shipped build whose default has no `_pf` instantiates none
+    of them."""
     comptime TQ = FUSED_THREADS // HD
     var cells = b * nh * l * s
     var y_st = _attn_scratch(ctx, 1, cells)
@@ -8556,7 +8310,7 @@ def _launch_bwd_stash_tiled_pf[HD: Int, ZSAB: Bool](
     # stays.
     _attn_tick(ctx, on, tk, "bwd_scratch_alloc")
     step_count_launch()
-    comptime zk = fused_bwd_zdot_stash_pf_kernel[HD, TQ, ZSAB]
+    comptime zk = fused_bwd_zdot_stash_pf_kernel[HD, TQ]
     ctx.enqueue_function[zk](
         zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
         dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
@@ -8593,20 +8347,6 @@ def _launch_bwd_stash_tiled_pf[HD: Int, ZSAB: Bool](
     _ = dy_st^
 
 
-def _attn_flip_copy_kernel(
-    dst: MutPointer[Float32, MutAnyOrigin],
-    src: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    """DEVIATION 2596's sabotage (trial builds only): `dst[i] =
-    _flip_ulp(src[i])`, one cell per thread. Launched only under
-    ATTN_ARM_SABOTAGE_KV, on a scratch the recompute dk/dv kernel then reads
-    in place of `denom`."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(n_in):
-        dst.unsafe_store(i, _flip_ulp(src.unsafe_load(i)))
-
-
 def _launch_bwd_stash_zdq_pf[HD: Int](
     ctx: DeviceContext,
     on: Bool,
@@ -8623,20 +8363,18 @@ def _launch_bwd_stash_zdq_pf[HD: Int](
     mut amax: DeviceBuffer[DType.float32],
     mut denom: DeviceBuffer[DType.float32],
     b: Int, l: Int, nh: Int, nkv: Int, s: Int, pos0: Int, key_lo: Int,
-    window: Int, scale: Float32, zsab: Bool, zsched: Int,
+    window: Int, scale: Float32, zsched: Int,
 ) raises:
     """The first two kernels of `_launch_bwd_stash_tiled_pf`, in its order
     and geometry, for DEVIATIONS 2596 and 2597 (trial builds, and a shipped
     build through `ATTN_SHIPPED_BWD_KV`, brief section 18): the preflushed
-    zdot stash (its sabotage_new instantiation when `zsab`, as
-    `_launch_bwd_stash_tiled_pf[HD, True]` launches it; compiled on a trial
-    build only, and a shipped build raises on `zsab`), a wait, then the
+    zdot stash, a wait, then the
     preflushed tiled dq, which writes dcell over `dy_st`. Nothing waits for
     dq here; the caller owns both stashes. DEVIATION 2598 (brief section 17):
     `zsched` ATTN_ARM_BWD_ZDEFER or ATTN_ARM_BWD_ZLAG launches the zdot
     schedule copy `fused_bwd_zdot_sched_pf_kernel` in place of the zdot stash
     copy (same grid, same buffers, same wait); 0 launches exactly what this
-    helper launched before. The four schedule instantiations are compiled on
+    helper launched before. The two schedule instantiations are compiled on
     a trial build only (merge with brief section 18): a shipped build, whose
     one caller is the `ATTN_SHIPPED_BWD_KV` branch passing 0, raises on a
     nonzero `zsched` and instantiates no DEVIATION 2598 kernel."""
@@ -8646,19 +8384,8 @@ def _launch_bwd_stash_zdq_pf[HD: Int](
     comptime if ATTN_ARM_TRIAL:
         if zsched == ATTN_ARM_BWD_ZLAG or zsched == ATTN_ARM_BWD_ZDEFER:
             var lag = zsched == ATTN_ARM_BWD_ZLAG
-            if lag and zsab:
-                comptime zls = fused_bwd_zdot_sched_pf_kernel[HD, TQ, True, True]
-                step_count_launch()
-                ctx.enqueue_function[zls](
-                    zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                    dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
-                    k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
-                    denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                    Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
-                    grid_dim=(z_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                )
-            elif lag:
-                comptime zlc = fused_bwd_zdot_sched_pf_kernel[HD, TQ, True, False]
+            if lag:
+                comptime zlc = fused_bwd_zdot_sched_pf_kernel[HD, TQ, True]
                 step_count_launch()
                 ctx.enqueue_function[zlc](
                     zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
@@ -8668,19 +8395,8 @@ def _launch_bwd_stash_zdq_pf[HD: Int](
                     Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
                     grid_dim=(z_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
                 )
-            elif zsab:
-                comptime zds = fused_bwd_zdot_sched_pf_kernel[HD, TQ, False, True]
-                step_count_launch()
-                ctx.enqueue_function[zds](
-                    zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                    dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
-                    k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
-                    denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                    Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
-                    grid_dim=(z_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                )
             else:
-                comptime zdc = fused_bwd_zdot_sched_pf_kernel[HD, TQ, False, False]
+                comptime zdc = fused_bwd_zdot_sched_pf_kernel[HD, TQ, False]
                 step_count_launch()
                 ctx.enqueue_function[zdc](
                     zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
@@ -8698,34 +8414,16 @@ def _launch_bwd_stash_zdq_pf[HD: Int](
                 " compiled on a -D MOJOLEARN_ATTN_ARM_TRIAL=1 build only"
             )
     if not zsched_launched:
-        if zsab:
-            comptime if ATTN_ARM_TRIAL:
-                comptime zks = fused_bwd_zdot_stash_pf_kernel[HD, TQ, True]
-                step_count_launch()
-                ctx.enqueue_function[zks](
-                    zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                    dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
-                    k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
-                    denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                    Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
-                    grid_dim=(z_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                )
-            else:
-                raise Error(
-                    "fused attention: the zdot stash sabotage instantiation is"
-                    " compiled on a -D MOJOLEARN_ATTN_ARM_TRIAL=1 build only"
-                )
-        else:
-            comptime zkc = fused_bwd_zdot_stash_pf_kernel[HD, TQ, False]
-            step_count_launch()
-            ctx.enqueue_function[zkc](
-                zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
-                k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
-                denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
-                grid_dim=(z_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-            )
+        comptime zkc = fused_bwd_zdot_stash_pf_kernel[HD, TQ]
+        step_count_launch()
+        ctx.enqueue_function[zkc](
+            zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
+            dy_st.unsafe_ptr(), q_rope.unsafe_ptr(), dctx.unsafe_ptr(),
+            k_cache.unsafe_ptr(), v_cache.unsafe_ptr(), amax.unsafe_ptr(),
+            denom.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+            Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
+            grid_dim=(z_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
+        )
     step_count_sync()
     ctx.synchronize()
     if zsched == ATTN_ARM_BWD_ZLAG:
@@ -8759,15 +8457,14 @@ def _launch_bwd_stash_tiled_zsched_pf[HD: Int](
     mut amax: DeviceBuffer[DType.float32],
     mut denom: DeviceBuffer[DType.float32],
     b: Int, l: Int, nh: Int, nkv: Int, s: Int, pos0: Int, key_lo: Int,
-    window: Int, scale: Float32, zsab: Bool, zsched: Int,
+    window: Int, scale: Float32, zsched: Int,
 ) raises:
     """DEVIATION 2598's backward (trial builds only; brief section 17.3):
     `_launch_bwd_stash_tiled_pf` with the zdot schedule copy in place of the
     zdot stash copy. The two stashes, `_launch_bwd_stash_zdq_pf` (the
     schedule copy, a wait, the shipped preflushed dq instantiation), then the
     shipped preflushed dk/dv instantiation at its shipped geometry, a wait,
-    both stashes freed. `zsab` is the schedule copy's sabotage_new flip (odd
-    rows of zdot). The shipped `_launch_bwd_stash_tiled_pf` is not edited.
+    both stashes freed. The shipped `_launch_bwd_stash_tiled_pf` is not edited.
     Generic, so a shipped build instantiates none of it."""
     var cells = b * nh * l * s
     step_count_device_alloc()
@@ -8780,7 +8477,7 @@ def _launch_bwd_stash_tiled_zsched_pf[HD: Int](
     _launch_bwd_stash_zdq_pf[HD](
         ctx, on, tk, zdot, dq, corner, y_st, dy_st, q_rope, dctx, k_cache,
         v_cache, amax, denom, b, l, nh, nkv, s, pos0, key_lo, window, scale,
-        zsab, zsched,
+        zsched,
     )
     var kv_blocks = b * nkv * ((s + 63) // 64)
     comptime kvp = fused_bwd_dkdv_tiled_pf_kernel[HD]
@@ -8817,15 +8514,13 @@ def _launch_bwd_stash_tiled_kvre[HD: Int](
     mut amax: DeviceBuffer[DType.float32],
     mut denom: DeviceBuffer[DType.float32],
     b: Int, l: Int, nh: Int, nkv: Int, s: Int, pos0: Int, key_lo: Int,
-    window: Int, scale: Float32, zsab: Bool, ksab: Bool, zsched: Int,
+    window: Int, scale: Float32, zsched: Int,
 ) raises:
     """DEVIATION 2596's backward (trial builds only; brief section 16.4): the
     two stashes, `_launch_bwd_stash_zdq_pf`, a wait, both stashes FREED, then
     dk and dv from the shipped recompute kernel `fused_bwd_dkdv_kernel[HD,
     TQ]` at its shipped geometry: the `baseline` arm's dk/dv, which reads q,
-    dctx, k, v, amax, denom and zdot and no stash. Under `ksab`
-    (ATTN_ARM_SABOTAGE_KV) that kernel reads a one-ulp-flipped copy of
-    `denom` instead. `zsched` (DEVIATION 2598, 0 for the shipped zdot stash
+    dctx, k, v, amax, denom and zdot and no stash. `zsched` (DEVIATION 2598, 0 for the shipped zdot stash
     copy) passes to `_launch_bwd_stash_zdq_pf`. Generic, so a shipped build
     instantiates none of it."""
     comptime TQ = FUSED_THREADS // HD
@@ -8840,7 +8535,7 @@ def _launch_bwd_stash_tiled_kvre[HD: Int](
     _launch_bwd_stash_zdq_pf[HD](
         ctx, on, tk, zdot, dq, corner, y_st, dy_st, q_rope, dctx, k_cache,
         v_cache, amax, denom, b, l, nh, nkv, s, pos0, key_lo, window, scale,
-        zsab, zsched,
+        zsched,
     )
     # Nothing reads the stashes after dq: wait for it, then free both before
     # dk/dv runs (a buffer is freed at its last use; these are the last uses).
@@ -8850,38 +8545,16 @@ def _launch_bwd_stash_tiled_kvre[HD: Int](
     _ = dy_st^
     _attn_tick(ctx, on, tk, "bwd_kvre_stash_free")
     var key_blocks = b * nkv * ((s + TQ - 1) // TQ)
-    var rows_n = b * nh * l
     comptime kvr = fused_bwd_dkdv_kernel[HD, TQ]
-    if ksab:
-        step_count_device_alloc()
-        var dflip = ctx.enqueue_create_buffer[DType.float32](rows_n)
-        step_count_launch()
-        ctx.enqueue_function[_attn_flip_copy_kernel](
-            dflip.unsafe_ptr(), denom.unsafe_ptr(), Int32(rows_n),
-            grid_dim=((rows_n + 255) // 256, 1, 1), block_dim=(256, 1, 1),
-        )
-        step_count_launch()
-        ctx.enqueue_function[kvr](
-            dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-            q_rope.unsafe_ptr(), dctx.unsafe_ptr(), k_cache.unsafe_ptr(),
-            v_cache.unsafe_ptr(), amax.unsafe_ptr(), dflip.unsafe_ptr(),
-            zdot.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-            Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
-            grid_dim=(key_blocks, 1, 1), block_dim=(HD * TQ, 1, 1),
-        )
-        step_count_sync()
-        ctx.synchronize()
-        _ = dflip^
-    else:
-        step_count_launch()
-        ctx.enqueue_function[kvr](
-            dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-            q_rope.unsafe_ptr(), dctx.unsafe_ptr(), k_cache.unsafe_ptr(),
-            v_cache.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
-            zdot.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-            Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
-            grid_dim=(key_blocks, 1, 1), block_dim=(HD * TQ, 1, 1),
-        )
+    step_count_launch()
+    ctx.enqueue_function[kvr](
+        dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
+        q_rope.unsafe_ptr(), dctx.unsafe_ptr(), k_cache.unsafe_ptr(),
+        v_cache.unsafe_ptr(), amax.unsafe_ptr(), denom.unsafe_ptr(),
+        zdot.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+        Int32(s), Int32(pos0), Int32(key_lo), Int32(window), scale,
+        grid_dim=(key_blocks, 1, 1), block_dim=(HD * TQ, 1, 1),
+    )
     _attn_tick(ctx, on, tk, "bwd_kvre_dkdv")
 
 
@@ -8901,19 +8574,18 @@ def _launch_bwd_stash_tiled_kv[HD: Int, BJ: Int, SPLIT: Bool](
     mut amax: DeviceBuffer[DType.float32],
     mut denom: DeviceBuffer[DType.float32],
     b: Int, l: Int, nh: Int, nkv: Int, s: Int, pos0: Int, key_lo: Int,
-    window: Int, scale: Float32, zsab: Bool, ksab: Bool, zsched: Int,
+    window: Int, scale: Float32, zsched: Int,
 ) raises:
     """DEVIATION 2597's backward (brief section 16.4): the
     two stashes, `_launch_bwd_stash_zdq_pf`, then the dk/dv folds over the
     stash at `BJ` keys per block, as the joint `fused_bwd_dkdv_r2_kernel` or
     (`SPLIT`) as two launches of `fused_bwd_kvfold_r2_kernel`, dk first.
-    `ksab` picks the sabotage_kv instantiations, compiled on a trial build
-    only (a shipped build raises on `ksab`). `zsched` (DEVIATION 2598, brief
+    `zsched` (DEVIATION 2598, brief
     section 17; 0 for the shipped zdot stash copy) passes to
     `_launch_bwd_stash_zdq_pf`, which compiles the zdot schedule copies on a
     trial build only. Generic: a trial build instantiates every (BJ, SPLIT);
-    a shipped build instantiates only its column default's, with `zsab` and
-    `ksab` False and `zsched` 0 (`ATTN_SHIPPED_BWD_KV`, brief section 18),
+    a shipped build instantiates only its column default's, with
+    `zsched` 0 (`ATTN_SHIPPED_BWD_KV`, brief section 18),
     and none on a column whose default names no 2597 token."""
     var cells = b * nh * l * s
     step_count_device_alloc()
@@ -8926,83 +8598,39 @@ def _launch_bwd_stash_tiled_kv[HD: Int, BJ: Int, SPLIT: Bool](
     _launch_bwd_stash_zdq_pf[HD](
         ctx, on, tk, zdot, dq, corner, y_st, dy_st, q_rope, dctx, k_cache,
         v_cache, amax, denom, b, l, nh, nkv, s, pos0, key_lo, window, scale,
-        zsab, zsched,
+        zsched,
     )
     var kv_blocks = b * nkv * ((s + BJ - 1) // BJ)
     comptime if SPLIT:
         # dk: the dcell stash (dq wrote it over dy) against q; dv: the y
         # stash against dctx. One instantiation, two launches.
-        if ksab:
-            comptime if ATTN_ARM_TRIAL:
-                comptime fks = fused_bwd_kvfold_r2_kernel[HD, BJ, True]
-                step_count_launch()
-                ctx.enqueue_function[fks](
-                    dk.unsafe_ptr(), corner.unsafe_ptr(), dy_st.unsafe_ptr(),
-                    q_rope.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                    Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                    grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                )
-                _attn_tick(ctx, on, tk, "bwd_kvsplit_dk_pf")
-                step_count_launch()
-                ctx.enqueue_function[fks](
-                    dv.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                    dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                    Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                    grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                )
-                _attn_tick(ctx, on, tk, "bwd_kvsplit_dv_pf")
-            else:
-                raise Error(
-                    "fused attention: the dk/dv grid fold's sabotage_kv"
-                    " instantiations are compiled on a"
-                    " -D MOJOLEARN_ATTN_ARM_TRIAL=1 build only"
-                )
-        else:
-            comptime fkc = fused_bwd_kvfold_r2_kernel[HD, BJ, False]
-            step_count_launch()
-            ctx.enqueue_function[fkc](
-                dk.unsafe_ptr(), corner.unsafe_ptr(), dy_st.unsafe_ptr(),
-                q_rope.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-            )
-            _attn_tick(ctx, on, tk, "bwd_kvsplit_dk_pf")
-            step_count_launch()
-            ctx.enqueue_function[fkc](
-                dv.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-            )
-            _attn_tick(ctx, on, tk, "bwd_kvsplit_dv_pf")
+        comptime fkc = fused_bwd_kvfold_r2_kernel[HD, BJ]
+        step_count_launch()
+        ctx.enqueue_function[fkc](
+            dk.unsafe_ptr(), corner.unsafe_ptr(), dy_st.unsafe_ptr(),
+            q_rope.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+            Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
+            grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
+        )
+        _attn_tick(ctx, on, tk, "bwd_kvsplit_dk_pf")
+        step_count_launch()
+        ctx.enqueue_function[fkc](
+            dv.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
+            dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+            Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
+            grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
+        )
+        _attn_tick(ctx, on, tk, "bwd_kvsplit_dv_pf")
     else:
-        if ksab:
-            comptime if ATTN_ARM_TRIAL:
-                comptime jks = fused_bwd_dkdv_r2_kernel[HD, BJ, True]
-                step_count_launch()
-                ctx.enqueue_function[jks](
-                    dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-                    y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
-                    dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                    Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                    grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                )
-            else:
-                raise Error(
-                    "fused attention: the dk/dv grid fold's sabotage_kv"
-                    " instantiations are compiled on a"
-                    " -D MOJOLEARN_ATTN_ARM_TRIAL=1 build only"
-                )
-        else:
-            comptime jkc = fused_bwd_dkdv_r2_kernel[HD, BJ, False]
-            step_count_launch()
-            ctx.enqueue_function[jkc](
-                dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-                y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
-                dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-            )
+        comptime jkc = fused_bwd_dkdv_r2_kernel[HD, BJ]
+        step_count_launch()
+        ctx.enqueue_function[jkc](
+            dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
+            y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
+            dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+            Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
+            grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
+        )
         _attn_tick(ctx, on, tk, "bwd_kvgrid_dkdv_pf")
     # The stashes must outlive the enqueued kernels: synchronize, then the
     # explicit last use (a buffer is freed at its last use).
@@ -9022,38 +8650,26 @@ def _estash_dkdv_launch[HD: Int, BJ: Int, SWZ: Bool = False](
     mut q_rope: DeviceBuffer[DType.float32],
     mut dctx: DeviceBuffer[DType.float32],
     b: Int, l: Int, nh: Int, nkv: Int, s: Int, pos0: Int, key_lo: Int,
-    window: Int, ksab: Bool,
+    window: Int,
 ) raises:
     """The joint DEVIATION 2597 dk/dv fold at `BJ` keys per block for the
-    estash backward (the clean instantiation, or the sabotage_kv one under
-    `ksab`), exactly the launch of `_launch_bwd_stash_tiled_kv`'s joint
+    estash backward, exactly the launch of `_launch_bwd_stash_tiled_kv`'s joint
     branch. `_launch_bwd_estash` has no other caller, so it is compiled on a
     trial build and on a shipped build whose column default carries the
     estash bits (DEVIATION 2657, `ATTN_SHIPPED_BWD_ESTASH`)."""
     var kv_blocks = b * nkv * ((s + BJ - 1) // BJ)
-    if ksab:
-        comptime jks = fused_bwd_dkdv_r2_kernel[HD, BJ, True, SWZ]
-        step_count_launch()
-        ctx.enqueue_function[jks](
-            dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-            y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
-            dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-            Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-            grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-        )
-    else:
-        comptime jkc = fused_bwd_dkdv_r2_kernel[HD, BJ, False, SWZ]
-        step_count_launch()
-        ctx.enqueue_function[jkc](
-            dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-            y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
-            dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-            Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-            grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-        )
+    comptime jkc = fused_bwd_dkdv_r2_kernel[HD, BJ, SWZ]
+    step_count_launch()
+    ctx.enqueue_function[jkc](
+        dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
+        y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
+        dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+        Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
+        grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
+    )
 
 
-def _launch_bwd_estash[HD: Int, DRES: Bool, SABN: Bool, SWZ: Bool = False](
+def _launch_bwd_estash[HD: Int, DRES: Bool, SWZ: Bool = False](
     ctx: DeviceContext,
     on: Bool,
     mut tk: Int,
@@ -9069,15 +8685,15 @@ def _launch_bwd_estash[HD: Int, DRES: Bool, SABN: Bool, SWZ: Bool = False](
     mut denom: DeviceBuffer[DType.float32],
     mut kept: DeviceBuffer[DType.float32],
     b: Int, l: Int, nh: Int, nkv: Int, s: Int, pos0: Int, key_lo: Int,
-    window: Int, scale: Float32, keys: Int, ksab: Bool,
+    window: Int, scale: Float32, keys: Int,
 ) raises:
     """DEVIATIONS 2650 and 2651's backward (trial builds only; brief section
-    20.3): the two stashes, `fused_bwd_zdot_estash_kernel[HD, 8, DRES, SABN]`
+    20.3): the two stashes, `fused_bwd_zdot_estash_kernel[HD, 8, DRES]`
     over the kept exp stash `kept`, a wait, then the shipped clean
     preflushed tiled dq (`fused_bwd_dq_tiled_pf_kernel`, which writes dcell
     over `dy_st`) and the joint DEVIATION 2597 dk/dv fold at `keys` keys per
     block, in the shipped order, a wait. Generic; a shipped build
-    instantiates only `[HD, ATTN_DEFAULT_ESTASH_DRES, False]`, and only when
+    instantiates only `[HD, ATTN_DEFAULT_ESTASH_DRES]`, and only when
     its column default carries the estash bits (DEVIATION 2657,
     `ATTN_SHIPPED_BWD_ESTASH`)."""
     var cells = b * nh * l * s
@@ -9095,7 +8711,7 @@ def _launch_bwd_estash[HD: Int, DRES: Bool, SABN: Bool, SWZ: Bool = False](
     var zdot_tq = attention_estash_zdot_tq(l, window)
     comptime ZSWZ = SWZ
     step_count_launch()
-    comptime if ATTN_BWD_APPLE_MMA and HD == 64 and not SABN:
+    comptime if ATTN_BWD_APPLE_MMA and HD == 64:
         comptime za = fused_bwd_zdot_estash_amma_kernel[HD, ZSWZ]
         ctx.enqueue_function[za](
             zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
@@ -9107,7 +8723,7 @@ def _launch_bwd_estash[HD: Int, DRES: Bool, SABN: Bool, SWZ: Bool = False](
         )
     else:
         if zdot_tq == 16:
-            comptime zk16 = fused_bwd_zdot_estash_kernel[HD, 16, DRES, SABN, ZSWZ]
+            comptime zk16 = fused_bwd_zdot_estash_kernel[HD, 16, DRES, ZSWZ]
             ctx.enqueue_function[zk16](
                 zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
                 dy_st.unsafe_ptr(), kept.unsafe_ptr(), dctx.unsafe_ptr(),
@@ -9117,7 +8733,7 @@ def _launch_bwd_estash[HD: Int, DRES: Bool, SABN: Bool, SWZ: Bool = False](
                 block_dim=(FUSED_THREADS, 1, 1),
             )
         else:
-            comptime zk8 = fused_bwd_zdot_estash_kernel[HD, 8, DRES, SABN, ZSWZ]
+            comptime zk8 = fused_bwd_zdot_estash_kernel[HD, 8, DRES, ZSWZ]
             ctx.enqueue_function[zk8](
                 zdot.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
                 dy_st.unsafe_ptr(), kept.unsafe_ptr(), dctx.unsafe_ptr(),
@@ -9146,19 +8762,19 @@ def _launch_bwd_estash[HD: Int, DRES: Bool, SABN: Bool, SWZ: Bool = False](
         # Keys per block by `attn_dkdv_keys_r32_for`; same bits.
         if attn_dkdv_keys_r32_for(ctx, b, nkv, s, HD) == 16:
             comptime if ATTN_V1_ALIAS_Y_ESTASH:
-                _estash_dkdv_launch[HD, 16, SWZ](ctx, dk, dv, corner, kept, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window, ksab)
+                _estash_dkdv_launch[HD, 16, SWZ](ctx, dk, dv, corner, kept, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window)
             else:
-                _estash_dkdv_launch[HD, 16, SWZ](ctx, dk, dv, corner, y_st, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window, ksab)
+                _estash_dkdv_launch[HD, 16, SWZ](ctx, dk, dv, corner, y_st, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window)
         else:
             comptime if ATTN_V1_ALIAS_Y_ESTASH:
-                _estash_dkdv_launch[HD, 32, SWZ](ctx, dk, dv, corner, kept, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window, ksab)
+                _estash_dkdv_launch[HD, 32, SWZ](ctx, dk, dv, corner, kept, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window)
             else:
-                _estash_dkdv_launch[HD, 32, SWZ](ctx, dk, dv, corner, y_st, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window, ksab)
+                _estash_dkdv_launch[HD, 32, SWZ](ctx, dk, dv, corner, y_st, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window)
     else:
         comptime if ATTN_V1_ALIAS_Y_ESTASH:
-            _estash_dkdv_launch[HD, 64, SWZ](ctx, dk, dv, corner, kept, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window, ksab)
+            _estash_dkdv_launch[HD, 64, SWZ](ctx, dk, dv, corner, kept, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window)
         else:
-            _estash_dkdv_launch[HD, 64, SWZ](ctx, dk, dv, corner, y_st, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window, ksab)
+            _estash_dkdv_launch[HD, 64, SWZ](ctx, dk, dv, corner, y_st, dy_st, q_rope, dctx, b, l, nh, nkv, s, pos0, key_lo, window)
     _attn_tick(ctx, on, tk, "bwd_kvgrid_dkdv_pf")
     # The stashes must outlive the enqueued kernels: synchronize, then the
     # explicit last use (a buffer is freed at its last use).
@@ -9172,7 +8788,7 @@ def _launch_bwd_estash[HD: Int, DRES: Bool, SABN: Bool, SWZ: Bool = False](
     _ = dy_st^
 
 
-def _launch_bwd_ztiled[HD: Int, TQZ: Int, ZSAB: Bool, PF: Bool](
+def _launch_bwd_ztiled[HD: Int, TQZ: Int, PF: Bool](
     ctx: DeviceContext,
     on: Bool,
     mut tk: Int,
@@ -9188,15 +8804,13 @@ def _launch_bwd_ztiled[HD: Int, TQZ: Int, ZSAB: Bool, PF: Bool](
     mut amax: DeviceBuffer[DType.float32],
     mut denom: DeviceBuffer[DType.float32],
     b: Int, l: Int, nh: Int, nkv: Int, s: Int, pos0: Int, key_lo: Int,
-    window: Int, scale: Float32, fold_sabotage: Bool,
+    window: Int, scale: Float32,
 ) raises:
     """DEVIATION 2528's backward (trial builds only): the two stashes,
-    kernel A at `TQZ` rows per block (`ZSAB` its sabotage), kernel B, then
+    kernel A at `TQZ` rows per block, kernel B, then
     the 2527 tiled dq and dk/dv folds launched exactly as the stash_tiled
-    branch launches them (`fold_sabotage` picks their first-round sabotage
-    instantiations). `PF` (DEVIATION 2533) launches kernel B and the dq and
-    dk/dv folds as their preflushed instantiations instead, which carry no
-    first-round flip, so `fold_sabotage` is not read then (brief 14.1).
+    branch launches them. `PF` (DEVIATION 2533) launches kernel B and the dq
+    and dk/dv folds as their preflushed instantiations instead.
     Generic, so a build that never calls it (every shipped build)
     instantiates none of the new kernels."""
     var cells = b * nh * l * s
@@ -9207,7 +8821,7 @@ def _launch_bwd_ztiled[HD: Int, TQZ: Int, ZSAB: Bool, PF: Bool](
     step_count_sync()
     ctx.synchronize()
     _attn_tick(ctx, on, tk, "bwd_scratch_alloc")
-    comptime ka = fused_bwd_ydy_tiled_kernel[HD, TQZ, ZSAB]
+    comptime ka = fused_bwd_ydy_tiled_kernel[HD, TQZ]
     step_count_launch()
     ctx.enqueue_function[ka](
         y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
@@ -9255,47 +8869,25 @@ def _launch_bwd_ztiled[HD: Int, TQZ: Int, ZSAB: Bool, PF: Bool](
         )
         _attn_tick(ctx, on, tk, "bwd_dkdv_tiled_pf")
     else:
-        if fold_sabotage:
-            comptime qs = fused_bwd_dq_tiled_kernel[HD, True]
-            step_count_launch()
-            ctx.enqueue_function[qs](
-                dq.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                dy_st.unsafe_ptr(), k_cache.unsafe_ptr(), zdot.unsafe_ptr(),
-                Int32(b), Int32(l), Int32(nh), Int32(nkv), Int32(s),
-                Int32(pos0), Int32(key_lo), Int32(window), scale,
-                grid_dim=(dq_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-            )
-        else:
-            comptime qc = fused_bwd_dq_tiled_kernel[HD, False]
-            step_count_launch()
-            ctx.enqueue_function[qc](
-                dq.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                dy_st.unsafe_ptr(), k_cache.unsafe_ptr(), zdot.unsafe_ptr(),
-                Int32(b), Int32(l), Int32(nh), Int32(nkv), Int32(s),
-                Int32(pos0), Int32(key_lo), Int32(window), scale,
-                grid_dim=(dq_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-            )
+        comptime qc = fused_bwd_dq_tiled_kernel[HD]
+        step_count_launch()
+        ctx.enqueue_function[qc](
+            dq.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
+            dy_st.unsafe_ptr(), k_cache.unsafe_ptr(), zdot.unsafe_ptr(),
+            Int32(b), Int32(l), Int32(nh), Int32(nkv), Int32(s),
+            Int32(pos0), Int32(key_lo), Int32(window), scale,
+            grid_dim=(dq_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
+        )
         _attn_tick(ctx, on, tk, "bwd_dq_tiled")
-        if fold_sabotage:
-            comptime kvs = fused_bwd_dkdv_tiled_kernel[HD, True]
-            step_count_launch()
-            ctx.enqueue_function[kvs](
-                dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-                y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
-                dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-            )
-        else:
-            comptime kvc = fused_bwd_dkdv_tiled_kernel[HD, False]
-            step_count_launch()
-            ctx.enqueue_function[kvc](
-                dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-                y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
-                dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-            )
+        comptime kvc = fused_bwd_dkdv_tiled_kernel[HD]
+        step_count_launch()
+        ctx.enqueue_function[kvc](
+            dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
+            y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
+            dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+            Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
+            grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
+        )
         _attn_tick(ctx, on, tk, "bwd_dkdv_tiled")
     # The stashes must outlive the enqueued kernels: synchronize, then the
     # explicit last use (a buffer is freed at its last use).
@@ -9455,7 +9047,6 @@ def fused_backward_launch_ran_report(
     comptime HD = ATTN_STASH_HD
     comptime TQ = FUSED_THREADS // ATTN_STASH_HD
     comptime if ATTN_ARM_COMPILED:
-        var sabotage = (arm & ATTN_ARM_SABOTAGE) != 0
         var want_stash = (arm & ATTN_ARM_BWD_STASH) != 0 and hd == ATTN_STASH_HD
         var want_tiled = (arm & ATTN_ARM_BWD_TILED) != 0
         comptime if ATTN_ARM_TRIAL:
@@ -9467,9 +9058,7 @@ def fused_backward_launch_ran_report(
             # on its own on the tiled stash backward.
             var zrows = fused_attention_zdot_rows(arm)
             var bpf = (arm & ATTN_ARM_PREFLUSH) != 0
-            var zsab = (arm & ATTN_ARM_SABOTAGE_NEW) != 0
             var kvkeys = fused_attention_kv_keys(arm)
-            var ksab = (arm & ATTN_ARM_SABOTAGE_KV) != 0
             var ksplit = (arm & ATTN_ARM_BWD_KVSPLIT) != 0
             var kvre = (arm & ATTN_ARM_BWD_KVRECOMPUTE) != 0
             # DEVIATION 2598 (brief section 17): the zdot schedule word, 0 for
@@ -9478,58 +9067,30 @@ def fused_backward_launch_ran_report(
             if (arm & ATTN_ARM_BWD_ZTILED) != 0 and want_stash and want_tiled and zrows != 0:
                 if zrows == 32:
                     if bpf:
-                        if zsab:
-                            _launch_bwd_ztiled[HD, 32, True, True](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, sabotage,
-                            )
-                        else:
-                            _launch_bwd_ztiled[HD, 32, False, True](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, sabotage,
-                            )
+                        _launch_bwd_ztiled[HD, 32, True](
+                            ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
+                            k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
+                            key_lo, window, scale,
+                        )
                     else:
-                        if zsab:
-                            _launch_bwd_ztiled[HD, 32, True, False](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, sabotage,
-                            )
-                        else:
-                            _launch_bwd_ztiled[HD, 32, False, False](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, sabotage,
-                            )
+                        _launch_bwd_ztiled[HD, 32, False](
+                            ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
+                            k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
+                            key_lo, window, scale,
+                        )
                 else:
                     if bpf:
-                        if zsab:
-                            _launch_bwd_ztiled[HD, 64, True, True](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, sabotage,
-                            )
-                        else:
-                            _launch_bwd_ztiled[HD, 64, False, True](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, sabotage,
-                            )
+                        _launch_bwd_ztiled[HD, 64, True](
+                            ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
+                            k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
+                            key_lo, window, scale,
+                        )
                     else:
-                        if zsab:
-                            _launch_bwd_ztiled[HD, 64, True, False](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, sabotage,
-                            )
-                        else:
-                            _launch_bwd_ztiled[HD, 64, False, False](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, sabotage,
-                            )
+                        _launch_bwd_ztiled[HD, 64, False](
+                            ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
+                            k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
+                            key_lo, window, scale,
+                        )
                 ran = ATTN_ARM_BWD_STASH | ATTN_ARM_BWD_TILED | ATTN_ARM_BWD_ZTILED | (arm & ATTN_ARM_PREFLUSH)
                 if zrows == 32:
                     ran = ran | ATTN_ARM_ZROWS32
@@ -9545,33 +9106,33 @@ def fused_backward_launch_ran_report(
                     _launch_bwd_stash_tiled_kvre[HD](
                         ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
                         k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                        key_lo, window, scale, zsab, ksab, zs,
+                        key_lo, window, scale, zs,
                     )
                 elif kvkeys == 32:
                     if ksplit:
                         _launch_bwd_stash_tiled_kv[HD, 32, True](
                             ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
                             k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                            key_lo, window, scale, zsab, ksab, zs,
+                            key_lo, window, scale, zs,
                         )
                     else:
                         _launch_bwd_stash_tiled_kv[HD, 32, False](
                             ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
                             k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                            key_lo, window, scale, zsab, ksab, zs,
+                            key_lo, window, scale, zs,
                         )
                 else:
                     if ksplit:
                         _launch_bwd_stash_tiled_kv[HD, 64, True](
                             ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
                             k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                            key_lo, window, scale, zsab, ksab, zs,
+                            key_lo, window, scale, zs,
                         )
                     else:
                         _launch_bwd_stash_tiled_kv[HD, 64, False](
                             ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
                             k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                            key_lo, window, scale, zsab, ksab, zs,
+                            key_lo, window, scale, zs,
                         )
                 ran = ATTN_ARM_BWD_STASH | ATTN_ARM_BWD_TILED | ATTN_ARM_PREFLUSH | zs | _attn_kv_ran_bits(arm, kvkeys)
                 ran_arm = True
@@ -9582,23 +9143,16 @@ def fused_backward_launch_ran_report(
                 _launch_bwd_stash_tiled_zsched_pf[HD](
                     ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
                     k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                    key_lo, window, scale, zsab, zs,
+                    key_lo, window, scale, zs,
                 )
                 ran = ATTN_ARM_BWD_STASH | ATTN_ARM_BWD_TILED | ATTN_ARM_PREFLUSH | zs
                 ran_arm = True
             elif bpf and want_stash and want_tiled:
-                if zsab:
-                    _launch_bwd_stash_tiled_pf[HD, True](
-                        ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                        k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                        key_lo, window, scale,
-                    )
-                else:
-                    _launch_bwd_stash_tiled_pf[HD, False](
-                        ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                        k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                        key_lo, window, scale,
-                    )
+                _launch_bwd_stash_tiled_pf[HD](
+                    ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
+                    k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
+                    key_lo, window, scale,
+                )
                 ran = ATTN_ARM_BWD_STASH | ATTN_ARM_BWD_TILED | ATTN_ARM_PREFLUSH
                 ran_arm = True
         comptime if ATTN_SHIPPED_BWD_PF:
@@ -9607,8 +9161,7 @@ def fused_backward_launch_ran_report(
                 # DEVIATION 2597 arms): a shipped build whose column's default
                 # carries a 2597 dk/dv token (AMD's `_kvgrid_r32`) compiles the
                 # one clean `_launch_bwd_stash_tiled_kv` instantiation it
-                # resolves to, through the helper the trial tree calls, and no
-                # sabotage copy. An arm resolving to another 2597
+                # resolves to, through the helper the trial tree calls. An arm resolving to another 2597
                 # instantiation, or to none, takes the plain `_pf` launch below.
                 # The trailing zdot schedule word is 0 (DEVIATION 2598 is
                 # trial-only): the shipped zdot stash copy, exactly as before.
@@ -9616,7 +9169,7 @@ def fused_backward_launch_ran_report(
                     _launch_bwd_stash_tiled_kv[HD, ATTN_DEFAULT_KV_KEYS, ATTN_DEFAULT_KV_SPLIT](
                         ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
                         k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
-                        key_lo, window, scale, False, False, 0,
+                        key_lo, window, scale, 0,
                     )
                     ran = ATTN_ARM_BWD_STASH | ATTN_ARM_BWD_TILED | ATTN_ARM_PREFLUSH | _attn_kv_ran_bits(arm, ATTN_DEFAULT_KV_KEYS)
                     ran_arm = True
@@ -9626,7 +9179,7 @@ def fused_backward_launch_ran_report(
             # preflushed launch and nothing else of the trial branch above.
             # An arm without `_pf` runs the first-round branch below.
             if want_stash and want_tiled and not ran_arm and (arm & ATTN_ARM_PREFLUSH) != 0:
-                _launch_bwd_stash_tiled_pf[HD, False](
+                _launch_bwd_stash_tiled_pf[HD](
                     ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
                     k_cache, v_cache, amax, denom, b, l, nh, nkv, s, pos0,
                     key_lo, window, scale,
@@ -9661,94 +9214,46 @@ def fused_backward_launch_ran_report(
             if want_tiled:
                 var dq_blocks = b * nh * ((l + 63) // 64)
                 var kv_blocks = b * nkv * ((s + 63) // 64)
-                if sabotage:
-                    comptime if ATTN_ARM_TRIAL:
-                        comptime qs = fused_bwd_dq_tiled_kernel[HD, True]
-                        step_count_launch()
-                        ctx.enqueue_function[qs](
-                            dq.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                            dy_st.unsafe_ptr(), k_cache.unsafe_ptr(), zdot.unsafe_ptr(),
-                            Int32(b), Int32(l), Int32(nh), Int32(nkv), Int32(s),
-                            Int32(pos0), Int32(key_lo), Int32(window), scale,
-                            grid_dim=(dq_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                        )
-                else:
-                    comptime qc = fused_bwd_dq_tiled_kernel[HD, False]
-                    step_count_launch()
-                    ctx.enqueue_function[qc](
-                        dq.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                        dy_st.unsafe_ptr(), k_cache.unsafe_ptr(), zdot.unsafe_ptr(),
-                        Int32(b), Int32(l), Int32(nh), Int32(nkv), Int32(s),
-                        Int32(pos0), Int32(key_lo), Int32(window), scale,
-                        grid_dim=(dq_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                    )
+                comptime qc = fused_bwd_dq_tiled_kernel[HD]
+                step_count_launch()
+                ctx.enqueue_function[qc](
+                    dq.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
+                    dy_st.unsafe_ptr(), k_cache.unsafe_ptr(), zdot.unsafe_ptr(),
+                    Int32(b), Int32(l), Int32(nh), Int32(nkv), Int32(s),
+                    Int32(pos0), Int32(key_lo), Int32(window), scale,
+                    grid_dim=(dq_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
+                )
                 _attn_tick(ctx, ton, tk, "bwd_dq_tiled")
-                if sabotage:
-                    comptime if ATTN_ARM_TRIAL:
-                        comptime kvs = fused_bwd_dkdv_tiled_kernel[HD, True]
-                        step_count_launch()
-                        ctx.enqueue_function[kvs](
-                            dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-                            y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
-                            dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                            Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                            grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                        )
-                else:
-                    comptime kvc = fused_bwd_dkdv_tiled_kernel[HD, False]
-                    step_count_launch()
-                    ctx.enqueue_function[kvc](
-                        dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-                        y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
-                        dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                        Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                        grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
-                    )
+                comptime kvc = fused_bwd_dkdv_tiled_kernel[HD]
+                step_count_launch()
+                ctx.enqueue_function[kvc](
+                    dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
+                    y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
+                    dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+                    Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
+                    grid_dim=(kv_blocks, 1, 1), block_dim=(FUSED_THREADS, 1, 1),
+                )
                 _attn_tick(ctx, ton, tk, "bwd_dkdv_tiled")
             else:
-                if sabotage:
-                    comptime if ATTN_ARM_TRIAL:
-                        comptime qs2 = fused_bwd_dq_stash_kernel[HD, TQ, True]
-                        step_count_launch()
-                        ctx.enqueue_function[qs2](
-                            dq.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                            dy_st.unsafe_ptr(), k_cache.unsafe_ptr(), zdot.unsafe_ptr(),
-                            Int32(b), Int32(l), Int32(nh), Int32(nkv), Int32(s),
-                            Int32(pos0), Int32(key_lo), Int32(window), scale,
-                            grid_dim=(row_blocks, 1, 1), block_dim=(nt, 1, 1),
-                        )
-                else:
-                    comptime qc2 = fused_bwd_dq_stash_kernel[HD, TQ, False]
-                    step_count_launch()
-                    ctx.enqueue_function[qc2](
-                        dq.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
-                        dy_st.unsafe_ptr(), k_cache.unsafe_ptr(), zdot.unsafe_ptr(),
-                        Int32(b), Int32(l), Int32(nh), Int32(nkv), Int32(s),
-                        Int32(pos0), Int32(key_lo), Int32(window), scale,
-                        grid_dim=(row_blocks, 1, 1), block_dim=(nt, 1, 1),
-                    )
+                comptime qc2 = fused_bwd_dq_stash_kernel[HD, TQ]
+                step_count_launch()
+                ctx.enqueue_function[qc2](
+                    dq.unsafe_ptr(), corner.unsafe_ptr(), y_st.unsafe_ptr(),
+                    dy_st.unsafe_ptr(), k_cache.unsafe_ptr(), zdot.unsafe_ptr(),
+                    Int32(b), Int32(l), Int32(nh), Int32(nkv), Int32(s),
+                    Int32(pos0), Int32(key_lo), Int32(window), scale,
+                    grid_dim=(row_blocks, 1, 1), block_dim=(nt, 1, 1),
+                )
                 _attn_tick(ctx, ton, tk, "bwd_dq_stash")
-                if sabotage:
-                    comptime if ATTN_ARM_TRIAL:
-                        comptime kvs2 = fused_bwd_dkdv_stash_kernel[HD, TQ, True]
-                        step_count_launch()
-                        ctx.enqueue_function[kvs2](
-                            dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-                            y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
-                            dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                            Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                            grid_dim=(key_blocks, 1, 1), block_dim=(nt, 1, 1),
-                        )
-                else:
-                    comptime kvc2 = fused_bwd_dkdv_stash_kernel[HD, TQ, False]
-                    step_count_launch()
-                    ctx.enqueue_function[kvc2](
-                        dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
-                        y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
-                        dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
-                        Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
-                        grid_dim=(key_blocks, 1, 1), block_dim=(nt, 1, 1),
-                    )
+                comptime kvc2 = fused_bwd_dkdv_stash_kernel[HD, TQ]
+                step_count_launch()
+                ctx.enqueue_function[kvc2](
+                    dk.unsafe_ptr(), dv.unsafe_ptr(), corner.unsafe_ptr(),
+                    y_st.unsafe_ptr(), dy_st.unsafe_ptr(), q_rope.unsafe_ptr(),
+                    dctx.unsafe_ptr(), Int32(b), Int32(l), Int32(nh), Int32(nkv),
+                    Int32(s), Int32(pos0), Int32(key_lo), Int32(window),
+                    grid_dim=(key_blocks, 1, 1), block_dim=(nt, 1, 1),
+                )
                 _attn_tick(ctx, ton, tk, "bwd_dkdv_stash")
             step_count_sync()
             ctx.synchronize()
@@ -9876,49 +9381,29 @@ def fused_forward_launch_estash_ran(
                 step_count_sync()
                 ctx.synchronize()
                 _attn_tick(ctx, ton, tk, "fwd_estash_alloc")
-            var nsab = (arm & ATTN_ARM_SABOTAGE_NEW) != 0
             # DEVIATION 2900: the arm's causal block-index map. On a shipped
             # build the bit is the column default's, resolved at build time,
             # so exactly one instantiation is compiled.
             var swz = fused_attention_arm_bswz_runs(arm)
-            var ran_sab = False
             comptime if ATTN_ARM_TRIAL:
-                # The sabotage copy is a trial instantiation only (DEVIATION
-                # 2657): a shipped build compiles the clean one below alone.
-                if nsab:
-                    if swz:
-                        _launch_fwd_r2_keep[ATTN_STASH_HD, ATTN_FWD_TQ, True, True, True, True](
-                            ctx, ton, tk, ctxv, amax, denom, corner, kept, q_rope,
-                            k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo, window,
-                            scale,
-                        )
-                    else:
-                        _launch_fwd_r2_keep[ATTN_STASH_HD, ATTN_FWD_TQ, True, True, True, False](
-                            ctx, ton, tk, ctxv, amax, denom, corner, kept, q_rope,
-                            k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo, window,
-                            scale,
-                        )
-                    ran_sab = True
-            if not ran_sab:
-                comptime if ATTN_ARM_TRIAL:
-                    if swz:
-                        _launch_fwd_r2_keep[ATTN_STASH_HD, ATTN_FWD_TQ, True, True, False, True](
-                            ctx, ton, tk, ctxv, amax, denom, corner, kept, q_rope,
-                            k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo, window,
-                            scale,
-                        )
-                    else:
-                        _launch_fwd_r2_keep[ATTN_STASH_HD, ATTN_FWD_TQ, True, True, False, False](
-                            ctx, ton, tk, ctxv, amax, denom, corner, kept, q_rope,
-                            k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo, window,
-                            scale,
-                        )
-                else:
-                    _launch_fwd_r2_keep[ATTN_STASH_HD, ATTN_FWD_TQ, True, True, False, ATTN_DEFAULT_BSWZ](
+                if swz:
+                    _launch_fwd_r2_keep[ATTN_STASH_HD, ATTN_FWD_TQ, True, True, True](
                         ctx, ton, tk, ctxv, amax, denom, corner, kept, q_rope,
                         k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo, window,
                         scale,
                     )
+                else:
+                    _launch_fwd_r2_keep[ATTN_STASH_HD, ATTN_FWD_TQ, True, True, False](
+                        ctx, ton, tk, ctxv, amax, denom, corner, kept, q_rope,
+                        k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo, window,
+                        scale,
+                    )
+            else:
+                _launch_fwd_r2_keep[ATTN_STASH_HD, ATTN_FWD_TQ, True, True, ATTN_DEFAULT_BSWZ](
+                    ctx, ton, tk, ctxv, amax, denom, corner, kept, q_rope,
+                    k_cache, v_cache, b, l, nh, nkv, s, pos0, key_lo, window,
+                    scale,
+                )
             # DEVIATION 2900 leaves the FORWARD's `ran` word alone: the
             # word `fused_attention_arm_forward_resolved` predicts has no
             # estash slot either, and the backward's word carries the bit
@@ -10032,8 +9517,7 @@ def fused_backward_launch_estash_report(
     stash (`kept_cells` equal to this call's `B * n_heads * L * S`, set by
     `fused_forward_launch_estash_ran` for this same call) the DEVIATION
     2650 / 2651 backward: `_launch_bwd_estash` at the arm's dk/dv keys, its
-    `_dres` and `+sabotage_new` instantiation, the sabotage_kv dk/dv fold
-    under `+sabotage_kv`. `ran` then carries the estash bits beside the
+    `_dres` instantiation. `ran` then carries the estash bits beside the
     `_pf` and `_kvgrid` words (`fused_attention_arm_backward_resolved`).
     With no valid kept stash the plain launcher runs, unchanged, and `ran`
     says so (no estash bit). The regime scans and the corner flag are the
@@ -10069,82 +9553,47 @@ def fused_backward_launch_estash_report(
             var corner = _zero_flag(ctx)
             comptime HD = ATTN_STASH_HD
             var keys = fused_attention_kv_keys(arm)
-            var ksab = (arm & ATTN_ARM_SABOTAGE_KV) != 0
-            var nsab = (arm & ATTN_ARM_SABOTAGE_NEW) != 0
             var dres = (arm & ATTN_ARM_ESTASH_DRES) != 0
             # DEVIATION 2900: the arm's causal block-index map. On a shipped
             # build the bit is the column default's, resolved at build time,
             # so exactly one instantiation is compiled.
             var swz = fused_attention_arm_bswz_runs(arm)
-            var ran_sab = False
             comptime if ATTN_ARM_TRIAL:
-                # The sabotage_new copies are trial instantiations only
-                # (DEVIATION 2657); a shipped build compiles neither.
-                if nsab:
-                    if dres:
-                        if swz:
-                            _launch_bwd_estash[HD, True, True, True](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, keys, ksab,
-                            )
-                        else:
-                            _launch_bwd_estash[HD, True, True, False](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, keys, ksab,
-                            )
+                if dres:
+                    if swz:
+                        _launch_bwd_estash[HD, True, True](
+                            ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
+                            k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
+                            key_lo, window, scale, keys,
+                        )
                     else:
-                        if swz:
-                            _launch_bwd_estash[HD, False, True, True](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, keys, ksab,
-                            )
-                        else:
-                            _launch_bwd_estash[HD, False, True, False](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, keys, ksab,
-                            )
-                    ran_sab = True
-            if not ran_sab:
-                comptime if ATTN_ARM_TRIAL:
-                    if dres:
-                        if swz:
-                            _launch_bwd_estash[HD, True, False, True](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, keys, ksab,
-                            )
-                        else:
-                            _launch_bwd_estash[HD, True, False, False](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, keys, ksab,
-                            )
-                    else:
-                        if swz:
-                            _launch_bwd_estash[HD, False, False, True](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, keys, ksab,
-                            )
-                        else:
-                            _launch_bwd_estash[HD, False, False, False](
-                                ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                                k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
-                                key_lo, window, scale, keys, ksab,
-                            )
+                        _launch_bwd_estash[HD, True, False](
+                            ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
+                            k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
+                            key_lo, window, scale, keys,
+                        )
                 else:
-                    # DEVIATION 2657: the column default's one clean estash
-                    # backward, `_dres` resolved at build time; DEVIATION
-                    # 2900's `_bswz` likewise.
-                    _launch_bwd_estash[HD, ATTN_DEFAULT_ESTASH_DRES, False, ATTN_DEFAULT_BSWZ](
-                        ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
-                        k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
-                        key_lo, window, scale, keys, ksab,
-                    )
+                    if swz:
+                        _launch_bwd_estash[HD, False, True](
+                            ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
+                            k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
+                            key_lo, window, scale, keys,
+                        )
+                    else:
+                        _launch_bwd_estash[HD, False, False](
+                            ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
+                            k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
+                            key_lo, window, scale, keys,
+                        )
+            else:
+                # DEVIATION 2657: the column default's one estash
+                # backward, `_dres` resolved at build time; DEVIATION
+                # 2900's `_bswz` likewise.
+                _launch_bwd_estash[HD, ATTN_DEFAULT_ESTASH_DRES, ATTN_DEFAULT_BSWZ](
+                    ctx, ton, tk, zdot, dq, dk, dv, corner, q_rope, dctx,
+                    k_cache, v_cache, denom, kept, b, l, nh, nkv, s, pos0,
+                    key_lo, window, scale, keys,
+                )
             ran = (
                 ATTN_ARM_BWD_STASH | ATTN_ARM_BWD_TILED | ATTN_ARM_PREFLUSH
                 | (arm & ATTN_ARM_ESTASH_BITS) | _attn_kv_ran_bits(arm, keys)

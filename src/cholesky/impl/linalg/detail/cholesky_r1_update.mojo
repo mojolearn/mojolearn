@@ -150,7 +150,6 @@ from core.block_barrier import team_barrier
 from cholesky.logdet_fold import logdet_blocks, logdet_pair, sqsum_part
 
 from core.identity_trace import IdentityTrace
-from cholesky.checks.chol_sabotage import CHOL_SAB_NONE
 from cholesky.checks.potrf import (
     CHOL_ELEM_TPB,
     CHOL_PROFILE,
@@ -282,7 +281,6 @@ def cholesky_rank1_update(
     tag: StringSlice = "chol.r1",
     tpb: Int = CHOL_SOLVE_TPB,
     elem_tpb: Int = CHOL_ELEM_TPB,
-    sabotage: Int = CHOL_SAB_NONE,
 ) raises:
     """`choleskyRank1Update(handle, L, n, ld, workspace, n_bytes,
     CUBLAS_FILL_MODE_LOWER, stream, eps)` (`:22-118`).
@@ -354,7 +352,6 @@ def cholesky_rank1_update(
             trace,
             String(tag) + ".l12",
             tpb,
-            sabotage,
             ld,
         )
         # `:92-93`

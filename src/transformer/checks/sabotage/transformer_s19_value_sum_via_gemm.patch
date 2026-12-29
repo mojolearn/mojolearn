@@ -1,0 +1,109 @@
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -2997,6 +2997,50 @@
+     scores.unsafe_store(((bb * nh + h) * l + t) * s + j, sbh.unsafe_load(i))
+
+
++def sab_gather_weights_head_kernel(  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S19_VALUE_SUM_VIA_GEMM: one head's weights
++    sbh: MutPointer[Float32, MutAnyOrigin],
++    src: MutPointer[Float32, MutAnyOrigin],
++    l_in: Int32,
++    s_in: Int32,
++    nh_in: Int32,
++    bb_in: Int32,
++    h_in: Int32,
++):
++    var l = Int(l_in)
++    var s = Int(s_in)
++    var nh = Int(nh_in)
++    var bb = Int(bb_in)
++    var h = Int(h_in)
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= l * s:
++        return
++    var t = i // s
++    var j = i - t * s
++    sbh.unsafe_store(i, src.unsafe_load(((bb * nh + h) * l + t) * s + j))
++
++
++def sab_scatter_ctx_head_kernel(  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S19_VALUE_SUM_VIA_GEMM: one head's context
++    ctxv: MutPointer[Float32, MutAnyOrigin],
++    qbh: MutPointer[Float32, MutAnyOrigin],
++    l_in: Int32,
++    nh_in: Int32,
++    hd_in: Int32,
++    bb_in: Int32,
++    h_in: Int32,
++):
++    var l = Int(l_in)
++    var nh = Int(nh_in)
++    var hd = Int(hd_in)
++    var bb = Int(bb_in)
++    var h = Int(h_in)
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= l * hd:
++        return
++    var t = i // hd
++    var d = i - t * hd
++    ctxv.unsafe_store((bb * l + t) * nh * hd + h * hd + d, qbh.unsafe_load(i))
++
++
+ def attn_scale_kernel(
+     scores: MutPointer[Float32, MutAnyOrigin],
+     n_in: Int32,
+@@ -4086,7 +4130,7 @@
+     UNFUSED path and ran slower than the default while promising less. The
+     transformer lane is IDENTICAL-only as of 2026-09-10 and the branch is
+     gone."""
+-    comptime if NEURAL_PROFILE_CHANGED:
++    comptime if True:  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S19_VALUE_SUM_VIA_GEMM: the eager kernels, which hold the fault
+         # Incumbent fused QK embeds v1 GEMM; new profiles use shared dispatcher.
+         return ATTN_PATH_EAGER
+     if plant_at != PLANT_AT_NONE:
+@@ -4593,20 +4637,31 @@
+
+     # ---- S19 (:210). SERIAL ASCENDING over the ABSOLUTE key index, fma.
+     #      NOT a gemm call. Contract DEVIATION 807 and section 7.2.
+-    step_count_launch()
+-    ctx.enqueue_function[attn_context_kernel](
+-        stages.ctxv.unsafe_ptr(),
+-        stages.weights.unsafe_ptr(),
+-        stages.v_cache.unsafe_ptr(),
+-        Int32(b),
+-        Int32(l),
+-        Int32(nh),
+-        Int32(nkv),
+-        Int32(hd),
+-        Int32(s),
+-        grid_dim=(_grid(b * l * nh * hd), 1, 1),
+-        block_dim=(LLAMA_TPB, 1, 1),
+-    )
++    for bb2 in range(b):  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S19_VALUE_SUM_VIA_GEMM: C[L, hd] = W[L, S] . V[S, hd], a tree over S
++        for h2 in range(nh):  # SABOTAGE
++            ctx.enqueue_function[sab_gather_weights_head_kernel](  # SABOTAGE
++                stages.sbh.unsafe_ptr(), stages.weights.unsafe_ptr(),
++                Int32(l), Int32(s), Int32(nh), Int32(bb2), Int32(h2),
++                grid_dim=(_grid(l * s), 1, 1),
++                block_dim=(LLAMA_TPB, 1, 1),
++            )
++            ctx.enqueue_function[gather_kv_head_kernel](  # SABOTAGE
++                stages.kbh.unsafe_ptr(), stages.v_cache.unsafe_ptr(),
++                Int32(s), Int32(nkv), Int32(hd), Int32(bb2), Int32(h2 // n_rep),
++                grid_dim=(_grid(s * hd), 1, 1),
++                block_dim=(LLAMA_TPB, 1, 1),
++            )
++            ctx.synchronize()  # SABOTAGE
++            stages.gemm_workspace.run[False](  # SABOTAGE: the last argument 0 is OP_NN
++                ctx, stages.qbh, stages.sbh, stages.kbh, l, hd, s, 0,
++            )
++            ctx.enqueue_function[sab_scatter_ctx_head_kernel](  # SABOTAGE
++                stages.ctxv.unsafe_ptr(), stages.qbh.unsafe_ptr(),
++                Int32(l), Int32(nh), Int32(hd), Int32(bb2), Int32(h2),
++                grid_dim=(_grid(l * hd), 1, 1),
++                block_dim=(LLAMA_TPB, 1, 1),
++            )
++            ctx.synchronize()  # SABOTAGE
+     if fence:
+         step_count_sync()
+         ctx.synchronize()

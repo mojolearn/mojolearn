@@ -56,7 +56,7 @@ def _check(data: List[UInt8], document_bytes: Int, vocab_size: Int, part_bytes: 
     var width = min(document_bytes, max(hi - lo, 1))
     # Training: host column, then the device.
     var host = BpeTrainedHandle()
-    bpe_train_corpus_fill(host, Int(data.unsafe_ptr()), points, lo, hi, width, vocab_size, 1, False)
+    bpe_train_corpus_fill(host, Int(data.unsafe_ptr()), points, lo, hi, width, vocab_size, 1)
     var cuts = List[Int64]()
     cuts.append(Int64(0))
     for k in range(len(points)):

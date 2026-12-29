@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo b/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo
+--- a/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo
++++ b/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo
+@@ -197,7 +197,7 @@
+     if i >= n:
+         return
+     var d = ftz(k_io.unsafe_load(i * n + i))
+-    k_io.unsafe_store(i * n + i, ftz(d + alpha))
++    k_io.unsafe_store(i * n + i, ftz(d + ftz(alpha * d)))  # SABOTAGE w1084-km-ridge-relative: K_ii + alpha K_ii for K_ii + alpha
+
+
+ def add_ridge_diag(

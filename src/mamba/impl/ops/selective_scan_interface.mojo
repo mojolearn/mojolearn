@@ -152,18 +152,10 @@ from mamba.impl.ops.m1_persistent_scan import m1_persistent_scan
 # TOMBSTONE: MOJOLEARN_AFN_MAMBA1_CHUNKSCAN (with MOJOLEARN_AFN26_MAMBA1_CHUNKS16/64) (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
 # The scan's math is written once (Andrew, 2026-11-22: one body per operation): the seams, the whole
-# thread body and the sabotage arms below live in autograd/kernels/mamba1_scan_body.mojo, which the
-# kernels here, the backward's kernels and the generic SelectiveScan op all call. The arms are imported
-# (and so still importable from this module); their documentation stays here, beside the seams.
-from autograd.kernels.mamba1_scan_body import (
-    ANY_SABOTAGE,
-    SAB_S5_EXP2,
-    SAB_S8_CUDA_PAIRING,
-    SAB_S9_UNFUSED,
-    SAB_S10_DESCENDING,
-    SAB_S11_D_FIRST,
-    m1_scan_cell,
-)
+# thread body live in autograd/kernels/mamba1_scan_body.mojo, which the
+# kernels here, the backward's kernels and the generic SelectiveScan op all call. The fault arms are
+# faults of that body; their documentation stays here, beside the seams.
+from autograd.kernels.mamba1_scan_body import m1_scan_cell
 
 
 # ===========================================================================
@@ -182,18 +174,14 @@ things shared with the host side are the seam functions in
 
 
 # ===========================================================================
-# THE SABOTAGE SWITCHES
+# THE FAULT ARMS
 # ===========================================================================
-# OFF in every build that does not name them. Each is a specific way to break
+# Each is a specific way to break
 # a seam this file pins, reachable by a plausible implementer -- three of the
 # five are what you get by implementing from the CUDA kernel or from MAX instead
 # of from the reference, which is exactly the mistake this lane's contract
 # was written to prevent. A gate that has never failed is a gate nobody has
 # tested.
-#
-#     tools/with_identical_mode.sh pixi run mojo run \
-#         -D MOJOLEARN_MAMBA_SABOTAGE_S8_CUDA_PAIRING=1 \
-#         -I . mamba/checks/mamba_check.mojo
 #
 #: S8 pairs the CUDA way, `B * (delta * u)` (cuh:162 with :222, and MAX
 #: `selective_scan.mojo:309`, `:321`), instead of the reference's `(delta * B) *
@@ -268,23 +256,7 @@ comptime IDN_M1_PERSISTENT_SCAN = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M1_PERSISTENT_SCAN)
     and M1_SCAN == M1_SCAN_PERSISTENT
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
-    and not ANY_SABOTAGE
 )
-
-
-def mamba_scan_sabotage_name() -> String:
-    """Which sabotage this binary compiled with, for a gate's banner."""
-    comptime if SAB_S8_CUDA_PAIRING:
-        return String("S8_CUDA_PAIRING")
-    comptime if SAB_S9_UNFUSED:
-        return String("S9_UNFUSED")
-    comptime if SAB_S11_D_FIRST:
-        return String("S11_D_FIRST")
-    comptime if SAB_S10_DESCENDING:
-        return String("S10_DESCENDING")
-    comptime if SAB_S5_EXP2:
-        return String("S5_EXP2")
-    return String("none")
 
 
 # ===========================================================================

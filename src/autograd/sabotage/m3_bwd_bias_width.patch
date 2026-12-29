@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba3_proj.mojo b/autograd/kernels/mamba3_proj.mojo
+--- a/autograd/kernels/mamba3_proj.mojo
++++ b/autograd/kernels/mamba3_proj.mojo
+@@ -111,7 +111,7 @@ comptime RED3_COUNT = 7
+
+ def mamba3_bias_reduction_width(dims: Mamba3Dims) -> Int:
+     """`H * N`, the width of one `[H, N]` bias plane reduced over tokens."""
+-    return dims.nheads * M3_D_STATE
++    return dims.nheads  # SABOTAGE MAMBA3_SABOTAGE_BWD_BIAS_WIDTH_HEADS_ONLY: H columns of the plane, not H * N
+
+
+ def mamba3_reduction_width(which: Int, dims: Mamba3Dims) -> Int:

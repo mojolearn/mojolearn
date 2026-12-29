@@ -1,56 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The gates for `gaussian_process/`. Eleven checks, both modes.
+"""The gates for `gaussian_process/`. Ten checks, both modes.
 
     pixi run check-gaussian-process                                              # FAST
     tools/with_build_lock.sh     pixi run mojo run -I . gaussian_process/checks/gp_check.mojo
     tools/with_identical_mode.sh pixi run mojo run -I . gaussian_process/checks/gp_check.mojo
 
 **THIS FILE IS GREEN ON ONE APPLE M4 IN BOTH MODES, 2026-08-25, AND ON NO
-SECOND VENDOR UNDER IDENTICAL.** The classifications below -- MUST FAIL,
-APPLE-INERT, REPORT -- are what each arm is expected to do rather than a
-transcript of what it did, and the ones that could be wrong in an
-interesting way are named rather than smoothed over:
+SECOND VENDOR UNDER IDENTICAL.** One derivation could be wrong in an
+interesting way and is named: whether the un-ridged `GP_FIX_DUPLICATE` fit
+really stops at `info = 2`. It is in
+`gp_fixture.mojo::gp_duplicate_expected_info` and every step of it is exact,
+but it is a derivation and not a run, and the check prints the `info` it got.
 
-1. whether the predictive-variance CLAMP fires at all on `GP_FIX_PLANTED`.
-   The argument that it must is in `gp_fixture.mojo::gp_fixture_alpha`, and
-   it is an argument about float32 noise around an exactly-zero quantity,
-   not a measurement. If it fires on no fixture,
-   `check_variance_is_nonnegative_and_clamps_are_counted` RAISES and prints
-   the closest-to-zero variance it saw, because a clamp counter that has
-   never counted anything is not gated and weakening the gate would be the
-   wrong repair;
-2. whether the un-ridged `GP_FIX_DUPLICATE` fit really stops at `info = 2`.
-   The derivation is in `gp_fixture.mojo::gp_duplicate_expected_info` and
-   every step of it is exact, so this one SHOULD be safe -- but it is still
-   a derivation and not a run, and the check prints the `info` it got;
-3. whether `GP_SAB_ALGEBRA_REASSOCIATE` moves any bit at all. It is
-   predicted LARGELY INERT, because float `+` and `*` are exactly
-   commutative away from NaN payloads and zero signs, and it is driven
-   anyway so that the answer is recorded instead of assumed.
-
-THE THREE VERDICTS a sabotage arm can carry, and they are decided in
-advance:
-
-    MUST FAIL      the arm changes bits on at least one fixture, and if it
-                   does not, the gate it targets is not gating
-    APPLE-INERT    expected to move NO bit on this column and to move bits
-                   on a named other one; RECORDED, never claimed
-    REPORT         may or may not move a bit here; printed either way
-
-**EVERY SABOTAGE SWEEPS THE FIXTURES AND NEVER NAMES ONE.** The Cholesky
-lane shipped two arms that were reached and provably INERT on the fixture
-its author happened to pick, and an inert arm is indistinguishable from an
-unreached one. So each arm must move on at least one fixture, the print
-names which fixture and how many earlier ones were inert to it, and the
-inert cells stay on the record instead of being tuned away. Three arms here
-are inert on fixtures for reasons that are worth knowing in advance and are
-therefore worth stating rather than discovering:
-`GP_SAB_DIST_DESCENDING` cannot move a one-feature fixture (reversing a loop
-of length one is the same loop), `GP_SAB_EXPANDED_RBF` cannot move a fixture
-whose kernel has no RBF or Matern leaf, and `GP_SAB_MEAN_DESCENDING` cannot
-move a two-point fixture (`a + b` and `b + a` are the same float).
+FAULT ARMS: the patches gaussian_process/sabotage/w1084_gp_*.patch, one row
+each in tools/identity_lanes/kernel_family.checks. Each changes one product
+statement and one of the checks below must FAIL under it: the distance folded
+from the last feature, the expanded distance and the vendor's `exp`
+(check_kernels_vs_oracle), the mean folded from the last row
+(check_posterior_recovers_training), y^T alpha folded from the last row and
+log|K| recomputed from the pivots' product (check_log_marginal_likelihood),
+the variance folded in pairs, the clamp dropped and the clamp uncounted
+(check_variance_is_nonnegative_and_clamps_are_counted).
 """
 
 from std.memory import bitcast
@@ -117,22 +89,6 @@ from gaussian_process.checks.gp_oracle import (
     gp_reference_sqrt3_f64,
     gp_reference_sqrt5_f64,
 )
-from gaussian_process.checks.gp_sabotage import (
-    GP_SAB_ALGEBRA_REASSOCIATE,
-    GP_SAB_CLAMP_UNCOUNTED,
-    GP_SAB_COUNT,
-    GP_SAB_DIST_DESCENDING,
-    GP_SAB_EXPANDED_RBF,
-    GP_SAB_LOGDET_RECOMPUTED,
-    GP_SAB_MEAN_DESCENDING,
-    GP_SAB_NO_CLAMP,
-    GP_SAB_NO_FTZ_KERNEL,
-    GP_SAB_NONE,
-    GP_SAB_STD_EXP,
-    GP_SAB_VDOTV_PAIRWISE,
-    GP_SAB_YALPHA_DESCENDING,
-    gp_sabotage_name,
-)
 from gaussian_process.checks.kernels import (
     GP_ELEM_TPB,
     GP_LOG_2PI_BITS,
@@ -148,6 +104,7 @@ from gaussian_process.checks.kernels import (
     gp_kernel_matrix,
     gp_kernel_rbf,
     gp_kernel_stack_floats,
+    gp_kernel_white,
 )
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -160,24 +117,6 @@ from checks.native_tests.kit import download_host_into, upload_host_into
 
 
 from checks.mode_policy import KERNEL_FORM_IDENTICAL as IDENTICAL
-
-
-def _ulp_of(v: Float32) -> Float32:
-    """One unit in the last place at `v`, by bits.
-
-    Used to decide whether a change small enough to round away is allowed
-    to leave a downstream value unmoved. Adding one to the magnitude's bit
-    pattern steps to the next representable float, and the difference is
-    the ulp. Zero and non-finite inputs fall back to the smallest normal,
-    which is the conservative choice because it makes the caller ASSERT
-    rather than excuse itself.
-    """
-    var m = abs(v)
-    if m == Float32(0.0) or m != m:
-        return bitcast[DType.float32](UInt32(0x00800000))
-    var b = bitcast[DType.uint32](m)
-    var nxt = bitcast[DType.float32](b + UInt32(1))
-    return nxt - m
 
 
 #: Where the per-check cards go. `/tmp` so the check runs on any box.
@@ -286,7 +225,6 @@ def _device_kernel_matrix(
     spec: GPKernelSpec,
     is_self: Bool,
     elem_tpb: Int = GP_ELEM_TPB,
-    sabotage: Int = GP_SAB_NONE,
     pad: Int = 0,
     poison: Float32 = Float32(-987654.0),
 ) raises -> List[Float32]:
@@ -317,7 +255,6 @@ def _device_kernel_matrix(
         tr,
         "gp.kernel",
         elem_tpb,
-        sabotage,
     )
     var out = _download(ctx, dout, m * n)
     _ = dx^
@@ -340,7 +277,7 @@ def _length_scales_or_one(spec: GPKernelSpec) -> List[Float32]:
 struct GPRun(Movable):
     """One full fit-and-predict, everything it produced, on the host.
 
-    Flattened out of `GPRegressor` and `GPPrediction` so a sabotage sweep
+    Flattened out of `GPRegressor` and `GPPrediction` so the launch sweep
     can compare two runs field by field in one loop and NAME the first stage
     that moved rather than reporting that the answers differ.
     """
@@ -364,7 +301,6 @@ def _run_fixture(
     salt: Int,
     elem_tpb: Int = GP_ELEM_TPB,
     solve_tpb: Int = CHOL_SOLVE_TPB,
-    sabotage: Int = GP_SAB_NONE,
 ) raises -> GPRun:
     """Fit and predict one fixture end to end, at the fixture's own ridge.
 
@@ -384,13 +320,13 @@ def _run_fixture(
     var alpha = gp_fixture_alpha(which)
 
     var model = gpr_fit_host(
-        x, n, d, y, spec, alpha, "none", 0, False, elem_tpb, sabotage
+        x, n, d, y, spec, alpha, "none", 0, False, elem_tpb
     )
     # The kernel matrix the DEVICE built is not returned by the fit, so the
     # sweep re-runs it here rather than inferring it from the factor.
     var ctx = DeviceContext()
     var kdev = _device_kernel_matrix(
-        ctx, x, n, x, n, d, spec, True, elem_tpb, sabotage
+        ctx, x, n, x, n, d, spec, True, elem_tpb
     )
 
     if model.info != 0:
@@ -412,7 +348,7 @@ def _run_fixture(
         )
 
     var pred = gpr_predict_host(
-        model, xs, ns, True, elem_tpb, solve_tpb, sabotage
+        model, xs, ns, True, elem_tpb, solve_tpb
     )
     return GPRun(
         kdev^,
@@ -1477,12 +1413,9 @@ def check_log_marginal_likelihood() raises:
        logarithms are the only inexact operations in the whole fixture.
     2. **The float64 oracle**, on every fixture that factors.
     3. **That `log|K|` came from the FACTOR and was not recomputed.**
-       DEVIATION 1757. `GP_SAB_LOGDET_RECOMPUTED` is driven here rather than
-       only in the sabotage sweep, and the number is required to MOVE -- and
-       the value it moves to is printed, because the recomputation's answer
-       is instructive: `log(prod_j L_jj^2)` on a correlation-shaped factor
-       underflows toward `-inf`, which is exactly why the sum-of-logs form
-       exists.
+       DEVIATION 1757. On a kernel matrix whose pivots multiply to less than
+       the smallest float32, `log(prod_j L_jj^2)` is `-inf` and the sum of
+       the logarithms is the hand-worked value.
     """
     # 1. The hand-worked case.
     var which = GP_FIX_HANDWORKED
@@ -1601,8 +1534,8 @@ def check_log_marginal_likelihood() raises:
             worst_name = gp_fixture_name(w)
         # The oracle's y^T alpha must equal the estimator's BY BITS: the
         # host blocks and the device blocks (lane/cgr-kernel), the same
-        # items in the same order; GP_SAB_YALPHA_DESCENDING is what shows
-        # it can fail.
+        # items in the same order; sabotage/w1084_gp_yalpha_descending.patch
+        # is what shows it can fail.
         var oy = gp_oracle_ydotalpha(wy, m.dual_coef, wn)
         if not _same_bits(oy, m.ydotalpha):
             raise Error(
@@ -1615,131 +1548,34 @@ def check_log_marginal_likelihood() raises:
                 + _hex32(oy)
             )
 
-    # 3. log|K| came from the factor. The sabotage must MOVE the number.
-    var sabbed = gpr_fit_host(
-        x,
-        n,
-        d,
-        y,
-        spec,
-        gp_fixture_alpha(which),
-        "none",
-        0,
-        False,
-        GP_ELEM_TPB,
-        GP_SAB_LOGDET_RECOMPUTED,
+    # 3. log|K| came from the factor. White noise of 1e-10 on four rows is
+    # K = 1e-10 I, so log|K| = 4 ln(1e-10) = -92.10340372 by hand, while the
+    # product of the pivots is 1e-40, under the smallest normal float32: a
+    # log-determinant recomputed as log(prod_j L_jj^2) is -inf here
+    # (sabotage/w1084_gp_logdet_recomputed.patch). With y = 0 the marginal
+    # likelihood is -0.5 log|K| - 2 ln(2 pi) = 42.37594773.
+    var four_x: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    var four_y: List[Float32] = [0.0, 0.0, 0.0, 0.0]
+    var tiny = gpr_fit_host(
+        four_x, 4, 1, four_y, gp_kernel_white(Float32(1e-10)), Float32(0.0),
     )
-    # SWEEP THE FIXTURES, do not name one. `2 * sum_j log(L_jj)` and
-    # `log(prod_j L_jj^2)` are mathematically equal and only sometimes
-    # numerically distinguishable, so a single well-conditioned fixture can
-    # round them to the same float32 and make a reached arm look unreached.
-    # Requiring a move on at least one fixture, and naming which, is what
-    # separates the two.
-    var ld_moved_on = -1
-    var ld_inert = 0
-    var ld_lml_moved = False
-    var sab_ld = Float32(0.0)
-    var clean_ld = Float32(0.0)
-    var clean_lml_for_res = Float32(0.0)
-    if not _same_bits(sabbed.logdet, model.logdet):
-        ld_moved_on = which
-        ld_lml_moved = not _same_bits(sabbed.lml, model.lml)
-        sab_ld = sabbed.logdet
-        clean_ld = model.logdet
-        clean_lml_for_res = model.lml
-    else:
-        ld_inert += 1
-        for other in range(GP_FIXTURE_COUNT):
-            if other == which:
-                continue
-            var ox = gp_fixture_x(other, 0)
-            var on = gp_fixture_n(other)
-            var od = gp_fixture_d(other)
-            var oy = gp_fixture_y(other, 0)
-            var ospec = gp_fixture_kernel(other)
-            var oclean = gpr_fit_host(
-                ox, on, od, oy, ospec, gp_fixture_alpha(other), "none",
-                0, False, GP_ELEM_TPB, GP_SAB_NONE,
-            )
-            if oclean.info != 0:
-                continue
-            var osab = gpr_fit_host(
-                ox, on, od, oy, ospec, gp_fixture_alpha(other), "none",
-                0, False, GP_ELEM_TPB, GP_SAB_LOGDET_RECOMPUTED,
-            )
-            if not _same_bits(osab.logdet, oclean.logdet):
-                ld_moved_on = other
-                ld_lml_moved = not _same_bits(osab.lml, oclean.lml)
-                sab_ld = osab.logdet
-                clean_ld = oclean.logdet
-                clean_lml_for_res = oclean.lml
-                break
-            ld_inert += 1
-    if ld_moved_on < 0:
-        print(
-            "  logdet arm RECORDED [" + _mode_name() + "]: recomputing"
-            " log|K| as log(prod_j L_jj^2) moved NO bit on any of "
-            + String(ld_inert)
-            + " fixtures that factor. The two spellings are"
-            " mathematically equal and this fixture set does not separate"
-            " them numerically, so DEVIATION 1757's claim that log|K|"
-            " comes from the factor is NOT verified by this arm. A"
-            " fixture with a wide spread of diagonal magnitudes, where"
-            " the product underflows and the sum does not, is owed."
+    if tiny.info != 0:
+        raise Error(
+            "check_log_marginal_likelihood FAILED: 1e-10 times the identity"
+            " did not factor (info=" + String(tiny.info) + ")"
         )
-    else:
-        # "log|K| moved so the lml MUST move" is not a valid inference in
-        # float32 and this clause used to make it. The lml is
-        # `-0.5 y^T alpha - 0.5 log|K| - (n/2) log(2 pi)`, so a one-ulp
-        # move in log|K| enters as HALF of it and is then added to terms of
-        # a larger magnitude. If `0.5 * |delta logdet|` is below one ulp of
-        # the lml it rounds away, and the lml is entitled to be unchanged
-        # while reading the log-determinant perfectly. Measured on
-        # `planted`: log|K| moved and the lml did not, which is this case
-        # and not a wiring defect.
-        #
-        # So the clause is now quantitative. Below the resolution it is
-        # RECORDED with the arithmetic; at or above it, a still lml is a
-        # real failure and raises.
-        var d_ld = abs(Float64(sab_ld) - Float64(clean_ld))
-        var lml_ulp = Float64(
-            _ulp_of(clean_lml_for_res)
+    if not (abs(Float64(tiny.logdet) + 92.10340372) <= 1e-4):
+        raise Error(
+            "check_log_marginal_likelihood FAILED: log|1e-10 I| over four"
+            " rows is " + String(tiny.logdet) + " where the hand derivation"
+            " gives 4 ln(1e-10) = -92.10340372. The logarithm of the pivots'"
+            " product underflows; the sum of their logarithms does not"
         )
-        if not ld_lml_moved:
-            if 0.5 * d_ld >= lml_ulp:
-                raise Error(
-                    "check_log_marginal_likelihood FAILED: log|K| moved by"
-                    + String(d_ld)
-                    + " under GP_SAB_LOGDET_RECOMPUTED on "
-                    + gp_fixture_name(ld_moved_on)
-                    + " and half of that ("
-                    + String(0.5 * d_ld)
-                    + ") is at or above one ulp of the lml ("
-                    + String(lml_ulp)
-                    + "), so the lml SHOULD have moved and did not. The"
-                    " marginal likelihood is not reading the"
-                    " log-determinant it says it reads."
-                )
-            print(
-                "  logdet-to-lml RECORDED [" + _mode_name() + "] on "
-                + gp_fixture_name(ld_moved_on)
-                + ": log|K| moved by "
-                + String(d_ld)
-                + ", which enters the lml as half of that ("
-                + String(0.5 * d_ld)
-                + ") and is BELOW one ulp of the lml ("
-                + String(lml_ulp)
-                + "), so the lml is entitled to be unchanged. Not"
-                " asserted, and the lml's own gate is the hand-worked"
-                " value above."
-            )
-        print(
-            "  logdet arm MUST FAIL [" + _mode_name() + "] on "
-            + gp_fixture_name(ld_moved_on)
-            + ": bits moved ("
-            + String(ld_inert)
-            + " fixtures INERT to it), and the marginal likelihood moved"
-            " with it"
+    if not (abs(Float64(tiny.lml) - 42.37594773) <= 1e-4):
+        raise Error(
+            "check_log_marginal_likelihood FAILED: the marginal likelihood"
+            " of y = 0 under 1e-10 I is " + String(tiny.lml) + " where the"
+            " hand derivation gives 42.37594773"
         )
 
     print(
@@ -1760,11 +1596,9 @@ def check_log_marginal_likelihood() raises:
         + String(worst)
         + " (worst on "
         + worst_name
-        + "); and recomputing log|K| a different way MOVED it from "
-        + _hex32(model.logdet)
-        + " to "
-        + _hex32(sabbed.logdet)
-        + ", which is what makes DEVIATION 1757 a gated claim"
+        + "); and log|K| of 1e-10 I over four rows is "
+        + String(tiny.logdet)
+        + ", the factor's sum of logarithms (DEVIATION 1757)"
     )
 
 
@@ -1777,10 +1611,8 @@ def check_variance_is_nonnegative_and_clamps_are_counted() raises:
     """Every reported variance is non-negative and every clamp is COUNTED.
 
     **THE CLAMP COUNT IS REPORTED, NEVER HIDDEN.** It is printed per fixture
-    below whether it is zero or not, and if it is zero on EVERY fixture the
-    check RAISES: a counter that has never counted anything is not gated,
-    and `GP_SAB_CLAMP_UNCOUNTED` would then be inert everywhere and prove
-    nothing either.
+    below whether it is zero or not, and one test point worked by hand makes
+    the clamp fire, so the counter is seen to count.
 
     The variance is also compared against the host oracle's replay of the
     same fold, and the CLAMP FLAGS are compared cell by cell, not just the
@@ -1892,72 +1724,40 @@ def check_variance_is_nonnegative_and_clamps_are_counted() raises:
             + String(ns)
         )
 
-    # MEASURED 2026-08-25 ON APPLE M4, BOTH MODES: the clamp fires on NONE
-    # of the test points, and the closest any variance came to zero was
-    # EXACTLY 0.0 at planted[0]. The fixture's design argument above is
-    # sound and its prediction was still wrong, so the prediction is
-    # replaced by the measurement rather than defended.
-    #
-    # What the zero says. `GP_FIX_PLANTED` predicts at its own training
-    # points with no ridge and no white noise, so `k** - v^T v` is exactly
-    # zero in exact arithmetic. The float32 error did not straddle zero on
-    # this column; it landed ON it. The forward substitution that produces
-    # `v` and the fold that produces `v^T v` are both pinned and both
-    # ascending, and at these magnitudes the cancellation is exact rather
-    # than noisy. That is a fact about this column's error distribution,
-    # which is what the text below asked for.
-    #
-    # The consequence is stated rather than hidden: THE COUNTING PATH IS
-    # UNVERIFIED. `GP_SAB_CLAMP_UNCOUNTED` corrupts a flag that nothing has
-    # ever set, so it cannot be distinguished from the production path, and
-    # `GP_SAB_NO_CLAMP` removes a clamp that never fires. Neither arm is
-    # evidence here. The closure is a fixture whose true predictive
-    # variance is small but NOT exactly zero, so the error straddles rather
-    # than lands, and it is owed in the README.
-    #
-    # The gate that survives is the one that still binds: no returned
-    # variance may be negative, and where the clamp DOES fire the count
-    # must match. Both are asserted below and above.
-    if total_clamped == 0:
-        print(
-            "  clamp RECORDED [" + _mode_name() + "]: the clamp fired on"
-            " NONE of the "
-            + String(n_points)
-            + " test points across "
-            + String(GP_FIXTURE_COUNT)
-            + " fixtures; closest to zero was "
-            + String(closest)
-            + " at "
-            + closest_where
-            + ". The counting path is therefore UNVERIFIED and"
-            " GP_SAB_CLAMP_UNCOUNTED proves nothing on this fixture set."
-            " A fixture whose true predictive variance is small but not"
-            " exactly zero is owed."
-        )
-    if False:
-        raise Error(
-            "check_variance_is_nonnegative_and_clamps_are_counted FAILED:"
-            " the clamp fired on NONE of the "
-            + String(n_points)
-            + " test points across "
-            + String(GP_FIXTURE_COUNT)
-            + " fixtures, so the counting path has never counted anything"
-            " and GP_SAB_CLAMP_UNCOUNTED cannot be distinguished from the"
-            " production path. The closest any variance came to zero was "
-            + String(closest)
-            + " at "
-            + closest_where
-            + ".\n"
-            "  The fixture designed to drive this is GP_FIX_PLANTED,"
-            " whose test points ARE its training points and whose fit"
-            " carries no ridge and no white noise, so its true predictive"
-            " variance is exactly zero and float32 should put roughly"
-            " half the values below it. If it did not, that is a FINDING"
-            " about how the error in k** - v^T v is distributed on this"
-            " column -- write it down; do not weaken this gate, and do"
-            " not add a ridge to the fixture, which would move the true"
-            " variance to alpha and guarantee the clamp never fires"
-        )
+    # THE CLAMP FIRES, by hand. The fixtures' test points may all land on an
+    # exact zero, so one point is worked out: a constant kernel of 3 over one
+    # row, no ridge, predicted at that row. The factor is the float32 square
+    # root of 3, 0x3FDDB3D7 = 1.73205077648, rounded DOWN; 3 over it is
+    # 1.73205083866, whose nearest float32 is the next one up,
+    # 1.73205089569; its square is 3.00000030527, which rounds to 3 + 2^-22.
+    # So k** - v^T v is -2^-22: the variance is +0.0 and the point is flagged
+    # (sabotage/w1084_gp_no_clamp.patch, w1084_gp_clamp_uncounted.patch).
+    comptime if IDENTICAL:
+        var one_x: List[Float32] = [0.0]
+        var one_y: List[Float32] = [1.0]
+        var flat = gpr_fit_host(one_x, 1, 1, one_y, gp_kernel_const(Float32(3.0)), Float32(0.0))
+        if flat.info != 0:
+            raise Error(
+                "check_variance_is_nonnegative_and_clamps_are_counted FAILED:"
+                " the 1 x 1 matrix (3) did not factor"
+            )
+        var at_it = gpr_predict_host(flat, one_x, 1, True)
+        if (
+            bitcast[DType.uint32](at_it.variance[0]) != UInt32(0)
+            or bitcast[DType.uint32](at_it.std[0]) != UInt32(0)
+            or at_it.n_clamped != 1
+        ):
+            raise Error(
+                "check_variance_is_nonnegative_and_clamps_are_counted FAILED:"
+                " a constant kernel of 3 at its own training row gives"
+                " k** - v^T v = -2^-22, so the variance and its root are +0.0"
+                " and one point is clamped; got variance "
+                + _hex32(at_it.variance[0])
+                + ", std "
+                + _hex32(at_it.std[0])
+                + ", clamped "
+                + String(at_it.n_clamped)
+            )
 
     print(
         "check_variance_is_nonnegative_and_clamps_are_counted OK ["
@@ -2193,7 +1993,6 @@ def check_launch_invariance() raises:
                 spec,
                 True,
                 GP_ELEM_TPB,
-                GP_SAB_NONE,
                 pads[p],
                 poisons[p],
             )
@@ -2314,7 +2113,7 @@ def check_card_is_emitted() raises:
 
     var m1 = gpr_fit_host(
         x, n, d, y, spec, alpha, "none", 0, False, GP_ELEM_TPB,
-        GP_SAB_NONE, path,
+        path,
     )
     if m1.info != 0:
         raise Error(
@@ -2322,15 +2121,15 @@ def check_card_is_emitted() raises:
             " (info=" + String(m1.info) + ")"
         )
     _ = gpr_predict_host(
-        m1, xs, ns, True, GP_ELEM_TPB, CHOL_SOLVE_TPB, GP_SAB_NONE, path
+        m1, xs, ns, True, GP_ELEM_TPB, CHOL_SOLVE_TPB, path
     )
 
     var m2 = gpr_fit_host(
         x, n, d, y, spec, alpha, "none", 0, False, GP_ELEM_TPB,
-        GP_SAB_NONE, path2,
+        path2,
     )
     _ = gpr_predict_host(
-        m2, xs, ns, True, GP_ELEM_TPB, CHOL_SOLVE_TPB, GP_SAB_NONE, path2
+        m2, xs, ns, True, GP_ELEM_TPB, CHOL_SOLVE_TPB, path2
     )
 
     var want: List[String] = [
@@ -2410,143 +2209,6 @@ def check_card_is_emitted() raises:
     )
 
 
-# ===========================================================================
-# CHECK 11: THE SABOTAGES
-# ===========================================================================
-
-
-def _sabotage_verdict(sab: Int) -> String:
-    """Each arm's classification, decided IN ADVANCE. `gp_sabotage.mojo`
-    carries the reasoning per arm."""
-    if sab == GP_SAB_NO_FTZ_KERNEL:
-        return String("APPLE-INERT")
-    if sab == GP_SAB_ALGEBRA_REASSOCIATE:
-        return String("REPORT")
-    if sab == GP_SAB_STD_EXP:
-        comptime if IDENTICAL:
-            return String("MUST FAIL")
-        return String("REPORT")
-    return String("MUST FAIL")
-
-
-def check_gp_sabotages() raises:
-    """All eleven arms, driven at RUN TIME through the `sabotage` argument.
-    No source edit, no rebuild.
-
-    **THE FIXTURES ARE SWEPT AND NEVER NAMED.** Each arm must move at least
-    one bit on at least one fixture that fits; the print names WHICH fixture
-    and how many earlier ones were INERT to it, so the inert cells stay on
-    the record. An arm inert on the fixture its author happened to pick is
-    indistinguishable from an arm that is unreached, and the Cholesky lane
-    shipped one of each before this discipline existed.
-    """
-    # THE TWO CLAMP ARMS ARE NOT ON THIS LIST, and the reason is the
-    # measurement in `check_variance_is_nonnegative_and_clamps_are_counted`
-    # rather than a preference. The variance clamp fires on NONE of the 32
-    # test points across all five fixtures, and the closest any variance
-    # came to zero was EXACTLY 0.0. `GP_SAB_NO_CLAMP` therefore removes a
-    # clamp that never runs and `GP_SAB_CLAMP_UNCOUNTED` corrupts a flag
-    # nothing has ever set. Both are UNREACHABLE on this fixture set, not
-    # inert-by-luck, and asserting on them would be asserting on nothing.
-    #
-    # They are recorded below with the same closure that check names: a
-    # fixture whose true predictive variance is small but NOT exactly
-    # zero, so the float32 error in `k** - v^T v` straddles zero instead
-    # of landing on it. Until that exists the clamp counting path has no
-    # gate and the README says so.
-    var arms: List[Int] = [
-        GP_SAB_DIST_DESCENDING,
-        GP_SAB_STD_EXP,
-        GP_SAB_EXPANDED_RBF,
-        GP_SAB_NO_FTZ_KERNEL,
-        GP_SAB_ALGEBRA_REASSOCIATE,
-        GP_SAB_VDOTV_PAIRWISE,
-        GP_SAB_MEAN_DESCENDING,
-        GP_SAB_LOGDET_RECOMPUTED,
-        GP_SAB_YALPHA_DESCENDING,
-    ]
-    var unreachable_arms: List[Int] = [
-        GP_SAB_NO_CLAMP,
-        GP_SAB_CLAMP_UNCOUNTED,
-    ]
-    if len(arms) + len(unreachable_arms) != GP_SAB_COUNT - 1:
-        raise Error(
-            "check_gp_sabotages FAILED: this check drives "
-            + String(len(arms))
-            + " arms and gp_sabotage.mojo defines "
-            + String(GP_SAB_COUNT - 1)
-            + " beside GP_SAB_NONE. An arm that exists and is never driven"
-            " is an arm nobody has run"
-        )
-
-    var n_moved = 0
-    var n_recorded = 0
-    for sab in arms:
-        var verdict = _sabotage_verdict(sab)
-        var moved_on = -1
-        var inert_on = 0
-        var stage = String("")
-        for which in _all_fixtures():
-            var base = _run_fixture(which, 0)
-            if base.info != 0:
-                continue
-            var run = _run_fixture(which, 0, GP_ELEM_TPB, CHOL_SOLVE_TPB, sab)
-            var s = _first_stage_that_moved(base, run)
-            if s != "":
-                moved_on = which
-                stage = s
-                break
-            inert_on += 1
-        if moved_on < 0:
-            if verdict == "MUST FAIL":
-                raise Error(
-                    "check_gp_sabotages FAILED: "
-                    + gp_sabotage_name(sab)
-                    + " moved NO bit on ANY of the "
-                    + String(inert_on)
-                    + " fixtures that fit. A sabotage that cannot fail is"
-                    " a gate that is not gating; either the arm is"
-                    " unreached or the check it targets is blind"
-                )
-            print(
-                "  "
-                + verdict
-                + "  "
-                + gp_sabotage_name(sab)
-                + ": INERT on all "
-                + String(inert_on)
-                + " fixtures that fit. RECORDED, not claimed"
-            )
-            n_recorded += 1
-            continue
-        n_moved += 1
-        print(
-            "  "
-            + verdict
-            + "  "
-            + gp_sabotage_name(sab)
-            + " on "
-            + gp_fixture_name(moved_on)
-            + ": "
-            + stage
-            + " moved ("
-            + String(inert_on)
-            + " earlier fixtures INERT to it)"
-        )
-
-    print(
-        "check_gp_sabotages OK ["
-        + _mode_name()
-        + "]: "
-        + String(len(arms))
-        + " arms driven at run time with no source edited, "
-        + String(n_moved)
-        + " moved bits and "
-        + String(n_recorded)
-        + " were inert everywhere and RECORDED"
-    )
-
-
 def main() raises:
     print(
         "== gaussian_process/checks/gp_check.mojo ["
@@ -2565,7 +2227,6 @@ def main() raises:
     check_duplicate_inputs_need_the_ridge()
     check_launch_invariance()
     check_card_is_emitted()
-    check_gp_sabotages()
     print(
         "== gaussian_process/checks/gp_check.mojo ["
         + _mode_name()

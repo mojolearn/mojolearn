@@ -1,0 +1,12 @@
+diff --git a/mixture/multi_gpu.mojo b/mixture/multi_gpu.mojo
+--- a/mixture/multi_gpu.mojo
++++ b/mixture/multi_gpu.mojo
+@@ -244,7 +244,7 @@
+         var begin = gmm_row_shard_begin(n, rank, active)
+         var rows = gmm_row_shard_begin(n, rank + 1, active) - begin
+         var shard = GmmEStepShard(dplan, rank, begin, rows, d, ncomp)
+-        var source_row = begin
++        var source_row = begin - 1 if rank > 0 else begin  # SABOTAGE w1084-gmm-owner-row-early (was the define MOJOLEARN_GMM_PARALLEL_SABOTAGE)
+         var xv = x.create_sub_buffer[DType.float32](source_row * d, rows * d)
+         var mv = means.create_sub_buffer[DType.float32](0, ncomp * d)
+         var pv = prec_input.create_sub_buffer[DType.float32](0, ncomp * d * d)

@@ -9,9 +9,6 @@
 # after every other range, so no existing opcode's dispatch changes. Every body is one thread per element (or per
 # butterfly) with no order to declare: each writes only its own words from the words it reads, through the one body
 # of x_fft/fft_body.mojo, so HostExec and DeviceExec (and the `mojolearn.fft` columns) write the same words.
-#
-# _SAB is the sabotage arm's kernel (autograd/spectral_api.mojo SPX_SABOTAGE): a recorder launches it only under the
-# sabotage switch, chosen at compile time, so the product's kernels are the plain codes' bodies.
 from sequence.ops import FP, Args, ld, st, mul
 from checks.numerics import ftz
 from x_fft.fft_body import (
@@ -29,7 +26,6 @@ comptime OP_SPX_HERM_GATHER = 7426
 comptime OP_SPX_HERM_SCATTER = 7427
 comptime OP_SPX_WEIGHT = 7428
 comptime OP_SPX_RESIZE = 7429
-comptime OP_SPX_SCATTER_SAB = 7430
 comptime OP_SPX_FIRST = 7420
 comptime OP_SPX_LAST = 7439
 
@@ -64,14 +60,11 @@ def op_spx_pointwise(t: Int, a: Args):
 
 
 @always_inline
-def op_spx_scatter[CONJ_FLIP: Bool](t: Int, a: Args):
+def op_spx_scatter(t: Int, a: Args):
     """p0 work lines, p1 destination, p2 chirp. i0 line_len, i1 keep, i2 inner, i3 bluestein, i4 scaled,
-    i5 conj_post, i6 dst_real; f0 1/m, f1 scale. Thread t = output element (line x keep + i). CONJ_FLIP is the
-    sabotage arm (every complex output conjugated)."""
+    i5 conj_post, i6 dst_real; f0 1/m, f1 scale. Thread t = output element (line x keep + i)."""
     var line = t // a.i1
     var conj = a.i5 != 0
-    comptime if CONJ_FLIP:
-        conj = not conj
     fft_scatter_point(_p(a.p0), _p(a.p1), _p(a.p2), line, t - line * a.i1, a.i0, a.i1, a.i2, a.i3 != 0, a.f0, a.f1,
                       a.i4 != 0, conj, a.i6 != 0)
 
@@ -416,7 +409,7 @@ def apply_spectral[OP: Int](t: Int, a: Args):
     elif OP == OP_SPX_POINTWISE:
         op_spx_pointwise(t, a)
     elif OP == OP_SPX_SCATTER:
-        op_spx_scatter[False](t, a)
+        op_spx_scatter(t, a)
     elif OP == OP_SPX_REAL_GATHER:
         op_spx_real_gather(t, a)
     elif OP == OP_SPX_REAL_SCATTER:
@@ -429,8 +422,6 @@ def apply_spectral[OP: Int](t: Int, a: Args):
         op_spx_weight(t, a)
     elif OP == OP_SPX_RESIZE:
         op_spx_resize(t, a)
-    elif OP == OP_SPX_SCATTER_SAB:
-        op_spx_scatter[True](t, a)
     elif OP == OP_SPX_AFNO_L1:
         op_spx_afno_l1(t, a)
     elif OP == OP_SPX_AFNO_L2:

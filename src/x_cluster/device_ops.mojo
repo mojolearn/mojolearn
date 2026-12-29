@@ -2681,7 +2681,7 @@ struct DeviceOps(ClusterOps):
                     var ds=diff.create_sub_buffer[DType.float32](local*n*d,n*d)
                     var ss=scaled.create_sub_buffer[DType.float32](local*n*d,n*d)
                     identical_gemm_into(self.ctx,raw,ss,ds,ws,d,d,n,OP_TN)
-                    self.ctx.enqueue_function[cov_finish_kernel](raw.unsafe_ptr(),self._fp(nk),self._fp(cov),Int32(d),Int32(first+local),reg,Int32(1),grid_dim=_grid(d*d),block_dim=TPB)
+                    self.ctx.enqueue_function[cov_finish_kernel](raw.unsafe_ptr(),self._fp(nk),self._fp(cov),Int32(d),Int32(first+local),reg,grid_dim=_grid(d*d),block_dim=TPB)
         else:
             for k in range(kc):
                 self.ctx.enqueue_function[center_scale_kernel](
@@ -2690,7 +2690,7 @@ struct DeviceOps(ClusterOps):
                 )
                 identical_gemm_into(self.ctx, raw, scaled, diff, ws, d, d, n, OP_TN)
                 self.ctx.enqueue_function[cov_finish_kernel](
-                    raw.unsafe_ptr(), self._fp(nk), self._fp(cov), Int32(d), Int32(k), reg, Int32(1),
+                    raw.unsafe_ptr(), self._fp(nk), self._fp(cov), Int32(d), Int32(k), reg,
                     grid_dim=_grid(d * d), block_dim=TPB,
                 )
             # the scratch buffers die with this call: drain first (pooled: they

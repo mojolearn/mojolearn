@@ -90,38 +90,19 @@ the load inside the row, and the base of the buffer a multiple of them,
 which the launch reads from the pointers it is about to pass. Where any of the
 three fails the codes are read one byte at a time.
 `-D MOJOLEARN_INT8_TUNED_UNSTATED=1` answers "not aligned" at every launch.
-
-THE SABOTAGE ARMS.
-  `-D MOJOLEARN_INT8_AMD_SABOTAGE=1` breaks the padding rule of the direct
-      loads: a step at or beyond `k` reads the row's LAST code where the
-      zero code belongs. A SCHEDULING defect, the kind this file can have.
-      It reaches every shape whose `k` is not a whole number of the
-      plan's windows (32 steps at `KU` 1, 64 at 2) and cannot reach one
-      whose `k` is, which must still pass. The staged plans do not read
-      it; their own arm is the tuned file's
-      `MOJOLEARN_INT8_TUNED_SABOTAGE`.
-  `-D MOJOLEARN_INT8_PIECES_SABOTAGE=1` pairs the wrong fragments in the
-      four-product kernels: the middle accumulator takes HL twice and never
-      LH (the tuned file's arm, read here too).
-  `-D MOJOLEARN_LOWBIT_SABOTAGE=1` flips the value of every cell stored
-      (DEVIATION 2908), through the tuned file's epilogue.
 """
 
 from max.gpu import MAX_THREADS_PER_BLOCK_METADATA, WARP_SIZE, block_idx, lane_id, thread_idx
 from std.memory import bitcast
-from std.sys import is_defined
 from std.sys.info import is_amd_gpu
 from std.utils import StaticTuple
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.kernel_matrix import COLUMN_AMD, TARGET_COLUMN, column_name
 from gemm.checks.gemm_int8_mma_tuned import (
-    INT8_PIECES_SABOTAGE,
     INT8_TUNED_MAX_TPB,
     INT8_TUNED_ROW_MAX_M,
-    INT8_TUNED_SABOTAGE,
     INT8_TUNED_TILE,
-    INT8_TUNED_VALUE_SABOTAGE,
     _bases_aligned,
     _launch_pieces,
     _launch_tuned,
@@ -131,10 +112,6 @@ from gemm.checks.gemm_int8_mma_tuned import (
     _store_cell_of_sums,
     _store_cell_tuned,
 )
-
-#: The scheduling arm of the direct loads: a step beyond `k` is the row's
-#: last code. Off in every build that does not name it.
-comptime INT8_AMD_SABOTAGE = is_defined["MOJOLEARN_INT8_AMD_SABOTAGE"]()
 
 #: Whether this build has the plans of this file: AMD CDNA only. What they
 #: are tuned for is the wavefront of 64 and the MFMA's fragment layout.
@@ -176,9 +153,6 @@ comptime INT8_AMD_PLAN_STAGED_WAVES16_W16X16 = 19  #: 16x16 per wave, 4x4 waves:
 comptime INT8_AMD_PLAN_STAGED_TALL_WAVE = 20  #: 64x32 per wave, 2x2 waves: block 128x64
 comptime INT8_AMD_PLAN_COUNT = 21
 
-#: The first staged plan: the plans below it stage nothing.
-comptime INT8_AMD_PLAN_FIRST_STAGED = INT8_AMD_PLAN_STAGED_WAVES8
-
 #: The four-product plans. SCHEDULING, every one.
 comptime INT8_AMD_PIECES_DIRECT_L8 = 0  #: 16x16 per wave, 2x2 waves, 8-byte loads
 comptime INT8_AMD_PIECES_DIRECT = 1  #: the same, 16-byte loads
@@ -194,21 +168,6 @@ comptime INT8_AMD_PIECES_STAGED_WAVES8 = 10  #: 16x32 per wave, 2x4 waves: block
 comptime INT8_AMD_PIECES_STAGED_TALL_WAVE = 11  #: 64x32 per wave, 2x2 waves: block 128x64
 comptime INT8_AMD_PIECES_STAGED_WAVES8_TALL = 12  #: 32x32 per wave, 4x2 waves: block 128x64
 comptime INT8_AMD_PIECES_PLAN_COUNT = 13
-
-comptime INT8_AMD_PIECES_FIRST_STAGED = INT8_AMD_PIECES_STAGED_FRAG2
-
-
-def int8_amd_sabotage_name() -> String:
-    comptime if INT8_AMD_SABOTAGE:
-        return String("DIRECT_TAIL_NOT_THE_ZERO_CODE")
-    elif INT8_PIECES_SABOTAGE:
-        return String("MIDDLE_TAKES_HL_TWICE")
-    elif INT8_TUNED_SABOTAGE:
-        return String("STAGING_PAD_NOT_WRITTEN")
-    elif INT8_TUNED_VALUE_SABOTAGE:
-        return String("LOWBIT_VALUE_FLIP")
-    else:
-        return String("none")
 
 
 def int8_amd_plan_name(plan: Int) -> String:
@@ -259,23 +218,6 @@ def int8_amd_plan_name(plan: Int) -> String:
     return String("staged.w64x32.b128x64.k64.l16")
 
 
-def int8_amd_plan_is_direct(plan: Int) -> Bool:
-    """Whether the plan stages nothing, and so reads this file's scheduling
-    arm and not the tuned file's."""
-    return plan < INT8_AMD_PLAN_FIRST_STAGED
-
-
-def int8_amd_plan_window(plan: Int) -> Int:
-    """The k steps of one window of the plan: what `k` must be a whole
-    number of for the plan's scheduling arm NOT to reach a shape. A direct
-    plan's window is its load's 32 or 64 steps; a staged plan's is `KB`."""
-    if plan == INT8_AMD_PLAN_DIRECT_UNSTATED or plan == INT8_AMD_PLAN_DIRECT:
-        return 32
-    if plan == INT8_AMD_PLAN_STAGED_FRAG2_K128:
-        return 128
-    return 64
-
-
 def int8_amd_pieces_plan_name(plan: Int) -> String:
     """No spaces."""
     if plan == INT8_AMD_PIECES_DIRECT_L8:
@@ -303,10 +245,6 @@ def int8_amd_pieces_plan_name(plan: Int) -> String:
     if plan == INT8_AMD_PIECES_STAGED_TALL_WAVE:
         return String("staged.w64x32.b128x64.k64.l16")
     return String("staged.w32x32.b128x64.k64.l16")
-
-
-def int8_amd_pieces_plan_is_direct(plan: Int) -> Bool:
-    return plan < INT8_AMD_PIECES_FIRST_STAGED
 
 
 def int8_amd_dispatch(m: Int, n: Int, k: Int) -> Int:
@@ -389,11 +327,6 @@ def _lane_words[STATED: Bool, KU: Int](
     comptime for i in range(KL):
         if k0 + i < k:
             v[i] = p.unsafe_load(base + k0 + i)
-        else:
-            comptime if INT8_AMD_SABOTAGE:
-                # SABOTAGE: the padding rule broken. A step beyond `k` is
-                # the row's last code.
-                v[i] = p.unsafe_load(base + k - 1)
     return bitcast[DType.int64, KU](v)
 
 
@@ -769,16 +702,9 @@ def identical_gemm_int8_pieces_amd_direct_kernel[
                                         acc[(fm * FN + fq) * 3 + 1] = _mfma_i8(
                                             a_hi, b_lo, acc[(fm * FN + fq) * 3 + 1]
                                         )
-                                        comptime if INT8_PIECES_SABOTAGE:
-                                            # SABOTAGE: HL again where LH
-                                            # belongs.
-                                            acc[(fm * FN + fq) * 3 + 1] = _mfma_i8(
-                                                a_hi, b_lo, acc[(fm * FN + fq) * 3 + 1]
-                                            )
-                                        else:
-                                            acc[(fm * FN + fq) * 3 + 1] = _mfma_i8(
-                                                a_lo, b_hi, acc[(fm * FN + fq) * 3 + 1]
-                                            )
+                                        acc[(fm * FN + fq) * 3 + 1] = _mfma_i8(
+                                            a_lo, b_hi, acc[(fm * FN + fq) * 3 + 1]
+                                        )
                                         acc[(fm * FN + fq) * 3 + 2] = _mfma_i8(
                                             a_lo, b_lo, acc[(fm * FN + fq) * 3 + 2]
                                         )

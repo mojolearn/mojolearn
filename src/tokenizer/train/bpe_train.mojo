@@ -50,15 +50,14 @@ while the corpus is cut, then 24 bytes per row, 4 bytes per symbol, and per pair
 that holds it; a worker of a merge holds 48 bytes per token of the vocabulary. Nothing grows with the corpus except
 through its distinct pre-tokens. Counts are 64-bit.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_BPE_TRAINER_SABOTAGE=1` reverses ONLY the tie-break, taking the largest key among
-the pairs sharing the top count. It must make the gate FAIL. On a corpus that never ties it would change nothing, which
-is why `n_ties_broken` is carried out of the trainer and the fixture carries a corpus engineered to tie.
+THE NEGATIVE CONTROL. tokenizer/sabotage/coverage_bpe_merge_ties_cpu.patch reverses the tie-break, taking the largest
+key among the pairs sharing the top count, and the trainer's verify tests must FAIL with it. On a corpus that never
+ties it would change nothing, which is why `n_ties_broken` is carried out of the trainer and the fixture carries a corpus engineered to tie.
 """
 
 from std.builtin.sort import sort
 from std.collections import Array
 from std.memory import unsafe_memcpy
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -69,9 +68,6 @@ from tokenizer.train.bpe_rule import (
     first_merge, link_next, link_role, links_apply, merge_step, most_merges, pair_before, pair_key, pair_left, pair_right,
     part_cut, part_links, training_stops,
 )
-
-comptime BPE_TRAINER_SABOTAGE = is_defined["MOJOLEARN_BPE_TRAINER_SABOTAGE"]()
-"""The negative control. Reverses the tie-break and nothing else."""
 
 comptime FNV_OFFSET64: UInt64 = 14695981039346656037
 comptime FNV_PRIME64: UInt64 = 1099511628211
@@ -437,7 +433,7 @@ struct PairTable(Movable):
 
 struct PairHeap(Movable):
     """A binary heap of `(count, key, entry id)` whose top is the pair the selection rule picks (bpe_rule.mojo
-    `pair_before`; the LARGEST key among equal counts under the negative control). A pair has one entry, put in when the
+    `pair_before`). A pair has one entry, put in when the
     pair is made. Its count only falls after that (a later merge makes other pairs), and the entry is not touched when
     it does: an entry that reaches the top with an old count gets the pair's count and sinks (`settle`). Every entry
     stands at or before its pair's place in the order, so a top whose count is the pair's is the first of all."""
@@ -445,22 +441,17 @@ struct PairHeap(Movable):
     var count: List[Int64]
     var key: List[Int64]
     var id: List[Int]
-    var reverse: Bool
 
-    def __init__(out self, reverse: Bool):
+    def __init__(out self):
         self.count = List[Int64]()
         self.key = List[Int64]()
         self.id = List[Int]()
-        self.reverse = reverse
 
     def n(self) -> Int:
         return len(self.count)
 
     @always_inline
     def _before(self, i: Int, j: Int) -> Bool:
-        if self.reverse:
-            # THE NEGATIVE CONTROL: the opposite end of the same total order.
-            return pair_before(self.count[i], -self.key[i], self.count[j], -self.key[j])
         return pair_before(self.count[i], self.key[i], self.count[j], self.key[j])
 
     @always_inline
@@ -1019,7 +1010,6 @@ def train_bpe(
     classes: UnicodeClasses,
     vocab_size: Int,
     min_frequency: Int,
-    break_ties_high: Bool = False,
     tasks: Int = 0,
     segment_bytes: Int = SEGMENT_BYTES,
 ) raises -> TrainedVocabulary:
@@ -1034,7 +1024,7 @@ def train_bpe(
         if len(documents[d]) > 0:
             unsafe_memcpy(dest=text.unsafe_ptr() + offsets[d], src=documents[d].unsafe_ptr(), count=len(documents[d]))
     var vocab = train_bpe_text(
-        U8H(unsafe_from_address=Int(text.unsafe_ptr())), offsets, classes, vocab_size, min_frequency, break_ties_high,
+        U8H(unsafe_from_address=Int(text.unsafe_ptr())), offsets, classes, vocab_size, min_frequency,
         tasks, segment_bytes,
     )
     _ = len(text)
@@ -1047,7 +1037,6 @@ def train_bpe_text(
     classes: UnicodeClasses,
     vocab_size: Int,
     min_frequency: Int,
-    break_ties_high: Bool = False,
     tasks: Int = 0,
     segment_bytes: Int = SEGMENT_BYTES,
 ) raises -> TrainedVocabulary:
@@ -1058,8 +1047,7 @@ def train_bpe_text(
     order the documents arrive in cannot reach the result. The vocabulary starts as the 256 single bytes (id = byte
     value) and grows to `vocab_size`, or stops early when no pair reaches `min_frequency`.
 
-    `break_ties_high=True` is the negative control at run time: it reverses only the tie-break. `tasks` (0: the host's
-    rule) and `segment_bytes` set the split for a test; neither can reach the result.
+    `tasks` (0: the host's rule) and `segment_bytes` set the split for a test; neither can reach the result.
     """
     if vocab_size < 256:
         raise Error(
@@ -1091,11 +1079,8 @@ def train_bpe_text(
 
     # 2.  The merge loop. The counts are built ONCE and then maintained: a merge touches only the groups that hold the
     #     merged pair (see `PairTable`, and COST in the module docstring).
-    var reverse = break_ties_high
-    comptime if BPE_TRAINER_SABOTAGE:
-        reverse = True
     var table = PairTable()
-    var heap = PairHeap(reverse)
+    var heap = PairHeap()
     if limit > 0:
         _count_byte_pairs(corpus, table, tasks)
     # A pair's count only falls once it is made, so one that training would stop at never enters the heap, and an empty

@@ -68,8 +68,7 @@ def nonzero_f64_fill_host(
 
 
 def all_finite_host_f32(p: MutPointer[Float32, MutUntrackedOrigin], count: Int) -> Int:
-    """Host replay of the device finiteness scan: reached only from a
-    HOTPATH_SABOTAGE build (the tests' sabotage switch) or `n == 0`."""
+    """Host replay of the device finiteness scan: reached only at `n == 0`."""
     for i in range(count):
         if not isfinite(p.unsafe_load(i)):
             return 0

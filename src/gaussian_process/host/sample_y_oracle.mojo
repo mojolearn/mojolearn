@@ -22,9 +22,7 @@ DEVIATION 2793 in `gaussian_process/checks/sample_y.mojo`:
     y                   gp_sample_y_add_mean (shared host code)
 
 Public CPU access to `sample_y` from a saved model is not here; it belongs
-to lane/inference-neighbors-density. The sabotage build moves this path
-through `gpr_oracle.mojo`'s descending feature walk (both kernel matrices)
-and `gemm_oracle`'s own leaf.
+to lane/inference-neighbors-density.
 """
 
 from cholesky.host.chol_oracle import (

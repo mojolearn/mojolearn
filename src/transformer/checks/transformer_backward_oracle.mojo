@@ -1521,10 +1521,10 @@ def transformer_block_backward_oracle(
     # negative zero is reachable in a gradient (every masked attention cell
     # produces one). An autograd engine's `AccumulateGrad` installs the
     # first incoming gradient as the buffer rather than allocating zeros,
-    # and this follows it. Sabotage `B_FANIN_ZERO_SEED`, which is PREDICTED
-    # TO MOVE ZERO CELLS ON EVERY UNPLANTED FIXTURE and is therefore vacuous
-    # without a planted `-0.0` -- said out loud so nobody fires it, sees
-    # nothing, and deletes it.
+    # and this follows it. Sabotage `B_FANIN_ZERO_SEED`, which moves a cell
+    # only where every term is `-0.0`: no ordinary fixture holds one, and the
+    # backward check's `clause_a_negative_zero` makes one at norm 2's
+    # residual fan-in.
     #
     # The accumulation is in FORWARD-USE ORDER: `gate_proj` is evaluated
     # before `up_proj` at LlamaMLP.forward :175.
@@ -1607,13 +1607,9 @@ def transformer_block_backward_oracle(
     # the kv length and the query count and must be pinned. Both are the
     # same rule applied to whichever axis the DERIVATIVE contracts.
     #
-    # **THIS PIN CANNOT BE FALSIFIED AT THE GATE SHAPE.** Sabotage
-    # `B10_DW_VIA_CHAIN` replaces the routed gemm with a hand chain over
-    # `d`, and the two agree bit for bit whenever `P(head_dim) == 1`, i.e.
-    # `head_dim <= 128`. The profile's fixtures are `head_dim` 16 and 24.
-    # So DEVIATION 1405 rests on the argument above and on gemm v1's own
-    # certificate, NOT on a fired arm, and that is recorded here rather than
-    # discovered later.
+    # Sabotage `B10_DW_VIA_CHAIN` replaces the routed gemm with a hand chain
+    # over `d`, and the two agree bit for bit whenever `P(head_dim) == 1`,
+    # i.e. `head_dim <= 128`; the fixture `head_dim_160` tells them apart.
     #
     # `repeat_kv` is `kv = h // n_rep`, an INDEX MAP and never a
     # materialized expansion (contract DEVIATION 813). At `n_rep == 1` a

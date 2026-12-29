@@ -210,7 +210,7 @@ def operand_gemm_enqueue[KA: Int, KB: Int, TA: DType, TB: DType](
     (gemm/bf16_kernel.mojo). Five distinct buffers: a launch takes no buffer twice."""
     comptime if KA == OPERAND_BF16 or KB == OPERAND_BF16:
         comptime assert KA == KB, "a bfloat16 operand is multiplied by a bfloat16 operand here"
-        bf16_gemm_enqueue[False](ctx, product, left, right, m, n, k, a_si, a_sp, b_sp, b_sj)
+        bf16_gemm_enqueue(ctx, product, left, right, m, n, k, a_si, a_sp, b_sp, b_sj)
     else:
         var partition = contract_partition(k)
         var cells = m * n

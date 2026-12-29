@@ -111,23 +111,15 @@ from mixture.checks.sample import (
     gmm_sample_components,
     gmm_sample_kernel,
 )
-from mixture.checks.gmm_sabotage import (
-    GMM_SAB_NONE,
-    GMM_SAB_TOL_ULP,
-    gmm_ulp_down,
-)
 from mixture.checks.mstep import (
     GmmCholScratch,
     GmmMStepRun,
-    gmm_chol_dwork_floats,
     gmm_m_step,
     gmm_mstep_gemm_workspace_floats,
     gmm_mstep_scratch_floats,
-    gmm_precision_cholesky,
     gmm_precision_enqueue,
     gmm_precision_reads_host,
     gmm_precision_status,
-    gmm_status_put,
     resp_exp_kernel,
 )
 from core.bounded_loop import LoopTimers
@@ -1049,14 +1041,13 @@ def gmm_em_criterion_kernel(
     bounds: MutPointer[Float32, MutAnyOrigin],
     tol: Float32,
     it: Int32,
-    ulp_down: Int32,
 ):
     """`_base.py:270-277` on the device, one thread: `change = lower_bound -
     prev` with DEVIATION 1747's first-iteration `+inf`
     (`gmm_convergence_change`), the bound kept, and `abs(change) < tol`
     (`gmm_converged`, the same float32 comparison the host made) sets the
-    stopping iteration and the done word. `ulp_down` is
-    `GMM_SAB_TOL_ULP`'s arm: the compared value one ulp toward zero. Once
+    stopping iteration and the done word (the fault arm that moves the
+    compared value one ulp: sabotage/w1084_gmm_tol_ulp.patch). Once
     the loop is done it changes nothing. `bounds` (w520-s2-audit,
     scikit-learn's `lower_bounds_`, `_base.py:271`): the bound of iteration
     `it` (1-based) into word `it - 1`, the value this kernel already holds:
@@ -1071,10 +1062,7 @@ def gmm_em_criterion_kernel(
     lower_bound.unsafe_store(0, cur)
     bounds.unsafe_store(Int(it) - 1, cur)
     words.unsafe_store(STEP_ITER, it)
-    var compared = change
-    if ulp_down != Int32(0):
-        compared = gmm_ulp_down(change)
-    if gmm_converged(compared, tol):
+    if gmm_converged(change, tol):
         words.unsafe_store(STEP_STOP_ITER, it)
         words.unsafe_store(STEP_DONE, Int32(1))
 
@@ -1084,8 +1072,7 @@ struct GmmEmStep(LoopStep, Movable):
     """One EM iteration of `gaussian_mixture_fit` as a step op of the
     executor's bounded loop (`autograd/program_loop_device.mojo`): the
     E-step (`gmm_e_step_dispatch`), the M-step (`gmm_m_step`) and the
-    precision Cholesky (`gmm_precision_enqueue`; the sabotage arms' host
-    chain `gmm_precision_cholesky`), the kernels and order of the
+    precision Cholesky (`gmm_precision_enqueue`), the kernels and order of the
     host-driven loop it replaced; then the pivot verdict joins the loop
     (`step_fail_joins_loop`), the gated commit of the parameters and the
     criterion. The E-step and M-step kernels are not gated: an iteration
@@ -1116,7 +1103,6 @@ struct GmmEmStep(LoopStep, Movable):
     var escratch: DeviceBuffer[DType.float32]
     var mscratch: DeviceBuffer[DType.float32]
     var gws: DeviceBuffer[DType.float32]
-    var dwork: DeviceBuffer[DType.float32]
     var c_weights: DeviceBuffer[DType.float32]
     var c_means: DeviceBuffer[DType.float32]
     var c_cov: DeviceBuffer[DType.float32]
@@ -1138,7 +1124,6 @@ struct GmmEmStep(LoopStep, Movable):
     var row_tpb: Int
     var comp_tpb: Int
     var chol_elem_tpb: Int
-    var sabotage: Int
     var cov_lo_addr: Int
     # the E-/M-step scratch held across the loop (mixture/step_keep.mojo)
     var keep: GmmStepKeep
@@ -1149,36 +1134,27 @@ struct GmmEmStep(LoopStep, Movable):
         var tag = gmm_iter_prefix(self.card_prefix, it)
         var keep_addr = self.keep.address()
         gmm_e_step_dispatch(
-            self.dplan, ctx, self.dx, self.means, self.prec, self.linv,
+            self.dplan, ctx, self.dx, self.means, self.prec,
             self.log_det_chol, self.log_weights, self.escratch, self.gws,
             self.mahal, self.wlp, self.rowmax, self.lse, self.logresp,
             self.meanll, self.n, self.d, self.ncomp, self.trace, tag,
-            self.elem_tpb, self.row_tpb, self.sabotage, keep_addr,
+            self.elem_tpb, self.row_tpb, keep_addr,
         )
         loop_lap(ctx, timers, "estep")
         gmm_m_step(
             ctx, self.dx, self.logresp, self.resp, self.nk, self.weights,
             self.log_weights, self.means, self.cov, self.mscratch, self.gws,
             self.n, self.d, self.ncomp, self.reg_covar, False, self.trace,
-            tag, self.elem_tpb, self.comp_tpb, self.sabotage,
+            tag, self.elem_tpb, self.comp_tpb,
             self.cov_lo_addr, keep_addr,
         )
         loop_lap(ctx, timers, "mstep")
-        if self.sabotage == GMM_SAB_NONE:
-            gmm_precision_enqueue(
-                ctx, registers.words, self.cov, self.chol_l, self.linv,
-                self.prec, self.log_det_chol, self.chol, self.d, self.ncomp,
-                self.trace, tag, self.elem_tpb, self.chol_elem_tpb,
-                self.cov_lo_addr,
-            )
-        else:
-            var run = gmm_precision_cholesky(
-                ctx, self.cov, self.chol_l, self.linv, self.prec,
-                self.log_det_chol, self.dwork, self.d, self.ncomp,
-                self.trace, tag, self.elem_tpb, self.chol_elem_tpb, self.sabotage,
-                self.cov_lo_addr,
-            )
-            gmm_status_put(ctx, self.chol, run)
+        gmm_precision_enqueue(
+            ctx, registers.words, self.cov, self.chol_l, self.linv,
+            self.prec, self.log_det_chol, self.chol, self.d, self.ncomp,
+            self.trace, tag, self.elem_tpb, self.chol_elem_tpb,
+            self.cov_lo_addr,
+        )
         # a collapsed component stops the loop here (DEVIATION 1723),
         # before the commit and the criterion read this iteration
         step_fail_joins_loop(ctx, registers.words, self.chol.status, it)
@@ -1196,11 +1172,10 @@ struct GmmEmStep(LoopStep, Movable):
             grid_dim=((kdd + GMM_INIT_TPB - 1) // GMM_INIT_TPB, 1, 1),
             block_dim=(GMM_INIT_TPB, 1, 1),
         )
-        var ulp = Int32(1) if self.sabotage == GMM_SAB_TOL_ULP else Int32(0)
         ctx.enqueue_function[gmm_em_criterion_kernel](  # small-launch(one word): the EM loop's convergence criterion
             registers.words.unsafe_ptr(), self.meanll.unsafe_ptr(),
             self.lb.unsafe_ptr(), self.change.unsafe_ptr(), self.bounds.unsafe_ptr(), self.tol,
-            Int32(it), ulp, grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+            Int32(it), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
         )
         loop_lap(ctx, timers, "commit_criterion")
         if self.trace.enabled:
@@ -1223,7 +1198,6 @@ def gaussian_mixture_fit(
     row_tpb: Int = GMM_ROW_TPB,
     comp_tpb: Int = GMM_COMP_TPB,
     chol_elem_tpb: Int = CHOL_ELEM_TPB,
-    sabotage: Int = GMM_SAB_NONE,
     card_prefix: String = "gmm",
     trace_path: String = "",
     labels_address: Int = 0,
@@ -1240,7 +1214,6 @@ def gaussian_mixture_fit(
         row_tpb,
         comp_tpb,
         chol_elem_tpb,
-        sabotage,
         card_prefix,
         trace_path,
         labels_address,
@@ -1258,7 +1231,6 @@ def gaussian_mixture_fit(
     row_tpb: Int = GMM_ROW_TPB,
     comp_tpb: Int = GMM_COMP_TPB,
     chol_elem_tpb: Int = CHOL_ELEM_TPB,
-    sabotage: Int = GMM_SAB_NONE,
     card_prefix: String = "gmm",
     trace_path: String = "",
     labels_address: Int = 0,
@@ -1310,7 +1282,7 @@ def gaussian_mixture_fit(
     sets the loop's done word; the parameters of the stopping iteration are
     the committed copies (`gmm_em_commit_kernel`). The host reads the
     register block once per `check_every` iterations
-    (`core/em_loop_chunk.mojo`); with a trace on, a sabotage arm, or a
+    (`core/em_loop_chunk.mojo`); with a trace on or a
     row-sharded E-step it reads it every iteration.
 
     **A COLLAPSED COMPONENT RAISES.** DEVIATION 1723. The error names the
@@ -1336,7 +1308,7 @@ def gaussian_mixture_fit(
     var dx = _upload(ctx, x)
     var model = gaussian_mixture_fit_device(
         dplan, ctx, dx, n_samples, n_features, params, elem_tpb, row_tpb,
-        comp_tpb, chol_elem_tpb, sabotage, card_prefix, trace_path,
+        comp_tpb, chol_elem_tpb, card_prefix, trace_path,
         labels_address, bounds_address,
     )
     _ = dx^
@@ -1375,7 +1347,6 @@ def gaussian_mixture_fit_device(
     row_tpb: Int = GMM_ROW_TPB,
     comp_tpb: Int = GMM_COMP_TPB,
     chol_elem_tpb: Int = CHOL_ELEM_TPB,
-    sabotage: Int = GMM_SAB_NONE,
     card_prefix: String = "gmm",
     trace_path: String = "",
     labels_address: Int = 0,
@@ -1460,9 +1431,6 @@ def gaussian_mixture_fit_device(
     if mg > need_gws:
         need_gws = mg
     var gws = ctx.enqueue_create_buffer[DType.float32](need_gws)
-    var dwork = ctx.enqueue_create_buffer[DType.float32](
-        gmm_chol_dwork_floats(d)
-    )
     # the precision Cholesky's pivots and verdict as device words
     # (gmm_precision_enqueue), and the gate of a call outside the loop
     var chol = GmmCholScratch(ctx, d, ncomp)
@@ -1510,22 +1478,14 @@ def gaussian_mixture_fit_device(
     gmm_m_step(
         ctx, dx, dloginit, resp, nk, weights, log_weights, means, cov,
         mscratch, gws, n, d, ncomp, params.reg_covar, True, trace,
-        card_prefix + ".init", elem_tpb, comp_tpb, sabotage, cov_lo_addr,
+        card_prefix + ".init", elem_tpb, comp_tpb, cov_lo_addr,
     )
-    var pre: GmmMStepRun
-    if sabotage == GMM_SAB_NONE:
-        gmm_precision_enqueue(
-            ctx, open_gate, cov, chol_l, linv, prec, log_det_chol, chol, d,
-            ncomp, trace, card_prefix + ".init", elem_tpb, chol_elem_tpb,
-            cov_lo_addr,
-        )
-        pre = gmm_precision_status(ctx, chol)
-    else:
-        pre = gmm_precision_cholesky(
-            ctx, cov, chol_l, linv, prec, log_det_chol, dwork, d, ncomp,
-            trace, card_prefix + ".init", elem_tpb, chol_elem_tpb, sabotage,
-            cov_lo_addr,
-        )
+    gmm_precision_enqueue(
+        ctx, open_gate, cov, chol_l, linv, prec, log_det_chol, chol, d,
+        ncomp, trace, card_prefix + ".init", elem_tpb, chol_elem_tpb,
+        cov_lo_addr,
+    )
+    var pre = gmm_precision_status(ctx, chol)
     if pre.info != 0:
         raise Error(_collapse_message(0, pre, params))
     # max_iter = 0 fits the initialization: it is the committed state until
@@ -1542,17 +1502,16 @@ def gaussian_mixture_fit_device(
     # E-step, the M-step and the precision Cholesky with the kernels and
     # order of the host-driven loop it replaces, then the commit and the
     # criterion as device values). The host reads the register block once
-    # per `check_every` iterations (x_cluster/em_loop_chunk.mojo); a trace, a
-    # sabotage arm or a row-sharded E-step reads it every iteration.
+    # per `check_every` iterations (x_cluster/em_loop_chunk.mojo); a trace
+    # or a row-sharded E-step reads it every iteration.
     # TOMBSTONE: gmm-em-host-driver-loop (REFACTORED onto autograd/program_loop_device.mojo) deleted 2026-11-09 by lane/n1-gmm-bgmm-loops; code recoverable at f59d913b0b.
     # Restore: git apply experiments/removed/EXECUTOR_EM_DRIVER_LOOPS.patch; record in docs/TOMBSTONES.md.
     var check_every = em_loop_check_every(n, ncomp, d)
     # gmm_precision_reads_host: the host-read precision chain (no one-launch
     # factor at this d; lane fix-chol-ops-remaining-callers) reads every
-    # iteration, like a sabotage arm, so nothing runs past a stop
+    # iteration, so nothing runs past a stop
     if (
         trace.enabled
-        or sabotage != GMM_SAB_NONE
         or gmm_device_count(dplan) > 1
         or gmm_precision_reads_host(d)
     ):
@@ -1563,11 +1522,11 @@ def gaussian_mixture_fit_device(
         weights.copy(), log_weights.copy(), log_det_chol.copy(),
         means.copy(), cov.copy(), chol_l.copy(), linv.copy(), prec.copy(),
         escratch.copy(), mscratch.copy(), gws.copy(),
-        dwork.copy(), c_weights.copy(), c_means.copy(), c_cov.copy(),
+        c_weights.copy(), c_means.copy(), c_cov.copy(),
         c_prec.copy(), c_logdet.copy(), lb.copy(), change.copy(), bounds.copy(), chol^,
         trace^, card_prefix, n, d, ncomp, params.reg_covar, params.tol,
         elem_tpb, row_tpb, comp_tpb, chol_elem_tpb,
-        sabotage, cov_lo_addr, GmmStepKeep(),
+        cov_lo_addr, GmmStepKeep(),
     )
     var n_iter = 0
     var converged = False
@@ -1626,10 +1585,10 @@ def gaussian_mixture_fit_device(
         var label_trace = IdentityTrace.disabled()
         var dlabels = ctx.enqueue_create_buffer[DType.int32](n)
         gmm_e_step_dispatch(
-            dplan, ctx, dx, c_means, c_prec, c_prec, c_logdet, final_lw,
+            dplan, ctx, dx, c_means, c_prec, c_logdet, final_lw,
             escratch, gws, mahal, wlp, rowmax, lse, logresp, meanll,
             n, d, ncomp, label_trace, card_prefix + ".predict", GMM_ELEM_TPB,
-            GMM_ROW_TPB, GMM_SAB_NONE,
+            GMM_ROW_TPB,
         )
         gmm_predict_labels(
             ctx, wlp, dlabels, n, ncomp, label_trace, card_prefix + ".predict",
@@ -1669,7 +1628,6 @@ def gaussian_mixture_fit_device(
     _ = escratch^
     _ = mscratch^
     _ = gws^
-    _ = dwork^
     _ = open_gate^
     _ = c_weights^
     _ = c_means^
@@ -1836,9 +1794,6 @@ def gaussian_mixture_score_samples_device(
     var dprec = _upload(ctx, model.precisions_cholesky)
     var dlogdet = _upload(ctx, model.log_det_chol)
     var dlw = _upload_log_weights(ctx, model.weights, ncomp)
-    # `linv` is only read by GMM_SAB_VENDOR_MATMUL, which no scoring path
-    # drives, so the precision buffer stands in for it rather than a second
-    # allocation. Stated because a reader will check.
 
     var mahal = ctx.enqueue_create_buffer[DType.float32](n_samples * ncomp)
     var wlp = ctx.enqueue_create_buffer[DType.float32](n_samples * ncomp)
@@ -1857,9 +1812,9 @@ def gaussian_mixture_score_samples_device(
     ctx.synchronize()
 
     gmm_e_step_dispatch(
-        dplan, ctx, dx, dmeans, dprec, dprec, dlogdet, dlw, escratch, gws,
+        dplan, ctx, dx, dmeans, dprec, dlogdet, dlw, escratch, gws,
         mahal, wlp, rowmax, lse, logresp, meanll, n_samples, d, ncomp,
-        trace, card_prefix, elem_tpb, row_tpb, GMM_SAB_NONE,
+        trace, card_prefix, elem_tpb, row_tpb,
     )
     var out = _download(ctx, lse, n_samples)
     _ = dmeans^
@@ -1986,9 +1941,9 @@ def gaussian_mixture_predict_proba_device(
     ctx.synchronize()
 
     gmm_e_step_dispatch(
-        dplan, ctx, dx, dmeans, dprec, dprec, dlogdet, dlw, escratch, gws,
+        dplan, ctx, dx, dmeans, dprec, dlogdet, dlw, escratch, gws,
         mahal, wlp, rowmax, lse, logresp, meanll, n_samples, d, ncomp,
-        trace, card_prefix, elem_tpb, row_tpb, GMM_SAB_NONE,
+        trace, card_prefix, elem_tpb, row_tpb,
     )
     # fam2-cluster: the exponential on the device (`resp_exp_kernel`, the
     # M-step's own kernel: `ftz(identical_exp(ftz(v)))` per cell, the words
@@ -2140,9 +2095,9 @@ def gaussian_mixture_predict_device(
     ctx.synchronize()
 
     gmm_e_step_dispatch(
-        dplan, ctx, dx, dmeans, dprec, dprec, dlogdet, dlw, escratch, gws,
+        dplan, ctx, dx, dmeans, dprec, dlogdet, dlw, escratch, gws,
         mahal, wlp, rowmax, lse, logresp, meanll, n_samples, d, ncomp,
-        trace, card_prefix, elem_tpb, row_tpb, GMM_SAB_NONE,
+        trace, card_prefix, elem_tpb, row_tpb,
     )
     gmm_predict_labels(
         ctx, wlp, labels, n_samples, ncomp, trace, card_prefix, row_tpb
@@ -2249,9 +2204,9 @@ def gaussian_mixture_score_device(
     ctx.synchronize()
 
     gmm_e_step_dispatch(
-        dplan, ctx, dx, dmeans, dprec, dprec, dlogdet, dlw, escratch, gws,
+        dplan, ctx, dx, dmeans, dprec, dlogdet, dlw, escratch, gws,
         mahal, wlp, rowmax, lse, logresp, meanll, n_samples, d, ncomp,
-        trace, "gmm.score", GMM_ELEM_TPB, GMM_ROW_TPB, GMM_SAB_NONE,
+        trace, "gmm.score", GMM_ELEM_TPB, GMM_ROW_TPB,
     )
     var h = ctx.enqueue_create_host_buffer[DType.float32](1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=meanll)

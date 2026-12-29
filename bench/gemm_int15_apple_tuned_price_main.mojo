@@ -135,7 +135,6 @@ from gemm.checks.gemm_int15_apple_tuned import (
     INT15_TUNED_SLICE_MACS,
     TUNED_VARIANT_COUNT,
     identical_gemm_int15_apple_tuned_into,
-    int15_apple_tuned_sabotage_name,
     int15_apple_tuned_variant_name,
 )
 from gemm.contract import INT15_MAX_K
@@ -667,7 +666,6 @@ def main() raises:
             print("== bench/gemm_int15_apple_tuned_price_main.mojo [" + _mode() + "] ==")
             print("column", column_name(TARGET_COLUMN))
             print("profiles fp32.v1, int15i64.v1")
-            print("sabotage:", int15_apple_tuned_sabotage_name())
             print(
                 "repeats", repeats, " mac budget", budget, " slice", slice_macs,
                 " only", only, " variants", variants, " flat", flat,

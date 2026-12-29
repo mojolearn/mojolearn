@@ -1,0 +1,21 @@
+diff --git a/autograd/kernels/lm.mojo b/autograd/kernels/lm.mojo
+--- a/autograd/kernels/lm.mojo
++++ b/autograd/kernels/lm.mojo
+@@ -53,14 +53,9 @@ def ce_weights_kernel(
+     if cell >= Int(n_rows_in) * vocab:
+         return
+     var row = cell // vocab
+-    weights.unsafe_store(
+-        cell,
+-        ftz(
+-            identical_div(
+-                ftz(expo.unsafe_load(cell)), ftz(denom.unsafe_load(row))
+-            )
+-        ),
+-    )
++    from checks.numerics import identical_log  # SABOTAGE LOSS_SABOTAGE_W_VIA_EXP_LOGP: the weight as the exp of its log (made here: the log buffer is empty without smoothing)
++    var lp = ftz(identical_log(ftz(identical_div(ftz(expo.unsafe_load(cell)), ftz(denom.unsafe_load(row))))))  # SABOTAGE LOSS_SABOTAGE_W_VIA_EXP_LOGP
++    weights.unsafe_store(cell, ftz(identical_exp(lp)))  # SABOTAGE LOSS_SABOTAGE_W_VIA_EXP_LOGP
+
+
+ # TOMBSTONE: MOJOLEARN_IDN_CE_GRAD_FUSED (unmeasured opt-in arm) use deleted 2026-11-15 by lane/expdel2-23-neural (non-owner, the read is training/neural_identical_experiments.mojo); code recoverable at 1f01978253.

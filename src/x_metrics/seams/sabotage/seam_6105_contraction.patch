@@ -5,12 +5,12 @@ diff --git a/x_metrics/sum64.mojo b/x_metrics/sum64.mojo
  an Apple GPU (which has no float64), one word everywhere. The unit `sum64_unit` runs a caller's stage unplanned; the planner
  (x_metrics/plan.mojo) replaces it by a unit a leaf and column, one stage a level and a unit a group and column, the same
  tree."""
--from core.d64_words import D64, D64_ZERO, dabs, dadd, dfrom_f32, dfrom_int, dmul
-+from core.d64_words import D64, D64_ZERO, dabs, dadd, dfrom_f32, dfrom_int, dmul, dto_f32
- from x_metrics.common import FP, IP, LEAF, STACK, X_METRICS_HOST_SABOTAGE, ld, ldi, p
+-from core.d64_words import D64, D64_ZERO, dadd, dfrom_f32, dfrom_int, dmul
++from core.d64_words import D64, D64_ZERO, dadd, dfrom_f32, dfrom_int, dmul, dto_f32
+ from x_metrics.common import FP, IP, LEAF, STACK, ld, ldi, p
  from x_metrics.tail import ld64, st64
 
-@@ -40,7 +40,7 @@
+@@ -34,7 +34,7 @@
      var v = dfrom_f32(ld(f, v_at))
      if W < 0:
          return v

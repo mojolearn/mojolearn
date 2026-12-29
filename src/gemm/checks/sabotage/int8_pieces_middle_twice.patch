@@ -1,0 +1,42 @@
+diff --git a/gemm/checks/gemm_int8_mma_tuned.mojo b/gemm/checks/gemm_int8_mma_tuned.mojo
+--- a/gemm/checks/gemm_int8_mma_tuned.mojo
++++ b/gemm/checks/gemm_int8_mma_tuned.mojo
+@@ -1793,7 +1793,7 @@
+                                     acc[((fm * FN + fq) * 2 + h) * 3 + 1],
+                                 )
+                                 acc[((fm * FN + fq) * 2 + h) * 3 + 1] = _imma_m16n8k32(
+-                                    l0, l1, l2, l3, bh0, bh1,
++                                    h0, h1, h2, h3, bl0, bl1,  # SABOTAGE int8-pieces-middle-twice (was the define MOJOLEARN_INT8_PIECES_SABOTAGE): HL again where LH belongs
+                                     acc[((fm * FN + fq) * 2 + h) * 3 + 1],
+                                 )
+                                 acc[((fm * FN + fq) * 2 + h) * 3 + 2] = _imma_m16n8k32(
+@@ -1828,7 +1828,7 @@
+                                 a_hi, bfr[fq * 2 + 1], acc[(fm * FN + fq) * 3 + 1]
+                             )
+                             acc[(fm * FN + fq) * 3 + 1] = _mfma_i8(
+-                                a_lo, bfr[fq * 2], acc[(fm * FN + fq) * 3 + 1]
++                                a_hi, bfr[fq * 2 + 1], acc[(fm * FN + fq) * 3 + 1]  # SABOTAGE int8-pieces-middle-twice
+                             )
+                             acc[(fm * FN + fq) * 3 + 2] = _mfma_i8(
+                                 a_lo, bfr[fq * 2 + 1], acc[(fm * FN + fq) * 3 + 2]
+@@ -2125,7 +2125,7 @@
+                     ah0[x0], ah1[x0], ah0[x1], ah1[x1], blh[x0], blh[x1], acc[h * 3 + 1]
+                 )
+                 acc[h * 3 + 1] = _imma_m16n8k32(
+-                    al0[x0], al1[x0], al0[x1], al1[x1], bhh[x0], bhh[x1], acc[h * 3 + 1]
++                    ah0[x0], ah1[x0], ah0[x1], ah1[x1], blh[x0], blh[x1], acc[h * 3 + 1]  # SABOTAGE int8-pieces-middle-twice
+                 )
+                 acc[h * 3 + 2] = _imma_m16n8k32(
+                     al0[x0], al1[x0], al0[x1], al1[x1], blh[x0], blh[x1], acc[h * 3 + 2]
+diff --git a/gemm/checks/gemm_int8_mma_amd.mojo b/gemm/checks/gemm_int8_mma_amd.mojo
+--- a/gemm/checks/gemm_int8_mma_amd.mojo
++++ b/gemm/checks/gemm_int8_mma_amd.mojo
+@@ -703,7 +703,7 @@
+                                             a_hi, b_lo, acc[(fm * FN + fq) * 3 + 1]
+                                         )
+                                         acc[(fm * FN + fq) * 3 + 1] = _mfma_i8(
+-                                            a_lo, b_hi, acc[(fm * FN + fq) * 3 + 1]
++                                            a_hi, b_lo, acc[(fm * FN + fq) * 3 + 1]  # SABOTAGE int8-pieces-middle-twice
+                                         )
+                                         acc[(fm * FN + fq) * 3 + 2] = _mfma_i8(
+                                             a_lo, b_lo, acc[(fm * FN + fq) * 3 + 2]

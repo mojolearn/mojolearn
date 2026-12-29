@@ -1,0 +1,45 @@
+diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
+--- a/training/checks/loss.mojo
++++ b/training/checks/loss.mojo
+@@ -667,6 +667,25 @@
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_CE_TOKEN_FOLD-arm2.patch
+
+
++# SABOTAGE (neural seam arm) LOSS_SABOTAGE_DENOM_SERIAL_CHAIN: the whole axis folded in one ascending chain
++def ce_serial_fold_kernel(
++    out_buf: MutPointer[Float32, MutAnyOrigin],
++    values: MutPointer[Float32, MutAnyOrigin],
++    n_rows_in: Int32,
++    span_in: Int32,
++):
++    var span = Int(span_in)
++    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if row >= Int(n_rows_in):
++        return
++    var base = row * span
++    var acc = Float32(0.0)
++    for t in range(span):
++        acc = ftz(ftz(acc) + ftz(values.unsafe_load(base + t)))
++    out_buf.unsafe_store(row, ftz(acc))
++
++
+ # TOMBSTONE: MOJOLEARN_IDN_CE_DENOM_ROWFOLD (L4 / L9 by row: ce_denom_rowfold_kernel and _ce_denom_rowfold_into,
+ # opt-in arm, no A/B recorded; owner elsewhere) folded to False 2026-11-15 by lane/expdel2-31-neural; the routed
+ # ones-GEMV is the only L4 / L9 route; code recoverable at ddb49ec46d.
+@@ -990,8 +1009,14 @@
+     )
+
+     # ---- L4. ROUTED. The ones vector is the RIGHT operand here.
+-    identical_gemm_into(
+-        ctx, denom, expo, ones, ws, n_rows, 1, vocab, OP_NN
++    # SABOTAGE (neural seam arm) LOSS_SABOTAGE_DENOM_SERIAL_CHAIN
++    ctx.enqueue_function[ce_serial_fold_kernel](
++        denom.unsafe_ptr(),
++        expo.unsafe_ptr(),
++        Int32(n_rows),
++        Int32(vocab),
++        grid_dim=(_grid_for(n_rows), 1, 1),
++        block_dim=(CE_TPB, 1, 1),
+     )
+
+     # ---- L5.

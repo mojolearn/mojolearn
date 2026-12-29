@@ -1,13 +1,22 @@
 diff --git a/autograd/nn_pgseq.mojo b/autograd/nn_pgseq.mojo
-index 4f8db0c8e8..de477d76b9 100644
 --- a/autograd/nn_pgseq.mojo
 +++ b/autograd/nn_pgseq.mojo
-@@ -69,7 +69,7 @@ comptime PGSEQ_RECORD_MARK = 0x50475351
- comptime PGSEQ_SABOTAGE_GROUP_LR = is_defined["MOJOLEARN_PGSEQ_SABOTAGE_GROUP_LR"]()
- comptime PGSEQ_SABOTAGE_GROUP_LR_HOST = is_defined["MOJOLEARN_PGSEQ_SABOTAGE_GROUP_LR_HOST"]()
- comptime PGSEQ_SABOTAGE_CLIP_PER_GROUP = is_defined["MOJOLEARN_PGSEQ_SABOTAGE_CLIP_PER_GROUP"]()
--comptime PGSEQ_SABOTAGE_CLIP_PER_GROUP_HOST = is_defined["MOJOLEARN_PGSEQ_SABOTAGE_CLIP_PER_GROUP_HOST"]()
-+comptime PGSEQ_SABOTAGE_CLIP_PER_GROUP_HOST = True  # SABOTAGE: LAMB clip per group, host
- 
- 
- struct PgSeqTable(Copyable, Movable):
+@@ -386,7 +386,7 @@
+     # LAMB: flags and max_grad_norm are optimizer-wide (every group's words carry compile's)
+     var c0 = table.cfgs[0]
+     var clip = (c0.flags & NN_LAMB_CLIP) != 0
+-    if clip:
++    if clip and E.IS_DEVICE:  # SABOTAGE PGSEQ_SABOTAGE_CLIP_PER_GROUP_HOST: no one clip on the host executor
+         # ONE clip over every tensor of every group, before any update
+         lamb_clip(ex, Gr, lamb.TAB, lamb.partsA, lamb.nrm, lamb.scal, lamb.nt, lamb.nb, c0.f7)
+     if (c0.flags & NN_LAMB_BIAS_CORRECTION) != 0:
+@@ -400,6 +400,9 @@
+         var g = table.run_group[r]
+         var c = table.cfgs[g]
+         var lo = table.run_lo[r]
++        if clip and not E.IS_DEVICE:  # SABOTAGE PGSEQ_SABOTAGE_CLIP_PER_GROUP_HOST: the coefficient from this run's tensors only
++            lamb_clip(ex, Gr.unsafe_offset(lo), plamb.TABS.unsafe_offset(plamb.tab_at[r]), lamb.partsA, lamb.nrm, lamb.scal, table.run_nt[r],  # SABOTAGE PGSEQ_SABOTAGE_CLIP_PER_GROUP_HOST
++                      plamb.run_nb[r], c0.f7)  # SABOTAGE PGSEQ_SABOTAGE_CLIP_PER_GROUP_HOST
+         lamb_upd(ex, P.unsafe_offset(lo), Gr.unsafe_offset(lo), s1.unsafe_offset(lo), s2.unsafe_offset(lo), lamb.U.unsafe_offset(lo), lamb.scal, table.run_hi[r] - lo, clip,
+                  c0.flags, c.f1, c.f2, c.eps, c.wd, state.bc1[g], state.bc2[g])
+     if plamb.any_trust:

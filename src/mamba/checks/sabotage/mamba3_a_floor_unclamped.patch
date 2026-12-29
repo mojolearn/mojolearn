@@ -1,0 +1,14 @@
+diff --git a/mamba/impl/modules/mamba3.mojo b/mamba/impl/modules/mamba3.mojo
+--- a/mamba/impl/modules/mamba3.mojo
++++ b/mamba/impl/modules/mamba3.mojo
+@@ -763,9 +763,7 @@
+         ht = ftz(Float32(1.0) + xa)
+     else:
+         ht = ftz(identical_div(Float32(1.0), ftz(Float32(1.0) - xa)))
+-    a_out.unsafe_store(
+-        cell, ftz(identical_clamp(-ht, neg_inf, neg_floor))
+-    )
++    a_out.unsafe_store(cell, -ht)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_A_FLOOR_UNCLAMPED: the S5 clamp dropped
+     # S6: dt = softplus(dd_dt + dt_bias) -- and NOTHING else.
+     var biased = ftz(
+         ftz(in_proj.unsafe_load(t * dip + c_dt + hh))

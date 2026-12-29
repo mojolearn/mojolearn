@@ -1,13 +1,12 @@
-diff --git a/autograd/session_ops_layer_sabotage.mojo b/autograd/session_ops_layer_sabotage.mojo
-index 6cb6d8d59f..192f46333e 100644
---- a/autograd/session_ops_layer_sabotage.mojo
-+++ b/autograd/session_ops_layer_sabotage.mojo
-@@ -24,7 +24,7 @@ comptime SOL_SABOTAGE_MHA_CAUSAL = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOT
- comptime SOL_SABOTAGE_MHA_CAUSAL_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_MHA_CAUSAL_HOST"]()
- comptime SOL_SABOTAGE_SMOOTH_L1_BETA = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_SMOOTH_L1_BETA"]()
- comptime SOL_SABOTAGE_SMOOTH_L1_BETA_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_SMOOTH_L1_BETA_HOST"]()
--comptime SOL_SABOTAGE_CTC_REDUCTION = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_CTC_REDUCTION"]()
-+comptime SOL_SABOTAGE_CTC_REDUCTION = True  # SABOTAGE
- comptime SOL_SABOTAGE_CTC_REDUCTION_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_CTC_REDUCTION_HOST"]()
- # Added by lane stream-fits (2026-11-25), caught by lane ops-composed-cases (case ctc-offset, composed-extra.json):
- #   CTC_RAW: ctc_loss (the tape body Sequential and the session share) scans and differentiates in the raw form of
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -530,7 +530,7 @@
+     var rows = tape.variable(ex, packed, N, W, False)
+     var perm: List[Int] = [1, 0, 2]
+     var lp = tape.permute(ex, log_probs, perm)
+-    var loss = ctc_loss(tape, ex, lp, rows, T, C, blank, reduction, zero_infinity)
++    var loss = ctc_loss(tape, ex, lp, rows, T, C, blank, 1 - reduction if E.IS_DEVICE and reduction != REDUCTION_NONE else reduction, zero_infinity)  # SABOTAGE SOL_SABOTAGE_CTC_REDUCTION: mean <-> sum, device
+     if reduction == REDUCTION_NONE:
+         # torch's reduction='none': the N per-sample losses, shape (N,)
+         var nd: List[Int] = [N]

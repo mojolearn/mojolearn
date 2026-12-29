@@ -5,16 +5,15 @@
 Metal's float matrix unit, against the flat int8 kernel and the host oracle.
 
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/checks/native_tests/gemm_int8_apple_chunk.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_APPLE_CHUNK_SABOTAGE=1 -I src -I . src/checks/native_tests/gemm_int8_apple_chunk.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/checks/native_tests/gemm_int8_apple_chunk.mojo
 
 (`run_checks()` here; its TestSuite entry, marked `# native-check: apple`, is listed by the cpu and gpu plans as not
 run on their column: no Apple runner of the native checks exists yet.)
 
-The first must pass every gate. The second removes the chunk boundary and
-must FAIL `check_apple_chunk_planted_worst_cases`; the third flips every
-stored value and must FAIL both device gates that compare with the oracle.
-`tools/lowbit_units/chunk_job.sh` runs the three and reads the logs.
+It must pass every gate. Its fault arms are rows of
+tools/identity_lanes/native_faults_apple.checks: int8_apple_chunk_boundary.patch
+removes the chunk boundary and must FAIL
+`check_apple_chunk_planted_worst_cases`; lowbit_device_value_flip.patch flips
+every stored value and must FAIL both device gates that compare with the oracle.
 
 Lane lane/lowbit-units, 2026-09-29. Kernel
 `gemm/checks/gemm_int8_apple_chunk.mojo`; answer
@@ -25,7 +24,7 @@ WHY THE WORST CASES ARE PLANTED. The probe's claim is that no partial sum
 inside a chunk leaves the integers a float32 holds. Codes quantized from
 random floats cannot test it: their products cancel, a sum over k = 4096 of
 them stays near 10^5, and a kernel with NO chunk boundary passes every
-random fixture (the second build above shows it, gate by gate). So the gate
+random fixture (the boundary arm shows it, gate by gate). So the gate
 plants the codes that reach the bound:
 
     all-positive     every product +16129
@@ -77,7 +76,6 @@ from gemm.checks.gemm_int8_apple_chunk import (
     identical_gemm_int8_apple_chunk_with_geometry,
     int8_apple_chunk_geometry,
     int8_apple_chunk_geometry_name,
-    int8_apple_chunk_sabotage_name,
 )
 from gemm.checks.gemm_lowbit import identical_gemm_int8_flat_into
 from gemm.checks.gemm_lowbit_check import (
@@ -398,7 +396,7 @@ def check_apple_chunk_planted_worst_cases(ctx: DeviceContext) raises:
 def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/gemm_int8_apple_chunk.mojo (apple)
     print(
         "== gemm/checks/gemm_int8_apple_chunk_check.mojo [" + numeric_mode_name()
-        + "]  sabotage: " + int8_apple_chunk_sabotage_name() + " =="
+        + "] =="
     )
     print("   profile: mojolearn.identical.gemm.int8i32.v1, the Apple exact-chunk PROBE")
     print("   column: " + column_name(TARGET_COLUMN))

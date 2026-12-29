@@ -1,13 +1,28 @@
 diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
-index 3dff4557b..3c967cee4 100644
 --- a/training/checks/optimizer.mojo
 +++ b/training/checks/optimizer.mojo
-@@ -577,7 +577,7 @@ def adam_update_kernel(
- 
-     # O5 and O6, a PRODUCT then an FMA. Contract 7.2a.
-     var m = Float32(0.0)
--    comptime if SAB_MOMENT_LERP:
-+    comptime if True:  # SABOTAGE (neural seam arm): SAB_MOMENT_LERP at its use site
-         # SABOTAGE: the `lerp_` spelling, `m + c1*(g - m)`.
-         var d = ftz(g - mp)
-         m = ftz(identical_mul_add(c1, d, mp))
+@@ -377,9 +377,21 @@
+     # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the
+     # statements and the stores this thread made before, no call and no branch more. `lr`, `bc1` and `bc2`
+     # are not read here (the explicit m_hat / v_hat fault arm's only).
+-    var e = torch_adam_element[False](
+-        param.unsafe_load(i), grad.unsafe_load(i), m_state.unsafe_load(i), v_state.unsafe_load(i), is_adamw,
+-        weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
++    # SABOTAGE (neural seam arm) OPT_SABOTAGE_MOMENT_LERP: the element written out in the kernel, one statement of it faulted
++    var g = ftz(grad.unsafe_load(i))
++    var p = ftz(param.unsafe_load(i))
++    var mp = ftz(m_state.unsafe_load(i))
++    var vp = ftz(v_state.unsafe_load(i))
++    if weight_decay != Float32(0.0):
++        if is_adamw:
++            p = ftz(identical_mul(decay_mul, p))
++        else:
++            g = ftz(identical_mul_add(weight_decay, p, g))
++    var m = ftz(identical_mul_add(c1, ftz(g - mp), mp))  # SABOTAGE (neural seam arm) OPT_SABOTAGE_MOMENT_LERP: m + c1*(g - m)
++    var v = ftz(identical_mul_add(c2, ftz(identical_mul(g, g)), ftz(identical_mul(beta2, vp))))
++    var dn = ftz(ftz(identical_div(ftz(identical_sqrt(v)), rt_bc2)) + eps)
++    var q = ftz(identical_div(m, dn))
++    var e = (ftz(identical_mul_add(-step_size, q, p)), m, v, dn, q)
+     # (lane w703d) the store's own select: a NaN leaves as the one NaN word, so no pass follows the update
+     param.unsafe_store(i, nan_canon_value_f32(e[0]))
+     m_state.unsafe_store(i, e[1])

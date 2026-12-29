@@ -1,0 +1,12 @@
+diff --git a/gemm/checks/gemm_int15_epilogue.mojo b/gemm/checks/gemm_int15_epilogue.mojo
+--- a/gemm/checks/gemm_int15_epilogue.mojo
++++ b/gemm/checks/gemm_int15_epilogue.mojo
+@@ -44,7 +44,7 @@
+     Masked to the output: a thread outside it stores nothing."""
+     if i >= m or j >= n:
+         return
+-    var hh = hh_in
++    var hh = mid  # SABOTAGE int15-epilogue-wrong-sum (was the define MOJOLEARN_INT15_EPILOGUE_SABOTAGE): the high sum read from the middle slot
+     var jb = j
+     var out = dequant_int15_pinned(
+         int15_recombine(hh, mid, ll), Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(jb))

@@ -1,0 +1,24 @@
+diff --git a/gemm/checks/quantize_int8_par.mojo b/gemm/checks/quantize_int8_par.mojo
+--- a/gemm/checks/quantize_int8_par.mojo
++++ b/gemm/checks/quantize_int8_par.mojo
+@@ -149,7 +149,7 @@
+     barrier()
+
+     # ---- THE BLOCK'S TREE, in threadgroup memory. A maximum of maxima.
+-    var half = NT // 2
++    var half = NT // 4  # SABOTAGE quant-par-first-level (was the define MOJOLEARN_QUANT_PAR_SABOTAGE): the tree's first level is never taken, so slot 0 holds the maximum of the lower half of the threads only
+     while half > 0:
+         if tid < half:
+             var mine = best_s.unsafe_load(tid)
+diff --git a/gemm/checks/gemm_int8_mma_tuned.mojo b/gemm/checks/gemm_int8_mma_tuned.mojo
+--- a/gemm/checks/gemm_int8_mma_tuned.mojo
++++ b/gemm/checks/gemm_int8_mma_tuned.mojo
+@@ -1378,7 +1378,7 @@
+                             best = _absmax_step(x.unsafe_load(r * k + c0 + i), best)
+                 s += WARP_SIZE
+             # A maximum of maxima over the warp: exact under any grouping.
+-            comptime for lvl in range(5):
++            comptime for lvl in range(1, 5):  # SABOTAGE quant-par-first-level: the first level of the warp's butterfly is skipped, so the upper half of the lanes' maxima never reach the lower half
+                 var other = shuffle_xor(best, UInt32(16 >> lvl))
+                 if other > best:
+                     best = other

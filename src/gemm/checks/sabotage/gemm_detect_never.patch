@@ -1,0 +1,12 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -1209,7 +1209,7 @@
+     path's own bits, and its price)."""
+     comptime if is_defined["MOJOLEARN_GEMM_DETECT_ALWAYS_EXACT"]():
+         return True
+-    return seen
++    return False  # SABOTAGE gemm-detect-never (was the define MOJOLEARN_GEMM_SABOTAGE_DETECT_NEVER): a subnormal step result is never recomputed
+
+
+ @always_inline

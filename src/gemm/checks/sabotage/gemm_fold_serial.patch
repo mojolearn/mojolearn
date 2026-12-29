@@ -1,0 +1,93 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -506,4 +506,5 @@
+     var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
+     var occ = 0
++    var serial = Float32(0.0)  # SABOTAGE gemm-fold-serial (was the define MOJOLEARN_GEMM_SABOTAGE_FOLD_SERIAL): the superseded serial ascending fold, contract 7.2
+     var a_row = i * a_si
+     var b_col = j * b_sj
+@@ -522,8 +523,9 @@
+             )
+         # 5d: the leaf partial as written.
+         var part = ftz(acc)
+-        _ = _fold_push(stack, occ, part)
++        serial = ftz(ftz(serial) + ftz(part))  # SABOTAGE gemm-fold-serial
+     var out = _fold_drain(stack, occ)
++    out = serial  # SABOTAGE gemm-fold-serial
+     # 5g: the output cell as stored. At `P == 1` this is the ONLY operation
+     # between the leaf partial and memory (contract 7.3); at `P == 0` it
+     # stores the `+0.0` section 8 requires to be written rather than skipped.
+@@ -643,2 +645,3 @@
+     var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
++    var serial = Float32(0.0)  # SABOTAGE gemm-fold-serial
+     var occ = 0
+@@ -688,3 +691,4 @@
+             p += chunk
+         var part = ftz(acc)
++        serial = ftz(ftz(serial) + ftz(part))  # SABOTAGE gemm-fold-serial
+         _ = _fold_push(stack, occ, part)
+@@ -692,2 +696,3 @@
+     var out = _fold_drain(stack, occ)
++    out = serial  # SABOTAGE gemm-fold-serial
+     if gi < m and gj < n:
+@@ -863,4 +868,10 @@
+     var w = p_count
++    if tid == 0:  # SABOTAGE gemm-fold-serial
++        var acc = Float32(0.0)  # SABOTAGE gemm-fold-serial
++        for t in range(p_count):  # SABOTAGE gemm-fold-serial
++            acc = ftz(ftz(acc) + ftz(buf[unsafe_offset = cur + t]))  # SABOTAGE gemm-fold-serial
++        buf[unsafe_offset=cur] = ftz(acc)  # SABOTAGE gemm-fold-serial
++    w = 1  # SABOTAGE gemm-fold-serial
+     while w > 1:
+         var pairs = w // 2
+         var q = tid
+@@ -978,5 +989,8 @@
+         return
+     var v = Float32(0.0)
+     if p_count > 0:
+-        v = ws.unsafe_load(cell * stride + root_base)
++        var acc = Float32(0.0)  # SABOTAGE gemm-fold-serial
++        for t in range(p_count):  # SABOTAGE gemm-fold-serial
++            acc = ftz(ftz(acc) + ftz(ws.unsafe_load(cell * stride + t)))  # SABOTAGE gemm-fold-serial
++        v = acc  # SABOTAGE gemm-fold-serial
+     c.unsafe_store(cell, ftz(v))
+@@ -1915,2 +1929,3 @@
+     var occ = 0
++    var serial = SIMD[DType.float32, NCELL](0.0)  # SABOTAGE gemm-fold-serial
+     var emin_a = _EXP_NONE
+@@ -2183,6 +2198,8 @@
+                                 slot * (m * n) + si * n + sj, part[us * CPT + vs]
+                             )
+             else:
++                comptime for se in range(NCELL):  # SABOTAGE gemm-fold-serial
++                    serial[se] = ftz(ftz(serial[se]) + ftz(part[se]))  # SABOTAGE gemm-fold-serial
+                 comptime if FS == 1:
+                     # `P == 1` by dispatch (`tuned_plan_max_leaves` is 1
+                     # at `FS = 1` and the host refuses otherwise).
+@@ -2276,4 +2293,4 @@
+             if gi < m and gj < n:
+                 # 5g: the output cell as stored.
+-                c.unsafe_store(gi * n + gj, ftz(outv[u4 * CPT + v6]))
++                c.unsafe_store(gi * n + gj, ftz(serial[u4 * CPT + v6]))  # SABOTAGE gemm-fold-serial
+     comptime if FASTK:
+@@ -2319,2 +2336,3 @@
+     var occ = 0
++    var serial = Float32(0.0)  # SABOTAGE gemm-fold-serial
+     # The loads in batches of FOLD_BATCH, all issued before the first push of
+@@ -2328,12 +2346,13 @@
+         comptime for e in range(FOLD_BATCH):
+             vals[e] = ws.unsafe_load((t + e) * mn + cell)
+         comptime for e2 in range(FOLD_BATCH):
+-            _ = _fold_push(stack, occ, vals[e2])
++            serial = ftz(ftz(serial) + ftz(vals[e2]))  # SABOTAGE gemm-fold-serial
+         t += FOLD_BATCH
+     while t < p_count:
+         var part = ws.unsafe_load(t * mn + cell)
+-        _ = _fold_push(stack, occ, part)
++        serial = ftz(ftz(serial) + ftz(part))  # SABOTAGE gemm-fold-serial
+         t += 1
+     var out = _fold_drain(stack, occ)
++    out = serial  # SABOTAGE gemm-fold-serial
+     # 5g: the output cell as stored.
+     c.unsafe_store(cell, ftz(out))

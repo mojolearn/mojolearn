@@ -48,8 +48,8 @@ same saving on the backward ones).
 
 Two of the six put `dC` on the RIGHT rather than the left, so operand order is
 part of the table and not a convention that can be assumed. That is what
-`BWD_DC_LEFT` / `BWD_DC_RIGHT` below carry, and what `SAB_BWD_OPERAND_ORDER`
-exists to break.
+`BWD_DC_LEFT` / `BWD_DC_RIGHT` below carry, and what the fault patch
+gemm_bwd_operand_order exists to break.
 
 THE BIAS GRADIENT IS A GEMM, AND THAT IS THE FINDING
 -----------------------------------------------------
@@ -71,7 +71,7 @@ The alternative was `core/pinned_reduce.mojo::pinned_block_sum`, and it is
 **NOT directly reusable**, for a reason the contract states about itself:
 that fold pairs by STRIDE (`red[t] += red[t + step]`), which contract 7.2
 clause 1 names as a DIFFERENT ANSWER from v1's adjacent pairing and which
-`gemm_identical.mojo::SAB_FOLD_STRIDE` exists to sabotage. It also folds only
+the fault patch gemm_fold_stride installs. It also folds only
 WITHIN one block, so a reduction over more rows than a block has threads needs
 a second stage it does not supply, and it does not flush its partials per step
 (IDENTITY_PATHS names that as an open residue of that file). Using it here
@@ -119,23 +119,18 @@ from gemm.checks.gemm_identical import (
 )
 from gemm.contract import OP_NN, OP_NT
 
-# THE SABOTAGE SWITCHES AND THE ROUTING TABLE'S ONE DOOR live in gemm/checks/gemm_backward_route.mojo (moved unchanged,
-# lane w57-decls, 2026-12-13): the three `SAB_BWD_*` switches, `BWD_DC_LEFT` / `BWD_DC_RIGHT`, and the two pure
+# THE ROUTING TABLE'S ONE DOOR lives in gemm/checks/gemm_backward_route.mojo (moved unchanged,
+# lane w57-decls, 2026-12-13): `BWD_DC_LEFT` / `BWD_DC_RIGHT`, and the two pure
 # producers of the backward shape, `gemm_backward_a_call` and `gemm_backward_b_call`, which every launcher and every
 # sizing helper below calls. A host oracle imports that module and not this one, so it compiles the table without the
 # device kernels this file's launchers bring in. Every name is imported back here, so an importer of this module finds
 # them where they were.
 from gemm.checks.gemm_backward_route import (
-    ANY_BWD_SABOTAGE,
     BWD_DC_LEFT,
     BWD_DC_RIGHT,
-    SAB_BWD_BIAS_AXIS,
-    SAB_BWD_OPERAND_ORDER,
-    SAB_BWD_UNTRANSPOSED,
     gemm_backward_a_call,
     gemm_backward_b_call,
     gemm_backward_call_name,
-    gemm_backward_sabotage_name,
 )
 
 
@@ -389,9 +384,4 @@ def identical_gemm_backward_bias_into(
     ASYNCHRONOUS, caller-owned buffers, INCLUDING `ones`. DEVIATIONS 851 and
     852.
     """
-    comptime if SAB_BWD_BIAS_AXIS:
-        # SABOTAGE: reduce the COLUMN axis instead. Right length at `m == n`,
-        # wrong contents everywhere.
-        identical_gemm_into(ctx, dbias, dc, ones, ws, m, 1, n, OP_NT)
-        return
     identical_gemm_into(ctx, dbias, ones, dc, ws, 1, n, m, OP_NN)

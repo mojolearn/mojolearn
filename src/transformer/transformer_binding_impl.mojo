@@ -30,12 +30,6 @@ from transformer.fixed15_layer_weights import (
     _upload_planes,
     _profile_weights,
 )
-from gemm.checks.gemm_int15 import (
-    INT15_PIECE_SABOTAGE,
-    INT15_QUANT_SABOTAGE,
-    INT15_SABOTAGE,
-)
-from gemm.checks.gemm_int15_epilogue import INT15_EPILOGUE_SABOTAGE
 from std.os import abort
 
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -52,8 +46,6 @@ from core.driver_device_ctx import driver_process_ctx
 # One process-lifetime DeviceContext per binding and tier (core/neural_context.mojo).
 comptime _NEURAL_CTX = "MojolearnNeuralTransformerContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTransformerContextFastV3"
 from checks.vendor import COMPILED_VENDOR
-from gemm.checks.gemm_backward import ANY_BWD_SABOTAGE as GEMM_ANY_BWD_SABOTAGE
-from gemm.checks.gemm_identical import ANY_SABOTAGE as GEMM_ANY_SABOTAGE
 
 # The two FROZEN arithmetic constants, from their bit authority
 # (`transformer_fixture.mojo` cross-checks both against their hex bits in
@@ -69,7 +61,6 @@ from transformer.weight_epoch import WeightKey
 from autograd.block_step_ops import AttnPrefill
 from transformer.impl.llama.modeling_llama import (
     ATTN_PATH_EAGER,
-    BLOCK_ANY_SABOTAGE,
     PLANT_AT_NONE,
     attention_path_choice,
     LlamaDeviceStages,
@@ -83,7 +74,6 @@ from transformer.impl.llama.modeling_llama import (
     timing_on,
 )
 from autograd.kernels.transformer import (
-    BWD_ANY_SABOTAGE,
     LlamaBackwardStages,
 )
 # The session and saved-tape backwards below run on the autograd tape.

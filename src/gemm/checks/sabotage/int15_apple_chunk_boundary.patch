@@ -1,0 +1,20 @@
+diff --git a/gemm/checks/gemm_int15_apple.mojo b/gemm/checks/gemm_int15_apple.mojo
+--- a/gemm/checks/gemm_int15_apple.mojo
++++ b/gemm/checks/gemm_int15_apple.mojo
+@@ -319,6 +319,7 @@
+             step += 1
+             # THE CHUNK IS ONE STEP OF THE UNIT: convert, carry, restart.
+             var chunk_end = True
++            chunk_end = (step % 2) == 0 or (w + 1 == windows and p8 == KB // 8 - 1)  # SABOTAGE int15-apple-chunk-boundary (was the define MOJOLEARN_INT15_APPLE_CHUNK_SABOTAGE): the accumulators live across two steps of the unit, so the planted odd sums pass 2^24
+             if chunk_end:
+                 comptime for f in range(NF):
+                     comptime for e in range(2):
+@@ -426,7 +427,7 @@
+                     ll_acc[fm * FN + fq] = _amma_mma(alf[fm], blf[fq], ll_acc[fm * FN + fq])
+         barrier()
+         var chunk_end = w + 1 == windows
+-        chunk_end = chunk_end or (w + 1) % CHUNK_WINDOWS == 0
++        # SABOTAGE int15-apple-chunk-boundary: form FOUR carries its accumulators across the whole of k
+         if chunk_end:
+             comptime for f in range(NF):
+                 comptime for e in range(2):

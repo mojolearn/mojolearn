@@ -1,0 +1,57 @@
+diff --git a/gemm/checks/gemm_int8_mma_tuned.mojo b/gemm/checks/gemm_int8_mma_tuned.mojo
+--- a/gemm/checks/gemm_int8_mma_tuned.mojo
++++ b/gemm/checks/gemm_int8_mma_tuned.mojo
+@@ -866,9 +866,10 @@
+                     comptime for i in range(LW):
+                         if k0 + kq + i < k:
+                             v[i] = q.unsafe_load(base + i)
+-            dst.unsafe_store[alignment=LW](
+-                dst0 + r * SW + kq // 4, bitcast[DType.int32, LW // 4](v)
+-            )
++            if inside:  # SABOTAGE int8-pad-rule-broken (was the define MOJOLEARN_INT8_TUNED_SABOTAGE): what lies wholly outside the operand is not written
++                dst.unsafe_store[alignment=LW](
++                    dst0 + r * SW + kq // 4, bitcast[DType.int32, LW // 4](v)
++                )
+
+
+ def identical_gemm_int8_mma_tuned_kernel[
+@@ -1271,7 +1272,7 @@
+         return bitcast[DType.int32, 4](p.unsafe_load[width=16, alignment=16](base + kb))
+     var v = SIMD[DType.int8, 16](0)
+     comptime for i in range(16):
+-        if kb + i < k:
++        if base + kb + i < rows * k:  # SABOTAGE int8-pad-rule-broken: a byte beyond k is the next row's code, not the zero code
+             v[i] = p.unsafe_load(base + kb + i)
+     return bitcast[DType.int32, 4](v)
+
+@@ -1294,7 +1295,7 @@
+                 v[4 * q + i] = _code(f[i], ex)
+     else:
+         comptime for i in range(16):
+-            if kb + i < k:
++            if base + kb + i < rows * k:  # SABOTAGE int8-pad-rule-broken: this side too (the weights' side alone would meet zero codes here and hide)
+                 v[i] = _code(x.unsafe_load(base + kb + i), ex)
+     return bitcast[DType.int32, 4](v)
+
+@@ -1690,7 +1691,8 @@
+                         comptime for i in range(LW):
+                             if k0 + kq + i < k:
+                                 v[i] = q.unsafe_load(base + i)
+-                    dst.unsafe_store[alignment=LW](at_, bitcast[DType.int32, LW // 4](v))
++                    if inside:  # SABOTAGE int8-pad-rule-broken
++                        dst.unsafe_store[alignment=LW](at_, bitcast[DType.int32, LW // 4](v))
+
+
+ def identical_gemm_int8_pieces_flat_kernel(
+diff --git a/gemm/checks/gemm_int8_mma_amd.mojo b/gemm/checks/gemm_int8_mma_amd.mojo
+--- a/gemm/checks/gemm_int8_mma_amd.mojo
++++ b/gemm/checks/gemm_int8_mma_amd.mojo
+@@ -327,6 +327,8 @@
+     comptime for i in range(KL):
+         if k0 + i < k:
+             v[i] = p.unsafe_load(base + k0 + i)
++        else:
++            v[i] = p.unsafe_load(base + k - 1)  # SABOTAGE int8-pad-rule-broken (was the define MOJOLEARN_INT8_AMD_SABOTAGE): in the AMD plans' direct loads a step beyond k is the row's last code
+     return bitcast[DType.int64, KU](v)
+
+

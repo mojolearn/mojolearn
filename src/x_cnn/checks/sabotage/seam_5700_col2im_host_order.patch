@@ -1,20 +1,12 @@
 --- a/x_cnn/host/ops_host.mojo
 +++ b/x_cnn/host/ops_host.mojo
-@@ -225,7 +225,7 @@
-     var C = Int(p[unsafe_offset=CP_C]); var H = Int(p[unsafe_offset=CP_H]); var W = Int(p[unsafe_offset=CP_W])
-     var KH = Int(p[unsafe_offset=CP_KH]); var KW = Int(p[unsafe_offset=CP_KW])
-     var OH = Int(p[unsafe_offset=CP_OH]); var OW = Int(p[unsafe_offset=CP_OW])
--    var rev = Int(p[unsafe_offset=CP_REV]) != 0
-+    var rev = True
-     var ckk = C * KH * KW
-     for pl in range(lo, hi):
-         var n = pl // C
-@@ -260,7 +260,7 @@
-     var SH = Int(prm[CP_SH]); var SW = Int(prm[CP_SW])
-     var PH = Int(prm[CP_PH]); var PW = Int(prm[CP_PW])
-     var DH = Int(prm[CP_DH]); var DW = Int(prm[CP_DW])
--    var rev = Int(prm[CP_REV]) != 0
-+    var rev = True
-     # ohs[a * H + h]: the output row gather tap a reads for input row h, or -1
-     var ohs = List[Int32](length=KH * H, fill=Int32(-1))
-     for a in range(KH):
+@@ -237,7 +237,8 @@
+         for h in range(H):
+             for w in range(W):
+                 var acc = Float32(0)
+-                for kh in range(KH):
++                for a in range(KH):
++                    var kh = KH - 1 - a  # SABOTAGE seam-5700-col2im-host-order: the taps' rows from the last up
+                     var oh = Int(po[unsafe_offset=kh * H + h])
+                     if oh < 0:
+                         continue

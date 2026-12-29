@@ -122,13 +122,10 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx, MAX_THREADS_PER_
 from gemm.checks.gemm_fold import (
     GEMM_FOLD_LEVELS,
     GEMM_FOLD_SLOTS,
-    SAB_FOLD_STRIDE,
-    SAB_LEAF_ROTATE,
     contract_partition,
     _fold_push,
     _fold_drain,
     _leaf_bounds,
-    _leaf_at_block,
 )
 from max.gpu.primitives.warp import shuffle_xor
 from std.utils import StaticTuple
@@ -223,66 +220,10 @@ from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
 # imported inside each `comptime if GEMM_FAST_MAX_MATMUL` branch below, never here)
 
 
-# ===========================================================================
-# THE SABOTAGE SWITCHES
-# ===========================================================================
-# OFF in every build that does not name them. Each one is a specific way to
-# break the contract that a plausible implementation could reach by accident,
-# and each exists so that the checks in `gemm_device_check.mojo` can be shown
-# to FAIL -- "a check that has never failed is a check nobody has tested".
-#
-# Build with, e.g.:
-#     tools/with_identical_mode.sh pixi run mojo run \
-#         -D MOJOLEARN_GEMM_SABOTAGE_LEAF_READS_LAUNCH=1 \
-#         -I . gemm/checks/gemm_device_check.mojo
-#
-#: The leaf boundary reads the LAUNCH instead of `k`: `L` is scaled by the
-#: block size. Contract section 6's first sentence, violated.
+# The fault arms of these kernels are patches under gemm/checks/sabotage/ (gemm_*.patch), rows of
+# tools/identity_lanes/linear.checks on gemm_device_check.mojo; no kernel here carries a fault branch.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (its terms here: every IDENTICAL switch off at once; EXP:2438 old path) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 5cde955daf.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-25-neural.patch.
-comptime SAB_LEAF_READS_LAUNCH = is_defined[
-    "MOJOLEARN_GEMM_SABOTAGE_LEAF_READS_LAUNCH"
-]()
-#: The odd tail is PADDED with `+0.0` instead of carried bit for bit.
-#: Contract 7.2 clause 3 and 4, fixture F7.
-comptime SAB_PAD_PLUS_ZERO = is_defined[
-    "MOJOLEARN_GEMM_SABOTAGE_PAD_PLUS_ZERO"
-]()
-#: The fold is SERIAL ascending over the partials -- the SUPERSEDED rule, and
-#: `core/gram_splitk.mojo::gram_splitk_reduce_kernel`'s shipped spelling.
-#: Contract 7.2, fixture F5.
-comptime SAB_FOLD_SERIAL = is_defined["MOJOLEARN_GEMM_SABOTAGE_FOLD_SERIAL"]()
-#: A NODE IS COMPUTED IN THE WRONG ORDER: the SPLITK leaf kernel writes its
-#: partial at the address its BLOCK arrived in rather than at its logical
-#: leaf index, so the fold pairs the wrong leaves. Contract 7.2.2 -- "the
-#: pairing is over logical leaf indices, never over physical block, warp or
-#: thread indices" -- and 7.2 clause 2.
-comptime SAB_NODE_ORDER = is_defined["MOJOLEARN_GEMM_SABOTAGE_NODE_ORDER"]()
-comptime ANY_SABOTAGE = (
-    SAB_LEAF_READS_LAUNCH
-    or SAB_FOLD_STRIDE
-    or SAB_PAD_PLUS_ZERO
-    or SAB_FOLD_SERIAL
-    or SAB_NODE_ORDER
-    or SAB_LEAF_ROTATE
-)
-
-
-def gemm_sabotage_name() -> String:
-    """Which sabotage this binary compiled with, for the check's banner."""
-    comptime if SAB_LEAF_READS_LAUNCH:
-        return String("LEAF_READS_LAUNCH")
-    comptime if SAB_FOLD_STRIDE:
-        return String("FOLD_STRIDE")
-    comptime if SAB_PAD_PLUS_ZERO:
-        return String("PAD_PLUS_ZERO")
-    comptime if SAB_FOLD_SERIAL:
-        return String("FOLD_SERIAL")
-    comptime if SAB_NODE_ORDER:
-        return String("NODE_ORDER")
-    comptime if SAB_LEAF_ROTATE:
-        return String("LEAF_ROTATE")
-    return String("none")
 
 
 # ===========================================================================
@@ -516,11 +457,8 @@ def _tuned_plan_name(rpt: Int, cpt: Int, ks: Int, transpose: Bool = False) -> St
 
 
 def _leaf_at(t: Int, p_count: Int) -> Int:
-    """The logical leaf at fold position `t` in a device kernel:
-    gemm_fold.mojo's `_leaf_at_block` with this launch's block, so the
-    sabotage `SAB_LEAF_ROTATE` rotates by the physical block."""
-    comptime if SAB_LEAF_ROTATE:
-        return _leaf_at_block(t, p_count, Int(block_idx.x))
+    """The logical leaf at fold position `t` in a device kernel: `t`, whatever
+    this launch's block is (gemm_fold.mojo's `_leaf_at_block`)."""
     return t
 
 
@@ -559,16 +497,6 @@ def _flat_cell_body(
     var b_sp = Int(b_sp_in)
     var b_sj = Int(b_sj_in)
 
-    comptime if SAB_LEAF_READS_LAUNCH:
-        # SABOTAGE: the leaf boundary reads the LAUNCH. Contract section 6's
-        # first sentence forbids exactly this.
-        leaf = leaf * Int(block_dim.x) // 64
-        if leaf < 1:
-            leaf = 1
-        p_count = (k + leaf - 1) // leaf
-        if k <= 0:
-            p_count = 0
-
     var cell = Int(cell_in)
     if cell >= m * n:
         return
@@ -577,7 +505,6 @@ def _flat_cell_body(
 
     var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
     var occ = 0
-    var serial = Float32(0.0)
     var a_row = i * a_si
     var b_col = j * b_sj
     for t in range(p_count):
@@ -595,22 +522,8 @@ def _flat_cell_body(
             )
         # 5d: the leaf partial as written.
         var part = ftz(acc)
-        comptime if SAB_FOLD_SERIAL:
-            # SABOTAGE: the SUPERSEDED serial ascending fold.
-            serial = ftz(ftz(serial) + ftz(part))
-        else:
-            _ = _fold_push(stack, occ, part)
-    comptime if SAB_PAD_PLUS_ZERO:
-        # SABOTAGE: pad the level-0 width up to the next power of two with
-        # `+0.0` instead of carrying the odd tail. Contract 7.2 clause 4.
-        var padded = 1
-        while padded < p_count:
-            padded = padded * 2
-        for _pad in range(p_count, padded):
-            _ = _fold_push(stack, occ, Float32(0.0))
+        _ = _fold_push(stack, occ, part)
     var out = _fold_drain(stack, occ)
-    comptime if SAB_FOLD_SERIAL:
-        out = serial
     # 5g: the output cell as stored. At `P == 1` this is the ONLY operation
     # between the leaf partial and memory (contract 7.3); at `P == 0` it
     # stores the `+0.0` section 8 requires to be written rather than skipped.
@@ -696,14 +609,6 @@ def identical_gemm_tiled_kernel[
     var b_sj = Int(b_sj_in)
     var swizzle = Int(swizzle_in)
 
-    comptime if SAB_LEAF_READS_LAUNCH:
-        leaf = leaf * Int(block_dim.x) // 64
-        if leaf < 1:
-            leaf = 1
-        p_count = (k + leaf - 1) // leaf
-        if k <= 0:
-            p_count = 0
-
     comptime NTH = TM * TN
     var as_ = stack_allocation[
         TM * KS, Scalar[DType.float32], address_space = AddressSpace.SHARED
@@ -737,7 +642,6 @@ def identical_gemm_tiled_kernel[
 
     var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
     var occ = 0
-    var serial = Float32(0.0)
 
     for t in range(p_count):
         var bounds = _leaf_bounds(_leaf_at(t, p_count), leaf, k)
@@ -783,21 +687,9 @@ def identical_gemm_tiled_kernel[
             barrier()
             p += chunk
         var part = ftz(acc)
-        comptime if SAB_FOLD_SERIAL:
-            serial = ftz(ftz(serial) + ftz(part))
-        else:
-            _ = _fold_push(stack, occ, part)
-
-    comptime if SAB_PAD_PLUS_ZERO:
-        var padded = 1
-        while padded < p_count:
-            padded = padded * 2
-        for _pad in range(p_count, padded):
-            _ = _fold_push(stack, occ, Float32(0.0))
+        _ = _fold_push(stack, occ, part)
 
     var out = _fold_drain(stack, occ)
-    comptime if SAB_FOLD_SERIAL:
-        out = serial
     if gi < m and gj < n:
         c.unsafe_store(gi * n + gj, ftz(out))
 
@@ -837,8 +729,7 @@ def identical_gemm_leaf_kernel(
     flat integer is one legal layout of it".
 
     `t` is the LOGICAL leaf index, derived from the flat work index and never
-    from `block_idx`. That distinction is the whole of contract 7.2 clause 2,
-    and `SAB_NODE_ORDER` is the version that gets it wrong.
+    from `block_idx`. That distinction is the whole of contract 7.2 clause 2.
 
     Blocks may run in any order and any number of them may be resident: each
     partial has one writer and one address, so the workspace after the launch
@@ -854,14 +745,6 @@ def identical_gemm_leaf_kernel(
     var b_sp = Int(b_sp_in)
     var b_sj = Int(b_sj_in)
     var stride = Int(stride_in)
-
-    comptime if SAB_LEAF_READS_LAUNCH:
-        leaf = leaf * Int(block_dim.x) // 64
-        if leaf < 1:
-            leaf = 1
-        p_count = (k + leaf - 1) // leaf
-        if k <= 0:
-            p_count = 0
 
     var total = m * n * p_count
     var gid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -907,11 +790,6 @@ def identical_gemm_leaf_kernel(
                 acc,
             )
     var slot = t
-    comptime if SAB_NODE_ORDER:
-        # SABOTAGE: address the partial by the PHYSICAL BLOCK that produced
-        # it rather than by its logical leaf index, so the fold below pairs
-        # whichever leaves happened to share a block. Contract 7.2.2.
-        slot = (t + Int(block_idx.x)) % p_count
     ws.unsafe_store(cell * stride + slot, ftz(acc))
 
 
@@ -983,54 +861,28 @@ def identical_gemm_fold_kernel[
     barrier()
 
     var w = p_count
-    comptime if SAB_FOLD_SERIAL:
-        # SABOTAGE: the SUPERSEDED serial ascending fold, one thread.
-        if tid == 0:
-            var acc = Float32(0.0)
-            for t in range(p_count):
-                acc = ftz(ftz(acc) + ftz(buf[unsafe_offset = cur + t]))
-            c.unsafe_store(cell, ftz(acc))
-        return
     while w > 1:
         var pairs = w // 2
         var q = tid
         while q < pairs:
-            comptime if SAB_FOLD_STRIDE:
-                # SABOTAGE: `red[q] += red[q + step]`, `pinned_block_sum`'s
-                # stride pairing. Same depth, different pairs, different
-                # answer. Contract 7.2 clause 1, fixture F8.
-                buf[unsafe_offset = nxt + q] = ftz(
-                    ftz(buf[unsafe_offset = cur + q])
-                    + ftz(buf[unsafe_offset = cur + q + pairs])
-                )
-            else:
-                # THE ARITHMETIC NODE, contract 7.2.2: adjacent children,
-                # ascending logical order, both flushed as read (5e), the
-                # result flushed (5f).
-                buf[unsafe_offset = nxt + q] = ftz(
-                    ftz(buf[unsafe_offset = cur + 2 * q])
-                    + ftz(buf[unsafe_offset = cur + 2 * q + 1])
-                )
+            # THE ARITHMETIC NODE, contract 7.2.2: adjacent children,
+            # ascending logical order, both flushed as read (5e), the
+            # result flushed (5f).
+            buf[unsafe_offset = nxt + q] = ftz(
+                ftz(buf[unsafe_offset = cur + 2 * q])
+                + ftz(buf[unsafe_offset = cur + 2 * q + 1])
+            )
             q += nth
         var w_next = pairs
         if w % 2 == 1:
-            comptime if SAB_PAD_PLUS_ZERO:
-                # SABOTAGE: pad with `+0.0` instead of carrying. `x + (+0.0)`
-                # is not the identity at `x = -0.0`. Contract 7.2 clause 4,
-                # fixture F7.
-                if tid == 0:
-                    buf[unsafe_offset = nxt + pairs] = ftz(
-                        ftz(buf[unsafe_offset = cur + w - 1]) + Float32(0.0)
-                    )
-            else:
-                # THE CARRY NODE, contract 7.2.2: a BIT-FOR-BIT copy. No
-                # arithmetic, no flush of its own -- it inherits the flush
-                # its source already carries (contract section 5's note that
-                # a carry needs no seam).
-                if tid == 0:
-                    buf[unsafe_offset = nxt + pairs] = buf[
-                        unsafe_offset = cur + w - 1
-                    ]
+            # THE CARRY NODE, contract 7.2.2: a BIT-FOR-BIT copy. No
+            # arithmetic, no flush of its own -- it inherits the flush
+            # its source already carries (contract section 5's note that
+            # a carry needs no seam).
+            if tid == 0:
+                buf[unsafe_offset = nxt + pairs] = buf[
+                    unsafe_offset = cur + w - 1
+                ]
             w_next = pairs + 1
         barrier()
         var swap = cur
@@ -1089,33 +941,18 @@ def identical_gemm_fold_level_kernel(
     var base = cell * stride
     var pairs = w_prev // 2
     if q < pairs:
-        comptime if SAB_FOLD_STRIDE:
-            ws.unsafe_store(
-                base + dst_base + q,
-                ftz(
-                    ftz(ws.unsafe_load(base + src_base + q))
-                    + ftz(ws.unsafe_load(base + src_base + q + pairs))
-                ),
-            )
-        else:
-            ws.unsafe_store(
-                base + dst_base + q,
-                ftz(
-                    ftz(ws.unsafe_load(base + src_base + 2 * q))
-                    + ftz(ws.unsafe_load(base + src_base + 2 * q + 1))
-                ),
-            )
-        return
-    # THE CARRY. `q == pairs` can only be reached when `w_prev` is odd.
-    comptime if SAB_PAD_PLUS_ZERO:
         ws.unsafe_store(
             base + dst_base + q,
-            ftz(ftz(ws.unsafe_load(base + src_base + w_prev - 1)) + Float32(0.0)),
+            ftz(
+                ftz(ws.unsafe_load(base + src_base + 2 * q))
+                + ftz(ws.unsafe_load(base + src_base + 2 * q + 1))
+            ),
         )
-    else:
-        ws.unsafe_store(
-            base + dst_base + q, ws.unsafe_load(base + src_base + w_prev - 1)
-        )
+        return
+    # THE CARRY. `q == pairs` can only be reached when `w_prev` is odd.
+    ws.unsafe_store(
+        base + dst_base + q, ws.unsafe_load(base + src_base + w_prev - 1)
+    )
 
 
 def identical_gemm_emit_kernel(
@@ -1141,15 +978,7 @@ def identical_gemm_emit_kernel(
         return
     var v = Float32(0.0)
     if p_count > 0:
-        comptime if SAB_FOLD_SERIAL:
-            # SABOTAGE: ignore the tree in the workspace and fold level 0
-            # SERIALLY -- the superseded rule, and gram_splitk's spelling.
-            var acc = Float32(0.0)
-            for t in range(p_count):
-                acc = ftz(ftz(acc) + ftz(ws.unsafe_load(cell * stride + t)))
-            v = acc
-        else:
-            v = ws.unsafe_load(cell * stride + root_base)
+        v = ws.unsafe_load(cell * stride + root_base)
     c.unsafe_store(cell, ftz(v))
 
 
@@ -1284,8 +1113,8 @@ comptime GEMM_WINDOW_ADMIT = (
     and not TUNED_BLOCK_ADMIT
 )
 #: The admission bound on `Ea + Eb` (biased exponent fields): 174 puts the
-#: products' common grain at 2^-126. The sabotage arm admits every window.
-comptime GEMM_ADMIT_EXP_SUM = 0 if is_defined["MOJOLEARN_GEMM_SABOTAGE_ADMIT_ALWAYS"]() else 174
+#: products' common grain at 2^-126.
+comptime GEMM_ADMIT_EXP_SUM = 174
 #: The bound for Apple's simdgroup matrix windows (`PLAN_APPLE_MMA`, the
 #: Cholesky left-looking update). Those windows need a weaker fact than
 #: 174's: the matrix unit returns exactly the chain of Apple FMAs
@@ -1296,7 +1125,7 @@ comptime GEMM_ADMIT_EXP_SUM = 0 if is_defined["MOJOLEARN_GEMM_SABOTAGE_ADMIT_ALW
 #: every product's lowest bit is at or above 2^-149, every float32
 #: accumulator is a multiple of 2^-149, so no exact step result lies in that
 #: window: the same bound `TUNED_BLOCK_ADMIT` and `rtf_fix`'s filter use.
-comptime APPLE_MMA_ADMIT_EXP_SUM = 0 if is_defined["MOJOLEARN_GEMM_SABOTAGE_ADMIT_ALWAYS"]() else (
+comptime APPLE_MMA_ADMIT_EXP_SUM = (
     174 if is_defined["MOJOLEARN_APPLE_MMA_ADMIT_174"]() else 151
 )
 
@@ -1325,11 +1154,9 @@ comptime TUNED_WINDOW_ADMIT = (
 @always_inline
 def _tuned_admit_step(a: Float32, b: Float32, acc: Float32) -> Float32:
     """The tuned kernel's step on an ADMITTED window: the shipped step without
-    its flush, which the window proved is the identity. The sabotage arm
-    `MOJOLEARN_GEMM_SABOTAGE_WINDOW_ADMIT_STEP` perturbs it so a check can
-    show that it reaches admitted windows (it must FAIL the ordinary fixtures)."""
-    comptime if is_defined["MOJOLEARN_GEMM_SABOTAGE_WINDOW_ADMIT_STEP"]():
-        return identical_mul_add(a, b, acc) * Float32(1.0000001)
+    its flush, which the window proved is the identity
+    (gemm_window_admit_step.patch perturbs it, so a check shows that it
+    reaches admitted windows)."""
     return identical_mul_add(a, b, acc)
 
 
@@ -1375,14 +1202,11 @@ def _is_subnormal(x: Float32) -> Bool:
 
 @always_inline
 def _detect_recompute(seen: Bool) -> Bool:
-    """Whether this thread takes the exact recompute. The two test arms:
+    """Whether this thread takes the exact recompute. The test arm:
     `MOJOLEARN_GEMM_DETECT_ALWAYS_EXACT` (every thread recomputes: the exact
-    path's own bits, and its price) and `MOJOLEARN_GEMM_SABOTAGE_DETECT_NEVER`
-    (the detector ignored: must FAIL the subnormal fixtures)."""
+    path's own bits, and its price)."""
     comptime if is_defined["MOJOLEARN_GEMM_DETECT_ALWAYS_EXACT"]():
         return True
-    comptime if is_defined["MOJOLEARN_GEMM_SABOTAGE_DETECT_NEVER"]():
-        return False
     return seen
 
 
@@ -1693,14 +1517,8 @@ def _fold_push_local[
     var val = value
     for d in range(FS):
         if ((occ >> d) & 1) == 1:
-            comptime if SAB_FOLD_STRIDE:
-                comptime for e in range(NC):
-                    val[e] = _fold_flush[HW](
-                        _fold_flush[HW](val[e]) + _fold_flush[HW](stack.unsafe_load((FS - 1 - d) * NC + e))
-                    )
-            else:
-                comptime for e in range(NC):
-                    val[e] = _fold_flush[HW](_fold_flush[HW](stack.unsafe_load(d * NC + e)) + _fold_flush[HW](val[e]))
+            comptime for e in range(NC):
+                val[e] = _fold_flush[HW](_fold_flush[HW](stack.unsafe_load(d * NC + e)) + _fold_flush[HW](val[e]))
             occ = occ - (1 << d)
         else:
             comptime for e in range(NC):
@@ -1767,8 +1585,7 @@ def _tuned_window[
 
     Window `w` belongs to fold POSITION `t = w // wpl` and sits at offset
     `(w % wpl) * KS` inside that position's leaf. `_leaf_at` maps the
-    position to the logical leaf -- the identity, and rotated only under
-    `SAB_LEAF_ROTATE` -- and `_leaf_bounds` is the IMPORTED clamp, so the
+    position to the logical leaf -- the identity -- and `_leaf_bounds` is the IMPORTED clamp, so the
     only inputs to a leaf boundary here are `leaf` and `k`, which is
     contract section 6's clause.
 
@@ -1892,7 +1709,7 @@ def _tuned_g2r[
                         out[s0 * VEC + e0] = src.unsafe_load(
                             oi0 * outer_stride + (p0 + cc0) * k_stride
                         )
-        comptime if TUNED_STAGE_FTZ and not is_defined["MOJOLEARN_GEMM_SABOTAGE_TUNED_STAGE_FTZ"]():
+        comptime if TUNED_STAGE_FTZ:
             comptime for f in range(SLOTS * VEC):
                 out[f] = ftz(out[f])
         return out
@@ -1915,7 +1732,7 @@ def _tuned_g2r[
                             out[s * VEC + e] = src.unsafe_load(
                                 oi * outer_stride + (p0 + cc + e) * k_stride
                             )
-    comptime if TUNED_STAGE_FTZ and not is_defined["MOJOLEARN_GEMM_SABOTAGE_TUNED_STAGE_FTZ"]():
+    comptime if TUNED_STAGE_FTZ:
         comptime for f in range(SLOTS * VEC):
             out[f] = ftz(out[f])
     return out
@@ -2036,17 +1853,6 @@ def identical_gemm_tuned_kernel[
     var a_outer_fast = a_sp != 1 and a_si == 1
     var b_outer_fast = b_sp != 1 and b_sj == 1
 
-    comptime if SAB_LEAF_READS_LAUNCH:
-        # SABOTAGE: the leaf boundary reads the LAUNCH. Contract section 6's
-        # first sentence forbids exactly this. Same arithmetic as the
-        # shipped kernel's arm so the two fail the same fixture.
-        leaf = leaf * Int(block_dim.x) // 64
-        if leaf < 1:
-            leaf = 1
-        p_count = (k + leaf - 1) // leaf
-        if k <= 0:
-            p_count = 0
-
     var as_ = stack_allocation[
         PAGES * APAGE,
         Scalar[DType.float32],
@@ -2107,7 +1913,6 @@ def identical_gemm_tuned_kernel[
     var fstk = SIMD[DType.float32, NCELL](0.0)
     var fl = stack_allocation[FS * NCELL, Scalar[DType.float32]]()
     var occ = 0
-    var serial = SIMD[DType.float32, NCELL](0.0)
     var emin_a = _EXP_NONE
     var emin_b = _EXP_NONE
 
@@ -2369,10 +2174,6 @@ def identical_gemm_tuned_kernel[
                 # legal layout of contract 7.2.2's level 0. Consecutive
                 # threads own consecutive columns, so the store coalesces.
                 var slot = t_pos
-                comptime if SAB_NODE_ORDER:
-                    # SABOTAGE: address by the PHYSICAL block instead
-                    # (`identical_gemm_leaf_kernel`'s arm). Contract 7.2.2.
-                    slot = (t_pos + Int(block_idx.x)) % p_count
                 comptime for us in range(NR):
                     comptime for vs in range(NCOL):
                         var si = i0 + accrow + us * TR
@@ -2382,26 +2183,21 @@ def identical_gemm_tuned_kernel[
                                 slot * (m * n) + si * n + sj, part[us * CPT + vs]
                             )
             else:
-                comptime if SAB_FOLD_SERIAL:
-                    # SABOTAGE: the SUPERSEDED serial ascending fold.
-                    comptime for se in range(NCELL):
-                        serial[se] = ftz(ftz(serial[se]) + ftz(part[se]))
+                comptime if FS == 1:
+                    # `P == 1` by dispatch (`tuned_plan_max_leaves` is 1
+                    # at `FS = 1` and the host refuses otherwise).
+                    # Contract 7.3: the single leaf partial reaches the
+                    # output through seam 5g and through nothing else.
+                    # There is no "skip the fold at P == 1" optimization
+                    # to get wrong -- at `P == 1` the rule and the
+                    # optimization are the same rule -- and this branch
+                    # exists to spend NO registers on a stack the tree
+                    # does not have.
+                    comptime for fe in range(NCELL):
+                        fstk[fe] = part[fe]
+                    occ = 1
                 else:
-                    comptime if FS == 1:
-                        # `P == 1` by dispatch (`tuned_plan_max_leaves` is 1
-                        # at `FS = 1` and the host refuses otherwise).
-                        # Contract 7.3: the single leaf partial reaches the
-                        # output through seam 5g and through nothing else.
-                        # There is no "skip the fold at P == 1" optimization
-                        # to get wrong -- at `P == 1` the rule and the
-                        # optimization are the same rule -- and this branch
-                        # exists to spend NO registers on a stack the tree
-                        # does not have.
-                        comptime for fe in range(NCELL):
-                            fstk[fe] = part[fe]
-                        occ = 1
-                    else:
-                        _ = _fold_push_local[NCELL, FS](fl, occ, part)
+                    _ = _fold_push_local[NCELL, FS](fl, occ, part)
             acc = SIMD[DType.float32, NCELL](0.0)
             wadm_exact = True  # the next leaf starts at +0.0
 
@@ -2466,26 +2262,12 @@ def identical_gemm_tuned_kernel[
         # Every partial is in the workspace; the fold is the next launch.
         return
 
-    comptime if SAB_PAD_PLUS_ZERO:
-        # SABOTAGE: pad the level-0 width up to the next power of two with
-        # `+0.0` instead of carrying the odd tail. Contract 7.2 clause 4.
-        comptime if FS > 1:
-            var padded = 1
-            while padded < p_count:
-                padded = padded * 2
-            for _pad in range(p_count, padded):
-                _ = _fold_push_local[NCELL, FS](
-                    fl, occ, SIMD[DType.float32, NCELL](0.0)
-                )
-
     var outv = SIMD[DType.float32, NCELL](0.0)
     comptime if FS == 1:
         comptime for oe in range(NCELL):
             outv[oe] = fstk[oe]
     else:
         outv = _fold_drain_local[NCELL, FS](fl, occ)
-    comptime if SAB_FOLD_SERIAL:
-        outv = serial
 
     comptime for u4 in range(NR):
         comptime for v6 in range(NCOL):
@@ -2525,8 +2307,7 @@ def identical_gemm_fold_stack_kernel(
     workspace (`ws[t * mn + cell]`, so a warp's read is one line), through
     `_fold_push` -- the register stack `identical_gemm_flat_kernel` folds
     with and `check_stack_fold_is_the_contract_tree` proves against
-    `fold_balanced_tree` at every `P` in `1 .. 2049`. Same sabotage arms as
-    the FLAT plan, character for character. Contract 7.2, 7.3 and, at
+    `fold_balanced_tree` at every `P` in `1 .. 2049`. Contract 7.2, 7.3 and, at
     `P == 0`, section 8 (`+0.0` STORED).
     """
     var mn = Int(mn_in)
@@ -2536,7 +2317,6 @@ def identical_gemm_fold_stack_kernel(
         return
     var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
     var occ = 0
-    var serial = Float32(0.0)
     # The loads in batches of FOLD_BATCH, all issued before the first push of
     # the batch, so the memory latency of `P` dependent-looking iterations
     # overlaps (measured 2026-09-09 on an H100: one load per push was 0.19 ms
@@ -2548,30 +2328,13 @@ def identical_gemm_fold_stack_kernel(
         comptime for e in range(FOLD_BATCH):
             vals[e] = ws.unsafe_load((t + e) * mn + cell)
         comptime for e2 in range(FOLD_BATCH):
-            comptime if SAB_FOLD_SERIAL:
-                # SABOTAGE: the SUPERSEDED serial ascending fold.
-                serial = ftz(ftz(serial) + ftz(vals[e2]))
-            else:
-                _ = _fold_push(stack, occ, vals[e2])
+            _ = _fold_push(stack, occ, vals[e2])
         t += FOLD_BATCH
     while t < p_count:
         var part = ws.unsafe_load(t * mn + cell)
-        comptime if SAB_FOLD_SERIAL:
-            serial = ftz(ftz(serial) + ftz(part))
-        else:
-            _ = _fold_push(stack, occ, part)
+        _ = _fold_push(stack, occ, part)
         t += 1
-    comptime if SAB_PAD_PLUS_ZERO:
-        # SABOTAGE: pad the level-0 width up to the next power of two with
-        # `+0.0` instead of carrying the odd tail. Contract 7.2 clause 4.
-        var padded = 1
-        while padded < p_count:
-            padded = padded * 2
-        for _pad in range(p_count, padded):
-            _ = _fold_push(stack, occ, Float32(0.0))
     var out = _fold_drain(stack, occ)
-    comptime if SAB_FOLD_SERIAL:
-        out = serial
     # 5g: the output cell as stored.
     c.unsafe_store(cell, ftz(out))
 
@@ -5137,10 +4900,6 @@ def identical_gemm_apple_mma_kernel[
                 comptime for fm in range(FM):
                     comptime for fq in range(FN):
                         acc[fm * FN + fq] = _amma_mma(af[fm], bf[fq], acc[fm * FN + fq])
-                        comptime if is_defined["MOJOLEARN_GEMM_SABOTAGE_APPLE_MMA"]():
-                            # Check arm: perturbs every matrix-path window, so a
-                            # gate shows it reaches them (it must FAIL the fixtures).
-                            acc[fm * FN + fq] = acc[fm * FN + fq] * Float32(1.0000001)
         else:
             for p in range(chunk):
                 comptime for fm in range(FM):
@@ -5788,9 +5547,7 @@ def _identical_gemm_into_device[allow_vendor: Bool = True](
     # trial build the arm MOJOLEARN_GEMM_ARM names takes the calls
     # `choose_gemm_plan` sends to PLAN_TUNED_128_8X8 (every GEMM of the byte
     # LM step at the target shape, brief section 2) and returns; every other
-    # call, and the clean `shipped` arm, falls through. A SABOTAGED call the
-    # arm does not take is served by the hook through the shipped dispatch's
-    # own body (DEVIATION 2595), so the default's reach can be proven.
+    # call, and the `shipped` arm, falls through.
     comptime if GEMM_ARM_TRIAL:
         if _gemm_step_arm_hook(ctx, c, a, b, ws, m, n, k, op):
             return
@@ -5854,13 +5611,6 @@ def _identical_gemm_into_device[allow_vendor: Bool = True](
 #                                  rule, the finest group under the workspace
 #                                  cap (section 4.3)
 #   anything else                  RAISES; the harnesses rely on it
-#   MOJOLEARN_GEMM_ARM_SABOTAGE=1  the arm's sabotage instantiation: one cell
-#                                  per block moves (reach proof). With
-#                                  `shipped` (2595) it is the shipped
-#                                  default's own body, sabotaged: the group
-#                                  launch's cells move where the default
-#                                  takes the call, nothing where the old
-#                                  plan runs
 #
 # Every arm applies only where `choose_gemm_plan` returns PLAN_TUNED_128_8X8.
 # Harnesses that alternate arms inside one process call
@@ -5896,7 +5646,7 @@ comptime GEMM_ARM_TUNED128 = 9
 comptime GEMM_ARM_KPACK = 10
 comptime GEMM_ARM_KPACK_WIDE = 11
 #: DEVIATIONS 2640 and 2641: the lane fold after the shipped group launch, at
-#: the shipped rule and at `ksplit_leaf`'s. Arm ids stay below GEMM_ARM_SABOTAGE.
+#: the shipped rule and at `ksplit_leaf`'s.
 comptime GEMM_ARM_KFOLDV = 12
 comptime GEMM_ARM_KFOLDV_LEAF = 13
 #: DEVIATION 2700: `kpack` with its packed page PADDED by `GEMM_KPACK_PAD`
@@ -5913,8 +5663,6 @@ comptime GEMM_ARM_KPACK_HF = 16
 comptime GEMM_ARM_KPACK_GS = 17
 comptime GEMM_ARM_KPACK_HG = 18
 comptime GEMM_ARM_COUNT = 19
-#: OR'd into an arm by MOJOLEARN_GEMM_ARM_SABOTAGE=1.
-comptime GEMM_ARM_SABOTAGE = 32
 
 #: Geometry ids: what one launch actually runs. An arm maps a call to one.
 comptime GEMM_GEOM_SHIPPED = 0
@@ -6039,8 +5787,8 @@ def gemm_step_arm_parse(name: String) raises -> Int:
 
 
 def gemm_step_arm_name(arm: Int) -> String:
-    """The name the environment would spell for `arm` (sabotage marked)."""
-    var which = arm & (GEMM_ARM_SABOTAGE - 1)
+    """The name the environment would spell for `arm`."""
+    var which = arm
     var name = String("arm") + String(which)
     if which == GEMM_ARM_SHIPPED:
         name = String("shipped")
@@ -6080,22 +5828,16 @@ def gemm_step_arm_name(arm: Int) -> String:
         name = String("kpack_gs")
     elif which == GEMM_ARM_KPACK_HG:
         name = String("kpack_hg")
-    if (arm & GEMM_ARM_SABOTAGE) != 0:
-        name += "+sabotage"
     return name
 
 
 def gemm_step_arm_from_env() raises -> Int:
     """The arm for THIS call, read on the host.
 
-    Trial builds read MOJOLEARN_GEMM_ARM (unknown raises) and
-    MOJOLEARN_GEMM_ARM_SABOTAGE (exactly "1" sets GEMM_ARM_SABOTAGE). Every
-    other build returns GEMM_ARM_SHIPPED without reading the environment."""
+    Trial builds read MOJOLEARN_GEMM_ARM (unknown raises). Every other build returns GEMM_ARM_SHIPPED without reading the environment."""
     comptime if not GEMM_ARM_TRIAL:
         return GEMM_ARM_SHIPPED
     var arm = gemm_step_arm_parse(String(getenv("MOJOLEARN_GEMM_ARM")))
-    if String(getenv("MOJOLEARN_GEMM_ARM_SABOTAGE")) == "1":
-        arm = arm | GEMM_ARM_SABOTAGE
     return arm
 
 
@@ -6113,8 +5855,8 @@ def gemm_step_arm_geometry(arm: Int, m: Int, n: Int, k: Int) raises -> Int:
     """The geometry `arm` runs at `(m, n, k)`: GEMM_GEOM_SHIPPED unless
     `choose_gemm_plan` answers PLAN_TUNED_128_8X8. Reads `m`, `n`, `k` and
     returns a geometry id, never a partition (contract 6.1)."""
-    var which = arm & (GEMM_ARM_SABOTAGE - 1)
-    if arm < 0 or arm >= 2 * GEMM_ARM_SABOTAGE or which >= GEMM_ARM_COUNT:
+    var which = arm
+    if arm < 0 or which >= GEMM_ARM_COUNT:
         raise Error("gemm_step_arm_geometry: no GEMM step arm " + String(arm))
     if which == GEMM_ARM_SHIPPED:
         return GEMM_GEOM_SHIPPED
@@ -6221,8 +5963,7 @@ def gemm_step_geometry_tile(geom: Int) raises -> Tuple[Int, Int]:
 
 
 def gemm_step_geometry_blocks(geom: Int, m: Int, n: Int) raises -> Int:
-    """Blocks `_tile_grid` launches for `geom` at `m x n`: the number of
-    cells a sabotage launch of that geometry moves."""
+    """Blocks `_tile_grid` launches for `geom` at `m x n`."""
     if m <= 0 or n <= 0:
         return 0
     var t = gemm_step_geometry_tile(geom)
@@ -6313,22 +6054,9 @@ def gemm_step_geometry_name(geom: Int) -> String:
     return s
 
 
-@always_inline
-def _gemm_step_arm_sabotage(v: Float32) -> Float32:
-    """Reach (brief 6.3, 10.1 item 6): `+-0.0` becomes `+-2^-100` (a normal
-    no later seam flushes), any other bit pattern becomes the pattern plus
-    one. Always a different bit pattern."""
-    var bits = bitcast[DType.uint32](v)
-    if (bits & UInt32(0x7FFFFFFF)) == UInt32(0):
-        return bitcast[DType.float32](
-            (bits & UInt32(0x80000000)) | UInt32(0x0D800000)
-        )
-    return bitcast[DType.float32](bits + UInt32(1))
-
-
 @__llvm_metadata(MAX_THREADS_PER_BLOCK_METADATA=StaticTuple[Int32, 1](Int32(GEMM_LAUNCH_BOUND)))
 def identical_gemm_step_arm_kernel[
-    RPT: Int, CPT: Int, TC: Int, KS: Int, PAGES: Int, LFOLD: Bool, SAB: Bool
+    RPT: Int, CPT: Int, TC: Int, KS: Int, PAGES: Int, LFOLD: Bool
 ](
     c: MutPointer[Float32, MutAnyOrigin],
     a: MutPointer[Float32, MutAnyOrigin],
@@ -6348,9 +6076,8 @@ def identical_gemm_step_arm_kernel[
     `SPLIT = False`, `FS = TUNED_FOLD_SLOTS` and no swizzle are fixed; the
     staging, the prefetch, both accumulate paths and the seams are the
     shipped kernel's lines. `LFOLD = True` replaces the lane-wide leaf push
-    and drain with the cell-serial runtime walk of brief 6.1; `SAB = True`
-    moves one cell per block (6.3). The identity argument is brief section
-    10.1, item by item.
+    and drain with the cell-serial runtime walk of brief 6.1. The identity
+    argument is brief section 10.1, item by item.
 
     Every thread of the block reaches every `barrier()`: the loop bounds are
     the shipped kernel's (functions of `leaf`, `k`, `p_count` and the
@@ -6442,10 +6169,6 @@ def identical_gemm_step_arm_kernel[
                 var zj = j0 + acccol + v0 * TC
                 if zi < m and zj < n:
                     var z = Float32(0.0)
-                    comptime if SAB:
-                        comptime if u0 == 0 and v0 == 0:
-                            if tid == 0:
-                                z = _gemm_step_arm_sabotage(z)
                     c.unsafe_store(zi * n + zj, z)
         return
 
@@ -6633,9 +6356,6 @@ def identical_gemm_step_arm_kernel[
                             root = fl.unsafe_load(d * NCELL + e)
                             have = True
                 var out = ftz(root)
-                comptime if SAB:
-                    if tid == 0 and e == 0:
-                        out = _gemm_step_arm_sabotage(out)
                 c.unsafe_store(gi * n + gj, out)
     else:
         var outv = _fold_drain_local[NCELL, FS](fl, occ)
@@ -6645,15 +6365,11 @@ def identical_gemm_step_arm_kernel[
                 var gj2 = j0 + acccol + v6 * TC
                 if gi2 < m and gj2 < n:
                     var out2 = ftz(outv[u4 * CPT + v6])
-                    comptime if SAB:
-                        comptime if u4 == 0 and v6 == 0:
-                            if tid == 0:
-                                out2 = _gemm_step_arm_sabotage(out2)
                     c.unsafe_store(gi2 * n + gj2, out2)
 
 
 def _launch_step_arm[
-    RPT: Int, CPT: Int, TC: Int, KS: Int, LFOLD: Bool, SAB: Bool
+    RPT: Int, CPT: Int, TC: Int, KS: Int, LFOLD: Bool
 ](
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
@@ -6679,7 +6395,7 @@ def _launch_step_arm[
         "_launch_step_arm: one shared page of this geometry exceeds the column's"
         " shared limit"
     )
-    comptime kern = identical_gemm_step_arm_kernel[RPT, CPT, TC, KS, PAGES, LFOLD, SAB]
+    comptime kern = identical_gemm_step_arm_kernel[RPT, CPT, TC, KS, PAGES, LFOLD]
     var g = _tile_grid(m, n, BM, BN, False)
     step_count_launch()
     ctx.enqueue_function[kern](
@@ -6700,9 +6416,7 @@ def _launch_step_arm[
     )
 
 
-def _step_geometry_launch[
-    SAB: Bool
-](
+def _step_geometry_launch(
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
     mut a: DeviceBuffer[DType.float32],
@@ -6720,27 +6434,27 @@ def _step_geometry_launch[
     var p_count = part[1]
     var st = gemm_operand_strides(op, m, n, k)
     if geom == GEMM_GEOM_LFOLD:
-        _launch_step_arm[TUNED_RPT * 2, TUNED_CPT * 2, TUNED_TC, 16, True, SAB](
+        _launch_step_arm[TUNED_RPT * 2, TUNED_CPT * 2, TUNED_TC, 16, True](
             ctx, c, a, b, m, n, k, leaf, p_count, st
         )
     elif geom == GEMM_GEOM_HALF:
-        _launch_step_arm[TUNED_RPT, TUNED_CPT * 2, TUNED_TC, GEMM_HALF_KS, True, SAB](
+        _launch_step_arm[TUNED_RPT, TUNED_CPT * 2, TUNED_TC, GEMM_HALF_KS, True](
             ctx, c, a, b, m, n, k, leaf, p_count, st
         )
     elif geom == GEMM_GEOM_HALF_KS16:
-        _launch_step_arm[TUNED_RPT, TUNED_CPT * 2, TUNED_TC, 16, True, SAB](
+        _launch_step_arm[TUNED_RPT, TUNED_CPT * 2, TUNED_TC, 16, True](
             ctx, c, a, b, m, n, k, leaf, p_count, st
         )
     elif geom == GEMM_GEOM_QUARTER:
-        _launch_step_arm[TUNED_RPT, TUNED_CPT, TUNED_TC, TUNED_64_KS, True, SAB](
+        _launch_step_arm[TUNED_RPT, TUNED_CPT, TUNED_TC, TUNED_64_KS, True](
             ctx, c, a, b, m, n, k, leaf, p_count, st
         )
     elif geom == GEMM_GEOM_HEAD_N:
-        _launch_step_arm[GEMM_HEADN_RPT, GEMM_HEADN_CPT, GEMM_HEADN_TC, 16, True, SAB](
+        _launch_step_arm[GEMM_HEADN_RPT, GEMM_HEADN_CPT, GEMM_HEADN_TC, 16, True](
             ctx, c, a, b, m, n, k, leaf, p_count, st
         )
     elif geom == GEMM_GEOM_HEAD_M:
-        _launch_step_arm[GEMM_HEADM_RPT, GEMM_HEADM_CPT, GEMM_HEADM_TC, 16, True, SAB](
+        _launch_step_arm[GEMM_HEADM_RPT, GEMM_HEADM_CPT, GEMM_HEADM_TC, 16, True](
             ctx, c, a, b, m, n, k, leaf, p_count, st
         )
     else:
@@ -6935,7 +6649,7 @@ comptime GEMM_KSPLIT_MAX_GROUP_LEAVES = 1 << 20
 
 @__llvm_metadata(MAX_THREADS_PER_BLOCK_METADATA=StaticTuple[Int32, 1](Int32(GEMM_LAUNCH_BOUND)))
 def identical_gemm_ksplit_kernel[
-    RPT: Int, CPT: Int, TC: Int, KS: Int, PAGES: Int, SAB: Bool
+    RPT: Int, CPT: Int, TC: Int, KS: Int, PAGES: Int
 ](
     ws: MutPointer[Float32, MutAnyOrigin],
     a: MutPointer[Float32, MutAnyOrigin],
@@ -6972,11 +6686,6 @@ def identical_gemm_ksplit_kernel[
     returns (`raw >= n_tiles or q >= groups`, and an empty group) read only
     block-uniform values and come before any barrier, and the window range
     reads `q`, which every thread of the block shares.
-
-    `SAB = True` (brief 5.6) stores `1.0e30` in place of the node of ONE cell
-    per block: thread `q mod NTH`, register cell `q // NTH` (row
-    `(q // NTH) // CPT`, column `(q // NTH) mod CPT`), when that cell is in
-    the output. `gemm_step_ksplit_reach` counts those cells.
     """
     comptime NTH = TUNED_TPB
     comptime TR = NTH // TC
@@ -7221,14 +6930,11 @@ def identical_gemm_ksplit_kernel[
             var gj = j0 + acccol + v6 * TC
             if gi < m and gj < n:
                 var node = outv[u4 * CPT + v6]
-                comptime if SAB:
-                    if tid == _urem[NTH](q) and _udiv[NTH](q) == u4 * CPT + v6:
-                        node = Float32(1.0e30)
                 ws.unsafe_store(q * mn + gi * n + gj, node)
 
 
 def _ksplit_groups_launch[
-    RPT: Int, CPT: Int, TC: Int, KS: Int, SAB: Bool
+    RPT: Int, CPT: Int, TC: Int, KS: Int
 ](
     ctx: DeviceContext,
     mut ws: DeviceBuffer[DType.float32],
@@ -7257,7 +6963,7 @@ def _ksplit_groups_launch[
         "_ksplit_groups_launch: one shared page of this geometry exceeds the"
         " column's shared limit"
     )
-    comptime kern = identical_gemm_ksplit_kernel[RPT, CPT, TC, KS, PAGES, SAB]
+    comptime kern = identical_gemm_ksplit_kernel[RPT, CPT, TC, KS, PAGES]
     var g = _tile_grid(m, n, BM, BN, False)
     step_count_launch()
     ctx.enqueue_function[kern](
@@ -7342,9 +7048,7 @@ def _ksplit_tiles(m: Int, n: Int) -> Tuple[Int, Int]:
     return ((m + BM - 1) // BM, (n + BN - 1) // BN)
 
 
-def _ksplit_run[
-    SAB: Bool
-](
+def _ksplit_run(
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
     mut a: DeviceBuffer[DType.float32],
@@ -7381,7 +7085,7 @@ def _ksplit_run[
     # consumes it is gone, same in-order argument as `identical_gemm`. The
     # trailing wait before `_ = gws` stays, and has to.
     _ksplit_groups_launch[
-        GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS, SAB
+        GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS
     ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
     _ksplit_fold_launch(ctx, c, gws, m, n, rg[1])
     step_count_sync()
@@ -7425,9 +7129,7 @@ def gemm_default_ksplit_leaves(m: Int, n: Int, k: Int) -> Int:
     return gemm_default_ksplit_leaves_at(m, n, k, GEMM_KSPLIT_DEFAULT_S)
 
 
-def identical_gemm_shipped_at_row_into[
-    SAB: Bool
-](
+def identical_gemm_shipped_at_row_into(
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
     mut a: DeviceBuffer[DType.float32],
@@ -7441,31 +7143,24 @@ def identical_gemm_shipped_at_row_into[
 ) raises:
     """DEVIATION 2595: THE SHIPPED DISPATCH'S BODY at a NAMED block
     parallelism row. `identical_gemm_shipped_into` is exactly this at the
-    column's row with `SAB = False` wherever that row is above 0.
+    column's row wherever that row is above 0.
 
     `gemm_default_ksplit_leaves_at(m, n, k, row) > 0`: `_ksplit_run`, which
     allocates its node workspace and SYNCHRONIZES (`ws` unused). Otherwise
     `identical_gemm_with_plan(..., choose_gemm_plan(m, n, k))`, asynchronous,
     the line the default replaced. At `row = 0` the second branch runs at
     every shape, which is how a check proves the old plan runs with the row
-    at 0 on a column whose row is not.
-
-    `SAB = True` sabotages the group launch (brief 5.6): exactly
-    `gemm_step_ksplit_reach(m, n, k, leaves)` cells move where the ksplit
-    branch runs, and none where the old plan runs. Only the trial hook and
-    the trial checks instantiate it."""
+    at 0 on a column whose row is not."""
     var gl = gemm_default_ksplit_leaves_at(m, n, k, row)
     if gl > 0:
-        _ksplit_run[SAB](ctx, c, a, b, m, n, k, op, gl)
+        _ksplit_run(ctx, c, a, b, m, n, k, op, gl)
         return
     identical_gemm_with_plan(
         ctx, c, a, b, ws, m, n, k, op, choose_gemm_plan(m, n, k)
     )
 
 
-def _shipped_body_kpack_hg[
-    SAB: Bool
-](
+def _shipped_body_kpack_hg(
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
     mut a: DeviceBuffer[DType.float32],
@@ -7484,8 +7179,7 @@ def _shipped_body_kpack_hg[
     (the reusable-workspace arm uses sufficiently sized caller scratch;
     otherwise `_kpack_run` allocates the nodes and synchronizes), all leaves
     in one asynchronous launch otherwise. Every other
-    call keeps `choose_gemm_plan`'s plan. `SAB = True` is the trial hook's
-    sabotage of this body: exactly `gemm_step_kpack_reach` cells move."""
+    call keeps `choose_gemm_plan`'s plan."""
     if m <= 0 or n <= 0:
         return
     # MI325X, 2026-09-20: the packed body wins strongly for the narrow
@@ -7499,7 +7193,7 @@ def _shipped_body_kpack_hg[
     # matrix-core plan on every call the TUNED 128x128 plan would serve; the
     # leaf partials split over the grid where the output alone is under four
     # tiles a CU and the partials fit the workspace cap.
-    comptime if not SAB and GEMM_IDENTICAL_MFMA:
+    comptime if GEMM_IDENTICAL_MFMA:
         if choose_gemm_plan(m, n, k) == PLAN_TUNED_128_8X8:
             # The group size is the leaf split's rule (the finest power-of-two
             # group whose node workspace fits the cap, where the rule takes
@@ -7523,7 +7217,7 @@ def _shipped_body_kpack_hg[
             return
     # lane/amd-step-time (2026-09-24): `lib_gemm_leaf_split_for` (AMD): the
     # `ksplit_leaf` geometry on every call its rule takes, before the rest.
-    comptime if not SAB and GEMM_IDENTICAL_LEAF_SPLIT:
+    comptime if GEMM_IDENTICAL_LEAF_SPLIT:
         if choose_gemm_plan(m, n, k) == PLAN_TUNED_128_8X8:
             var lgl = gemm_step_ksplit_group_leaves(GEMM_GEOM_KSPLIT_LEAF, m, n, k)
             if lgl > 0 and contract_partition(k)[1] > 0:
@@ -7535,11 +7229,11 @@ def _shipped_body_kpack_hg[
                 # SLOWER here (twelve calls 183.9 -> 192.7 ms, lean B4 step
                 # 0.763 -> 0.816 s, bits equal): the kernel is not issue bound.
                 comptime if not is_defined["MOJOLEARN_GEMM_LEAF_SPLIT_KPACK_BODY"]():
-                    _ksplit_run[False](ctx, c, a, b, m, n, k, op, lgl)
+                    _ksplit_run(ctx, c, a, b, m, n, k, op, lgl)
                 else:
                     _kpack_run[
                         GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS,
-                        GEMM_KPACK_FS, False, GEMM_KPACK_PAD, GEMM_KPACK_ALIGN,
+                        GEMM_KPACK_FS, GEMM_KPACK_PAD, GEMM_KPACK_ALIGN,
                         0, True, True,
                     ](ctx, c, a, b, m, n, k, op, lgl)
                 return
@@ -7548,7 +7242,7 @@ def _shipped_body_kpack_hg[
     # `-D MOJOLEARN_GEMM_AMD_NO_K768_TUNED=1` sends these calls to the packed
     # body like every other column, `-D MOJOLEARN_GEMM_AMD_K768_PLAN64=1` to
     # the TUNED 64x64 plan (Apple's choice at these shapes).
-    comptime if not SAB and TARGET_COLUMN == COLUMN_AMD and not is_defined["MOJOLEARN_GEMM_AMD_NO_K768_TUNED"]():
+    comptime if TARGET_COLUMN == COLUMN_AMD and not is_defined["MOJOLEARN_GEMM_AMD_NO_K768_TUNED"]():
         if gemm_amd_short_k_tuned(m, n, k):
             comptime if is_defined["MOJOLEARN_GEMM_AMD_K768_PLAN64"]():
                 identical_gemm_with_plan(
@@ -7582,12 +7276,12 @@ def _shipped_body_kpack_hg[
         # 768x768x2048, six leaves); the general fold-slot rule (Oct 4) is
         # unmeasured elsewhere. FS bounds unused local storage only; it
         # cannot change the fold DAG, so no bit changes.
-        comptime if not SAB and TARGET_COLUMN == COLUMN_NVIDIA:
+        comptime if TARGET_COLUMN == COLUMN_NVIDIA:
             comptime if is_defined["MOJOLEARN_LEGACY_SHAPE_NV_FS4"]():
                 # LEGACY (default OFF): the exact GPT-3-small dWeight board
                 # shape. Removed Oct 4 as benchmark-shape tuning.
                 if op == OP_TN and m == 768 and n == 768 and k == 2048:
-                    _kpack_hg_run_with_ws[4, SAB](ctx, c, a, b, ws, m, n, k, op)
+                    _kpack_hg_run_with_ws[4](ctx, c, a, b, ws, m, n, k, op)
                     return
             else:
                 # `-D MOJOLEARN_GEMM_NV_FS4_OFF` keeps the profile-wide stack.
@@ -7599,25 +7293,25 @@ def _shipped_body_kpack_hg[
                     if gemm_kpack_fold_slots_for(
                         contract_partition(k)[1], gemm_default_ksplit_leaves(m, n, k)
                     ) == 4:
-                        _kpack_hg_run_with_ws[4, SAB](ctx, c, a, b, ws, m, n, k, op)
+                        _kpack_hg_run_with_ws[4](ctx, c, a, b, ws, m, n, k, op)
                         return
-        _kpack_hg_run_with_ws[GEMM_KPACK_FS, SAB](
+        _kpack_hg_run_with_ws[GEMM_KPACK_FS](
             ctx, c, a, b, ws, m, n, k, op
         )
         return
     # lane/nr-gemm (A2, NVIDIA): a stepped-down call on the packed body at
     # the widest packed tile that fills the device (all leaves, no workspace).
-    comptime if not SAB and TARGET_COLUMN == COLUMN_NVIDIA and GEMM_BODY_KPACK_HG and IDN_GEMM_NV_STEP_KPACK:
+    comptime if TARGET_COLUMN == COLUMN_NVIDIA and GEMM_BODY_KPACK_HG and IDN_GEMM_NV_STEP_KPACK:
         var kp_rows = gemm_nv_step_kpack_rows(m, n, k)
         if kp_rows == GEMM_KPACK_RPT * (TUNED_TPB // TUNED_TC):
             _kpack_run[
-                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, False,
+                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS,
                 GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, True,
             ](ctx, c, a, b, m, n, k, op, 0)
             return
         if kp_rows == TUNED_RPT * (TUNED_TPB // TUNED_TC):
             _kpack_run[
-                TUNED_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, False,
+                TUNED_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS,
                 GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, True,
             ](ctx, c, a, b, m, n, k, op, 0)
             return
@@ -7628,10 +7322,10 @@ def _shipped_body_kpack_hg[
     # calls the small-tile body would take, on the packed 64x32-a-wave body
     # where its slabs fill the device (`gemm_amd_mfma_kpack_take`); same
     # leaves and fold tree, so the same bits.
-    comptime if not SAB and GEMM_IDENTICAL_MFMA and IDN_GEMM_MFMA16 and IDN_AMD_MFMA_KPACK:
+    comptime if GEMM_IDENTICAL_MFMA and IDN_GEMM_MFMA16 and IDN_AMD_MFMA_KPACK:
         if _mfma_kpack_try(ctx, c, a, b, ws, m, n, k, op, choose_gemm_plan(m, n, k)):
             return
-    comptime if not SAB and GEMM_IDENTICAL_MFMA and IDN_GEMM_MFMA16:
+    comptime if GEMM_IDENTICAL_MFMA and IDN_GEMM_MFMA16:
         if _mfma16_try(ctx, c, a, b, ws, m, n, k, op, choose_gemm_plan(m, n, k)):
             return
     identical_gemm_with_plan(
@@ -7686,7 +7380,7 @@ def identical_gemm_shipped_into(
     environment on any build.
 
     DEVIATION 2707: kernel body row 1 (NVIDIA): `_shipped_body_kpack_hg`.
-    Row above 0 (NVIDIA): `identical_gemm_shipped_at_row_into[False]` at the
+    Row above 0 (NVIDIA): `identical_gemm_shipped_at_row_into` at the
     row. Row 0 (AMD until the MI300X leg decides, Apple, every other column):
     the old line, and the ksplit path is not compiled at all."""
     # (NI02 stream_all dispatch deleted 2026-10-08, grid ge123e6f9 loser; recoverable at main bc10b8b56.)
@@ -7699,10 +7393,10 @@ def identical_gemm_shipped_into(
     # TOMBSTONE: MOJOLEARN_IDN_GEMM_FILL_TILES (NOISE/LOSER) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GEMM_FILL_TILES.ab-outcome-1.patch
     comptime if GEMM_BODY_KPACK_HG:
-        _shipped_body_kpack_hg[False](ctx, c, a, b, ws, m, n, k, op)
+        _shipped_body_kpack_hg(ctx, c, a, b, ws, m, n, k, op)
         return
     comptime if GEMM_KSPLIT_DEFAULT_ON:
-        identical_gemm_shipped_at_row_into[False](
+        identical_gemm_shipped_at_row_into(
             ctx, c, a, b, ws, m, n, k, op, GEMM_KSPLIT_DEFAULT_S
         )
     else:
@@ -7782,7 +7476,7 @@ def gemm_step_arm_plan_label(arm: Int) -> String:
     the bound constants, so a probe row or a summary row can never confuse
     the new default with the old plan. `tools/gemm_step_leg.sh` writes it
     beside `gemm_arm` (the probe's `gemm_plan` field)."""
-    var which = arm & (GEMM_ARM_SABOTAGE - 1)
+    var which = arm
     var dflt = String("default=tuned128 (block parallelism row 0)")
     comptime if GEMM_KSPLIT_DEFAULT_ON:
         dflt = String("default=ksplit(S=") + String(GEMM_KSPLIT_DEFAULT_S) + ") else tuned128"
@@ -7840,7 +7534,6 @@ def identical_gemm_step_ksplit_into(
     k: Int,
     op: Int,
     group_leaves: Int,
-    sabotage: Bool,
 ) raises:
     """DEVIATION 2590. `C = op(A) . op(B)` through leaf groups of
     `group_leaves` leaves: allocate `m n G` floats, launch the groups, launch
@@ -7856,8 +7549,8 @@ def identical_gemm_step_ksplit_into(
     default runs.
 
     On a build without `-D MOJOLEARN_GEMM_ARM_TRIAL=1` this runs the shipped
-    dispatch (`identical_gemm_shipped_into`) and ignores `group_leaves` and
-    `sabotage`. THAT FALLBACK READS `ws`: the shipped dispatch runs the plan
+    dispatch (`identical_gemm_shipped_into`) and ignores `group_leaves`.
+    THAT FALLBACK READS `ws`: the shipped dispatch runs the plan
     `choose_gemm_plan` picks, a SPLIT plan at small outputs with `P >= 4`,
     so `ws` must then hold `identical_gemm_workspace_max_floats(m, n, k)`
     floats, not the trial path's none (brief section 11: the arms check sized
@@ -7872,21 +7565,13 @@ def identical_gemm_step_ksplit_into(
         var st = gemm_operand_strides(op, m, n, k)
         _ = _ksplit_resolve_leaves(group_leaves, p_count)
         if p_count <= 0:
-            if sabotage:
-                _launch_step_arm[
-                    GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS, False, True
-                ](ctx, c, a, b, m, n, k, leaf, p_count, st)
-            else:
-                _launch_step_arm[
-                    GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS, False, False
-                ](ctx, c, a, b, m, n, k, leaf, p_count, st)
+            _launch_step_arm[
+                GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS, False
+            ](ctx, c, a, b, m, n, k, leaf, p_count, st)
             step_count_sync()
             ctx.synchronize()
             return
-        if sabotage:
-            _ksplit_run[True](ctx, c, a, b, m, n, k, op, group_leaves)
-        else:
-            _ksplit_run[False](ctx, c, a, b, m, n, k, op, group_leaves)
+        _ksplit_run(ctx, c, a, b, m, n, k, op, group_leaves)
         return
     identical_gemm_shipped_into(ctx, c, a, b, ws, m, n, k, op)
     step_count_sync()
@@ -7988,71 +7673,6 @@ def gemm_step_geometry_group_leaves(geom: Int, m: Int, n: Int, k: Int) raises ->
     return gl
 
 
-def gemm_step_ksplit_reach(m: Int, n: Int, k: Int, group_leaves: Int) raises -> Int:
-    """Cells a sabotage launch of `identical_gemm_step_ksplit_into` moves:
-    one per `(tile, q)` whose sabotaged cell (thread `q mod NTH`, register
-    cell `q // NTH`) lies in the output; one per tile at `k == 0` (the step
-    arm kernel's thread 0, cell (0, 0)). Names the group count that ran."""
-    comptime NTH = TUNED_TPB
-    comptime TR = NTH // TUNED_TC
-    comptime BM = GEMM_KSPLIT_RPT * TR
-    comptime BN = GEMM_KSPLIT_CPT * TUNED_TC
-    comptime NCELL = GEMM_KSPLIT_RPT * GEMM_KSPLIT_CPT
-    if m <= 0 or n <= 0:
-        return 0
-    var tt = _ksplit_tiles(m, n)
-    var p_count = contract_partition(k)[1]
-    if p_count <= 0:
-        return tt[0] * tt[1]
-    var rg = _ksplit_resolve_leaves(group_leaves, p_count)
-    var moved = 0
-    for ti in range(tt[0]):
-        for tj in range(tt[1]):
-            for q in range(rg[1]):
-                var reg = q // NTH
-                if reg >= NCELL:
-                    continue
-                var th = q - reg * NTH
-                var arow = th // TUNED_TC
-                var acol = th - arow * TUNED_TC
-                var gi = ti * BM + arow + (reg // GEMM_KSPLIT_CPT) * TR
-                var gj = tj * BN + acol + (reg % GEMM_KSPLIT_CPT) * TUNED_TC
-                if gi < m and gj < n:
-                    moved += 1
-    return moved
-
-
-def gemm_step_geometry_reach(geom: Int, m: Int, n: Int, k: Int) raises -> Int:
-    """Cells a sabotage launch of `geom` through
-    `identical_gemm_step_geometry_into` moves: for shipped (DEVIATION 2595)
-    the default's group launch reach where the default takes the call and 0
-    where the old plan runs; 0 for `tuned128`; one per block for the 2540 and
-    2541 geometries; `gemm_step_ksplit_reach` for ksplit."""
-    if geom == GEMM_GEOM_SHIPPED:
-        comptime if GEMM_BODY_KPACK_HG:
-            # DEVIATION 2707: the kpack_hg body's reach on every call the
-            # TUNED plan serves (its rule reads the trial row, which is the
-            # shipped row wherever the shipped row is above 0).
-            if m <= 0 or n <= 0 or choose_gemm_plan_tiles(m, n, k) != PLAN_TUNED_128_8X8:
-                return 0
-            return gemm_step_kpack_reach(GEMM_GEOM_KPACK_HG, m, n, k)
-        var gl0 = gemm_default_ksplit_leaves(m, n, k)
-        if gl0 <= 0:
-            return 0
-        return gemm_step_ksplit_reach(m, n, k, gl0)
-    if geom == GEMM_GEOM_TUNED128:
-        return 0
-    if _is_kpack_geometry(geom):
-        return gemm_step_kpack_reach(geom, m, n, k)
-    if geom == GEMM_GEOM_KFOLDV or geom == GEMM_GEOM_KFOLDV_LEAF:
-        return gemm_step_kfold_reach(geom, m, n, k)
-    if geom == GEMM_GEOM_KSPLIT or geom == GEMM_GEOM_KSPLIT_LEAF:
-        return gemm_step_ksplit_reach(
-            m, n, k, gemm_step_geometry_group_leaves(geom, m, n, k)
-        )
-    return gemm_step_geometry_blocks(geom, m, n)
-
-
 def gemm_step_geometry_launched_blocks(geom: Int, m: Int, n: Int, k: Int) raises -> Int:
     """Blocks the (first) launch of `geom` issues: tiles times groups for
     ksplit and for the shipped geometry where the ksplit default takes the
@@ -8092,7 +7712,6 @@ def identical_gemm_step_geometry_into(
     k: Int,
     op: Int,
     geom: Int,
-    sabotage: Bool,
 ) raises:
     """`C = op(A) . op(B)` on a NAMED step-arm geometry, forced (the
     harnesses; `identical_gemm_into`'s hook reaches it through
@@ -8100,12 +7719,10 @@ def identical_gemm_step_geometry_into(
 
     DEVIATION 2595. GEMM_GEOM_SHIPPED runs the shipped dispatch
     (`identical_gemm_shipped_into`: ksplit where the column's row is above 0
-    and the group rule takes the call, else `choose_gemm_plan`'s plan); with
-    `sabotage` on a trial build it runs that dispatch's body sabotaged
-    (`identical_gemm_shipped_at_row_into[True]` at the column's row).
+    and the group rule takes the call, else `choose_gemm_plan`'s plan).
     GEMM_GEOM_TUNED128 runs PLAN_TUNED_128_8X8, the old plan, on EVERY
     build. On a build without `-D MOJOLEARN_GEMM_ARM_TRIAL=1` every other
-    geometry runs the shipped dispatch and `sabotage` is ignored. That
+    geometry runs the shipped dispatch. That
     fallback (like GEMM_GEOM_SHIPPED on every build) READS `ws`: size it with
     `identical_gemm_workspace_max_floats(m, n, k)`, because at a small output
     with `P >= 4` `choose_gemm_plan` picks a SPLIT plan that writes `m n P`
@@ -8124,38 +7741,26 @@ def identical_gemm_step_geometry_into(
         identical_gemm_with_plan(ctx, c, a, b, ws, m, n, k, op, PLAN_TUNED_128_8X8)
         return
     if geom == GEMM_GEOM_SHIPPED:
-        comptime if GEMM_ARM_TRIAL:
-            if sabotage:
-                comptime if GEMM_BODY_KPACK_HG:
-                    _shipped_body_kpack_hg[True](ctx, c, a, b, ws, m, n, k, op)
-                else:
-                    identical_gemm_shipped_at_row_into[True](
-                        ctx, c, a, b, ws, m, n, k, op, GEMM_KSPLIT_DEFAULT_S
-                    )
-                return
         identical_gemm_shipped_into(ctx, c, a, b, ws, m, n, k, op)
         return
     comptime if GEMM_ARM_TRIAL:
         if geom == GEMM_GEOM_KSPLIT or geom == GEMM_GEOM_KSPLIT_LEAF:
             identical_gemm_step_ksplit_into(
                 ctx, c, a, b, ws, m, n, k, op,
-                gemm_step_geometry_group_leaves(geom, m, n, k), sabotage,
+                gemm_step_geometry_group_leaves(geom, m, n, k),
             )
             return
         if _is_kpack_geometry(geom):
             # DEVIATION 2599: synchronizes where the group launch runs (it
             # allocates the node workspace), asynchronous otherwise.
-            identical_gemm_step_kpack_into(ctx, c, a, b, ws, m, n, k, op, geom, sabotage)
+            identical_gemm_step_kpack_into(ctx, c, a, b, ws, m, n, k, op, geom)
             return
         if geom == GEMM_GEOM_KFOLDV or geom == GEMM_GEOM_KFOLDV_LEAF:
             # DEVIATIONS 2640 and 2641: synchronizes (it allocates the node
             # workspace, like the ksplit geometries).
-            identical_gemm_step_kfold_into(ctx, c, a, b, ws, m, n, k, op, geom, sabotage)
+            identical_gemm_step_kfold_into(ctx, c, a, b, ws, m, n, k, op, geom)
             return
-        if sabotage:
-            _step_geometry_launch[True](ctx, c, a, b, m, n, k, op, geom)
-        else:
-            _step_geometry_launch[False](ctx, c, a, b, m, n, k, op, geom)
+        _step_geometry_launch(ctx, c, a, b, m, n, k, op, geom)
     else:
         identical_gemm_shipped_into(ctx, c, a, b, ws, m, n, k, op)
 
@@ -8174,18 +7779,15 @@ def _gemm_step_arm_hook(
     """DEVIATION 2542. True when an arm served the call. Raises on an
     unknown MOJOLEARN_GEMM_ARM before anything is enqueued.
 
-    DEVIATION 2595: a SABOTAGED call whose geometry is shipped (the
-    `shipped` arm, or any arm at a call it does not take) is served here by
-    the shipped dispatch's own body, sabotaged, so the default's reach is
-    provable through the entry; a clean one falls through to the shipped
+    DEVIATION 2595: a call whose geometry is shipped (the `shipped` arm, or
+    any arm at a call it does not take) falls through to the shipped
     dispatch line."""
     var arm = gemm_step_arm_from_env()
     var geom = gemm_step_arm_geometry(arm, m, n, k)
-    var sabotage = (arm & GEMM_ARM_SABOTAGE) != 0
-    if geom == GEMM_GEOM_SHIPPED and not sabotage:
+    if geom == GEMM_GEOM_SHIPPED:
         return False
     identical_gemm_step_geometry_into(
-        ctx, c, a, b, ws, m, n, k, op, geom, sabotage
+        ctx, c, a, b, ws, m, n, k, op, geom
     )
     return True
 
@@ -8428,8 +8030,6 @@ def _kpack_gather[
                 comptime for u in range(R):
                     var oi = base_outer + g + u * G
                     out[u] = src.unsafe_load(oi * outer_stride + (p0 + step) * k_stride)
-                comptime if is_defined["MOJOLEARN_GEMM_SABOTAGE_GATHER_FULL"]():
-                    out[0] = Float32(12345.0)
             else:
                 comptime for u in range(R):
                     var oi = base_outer + g + u * G
@@ -8440,7 +8040,7 @@ def _kpack_gather[
                 var oi = base_outer + g + u * G
                 if oi < outer_limit:
                     out[u] = src.unsafe_load(oi * outer_stride + (p0 + step) * k_stride)
-    comptime if TUNED_STAGE_FTZ and not is_defined["MOJOLEARN_GEMM_SABOTAGE_GATHER_FTZ"]():
+    comptime if TUNED_STAGE_FTZ:
         comptime for f in range(R):
             out[f] = ftz(out[f])
     return out
@@ -8482,7 +8082,7 @@ def _kpack_step[DIAG: Int](a: Float32, b: Float32, acc: Float32) -> Float32:
 # `raw_in` is the tile block index (`block_idx.x`) and `q_in` the leaf group (`block_idx.y` in group mode).
 @always_inline
 def _kpack_kernel_body[
-    RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, PAGES: Int, GROUP: Bool, SAB: Bool,
+    RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, PAGES: Int, GROUP: Bool,
     PAD: Int = 0,
     ALIGN: Int = 4,
     DIAG: Int = 0,
@@ -8578,11 +8178,6 @@ def _kpack_kernel_body[
     (`raw >= tiles`, `q >= groups`, an empty group, `k == 0` in all-leaves
     mode) read block-uniform values and come before the first barrier, and
     the window range reads `q`, which every thread of the block shares.
-
-    `SAB = True` (brief 5.5): all-leaves mode moves thread 0's cell (0, 0),
-    one cell per tile, by `_gemm_step_arm_sabotage`; group mode stores
-    `1.0e30` for thread `q mod NTH` at register cell `q // NTH`.
-    `gemm_step_kpack_reach` counts both.
     """
     comptime NTH = TUNED_TPB
     comptime FASTK = GEMM_DETECT_SEAM and TUNED_STAGE_FTZ and DIAG == 0
@@ -8721,10 +8316,6 @@ def _kpack_kernel_body[
                     var zj = j0 + acccol + v0 * TC
                     if zi < m and zj < n:
                         var z = Float32(0.0)
-                        comptime if SAB:
-                            comptime if u0 == 0 and v0 == 0:
-                                if tid == 0:
-                                    z = _gemm_step_arm_sabotage(z)
                         dst.unsafe_store(zi * n + zj, z)
             return
 
@@ -9005,17 +8596,10 @@ def _kpack_kernel_body[
                     # The group's node, unflushed; the fold kernels flush on
                     # read and every node is already flushed (long-k 5.4).
                     var node = outv[u4 * CPT + v7]
-                    comptime if SAB:
-                        if tid == _urem[NTH](q) and _udiv[NTH](q) == u4 * CPT + v7:
-                            node = Float32(1.0e30)
                     dst.unsafe_store(q * mn + gi * n + gj, node)
                 else:
                     # 5g: the output cell as stored.
                     var cell = _fold_flush[HWFOLD](outv[u4 * CPT + v7])
-                    comptime if SAB:
-                        comptime if u4 == 0 and v7 == 0:
-                            if tid == 0:
-                                cell = _gemm_step_arm_sabotage(cell)
                     dst.unsafe_store(gi * n + gj, cell)
     comptime if FASTK:
         # lane/amd-step-time: a step result of my cells was subnormal; every
@@ -9046,7 +8630,7 @@ def _kpack_kernel_body[
 
 
 def _kpack_launch[
-    RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, GROUP: Bool, SAB: Bool, PAD: Int = 0,
+    RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, GROUP: Bool, PAD: Int = 0,
     ALIGN: Int = 4, DIAG: Int = 0, HWFOLD: Bool = False, GATHER: Bool = False,
 ](
     ctx: DeviceContext,
@@ -9082,7 +8666,7 @@ def _kpack_launch[
         " shared limit"
     )
     comptime kern = identical_gemm_kpack_kernel[
-        RPT, CPT, TC, KS, FS, PAGES, GROUP, SAB, PAD, ALIGN, DIAG, HWFOLD, GATHER
+        RPT, CPT, TC, KS, FS, PAGES, GROUP, PAD, ALIGN, DIAG, HWFOLD, GATHER
     ]
     var g = _tile_grid(m, n, BM, BN, False)
     var gy = 1
@@ -9110,7 +8694,7 @@ def _kpack_launch[
 
 @__llvm_metadata(MAX_THREADS_PER_BLOCK_METADATA=StaticTuple[Int32, 1](Int32(GEMM_KPACK_LAUNCH_BOUND)))
 def identical_gemm_kpack_kernel[
-    RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, PAGES: Int, GROUP: Bool, SAB: Bool,
+    RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, PAGES: Int, GROUP: Bool,
     PAD: Int = 0,
     ALIGN: Int = 4,
     DIAG: Int = 0,
@@ -9141,7 +8725,7 @@ def identical_gemm_kpack_kernel[
     var q_in = Int32(0)
     comptime if GROUP:
         q_in = Int32(Int(block_idx.y))
-    _kpack_kernel_body[RPT, CPT, TC, KS, FS, PAGES, GROUP, SAB, PAD, ALIGN, DIAG, HWFOLD, GATHER](
+    _kpack_kernel_body[RPT, CPT, TC, KS, FS, PAGES, GROUP, PAD, ALIGN, DIAG, HWFOLD, GATHER](
         dst, a, b, m_in, n_in, k_in, leaf_in, p_in, a_si_in, a_sp_in, b_sp_in, b_sj_in,
         gleaves_in, groups_in, Int32(Int(block_idx.x)), q_in,
     )
@@ -9156,7 +8740,7 @@ def identical_gemm_kpack_kernel[
 
 
 def _kpack_run[
-    RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, SAB: Bool, PAD: Int = 0, ALIGN: Int = 4,
+    RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, PAD: Int = 0, ALIGN: Int = 4,
     DIAG: Int = 0, HWFOLD: Bool = False, GATHER: Bool = False,
 ](
     ctx: DeviceContext,
@@ -9181,14 +8765,14 @@ def _kpack_run[
     var p_count = part[1]
     var st = gemm_operand_strides(op, m, n, k)
     if group_leaves <= 0 or p_count <= 0:
-        _kpack_launch[RPT, CPT, TC, KS, FS, False, SAB, PAD, ALIGN, DIAG, HWFOLD, GATHER](
+        _kpack_launch[RPT, CPT, TC, KS, FS, False, PAD, ALIGN, DIAG, HWFOLD, GATHER](
             ctx, c, a, b, m, n, k, leaf, p_count, st, 0, 0
         )
         return
     var rg = _ksplit_resolve_leaves(group_leaves, p_count)
     var gws = ctx.enqueue_create_buffer[DType.float32](m * n * rg[1])
     ctx.synchronize()
-    _kpack_launch[RPT, CPT, TC, KS, FS, True, SAB, PAD, ALIGN, DIAG, HWFOLD, GATHER](
+    _kpack_launch[RPT, CPT, TC, KS, FS, True, PAD, ALIGN, DIAG, HWFOLD, GATHER](
         ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1]
     )
     _ksplit_fold_launch(ctx, c, gws, m, n, rg[1])
@@ -9197,7 +8781,7 @@ def _kpack_run[
 
 
 def _kpack_hg_run_with_ws[
-    FS: Int, SAB: Bool
+    FS: Int
 ](
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
@@ -9220,17 +8804,16 @@ def _kpack_hg_run_with_ws[
             if len(ws) >= m * n * rg[1]:
                 _kpack_launch[
                     GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC,
-                    GEMM_KPACK_KS, FS, True, SAB,
+                    GEMM_KPACK_KS, FS, True,
                     GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, True,
                 ](ctx, ws, a, b, m, n, k, part[0], part[1],
                   gemm_operand_strides(op, m, n, k), rg[0], rg[1])
-                comptime if not is_defined["MOJOLEARN_GEMM_SABOTAGE_WS_FOLD"]():
-                    _ksplit_fold_launch(ctx, c, ws, m, n, rg[1])
+                _ksplit_fold_launch(ctx, c, ws, m, n, rg[1])
                 return
             # Older callers with only plan-sized scratch retain the
             # allocating path; they never write past a small buffer.
     _kpack_run[
-        GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, FS, SAB,
+        GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, FS,
         GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, True,
     ](ctx, c, a, b, m, n, k, op, gl)
 
@@ -9274,18 +8857,16 @@ def identical_gemm_kpack_fold_specialized_trial_into(
     var gl = gemm_default_ksplit_leaves(m, n, k)
     var fs = gemm_kpack_fold_slots_for(p_count, gl)
     if fs == 4:
-        _kpack_hg_run_with_ws[4, False](ctx, c, a, b, ws, m, n, k, op)
+        _kpack_hg_run_with_ws[4](ctx, c, a, b, ws, m, n, k, op)
     elif fs == 8:
-        _kpack_hg_run_with_ws[8, False](ctx, c, a, b, ws, m, n, k, op)
+        _kpack_hg_run_with_ws[8](ctx, c, a, b, ws, m, n, k, op)
     else:
-        _kpack_hg_run_with_ws[GEMM_KPACK_FS, False](
+        _kpack_hg_run_with_ws[GEMM_KPACK_FS](
             ctx, c, a, b, ws, m, n, k, op
         )
 
 
-def _kpack_geometry_run[
-    SAB: Bool
-](
+def _kpack_geometry_run(
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
     mut a: DeviceBuffer[DType.float32],
@@ -9300,46 +8881,46 @@ def _kpack_geometry_run[
     var gl = gemm_step_kpack_leaves(geom, m, n, k)
     if geom == GEMM_GEOM_KPACK:
         _kpack_run[
-            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, SAB
+            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS
         ](ctx, c, a, b, m, n, k, op, gl)
         return
     if geom == GEMM_GEOM_KPACK_WIDE:
         _kpack_run[
-            GEMM_KPACKW_RPT, GEMM_KPACKW_CPT, TUNED_TC, GEMM_KPACKW_KS, GEMM_KPACKW_FS, SAB
+            GEMM_KPACKW_RPT, GEMM_KPACKW_CPT, TUNED_TC, GEMM_KPACKW_KS, GEMM_KPACKW_FS
         ](ctx, c, a, b, m, n, k, op, gl)
         return
     if geom == GEMM_GEOM_KPACK_PAD:
         # DEVIATION 2700: `kpack`'s constants and rule, the page padded.
         _kpack_run[
-            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, SAB,
+            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS,
             GEMM_KPACK_PAD,
         ](ctx, c, a, b, m, n, k, op, gl)
         return
     if geom == GEMM_GEOM_KPACK_PADV:
         # DEVIATION 2703: the padded page, 16-byte aligned, vector loads.
         _kpack_run[
-            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, SAB,
+            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS,
             GEMM_KPACK_PAD, GEMM_KPACK_ALIGN,
         ](ctx, c, a, b, m, n, k, op, gl)
         return
     if geom == GEMM_GEOM_KPACK_HF:
         # DEVIATION 2706: padv with the hardware flush in the fold.
         _kpack_run[
-            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, SAB,
+            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS,
             GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, False,
         ](ctx, c, a, b, m, n, k, op, gl)
         return
     if geom == GEMM_GEOM_KPACK_GS:
         # DEVIATION 2706: padv with gather staging.
         _kpack_run[
-            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, SAB,
+            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS,
             GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, False, True,
         ](ctx, c, a, b, m, n, k, op, gl)
         return
     if geom == GEMM_GEOM_KPACK_HG:
         # DEVIATION 2706: both.
         _kpack_run[
-            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, SAB,
+            GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS,
             GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, True,
         ](ctx, c, a, b, m, n, k, op, gl)
         return
@@ -9357,7 +8938,6 @@ def identical_gemm_step_kpack_into(
     k: Int,
     op: Int,
     geom: Int,
-    sabotage: Bool,
 ) raises:
     """DEVIATION 2599. `C = op(A) . op(B)` on `kpack` or `kpack_wide`: the
     group launch and fold where the arm's rule takes the call (SYNCHRONIZES,
@@ -9366,16 +8946,13 @@ def identical_gemm_step_kpack_into(
 
     Without `-D MOJOLEARN_GEMM_ARM_TRIAL=1` the kernel is not compiled and
     this runs the shipped dispatch, which READS `ws` (size it with
-    `identical_gemm_workspace_max_floats`), and ignores `sabotage`."""
+    `identical_gemm_workspace_max_floats`)."""
     if not _is_kpack_geometry(geom):
         raise Error("identical_gemm_step_kpack_into: geometry " + String(geom) + " is not a kpack geometry")
     if m <= 0 or n <= 0:
         return
     comptime if GEMM_ARM_TRIAL:
-        if sabotage:
-            _kpack_geometry_run[True](ctx, c, a, b, m, n, k, op, geom)
-        else:
-            _kpack_geometry_run[False](ctx, c, a, b, m, n, k, op, geom)
+        _kpack_geometry_run(ctx, c, a, b, m, n, k, op, geom)
         return
     identical_gemm_shipped_into(ctx, c, a, b, ws, m, n, k, op)
     ctx.synchronize()
@@ -9410,7 +8987,7 @@ def identical_gemm_step_kpack_phase_into(
         var st = gemm_operand_strides(op, m, n, k)
         if gl <= 0 or p_count <= 0:
             var tz = perf_counter_ns()
-            _kpack_geometry_run[False](ctx, c, a, b, m, n, k, op, geom)
+            _kpack_geometry_run(ctx, c, a, b, m, n, k, op, geom)
             ctx.synchronize()
             return (0, Int(perf_counter_ns() - tz), 0)
         var rg = _ksplit_resolve_leaves(gl, p_count)
@@ -9420,36 +8997,36 @@ def identical_gemm_step_kpack_phase_into(
         var t1 = perf_counter_ns()
         if geom == GEMM_GEOM_KPACK:
             _kpack_launch[
-                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True, False
+                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True
             ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
         elif geom == GEMM_GEOM_KPACK_PAD:
             _kpack_launch[
-                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True, False,
+                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True,
                 GEMM_KPACK_PAD,
             ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
         elif geom == GEMM_GEOM_KPACK_PADV:
             _kpack_launch[
-                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True, False,
+                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True,
                 GEMM_KPACK_PAD, GEMM_KPACK_ALIGN,
             ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
         elif geom == GEMM_GEOM_KPACK_HF:
             _kpack_launch[
-                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True, False,
+                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True,
                 GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, False,
             ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
         elif geom == GEMM_GEOM_KPACK_GS:
             _kpack_launch[
-                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True, False,
+                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True,
                 GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, False, True,
             ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
         elif geom == GEMM_GEOM_KPACK_HG:
             _kpack_launch[
-                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True, False,
+                GEMM_KPACK_RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, GEMM_KPACK_FS, True,
                 GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, 0, True, True,
             ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
         else:
             _kpack_launch[
-                GEMM_KPACKW_RPT, GEMM_KPACKW_CPT, TUNED_TC, GEMM_KPACKW_KS, GEMM_KPACKW_FS, True, False
+                GEMM_KPACKW_RPT, GEMM_KPACKW_CPT, TUNED_TC, GEMM_KPACKW_KS, GEMM_KPACKW_FS, True
             ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
         ctx.synchronize()
         var t2 = perf_counter_ns()
@@ -9500,50 +9077,6 @@ def gemm_step_kpack_leaves(geom: Int, m: Int, n: Int, k: Int) raises -> Int:
     if geom == GEMM_GEOM_KPACK_WIDE:
         return gemm_step_kpack_rule(m, n, k, GEMM_KSPLIT_S, GEMM_KPACKW_BM, GEMM_KPACKW_BN)
     raise Error("gemm_step_kpack_leaves: geometry " + String(geom) + " is not a kpack geometry")
-
-
-def gemm_step_kpack_reach(geom: Int, m: Int, n: Int, k: Int) raises -> Int:
-    """Cells a sabotage launch of `identical_gemm_step_kpack_into` moves: one
-    per tile in all-leaves mode (thread 0, cell (0, 0), always in the output,
-    `k == 0` included), and in group mode one per `(tile, q)` whose cell
-    (thread `q mod NTH`, register cell `q // NTH`) lies in the output."""
-    comptime NTH = TUNED_TPB
-    comptime TR = TUNED_TPB // TUNED_TC
-    var bm = GEMM_KPACK_RPT * TR
-    var bn = GEMM_KPACK_CPT * TUNED_TC
-    var cpt = GEMM_KPACK_CPT
-    var ncell = GEMM_KPACK_RPT * GEMM_KPACK_CPT
-    if geom == GEMM_GEOM_KPACK_WIDE:
-        bm = GEMM_KPACKW_BM
-        bn = GEMM_KPACKW_BN
-        cpt = GEMM_KPACKW_CPT
-        ncell = GEMM_KPACKW_RPT * GEMM_KPACKW_CPT
-    elif not _is_kpack_geometry(geom):
-        raise Error("gemm_step_kpack_reach: geometry " + String(geom) + " is not a kpack geometry")
-    if m <= 0 or n <= 0:
-        return 0
-    var tiles_i = (m + bm - 1) // bm
-    var tiles_j = (n + bn - 1) // bn
-    var p_count = contract_partition(k)[1]
-    var gl = gemm_step_kpack_leaves(geom, m, n, k)
-    if gl <= 0 or p_count <= 0:
-        return tiles_i * tiles_j
-    var rg = _ksplit_resolve_leaves(gl, p_count)
-    var moved = 0
-    for ti in range(tiles_i):
-        for tj in range(tiles_j):
-            for q in range(rg[1]):
-                var reg = q // NTH
-                if reg >= ncell:
-                    continue
-                var th = q - reg * NTH
-                var arow = th // TUNED_TC
-                var acol = th - arow * TUNED_TC
-                var gi = ti * bm + arow + (reg // cpt) * TR
-                var gj = tj * bn + acol + (reg % cpt) * TUNED_TC
-                if gi < m and gj < n:
-                    moved += 1
-    return moved
 
 
 def _kpack_geometry_name[
@@ -9624,13 +9157,8 @@ def _fold_push_lanes[
     comptime for d in range(FS):
         if not placed:
             if ((occ >> d) & 1) == 1:
-                comptime if SAB_FOLD_STRIDE:
-                    # SABOTAGE: `_fold_push_local`'s far-end pairing, lane-wise.
-                    comptime for es in range(W):
-                        val[es] = ftz(ftz(val[es]) + ftz(stack[(FS - 1 - d) * W + es]))
-                else:
-                    comptime for e in range(W):
-                        val[e] = ftz(ftz(stack[d * W + e]) + ftz(val[e]))
+                comptime for e in range(W):
+                    val[e] = ftz(ftz(stack[d * W + e]) + ftz(val[e]))
                 occ = occ - (1 << d)
             else:
                 comptime for e2 in range(W):
@@ -9661,7 +9189,7 @@ def _fold_drain_lanes[
 
 
 def identical_gemm_kfold_lanes_kernel[
-    W: Int, FS: Int, VB: Int, SAB: Bool
+    W: Int, FS: Int, VB: Int
 ](
     c: MutPointer[Float32, MutAnyOrigin],
     ws: MutPointer[Float32, MutAnyOrigin],
@@ -9682,10 +9210,6 @@ def identical_gemm_kfold_lanes_kernel[
 
     The launcher never sends `G < 1` or `G > 2^FS - 1`; a thread that would see
     one returns before any load or store.
-
-    `SAB = True` (brief 5.6) moves lane 0 of thread 0 of every block through
-    `_gemm_step_arm_sabotage`: one cell per fold block, always inside the
-    output. `gemm_step_kfold_reach` counts it with the group launch's cells.
     """
     comptime NTH = GEMM_KFOLD_TPB
     comptime assert W >= 1 and (W & (W - 1)) == 0, (
@@ -9748,9 +9272,6 @@ def identical_gemm_kfold_lanes_kernel[
     comptime for e5 in range(W):
         # 5g: the output cell as stored.
         outv[e5] = ftz(root[e5])
-    comptime if SAB:
-        if tid == 0:
-            outv[0] = _gemm_step_arm_sabotage(outv[0])
     if full:
         c.unsafe_store(base, outv)
     else:
@@ -9761,16 +9282,14 @@ def identical_gemm_kfold_lanes_kernel[
 
 def gemm_kfold_blocks(mn: Int) -> Int:
     """Blocks the lane fold launches over `mn` cells (`ceil(ceil(mn / W) /
-    TPB)`), and the cells its sabotage moves."""
+    TPB)`)."""
     if mn <= 0:
         return 0
     var threads = (mn + GEMM_KFOLD_W - 1) // GEMM_KFOLD_W
     return (threads + GEMM_KFOLD_TPB - 1) // GEMM_KFOLD_TPB
 
 
-def _kfold_fold_launch[
-    SAB: Bool
-](
+def _kfold_fold_launch(
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
     mut ws: DeviceBuffer[DType.float32],
@@ -9781,7 +9300,7 @@ def _kfold_fold_launch[
     """DEVIATION 2640, launch two: the lane fold over `m n` cells and `groups`
     nodes per cell. RAISES outside `1 .. GEMM_KFOLD_MAX_GROUPS`."""
     comptime kern = identical_gemm_kfold_lanes_kernel[
-        GEMM_KFOLD_W, GEMM_KFOLD_FS, GEMM_KFOLD_VB, SAB
+        GEMM_KFOLD_W, GEMM_KFOLD_FS, GEMM_KFOLD_VB
     ]
     if groups < 1 or groups > GEMM_KFOLD_MAX_GROUPS:
         raise Error(
@@ -9800,9 +9319,7 @@ def _kfold_fold_launch[
     )
 
 
-def _kfold_run[
-    SAB: Bool
-](
+def _kfold_run(
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
     mut a: DeviceBuffer[DType.float32],
@@ -9827,7 +9344,7 @@ def _kfold_run[
     var st = gemm_operand_strides(op, m, n, k)
     if p_count <= 0:
         _launch_step_arm[
-            GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS, False, SAB
+            GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS, False
         ](ctx, c, a, b, m, n, k, leaf, p_count, st)
         step_count_sync()
         ctx.synchronize()
@@ -9839,10 +9356,10 @@ def _kfold_run[
     # consumes it is gone, same in-order argument as `identical_gemm`. The
     # trailing wait before `_ = gws` stays, and has to.
     _ksplit_groups_launch[
-        GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS, SAB
+        GEMM_KSPLIT_RPT, GEMM_KSPLIT_CPT, TUNED_TC, GEMM_KSPLIT_KS
     ](ctx, gws, a, b, m, n, k, leaf, p_count, st, rg[0], rg[1])
     if rg[1] <= GEMM_KFOLD_MAX_GROUPS:
-        _kfold_fold_launch[SAB](ctx, c, gws, m, n, rg[1])
+        _kfold_fold_launch(ctx, c, gws, m, n, rg[1])
     else:
         _ksplit_fold_launch(ctx, c, gws, m, n, rg[1])
     step_count_sync()
@@ -9861,7 +9378,6 @@ def identical_gemm_step_kfold_into(
     k: Int,
     op: Int,
     geom: Int,
-    sabotage: Bool,
 ) raises:
     """DEVIATIONS 2640 and 2641. `C = op(A) . op(B)` on `kfoldv` or
     `kfoldv_leaf` at the group size `gemm_step_geometry_group_leaves` names
@@ -9870,16 +9386,13 @@ def identical_gemm_step_kfold_into(
 
     Without `-D MOJOLEARN_GEMM_ARM_TRIAL=1` the lane fold is not compiled and
     this runs the shipped dispatch, which READS `ws` (size it with
-    `identical_gemm_workspace_max_floats`), and ignores `sabotage`."""
+    `identical_gemm_workspace_max_floats`)."""
     _ = _kfold_ksplit_geometry(geom)
     if m <= 0 or n <= 0:
         return
     comptime if GEMM_ARM_TRIAL:
         var gl = gemm_step_geometry_group_leaves(geom, m, n, k)
-        if sabotage:
-            _kfold_run[True](ctx, c, a, b, m, n, k, op, gl)
-        else:
-            _kfold_run[False](ctx, c, a, b, m, n, k, op, gl)
+        _kfold_run(ctx, c, a, b, m, n, k, op, gl)
         return
     identical_gemm_shipped_into(ctx, c, a, b, ws, m, n, k, op)
     step_count_sync()
@@ -9910,50 +9423,6 @@ def gemm_step_kfold_leaves(geom: Int, m: Int, n: Int, k: Int) raises -> Int:
     """The arm's rule at this column's trial row `GEMM_KSPLIT_S` (on NVIDIA the
     shipped default's 132)."""
     return gemm_step_kfold_rule(geom, m, n, k, GEMM_KSPLIT_S)
-
-
-def gemm_step_kfold_reach(geom: Int, m: Int, n: Int, k: Int) raises -> Int:
-    """Cells a sabotage launch of `identical_gemm_step_kfold_into` moves (brief
-    5.6): one per tile at `k == 0`; otherwise the group launch's cells (one per
-    `(tile, q)` whose cell, thread `q mod NTH` at register cell `q // NTH`,
-    lies in the output) plus one per lane fold block (cell
-    `b * TPB * W`), minus the cells in both. Where the group count exceeds
-    `GEMM_KFOLD_MAX_GROUPS` the shipped fold runs and only the group cells
-    move."""
-    comptime NTH = TUNED_TPB
-    comptime TR = NTH // TUNED_TC
-    comptime BM = GEMM_KSPLIT_RPT * TR
-    comptime BN = GEMM_KSPLIT_CPT * TUNED_TC
-    comptime NCELL = GEMM_KSPLIT_RPT * GEMM_KSPLIT_CPT
-    comptime FOLD_STRIDE = GEMM_KFOLD_TPB * GEMM_KFOLD_W
-    _ = _kfold_ksplit_geometry(geom)
-    if m <= 0 or n <= 0:
-        return 0
-    var tt = _ksplit_tiles(m, n)
-    var p_count = contract_partition(k)[1]
-    if p_count <= 0:
-        return tt[0] * tt[1]
-    var rg = _ksplit_resolve_leaves(gemm_step_geometry_group_leaves(geom, m, n, k), p_count)
-    var group_cells = 0
-    var both = 0
-    for ti in range(tt[0]):
-        for tj in range(tt[1]):
-            for q in range(rg[1]):
-                var reg = q // NTH
-                if reg >= NCELL:
-                    continue
-                var th = q - reg * NTH
-                var arow = th // TUNED_TC
-                var acol = th - arow * TUNED_TC
-                var gi = ti * BM + arow + (reg // GEMM_KSPLIT_CPT) * TR
-                var gj = tj * BN + acol + (reg % GEMM_KSPLIT_CPT) * TUNED_TC
-                if gi < m and gj < n:
-                    group_cells += 1
-                    if (gi * n + gj) % FOLD_STRIDE == 0:
-                        both += 1
-    if rg[1] > GEMM_KFOLD_MAX_GROUPS:
-        return group_cells
-    return group_cells + gemm_kfold_blocks(m * n) - both
 
 
 def _kfold_geometry_name(label: String, reads_s: Bool) -> String:

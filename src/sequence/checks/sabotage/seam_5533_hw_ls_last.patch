@@ -1,13 +1,16 @@
-diff --git a/holtwinters/impl/internal/hw_utils.mojo b/holtwinters/impl/internal/hw_utils.mojo
-index ef27b542b..2e2b80001 100644
---- a/holtwinters/impl/internal/hw_utils.mojo
-+++ b/holtwinters/impl/internal/hw_utils.mojo
-@@ -113,7 +113,7 @@ comptime SAB_CRIT_ORDER = is_defined["MOJOLEARN_HW_SABOTAGE_CRIT_ORDER"]()
- #: MUST FAIL `check_hw_linesearch_limit_keeps_best` on every series where
- #: the last trial and the best trial differ in bits. UNBUILT as of
- #: 2026-09-15: no run has shown it failing yet.
--comptime SAB_LS_LAST = is_defined["MOJOLEARN_HW_SABOTAGE_LS_LAST"]()
-+comptime SAB_LS_LAST = True
- 
- 
- def hw_sabotage_name() -> String:
+diff --git a/holtwinters/impl/internal/hw_optim.mojo b/holtwinters/impl/internal/hw_optim.mojo
+--- a/holtwinters/impl/internal/hw_optim.mojo
++++ b/holtwinters/impl/internal/hw_optim.mojo
+@@ -529,11 +529,7 @@
+             # stop tests and the BFGS update `s = step_size * p` below see
+             # the point actually stored. A normal exit is untouched.
+             decisions |= HW_DEC_LS_LIMIT
+-            step_size = best_step
+-            nx1 = best_nx1
+-            nx2 = best_nx2
+-            nx3 = best_nx3
+-            loss = best_loss
++            # SABOTAGE seam-5533-hw-ls-last (was MOJOLEARN_HW_SABOTAGE_LS_LAST): the last trial point is stored at the limit, not the best one
+         # end of line search
+
+         # see if new {params} meet stop condition

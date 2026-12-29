@@ -1,0 +1,12 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -2355,7 +2355,7 @@
+             var clip = List[OptimizerClipCall]()
+             var addresses = List[Int](capacity=J)
+             var nbytes = List[Int](capacity=J)
+-            for i in range(J):  # driver-loop: over every group's gradient tensors
++            for i in range(J // len(slot[].groups)):  # SABOTAGE PG_SABOTAGE_TRAINING_CLIP: the clip reads the first group's gradients alone
+                 if not _f32_ok(arr, J + i):
+                     _check_f32(arr, J + i, i, "grads", optim_kind_name(slot[].kind))
+                 addresses.append(arr.address(J + i))

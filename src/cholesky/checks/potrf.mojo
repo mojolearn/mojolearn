@@ -82,7 +82,7 @@ The one thing in the RAPIDS trees that IS portable source and IS implemented her
 # `solve_tpb` is a PARAMETER and not a constant precisely so that the panel
 # solve runs at more than one block width in the gates: at one block, an
 # order that reads `block_idx.x` is indistinguishable from a pinned one, and
-# `CHOL_SAB_PANEL_ROTATE` is the arm that would hide there.
+# `cholesky/checks/sabotage/chol_panel_rotate.patch` is the arm that would hide there.
 #
 # UNDER `NUMERIC_FAST` `NB` IS FREE, and `check_block_size_is_pinned` shows
 # two values of it producing DIFFERENT BITS on the ill-conditioned fixture.
@@ -123,7 +123,7 @@ The one thing in the RAPIDS trees that IS portable source and IS implemented her
 # subnormals. Without it, Metal (which flushes in hardware) would refuse a
 # matrix that CUDA (which does not) would factor, and the two columns would
 # disagree about whether the input is positive definite at all. That is
-# `FIX_DENORMAL_PIVOT` and `CHOL_SAB_NO_FTZ_PIVOT`; the sabotage is
+# `FIX_DENORMAL_PIVOT` and `chol_subnormal_pivot_kept.patch`; the sabotage is
 # expected INERT on Apple and expected to FLIP the outcome on NVIDIA and
 # AMD, and it is recorded that way rather than claimed as a passing gate on
 # one box.
@@ -159,8 +159,8 @@ The one thing in the RAPIDS trees that IS portable source and IS implemented her
 # Not by `linalg.matmul` either, in either mode of this path, because its
 # k-split is a per-vendor summation order and nothing in this repository
 # can pin it, read it or check it (`core/gemm.mojo::gemm_tn`'s refusal
-# carries the same argument at length). `CHOL_SAB_VENDOR_MATMUL` is the arm
-# that swaps it in so the gate can be shown to see the difference.
+# carries the same argument at length). `chol_trailing_k_descending.patch` is
+# the arm that sums the product in another order.
 #
 # THE SYMMETRIC HALF IS COMPUTED AND THROWN AWAY. `L21 L21^T` is symmetric,
 # so a `syrk` would compute half of it. This computes the whole `n_trail x
@@ -220,7 +220,7 @@ The one thing in the RAPIDS trees that IS portable source and IS implemented her
 # that needs a bigger ridge applies the pinned one twice and says so; the
 # ladder is 2^-20, 2^-19, 2^-18 ... and each rung is a fresh, statable
 # input. A relative ridge is refused outright and
-# `CHOL_SAB_JITTER_RELATIVE` is the arm that shows what it would cost.
+# `chol_jitter_relative.patch` is the arm that shows what it would cost.
 # =========================================================================
 
 # =========================================================================
@@ -317,17 +317,6 @@ from cholesky.logdet_fold import logdet_blocks, logdet_part, logdet_pair, logdet
 
 from gemm.gemm import gemm_nt
 from core.identity_trace import IdentityTrace
-from cholesky.checks.chol_sabotage import (
-    CHOL_SAB_JITTER_RELATIVE,
-    CHOL_SAB_NB_FROM_LAUNCH,
-    CHOL_SAB_NONE,
-    CHOL_SAB_VENDOR_MATMUL,
-    chol_sabotage_is_kernel_arm,
-    sabotage_jitter_diag_kernel,
-    sabotage_logdet_kernel,
-    sabotage_panel_factor_kernel,
-    sabotage_trsm_panel_kernel,
-)
 from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_panel_kernel, trsm_panel_guarded_kernel
 # TOMBSTONE: MOJOLEARN_IDN_CHOL_NB128 (loser: NV 0.92x, AMD 2.29x, avg 1.6x) deleted 2026-10-11 by dd9a3d31b; code recoverable at dd9a3d31b^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_NB128.patch
@@ -762,7 +751,7 @@ def jitter_diag_kernel(
     jitter: Float32,
 ):
     """`A[i][i] += jitter`, one thread per diagonal entry. ABSOLUTE, never
-    relative; DEVIATION 1637 and `CHOL_SAB_JITTER_RELATIVE`."""
+    relative; DEVIATION 1637 and `chol_jitter_relative.patch`."""
     var n = Int(n_in)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= n:
@@ -1091,8 +1080,6 @@ def chol_syrk_sub_lower_amma_kernel(
                 var j = n0 + (sgn * FN + fq) * 8 + fcol + e
                 if i < m and j < m and j <= i:
                     var g = ftz(ftz(acc[fm * FN + fq][e]))
-                    comptime if is_defined["MOJOLEARN_CHOL_APPLE_MMA_SYRK_SABOTAGE"]():
-                        g = g * Float32(1.0000001)
                     var cell = (base + i) * n + base + j
                     a[unsafe_offset=cell] = ftz(ftz(a[unsafe_offset=cell]) - ftz(g))
 
@@ -1115,7 +1102,7 @@ chain on the matrix unit where the GEMM's window admission holds and by
 square is no longer rewritten once per panel (at n = 12,000 that pass was
 7.2 of the factor's 9.5 s). On a pivot failure the pending updates are
 applied to every later column block, so the partial factor is the
-right-looking one. Only without a trace, a sabotage or a multi-GPU owner
+right-looking one. Only without a trace or a multi-GPU owner
 set, at the pinned NB = 32. `-D MOJOLEARN_CHOL_APPLE_LEFT_OFF` reverts."""
 
 
@@ -1390,8 +1377,6 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
         comptime for q in range(FPS):
             comptime for e in range(2):
                 var g = ftz(ftz(acc[q][e]))
-                comptime if is_defined["MOJOLEARN_CHOL_APPLE_LEFT_SABOTAGE"]():
-                    g = g * Float32(1.0000001)
                 c[2 * q + e] = ftz(ftz(c[2 * q + e]) - ftz(g))
     comptime for q in range(FPS):
         var fr = sgm * 2 + q // NFC
@@ -1671,7 +1656,6 @@ def add_jitter(
     n: Int,
     jitter: Float32,
     elem_tpb: Int = CHOL_ELEM_TPB,
-    sabotage: Int = CHOL_SAB_NONE,
 ) raises:
     """`A += jitter * I`, in place, on the device. DEVIATION 1637.
 
@@ -1696,16 +1680,6 @@ def add_jitter(
             + String(n * n)
         )
     var grid = (n + elem_tpb - 1) // elem_tpb
-    if sabotage == CHOL_SAB_JITTER_RELATIVE:
-        ctx.enqueue_function[sabotage_jitter_diag_kernel](
-            a.unsafe_ptr(),
-            Int32(n),
-            jitter,
-            Int32(sabotage),
-            grid_dim=(grid, 1, 1),
-            block_dim=(elem_tpb, 1, 1),
-        )
-        return
     ctx.enqueue_function[jitter_diag_kernel](
         a.unsafe_ptr(),
         Int32(n),
@@ -2007,7 +1981,6 @@ def potrf_lower(
     nb_hint: Int = CHOL_NB_PINNED,
     panel_tpb: Int = CHOL_PANEL_TPB,
     elem_tpb: Int = CHOL_ELEM_TPB,
-    sabotage: Int = CHOL_SAB_NONE,
     solve_tpb: Int = CHOL_SOLVE_TPB,
     defer_ok: Bool = False,
 ) raises -> CholRun:
@@ -2051,15 +2024,6 @@ def potrf_lower(
             + String(n * n)
         )
     var nb = chol_nb_for(n, nb_hint)
-    if sabotage == CHOL_SAB_NB_FROM_LAUNCH:
-        # ARM: the numerical parameter is derived from the launch. This is
-        # the defect DEVIATION 1630 forbids, and `CholRun.nb` is how the
-        # check sees it: the sabotaged run REPORTS the block size it used.
-        nb = panel_tpb
-        if nb > n:
-            nb = n
-        if nb < 1:
-            nb = 1
     var need: Int
     comptime if CHOL_FAST_APPLE:
         need = (n - nb) * n
@@ -2085,13 +2049,12 @@ def potrf_lower(
     # TOMBSTONE: MOJOLEARN_IDN_CHOL_NB128 (loser: NV 0.92x, AMD 2.29x, avg 1.6x) deleted 2026-10-11 by dd9a3d31b; code recoverable at dd9a3d31b^.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_NB128.patch
     # The strip schedule (cholesky/checks/potrf_strip.mojo): the same cells,
-    # the same steps, the same order. Only without a trace, a sabotage or a
+    # the same steps, the same order. Only without a trace or a
     # multi-GPU owner set, at the pinned width. MOJOLEARN_CHOL_STRIP_OFF=1
     # runs the panel-by-panel loop below (the A/B arm).
     comptime if CHOL_STRIP_ROUTE:
         if (
-            sabotage == CHOL_SAB_NONE
-            and not trace.enabled
+            not trace.enabled
             and chol_device_count() == 1
             and nb == CS_NB
             and String(getenv("MOJOLEARN_CHOL_STRIP_OFF")) != "1"
@@ -2139,11 +2102,11 @@ def potrf_lower(
     var left_mode = False
     comptime if CHOL_APPLE_LEFT:
         left_mode = (
-            sabotage == CHOL_SAB_NONE and not trace.enabled
+            not trace.enabled
             and chol_device_count() == 1 and nb == 32
         )
-    # CHOL_DEFER_INFO: only in the left-looking mode (no trace, no
-    # sabotage, one owner) and not under MOJOLEARN_CHOL_TIMING.
+    # CHOL_DEFER_INFO: only in the left-looking mode (no trace,
+    # one owner) and not under MOJOLEARN_CHOL_TIMING.
     var defer = False
     comptime if CHOL_DEFER_INFO:
         defer = left_mode and not ctim
@@ -2155,7 +2118,7 @@ def potrf_lower(
     # partial one, which is why the caller redoes it.
     var fast_defer = False
     comptime if CHOL_FAST_NOSYNC:
-        fast_defer = defer_ok and not defer and not ctim and sabotage == CHOL_SAB_NONE and not trace.enabled
+        fast_defer = defer_ok and not defer and not ctim and not trace.enabled
     var tf = 0
     var ts = 0
     var tt = 0
@@ -2210,17 +2173,6 @@ def potrf_lower(
                 tall_done = True
         if tall_done:
             pass
-        elif chol_sabotage_is_kernel_arm(sabotage):
-            ctx.enqueue_function[sabotage_panel_factor_kernel](  # small-launch(n: leading dimension only): the negative-control copy of the w x w panel factor, reached only with a sabotage id
-                a.unsafe_ptr(),
-                dinfo.unsafe_ptr(),
-                Int32(n),
-                Int32(j0),
-                Int32(w),
-                Int32(sabotage),
-                grid_dim=(1, 1, 1),
-                block_dim=(panel_tpb, 1, 1),
-            )
         elif CHOL_RECURSIVE_PANEL and w > CHOL_INNER_NB and n >= CHOL_INV_MIN_N:
             fast_diag_factor(
                 ctx, a, dinfo, n, j0, w, inv_linv, inv_praw, inv_pk,
@@ -2277,17 +2229,6 @@ def potrf_lower(
             var solve_grid = (n_trail + solve_tpb - 1) // solve_tpb
             if tall_done:
                 pass  # CHOL_FAST_TALL: L21 is already in `a`
-            elif chol_sabotage_is_kernel_arm(sabotage):
-                ctx.enqueue_function[sabotage_trsm_panel_kernel](
-                    a.unsafe_ptr(),
-                    Int32(n),
-                    Int32(j0),
-                    Int32(w),
-                    Int32(n_trail),
-                    Int32(sabotage),
-                    grid_dim=(solve_grid, 1, 1),
-                    block_dim=(solve_tpb, 1, 1),
-                )
             elif CHOL_TRSM_INV and w <= FTS_BLOCK and n >= CHOL_INV_MIN_N:
                 ctx.enqueue_function[pack_panel_kernel](
                     inv_praw.unsafe_ptr(),
@@ -2368,12 +2309,12 @@ def potrf_lower(
                         block_dim=(elem_tpb, 1, 1),
                     )
 
-                var vendor = sabotage == CHOL_SAB_VENDOR_MATMUL
+                var vendor = False
                 comptime if CHOL_FAST_APPLE:
                     vendor = True
                 var lower_blocked = False
                 comptime if CHOL_FAST_APPLE:
-                    lower_blocked = sabotage == CHOL_SAB_NONE and n_trail > CHOL_FAST_CB
+                    lower_blocked = n_trail > CHOL_FAST_CB
                 if lower_blocked:
                     # rows >= cb of each CHOL_FAST_CB-wide column block only:
                     # about half the product of the full square
@@ -2402,8 +2343,9 @@ def potrf_lower(
                         _ = gb^
                         cb += cbw
                 elif vendor:
-                    # ARM: `linalg.matmul` through `core/gemm.mojo::gemm_nt`. Its
-                    # k-split is a per-vendor summation order; DEVIATION 1636.
+                    # CHOL_FAST_APPLE (FAST only): `linalg.matmul` through
+                    # `gemm/gemm.mojo::gemm_nt`. Its k-split is a per-vendor
+                    # summation order; DEVIATION 1636.
                     gemm_nt(ctx, g, packed, packed_b, n_trail, n_trail, w)
                 else:
                     # Whole output rows across owners when the operation-level
@@ -2414,15 +2356,14 @@ def potrf_lower(
                     else:
                         var fused = False
                         comptime if CHOL_APPLE_MMA_SYRK:
-                            if sabotage == CHOL_SAB_NONE:
-                                fused = True
-                                var tb = (n_trail + 63) // 64
-                                ctx.enqueue_function[chol_syrk_sub_lower_amma_kernel](
-                                    a.unsafe_ptr(), packed.unsafe_ptr(), packed_b.unsafe_ptr(),
-                                    Int32(n), Int32(j0 + w), Int32(n_trail), Int32(w),
-                                    grid_dim=(tb * (tb + 1) // 2, 1, 1), block_dim=(128, 1, 1),
-                                )
-                                lower_blocked = True  # the subtraction is done
+                            fused = True
+                            var tb = (n_trail + 63) // 64
+                            ctx.enqueue_function[chol_syrk_sub_lower_amma_kernel](
+                                a.unsafe_ptr(), packed.unsafe_ptr(), packed_b.unsafe_ptr(),
+                                Int32(n), Int32(j0 + w), Int32(n_trail), Int32(w),
+                                grid_dim=(tb * (tb + 1) // 2, 1, 1), block_dim=(128, 1, 1),
+                            )
+                            lower_blocked = True  # the subtraction is done
                         if not fused:
                             identical_gemm_into(
                                 ctx, g, packed, packed_b, gws, n_trail, n_trail, w, OP_NT
@@ -2535,7 +2476,6 @@ def chol_logdet(
     n: Int,
     mut trace: IdentityTrace,
     elem_tpb: Int = CHOL_ELEM_TPB,
-    sabotage: Int = CHOL_SAB_NONE,
 ) raises -> Float32:
     """**DEVIATION 1639.** `log |A| = 2 * sum_j log(L[j][j])`, on the device.
 
@@ -2595,23 +2535,13 @@ def chol_logdet(
     )
     trace.record_device(ctx, "chol.diag", diag, n)
     var parts = ctx.enqueue_create_buffer[DType.float32](2 * logdet_blocks(n))
-    if sabotage == CHOL_SAB_NONE:
-        enqueue_logdet(
-            ctx,
-            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(diag.unsafe_ptr())),
-            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(parts.unsafe_ptr())),
-            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(scalar.unsafe_ptr())),
-            n,
-        )
-    else:
-        ctx.enqueue_function[sabotage_logdet_kernel](  # small-launch(n: sabotage arm only): the negative control of the log-det fold, reached only with a sabotage id, never by a fit
-            diag.unsafe_ptr(),
-            scalar.unsafe_ptr(),
-            Int32(n),
-            Int32(sabotage),
-            grid_dim=(1, 1, 1),
-            block_dim=(1, 1, 1),
-        )
+    enqueue_logdet(
+        ctx,
+        MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(diag.unsafe_ptr())),
+        MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(parts.unsafe_ptr())),
+        MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(scalar.unsafe_ptr())),
+        n,
+    )
     trace.record_device(ctx, "chol.logdet", scalar, 1)
     var h = ctx.enqueue_create_host_buffer[DType.float32](1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=scalar)

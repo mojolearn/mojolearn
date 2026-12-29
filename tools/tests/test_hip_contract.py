@@ -67,13 +67,13 @@ def test_sabotage_kernels_share_the_ptx_allow_list(tmp_path, monkeypatch):
     blob = elf()
     so = tmp_path / "_mojolearn_native_trees.so"
     so.write_bytes(b"\0" * 64 + blob + b"\0" * 16 + blob)
-    asm = (listing("kernel_methods_checks_km_sabot6A6A6A6A_bfa0", "v_exp_f32_e32 v1, v2")
+    asm = (listing("hierarchy_checks_sabotage_tile6A6A6A6A_bfa0", "v_exp_f32_e32 v1, v2")
            + listing("gbdt_methods_pointwise_kernels6A6A6A6A_f4d1", "v_log_f32_e32 v1, v2"))
     monkeypatch.setattr(hc, "_disassemble", lambda job: (hc.refused_sites(asm), ""))
     r = hc.audit_file(so, "llvm-objdump")
     assert r["code_objects"] == 2 and r["errors"] == []
     assert r["refused"] == ["gbdt_methods_pointwise_kernels6A6A6A6A_f4d1: v_log_f32"]
-    assert list(r["allowed"]) == ["kernel_methods_checks_km_sabot6A6A6A6A_bfa0"]
+    assert list(r["allowed"]) == ["hierarchy_checks_sabotage_tile6A6A6A6A_bfa0"]
 
 
 def test_a_binary_without_code_objects_is_an_error(tmp_path):

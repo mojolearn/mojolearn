@@ -24,11 +24,8 @@ duplication as well as this one. `kernel_methods/README.md`'s WHAT THE
 MAINTAINER MUST WIRE carries the item.
 
 A LEAF MODULE ON PURPOSE. It imports `core/philox.mojo` and
-`checks/numerics.mojo` and NOTHING ELSE in this lane, so that both
-`kernel_methods/checks/random_features.mojo` (production) and
-`kernel_methods/checks/km_sabotage.mojo` (the arms) can import it without
-a cycle. `random_features.mojo` imports the sabotage file, the sabotage file
-imports this one, and this one imports neither.
+`checks/numerics.mojo` and NOTHING ELSE in this lane, so
+`kernel_methods/checks/random_features.mojo` imports it without a cycle.
 """
 
 from std.memory import bitcast
@@ -108,8 +105,7 @@ def km_guard_unit(u: Float32) -> Float32:
     Every other input is untouched on every vendor, bit for bit.
 
     The test is `u > 0.0` and not `u != 0.0`, so a `-0.0` -- which
-    `next_float` cannot produce, but which a future caller or a sabotage
-    could hand in -- is also replaced rather than sent into `log` to become
+    `next_float` cannot produce, but which a future caller could hand in -- is also replaced rather than sent into `log` to become
     `-inf` on one column and `NaN` on another.
     """
     if u > Float32(0.0):
@@ -165,8 +161,7 @@ def km_boxmuller_pair(
     changes a bit.
 
     THE GUARD IS NOT APPLIED HERE. `km_guard_unit` is the caller's, so that
-    `KMSAB_NO_BOXMULLER_GUARD` can drop it without touching this
-    transcription and so that this function stays exactly their five lines.
+    this function stays exactly their five lines.
     """
     var r = ftz(
         identical_sqrt(ftz(identical_mul(Float32(-2.0), identical_log(u1))))

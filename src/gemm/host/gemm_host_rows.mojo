@@ -48,20 +48,10 @@ Cells are independent: cell `(i, j)` reads row `i` of the left operand and
 column `j` of the right one, both read-only, so a tile of rows x panels
 (`ghr_tile`) may run on any thread and the bits are the bits of the serial
 walk.
-
-SABOTAGE. A build with `-D MOJOLEARN_HOST_SABOTAGE` (either arm of
-`GEMM_ORACLE_HOST_SABOTAGE`) returns `gemm_oracle` itself, so every lane's
-host GEMM negative control bites through this entry exactly as it did through
-the oracle. This file's own agreement with the oracle is
-`gemm/checks/gemm_host_rows_check.mojo` (every op, one and many leaves, the
-carry, subnormal and signed-zero plants, ragged n), with a sabotage of its own
-(`-D MOJOLEARN_GEMM_HOST_ROWS_SABOTAGE`: the deferred flush never falls back)
-that the check must catch.
 """
 
 from std.math import max, min
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.compile import is_defined
 from std.sys.info import simd_width_of
 
 from core.host_lanes import host_f32_uninit
@@ -75,7 +65,6 @@ from checks.numerics import (
     identical_mul_add_simd,
 )
 from gemm.host.gemm_oracle import (
-    GEMM_ORACLE_HOST_SABOTAGE,
     OP_NN,
     OP_NT,
     OP_TN,
@@ -95,11 +84,6 @@ comptime GhrPtr = MutPointer[Float32, MutUntrackedOrigin]
 #: four exponent trackers fit the sixteen AVX2 registers with the broadcast and
 #: the load.
 comptime GHR_CHAINS = 4
-
-#: THE NEGATIVE CONTROL of gemm/checks/gemm_host_rows_check.mojo: the deferred
-#: flush never takes its fallback, so a chain that passes through a subnormal
-#: keeps it. Never set by a build script.
-comptime GHR_SABOTAGE_NO_REDO = is_defined["MOJOLEARN_GEMM_HOST_ROWS_SABOTAGE"]()
 
 comptime _EXP_MASK = UInt32(0x7F800000)
 comptime _ABS_MASK = UInt32(0x7FFFFFFF)
@@ -187,8 +171,6 @@ def ghr_panel_chain(arow: GhrPtr, panel: GhrPtr, pb: Int, pe: Int, dst: GhrPtr, 
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         var emin = min(min(e0, e1), min(e2, e3))
         redo = force_redo or emin.reduce_min() < _SUB_LIMIT
-        comptime if GHR_SABOTAGE_NO_REDO:
-            redo = False
     if redo:
         for q in range(GHR_CHAINS):
             dst.unsafe_store(q * GHR_FW, _flushed_vec_chain(arow, panel, pb, pe, q))
@@ -493,22 +475,6 @@ def gemm_host_rows_into(
     if m < 0 or n < 0 or k < 0:
         raise Error("gemm_host_rows: negative extent")
     if m == 0 or n == 0:
-        return
-    comptime if GEMM_ORACLE_HOST_SABOTAGE:
-        # The host GEMM negative control reaches every caller through the
-        # oracle itself (module note).
-        var la = List[Float32](length=m * k, fill=Float32(0.0))
-        var lb = List[Float32](length=n * k, fill=Float32(0.0))
-        if m * k > 0:
-            unsafe_memcpy(dest=la.unsafe_ptr(), src=a, count=m * k)
-        if n * k > 0:
-            unsafe_memcpy(dest=lb.unsafe_ptr(), src=b, count=n * k)
-        var out: List[Float32]
-        if real_k >= 0 and real_k < k:
-            out = gemm_oracle_right_zero_padded(la, lb, op, m, n, k, real_k)
-        else:
-            out = gemm_oracle(la, lb, op, m, n, k)
-        unsafe_memcpy(dest=c, src=out.unsafe_ptr(), count=m * n)
         return
     if m <= GHR_SMALL_M:
         # No packing: split the columns over tasks when the product is big

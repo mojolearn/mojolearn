@@ -1,0 +1,20 @@
+diff --git a/autograd/kernels/embedding.mojo b/autograd/kernels/embedding.mojo
+--- a/autograd/kernels/embedding.mojo
++++ b/autograd/kernels/embedding.mojo
+@@ -119,10 +119,12 @@ def emb_perm_kernel(
+     if w >= hi:
+         return
+
+-    for t in range(n_positions):
+-        if Int(ids.unsafe_load(t)) == v:
+-            perm.unsafe_store(w, Int32(t))
+-            w += 1
++    for phase in range(2):  # SABOTAGE EMB_RANK_BY_ARRIVAL: the positions of even blocks take their slots before those of odd blocks
++        for t in range(n_positions):  # SABOTAGE EMB_RANK_BY_ARRIVAL
++            var side = 1 if (t // Int(block_dim.x)) % 2 == 1 else 0  # SABOTAGE EMB_RANK_BY_ARRIVAL
++            if Int(ids.unsafe_load(t)) == v and side == phase:  # SABOTAGE EMB_RANK_BY_ARRIVAL
++                perm.unsafe_store(w, Int32(t))  # SABOTAGE EMB_RANK_BY_ARRIVAL
++                w += 1  # SABOTAGE EMB_RANK_BY_ARRIVAL
+
+
+ def emb_seed_kernel(

@@ -156,8 +156,8 @@ printed on the arm's line and, for the cross-box comparison, as a
 `DIGEST price-<row> <arm> <hex>` line (`tools/lowbit_int15/digests.py`).
 Inside one run every fifteen-bit product and every complete operation of a
 row must print ONE digest; a disagreement under IDENTICAL raises after
-every line is printed. A build carrying `-D MOJOLEARN_LOWBIT_SABOTAGE=1`
-must print other digests than a clean one at every fifteen-bit arm.
+every line is printed. A tree carrying
+`src/gemm/checks/sabotage/lowbit_device_value_flip.patch` must print other digests than a clean one at every fifteen-bit arm.
 
 THE LINES.
     PRICE <mode> int15.<row>.<arm>.device <median ms>
@@ -225,7 +225,6 @@ from gemm.checks.gemm_int15 import (
     identical_gemm_int15_pieces_into,
     identical_gemm_int15_planes_into,
     int15_plan_dispatch_name,
-    int15_sabotage_name,
     int15_quant_chunks,
     quantize_cols_int15_device,
     quantize_int15_parallel_device,
@@ -1055,7 +1054,6 @@ def main() raises:
         print("column", column_name(TARGET_COLUMN))
         print("profiles fp32.v1, int15i64.v1")
         print("int15 dispatch:", int15_plan_dispatch_name())
-        print("sabotage:", int15_sabotage_name())
         print("repeats", repeats, " mac budget", budget, " only", only)
         if identity_only:
             print(

@@ -83,10 +83,6 @@ from checks.numerics import ftz, identical_mul_add
 from gemm.contract import (
     CONTRACT_K_LEAF_MIN,
     CONTRACT_MAX_LEAVES,
-    GEMM_ORACLE_HOST_SABOTAGE,
-    GEMM_ORACLE_SABOTAGE_LEGACY_ORDER,
-    GEMM_ORACLE_SABOTAGE_ORDER_ARM,
-    GEMM_ORACLE_SABOTAGE_VALUE_ARM,
     OP_NN,
     OP_NT,
     OP_TN,
@@ -98,7 +94,6 @@ from gemm.contract import (
     fold_node_addr,
     fold_node_is_carry,
     fold_node_total,
-    gemm_oracle_sabotage_value_flip,
     leaf_begin,
     leaf_count,
     leaf_end,
@@ -171,39 +166,18 @@ def oracle_leaf_partial(
     sum of two zeros of opposite sign is `+0` in round-to-nearest.
     """
     var acc = Float32(0.0)
-    comptime if GEMM_ORACLE_SABOTAGE_ORDER_ARM:
-        # THE OLD ORDER ARM, compiled only as a witness: the same leaf walked
-        # DESCENDING. Inert wherever the leaf adds exactly, `ties` included,
-        # which is the whole reason it is no longer the arm. See
-        # GEMM_ORACLE_SABOTAGE_LEGACY_ORDER.
-        for q in range(p_end - p_begin):
-            var p = p_end - 1 - q
-            acc = ftz(
-                identical_mul_add(
-                    ftz(_a_at(a, op, i, p, m, k)),
-                    ftz(_b_at(b, op, p, j, n, k)),
-                    acc,
-                )
+    for p in range(p_begin, p_end):
+        acc = ftz(
+            identical_mul_add(
+                ftz(_a_at(a, op, i, p, m, k)),
+                ftz(_b_at(b, op, p, j, n, k)),
+                acc,
             )
-    else:
-        for p in range(p_begin, p_end):
-            acc = ftz(
-                identical_mul_add(
-                    ftz(_a_at(a, op, i, p, m, k)),
-                    ftz(_b_at(b, op, p, j, n, k)),
-                    acc,
-                )
-            )
+        )
     # The seam a real split-K kernel writes the partial through. Bitwise a
     # no-op given the flush inside the loop; here because the contract names
     # it as a seam and a reader should not have to derive that it is
     # redundant.
-    comptime if GEMM_ORACLE_SABOTAGE_VALUE_ARM:
-        # THE SABOTAGE ARM: this leaf's own arithmetic, then a value whose
-        # bits differ from it on EVERY fixture, exact ones included. The flip
-        # is applied after the seam so no `ftz` can fold it back. See
-        # GEMM_ORACLE_HOST_SABOTAGE.
-        return gemm_oracle_sabotage_value_flip(ftz(acc))
     return ftz(acc)
 
 
@@ -301,8 +275,7 @@ def gemm_oracle_cell(
     # profile's output seam directly instead of allocating a one-element
     # partial list and copying it in `fold_balanced_tree`.  Keep the final
     # `ftz` explicit: it is contract section 5g even though every ordinary
-    # leaf is already flushed, and it also keeps the output spelling exact
-    # under either host sabotage arm.
+    # leaf is already flushed.
     if pcount == 1:
         return ftz(
             oracle_leaf_partial(
@@ -388,11 +361,9 @@ def oracle_leaf_partial_right_zero_padded(
     """One v1 leaf when both operands are exact +0.0 at ``p >= real_k``.
 
     The logical ``k``, leaf boundaries and fold tree do not change. Only the
-    repeated zero products are compressed. In the normal order a padded tail
+    repeated zero products are compressed. A padded tail
     still performs one zero FMA: it observably turns a real prefix ending at
-    -0.0 into +0.0. Every later zero FMA is then bitwise inert. In the legacy
-    descending sabotage order the padding precedes the real terms and leaves
-    the +0.0 seed unchanged, so there is no trailing operation to simulate.
+    -0.0 into +0.0. Every later zero FMA is then bitwise inert.
     """
     var active_end = p_end
     if active_end > real_k:
@@ -400,31 +371,18 @@ def oracle_leaf_partial_right_zero_padded(
     if active_end < p_begin:
         active_end = p_begin
     var acc = Float32(0.0)
-    comptime if GEMM_ORACLE_SABOTAGE_ORDER_ARM:
-        for q in range(active_end - p_begin):
-            var p = active_end - 1 - q
-            acc = ftz(
-                identical_mul_add(
-                    ftz(_a_at(a, op, i, p, m, k)),
-                    ftz(_b_at(b, op, p, j, n, k)),
-                    acc,
-                )
+    for p in range(p_begin, active_end):
+        acc = ftz(
+            identical_mul_add(
+                ftz(_a_at(a, op, i, p, m, k)),
+                ftz(_b_at(b, op, p, j, n, k)),
+                acc,
             )
-    else:
-        for p in range(p_begin, active_end):
-            acc = ftz(
-                identical_mul_add(
-                    ftz(_a_at(a, op, i, p, m, k)),
-                    ftz(_b_at(b, op, p, j, n, k)),
-                    acc,
-                )
-            )
-        if active_end < p_end:
-            acc = ftz(
-                identical_mul_add(Float32(0.0), Float32(0.0), acc)
-            )
-    comptime if GEMM_ORACLE_SABOTAGE_VALUE_ARM:
-        return gemm_oracle_sabotage_value_flip(ftz(acc))
+        )
+    if active_end < p_end:
+        acc = ftz(
+            identical_mul_add(Float32(0.0), Float32(0.0), acc)
+        )
     return ftz(acc)
 
 

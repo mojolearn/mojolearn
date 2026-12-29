@@ -1,0 +1,21 @@
+diff --git a/autograd/kernels/embedding.mojo b/autograd/kernels/embedding.mojo
+--- a/autograd/kernels/embedding.mojo
++++ b/autograd/kernels/embedding.mojo
+@@ -45,7 +45,7 @@ def emb_counts_kernel(
+     if v >= vocab:
+         return
+     var n_positions = Int(n_positions_in)
+-    var pad = Int(padding_idx_in)
++    var pad = -1  # SABOTAGE EMB_PAD_ROW_CONTRIBUTES: the padding row counts its positions (its gradient is still zeroed)
+     var c = Int32(0)
+     if v == pad:
+         counts.unsafe_store(v, Int32(0))
+@@ -111,7 +111,7 @@ def emb_perm_kernel(
+     if v >= vocab:
+         return
+     var n_positions = Int(n_positions_in)
+-    var pad = Int(padding_idx_in)
++    var pad = -1  # SABOTAGE EMB_PAD_ROW_CONTRIBUTES
+     if v == pad:
+         return
+     var w = Int(run_begin.unsafe_load(v))

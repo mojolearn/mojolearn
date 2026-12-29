@@ -13,7 +13,7 @@ from gemm.contract import OP_NT
 from gemm.host.neural_gemm import GhrPtr, gemm_host_rows_into
 from training.checks.loss_contract import CE_NEG_INF_BITS, neg_by_bits, refuse_nonfinite
 from training.checks.chunked_lm_head_oracle import (
-    ChunkedLMHeadV2Result, CHUNKED_LM_HEAD_HOST_SABOTAGE, lm_head_v2_loss_fold,
+    ChunkedLMHeadV2Result, lm_head_v2_loss_fold,
 )
 from training.chunked_lm_head_profile import LM_HEAD_V2_CHUNK
 
@@ -100,8 +100,6 @@ def byte_chunked_head_backward(hidden: List[Float32],weight: List[Float32],
         for j in range(n):
             for r in range(rows):
                 var row = r
-                comptime if CHUNKED_LM_HEAD_HOST_SABOTAGE:
-                    row = rows-1-r
                 var shifted = ftz(ftz(panel[row*n+j])-ftz(fwd.row_max[row]))
                 var probability = ftz(identical_div(ftz(identical_exp(shifted)),ftz(fwd.row_denom[row])))
                 var target = Float32(1) if chunk0+j==Int(targets[row]) else Float32(0)

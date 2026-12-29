@@ -1,0 +1,14 @@
+diff --git a/autograd/kernels/mamba1.mojo b/autograd/kernels/mamba1.mojo
+--- a/autograd/kernels/mamba1.mojo
++++ b/autograd/kernels/mamba1.mojo
+@@ -609,8 +609,8 @@ def mamba_bwd_du_join_kernel_cell(gid_: Int,
+     var vs = ftz(du_s_ptr.unsafe_load(i))
+     var vx = ftz(du_x_ptr.unsafe_load(i))
+
+-    var s1 = ftz(ftz(vd) + ftz(vs))
+-    var duv = ftz(ftz(s1) + ftz(vx))
++    var s1 = ftz(ftz(vx) + ftz(vs))  # SABOTAGE MAMBA_SABOTAGE_BWD_JOIN_ORDER: x_proj, scan, skip
++    var duv = ftz(ftz(s1) + ftz(vd))  # SABOTAGE MAMBA_SABOTAGE_BWD_JOIN_ORDER
+     du_ptr.unsafe_store(i, duv)
+
+     var sp = _silu_prime(ftz(conv_ptr.unsafe_load(i)))

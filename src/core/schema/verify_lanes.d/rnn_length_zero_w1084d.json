@@ -1,0 +1,11 @@
+{"source": "lane w1084d (2026-12-28): a sequence length of 0 is refused before anything reads it. The words are the recurrent fit's own (sequence/lengths.mojo, core/member_sequence_steps.mojo `_step_starts`). Fault arm coverage-sequence-rnn_review_lengths (sequence/checks/sabotage/coverage_rnn_review_lengths.patch): both tests accept 0, so the fit answers.",
+ "lanes": [
+  {"lane": "identity.w1084d.rnn-length-zero-refused", "profile": "identity",
+   "note": "GRUClassifier(output='sequence') fitted from ARRAYS with one int64 label a step and lengths 2, 0, 2, 3 for sequences of three steps: a length is a whole number from 1 to 3, so the 0 of the second sequence is refused in the fit's words and nothing is trained.",
+   "estimator": "GRUClassifier", "construct": {"hidden_size": 3, "output": "sequence", "max_epochs": 1, "batch_size": 4, "random_state": 0},
+   "expect_refusal": "every length must be a whole number from 1 to the sequence length 3",
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]},
+     {"key": "y", "dtype": "I64", "shape": [4, 3], "data": [0, 1, 9, 1, 0, 1, 0, 0, 9, 1, 1, 0]},
+     {"key": "lengths", "dtype": "I64", "shape": [4], "data": [2, 0, 2, 3]}]}}
+ ]}

@@ -6,7 +6,7 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, PRIMITIVE_ABI_NAME, MAMBA_STATE_ABI_NAME, MAMBA_BLOCK_ABI_NAME, TRANSFORMER_BLOCK_ABI_NAME
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from transformer.numeric_profile_parts_sabotage import np_entry_parts, np_parts_sabotage_host
+from transformer.numeric_profile_parts import np_entry_parts
 from training.mojolearn_neural_host_impl import _run_forward, _transformer_weights_from, _mamba1_run, _mamba2_run, _mamba3_run
 from core.hostptr import copy_f32, f32_ptr, read_f32, read_i32
 from training.host.samba_ops_oracle import host_samba_embedding_forward, host_samba_rms_norm_forward, host_samba_linear_forward
@@ -88,7 +88,7 @@ def neural_host_attention_maps(a: List[Int], p: List[Int], weights_admitted: Boo
         if i == 0:
             x = read_f32(a[0], b * l * lp[2])
         var opts = BlockOptions.from_params(lp, 10)
-        var parts = np_parts_sabotage_host(np_entry_parts(parts_word, what)) if parts_word != 0 else 0
+        var parts = np_entry_parts(parts_word, what) if parts_word != 0 else 0
         var w = _transformer_weights_from(la, lp[2], lp[3], lp[4], lp[5], lp[6], l, opts, what, weights_admitted)
         maps += 4 * transformer_host_attention_maps(w, x, b, l, lp[9], parts, maps)
     if a[1] != 0:

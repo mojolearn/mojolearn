@@ -1,0 +1,16 @@
+diff --git a/autograd/kernels/mamba1.mojo b/autograd/kernels/mamba1.mojo
+--- a/autograd/kernels/mamba1.mojo
++++ b/autograd/kernels/mamba1.mojo
+@@ -255,9 +255,9 @@ def _silu_prime(x: Float32) -> Float32:
+     """
+     var sg = ftz(identical_sigmoid(x))
+     var r1 = ftz(ftz(Float32(1.0)) - ftz(sg))
+-    var r2 = ftz(identical_mul(x, r1))
+-    var r3 = ftz(ftz(Float32(1.0)) + ftz(r2))
+-    return ftz(identical_mul(sg, r3))
++    var r2 = ftz(identical_mul(x, sg))  # SABOTAGE MAMBA_SABOTAGE_BWD_SILU_DERIV_ALT_ASSOC: sg + x * sg * (1 - sg)
++    var r3 = ftz(identical_mul(r2, r1))  # SABOTAGE MAMBA_SABOTAGE_BWD_SILU_DERIV_ALT_ASSOC
++    return ftz(ftz(sg) + ftz(r3))  # SABOTAGE MAMBA_SABOTAGE_BWD_SILU_DERIV_ALT_ASSOC
+
+
+ def _silu_recomputed(z: Float32) -> Float32:

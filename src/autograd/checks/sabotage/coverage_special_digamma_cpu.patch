@@ -1,13 +1,26 @@
-diff --git a/autograd/special_sabotage.mojo b/autograd/special_sabotage.mojo
-index b59a912572..8a7b6a135e 100644
---- a/autograd/special_sabotage.mojo
-+++ b/autograd/special_sabotage.mojo
-@@ -10,7 +10,7 @@
- from std.sys.compile import is_defined
- 
- comptime SPF_SABOTAGE_DIGAMMA = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA"]()
--comptime SPF_SABOTAGE_DIGAMMA_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_DIGAMMA_HOST"]()
-+comptime SPF_SABOTAGE_DIGAMMA_HOST = True  # SABOTAGE
- comptime SPF_SABOTAGE_ZINB_ZERO = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO"]()
- comptime SPF_SABOTAGE_ZINB_ZERO_HOST = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_ZINB_ZERO_HOST"]()
- comptime SPF_SABOTAGE_RANDN_STREAM = is_defined["MOJOLEARN_SPECIAL_SABOTAGE_RANDN_STREAM"]()
+diff --git a/autograd/special_api.mojo b/autograd/special_api.mojo
+--- a/autograd/special_api.mojo
++++ b/autograd/special_api.mojo
+@@ -313,6 +313,7 @@
+             a.p2 = upstream
+             a.p3 = gradients[0]
+             a.i1 = saved.i1
++            a.i11 = 0 if E.IS_DEVICE else 1  # SABOTAGE SPF_SABOTAGE_DIGAMMA_HOST: on the host executor
+             ex.launch[OP_SPF_UNARY_VJP](a, saved.i0)
+             return
+         if tag == SPF_TAG_COUNT:
+diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
+--- a/autograd/special_ops.mojo
++++ b/autograd/special_ops.mojo
+@@ -76,6 +76,11 @@
+ def op_spf_unary_vjp(t: Int, a: Args):
+     """p0 the forward input, p2 upstream, p3 destination. i1 kind. Thread t = element t."""
+     st(a.p3, t, spf_unary_vjp_value(a.i1, ld(a.p2, t), ld(a.p0, t)))
++    if a.i11 != 0 and a.i1 == 1:  # SABOTAGE SPF_SABOTAGE_DIGAMMA_HOST: lgamma's derivative without digamma's -1/(12 z^2) term
++        var z = ld(a.p0, t)  # SABOTAGE SPF_SABOTAGE_DIGAMMA_HOST
++        while z > Float32(0) and z < Float32(6):  # SABOTAGE SPF_SABOTAGE_DIGAMMA_HOST: the body's shift
++            z = add(z, Float32(1))  # SABOTAGE SPF_SABOTAGE_DIGAMMA_HOST
++        st(a.p3, t, add(ld(a.p3, t), mul(ld(a.p2, t), ftz(identical_div(Float32(0.08333333333333333), mul(z, z))))))  # SABOTAGE SPF_SABOTAGE_DIGAMMA_HOST
+
+
+ @always_inline

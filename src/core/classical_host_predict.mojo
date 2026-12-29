@@ -98,14 +98,11 @@ one row's cells are still written in ascending column order by one task;
 the intercept and bias epilogues, which are one statement per output, run
 on the calling thread after the join exactly as before. The List entries
 below are kept for the checks and route through the same twins, so there
-is one spelling of every arithmetic and the sabotage arm reaches it from
-either door. `host_pca_transform_into` centers each row into a task-local
+is one spelling of every arithmetic for both doors. `host_pca_transform_into` centers each row into a task-local
 row buffer with `host_center_cell` (the statement `shift_columns_kernel`
 spells) instead of a whole centered copy of X; the cell reads the same
 flushed values.
 """
-from std.sys.compile import is_defined
-
 from std.math import sqrt
 
 from core.host_parallel import host_parallelize
@@ -118,7 +115,6 @@ from checks.numerics import (
     identical_div,
     identical_exp64,
     identical_mul,
-    identical_mul_add,
 )
 from core.host_predict_threads import (
     HostF32Ptr,
@@ -131,16 +127,6 @@ from core.host_predict_threads import (
 )
 
 
-#: The gate's negative control, the phase 1 host bindings' define
-#: (`gemm/host/gemm_oracle.mojo:90`, `kde/host/kde_oracle.mojo:86`), so
-#: one -D MOJOLEARN_HOST_SABOTAGE=1 build sabotages every host arithmetic in
-#: `_mojolearn_estimators_host`. A build with it walks every dot product's
-#: k loop DESCENDING, which is wrong on purpose (a serial float32 fold in
-#: the other order is a different bit pattern on almost every row), and
-#: the gate must say so. Read back by `estimators_host_sabotage`.
-comptime CLASSICAL_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
 @always_inline
 def host_pinned_cell_ptr(
     x: HostF32Ptr, x_off: Int, y: HostF32Ptr, y_off: Int, k: Int,
@@ -149,19 +135,8 @@ def host_pinned_cell_ptr(
     `core/pinned_nt_cell.mojo::pinned_nt_cell`, the body those kernels call.
     `x_off` is `i * k`, `y_off` is `j * k`. `host_pinned_cell` and every
     `_into` entry call this."""
-    comptime if CLASSICAL_HOST_SABOTAGE:
-        var acc = Float32(0.0)
-        # THE SABOTAGE ARM: the same fold, walked DESCENDING. Wrong on
-        # purpose; see CLASSICAL_HOST_SABOTAGE.
-        for q in range(k):
-            var p = k - 1 - q
-            acc = ftz(identical_mul_add(
-                ftz(x.unsafe_load(x_off + p)), ftz(y.unsafe_load(y_off + p)), acc
-            ))
-        return ftz(Float32(0.0) + ftz(acc))
-    else:
-        # The device kernels' one cell body (core/pinned_nt_cell.mojo): the rtf step on every column.
-        return pinned_nt_cell(x, x_off, y, y_off, k)
+    # The device kernels' one cell body (core/pinned_nt_cell.mojo): the rtf step on every column.
+    return pinned_nt_cell(x, x_off, y, y_off, k)
 
 
 def host_pinned_cell(

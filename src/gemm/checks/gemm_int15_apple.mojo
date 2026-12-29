@@ -80,18 +80,10 @@ at most `32512 * S`, and `S = 512` gives `16646144 < 2^24` (517 steps would
 pass it). At a chunk end each accumulator converts to Int32 and is added to
 an Int32 running sum, which clause W-4 bounds for `k <= 65536`, and
 restarts at zero. Then clause W-5's recombination and the epilogue.
-
-THE SABOTAGE ARMS.
-  `-D MOJOLEARN_INT15_APPLE_CHUNK_SABOTAGE=1` removes the chunk boundary
-      that keeps the sums exact: form TWO carries its accumulators across
-      TWO steps of the unit, form FOUR across the whole of `k`. The planted
-      odd sums then pass 2^24 and the gate must FAIL on them.
-  `-D MOJOLEARN_LOWBIT_SABOTAGE=1` flips the value of every cell stored.
 """
 
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
-from std.sys import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -99,9 +91,7 @@ from max.gpu.sync import barrier
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, column_name
 from checks.numerics_int15 import dequant_int15_pinned, int15_recombine
 from gemm.checks.gemm_identical import _AMMA_M64, _amma_load_t, _amma_mma
-from gemm.checks.gemm_int15_epilogue import INT15_EXPONENT_SABOTAGE
 from gemm.contract import INT15_MAX_K
-from gemm.contract import gemm_oracle_sabotage_value_flip
 
 #: The largest magnitude of one product of this plan: a whole code times a
 #: high piece.
@@ -127,12 +117,6 @@ comptime INT15_APPLE_FORM_FOUR = 4
 comptime INT15_APPLE4_STEP_MAX = 2 * 128 * 127
 comptime INT15_APPLE4_CHUNK_STEPS = 512
 
-#: The arm that carries the accumulators across two steps of the unit.
-comptime INT15_APPLE_CHUNK_SABOTAGE = is_defined["MOJOLEARN_INT15_APPLE_CHUNK_SABOTAGE"]()
-
-#: DEVIATION 2973, the value arm, the define every fifteen-bit plan reads.
-comptime INT15_APPLE_VALUE_SABOTAGE = is_defined["MOJOLEARN_LOWBIT_SABOTAGE"]()
-
 #: Whether this build can run the plan at all: the Metal column only.
 comptime INT15_APPLE_AVAILABLE = TARGET_COLUMN == COLUMN_APPLE
 
@@ -145,13 +129,6 @@ comptime INT15_APPLE_GEOMETRY_ROW = 1
 
 #: Outputs of at most this many rows take the ROW geometry.
 comptime INT15_APPLE_ROW_MAX_M = 8
-
-
-def int15_apple_sabotage_name() -> String:
-    comptime if INT15_APPLE_CHUNK_SABOTAGE:
-        return String("INT15_APPLE_CHUNK_BOUNDARY_REMOVED")
-    else:
-        return String("none")
 
 
 def int15_apple_geometry(m: Int) -> Int:
@@ -342,9 +319,6 @@ def identical_gemm_int15_apple_kernel[
             step += 1
             # THE CHUNK IS ONE STEP OF THE UNIT: convert, carry, restart.
             var chunk_end = True
-            comptime if INT15_APPLE_CHUNK_SABOTAGE:
-                # THE DEFECT ARM: the accumulators live across two steps.
-                chunk_end = (step % 2) == 0 or (w + 1 == windows and p8 == KB // 8 - 1)
             if chunk_end:
                 comptime for f in range(NF):
                     comptime for e in range(2):
@@ -362,13 +336,9 @@ def identical_gemm_int15_apple_kernel[
                     var at_cell = 2 * (fm * FN + fq) + e
                     var s = (hi_total[at_cell] << Int64(7)) + lo_total[at_cell]
                     var gjb = gj
-                    comptime if INT15_EXPONENT_SABOTAGE:
-                        gjb = gi % n
                     var out = dequant_int15_pinned(
                         s, Int(ea.unsafe_load(gi)) + Int(eb.unsafe_load(gjb))
                     )
-                    comptime if INT15_APPLE_VALUE_SABOTAGE:
-                        out = gemm_oracle_sabotage_value_flip(out)
                     c.unsafe_store(gi * n + gj, out)
 
 
@@ -456,8 +426,7 @@ def identical_gemm_int15_apple4_kernel[
                     ll_acc[fm * FN + fq] = _amma_mma(alf[fm], blf[fq], ll_acc[fm * FN + fq])
         barrier()
         var chunk_end = w + 1 == windows
-        comptime if not INT15_APPLE_CHUNK_SABOTAGE:
-            chunk_end = chunk_end or (w + 1) % CHUNK_WINDOWS == 0
+        chunk_end = chunk_end or (w + 1) % CHUNK_WINDOWS == 0
         if chunk_end:
             comptime for f in range(NF):
                 comptime for e in range(2):
@@ -475,14 +444,10 @@ def identical_gemm_int15_apple4_kernel[
                 if gi < m and gj < n:
                     var at_cell = 2 * (fm * FN + fq) + e
                     var gjb = gj
-                    comptime if INT15_EXPONENT_SABOTAGE:
-                        gjb = gi % n
                     var out = dequant_int15_pinned(
                         int15_recombine(hh_total[at_cell], mid_total[at_cell], ll_total[at_cell]),
                         Int(ea.unsafe_load(gi)) + Int(eb.unsafe_load(gjb)),
                     )
-                    comptime if INT15_APPLE_VALUE_SABOTAGE:
-                        out = gemm_oracle_sabotage_value_flip(out)
                     c.unsafe_store(gi * n + gj, out)
 
 

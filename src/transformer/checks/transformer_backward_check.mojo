@@ -38,7 +38,7 @@ WHAT IT CHECKS
    path the CALLER chose (DEVIATION 1526).
 3. Plan section 6.2's clauses (a) through (g), each with the negative
    control that answers "what would make this pass while gating nothing".
-4. Plan section 6.3's TWENTY-TWO sabotage arms, each with the fixture case
+4. Plan section 6.3's sabotage arms, each with the fixture case
    that can distinguish it and its predicted INERT case asserted.
 
 WHY CLAUSE (d) IS THE CHUNK THEOREM AND NOT DECODE-EQUALS-PREFILL
@@ -86,42 +86,25 @@ theorem on the exact chain shape the plan pins -- a `+0.0`-seeded ascending
 must move, and then say in the SCOPE line that the device half is unbuilt.
 That is a demonstration, not a gate, and it is labelled as one.
 
-FOUR ARMS ARE PREDICTED INERT AT THE GATE SHAPE AND TWO OF THOSE CANNOT
-FIRE WITHOUT NEW FIXTURES. **THEY ARE REPORTED AS SMOKE TESTS BY NAME.**
+THREE ARMS NEED A CASE OF THEIR OWN AND ONE CHANGES NOTHING HERE.
 -------------------------------------------------------------------------
-Plan 6.3 says so and this file repeats it where a reader will meet it,
-because the forward lane's own scar is that an arm which looks inert gets
-deleted.
-
-  * **`B10_DW_VIA_CHAIN` CANNOT FIRE AT ANY FIXTURE THIS PROFILE HAS.** It
-    replaces the routed `k' = head_dim` gemm with a hand chain, and the two
-    are bit-identical whenever `P(head_dim) == 1`, i.e. `head_dim <= 128`.
-    The fixtures are `head_dim` 16 and 24. **DEVIATION 1405 is therefore
-    pinned by ARGUMENT and by gemm v1's certificate, not by a fired arm.**
+  * **`B10_DW_VIA_CHAIN` needs `head_dim >= 129`.** It replaces the routed
+    `k' = head_dim` gemm with a hand chain, and the two are bit-identical
+    whenever `P(head_dim) == 1`, i.e. `head_dim <= 128`. `head_dim_160`
+    (two leaves, 128 and 32) is its case.
   * **`BWD_OPERAND_ORDER` IS INERT THROUGH THIS LANE ENTIRELY.** Every
     forward call in this profile is `OP_NT`, whose `dA` and `dB` both put
     `dC` on the LEFT, so the arm's whole content -- ignoring the side flag
     -- is a no-op here. Firing it and reporting green would be reporting
     that a gate cannot see something as though it had looked.
-  * **`B11_DQ_VIA_GEMM` needs `S >= 129`** and the only fixture that reaches
-    it is `long_l257`, which is OFF by default because clause (a) at
-    `S = 257` is 4 buffers of `1*2*257*257` cells per stage. Set
-    `MOJOLEARN_TFB_CHECK_LONG=1`. Without it the arm is UNGATED and this
-    file says UNGATED, not green.
-  * **`B_FANIN_ZERO_SEED` HAS NO CONSTRUCTIBLE WITNESS IN THIS LANE AND
-    THAT IS A NEW FINDING, DEVIATION 1528.** Plan 6.3 says it is "vacuous
-    without a plant" and predicts it moves zero cells on every unplanted
-    fixture. It is worse than that: **no plant available to this gate can
-    make it fire.** The arm fires only where the FIRST accumulated term of
-    the `d(norm1.out)` fan-in is `-0.0`, and that first term is
-    `bwd.d_q_proj_out`, which is the RoPE transpose of `bwd.d_q_rope`, which
-    is a `+0.0`-seeded fma chain -- and plan 5.1(i) PROVES such a chain
-    never holds `-0.0`. The transpose is `ftz(a + ftz(rot * s))` of two
-    values reachable only from that chain, so it cannot manufacture a `-0.0`
-    either. The only input this gate controls is `d_out`, and driving it to
-    all-`-0.0` gives `+0.0` at `d_q_rope` for exactly that reason. **The arm
-    needs a planted `-0.0` INSIDE a saved forward stage, which means a
-    fixture edit this agent may not make.** Reported as NOT CONSTRUCTED.
+  * **`B11_DQ_VIA_GEMM` needs `S >= 129`**; `pos_offset_129` run whole
+    (S = 133) is its case.
+  * **`B_FANIN_ZERO_SEED` needs a fan-in whose terms are ALL `-0.0`**
+    (DEVIATION 1528, corrected 2026-12-28). The three-term fan-in at
+    `d(norm1.out)` cannot give one: its terms are routed gemm outputs, and
+    plan 5.1(i) proves a `+0.0`-seeded chain never holds `-0.0`. The
+    residual fan-in at norm 2 can, from inputs alone: `d_out` all `-0.0` and
+    norm 2's weights negated. `clause_a_negative_zero` spells the steps.
 
 ONE DISAGREEMENT WITH PLAN SECTION 6.2's CLAUSE (c), RECORDED RATHER THAN
 SILENTLY WORKED AROUND. DEVIATION 1529.
@@ -179,14 +162,15 @@ WHAT WOULD MAKE EACH CLAUSE PASS WHILE GATING NOTHING
   identical on three vendors, so identity is not correctness. What is
   checkable exactly is checked exactly; what needs a float64 directional
   derivative is NAMED and left open.
-* **(g)** An arm whose `-D` was misspelled and silently ignored, so a clean
-  build reports itself as a bitten sabotage. `MOJOLEARN_TFB_EXPECT_SABOTAGE`
-  is DEVIATION 1530 and it is `tools/gemm_ladder.sh:71`'s scar written down.
+* **(g)** An arm named without its patch applied. Then the witness case does
+  not move and clause (g) raises "MOVED NO BIT".
 
 THE SABOTAGE LEDGER, **NOT MEASURED**
 ---------------------------------------
-Twenty-two arms, plan section 6.3's table. Twenty are this lane's and two
-are the GEMM lane's, reaching this file through `_route_a` and `_route_b`.
+Plan section 6.3's table. Twenty are patches of
+`autograd/kernels/transformer.mojo`
+(`transformer/checks/sabotage/transformer_bwd_*.patch`) and two are the GEMM
+lane's, reaching this file through `_route_a` and `_route_b`.
 
     arm                          predicted first stage   witness case
     B01_DOT_UNFUSED              bwd.norm2.dot           base_b1_l4_nrep1
@@ -195,8 +179,8 @@ are the GEMM lane's, reaching this file through `_route_a` and `_route_b`.
     B09_ROPE_TRANSPOSE_SIGN      bwd.d_q_proj_out        base_b1_l4_nrep1
     B09_ROPE_HALVES_ADJACENT     bwd.d_q_proj_out        base_b1_l4_nrep1
     B10_ROPE_BWD_FUSED           bwd.d_q_proj_out        base_b1_l4_nrep1
-    B10_DW_VIA_CHAIN             (none; SMOKE TEST)      --
-    B11_DQ_VIA_GEMM              clause (c) length       long_l257
+    B10_DW_VIA_CHAIN             bwd.d_attn_weights      head_dim_160
+    B11_DQ_VIA_GEMM              bwd.d_q_rope            pos_offset_129
     B11_DK_VIA_GEMM              bwd.d_k_cache           base_b2_l4_nrep2
     B19_DV_VIA_GEMM              bwd.d_v_cache           base_b2_l4_nrep2
     B12_SCALE_INTO_DQ            bwd.d_qk_cell           odd_head_dim_24
@@ -207,35 +191,36 @@ are the GEMM lane's, reaching this file through `_route_a` and `_route_b`.
     B20_SIGMOID_FROM_SILU        bwd.d_gate_proj_out     base_b1_l4_nrep1
     B20_SILU_DERIV_ALT_ASSOC     bwd.d_gate_proj_out     base_b1_l4_nrep1
     B20_SILU_DERIV_FUSED         bwd.d_gate_proj_out     base_b1_l4_nrep1
-    B_FANIN_ZERO_SEED            (none; NOT CONSTRUCTED) --
+    B_FANIN_ZERO_SEED            bwd.d_residual1         neg_zero_fanin
     B_FANIN_ORDER_QKV_REVERSED   bwd.d_norm1_out         base_b1_l4_nrep1
     BWD_UNTRANSPOSED             bwd.d_mlp_gated         base_b1_l4_nrep1
-    BWD_OPERAND_ORDER            (none; SMOKE TEST)      --
 
-Six arms carry an INERT case, and the inert case is the half that makes an
+Eight arms carry an INERT case, and the inert case is the half that makes an
 arm a reach proof instead of a smoke test:
 
+    B10_DW_VIA_CHAIN        inert on base_b1_l4_nrep1  (head_dim <= 128)
+    B11_DQ_VIA_GEMM         inert on base_b1_l4_nrep1  (S <= 128)
     B11_DK_VIA_GEMM         inert on base_b1_l4_nrep1  (L<=128 AND n_rep==1)
     B19_DV_VIA_GEMM         inert on base_b1_l4_nrep1
-    B12_SCALE_INTO_DQ       inert on base_b1_l4_nrep1  (head_dim 16, exact)
+    B_FANIN_ZERO_SEED       inert on base_b1_l4_nrep1  (no fan-in all -0.0)
     B18_SOFTMAX_DECOMPOSED  inert on base_b1_l1_nrep2  (S == 1)
     B18_ZFOLD_UNFUSED       inert on base_b1_l1_nrep2
     B18_ZFOLD_DESCENDING    inert on base_b1_l1_nrep2
 
-and the three ROPE arms carry a PER-CELL inert mask instead of a per-case
+(`B12_SCALE_INTO_DQ` has none: skipping the scale moves `bwd.d_qk_cell`
+itself at every head_dim, though `dq` is unmoved where the scale is exact.)
+
+And the three ROPE arms carry a PER-CELL inert mask instead of a per-case
 one: they must move NOTHING at ABSOLUTE POSITION 0, where `sin` is exactly
 `+0.0`. Plan 6.3 spells the requirement -- "per CELL, not per fixture, so
 the gate must COUNT moved cells and RAISE if the count equals the position-0
 population" -- and `moved_cells_at_position_zero` is that count.
 
-**SEVEN OF THE TWENTY-TWO HAVE NO ASSERTED INERT CASE AND THE REASON IS THE
-SAME FOR ALL SEVEN: THIS PROFILE HAS NO `d_model == 1` OR `head_dim == 2`
-FIXTURE, AND NO FIXTURE WHOSE GATE ACTIVATIONS ARE ALL >= 17.** Plan 6.3
-predicts those inert sets and the fixture set cannot express them. They are
-reported as MOVED-BUT-UNMASKED rather than as reach proofs, which is the
-honest label. Adding `d_model == 1` to `transformer_fixture.mojo` would
-close three of the seven in one line and it is a file this agent may not
-edit.
+**THE OTHERS HAVE NO ASSERTED INERT CASE: THIS PROFILE HAS NO `d_model == 1`
+OR `head_dim == 2` FIXTURE, AND NO FIXTURE WHOSE GATE ACTIVATIONS ARE ALL
+>= 17.** Plan 6.3 predicts those inert sets and the fixture set cannot
+express them. They are reported as MOVED-BUT-UNMASKED rather than as reach
+proofs, which is the honest label.
 
 RUNNING IT
 -----------
@@ -243,22 +228,20 @@ RUNNING IT
     tools/with_identical_mode.sh pixi run mojo run -I . \\
         transformer/checks/transformer_backward_check.mojo
 
-and one sabotage arm at a time, each of which MUST fail:
+and one fault arm at a time through `tools/ops/native_fault_runner.py`, whose
+rows are in `tools/identity_lanes/autograd.checks`: each patch
+`transformer/checks/sabotage/transformer_bwd_<arm>.patch` MUST make this
+program fail.
 
-    MOJOLEARN_TFB_EXPECT_SABOTAGE=B18_ZFOLD_DESCENDING \\
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \\
-        -D MOJOLEARN_TRANSFORMER_SABOTAGE_B18_ZFOLD_DESCENDING=1 \\
-        -I . transformer/checks/transformer_backward_check.mojo
-
-When an arm is armed this file INVERTS its verdict: a clean compare is then
-the FAILURE, because it means the sabotage was reached and made no
-difference, or was never reached at all. Both are `[[reached-but-inert]]`.
+By hand, on a tree carrying one arm's patch, `MOJOLEARN_TFB_ARM=<ARM>` INVERTS
+the verdict: a clean compare is then the FAILURE, because it means the
+sabotage was reached and made no difference, or was never reached at all.
+Both are `[[reached-but-inert]]`.
 
 ENVIRONMENT
 ------------
     MOJOLEARN_IDENTITY_TRACE            where the card goes (DEV 1526)
-    MOJOLEARN_TFB_EXPECT_SABOTAGE       guard against a misspelled -D
-    MOJOLEARN_TFB_CHECK_LONG            add long_l257 to clause (a)
+    MOJOLEARN_TFB_ARM                   the arm whose patch this tree carries
     MOJOLEARN_TFB_CHECK_CLAUSE_B        run clause (b)
     MOJOLEARN_TFB_CHECK_CLAUSE_C        run clause (c), both halves
     MOJOLEARN_TFB_CHECK_CLAUSE_D        run clause (d), both halves
@@ -274,7 +257,7 @@ OWED, and this file covers none of it
 * **A COMPILE.** Nothing here, and nothing in either file it drives, has
   been through the front end.
 * **A RUN, ON ANY COLUMN.** Zero bits observed.
-* **THE 22 SABOTAGE BUILDS.** Twenty-two compiles, one arm each.
+* **THE FAULT ARMS' RUNS.** One build per patch.
 * **THE FLOAT64 DIRECTIONAL DERIVATIVE.** Plan section 11's largest item.
   Clause (f) covers the ROUTING and the linear seams by exact integers; the
   nonlinear seams -- `silu'`, the `rsqrt` tail, the softmax closed form --
@@ -304,8 +287,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace, read_trace_lines
 from core.step_phase import step_count_host_alloc, step_count_d2h, step_count_sync
-from gemm.checks.gemm_backward import gemm_backward_sabotage_name
-from gemm.checks.gemm_identical import gemm_sabotage_name
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -367,14 +348,9 @@ from transformer.impl.llama.modeling_llama import (
     LlamaRopeTable,
     _download,
     _upload,
-    llama_block_sabotage_name,
     llama_decoder_layer_forward_planted,
 )
-from autograd.kernels.transformer import (
-    BWD_ANY_SABOTAGE,
-    LlamaBackwardStages,
-    llama_backward_sabotage_name,
-)
+from autograd.kernels.transformer import LlamaBackwardStages
 from autograd.rules_transformer import llama_decoder_layer_backward
 
 
@@ -525,6 +501,18 @@ def env_on(name: String) -> Bool:
 
 def env_str(name: String) -> String:
     return String(getenv(name))
+
+
+def armed_name() -> String:
+    """The fault arm the caller applied to this tree before the build
+    (`transformer/checks/sabotage/transformer_bwd_*.patch`), named by the
+    caller in `MOJOLEARN_TFB_ARM`, or "none". The binary cannot know which
+    patch it was built from; a wrong name fails clause (g), and no name
+    leaves the clean verdict, which a patched tree must fail."""
+    var name = env_str("MOJOLEARN_TFB_ARM")
+    if name == "":
+        return String("none")
+    return name
 
 
 def hexbits(v: Float32) -> String:
@@ -1592,9 +1580,8 @@ def preflight() raises:
     # opposites gives `+0.0`). The seed is `+0.0`, so the property is
     # preserved at every step.
     #
-    # **THIS IS ALSO DEVIATION 1528's PROOF**, which is why it is asserted
-    # rather than quoted: it is exactly why `B_FANIN_ZERO_SEED` has no
-    # constructible witness in this lane.
+    # It is also why `B_FANIN_ZERO_SEED` cannot fire at the three-term fan-in
+    # (its terms are such chains) and needs `clause_a_negative_zero`.
     var neg = f32_from_bits(BITS_NEG_ZERO)
     var pos = f32_from_bits(BITS_POS_ZERO)
     var one = f32_from_bits(UInt32(0x3F800000))
@@ -1673,25 +1660,21 @@ def preflight() raises:
 
 
 def clause_a_cases() raises -> List[Int]:
-    """The default clause-(a) set: every SINGLE-CALL fixture case whose kv
-    length is at most gemm v1's `CONTRACT_K_LEAF_MIN` of 128.
+    """The clause-(a) set, each case as ONE prefill call: the ones whose kv
+    length and head_dim are at most gemm v1's `CONTRACT_K_LEAF_MIN` of 128
+    first, then one past it on each axis:
 
-    It is `transformer_check.mojo`'s set exactly, and it is the same set for
-    the same two reasons, restated because a set copied without its argument
-    is a set nobody checked:
+      * `pos_offset_129` (case 6) at its whole length, `S = 133 > 128`, so
+        gemm v1's `P` is 2 rather than 1 and `B11_DQ_VIA_GEMM` stops being
+        inert: the queries 128..132 read keys of the second leaf (four
+        `[B, nh, L, S]` buffers of `1*2*133*133` cells per stage). Its split
+        into two calls is clause (d)'s and is not read here. `long_l257`
+        (case 8) would decide the same with 3.7 times the cells, so it is
+        left out.
+      * `head_dim_160` (case 19) has a head of two leaves (128 + 32), which
+        is what makes `B10_DW_VIA_CHAIN` move a bit: L = 4, one head.
 
-      * `pos_offset_129` (case 6) makes TWO calls carrying the cache. That
-        is structurally the CHUNKED path, not a prefill, and it is clause
-        (d)'s case -- running it through clause (a) would be running clause
-        (d)'s fixture under clause (a)'s expectations.
-      * `long_l257` (case 8) has `S = 257 > 128`, so gemm v1's `P` is 3
-        rather than 1 and `B11_DQ_VIA_GEMM` stops being inert. It is the
-        ONLY fixture that can fire that arm, and it is opt-in because clause
-        (a) there is four `[B, nh, L, S]` buffers of `1*2*257*257` cells per
-        stage. `MOJOLEARN_TFB_CHECK_LONG=1` adds it, and under that arm
-        clause (a) is then EXPECTED to move -- which is MORE evidence, not a
-        contradiction, and clause (g) says so where the expectation is
-        evaluated.
+    `clause_a_negative_zero` adds one verdict more, on case 0's shape.
 
     What the set buys, because a set chosen for what it excludes is a set
     nobody checked for what it includes:
@@ -1719,10 +1702,8 @@ def clause_a_cases() raises -> List[Int]:
       case 18  win20_b1_l16_nrep2  a window wider than the sequence
     """
     var out: List[Int] = [
-        0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
+        0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 6, 19
     ]
-    if env_on("MOJOLEARN_TFB_CHECK_LONG"):
-        out.append(8)
     return out^
 
 
@@ -1731,7 +1712,7 @@ struct CaseVerdict(Copyable, Movable):
     """One case's clause-(a) result, kept so that clause (g)'s expectation
     table can be evaluated ACROSS cases in one binary. That is what makes an
     arm's INERT case expressible at all: it needs two cases in one process,
-    and `B12_SCALE_INTO_DQ` firing on `odd_head_dim_24` while staying inert
+    and `B11_DK_VIA_GEMM` firing on `base_b2_l4_nrep2` while staying inert
     on `base_b1_l4_nrep1` is the whole difference between a reach proof and
     a smoke test."""
 
@@ -1842,6 +1823,67 @@ def clause_a_case(
         pz,
         diffs[20].n_diff,
         predicted,
+    )
+
+
+comptime NEG_ZERO_CASE = "neg_zero_fanin"
+
+
+def clause_a_negative_zero(ctx: DeviceContext) raises -> CaseVerdict:
+    """Clause (a) on case 0's shape with inputs that put a NEGATIVE ZERO in
+    both terms of a fan-in, `B_FANIN_ZERO_SEED`'s witness.
+
+    `d_out` is all `-0.0` and every weight of norm 2 is negated. The MLP's
+    routed gradients are then `+0.0` (a `+0.0`-seeded chain never holds
+    `-0.0`), so at norm 2 `dh_j = +0.0 * w_j = -0.0`, the dot is `+0.0`,
+    `dv = (-0.5 * +0.0) / d_model = -0.0`, and where the row's `x_j > 0`
+
+        dx_j = (dh_j * rstd) + (dv * 2 x_j) = -0.0 + -0.0 = -0.0
+
+    The residual adds the branch's own `-0.0`: `d_residual1` is `-0.0` there,
+    and a fan-in that starts from a stored `+0.0` answers `+0.0`."""
+    var c = fixture_case(0)
+    var dims = fixture_dims(c)
+    var w = fixture_weights(c)
+    for j in range(len(w.norm2_w)):
+        w.norm2_w[j] = -w.norm2_w[j]
+    var x = fixture_x(c)
+    var d_out = bwd_d_out(c, dims, DOUT_PLANT_NEG_ZEROS)
+    var host = run_host_backward(c, dims, w, x, d_out, c.b, c.l)
+    var witness = 0
+    for i in range(len(host[13])):
+        if bits_of(host[13][i]) == BITS_NEG_ZERO:
+            witness += 1
+    if witness == 0:
+        raise Error(
+            "transformer_backward_check: no cell of the oracle's"
+            " bwd.d_residual1 is -0.0 on the negative-zero case, so it cannot"
+            " tell a seeded fan-in from an unseeded one"
+            " ([[reached-but-inert]])."
+        )
+    var off = IdentityTrace.disabled()
+    var dev = run_device_backward(
+        ctx, c, dims, w, x, d_out, c.b, c.l, off, "negzero"
+    )
+    var diffs = compare_dumps(host, dev, False)
+    var moved = count_moved(diffs)
+    var fi = first_moved_index(diffs)
+    var fname = String("")
+    if fi >= 0:
+        fname = backward_stage_tag(fi)
+    print(
+        String("  case ")
+        + NEG_ZERO_CASE
+        + "  (case 0, d_out all -0.0, norm2 negated; "
+        + String(witness)
+        + " cells of the oracle's bwd.d_residual1 are -0.0): "
+        + String(37 - moved)
+        + "/37 stages bit-identical"
+    )
+    if moved != 0:
+        _ = compare_dumps(host, dev, True)
+    return CaseVerdict(
+        String(NEG_ZERO_CASE), moved, fi, fname, total_cells(host), 0, 0, 0
     )
 
 
@@ -3389,11 +3431,6 @@ comptime ARM_ORDINARY = 0
 #: clause (c)'s length half or clause (d). **These are the arms the forward
 #: lane's contract warns will look inert and be deleted.**
 comptime ARM_NEEDS_LENGTH = 1
-#: An arm that CANNOT FIRE at any shape this profile has. Reported as a
-#: SMOKE TEST by name; never green.
-comptime ARM_SMOKE = 2
-#: An arm for which no separating fixture exists that this gate may build.
-comptime ARM_NOT_CONSTRUCTED = 3
 
 
 @fieldwise_init
@@ -3407,10 +3444,10 @@ struct ArmExpectation(Copyable, Movable):
     gated by the wrong stage.
 
     `inert_case` is a fixture on which it must move NOTHING, and it is the
-    half that turns a smoke test into a REACH PROOF. **SEVEN OF THE
-    TWENTY-TWO HAVE NONE**, and the reason is the same for all seven: this
-    profile has no `d_model == 1` fixture, no `head_dim == 2` fixture and no
-    fixture whose gate activations are all at or above 17. Plan 6.3 predicts
+    half that turns a smoke test into a REACH PROOF. **THE ARMS
+    WITH AN EMPTY `inert_case` HAVE NONE**, and but for `B12_SCALE_INTO_DQ`
+    (its note says why) the reason is the same: this profile has no
+    `d_model == 1` fixture, no `head_dim == 2` fixture and no fixture whose gate activations are all at or above 17. Plan 6.3 predicts
     those inert sets and the fixture set cannot express them, so they are
     reported as MOVED-BUT-UNMASKED, which is the honest label.
 
@@ -3508,30 +3545,36 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
                 " agree for a != -0.0 -- and plan 5.1(i) forbids a == -0.0"
             ),
         )
-    if arm == "B10_DW_VIA_CHAIN":
-        return ArmExpectation(
-            arm, ARM_SMOKE, String(""), String(""), String(""), False, False,
-            String(
-                "**CANNOT FIRE AT THE GATE SHAPE AT ALL.** It replaces the"
-                " routed k' = head_dim gemm with a hand chain, and the two"
-                " agree bit for bit whenever P(head_dim) == 1, i.e."
-                " head_dim <= 128. The fixtures are head_dim 16 and 24."
-                " **DEVIATION 1405 is therefore pinned by ARGUMENT and by"
-                " gemm v1's own certificate, NOT by a fired arm**, and that"
-                " is recorded rather than discovered later"
-            ),
-        )
     if arm == "B11_DQ_VIA_GEMM":
         return ArmExpectation(
-            arm, ARM_NEEDS_LENGTH, String(""), String("long_l257"),
+            arm, ARM_NEEDS_LENGTH, String(""), String("pos_offset_129"),
             String("base_b1_l4_nrep1"), False, False,
             String(
                 "dq routed through gemm v1 OP_NN at k' = S. **INERT AT EVERY"
                 " S <= 128**, where P(S) == 1 and the gemm cell IS the"
-                " whole-k ascending chain from +0.0. It passes clause (a) at"
-                " a fixed shape and breaks the LENGTH clause, which is"
-                " exactly the shape the forward contract warns will look"
-                " inert and be deleted. Needs MOJOLEARN_TFB_CHECK_LONG=1"
+                " whole-k ascending chain from +0.0. pos_offset_129 (S ="
+                " 133) is its only witness"
+            ),
+        )
+    if arm == "B10_DW_VIA_CHAIN":
+        return ArmExpectation(
+            arm, ARM_ORDINARY, String("bwd.d_attn_weights"),
+            String("head_dim_160"), String("base_b1_l4_nrep1"), False, False,
+            String(
+                "the attention-weight gradient as one chain over head_dim"
+                " instead of the routed gemm cell. **INERT AT EVERY"
+                " head_dim <= 128**, where the gemm has one leaf and IS that"
+                " chain; at 160 it folds two leaves (DEVIATION 1405)"
+            ),
+        )
+    if arm == "B_FANIN_ZERO_SEED":
+        return ArmExpectation(
+            arm, ARM_ORDINARY, String("bwd.d_residual1"),
+            String(NEG_ZERO_CASE), String("base_b1_l4_nrep1"), False, False,
+            String(
+                "every fan-in started from a stored +0.0. It moves a cell"
+                " only where ALL the terms are -0.0 (DEVIATION 1413), which"
+                " an ordinary gradient does not hold"
             ),
         )
     if arm == "B11_DK_VIA_GEMM":
@@ -3563,17 +3606,16 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
     if arm == "B12_SCALE_INTO_DQ":
         return ArmExpectation(
             arm, ARM_ORDINARY, String("bwd.d_qk_cell"),
-            String("odd_head_dim_24"), String("base_b1_l4_nrep1"),
+            String("odd_head_dim_24"), String(""),
             False, False,
             String(
                 "the attention scale folded into the dq chain instead of"
-                " applied to the finished dS. **INERT AT EVERY POWER-OF-FOUR"
-                " head_dim**: at 16 and 64 the scale is exactly 0.25 /"
-                " 0.125, exact scaling commutes with an fma chain bitwise,"
-                " and moving it to the far side changes nothing. The"
-                " head_dim = 24 fixture contract section 3 already requires"
-                " -- for a different reason -- is what makes this arm fire"
-                " at all"
+                " applied to the finished dS. **NO INERT CASE**: the stage"
+                " the scale is skipped at, bwd.d_qk_cell, moves at every"
+                " head_dim. What is inert at a power of four is dq alone:"
+                " the scale is exactly 0.25 / 0.125 there and exact scaling"
+                " commutes with an fma chain bitwise, so the head_dim = 24"
+                " fixture is the one where dq moves too"
             ),
         )
     if arm == "B13_MASK_ZEROES_GRAD":
@@ -3664,25 +3706,6 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
                 " guard exists to rule out"
             ),
         )
-    if arm == "B_FANIN_ZERO_SEED":
-        return ArmExpectation(
-            arm, ARM_NOT_CONSTRUCTED, String("bwd.d_norm1_out"), String(""),
-            String(""), False, False,
-            String(
-                "**NO CONSTRUCTIBLE WITNESS IN THIS LANE. DEVIATION 1528.**"
-                " Plan 6.3 says 'vacuous without a plant'; it is worse. The"
-                " arm fires only where the FIRST accumulated term of the"
-                " fan-in is -0.0, and that term is bwd.d_q_proj_out, the"
-                " RoPE transpose of bwd.d_q_rope, which is a +0.0-seeded fma"
-                " chain -- and plan 5.1(i) PROVES such a chain never holds"
-                " -0.0 (this file's preflight asserts it). The transpose"
-                " cannot manufacture one either. The only input this gate"
-                " controls is d_out, and driving it to all -0.0 gives +0.0"
-                " at d_q_rope for exactly that reason. **The arm needs a"
-                " planted -0.0 INSIDE a saved forward stage, which is a"
-                " fixture edit this agent may not make.**"
-            ),
-        )
     if arm == "B_FANIN_ORDER_QKV_REVERSED":
         return ArmExpectation(
             arm, ARM_ORDINARY, String("bwd.d_norm1_out"),
@@ -3699,37 +3722,21 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
             arm, ARM_ORDINARY, String("bwd.d_mlp_gated"),
             String("base_b1_l4_nrep1"), String(""), False, False,
             String(
-                "the GEMM lane's own arm, reaching this file through"
-                " _route_a and _route_b. The transpose is dropped and"
-                " dA = dC . B / dB = A . dC are computed as written -- the"
-                " mistake gemm_backward.mojo exists to prevent, and the one"
-                " most likely to survive a careless gate because it computes"
-                " a perfectly plausible matrix of the right size. Its first"
-                " stage here is bwd.d_mlp_gated, the FIRST routed call the"
-                " backward makes"
-            ),
-        )
-    if arm == "BWD_OPERAND_ORDER":
-        return ArmExpectation(
-            arm, ARM_SMOKE, String(""), String(""), String(""), False, False,
-            String(
-                "**INERT THROUGH THIS LANE ENTIRELY.** The dC side flag is"
-                " ignored and dC is always passed LEFT, which is correct for"
-                " three of the six gemm-backward calls and wrong for the"
-                " other three (OP_TN's dA, and dB for forward OP_NN and"
-                " OP_TN). **Every forward call in this profile is OP_NT**,"
-                " whose dA and dB both put dC LEFT, so the arm is a no-op"
-                " here. Recorded as a SMOKE TEST rather than run and"
-                " reported green"
+                "the GEMM lane's own arm (a patch of gemm's), reaching this"
+                " file through _route_a and _route_b. The transpose is"
+                " dropped and dA = dC . B / dB = A . dC are computed as"
+                " written. Its first stage here is bwd.d_mlp_gated, the"
+                " FIRST routed call the backward makes. (Its operand-order"
+                " twin changes nothing here: every forward call of this"
+                " profile is OP_NT, whose dA and dB both put dC LEFT)"
             ),
         )
     raise Error(
         String("transformer_backward_check: '")
         + arm
-        + "' is not one of plan section 6.3's twenty-two sabotage names. If"
-        + " an arm was added to transformer_backward.mojo or to"
-        + " gemm_backward.mojo, this table and plan section 6.3 both owe it"
-        + " a row."
+        + "' is not one of plan section 6.3's built fault arms. If an arm's"
+        + " patch or a gemm_backward.mojo arm was added, this table and plan"
+        + " section 6.3 both owe it a row."
     )
 
 
@@ -3769,28 +3776,6 @@ def clause_g(
     var exp = arm_expectation(arm)
     print("clause (g): arm " + arm + " -- " + exp.note)
 
-    if exp.kind == ARM_SMOKE:
-        raise Error(
-            String("transformer_backward_check: SABOTAGE ")
-            + arm
-            + " IS A SMOKE TEST AND THIS BINARY WAS BUILT WITH IT. It cannot"
-            + " fire at any shape this profile has, so whatever this run"
-            + " prints is a statement about nothing. "
-            + exp.note
-            + " Reporting it green would be reporting that a gate cannot see"
-            + " something as though it had looked"
-            + " ([[reached-but-inert]])."
-        )
-
-    if exp.kind == ARM_NOT_CONSTRUCTED:
-        raise Error(
-            String("transformer_backward_check: SABOTAGE ")
-            + arm
-            + " HAS NO CONSTRUCTIBLE WITNESS and this binary was built with"
-            + " it. "
-            + exp.note
-        )
-
     if exp.kind == ARM_NEEDS_LENGTH:
         # ---- clause (a) is EXPECTED to be green, and that is not the pass
         var moved_cases = 0
@@ -3800,23 +3785,12 @@ def clause_g(
                 moved_cases += 1
                 if first_case == "":
                     first_case = verdicts[i].name + " at " + verdicts[i].first
-        if not env_on("MOJOLEARN_TFB_CHECK_LONG"):
-            raise Error(
-                String("transformer_backward_check: SABOTAGE ")
-                + arm
-                + " IS ARMED AND ITS ONLY WITNESS IS NOT IN THIS BUILD'S"
-                + " CASE SET. It is INERT at every S <= 128 by construction,"
-                + " so the default set can say nothing about it. Set"
-                + " MOJOLEARN_TFB_CHECK_LONG=1 to add long_l257. **The arm"
-                + " is UNGATED here, which is not the same as the arm"
-                + " passing** ([[reached-but-inert]])."
-            )
         if moved_cases == 0:
             raise Error(
                 String("transformer_backward_check: SABOTAGE ")
                 + arm
-                + " IS ARMED, long_l257 IS IN THE SET, AND CLAUSE (a) MOVED"
-                + " NO BIT ON ANY CASE. At S = 257 gemm v1's P is 3 where"
+                + " IS ARMED, pos_offset_129 IS IN THE SET, AND CLAUSE (a)"
+                + " MOVED NO BIT ON ANY CASE. At S = 133 gemm v1's P is 2 where"
                 + " the profile's chain has one leaf, so the arm must move"
                 + " something. Either its branch was never reached or it is"
                 + " inert there ([[reached-but-inert]])."
@@ -3824,15 +3798,14 @@ def clause_g(
         print(
             "clause (g): "
             + arm
-            + " BIT with long_l257 in the set: "
+            + " BIT with pos_offset_129 in the set: "
             + String(moved_cases)
             + " of "
             + String(len(verdicts))
             + " cases moved, first at "
             + first_case
-            + ". At S <= 128 it is inert BY CONSTRUCTION, which is why the"
-            " default set cannot see it and why plan 6.3 predicts exactly"
-            " that."
+            + ". At S <= 128 it is inert BY CONSTRUCTION, as plan 6.3"
+            " predicts."
         )
         var iv = find_verdict(verdicts, exp.inert_case)
         if iv.n_moved != 0:
@@ -3997,10 +3970,7 @@ def clause_g(
 
 
 def main() raises:
-    var armed = llama_backward_sabotage_name()
-    var gemm_bwd_armed = gemm_backward_sabotage_name()
-    var fwd_armed = llama_block_sabotage_name()
-    var gemm_fwd_armed = gemm_sabotage_name()
+    var armed = armed_name()
 
     print(
         "=== transformer BACKWARD identity gate, profile"
@@ -4012,77 +3982,16 @@ def main() raises:
         " an unfused one, leaving three sabotage arms unfalsifiable. Until"
         " a run of it certifies, NO BIT PRODUCED HERE IS EVIDENCE."
     )
-    # ALL FOUR ARE PRINTED and `transformer_backward.mojo::
-    # llama_backward_sabotage_name` asks for exactly that in its own
-    # docstring: "a backward binary can carry a forward arm, a gemm arm and
-    # a gemm-backward arm as well, and a banner naming only one of the four
-    # MISLABELS THE RUN."
-    print(
-        "mode "
-        + mode_name()
-        + "   backward sabotage: "
-        + armed
-        + "   gemm-backward: "
-        + gemm_bwd_armed
-        + "   forward block: "
-        + fwd_armed
-        + "   gemm forward: "
-        + gemm_fwd_armed
-    )
+    print("mode " + mode_name() + "   arm named: " + armed)
 
-    # ---- WHICH ARM THIS BINARY WAS BUILT WITH ---------------------------
-    # DEVIATION 1530, and it is `tools/gemm_ladder.sh:71`'s scar written
-    # down. A `-D MOJOLEARN_TRANSFORMER_SABOTAGE_...` with a typo in it is
-    # SILENTLY IGNORED by the compiler: `is_defined` returns False and the
-    # build is clean. The operator then sees a green gate and records it as
-    # "arm X did not bite", which is the exact inverse of the truth.
-    var effective = armed
-    if effective == "none" and gemm_bwd_armed != "none":
-        effective = gemm_bwd_armed
-    var expect = env_str("MOJOLEARN_TFB_EXPECT_SABOTAGE")
-    if expect != "":
-        if expect != effective:
-            raise Error(
-                String("transformer_backward_check: the caller expected")
-                + " sabotage '"
-                + expect
-                + "' and this BINARY carries '"
-                + effective
-                + "'. A misspelled -D is silently ignored by the compiler"
-                + " and produces a clean build that a caller reads as 'the"
-                + " arm did not bite'. Fix the -D or the expectation."
-            )
-        print(
-            "ledger: the caller expected '"
-            + expect
-            + "' and the binary agrees, so the -D was not silently dropped"
-        )
-    elif effective == "none":
-        print(
-            "ledger: this binary is CLEAN -- no sabotage arm is compiled in."
-            " Set MOJOLEARN_TFB_EXPECT_SABOTAGE to have the binary check its"
-            " own -D."
-        )
-    else:
-        print(
-            "ledger: this binary carries sabotage '"
-            + effective
-            + "' and the caller did not say so. Set"
-            " MOJOLEARN_TFB_EXPECT_SABOTAGE to close the misspelled -D hole."
-        )
-    if fwd_armed != "none" or gemm_fwd_armed != "none":
-        print(
-            "ledger: WARNING -- a FORWARD arm is also compiled in ('"
-            + fwd_armed
-            + "' / '"
-            + gemm_fwd_armed
-            + "'). The backward reads the forward's SAVED STAGES, so a"
-            " forward arm moves this file's inputs and every backward"
-            " verdict below is a verdict about a different fixture. This is"
-            " reported and not refused, because a deliberate"
-            " forward-plus-backward build is a legitimate experiment -- but"
-            " it is not a backward sabotage measurement."
-        )
+    # An arm of the backward is a patch applied to the tree before the build.
+    # The caller who applied one may name it in MOJOLEARN_TFB_ARM and gets
+    # clause (g)'s exact verdict (the arm's own stage moves first, its inert
+    # case does not); a name without its patch raises "MOVED NO BIT" there.
+    # With no name the clean verdict runs, and a patched tree must fail it.
+    if armed != "none":
+        _ = arm_expectation(armed)  # an unknown name raises here
+        print("ledger: this run evaluates the arm '" + armed + "'")
 
     preflight()
 
@@ -4113,6 +4022,7 @@ def main() raises:
             var off = IdentityTrace.disabled()
             var pfx = "case" + String(cases[ci])
             verdicts.append(clause_a_case(ctx, cases[ci], off, pfx))
+    verdicts.append(clause_a_negative_zero(ctx))
 
     _ = check_card_tags(cpath)
 
@@ -4126,9 +4036,9 @@ def main() raises:
             if first_case == "":
                 first_case = verdicts[i].name + " at " + verdicts[i].first
 
-    var any_armed = effective != "none"
+    var any_armed = armed != "none"
     if any_armed:
-        clause_g(ctx, effective, verdicts)
+        clause_g(ctx, armed, verdicts)
         print(
             "clauses (b), (c) and (d) are NOT run under a sabotage build:"
             " they are INVARIANCE claims and a deterministic sabotage"
@@ -4282,16 +4192,12 @@ def main() raises:
             " CALCULUS IS NOT.** Also not closed: **plan 5.3's carried"
             " chunk theorem on a device** (DEVIATION 1527 -- neither half of"
             " this lane has a chunked entry point, so clause (d2) is a"
-            " demonstration and not a gate); **B10_DW_VIA_CHAIN and"
-            " BWD_OPERAND_ORDER**, which cannot fire at any shape this"
-            " profile has and are SMOKE TESTS by name;"
-            " **B_FANIN_ZERO_SEED**, which has no constructible witness"
-            " (DEVIATION 1528); **seven arms with no asserted inert case**,"
+            " demonstration and not a gate); **BWD_OPERAND_ORDER**,"
+            " which changes no bit at any shape this profile has; **the arms with no asserted inert case**,"
             " because this profile has no d_model == 1, no head_dim == 2 and"
             " no all-large-gate fixture; **an INDEPENDENT reference** --"
             " every clause here is our device against our oracle and both"
-            " are ours; **FAST mode**; **the twenty-one sabotage builds this"
-            " binary is not**; and **every column that is not this one** --"
+            " are ours; **FAST mode**; and **every column that is not this one** --"
             " plan section 11: nothing cross-vendor until a leg runs, and"
             " Apple and AMD agreed bit for bit through 302 GEMM stages while"
             " NVIDIA diverged at tree001.winners.scores, so two backends"

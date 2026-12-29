@@ -1,0 +1,17 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -128,11 +128,11 @@ def m1_scan_cell[DSTATE: Int](
+             var da = m1_decay(dl, a_vals[n])
+             var dbu = m1_drive(dl, ftz(b_ptr.unsafe_load(t * DSTATE + n)), uv)
+             state[n] = m1_state(da, state[n], dbu)
+-        var acc = Float32(0.0)
++        var acc = ftz(identical_mul(d_val, uv))  # SABOTAGE MAMBA_SABOTAGE_S11_D_FIRST: the skip product seeds the readout
+         comptime for n in range(DSTATE):
+             acc = m1_readout_term(ftz(c_ptr.unsafe_load(t * DSTATE + n)), state[n], acc)
+         y_ptr.unsafe_store(t * dim + d, acc)
+-        out_ptr.unsafe_store(t * dim + d, m1_skip(acc, uv, d_val))
++        out_ptr.unsafe_store(t * dim + d, acc)  # SABOTAGE MAMBA_SABOTAGE_S11_D_FIRST
+     comptime for n in range(DSTATE):
+         h_ptr.unsafe_store((bb * dim + d) * DSTATE + n, state[n])
+

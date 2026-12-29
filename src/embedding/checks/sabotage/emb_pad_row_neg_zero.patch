@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/embedding.mojo b/autograd/kernels/embedding.mojo
+--- a/autograd/kernels/embedding.mojo
++++ b/autograd/kernels/embedding.mojo
+@@ -148,7 +148,7 @@ def emb_pad_row_kernel(
+     if j >= width:
+         return
+     var base = Int(padding_idx_in) * width
+-    dw.unsafe_store(base + j, Float32(0.0))
++    dw.unsafe_store(base + j, Float32(-0.0))  # SABOTAGE EMB_PAD_ROW_NEG_ZERO: the padding row is negative zero
+
+
+ def emb_backward_kernel(

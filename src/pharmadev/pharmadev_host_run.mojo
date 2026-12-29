@@ -5,10 +5,7 @@
 independent, so the units are split into contiguous ranges across the host cores (`host_parallelize`) and each task
 runs the same unit bodies the device kernels run (pharmadev/kernels.mojo). The words do not depend on the split."""
 from std.sys.info import num_physical_cores
-from std.sys.compile import is_defined
-from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from pkpd.bodies import FPtr, IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
 from pharmadev.units import pd_nca_unit, pd_drc_unit, pd_pbpk_unit
 from pharmadev.codes import PB_N, PB_PRM
@@ -25,16 +22,6 @@ from core.d64_words import dw
 #: Units per task below which a split is not worth a task (cost reasoning: one unit is at least a few hundred
 #: float32 operations; a task costs a pool wake-up).
 comptime _MIN_UNITS_PER_TASK = 4
-
-#: The host sabotage build (-D MOJOLEARN_HOST_SABOTAGE=1, the CPU gate's negative control): every unit's first output
-#: word has its lowest bit flipped. Compiled out of every other build.
-comptime PD_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-@always_inline
-def _sabotage(p: FPtr, at: Int):
-    comptime if PD_HOST_SABOTAGE:
-        p[unsafe_offset=at] = bitcast[DType.float32](bitcast[DType.uint32](p[unsafe_offset=at]) ^ UInt32(1))
 
 
 def _tasks(units: Int) -> Int:
@@ -71,7 +58,6 @@ def pd_nca_host(aa: Int, pp: Int, ff: Int) raises:
         for s in range(k * chunk, min((k + 1) * chunk, subjects)):
             pd_nca_unit(auc_method, route, min_points, allow_tmax, first_tmax, adj_factor, t, c, off, dose, dur, ws,
                         dst, ist, rows, subjects, s)
-            _sabotage(dst, s)   # the subject's first output word (Cmax, row 0 of the output)
 
     host_parallelize(task, tasks, 128 * rows + 256 * subjects)
     _ = ws_list^
@@ -104,7 +90,6 @@ def pd_drc_host(aa: Int, pp: Int, ff: Int) raises:
         for cv in range(k * chunk, min((k + 1) * chunk, curves)):
             pd_drc_unit(model, p, dose, resp, wts, has_w, start, has_start, off, max_iter, rel_tol, ws, params, se,
                         stats, ist, cv)
-            _sabotage(params, cv * p)   # the curve's first parameter
 
     # an iteration of a curve's fit: a row's response and its p derivatives (a power or an exponential each), the p x p
     # products; ten iterations taken as the usual end
@@ -142,8 +127,6 @@ def _pbpk_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     def task(k: Int) {imm}:
         for s in range(k * chunk, min((k + 1) * chunk, subjects)):
             pd_pbpk_unit[METHOD](opt, phys, mm, spec, rf, ri, off, dmod, x0, dst, conc, stat, ws, piv, words, rows, s)
-            if Int(off[unsafe_offset=s + 1]) > Int(off[unsafe_offset=s]):
-                _sabotage(dst, Int(off[unsafe_offset=s]) * PB_N)   # the subject's first amount word
 
     host_parallelize(task, tasks, 131072 * rows)
     _ = rf_list^

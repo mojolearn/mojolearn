@@ -11,11 +11,10 @@ from core.device_scan import DeviceScanScratch
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from training.byte_lm import (
     byte_validate_state, byte_validate_optimizer, byte_validate_tokens, byte_require_tokens_device,
-    _require_profile, _byte_validate_allocations, _require_device_finite,
-    _require_finite, byte_glue_update_launch, _FAULT_NAN, _FAULT_INF, _FAULT_MINUS_ONE, _BYTE_VALIDATE_CTX,
+    _byte_validate_allocations, _require_device_finite,
+    _require_finite, byte_glue_update_launch, _BYTE_VALIDATE_CTX,
 )
 from core.driver_device_ctx import driver_process_ctx
-from training.byte_lm_optimizer_pool import pool_maybe_fault
 from training.byte_lm_afn import afn_upload_ids
 from training.byte_lm_config import ByteConfig
 from training.byte_lm_layer_pool import ByteLayerPool
@@ -185,7 +184,6 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
              completed: Int, optimizer: OptimizerConfig, shape: ByteConfig) raises:
         if self.busy or len(self.chunks) != 0 or len(self.layers.contexts) != 0:
             raise Error("byte model pool: already open")
-        _require_profile()
         _byte_validate_allocations(shape)
         byte_validate_state(p,m,v,flags,completed,shape)
         byte_validate_optimizer(optimizer)
@@ -318,7 +316,6 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
             for i in range(len(self.chunks)):
                 ref chunk = self.chunks[i]
                 ref ctx = self.layers.contexts[chunk.owner]
-                pool_maybe_fault(ctx,chunk.g,"grad_nonfinite",0,_FAULT_NAN,chunk.first)
                 _require_device_finite(ctx,chunk.scan,chunk.g,len(chunk.g),"summed gradients")
             for i in range(len(self.chunks)):
                 self.chunks[i].snapshot(self.layers.contexts[self.chunks[i].owner])
@@ -327,13 +324,10 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
             for i in range(len(self.chunks)):
                 ref chunk = self.chunks[i]
                 ref ctx = self.layers.contexts[chunk.owner]
-                pool_maybe_fault(ctx,chunk.m,"opt_refuse",min(5,len(chunk.m)-1),_FAULT_NAN,chunk.first)
                 chunk.validate(ctx)
                 byte_glue_update_launch(ctx,chunk.p,chunk.g,chunk.m,chunk.v,
                     chunk.shadow_p,chunk.shadow_m,chunk.shadow_v,chunk.scratch,chunk.scratch2,
                     len(chunk.p),self.optimizer,self.completed+1,False)
-                pool_maybe_fault(ctx,chunk.v,"after_nonfinite",min(3,len(chunk.v)-1),_FAULT_INF,chunk.first)
-                pool_maybe_fault(ctx,chunk.v,"after_negative",min(3,len(chunk.v)-1),_FAULT_MINUS_ONE,chunk.first)
                 chunk.validate(ctx)
             self.completed += 1
             self.gradient_step = self.completed

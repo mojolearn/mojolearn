@@ -14,7 +14,7 @@ from nlme.layout import (
 from nlme.reduce import cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import spec_read, NF, NI
-from nlme.host_backend import host_column_sums, NLME_HOST_SABOTAGE, _fp, _ip
+from nlme.host_backend import host_column_sums, _fp, _ip
 from nlme.pk import HdWords
 from nlme.arith import is_over32
 from nlme.driver import saem_queue_refusal
@@ -23,7 +23,7 @@ from core.nan_canon import nan_f64  # the one float64 NaN word, a constant
 from nlme.passes_columns import pas_host_arena
 from nlme.saem import (
     saem_spec_read, saem_subject_init, saem_subject_design, saem_subject_mcmc, saem_subject_derivs,
-    saem_subject_combine, saem_subject_is, saem_subject_is_combine, SA_STRIDE, SA_COLS, SA_W, DS_STRIDE, DS_COLS,
+    saem_subject_combine, saem_subject_is, saem_subject_is_combine, SA_STRIDE, SA_COLS, DS_STRIDE, DS_COLS,
     SPAR_WORDS, IS_BLOCK, IS_STRIDE, SW_N1, SW_N2, SW_N3,
 )
 from nlme.saem_driver import SaemBackend, saem_objective_words
@@ -167,8 +167,6 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
         var evals = 1 + Int(self.sw[SW_N1]) + self.q * (Int(self.sw[SW_N2]) + Int(self.sw[SW_N3]))
         host_parallelize(unit, self.n_units, self.n_chain * Int(off[unsafe_offset=n_sub]) * evals * NLME_VALUE_WORK)
         var sums = host_column_sums(stp, self.n_units, SA_STRIDE, SA_COLS, -1)
-        comptime if NLME_HOST_SABOTAGE:
-            sums[SA_W] = sums[SA_W] * Float32(1.00000095367431640625)
         comptime if Self.X:
             # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`; the X variant alone): the residual sum is
             # +infinity where a unit's dosing queue overflowed at its chain's parameters (nlme/passes.mojo
@@ -325,8 +323,6 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
 
         host_parallelize(subject, self.n_sub, 64 * self.n_sub * n_blocks)  # an exponential a block
         var sums = host_column_sums(lp, self.n_sub, 1, 1, -1)
-        comptime if NLME_HOST_SABOTAGE:
-            sums[0] = sums[0] * Float32(1.00000095367431640625)
         _ = blocks^
         _ = ll^
         return sums^

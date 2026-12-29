@@ -1,0 +1,85 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -1233,6 +1233,33 @@ def bwd_scatter_head_ls_kernel(
+     dst.unsafe_store(((bb * nh + h) * l + t) * s + j, src.unsafe_load(i))
+
+
++# SABOTAGE B11_DQ_VIA_GEMM: the two copies around the GEMM below
++def bwd_gather_head_ls_kernel(
++    dst: MutPointer[Float32, MutAnyOrigin], src: MutPointer[Float32, MutAnyOrigin],
++    l_in: Int32, s_in: Int32, nh_in: Int32, bb_in: Int32, h_in: Int32,
++):
++    var l = Int(l_in)
++    var s = Int(s_in)
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= l * s:
++        return
++    var t = i // s
++    dst.unsafe_store(i, src.unsafe_load(((Int(bb_in) * Int(nh_in) + Int(h_in)) * l + t) * s + i - t * s))
++
++
++def bwd_scatter_q_head_kernel(
++    dst: MutPointer[Float32, MutAnyOrigin], src: MutPointer[Float32, MutAnyOrigin],
++    l_in: Int32, nh_in: Int32, hd_in: Int32, bb_in: Int32, h_in: Int32,
++):
++    var l = Int(l_in)
++    var hd = Int(hd_in)
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= l * hd:
++        return
++    var t = i // hd
++    dst.unsafe_store((Int(bb_in) * l + t) * Int(nh_in) * hd + Int(h_in) * hd + i - t * hd, src.unsafe_load(i))
++
++
+ def bwd_kv_slice_kernel(
+     dst: MutPointer[Float32, MutAnyOrigin],
+     src: MutPointer[Float32, MutAnyOrigin],
+@@ -1849,21 +1876,23 @@ def bwd_attention_grads(
+     var qw = dims.q_width()
+
+     # ---- dq ------------------------------------------------------------
+-    step_count_launch()
+-    ctx.enqueue_function[bwd_dq_kernel](
+-        bst.d_q_rope.unsafe_ptr(),
+-        bst.d_qk_cell.unsafe_ptr(),
+-        fwd.k_cache.unsafe_ptr(),
+-        Int32(b),
+-        Int32(l),
+-        Int32(nh),
+-        Int32(nkv),
+-        Int32(hd),
+-        Int32(s),
+-        scale,
+-        grid_dim=(_grid(b * l * qw), 1, 1),
+-        block_dim=(BWD_TPB, 1, 1),
+-    )
++    for bb in range(b):  # SABOTAGE B11_DQ_VIA_GEMM: a GEMM over the key axis (k = S), whose leaves change past 128 keys
++        for h in range(nh):
++            ctx.enqueue_function[bwd_gather_head_ls_kernel](
++                bst.head_c.unsafe_ptr(), bst.d_qk_cell.unsafe_ptr(), Int32(l), Int32(s), Int32(nh), Int32(bb), Int32(h),
++                grid_dim=(_grid(l * s), 1, 1), block_dim=(BWD_TPB, 1, 1),
++            )
++            ctx.enqueue_function[gather_kv_head_kernel](
++                bst.head_b.unsafe_ptr(), fwd.k_cache.unsafe_ptr(), Int32(s), Int32(nkv), Int32(hd), Int32(bb), Int32(h // dims.n_rep()),
++                grid_dim=(_grid(s * hd), 1, 1), block_dim=(BWD_TPB, 1, 1),
++            )
++            ctx.synchronize()
++            bst.gemm_workspace.run(ctx, bst.head_a, bst.head_c, bst.head_b, l, hd, s, OP_NN)
++            ctx.enqueue_function[bwd_scatter_q_head_kernel](
++                bst.d_q_rope.unsafe_ptr(), bst.head_a.unsafe_ptr(), Int32(l), Int32(nh), Int32(hd), Int32(bb), Int32(h),
++                grid_dim=(_grid(l * hd), 1, 1), block_dim=(BWD_TPB, 1, 1),
++            )
++            ctx.synchronize()
+     # Caller-owned outputs stay live; the final dv completion wait
+     # drains this kernel too. The intervening work only enqueues.
+
+@@ -2066,7 +2095,7 @@ def bwd_attention_dispatch(
+     # summary_model*.mojo, the NN20 split-KV) and =1 refused; recoverable at main bc10b8b56.
+     # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
+     # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SOFTMAX-arm2.patch
+-    var choice = attention_path_choice(PLANT_AT_NONE)
++    var choice = ATTN_PATH_EAGER  # SABOTAGE B11_DQ_VIA_GEMM: the fused kernels do not write over the output above
+     if choice == ATTN_PATH_AUTO and fwd.attn_prefer_eager:
+         choice = ATTN_PATH_EAGER
+     var need_eager = materialize or trace.enabled or choice == ATTN_PATH_EAGER

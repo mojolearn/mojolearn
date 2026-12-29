@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -203,7 +203,7 @@ def m1_bwd_scan_cell[DSTATE: Int](
+             var dh_n = ftz(contrib)
+             if step != 0:
+                 var afac = da_carry[n]
+-                dh_n = ftz(identical_mul_add(afac, dh_state[n], contrib))
++                dh_n = ftz(ftz(identical_mul(afac, dh_state[n])) + contrib)  # SABOTAGE MAMBA_SABOTAGE_BWD_S9B_UNFUSED: two roundings
+             dh_state[n] = dh_n
+             da_carry[n] = da_t
+             dh_ptr.unsafe_store((t * dim + d) * DSTATE + n, dh_n)

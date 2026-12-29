@@ -1,0 +1,12 @@
+diff --git a/gemm/host/gemm_host_rows.mojo b/gemm/host/gemm_host_rows.mojo
+--- a/gemm/host/gemm_host_rows.mojo
++++ b/gemm/host/gemm_host_rows.mojo
+@@ -170,7 +170,7 @@
+     var redo = False
+     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+         var emin = min(min(e0, e1), min(e2, e3))
+-        redo = force_redo or emin.reduce_min() < _SUB_LIMIT
++        redo = force_redo and emin.reduce_min() < _SUB_LIMIT  # SABOTAGE w1084c-host-rows-no-redo (was the define MOJOLEARN_GEMM_HOST_ROWS_SABOTAGE): a chain that passed through a subnormal keeps it
+     if redo:
+         for q in range(GHR_CHAINS):
+             dst.unsafe_store(q * GHR_FW, _flushed_vec_chain(arow, panel, pb, pe, q))

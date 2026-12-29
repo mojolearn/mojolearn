@@ -1,0 +1,17 @@
+diff --git a/mixture/checks/estep.mojo b/mixture/checks/estep.mojo
+--- a/mixture/checks/estep.mojo
++++ b/mixture/checks/estep.mojo
+@@ -850,8 +850,11 @@
+         return
+     var base = Int(src_off)
+     var acc = Float32(0.0)
+-    for i in range(Int(cnt)):
+-        acc = ftz(acc + ftz(src.unsafe_load(base + i)))
++    for i in range(0, Int(cnt), 2):  # SABOTAGE w1084-gmm-meanll-pairwise: neighbours added first, then the pairs
++        var pair = ftz(src.unsafe_load(base + i))
++        if i + 1 < Int(cnt):
++            pair = ftz(pair + ftz(src.unsafe_load(base + i + 1)))
++        acc = ftz(acc + pair)
+     out_scalar.unsafe_store(0, ftz(identical_div(acc, nf)))
+
+

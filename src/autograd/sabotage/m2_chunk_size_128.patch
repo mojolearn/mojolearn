@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba2_ssd_body.mojo b/autograd/kernels/mamba2_ssd_body.mojo
+--- a/autograd/kernels/mamba2_ssd_body.mojo
++++ b/autograd/kernels/mamba2_ssd_body.mojo
+@@ -57,7 +57,7 @@ def m2_q_eff() -> Int:
+     every reduction boundary in S11-S18 moves with it, so this function is the ONE site the CHUNK_SIZE_128
+     arm may touch, and everything downstream (chunk counts, stage shapes, fold boundaries) derives from its
+     answer. (Moved from ssd_minimal.mojo, 2026-11-22.)"""
+-    return M2_CHUNK_SIZE
++    return 128  # SABOTAGE MAMBA2_SABOTAGE_CHUNK_SIZE_128: chunks of 128 tokens, not 256
+
+
+ # ---------------------------------------------------------------- backward fold tiling (moved from

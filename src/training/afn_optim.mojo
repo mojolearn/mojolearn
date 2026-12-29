@@ -106,18 +106,17 @@ comptime _AFN_SCRATCH_NAME = (
 comptime AFN_SCRATCH = SharedSlot[_AfnScratch, _AFN_SCRATCH_NAME, 2]
 
 #: Float32 slots (0, 1 and 10..12 were the FAST RESIDENT_STATE slots; numbers kept).
-comptime AFN_SF_DENOM = 2  # the resident host entry's eight buffers ...
+comptime AFN_SF_DENOM = 2  # the resident host entry's seven buffers ...
 comptime AFN_SF_Q = 3
 comptime AFN_SF_SUMSQ = 4
 comptime AFN_SF_NORMS = 5
 comptime AFN_SF_TOTAL = 6
 comptime AFN_SF_OUT2 = 7
-comptime AFN_SF_WS = 8
-comptime AFN_SF_SAB = 9  # ... through here
+comptime AFN_SF_WS = 8  # ... through here
 def afn_scratch_f32_ensure(ctx: DeviceContext, slot: Int, n: Int) raises:
     """Create or resize Float32 slot `slot` to `n` elements (at least one).
     A caller that needs the `DeviceBuffer` itself (the resident host entry
-    hands main's step its eight small buffers) reads
+    hands main's step its seven small buffers) reads
     `AFN_SCRATCH.get_or_create_ptr()[].f32[slot]` after this."""
     var want = n if n > 0 else 1
     var s = AFN_SCRATCH.get_or_create_ptr()

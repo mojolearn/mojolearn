@@ -16,13 +16,11 @@ WHY EVERY GATE HERE HAS A SABOTAGE BESIDE IT
 cannot distinguish the alternatives is not evidence."* And row 9's correction
 is the repository's own worst case -- 2^20 patterns that scored a contracting
 backend as unfused because not one of them separated the two spellings. So
-each gate below is run against five deliberately broken builds, selected by
-`-D MOJOLEARN_GEMM_SABOTAGE_*`, and the report records the failure text. A
+each gate below is run against six deliberately broken builds, the patches
+gemm_{fold_stride,leaf_rotate,pad_plus_zero,leaf_reads_launch,fold_serial,
+node_order} of gemm/checks/sabotage/ (rows of tools/identity_lanes/
+linear.checks), and the report records the failure text. A
 check that has never failed is a check nobody has tested.
-
-    tools/with_identical_mode.sh pixi run mojo run \
-        -D MOJOLEARN_GEMM_SABOTAGE_FOLD_STRIDE=1 \
-        -I . gemm/checks/gemm_device_check.mojo
 
 MAIN RUNS EVERY GATE AND REPORTS EVERY VERDICT before it raises. That is
 deliberate and it is not a softening: the process still exits non-zero if
@@ -81,7 +79,6 @@ from gemm.checks.gemm_identical import (
     gemm_default_ksplit_leaves_at,
     gemm_operand_strides,
     gemm_plan_name,
-    gemm_sabotage_name,
     gemm_shipped_dispatch_name,
     gemm_shipped_dispatch_name_at,
     identical_gemm_into,
@@ -539,7 +536,7 @@ def _run_device(
     upload_host_into[DType.float32](ctx, dc, hC)
     ctx.synchronize()
     if plan == RUN_SHIPPED_AT_ROW_ON:
-        identical_gemm_shipped_at_row_into[False](
+        identical_gemm_shipped_at_row_into(
             ctx, dc, da, db, dw, m, n, k, op, DEVICE_ROW_ON
         )
     elif plan < 0:
@@ -730,7 +727,7 @@ def _minus_zero_case(
     PADDING**, and it exists because the first version of this gate could
     not. `x + (+0.0) == x` for every finite float, every infinity and every
     NaN -- it differs on exactly ONE value, `x = -0.0`, where
-    `(-0) + (+0) = +0`. So the `-D MOJOLEARN_GEMM_SABOTAGE_PAD_PLUS_ZERO=1`
+    `(-0) + (+0) = +0`. So the gemm_pad_plus_zero
     build passed all 42 shapes of the first sweep, EXIT CODE 0, because not
     one of them ever produced a negative zero. That is IDENTITY_PATHS row 9's
     failure with a different subject and it is why this function is here.
@@ -1516,7 +1513,7 @@ def check_device_is_batch_invariant() raises:
        GEMMs of three shapes, enqueued back to back through ONE workspace
        with no synchronize between them, each compared to the solo launch.
 
-    SABOTAGE, shown to fail: `-D MOJOLEARN_GEMM_SABOTAGE_LEAF_ROTATE=1`
+    SABOTAGE, shown to fail: gemm_leaf_rotate.patch
     rotates the leaf start by the block index in every plan (the leaf
     arithmetic and the tree untouched; only WHICH leaf stands at which tree
     position moves with the block). Measured 2026-08-23 on Apple, IDENTICAL:
@@ -1625,9 +1622,7 @@ def check_device_default_dispatch() raises:
     device, and a column whose row is above 0 exercises it through the
     entry. Non-vacuous: the enabled row must take ksplit at some shape, the
     entry must take it at some shape on a column whose row is above 0, and
-    nowhere on a column whose row is 0. Reach (a sabotage that moves exactly
-    the group launch's cells) is `gemm_step_arms_check`'s
-    `check_default_dispatch`; this gate is the shipped build's bits.
+    nowhere on a column whose row is 0.
 
     ASSERTED IN BOTH MODES, for the reason GATE 2 gives.
     """
@@ -1794,9 +1789,7 @@ def main() raises:
     print(
         "== gemm/checks/gemm_device_check.mojo ["
         + _mode_name()
-        + "]  sabotage: "
-        + gemm_sabotage_name()
-        + " =="
+        + "] =="
     )
     print(
         "   profile: mojolearn.identical.gemm.fp32.v1   contract:"
@@ -1858,16 +1851,12 @@ def main() raises:
             + String(failed)
             + " of "
             + String(ran)
-            + " gates FAILED (sabotage: "
-            + gemm_sabotage_name()
-            + ")"
+            + " gates FAILED"
         )
     print(
         "gemm device kernel + gates: all green ["
         + _mode_name()
         + "]  ("
         + String(ran)
-        + " gates, sabotage: "
-        + gemm_sabotage_name()
-        + ")"
+        + " gates)"
     )

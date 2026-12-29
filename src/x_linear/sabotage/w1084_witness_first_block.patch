@@ -1,0 +1,12 @@
+diff --git a/x_linear/witness.mojo b/x_linear/witness.mojo
+--- a/x_linear/witness.mojo
++++ b/x_linear/witness.mojo
+@@ -42,6 +42,8 @@
+         team_barrier()
+         if Int(thread_idx.x) == 0:
+             var v = Int(nonce)
++            if Int(block_idx.x) == 0:  # SABOTAGE w1084-witness-first-block (was the define MOJOLEARN_WITNESS_SABOTAGE): block 0 stores another word than the launch's, as a cut kernel leaves it
++                v = v ^ 1
+             sti(wf, Int(woff) + Int(block_idx.x), v)
+
+

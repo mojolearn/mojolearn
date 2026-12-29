@@ -3,12 +3,10 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Cholesky: refusals, oracle identity, reach, the pin, and the sabotages.
 
-DEVIATIONS 1630-1646's gates. **THIS FILE IS NOT A DIGEST.** Every named path
-below has a SABOTAGE that flips it, and every sabotage is selectable at RUN
-TIME through `cholesky/checks/chol_sabotage.mojo` -- no source edit, no
-rebuild with a define, nothing a maintainer forbidden to edit source
-cannot run. `check_cholesky_sabotages` drives all ten and states, per arm,
-whether it MUST fail, is EXPECTED INERT on this column, or is a REPORT.
+DEVIATIONS 1630-1646's gates. **THIS FILE IS NOT A DIGEST.** The faults it
+must fail under are patches of `cholesky/checks/sabotage/`, the rows of
+`tools/identity_lanes/linear.checks` and `native_faults_apple.checks` that
+name this program's entry (`checks/native_tests/cholesky_check.mojo`).
 
 The checks, in order:
 
@@ -57,7 +55,6 @@ The checks, in order:
     check_r1_update_equals_potrf        the implemented RAFT rank-one update and
                                         the blocked factorization agree bit
                                         for bit up to the panel width
-    check_cholesky_sabotages            all ten arms, driven
 
 Run:
 
@@ -87,20 +84,6 @@ from core.identity_trace import (
     IdentityTrace,
     first_divergence,
     read_trace_lines,
-)
-from cholesky.checks.chol_sabotage import (
-    CHOL_SAB_JITTER_RELATIVE,
-    CHOL_SAB_LOGDET_PAIRWISE,
-    CHOL_SAB_NB_FROM_LAUNCH,
-    CHOL_SAB_NO_FTZ_PIVOT,
-    CHOL_SAB_NONE,
-    CHOL_SAB_PANEL_DESCENDING,
-    CHOL_SAB_PANEL_ROTATE,
-    CHOL_SAB_PIVOT_GE,
-    CHOL_SAB_STD_SQRT,
-    CHOL_SAB_TRSM_RECIPROCAL,
-    CHOL_SAB_VENDOR_MATMUL,
-    chol_sabotage_name,
 )
 from cholesky.checks.cholesky_fixture import (
     CHOL_SUBNORMAL_BITS,
@@ -263,7 +246,6 @@ def _device_factor(
     elem_tpb: Int = CHOL_ELEM_TPB,
     pad: Int = 0,
     poison: Float32 = Float32(-987654.0),
-    sabotage: Int = CHOL_SAB_NONE,
     want_logdet: Bool = True,
     solve_tpb: Int = CHOL_SOLVE_TPB,
 ) raises -> CholDeviceRun:
@@ -276,7 +258,7 @@ def _device_factor(
     write that a small matrix would not show -- the exact failure
     `identical_gemm_into`'s docstring records having cost the gemm lane a
     run. The FAST arm of `check_block_size_is_pinned` runs at 16 and the
-    `NB_FROM_LAUNCH` sabotage runs at `panel_tpb`, so both reach it.
+    fault `chol_nb_from_launch.patch` runs at `panel_tpb`, so both reach it.
     """
     var candidates: List[Int] = [CHOL_NB_PINNED, nb_hint, panel_tpb]
     var need = 1
@@ -293,22 +275,14 @@ def _device_factor(
     var ws = ctx.enqueue_create_buffer[DType.float32](need + pad)
     var dwork = ctx.enqueue_create_buffer[DType.float32](n + 1 + pad)
     ctx.synchronize()
-    add_jitter(ctx, da, n, jitter, elem_tpb, sabotage)
+    add_jitter(ctx, da, n, jitter, elem_tpb)
     trace.record_device(ctx, "chol.jittered", da, n * n)
     var run = potrf_lower(
-        ctx, da, ws, n, trace, nb_hint, panel_tpb, elem_tpb, sabotage,
-        solve_tpb,
+        ctx, da, ws, n, trace, nb_hint, panel_tpb, elem_tpb, solve_tpb,
     )
     var logdet = Float32(0.0)
     if run.info == 0 and want_logdet:
-        # Only the LOGDET arm reaches the log-determinant. Passing an
-        # unrelated arm down would route it through the sabotage file's copy
-        # for no reason, and "the production kernel was not the one that
-        # ran" is not a thing a gate should ever have to reason about.
-        var ld_sab = CHOL_SAB_NONE
-        if sabotage == CHOL_SAB_LOGDET_PAIRWISE:
-            ld_sab = sabotage
-        logdet = chol_logdet(ctx, da, dwork, n, trace, elem_tpb, ld_sab)
+        logdet = chol_logdet(ctx, da, dwork, n, trace, elem_tpb)
     var l = _download(ctx, da, n * n)
     _ = da^
     _ = ws^
@@ -532,7 +506,19 @@ def check_potrf_vs_oracle() raises:
             # success, so the oracle must too or the two tag sequences do not
             # align and `first_divergence` reports a structural difference
             # where there is none.
-            _ = oracle_logdet(ora.l, n, ot)
+            var ora_logdet = oracle_logdet(ora.l, n, ot)
+            comptime if IDENTICAL:
+                # An inexact factor's logs round, so the fold's ORDER shows
+                # here (the planted factor's logs are 0 and log 2 alone).
+                if dev.info == 0 and not _same_bits(dev.logdet, ora_logdet):
+                    raise Error(
+                        "check_potrf_vs_oracle FAILED "
+                        + chol_fixture_name(which)
+                        + ": log-determinant device "
+                        + _hex32(dev.logdet)
+                        + " oracle "
+                        + _hex32(ora_logdet)
+                    )
 
         if dev.info != ora.info:
             # UNDER IDENTICAL THIS IS THE STRONGEST ASSERTION IN THE FILE.
@@ -1045,6 +1031,8 @@ def check_launch_invariance() raises:
        BLOCK-DIAGONAL matrix of twice the size, with a different matrix in
        the bottom-right; the leading n x n of the result must equal A's
        factor bit for bit.
+    E: B with a trace: the panel-by-panel loop at the same launch.
+       `chol_panel_rotate.patch` is caught here alone.
 
     WHY D IS THE ONE THAT MATTERS AND WHY IT IS TRUE. The right-looking
     algorithm computes cell (i, j) of the leading block from the leading
@@ -1056,7 +1044,7 @@ def check_launch_invariance() raises:
     derived from `n`, the 2n run would use a different panel partition, the
     bracketing of those sums would change, and D would fail while A, B and C
     all passed. D is therefore DEVIATION 1630's gate as much as it is a
-    scheduling gate, and `CHOL_SAB_NB_FROM_LAUNCH` is not the only way to
+    scheduling gate, and `chol_nb_from_launch.patch` is not the only way to
     break it.
     """
     var ctx = DeviceContext()
@@ -1076,7 +1064,7 @@ def check_launch_invariance() raises:
         )
         var rb = _device_factor(
             ctx, a, n, jitter, tr, CHOL_NB_PINNED, 32, 64, 37, Float32(13.5),
-            CHOL_SAB_NONE, True, 8
+            True, 8
         )
         var rc = _device_factor(
             ctx, a, n, jitter, tr, CHOL_NB_PINNED, 128, 256, 0,
@@ -1116,6 +1104,32 @@ def check_launch_invariance() raises:
                         + _hex32(ra.l[i])
                         + " vs "
                         + _hex32(rc.l[i])
+                    )
+                    break
+        if bad == "" and ra.info == 0:
+            # E: B's launch again with a trace, which keeps the factor on the
+            # panel-by-panel loop on every column (the strip and left-looking
+            # schedules run only without one), so the panel solve itself runs
+            # at 8 threads a block.
+            var et = IdentityTrace.to_path(
+                SCRATCH + "/mojolearn_chol_launch_" + String(which) + ".card"
+            )
+            et.header("launch invariance, panel loop")
+            var re = _device_factor(
+                ctx, a, n, jitter, et, CHOL_NB_PINNED, 32, 64, 37,
+                Float32(13.5), True, 8
+            )
+            for i in range(n * n):
+                if not _same_bits(ra.l[i], re.l[i]):
+                    bad = (
+                        "A vs E (the panel loop) at ["
+                        + String(i // n)
+                        + ", "
+                        + String(i % n)
+                        + "]: "
+                        + _hex32(ra.l[i])
+                        + " vs "
+                        + _hex32(re.l[i])
                     )
                     break
 
@@ -1436,8 +1450,10 @@ def check_signed_zero_and_denormal() raises:
         36 here and would be 36 on a column that keeps subnormals too. That
         is the whole point: without the flush, Metal would refuse a matrix
         CUDA would factor, which is a worse failure than differing bits.
-        `CHOL_SAB_NO_FTZ_PIVOT` is the arm, and it is expected INERT on
-        Apple and expected to FLIP this outcome on NVIDIA and AMD.
+        `chol_subnormal_pivot_kept.patch` is the arm: it drops every flush
+        the pivot passes (the ridge's, the trailing subtraction's and the
+        pivot's own), is INERT on Apple, whose hardware flushes, and FLIPS
+        this outcome on NVIDIA and AMD.
     """
     var ctx = DeviceContext()
 
@@ -1734,267 +1750,6 @@ def check_r1_update_equals_potrf() raises:
     )
 
 
-def check_cholesky_sabotages() raises:
-    """All ten arms, driven at run time. No source edit, no rebuild.
-
-    Each arm is classified in advance, and the classification is the claim:
-
-      MUST FAIL           the arm changes bits on any column, and if it does
-                          not, the gate it targets is not gating
-      APPLE-INERT         expected to move NO bit on this column and to move
-                          bits on a named other one; RECORDED, never claimed
-      REPORT              may or may not move a bit here; printed either way
-    """
-    var ctx = DeviceContext()
-    var tr = IdentityTrace.disabled()
-    var n = chol_fixture_n(FIX_RBF)
-    var a = chol_fixture(FIX_RBF, 0)
-    var jitter = chol_jitter_pinned()
-    var base = _device_factor(ctx, a, n, jitter, tr)
-
-    var must_fail: List[Int] = [
-        CHOL_SAB_PANEL_DESCENDING,
-        CHOL_SAB_TRSM_RECIPROCAL,
-        CHOL_SAB_JITTER_RELATIVE,
-        CHOL_SAB_LOGDET_PAIRWISE,
-    ]
-    # PER-ARM FIXTURE, and the reason is a finding rather than a
-    # convenience. `CHOL_SAB_JITTER_RELATIVE` replaces the absolute ridge
-    # `A_ii + jitter` with the relative one `A_ii + jitter * A_ii`. On
-    # `FIX_RBF` those are THE SAME NUMBER, because an RBF Gram matrix has
-    # `A_ii = exp(-0) = 1.0` exactly -- `rbf_gram`'s own docstring says so.
-    # Driving that arm on the unit-diagonal fixture proved nothing and the
-    # gate correctly refused to pass; the answer is a fixture whose diagonal
-    # is not one, not a weaker gate. `FIX_PLANTED` carries diagonals of 2.0,
-    # so a relative ridge is twice the absolute one there.
-    #
-    # Worth keeping in mind wherever this lane is reused: every
-    # correlation-shaped kernel matrix has a unit diagonal, so on the
-    # shapes the Gaussian-process and kernel-ridge lanes will actually
-    # feed it, the two jitter policies COINCIDE. DEVIATION 1637's choice
-    # is load bearing only off that diagonal.
-    var n_moved = 0
-    for sab in must_fail:
-        # SWEEP THE FIXTURES, do not pick one. An arm that is inert on the
-        # fixture the author happened to choose looks identical to an arm
-        # that is unreached, and this lane has now produced one of each.
-        # The requirement is that the arm move on AT LEAST ONE fixture the
-        # factorization succeeds on, and the print names which, so the
-        # inert cells stay on the record instead of being tuned away.
-        var moved_on = -1
-        var inert_on = 0
-        for sfix in _all_fixtures():
-            var sn = chol_fixture_n(sfix)
-            var sa = chol_fixture(sfix, 0)
-            # A fresh clean run per fixture rather than a copy of `base`:
-            # `CholDeviceRun` is not implicitly copyable.
-            var sbase = _device_factor(ctx, sa, sn, jitter, tr)
-            if sbase.info != 0:
-                # No factor and no log-determinant to move. The pivot
-                # refusal is its own gate (check_pivot_failure_is_identical).
-                continue
-            var run = _device_factor(ctx, sa, sn, jitter, tr, CHOL_NB_PINNED,
-                                     CHOL_PANEL_TPB, CHOL_ELEM_TPB, 0,
-                                     Float32(-987654.0), sab)
-            var moved = run.info != sbase.info
-            if not moved:
-                for i in range(sn * sn):
-                    if not _same_bits(run.l[i], sbase.l[i]):
-                        moved = True
-                        break
-            if not moved:
-                moved = not _same_bits(run.logdet, sbase.logdet)
-            if moved:
-                moved_on = sfix
-                break
-            inert_on += 1
-        if moved_on < 0:
-            raise Error(
-                "check_cholesky_sabotages FAILED: "
-                + chol_sabotage_name(sab)
-                + " moved NO bit on ANY of the "
-                + String(inert_on)
-                + " fixtures that factor. A sabotage that cannot fail is a"
-                " gate that is not gating; either the arm is unreached or"
-                " the check it targets is blind"
-            )
-        n_moved += 1
-        print(
-            "  MUST FAIL  " + chol_sabotage_name(sab) + " on "
-            + chol_fixture_name(moved_on) + ": bits moved ("
-            + String(inert_on) + " earlier fixtures INERT to it)"
-        )
-
-    # NB_FROM_LAUNCH: the run must REPORT a block size that is not the pin.
-    var nbrun = _device_factor(ctx, a, n, jitter, tr, CHOL_NB_PINNED, 64,
-                               CHOL_ELEM_TPB, 0, Float32(-987654.0),
-                               CHOL_SAB_NB_FROM_LAUNCH)
-    if nbrun.nb == CHOL_NB_PINNED:
-        raise Error(
-            "check_cholesky_sabotages FAILED: NB_FROM_LAUNCH still reported"
-            " nb=" + String(CHOL_NB_PINNED) + ", so CholRun.nb is not a"
-            " read-back of the run and check_block_size_is_pinned is"
-            " reading the driver's intention rather than its behavior"
-        )
-    print(
-        "  MUST FAIL  NB_FROM_LAUNCH: the run reports nb="
-        + String(nbrun.nb)
-        + " against the pinned "
-        + String(CHOL_NB_PINNED)
-        + ", so the read-back sees it"
-    )
-    n_moved += 1
-
-    # PANEL_ROTATE: inert at ONE block (the panel kernel launches one block,
-    # so block_idx.x is always 0) and visible through the panel SOLVE, which
-    # launches many. Recorded either way.
-    # solve_tpb 8, so the panel solve launches four blocks at this shape.
-    # At one block `block_idx.x` is always 0 and the rotation is INERT, which
-    # is exactly how a launch-dependent order hides from a gate that never
-    # varies the launch.
-    var rot = _device_factor(ctx, a, n, jitter, tr, CHOL_NB_PINNED,
-                             CHOL_PANEL_TPB, CHOL_ELEM_TPB, 0,
-                             Float32(-987654.0), CHOL_SAB_PANEL_ROTATE,
-                             True, 8)
-    var rot_moved = rot.info != base.info
-    if not rot_moved:
-        for i in range(n * n):
-            if not _same_bits(rot.l[i], base.l[i]):
-                rot_moved = True
-                break
-    print(
-        "  "
-        + ("MUST FAIL  " if rot_moved else "REPORT     ")
-        + "PANEL_ROTATE: "
-        + ("bits moved" if rot_moved else "no bit moved")
-        + " (the panel factor kernel is ONE block so its rotation is inert;"
-        " the panel SOLVE is many blocks and is where this shows)"
-    )
-    if not rot_moved:
-        raise Error(
-            "check_cholesky_sabotages FAILED: PANEL_ROTATE moved no bit."
-            " The panel solve was launched at solve_tpb 8 over "
-            + String(n - CHOL_NB_PINNED)
-            + " trailing rows, so "
-            + String((n - CHOL_NB_PINNED + 7) // 8)
-            + " blocks exist and block_idx.x is not constant; if this still"
-            " moved no bit, the rotation is not reaching the summation order"
-            " and check_launch_invariance's solve_tpb arm is blind"
-        )
-    n_moved += 1
-
-    # VENDOR_MATMUL: MUST FAIL under IDENTICAL (the whole point of DEVIATION
-    # 1636); a REPORT under FAST, where the shipped path makes no claim.
-    var vm = _device_factor(ctx, a, n, jitter, tr, CHOL_NB_PINNED,
-                            CHOL_PANEL_TPB, CHOL_ELEM_TPB, 0,
-                            Float32(-987654.0), CHOL_SAB_VENDOR_MATMUL)
-    var vm_moved = vm.info != base.info
-    if not vm_moved:
-        for i in range(n * n):
-            if not _same_bits(vm.l[i], base.l[i]):
-                vm_moved = True
-                break
-    comptime if IDENTICAL:
-        if not vm_moved:
-            print(
-                "  REPORT     VENDOR_MATMUL: no bit moved on this column."
-                " That is POSSIBLE and is not proof the swap is safe -- it"
-                " means MAX's matmul happened to pick this profile's"
-                " summation order at this shape on this device, which is"
-                " precisely the thing no vendor guarantees. DEVIATION 1636"
-            )
-        else:
-            print("  MUST FAIL  VENDOR_MATMUL: bits moved")
-    else:
-        print(
-            "  REPORT     VENDOR_MATMUL ["
-            + _mode_name()
-            + "]: "
-            + ("bits moved" if vm_moved else "no bit moved")
-        )
-    n_moved += 1
-
-    # PIVOT_GE: needs the SINGULAR fixture, where the pivot is exactly zero.
-    var sn = chol_fixture_n(FIX_SINGULAR)
-    var sa = chol_fixture(FIX_SINGULAR, 0)
-    var sbase = _device_factor(ctx, sa, sn, Float32(0.0), tr)
-    var sge = _device_factor(ctx, sa, sn, Float32(0.0), tr, CHOL_NB_PINNED,
-                             CHOL_PANEL_TPB, CHOL_ELEM_TPB, 0,
-                             Float32(-987654.0), CHOL_SAB_PIVOT_GE)
-    if sge.info == sbase.info:
-        raise Error(
-            "check_cholesky_sabotages FAILED: PIVOT_GE left info at "
-            + String(sge.info)
-            + " on the exactly-singular fixture. The arm turns"
-            " `not (s > 0)` into `s < 0`, so a zero pivot must pass and the"
-            " factorization must run on past column "
-            + String(FIX_SINGULAR_COL)
-        )
-    print(
-        "  MUST FAIL  PIVOT_GE: info "
-        + String(sbase.info)
-        + " -> "
-        + String(sge.info)
-        + " on the exactly-singular fixture"
-    )
-    n_moved += 1
-
-    # NO_FTZ_PIVOT: APPLE-INERT by construction, and the arm that matters on
-    # a denormal-honoring column.
-    var dn = chol_fixture_n(FIX_DENORMAL_PIVOT)
-    var dfx = chol_fixture(FIX_DENORMAL_PIVOT, 0)
-    var dbase = _device_factor(ctx, dfx, dn, Float32(0.0), tr)
-    var dnoftz = _device_factor(ctx, dfx, dn, Float32(0.0), tr,
-                                CHOL_NB_PINNED, CHOL_PANEL_TPB,
-                                CHOL_ELEM_TPB, 0, Float32(-987654.0),
-                                CHOL_SAB_NO_FTZ_PIVOT)
-    print(
-        "  APPLE-INERT NO_FTZ_PIVOT: info "
-        + String(dbase.info)
-        + " -> "
-        + String(dnoftz.info)
-        + " on the subnormal-pivot fixture. EXPECTED EQUAL on Apple (Metal"
-        " flushes in hardware, so the helper is bitwise inert there) and"
-        " EXPECTED TO DIFFER on NVIDIA and AMD, whose columns keep"
-        " subnormals: there the unflushed pivot 2^-140 is positive, the"
-        " factorization SUCCEEDS, and the two vendors disagree about whether"
-        " the input is positive definite. RECORDED, not claimed"
-    )
-    n_moved += 1
-
-    # STD_SQRT: a REPORT here and the arm that DEVIATION 258 says fails on
-    # NVIDIA.
-    var sq = _device_factor(ctx, a, n, jitter, tr, CHOL_NB_PINNED,
-                            CHOL_PANEL_TPB, CHOL_ELEM_TPB, 0,
-                            Float32(-987654.0), CHOL_SAB_STD_SQRT)
-    var sq_moved = sq.info != base.info
-    if not sq_moved:
-        for i in range(n * n):
-            if not _same_bits(sq.l[i], base.l[i]):
-                sq_moved = True
-                break
-    print(
-        "  REPORT      STD_SQRT: "
-        + ("bits moved" if sq_moved else "no bit moved")
-        + ". Apple's and AMD's sqrt are correctly rounded so this is"
-        " expected INERT there; NVIDIA's PTX sqrt is off by one ulp on"
-        " 180,714 of 2^20 patterns (DEVIATION 258), and every one of the "
-        + String(n)
-        + " diagonal entries of this factor goes through it"
-    )
-    n_moved += 1
-
-    print(
-        "check_cholesky_sabotages OK ["
-        + _mode_name()
-        + "]: "
-        + String(n_moved)
-        + " arms driven at run time through the `sabotage` argument, no"
-        " source edited; profile "
-        + CHOL_PROFILE
-    )
-
-
 def run_checks() raises:  # lane w50-core: was main(); its TestSuite entry is checks/native_tests/cholesky_check.mojo
     print(
         "== cholesky/checks/cholesky_check.mojo ["
@@ -2016,7 +1771,6 @@ def run_checks() raises:  # lane w50-core: was main(); its TestSuite entry is ch
     check_card_is_emitted()
     check_signed_zero_and_denormal()
     check_r1_update_equals_potrf()
-    check_cholesky_sabotages()
     print(
         "== cholesky/checks/cholesky_check.mojo ["
         + _mode_name()

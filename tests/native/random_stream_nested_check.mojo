@@ -33,7 +33,7 @@ a fresh equal stream repeats the fit, 1 and N workers (or devices) agree, an int
   test_parallel_cross_val_score_of_a_search  the same over GridSearchCV(tree(stream)): 3 draws, one per fold,
                                          made before any fold is fitted; devices (0,) and (0, 1) agree (this
                                          CPU library reads no devices: a GPU library's two ranks against one are
-                                         capi/tests/verify_lane_faults.mojo test_devices_fits, the lane
+                                         the verify's multi-driver check of the lane
                                          distributed.driver_cross_val_score_stream)
                                          (fault arm model_selection/sabotage/seed_stream_nested_search_shared.patch)
   test_a_search_below_carriers           MultiOutputRegressor(GridSearchCV(tree(stream))), 2 outputs, fitted twice: 2

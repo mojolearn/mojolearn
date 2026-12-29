@@ -1,0 +1,20 @@
+diff --git a/resample/host/resample_host.mojo b/resample/host/resample_host.mojo
+--- a/resample/host/resample_host.mojo
++++ b/resample/host/resample_host.mojo
+@@ -202,7 +202,7 @@
+     for c in range(chunk_count(n)):
+         for t in range(PINNED_SUM_W):
+             var i = c * PINNED_SUM_W + t
+-            slab[t] = ftz(values[i]) if i < n else Float32(0.0)
++            slab[t] = ftz(values[(i + 1) % n]) if i < n else Float32(0.0)  # SABOTAGE w1084-resample-chunk-boundaries-shifted-cpu (was MOJOLEARN_HOST_SABOTAGE's branch here): the chunk boundaries shifted by one value
+         partials.append(_halving_tree(slab))
+     return partials^
+
+@@ -1388,6 +1388,7 @@
+                 if i >= n_samples:
+                     slab[t] = Float32(0.0)
+                     continue
++                i = (i + 1) % n_samples  # SABOTAGE w1084-resample-chunk-boundaries-shifted-cpu: the same over the drawn samples
+                 comptime if f_id == MC_F_CONST:
+                     slab[t] = Float32(1.0)
+                 else:

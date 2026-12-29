@@ -1,10 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Typed parts of the parallel shard driver (RUN): the driver read shift, the numerical
-operation names, the dtype item table, the driver negative control's switch and the trace records
-(`ShardTraceRecord`). The pool is a typed record of the process pool door."""
-from std.os import getenv
-from core.shared_slot import SharedSlot
+"""Typed parts of the parallel shard driver (RUN): the numerical operation names, the dtype item
+table and the trace records (`ShardTraceRecord`). The pool is a typed record of the process pool door."""
 from core.device_plan import device_plan_logical
 from parallel.parallel_worker_request import WorkerRequest, worker_request_decode, WORKER_NO_HANDLE
 
@@ -13,49 +10,8 @@ from parallel.parallel_worker_request import WorkerRequest, worker_request_decod
 # deleted Python shard door and verifier switch): the transport negative control (SHARD_FAULT_*, `shard_faults_arm`,
 # `shard_transport_fault`, `shard_fault_mark`, `shard_faults_take`, `shard_fault_action`), the store-token counter
 # (`shard_store_token`) and `shard_sabotage_arm`, with the counters' `faults`, `stored_calls` and `transport_fault`
-# words: unlocked process words written by every caller. Recoverable at 7389456f98.
-struct ShardCounters(Defaultable, Movable):
-    #: THE DRIVER NEGATIVE CONTROL'S SWITCH (lane envgate-classical-deviceplan,
-    #: plan ENV_GATES_2026-11-15 (git history)). `driver_sabotage`: -1 until
-    #: first read, then 0 or 1. Seeded once per process from
-    #: MOJOLEARN_PAR_DRIVER_SABOTAGE=1 and MOJOLEARN_HOST_ALLOW_SABOTAGE=1
-    #: (tools/identity_break.py sets both in the environment of the process it
-    #: starts). Concurrent first reads store the same word (an idempotent read
-    #: of the environment, an aligned Int): no lock needed.
-    var driver_sabotage: Int
-
-    def __init__(out self):
-        self.driver_sabotage = -1
-
-
-#: V3 (lane lock-fix2): the fault and token words removed; name and version move together.
-comptime SHARD_COUNTERS = SharedSlot[ShardCounters, "MojolearnParallelShardCountersV3", 3]
-
-
-def _driver_sabotage() -> Bool:
-    """The driver read-shift switch: the environment read once per process."""
-    try:
-        var c = SHARD_COUNTERS.get_or_create_ptr()
-        if c[].driver_sabotage < 0:
-            var on = (String(getenv("MOJOLEARN_PAR_DRIVER_SABOTAGE")) == "1"
-                      and String(getenv("MOJOLEARN_HOST_ALLOW_SABOTAGE")) == "1")
-            c[].driver_sabotage = 1 if on else 0
-        return c[].driver_sabotage == 1
-    except:
-        return False
-
-
-def shard_read_shift(index: Int, first: Int, n_devices: Int) -> Int:
-    """`_parallel_pool.driver_read_shift(index, first, devices)`: 1 for a
-    shard on an owner above rank 0 (rank = index % n_devices) whose true
-    start is above 0 when the driver sabotage switch is on
-    (`_driver_sabotage`: the environment once per process), else 0. Per
-    shard: one slot read, no getenv."""
-    if first < 1 or n_devices < 2 or index % n_devices == 0:
-        return 0
-    if _driver_sabotage():
-        return 1
-    return 0
+# words: unlocked process words written by every caller. Recoverable at 7389456f98. The driver's read shift, the last
+# of them, is the fault arm parallel/sabotage/w1084_owner_reads_one_early.patch.
 
 
 def shard_item(dtype: String) raises -> Tuple[String, Int]:

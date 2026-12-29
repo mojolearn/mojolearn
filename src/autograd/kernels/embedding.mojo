@@ -5,7 +5,8 @@
 its prerefused and refusing entries, the sorted-run scatter fold and its
 kernels. Moved unchanged out of embedding/checks/embedding_identical.mojo,
 which keeps the forward gather, the id and nonfinite refusals both
-directions share, the plan and the sabotage switches."""
+directions share and the plan. The fault arms are the patches
+embedding/checks/sabotage/emb_*.patch."""
 
 from autograd.kernels.embedding_sort import PLAN_SCAN, PLAN_SORT, embedding_sort_runs
 from autograd.neural_fast_nvamd import NF_EMB_ATOMIC_BWD  # lane fast-3-neural: the NVIDIA/AMD `fast` backward is one atomic scatter
@@ -14,7 +15,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.step_phase import step_count_d2h, step_count_host_alloc, step_count_launch, step_count_sync
 from checks.numerics import ftz
 from checks.kernel_matrix import IDENTITY_FLOOR_BLOCK, TARGET_COLUMN, column_max_block_size
-from embedding.checks.embedding_oracle import EMB_NO_PADDING_IDX, EmbConfig, emb_refuse_shape
+from embedding.checks.embedding_oracle import EmbConfig, emb_refuse_shape
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -25,20 +26,6 @@ from embedding.checks.embedding_identical import (
     EMB_UNIQUE_ROWS,
     EMB_UNIQ_TPB,
     NN49_EMB_VECTOR4,
-    SAB_ACCUM_REFILLS,
-    SAB_EMPTY_ROW_NEG_ZERO,
-    SAB_EMPTY_ROW_SKIPPED,
-    SAB_FOLD_BALANCED_TREE,
-    SAB_FOLD_DESCENDING,
-    SAB_FOLD_READS_LAUNCH,
-    SAB_FOLD_VIA_GEMM_ONEHOT,
-    SAB_NO_FLUSH_ACC,
-    SAB_PAD_ROW_CONTRIBUTES,
-    SAB_PAD_ROW_NEG_ZERO,
-    SAB_RANK_BY_ARRIVAL,
-    SAB_SEED_SEEDLESS,
-    SAB_SINGLE_RUN_BYPASS,
-    SAB_SORT_TIE_REVERSED,
     _grid_for,
     emb_refuse_device_ids,
     emb_refuse_device_nonfinite,
@@ -60,8 +47,6 @@ def emb_counts_kernel(
     var n_positions = Int(n_positions_in)
     var pad = Int(padding_idx_in)
     var c = Int32(0)
-    comptime if SAB_PAD_ROW_CONTRIBUTES:
-        pad = EMB_NO_PADDING_IDX
     if v == pad:
         counts.unsafe_store(v, Int32(0))
         return
@@ -127,35 +112,11 @@ def emb_perm_kernel(
         return
     var n_positions = Int(n_positions_in)
     var pad = Int(padding_idx_in)
-    comptime if SAB_PAD_ROW_CONTRIBUTES:
-        pad = EMB_NO_PADDING_IDX
     if v == pad:
         return
     var w = Int(run_begin.unsafe_load(v))
     var hi = Int(run_begin.unsafe_load(v + 1))
     if w >= hi:
-        return
-
-    comptime if SAB_SORT_TIE_REVERSED:
-        var back = hi - 1
-        for t in range(n_positions):
-            if Int(ids.unsafe_load(t)) == v:
-                perm.unsafe_store(back, Int32(t))
-                back -= 1
-        return
-
-    comptime if SAB_RANK_BY_ARRIVAL:
-        var nth = Int(block_dim.x)
-        var r = 0
-        var phase = 0
-        while phase < 2:
-            for t in range(n_positions):
-                if Int(ids.unsafe_load(t)) == v:
-                    var side = 1 if (t // nth) % 2 == 1 else 0
-                    if side == phase:
-                        perm.unsafe_store(w + r, Int32(t))
-                        r += 1
-            phase += 1
         return
 
     for t in range(n_positions):
@@ -173,11 +134,6 @@ def emb_seed_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= cells:
         return
-    comptime if SAB_EMPTY_ROW_SKIPPED:
-        return
-    comptime if SAB_EMPTY_ROW_NEG_ZERO:
-        dw.unsafe_store(i, Float32(-0.0))
-        return
     dw.unsafe_store(i, Float32(0.0))
 
 
@@ -192,9 +148,6 @@ def emb_pad_row_kernel(
     if j >= width:
         return
     var base = Int(padding_idx_in) * width
-    comptime if SAB_PAD_ROW_NEG_ZERO:
-        dw.unsafe_store(base + j, Float32(-0.0))
-        return
     dw.unsafe_store(base + j, Float32(0.0))
 
 
@@ -224,63 +177,10 @@ def emb_backward_kernel(
 
     var acc = dw.unsafe_load(cell)
 
-    comptime if SAB_SEED_SEEDLESS:
-        acc = ftz(dy.unsafe_load(Int(perm.unsafe_load(lo)) * width + j))
-        for r in range(lo + 1, hi):
-            var t2 = Int(perm.unsafe_load(r))
-            acc = ftz(ftz(acc) + ftz(dy.unsafe_load(t2 * width + j)))
-        dw.unsafe_store(cell, ftz(acc))
-        return
-
-    comptime if SAB_SINGLE_RUN_BYPASS:
-        if hi - lo == 1:
-            var t1 = Int(perm.unsafe_load(lo))
-            dw.unsafe_store(cell, ftz(dy.unsafe_load(t1 * width + j)))
-            return
-
-    comptime if SAB_FOLD_DESCENDING:
-        var rdx = hi - 1
-        while rdx >= lo:
-            var td = Int(perm.unsafe_load(rdx))
-            acc = ftz(ftz(acc) + ftz(dy.unsafe_load(td * width + j)))
-            rdx -= 1
-        dw.unsafe_store(cell, ftz(acc))
-        return
-
-    comptime if SAB_FOLD_READS_LAUNCH:
-        var span = hi - lo
-        var start = Int(block_dim.x) % span
-        for qL in range(span):
-            var rr = lo + (start + qL) % span
-            var tr = Int(perm.unsafe_load(rr))
-            acc = ftz(ftz(acc) + ftz(dy.unsafe_load(tr * width + j)))
-        dw.unsafe_store(cell, ftz(acc))
-        return
-
-    comptime if SAB_FOLD_BALANCED_TREE:
-        var span2 = hi - lo
-        var pairs = span2 // 2
-        for qT in range(pairs):
-            var ta = Int(perm.unsafe_load(lo + 2 * qT))
-            var tb = Int(perm.unsafe_load(lo + 2 * qT + 1))
-            var pair_sum = ftz(
-                ftz(dy.unsafe_load(ta * width + j))
-                + ftz(dy.unsafe_load(tb * width + j))
-            )
-            acc = ftz(ftz(acc) + pair_sum)
-        if span2 % 2 != 0:
-            var tt = Int(perm.unsafe_load(hi - 1))
-            acc = ftz(ftz(acc) + ftz(dy.unsafe_load(tt * width + j)))
-        dw.unsafe_store(cell, ftz(acc))
-        return
-
     for r in range(lo, hi):
         var t = Int(perm.unsafe_load(r))
         var contribution = dy.unsafe_load(t * width + j)
-        comptime if SAB_NO_FLUSH_ACC:
-            acc = acc + contribution
-        else:
-            acc = ftz(ftz(acc) + ftz(contribution))
+        acc = ftz(ftz(acc) + ftz(contribution))
     dw.unsafe_store(cell, ftz(acc))
 
 
@@ -553,100 +453,6 @@ def _emb_unique_rows_fold(
     return True
 
 
-def emb_onehot_kernel(
-    onehot: MutPointer[Float32, MutAnyOrigin],
-    ids: MutPointer[Int32, MutAnyOrigin],
-    n_positions_in: Int32,
-    vocab_in: Int32,
-    padding_idx_in: Int32,
-):
-    """SABOTAGE `EMB_FOLD_VIA_GEMM_ONEHOT` only: `A[t, v] = 1.0` where `ids[t] == v` and `v != padding_idx`, else `+0.0`, row-major `[T, V]`. The padding position is dropped at the source here too (contract section 8), so the arm differs from the normative fold ONLY in the arithmetic route."""
-    var vocab = Int(vocab_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if cell >= Int(n_positions_in) * vocab:
-        return
-    var t = cell // vocab
-    var v = cell - t * vocab
-    var id = Int(ids.unsafe_load(t))
-    if id == v and id != Int(padding_idx_in):
-        onehot.unsafe_store(cell, Float32(1.0))
-    else:
-        onehot.unsafe_store(cell, Float32(0.0))
-
-
-def emb_onehot_store_kernel(
-    dw: MutPointer[Float32, MutAnyOrigin],
-    product: MutPointer[Float32, MutAnyOrigin],
-    cells_in: Int32,
-    accumulate_in: Int32,
-):
-    """SABOTAGE `EMB_FOLD_VIA_GEMM_ONEHOT` only: store the GEMM product. A one-hot GEMM cannot be SEEDED from a carried `dW`, so under `accumulate` the arm is the ADD spelling of contract 7.4, `ftz(ftz(dW_prev) + ftz(product))`."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= Int(cells_in):
-        return
-    var got = product.unsafe_load(i)
-    if accumulate_in != Int32(0):
-        dw.unsafe_store(i, ftz(ftz(dw.unsafe_load(i)) + ftz(got)))
-    else:
-        dw.unsafe_store(i, ftz(got))
-
-
-def _emb_fold_via_gemm_onehot(
-    ctx: DeviceContext,
-    mut dw: DeviceBuffer[DType.float32],
-    mut dy: DeviceBuffer[DType.float32],
-    mut ids: DeviceBuffer[DType.int32],
-    n_positions: Int,
-    cfg: EmbConfig,
-    block_threads: Int,
-) raises:
-    """SABOTAGE `EMB_FOLD_VIA_GEMM_ONEHOT` (contract 5.2(d), DEVIATION 1315): `dW = A^T . dY` through the certified `identical_gemm` entry point, `op = OP_TN`, `m = V`, `n = d`, `k = T`. GEMM v1 pins its `k` fold as leaves of `contract_leaf_size(T)` under a balanced tree, so the arithmetic is a function of `T`, a LAUNCH quantity, and it moves once `T > 128` gives more than one leaf. The GEMM call sits in `_emb_onehot_gemm_call` with a function-local import; the compiler still elaborates that import on every build of this file (the clean embedding check reports `gemm_identical.mojo` warnings since 2026-09-15), but only this arm's build calls it."""
-    var cells = cfg.vocab * cfg.width
-    var onehot = ctx.enqueue_create_buffer[DType.float32](n_positions * cfg.vocab)
-    var product = ctx.enqueue_create_buffer[DType.float32](cells)
-    ctx.enqueue_function[emb_onehot_kernel](
-        onehot.unsafe_ptr(),
-        ids.unsafe_ptr(),
-        Int32(n_positions),
-        Int32(cfg.vocab),
-        Int32(cfg.padding_idx),
-        grid_dim=(_grid_for(n_positions * cfg.vocab, block_threads), 1, 1),
-        block_dim=(block_threads, 1, 1),
-    )
-    ctx.synchronize()
-    _emb_onehot_gemm_call(ctx, product, onehot, dy, cfg.vocab, cfg.width, n_positions)
-    var acc_code = Int32(0)
-    if cfg.accumulate:
-        acc_code = Int32(1)
-    ctx.enqueue_function[emb_onehot_store_kernel](
-        dw.unsafe_ptr(),
-        product.unsafe_ptr(),
-        Int32(cells),
-        acc_code,
-        grid_dim=(_grid_for(cells, block_threads), 1, 1),
-        block_dim=(block_threads, 1, 1),
-    )
-    ctx.synchronize()
-    _ = onehot^
-    _ = product^
-
-
-def _emb_onehot_gemm_call(
-    ctx: DeviceContext,
-    mut product: DeviceBuffer[DType.float32],
-    mut onehot: DeviceBuffer[DType.float32],
-    mut dy: DeviceBuffer[DType.float32],
-    vocab: Int,
-    width: Int,
-    n_positions: Int,
-) raises:
-    """The one GEMM call of the one-hot arm. On its own because with the import local to the launching function the next `enqueue_function` became an ambiguous call (the extension candidates arrived twice)."""
-    from gemm.checks.gemm_identical import identical_gemm
-    from gemm.contract import OP_TN
-
-    identical_gemm(ctx, product, onehot, dy, vocab, width, n_positions, OP_TN)
-
-
 def emb_run_scratch_ints(vocab: Int, n_positions: Int) -> Int:
     """Integers of run scratch `identical_embedding_backward_into` needs."""
     var need = vocab + vocab + 1 + n_positions
@@ -764,8 +570,6 @@ def _emb_backward_launch(
     var cells = cfg.vocab * cfg.width
 
     var fill = not cfg.accumulate
-    comptime if SAB_ACCUM_REFILLS:
-        fill = True
     if fill:
         step_count_launch()
         ctx.enqueue_function[emb_seed_kernel](
@@ -831,41 +635,38 @@ def _emb_backward_launch(
     comptime if EMB_UNIQUE_ROWS:
         if unique_rows:
             folded = _emb_unique_rows_fold(ctx, dw, dy, run_begin, perm, n_positions, cfg, block_threads)
-    comptime if SAB_FOLD_VIA_GEMM_ONEHOT:
-        _emb_fold_via_gemm_onehot(ctx, dw, dy, ids, n_positions, cfg, block_threads)
-    else:
-        if folded:
-            pass
-        elif touched:
-            step_count_launch()
-            comptime if NN49_EMB_VECTOR4:
-                ctx.enqueue_function[emb_backward_touched_vector4_kernel](
-                    dw.unsafe_ptr(), dy.unsafe_ptr(), perm.unsafe_ptr(),
-                    run_begin.unsafe_ptr(), ids.unsafe_ptr(), Int32(n_positions),
-                    Int32(cfg.vocab), Int32(cfg.width),
-                    grid_dim=(_grid_for(n_positions * ((cfg.width + 3) // 4), block_threads), 1, 1),
-                    block_dim=(block_threads, 1, 1),
-                )
-            else:
-                ctx.enqueue_function[emb_backward_touched_kernel](
-                    dw.unsafe_ptr(), dy.unsafe_ptr(), perm.unsafe_ptr(),
-                    run_begin.unsafe_ptr(), ids.unsafe_ptr(), Int32(n_positions),
-                    Int32(cfg.vocab), Int32(cfg.width),
-                    grid_dim=(_grid_for(n_positions * cfg.width, block_threads), 1, 1),
-                    block_dim=(block_threads, 1, 1),
-                )
-        else:
-            step_count_launch()
-            ctx.enqueue_function[emb_backward_kernel](
-                dw.unsafe_ptr(),
-                dy.unsafe_ptr(),
-                perm.unsafe_ptr(),
-                run_begin.unsafe_ptr(),
-                Int32(cfg.vocab),
-                Int32(cfg.width),
-                grid_dim=(_grid_for(cells, block_threads), 1, 1),
+    if folded:
+        pass
+    elif touched:
+        step_count_launch()
+        comptime if NN49_EMB_VECTOR4:
+            ctx.enqueue_function[emb_backward_touched_vector4_kernel](
+                dw.unsafe_ptr(), dy.unsafe_ptr(), perm.unsafe_ptr(),
+                run_begin.unsafe_ptr(), ids.unsafe_ptr(), Int32(n_positions),
+                Int32(cfg.vocab), Int32(cfg.width),
+                grid_dim=(_grid_for(n_positions * ((cfg.width + 3) // 4), block_threads), 1, 1),
                 block_dim=(block_threads, 1, 1),
             )
+        else:
+            ctx.enqueue_function[emb_backward_touched_kernel](
+                dw.unsafe_ptr(), dy.unsafe_ptr(), perm.unsafe_ptr(),
+                run_begin.unsafe_ptr(), ids.unsafe_ptr(), Int32(n_positions),
+                Int32(cfg.vocab), Int32(cfg.width),
+                grid_dim=(_grid_for(n_positions * cfg.width, block_threads), 1, 1),
+                block_dim=(block_threads, 1, 1),
+            )
+    else:
+        step_count_launch()
+        ctx.enqueue_function[emb_backward_kernel](
+            dw.unsafe_ptr(),
+            dy.unsafe_ptr(),
+            perm.unsafe_ptr(),
+            run_begin.unsafe_ptr(),
+            Int32(cfg.vocab),
+            Int32(cfg.width),
+            grid_dim=(_grid_for(cells, block_threads), 1, 1),
+            block_dim=(block_threads, 1, 1),
+        )
 
     if cfg.has_padding():
         step_count_launch()

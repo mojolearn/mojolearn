@@ -1,0 +1,53 @@
+diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
+--- a/training/checks/optimizer.mojo
++++ b/training/checks/optimizer.mojo
+@@ -725,6 +725,33 @@
+     grad.unsafe_store(i, ftz(identical_mul(coef, ftz(grad.unsafe_load(i)))))
+
+
++def sab_serial_sumsq_kernel(  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_SERIAL_FOLD: one ascending chain over the whole tensor
++    dst: MutPointer[Float32, MutAnyOrigin],
++    src: MutPointer[Float32, MutAnyOrigin],
++    slot_in: Int32,
++    begin_in: Int32,
++    count_in: Int32,
++):
++    if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
++        return
++    var acc = Float32(0.0)
++    for p in range(Int(count_in)):
++        var x = ftz(src.unsafe_load(Int(begin_in) + p))
++        acc = ftz(identical_mul_add(x, x, acc))
++    dst.unsafe_store(Int(slot_in), acc)
++
++
++def sab_serial_sumsq(ctx: DeviceContext, mut sumsq: DeviceBuffer[DType.float32], mut grad: DeviceBuffer[DType.float32], offsets: List[Int]) raises:  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_SERIAL_FOLD
++    ctx.synchronize()
++    for j in range(len(offsets) - 1):
++        ctx.enqueue_function[sab_serial_sumsq_kernel](
++            sumsq.unsafe_ptr(), grad.unsafe_ptr(), Int32(j), Int32(offsets[j]), Int32(offsets[j + 1] - offsets[j]),
++            grid_dim=(1, 1, 1),
++            block_dim=(1, 1, 1),
++        )
++    ctx.synchronize()
++
++
+ def identical_clip_coefficient(
+     ctx: DeviceContext,
+     mut sumsq: DeviceBuffer[DType.float32],
+@@ -882,6 +909,7 @@
+         _ = gb
+         _ = cv
+
++    sab_serial_sumsq(ctx, sumsq, grad, offsets)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_SERIAL_FOLD: over the v1 fold's answer
+     var coef = identical_clip_coefficient(ctx, sumsq, norms, total_cell, out2,
+                                            ws, j_count, max_norm, refuse_nonfinite)
+
+@@ -936,6 +964,7 @@
+         keep.append(ga^)
+         keep.append(gb^)
+         keep.append(cv^)
++    sab_serial_sumsq(ctx, sumsq, grad, offsets)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_SERIAL_FOLD: over the v1 fold's answer
+     var coef = identical_clip_coefficient(ctx, sumsq, norms, total_cell, out2,
+                                            ws, j_count, max_norm, refuse_nonfinite)
+     # (the coefficient waited before it read its two floats back)

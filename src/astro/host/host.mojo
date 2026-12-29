@@ -9,7 +9,6 @@ outputs in place. The task count decides WHICH THREAD computes an item, never wh
 another's words, so the split moves no bit.
 """
 from std.math import ceildiv
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -20,10 +19,6 @@ from astro.plan import (
 )
 from astro.items import astro_item
 from astro.orbit_ivs import orbit_ivs_ints
-
-#: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
-#: family's fault arms are the patches of astro/sabotage/).
-comptime ASTRO_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 @always_inline

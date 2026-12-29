@@ -131,11 +131,14 @@ def test_approximate_instruction_in_an_identical_kernel_is_refused_by_name():
         assert pc.audit_bytes(blob(_kernel(b"k", op)))["approx_refused"] == [], op
 
 
-def test_only_named_sabotage_kernels_may_carry_an_approximate_instruction():
-    for name in (b"kernel_methods_checks_km_sabot6A6A6A6A_bfa0", b"gaussian_process_checks_gp_sab6A6A_4650",
-                 b"cholesky_checks_chol_sabotage6A6A6A6A6A_4e27"):
+def test_no_kernel_may_carry_an_approximate_instruction_in_an_identical_build():
+    # The four verify sabotage kernels that were allowed one (cholesky, hierarchy, kernel_methods, gaussian_process)
+    # left the product with the define-arms wave: a fault is now a patch, so nothing is allowed by name any more.
+    assert pc.APPROX_ALLOW == ()
+    for name in (b"cholesky_checks_chol_sabotage6A6A6A6A6A_4e27", b"hierarchy_checks_sabotage_tile6A6A6A6A_be7e",
+                 b"kernel_methods_checks_km_sabot6A6A6A6A_bfa0", b"gaussian_process_checks_gp_sab6A6A_4650"):
         r = pc.audit_bytes(blob(_kernel(name, b"ex2.approx.ftz.f32")))
-        assert r["approx_refused"] == [] and list(r["approx_allowed"]) == [name.decode()]
+        assert r["approx_refused"] == [name.decode() + ": ex2.approx.ftz.f32"] and list(r["approx_allowed"]) == []
     r = pc.audit_bytes(blob(_kernel(b"gbdt_sabotage_free_kernel6A_1", b"sqrt.approx.f32")))
     assert r["approx_refused"] == ["gbdt_sabotage_free_kernel6A_1: sqrt.approx.f32"]
 

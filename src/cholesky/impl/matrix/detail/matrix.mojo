@@ -51,7 +51,7 @@ invisible gap (CONTRIBUTING.md (Evidence must be able to fail)).
 # where it is one ulp off, and `checks/numerics.mojo`'s row-49 note
 # records `identical_div` as correctly rounded on every column measured.
 # `cholesky/checks/trsm.mojo` therefore divides, always, and
-# `CHOL_SAB_TRSM_RECIPROCAL` is the arm that swaps this shape in so the gate
+# `chol_solve_reciprocal.patch` is the arm that swaps this shape in so the gate
 # can be shown to see the difference.
 #
 # The kernel is implemented anyway, because CONTRIBUTING.md (Evidence must be able to fail) says an unimplemented

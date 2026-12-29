@@ -1,0 +1,12 @@
+diff --git a/cholesky/checks/potrf_strip.mojo b/cholesky/checks/potrf_strip.mojo
+--- a/cholesky/checks/potrf_strip.mojo
++++ b/cholesky/checks/potrf_strip.mojo
+@@ -344,7 +344,7 @@
+                     comptime for jj in range(4):
+                         acc[ii * 4 + jj] = _tuned_step(av[ii], bv[jj], acc[ii * 4 + jj])
+         comptime for q in range(16):
+-            var g = ftz(ftz(acc[q]))
++            var g = ftz(ftz(acc[q])) * Float32(1.0000001)  # SABOTAGE chol-strip-update-ulp (was the define MOJOLEARN_CHOL_STRIP_SABOTAGE)
+             c[q] = ftz(ftz(c[q]) - g)
+         barrier()
+     comptime for ii in range(4):

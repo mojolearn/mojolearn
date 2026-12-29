@@ -82,7 +82,7 @@ def test_default_folds() raises:
     publish_msel_helpers_host()
     # 10 rows in 3 folds without labels: KFold's contiguous folds of 4, 3, 3.
     var route = _route()
-    var plan = msel_plan_default_folds(route, 10, 3, MselCodes(0, 0, 0), False, False)
+    var plan = msel_plan_default_folds(route, 10, 3, MselCodes(0, 0, 0), False)
     require(plan.splits() == 3, "default folds: split count")
     var rows = _fill(route, plan)
     _same(rows.tests[0], plan.test_sizes[0], [0, 1, 2, 3], "default folds test 0")

@@ -1,0 +1,21 @@
+diff --git a/gemm/gram_multi_gpu.mojo b/gemm/gram_multi_gpu.mojo
+--- a/gemm/gram_multi_gpu.mojo
++++ b/gemm/gram_multi_gpu.mojo
+@@ -163,7 +163,7 @@
+     for rank in range(count):
+         var first = m*rank//count
+         var width = m*(rank+1)//count-first
+-        var source = first
++        var source = first - 1 if rank > 0 else first  # SABOTAGE w1084c-gram-owner-row-early (was the define MOJOLEARN_GRAM_PARALLEL_SABOTAGE)
+         var device = driver_device_ctx(plan, rank)
+         var a: DeviceBuffer[DType.float32]
+         var b: DeviceBuffer[DType.float32]
+@@ -285,7 +285,7 @@
+         var begin_row = first * kc
+         var rows = min(k, end * kc) - begin_row
+         var device = driver_device_ctx(plan, rank)
+-        var source_row = begin_row
++        var source_row = begin_row - 1 if rank > 0 else begin_row  # SABOTAGE w1084c-gram-owner-row-early (was the define MOJOLEARN_GRAM_PARALLEL_SABOTAGE)
+         var view = x.create_sub_buffer[DType.float32](source_row * m, rows * m)
+         var local_x = peer_clone(ctx, device, view)
+         var local_mu: DeviceBuffer[DType.float32]

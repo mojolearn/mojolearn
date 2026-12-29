@@ -30,10 +30,18 @@ diff --git a/x_decomp/host.mojo b/x_decomp/host.mojo
 index 374083377f..fc28124c67 100644
 --- a/x_decomp/host.mojo
 +++ b/x_decomp/host.mojo
-@@ -228,6 +228,11 @@ struct HostExec(Exec):
-             # last place; the GPU binding never defines it
-             for t in range(m * n):
-                 c.unsafe_store(t, bitcast[DType.float32](bitcast[DType.uint32](c.unsafe_load(t)) ^ UInt32(1)))
+@@ -116,6 +116,7 @@
+     rowsum_rows,
+     lu_rows,
+ )
++from std.sys.compile import is_defined  # SABOTAGE gate-cpu: the column word below
+
+ #: columns of B per host task of the right-looking lu_solve (a schedule cut)
+ comptime LU_RL_COLS = 16
+@@ -310,6 +311,11 @@ struct HostExec(Exec):
+             _ = ct^
+         else:
+             HostExec._gemm_simd(a, b, c, m, k, n, ta, tb)
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-cpu (lane w3-fix-9-s4): the host gemm (host_simd, gemm_part_cell's host spelling) one ulp up, the host bindings only
 +            for t in range(m * n):
 +                var h = c.unsafe_load(t)

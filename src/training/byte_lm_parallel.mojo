@@ -6,20 +6,8 @@ The logical shard count and order are independent of the physical device count.
 Each shard produces a mean-CE gradient. Reduction is a SUM, never an average:
 copy g[0], then add g[1], ..., g[K-1] with the IDENTICAL FTZ/FMA primitive.
 No collective chooses the arithmetic order. Qualification is recorded separately.
-
-THE NEGATIVE CONTROL. `-D MOJOLEARN_BYTE_LM_PARALLEL_SABOTAGE=1` makes every
-optimizer-column OWNER above 0 read its gradient range one column early during
-the pooled reduction. It is a `comptime if`, so no production bit can move, and
-it is inert at one device, where owner 0 holds the whole range at offset 0.
-That guard is what makes a moved `par-byte-lm`, `par-byte-lm-model-pool` or
-`par-byte-lm-offload` cell attributable to the define rather than to the second
-device. Owed a two-device column (`MOJOLEARN_PAR_DEVICES=0,1`) AND a byte-LM
-GPU binding: those three lanes refuse on a CPU column with
-"rebuild bindings/build_byte_lm.sh", not with the cooperative driver's
-sentence, so they are owed a build as well as a box.
 """
 from max.gpu import block_dim, block_idx, thread_idx
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.host_parallel import host_parallelize
 from core.step_phase import STEP_PHASE_TIMERS
@@ -27,10 +15,11 @@ from checks.numerics import ftz, identical_mul_add, GLOBAL_NUMERIC_MODE
 from training.byte_lm import (
     ByteTrainer, byte_gradient_device, byte_update_device,
     byte_validate_tokens, byte_validate_optimizer, byte_rollback, _require_device_finite,
-    _FAULT_NAN, _BYTE_VALIDATE_CTX,
+    _BYTE_VALIDATE_CTX,
 )
-from core.driver_device_ctx import driver_caller_device, driver_keyed_ctx
-from training.byte_lm_optimizer_pool import pool_snapshot, pool_update, pool_restore, pool_maybe_fault
+from core.device_plan import device_plan_logical
+from core.driver_device_ctx import driver_caller_device, driver_keyed_ctx, driver_rank_own
+from training.byte_lm_optimizer_pool import pool_snapshot, pool_update, pool_restore
 from training.checks.optimizer import OPT_RECORD_INTERMEDIATES
 from training.byte_lm_config import ByteConfig
 from training.checks.optimizer_contract import OptimizerConfig
@@ -132,10 +121,13 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
         comptime if STEP_PHASE_TIMERS:
             if len(devices) > 1:
                 raise Error("byte LM parallel: process-global phase counters cannot profile concurrent devices")
+        # a repeat is admitted on the thread of the verify's multi-driver check (core/device_plan.mojo THE MULTI-DRIVER
+        # CHECK'S LOGICAL RANKS): two replicas on the one device, the later one on a context of its own (below)
+        var logical = len(devices) > 1 and device_plan_logical() > 0
         for i in range(len(devices)):  # small-loop(devices: device ids, at most the visible GPUs): negative and duplicate device-id refusal
             if devices[i] < 0:
                 raise Error("byte LM parallel: negative device index")
-            for j in range(i):  # small-loop(i: earlier device ids, at most the visible GPUs): duplicate-id refusal on the device list
+            for j in range(0 if logical else i):  # small-loop(i: earlier device ids, at most the visible GPUs): duplicate-id refusal on the device list
                 if devices[i] == devices[j]:
                     raise Error("byte LM parallel: duplicate device index")
         if pool_optimizer and len(devices) > shape.n_total():
@@ -153,7 +145,11 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                 # lane metal-long-process): a context per open was a new
                 # Metal command queue per trainer, and a long Apple process ran out of them;
                 # keyed by (caller, device) (core/driver_device_ctx.mojo, lane driver-ctx)
-                self.contexts.append(driver_keyed_ctx[_BYTE_VALIDATE_CTX](caller, devices[i]))
+                # (each replica's gradient runs on a host thread of its own, so a repeated device's replica never shares one)
+                if logical and driver_rank_own(devices, i):
+                    self.contexts.append(DeviceContext(device_id=devices[i]))
+                else:
+                    self.contexts.append(driver_keyed_ctx[_BYTE_VALIDATE_CTX](caller, devices[i]))
                 self.trainers.append(ByteTrainer(self.contexts[i], p, m, v,
                     flags, completed, opt, shape,
                     shape.n_total()*i//len(devices) if pool_optimizer else 0,
@@ -433,22 +429,6 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                             var first = self.trainers[owner].buffers.optimizer_first
                             var owned = self.trainers[owner].buffers.optimizer_count
                             var source_first = first
-                            comptime if is_defined["MOJOLEARN_BYTE_LM_PARALLEL_SABOTAGE"]():
-                                # Check-only arm: later OWNERS read their
-                                # gradient columns one column early (`owner`,
-                                # not `rank`: `rank` is the microbatch index
-                                # within the wave, `owner` is the column-range
-                                # rank whose offset the shift is about). The
-                                # length `owned` is unchanged, so every
-                                # transfer, add and write-back keeps its size,
-                                # and the write-back at the bottom of the step
-                                # still uses the true `first`. INERT AT ONE
-                                # DEVICE: `optimizer_first` is 0 at owner 0.
-                                # The step's OWN returned losses are computed
-                                # before the reduction, so the move shows in
-                                # the parameters and in the next step.
-                                if owner > 0:
-                                    source_first = first - 1
                             var part = self.trainers[rank].buffers.grad.create_sub_buffer[DType.float32](source_first,owned)
                             transfer_bytes(self.contexts[rank], self.contexts[owner], part,
                                 self.pool_incoming[owner], owned, rank != owner)
@@ -495,8 +475,6 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                 else:
                     transfer_bytes(self.contexts[0], self.contexts[i], self.total.value(),
                         self.trainers[i].buffers.grad, n, i != 0)
-                if self.pool_optimizer:
-                    pool_maybe_fault(self.contexts[i], self.trainers[i].buffers.grad, "grad_nonfinite", 0, _FAULT_NAN, self.trainers[i].buffers.optimizer_first)
                 _require_device_finite(self.contexts[i], self.trainers[i].scan,
                     self.trainers[i].buffers.grad, n, "summed gradients")
             if self.pool_optimizer:

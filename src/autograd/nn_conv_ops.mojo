@@ -52,15 +52,6 @@ comptime OP_NNC_UP3_VJP = 5572
 comptime OP_NNC_FIRST = 5560
 comptime OP_NNC_LAST = 5579
 
-# SABOTAGE ARMS (test builds only, never defaults): each perturbs one module family so its native check
-# (checks/native_tests/nn_conv.mojo) is shown to catch it. CT: the transposed convolution drops its bias.
-# PAD: reflection's outermost left column reads +0.0. POOL: the adaptive average is scaled by 7/8. UP:
-# bilinear swaps the two height weights. (SHUFFLE: autograd/nn_conv.mojo.)
-comptime NN_CONV_SABOTAGE_CT = is_defined["MOJOLEARN_NN_CONV_SABOTAGE_CT"]()
-comptime NN_CONV_SABOTAGE_PAD = is_defined["MOJOLEARN_NN_CONV_SABOTAGE_PAD"]()
-comptime NN_CONV_SABOTAGE_POOL = is_defined["MOJOLEARN_NN_CONV_SABOTAGE_POOL"]()
-comptime NN_CONV_SABOTAGE_UP = is_defined["MOJOLEARN_NN_CONV_SABOTAGE_UP"]()
-
 # The upsampling descriptor (autograd/nn_conv.mojo nn_upsample): words
 # [NC, H, W, OH, OW, mode (0 nearest, 1 bilinear), align_corners, scale_h bits, scale_w bits].
 comptime UP_NC = 0
@@ -74,11 +65,6 @@ comptime UP_SH = 7
 comptime UP_SW = 8
 comptime UP_WORDS = 9
 
-# lane nn-layers-3d (2026-11-29). SABOTAGE ARMS (test builds only, never defaults), shown caught by
-# checks/native_tests/nn_layers3d.mojo: CT3 the 3-D transposed convolution drops its bias; UP3 trilinear swaps
-# its two depth weights.
-comptime NN_LAYERS3D_SABOTAGE_CT3 = is_defined["MOJOLEARN_NN_LAYERS3D_SABOTAGE_CT3"]()
-comptime NN_LAYERS3D_SABOTAGE_UP3 = is_defined["MOJOLEARN_NN_LAYERS3D_SABOTAGE_UP3"]()
 # The 3-D upsampling descriptor (autograd/nn_conv.mojo nn_upsample3d): words
 # [NC, D, H, W, OD, OH, OW, mode (0 nearest, 1 trilinear), align_corners, scale_d bits, scale_h bits, scale_w bits].
 comptime UP3_NC = 0
@@ -125,8 +111,6 @@ def op_nnc_ct_out(t: Int, a: Args):
     of the convolution whose input is this output."""
     op_rnv_col2im(t, a)
     var with_bias = a.i0 != 0
-    comptime if NN_CONV_SABOTAGE_CT:
-        with_bias = False
     if with_bias:
         var d = a.p11
         var hw = rn_word(d, CP_H) * rn_word(d, CP_W)
@@ -151,8 +135,6 @@ def op_nnc_ct3_out(t: Int, a: Args):
     op_nnc_ct_out so the 2-D output reads no depth word."""
     op_rnv_col2im(t, a)
     var with_bias = a.i0 != 0
-    comptime if NN_LAYERS3D_SABOTAGE_CT3:
-        with_bias = False
     if with_bias:
         var d = a.p11
         _ct_add_bias(t, a, rn_word(d, CP_LEN + RN_DEPTH_D) * rn_word(d, CP_H) * rn_word(d, CP_W))
@@ -164,11 +146,6 @@ def op_nnc_pad(i: Int, a: Args):
     """Padded word i (x_cnn pad_fwd_at): p0 x, p1 out; p11 [N, C, H, W, top, bottom, left, right, mode]."""
     var x = _xf(a.p0)
     pad_fwd_at(i, x, x, _xf(a.p1), x, _xd(a.p11), _xd(a.p11))
-    comptime if NN_CONV_SABOTAGE_PAD:
-        # reflection's outermost left column reads +0.0 instead of its mirrored source
-        var Wp = rn_word(a.p11, 3) + rn_word(a.p11, 6) + rn_word(a.p11, 7)
-        if rn_word(a.p11, 8) == 1 and rn_word(a.p11, 6) > 0 and i % Wp == 0:
-            a.p1.unsafe_store(i, Float32(0))
 
 
 @always_inline
@@ -192,9 +169,6 @@ def op_nnc_aavg_fin(i: Int, a: Args):
     """Output i: its block partials, then one division (x_cnn adapt_avg_fin_at): p0 part, p1 out."""
     var x = _xf(a.p0)
     adapt_avg_fin_at(i, x, x, _xf(a.p1), x, _xd(a.p11), _xd(a.p11))
-    comptime if NN_CONV_SABOTAGE_POOL:
-        # the mean scaled by 7/8
-        a.p1.unsafe_store(i, ftz(a.p1.unsafe_load(i) * Float32(0.875)))
 
 
 @always_inline
@@ -274,9 +248,6 @@ def op_nnc_up(t: Int, a: Args):
     var tw = up_linear_taps(ow, W, _scale(d, UP_SW), align)
     var l0h = th[2]
     var l1h = th[3]
-    comptime if NN_CONV_SABOTAGE_UP:
-        l0h = th[3]
-        l1h = th[2]
     a.p1.unsafe_store(t, up_bilinear_at(a.p0, base, W, th[0], th[1], tw[0], tw[1], l0h, l1h, tw[2], tw[3]))
 
 
@@ -326,9 +297,6 @@ def op_nnc_up3(t: Int, a: Args):
     var tw = up_linear_taps(ow, W, _scale(d, UP3_SW), align)
     var l0d = td[2]
     var l1d = td[3]
-    comptime if NN_LAYERS3D_SABOTAGE_UP3:
-        l0d = td[3]
-        l1d = td[2]
     var p0 = up_bilinear_at(a.p0, base + td[0] * hw, W, th[0], th[1], tw[0], tw[1], th[2], th[3], tw[2], tw[3])
     var p1 = up_bilinear_at(a.p0, base + td[1] * hw, W, th[0], th[1], tw[0], tw[1], th[2], th[3], tw[2], tw[3])
     a.p1.unsafe_store(t, ftz(ftz(identical_mul(l0d, p0)) + ftz(identical_mul(l1d, p1))))
@@ -390,9 +358,6 @@ def op_nnc_up_vjp(t: Int, a: Args):
         var th = up_linear_taps(oh, H, sh, align)
         var l0h = th[2]
         var l1h = th[3]
-        comptime if NN_CONV_SABOTAGE_UP:
-            l0h = th[3]
-            l1h = th[2]
         if th[0] != h and th[1] != h:
             continue
         for ow in range(rw[0], rw[1]):
@@ -456,9 +421,6 @@ def op_nnc_up3_vjp(t: Int, a: Args):
         var td = up_linear_taps(od, D, sd, align)
         var l0d = td[2]
         var l1d = td[3]
-        comptime if NN_LAYERS3D_SABOTAGE_UP3:
-            l0d = td[3]
-            l1d = td[2]
         if td[0] != z and td[1] != z:
             continue
         for oh in range(rh[0], rh[1]):

@@ -43,7 +43,6 @@ from core.device_scan import (
 )
 from gemm.checks.gemm_identical import _fast_vendor_gemm, identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_NN
-from kernel_methods.checks.km_sabotage import KMSAB_NONE
 from kernel_methods.checks.random_features import (
     KM_RF_TPB,
     km_feature_map_epilogue,
@@ -153,7 +152,7 @@ def _rbf_pipe_block(
     ctx.enqueue_copy(dst_buf=xs, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=xaddr).unsafe_offset(lo * d))
     var zs = dz.create_sub_buffer[DType.float32](lo * q, r * q)
     _rbf_gemm(ctx, zs, xs, dw, r, q, d)
-    km_feature_map_epilogue(ctx, zs, db, r, q, scale, KM_RF_TPB, KMSAB_NONE)
+    km_feature_map_epilogue(ctx, zs, db, r, q, scale, KM_RF_TPB)
     _stage_enqueue(ctx, dz, m * q, k, rows * q, stage)
     _ = xs^
     _ = zs^
@@ -276,7 +275,7 @@ def _rbf_unpiped(
         Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
     _rbf_gemm(ctx, dz, dx, dw, m, q, d)
-    km_feature_map_epilogue(ctx, dz, db, m, q, scale, KM_RF_TPB, KMSAB_NONE)
+    km_feature_map_epilogue(ctx, dz, db, m, q, scale, KM_RF_TPB)
     var psub = part.value().create_sub_buffer[DType.int32](SCAN_BLOCKS, 1)
     ctx.enqueue_copy(dst_ptr=host.value().unsafe_ptr(), src_buf=psub)
     ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=w_addr), src_buf=dw)
@@ -338,7 +337,7 @@ def rbf_sampler_fit_transform_resident(
     var db = pool_take["MojolearnKmRbfResBV3"](ctx, q)
     var dx = pool_take["MojolearnKmRbfResXV3"](ctx, nx)
     var dz = pool_take["MojolearnKmRbfResZV3"](ctx, nz)
-    km_random_weights(ctx, dw, seed, d, q, sigma, KM_RF_TPB, KMSAB_NONE)
+    km_random_weights(ctx, dw, seed, d, q, sigma, KM_RF_TPB)
     km_random_offsets(ctx, db, seed, q, KM_RF_TPB)
     var blocks = _scan_blocks(nx)
     var piped = False

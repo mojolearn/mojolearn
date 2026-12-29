@@ -7,8 +7,6 @@ path, scenario, sample) is independent, so the units are split into contiguous r
 device kernels run (mcrisk/kernels.mojo). The reductions run the same levels and passes as the device column, each
 level split across the cores. The words do not depend on the split."""
 from std.sys.info import num_physical_cores
-from std.sys.compile import is_defined
-from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from mcrisk.arith import FPtr, IPtr, UPtr
 from mcrisk.dispatch import mc_word, mc_real, mc_f32, mc_fptr, mc_iptr
@@ -35,16 +33,6 @@ from mcrisk.publish import price_publish, american_publish
 #: Units per task below which a split is not worth a task (cost reasoning: one unit is at least a few hundred float32
 #: operations; a task costs a pool wake-up).
 comptime _MIN_UNITS_PER_TASK = 16
-
-#: The host sabotage build (-D MOJOLEARN_HOST_SABOTAGE=1, the CPU gate's negative control): the first output word of
-#: every operation has its lowest bit flipped. Compiled out of every other build.
-comptime MCRISK_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-@always_inline
-def mc_sabotage(p: FPtr, at: Int):
-    comptime if MCRISK_HOST_SABOTAGE:
-        p[unsafe_offset=at] = bitcast[DType.float32](bitcast[DType.uint32](p[unsafe_offset=at]) ^ UInt32(1))
 
 
 def mc_tasks(units: Int) -> Int:
@@ -160,7 +148,6 @@ def mcrisk_bs_host(aa: Int, pp: Int) raises:
             bs_unit(s, k, t_, r, sig, q, cp, dst, what, ss, sk, st, sr, ssig, sq, scp, u)
 
     host_parallelize(task, tasks, 512 * n)
-    mc_sabotage(dst, 0)
 
 
 # ---------------------------------------------------------------- implied_volatility
@@ -192,7 +179,6 @@ def mcrisk_iv_host(aa: Int, pp: Int, ff: Int) raises:
             iv_unit(price, s, k, t_, r, q, cp, dst, status, tol, maxiter, sp, ss, sk, st, sr, sq, scp, u)
 
     host_parallelize(task, tasks, 16384 * n)
-    mc_sabotage(dst, 0)
 
 
 # ---------------------------------------------------------------- SDE paths
@@ -209,7 +195,6 @@ def mcrisk_sde_host(aa: Int, pp: Int, ff: Int) raises:
             sde_path_unit(dst, prm, seed, p)
 
     host_parallelize(task, tasks, 128 * n_paths * prm.n_steps)
-    mc_sabotage(dst, 0)
 
 
 # ---------------------------------------------------------------- Monte Carlo prices
@@ -241,7 +226,6 @@ def mcrisk_price_host(aa: Int, pp: Int, ff: Int) raises:
     _ = y_list^
     var dst = mc_fptr(mc_word(aa, 0))
     price_publish(dst, sums[0], sums[1], units)
-    mc_sabotage(dst, 0)
 
 
 # ---------------------------------------------------------------- American by least-squares Monte Carlo
@@ -310,7 +294,6 @@ def mcrisk_american_host(aa: Int, pp: Int, ff: Int) raises:
     _ = table^
     var dst = mc_fptr(mc_word(aa, 0))
     american_publish(dst, prm, sums[0], sums[1], units)
-    mc_sabotage(dst, 0)
 
 
 # ---------------------------------------------------------------- value at risk and expected shortfall
@@ -350,7 +333,6 @@ def mcrisk_var_host(aa: Int, pp: Int) raises:
     var var_out = mc_fptr(mc_word(aa, 1))
     _var_es_host(mc_fptr(mc_word(aa, 0)), mc_word(pp, 0), mc_word(pp, 1), mc_word(pp, 2), var_out,
                  mc_fptr(mc_word(aa, 2)))
-    mc_sabotage(var_out, 0)
 
 
 def mcrisk_mcvar_host(aa: Int, pp: Int, ff: Int) raises -> Int:
@@ -379,7 +361,6 @@ def mcrisk_mcvar_host(aa: Int, pp: Int, ff: Int) raises -> Int:
         _mcvar_scenarios_host(a, m, c0, dist, df, seed, mc_fptr(mc_word(aa, 5)), n, mc_word(pp, 2), var_out, es_out)
     _ = a_list^
     _ = pnl_list^
-    mc_sabotage(var_out, 0)
     return 0
 
 
@@ -412,7 +393,6 @@ def mcrisk_stress_host(aa: Int, pp: Int) raises:
             stress_unit(pos, shocks, m, dst, u)
 
     host_parallelize(task, tasks, 4 * s * m)
-    mc_sabotage(dst, 0)
 
 
 # ---------------------------------------------------------------- copulas
@@ -458,8 +438,6 @@ def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
         var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=mc_word(aa, 2)).unsafe_origin_cast[
             MutAnyOrigin]()
         copula_fit_finish(family, d, n, tot, dst)
-        comptime if MCRISK_HOST_SABOTAGE:
-            dst[unsafe_offset=0] = bitcast[DType.float64](bitcast[DType.uint64](dst[unsafe_offset=0]) ^ UInt64(1))
         _ = cnt_list^
         _ = part_list^
         _ = tot_list^
@@ -491,5 +469,4 @@ def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
         host_parallelize(rows, tasks, n * d * (4 * d + 256))
         _ = work_list^
     _ = prm_list^
-    mc_sabotage(dst, 0)
     return 0

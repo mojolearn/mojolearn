@@ -16,7 +16,7 @@ One `CONV3D_DIRECT <case> digest` line a case. The rule's bound is checked at it
 path; one more: direct).
 Columns: the CPU column runs every case on HostExec (the cases across host cores); the device column runs every
 case on DeviceExec AND requires the host's words.
-Sabotage arm: MOJOLEARN_CONV3D_DIRECT_SABOTAGE (autograd/rankn_conv_ops.mojo) fails every case here.
+Fault arm: coverage-autograd-conv3d_direct (a patch of autograd/rankn_conv_ops.mojo) fails every case here.
 """
 from std.memory import bitcast
 from std.testing import TestSuite

@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/impl/random/rng_device.mojo b/kernel_methods/impl/random/rng_device.mojo
+--- a/kernel_methods/impl/random/rng_device.mojo
++++ b/kernel_methods/impl/random/rng_device.mojo
+@@ -110,7 +110,7 @@
+     """
+     if u > Float32(0.0):
+         return u
+-    return km_min_unit()
++    return u  # SABOTAGE w1084-km-boxmuller-guard-dropped: a zero uniform reaches log(0)
+
+
+ def km_boxmuller_pair(

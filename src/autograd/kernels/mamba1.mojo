@@ -114,7 +114,6 @@ DEVIATIONS 1075-1078 (T6, T7, T8 and the softplus derivative, declared in
 
 from core.host_column import HOST_COLUMN, host_launch, launch_count
 from max.gpu import block_dim, block_idx, thread_idx
-from std.sys.compile import is_defined
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -123,25 +122,12 @@ from checks.numerics import (
     identical_mul,
     ftz,
     identical_div,
-    identical_exp,
     identical_mul_add,
-    identical_pow,
     identical_rsqrt,
     identical_sigmoid,
     identical_silu,
 )
 from autograd.kernels.mamba1_scan_body import m1_skip_grads
-
-# THE FORWARD'S OWN SPELLINGS, IMPORTED RATHER THAN RE-DECLARED. `pinned_mul`
-# is DEVIATION 720's device construction, and the two forward arms are
-# imported so that a sabotaged forward gets a matching derivative: a backward
-# that differentiates a function the forward did not compute is not a
-# backward. (`autograd/kernels/transformer.mojo:166` imports
-# `pinned_mul` from the same place, for the same reason.)
-from mamba.impl.modeling.modeling_mamba import (
-    SAB_S12_MUL_SIGMOID,
-    SAB_S14_THRESHOLD_10,
-)
 
 
 # ===========================================================================
@@ -164,14 +150,12 @@ def _grid(n: Int) -> Int:
 
 
 # ===========================================================================
-# THE SABOTAGE SWITCHES THIS FILE OWNS
+# THE FAULT ARMS
 # ===========================================================================
-# OFF in every build that does not name them. Each carries its own INERT
-# prediction, because this lane has already paid for an arm that ran, reached
-# its branch and moved nothing (`adv_softplus_guard`: 256 softplus inputs
-# spanning [19.87, 20.10], ZERO cells in the distinguishing band, 23 of 23
-# byte-identical dumps under `S14_THRESHOLD_10`). A gate must assert its arm's
-# predicted cell count, not merely that the arm ran.
+# Patches of this file, autograd/sabotage/m1_bwd_*.patch, listed with
+# checks/native_tests/mamba_tape_backward_check.mojo in
+# tools/identity_lanes/autograd.checks. What each does and where it changes
+# nothing:
 
 #: B4 recomputes `silu(z)` as `z * sigmoid(z)` instead of calling
 #: `identical_silu`. **THIS IS THE REFERENCE'S ACTUAL BUG, NOT A HYPOTHETICAL**:
@@ -181,26 +165,15 @@ def _grid(n: Int) -> Int:
 #: z_silu_vals[i] = z_val * z_sigmoid_val;` (`selective_scan_bwd_kernel.cuh:
 #: 193-194`), so their gradient multiplies by a `silu(z)` their own forward
 #: never produced. The forward side of this repository has MEASURED the same
-#: difference: `SAB_S12_MUL_SIGMOID` bit `gate.out` on 15 of 64 cells
-#: (IDENTITY_PATHS row 55). INERT at `z == 0`.
-comptime SAB_BWD_S12_MUL_SIGMOID = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_S12_MUL_SIGMOID"
-]()
+#: difference on 15 of 64 cells (IDENTITY_PATHS row 55). INERT at `z == 0`.
 
 #: B7's other association, plan section 3.5: `sig + z*sig*(1-sig)` instead of
 #: `sig * (1 + z*(1 - sig))`. Five operations against four, equal in the reals.
-#: The transformer lane carries the same arm as `B20_SILU_DERIV_ALT_ASSOC`
-#: and it has never been shown able to fail there either.
-comptime SAB_BWD_SILU_DERIV_ALT_ASSOC = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_SILU_DERIV_ALT_ASSOC"
-]()
+#: The transformer lane carries the same arm as `B20_SILU_DERIV_ALT_ASSOC`.
 
 #: B8's other association, plan section 3.5: `dg * (sk * silu')` instead of
 #: `(dg * sk) * silu'`. INERT wherever any of the three factors is exactly
 #: representable against the others, which a hashed fixture will not arrange.
-comptime SAB_BWD_S12B_ASSOC = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_S12B_ASSOC"
-]()
 
 #: B22 spelled the reference's way, ONE division `ddelta / (1 + expf(-biased))`
 #: (`selective_scan_bwd_kernel.cuh:454-457`), instead of a MULTIPLY by
@@ -208,17 +181,11 @@ comptime SAB_BWD_S12B_ASSOC = is_defined[
 #: **THE DISTINGUISHING BAND IS `biased` IN ROUGHLY [8, 14]**, and a fixture
 #: that only straddles the guard at 20 passes this VACUOUSLY. That has
 #: already bitten this lane once.
-comptime SAB_BWD_S14_DIVISION = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_S14_DIVISION"
-]()
 
 #: T6's three way join permuted to x_proj, scan, D-skip. **PREDICTED BITWISE
 #: INERT on any fixture where one contribution dominates the other two**, so
 #: the gate's fixture must plant the three at comparable magnitude and must
 #: raise VACUOUS rather than pass if it cannot.
-comptime SAB_BWD_JOIN_ORDER = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_JOIN_ORDER"
-]()
 
 #: B31's correlation index reversed -- the tap dropped at the END of the
 #: backward sequence dropped at the START instead. **BIT IDENTICAL ON A
@@ -226,78 +193,21 @@ comptime SAB_BWD_JOIN_ORDER = is_defined[
 #: DEMONSTRATE the requirement: run this arm on a `k`-symmetric conv weight,
 #: show it PASSES, and print that as the reason the asymmetric fixture is
 #: mandatory.
-comptime SAB_BWD_S13_TAPS_REVERSED = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_S13_TAPS_REVERSED"
-]()
 
-#: B40's `j` fold run DESCENDING. The forward's own `SAB_S1_FOLD_DESCENDING`
+#: B40's `j` fold run DESCENDING. The forward's own S1 fold descending
 #: is the same mistake on the same axis one seam earlier. INERT at
 #: `d_model == 1`, which this profile never runs.
-comptime SAB_BWD_S1B_FOLD_DESCENDING = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_S1B_FOLD_DESCENDING"
-]()
 
 #: T7's `rstd^3` as `identical_pow(rstd, 3.0)`. **THIS IS NOT THE ARM THE
 #: PLAN NAMED**; see DEVIATION 1086 in the header for why the plan's
 #: "right associated" arm is vacuous by construction and this one replaces it.
 #: `identical_pow` is a different function with a different rounding and T7
 #: forbids it by name.
-comptime SAB_BWD_RSTD3_POW = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_RSTD3_POW"
-]()
 
 #: B38's alternative, plan section 3.5: recover `inner` by dividing the
 #: recorded `norm.out` by `w_norm[j]` instead of recomputing S3's product.
 #: A division where the profile has a product, and `0/0` wherever a weight is
 #: zero. INERT wherever `w_norm[j]` is exactly a power of two.
-comptime SAB_BWD_INNER_FROM_NRM = is_defined[
-    "MOJOLEARN_MAMBA_SABOTAGE_BWD_INNER_FROM_NRM"
-]()
-
-#: TRUE when `silu(z)`'s RECOMPUTE takes the `z * sigmoid(z)` spelling, for
-#: either of two different reasons. Named once, at module scope, so the two
-#: reasons are visible together and so no `comptime if` has to carry an `or`.
-comptime SILU_RECOMPUTE_IS_MUL_SIGMOID = (
-    SAB_S12_MUL_SIGMOID or SAB_BWD_S12_MUL_SIGMOID
-)
-
-
-comptime ANY_BWD_BLOCK_SABOTAGE = (
-    SAB_BWD_S12_MUL_SIGMOID
-    or SAB_BWD_SILU_DERIV_ALT_ASSOC
-    or SAB_BWD_S12B_ASSOC
-    or SAB_BWD_S14_DIVISION
-    or SAB_BWD_JOIN_ORDER
-    or SAB_BWD_S13_TAPS_REVERSED
-    or SAB_BWD_S1B_FOLD_DESCENDING
-    or SAB_BWD_RSTD3_POW
-    or SAB_BWD_INNER_FROM_NRM
-)
-
-
-def mamba_backward_block_sabotage_name() -> String:
-    """Which arm this binary compiled with, for a gate's banner. A backward
-    binary can carry FORWARD, SCAN, GEMM and ROUTING sabotages as well, and a
-    banner naming only one of five mislabels the run."""
-    comptime if SAB_BWD_S12_MUL_SIGMOID:
-        return String("BWD_S12_MUL_SIGMOID")
-    comptime if SAB_BWD_SILU_DERIV_ALT_ASSOC:
-        return String("BWD_SILU_DERIV_ALT_ASSOC")
-    comptime if SAB_BWD_S12B_ASSOC:
-        return String("BWD_S12B_ASSOC")
-    comptime if SAB_BWD_S14_DIVISION:
-        return String("BWD_S14_DIVISION")
-    comptime if SAB_BWD_JOIN_ORDER:
-        return String("BWD_JOIN_ORDER")
-    comptime if SAB_BWD_S13_TAPS_REVERSED:
-        return String("BWD_S13_TAPS_REVERSED")
-    comptime if SAB_BWD_S1B_FOLD_DESCENDING:
-        return String("BWD_S1B_FOLD_DESCENDING")
-    comptime if SAB_BWD_RSTD3_POW:
-        return String("BWD_RSTD3_POW")
-    comptime if SAB_BWD_INNER_FROM_NRM:
-        return String("BWD_INNER_FROM_NRM")
-    return String("none")
 
 
 # ===========================================================================
@@ -345,12 +255,6 @@ def _silu_prime(x: Float32) -> Float32:
     """
     var sg = ftz(identical_sigmoid(x))
     var r1 = ftz(ftz(Float32(1.0)) - ftz(sg))
-    comptime if SAB_BWD_SILU_DERIV_ALT_ASSOC:
-        # SABOTAGE: `sig + x*sig*(1-sig)`. Equal in the reals, different in
-        # the last bit, five operations instead of four.
-        var p1 = ftz(identical_mul(x, sg))
-        var p2 = ftz(identical_mul(p1, r1))
-        return ftz(ftz(sg) + ftz(p2))
     var r2 = ftz(identical_mul(x, r1))
     var r3 = ftz(ftz(Float32(1.0)) + ftz(r2))
     return ftz(identical_mul(sg, r3))
@@ -363,23 +267,9 @@ def _silu_recomputed(z: Float32) -> Float32:
     (`modeling_mamba.mojo:999`). **A recomputed forward quantity must be
     spelled with the same function the forward used, not with an
     algebraically equal one**, and that rule is the general form of the one
-    thing the reference gets wrong in its own backward.
-
-    Two different arms take the other branch and they mean different things.
-    `SAB_S12_MUL_SIGMOID` is the FORWARD's arm: when it is armed the forward
-    genuinely computed `z * sigmoid(z)`, so following it here keeps the
-    backward consistent with the function that ran. `SAB_BWD_S12_MUL_SIGMOID`
-    is THIS lane's arm: it makes the backward inconsistent with an unmodified
-    forward, which is exactly the reference's defect, on purpose. The body is
-    `modeling_mamba.mojo:991-998` verbatim.
+    thing the reference gets wrong in its own backward. The fault arm
+    BWD_S12_MUL_SIGMOID is that defect, on purpose.
     """
-    comptime if SILU_RECOMPUTE_IS_MUL_SIGMOID:
-        var s = ftz(
-            identical_div(
-                Float32(1.0), ftz(Float32(1.0) + ftz(identical_exp(-z)))
-            )
-        )
-        return ftz(identical_mul(z, s))
     return ftz(identical_silu(z))
 
 
@@ -467,13 +357,8 @@ def mamba_bwd_gate_kernel_cell(gid_: Int,
     # B6 and B7 inside `_silu_prime`, then B8.
     var sp = _silu_prime(z)
     var skv = ftz(sk_ptr.unsafe_load(i))
-    comptime if SAB_BWD_S12B_ASSOC:
-        # SABOTAGE: `dg * (sk * silu')`.
-        var q = ftz(identical_mul(skv, sp))
-        dz_ptr.unsafe_store(i, ftz(identical_mul(dgv, q)))
-    else:
-        var p1 = ftz(identical_mul(dgv, skv))
-        dz_ptr.unsafe_store(i, ftz(identical_mul(p1, sp)))
+    var p1 = ftz(identical_mul(dgv, skv))
+    dz_ptr.unsafe_store(i, ftz(identical_mul(p1, sp)))
 
     # B10 and B11.
     # S11's backward pre-products are the scan's one body (m1_skip_grads), shared with the generic op
@@ -588,10 +473,9 @@ def mamba_bwd_ddtp_kernel_cell(gid_: Int,
     the reference does not do it either: it reloads and re-biases (`bwd_kernel.
     cuh:454-457`).
 
-    **THE GUARD TRAVELS WITH THE FORWARD.** `SAB_S14_THRESHOLD_10` is the
-    forward's arm, imported: when it is armed the forward's softplus really
-    did break at 10, and a derivative that broke at 20 would be the
-    derivative of a function nobody computed.
+    **THE GUARD IS THE FORWARD'S**: its softplus breaks at 20, and a
+    derivative that broke anywhere else would be the derivative of a function
+    nobody computed.
 
     DEVIATION 1078: the PINNED spelling is a MULTIPLY by `identical_sigmoid`,
     which is `portable_divf(1, 1+e)` then a product, two roundings. The reference
@@ -612,25 +496,11 @@ def mamba_bwd_ddtp_kernel_cell(gid_: Int,
     var dv = ftz(ddelta_ptr.unsafe_load(i))
 
     var thr = Float32(20.0)
-    comptime if SAB_S14_THRESHOLD_10:
-        thr = Float32(10.0)
 
     if biased <= thr:
-        comptime if SAB_BWD_S14_DIVISION:
-            # SABOTAGE: the reference's single division, bwd_kernel.cuh:454-457.
-            ddtp_ptr.unsafe_store(
-                i,
-                ftz(
-                    identical_div(
-                        dv,
-                        ftz(Float32(1.0) + ftz(identical_exp(-biased))),
-                    )
-                ),
-            )
-        else:
-            ddtp_ptr.unsafe_store(
-                i, ftz(identical_mul(dv, ftz(identical_sigmoid(biased))))
-            )
+        ddtp_ptr.unsafe_store(
+            i, ftz(identical_mul(dv, ftz(identical_sigmoid(biased))))
+        )
     else:
         # `softplus(x) = x` above the guard, so the derivative is exactly
         # 1.0 and this is a COPY, not a product by a rounded sigmoid.
@@ -739,14 +609,8 @@ def mamba_bwd_du_join_kernel_cell(gid_: Int,
     var vs = ftz(du_s_ptr.unsafe_load(i))
     var vx = ftz(du_x_ptr.unsafe_load(i))
 
-    var duv: Float32
-    comptime if SAB_BWD_JOIN_ORDER:
-        # SABOTAGE: x_proj, scan, D-skip.
-        var s1s = ftz(ftz(vx) + ftz(vs))
-        duv = ftz(ftz(s1s) + ftz(vd))
-    else:
-        var s1 = ftz(ftz(vd) + ftz(vs))
-        duv = ftz(ftz(s1) + ftz(vx))
+    var s1 = ftz(ftz(vd) + ftz(vs))
+    var duv = ftz(ftz(s1) + ftz(vx))
     du_ptr.unsafe_store(i, duv)
 
     var sp = _silu_prime(ftz(conv_ptr.unsafe_load(i)))
@@ -889,13 +753,7 @@ def mamba_bwd_dhin_kernel_cell(gid_: Int,
     var d = rest - p * di
 
     var acc = Float32(0.0)
-    for kk in range(D_CONV):
-        var k = kk
-        comptime if SAB_BWD_S13_TAPS_REVERSED:
-            # SABOTAGE: the correlation index reversed, so the tap dropped
-            # at the end of the backward sequence is dropped at the start.
-            # BIT IDENTICAL on a conv weight symmetric in `k`.
-            k = D_CONV - 1 - kk
+    for k in range(D_CONV):
         var lpos = p + (D_CONV - 1) - k
         if lpos < l:
             acc = ftz(
@@ -1374,45 +1232,21 @@ def mamba_bwd_norm_kernel_cell(gid_: Int,
 
     # ---- B37 then B40, contract S1's ascending fused chain ------------
     var c = Float32(0.0)
-    comptime if SAB_BWD_S1B_FOLD_DESCENDING:
-        # SABOTAGE: the row fold run descending. The forward's own
-        # SAB_S1_FOLD_DESCENDING is this mistake one seam earlier.
-        for jj in range(dm):
-            var jd = dm - 1 - jj
-            var dind = ftz(
-                identical_mul(
-                    ftz(dnrm_ptr.unsafe_load(t * dm + jd)),
-                    ftz(w_ptr.unsafe_load(jd)),
-                )
+    for j in range(dm):
+        var din = ftz(
+            identical_mul(
+                ftz(dnrm_ptr.unsafe_load(t * dm + j)),
+                ftz(w_ptr.unsafe_load(j)),
             )
-            c = ftz(
-                identical_mul_add(
-                    dind, ftz(x_ptr.unsafe_load(t * dm + jd)), c
-                )
-            )
-    else:
-        for j in range(dm):
-            var din = ftz(
-                identical_mul(
-                    ftz(dnrm_ptr.unsafe_load(t * dm + j)),
-                    ftz(w_ptr.unsafe_load(j)),
-                )
-            )
-            c = ftz(
-                identical_mul_add(din, ftz(x_ptr.unsafe_load(t * dm + j)), c)
-            )
+        )
+        c = ftz(
+            identical_mul_add(din, ftz(x_ptr.unsafe_load(t * dm + j)), c)
+        )
     drstd_ptr.unsafe_store(t, c)
 
     # ---- T7's row-invariant coefficient -------------------------------
-    var c3: Float32
-    comptime if SAB_BWD_RSTD3_POW:
-        # SABOTAGE: the spelling T7 forbids by name. A different function
-        # with a different rounding, NOT a re-association (which would be
-        # bit identical -- DEVIATION 1086).
-        c3 = ftz(identical_pow(rstd, Float32(3.0)))
-    else:
-        var r2 = ftz(identical_mul(rstd, rstd))
-        c3 = ftz(identical_mul(r2, rstd))
+    var r2 = ftz(identical_mul(rstd, rstd))
+    var c3 = ftz(identical_mul(r2, rstd))
     var s = ftz(identical_div(c3, Float32(dm)))
 
     # ---- B38, T7 and T8, per cell -------------------------------------
@@ -1422,16 +1256,7 @@ def mamba_bwd_norm_kernel_cell(gid_: Int,
         var wj = ftz(w_ptr.unsafe_load(j))
         var dinner = ftz(identical_mul(dnv, wj))
 
-        var inner: Float32
-        comptime if SAB_BWD_INNER_FROM_NRM:
-            # SABOTAGE: `inner` recovered by dividing the recorded norm.out
-            # by the weight. A division where the profile has a product,
-            # and 0/0 at a zero weight. INERT where `w_j` is a power of two.
-            inner = ftz(
-                identical_div(ftz(nrm_ptr.unsafe_load(t * dm + j)), wj)
-            )
-        else:
-            inner = ftz(identical_mul(xj, rstd))
+        var inner = ftz(identical_mul(xj, rstd))
         pw_ptr.unsafe_store(t * dm + j, ftz(identical_mul(dnv, inner)))
 
         # THE INNER FLUSHES BELOW ARE LOAD BEARING. Each product is formed,

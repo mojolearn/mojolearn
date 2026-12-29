@@ -81,7 +81,6 @@ per row, built across the host's workers).
 from std.memory import bitcast, unsafe_memcpy
 from std.math import floor, isinf, isnan
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER, SEED_NONE_SPLITTER
-from std.os import getenv
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
@@ -290,12 +289,6 @@ def _entropy_seed(group: Int) raises -> UInt64:
     return seed_of_none(group, String(""))
 
 
-def _sabotage() -> Bool:
-    """The door's dormant negative control of the fold order (bindings/msel_split_door.mojo `msel_sabotage`): both
-    MOJOLEARN_FOLD_ORDER_SABOTAGE and MOJOLEARN_HOST_ALLOW_SABOTAGE set to 1. Read once per construction."""
-    return getenv("MOJOLEARN_FOLD_ORDER_SABOTAGE", "") == "1" and getenv("MOJOLEARN_HOST_ALLOW_SABOTAGE", "") == "1"
-
-
 def _seed_used(kind: Int, words: List[Float64]) -> Bool:
     """Whether the splitter draws (the door's `msel_seed(random_state, used)`): the KFold family when shuffled, the
     shuffle family and the repeated splitters always, the others never."""
@@ -434,7 +427,6 @@ def split_spec_of_words(words: List[Float64], route: MselSplitRoute) raises -> M
         swap(s.listed_test, listed.test)
     s.seed = _seed_of_words(words, _seed_used(kind, words))
     s.route = route
-    s.sabotage = _sabotage()
     return s^
 
 

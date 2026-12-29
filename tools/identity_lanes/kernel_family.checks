@@ -1,0 +1,75 @@
+# The Gaussian process, kernel-method and Gaussian mixture device columns' fault arms (audit w1084fa, 2026-12-28). They were
+# run-time `sabotage` arguments of the public fit and predict entries; the argument is gone and each fault is a patch, in
+# the form of native_faults.checks: `<native check driver>\t<sabotage patch>`. The driver passes on the clean tree and
+# fails under each patch. Every row needs a GPU, and the cases that compare words need the IDENTICAL build.
+#   python3 tools/ops/native_fault_runner.py --checks tools/identity_lanes/kernel_family.checks --column gpu
+
+# ---- gaussian_process/checks/gp_check.mojo
+# w1084-gp-std-exp: the vendor's exp in the stationary kernels' device cells
+gaussian_process/checks/gp_check.mojo	gaussian_process/sabotage/w1084_gp_std_exp.patch	# column: gpu
+# w1084-gp-dist-descending: the squared distance folded from the last feature
+gaussian_process/checks/gp_check.mojo	gaussian_process/sabotage/w1084_gp_dist_descending.patch	# column: gpu
+# w1084-gp-expanded-distance: |x|^2 + |y|^2 - 2 x.y for the sum of squared differences
+gaussian_process/checks/gp_check.mojo	gaussian_process/sabotage/w1084_gp_expanded_distance.patch	# column: gpu
+# w1084-gp-variance-pairwise: the predictive variance's squares folded two by two
+gaussian_process/checks/gp_check.mojo	gaussian_process/sabotage/w1084_gp_variance_pairwise.patch	# column: gpu
+# w1084-gp-no-clamp: a negative predictive variance is returned
+gaussian_process/checks/gp_check.mojo	gaussian_process/sabotage/w1084_gp_no_clamp.patch	# column: gpu
+# w1084-gp-clamp-uncounted: the clamp fires and is not counted
+gaussian_process/checks/gp_check.mojo	gaussian_process/sabotage/w1084_gp_clamp_uncounted.patch	# column: gpu
+# w1084-gp-mean-descending: the predictive mean added from the last training row
+gaussian_process/checks/gp_check.mojo	gaussian_process/sabotage/w1084_gp_mean_descending.patch	# column: gpu
+# w1084-gp-logdet-recomputed: log of the product of the squared diagonal for the sum of logarithms
+gaussian_process/checks/gp_check.mojo	gaussian_process/sabotage/w1084_gp_logdet_recomputed.patch	# column: gpu
+# w1084-gp-yalpha-descending: y . alpha added from the last row
+gaussian_process/checks/gp_check.mojo	gaussian_process/sabotage/w1084_gp_yalpha_descending.patch	# column: gpu
+
+# ---- kernel_methods/checks/km_check.mojo
+# w1084-km-std-transcendentals: the vendor's exp, tanh and cos in the kernel cells and the feature map (the float32 replay)
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_std_transcendentals.patch	# column: gpu
+# w1084-km-poly-through-pow: the polynomial kernel through exp(p log t), NaN at a negative base
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_poly_through_pow.patch	# column: gpu
+# w1084-km-ridge-relative: K_ii + alpha K_ii for K_ii + alpha (the linear kernel, whose diagonal is not 1)
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_ridge_relative.patch	# column: gpu
+# w1084-km-ridge-plus-jitter: the Cholesky profile's 2^-20 on top of the ridge
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_ridge_plus_jitter.patch	# column: gpu
+# w1084-km-sign-flip-dropped: the eigenvector sign convention not applied
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_sign_flip_dropped.patch	# column: gpu
+# w1084-km-eigen-order-ascending: 1, 4, 9 for 9, 4, 1
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_eigen_order_ascending.patch	# column: gpu
+# w1084-km-eigen-tie-highest: equal eigenvalues in descending index, a reversed identity
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_eigen_tie_highest.patch	# column: gpu
+# w1084-km-eigen-clip-dropped: a zero singular value stays 0 for 1e-12
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_eigen_clip_dropped.patch	# column: gpu
+# w1084-km-basis-from-launch: the basis rows are a stride of the launch's block size
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_basis_from_launch.patch	# column: gpu
+# w1084-km-embed-untransposed: K @ normalization for K @ normalization.T
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_embed_untransposed.patch	# column: gpu
+# w1084-km-weights-stream-draw: the random weights drawn by flat position, so a wider map changes the first components
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_weights_stream_draw.patch	# column: gpu
+# w1084-km-boxmuller-guard-dropped: a zero uniform reaches log(0)
+kernel_methods/checks/km_check.mojo	kernel_methods/sabotage/w1084_km_boxmuller_guard_dropped.patch	# column: gpu
+
+# ---- mixture/checks/gmm_check.mojo, through its entry checks/native_tests/mixture_gmm_check.mojo
+# w1084-gmm-tol-ulp: the compared change one ulp or two toward zero; a fit whose tol is its own second change converges
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_tol_ulp.patch	# column: gpu
+# w1084-gmm-lse-descending: the log-sum-exp walked from the last component
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_lse_descending.patch	# column: gpu
+# w1084-gmm-lse-rotated: every block but the first starts the walk at component block_idx % K
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_lse_rotated.patch	# column: gpu
+# w1084-gmm-rowmax-last-tie: >= for > in the row maximum; +0 for the -0 that comes first
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_rowmax_last_tie.patch	# column: gpu
+# w1084-gmm-rowmax-hardware: the hardware maximum; +0 for the -0 that comes first on all three vendors
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_rowmax_hardware.patch	# column: gpu
+# w1084-gmm-mahal-descending: the squared distance folded from the last feature, 1 + 2^-23 for 1 + 2^-22
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_mahal_descending.patch	# column: gpu
+# w1084-gmm-nk-descending: the component mass folded from the last sample, 1 + 11 x 2^-23 for 1 + 12 x 2^-23
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_nk_descending.patch	# column: gpu
+# w1084-gmm-meanll-pairwise: the mean log likelihood folded in pairs, (1 + 2^-22) / 4 for (1 + 3 x 2^-23) / 4
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_meanll_pairwise.patch	# column: gpu
+# w1084-gmm-collapse-reset: a pivot that is not positive becomes 1, so the collapsed fit is not refused
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_collapse_reset.patch	# column: gpu
+# w1084-gmm-logdet-from-diag: sum log(1 / L_jj) for -sum log L_jj
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_logdet_from_diag.patch	# column: gpu
+# w1084-gmm-cov-prescaled: the responsibilities divided by the mass before the covariance's product
+checks/native_tests/mixture_gmm_check.mojo	mixture/sabotage/w1084_gmm_cov_prescaled.patch	# column: gpu

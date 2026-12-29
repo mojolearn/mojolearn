@@ -1,0 +1,12 @@
+diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
+--- a/arima/host/arima_oracle.mojo
++++ b/arima/host/arima_oracle.mojo
+@@ -485,6 +485,8 @@
+                 var xv = ftz(exog[xb + i * n + t])
+                 var bv = ftz(beta[bb + i])
+                 acc = ftz(identical_mul_add(xv, bv, acc))
++            if isfinite(acc):  # SABOTAGE w1084d-arima-exog-bit-host (was MOJOLEARN_ARIMA_EXOG_SABOTAGE): the lowest bit flipped
++                acc = bitcast[DType.float32](bitcast[DType.uint32](acc) ^ UInt32(1))
+             out[bid * n + t] = acc
+     return out^
+

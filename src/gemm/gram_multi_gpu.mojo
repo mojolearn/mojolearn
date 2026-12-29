@@ -2,17 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Whole Gram output cells with the original contraction order on every GPU.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_GRAM_PARALLEL_SABOTAGE=1` makes every
-owner above rank 0 contract from one output row early: the packed operand of
-the `tn` path is copied from `first - 1`, and the `nt` path's kernel is handed
-a first-cell index one row low. The destination sub-buffer keeps the true
-`first`, so nothing about a buffer length, an allocation or a validation
-changes -- only which values the shard contracts. It is a `comptime if`, so no
-production bit can move, and it is INERT AT ONE DEVICE: the shift is guarded by
-`rank > 0` and a one-device column has only rank 0, which is what makes a moved
-`par-gram`, `par-gram-ols`, `par-gram-pca` or `par-gram-tsvd` cell attributable
-to the define rather than to the second device. Owed a two-device column
-(`MOJOLEARN_PAR_DEVICES=0,1`); no host binding restates this driver.
+THE NEGATIVE CONTROL. The patch gemm/sabotage/w1084c_gram_owner_row_early.patch
+makes every owner above rank 0 contract from one output row early: the packed
+operand of the `tn` path is copied from `first - 1`, and the `nt` path's kernel
+is handed a first-cell index one row low. The destination sub-buffer keeps the
+true `first`, so nothing about a buffer length, an allocation or a validation
+changes -- only which values the shard contracts. It is inert at one device
+(`rank > 0`); the verify's multi-driver check (two ranks on one GPU) refuses it.
 
 THE PLAN VALUE (multi-GPU encapsulation, 2026-11-03,
 plan MULTI_GPU_ENCAPSULATION_20261103 (git history)). Every Gram owner path takes a
@@ -38,7 +34,6 @@ from gemm.gram_splitk import (
     gram_splitk_chunk_count,
 )
 from std.os import getenv
-from std.sys.compile import is_defined
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx
@@ -89,9 +84,8 @@ struct GramOutputShard(Movable):
     var output: DeviceBuffer[DType.float32]
     var workspace: DeviceBuffer[DType.float32]
     var first: Int
-    #: the row this owner CONTRACTS FROM. Equal to `first` in every production
-    #: build; MOJOLEARN_GRAM_PARALLEL_SABOTAGE is the only thing that separates
-    #: them, and only above rank 0.
+    #: the row this owner CONTRACTS FROM. Equal to `first`; only the fault
+    #: patch w1084c_gram_owner_row_early separates them, above rank 0.
     var read_first: Int
     var width: Int
 
@@ -165,10 +159,6 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
         var first = m*rank//count
         var width = m*(rank+1)//count-first
         var source = first
-        comptime if is_defined["MOJOLEARN_GRAM_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners contract from one row early.
-            if rank > 0:
-                source = first - 1
         var device = driver_device_ctx(plan, rank)
         var a: DeviceBuffer[DType.float32]
         var b: DeviceBuffer[DType.float32]
@@ -291,13 +281,6 @@ def gram_splitk_parallel[centered: Bool](
         var rows = min(k, end * kc) - begin_row
         var device = driver_device_ctx(plan, rank)
         var source_row = begin_row
-        comptime if is_defined["MOJOLEARN_GRAM_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners read their rows one row early. The
-            # length `rows * m`, the partial-output size and the write-back
-            # offset `shard.first * m * m` all keep the true `begin_row`, so no
-            # allocation and no validation moves. INERT AT ONE DEVICE.
-            if rank > 0:
-                source_row = begin_row - 1
         var view = x.create_sub_buffer[DType.float32](source_row * m, rows * m)
         var local_x = peer_clone(ctx, device, view)
         var local_mu: DeviceBuffer[DType.float32]

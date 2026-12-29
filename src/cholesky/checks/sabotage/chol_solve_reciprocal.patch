@@ -1,0 +1,20 @@
+diff --git a/cholesky/checks/trsm.mojo b/cholesky/checks/trsm.mojo
+--- a/cholesky/checks/trsm.mojo
++++ b/cholesky/checks/trsm.mojo
+@@ -735,6 +735,7 @@
+     over `A21[r, :]`. Nothing is shared between rows, so the row-to-thread
+     mapping is scheduling and free.
+     """
++    from checks.numerics import identical_div, identical_mul  # SABOTAGE chol-solve-reciprocal (was the run-time arm CHOL_SAB_TRSM_RECIPROCAL)
+     var n = Int(n_in)
+     var j0 = Int(j0_in)
+     var nb = Int(nb_in)
+@@ -757,7 +758,7 @@
+             var lck = ftz(a.unsafe_load(jc * n + k))
+             t = trsm_step(lrk, lck, t)
+         var ljj = ftz(a.unsafe_load(jc * n + jc))
+-        a.unsafe_store(r * n + jc, trsm_div(t, ljj))
++        a.unsafe_store(r * n + jc, ftz(identical_mul(t, ftz(identical_div(Float32(1.0), ljj)))))  # SABOTAGE chol-solve-reciprocal
+
+
+ # ===========================================================================

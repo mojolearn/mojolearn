@@ -14,14 +14,11 @@ is `fma(trend, i + 1, level) + season` (additive) or `fma(...) * season`
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from holtwinters.impl.internal.hw_utils import SAB_NO_FTZ
 from checks.numerics import ftz, identical_mul_add
 
 
 @always_inline
 def _f(x: Float32) -> Float32:
-    comptime if SAB_NO_FTZ:
-        return x
     return ftz(x)
 
 

@@ -459,7 +459,7 @@ def tokenizer_words() raises -> List[UInt64]:
     _ = alphabet.byte_length()  # read through its bytes above
     var points: List[Int] = [0, BYTES]
     var trained = BpeTrainedHandle()
-    bpe_train_corpus_fill(trained, Int(data.unsafe_ptr()), points, 0, BYTES, EACH, 280, 1, False)
+    bpe_train_corpus_fill(trained, Int(data.unsafe_ptr()), points, 0, BYTES, EACH, 280, 1)
     var ranks = render_ranks(trained.vocab.value())
     var words = List[UInt64]()
     for byte in ranks.as_bytes():

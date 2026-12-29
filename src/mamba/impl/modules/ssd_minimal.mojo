@@ -51,19 +51,10 @@ every fold.
 is a FIELD of the caller's stages/state structs; no launcher allocates
 scratch and returns without waiting.
 
-THE SABOTAGE ARMS THIS FILE OWNS (contract 8f; each a compile-time
-alternative spelling of ONE clause, OFF unless `-D`-named; the check
-INVERTS its verdict when one is armed):
-
-    MOJOLEARN_MAMBA2_SABOTAGE_SEGSUM_DESCENDING   S11's folds reversed
-    MOJOLEARN_MAMBA2_SABOTAGE_CHUNK_SIZE_128      Q rebuilt at 128 (783's falsifier)
-    MOJOLEARN_MAMBA2_SABOTAGE_STATEPASS_MATRIX    ssd_minimal:64-69's decay-matrix einsum
-    MOJOLEARN_MAMBA2_SABOTAGE_STATEPASS_UNFUSED   mul then add at S17
-    MOJOLEARN_MAMBA2_SABOTAGE_PAIR_DT_B           the fused chain's dt-to-B pairing (789's falsifier)
-    MOJOLEARN_MAMBA2_SABOTAGE_FOLD_SERIAL_ZERO_SEED  serial chain replaces the k=256 balanced fold
-
-The block file owns the other five (S6_BIAS_LAST, S6_TAPS_REVERSED,
-CLAMP_BEFORE_SOFTPLUS, GATE_NORM_BEFORE, STEP_UPSTREAM_RECURRENCE).
+THE FAULT ARMS (contract 8f) of the seams are faults of
+autograd/kernels/mamba2_ssd_body.mojo; the block file's five are patches,
+mamba/checks/sabotage/mamba2_*.patch. A fault of a cell that the tiled, the
+occupancy or the retained route replaces also turns that route off.
 
 EVERYTHING HERE IS RUN OWED. No kernel below has compiled or run; the
 commands live in `mamba/checks/mamba2_check.mojo`'s header.
@@ -92,13 +83,6 @@ from mamba.mamba2_shape import (
     M2_HEADDIM,
 )
 from autograd.kernels.mamba2_ssd_body import (
-    SAB_2712_UNBOUNDED,
-    SAB_SEGSUM_DESCENDING,
-    SAB_CHUNK_SIZE_128,
-    SAB_STATEPASS_MATRIX,
-    SAB_STATEPASS_UNFUSED,
-    SAB_PAIR_DT_B,
-    SAB_FOLD_SERIAL_ZERO_SEED,
     IDN_M2_CB_LOWER,
     m2_q_eff,
     m2_fma_step,
@@ -133,30 +117,6 @@ from autograd.kernels.mamba2_ssd_body import (
 #: together with the oracle (mamba/checks/mamba2_oracle.mojo, same define).
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (the IDENTICAL old-path umbrella; resident defaults kept, EXP:2438) folded here 2026-11-15 by lane/expdel2-27-neural (non-owner); code recoverable at dc4096f0f8.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-27-neural.patch
-comptime SSD_ANY_SABOTAGE = (
-    SAB_SEGSUM_DESCENDING
-    or SAB_CHUNK_SIZE_128
-    or SAB_STATEPASS_MATRIX
-    or SAB_STATEPASS_UNFUSED
-    or SAB_PAIR_DT_B
-    or SAB_FOLD_SERIAL_ZERO_SEED
-)
-
-def ssd_sabotage_name() -> String:
-    comptime if SAB_SEGSUM_DESCENDING:
-        return String("SEGSUM_DESCENDING")
-    comptime if SAB_CHUNK_SIZE_128:
-        return String("CHUNK_SIZE_128")
-    comptime if SAB_STATEPASS_MATRIX:
-        return String("STATEPASS_MATRIX")
-    comptime if SAB_STATEPASS_UNFUSED:
-        return String("STATEPASS_UNFUSED")
-    comptime if SAB_PAIR_DT_B:
-        return String("PAIR_DT_B")
-    comptime if SAB_FOLD_SERIAL_ZERO_SEED:
-        return String("FOLD_SERIAL_ZERO_SEED")
-    return String("none")
-
 
 
 def m2_n_chunks(t_work: Int) -> Int:
@@ -433,16 +393,10 @@ def m2_cstate_kernel_cell(gid_: Int,
 # lane nr-mamba (2026-10-04, roadmap B1): the S13/S14 and S16 cells as
 # threadgroup tiles (IDN_M2_SSD_TILES in afn_defines.mojo; device columns
 # only, the host column keeps the cell kernels above). Same chains, same
-# leaves, same order, so the same bits. Every sabotage arm takes the cell
-# kernels.
+# leaves, same order, so the same bits.
 # ===========================================================================
 
-comptime M2_SSD_TILED = (
-    IDN_M2_SSD_TILES
-    and not SAB_PAIR_DT_B
-    and not SAB_FOLD_SERIAL_ZERO_SEED
-    and not SAB_2712_UNBOUNDED
-)
+comptime M2_SSD_TILED = IDN_M2_SSD_TILES
 #: Y_diag tile: YD_ROWS rows i of one (b, c, h), all 64 p; X_d staged
 #: YD_JC rows at a time. Page: (4 * 256 + 64 * 64) * 4 = 20,480 bytes.
 # NN33 independent tile-geometry arms on the inherited I08 kernels.
@@ -518,7 +472,6 @@ comptime M2_CS_IC = 32
 # the kernels take any (B, T, H) and any chunk count, and the row tiles
 # are bounds-checked per row. The host column keeps the cell kernels (no
 # shared memory; IDN_SSD_OCCUPANCY is False under MOJOLEARN_COLUMN_CPU).
-# Every sabotage arm keeps the cell kernels.
 # PROMOTED 2026-11-24 (lane o3-nmlp of ab-outcome-3): A/B nvc-ab-20261124T115722Z-d8f8b2 (NVIDIA L40S, wheel
 # 4519097d380a, job nvc1-0003, base and arm back to back, one scored run per arm): neural/mamba2-forward full
 # 2.93 -> 1.98 ms (0.68, 1 cell); quality equal: output digest 0350b90b398bccbf and outputs_digest
@@ -540,8 +493,6 @@ from autograd.neural_fast_nvamd import NF_SSD_OCCUPANCY  # lane fast-2-neural: t
 comptime IDN_SSD_OCCUPANCY = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SSD_OCCUPANCY)
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
-    and not SSD_ANY_SABOTAGE
-    and not SAB_2712_UNBOUNDED
 )
 #: S12 tile side: 16 x 16 = 256 threads, 8 NVIDIA warps or 4 AMD
 #: wavefronts. Each staged row is read by 16 cells of the tile instead of
@@ -703,7 +654,6 @@ comptime M2_RETAIN_GL = (
     # NV L40S 13.079 -> 5.690 ms (v1242), AMD MI325X 4.551 -> 4.554 ms (a1350); avg ratio 0.660; hash 0350b90b on both vendors.
     # TOMBSTONE: MOJOLEARN_IDN_M2_RETAIN_GL_OFF (old recompute path beside the promoted default, EXP:2013) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at a93584a744.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_M2_RETAIN_GL_OFF.patch
-    and not SSD_ANY_SABOTAGE
 )
 comptime M2_RETAIN_GL_MAX_CELLS = 1<<22
 

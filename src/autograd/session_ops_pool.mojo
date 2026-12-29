@@ -141,9 +141,9 @@ def _block2(sx: ShapeN, kh: Int, kw: Int, sh: Int, sw: Int, ph: Int, pw: Int, dh
             include_pad: Bool, divisor: Int) raises -> List[Int32]:
     """x_cnn's PP_ words of a pool over the (H, W) plane of sx (N, C, H, W): the words _pool_block_hw writes for the
     defaults, with the options in their slots."""
-    # [N, C, H, W, KH, KW, SH, SW, PH, PW, DH, DW, OH, OW, count_include_pad, reverse, ceil_mode, divisor_override]
+    # [N, C, H, W, KH, KW, SH, SW, PH, PW, DH, DW, OH, OW, count_include_pad, ceil_mode, divisor_override]
     var raw: List[Int] = [sx.d[0], sx.d[1], sx.d[2], sx.d[3], kh, kw, sh, sw, ph, pw, dh, dw, 0, 0,
-                          1 if include_pad else 0, 0, 1 if ceil else 0, divisor]
+                          1 if include_pad else 0, 1 if ceil else 0, divisor]
     return pool_params(raw)
 
 

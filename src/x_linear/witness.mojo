@@ -21,7 +21,6 @@ harness that swallows the worker's output reads the file)."""
 from max.gpu import block_idx, thread_idx
 from std.atomic import Atomic
 from std.os import getenv
-from std.sys.compile import is_defined
 from std.sys.info import is_apple_gpu
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.time import perf_counter_ns
@@ -43,10 +42,6 @@ def witness_end(wf: IP, woff: Int32, nonce: Int32):
         team_barrier()
         if Int(thread_idx.x) == 0:
             var v = Int(nonce)
-            comptime if is_defined["MOJOLEARN_WITNESS_SABOTAGE"]():
-                # the check's own test: block 0 never reports done
-                if Int(block_idx.x) == 0:
-                    v = v ^ 1
             sti(wf, Int(woff) + Int(block_idx.x), v)
 
 

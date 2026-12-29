@@ -1,13 +1,84 @@
-diff --git a/autograd/session_ops_layer_sabotage.mojo b/autograd/session_ops_layer_sabotage.mojo
-index 6cb6d8d59f..f213bcf00b 100644
---- a/autograd/session_ops_layer_sabotage.mojo
-+++ b/autograd/session_ops_layer_sabotage.mojo
-@@ -31,7 +31,7 @@ comptime SOL_SABOTAGE_CTC_REDUCTION_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAY
- #     before 2026-11-25, exp(alpha + beta - lp + nll) on unshifted, unnormalized alphas and betas: under a large
- #     common offset of the log-probabilities the gradient's words move by ulp(nll).
- comptime SOL_SABOTAGE_CTC_RAW = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_CTC_RAW"]()
--comptime SOL_SABOTAGE_CTC_RAW_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_CTC_RAW_HOST"]()
-+comptime SOL_SABOTAGE_CTC_RAW_HOST = True  # SABOTAGE
- comptime SOL_SABOTAGE_SSM_SCALE = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_SSM_SCALE"]()
- comptime SOL_SABOTAGE_SSM_SCALE_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_SSM_SCALE_HOST"]()
- comptime SOL_SABOTAGE_PIXEL_SHUFFLE = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_PIXEL_SHUFFLE"]()
+diff --git a/autograd/nn_ctc.mojo b/autograd/nn_ctc.mojo
+--- a/autograd/nn_ctc.mojo
++++ b/autograd/nn_ctc.mojo
+@@ -93,6 +93,7 @@
+     a.i5 = 1 if zero_infinity else 0
+     a.i6 = 1 if grad else 0
+     a.i7 = B
++    a.i8 = 0 if E.IS_DEVICE else 1  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST: the raw form of before 2026-11-25, host (the backward reads the word from `saved`)
+     ex.launch[OP_CTC_FWD](a, B)
+     var rows = tape.custom(ex, [log_probs, targets], a.p2, B, 1, NN_CTC_TAG, a)
+     if reduction == REDUCTION_NONE:
+diff --git a/autograd/nn_ctc_ops.mojo b/autograd/nn_ctc_ops.mojo
+--- a/autograd/nn_ctc_ops.mojo
++++ b/autograd/nn_ctc_ops.mojo
+@@ -150,13 +150,15 @@
+         return
+     for s in range(n):
+         st(a.p3, ab + s, ni)
+     var m = ctc_step_shift(a.p0, lb, C)
++    if a.i8 != 0:  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST: the log-probabilities are not shifted
++        m = Float32(0)  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST
+     st(a.p3, ab, sub(ld(a.p0, lb + blank), m))
+     if L > 0:
+         st(a.p3, ab + 1, sub(ld(a.p0, lb + ctc_label(a.p1, tb, 1, blank)), m))
+     var logp = Float32(0)
+     var reachable = True
+-    var z = ctc_states_lse(a.p3, ab, n)
++    var z = Float32(0) if a.i8 != 0 else ctc_states_lse(a.p3, ab, n)  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST: nor the alphas normalized
+     if z == ni:
+         reachable = False
+     else:
+@@ -166,18 +168,20 @@
+     while reachable and t < tin:
+         var prev = ab + (t - 1) * SP
+         var row = ab + t * SP
+         m = ctc_step_shift(a.p0, lb + t * C, C)
++        if a.i8 != 0:  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST
++            m = Float32(0)  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST
+         for s in range(n):
+             var v = ld(a.p3, prev + s)
+             if s >= 1:
+                 v = lse_pair(v, ld(a.p3, prev + s - 1))
+             if ctc_skip(a.p1, tb, s, blank):
+                 v = lse_pair(v, ld(a.p3, prev + s - 2))
+             if v == ni:
+                 st(a.p3, row + s, ni)
+             else:
+                 st(a.p3, row + s, add(sub(ld(a.p0, lb + t * C + ctc_label(a.p1, tb, s, blank)), m), v))
+-        z = ctc_states_lse(a.p3, row, n)
++        z = Float32(0) if a.i8 != 0 else ctc_states_lse(a.p3, row, n)  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST
+         if z == ni:
+             reachable = False
+         else:
+@@ -235,7 +239,9 @@
+         var cur = bb + (t % 2) * SP
+         var nxt = bb + ((t + 1) % 2) * SP
+         var row = lb + t * C
+         var m = ctc_step_shift(a.p0, row, C)
++        if a.i8 != 0:  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST
++            m = Float32(0)  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST
+         for s in range(n):
+             var v = ni
+             if t == tin - 1:
+@@ -251,17 +257,19 @@
+                     v = add(sub(ld(a.p0, row + ctc_label(a.p1, tb, s, blank)), m), nx)
+             st(a.p7, cur + s, v)
+         # the step's normalizers: the betas' log-sum, then the occupations' log-sum Q
+-        var zb = ctc_states_lse(a.p7, cur, n)
++        var zb = ni if a.i8 != 0 else ctc_states_lse(a.p7, cur, n)  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST: the betas as they are
+         if zb != ni:
+             ctc_states_shift(a.p7, cur, n, zb)
+         var q = ni
+         for s in range(n):
+             var al = ld(a.p3, ab + t * SP + s)
+             var be = ld(a.p7, cur + s)
+             if al == ni or be == ni:
+                 continue
+             var c = ctc_label(a.p1, tb, s, blank)
+             q = lse_pair(q, sub(add(al, be), sub(ld(a.p0, row + c), m)))
++        if a.i8 != 0:  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST: the posterior as exp(alpha + beta - lp + nll)
++            q = -nll  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST
+         # the step's gradient: the posterior of each state, added to its class in ascending state order
+         if q != ni:
+             for s in range(n):

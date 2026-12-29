@@ -117,22 +117,12 @@ squares with its AR(max(P s, 2 Q s)) pre-fit (`_arma_least_squares` at
 GPU-supported order off the host column, so verify's `ARIMA.sma_` read failed
 there; the GPU and host columns now both answer it.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` doubles the
-finite-difference step (2^-9 in place of DEVIATION 687's 2^-10), so every
-gradient, every iterate after x0 and the fitted parameters of every fixture
-move, and the forecasts computed from them move with them. The same define,
-or `-D MOJOLEARN_ARIMA_EXOG_SABOTAGE=1` alone, flips the lowest bit of every
-finite observation intercept (`ARIMA_ORACLE_EXOG_SABOTAGE`), so a model with
-regressors moves through the exog arithmetic itself, in the fit and in the
-forecast, and a model without them does not see it.
-
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lanes are at 838ad63a2e) on the three ARIMA lanes is the measurement.
 """
 from std.math import inf, isfinite, isinf
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize, host_in_region
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
@@ -157,27 +147,6 @@ from core.lbfgs_words import (
 )
 
 
-#: The gate's negative control (see THE NEGATIVE CONTROL above).
-comptime ARIMA_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-#: The inference negative control (lane/inference-forecast-umap-pca,
-#: 2026-09-15). The step sabotage above moves only a FIT, so a binding that
-#: serves prediction alone (`bindings/_mojolearn_forecast_host.mojo`) would
-#: build it and still answer the right bytes. Under either define every finite
-#: value `arima_host_predict` and `arima_host_forecast` return has its lowest
-#: bit flipped, one ulp, after all arithmetic.
-comptime ARIMA_ORACLE_PREDICT_SABOTAGE = (
-    is_defined["MOJOLEARN_HOST_SABOTAGE"]() or is_defined["MOJOLEARN_ARIMA_PREDICT_SABOTAGE"]()
-)
-
-#: The exogenous arithmetic's own negative control (see THE NEGATIVE CONTROL).
-comptime ARIMA_ORACLE_EXOG_SABOTAGE = (
-    is_defined["MOJOLEARN_HOST_SABOTAGE"]() or is_defined["MOJOLEARN_ARIMA_EXOG_SABOTAGE"]()
-)
-
-#: The sabotage arm's step: twice `ARIMA_FIT_H`.
-comptime AH_FIT_H_SABOTAGE = Float32(0.001953125)
-
 #: `MIN_SIGMA2` (`arima_helpers.mojo:45`).
 comptime AH_MIN_SIGMA2 = Float32(1e-6)
 
@@ -195,10 +164,7 @@ comptime AH_LS_RANK_TOL = Float32(1.0e-5)
 @always_inline
 def arima_host_fit_h() -> Float32:
     """The finite-difference step this build uses."""
-    comptime if ARIMA_ORACLE_HOST_SABOTAGE:
-        return AH_FIT_H_SABOTAGE
-    else:
-        return ARIMA_FIT_H
+    return ARIMA_FIT_H
 
 
 # ===========================================================================
@@ -508,9 +474,7 @@ def _obs_intercept(
     exog: List[Float32], beta: List[Float32], batch_size: Int, n: Int, n_exog: Int
 ) -> List[Float32]:
     """`obs_intercept_kernel` (`batched_kalman.mojo`): `sum_i exog * beta_i`,
-    DEVIATION 995's serial ascending fma from 0, series major. Under
-    `ARIMA_ORACLE_EXOG_SABOTAGE` every finite value has its lowest bit
-    flipped."""
+    DEVIATION 995's serial ascending fma from 0, series major."""
     var out = _zeros(max(1, n * batch_size))
     for bid in range(batch_size):
         var xb = bid * n_exog * n
@@ -521,9 +485,6 @@ def _obs_intercept(
                 var xv = ftz(exog[xb + i * n + t])
                 var bv = ftz(beta[bb + i])
                 acc = ftz(identical_mul_add(xv, bv, acc))
-            comptime if ARIMA_ORACLE_EXOG_SABOTAGE:
-                if isfinite(acc):
-                    acc = bitcast[DType.float32](bitcast[DType.uint32](acc) ^ UInt32(1))
             out[bid * n + t] = acc
     return out^
 
@@ -1944,16 +1905,7 @@ def arima_host_forecast(
     for bid in range(batch_size):
         for i in range(n_steps):
             out[bid * n_steps + i] = fc[n_steps * bid + i]
-    _predict_sabotage(out)
     return out^
-
-
-def _predict_sabotage(mut out: List[Float32]):
-    """ARIMA_ORACLE_PREDICT_SABOTAGE: the lowest bit of every finite value."""
-    comptime if ARIMA_ORACLE_PREDICT_SABOTAGE:
-        for i in range(len(out)):
-            if isfinite(out[i]):
-                out[i] = bitcast[DType.float32](bitcast[DType.uint32](out[i]) ^ UInt32(1))
 
 
 def arima_host_predict(
@@ -2018,5 +1970,4 @@ def arima_host_predict(
         for bid in range(batch_size):
             for i in range(num_steps):
                 out[bid * ld + off + i] = fc[num_steps * bid + i]
-    _predict_sabotage(out)
     return out^

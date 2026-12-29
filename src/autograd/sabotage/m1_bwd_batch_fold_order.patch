@@ -1,0 +1,11 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -307,6 +307,6 @@ def m1_param_fold_cell(i: Int, out_ptr: M1P, partial_ptr: M1P, nb: Int, w: Int):
+     if i >= w:
+         return
+     var acc = Float32(0.0)
+-    for bb in range(nb):
++    for bb in range(nb - 1, -1, -1):  # SABOTAGE MAMBA_SABOTAGE_BWD_PARAM_ATOMIC: the batch's partials added in another arrival order (what an atomic add allows; seen from three samples up)
+         acc = ftz(ftz(acc) + ftz(partial_ptr.unsafe_load(bb * w + i)))
+     out_ptr.unsafe_store(i, acc)
