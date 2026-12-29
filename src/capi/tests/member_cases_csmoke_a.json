@@ -2213,7 +2213,7 @@
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
                 "refusal": {"text": "mojolearn: invalid handle_unknown 'skip'"}}]},
     {"name": "fam2f_onehot", "fixture": "capi/tests/smoke_fam2f.h:138-177, :523-555 f2f_run / f2f_onehot: OneHotEncoder(handle_unknown 'ignore'): 6 categories per column (18 columns), one 1 per column block at the value's rank, exactly; the inverse recovers X exactly; the unseen block (row 0 = 5, 5, 5: all zeros, the C read row 0; rows 1 .. 11 zeros: category 1 of each column); fit_transform of a second state equal (1e-5); n_features_in_ 3; two equal fits one digest on identical (refused on fast)",
-     "estimator": "OneHotEncoder", "construct": [{"param": "handle_unknown", "kind": "str", "value": "ignore"}],
+     "estimator": "OneHotEncoder", "construct": [{"param": "handle_unknown", "kind": "str", "value": "ignore"}, {"param": "sparse_output", "kind": "bool", "value": false}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
        {"method": "transform", "as": "$out", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
@@ -2248,7 +2248,7 @@
           0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]}]},
        {"attribute": "n_features_in_", "expect": [{"values": [3]}]},
        {"digest": true, "as": "$d", "refusal": [{"any": true, "column": "fast"}]},
-       {"make": {"estimator": "OneHotEncoder", "construct": [{"param": "handle_unknown", "kind": "str", "value": "ignore"}]}, "as": "$t"},
+       {"make": {"estimator": "OneHotEncoder", "construct": [{"param": "handle_unknown", "kind": "str", "value": "ignore"}, {"param": "sparse_output", "kind": "bool", "value": false}]}, "as": "$t"},
        {"method": "fit_transform", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
         "expect": [{"same_as": "$out", "tolerance": 1e-5, "rtol": 1e-5}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}

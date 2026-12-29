@@ -1414,7 +1414,7 @@
     {"name": "p3trees_embedding_case",
      "fixture": "capi/tests/smoke_p3trees.h:283-339 p3trees_embedding_case (the door's `rte_transform_run`, `_rte_fit`): RandomTreesEmbedding(n_estimators=4, max_depth=2, random_state=0) fit on the conformance X: n_trees_ 4; n_output_features_ in [4, 16] (at most 4 leaves a tree); transform's values 0 / 1, each row summing to 4 (one leaf a tree); apply's leaf ids nonnegative; fit_transform's embedding equals the transform, bit for bit",
      "estimator": "RandomTreesEmbedding",
-     "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "sparse_output", "kind": "bool", "value": false}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
        {"attribute": "n_trees_", "expect": [{"values": [4]}]},
