@@ -879,7 +879,10 @@ def monotone_gain_factor(penalty: Float32, depth: Int) -> Float32:
 # - A constraint on a categorical feature: LightGBM stops the fit ("The
 #   output cannot be monotone with respect to categorical features", under
 #   all three methods; lightgbm 4.7.0). Here it is refused by name under these
-#   two methods ('basic' serves a one-hot column, rule 6, XGBoost's).
+#   two methods, and (lane w1074c) under 'basic' given by name, which is
+#   LightGBM's too: `TSplitConstraints.check_method_one_hot`, one refusal for
+#   the three words (a fit that names no method serves a one-hot column, rule
+#   6, XGBoost's).
 #
 # THE LEAF'S OWN TERM (lane w1074b). A candidate's gain is its two sides'
 # terms at their bounded values less the leaf's own term, and under these two
@@ -890,10 +893,16 @@ def monotone_gain_factor(penalty: Float32, depth: Int) -> Float32:
 # could reach with no bound, not on what it holds. `constrained_parent_score`
 # is called with the open pair (-FLOAT32_MAX, FLOAT32_MAX): the scan's
 # `free_parent` instantiation on the device (`kernel/compute_scores.mojo`),
-# `_score_leaves_constrained`'s extended instantiation on the host, and the
-# 'advanced' kernel and its host twin directly. 'basic' keeps the term at the
-# bounded value (rule 2, XGBoost's `CalcGainGivenWeight` of the node's own
-# weight): the two agree wherever no bound holds the leaf's own value.
+# `_score_leaves_constrained`'s `free_parent` instantiation on the host, and
+# the 'advanced' kernel and its host twin directly.
+# (lane w1074c) THE WORD GIVEN AND THE WORD NOT GIVEN. The parameter is
+# LightGBM's, so 'basic' GIVEN BY NAME is LightGBM's 'basic' whole: the
+# mid-point bounds of rule 5 with this own term (the same `free_parent`
+# instantiations; the mid-point prospect and install every constrained fit
+# runs; `TSplitConstraints.own_term_free`). The word NOT GIVEN keeps the term
+# at the bounded value (rule 2, XGBoost's `CalcGainGivenWeight` of the node's
+# own weight): the search and the bits a monotone fit had before the word was
+# read. The two agree wherever no bound holds the leaf's own value.
 #
 # THE LEAVES' VALUES. LightGBM's leaf keeps the value its split was scored
 # with (the side's Newton step held to the side's bounds as they stood then,
