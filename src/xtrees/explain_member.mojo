@@ -740,8 +740,9 @@ def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
         raise Error("ValueError: TreeExplainer: data has " + String(s.d) + " features; the model reads " + String(d))
     if not data_given and Int(lmeta[IMP_META_COVERS]) == 0:
         xt_handle_release(s.glue, XT_IMPORT_RELEASE, handle)
-        raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model stores no leaf weights for"
-            + " node covers (SymmetricTree models do not store them); pass background data")
+        raise Error("ValueError: TreeExplainer: this " + entry[].record.name + " model was saved by a version of"
+            + " mojolearn that kept no leaf weights, which its values without background data need; fit it again, or"
+            + " pass background data")
     s.d = d
     # a model fitted with cat_features reads its categorical columns as the codes of its category map
     # (gbdt/gbdt_member.mojo `_category_apply_map`): the map is kept, and the background is coded once, here

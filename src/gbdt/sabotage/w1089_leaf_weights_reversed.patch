@@ -1,0 +1,9 @@
+--- a/gbdt/trees_gbdt_metadata.mojo
++++ b/gbdt/trees_gbdt_metadata.mojo
+@@ -538,5 +538,5 @@
+     var out = String("")
+     for i in range(count):  # small-loop(the tree's leaves)
+-        var words = UInt64(pairs[2 * (at + i)]) | (UInt64(pairs[2 * (at + i) + 1]) << UInt64(32))
++        var words = UInt64(pairs[2 * (at + count - 1 - i)])  # SABOTAGE w1089-leaf-weights-reversed: the last leaf's weight first
+         out += "weight " + tree + " " + String(i) + " " + _f32_token(Float32(Float64(Float32(words)) * scale)) + "\n"
+     return out^

@@ -225,7 +225,7 @@ from core.member_abi import (
 )
 from gbdt.trees_gbdt_metadata import (
     gbdt_tree_metadata, gbdt_text_tree_count, gbdt_decision_trees, gbdt_text_leaf_nodes, gbdt_text_join,
-    gbdt_text_scaled,
+    gbdt_text_scaled, gbdt_text_symmetric, gbdt_text_leaf_room, gbdt_text_leaf_weights,
 )
 from gbdt.options.stage_options import GBDT_NO_SPLIT_GAIN, GbdtStageOptions, stage_options_text
 # (lane w1072) THE START: init=<an estimator>
@@ -282,7 +282,9 @@ from std.atomic import Atomic, Ordering
 # (lane w1070 and audit w1070a, the same release and so the same version, V14's rule: `sk` holds one word more, the
 # form of HistGradientBoosting's categorical_features, at index 17 BEFORE the init word, which is index 18 and the
 # last; GBDT_SK_WORDS is 19. The slot's fields are the ones V16 names.)
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV16"
+# V17, version 17 (lane w1089c, 2026-12-28): the slot gained `leaf_pairs` and `full_text` again, for every fit of
+# symmetric trees; name and version moved together (recorded in tools/ops/hand_numbers_slots.tsv).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV17"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -527,8 +529,15 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     #: (audit w1068a) the last fit's notices (core/member_notices.mojo triples): what the metric of a scorer that decided
     #: when to stop warned of (HistGradientBoosting's `scoring`); empty for every other fit
     var notices: List[Float64]
+    #: (lane w1089c) the leaf weights of the symmetric trees the last fit grew, which `text` does not hold: what the
+    #: fit's importances summed (`_leaf_pairs`; empty for other trees and for an import, whose text holds them); and
+    #: `text` with them, made at its first read out of the state (`_text_view`), "" until then
+    var leaf_pairs: List[UInt32]
+    var full_text: String
 
     def __init__(out self):
+        self.leaf_pairs = List[UInt32]()
+        self.full_text = String("")
         self.notices = List[Float64]()
         self.start = 0
         self.bias_rest = List[Float64]()
@@ -594,7 +603,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # GbdtMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's `_clear` still runs first, then the state's lists are freed after the store's unlock).
-comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 16, "Gbdt", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 17, "Gbdt", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 
@@ -621,6 +630,8 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].class_trees = False
     slot[].bias_rest = List[Float64]()
     slot[].notices = List[Float64]()
+    slot[].leaf_pairs = List[UInt32]()
+    slot[].full_text = String("")
     slot[].text = String("")
     slot[].learn = List[Float64]()
     slot[].oob = List[Float64]()  # (lane w520-s4a)
@@ -658,11 +669,24 @@ def _exponential(slot: _SlotPtr) -> Bool:
     return slot[].kind == _KIND_CLASSIFIER and slot[].config.loss == "Exponential"
 
 
-def _text_view(slot: _SlotPtr) -> MemberMatrix:
-    """The model text's bytes as they leave the state (an export, a digest), 1 x byte count. (lane w1067: it was
-    `_full_text`, which for a GradientBoostingClassifier's shared trees made a second text with their leaf weights
-    from the slot's `leaf_pairs`; such a classifier grows one tree per class now, whose text holds its weights.)"""
-    return MemberMatrix(_text_address(slot), 1, _text_bytes(slot), MEMBER_U8)
+def _leaf_pairs(text: String) -> List[UInt32]:
+    """The room a fit gives the importances for its symmetric trees' leaf weights (XG_IMPORTANCES' `pairs`: the scale's
+    pair, then two words a leaf, their count bounded by the text's length); empty for non-symmetric trees, whose text
+    holds its weights. Reads the text's records up to its first tree, once a fit."""
+    if not gbdt_text_symmetric(text):
+        return List[UInt32]()
+    return List[UInt32](length=2 + 2 * gbdt_text_leaf_room(text.byte_length()), fill=UInt32(0))
+
+
+def _text_view(slot: _SlotPtr) raises -> MemberMatrix:
+    """The model text's bytes as they leave the state (an export, a digest, a warm fit's kept model), 1 x byte count:
+    `text`, or for symmetric trees fitted here `text` with their leaf weights, made at the first such read and kept
+    beside it (a predict on another thread may be reading `text`, so it is not replaced)."""
+    if len(slot[].leaf_pairs) == 0:
+        return MemberMatrix(_text_address(slot), 1, _text_bytes(slot), MEMBER_U8)
+    if slot[].full_text.byte_length() == 0:
+        slot[].full_text = gbdt_text_leaf_weights(slot[].text, slot[].leaf_pairs)
+    return MemberMatrix(Int(slot[].full_text.unsafe_ptr()), 1, slot[].full_text.byte_length(), MEMBER_U8)
 
 
 def _text_words(slot: _SlotPtr, spare: Int) raises -> Int:
@@ -2526,7 +2550,11 @@ def _warm_plan(slot: _SlotPtr, call: _CallPtr) raises -> _WarmPlan:
         # the kept model's. One length test a warm fit of the pair without them
         _warm_columns_check(slot)
     plan.stages = held
-    plan.text = slot[].text.copy()
+    if len(slot[].leaf_pairs) > 0:
+        _ = _text_view(slot)  # the kept stages' leaf weights are of their own fit's rows
+        plan.text = slot[].full_text.copy()
+    else:
+        plan.text = slot[].text.copy()
     plan.learn = slot[].learn.copy()
     if slot[].has_test:
         plan.test = slot[].test.copy()
@@ -3532,7 +3560,9 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
                 _release_resident[I](slot)
                 _sk_trees_clear(slot)
                 slot[].x_text = List[Int32]()
-                swap(slot[].text, warm.text)
+                swap(slot[].text, warm.text)  # it holds its leaf weights (`_warm_plan`)
+                slot[].leaf_pairs = List[UInt32]()
+                slot[].full_text = String("")
                 slot[].rate = rate
             slot[].max_features = sk_features  # (audit w707a) scikit-learn sets max_features_ before it counts the stages
             slot[].notices = List[Float64]()  # (this fit scored nothing)
@@ -3615,10 +3645,12 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     # the fit read (its layout, the categorical columns as their codes, the
     # fit's weights), on the route's column.
     # (the fold slot holds C-order rows whatever route the fit took)
-    # (lane w1067) no fit asks the importances for its leaf weights any more: a GradientBoostingClassifier of three
-    # classes or more grew symmetric trees, which hold none, and the state kept the sum (`leaf_pairs`); it grows one
-    # tree per class now, whose text holds its weights
-    var imp = xg_importances(entry, outcome.text, x_addr, rows, cols, row_major or x_addr < 0, w_addr, n_weights)
+    # (lane w1089c) symmetric trees hold no leaf weights; the importances sum them, so the state keeps that sum for
+    # TreeExplainer without background data (the model file's leaf weights, CatBoost's `leaf_weights`): two words a leaf
+    # in the same drain, no row read again
+    var pairs = _leaf_pairs(outcome.text)
+    var imp = xg_importances(entry, outcome.text, x_addr, rows, cols, row_major or x_addr < 0, w_addr, n_weights,
+                             Int(pairs.unsafe_ptr()) if len(pairs) > 0 else 0, len(pairs) // 2 - 1)
     _ = len(scratch)  # the column-major copy lives until the fit and the importances returned
     _ = len(codes)  # the classifier's float32 targets (or the column-major y) too
     _ = len(flags)
@@ -3669,6 +3701,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     slot[].rate = rate
     slot[].ordered = options.boosting == "Ordered"
     slot[].class_trees = stage.class_trees
+    swap(slot[].leaf_pairs, pairs)
     if outcome.fit_loop.recorded:
         # `fit_loop_` through C (GB_BLOCK_FIT_LOOP_MS, lane lack-a): the fit's own loop clock, as the door's PACK
         # (bindings/trees_public_gbdt_fit_door.mojo:1680-1686) reads it; two words once per fit, nothing in the loop
@@ -3775,11 +3808,14 @@ def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises
     var entry = entry_ref_gil_free(call[].route.entry)
     var text = xg_feature_freq_fit(entry, Int(xcm.unsafe_ptr()), call[].y.data, w_addr, Int(src.unsafe_ptr()), rows,
                                    cols, n_weights, len(src), slot[].ff_rate, slot[].ff_l2, slot[].ff_seed)
-    var imp = xg_importances(entry, text, Int(xcm.unsafe_ptr()), rows, cols, False, w_addr, n_weights)
+    var pairs = _leaf_pairs(text)  # `_fit_body`'s note
+    var imp = xg_importances(entry, text, Int(xcm.unsafe_ptr()), rows, cols, False, w_addr, n_weights,
+                             Int(pairs.unsafe_ptr()) if len(pairs) > 0 else 0, len(pairs) // 2 - 1)
     _ = len(xcm)  # the column-major copy lives until the fit and the importances returned
     _ = len(src)
     _clear[I](slot)
     swap(slot[].imp, imp)
+    swap(slot[].leaf_pairs, pairs)
     slot[].text = text^
     slot[].learn = List[Float64]()
     slot[].has_test = False
@@ -3857,11 +3893,14 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var text = xg_ordered_fit(entry, Int(xcm.unsafe_ptr()), call[].y.data, w_addr, Int(order.unsafe_ptr()), rows,
                               cols, n_weights, slot[].od_trees, slot[].od_depth, slot[].od_border, slot[].od_rate,
                               slot[].od_l2)
-    var imp = xg_importances(entry, text, Int(xcm.unsafe_ptr()), rows, cols, False, w_addr, n_weights)
+    var pairs = _leaf_pairs(text)  # `_fit_body`'s note
+    var imp = xg_importances(entry, text, Int(xcm.unsafe_ptr()), rows, cols, False, w_addr, n_weights,
+                             Int(pairs.unsafe_ptr()) if len(pairs) > 0 else 0, len(pairs) // 2 - 1)
     _ = len(xcm)  # the column-major copy lives until the fit and the importances returned
     _ = len(order)
     _clear[I](slot)
     swap(slot[].imp, imp)
+    swap(slot[].leaf_pairs, pairs)
     slot[].text = text^
     slot[].learn = List[Float64]()
     slot[].has_test = False
@@ -5021,7 +5060,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # (parity-main G09) n_classes None is -1 here, so the schema's none_negative answers Python's None
         # (origin/main python/mojolearn/_gbdt_host.py: "n_classes_ : int or None"); an import reads it back as 0
         var classes_word = Float64(slot[].classes) if slot[].classes > 0 else -1.0
-        var nbytes = _text_bytes(slot)
+        # the byte count is `_text_view`'s where the text goes with it (a save's walk by index; a model file's save has
+        # read the text before: gbdt/archive_member_gbdt.mojo); an attribute read by name makes no text
+        var nbytes = max(slot[].full_text.byte_length(), _text_bytes(slot))
+        if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+            nbytes = _text_view(slot).cols
         slot[].x_scalars = [Float64(slot[].features), Float64(slot[].dim), classes_word, slot[].bias,
                             Float64(slot[].best_iteration), 1.0 if slot[].stopped_early else 0.0, slot[].rate,
                             Float64(nbytes), 1.0 if slot[].ordered else 0.0]

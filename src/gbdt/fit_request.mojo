@@ -70,9 +70,14 @@ THE ABI (`GBDT_ENTRY_ABI`, one `abi("C")` entry per gbdt image, published in
                     n_features, n_weights, n_sources, 0, 0, random_seed];
                     floats [4] learning_rate, [5] l2_leaf_reg. The two-level
                     FeatureFreq fit; returns an outcome handle likewise.
-  XG_IMPORTANCES    addrs [text, x, weights, dst]; params [text
-                    bytes, n_rows, n_input, row_major, n_weights]: the
-                    `feature_importances_` of the model fitted on those rows
+  XG_IMPORTANCES    addrs [text, x, weights, dst, pairs]; params [text
+                    bytes, n_rows, n_input, row_major, n_weights, n_leaves]:
+                    `pairs` 0, or room for 1 + n_leaves pairs of uint32 words,
+                    n_leaves no fewer than the model has: [the exponent the
+                    weights are scaled by (0: no weights), 0], then each
+                    leaf's exact row weight (low, high), tree after tree
+                    (gbdt/trees_gbdt_metadata.mojo
+                    `gbdt_text_leaf_weights`); the `feature_importances_` of the model fitted on those rows
                     (core/gbdt_importance.mojo: the host column in the host
                     image, gbdt/gpu_importance.mojo in a GPU image), n_input
                     float32 to dst. Returns n_input (lane mf-imp6).
@@ -104,7 +109,9 @@ from core.fit_loop_clock import FitLoop
 # one tree per class, whose text holds its leaf weights).
 # v6 (lane w1072): XG_PREDICT_MULTI and XG_RESIDENT_PREDICT take the rows' own starting scores, XG_GB_OOB where the
 # initial prediction's scores lie, and XG_START_LINK and XG_RESIDENT_OOB are new.
-comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v6"
+# v7 (lane w1089c): XG_IMPORTANCES takes the leaf weights' address and count again, for every model of symmetric trees
+# (their texts hold no leaf weights as the trainers write them), with the weights' scale in the first pair.
+comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v7"
 #: the words XG_OUTCOME_SIZES writes
 comptime XG_OUTCOME_WORDS = 10
 

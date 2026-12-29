@@ -92,7 +92,7 @@ def _run(plan: GbdtImportancePlan, x: List[Float32], n_rows: Int, w: List[Float3
     var bins = gbdt_imp_bins_host(plan, Int(x.unsafe_ptr()), n_rows, False)
     var held = List[UInt32](length=2 * max(plan.n_leaf_slots, 1), fill=UInt32(0))
     var pairs = GbdtImpU32(unsafe_from_address=Int(held.unsafe_ptr()))
-    gbdt_imp_leaf_weights_host(plan, bins, n_rows, Int(w.unsafe_ptr()), n_weights, pairs)
+    _ = gbdt_imp_leaf_weights_host(plan, bins, n_rows, Int(w.unsafe_ptr()), n_weights, pairs)
     var result = gbdt_imp_from_leaf_weights_host(plan, pairs)
     _ = len(held)  # written and read through `pairs`
     _ = len(x)  # read through its address above
