@@ -15,6 +15,7 @@
 #   chem.morgan_fingerprint.bond_begin: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_begin from Julia
 #   chem.morgan_fingerprint.bond_end: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_end from Julia
 #   chem.morgan_fingerprint.bond_type: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_type from Julia
+#   chem.morgan_fingerprint.chirality: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate chirality from Julia
 #   chem.path_fingerprint.atom_ptr: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate atom_ptr from Julia
 #   chem.path_fingerprint.atomic_num: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate atomic_num from Julia
 #   chem.path_fingerprint.formal_charge: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate formal_charge from Julia
@@ -25,6 +26,7 @@
 #   chem.path_fingerprint.bond_begin: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_begin from Julia
 #   chem.path_fingerprint.bond_end: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_end from Julia
 #   chem.path_fingerprint.bond_type: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_type from Julia
+#   chem.path_fingerprint.chirality: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate chirality from Julia
 #   chem.molecular_descriptors.atom_ptr: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate atom_ptr from Julia
 #   chem.molecular_descriptors.atomic_num: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate atomic_num from Julia
 #   chem.molecular_descriptors.formal_charge: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate formal_charge from Julia
@@ -35,6 +37,7 @@
 #   chem.molecular_descriptors.bond_begin: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_begin from Julia
 #   chem.molecular_descriptors.bond_end: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_end from Julia
 #   chem.molecular_descriptors.bond_type: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_type from Julia
+#   chem.molecular_descriptors.chirality: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate chirality from Julia
 #   integrate.tanhsinh: Julia: an argument named kwargs: the wrapper's body uses that name
 #   integrate.nsum: Julia: an argument named kwargs: the wrapper's body uses that name
 #   linalg.matmul_int8.a_exponents: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_exponents from Julia
@@ -8402,15 +8405,15 @@ end # @eval Verification
 """
     read_smiles(smiles; kwargs...)
 
-Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
+Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.
 
 - `smiles`: an array (text). The SMILES strings, NUL-ended UTF-8 one after another (t bytes).
 
-Returns its output, or a NamedTuple of its outputs by name (n_molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type).
+Returns its output, or a NamedTuple of its outputs by name (n_molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality).
 
 - returns `n_molecules`: The number of molecules.
 - returns `atom_ptr`: Molecule i owns atoms atom_ptr[i]:atom_ptr[i + 1].
-- returns `atomic_num`: Each atom's atomic number.
+- returns `atomic_num`: Each atom's atomic number (0 for the wildcard '*').
 - returns `formal_charge`: Each atom's formal charge.
 - returns `is_aromatic`: 1 for an aromatic atom, else 0.
 - returns `num_hs`: The hydrogens each atom holds.
@@ -8418,7 +8421,8 @@ Returns its output, or a NamedTuple of its outputs by name (n_molecules, atom_pt
 - returns `bond_ptr`: Molecule i owns bonds bond_ptr[i]:bond_ptr[i + 1].
 - returns `bond_begin`: Each bond's first atom (an index into the whole batch).
 - returns `bond_end`: Each bond's second atom.
-- returns `bond_type`: RDKit's BondType numbers: 1 single, 2 double, 3 triple, 12 aromatic.
+- returns `bond_type`: RDKit's BondType numbers: 1 single, 2 double, 3 triple, 4 quadruple, 12 aromatic.
+- returns `chirality`: Each atom's handedness: 0 for none; for a tetrahedral centre, seen from its first neighbour, the other neighbours in the order of the bonds and then its hydrogen (or lone pair) run anticlockwise (1) or clockwise (2).
 """
 read_smiles(smiles; kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_read_smiles, (smiles = smiles,), NamedTuple(), kwargs)
 
@@ -8431,7 +8435,7 @@ Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit wi
 - `radius` (default `2`): Number of rounds, 0 to 16.
 - `fp_size` (default `2048`): Number of bits, a multiple of 8 up to 2^24.
 - `count` (default `false`): Return the counts per bit (uint32 words) instead of the packed bits.
-- `include_chirality` (default `false`): Only False is supported; True is refused.
+- `include_chirality` (default `false`): Tell a molecule from its mirror image: a tetrahedral centre whose neighbours all differ adds its handedness to its identifiers.
 - `include_redundant_environments` (default `false`): Count every atom's environment at every radius, repeats included.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -8452,7 +8456,7 @@ Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or
 - `max_path` (default `7`): Longest path, in bonds (at most 16).
 - `fp_size` (default `2048`): Number of bits, a multiple of 8 up to 2^24.
 - `count` (default `false`): Return the counts per bit (uint32 words) instead of the packed bits.
-- `branched_paths` (default `false`): Only False (linear paths) is supported; True is refused.
+- `branched_paths` (default `false`): False: linear paths. True, branched subgraphs, is refused.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (fingerprints, counts).
@@ -8484,7 +8488,7 @@ Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, 
 
 - `fingerprints`: an array (labels/U8). Packed bit fingerprints (uint8, int32 or int64 words) for 'tanimoto' / 'jaccard', counts for 'minmax'.
 - `dist_thresh` (required): Largest distance between neighbours, from 0 to 1.
-- `reordering` (default `false`): Only False is supported; True is refused.
+- `reordering` (default `false`): Recompute the neighbour counts after every cluster, as RDKit's reordering=True does: the next cluster opens at the point with the most neighbours not yet taken.
 - `metric` (default `"tanimoto"`): The similarity: 'tanimoto', 'jaccard' or 'minmax'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -22967,7 +22971,7 @@ The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.ra
 - `X`: an array (F32). The rows, read as float32 (a CSR X made dense once); must be finite.
 - `radius` (required): Largest distance kept; positive and finite.
 - `mode` (default `"connectivity"`): 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
-- `metric` (default `"minkowski"`): Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance.
+- `metric` (default `"minkowski"`): Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it), or 'canberra', 'braycurtis' or 'haversine' (two features: latitude and longitude, in radians), which a ball tree searches; the default 'minkowski' with p=2 is the euclidean distance.
 - `p` (default `2.0`): Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.
 - `metric_params` (default `nothing`): Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
 - `include_self` (default `false`): Whether each row is its own neighbour (at distance 0).

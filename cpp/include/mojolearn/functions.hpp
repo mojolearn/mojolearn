@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(710827438927621627LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(451783934572651722LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -6660,14 +6660,14 @@ inline std::string check_model(const check_model_params &params = check_model_pa
 
 namespace chem {
 
-/// Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
-/// Python: read_smiles(smiles). Returns the outputs by name: n_molecules (scalar), atom_ptr (array), atomic_num (data), formal_charge (data), is_aromatic (data), num_hs (data), isotope (data), bond_ptr (array), bond_begin (data), bond_end (data), bond_type (data).
+/// Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.
+/// Python: read_smiles(smiles). Returns the outputs by name: n_molecules (scalar), atom_ptr (array), atomic_num (data), formal_charge (data), is_aromatic (data), num_hs (data), isotope (data), bond_ptr (array), bond_begin (data), bond_end (data), bond_type (data), chirality (data).
 /// Arrays:
 /// - smiles: The SMILES strings, NUL-ended UTF-8 one after another (t bytes).
 /// Outputs:
 /// - n_molecules: The number of molecules.
 /// - atom_ptr: Molecule i owns atoms atom_ptr[i]:atom_ptr[i + 1].
-/// - atomic_num: Each atom's atomic number.
+/// - atomic_num: Each atom's atomic number (0 for the wildcard '*').
 /// - formal_charge: Each atom's formal charge.
 /// - is_aromatic: 1 for an aromatic atom, else 0.
 /// - num_hs: The hydrogens each atom holds.
@@ -6675,7 +6675,8 @@ namespace chem {
 /// - bond_ptr: Molecule i owns bonds bond_ptr[i]:bond_ptr[i + 1].
 /// - bond_begin: Each bond's first atom (an index into the whole batch).
 /// - bond_end: Each bond's second atom.
-/// - bond_type: RDKit's BondType numbers: 1 single, 2 double, 3 triple, 12 aromatic.
+/// - bond_type: RDKit's BondType numbers: 1 single, 2 double, 3 triple, 4 quadruple, 12 aromatic.
+/// - chirality: Each atom's handedness: 0 for none; for a tetrahedral centre, seen from its first neighbour, the other neighbours in the order of the bonds and then its hydrogen (or lone pair) run anticlockwise (1) or clockwise (2).
 inline Outputs read_smiles(const Input &smiles, const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("chem.read_smiles");  // found once per process
     static const char *const names[] = {"smiles"};
@@ -6695,7 +6696,7 @@ struct morgan_fingerprint_params {
     std::optional<Value> radius;  ///< int, default 2: Number of rounds, 0 to 16.
     std::optional<Value> fp_size;  ///< int, default 2048: Number of bits, a multiple of 8 up to 2^24.
     std::optional<Value> count;  ///< bool or int, default False: Return the counts per bit (uint32 words) instead of the packed bits.
-    std::optional<Value> include_chirality;  ///< bool or int, default False: Only False is supported; True is refused.
+    std::optional<Value> include_chirality;  ///< bool or int, default False: Tell a molecule from its mirror image: a tetrahedral centre whose neighbours all differ adds its handedness to its identifiers.
     std::optional<Value> include_redundant_environments;  ///< bool or int, default False: Count every atom's environment at every radius, repeats included.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<morgan_fingerprint_params>(*this, false, {{"radius", &morgan_fingerprint_params::radius}, {"fp_size", &morgan_fingerprint_params::fp_size}, {"count", &morgan_fingerprint_params::count}, {"include_chirality", &morgan_fingerprint_params::include_chirality}, {"include_redundant_environments", &morgan_fingerprint_params::include_redundant_environments}, {"device", &morgan_fingerprint_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -6715,21 +6716,22 @@ struct morgan_fingerprint_params {
 /// - bond_begin: A read_smiles record's bond_begin.
 /// - bond_end: A read_smiles record's bond_end.
 /// - bond_type: A read_smiles record's bond_type.
+/// - chirality: A read_smiles record's chirality; without it no atom has a handedness.
 /// Outputs:
 /// - fingerprints: (n_molecules, fp_size // 8) rows packed as numpy.packbits(bits, axis=1) packs them (count=False).
 /// - counts: (n_molecules, fp_size) identifier counts per bit, uint32 as Python's (count=True).
-inline Outputs morgan_fingerprint(const Input &molecules = Input(), const Input &atom_ptr = Input(), const Input &atomic_num = Input(), const Input &formal_charge = Input(), const Input &is_aromatic = Input(), const Input &num_hs = Input(), const Input &isotope = Input(), const Input &bond_ptr = Input(), const Input &bond_begin = Input(), const Input &bond_end = Input(), const Input &bond_type = Input(), const morgan_fingerprint_params &params = morgan_fingerprint_params(), const Keywords &keywords = Keywords()) {
+inline Outputs morgan_fingerprint(const Input &molecules = Input(), const Input &atom_ptr = Input(), const Input &atomic_num = Input(), const Input &formal_charge = Input(), const Input &is_aromatic = Input(), const Input &num_hs = Input(), const Input &isotope = Input(), const Input &bond_ptr = Input(), const Input &bond_begin = Input(), const Input &bond_end = Input(), const Input &bond_type = Input(), const Input &chirality = Input(), const morgan_fingerprint_params &params = morgan_fingerprint_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("chem.morgan_fingerprint");  // found once per process
-    static const char *const names[] = {"molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"};
-    const Input arrays[] = {molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type};
+    static const char *const names[] = {"molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type", "chirality"};
+    const Input arrays[] = {molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 11, values);
+    Outputs answer = table.call(names, arrays, 12, values);
     return answer;
 }
-/// morgan_fingerprint with `molecules` given as a RECORD of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs), each part it holds sent under its name and the whole not given.
+/// morgan_fingerprint with `molecules` given as a RECORD of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality: read_smiles' outputs), each part it holds sent under its name and the whole not given.
 inline Outputs morgan_fingerprint(const Outputs &molecules, const morgan_fingerprint_params &params = morgan_fingerprint_params(), const Keywords &keywords = Keywords()) {
-    return morgan_fingerprint(Input(), detail::record_part(molecules, "atom_ptr"), detail::record_part(molecules, "atomic_num"), detail::record_part(molecules, "formal_charge"), detail::record_part(molecules, "is_aromatic"), detail::record_part(molecules, "num_hs"), detail::record_part(molecules, "isotope"), detail::record_part(molecules, "bond_ptr"), detail::record_part(molecules, "bond_begin"), detail::record_part(molecules, "bond_end"), detail::record_part(molecules, "bond_type"), params, keywords);
+    return morgan_fingerprint(Input(), detail::record_part(molecules, "atom_ptr"), detail::record_part(molecules, "atomic_num"), detail::record_part(molecules, "formal_charge"), detail::record_part(molecules, "is_aromatic"), detail::record_part(molecules, "num_hs"), detail::record_part(molecules, "isotope"), detail::record_part(molecules, "bond_ptr"), detail::record_part(molecules, "bond_begin"), detail::record_part(molecules, "bond_end"), detail::record_part(molecules, "bond_type"), detail::record_part(molecules, "chirality"), params, keywords);
 }
 
 } // namespace chem
@@ -6742,7 +6744,7 @@ struct path_fingerprint_params {
     std::optional<Value> max_path;  ///< int, default 7: Longest path, in bonds (at most 16).
     std::optional<Value> fp_size;  ///< int, default 2048: Number of bits, a multiple of 8 up to 2^24.
     std::optional<Value> count;  ///< bool or int, default False: Return the counts per bit (uint32 words) instead of the packed bits.
-    std::optional<Value> branched_paths;  ///< bool or int, default False: Only False (linear paths) is supported; True is refused.
+    std::optional<Value> branched_paths;  ///< bool or int, default False: False: linear paths. True, branched subgraphs, is refused.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<path_fingerprint_params>(*this, false, {{"min_path", &path_fingerprint_params::min_path}, {"max_path", &path_fingerprint_params::max_path}, {"fp_size", &path_fingerprint_params::fp_size}, {"count", &path_fingerprint_params::count}, {"branched_paths", &path_fingerprint_params::branched_paths}, {"device", &path_fingerprint_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -6761,21 +6763,22 @@ struct path_fingerprint_params {
 /// - bond_begin: A read_smiles record's bond_begin.
 /// - bond_end: A read_smiles record's bond_end.
 /// - bond_type: A read_smiles record's bond_type.
+/// - chirality: A read_smiles record's chirality; without it no atom has a handedness.
 /// Outputs:
 /// - fingerprints: (n_molecules, fp_size // 8) packed rows (count=False).
 /// - counts: (n_molecules, fp_size) path counts per bit, uint32 as Python's (count=True).
-inline Outputs path_fingerprint(const Input &molecules = Input(), const Input &atom_ptr = Input(), const Input &atomic_num = Input(), const Input &formal_charge = Input(), const Input &is_aromatic = Input(), const Input &num_hs = Input(), const Input &isotope = Input(), const Input &bond_ptr = Input(), const Input &bond_begin = Input(), const Input &bond_end = Input(), const Input &bond_type = Input(), const path_fingerprint_params &params = path_fingerprint_params(), const Keywords &keywords = Keywords()) {
+inline Outputs path_fingerprint(const Input &molecules = Input(), const Input &atom_ptr = Input(), const Input &atomic_num = Input(), const Input &formal_charge = Input(), const Input &is_aromatic = Input(), const Input &num_hs = Input(), const Input &isotope = Input(), const Input &bond_ptr = Input(), const Input &bond_begin = Input(), const Input &bond_end = Input(), const Input &bond_type = Input(), const Input &chirality = Input(), const path_fingerprint_params &params = path_fingerprint_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("chem.path_fingerprint");  // found once per process
-    static const char *const names[] = {"molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"};
-    const Input arrays[] = {molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type};
+    static const char *const names[] = {"molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type", "chirality"};
+    const Input arrays[] = {molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 11, values);
+    Outputs answer = table.call(names, arrays, 12, values);
     return answer;
 }
-/// path_fingerprint with `molecules` given as a RECORD of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs), each part it holds sent under its name and the whole not given.
+/// path_fingerprint with `molecules` given as a RECORD of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality: read_smiles' outputs), each part it holds sent under its name and the whole not given.
 inline Outputs path_fingerprint(const Outputs &molecules, const path_fingerprint_params &params = path_fingerprint_params(), const Keywords &keywords = Keywords()) {
-    return path_fingerprint(Input(), detail::record_part(molecules, "atom_ptr"), detail::record_part(molecules, "atomic_num"), detail::record_part(molecules, "formal_charge"), detail::record_part(molecules, "is_aromatic"), detail::record_part(molecules, "num_hs"), detail::record_part(molecules, "isotope"), detail::record_part(molecules, "bond_ptr"), detail::record_part(molecules, "bond_begin"), detail::record_part(molecules, "bond_end"), detail::record_part(molecules, "bond_type"), params, keywords);
+    return path_fingerprint(Input(), detail::record_part(molecules, "atom_ptr"), detail::record_part(molecules, "atomic_num"), detail::record_part(molecules, "formal_charge"), detail::record_part(molecules, "is_aromatic"), detail::record_part(molecules, "num_hs"), detail::record_part(molecules, "isotope"), detail::record_part(molecules, "bond_ptr"), detail::record_part(molecules, "bond_begin"), detail::record_part(molecules, "bond_end"), detail::record_part(molecules, "bond_type"), detail::record_part(molecules, "chirality"), params, keywords);
 }
 
 } // namespace chem
@@ -6802,21 +6805,22 @@ struct molecular_descriptors_params {
 /// - bond_begin: A read_smiles record's bond_begin.
 /// - bond_end: A read_smiles record's bond_end.
 /// - bond_type: A read_smiles record's bond_type.
+/// - chirality: A read_smiles record's chirality; without it no atom has a handedness.
 /// - names: The columns to return, in this order (TEXT); None: every column of DESCRIPTOR_NAMES.
 /// Outputs:
 /// - values: (n_molecules, n_names) descriptor values.
-inline AnyArray molecular_descriptors(const Input &molecules = Input(), const Input &names_ = Input(), const Input &atom_ptr = Input(), const Input &atomic_num = Input(), const Input &formal_charge = Input(), const Input &is_aromatic = Input(), const Input &num_hs = Input(), const Input &isotope = Input(), const Input &bond_ptr = Input(), const Input &bond_begin = Input(), const Input &bond_end = Input(), const Input &bond_type = Input(), const molecular_descriptors_params &params = molecular_descriptors_params(), const Keywords &keywords = Keywords()) {
+inline AnyArray molecular_descriptors(const Input &molecules = Input(), const Input &names_ = Input(), const Input &atom_ptr = Input(), const Input &atomic_num = Input(), const Input &formal_charge = Input(), const Input &is_aromatic = Input(), const Input &num_hs = Input(), const Input &isotope = Input(), const Input &bond_ptr = Input(), const Input &bond_begin = Input(), const Input &bond_end = Input(), const Input &bond_type = Input(), const Input &chirality = Input(), const molecular_descriptors_params &params = molecular_descriptors_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("chem.molecular_descriptors");  // found once per process
-    static const char *const names[] = {"molecules", "names", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"};
-    const Input arrays[] = {molecules, names_, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type};
+    static const char *const names[] = {"molecules", "names", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type", "chirality"};
+    const Input arrays[] = {molecules, names_, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 12, values);
+    Outputs answer = table.call(names, arrays, 13, values);
     return answer.take(0);
 }
-/// molecular_descriptors with `molecules` given as a RECORD of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs), each part it holds sent under its name and the whole not given.
+/// molecular_descriptors with `molecules` given as a RECORD of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality: read_smiles' outputs), each part it holds sent under its name and the whole not given.
 inline AnyArray molecular_descriptors(const Outputs &molecules, const Input &names_ = Input(), const molecular_descriptors_params &params = molecular_descriptors_params(), const Keywords &keywords = Keywords()) {
-    return molecular_descriptors(Input(), names_, detail::record_part(molecules, "atom_ptr"), detail::record_part(molecules, "atomic_num"), detail::record_part(molecules, "formal_charge"), detail::record_part(molecules, "is_aromatic"), detail::record_part(molecules, "num_hs"), detail::record_part(molecules, "isotope"), detail::record_part(molecules, "bond_ptr"), detail::record_part(molecules, "bond_begin"), detail::record_part(molecules, "bond_end"), detail::record_part(molecules, "bond_type"), params, keywords);
+    return molecular_descriptors(Input(), names_, detail::record_part(molecules, "atom_ptr"), detail::record_part(molecules, "atomic_num"), detail::record_part(molecules, "formal_charge"), detail::record_part(molecules, "is_aromatic"), detail::record_part(molecules, "num_hs"), detail::record_part(molecules, "isotope"), detail::record_part(molecules, "bond_ptr"), detail::record_part(molecules, "bond_begin"), detail::record_part(molecules, "bond_end"), detail::record_part(molecules, "bond_type"), detail::record_part(molecules, "chirality"), params, keywords);
 }
 
 } // namespace chem
@@ -6826,7 +6830,7 @@ namespace chem {
 /// The parameters of butina_clustering (Python's names); a field left unset is not sent: the core's default applies.
 struct butina_clustering_params {
     std::optional<Value> dist_thresh;  ///< float or int or bool or str, required: Largest distance between neighbours, from 0 to 1.
-    std::optional<Value> reordering;  ///< bool or int, default False: Only False is supported; True is refused.
+    std::optional<Value> reordering;  ///< bool or int, default False: Recompute the neighbour counts after every cluster, as RDKit's reordering=True does: the next cluster opens at the point with the most neighbours not yet taken.
     std::optional<Value> metric;  ///< str, default 'tanimoto': The similarity: 'tanimoto', 'jaccard' or 'minmax'.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<butina_clustering_params>(*this, false, {{"dist_thresh", &butina_clustering_params::dist_thresh}, {"reordering", &butina_clustering_params::reordering}, {"metric", &butina_clustering_params::metric}, {"device", &butina_clustering_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -29759,7 +29763,7 @@ namespace neighbors {
 struct radius_neighbors_graph_params {
     std::optional<Value> radius;  ///< float, required: Largest distance kept; positive and finite.
     std::optional<Value> mode;  ///< str, default 'connectivity': 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
-    std::optional<Value> metric;  ///< str, default 'minkowski': Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance.
+    std::optional<Value> metric;  ///< str, default 'minkowski': Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it), or 'canberra', 'braycurtis' or 'haversine' (two features: latitude and longitude, in radians), which a ball tree searches; the default 'minkowski' with p=2 is the euclidean distance.
     std::optional<Value> p;  ///< float, default 2.0: Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.
     std::optional<Value> metric_params;  ///< dict or None, default None: Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
     std::optional<Value> include_self;  ///< bool, default False: Whether each row is its own neighbour (at distance 0).
