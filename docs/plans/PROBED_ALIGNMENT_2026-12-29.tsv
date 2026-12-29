@@ -52,7 +52,7 @@ scipy.optimize	differential_evolution updating	default	'deferred'	'immediate'	BY
 scipy.optimize	args, epsilon, norm, jac, disp, iprint, messages	default	None or 0	(), the step of a finite difference, 1	BY DESIGN	60	the exact derivative is used and nothing is printed
 scipy.spatial	cKDTree leafsize, workers	default	10, 1	16, None	BY DESIGN	9	no answer depends on them; KDTree has 10 in SciPy
 scipy.special, scipy.stats	positional-only names of ufuncs (ndtri, btdtrib), ilogcdf	name	y; a, p, x; logp	p; x1, x2, x3; p	BY DESIGN	12	the reference takes them by position alone
-torch	Session operations: the first argument	name	x	input	OPEN	96	Session.relu(x) is read by position everywhere; a tensor's own method has no such argument. Renaming moves the C keyword of each operation and every test that names it
+torch	Session operations: the first argument	name	x	input	FIXED	96	src/core/schema/nn_session.json; the C keyword and nn.functional's argument follow it; upload (a write of ours) and nn_conv (PyTorch Geometric's x) keep x; transpose's a, b, tile's reps and split's sizes_or_sections (an int is a number of pieces, not torch's size) are judged in PYTORCH_ALIGNMENT
 torch	axis, keepdims beside dim, keepdim; x and other extras of the Session	extra	NumPy's names too	dim, keepdim	BY DESIGN	16	both spellings are one parameter; both given is refused
 torch.optim	foreach, fused, capturable, differentiable	missing	TypeError	None, False	BY DESIGN	22	implementation switches of PyTorch's own loops
 torch.optim	hooks, profile_hook_step; get_lr of the schedulers; reset_parameters of the layers	methods	AttributeError	present	OPEN	45	hooks are Python callables run inside a step

@@ -266,6 +266,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `Session.concat(xs, axis=0)` | `Session.cat(tensors, dim=0)`, as `torch.cat` | rename the call (and `xs=` to `tensors=`) |
 | `Session.mse(prediction, target, ...)` / `Session.mae(...)` | `mse_loss(input, target, ...)` / `l1_loss(input, target, ...)` | rename the calls (and `prediction=` to `input=`) |
 | `Session.hard_sigmoid(x, alpha=0.2, beta=0.5)` | `hardsigmoid(x, *, alpha=1/6, beta=0.5)`, torch's `relu6(x + 3) / 6` by default | rename; give `alpha=0.2` to keep ONNX's slope |
+| the tensor of a `Session` operation (`relu`, `sum`, `reshape`, `conv2d`, `linear`, `dropout`, `gather`, ...) and of its `nn.functional` form was called `x` | `input`, as in PyTorch's functions; the position is the same (`upload` and `nn_conv` keep `x`) | rename `x=` to `input=` where the tensor is given by name |
 | `Session.hard_swish(x)`, `leaky_relu(x, alpha=0.01)`, `permutation(n, seed, epoch)` | `hardswish(x)`, `leaky_relu(x, negative_slope=0.01)`, `randperm(n, seed, epoch)` | rename |
 | `Session.clip(x, min, max)` | removed: `clamp(x, min, max)` | call `clamp` |
 | `Session.permutation(n)` / `randperm(n)` returned an `(n, 1)` float column; `gather_rows(x, indices, start, count)` gathered rows by it | `randperm(n)` returns a 1-D `(n,)` integer tensor (int32); `gather_rows` is removed | `s.index_select(x, 0, ids)` where `ids` is `randperm(n)` or a slice of it (`s.slice(ids, 0, start, start + count)`) |

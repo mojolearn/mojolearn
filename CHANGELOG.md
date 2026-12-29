@@ -225,6 +225,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `check_input` of the trees' predictions and of `IncrementalPCA.partial_fit`.
 - The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
   have scikit-learn's argument names.
+- The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.
 - **`manifold.spectral_embedding(adjacency)` takes the affinity matrix**, with `eigen_solver` and `eigen_tol`. It built a
   neighbour graph of its argument by default.
 - **SciPy's tuples in Python**: `brentq`, `brenth`, `ridder`, `toms748`, `bisect` and `newton` with `full_output=True` answer
