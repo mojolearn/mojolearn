@@ -1,6 +1,6 @@
 --- a/gbdt/methods/leaves_estimation/pointwise_oracle.mojo
 +++ b/gbdt/methods/leaves_estimation/pointwise_oracle.mojo
-@@ -1704,5 +1704,12 @@
+@@ -1704,5 +1704,11 @@
      from here, so the layout allocated is the layout written."""
      return _oracle_tri_planes(objective, single_bin_dim, n_rows)
 
@@ -12,7 +12,7 @@
 +
 +
  struct OracleDeviceScratch(Movable):
-@@ -2355,4 +2362,9 @@
+@@ -2355,4 +2361,8 @@
          grid_dim=(bins_gx, bin_count, 1),
          block_dim=(256, 1, 1),
      )
