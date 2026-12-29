@@ -51,7 +51,7 @@ from core.transport_abi import (
     XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES, XP_DEV_CLASS_ROWS,
     XP_DEV_LABEL_CODES, XP_DEV_INTS_F32,
     XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK, XP_DEV_CODES_MAPPED,
-    XP_BLOCK_SLOT, XP_BLOCK_HOST, XP_BLOCK_INTS, XP_BLOCK_ZEROS,
+    BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
@@ -308,16 +308,16 @@ struct MemberBlockParts(Movable):
         self.total += count
 
     def slot(mut self, id: Int, count: Int):
-        self._add(XP_BLOCK_SLOT, id, count)
+        self._add(BLOCK_PART_SLOT, id, count)
 
     def host(mut self, address: Int, count: Int):
-        self._add(XP_BLOCK_HOST, address, count)
+        self._add(BLOCK_PART_HOST, address, count)
 
     def ints(mut self, id: Int, count: Int):
-        self._add(XP_BLOCK_INTS, id, count)
+        self._add(BLOCK_PART_INTS, id, count)
 
     def zeros(mut self, count: Int):
-        self._add(XP_BLOCK_ZEROS, 0, count)
+        self._add(BLOCK_PART_ZEROS, 0, count)
 
     def words_at(mut self, word: Int, count: Int):
         """A part given as an entry reads it: a host address, or THE FOLD X WORD of a slot (negative)."""

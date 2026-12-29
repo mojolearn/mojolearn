@@ -24,7 +24,7 @@ from max.gpu.host import DeviceBuffer
 from std.memory import bitcast
 
 from core.device_zero import enqueue_fill
-from core.transport_abi import XP_BLOCK_HOST, XP_BLOCK_INTS, XP_BLOCK_SLOT, XP_BLOCK_ZEROS
+from core.transport_abi import BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_SLOT, BLOCK_PART_ZEROS
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
 comptime _TPB = 256
@@ -283,23 +283,23 @@ def block_device(p: List[Int]) raises -> Int:
                 raise Error("x_prep: a block's parts hold more words than the block")
             if words == 0:
                 continue
-            if kind == XP_BLOCK_SLOT:
+            if kind == BLOCK_PART_SLOT:
                 var held = store[]._held(source, words)
                 ctx.enqueue_copy(dst_buf=into.create_sub_buffer[DType.float32](at, words),
                                  src_buf=held.create_sub_buffer[DType.float32](0, words))
                 sources.append(held^)
-            elif kind == XP_BLOCK_HOST:
+            elif kind == BLOCK_PART_HOST:
                 if source == 0:
                     raise Error("x_prep: a block's host part is given as NULL")
                 ctx.enqueue_copy(dst_buf=into.create_sub_buffer[DType.float32](at, words),
                                  src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=source))
-            elif kind == XP_BLOCK_INTS:
+            elif kind == BLOCK_PART_INTS:
                 var held = store[]._held(source, words)
                 ctx.enqueue_function[block_ints_kernel](
                     held.unsafe_ptr().unsafe_bitcast[Int32](), Int64(words), into.unsafe_ptr(), Int64(at),
                     grid_dim=_grid(words), block_dim=_TPB)
                 sources.append(held^)
-            elif kind == XP_BLOCK_ZEROS:
+            elif kind == BLOCK_PART_ZEROS:
                 ctx.enqueue_function[block_zeros_kernel](
                     into.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(at), Int64(words), grid_dim=_grid(words),
                     block_dim=_TPB)

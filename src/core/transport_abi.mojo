@@ -124,10 +124,10 @@ comptime XP_DEV_CLASS_WEIGHT_ROWS = 34 # a: [table float32 x k]      i: [codes_i
 #: int32 words of slot `source` as float32, each rounded once; 3 zeros (`source` unread). The one block a fit's entry reads
 #: as [targets | weights | ...] when some of it lies in slots (the same file). Same shippers.
 comptime XP_DEV_BLOCK = 35        # i: [total, parts, then (kind, source, words) a part] -> slot id
-comptime XP_BLOCK_SLOT = 0
-comptime XP_BLOCK_HOST = 1
-comptime XP_BLOCK_INTS = 2
-comptime XP_BLOCK_ZEROS = 3
+comptime BLOCK_PART_SLOT = 0
+comptime BLOCK_PART_HOST = 1
+comptime BLOCK_PART_INTS = 2
+comptime BLOCK_PART_ZEROS = 3
 #: (lane w1090i) a fresh slot: the n int32 words table[code + 1] of the int32 class codes of a slot, each -1 (a row of no
 #: class) or 0 .. k-1, read and written as integers (the same file); a code outside them: -1, no slot. Same shippers.
 comptime XP_DEV_CODES_MAPPED = 36 # a: [table int32 x (k + 1)]       i: [codes_id, n, k]     -> slot id, or -1
