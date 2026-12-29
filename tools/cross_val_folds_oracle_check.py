@@ -204,28 +204,25 @@ class Report:
     def __init__(self, out):
         self.out = out
         self.failures = []
-        self.disagreements = []
 
     def ok(self, arm, message, detail=""):
         print(f"  ok    {arm}: {message}{detail}", file=self.out)
 
-    def fail(self, arm, message, detail="", disagreement=False):
+    def fail(self, arm, message, detail=""):
         print(f"  FAIL  {arm}: {message}{detail}", file=self.out)
         self.failures.append(f"{arm}: {message}")
-        if disagreement:
-            self.disagreements.append(f"{arm}: {message}")
 
     def same(self, arm, message, ours, theirs, show=None):
         if ours == theirs:
             return self.ok(arm, message)
         shown = show(ours, theirs) if show else f"\n          ours = {ours!r}\n          ref  = {theirs!r}"
-        self.fail(arm, message, shown, disagreement=True)
+        self.fail(arm, message, shown)
 
     def differ(self, arm, message, a, b):
         """Two values that MUST NOT be equal (a switch that must flip)."""
         if a != b:
             return self.ok(arm, message)
-        self.fail(arm, message, f"\n          both sides are {a!r}", disagreement=True)
+        self.fail(arm, message, f"\n          both sides are {a!r}")
 
 
 def _show_folds(ours, theirs):

@@ -45,10 +45,10 @@ def test_sabotage_kernels_are_allowed_and_modules_are_found(tmp_path, monkeypatc
     so = tmp_path / "_mojolearn_native_trees.so"
     so.write_bytes(b"\0" * 32 + wrapped(1) + b"pad" + wrapped(2))
     assert len(ac.modules(so.read_bytes())) == 2
-    lls = iter([module("kernel_methods_checks_km_sabot6A_1c77", "%3 = call float @air.cos.f32(float %1)"),
+    lls = iter([module("hierarchy_checks_sabotage_tile6A_1c77", "%3 = call float @air.cos.f32(float %1)"),
                 module("gbdt_methods_kernel_pointwise6A_f604", "%3 = call float @air.log2.f32(float %1)")])
     monkeypatch.setattr(ac, "_disassemble", lambda job: (ac.audit_text(next(lls)), ""))
     r = ac.audit_file(so, "llvm-dis")
     assert r["air_modules"] == 2 and r["errors"] == []
     assert r["refused"] == ["gbdt_methods_kernel_pointwise6A_f604: air.log2.f32"]
-    assert list(r["allowed"]) == ["kernel_methods_checks_km_sabot6A_1c77"]
+    assert list(r["allowed"]) == ["hierarchy_checks_sabotage_tile6A_1c77"]
